@@ -87,7 +87,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **The internal `Tx.Commit`** (design §3.13, B1): `Tx.Commit.spec`'s statement with
-`fmtErrorOk err` in its error branch (its errors come from `errors.New`, `fmt.Errorf` and the
+`storageErr err` in its error branch (its errors come from `errors.New`, `fmt.Errorf` and the
 OsFs-backed `os`/`syscall` calls, design §5 item 5). The frozen `Tx.Commit.spec` is its
 weakening. U11i: the update comes in a carrier `P` of the caller's choice (`P ⊢` the update),
 returned whole when the update did not fire: `Open` passes `boltState γ 1 D` itself, which it
@@ -107,7 +107,7 @@ abbrev Tx.Commit_err.spec : Prop :=
   {{ (err : GoInterface), RET #err; txDone tx ∗ txClosed tx ∗
       (∃ q m, txWr tx γ q ∗ boltWrM γ q false m ∗ ⌜err = GoInterface.nil → q = 1 → m = true⌝) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs γ.lvl) ν) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ((∃ ν, Q ν) ∨ P))) }}
+       (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ ((∃ ν, Q ν) ∨ P))) }}
 
 end spec
 
@@ -303,7 +303,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   · iframe #; unfold dbLogger; iexact Hlgok
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ txId_ptr ↦ X.t.mv.txid' ∗ lg_ptr ↦ lg ∗
-      ∃ f : GoFunc, defer ↦ f ∗ □ (∀ e : GoInterface, (⌜e = interface.nil⌝ ∨ fmtErrorOk e) -∗
+      ∃ f : GoFunc, defer ↦ f ∗ □ (∀ e : GoInterface, (⌜e = interface.nil⌝ ∨ storageErr e) -∗
         err_ptr ↦ e -∗ txId_ptr ↦ X.t.mv.txid' -∗ lg_ptr ↦ lg -∗
         WP (App (Val #f) (Val #())) {{ v, ⌜v = #()⌝ ∗ err_ptr ↦ e }})))) $$ [txId lg defer]
   · cases bl
@@ -386,7 +386,8 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · iframe
           · try simp only [List.zip_cons_cons, List.zip_nil_left]
             isplitl
-            · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii) $$ Hfe
+            · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii)
+              iapply storageErr_fmt _ $$ Hfe
             · iempintro
           try wp_auto
           iframe; try (ipureintro; rfl)
@@ -690,7 +691,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             cmExcl K r Xt (treeData wt.C, wt.C.txid) ∗
             ⌜cmTailOK fr T.cur T.base Xt wt X1.t.mv.pgid' ∧ Xt.t.mv.freelist' = W64 18446744073709551615⌝) ∨
         (⌜v = returnVal #()⌝ ∗ lg_ptr ↦ GoInterface.ok li ∗ tx_ptr ↦ tx ∗
-          ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗ txDoneDef tx ∗ txClosedDef tx ∗
+          ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ storageErr e ∗ txDoneDef tx ∗ txClosedDef tx ∗
             ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false)))))
       $$ [Hwb Hdbp Hwdb Hex err Hlgp tx Hau]
     · -- `NoFreelistSync` (`isBolt` records it: etcd opens bbolt so, `Open.spec`): `tx.meta.SetFreelist(PgidNoFreelist)`, no `commitFreelist`
@@ -808,7 +809,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             ∃ wg : WDb, wdbW' fr K tx Xt.v wg ∗ ⌜wdbGrown wt wg⌝ ∗
               ⌜K.p.cs ≠ none → Xt.t.mv.pgid'.toNat * 4096 ≤ wg.m.size⌝) ∨
           (⌜v = returnVal #()⌝ ∗ lg_ptr ↦ GoInterface.ok li ∗ tx_ptr ↦ tx ∗
-            ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOk e ∗
+            ∃ e : GoInterface, err_ptr ↦ e ∗ ⌜e ≠ GoInterface.nil⌝ ∗ storageErr e ∗
               txDoneDef tx ∗ txClosedDef tx ∗ ∃ q : Qp, txWrDef tx K.B q ∗ boltWrDef K.B q false))))
         $$ [Hw Hwdb Hex err Hlgp tx]
       · by_cases hg : uint.Z X1.t.mv.pgid' < uint.Z Xt.t.mv.pgid'
@@ -891,7 +892,7 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               isplitr
               · iapply logArgOk_of_fmtErrorOk
                 · simp [methodVerbs]
-                iexact Hfe3
+                iapply storageErr_fmt _ $$ Hfe3
               iempintro
             try wp_auto
             have htxg : Xt.t.mv.txid' = W64 ((wg.C.txid + 1 : Nat) : Int) := by
@@ -1155,7 +1156,8 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             · iframe
             · try simp only [List.zip_cons_cons, List.zip_nil_left]
               isplitl
-              · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii) $$ Hfe5
+              · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii)
+                iapply storageErr_fmt _ $$ Hfe5
               · iempintro
             try wp_auto
             icases Hagr with ⟨%c5, Hagr⟩
@@ -1294,7 +1296,8 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · iframe
           · try simp only [List.zip_cons_cons, List.zip_nil_left]
             isplitl
-            · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii) $$ Hfe4
+            · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii)
+              iapply storageErr_fmt _ $$ Hfe4
             · iempintro
           try wp_auto
           have hok4 := wdbOK_written' fr wg m' _ wb' Hwgok.1 hepg hsub' Hm'.1 hmax hm63 Hm'.2.2.1
@@ -1359,7 +1362,8 @@ theorem Tx.Commit_err.wp_proof' [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     · iframe
     · try simp only [List.zip_cons_cons, List.zip_nil_left]
       isplitl
-      · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii) $$ Hfe1
+      · iapply logArgOk_of_fmtErrorOk _ _ (by simp [methodVerbs]) (GoInterface.ok ii)
+        iapply storageErr_fmt _ $$ Hfe1
       · iempintro
     try wp_auto
     -- Gap 7: `spill`'s error post says nothing of the records but their view's pages

@@ -176,25 +176,25 @@ instance bemuP_fractional (s : Loc) (γbe γlv : GName) : Fractional (bemuP (GF 
         exact backend.bOpen_add γB _ _
     unfold bemuP
     constructor
-    · iintro ⟨%d, Hp, Hg, #Hro, Hop, #Hdf⟩
+    · iintro ⟨%d, Hp, Hg, #Hro, Hop⟩
       icases (hpt d.be p q).1 $$ Hp with ⟨Hp1, Hp2⟩
       icases (hgv (bkKey d) p q).1 $$ Hg with ⟨Hg1, Hg2⟩
       icases Hop with (Hop | #Hlv)
       · icases (hop d.γB p q).1 $$ Hop with ⟨Ho1, Ho2⟩
         isplitl [Hp1 Hg1 Ho1]
-        · iexists d; iframe Hp1 Hg1 Hro Hdf; ileft; iexact Ho1
-        · iexists d; iframe Hp2 Hg2 Hro Hdf; ileft; iexact Ho2
+        · iexists d; iframe Hp1 Hg1 Hro; ileft; iexact Ho1
+        · iexists d; iframe Hp2 Hg2 Hro; ileft; iexact Ho2
       · isplitl [Hp1 Hg1]
-        · iexists d; iframe Hp1 Hg1 Hro Hdf; iright; iexact Hlv
-        · iexists d; iframe Hp2 Hg2 Hro Hdf; iright; iexact Hlv
-    · iintro ⟨⟨%d, Hp1, Hg1, #Hro, Ho1, #Hdf⟩, ⟨%d', Hp2, Hg2, -, Ho2, -⟩⟩
+        · iexists d; iframe Hp1 Hg1 Hro; iright; iexact Hlv
+        · iexists d; iframe Hp2 Hg2 Hro; iright; iexact Hlv
+    · iintro ⟨⟨%d, Hp1, Hg1, #Hro, Ho1⟩, ⟨%d', Hp2, Hg2, -, Ho2⟩⟩
       ihave %Hk := dghostVar_agree γbe (bkKey d) _ (bkKey d') _ $$ Hg1 Hg2
       have hbe : d'.be = d.be := (congrArg Prod.snd Hk).symm
       have hγ : d'.γB = d.γB := (congrArg Prod.fst Hk).symm
       rw [← Hk] at *
       rw [hbe, hγ]
       iexists d
-      iframe Hro Hdf
+      iframe Hro
       isplitl [Hp1 Hp2]
       · iapply (hpt d.be p q).2; iframe Hp1 Hp2
       isplitl [Hg1 Hg2]

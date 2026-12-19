@@ -947,8 +947,8 @@ abbrev backend.batchTxBuffered.Unlock.specG : Prop :=
       ((thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
          ⌜∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []⌝ ∗ W ∗ Pk ∗
          Pr (rbData P st.S) ∗ Q) ∨
-       (∃ vd : VData, ⌜sbKept P st⌝ ∗ bView γ 1 vd ∗ Pk ∗ Pr (rbData P st.S) ∗
-         (bView γ 1 (relog P vd st) -∗ W ∗ Q))) }}
+       (∃ (vd : VData) (q : Qp), ⌜sbKept P st⌝ ∗ bView γ q vd ∗ Pk ∗ Pr (rbData P st.S) ∗
+         publishView γ P st vd q W Q)) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"Unlock")) (Val #()))
   {{ RET #(); Q ∗ rbOwnIn γ S r ∗ rbOwnInR γ (fun n => n ∈ Sc) rc ∗ Rr' }}
 
@@ -982,7 +982,10 @@ theorem backend.batchTxBuffered.Unlock.bareRG
   iapply (h G γ P W Pk Pr b t st Q (fun _ => False) ∅ [] ∅ iprop(True) iprop(True) ⊤
       CoPset.subseteq_top Hhw Hroom List.nodup_nil
       (fun n hn => by rw [Hcw rfl Hhw n] at hn; cases hn)) $$ %Φ [Hl HG Hwb Hn Hrc Hcf Hbr]
-  · iframe Hl HG Hwb Hn Hrc Hcf Hbr; iframe #
+  · iframe Hl HG Hwb Hn Hrc Hcf; iframe #
+    icases Hbr with (H | H)
+    · ileft; iexact H
+    iright; iapply publishView.direct $$ H
   inext
   iintro ⟨HQ, -, -, -⟩
   iapply HΦ

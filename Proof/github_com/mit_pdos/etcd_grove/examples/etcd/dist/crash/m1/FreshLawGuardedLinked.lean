@@ -70,8 +70,10 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
     -- (#99 boot6, 2026-12-19) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
-    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (withRaft : Bool := false) :
+    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr withRaft := by
   let R := member c d bl i (pinInputs a)
   let im := image c d bl
   let pB : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -104,7 +106,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     simp only [R, member, ImgR.ofParts, parts]
     exact memberRowsD_persistent c d bl i
   obtain ⟨Hcok, Hγb, Hbf⟩ := hSO
-  iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
+  iintro #Hpkg #Hzlg #Hcfg Hdf #Hcf
   have γmv : mvcc.api.MvccName := Classical.choice hnn.1
   simp only [memberClOk, memberClD, memberClOf] at Hcok
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
@@ -125,7 +127,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   icases (hRun ⟨fl, lctx, nh, gs, th, cr⟩) $$ Hrun with ⟨%inc, %slog, Hkey, Hwt0, #Hkf0, Hslog⟩
   -- the deployment's facts
   iunfold memberDistFacts at Hdf
-  icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
+  icases Hdf with ⟨#Hpaf, -, #Hnbg⟩
   iunfold etcdstart.clusterFacts at Hcf
   icases Hcf with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
   simp only [memberClD, memberClOf]
@@ -164,8 +166,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
         intro _ _ _ _
         exact walfs.wal.wp_ExistFree walCodec walSrvMr)
       (memberWalLoc (memberNameD d i)) ⟨fl, lctx, nh, gs, th, cr⟩ rfl cfg hCfgOk.2 γw) $$ [Hws] as %rb Hws
-  · iframe Pwal
-    iExactEq Hws; rfl
+  · iExactEq Hws; rfl
   ihave Hws : (R.FW ⟨fl, lctx, nh, gs, th, cr⟩).walProbeU γw $$ [Hws]
   · ihave Hp := WalU.walProbeU_of_exist (hG := hG) (memberWalLoc (memberNameD d i)) γw rb $$ [Hws]
     · iExactEq Hws; rfl
@@ -476,7 +477,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
-    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
+    %p, %key, %HE, #Hil, HQo, HQs, Hstk, Hwb, #Hlive, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -486,10 +487,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
   have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
-  ipersist Hli
-  ihave #Hprt : srvPeerRt srv $$ []
-  · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
-    iapply lease.srvInvAt_peerRt $$ Hinv
+  icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2)
     · exact hmemOf
@@ -507,9 +505,11 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   iframe Htok
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
-  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
+  · ipureintro
+    refine ⟨Robust.serveCongrAt.of_reg c d.cfg.auth withRaft ρ ?_ (by rw [hraft]), trivial⟩
+    exact server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
       (by rw [hraft]; rfl) (by rw [hraft]; exact hrlog) (by rw [hraft, hc0', hc0]; exact Int.le_refl _)
-      (by rw [hraft]; rfl), trivial⟩
+      (by rw [hraft]; rfl)
   iright
   iapply Hic
   iintro Hstk
@@ -537,14 +537,14 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   iunfold builtRFFreshPinned
   iexists γw, γds, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
-    γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p
+    γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p, key
   isplitr
   · ipureintro
     refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
   iframe Hil Hauth HtokReg Hroot HmonR
-  iframe Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
+  iframe Hwb Hlive Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
   isplitl [HQs]
@@ -575,6 +575,23 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr hlm) hprefix hSO Hfips hCL
 
 end X04
+
+/-- Both startup paths serve the selected client address. They return a
+reader for this backend and identify the Raft log used by the service. -/
+theorem Stage1.liveLaws [π : NetProtoGS] (c : ClusterNames) (d : Deployment)
+    (bl : List LogEntry) (i : Nat) (Addr : IProp etcdDistGF)
+    (Hd : d.WellFormed) (hcret : c.γk.cret = cretOf d)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
+    {lm : lease.Mode} (hlx : leaseModeOk d lm)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
+    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
+    Robust.MemberDiskI.Laws (ImgR.IB (Stage1.realRGuarded (G := G) d π bl c i))
+      c d bl i d.cfg.auth lm Addr (some etcd_dist.server.liveDfAt) := by
+  let a := Stage1.inputs Stage1.seamsX π bl c d i
+  apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
+  exact X04.hypsGuarded_lx c d bl i a Hd hcret hb Henv hlx hprefix hs Addr true
+    (X04.newServerFresh_law_guarded_lx c d bl i a (fun _ _ _ _ => rfl)
+      (fun _ _ _ _ => rfl) Hd hcret hb Henv hlx hprefix hs Hfips Addr true)
 
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS

@@ -714,11 +714,18 @@ PROJECTS = [
         # revision and compaction revision by a member that has not applied the compaction
         # (issues/etcd-hashkv-stored-compaction-hash-differs.md). The test is 1caa77dfa
         # (`TestStoredCompactionHashMatchesFreshHash`, server/storage/mvcc: fails on 1caa77dfa, passes on 3677461a6).
-        # Then a49521940 (2026-12-18, #92, approved by coordinator-E), branch
-        # fix/monitor-kv-hash-bemu-codex1. Hold bemu.RLock across monitorKVHash's
-        # VerifyBackendConsistency call during snapshot installation. The monitor-enabled
-        # TestConcurrentApplyAndSnapshotV3 passes under -race (issues/etcd-monitor-kv-hash-backend-race.md).
-        rev="a495219401b07b42ab3b6c76d08e424bfe5a8636",
+        # Then (2026-12-18, #92, codex-1's monitor race fix) a49521940, branch `fix/monitor-kv-hash-bemu-codex1` (on
+        # 3677461a6): `monitorKVHash` reads `s.be` for `VerifyBackendConsistency` under `s.bemu.RLock()`, so that it
+        # does not race a snapshot's installation replacing the backend (with `TestConcurrentApplyAndSnapshotV3`
+        # running `monitorKVHash`).
+        # Then (2026-12-19, #92 O1, approved by coordinator-E) 9e431751e, branch
+        # `fix-hashbyrev-zero-stored/2026-12-19` (on a49521940): `hashStorage.HashByRev` skips the stored hashes when
+        # `rev == 0` (the latest revision), so that a hash a compaction at revision 0 stored (of the empty revision 0)
+        # is never returned for it, and the periodic corruption check raises no false CORRUPT alarm against a
+        # follower that has not applied that compaction (issues/etcd-mvcc-hashbyrev-zero-stored.md). The tests are
+        # 62f140cf5 (`TestHashByRevZeroAfterCompactZero`, server/storage/mvcc;
+        # `TestPeriodicCheckNoFalseAlarmAfterCompactZero`, tests/integration: both fail on 62f140cf5, pass on 9e431751e).
+        rev="9e431751ebf15c717d71a5c05878dda712ac5a14",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

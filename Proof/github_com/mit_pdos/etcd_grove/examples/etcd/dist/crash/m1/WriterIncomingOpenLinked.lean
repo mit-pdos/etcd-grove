@@ -85,7 +85,9 @@ theorem wp_ci_installOpened [HasExt reflectExt]
     (hbm : (bm.at i).tagOf = some i) (hret : ∀ y, Qo y ⊢ srvRetired ρ0)
     (loc : Loc) (δ : BNames) (γp : Perennial.EtcdGrove.WTNames)
     (hT : threadBound GF ≤ rdPoolN) (hrbw : receiptBound GF ≤ 2 ^ 60)
-    (hP : mvcc.bridgeParams n.P) (hlp : mvcc.leaseParams n.P) (hcm : n.cm = true) :
+    (hP : mvcc.bridgeParams n.P) (hlp : mvcc.leaseParams n.P) (hcm : n.cm = true)
+    (Before Out : IProp GF)
+    (hretire : incomingRetire p ρ0 ρ E lw d Before (iprop(lendRead lw false -∗ unbumpWit lw -∗ Out))) :
     let M := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN
     let π' := futPhys π n.γB
     let q := (1 : Qp).half.half
@@ -105,7 +107,7 @@ theorem wp_ci_installOpened [HasExt reflectExt]
         ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
         newPostKMGInH G n.γB n.P W Pk Pkh (fun a => iprop(K a ∗ J a)) n.be D (some i) Pr Hk ∗
         lsOwn π' ∗ srvLatePub lw γr E ∗ lastWriteHalf π'.q π'.m0.1 ∗
-        (SnapshotRow.guarded p hSnap).be srv E lw ∗ ghostVar p (1 : Qp).half ρ0 ∗
+        Before ∗ ghostVar p (1 : Qp).half ρ0 ∗
         srvWTPool E γp ∗ mvccWReg n.gx ∗ (□ (∀ a x, mvcc.keySized a n.P x)) ∗
         opened ∗ applyThreadQ γ q s ∗
         (opened -∗ applyThreadQ γ q s -∗
@@ -115,7 +117,7 @@ theorem wp_ci_installOpened [HasExt reflectExt]
       (ghostVar γ.cur q π' ∗ applyRegd (γ.withPh π') ∗
         ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ Tk ∗ R ∗ ghostVar p (1 : Qp).half ρ ∗
         inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d ∗
-        (lendRead lw false -∗ unbumpWit lw -∗ srvBeOwnLent srv E lw) ∗ crSwapOut γr lw E γ.ph s ∗
+        (lendRead lw false -∗ unbumpWit lw -∗ Out) ∗ crSwapOut γr lw E γ.ph s ∗
         dghostVar π.ck (DFrac.own apply.claimFrac38) (claimOfP n.P D) ∗
         applyMetaAt (γ.withPh π') n.γB n.P n.be be ∗
         isBackendS n.γB n.P (W n.γB) (Pk n.γB) (Pkh n.γB) iprop(True) n.be (Pr n.γB) (Hk n.γB) ∗
@@ -154,7 +156,7 @@ theorem wp_ci_installOpened [HasExt reflectExt]
   iapply wp_fupd
   iapply wp_ci_swapIncomingWith consistentIndex.SetBackend.wp_proofNC hSnap CP γ ci s s' π n.γB j γc b be rt hk' hps' hok hle
     srv E d htie γr lw k0 γil n D hm h0 he hp p ρ0 ρ Tk R path n.P W Pk Pkh Qo i bm Pr Hk hbm hret
-    _ (incomingLend srv E lw) $$ [Hown Hrt HJ Hck Hv Hd Hf Hls Htc Hin Hbo Hp Ho Hst Hinstall]
+    _ _ hretire $$ [Hown Hrt HJ Hck Hv Hd Hf Hls Htc Hin Hbo Hp Ho Hst Hinstall]
       [Htok Hrx Hok Hh Hrb Hra Hstock Hdl Hsr Hopen Hcls Hmeta Hclaim HwReg HΦ]
   · iframe Hpkg Hci Hi Hend Hown Hrt HJ Hck Hv Hd Hf Hls Htc Hidx Hpub Hin Hbo Hp Ho Hst Hinstall
   iintro ⟨Hcur,#Hreg,Hfs,Hown,Hrt,Htk,HR,Hpin,#Hsh,Hq,Hback,Hout,%A,%u,%g,#HA,%himg,#Hmv,Hstate,Hg⟩

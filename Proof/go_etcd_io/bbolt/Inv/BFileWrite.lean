@@ -170,7 +170,7 @@ theorem bMetaP_osMeta (P : Nat → Prop) (p : BFile) (C : CommitSt) (L : List (N
 
 variable [os.Assumptions] in
 /-- **`File.WriteAt` of bbolt's file**, in either mode (see the file header). -/
-theorem wp_bWriteAt (hW : os.File.WriteAt.specExt (GF := GF) (hG := hG))
+theorem wp_bWriteAt (hW : os.File.WriteAt.specExtStorage (GF := GF) (hG := hG))
     (hWC : os.File.WriteAt.specCrashILLongR (GF := GF) (hG := hG))
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (off : w64) (dq : DFrac) (d : OsFd) (p : BFile) (C : CommitSt)
@@ -200,7 +200,7 @@ theorem wp_bWriteAt (hW : os.File.WriteAt.specExt (GF := GF) (hG := hG))
           bMetaP P p C ((off.toNat, data.length) :: L) m' ∗
           bBytes p (min off.toNat m.size) (DFrac.own 1) ys ∗
           mcellsAny m.maps (min off.toNat m.size) (off.toNat + data.length)) ∗
-        fmtErrorOkOrNil err }} := by
+        storageErrOrNil err }} := by
   iintro %Φ ⟨#Hos, #Hinv, Hf, Hsl, Hfd, Hm, Hxs, Hc⟩ HΦ
   cases hc : p.cs with
   | none =>
@@ -294,7 +294,7 @@ theorem wp_bWriteAt (hW : os.File.WriteAt.specExt (GF := GF) (hG := hG))
       · iapply (bBytes_os p off.toNat (DFrac.own 1) _).2
         rw [hdq, hyl, ← hxl']; iframe
       iexact Hc
-    unfold fmtErrorOkOrNil; itrivial
+    unfold storageErrOrNil; itrivial
 
 end res
 

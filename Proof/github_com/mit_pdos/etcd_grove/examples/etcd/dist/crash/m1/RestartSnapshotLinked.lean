@@ -87,7 +87,7 @@ and floor names across both calls, including when a prior attempt
 left a snapshot directory. The backend gets the store, phase and provenance views and root
 permission at the snapshotter returned by the second call, and (ledger "The restart's code handle carries
 `bootClosed`") the data's closed stage. -/
-theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
+theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (live : Bool := false) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
@@ -95,7 +95,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
       dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+      (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ (if live then iprop(runPermitB γf ∗ snapHB C L g ss) else snapHB C L g ss))
     ∃ M : GName → GName → IProp etcdDistGF,
       (∀ (γd γf : GName),
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
@@ -112,7 +112,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
   let M := fun (γd γf : GName) => iprop(∃ g : DataGB,
     dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ memberMadeB C L g)
+    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ memberMadeB C L g)
   refine ⟨M, ?_, ?_⟩
   · intro γd γf
     letI : ∀ j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L γf
@@ -121,7 +121,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     rw [heq]
     iintro %Φ ⟨#Hpkg, #Hz, Hcode⟩ HΦ
     iunfold CodeDBc at Hcode
-    icases Hcode with ⟨%g, #Hs, #Hb, Hv, Hpv⟩
+    icases Hcode with ⟨%g, #Hs, #Hb, Hpermit, Hv, Hpv⟩
     wp_apply (dataBornTouchMember_wp L (G := G) (walfs.fileutil.wp_TouchDirAll (hG := hG))
       C (image c d bl) sameImage γd γf (codeLbStar c d i (pinInputs a) L γf) cfg hdd g) $$ [Hv] as %err Herr
     · try iframe Hpkg Hz
@@ -131,12 +131,12 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     icases Herr with (⟨%he, Hv, #Hm⟩ | ⟨%he, Hfe⟩)
     · iright; isplitr; · ipureintro; exact he
       unfold M
-      iexists g; iframe Hs Hb Hv Hpv Hm
+      iexists g; iframe Hs Hb Hv Hpv Hpermit Hm
     ileft; iframe Hfe; ipureintro; exact he
   · intro γd γf
     letI : ∀ j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L γf
     unfold M S
-    iintro %Φ ⟨#Hpkg, #Hz, %g, #Hs, #Hb, Hv, Hpv, #Hm⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hz, %g, #Hs, #Hb, Hv, Hpv, Hpermit, #Hm⟩ HΦ
     wp_apply (dataBornSnapshot_modes L (G := G) (wp_bootstrapSnapshotPre (hG := hG)).1
       (restart_held_snapshot L) (restart_clean_pin L) C (image c d bl) sameImage γd γf
       (codeLbStar c d i (pinInputs a) L γf) cfg hdd g) $$ [Hv] as %ss ⟨Hv, Hh⟩
@@ -150,8 +150,10 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     · rw [← hdd]; iexact Hss
     iexists g, ss
     iframe Hs Hb Hv Hpv
-    iunfold snapHB
-    iexists roots, q; iframe Hp Hq Hss
+    cases live <;> simp only [↓reduceIte, Bool.false_eq_true]
+    all_goals try iframe Hpermit
+    all_goals iunfold snapHB
+    all_goals iexists roots, q; iframe Hp Hq Hss
 
 variable [π : NetProtoGS]
 

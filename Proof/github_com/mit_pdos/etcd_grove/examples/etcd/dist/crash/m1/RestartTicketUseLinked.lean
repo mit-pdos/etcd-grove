@@ -56,15 +56,15 @@ theorem memberRestart_floorNz (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS e
 
 /-- A take keeps the same retirement name, compacted log bound, and restart guard. -/
 def memberRestartStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : ApplyNames)
-    (ρw : GName) (ic : Cluster → Prop) : SrvStore etcdDistGF :=
+    (ρw : GName) (ic : Cluster → Prop) (key : Option GName := none) : SrvStore etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let C := memberDataNU c d bl i
   let taken := fun I J j D =>
     iprop(bornTakenAt false C (image c d bl) sameImage L γd γf (seamLbStar c d i L γf)
-      I J j D (some ρw) (fun γb r γB => selectedRestartWriterB C γb r γB ρw γA) ∗
+      I J j D (some ρw) (fun γb r γB => selectedRestartWriterB C γb r γB ρw γA) key ∗
       ⌜γA.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
   { bornSrvStore C (image c d bl) sameImage (seamLbStar c d i) L γd γf (image c d bl L) taken ic with
-    Tk := memberRestartTk c d bl i L γd γf γA ρw }
+    Tk := fun B I J a => memberRestartTk c d bl i L γd γf γA ρw B I J a key }
 
 /-- I-S. Ordinary batches advance only the ticket’s upper bound. -/
 theorem memberRestart_mono (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
@@ -107,9 +107,9 @@ theorem memberRestart_eq (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
       L γd γf (image c d bl L) (fun _ _ _ _ => iprop(True)) ic D' m hm
 
 theorem memberRestart_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (γA : ApplyNames) (ρw : GName) (ic : Cluster → Prop) (c0 : Nat) :
+    (γA : ApplyNames) (ρw : GName) (ic : Cluster → Prop) (c0 : Nat) (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    takePinned L (memberRestartStore c d bl i L γd γf γA ρw ic) c0 := by
+    takePinned L (memberRestartStore c d bl i L γd γf γA ρw ic key) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
   intro γB I J ai j hij hj
@@ -117,7 +117,7 @@ theorem memberRestart_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iintro H1 H2 ⟨⟨Ht, Hm⟩, HB⟩ Hsv Hp Hnc
   let C := memberDataNU c d bl i
   have h := bornSrvStore_takeWith C (image c d bl) sameImage (seamLbStar c d i) L γd γf ic c0
-    (fun _ : Unit => some ρw) (fun _ γb r b => selectedRestartWriterB C γb r b ρw γA) γB I J ai j hij hj
+    (fun _ : Unit => some ρw) (fun _ γb r b => selectedRestartWriterB C γb r b ρw γA) key γB I J ai j hij hj
   dsimp only [bornSrvStore] at h
   imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
     ⟨Hnc, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
@@ -152,7 +152,7 @@ theorem memberRestart_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
   rw [hn]
   iintro !> #Hsync #Hnz0 Hres Hnc
   simp only [srvSnapResL, memberRestartSeam, RestartSeam.modeAt, memberRestartTk]
-  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, ⟨⟨Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
+  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #HdfOff, #Hbf, ⟨⟨Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
   ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
   · iintro !> -; iexact Hnz0
   iunfold selectedRestartActiveAt at Htk
@@ -187,7 +187,7 @@ theorem memberRestart_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
   iframe Hnc
   isplitl [Hbo Hp Hv]
   · iexists I, J, b, al, dd
-    iframe Hst Hbo Hal Hdd Hp Hbf Hpx Hrd Hcl
+    iframe Hst Hbo Hal Hdd Hp HdfOff Hbf Hpx Hrd Hcl
     isplitr
     · ipureintro; exact hbk
     iunfold selectedRestartActiveAt
@@ -253,7 +253,7 @@ theorem memberRestart_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS e
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberRestartStore c d bl i L γd γf γA ρw (fun cl => cl = c.γ.cl),
     ⟨memberRestart_eq c d bl i π a L γw γd γf γA ρw _ s' γr nid c0 hM,
-      take_of_pinned L _ c0 (memberRestart_take c d bl i L γd γf γA ρw _ c0), _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberRestart_take c d bl i L γd γf γA ρw _ c0), _, rfl⟩, ?_, rfl⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 

@@ -289,7 +289,7 @@ theorem cmpTrack_some (hc : d.cm = true) (L : Log) (m : Bucket) (rc : CmpRecs) :
       backend.fkdOwn d.γB (recBytes rc.fin, recBytes rc.sched) ∗
         ghostVar γ.rcv (1 : Qp).half rc.crev ∗ monoNatAuthOwn γ.rcl 1 (crevN rc.crev) ∗
         ∃ (X : backend.VData) (jc : Int × Rev), backend.dlsOwn d.γB X ∗
-          ghostVar γ.jc (1 : Qp).half jc ∗ ⌜snap.cmpOk L m X rc jc⌝ := by
+          jobKeys γ jc m X ∗ ⌜snap.cmpOk L m X rc jc⌝ := by
   unfold cmpTrack; rw [hk]; simp only [hc, ↓reduceIte]; exact .rfl
 theorem rcvW_some (hc : d.cm = true) (q : Qp) (c : Int) :
     rcvW (GF := GF) γ q c ⊣⊢ ghostVar γ.rcv q c := by

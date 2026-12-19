@@ -113,7 +113,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **Law (4) at a first start** (`Robust.MemberDiskI.newServer.law`'s body at `ds = .fresh`): G1/G2's arm, which
 `newServer_law_image` takes as given. -/
 abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment)
-    (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false) : Prop :=
+    (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (withRaft : Bool := false) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
     L.goose_go_local_context = lctx →
@@ -123,14 +125,14 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
     EtcdVerifyOff (GF := etcdDistGF) →
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server -∗
       zapLoggerOk lg -∗ configRepr cv d i -∗
-      memberDistFacts c d boot i -∗
+      memberDistFacts c d boot i Addr -∗
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (if lm = .revocable then iprop(I.code γm L .fresh ∗
           spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L .fresh) -∗
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L .fresh srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au)
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (Robust.serveCongrAt c au withRaft))
 
 set_option maxHeartbeats 3200000 in
 /-- **Law (4) at an image** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`, `Hcls`, `hb`,

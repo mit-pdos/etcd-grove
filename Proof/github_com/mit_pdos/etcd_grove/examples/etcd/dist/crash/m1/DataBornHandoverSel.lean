@@ -122,7 +122,7 @@ theorem dataBorn_narrow_synced_sel (c : DataNU) (img : GooseLocalGS GF → w64 �
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb2
   rcases Nat.lt_or_ge n 3 with hlt | hge3
   · obtain rfl : n = 2 := by omega
-    isimp only [dataBodyB] at Hbody
+    isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk', %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
@@ -161,7 +161,7 @@ theorem dataBorn_narrow_synced_sel (c : DataNU) (img : GooseLocalGS GF → w64 �
       iexists 3
       iframe Hbit Hpf3
       iexists (BornPh.running none none u rp false (some ρ))
-      isimp only [dataBodyB]
+      isimp only [bornModeB, BornPh.mode, dataBodyB]
       iframe Hv2 Htr Hsn Hfl
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, js, i0', hd, hm, hs, γt', γk', γl, γh, γc', nl
@@ -436,7 +436,7 @@ theorem dataBorn.backendHo_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w6
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb
   rcases Nat.lt_or_ge n 3 with hlt | hge3
   · obtain rfl : n = 2 := by omega
-    isimp only [dataBodyB] at Hbody
+    isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
@@ -473,7 +473,7 @@ theorem dataBorn.backendHo_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w6
       iframe Hw Hlr Hlp Hpv Hrow
       iexists 3; iframe Hbit Hpf3
       iexists (BornPh.running none none 0 x false (some ρ))
-      isimp only [dataBodyB]; iframe Hv2 Htr Hsn Hfl
+      isimp only [bornModeB, BornPh.mode, dataBodyB]; iframe Hv2 Htr Hsn Hfl
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, js, i0', hd, hm, hs, γt', γk, γl, γh, γc', nl
       iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
@@ -551,7 +551,7 @@ theorem dataBorn_handoverAt_runCode_sel (c : DataNU) (img : GooseLocalGS GF → 
         DS ∗ tokD ∗
         selectedRunCode c img eqD L γd γf (walLbN NR L γf) γB i0 (W64 0) γA ∗
         (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
         ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin _ Hho Hpre
@@ -623,7 +623,7 @@ theorem dataBorn_handoverAt_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
         DS ∗ tokD ∗
         selectedActive c img eqD L γd γf (walLbN NR L γf) γB i0 (W64 0) γA ∗
         (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
         ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hpin #Hmem HO Hho Hpre

@@ -88,7 +88,10 @@ directories, read-only, and the raft wrapper's storage, its WAL (`γrn.wal.h`, w
     (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
     -- restart's `TouchDirAll`s take them (`bootOk`'s or `bootOkR`'s `HrDirs`), for the graceful image's row
-    srvRestartDirs cfg.DataDir')
+    srvRestartDirs cfg.DataDir' ∗
+    -- (row 6b-2, 2026-12-19) the snapshot directory's defragmentation names, which a graceful restart lends `bootstrap`
+    -- (`bootstrapRestartContract`'s `g = true` arm) and gets back
+    snap.defragTmpOwn (config.snapDirOf cfg.DataDir'))
 
 /-- **What `NewServer` keeps for the server's stop** (sealed; see the file header). -/
 @[no_expose] def srvStop.keep (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -112,9 +115,9 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
         ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ∗
       (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
-      srvRestartDirs cfg.DataDir' ⊢
+      srvRestartDirs cfg.DataDir' ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir') ⊢
     srvStop.keep (GF := GF) s cfg E γrn γk := by
-  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hret, Hcp, Hreg, Hdd, Hwd, Hst, Hwa, Hrd⟩
+  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hret, Hcp, Hreg, Hdd, Hwd, Hst, Hwa, Hrd, Hdf⟩
   unfold srvStop.keep srvStop.raftPart srvStop.cleanupPart srvStop.censusPart srvStop.imagePart
   iframe
 
@@ -201,9 +204,11 @@ theorem srvStop.image_inputs (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.S
       -- (AR-10 graceful rows, 2026-12-03) the WAL area's share
       (∃ qp, walAreaHeld γrn.wal.h.toWalA qp) ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories, at `dd`
-      srvRestartDirs dd := by
+      srvRestartDirs dd ∗
+      -- (row 6b-2) the defragmentation names
+      snap.defragTmpOwn (config.snapDirOf dd) := by
   unfold srvStop.imagePart
-  iintro ⟨⟨Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd⟩, #Hdir⟩
+  iintro ⟨⟨Hreg, #Hdd, #Hwd, ⟨%st, #Hst, %Hw⟩, Hwa, Hrd, Hdf⟩, #Hdir⟩
   iunfold srvDataDir at Hdir
   icases Hdir with ⟨#Hdd', #Hwd'⟩
   icombine Hdd Hdd' gives %Heq1
@@ -212,7 +217,11 @@ theorem srvStop.image_inputs (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.S
   · first
       | (rw [← Heq1]; iexact Hrd)
       | (rw [Heq1]; iexact Hrd)
-  iframe Hreg Hwa Hrd
+  ihave Hdf : snap.defragTmpOwn (GF := GF) (config.snapDirOf dd) $$ [Hdf]
+  · first
+      | (rw [← Heq1]; iexact Hdf)
+      | (rw [Heq1]; iexact Hdf)
+  iframe Hreg Hwa Hrd Hdf
   iexists st
   iframe Hst
   ipureintro

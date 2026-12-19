@@ -77,7 +77,7 @@ theorem apply.newAuthApplierV3.wp_proof
   subst Hbi
   iunfold apply.applierTriples at Ht
   icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster,
-    #HApply, #HCmp⟩
+    #HApply, #HCmp, #HAlarmG⟩
   ihave #Hauth : apply.authIs E p (.ok bi) $$ []
   · iunfold apply.authIs
     iframe applierV3 Hmu
@@ -341,6 +341,7 @@ theorem apply.newAuthApplierV3.wp_proof
     iapply (hApply E Ch c (.ok bi) p r rq skip v3 af A B) $$ [Hpre] HΦ'
     iframe Hpre
     iframe #
+  isplitr
   · -- `Compaction`: the inner applier's (promoted; the auth layer checks nothing)
     iunfold apply.cmpTriple
     iunfold apply.cmpTriple at HCmp
@@ -372,6 +373,22 @@ theorem apply.newAuthApplierV3.wp_proof
       · iexact Hans
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iapply apply.chainRes_auth_in c p (.ok bi) info $$ applierV3 Hi Hres
+  · -- (#98 Alarm GET) `Alarm` on a `GET`: the inner applier's (promoted)
+    iunfold apply.alarmGetTriple
+    imodintro
+    iintro %r %am %rs %Hget
+    imodintro
+    iintro %Φ' Hpre HΦ'
+    rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty) (m := go!"Alarm")]
+    wp_call
+    wp_auto
+    iunfold apply.alarmGetTriple at HAlarmG
+    iapply HAlarmG $$ %r %am %rs %Hget [Hpre]
+    · iexact Hpre
+    inext
+    iintro %resp %err Hpost
+    iapply HΦ'
+    iexact Hpost
 
 end proof
 

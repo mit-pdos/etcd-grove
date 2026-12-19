@@ -1084,12 +1084,13 @@ theorem noAuthEnable_sub (c₀ : w64) {A B : List EntryModel} (hs : ∀ m ∈ A,
 theorem noAuthEnable_of_plainLogM (c₀ : w64) {lm : lease.Mode} (A : List EntryModel)
     (h : plainLogM lm A) : noAuthEnable c₀ A := by
   intro m hm rq ht hd hdec _ hk
-  rcases h m hm ht hd rq hdec with hp | hc | ⟨-, hg⟩ | ⟨-, hr⟩ | hl
+  rcases h m hm ht hd rq hdec with hp | hc | ⟨-, hg⟩ | ⟨-, hr⟩ | hl | ha
   · have h2 := (plainReqL_facts lm rq hp).2.2; rw [hk] at h2; simp [putgetKind] at h2
   · have h2 := hc.1.1; rw [hk] at h2; cases h2
   · have h2 := hg.1; rw [hk] at h2; cases h2
   · have h2 := hr.1; rw [hk] at h2; cases h2
   · have h2 := hl.1; rw [hk] at h2; cases h2
+  · have h2 := ha.1; rw [hk] at h2; cases h2
 
 /-- **Entries that are no normal entries keep the model's log and table** (the bootstrap log's
 configuration changes). -/

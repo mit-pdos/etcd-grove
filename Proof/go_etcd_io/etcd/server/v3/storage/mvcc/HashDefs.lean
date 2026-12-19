@@ -25,7 +25,10 @@ premises Go's code needs, which the specs of `hashStorage.Store`, `kvHasher.Writ
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashCache
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevBytes
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
+public import Spec.hash.crc32.Model
 public import Spec.go_uber_org.zap.Defs
 public import Perennial.Proof.sync.RWMutexGuard
 public import Perennial.Proof.sync.RWMutexThreads
@@ -47,13 +50,13 @@ variable [sem : go.Semantics]
 
 /-- **What a hash storage's `hashMu` guards**, at `q`: its `hashes` field, the slice's elements and
 the slice's capacity (`Store` appends in place when it fits), at most `hashStorageMaxSize` (10)
-of them (`Store` trims to that). -/
-def mvcc.hashesR (h : Loc) (q : Qp) : IProp GF :=
+of them (`Store` trims to that), and a persistent certificate for each value. -/
+def mvcc.hashesR (h : Loc) (a : mvcc.api.AbsNames) (q : Qp) : IProp GF :=
   iprop(∃ (sl : GoSlice) (xs : List KeyValueHash),
     structFieldRef hashStorage go!"hashes" h ↦{DFrac.own q} sl ∗ sl ↦*{DFrac.own q} xs ∗
-    ownSliceCap KeyValueHash sl (DFrac.own q) ∗ ⌜xs.length ≤ 10⌝)
+    ownSliceCap KeyValueHash sl (DFrac.own q) ∗ mvcc.api.hashCache a xs ∗ ⌜xs.length ≤ 10⌝)
 
-instance mvcc.hashesR_fractional (h : Loc) : Fractional (mvcc.hashesR (GF := GF) h) where
+instance mvcc.hashesR_fractional (h : Loc) (a : mvcc.api.AbsNames) : Fractional (mvcc.hashesR (GF := GF) h a) where
   fractional q1 q2 := by
     have hf : ∀ sl : GoSlice, (structFieldRef hashStorage go!"hashes" h ↦{DFrac.own (q1 + q2)} sl : IProp GF) ⊣⊢
         structFieldRef hashStorage go!"hashes" h ↦{DFrac.own q1} sl ∗
@@ -69,19 +72,20 @@ instance mvcc.hashesR_fractional (h : Loc) : Fractional (mvcc.hashesR (GF := GF)
         (DFrac.own q1) (DFrac.own q2)
     unfold mvcc.hashesR
     refine ⟨?_, ?_⟩
-    · iintro ⟨%sl, %xs, Hf, Hs, Hc, %Hlen⟩
+    · iintro ⟨%sl, %xs, Hf, Hs, Hc, #HxsOk, %Hlen⟩
       icases (hf sl).1 $$ Hf with ⟨Hf1, Hf2⟩
       icases (hs sl xs).1 $$ Hs with ⟨Hs1, Hs2⟩
       icases (hc sl).1 $$ Hc with ⟨Hc1, Hc2⟩
       isplitl [Hf1 Hs1 Hc1]
-      · iexists sl, xs; iframe; ipureintro; exact Hlen
-      · iexists sl, xs; iframe; ipureintro; exact Hlen
-    · iintro ⟨⟨%sl1, %xs1, Hf1, Hs1, Hc1, %Hlen⟩, ⟨%sl2, %xs2, Hf2, Hs2, Hc2, -⟩⟩
+      · iexists sl, xs; iframe HxsOk; iframe; ipureintro; exact Hlen
+      · iexists sl, xs; iframe HxsOk; iframe; ipureintro; exact Hlen
+    · iintro ⟨⟨%sl1, %xs1, Hf1, Hs1, Hc1, #HxsOk, %Hlen⟩, ⟨%sl2, %xs2, Hf2, Hs2, Hc2, -⟩⟩
       icombine Hf1 Hf2 gives %Hsl
       subst Hsl
       icombine Hs1 Hs2 gives %Hxs
       subst Hxs
       iexists sl1, xs1
+      iframe HxsOk
       isplitl [Hf1 Hf2]
       · iapply (hf sl1).2; iframe
       isplitl [Hs1 Hs2]
@@ -97,13 +101,13 @@ def mvcc.hashPoolN : Namespace := nroot .@ "mvcc_hash_pool"
 until then only not nil, and `Store` logs through it), the guard of its `hashMu` over
 `hashesR`, and, under the thread bound the lock's reader counter needs, its reader slots pooled at
 level 0 (see the file header). -/
-def mvcc.hashStorageOk (h : Loc) : IProp GF :=
+def mvcc.hashStorageOk (h : Loc) (a : mvcc.api.AbsNames) : IProp GF :=
   iprop(∃ lg : Loc, structFieldRef hashStorage go!"lg" h ↦□ lg ∗ zapLoggerOk lg ∗
-    sync.isRWMutexGuard (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h) ∗
+    sync.isRWMutexGuard (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h a) ∗
     ∀ (_ : threadBound GF ≤ 2 ^ 30), ∃ γp : GName, threadPool.isThreadPoolL mvcc.hashPoolN 0 γp
-      (sync.ownRWMutex (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h)))
+      (sync.ownRWMutex (structFieldRef hashStorage go!"hashMu" h) (mvcc.hashesR h a)))
 
-instance mvcc.hashStorageOk_persistent (h : Loc) : Persistent (mvcc.hashStorageOk (GF := GF) h) := by
+instance mvcc.hashStorageOk_persistent (h : Loc) (a : mvcc.api.AbsNames) : Persistent (mvcc.hashStorageOk (GF := GF) h a) := by
   unfold mvcc.hashStorageOk; infer_instance
 
 /-- **`HashByRev`'s error** (persistent; #85 hashkv3, 2026-12-04, ledger): `nil`, `ErrCompacted`'s value
@@ -114,12 +118,20 @@ def mvcc.hashErrOk (err : GoInterface) : IProp GF :=
 instance mvcc.hashErrOk_persistent (err : GoInterface) : Persistent (mvcc.hashErrOk (GF := GF) err) := by
   unfold mvcc.hashErrOk; infer_instance
 
-/-- **A hasher `newKVHasher` made** (exclusive; see the file header): its `hash` is a `*digest`,
-owned, over a Castagnoli table, read-only for good (the checksum it holds is not tracked). -/
-def mvcc.kvHasherOk (h : kvHasher) : IProp GF :=
-  iprop(∃ (d tab : Loc) (c : w32),
+/-- **A hasher `newKVHasher` made, having digested `bs`** (exclusive; #92 row 5a-0, 2026-12-19): its
+`hash` is a `*digest`, owned, over a Castagnoli table, read-only for good, whose checksum is the CRC-32C
+of the `Key` bucket's name (`"key"`, `newKVHasher`'s first write) followed by `bs`, the bytes written
+since. -/
+def mvcc.kvHasherAt (h : kvHasher) (bs : List w8) : IProp GF :=
+  iprop(∃ (d tab : Loc),
     ⌜h.hash' = interface.mkOk (go.GoType.PointerType _root_.Perennial.hash.crc32.digest.ty) #d⌝ ∗
-    d ↦ _root_.Perennial.hash.crc32.digest.mk c tab ∗ tab ↦□ _root_.Perennial.hash.crc32.castagnoliTableArr)
+    d ↦ _root_.Perennial.hash.crc32.digest.mk
+      (_root_.Perennial.hash.crc32.crc32c 0#32 ((go!"key" : List w8) ++ bs)) tab ∗
+    tab ↦□ _root_.Perennial.hash.crc32.castagnoliTableArr)
+
+/-- **A hasher `newKVHasher` made** (exclusive; see the file header): at some digested bytes (for the
+callers that do not track them). -/
+def mvcc.kvHasherOk (h : kvHasher) : IProp GF := iprop(∃ bs : List w8, mvcc.kvHasherAt h bs)
 
 end defs
 
@@ -127,6 +139,46 @@ end defs
 def mvcc.bucketKeyOk (k : GoString) : Prop :=
   ∃ (r : mvcc.Rev) (rest : List w8), k = mvcc.revBytes r false ++ rest ∧ rest.length ≤ 1 ∧
     0 ≤ sint.Z r.main ∧ 0 ≤ sint.Z r.sub
+
+section hashw
+variable [GooseExts]
+
+/-- **`kvHasher.WriteKeyValue` writes the entry at the key `revBytes r false ++ rest`** (`hash.go`, read
+literally; #92 row 5a-0): the key's revision is below `Revision{Main: h.revision + 1}`; when it is below
+`Revision{Main: h.compactRevision + 1}` and the filter is on (`h.exactKeep || len(h.keep) > 0`, the keep map
+`K`), `K` holds it; and it is not a tombstone at exactly `h.compactRevision`. `HashModel.hashWrites` is the
+same test over a log's entries (5a-1). -/
+def mvcc.kvHashW (h : kvHasher) (K : GMap Revision Unit) (r : mvcc.Rev) (rest : List w8) : Prop :=
+  (mvcc.revOf ({ Main' := h.revision' + W64 1, Sub' := 0 } : Revision)).gt (mvcc.revOf (mvcc.revVal r)) = true ∧
+  ((mvcc.revOf ({ Main' := h.compactRevision' + W64 1, Sub' := 0 } : Revision)).gt
+      (mvcc.revOf (mvcc.revVal r)) = true →
+    (h.exactKeep' = true ∨ GMap.size K ≠ 0) → (K !! mvcc.revVal r).isSome = true) ∧
+  ¬ ((mvcc.revVal r).Main' = h.compactRevision' ∧ rest = [mvcc.markTomb])
+
+/-- **`kvHashW` at a key** of the `key` bucket (`bucketKeyOk`'s split, which is unique). -/
+def mvcc.kvHashWk (h : kvHasher) (K : GMap Revision Unit) (k : GoString) : Prop :=
+  ∃ (r : mvcc.Rev) (rest : List w8), k = mvcc.revBytes r false ++ rest ∧ mvcc.kvHashW h K r rest
+
+/-- The split of a key is unique: `kvHashWk` at `revBytes r false ++ rest` is `kvHashW` at `r`, `rest`. -/
+theorem mvcc.kvHashWk_iff (h : kvHasher) (K : GMap Revision Unit) (r : mvcc.Rev) (rest : List w8) :
+    mvcc.kvHashWk h K (mvcc.revBytes r false ++ rest) ↔ mvcc.kvHashW h K r rest := by
+  constructor
+  · rintro ⟨r', rest', he, hw⟩
+    have hl : (mvcc.revBytes r false).length = (mvcc.revBytes r' false).length := by
+      rw [mvcc.revBytes_false_length, mvcc.revBytes_false_length]
+    obtain ⟨h1, h2⟩ := List.append_inj he hl
+    subst h2
+    have : r = r' := (mvcc.revBytes_inj r r' false false h1).2
+    subst this
+    exact hw
+  · intro hw; exact ⟨r, rest, rfl, hw⟩
+
+open Classical in
+/-- **The bytes `WriteKeyValue(k, v)` digests**: `k ++ v` if it writes the entry, nothing otherwise. -/
+def mvcc.kvHashOut (h : kvHasher) (K : GMap Revision Unit) (k v : GoString) : List w8 :=
+  if mvcc.kvHashWk h K k then k ++ v else []
+
+end hashw
 
 /-- A revision key of a nonnegative revision, tombstoned or not, is a key of the `key` bucket. -/
 theorem mvcc.bucketKeyOk_revBytes (r : mvcc.Rev) (t : Bool) (h0 : 0 ≤ sint.Z r.main)

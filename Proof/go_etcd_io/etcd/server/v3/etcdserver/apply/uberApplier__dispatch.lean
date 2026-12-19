@@ -404,7 +404,7 @@ theorem apply.uberApplier.dispatch.wp_proof
   icases Hsp with ⟨%ai, %Hai, #Ht⟩
   subst Hai
   iunfold apply.applierTriples at Ht
-  icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster, -, #HCmp⟩
+  icases Ht with ⟨#HPut, #HDel, #HRange, #HTxn, #HRev, #HGrant, #HResp, #HResp0, #HStatus, #HCluster, -, #HCmp, -⟩
   iunfold apply.cmpTriple at HCmp
   ihave #Hmp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
@@ -1150,13 +1150,30 @@ theorem apply.uberApplier.dispatch.wp_proof
     simp only [rqOk, hk] at hok
   have zLeaseCheckpoint : rq.leaseCheckpoint = none := nLC.1 (by simpa using Hif)
   wp_if_destruct
-  · -- Alarm: not admitted (`rqOk`; D22, 2026-10-23: its writer takes `AEnv.RW`)
+  · -- Alarm: an alarm read (#98 Alarm GET, 2026-12-19: `rqOk` admits only `GET`; D22, 2026-10-23: a writer
+    -- would take `AEnv.RW`), the store read under the rest resource
     have hl : lAl ≠ null := by simpa using Hif
     obtain ⟨x, hs⟩ := Option.ne_none_iff_exists'.mp (fun h => hl (nAl.2 h))
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HAl
     have hk : dispatchKind rq = .alarm := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeasePrimary, zLeaseCheckpoint, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
+    obtain ⟨-, -, -, x', hx', hget⟩ : alarmGetKindOk rq := hok
+    rw [hs] at hx'
+    cases hx'
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
+    have hA := hAlarm E Ch p opts c (GoInterface.ok ai) lAl x true (apply.restAfter rq true rs) log Pre Q Post info
+    simp only [↓reduceIte] at hA
+    wp_apply hA $$ [$Ha $HRO] as %resp %err ⟨HRO, %Herr, Hresp, Ha⟩
+    · iframe #; ipureintro; exact hget
+    subst Herr
+    ihave #HeI : (applyErrIs GoInterface.nil : IProp GF) $$ []
+    · iapply applyErrIs_nil
+    join_ar
+    ihave HPP : iprop(Post ∨ (Pre ∗ ⌜True⌝)) $$ [HPre]
+    · iright; iframe HPre
+    fin_same
+    iexists resp; iframe Hresp; ipureintro; simp
   have zAlarm : rq.alarm = none := nAl.1 (by simpa using Hif)
   wp_if_destruct
   · -- Authenticate (D22, 2026-10-23: not admitted, `rqOk`)

@@ -383,10 +383,10 @@ theorem dataBodyB_ropen_stage1 (c : DataNU) (eqD : backend.Data → backend.Data
 /-- Peek `n ≠ 1` from `dataBodyB` in the `running` arm. -/
 theorem dataBodyB_running_ne1 (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA)
-    (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) :
+    (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) (defrag : Bool := false) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) ⊢
-      dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) ∗ ⌜n ≠ 1⌝ := by
+    dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) defrag ⊢
+      dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) defrag ∗ ⌜n ≠ 1⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hb
   isimp only [dataBodyB] at Hb
@@ -438,7 +438,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   imod Hclose $$ [Htok] with -
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
-  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, Htr, Hb⟩
+  icases Hrep with ⟨%d0, Hw, -, #Hlp, Hpv, Hrow, %n, Hbit, Hpf, %ph, -, ⟨Htr, -⟩, Hb⟩
   -- (I-S; WAL lead 60) the registry back from the store's invariant
   imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
   · iframe Hfi Hcr Hw Hda
@@ -455,6 +455,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   · iintro !> %j %hj; cases hj
   cases ph with
   | rest v p k sp hd =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     ihave #HL := rmLiveB_refute_noRecord γf WLb iprop(True) hcG hw' $$ Hwlw
     imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp hd w' d R iprop(True) hfs hdf hw' hr
       $$ Himg HL [] Hh Hb Hin Hic with ⟨-, %d', ⟨%hcu, -⟩, HR, -⟩
@@ -464,6 +465,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     iframe Hc0 HR Hfreg
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
   | ropen js0 γo0 γc0 odb owner =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb owner $$ Hb with ⟨Hb, %hnot1⟩
     ihave #HpwT := floorPw_true (GF := GF) γf
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
@@ -513,17 +515,23 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
       rw [rmLawW_unprov]
       iexact HR
   | ren j =>
+    isimp only [bornModeB, BornPh.mode] at Hb
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
-  | running x p u r logged owner =>
-    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r logged owner $$ Hb with ⟨Hb, %hne1⟩
+  | running x p u r logged owner mode =>
+    ihave Hb : dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) mode.isSome $$ [Hb]
+    · cases mode
+      · iExactEq Hb; rfl
+      isimp only [bornModeB, BornPh.mode] at Hb
+      icases Hb with ⟨-, Hb⟩; iExactEq Hb; rfl
+    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r logged owner mode.isSome $$ Hb with ⟨Hb, %hne1⟩
     isimp only [BornPh.inst] at Htr
     ihave #HpwT := floorPw_true (GF := GF) γf
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged owner hren True
-        (fun _ _ _ => .inr trivial)
+        (fun _ _ _ => .inr trivial) mode.isSome
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic HpwT
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm

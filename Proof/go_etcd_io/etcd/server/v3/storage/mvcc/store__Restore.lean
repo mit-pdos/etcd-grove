@@ -19,6 +19,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreOn
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__compactLockfree
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__RestoreLemmas
 
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ResumeCheck
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -191,7 +193,8 @@ theorem mvcc.store.Restore.wp_on
       $$ Hcr with ⟨HcrL, Hcr⟩
     icases (mvcc.typedPointsto_parts _ _ (1 : Qp).half (1 : Qp).half (Qp.half_add_half 1)).1
       $$ Hcm with ⟨HcmL, Hcm⟩
-    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$HwlR HrstL HcrL HcmL]
+    icases (mvcc.slotX_halves γ _ _).1 $$ HXn with ⟨HXlend, HXn⟩
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$HwlR HrstL HcrL HcmL HXlend]
     · inext
       iunfold mvcc.revMuInv
       iexists true
@@ -200,6 +203,8 @@ theorem mvcc.store.Restore.wp_on
       iunfold mvcc.revMuRest
       iexists _, _
       iframe HcrL HcmL
+      iexists _, _; iframe HXlend
+      ipureintro; simp; word
     (try wp_auto)
     -- the compaction revision raised to the restored one (all of its authority is here)
     imod mvcc.restoreHeld_raise γ ([[], []] ++ R) c0 r.crev hc0r $$ Hcu HcrevM Hheld
@@ -225,9 +230,9 @@ theorem mvcc.store.Restore.wp_on
     imod ghostVar_alloc (GF := GF) true with ⟨%γmk', Hmk'⟩
     imod ghostVar_alloc (GF := GF) r.crev with ⟨%γrcv', Hrcv'⟩
     icases ghostVar_halves γrcv' _ $$ Hrcv' with ⟨Hrcv', HrcvY⟩
-    -- (the job, 2026-11-06; track A) the job's cursor at the finished record, before every entry,
+    -- (the job, 2026-11-06; track A) the job's cursor at the image cut, before every entry,
     -- and the lower bounds' authority at the records' compaction revision
-    imod ghostVar_alloc (GF := GF) ((r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev)
+    imod ghostVar_alloc (GF := GF) (((r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) : Int × mvcc.Rev), ([] : List GoString))
       with ⟨%γjc', Hjc'⟩
     icases ghostVar_halves γjc' _ $$ Hjc' with ⟨Hjc1', Hjc2'⟩
     imod mono_nat_own_alloc (GF := GF) (mvcc.crevN r.crev) with ⟨%γrcl', Hrcl', -⟩
@@ -336,7 +341,8 @@ theorem mvcc.store.Restore.wp_on
         simp only [Option.getD_some]
         iexists iprop(sync.ownRWMutexWLocked (mvcc.revMuAddr s) (mvcc.revMuInv s γ) ∗
           dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗
-          (∃ v : w64, (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} v : IProp GF)) ∗ £ 1 ∗ £ 1)
+          (∃ v : w64, (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} v : IProp GF) ∗
+            ∃ (L : mvcc.Log) (cr : Int), mvcc.slotX γ (1 : Qp).half L cr ∗ ⌜sint.Z v < L.length⌝) ∗ £ 1 ∗ £ 1)
         isplitl []
         · iintro %Ψ H HΨ
           iunfold mvcc.restoreOnP0 at H
@@ -350,20 +356,20 @@ theorem mvcc.store.Restore.wp_on
           subst Hm
           simp only [↓reduceIte]
           iunfold mvcc.revMuRest at HR2
-          icases HR2 with ⟨%v, %c', Hcur2, Hcm2⟩
+          icases HR2 with ⟨%v, %c', Hcur2, Hcm2, Hsample⟩
           icombine Hcm2 HcK gives %Hcv
           obtain ⟨-, rfl⟩ := Hcv
           ihave Hcm := ((typedPointsto_dfractional (GF := GF) _ _).dfractional (DFrac.own (1 : Qp).half)
             (DFrac.own (1 : Qp).half.half)).2 $$ [Hcm2 HcK]
           · iframe Hcm2 HcK
           imodintro
-          iapply HΨ $$ %_ Hcm [Hwl2 Hr Hr2 Hcur2 Hl2 Hl3]
+          iapply HΨ $$ %_ Hcm [Hwl2 Hr Hr2 Hcur2 Hsample Hl2 Hl3]
           iframe Hwl2 Hr Hr2 Hl2 Hl3
-          iexists v; iexact Hcur2
-        · iintro %Ψ Hcm ⟨Hwl2, Hr, Hr2, ⟨%v, Hcur2⟩, Hl2, Hl3⟩ HΨ
+          iexists v; iframe Hcur2 Hsample
+        · iintro %Ψ Hcm ⟨Hwl2, Hr, Hr2, ⟨%v, Hcur2, Hsample⟩, Hl2, Hl3⟩ HΨ
           icases ((typedPointsto_dfractional (GF := GF) _ _).dfractional _ _).1 $$ Hcm
             with ⟨Hcm2, HcK⟩
-          wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl2 Hr2 Hcur2 Hcm2]
+          wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl2 Hr2 Hcur2 Hcm2 Hsample]
           · inext
             iunfold mvcc.revMuInv
             iexists true
@@ -371,7 +377,7 @@ theorem mvcc.store.Restore.wp_on
             iframe Hr2
             iunfold mvcc.revMuRest
             iexists _, _
-            iframe Hcur2 Hcm2
+            iframe Hcur2 Hcm2 Hsample
           iapply HΨ
           iunfold mvcc.restoreOnP
           iframe Hr Hl2 Hl3 HcK
@@ -391,13 +397,13 @@ theorem mvcc.store.Restore.wp_on
       subst Hm
       simp only [↓reduceIte]
       iunfold mvcc.revMuRest at HR2
-      icases HR2 with ⟨%v, %c', Hcur2, Hcm2⟩
+      icases HR2 with ⟨%v, %c', Hcur2, Hcm2, %Ls, %cs, HXret, -⟩
       icombine Hcm2 HcmK gives %Hcv
       obtain ⟨-, rfl⟩ := Hcv
       imodintro
-      iapply HΨ $$ %v Hcur2 [Hwl2 Hr Hr2 Hcm2 HcmK Hl4]
+      iapply HΨ $$ %v Hcur2 [Hwl2 Hr Hr2 Hcm2 HcmK HXret Hl4]
       iunfold mvcc.restoreOnK
-      iframe Hwl2 Hr Hr2 Hcm2 HcmK Hl4
+      iframe Hwl2 Hr Hr2 Hcm2 HcmK Hl4; iexists Ls, cs; iexact HXret
     -- the second round's unlock: the switch to the new objects and names, at the restored revision
     -- with the finished record's lag (`restore_switch`)
     ihave HUl : mvcc.revUnlockW (GF := GF) s (1 : Qp).half ([[], []] ++ R)
@@ -412,7 +418,10 @@ theorem mvcc.store.Restore.wp_on
     · iunfold mvcc.revUnlockW
       iintro %Ψ Hcur2 HK HV HΨ
       iunfold mvcc.restoreOnK at HK
-      icases HK with ⟨Hwl2, Hr, Hr2, Hcm2, HcmK, Hl5⟩
+      icases HK with ⟨Hwl2, Hr, Hr2, Hcm2, HcmK, ⟨%Ls, %cs, HXret⟩, Hl5⟩
+      ihave %Hsame := mvcc.slotX_agree γ _ _ _ _ _ _ $$ [$HXret $HXn]
+      obtain ⟨rfl, rfl⟩ := Hsame
+      ihave HXn := (mvcc.slotX_halves γ _ _).2 $$ [$HXret $HXn]
       icases HV with ⟨Hv, #Hti', Hrd, #Hrc'⟩
       icases mvcc.rep_nReaders_job _ $$ Hrd with ⟨HjsR, Hrd⟩
       ihave Hcm2 : (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} (W64 r.finRev : w64) :
@@ -567,13 +576,12 @@ theorem mvcc.store.Restore.wp_on
               simp only [mvcc.StoreNames.withPhys_kb, hk]
               iframe HjRT Hsr
             isplitl [Hjc1']
-            · iexists (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
+            · iexists (r.crev, (⟨W64 0, W64 0⟩ : mvcc.Rev))
               isplitl [Hjc1']
               · iapply mvcc.jobCur_intro
                 rw [mvcc.StoreNames.withPhys_jc, hjc]; iexact Hjc1'
               ipureintro
-              show r.finRev ≤ r.crev
-              exact hfb.2
+              exact Int.le_refl r.crev
             iexact HjsK
           iintro ⟨-, H⟩
           iexact H
@@ -638,15 +646,6 @@ theorem mvcc.store.Restore.wp_on
         iintro %Ψ HD HΨ
         obtain ⟨hlt, hcs⟩ := mvcc.CmpRecs.resumes_lt r hres
         have hsr : sint.Z (r.sched.getD (W64 0)) = r.crev := by rw [mvcc.CmpRecs.schedRev_getD, hcs]
-        imod Hprep $$ HD with HY
-        iunfold mvcc.restoreReadyWith at HY
-        icases HY with ⟨Hmu', Hright, HrtA, Hfrag', Hwr, HfsM, HfsW, Htkr, Hwsd, Hrest, Hlr,
-          #HcertL, Hfr, #Hreg'⟩
-        ihave HrH := mvcc.resumeCtxM_lock (γ.withPhys p') d' r P' hkH PreH QH PostH dqh XH YH
-          (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [HrH]
-        · iframe HrH
-          iunfold mvcc.hookP; simp only [mvcc.StoreNames.withPhys_hook]; iexact Hh'
-        icases HrH with ⟨Hctx, HXH, #HreqH⟩
         -- the resumed revision is past `0` (the records' `recsPos`)
         have h1r : 1 ≤ sint.Z (r.sched.getD (W64 0)) := by
           have hres' := hres
@@ -657,32 +656,53 @@ theorem mvcc.store.Restore.wp_on
           | some x => simp only [Option.getD_some]; exact hpos.2 x hsch
         have hlt' : r.finRev < sint.Z (r.sched.getD (W64 0)) := by rw [hsr]; exact hlt
         wp_apply (hCLF s (γ.withPhys p') (r.sched.getD (W64 0)) r.finRev P' hkH PreH QH PostH dqh XH YH
-            (by exact hon') hlt' h1r)
-          $$ [Hmu' Hright HrtA Hctx Hwr Hfr HXH]
-          as %ch %err ⟨HrtA, Hback, Hwr, Hfr, %Herr, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
-        · rw [mvcc.isStore_withPhys, mvcc.crevPermAt_withPhys, hsr, mvcc.StoreNames.withPhys_wr,
-            mvcc.StoreNames.withPhys_api]
-          iframe Hmu' Hright HrtA Hs HpC Hwr Hfr Hctx HXH HreqH
-          simp only [mvcc.StoreNames.withPhys_kb, hk]
-          iframe Hwts
-          repeat' (first | isplitl [] | (ipureintro; exact hcl) | itrivial)
-        ihave HrB := mvcc.resumeBackM_of (γ.withPhys p') d' r P' hkH dqh PostH YH
-          (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [Hback HPostH HYH]
-        · iframe Hback HPostH HYH
-        ihave Hmu : mvcc.muInvAt (GF := GF) s (γ.withPhys p') 1 r.crev $$ [Hmu]
-        · rw [← hsr]; iexact Hmu
-        ihave Hright : mvcc.compactRightR (GF := GF) s (γ.withPhys p') r.crev $$ [Hright]
-        · rw [← hsr]; iexact Hright
-        rw [mvcc.lagTok_withPhys]
-        ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
-        · rw [← hsr]; iexact Hlag
-        ihave HwsdL := mvcc.lagTok_rest γ r.crev r.finRev $$ [Hlag Hlr]
-        · iframe Hlag Hlr
-        iapply HΨ
-        iunfold mvcc.restoreFinWith
-        imodintro
-        iframe Hmu Hwr HfsM Hright HfsW HrtA Hfrag' HwsdL Htkr Hwsd Hrest HcertL Hfr Hreg'
-        iexact HrB
+            (mvcc.restoreFinWith iprop(Z p' ∗ Rpost) qr s γ p' ⟨b', ti, sc, stopc⟩ d' R r hkH dqh PostH YH)
+            hon' hlt' h1r)
+          $$ [HD Hprep HrH] as %ch %err ⟨-, Hfin⟩
+        · iframe #
+          iapply (mvcc.restoreDone_entry s b' ti (1 : Qp).half (DFrac.own 1) (DFrac.own 1)
+                  (DFrac.own (1 : Qp).half.half) ([[], []] ++ R) ents r
+                  iprop(mvcc.storeRT (γ.withPhys p') ∗ mvcc.restoreRegM d')
+                  (mvcc.kbRecs (γ.withPhys p').kb (γ.withPhys p').bucket r)
+                  (mvcc.restoreOnQ s γ p' ⟨b', ti, sc, stopc⟩ R r ti) (mvcc.bucketViewC (γ.withPhys p')) hres _)
+          iframe HcrT' HD
+          iintro HD
+          imod Hprep $$ HD with HY
+          iunfold mvcc.restoreReadyWith at HY
+          icases HY with ⟨Hmu', Hright, HrtA, Hfrag', Hwr, HfsM, HfsW, Htkr, Hwsd, Hrest, Hlr,
+            #HcertL, Hfr, #Hreg'⟩
+          ihave HrH := mvcc.resumeCtxM_lock (γ.withPhys p') d' r P' hkH PreH QH PostH dqh XH YH
+            (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [HrH]
+          · iframe HrH
+            iunfold mvcc.hookP; simp only [mvcc.StoreNames.withPhys_hook]; iexact Hh'
+          icases HrH with ⟨Hctx, HXH, #HreqH⟩
+          imodintro
+          isplitl [Hmu' Hright HrtA Hctx Hwr Hfr HXH]
+          · rw [mvcc.isStore_withPhys, mvcc.crevPermAt_withPhys, hsr, mvcc.StoreNames.withPhys_wr,
+              mvcc.StoreNames.withPhys_api]
+            iframe Hmu' Hright HrtA Hs HpC Hwr Hfr Hctx HXH HreqH
+            simp only [mvcc.StoreNames.withPhys_kb, hk]
+            iframe Hwts
+            repeat' (first | isplitl [] | (ipureintro; exact hcl) | itrivial)
+          iintro %ch ⟨HrtA, Hback, Hwr, Hfr, Hmu, Hright, -, HPostH, -, Hlag, HYH⟩
+          simp only [mvcc.StoreNames.withPhys_wr, mvcc.StoreNames.withPhys_api]
+          ihave HrB := mvcc.resumeBackM_of (γ.withPhys p') d' r P' hkH dqh PostH YH
+            (by simp only [mvcc.StoreNames.withPhys_kb, hk]) hres $$ [Hback HPostH HYH]
+          · iframe Hback HPostH HYH
+          ihave Hmu : mvcc.muInvAt (GF := GF) s (γ.withPhys p') 1 r.crev $$ [Hmu]
+          · rw [← hsr]; iexact Hmu
+          ihave Hright : mvcc.compactRightR (GF := GF) s (γ.withPhys p') r.crev $$ [Hright]
+          · rw [← hsr]; iexact Hright
+          rw [mvcc.lagTok_withPhys]
+          ihave Hlag : mvcc.lagTok (GF := GF) γ r.crev r.finRev $$ [Hlag]
+          · rw [← hsr]; iexact Hlag
+          ihave HwsdL := mvcc.lagTok_rest γ r.crev r.finRev $$ [Hlag Hlr]
+          · iframe Hlag Hlr
+          iunfold mvcc.restoreFinWith
+          imodintro
+          iframe Hmu Hwr HfsM Hright HfsW HrtA Hfrag' HwsdL Htkr Hwsd Hrest HcertL Hfr Hreg'
+          iexact HrB
+        iapply HΨ; iexact Hfin
     -- `s.restore()`
     wp_apply +noauto hR' $$ [$Hfb $Hfidx $Hix $Hig $Hcr $HcmR Hrt1 Hreg Hnc HviewR Hrst Hlc1 Hlc2 Hlc3
         HcmK HFw HLk HUl HK HLo] as ⟨-, HFin, HLo⟩
@@ -757,7 +777,7 @@ theorem mvcc.store.Restore.wp_on
     ipureintro; exact hLR
 
 /-- Publish the restored writer to the timer in the same update that
-reassembles its image, before the optional resumed compaction. -/
+reassembles its image. On resume the metadata check precedes that update. -/
 theorem mvcc.store.Restore.wp_timer
     (hStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hNewIdx : mvcc.newTreeIndex.spec (GF := GF) (hG := hG))
@@ -916,7 +936,8 @@ theorem mvcc.store.Restore.wp_proof
     $$ Hcr with ⟨HcrL, Hcr⟩
   icases (mvcc.typedPointsto_parts _ _ (1 : Qp).half (1 : Qp).half (Qp.half_add_half 1)).1
     $$ Hcm with ⟨HcmL, Hcm⟩
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$HwlR HrstL HcrL HcmL]
+  icases (mvcc.slotX_halves γ _ _).1 $$ HXn with ⟨HXlend, HXn⟩
+  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$HwlR HrstL HcrL HcmL HXlend]
   · inext
     iunfold mvcc.revMuInv
     iexists true
@@ -925,6 +946,8 @@ theorem mvcc.store.Restore.wp_proof
     iunfold mvcc.revMuRest
     iexists _, _
     iframe HcrL HcmL
+    iexists _, _; iframe HXlend
+    ipureintro; simp; word
   (try wp_auto)
   -- `s.fifoSched = schedule.NewFIFOScheduler(s.lg)`; `s.stopc = make(chan struct{})`
   -- (M2, the storage side, item 34) the new scheduler's payload's name, fresh
@@ -1030,11 +1053,7 @@ theorem mvcc.store.Restore.wp_proof
   have hR' := hRestore s (γ.withPhys p') b' le ti lg (1 : Qp).half
       iprop(mvcc.storeRT (γ.withPhys p') ∗ mvcc.restoreRegM d') (DFrac.own 1) (DFrac.own 1) R
       iprop(dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ £ 1 ∗ £ 1)
-      iprop(sync.ownRWMutexWLocked (mvcc.revMuAddr s) (mvcc.revMuInv s γ) ∗
-        dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗
-        (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} (W64 (-1) : w64) : IProp GF) ∗
-        (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} (W64 (-1) : w64) : IProp GF) ∗
-        £ 1)
+      (mvcc.restoreOnK s γ (W64 (-1)))
       iprop(dghostVar γ.rst (DFrac.own (1 : Qp).half) false ∗
         mvcc.curAt (γ.withPhys p') (DFrac.own (1 : Qp).half) ⟨b', ti, sc, stopc⟩ ∗
         mvcc.writerFrag (γ.withPhys p') ∗
@@ -1051,11 +1070,7 @@ theorem mvcc.store.Restore.wp_proof
   -- kept quarter agrees)
   ihave HLk : mvcc.revLockW (GF := GF) s (1 : Qp).half
       iprop(dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ £ 1 ∗ £ 1)
-      iprop(sync.ownRWMutexWLocked (mvcc.revMuAddr s) (mvcc.revMuInv s γ) ∗
-        dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗
-        (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} (W64 (-1) : w64) : IProp GF) ∗
-        (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} (W64 (-1) : w64) : IProp GF) ∗
-        £ 1) $$ [HcmK]
+      (mvcc.restoreOnK s γ (W64 (-1))) $$ [HcmK]
   · iunfold mvcc.revLockW
     iintro %Ψ ⟨Hr, Hlc3, Hlc4⟩ HΨ
     iapply wp_fupd
@@ -1067,19 +1082,16 @@ theorem mvcc.store.Restore.wp_proof
     subst Hm
     simp only [↓reduceIte]
     iunfold mvcc.revMuRest at HR2
-    icases HR2 with ⟨%v, %c', Hcur2, Hcm2⟩
+    icases HR2 with ⟨%v, %c', Hcur2, Hcm2, %Ls, %cs, HXret, -⟩
     icombine Hcm2 HcmK gives %Hcv
     obtain ⟨-, rfl⟩ := Hcv
     imodintro
-    iapply HΨ $$ %v Hcur2 [Hwl2 Hr Hr2 Hcm2 HcmK Hlc4]
-    iframe Hwl2 Hr Hr2 Hcm2 HcmK Hlc4
+    iapply HΨ $$ %v Hcur2 [Hwl2 Hr Hr2 Hcm2 HcmK HXret Hlc4]
+    iunfold mvcc.restoreOnK
+    iframe Hwl2 Hr Hr2 Hcm2 HcmK Hlc4; iexists Ls, cs; iexact HXret
   -- `restore`'s unlock: the switch to the new objects and names (`restore_switch`)
   ihave HUl : mvcc.revUnlockW (GF := GF) s (1 : Qp).half ([[], []] ++ R)
-      iprop(sync.ownRWMutexWLocked (mvcc.revMuAddr s) (mvcc.revMuInv s γ) ∗
-        dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗ dghostVar γ.rst (DFrac.own (1 : Qp).half) true ∗
-        (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half} (W64 (-1) : w64) : IProp GF) ∗
-        (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} (W64 (-1) : w64) : IProp GF) ∗
-        £ 1)
+      (mvcc.restoreOnK s γ (W64 (-1)))
       iprop(mvcc.bucketViewC (γ.withPhys p') (1 : Qp).half (mvcc.bucketMap ([[], []] ++ R)) ∗
         mvcc.isTreeIndex ti (γ.withPhys p').idx ∗
         ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
@@ -1098,7 +1110,12 @@ theorem mvcc.store.Restore.wp_proof
         mvcc.isTreeIndex ti (γ.withPhys p').idx ∗ mvcc.idxReader ti (γ.withPhys p').idx)
       $$ [Hcur Hfrag HcurR HcurW Htkr Hheld Hrts Hlc3 Hwsd Hnew HXn]
   · iunfold mvcc.revUnlockW
-    iintro %Ψ Hcur2 ⟨Hwl2, Hr, Hr2, Hcm2, HcmK, Hlc4⟩ ⟨Hv, #Hti', Hrd, #Hrc⟩ HΨ
+    iintro %Ψ Hcur2 HK ⟨Hv, #Hti', Hrd, #Hrc⟩ HΨ
+    iunfold mvcc.restoreOnK at HK
+    icases HK with ⟨Hwl2, Hr, Hr2, Hcm2, HcmK, ⟨%Ls, %cs, HXret⟩, Hlc4⟩
+    ihave %Hsame := mvcc.slotX_agree γ _ _ _ _ _ _ $$ [$HXret $HXn]
+    obtain ⟨rfl, rfl⟩ := Hsame
+    ihave HXn := (mvcc.slotX_halves γ _ _).2 $$ [$HXret $HXn]
     iunfold mvcc.wsDep at Hwsd
     icases mvcc.rep_nReaders_job _ $$ Hrd with ⟨HjsR, Hrd⟩
     imod (mvcc.restore_switch s γ ⟨b, ti0, GoInterface.ok fi, sstop⟩ ⟨b', ti, sc, stopc⟩ p' R (-1) (-1)

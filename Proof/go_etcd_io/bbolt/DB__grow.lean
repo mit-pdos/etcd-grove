@@ -17,7 +17,7 @@ public import Proof.go_etcd_io.bbolt.Mmap.Infra
 public import Spec.os.File__Truncate
 public import Spec.os.File__Sync
 public import Proof.go_etcd_io.bbolt.Inv.BFileTrunc
-public import Spec.fmt.Errorf
+public import Spec.fmt.ErrorfPlain
 
 @[expose] public section
 
@@ -52,7 +52,7 @@ theorem DB.grow.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hTruncateB : os.File.Truncate.specCrashILBigR (GF := GF) (hG := hG))
     (hSync : os.File.Sync.specB (GF := GF) (hG := hG))
     (hSyncC : os.File.Sync.specCrashILR (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
+    (hErrorf : fmt.ErrorfPlain.spec (GF := GF) (hG := hG)) :
     DB.grow.spec (GF := GF) (hG := hG) := by
   intro fr K tx v w sz hsz0 hszmax hszal
   wp_start as ⟨#Hcore, Hdb⟩
@@ -90,6 +90,7 @@ theorem DB.grow.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
   icases Hfs with (%Hfs | ⟨%hne, #HeS⟩)
   rotate_left
   · -- `fileSize` failed: logged, returned
+    ihave #Hfmt := storageErr_fmt err $$ HeS
     cases err with
     | nil => exact absurd rfl hne.1
     | ok ii =>
@@ -329,7 +330,7 @@ theorem DB.grow.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; rfl
     iintro %sl2 ⟨Hsl2, -⟩
-    wp_apply hErrorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+    wp_apply (hErrorf _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl2] as %ex ⟨-, %msg, -, -, #HiS⟩
     · iframe
       fmt_args_intro
       isplitl
@@ -349,7 +350,8 @@ theorem DB.grow.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iapply fmtErrorOk_of_errorf ei Hty $$ HiS
+    iapply storageErr_string ex
+    iapply errorString_fmtErrorOk ex msg $$ HiS
   | ok ii =>
     ihave #HeS : fmtErrorOk (GF := GF) (GoInterface.ok ii) $$ []
     · iapply fmtErrorOkOrNil_ne (GoInterface.ok ii) (by intro h; cases h) $$ HeOk
@@ -377,7 +379,7 @@ theorem DB.grow.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; rfl
     iintro %sl2 ⟨Hsl2, -⟩
-    wp_apply hErrorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+    wp_apply (hErrorf _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl2] as %ex ⟨-, %msg, -, -, #HiS⟩
     · iframe
       fmt_args_intro
       isplitl
@@ -411,7 +413,8 @@ theorem DB.grow.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; intro h; cases h
-    iapply fmtErrorOk_of_errorf ei Hty $$ HiS
+    iapply storageErr_string ex
+    iapply errorString_fmtErrorOk ex msg $$ HiS
 
 end proof
 

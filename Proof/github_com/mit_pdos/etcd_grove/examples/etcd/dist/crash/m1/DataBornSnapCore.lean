@@ -96,7 +96,7 @@ theorem bornSnapPin_openLaw (c : DataNU) (img : GooseLocalGS GF → w64 → back
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   iunfold restCB at Hc
   icases Hc with ⟨%hpr, %R1, %jd, %hd, %om, %os, %M, %E', %hf, #HpR1, #HpM, Hl0, Hl1', Hos', Hroot⟩
@@ -138,10 +138,10 @@ theorem bornSnapPin_openLaw (c : DataNU) (img : GooseLocalGS GF → w64 → back
     iframe Hn Hpf
     iexists (BornPh.rest none none none (some (J, h')))
     iframe Hv'
-    isimp only [BornPh.run, BornPh.inst]
-    isimp only [BornPh.inst] at Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
     iframe Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hw
     iunfold restCB
     isplitr; · ipureintro; exact hpr
@@ -174,7 +174,7 @@ theorem bornRep_snapUnpin (c : DataNU) (eqD : backend.Data → backend.Data → 
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   iunfold restCB at Hc
   icases Hc with ⟨%hpr, %R1, %jd, %hd, %om, %os, %M, %E', %hf, #HpR1, #HpM, Hl0, Hl1', Hos', Hroot⟩
@@ -188,10 +188,10 @@ theorem bornRep_snapUnpin (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hn Hpf
   iexists (BornPh.rest none none)
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
-  isimp only [BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hw
   iunfold restCB
   isplitr; · ipureintro; exact hpr

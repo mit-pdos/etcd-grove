@@ -34,7 +34,11 @@ theorem mvcc.NewHashStorage.wp_proof : mvcc.NewHashStorage.spec (GF := GF) (hG :
   ipersist store
   -- `hashMu`, over the empty `hashes`; its reader slots pooled at level 0 under the thread bound
   -- (`HashByRev` borrows them), else dropped
-  ihave HP : ▷ mvcc.hashesR (GF := GF) h 1 $$ [hashes]
+  (try wp_auto)
+  iapply HΦ
+  iframe store
+  iintro %a
+  ihave HP : ▷ mvcc.hashesR (GF := GF) h a 1 $$ [hashes]
   · inext
     iunfold mvcc.hashesR
     iexists slice.nil, []
@@ -43,25 +47,23 @@ theorem mvcc.NewHashStorage.wp_proof : mvcc.NewHashStorage.spec (GF := GF) (hG :
     · iapply ownSlice_nil
     isplitl
     · iapply ownSliceCap_nil
+    isplitr
+    · iapply mvcc.api.hashCache_empty
     · ipureintro; simp
   by_cases Hb : threadBound GF ≤ 2 ^ 30
-  · imod (sync.init_RWMutex_threadPoolL (mvcc.hashesR (GF := GF) h) (E := ⊤) mvcc.hashPoolN 0
+  · imod (sync.init_RWMutex_threadPoolL (mvcc.hashesR (GF := GF) h a) (E := ⊤) mvcc.hashPoolN 0
         (structFieldRef hashStorage go!"hashMu" h) Hb) $$ HP hashMu with ⟨%γp, #Hg, #Hpool⟩
-    (try wp_auto)
-    iapply HΦ
-    iframe store
+    imodintro
     unfold mvcc.hashStorageOk
     iexists lg
     iframe lg Hg Hlg
     iintro %_
     iexists γp
     iexact Hpool
-  · imod (sync.init_RWMutex (mvcc.hashesR (GF := GF) h) (E := ⊤)
+  · imod (sync.init_RWMutex (mvcc.hashesR (GF := GF) h a) (E := ⊤)
         (structFieldRef hashStorage go!"hashMu" h)) $$ HP hashMu with Hslots
     icases sync.ownRWMutex_slots_guard _ _ $$ Hslots with ⟨-, #Hg⟩
-    (try wp_auto)
-    iapply HΦ
-    iframe store
+    imodintro
     unfold mvcc.hashStorageOk
     iexists lg
     iframe lg Hg Hlg

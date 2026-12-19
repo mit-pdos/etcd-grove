@@ -94,7 +94,7 @@ abbrev Tx.write_ext.spec : Prop :=
             (om'.size = om.size ∨ om'.size % 4096 = 0) ∧
             (K.p.cs ≠ none → om'.lo = om'.size ∧ om'.hi = om'.size)⌝ ∗
             slotsOwn (some (b, l) : MapSt) K.p (bufSlots bufs) wb' ∗ wrSlotsSz b K.p T wb' om'.size) ∨
-         (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗
+         (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗
             wrSlotsSz b K.p (bufSlots bufs ++ T) wb' om'.size)) }}
 
 end spec

@@ -239,11 +239,11 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
     memberCrash.memberDurOut k.γ id k.νk S σ l ∗ memberImageRowsR k dd σ i A D m ∗
       walFilesC { k.h.toWalA with W := W' } id k.cid σ Hc true ∗
       walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc ∗
-      snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ)
+      snapDirKeepR (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
-      -- (F1 option 2, 2026-12-04) and the restart prefix's handle (`snapDir_crash.law`'s)
-      snapDirPre (config.snapDirOf dd) k.γd (srvImageM k.γ)
-        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
+      -- (F1 option 2, 2026-12-04) and the restart prefix's handle (`snapDir_crash.law`'s); (row 6b-2) at some capability
+      (∃ C : IProp GF, snapDirPre (config.snapDirOf dd) k.γd (srvImageM k.γ)
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) C) ∗
       ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
     srvCrashImageAt { k.γ with reg := r' }
       { k.ρo with rd := { k.ρo.rd with raft := ⟨{ k.γ with reg := r' }, [], W64 0⟩ } } id dd S σ i A D m ∅ := by
@@ -252,16 +252,16 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
         A := .rfl
   have e2 : ghostMapAuth (GF := GF) r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
       (letI : MemStorReg GF := ⟨({ k.γ with reg := r' } : SrvRaft).reg⟩; memStorRegAuth ∅) := .rfl
-  have e3 : snapDirKeep (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
+  have e3 : snapDirKeepR (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
-      snapDirKeep (config.snapDirOf dd) k.γd
+      snapDirKeepR (config.snapDirOf dd) k.γd
         (srvImageM { k.γ with reg := r' })
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
-  have e3p : snapDirPre (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
-        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
-      snapDirPre (config.snapDirOf dd) k.γd
+  have e3p : (∃ C : IProp GF, snapDirPre (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) C) ⊢
+      (∃ C : IProp GF, snapDirPre (config.snapDirOf dd) k.γd
         (srvImageM { k.γ with reg := r' })
-        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) C) := .rfl
   have e4 : ∀ c, snapRowB2 (GF := GF) k.γ dd σ i k.γd c ⊢
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAt wal.crashImageR

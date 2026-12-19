@@ -105,21 +105,23 @@ its bundle at the server's own counter is dropped) with the bundle at the store'
 at the applied index `0`, which the ticket's provider `Htk` gives from code's share of the backend's path (at its
 directory `J`, which `srvSnapBootM` keeps existential; the provider reads it off the share, which it gives back). -/
 theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (γA : ApplyNames) (hrow : γr.kv.lm = .revocable → L.rowOk E.lpRow γr) :
+    (γA : ApplyNames) (hrow : γr.kv.lm = .revocable → L.rowOk E.lpRow γr)
+    (hdf : L.dfSlot = none) :
     srvSnapBootM (GF := GF) (some i0) s ci E γr γA ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
           backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
+  simp only [SrvLent.pathAt, SrvLent.offAt, hdf]
   unfold srvSnapBootM srvSnapResM srvBkPathM
-  iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, #Hro, Htk⟩
+  iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, HdfOff, Hbf⟩⟩, #Hro, Htk⟩
   ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB %(config.backendPathOf dd) %J Hp
   isplitr
   · iexact Hro
   isplitr
   · ipureintro; exact hrow
   iexists i0, J, d, al, dd
-  iframe Hsc Hbo Hal Hdd Hp Hbf Htk
+  iframe Hsc Hbo Hal Hdd Hp HdfOff Hbf Htk
   ipureintro; exact Htie
 
 /-- The ticket's rows at a larger applied index (`SrvLent.monoOpt`). -/
@@ -133,9 +135,9 @@ theorem srvSnapResL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
   | none => exact .rfl
   | some L =>
     unfold srvSnapResL
-    iintro ⟨%i, %J, %d, %al, %dd, %Htie, Hsc, Hbo, Hal, Hdd, Hp, Hbf, Htk⟩
+    iintro ⟨%i, %J, %d, %al, %dd, %Htie, Hsc, Hbo, Hal, Hdd, Hp, HdfOff, Hbf, Htk⟩
     iexists i, J, d, al, dd
-    iframe Hsc Hbo Hal Hdd Hp Hbf
+    iframe Hsc Hbo Hal Hdd Hp HdfOff Hbf
     isplitr
     · ipureintro; exact Htie
     iapply (hmono d.γB i J ai ai' h) $$ Htk

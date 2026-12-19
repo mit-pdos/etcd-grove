@@ -6,6 +6,7 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk8
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk13
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk17
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk18
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
 
 @[expose] public section
 
@@ -846,6 +847,7 @@ class AlarmRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_sizeCache : ∀ (x : AlarmRequest) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet AlarmRequest.underlying go!"sizeCache") (PairV #x #y) (Val #(({ x with sizeCache' := y } : AlarmRequest)))
   method_set : go.MethodSetIs AlarmRequest.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType AlarmRequest.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetAction", (some (go.signature.Signature [] false [AlarmRequest_AlarmAction.ty]))), (go!"GetAlarm", (some (go.signature.Signature [] false [AlarmType.ty]))), (go!"GetMemberID", (some (go.signature.Signature [] false [go.uint64]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType AlarmRequest.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_GetAction_unfold : MethodUnfold (go.GoType.PointerType AlarmRequest.ty) go!"GetAction" AlarmRequest.GetAction.impl
   ptr_PbModelAppend_unfold : MethodUnfold (go.GoType.PointerType AlarmRequest.ty) go!"PbModelAppend" AlarmRequest.PbModelAppend.impl
   ptr_PbModelClone_unfold : MethodUnfold (go.GoType.PointerType AlarmRequest.ty) go!"PbModelClone" AlarmRequest.PbModelClone.impl
   ptr_PbModelDecode_unfold : MethodUnfold (go.GoType.PointerType AlarmRequest.ty) go!"PbModelDecode" AlarmRequest.PbModelDecode.impl
@@ -875,6 +877,7 @@ attribute [instance] AlarmRequest.TypeAssumptions.type_repr
   AlarmRequest.TypeAssumptions.set_sizeCache
   AlarmRequest.TypeAssumptions.method_set
   AlarmRequest.TypeAssumptions.ptr_method_set
+  AlarmRequest.TypeAssumptions.ptr_GetAction_unfold
   AlarmRequest.TypeAssumptions.ptr_PbModelAppend_unfold
   AlarmRequest.TypeAssumptions.ptr_PbModelClone_unfold
   AlarmRequest.TypeAssumptions.ptr_PbModelDecode_unfold

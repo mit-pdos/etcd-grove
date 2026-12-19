@@ -867,7 +867,8 @@ addr` (an unreserved address's claim and leftover, which a set address does not 
 interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii) lead's S9),
 which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). -/
 def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
+    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
       (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)),
     ⌜C.A = v3rpc.srvKVAnsM on s E ρ γr wl (W64 0) [] .none 0 none ∧ C.E = E ∧
@@ -890,7 +891,10 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
-    v3rpc.etcdUnaryIcs s [il, im, iu])
+    v3rpc.etcdUnaryIcs s [il, im, iu] ∗
+    -- Keep the actual registered Maintenance receiver with any evidence
+    -- the constructor retained. The other service witnesses are shared.
+    ∃ (ql pc pm : Loc), ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗ extra s C pm)
 
 open Iris.ProofMode in
 /-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at

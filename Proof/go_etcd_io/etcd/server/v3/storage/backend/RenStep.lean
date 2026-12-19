@@ -87,7 +87,8 @@ with it a caller knowing `dst = child d' b'` learns `bt = b'` (`child`'s injecti
 2026-12-09, #92 H7-lend, ledger "`renStep`'s source directory") The source's directory is the destination's `j'` too
 (`os.Rename.spec`'s two names are in one directory, `parentOf src = parentOf dst`): until then the update's own binder, so
 a caller holding a share of the source's claim could not join it to code's. -/
-def renStep (src dst : GoString) (γ : VDB) (s1 s2 : Option Qp) (j' : Ino) (F Qr : Ino → IProp GF) : IProp GF :=
+def renStep (src dst : GoString) (γ : VDB) (s1 s2 : Option Qp) (j' : Ino) (F Qr : Ino → IProp GF)
+    (M : CoPset := osAuMask) : IProp GF :=
   iprop(⌜theFs GF = none⌝ ∨ onFs iprop(∀ (R : Roots) (d bs bt : GoString) (is i0 : Ino) (h h' : NamesH) (l1 l2 : Qp),
     ⌜src = child d bs ∧ dst = child d bt ∧ NameOk bs ∧ NameOk bt ∧ h.cur !! bs = some (.file is) ∧
       h'.cur !! bt = some (.file i0)⌝ -∗
@@ -97,7 +98,7 @@ def renStep (src dst : GoString) (γ : VDB) (s1 s2 : Option Qp) (j' : Ino) (F Qr
       (renFileOut j' j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own (fracPlus l1 s1))
         (DFrac.own (fracPlus l2 s2)))
       (fun o => iprop(renFileOut j' j' is (.only [bs]) (.only [bt]) bs bt h h' (DFrac.own l1) (DFrac.own l2) o ∗
-        (⌜o.isSome⌝ -∗ Qr is)))))
+        (⌜o.isSome⌝ -∗ Qr is))) M))
 
 /-- `nameAtF` at code's fraction `q` of the claim ((F)). -/
 def nameAtFQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (q : Qp) (i : Ino) : IProp GF :=

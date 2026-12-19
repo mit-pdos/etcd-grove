@@ -258,7 +258,7 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
         osMeta d.ino (DFrac.own 1) (os.pwPostE m off.toNat a j E) ∗
         osBytes d.ino (min off.toNat m.size) (DFrac.own 1) ys ∗
         mcellsAny m.maps (min off.toNat m.size) (off.toNat + data.length) ∗
-      fmtErrorOkOrNil err }} := by
+      storageErrOrNil err }} := by
   have hfin : ∀ (t : Nat) (p : Ino) (o : Nat) (dt : List w8) (m : OsMeta) (xs : List ByteG) (n : Nat)
       (Φ : val → IProp GF), o < B →
       ⊢ osInv (GF := GF) -∗ pwTokG (GF := GF) t p o dt m xs n -∗
@@ -529,7 +529,7 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
       · rw [decide_eq_true (show W64 ↑nn + W64 ↑k = sl.len by
           rw [wa_W64_add, hsln]; congr 2)]
         try wp_auto
-        ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+        ihave #Hokn := (EtcdGrove.storageErrOrNil_nil (GF := GF))
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -568,8 +568,8 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
         try wp_auto
         simp only [decide_eq_false he0', Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
-        ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+        wp_apply os.wp_wrapErrno_storage _ inner name e he0' $$ Hn Hsys as %pe #Hok
+        ihave #Hokn := EtcdGrove.storageErrOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -583,8 +583,8 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
         try wp_auto
         simp only [decide_eq_false he0', Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
-        ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
+        wp_apply os.wp_wrapErrno_storage _ inner name e he0' $$ Hn Hsys as %pe #Hok
+        ihave #Hokn := EtcdGrove.storageErrOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
         iframe Hokn
@@ -595,7 +595,8 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
           exact ⟨hA.1, hA.2.1, hA.2.2.1, hE'.1, hE'.2, hys', hcj',
             .inr ⟨rfl, (by intro h; cases h), oc.toNat, e, by omega, hPe, he0'⟩⟩
 
-theorem os.File.WriteAt.wp_proofExt : os.File.WriteAt.specExt (GF := GF) (hG := hG) := by
+theorem os.File.WriteAt.wp_proofExtStorage :
+    os.File.WriteAt.specExtStorage (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl
   iintro %Φ Hpre HΦ
   -- a failed `pwrite` started at or past `maxBytes`, or the premises do not hold (`NoIoErr`: below
@@ -635,6 +636,19 @@ theorem os.File.WriteAt.wp_proofExt : os.File.WriteAt.specExt (GF := GF) (hG := 
   · exact absurd hP he
   · exact Or.inl hP
   · exact Or.inr (by omega)
+
+theorem os.File.WriteAt.wp_proofExt : os.File.WriteAt.specExt (GF := GF) (hG := hG) := by
+  intro f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl
+  iintro %Φ Hpre HΦ
+  iapply os.File.WriteAt.wp_proofExtStorage f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl $$ Hpre
+  inext
+  iintro %n %err ⟨Hfo, Hsl, Hfd, %j, %a, %E, %ys, %h, Hm, Hbs, Hc, Hok⟩
+  ihave Hok := storageErrOrNil_fmt err $$ Hok
+  iapply HΦ
+  iframe Hfo Hsl Hfd Hok
+  iexists j, a, E, ys
+  iframe Hm Hbs Hc
+  ipureintro; exact h
 
 end proof
 

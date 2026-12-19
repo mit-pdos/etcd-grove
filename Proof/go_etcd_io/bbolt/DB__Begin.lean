@@ -27,9 +27,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem DB.Begin.wp_proof
+theorem DB.Begin_storage.wp_proof
     (wp_Begin_err : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.Begin_err.spec (GF := GF) (hG := hG)) :
-    DB.Begin.spec (GF := GF) (hG := hG) := by
+    DB.Begin_storage.spec (GF := GF) (hG := hG) := by
   intro _ _ _ nc db γ w Q q s m cl
   wp_start_folded as Hpre
   wp_apply wp_Begin_err nc db γ w Q q s m cl $$ [Hpre] as %tx %err Hpost
@@ -52,6 +52,20 @@ theorem DB.Begin.wp_proof
   · isimp only [↓reduceIte] at Hpost
     isimp only [↓reduceIte]
     iexact Hpost
+
+theorem DB.Begin.wp_proof
+    (hBegin : DB.Begin_storage.spec (GF := GF) (hG := hG)) :
+    DB.Begin.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ nc db γ w Q q s m cl
+  wp_start_folded as Hpre
+  wp_apply hBegin nc db γ w Q q s m cl $$ Hpre as %tx %err Hpost
+  iapply HΦ
+  icases Hpost with (Hok | ⟨%he, #Hstorage, Hrest⟩)
+  · ileft; iexact Hok
+  iright; iframe Hrest
+  isplitr
+  · ipureintro; exact he
+  iapply storageErr_fmt _ $$ Hstorage
 
 end proof
 

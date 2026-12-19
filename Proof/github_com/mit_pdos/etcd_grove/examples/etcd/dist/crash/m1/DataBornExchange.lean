@@ -34,12 +34,12 @@ theorem runWriterB_exchange (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g 
     letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
     dataHandB c img L γf WLb g ∗
       runWriterB c L γf g.γb r γB (some ρ) ∗
-      backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
+      runSwapIdB r.1 (runNamesB γB) ∗ backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
       runPinB g r.1 r.2.1 r.2.2.1 r.2.2.2 (some ρ) ∗ tokQ r.1 ⊢
     |={E}=> runMovedPinB g r ρ γB.db.ino r.2.1 := by
   letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [runPinB, tokQ, runMovedPinB]
-  iintro ⟨#Hhand, #Hw, #Hp, ⟨Hl, %D, -, Hlc⟩, Ht, Hq⟩
+  iintro ⟨#Hhand, #Hw, #Hid, #Hp, ⟨Hl, %D, -, Hlc⟩, Ht, Hq⟩
   iunfold dataHandB at Hhand
   icases Hhand with ⟨-, #Hinv⟩
   ihave Hh := backend.inoHold_init γB.db r.2.1 (gqOf r.1) $$ [$Hp $Hq]
@@ -53,11 +53,9 @@ theorem runWriterB_exchange (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g 
     $$ [Hk] with ⟨Hk, #Hpin⟩
   · iframe Hk
     isimp only [runSlotB]
-    iintro !> %cur Hcur Hlive
-    iapply runWriterB_crash c L γf g.γb r γB ρ cur $$ [Hlive Hcur]
-    iframe Hw Hlive
-    iapply backend.inoHold_of_cur γB.db r.2.1 (gqOf r.1) cur $$ [Hcur]
-    iframe Hp; iunfold backend.inoCur; iexact Hcur
+    iexists γB
+    iframe Hid Hp Hw
+    ipureintro; rfl
   imod Hclose $$ [HI HO Hk HS] with -
   · inext; iunfold dataHBB; iframe HI HO Hk HS
   imodintro
@@ -126,7 +124,7 @@ theorem runFileB_select (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : Da
     (E : CoPset) (hE : (↑backend.inoMN : CoPset) ⊆ E) (hH : (↑dataHNB : CoPset) ⊆ E) :
     letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
     dataHandB c img L γf WLb g ∗ runWriterB c L γf g.γb r γB (some ρ) ∗
-      runInoIdB r.1 γB.db.ino ∗ backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
+      runSwapIdB r.1 (runNamesB γB) ∗ backend.inoPark γB.db r.2.1 (gqOf r.1) ∗
       runFileB g r.2.1 r.1 cur r.2.2.1 r.2.2.2 (some ρ) ∗ runTokenB r.1 (some ρ) ⊢
     |={E}=> runMovedPinB g r ρ γB.db.ino cur := by
   letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -135,10 +133,13 @@ theorem runFileB_select (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : Da
   icases Hpin with (⟨%he, Hq, Hrec⟩ | ⟨%γi, #Hid', #Hpin, Hi⟩)
   · subst cur
     imod runWriterB_exchange c L γf g r γB ρ img WLb E hE hH $$ [Hl Hq Hrec Ht] with Hm
-    · isimp only [runPinB, tokQ]; iframe Hhand Hw Hp Hl Hq Hrec Ht
+    · isimp only [runPinB, tokQ]; iframe Hhand Hw Hid Hp Hl Hq Hrec Ht
     imodintro
     iexact Hm
-  ihave %he := runInoIdB_agree r.1 γi γB.db.ino $$ [$Hid' $Hid]
+  iunfold runInoIdB at Hid'
+  icases Hid' with ⟨%rest, #Hid'⟩
+  ihave %ha := runSwapIdB_agree r.1 (γi, rest) (runNamesB γB) $$ [$Hid' $Hid]
+  have he : γi = γB.db.ino := congrArg Prod.fst ha
   subst γi
   imodintro
   iunfold runMovedPinB
@@ -149,7 +150,7 @@ theorem runFileB_select (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : Da
 A subsequent snapshot install gets a new binding from its own open. -/
 def runMoveCellB (L : GooseLocalGS GF) (γt : GName) (opened : Ino) (γB : BNames) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(runInoIdB γt γB.db.ino ∗ backend.inoPark γB.db opened (gqOf γt))
+  iprop(runSwapIdB γt (runNamesB γB) ∗ backend.inoPark γB.db opened (gqOf γt))
 
 instance runMoveCellB_persistent (L : GooseLocalGS GF) (γt : GName) (opened : Ino) (γB : BNames) :
     Persistent (runMoveCellB L γt opened γB) := by
@@ -169,7 +170,7 @@ theorem tokQ_alloc_cell (L : GooseLocalGS GF) :
   iexists γt
   iframe Ht
   iintro %γB %opened #Hp
-  imod Hset $$ %γB.db.ino with #Hi
+  imod Hset $$ %(runNamesB γB) with #Hi
   imodintro
   iunfold runMoveCellB
   iframe Hi Hp
@@ -199,7 +200,8 @@ theorem runFileB_for_move (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : 
   iintro %next Hnew
   imod Hclose $$ %next Hnew with Hm
   imodintro
-  iapply runFileB_moved g r ρ γB.db.ino next L $$ [$Hi $Hm]
+  ihave #Hino := runSwapIdB_ino r.1 γB $$ Hi
+  iapply runFileB_moved g r ρ γB.db.ino next L $$ [$Hino $Hm]
 
 end mode
 

@@ -77,6 +77,8 @@ section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+-- (row 6b-2) the snapshot handle's capability (`bootstrapSnapshot`'s restart mode)
+variable {C : IProp GF}
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
@@ -140,6 +142,8 @@ section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+-- (row 6b-2) the snapshot handle's capability (`bootstrapSnapshot`'s restart mode)
+variable {C : IProp GF}
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
@@ -945,8 +949,9 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
         □ (Qc0 -∗ |NC={⊤}=> Qs) ∗ Kp ∗
         bootPathLaw cfg (fun _ => Qc0) i0 md0 Qk ∗
         srvRestartDirs cfg.DataDir' ∗
-        (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (row 6b-2, 2026-12-19) with a capability `C`, as `bootstrapSnapshot`'s restart mode's
+        (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∨
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) ∗
         -- the torn law's input and the revival's take, returning the revival's bundle (`specRestartAtM`'s)
         (∃ x : X, □ Ph x cfg.DataDir' ∗
           (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk x j -∗ Rk -∗ £ 1 -∗
@@ -962,7 +967,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ h : WalH GF, bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir)
               (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH h) ∗
-          Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }} := by
+          Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) }} := by
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ := Hpure
   obtain ⟨KB0, IC0, Out0, gic0, gout0, γt0, gq0, hlc0, hKB0, rfl⟩ : ∃ KB IC Out gic gout γt gq h hK,
       md0 = BModeF.crash KB IC Out gic gout γt gq h hK := by
@@ -1077,9 +1082,9 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg (.restart γd img Rm) Hlen trivial
+  have hSnapT := hC.hSnap cfg (.restart γd img Rm C) Hlen trivial
   try simp only at hSnapT
-  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
+  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo, HCs⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hC.hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -1508,7 +1513,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   iright
   isplitr
   · ipureintro; rfl
-  iframe HKp HQk HMc HRk Hsdo
+  iframe HKp HQk HMc HRk Hsdo HCs
   iexists h
   iframe Hok HPH
   ipureintro; exact hha
@@ -1588,8 +1593,9 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
         -- the path law at the recovered open
         (∀ (is i1 : Fs.Ino), bootPathLaw cfg (QcJ j) i1 (bmJ j Ds is) Qk) ∗
         srvRestartDirs cfg.DataDir' ∗
-        (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∨
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) ∗
+        -- (row 6b-2, 2026-12-19) with a capability `C`, as `bootstrapSnapshot`'s restart mode's
+        (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∨
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) ∗
         (∃ x : X, □ Ph x cfg.DataDir' ∗
           (∀ j' : w64, ⌜uint.Z i < uint.Z j' ∧ uint.Z σ.base.index' < uint.Z j'⌝ -∗ Tk x j' -∗ Rk -∗ £ 1 -∗
             |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
@@ -1604,7 +1610,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           (∃ (is i1 : Fs.Ino) (h : WalH GF), bootOkRK cfg γ id N dir σ Hs j Ls Ds M b (some i1)
               (Lk := Lk) (Ir := Ir) (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH h) ∗
-          R' ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }} := by
+          R' ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C) }} := by
   obtain ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩ :=
     Hpure
   have Hjbase : j = σ.base.index' := by
@@ -1724,9 +1730,9 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg (.restart γd img Rm) Hlen trivial
+  have hSnapT := hC.hSnap cfg (.restart γd img Rm C) Hlen trivial
   try simp only at hSnapT
-  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
+  wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo, HCs⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hC.hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
@@ -2167,7 +2173,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   iright
   isplitr
   · ipureintro; rfl
-  iframe HR' HQk HMc HRk Hsdo
+  iframe HR' HQk HMc HRk Hsdo HCs
   iexists is, i1, h
   iframe Hok HPH
   ipureintro; exact hha

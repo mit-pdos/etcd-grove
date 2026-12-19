@@ -11,9 +11,10 @@ vocabulary (`memberVocab γ γk γr`) and
 - the server facts `getPeerHashKVs` reads (the cluster at URLs tied to the directory `dir`, its id, the member id,
   the logger, the tick fields: `srvCorruptRaw`'s since boot5; the peer round tripper, `srvPeerRt`) and every member's
   peer URLs serving `hkvMemberAns γ γk` (`hkvPeersOk`, at any URL map tied to `dir`), for `adapterPeer.law`;
-- the hash storage's clauses at the store token `Th = mvccReaders E.γ 1` (`storageHashOk`) from the storage fact,
-  for `adapterHash.law` (a hypothesis: the storage law is open, codex-1's `hashStoreAnswer`; its level question is
-  open too, so the step is taken as a premise, `hStore`);
+- the hash storage's clauses at `Th = levelTok 0 ∗ mvccReaders E.γ 1` (`storageHashOk`), for `adapterHash.law`:
+  (#99 boot7, 2026-12-20, the bridge; until then an open premise over `hashStoreOk`) proved by
+  `storageHashOk_of_store` from the server's applied invariant (`srvAppliedInvM`) and store invariant
+  (`hashStoreInv`), which `srvCheckFacts` holds, and the storage's two method contracts, `srvCorruptRaw`'s;
 - the read loop's facts, for `adapterRead.law`, at a member of the history (`v3rpc.memberOf γ γk γr`),
 
 `srvCorruptRes_of_raw` gives `srvCorruptRes s E γr` (what `Start` takes in `srvMonitorsRun`'s running case), the fifth
@@ -24,6 +25,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptionCheckerAdapter
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptionStorageBridge
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__InitialCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 
@@ -43,20 +45,21 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **What the adapter laws read beyond `srvCorruptRaw`** (persistent; see the file header; #99 walx, 2026-12-19:
 the server's own facts, cluster, member id, logger, ticks, are `srvCorruptRaw`'s since boot5 `b013b8003e8`): the
 package, the closed channel, the peer round tripper (`srvPeerRt`, the post's lease row, `lease.srvInvAt_peerRt`),
 every member's peer URLs serving `hkvMemberAns γ γk` at any URL map tied to the directory `dir` (the peer plumbing's
-`hkvPeersOk_of_dir` at `peerDirOk`), and the hash storage step (`hashStoreOk` gives `storageHashOk` at the store
-token; open, codex-1's). -/
+`hkvPeersOk_of_dir` at `peerDirOk`), and (#99 boot7, 2026-12-20; until then an open storage step) the server's applied
+invariant and its store's invariant, from which `storageHashOk_of_store` gives the hash storage's clauses. -/
 def srvCheckFacts (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
     (γr : ReadNames) : IProp GF :=
   iprop(□ (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
     context.isClosedchanInit ∗ srvPeerRt s ∗
     (∀ U : w64 → Option (List GoString), ⌜∀ k us, U k = some us → us = dir k⌝ -∗
       hkvPeersOk U (hkvMemberAns γ γk)) ∗
-    ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗ storageHashOk γ γk γr (mvcc.api.mvccReaders E.γ 1) h))
+    srvAppliedInvM s E γr ∗ hashStoreInv E.kv E.γ γr E.γs))
 
 instance srvCheckFacts_persistent (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames)
     (γk : KVNames) (γr : ReadNames) : Persistent (srvCheckFacts (GF := GF) s E dir γ γk γr) := by
@@ -66,6 +69,7 @@ instance srvCheckFacts_persistent (s : Loc) (E : apply.AEnv GF) (dir : w64 → L
 theorem srvCorruptRes_of_raw
     (hH : adapterHash.law (GF := GF)) (hP : adapterPeer.law (GF := GF)) (hR : adapterRead.law (GF := GF))
     (hI : corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG))
+    (hp : mvcc.api.persistent.law (GF := GF)) (hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
     (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
     srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ⊢
@@ -74,16 +78,16 @@ theorem srvCorruptRes_of_raw
         (srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 -∗ Q) -∗ srvInitCheckOk s Q := by
   iintro ⟨#Hf, Hraw⟩
   iunfold srvCheckFacts at Hf
-  icases Hf with ⟨#Hpkg, #Hcci, #Hprt, #Hpeers0, #Hstore⟩
+  icases Hf with ⟨#Hpkg, #Hcci, #Hprt, #Hpeers0, #Hai, #Hsi⟩
   iunfold srvPeerRt at Hprt
   icases Hprt with ⟨%rt, #Hrt, #Hrto⟩
   iunfold srvCorruptRaw at Hraw
-  icases Hraw with ⟨⟨%cm, %h, #Hcf, #Hck, Hcr, Hhs, Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hlg₅, Hbe, %tch, #Hcht⟩, ⟨%cl, %cid, #Hcl, #Hcd, #Hcid⟩,
+  icases Hraw with ⟨⟨%cm, %h, #Hcf, #Hck, Hcr, #Hans, #Hhs, Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hlg₅, Hbe, %tch, #Hcht⟩, ⟨%cl, %cid, #Hcl, #Hcd, #Hcid⟩,
     ⟨%lg, #Hlg, #Hzlg⟩, ⟨%me, #Hme⟩, ⟨%et, #Het⟩, ⟨%tm, #Htm⟩⟩
   iunfold srvClusterDir at Hcd
   icases Hcd with ⟨%U, #HU, %hU⟩
   ihave #Hpeers := Hpeers0 $$ %U %hU
-  ihave #Hsh := Hstore $$ %h Hhs
+  ihave #Hsh := storageHashOk_of_store hp hr s E γ γk γr hmem h $$ [$Hai $Hsi $Hans $Hhs]
   -- the five `lgMu` slots: four for `srvCorruptRes`, one for the initial check
   -- the hasher's contracts at any thread resource, by the adapter laws
   ihave #HL : iprop(□ ∀ Tr : IProp GF,
@@ -92,9 +96,9 @@ theorem srvCorruptRes_of_raw
   · imodintro
     iintro %Tr
     isplitl
-    · ihave HH := hH s h γ γk γr me et tm (mvcc.api.mvccReaders E.γ 1) (srvLgReader s) Tr $$ Hpkg Hme Het Htm Hsh
+    · ihave HH := hH s h γ γk γr me et tm iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) (srvLgReader s) Tr $$ Hpkg Hme Het Htm Hsh
       iExactEq HH; rfl
-    · ihave HP := hP s cl lg U cid me et tm rt h γ γk γr (mvcc.api.mvccReaders E.γ 1) Tr
+    · ihave HP := hP s cl lg U cid me et tm rt h γ γk γr iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) Tr
         $$ Hpkg Hcci Hcl HU Hcid Hme Hlg Hzlg Hrt Hrto Het Htm Hpeers
       iExactEq HP; rfl
   ihave #HRd : iprop(□ ∀ r : Loc, srvReadAddr s ↦□ r -∗ isReadNotify r γr -∗
@@ -102,7 +106,7 @@ theorem srvCorruptRes_of_raw
         (hasherOf s h)) $$ []
   · imodintro
     iintro %r #Hra #Hrn
-    ihave HRd := hR s r h γ γk γr (srvLgReader s) (mvcc.api.mvccReaders E.γ 1) hmem $$ Hpkg Hra Hrn
+    ihave HRd := hR s r h γ γk γr (srvLgReader s) iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) hmem $$ Hpkg Hra Hrn
     iExactEq HRd; rfl
   isplitl [Hcr Hlg₁ Hlg₂ Hlg₃ Hlg₄ Hbe]
   · iunfold srvCorruptRes
@@ -127,9 +131,11 @@ theorem srvCorruptRes_of_raw
   isplitr
   · iexact Hcf
   isplitr
-  · iintro !> %Φ !> HT HΦ
+  · iintro !> %Φ !> ⟨H0, Hl, Hm, -⟩ HΦ
     icases HL $$ %iprop(emp) with ⟨#HH, #HP⟩
-    wp_apply (hI (memberVocab γ γk γr iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ emp)) cm (hasherOf s h))
+    ihave HT : iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ emp) $$ [H0 Hl Hm]
+    · iframe H0 Hl Hm
+    wp_apply (hI (memberVocab γ γk γr iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ emp)) cm (hasherOf s h))
       $$ [HT] as %e ⟨%he, HT⟩
     · isplitr
       · iexact Hck
@@ -141,8 +147,11 @@ theorem srvCorruptRes_of_raw
       · iintro !> %e He
         iExactEq He; rfl
       iExactEq HT; rfl
+    ihave HT' : iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ emp) $$ [HT]
+    · iExactEq HT; rfl
+    icases HT' with ⟨Hl, ⟨H0, Hm⟩, -⟩
     iapply HΦ
-    iframe HT
+    iframe H0 Hl Hm
     ipureintro; exact he
   icases HT with ⟨Hl, Hm⟩
   iframe Hl Hm
@@ -172,7 +181,10 @@ theorem srvServeStock_borrow (s : Loc) (E : apply.AEnv GF) :
 check resources takes, passed by its linking module. -/
 abbrev corruptChecks.law : Prop :=
   adapterHash.law (GF := GF) ∧ adapterPeer.law (GF := GF) ∧ adapterRead.law (GF := GF) ∧
-    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG)
+    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) ∧
+    -- (#99 boot7, 2026-12-20) mvcc's two laws `storageHashOk_of_store` takes (proved: the server Link's
+    -- `mvcc.api.mvccApi_persistent_law_holds`, `mvcc.api.mvccApi_mvccState_reachable_law_holds`)
+    mvcc.api.persistent.law (GF := GF) ∧ mvcc.api.mvccState_reachable.law (GF := GF)
 
 /-- **A producer's form** (#99 walx, 2026-12-19): from `NewServer`'s post (`srvCorruptRaw`) and serving stock, with
 `srvCheckFacts`, the running monitors' `srvCorruptRes` and, for any `Q` that the whole stock gives, the initial check
@@ -183,9 +195,9 @@ theorem srvCorruptRes_initCheck (hL : corruptChecks.law (GF := GF) (hG := hG))
     (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
     srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E ⊢
       srvCorruptRes s E γr ∗ ∀ Q : IProp GF, (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q := by
-  obtain ⟨hH, hP, hR, hI⟩ := hL
+  obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
   iintro ⟨#Hf, Hraw, Hstk⟩
-  icases srvCorruptRes_of_raw hH hP hR hI s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
+  icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
   · iframe Hraw; iexact Hf
   icases srvServeStock_borrow s E $$ Hstk with ⟨Htok, Hback⟩
   iframe Hres
@@ -243,9 +255,9 @@ theorem srvCorruptRes_initCheckOpt (hL : corruptChecks.law (GF := GF) (hG := hG)
     srvCheckFacts s E dir γ γk γr ∗ srvCorruptRaw s E dir ∗ srvServeStock s E ⊢
       srvCorruptRes s E γr ∗ srvServeStock s E ∗
       ∀ Q : IProp GF, srvServeStock s E -∗ (srvServeStock s E -∗ Q) -∗ srvInitCheckOk s Q := by
-  obtain ⟨hH, hP, hR, hI⟩ := hL
+  obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
   iintro ⟨#Hf, Hraw, Hstk⟩
-  icases srvCorruptRes_of_raw hH hP hR hI s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
+  icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, Hlg, #Hic⟩
   · iframe Hraw; iexact Hf
   iframe Hres Hstk
   iintro %Q Hstk HQ

@@ -8,6 +8,7 @@ holding `b`. The claim is split at `b` (`osNames_split`, rekeyed to `.only [b]`)
 module
 
 public import Spec.os.OpenFileExclS
+public import Spec.os.CreateTemp
 public import Proof.os.WriteFileLemmas
 
 @[expose] public section
@@ -43,6 +44,51 @@ theorem os.nameSet_merge_single (N : NameSet) (b : GoString) (hN : N.Mem b) :
     simp only [NameSet.Mem, NameSet.diff, List.mem_singleton, List.mem_append] at hN ⊢
     by_cases h : c = b <;> simp_all
 
+section pure
+variable [GooseExts]
+
+/-- After a logged entry, a name holds what it held, or what the entry left. -/
+theorem os.valAfter_log_or (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+    (e : LogEntry) (c : Ents) :
+    (h.log x e c).valAfter j K b = h.valAfter j K b ∨ (h.log x e c).valAfter j K b = c !! b := by
+  classical
+  by_cases hk : K x ∧ e.op.Writes j b
+  · right
+    unfold NamesH.valAfter NamesH.log
+    simp only [List.filter_append, List.filter_cons, List.filter_nil]
+    simp [hk.1, hk.2]
+  · left
+    unfold NamesH.valAfter NamesH.log
+    simp only [List.filter_append, List.filter_cons, List.filter_nil]
+    simp [hk]
+
+/-- **One attempt keeps `os.namesNoDir`** (row 6c): the attempted name `b` holds what it held or the created file, the
+other names are as they were (`osNames_merge`'s restrictions). -/
+theorem os.namesNoDir_attempt {j : Ino} {N : NameSet} {b : GoString} {h h2 h' : NamesH} (hN : N.Mem b)
+    (h2e : h2 = h.restrict j (N.inter [b]) ∨ ∃ (x s : Nat) (i : Ino),
+      h2 = (h.restrict j (N.inter [b])).log x (crEnt j b i s) (<[b := .file i]> (h.restrict j (N.inter [b])).cur))
+    (hm1 : h'.restrict j (.only [b]) = h2.restrict j (.only [b]))
+    (hm2 : h'.restrict j (N.diff [b]) = (h.restrict j (N.diff [b])).restrict j (N.diff [b]))
+    (n : Nat) (hs : os.namesNoDir j N h n) : os.namesNoDir j N h' n := by
+  intro c hc K hK i
+  by_cases hcb : c = b
+  · subst hcb
+    have hbI : (N.inter [c]).Mem c := (NameSet.mem_inter _ _ _).2 ⟨hN, List.mem_singleton_self _⟩
+    have hbo : (NameSet.only [c]).Mem c := by simp [NameSet.Mem]
+    rw [← NamesH.valAfter_restrict h' j _ K c hbo, hm1, NamesH.valAfter_restrict h2 j _ K c hbo]
+    rcases h2e with rfl | ⟨x, s, i', rfl⟩
+    · rw [NamesH.valAfter_restrict h j _ K c hbI]; exact hs c hc K hK i
+    · rcases os.valAfter_log_or (h.restrict j (N.inter [c])) j K c x (crEnt j c i' s)
+          (<[c := .file i']> (h.restrict j (N.inter [c])).cur) with hv | hv
+      · rw [hv, NamesH.valAfter_restrict h j _ K c hbI]; exact hs c hc K hK i
+      · rw [hv]; simp
+  · have hcd : (N.diff [b]).Mem c := (NameSet.mem_diff _ _ c).2 ⟨hc, by simpa using hcb⟩
+    rw [← NamesH.valAfter_restrict h' j _ K c hcd, hm2, NamesH.valAfter_restrict _ j _ K c hcd,
+      NamesH.valAfter_restrict h j _ K c hcd]
+    exact hs c hc K hK i
+
+end pure
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
@@ -63,6 +109,7 @@ theorem os.wp_openExclIn
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R dir dq j ∗
         osCallPerm (callKey R dir) qc ∗
         ∃ h', osNames j N (DFrac.own 1) h' ∗ ⌜∀ c, c ≠ b → h'.cur !! c = h.cur !! c⌝ ∗
+        ⌜∀ n, os.namesNoDir j N h n → os.namesNoDir j N h' n⌝ ∗
         ((∃ (fd : w64) (x s : Nat) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧
               h'.cur !! b = some (.file i) ∧ PathFits (child dir b)⌝ ∗
             osLogged x (crEnt j b i s) ∗ osMeta i (DFrac.own 1) newMeta ∗
@@ -89,6 +136,8 @@ theorem os.wp_openExclIn
   -- the claim on `b` after the outcome, `h2`
   ihave Hb2 : iprop(∃ h2, osNames j (.only [b]) (DFrac.own 1) h2 ∗
       ⌜∀ (x s : Nat) (i : Ino), oc = some (x, s, i) → h2.cur !! b = some (.file i)⌝ ∗
+      ⌜h2 = h.restrict j (N.inter [b]) ∨ ∃ (x s : Nat) (i : Ino), h2 = (h.restrict j (N.inter [b])).log x
+        (crEnt j b i s) (<[b := .file i]> (h.restrict j (N.inter [b])).cur)⌝ ∗
       (∀ (x s : Nat) (i : Ino), ⌜oc = some (x, s, i)⌝ -∗ osLogged x (crEnt j b i s))) $$ [Ho]
   · rcases oc with _ | ⟨x, s, i⟩
     · dsimp only [crOut]
@@ -96,6 +145,8 @@ theorem os.wp_openExclIn
       iframe Ho
       isplitr
       · ipureintro; intro _ _ _ h; cases h
+      isplitr
+      · ipureintro; exact .inl rfl
       · iintro %x %s %i %h; cases h
     · dsimp only [crOut]
       icases Ho with ⟨%hc, Hl, Hn⟩
@@ -106,10 +157,12 @@ theorem os.wp_openExclIn
         intro x' s' i' h
         cases h
         simp [NamesH.log]
+      isplitr
+      · ipureintro; exact .inr ⟨x, s, i, rfl⟩
       · iintro %x' %s' %i' %h
         cases h
         iexact Hl
-  icases Hb2 with ⟨%h2, Hb, %hb2, Hl2⟩
+  icases Hb2 with ⟨%h2, Hb, %hb2, %h2e, Hl2⟩
   imod osNames_merge R j (.only [b]) (N.diff [b]) N h2 (h.restrict j (N.diff [b]))
     (os.nameSet_merge_single N b hN) CoPset.subseteq_top $$ Hsi Hb Hr with ⟨%h', Hn, %hm⟩
   imod osNames_restrictCur R j N _ h' CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hrc'⟩
@@ -129,6 +182,8 @@ theorem os.wp_openExclIn
   iframe Hn
   isplitr
   · ipureintro; exact hother
+  isplitr
+  · ipureintro; exact fun n hs => os.namesNoDir_attempt hN h2e hm.1 hm.2.1 n hs
   icases Hres with (⟨%fd, %x, %s0, %i, ⟨%herr, %hfd, %hoc, %hfit⟩, Hf, Hoff, Hfd⟩ | ⟨%herr, He⟩)
   · ileft
     iexists fd, x, s0, i

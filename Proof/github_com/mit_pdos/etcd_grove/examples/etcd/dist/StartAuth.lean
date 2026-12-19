@@ -157,6 +157,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
   iexists ρ
   isplitl [Hms]
   · iapply (members_shares (ρ := ρ) d boot c) $$ [Hms]
+    rw [hon]
     iframe Hms
     iunfold authExpiryCap
     iintro !> - %hr
@@ -265,8 +266,8 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   iexists ρ0
   isplitl [Hms]
   · iapply (members_shares (ρ := ρ0) d boot c) $$ [Hms]
-    iframe Hms
     rw [hon]
+    iframe Hms
     iexact Hcap
   rw [hnl]
   isplitl [Hetcd Hview]

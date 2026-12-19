@@ -87,13 +87,13 @@ theorem fdb_dataInvU' (c : DataNU) (img : GooseLocalGS etcdDistGF → w64 → ba
 /-- **`P1Iface.alloc` at the member** (I-W, I-F; P1.b′): from `bootR`, both stores allocated (`allocB_stores_pinned`);
 the data store's `γf` and boot pin read off its persistent handle (`dataInvB`: a WAL with no synced record), the pending
 slot taken from `PreDB` at the same `γf` (`bornPinD_agree`), the rest `unbornR γw γf`. -/
-theorem walP1_alloc_member (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+theorem walP1_alloc_member_permit (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU etcdDistGF) (Hd : d.WellFormed)
     (L : GooseLocalGS etcdDistGF) (E : CoPset) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ bootR c d bl i img eqD L ={E}=∗ ∃ (γd γf γw : GName) (w0 : WalAbs), bornPinD γd γf ∗ walBootPin γf w0 ∗
-      ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗ walPinPend γf ∗
+      ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗ walPinPend γf ∗ runPermitB γf ∗
       unbornR c d bl i img eqD p L γw γf := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   iintro HB
@@ -106,18 +106,35 @@ theorem walP1_alloc_member (c : ClusterNames) (d : Deployment) (bl : List LogEnt
   iunfold dataInvB at Hdi'
   icases Hdi' with ⟨%γf, %g0, %w0, #Hbd, %hp, -, #Hbp⟩
   iunfold PreDB at Hpd
-  icases Hpd with ⟨%γf', %g, #Hbd', %hg, Htok, Hpend, -⟩
+  icases Hpd with ⟨%γf', %g, #Hbd', %hg, Htok, ⟨Hpend, Hpermit⟩, -⟩
   ihave %he := bornPinD_agree γd γf' γf $$ Hbd' Hbd
   subst γf'
   imodintro
   iexists γd, γf, γw, w0
-  iframe Hbd Hbp Hpend
+  iframe Hbd Hbp Hpend Hpermit
   isplitr
   · ipureintro; exact hp.2.2
   iunfold unbornR
   iexists γd, g, w, dd
   iframe Hbd Htok Hwa Hpr Hwi Hda His Hdi Hpw HU Hpf
   ipureintro; exact hg
+
+/-- Original WAL interface for callers without a defragmentation cell. -/
+theorem walP1_alloc_member (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU etcdDistGF) (Hd : d.WellFormed)
+    (L : GooseLocalGS etcdDistGF) (E : CoPset) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
+    ⊢ bootR c d bl i img eqD L ={E}=∗ ∃ (γd γf γw : GName) (w0 : WalAbs), bornPinD γd γf ∗ walBootPin γf w0 ∗
+      ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗ walPinPend γf ∗
+      unbornR c d bl i img eqD p L γw γf := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+  iintro Hboot
+  imod walP1_alloc_member_permit c d bl i img eqD p Hd L E $$ Hboot
+    with ⟨%γd, %γf, %γw, %w0, Hbd, Hbp, Hno, Hpend, -, Hu⟩
+  imodintro
+  iexists γd, γf, γw, w0
+  iframe Hbd Hbp Hno Hpend Hu
 
 end member
 

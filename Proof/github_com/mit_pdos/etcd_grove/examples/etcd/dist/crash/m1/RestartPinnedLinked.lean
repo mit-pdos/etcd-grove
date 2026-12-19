@@ -44,25 +44,25 @@ open Iris.Std Fs backend storage
 
 
 def memberRestartPinnedTk (L : GooseLocalGS etcdDistGF) (γd γf : GName) (δ : ApplyNames) (ρw p : GName)
-    (γB : BNames) (I J : Ino) (idx : w64) : IProp etcdDistGF :=
+    (γB : BNames) (I J : Ino) (idx : w64) (key : Option GName := none) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop((ghostVar p (1 : Qp).half ρw ∗ applyRegd δ ∗ memberRestartTk c d bl i L γd γf δ ρw γB I J idx) ∨
-    memberPinnedTk c d bl i L γd γf δ p γB I J idx)
+  iprop((ghostVar p (1 : Qp).half ρw ∗ applyRegd δ ∗ memberRestartTk c d bl i L γd γf δ ρw γB I J idx key) ∨
+    memberPinnedTk c d bl i L γd γf δ p γB I J idx key)
 
 def memberRestartPinnedStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (δ : ApplyNames)
-    (ρw : GName) (ic : Cluster → Prop) (p : GName) : SrvStore etcdDistGF :=
+    (ρw : GName) (ic : Cluster → Prop) (p : GName) (key : Option GName := none) : SrvStore etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  { memberRestartStore c d bl i L γd γf δ ρw ic with
-    Tk := memberRestartPinnedTk c d bl i L γd γf δ ρw p
+  { memberRestartStore c d bl i L γd γf δ ρw ic key with
+    Tk := fun B I J a => memberRestartPinnedTk c d bl i L γd γf δ ρw p B I J a key
     Tkn := fun I J j D =>
       iprop((ghostVar p (1 : Qp).half ρw ∗ applyRegd δ ∗
-          (memberRestartStore c d bl i L γd γf δ ρw ic).Tkn I J j D) ∨
-        (memberPinnedStore c d bl i L γd γf δ ic p).Tkn I J j D) }
+          (memberRestartStore c d bl i L γd γf δ ρw ic key).Tkn I J j D) ∨
+        (memberPinnedStore c d bl i L γd γf δ ic p key).Tkn I J j D) }
 
 def memberRestartPinnedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (ρw p : GName) : RestartSeam etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  let tk := memberRestartPinnedTk c d bl i L γd γf δ ρw p
+  let tk := fun B I J a => memberRestartPinnedTk c d bl i L γd γf δ ρw p B I J a none
   { memberRestartSeam c d bl i π a L γw γd γf δ ρw with
     rowOk := spenderRowOk (memberDataNU c d bl i).γr
     leaseWal := true
@@ -114,16 +114,16 @@ theorem memberRestartPinned_mono (π : NetProtoGS) (a : Inputs) (L : GooseLocalG
     iapply memberPinned_mono_ticket c d bl i L γd γf δ p γB I J k k' hle $$ Ht
 
 theorem memberRestartPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (δ : ApplyNames) (ρw : GName) (ic : Cluster → Prop) (p : GName) (c0 : Nat) :
+    (δ : ApplyNames) (ρw : GName) (ic : Cluster → Prop) (p : GName) (c0 : Nat) (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    takePinned L (memberRestartPinnedStore c d bl i L γd γf δ ρw ic p) c0 := by
+    takePinned L (memberRestartPinnedStore c d bl i L γd γf δ ρw ic p key) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γB I J ai j hij hj
   simp only [memberRestartPinnedStore, memberRestartPinnedTk, memberRestartStore, memberPinnedStore,
     memberSelectedStore, selectedStore, bornSrvStore]
   iintro H1 H2 Htk Hsv Hp Hnc
   icases Htk with (⟨Hpin, #Hreg, Htk⟩ | Htk)
-  · have h := memberRestart_take c d bl i L γd γf δ ρw ic c0 γB I J ai j hij hj
+  · have h := memberRestart_take c d bl i L γd γf δ ρw ic c0 key γB I J ai j hij hj
     simp only [memberRestartStore, bornSrvStore] at h
     imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
     imodintro
@@ -131,7 +131,7 @@ theorem memberRestartPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     iexists D, js, src
     iframe Himg Hheld
     ileft; iframe Hpin Hreg Hout
-  · have h := memberPinned_take c d bl i L γd γf δ ic p c0 γB I J ai j hij hj
+  · have h := memberPinned_take c d bl i L γd γf δ ic p c0 key γB I J ai j hij hj
     simp only [memberPinnedStore, memberSelectedStore, selectedStore, bornSrvStore] at h
     imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
     imodintro
@@ -167,15 +167,16 @@ theorem memberRestartPinned_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLoc
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberRestartPinnedStore c d bl i L γd γf δ ρw (fun cl => cl = c.γ.cl) p,
     ⟨memberRestartPinned_eq c d bl i π a L γw γd γf δ ρw p _ s' γr nid c0 hM,
-      take_of_pinned L _ c0 (memberRestartPinned_take c d bl i L γd γf δ ρw _ p c0), _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberRestartPinned_take c d bl i L γd γf δ ρw _ p c0), _, rfl⟩, ?_, rfl⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 
 /-- Read the image certificate without changing the ticket being renamed. -/
 theorem memberRestartPinned_image (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (ρw : GName) (ic : Cluster → Prop) (p : GName) (γ : ApplyNames) (old J : Ino) (j : w64) (D : Data) :
+    (ρw : GName) (ic : Cluster → Prop) (p : GName) (γ : ApplyNames) (old J : Ino) (j : w64) (D : Data)
+    (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let T := memberRestartPinnedStore c d bl i L γd γf γ ρw ic p
+    let T := memberRestartPinnedStore c d bl i L γd γf γ ρw ic p key
     T.Tkn old J j D ⊢ srvImageM (memberClD c d bl).γ j D ∗ T.Tkn old J j D := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   simp only [memberRestartPinnedStore]
@@ -190,7 +191,7 @@ theorem memberRestartPinned_image (L : GooseLocalGS etcdDistGF) (γd γf : GName
     iexists g, u, r, γB
     iframe Hstore Hv Hmember Hwriter Hip Hmap Himg Hrest
     ipureintro; exact h
-  · icases memberPinned_image c d bl i L γd γf ic p γ old J j D $$ Htk with ⟨Himg, Htk⟩
+  · icases memberPinned_image c d bl i L γd γf ic p γ old J j D key $$ Htk with ⟨Himg, Htk⟩
     iframe Himg
     iright; iexact Htk
 
@@ -209,34 +210,34 @@ theorem memberRestartPinned_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLoca
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro M s E γA cl idx ai hle
   unfold M
-  simp only [srvRmSup, srvSnapResL, memberRestartPinnedSeam, memberRestartSeam, memberRestartPinnedTk, RestartSeam.modeAt]
+  simp only [srvRmSup, srvSnapResL, SrvLent.pathAt, SrvLent.offAt, memberRestartPinnedSeam, memberRestartSeam, memberRestartPinnedTk, RestartSeam.modeAt]
   iintro !> Hsync Hnz Hres Hnc
-  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk, #Hpx⟩
+  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #HdfOff, #Hbf, Htk, #Hpx⟩
   icases Htk with (⟨Hpin, #Hreg, Htk⟩ | Htk)
   · have h := memberRestart_floorT c d bl i π a L γw γd γf δ ρw s0 c0 TMf TMfh s E γA cl idx ai hle
-    simp only [srvRmSup, srvSnapResL, memberRestartSeam, RestartSeam.modeAt] at h
+    simp only [srvRmSup, srvSnapResL, SrvLent.pathAt, SrvLent.offAt, memberRestartSeam, RestartSeam.modeAt] at h
     imod h $$ Hsync Hnz [Hbo Hp Htk] Hnc with ⟨Hnc, Hres, Hown, Hrm⟩
     · iexists I, J, b, al, dd
-      iframe Hst Hbo Hal Hdd Hp Hbf Htk Hpx
+      iframe Hst Hbo Hal Hdd Hp HdfOff Hbf Htk Hpx
       ipureintro; exact hbk
     imodintro
     iframe Hnc Hown Hrm
-    icases Hres with ⟨%I', %J', %b', %al', %dd', %hbk', #Hst', Hbo', #Hal', #Hdd', Hp', #Hbf', Htk', #Hpx'⟩
+    icases Hres with ⟨%I', %J', %b', %al', %dd', %hbk', #Hst', Hbo', #Hal', #Hdd', Hp', #HdfOff', #Hbf', Htk', #Hpx'⟩
     iexists I', J', b', al', dd'
-    iframe Hst' Hbo' Hal' Hdd' Hp' Hbf' Hpx'
+    iframe Hst' Hbo' Hal' Hdd' Hp' HdfOff' Hbf' Hpx'
     isplitr; · ipureintro; exact hbk'
     ileft; iframe Hpin Hreg Htk'
   · have h := memberPinned_floorT c d bl i π a L γw γd γf δ p s0 c0 TMf TMfh s E γA cl idx ai hle
-    simp only [srvRmSup, srvSnapResL, memberPinnedSeam, memberSelectedSeam, RestartSeam.modeAt] at h
+    simp only [srvRmSup, srvSnapResL, SrvLent.pathAt, SrvLent.offAt, memberPinnedSeam, memberSelectedSeam, RestartSeam.modeAt] at h
     imod h $$ Hsync Hnz [Hbo Hp Htk] Hnc with ⟨Hnc, Hres, Hown, Hrm⟩
     · iexists I, J, b, al, dd
-      iframe Hst Hbo Hal Hdd Hp Hbf Htk Hpx
+      iframe Hst Hbo Hal Hdd Hp HdfOff Hbf Htk Hpx
       ipureintro; exact hbk
     imodintro
     iframe Hnc Hown Hrm
-    icases Hres with ⟨%I', %J', %b', %al', %dd', %hbk', #Hst', Hbo', #Hal', #Hdd', Hp', #Hbf', Htk', #Hpx'⟩
+    icases Hres with ⟨%I', %J', %b', %al', %dd', %hbk', #Hst', Hbo', #Hal', #Hdd', Hp', #HdfOff', #Hbf', Htk', #Hpx'⟩
     iexists I', J', b', al', dd'
-    iframe Hst' Hbo' Hal' Hdd' Hp' Hbf' Hpx'
+    iframe Hst' Hbo' Hal' Hdd' Hp' HdfOff' Hbf' Hpx'
     isplitr; · ipureintro; exact hbk'
     iright; iexact Htk'
 

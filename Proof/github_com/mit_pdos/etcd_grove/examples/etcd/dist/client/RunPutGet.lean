@@ -50,8 +50,18 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
+/-- Also usable when the same endpoints serve Maintenance. -/
+abbrev RunPutGet.callsSpec : Prop :=
+  ∀ (eps : GoSlice) (addrs : List GoString),
+  Nonempty (WEnv GF) → threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
+  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
+      levelTok 0 ∗ eps ↦*□ addrs ∗ kvCallsShare putgetPfx addrs }}
+    (App (Val (@! client.RunPutGet)) (Val #eps))
+  {{ (r : client.Result), RET #r; levelTok 0 }}
+
 set_option maxHeartbeats 1600000 in
-theorem RunPutGet.wp_proof
+theorem RunPutGet.wp_calls
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_checked : checked.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
@@ -62,11 +72,10 @@ theorem RunPutGet.wp_proof
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG))
     (wp_KV_Put : kv.Put.spec (GF := GF) (hG := hG))
     (wp_KV_Get : kv.Get.spec (GF := GF) (hG := hG)) :
-    RunPutGet.spec (GF := GF) (hG := hG) := by
-  intro π eps addrs hV Htb hpl hAs
+    RunPutGet.callsSpec (GF := GF) (hG := hG) := by
+  intro eps addrs hV Htb hpl hAs
   wp_start as ⟨Hlt, #Heps, Hsh⟩
-  (try iunfold putgetShare at Hsh)
-  iunfold kvPfxShare at Hsh
+  iunfold kvCallsShare at Hsh
   icases Hsh with ⟨%Γ, %γ, %Hauth, #Hms, #Hpfx, Hhalf⟩
   -- putget's invariant, from the owner's half
   imod (pgInv_alloc γ ⊤) $$ Hhalf with ⟨%γP, #Hpg⟩
@@ -100,7 +109,7 @@ theorem RunPutGet.wp_proof
   subst Hcerr
   ihave #Hcore := clientCoreAt_of_new cl addrs (Classical.choice hV) $$ [Hnc Hnp]
   · iframe #
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%api, #Hkc⟩ := kvCallsAt_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave #Hnil' := optsAt_res slice.nil [] iprop(True) $$ Hnil
@@ -132,9 +141,9 @@ theorem RunPutGet.wp_proof
     -- `cli.Put(pctx, k, v)`, with the round's update
     ihave Hau := pgPutAu_round (Gg := hG.goose_globalGS) Γ.kv γ γP s2 $$ [Hpfx Hpg]
     · iframe #
-    wp_apply (wp_cliPut wp_KV_Put cl api addrs (Classical.choice hV) Γ pctx pcd (go!"pg/k" ++ s2)
+    wp_apply (wp_cliPut_at wp_KV_Put cl api Γ pctx pcd (go!"pg/k" ++ s2)
         (go!"v" ++ s2) (fun _ => pgFired (Gg := hG.goose_globalGS) γP (go!"pg/k" ++ s2))
-        (pg_sizes s2 hlen).1 Hauth) $$ [Hlt Hau] as %presp %perr ⟨Hlt, Hput⟩
+        (pg_sizes s2 hlen).1) $$ [Hlt Hau] as %presp %perr ⟨Hlt, Hput⟩
     · iframe Hlt Hau
       iframe #
     (try wp_auto)
@@ -164,9 +173,9 @@ theorem RunPutGet.wp_proof
     ihave #Hgau := pgGetAu (Gg := hG.goose_globalGS) Γ.kv γ γP (go!"pg/k" ++ s2) (putgetPfx_key s2)
       $$ [Hpfx Hpg Hfired]
     · iframe #
-    wp_apply (wp_cliGetR wp_KV_Get cl api addrs (Classical.choice hV) Γ gctx gcd (go!"pg/k" ++ s2)
+    wp_apply (wp_cliGetR_at wp_KV_Get cl api Γ gctx gcd (go!"pg/k" ++ s2)
         slice.nil [] iprop(True) (fun σ => iprop(⌜pgReadOk (go!"pg/k" ++ s2) σ⌝))
-        ⟨by unfold opGetPanics opFold OpFull.newOp; simp, rfl⟩ rfl (pg_sizes s2 hlen).2 Hauth)
+        ⟨by unfold opGetPanics opFold OpFull.newOp; simp, rfl⟩ rfl (pg_sizes s2 hlen).2)
       $$ [Hlt] as %gresp %gerr ⟨Hlt, -, Hget⟩
     · iframe Hlt
       iframe #
@@ -262,6 +271,25 @@ theorem RunPutGet.wp_proof
     · iframe #
     (try wp_auto)
     iapply HΦ; iframe Hlt
+
+theorem RunPutGet.wp_proof
+    (wp_newClient : newClient.spec (GF := GF) (hG := hG))
+    (wp_checked : checked.spec (GF := GF) (hG := hG))
+    (wp_ended : ended.spec (GF := GF) (hG := hG))
+    (wp_Itoa : EtcdGrove.strconv.Itoa.spec (GF := GF) (hG := hG))
+    (wp_Background : context.Background.spec (GF := GF) (hG := hG))
+    (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG))
+    (wp_KV_Put : kv.Put.spec (GF := GF) (hG := hG))
+    (wp_KV_Get : kv.Get.spec (GF := GF) (hG := hG)) :
+    RunPutGet.spec (GF := GF) (hG := hG) := by
+  intro π eps addrs hV Htb hpl hAs
+  iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
+  ihave Hsh := kvCallsShare_of_share (hG := hG) putgetPfx addrs $$ Hsh
+  iapply (RunPutGet.wp_calls wp_newClient wp_checked wp_ended wp_Itoa
+    wp_Background hWT wp_ErrAny wp_Close wp_KV_Put wp_KV_Get
+    eps addrs hV Htb hpl hAs) $$ [$Hp $Hlt $Heps $Hsh] HΦ
 
 end proof
 

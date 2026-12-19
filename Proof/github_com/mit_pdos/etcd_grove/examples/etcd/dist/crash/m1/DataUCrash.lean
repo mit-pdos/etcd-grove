@@ -233,15 +233,16 @@ theorem dataSnapU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D4 ++ Dx) tt V' := by
   have hcx := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hc #Hcr #Hsh Htok Ha Hkept #Hsi Hraw Hslots Hr
-  ihave Hkeep : iprop(snapDirKeep (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γsd img
+  ihave Hkeep : iprop(snapDirKeepR (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γsd img
       (snapRmM (hG := ⟨G, atCtxD L⟩) g.γrm)) $$ [Htok]
   · iunfold snapHandleU at Hsh
-    icases Hsh with ⟨%γl, %γh, #Hinv⟩
-    iunfold snapDirKeep
+    icases Hsh with ⟨%γl, %γh, #Hinv, #Hacc⟩
+    iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hinv Htok
+    iframe Hinv Htok Hacc
   iunfold dataKeptW at Hkept
   isimp only [DataNU.toN_R, DataNU.toN_dd] at Hkept
+  ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 g.R js
       (config.snapDirOf c.dd) c.γsd img img (snapRmM (hG := ⟨G, atCtxD L⟩) g.γrm) (fun _ => iprop(False)) none
       hlkJ hDs hDt
