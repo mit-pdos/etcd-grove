@@ -352,9 +352,10 @@ theorem delPrevs_unpfx (p : GoString) (hp : PfxGood p) (o : OpFull) (prevs : Lis
   have hin := h v hv
   simp only [OpFull.pfx] at hin
   have hpk : p <+: v.key := by
-    by_contra hk
-    rw [inRange_out p hp _ _ _ hk] at hin
-    cases hin
+    by_cases hk : p <+: v.key
+    · exact hk
+    · rw [inRange_out p hp _ _ _ hk] at hin
+      cases hin
   obtain ⟨k', hk'⟩ := hpk
   rw [← hk', inRange_pfx p hp] at hin
   simp only [EtcdKv.unpfx, ← hk', List.drop_left]

@@ -470,7 +470,7 @@ theorem opResp_of_responseOp (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : Li
       · ipureintro; exact Hhn
     · ipureintro
       simp only [opRespRel]
-      refine ⟨rfl, fun kv hkv => ?_⟩
+      refine ⟨by trivial, fun kv hkv => ?_⟩
       split at hkv
       · unfold rangeIn at hkv
         exact (List.mem_filter.1 hkv).2
