@@ -180,12 +180,14 @@ theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
   refine .trans ?_ (member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (by decide)
-    i m hm σ Hσ HEnv Hbl hG hGG hL hlo hrb hT)
+    i m hm σ Hσ HEnv Hbl hCL hG hGG hL hlo hrb hT)
   iintro ⟨%c, Hshare⟩
   iunfold memberShareD at Hshare
   icases Hshare with ⟨%cret, %hs, Hrest⟩
