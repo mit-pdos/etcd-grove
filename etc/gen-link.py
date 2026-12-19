@@ -21,6 +21,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --server > Proof/go_etcd_io/etcd/server/v3/etcdserver/Link.lean
        etc/gen-link.py --concurrency > Proof/go_etcd_io/etcd/client/v3/concurrency/Link.lean
        etc/gen-link.py --leasing > Proof/go_etcd_io/etcd/client/v3/leasing/Link.lean
+       etc/gen-link.py --namespace > Proof/go_etcd_io/etcd/client/v3/namespace/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -102,6 +103,11 @@ concurrency package's assumptions. Its results are in the namespace `concurrency
 function's with the prefix `v3.` (`concurrency.v3.wp_OpPut`), and the specs are referred to by
 their full names below `EtcdGrove`: the cache's Link links some of the same clientv3 functions
 (under the cache's assumptions), and concurrency's `WithLease` shares its name with clientv3's.
+`--namespace` links the proofs of `client/v3/namespace` (the key-prefix wrapper, #100) and of the clientv3
+functions they call that clientv3's Link does not, from etc/link-lean-first-namespace.txt, under the namespace
+package's assumptions; its results are in the namespace `«namespace»`, a clientv3 function's with the prefix
+`v3.`; the clientv3 functions clientv3's Link links are `@` callees.
+
 `--leasing` links the proofs of `client/v3/leasing` (the lease cache) and of the clientv3,
 etcdserverpb and standard-library functions they call, from etc/link-lean-first-leasing.txt,
 under the leasing package's assumptions; as `--concurrency`, its results are in a namespace of
@@ -279,6 +285,12 @@ LEAN_FIRST = {
                   "go_etcd_io.etcd.client.v3.leasing.Assumptions",
                   "The `client/v3/leasing` package's proofs (the lease cache) and the functions "
                   "they call", [""]),
+    # (#100, 2026-12-19) the key-prefix wrapper `namespace.NewKV`
+    "--namespace": ("link-lean-first-namespace.txt",
+                    "go_etcd_io.etcd.client.v3.«namespace» go_etcd_io.etcd.api.v3",
+                    "go_etcd_io.etcd.client.v3.«namespace».Assumptions",
+                    "The `client/v3/namespace` package's proofs (the key-prefix wrapper) and the clientv3 "
+                    "functions they call", [""]),
     # the mvcc KV core (etcd's server/v3/storage/mvcc)
     "--mvcc": ("link-lean-first-mvcc.txt", "go_etcd_io.etcd.server.v3.storage.mvcc",
                "go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions",
@@ -672,7 +684,7 @@ for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", 
            "--k8s", "--k8s-etcd3"]:
     EXTS[_m] = " ".join(x for x in ["[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]", EXTS.get(_m)] if x)
 # The mode whose results are put in a namespace of their own (see the docstring).
-NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
+NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
@@ -1279,6 +1291,26 @@ def proved_at_haslc(fn):
 
 haslc = {fn for fn in fns
          if "HeapGS HasLC.hasLC" in open(spec_file(fn)).read() or proved_at_haslc(fn)}
+
+
+# (#100, 2026-12-19) an external (`@`) callee whose Link states its result at `HasLC.hasLC` (in its
+# `links_hasLC` section, as clientv3's `Cmp.Clone`): the functions linked over it are stated there too
+def external_at_haslc(fn):
+    parts = where[fn].split(".")[:-1]
+    pre = prefix[fn]
+    while parts and not os.path.exists(os.path.join(root, pre.rstrip("."), "Proof", *parts, "Link.lean")):
+        parts = parts[:-1]
+    lk = os.path.join(root, pre.rstrip("."), "Proof", *parts, "Link.lean")
+    if not parts or not os.path.exists(lk):
+        return False
+    src = open(lk).read()
+    i = src.find("section links_hasLC")
+    sp = spec[fn].split(".")
+    wp = ".".join(sp[:-1] + ["wp_" + sp[-1].strip("«»")])
+    return i >= 0 and re.search(r"^theorem (\S+\.)?" + re.escape(wp) + r" :", src[i:], re.M) is not None
+
+
+haslc |= {c for fn in fns for c in callees[fn] if c in external and external_at_haslc(c)}
 # and the functions linked over such a result (their specs, at any `HasLC`, at `HasLC.hasLC`)
 _grow = True
 while _grow:

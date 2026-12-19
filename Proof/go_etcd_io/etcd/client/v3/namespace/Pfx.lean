@@ -89,6 +89,48 @@ theorem cmpSizeOk_pfx_bounds (q : GoString) (c : CmpModel) (h : cmpSizeOk (c.pfx
     · rename_i he; rw [he]; simp; omega
     · simp only [List.length_append] at h; omega
 
+mutual
+/-- **The lengths `prefixInterval` needs of an operation tree's keys and ends**, under a prefix of length `n`:
+`n` plus each leaf's and each nested comparison's key or end length below `2^63` (its `make`). `kvPrefix.prefixOp`'s
+premise: weaker than `OpT.pfxSizeOk` at the prefix itself, and than it at any longer prefix (an outer wrapper's
+`p ++ q`), `OpT.lenBnd_of_pfxSizeOk`. -/
+def OpT.lenBnd (n : Nat) : OpT → Prop
+  | .leaf o => n + o.key.length < 2 ^ 63 ∧ n + o.base.rangeEnd.length < 2 ^ 63
+  | .txn _ cs ts es => (∀ c ∈ cs, n + c.key.length < 2 ^ 63 ∧ n + c.rangeEnd.length < 2 ^ 63) ∧
+      OpT.lenBndL n ts ∧ OpT.lenBndL n es
+/-- `OpT.lenBnd` of each tree. -/
+def OpT.lenBndL (n : Nat) : List OpT → Prop
+  | [] => True
+  | t :: ts => OpT.lenBnd n t ∧ OpT.lenBndL n ts
+end
+
+theorem OpT.lenBndL_iff (n : Nat) : ∀ ts : List OpT, OpT.lenBndL n ts ↔ ∀ t ∈ ts, OpT.lenBnd n t
+  | [] => by simp [OpT.lenBndL]
+  | t :: ts => by simp [OpT.lenBndL, OpT.lenBndL_iff n ts]
+
+mutual
+/-- **`OpT.pfxSizeOk` at a prefix `P` gives the lengths `prefixInterval` needs under any shorter one.** -/
+theorem OpT.lenBnd_of_pfxSizeOk (P : GoString) (n : Nat) (hn : n ≤ P.length) :
+    ∀ t : OpT, OpT.pfxSizeOk P t → OpT.lenBnd n t
+  | .leaf o, h => by
+    have := opSizeOk_pfx_bounds P o h
+    unfold OpT.lenBnd; omega
+  | .txn _ cs ts es, h => by
+    unfold OpT.pfxSizeOk at h
+    unfold OpT.lenBnd
+    refine ⟨fun c hc => ?_, OpT.lenBndL_of_pfxSizeOkL P n hn ts h.2.1,
+      OpT.lenBndL_of_pfxSizeOkL P n hn es h.2.2⟩
+    have := cmpSizeOk_pfx_bounds P c (h.1 c hc)
+    omega
+theorem OpT.lenBndL_of_pfxSizeOkL (P : GoString) (n : Nat) (hn : n ≤ P.length) :
+    ∀ ts : List OpT, OpT.pfxSizeOkL P ts → OpT.lenBndL n ts
+  | [], _ => by unfold OpT.lenBndL; trivial
+  | t :: ts, h => by
+    unfold OpT.pfxSizeOkL at h
+    unfold OpT.lenBndL
+    exact ⟨OpT.lenBnd_of_pfxSizeOk P n hn t h.1, OpT.lenBndL_of_pfxSizeOkL P n hn ts h.2⟩
+end
+
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

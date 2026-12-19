@@ -58,7 +58,7 @@ abbrev prefixOpBelow (N : Nat) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.«namespace» ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       structFieldRef go_etcd_io.etcd.client.v3.«namespace».kvPrefix go!"pfx" kv ↦□ q ∗ opTAtC false op t ∗
-      ⌜nsPfxOk q ∧ OpT.pfxSizeOk q t⌝ }}
+      ⌜nsPfxOk q ∧ OpT.lenBnd q.length t⌝ }}
     (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.«namespace».kvPrefix.ty @!!
       go!"prefixOp")) (Val #op))
   {{ (op' : go_etcd_io.etcd.client.v3.Op), RET #op'; opTAtC false op' (t.pfx q) }}
@@ -68,7 +68,7 @@ theorem prefixOps_wp_of (N : Nat) (hOp : prefixOpBelow (GF := GF) (hG := hG) N) 
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.«namespace» ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       structFieldRef go_etcd_io.etcd.client.v3.«namespace».kvPrefix go!"pfx" kv ↦□ q ∗ opsTAt sl ts ∗
-      ⌜nsPfxOk q ∧ OpT.pfxSizeOkL q ts⌝ }}
+      ⌜nsPfxOk q ∧ OpT.lenBndL q.length ts⌝ }}
     (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.«namespace».kvPrefix.ty @!!
       go!"prefixOps")) (Val #sl))
   {{ (sl' : GoSlice), RET #sl'; opsTAt sl' (OpT.pfxL q ts) }} := by
@@ -104,7 +104,7 @@ theorem prefixOps_wp_of (N : Nat) (hOp : prefixOpBelow (GF := GF) (hG := hG) N) 
     ihave ⟨#Ht, -⟩ := opListAtC_get false vs ts j v t hv ht $$ Hvs
     have hbig : OpT.psize t < N := by
       have := OpT.psize_le_psizeL ts t (List.mem_of_getElem? ht); omega
-    have hsz : OpT.pfxSizeOk q t := (OpT.pfxSizeOkL_iff q ts).1 Hok.2 t (List.mem_of_getElem? ht)
+    have hsz : OpT.lenBnd q.length t := (OpT.lenBndL_iff q.length ts).1 Hok.2 t (List.mem_of_getElem? ht)
     have Hbnd : 0 ≤ sint.Z (W64 (j : Int)) ∧ sint.Z (W64 (j : Int)) < sint.Z sl.len := by
       constructor <;> word
     have hsj : (sint.Z (W64 (j : Int))).toNat = j := by word

@@ -2813,16 +2813,46 @@ theorem txnCallOut_st (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) (
     iframe #
     ipureintro; exact He.2.1
 
+/-- **The `OpResponse` fields other than the op's own are nil** (`kv.Do` returns `OpResponse{get:
+...}`, `OpResponse{put: ...}`, `OpResponse{del: ...}`, or `OpResponse{}` on an error; #100 GAP 3: what
+`namespace.kvPrefix.Do`'s dispatch on `r.Get() != nil`, `r.Put() != nil`, ... needs). -/
+def doOthersNil (o : OpFull) (r : go_etcd_io.etcd.client.v3.OpResponse) : Prop :=
+  r.txn' = null ∧ (o.t = W64 1 ∨ r.get' = null) ∧ (o.t = W64 2 ∨ r.put' = null) ∧
+    ((o.t ≠ W64 1 ∧ o.t ≠ W64 2) ∨ r.del' = null)
+
 /-- **What `kv.Do` returns** for the `Op` `o`: a range's answer in the `get` field (an invalid
 sort option is a client error, `rpctypes.ErrInvalidSortOption`), a put's in the `put` field, a
 delete's in the `del` field (`rangeCallOut`, `putCallOut`, `deleteCallOut`, after
-`ContextError`: a client error). -/
+`ContextError`: a client error), the other fields nil (`doOthersNil`). -/
 def doOut (o : OpFull) (Qp : PutRespM → IProp GF) (Qr : RangeRespM → IProp GF)
     (Qd : DelRespM → IProp GF) (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface) :
     IProp GF :=
-  if o.t = W64 1 then rangeCallOut Qr r.get' err
-  else if o.t = W64 2 then putCallOut Qp r.put' err
-  else deleteCallOut Qd r.del' err
+  iprop(⌜doOthersNil o r⌝ ∗
+    (if o.t = W64 1 then rangeCallOut Qr r.get' err
+    else if o.t = W64 2 then putCallOut Qp r.put' err
+    else deleteCallOut Qd r.del' err))
+
+/-- `doOut` of a range: its `get` field's answer. -/
+theorem doOut_get {o : OpFull} {Qp : PutRespM → IProp GF} {Qr : RangeRespM → IProp GF}
+    {Qd : DelRespM → IProp GF} {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface}
+    (h : o.t = W64 1) : doOut o Qp Qr Qd r err ⊢ rangeCallOut Qr r.get' err := by
+  unfold doOut; simp only [h, ↓reduceIte]
+  iintro ⟨-, H⟩; iexact H
+
+/-- `doOut` of a put: its `put` field's answer. -/
+theorem doOut_put {o : OpFull} {Qp : PutRespM → IProp GF} {Qr : RangeRespM → IProp GF}
+    {Qd : DelRespM → IProp GF} {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface}
+    (h : o.t = W64 2) : doOut o Qp Qr Qd r err ⊢ putCallOut Qp r.put' err := by
+  unfold doOut; simp only [h, show (W64 2 = W64 1) = False by decide, ↓reduceIte]
+  iintro ⟨-, H⟩; iexact H
+
+/-- `doOut` of a delete: its `del` field's answer. -/
+theorem doOut_del {o : OpFull} {Qp : PutRespM → IProp GF} {Qr : RangeRespM → IProp GF}
+    {Qd : DelRespM → IProp GF} {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface}
+    (h : o.t = W64 3) : doOut o Qp Qr Qd r err ⊢ deleteCallOut Qd r.del' err := by
+  unfold doOut; simp only [h, show (W64 3 = W64 1) = False by decide,
+    show (W64 3 = W64 2) = False by decide, ↓reduceIte]
+  iintro ⟨-, H⟩; iexact H
 
 theorem doOut_mono (o : OpFull) (Qp Qp' : PutRespM → IProp GF) (Qr Qr' : RangeRespM → IProp GF)
     (Qd Qd' : DelRespM → IProp GF) (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface)
@@ -2830,6 +2860,7 @@ theorem doOut_mono (o : OpFull) (Qp Qp' : PutRespM → IProp GF) (Qr Qr' : Range
     (hd : o.t ≠ W64 1 → o.t ≠ W64 2 → ∀ m, Qd m ⊢ Qd' m) :
     doOut o Qp Qr Qd r err ⊢ doOut o Qp' Qr' Qd' r err := by
   unfold doOut
+  apply sep_mono_right
   by_cases h1 : o.t = W64 1
   · simp only [h1, ↓reduceIte]
     exact rangeCallOut_mono _ _ _ _ (hr h1)

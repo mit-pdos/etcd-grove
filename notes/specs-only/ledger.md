@@ -62153,3 +62153,19 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   `client/v3/namespace/kv.go` `prefixCmps`.
 - **Change.** `cmpp ↦{dq} c` in pre and post (a strict generalization; every caller rebuilt unchanged).
   SpecPlan's `Cmp.GetCompare.spec` takes `cp ↦ c` and covers the nil case, which writes; no change there.
+
+### 2026-12-19, #100, `kv.Do`'s reply: the other `OpResponse` fields are nil (H2e wrap5, GAP 3)
+
+- **Spec.** `doOut` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`; the post of `kv.Do.spec`, `kv.Do.specG`,
+  `kv.Do.specM`) and the view's `doOutV` (`namespace/KVView.lean`, the post of `kvViewDo`).
+- **Defect.** Both described only the field of the operation's type (`r.get'` for a range, `r.put'`, `r.del'`),
+  nothing of the other three. `namespace.kvPrefix.Do` dispatches on `r.Get() != nil`, then `r.Put() != nil`,
+  `r.Del() != nil`, `r.Txn() != nil` (`client/v3/namespace/kv.go:96-105`): for a put, the contract allowed a
+  non-nil `r.get'` of unknown content, which the wrapper would unprefix (`unprefixGetResponse`), so the
+  wrapper's `Do` was unprovable.
+- **Evidence.** `client/v3/kv.go:213-250`: `kv.Do` returns `OpResponse{get: ...}`, `OpResponse{put: ...}`,
+  `OpResponse{del: ...}` or, on an error, `OpResponse{}`: the fields other than the op's own are always nil.
+- **Change.** `doOut`/`doOutV` also say `doOthersNil o r` (`r.txn'` nil, and each of `r.get'`, `r.put'`,
+  `r.del'` nil unless it is the op's own). A strengthening of a proved post (`kv.Do.wp_generic` re-proved: the
+  returned struct is a literal); the callers (`kv.Get`/`Put`/`Delete`, the namespace methods) drop it.
+- **Decision.** d4 #100 lead, 2026-12-19.

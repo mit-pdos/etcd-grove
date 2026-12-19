@@ -57,8 +57,7 @@ theorem prefixOp_wp_size
   | leaf o =>
     wp_start as ⟨#Hq, #Ht, %Hok⟩
     icases (opTAtC_leaf (GF := GF) op o).1 $$ Ht with ⟨#Hf, %Ht4⟩
-    have hsz : opSizeOk (o.pfx q) := Hok.2
-    have hb := opSizeOk_pfx_bounds q o hsz
+    have hb : q.length + o.key.length < 2 ^ 63 ∧ q.length + o.base.rangeEnd.length < 2 ^ 63 := Hok.2
     ihave Hf2 := Hf
     iunfold opFullAt at Hf2
     icases Hf2 with ⟨#Hat, -, %Hpf, -, -⟩
@@ -119,7 +118,7 @@ theorem prefixOp_wp_size
     wp_apply wp_Txn $$ [$op] as op
     try wp_auto
     wp_apply wp_prefixCmps $$ [$Hq $Hcs] as %csl' #Hcs'
-    · ipureintro; exact ⟨Hok.1, fun m hm => cmpSizeOk_pfx_bounds q m (hcs m hm)⟩
+    · ipureintro; exact ⟨Hok.1, hcs⟩
     try wp_auto
     wp_apply (prefixOps_wp_of N IH kv q op.thenOps' ts hps.1) $$ [$Hq $Hto] as %tsl' #Hts'
     · ipureintro; exact ⟨Hok.1, hts⟩
