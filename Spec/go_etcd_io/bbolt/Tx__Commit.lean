@@ -6,6 +6,7 @@
 module
 
 public import Spec.go_etcd_io.bbolt.Api
+public import Spec.fmt.ErrorOk
 public import Spec.go_etcd_io.bbolt.ApiCrash
 
 @[expose] public section
@@ -92,6 +93,20 @@ abbrev Tx.Commit.spec : Prop :=
       (∃ q m, txWr tx γ q ∗ boltWrM γ q false m ∗ ⌜err = GoInterface.nil → q = 1 → m = true⌝) ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ boltSynced γ ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗
+         ((∃ ν, Q ν) ∨ R))) }}
+
+/-- Retain the error method for a caller that reports a storage failure. -/
+abbrev Tx.Commit_fmt.spec : Prop :=
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
+    (Q : Nat → IProp GF) (R : IProp GF),
+  {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ R ∗ (R -∗
+      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) }}
+    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
+  {{ (err : GoInterface), RET #err; txDone tx ∗ txClosed tx ∗
+      (∃ q m, txWr tx γ q ∗ boltWrM γ q false m ∗ ⌜err = GoInterface.nil → q = 1 → m = true⌝) ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ boltSynced γ ν) ∨
+       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗
          ((∃ ν, Q ν) ∨ R))) }}
 
 end spec

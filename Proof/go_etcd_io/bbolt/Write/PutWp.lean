@@ -111,7 +111,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (App (App (Val (b @!! go.GoType.PointerType Bucket.ty @!! go!"Put")) (Val #key)) (Val #value))
   {{ (err : GoInterface), RET #err; key ↦*{dk} kb ∗
       (if kb.length = 0 ∨ maxKeySize < kb.length ∨ bboltEntryMax < kb.length + vb.length
-       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
+       then iprop(⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ value ↦*{dv} vb ∗ boltTx tx γ 1 T)
        else iprop(⌜err = GoInterface.nil⌝ ∗ putLoan tx γ value dv vb ∗
          boltTx tx γ 1 (T.setBkt n (m.insert kb vb)))) }} := by
   wp_start as ⟨Ht, #Hb, Hkey, Hval, %Hpre⟩
@@ -297,6 +297,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inl hk0)]
     isplitr
     · ipureintro; exact Hne
+    iframe Hfe
     iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
@@ -330,6 +331,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inr (Or.inl hkL))]
     isplitr
     · ipureintro; exact Hne
+    iframe Hfe
     iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
@@ -361,6 +363,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inr (Or.inr hbig))]
     isplitr
     · ipureintro; exact Hne
+    iframe Hfe
     iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
@@ -394,6 +397,7 @@ theorem Bucket.Put.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos (Or.inr (Or.inr hbig))]
     isplitr
     · ipureintro; exact Hne
+    iframe Hfe
     iframe Hval
     iapply (boltTxDef_wtxW _ _ tx T hrw).2
     iexists K, r, c, X
