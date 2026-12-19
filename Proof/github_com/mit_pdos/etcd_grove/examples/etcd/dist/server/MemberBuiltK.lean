@@ -68,7 +68,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     memberBuiltL (GF := GF) s ρ E₀ lg γn id N sv m γl ={⊤}=∗ memberBuiltLK false s ρ E₀ lg γn id N sv m γl := by
   iintro Hmb
   iunfold memberBuiltL at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hwb, Hsb, Hserve, Hsv, Hoff,
     Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
@@ -78,11 +78,6 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  -- (#99 boot2) the hash monitors off: a run configuration (#99 boot4: with the pool, from the stocks)
-  ihave Hoff := srvMonitorsRun_of_offPool s E ρ.rd $$ [Hoff Hstk]
-  · isplitl [Hoff]
-    · iexact Hoff
-    iexact Hstk
   imodintro
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,

@@ -244,12 +244,13 @@ def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
-    srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
-    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗
+    -- (#99 boot6, 2026-12-19; until then the raw serving stock and `srvMonitorsOff`) the monitors' run configuration with the gRPC run pool's stocks (`Start.spec`'s at `pool = true`)
+    srvMonitorsRun s E ρ.rd true ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗

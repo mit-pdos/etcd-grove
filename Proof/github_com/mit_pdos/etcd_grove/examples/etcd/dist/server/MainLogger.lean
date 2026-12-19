@@ -47,6 +47,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mem
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExistBeforeLaws
 
 @[expose] public section
 
@@ -94,7 +96,16 @@ theorem MainLogger.wp_proof
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
     -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
     (hFsCtx : bootFs.fsCtx.law (GF := GF))
-    (hne : mvcc.api.names_nonempty.law) :
+    (hne : mvcc.api.names_nonempty.law)
+    -- (#99 boot6, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` before `NewServer` (f8b106da6e0): `WALDir()`, the
+    -- checker's accessor, `Exist` on the fresh areas; the running hash monitors' resources from `NewServer`'s raw
+    -- materials: the checks' laws and the two open facts (`CorruptLaws.lean`)
+    (wp_WALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG))
+    (hEx : existBefore.fresh.law (GF := GF) (hG := hG))
+    (hCk : CorruptionCheck.corruptChecks.law (GF := GF) (hG := hG))
+    (hPe : CorruptionCheck.corruptPeers.law (GF := GF) (hG := hG))
+    (hSt : CorruptionCheck.corruptStore.law (GF := GF) (hG := hG)) :
     MainLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
@@ -226,7 +237,7 @@ theorem MainLogger.wp_proof
         · iapply kvWlIsM_none; iexact Hpin
         rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
-    iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
+    iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot Hau]
@@ -254,9 +265,8 @@ theorem MainLogger.wp_proof
         iexact Hcf
       -- the `NewServer` step: `NewServer_dist` at auth off, its post made `memberBuiltLK false`
       iunfold MainLogger.nsStepC
-      iintro %cfg %cluster %M %pu %cu %fgp %Φ' ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩ HΦ'
-      obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
-      iapply wp_fupd
+      iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩ HΦe
+      obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
       rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ hau] at Hcfgeq
       subst Hcfgeq
       have HU8 : ∀ k, (M.lookup k).isSome → utf8Valid k := by
@@ -310,6 +320,17 @@ theorem MainLogger.wp_proof
         isplitr
         · iexact Hpaf
         iexact Hnp
+      -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())` on the fresh areas: `false`, the areas as they were
+      wp_apply (hEx (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))) $$ [Hwa]
+        as Hwa
+      · isplitr
+        · iPkgInit
+        iapply memberCfg_bootRes
+        iExactEq Hwa; rfl
+      iapply HΦe
+      iintro %Φ' HΦ'
+      iapply wp_fupd
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
@@ -370,8 +391,7 @@ theorem MainLogger.wp_proof
         isplitl [Hreg]
         · iunfold memStorRegAuth; iExactEq Hreg; rfl
         isplitl [Hwa]
-        · iapply memberCfg_bootRes
-          iExactEq Hwa; rfl
+        · iexact Hwa
         isplitr
         · ipureintro; exact Hsloc
         isplitr
@@ -381,7 +401,7 @@ theorem MainLogger.wp_proof
         -- (`Hγa`, the member's fresh auth names, framed above)
         ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
       icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
-        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, -, Hkeep⟩)
+        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, HCR, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, -, Hkeep⟩)
       · -- `NewServer` failed
         (try wp_auto)
         imodintro
@@ -398,31 +418,30 @@ theorem MainLogger.wp_proof
       · iframe
       iunfold srvMonitorCfg at Hmon
       icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-      ihave #Hoff : srvMonitorsOff srv $$ []
-      · iunfold srvMonitorsOff
-        isplitr
-        · iExactEq Hmc; rfl
-        isplitr
-        · iExactEq Hmd; rfl
-        isplitr
-        · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-          isplitr
-          · iExactEq Hmf; rfl
-          iexact Hfgc
-        iExactEq Hmw; rfl
+      -- (#99 boot6) the running hash monitors' configuration, with the pool's stocks (`srvMonitorsRun_fresh`): the
+      -- member's names those of the cluster's history (`memberBoot`'s, `ClusterOk`'s)
+      have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+        ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
+      ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCk hPe hSt srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+          (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+          _ bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
+      · iframe HCR Hstk
+        isplitr; · iexact Pesrv
+        isplitr; · iexact Hcci
+        isplitr; · iapply lease.srvInv_peerRt; iexact Hlsrv
+        iframe #
       ihave #Hlr : srvLeaseRd srv E lm $$ []
       · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
       -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
       ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
       · iExactEq Hcca0 <;> rfl
       ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-          (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
+          (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hmr Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
         iexists γA, ci, TM, E, γrn, b, _, γk, τ, c.au idm
         isplitr
         rotate_left
-        isplitl [Hstk]
-        · iexact Hstk
         isplitr
         · iexact Hwb
         isplitl [Hsb]
@@ -431,8 +450,8 @@ theorem MainLogger.wp_proof
         · iexact Hserve
         isplitl [Hsv]
         · iexact Hsv
-        isplitr
-        · iexact Hoff
+        isplitl [Hmr]
+        · iexact Hmr
         isplitl [Hlgm]
         · iexact Hlgm
         isplitl [Hrc]
@@ -464,6 +483,9 @@ theorem MainLogger.wp_proof
       iexists ρ, _, c.ls idm
       isplitr
       · ipureintro; exact ⟨Hcg, rfl⟩
+      ileft
+      isplitr
+      · ipureintro; rfl
       iexact Hmb
     iexact HΦ
   · -- auth on (#50 F7 S2 step 4): the token provider, the member's
@@ -516,8 +538,21 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `serverConfig(c, lg)`: with the simple token provider
     wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
-      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
-    · iExactEq Hcl; rfl
+      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc⟩
+    · isplitr
+      · iExactEq Hcl; rfl
+      iexact Hzlg
+    (try wp_auto)
+    -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())`: `WALDir()` the dedicated WAL directory
+    ihave #Hpcfg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
+    · iPkgInit
+    have Hwne : cfg.DedicatedWALDir' ≠ [] := by
+      rw [Hsc.1]; simp [memberCfg]
+    ipersist cfg
+    ihave #Hcfgf := cfg
+    iStructNamed Hcfgf
+    wp_apply (wp_WALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) $$ [] as -
+    · iframe #
     obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
     rw [memberCfg_on (configOf d m cl) lg cluster pu cu _ hau] at Hcfgeq
     subst Hcfgeq
@@ -572,14 +607,20 @@ theorem MainLogger.wp_proof
       isplitr
       · iexact Hpaf
       iexact Hnp
+    -- (#99 boot6) `wal.Exist` on the fresh areas: `false`, the areas as they were
+    (try wp_auto)
+    wp_apply (hEx (memberCfg { configOf d m cl with Auth' := true } lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))) $$ [Hwa]
+      as Hwa
+    · isplitr
+      · iPkgInit
+      iapply memberCfg_bootRes
+      iExactEq Hwa; rfl
     letI : MemStorReg GF := ⟨c.reg idm⟩
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
     (try wp_auto)
-    wp_apply (wpNS (memberCfg
-          ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
-             CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention,
-             SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true } : server.Config)
+    wp_apply (wpNS (memberCfg { configOf d m cl with Auth' := true }
           lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
@@ -634,8 +675,7 @@ theorem MainLogger.wp_proof
       isplitl [Hreg]
       · iunfold memStorRegAuth; iExactEq Hreg; rfl
       isplitl [Hwa]
-      · iapply memberCfg_bootRes
-        iExactEq Hwa; rfl
+      · iexact Hwa
       isplitr
       · ipureintro; exact Hsloc
       isplitr
@@ -645,7 +685,7 @@ theorem MainLogger.wp_proof
       -- (`Hγa`, the member's fresh auth names, framed above)
       ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
     icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
-      Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, #HBF, #Hroot,
+      Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, HCR, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, #HBF, #Hroot,
       Hkeep⟩)
     · -- `NewServer` failed: return
       cases err with
@@ -661,18 +701,19 @@ theorem MainLogger.wp_proof
     · iframe
     iunfold srvMonitorCfg at Hmon
     icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-    ihave #Hoff : srvMonitorsOff srv $$ []
-    · iunfold srvMonitorsOff
-      isplitr
-      · iExactEq Hmc; rfl
-      isplitr
-      · iExactEq Hmd; rfl
-      isplitr
-      · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-        isplitr
-        · iExactEq Hmf; rfl
-        iexact Hfgc
-      iExactEq Hmw; rfl
+    -- (#99 boot6) the running hash monitors' configuration, with the pool's stocks (`srvMonitorsRun_fresh`): the
+    -- member's names those of the cluster's history (`memberBootOn`'s, `ClusterOk`'s)
+    have hmem : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+      ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
+    ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCk hPe hSt srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem
+        (memberCfg { configOf d m cl with Auth' := true } lg cluster pu cu
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+        _ _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
+    · iframe HCR Hstk
+      isplitr; · iexact Pesrv
+      isplitr; · iexact Hcci
+      isplitr; · iapply lease.srvInv_peerRt; iexact Hlsrv
+      iframe #
     ihave #Hlr : srvLeaseRd srv E lm $$ []
     · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
     -- no TLS identity (`memberCfg` leaves `ClientCertAuthEnabled` false), and the auth store's view
@@ -686,13 +727,11 @@ theorem MainLogger.wp_proof
     ihave #Hbon : srvAuthStoreOn srv E.authMode E.RD $$ []
     · iexact HBF
     ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-        (2 ^ 48 - 1) false (c.au idm) lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
+        (2 ^ 48 - 1) false (c.au idm) lm (c.ls idm) $$ [Hmr Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
     · iunfold memberBuiltOnL
       iexists γA, ci, TM, E, γrn, b, _, γk, τ
       isplitr
       rotate_left
-      isplitl [Hstk]
-      · iexact Hstk
       isplitr
       · iexact Hwb
       isplitl [Hsb]
@@ -701,8 +740,8 @@ theorem MainLogger.wp_proof
       · iexact Hserve
       isplitl [Hsv]
       · iexact Hsv
-      isplitr
-      · iexact Hoff
+      isplitl [Hmr]
+      · iexact Hmr
       isplitl [Hlgm]
       · iexact Hlgm
       isplitl [Hrc]

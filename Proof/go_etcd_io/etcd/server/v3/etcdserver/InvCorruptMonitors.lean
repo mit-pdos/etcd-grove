@@ -271,7 +271,7 @@ theorem srvMonitorsRun_pool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (poo
      else iprop(⌜t = W64 0 ∧ b = false⌝)) ∗ srvRunReadStock s γr ⊢
     |={Em}=> (if pool then iprop(srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E)
         else srvRunReadStock s γr) ∗
-      (⌜t = W64 0 ∧ b = false⌝ ∨ ⌜3 < threadBound GF⌝ ∗ srvCorruptRes s E γr ∗ srvRunPool s E γr) := by
+      (⌜t = W64 0 ∧ b = false⌝ ∨ ⌜pool = true ∧ 3 < threadBound GF⌝ ∗ srvCorruptRes s E γr ∗ srvRunPool s E γr) := by
   cases pool
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨%Hoff, Hrun⟩
@@ -292,6 +292,7 @@ theorem srvMonitorsRun_pool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (poo
     iright
     iframe Hc Hrp
     ipureintro
+    refine ⟨by first | rfl | trivial, ?_⟩
     unfold srvLevels srvLevelK srvRevokeK at Hlv; omega
 
 end lemmas
