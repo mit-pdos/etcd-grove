@@ -24,7 +24,7 @@ Go URL values follow from the well-formed deployment and pinned boot facts (`Boo
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
-public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__SetFromMap
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment
@@ -152,7 +152,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   wp_apply (MainDeployment.wp_proof zap.NewNop.wp_proof
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proof srvWithRoot_linked (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
-          (serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.SetFromMap.wp_proof))
+          (serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof))
           (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) (EtcdServer.wp_StartPool (hCL hG.goose_localGS).2.1)
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
