@@ -2,6 +2,7 @@
 by the applied index. A later saved snapshot is therefore still available.
 The store records the take and retains its half of the durable name. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStoreDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.LendRoots
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMBStore
 
@@ -196,6 +197,49 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iexists Dj, js', isrc
   iframe Hv Hip Hlit Himg Hcode
 
+/-- The member uses the server's directory pin at its local context. -/
+abbrev bornSnapDir (L : GooseLocalGS GF) (dd : GoString) (J : Ino) : IProp GF :=
+  SrvStore.snapDirPin (hG := ⟨G, atCtxD L⟩) dd J
+
+theorem bornSnapDir_of_path (L : GooseLocalGS GF) (dd : GoString) (γB : BNames) (J : Ino) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    bPathQ γB.db (config.backendPathOf dd) srvRowShare J ={⊤}=∗
+      bPathQ γB.db (config.backendPathOf dd) srvRowShare J ∗ □ bornSnapDir L dd J :=
+  SrvStore.snapDirPin_of_path (hG := ⟨G, atCtxD L⟩) dd γB J
+
+/-- At take, match the directory to the roots pinned by this member. -/
+theorem bornTake_roots (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (g : DataGB) (J : Ino) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    dataStoreB c img eqD L g γd γf WLb ∗
+      □ bornSnapDir L c.dd J ={⊤}=∗
+      ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
+        osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iintro ⟨#Hs, #Hdir⟩
+  iunfold dataStoreB at Hs
+  icases Hs with ⟨-, %hsto, #Hhand, -⟩
+  obtain ⟨-, ⟨cx, hfs⟩, -⟩ := hsto
+  have hS : cx.S = (inferInstance : ExtSemantics fsExt) :=
+    cx.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+  haveI hne : FsNoErrAll := by have hh := cx.ne; rw [hS] at hh; exact hh
+  iunfold dataHandB at Hhand
+  icases Hhand with ⟨#Hrest, -⟩
+  iunfold restHB at Hrest
+  icases Hrest with ⟨-, -, -, %R, %M0, #HpR, -, #Hsh, -⟩
+  isimp only [bornSnapDir, SrvStore.snapDirPin] at Hdir
+  icases Hdir with ⟨%R', #Hsh', #Hp⟩
+  imod osSharedInv_roots (L := atCtxD L) R ⊤ (by simp) $$ Hsh with #HR
+  imod osSharedInv_roots (L := atCtxD L) R' ⊤ (by simp) $$ Hsh' with #HR'
+  icases osRoots_agree (L := atCtxD L) R R' $$ HR HR' with %heR
+  subst R'
+  imod osSharedInv_rootsOk (L := atCtxD L) (E := ⊤) R (by simp) $$ Hsh with %hok
+  imodintro
+  iexists R
+  iframe HpR HR Hp
+  ipureintro; exact hok
+
 /-- I-F. The existing backend path pins the actual directory. Return the
 call permission and file claim intact for OpenSnapshotBackend. -/
 theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -209,37 +253,10 @@ theorem bornTake_directory (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iintro ⟨#Hs, Hpath⟩
-  iunfold dataStoreB at Hs
-  icases Hs with ⟨-, %hsto, #Hhand, -⟩
-  obtain ⟨-, ⟨cx, hfs⟩, -⟩ := hsto
-  have hS : cx.S = (inferInstance : ExtSemantics fsExt) :=
-    cx.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
-  haveI hne : FsNoErrAll := by have hh := cx.ne; rw [hS] at hh; exact hh
-  iunfold dataHandB at Hhand
-  icases Hhand with ⟨#Hrest, -⟩
-  iunfold restHB at Hrest
-  icases Hrest with ⟨-, -, -, %R, %M0, #HpR, -, #Hsh, -⟩
-  isimp only [bPathQ, onFs_eq, nameAtFQJ] at Hpath
-  icases Hpath with ⟨%i, Hi, %R', %d, %b, %dq, %qc, %h, %hp, #Hos, #Hsh', Hpd, Hcp, Hnm⟩
-  have he : child (config.snapDirOf c.dd) go!"db" = child d b := hp.1
-  obtain ⟨rfl, rfl⟩ := snapCrash.child_inj hp.2.1 (by decide) he.symm
-  imod osSharedInv_roots (L := atCtxD L) R ⊤ (by simp) $$ Hsh with #HR
-  imod osSharedInv_roots (L := atCtxD L) R' ⊤ (by simp) $$ Hsh' with #HR'
-  icases osRoots_agree (L := atCtxD L) R R' $$ HR HR' with %heR
-  subst R'
-  imod osSharedInv_rootsOk (L := atCtxD L) (E := ⊤) R (by simp) $$ Hsh with %hok
-  imod osPathS_persist (L := atCtxD L) R (config.snapDirOf c.dd) dq J $$ Hpd with #Hp
-  imodintro
-  isplitl [Hcp Hnm Hi]
-  · isimp only [bPathQ, onFs_eq, nameAtFQJ]
-    iexists i
-    iframe Hi
-    iexists R, config.snapDirOf c.dd, go!"db", DFrac.discard, qc, h
-    iframe Hos Hsh Hp Hcp Hnm
-    ipureintro; exact hp
-  iexists R
-  iframe HpR HR Hp
-  ipureintro; exact hok
+  imod bornSnapDir_of_path L c.dd γB J $$ Hpath with ⟨Hpath, #Hdir⟩
+  iframe Hpath
+  iapply bornTake_roots c img eqD L γd γf WLb g J
+  iframe Hs Hdir
 
 /-- I-F. Both sides of a live rename are in the running member's durable
 snapshot directory. Compare the pinned paths without opening any invariant. -/
@@ -282,6 +299,14 @@ abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp 
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
   fun i J j D => iprop(∃ owner : Option GName, bornTakenAt false c img eqD L γd γf WLb i J j D owner)
 
+abbrev takePinned (L : GooseLocalGS GF) (S : SrvStore GF) (c0 : Nat) : Prop :=
+  SrvStore.takePinned (hG := ⟨G, atCtxD L⟩) S c0
+
+theorem take_of_pinned (L : GooseLocalGS GF) (S : SrvStore GF) (c0 : Nat) (ht : takePinned L S c0) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    SrvStore.take.law S c0 :=
+  SrvStore.take_of_pinned (hG := ⟨G, atCtxD L⟩) S c0 ht
+
 /-- I-S, I-B. Taking a later image changes the directory view, but does
 not inspect the current writer. Pass its evidence through with the same
 pin and owner, whether or not the worker has selected a timer. -/
@@ -293,7 +318,7 @@ theorem bornSrvStore_takeWith (c : DataNU) (img : GooseLocalGS GF → w64 → Da
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     let taken := fun i J j D => iprop(∃ x : ι,
       bornTakenAt false c img eqD L γd γf (WLb L γf) i J j D (owner x) (writer x))
-    SrvStore.take.law { bornSrvStore c img eqD WLb L γd γf (img L) taken ic with
+    takePinned L { bornSrvStore c img eqD WLb L γd γf (img L) taken ic with
       Tk := fun γB i _ a => iprop((∃ (x : ι) (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
         ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf (WLb L γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (owner x)) ∗
@@ -301,15 +326,15 @@ theorem bornSrvStore_takeWith (c : DataNU) (img : GooseLocalGS GF → w64 → Da
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro taken γB i J ai j haj _
   simp only [bornSrvStore, taken]
-  iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
+  iintro Hlc Hlc2 Htk #Hsv #Hpin Hnc
   icases Htk with ⟨⟨%x, Htk⟩, #Hmem⟩
   icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, Hrun⟩
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
-  imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
+  imod bornTake_roots c img eqD L γd γf (WLb L γf) g J $$ [$Hs $Hpin] with Hdir
   imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj (owner x) $$ Hlc Hlc2 Hs Hv Hsv Hnc
     with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Hlit, #Himg, Hsrc⟩
   imodintro
-  iframe Hnc Hpath
+  iframe Hnc
   iexists D, js, isrc
   iframe Himg Hsrc
   iexists x
@@ -326,8 +351,8 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     SrvStore.take.law (bornSrvStore c img eqD WLb L γd γf (img L)
       (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 :=
-  bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 (id : Option GName → Option GName)
-    (fun owner γb r γB => runWriterB c L γf γb r γB owner)
+  take_of_pinned L _ c0 (bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 (id : Option GName → Option GName)
+    (fun owner γb r γB => runWriterB c L γf γb r γB owner))
 
 end take
 end Skel

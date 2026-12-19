@@ -97,6 +97,7 @@ public import Proof.golang_org.x.crypto.bcrypt.Init
 public import Proof.net.http.Init
 public import Proof.os.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Spec.github_com.prometheus.client_golang.prometheus.MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Labels
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry

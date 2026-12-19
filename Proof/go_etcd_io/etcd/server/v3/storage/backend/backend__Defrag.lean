@@ -30,11 +30,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.backend.Defrag.wp_proof
     (hD : backend.backend.defrag.spec (GF := GF) (hG := hG)) :
     backend.backend.Defrag.spec (GF := GF) (hG := hG) := by
-  intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path J j h
-  wp_start as ⟨#Hb, #Hcmt, #Htag, Hopen, Hwb, Hwb2, Hwb3, Hlt, Hrd, #Hok, Hpath, #Hbf, Hdir⟩
+  intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path L
+  wp_start as ⟨#Hb, #Hcmt, #Htag, Hopen, Hwb, Hwb2, Hwb3, Hlt, #Hrd, #Hok, #Hbf, #Hlend, HL⟩
   try wp_auto
-  wp_apply (hD γ P W Pk Pkh Sv Pr Hk md b qo path J j h) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hpath $Hbf $Hdir]
-    as %err ⟨Hopen, Hlt, Hrd, Hpath, Hdir⟩
+  wp_apply (hD γ P W Pk Pkh Sv Pr Hk md b qo path L) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hbf $Hlend $HL]
+    as %err ⟨Hopen, Hlt, HL⟩
   try wp_auto
   iapply HΦ
   iframe

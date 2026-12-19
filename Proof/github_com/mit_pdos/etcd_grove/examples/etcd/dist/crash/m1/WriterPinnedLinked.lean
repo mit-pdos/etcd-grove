@@ -74,36 +74,35 @@ theorem memberPinned_mono_ticket (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 theorem memberPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (δ : ApplyNames) (ic : Cluster → Prop) (p : GName) (c0 : Nat) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.take.law (memberPinnedStore c d bl i L γd γf δ ic p) c0 := by
+    takePinned L (memberPinnedStore c d bl i L γd γf δ ic p) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γB I J ai j hij hj
   simp only [memberPinnedStore, memberPinnedTk, memberSelectedStoreAt, memberSelectedStore, selectedStore, bornSrvStore]
   iintro H1 H2 ⟨%φ, %ρ, Hpin, #Hreg, Htk⟩ Hsv Hp Hnc
   have h := memberSelected_take_at c d bl i L γd γf (δ.withPh φ) ic ρ c0 γB I J ai j hij hj
   simp only [memberSelectedStoreAt, memberSelectedStore, selectedStore, bornSrvStore] at h
-  imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, Hp, %D, %js, %src, Hout, Himg, Hheld⟩
+  imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
   imodintro
-  iframe Hnc Hp
+  iframe Hnc
   iexists D, js, src
   iframe Himg Hheld
   iexists φ, ρ
   iframe Hpin Hreg Hout
 
-/-- I-L, I-S. The restart receipt already owns the selected writer. Use
+/-- I-L, I-S. The initial receipt includes the writer and its open binding. Use
 its retirement name for the initial timer and keep its registration in
 the ticket. The caller supplies half of a fresh pin for that name. -/
 theorem memberPinned_seed (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γ : ApplyNames)
     (γB : BNames) (I J : Ino) (a : w64) (st : ApplyState) (Rw : TRow etcdDistGF) (Lk : TLink etcdDistGF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ (1 : Qp).half.half st ∗
-      memberSelectedTk c d bl i L γd γf γ γB I J a ⊢
+      (∃ ρ : GName, (memberSelectedStoreAt c d bl i L γd γf γ (fun _ => True) ρ).Tk γB I J a) ⊢
       |={⊤}=> applyThreadQ γ (1 : Qp).half.half st ∗ ∃ ρ : GName,
         ∀ p : GName, ghostVar p (1 : Qp).half ρ -∗ memberPinnedTk c d bl i L γd γf γ p γB I J a := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨#Hi, Hst, Htk⟩
   imod applyRegd_of_threadQ (Rw := Rw) γ (1 : Qp).half.half st Lk $$ Hi Hst with ⟨Hst, #Hreg⟩
-  isimp only [memberSelectedTk, selectedActive, selectedRunCode] at Htk
-  icases Htk with ⟨⟨⟨%ρ, Hrun⟩, Hmem⟩, HB⟩
+  icases Htk with ⟨%ρ, Htk⟩
   imodintro
   iframe Hst
   iexists ρ
@@ -112,8 +111,7 @@ theorem memberPinned_seed (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γ : 
   iexists γ.ph, ρ
   iframe Hp
   rw [show γ.withPh γ.ph = γ from rfl]
-  simp only [memberSelectedStoreAt, selectedActiveAt]
-  iframe Hreg Hrun Hmem HB
+  iframe Hreg Htk
 
 end X04
 end memberSel

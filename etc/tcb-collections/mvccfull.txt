@@ -32,6 +32,8 @@ axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom os.Getpagesize.implOk 7272034589610022841
+axiom prometheus.GaugeVec.With.implOk 8142850569664958627
+axiom prometheus.GaugeVec.WithLabelValues.implOk 2501878894917833813
 axiom prometheus.NewCounter.implOk 5136524437488083559
 axiom prometheus.NewGauge.implOk 254835783266427343
 axiom prometheus.NewGaugeFunc.implOk 11230738497605685534

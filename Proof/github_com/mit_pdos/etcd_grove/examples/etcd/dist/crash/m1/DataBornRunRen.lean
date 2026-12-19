@@ -576,7 +576,7 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
     let K' := iprop(srvRetired ρ' ∨ A' ∗ kbStageB c γc' g.γb (some (uint.nat j)) D D);
     let T := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗ srvLive ρ' ∗
       monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ A');
-    let S := iprop(V d ∗ P ∗ N Qp.quarter ∗ tokQ γt ∗ T ∗
+    let S := iprop(V d ∗ P ∗ N Qp.quarter ∗ token γt ∗ T ∗
       takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d);
     ⊢ bornInstallReceipt c L γd j -∗ srvImageM c.γ j D -∗
       ghostMapElem g.γT j DFrac.discard D -∗ nameCrash h J go!"db" (durNamed i) -∗
@@ -587,15 +587,13 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
        (∀ (o : Option (Nat × Nat × Ino)) (i' : Ino), ⌜crIno go!"db" h o i'⌝ -∗
         crOut J (.only [go!"db"]) go!"db" h (.own Qp.threeQuarters) o ={∅, E}=∗
         ⌜o = none ∧ i' = i⌝ ∗ V (daRenDone (uint.nat j) D d) ∗ N (1 : Qp).half ∗ N Qp.quarter ∗
-        tokQ γt ∗ srvRetired ρ ∗ A ∗ srvLive ρ' ∗ floorCeilB γf γc' (uint.nat j) ∗
+        token γt ∗ srvRetired ρ ∗ A ∗ srvLive ρ' ∗ floorCeilB γf γc' (uint.nat j) ∗
         takeRowB g γf WLb none ∗ recRowB g.γrc γf WLb (daRenDone (uint.nat j) D d) ∗
         optLb WLb (some (uint.nat j)) ∗ monoNatLbOwn γf (uint.nat j) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k))) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro E P N V K K' T S
   unfold S
   iintro Hrec Himg Hlit Hdur Hinv Hcl #Hnz ⟨HV, HP, Hq, Ht, HT, Htake, Hrow⟩ Hnc
-  iunfold tokQ at Ht
-  icases Ht with ⟨Ht, HgqT⟩
   imod writer_install_open c γf γc g.γb ρ ρ' γc' d.prov γB B W Pk Pkh Pr old γt Hk
     A A' D u (uint.nat j) (Nat.le_of_lt hu) E (live_open_masks path).1
     $$ [$Hinv $Ht $Hnc $Hcl $Hnz $HT] with ⟨Hnc, Hprep⟩
@@ -611,14 +609,12 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
     icases Htimer with ⟨Habort, -⟩
     imod Hab $$ Hnames Hfile with ⟨HV, HP, Hq⟩
     imod Habort $$ HK with ⟨Ht, HT⟩
-    imodintro; iframe HV HP Hq HT Htake Hrow; iunfold tokQ; iframe Ht HgqT
+    imodintro; iframe HV HP Hq HT Htake Hrow; iframe Ht
   iintro %o %i' %hcr Hout
   icases Hmember with ⟨-, Hco⟩
   icases Htimer with ⟨-, Hcommit⟩
   imod Hco $$ %o %i' %hcr Hout with ⟨%ho, HV, Hhalf, Hq⟩
   imod Hcommit with ⟨Ht, #Hret, HA, Hl', Hf, #Hlb⟩
-  ihave Ht : tokQ γt $$ [Ht HgqT]
-  · iunfold tokQ; iframe Ht HgqT
   imodintro
   iframe HV Hhalf Hq Ht Hret HA Hl' Hf
   isplitr; · ipureintro; exact ho

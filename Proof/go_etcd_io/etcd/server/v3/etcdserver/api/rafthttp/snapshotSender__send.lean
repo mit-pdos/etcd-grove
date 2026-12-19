@@ -86,17 +86,17 @@ local macro "zap_log" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `vec.WithLabelValues(to)` of a metric vector of label `To` (`HWLV`, with the vector `v` and its
 label fact `Hl`): the `[]string{to}` literal, the call; the metric's spec as `Hmet`. -/
-local macro "with_to" HWLV:term:max v:term:max Hl:term:max : tactic => `(tactic| (
+local macro "with_to" Hf:term:max : tactic => `(tactic| (
   (try wp_auto)
   wp_apply wp_slice_literal (V := GoString) [ts]
   isplitr
   · ipureintro; rfl
   iintro %lsl ⟨Hlsl, -⟩
   (try wp_auto)
-  wp_apply ($HWLV $v _ [go!"To"] [ts] _) $$ [Hlsl] as %met ⟨%meti, %Hmeti, #Hmet, -⟩
+  wp_apply ($Hf _ [ts] _) $$ [Hlsl] as %met ⟨%meti, %Hmeti, #Hmet, -⟩
   · iframe; iframe #
     ipureintro
-    refine ⟨$Hl, by simp, fun v hv => ?_⟩
+    refine ⟨by simp, fun v hv => ?_⟩
     simp only [List.mem_singleton] at hv
     subst hv; exact utf8Valid_of_ascii _ (Hts ▸ types.idStr_ascii _)
   subst Hmeti))
@@ -108,7 +108,7 @@ local macro "send_defers" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply hClose m ml rc _ $$ []
   · iframe #
-  with_to hGWLV vSI HSIl
+  with_to (HSIl.1)
   iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hmet
   icases Hmet with ⟨-, #HDec, -⟩
   wp_apply HDec
@@ -195,7 +195,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
   · iPkgInit
   zap_log
   -- `snapshotSendInflights.WithLabelValues(to).Inc()`
-  with_to hGWLV vSI HSIl
+  with_to (HSIl.1)
   iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hmet
   icases Hmet with ⟨#HInc, -, -⟩
   wp_apply HInc
@@ -244,12 +244,12 @@ theorem rafthttp.snapshotSender.send.wp_proof
     rw [_root_.decide_eq_false (show ¬ lg = null from Hlgnn)]
     zap_log
     -- the metrics: the bytes sent, one more snapshot, its time
-    with_to hCWLV vSB HSBl
+    with_to HSBl
     iunfold prometheus.counterSpec at Hmet
     icases Hmet with ⟨-, #HAdd⟩
     ihave #HA := HAdd $$ %tsz %Htsz
     wp_apply HA
-    with_to hCWLV vSS HSSl
+    with_to HSSl
     iunfold prometheus.counterSpec at Hmet
     icases Hmet with ⟨#HInc, -⟩
     wp_apply HInc
@@ -257,7 +257,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
     wp_apply (wp_Since _) $$ [$Hmclk] as %dd -
     (try wp_auto)
     wp_apply hSeconds as %fs -
-    with_to hHWLV vSSec HSSecl
+    with_to HSSecl
     iunfold prometheus.observerSpec at Hmet
     wp_apply Hmet
     send_defers
@@ -328,11 +328,11 @@ theorem rafthttp.snapshotSender.send.wp_proof
     wp_apply hGetTo.1 ml DFrac.discard DFrac.discard false st $$ [$Hml] as -
     (try wp_auto)
     wp_apply HRS
-    with_to hCWLV vSF HSFl
+    with_to HSFl
     iunfold prometheus.counterSpec at Hmet
     icases Hmet with ⟨#HInc, -⟩
     wp_apply HInc
-    with_to hCWLV vSFl HSFll
+    with_to HSFll
     iunfold prometheus.counterSpec at Hmet
     icases Hmet with ⟨#HInc', -⟩
     wp_apply HInc'

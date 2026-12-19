@@ -141,10 +141,10 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           · ipureintro; rfl
           iintro %lsl ⟨Hlsl, -⟩
           (try wp_auto)
-          wp_apply hWLV vRF _ [go!"From"] [ra] _ $$ [$Hlsl] as %c ⟨%ci, %Hci, #Hc, -⟩
+          wp_apply HRFl _ [ra] _ $$ [$Hlsl] as %c ⟨%ci, %Hci, #Hc, -⟩
           · iframe #
             ipureintro
-            refine ⟨HRFl, by simp, fun v hv => ?_⟩
+            refine ⟨by simp, fun v hv => ?_⟩
             simp only [List.mem_singleton] at hv
             subst hv; exact utf8Valid_of_ascii _ Hra
           subst Hci
@@ -187,10 +187,10 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           · ipureintro; rfl
           iintro %lsl ⟨Hlsl, -⟩
           wp_auto_lc 1
-          wp_apply hWLV vRB _ [go!"From"] [fs] _ $$ [$Hlsl] as %c ⟨%ci, %Hci, #Hc, -⟩
+          wp_apply HRBl _ [fs] _ $$ [$Hlsl] as %c ⟨%ci, %Hci, #Hc, -⟩
           · iframe #
             ipureintro
-            refine ⟨HRBl, by simp, fun v hv => ?_⟩
+            refine ⟨by simp, fun v hv => ?_⟩
             simp only [List.mem_singleton] at hv
             subst hv; exact utf8Valid_of_ascii _ (Hfs ▸ types.idStr_ascii _)
           subst Hci

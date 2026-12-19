@@ -1,6 +1,7 @@
 /- Package initialization of membership and the dependencies it shares with
 storage/schema when decoding the membership of a backend snapshot. -/
 module
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Proof.net.url.PkgInit
 public import Proof.encoding.json.Base
 public import Net.Proof.models_lab.jsoncodec.Base
@@ -100,13 +101,13 @@ every error variable its `errors.New` error (`errorsNewVars membershipErrMsgs`),
 abbrev membershipInit : IProp GF :=
   iprop((∃ gv : Loc,
     globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterVersionMetrics ↦□ gv ∗
-    ⌜EtcdGrove.prometheus.vecLabels gv [go!"cluster_version"]⌝) ∗
+    ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) gv [go!"cluster_version"]⌝) ∗
     EtcdGrove.errorsNewVars membershipErrMsgs ∗
     (∃ g : GoInterfaceOk,
       globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.membership.isLearner ↦□ GoInterface.ok g ∗
       EtcdGrove.prometheus.metric.gaugeSetSpec g) ∗
     (∃ gv : Loc, globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.membership.knownPeers ↦□ gv ∗
-      ⌜EtcdGrove.prometheus.vecLabels gv [go!"Local", go!"Remote"]⌝))
+      ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) gv [go!"Local", go!"Remote"]⌝))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership :=
   define_is_pkg_init membershipInit

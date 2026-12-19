@@ -648,7 +648,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   iunfold freshWalkRows at Hwalk
   isimp only [↓reduceIte] at Hwalk
   icases Hwalk with ⟨%γt, %g, %γo, %i0, %rF, %γcD, %ρw, %γA, %gBoot, %bk, %cil, %d,
-    %D0, %gic, %gout, %Hk, #Hpin, %hgn, #Hstore, Hph, HcloseG, Hlwh, #Hseal, #Hbk,
+    %D0, %gic, %gout, %Hk, #Hpin, %hgn, #Hstore, Hph, HcloseG, #HmoveCell, Hlwh, #Hseal, #Hbk,
     %hpF, Hrows, Hck, HrDirs, %HHk, Hticket, #HBSg, #HSCg, Hleft, Hreserve, Hhook,
     HrboF, HrdF, HdlF, #Hhv0, HsrF, HclaimF, HnOk0, #Hrel⟩
   obtain ⟨HnullF, HdataF⟩ := hpF
@@ -948,9 +948,9 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   wp_apply wp_map_make1 (K := GoString) (V := GoString) as %lbl Hlbl
   wp_apply wp_mapInsert go.string lbl _ _ _ $$ [$Hlbl] as Hlbl
   (try wp_auto)
-  wp_apply h17 gvi lbl [go!"server_id"] _ _ $$ [Hlbl] as %gsi ⟨%gi, %Hgi, #Hgset, -⟩
+  wp_apply Hgvil.2 lbl _ _ $$ [Hlbl] as %gsi ⟨%gi, %Hgi, #Hgset, -⟩
   · iframe #; iframe Hlbl; ipureintro
-    exact ⟨Hgvil, prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hids2 ▸ types.idStr_ascii _))⟩
+    exact (prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hids2 ▸ types.idStr_ascii _)))
   subst Hgi
   (try wp_auto)
   wp_apply Hgset
@@ -2318,9 +2318,14 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨HmB, HmrB⟩
     ipureintro; exact Hci0
+  -- (#92 row 6b-1) `bemu`'s half of `γbe`: a quarter `bemuP`'s, a quarter the defragmentation cell's (closed)
+  icases (dghostVar_split (GF := etcdDistGF) γbe (bkKey ({ d with cm := true } : mvcc.KBReal))
+      (DFrac.own (1 : Qp).half.half) (DFrac.own (1 : Qp).half.half)) $$ [Hγbm] with ⟨Hγbm, HγbD⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hγbm
+  imod srvDfIn_alloc s γbe γlv ({ d with cm := true } : mvcc.KBReal) ⊤ $$ HγbD with #HdfIn
   imod sync.init_RWMutex (bemuP s γbe γlv) (E := ⊤) (srvBemuAddr s) $$ [be Hγbm HoB] bemu with Hbmslots
   · inext; iunfold bemuP; iexists ({ d with cm := true } : mvcc.KBReal)
-    iframe be Hγbm
+    iframe be Hγbm HdfIn
     isplitr [HoB]
     · iexact HroR
     -- (2026-12-05, `/version`'s item 1) `bemu`'s open share, the pool's freed one (`boot_storage`'s)
@@ -2901,7 +2906,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   ihave HpinBackend : X04.freshPinnedBackend cn dep bl i Lgen γds γA d.γB i0 ρw $$ [Hph]
   · iunfold X04.freshPinnedBackend
     iexists γt, g, (γo, i0, rF, γcD)
-    iframe Hpin Hstore Hph Hclosed HswF
+    iframe Hpin Hstore Hph Hclosed HswF HmoveCell
     ipureintro; exact ⟨hgn, rfl⟩
   imod (X04.freshPinnedHandover cn dep bl i π a hcw L₀ γw γds γc γmt γma γh γpF γclF γst γf cfg
       hl0 sto.backend' s LkF γA d.γB i0 ρw p γrn hw Hrnν HγB.2.2.2.2 Hcfg0)

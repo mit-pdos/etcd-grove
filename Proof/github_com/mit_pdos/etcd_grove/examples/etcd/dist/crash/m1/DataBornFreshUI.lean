@@ -277,7 +277,7 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗
-    Robust.dataPinK g.γK x ∗
+    Robust.dataPinK g.γK (runOpenKeyB x) ∗
     cmtInvKc γB P W Pk (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
     -- (#92 landing 2b-2 stage 1) the opener's quarter parked at the open's file against its crashed-side token
@@ -309,7 +309,7 @@ def backendHoB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
     bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
     dataStoreB c img eqD L g γd γf (WLb γf) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗
-    Robust.dataPinK g.γK x ∗ bkHandleHoU bkl γB ∗ bootClosed g.γb ∗
+    Robust.dataPinK g.γK (runOpenKeyB x) ∗ bkHandleHoU bkl γB ∗ bootClosed g.γb ∗
     ⌜x.2.1 = i0⌝ ∗ runHBAt c L γf g.γb x γB)
 
 /-- **The born store's initial pre-open handle** (`DataUI.isDataStoreU`): `dataStoreB` at `(γf, g)` bound to `γd` via

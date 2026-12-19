@@ -298,7 +298,7 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
         □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
         isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK x ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK (runOpenKeyB x) ∗
         bkHandleHoU bkl d.γB ∗ monoNatLbOwn g.γb 2 ∗ runHBAt c L γf g.γb x d.γB := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -378,7 +378,7 @@ theorem dataBorn.backendHo_narrow (c : DataNU) (img : GooseLocalGS GF → w64 �
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ (bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
         dataStoreB c img eqD L g γd γf (WLb γf) ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK x ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK (runOpenKeyB x) ∗
         bkHandleHoU bkl γB ∗ monoNatLbOwn g.γb 2 ∗ runHBAt c L γf g.γb x γB) -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
       backendHoB c img eqD L γd bkl Lk Ir cfg γB x.2.1 WLb ∗

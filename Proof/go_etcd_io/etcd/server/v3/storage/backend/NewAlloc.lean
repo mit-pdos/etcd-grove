@@ -1099,11 +1099,13 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   icases gv_halves ginm _ $$ Hinm with ⟨Hinm1, Hinm2⟩
   -- (#92 landing 2a) the defragmentation mark, unset, at the database; the delete variable, nothing deleted
   imod ghostVar_alloc (none : Option Data) with ⟨%gdmark, Hdmark⟩
+  -- (#92 row 6a) the defragmentation key, for `defragMu`'s resource
+  imod token_alloc (GF := GF) with ⟨%gdfk, Hdfk⟩
   imod ghostVar_alloc (some (dlR P (∅ : GMap (GoString × GoString) GoString)) :
     Option (GMap (GoString × GoString) GoString)) with ⟨%gdpd, Hdpd⟩
   let γ : BNames := ⟨γv, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm, gdmark, gdpd⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv, ghkc, gmu, ginm, gdmark, gdpd, gdfk⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   -- (#92 landing 2a, ledger 2026-12-18; 2a-bis B1) `b.safeRangeDeleteMu`, its resource the safe-range delete right:
@@ -1158,10 +1160,13 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
   · inext; iunfold dfBody; ileft; iframe Hdfa HL2
   ihave #Hdfi' : dfInv γ γL $$ []
   · unfold dfInv; iexact Hdfi
-  imod sync.init_Mutex (defragRes γ P b) ⊤ (bF go!"defragMu" b) $$ [Hdfz] [Hsrdb Hdfg HL1] with #Hdfmx
+  imod sync.init_Mutex iprop(defragRes γ P b ∗ dfKey γ) ⊤ (bF go!"defragMu" b) $$ [Hdfz]
+      [Hsrdb Hdfg HL1 Hdfk] with #Hdfmx
   · iexact Hdfz
-  · inext; unfold defragRes; iexists db; iframe Hsrdb; unfold dfGen; iframe Hdfg; unfold dfTok
-    iexists γL; iframe Hdfi' HL1
+  · inext; isplitr [Hdfk]
+    · unfold defragRes; iexists db; iframe Hsrdb; unfold dfGen; iframe Hdfg; unfold dfTok
+      iexists γL; iframe Hdfi' HL1
+    · unfold dfKey; iexact Hdfk
   ihave #Hpathc : (∃ path' : GoString, bFile γ path' ∗ dbFile db γ.db path' ∗ defragMuOk γ P b ∗
       defragFldOk γ b) $$ []
   · iexists path

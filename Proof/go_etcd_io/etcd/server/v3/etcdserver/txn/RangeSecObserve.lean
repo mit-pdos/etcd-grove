@@ -54,9 +54,9 @@ theorem txn.RangeSecObserve.wp_proof
   · ipureintro; rfl
   iintro %lsl ⟨Hlsl, -⟩
   (try wp_auto)
-  wp_apply hWL hv _ [go!"success"] _ _ $$ [Hlsl] as %_ ⟨%oi, %Hoi, #Hobs, -⟩
+  wp_apply Hhl _ _ _ $$ [Hlsl] as %_ ⟨%oi, %Hoi, #Hobs, -⟩
   · iframe #; iframe Hlsl; ipureintro
-    refine ⟨Hhl, rfl, ?_⟩
+    refine ⟨rfl, ?_⟩
     intro v hv'
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hv'
     subst hv'; rw [Hfb]; split <;> decide

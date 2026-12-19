@@ -47,7 +47,8 @@ def freshPinnedBackend (L : GooseLocalGS etcdDistGF) (γd : GName) (γA : ApplyN
     bornPinD γd γt ∗ ⌜gnAtB g γt⌝ ∗
     dataStoreB (memberDataNU c d bl i) (image c d bl) sameImage L g γd γt (seamLbStar c d i L γt) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρw)) ∗
-    bootClosed g.γb ∗ ⌜x.2.1 = i0⌝ ∗ selectedWriterB (memberDataNU c d bl i) g.γb x γB ρw γA)
+    bootClosed g.γb ∗ ⌜x.2.1 = i0⌝ ∗ selectedWriterB (memberDataNU c d bl i) g.γb x γB ρw γA ∗
+    runMoveCellB L x.1 x.2.1 γB)
 
 private def freshPinnedHo (γA : ApplyNames) (ρw p : GName) : FreshBackendHo etcdDistGF :=
   fun L γd _ _ _ _ γB i0 =>
@@ -74,7 +75,7 @@ private theorem dataHandoverAtPinned (γA : ApplyNames) (ρw p : GName) (hrd : �
     isplitr; · iExactEq Hm; rfl
     iExactEq Hav; rfl
   iunfold freshPinnedBackend at Hho
-  icases Hho with ⟨%γf1, %g, %x, #Hbd, %hgn, #HDS, Hv, #Hcl, %hi, #Hsw⟩
+  icases Hho with ⟨%γf1, %g, %x, #Hbd, %hgn, #HDS, Hv, #Hcl, %hi, #Hsw, #HmoveCell⟩
   iunfold PreDB at Hpre
   icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, %w0, #Hb0, %hw0⟩
   ihave %heqf := bornPinD_agree γd γf1 γf0 $$ Hbd Hbd0
@@ -114,7 +115,7 @@ private theorem dataHandoverAtPinned (γA : ApplyNames) (ρw p : GName) (hrd : �
       iframe Hreg Hmember
       isplitl [Hv]
       · iexists g, 0, x
-        iframe HDS Hv Hsw
+        iframe HDS Hv Hsw HmoveCell
         ipureintro; exact ⟨hgn, hi, Nat.zero_le _⟩
       isplitr; · ipureintro; exact hrd
       iexists g; iframe Hcl; ipureintro; exact hgn

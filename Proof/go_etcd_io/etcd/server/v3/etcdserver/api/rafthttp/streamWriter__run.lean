@@ -121,10 +121,10 @@ local macro "count_failure" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %lsl2 ⟨Hlsl2, -⟩
   (try wp_auto)
-  wp_apply hWLV vSF _ [go!"To"] [ps2] _ $$ [Hlsl2] as %c2 ⟨%ci2, %Hci2, #Hcnt2, -⟩
+  wp_apply HSFl _ [ps2] _ $$ [Hlsl2] as %c2 ⟨%ci2, %Hci2, #Hcnt2, -⟩
   · iframe; iframe #
     ipureintro
-    refine ⟨HSFl, by simp, fun v hv => ?_⟩
+    refine ⟨by simp, fun v hv => ?_⟩
     simp only [List.mem_singleton] at hv
     subst hv; exact utf8Valid_of_ascii _ (Hps2 ▸ types.idStr_ascii _)
   subst Hci2
@@ -173,10 +173,10 @@ local macro "msg_flush" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %lsl ⟨Hlsl, -⟩
   (try wp_auto)
-  wp_apply hWLV vSB _ [go!"To"] [ps1] _ $$ [Hlsl] as %c ⟨%ci, %Hci, #Hcnt, -⟩
+  wp_apply HSBl _ [ps1] _ $$ [Hlsl] as %c ⟨%ci, %Hci, #Hcnt, -⟩
   · iframe; iframe #
     ipureintro
-    refine ⟨HSBl, by simp, fun v hv => ?_⟩
+    refine ⟨by simp, fun v hv => ?_⟩
     simp only [List.mem_singleton] at hv
     subst hv; exact utf8Valid_of_ascii _ (Hps1 ▸ types.idStr_ascii _)
   subst Hci
@@ -349,10 +349,10 @@ local macro "run_hb" : tactic => `(tactic| (
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     (try wp_auto)
-    wp_apply hWLV vSB _ [go!"To"] [ps1] _ $$ [Hlsl] as %c ⟨%ci, %Hci, #Hcnt, -⟩
+    wp_apply HSBl _ [ps1] _ $$ [Hlsl] as %c ⟨%ci, %Hci, #Hcnt, -⟩
     · iframe; iframe #
       ipureintro
-      refine ⟨HSBl, by simp, fun v hv => ?_⟩
+      refine ⟨by simp, fun v hv => ?_⟩
       simp only [List.mem_singleton] at hv
       subst hv; exact utf8Valid_of_ascii _ (Hps1 ▸ types.idStr_ascii _)
     subst Hci

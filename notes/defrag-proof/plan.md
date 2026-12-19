@@ -1472,3 +1472,446 @@ mode-generic and linked; the plain instance of each is its old spec.
   `defragKeysOk`, `dfPathC γ md path J` (plain the whole claim; crash code's half and the hook `dfHookK`: the rename's
   update over its crash promise on `db`, and the open step lending its half of the claim to bbolt's crash `Open`),
   `bFile`, `dfgDir` (the list in "Landing 2a-bis, fourth session" with `bPath ∗ bModeTag γ none` replaced).
+
+## Row 6 design (server `Defragment`), for approval (2026-12-19; branch `defrag-row6/2026-12-19`, off `defrag-crash5/2026-12-19`)
+
+Design only: nothing in `Spec/` or `Proof/` is edited. Ledger: 2026-12-19, "row 6: the server's `Defragment`"
+(proposed, not built). Scope (coordinator-E, through the job lead, 2026-12-19): codex-1 owns two areas. The first is
+sealing the inode/generation detail behind the member-disk interface. The second is the corruption checker and its
+monitors. This design names the member-disk pieces `Defragment` needs (§6.6) and does not design that interface. It
+lists the points it shares with the checker under "Interface to agree with codex-1" (§6.9).
+
+### 6.0 Findings that shape the design
+
+1. **Two `Defragment` RPCs can run at once, and only the backend serializes them.**
+   - `EtcdServer.Defragment` holds `bemu.RLock` (`server.go:997`), and any number of readers may hold it.
+     `maintenanceServer.Defragment` takes no lock.
+   - The two calls are serialized only by `b.defragMu.Lock()`, the first statement of `backend.defrag`
+     (`backend.go:504`).
+   - `Defrag.spec` (3b) asks its caller up front for two pieces only one thread can hold: the path claim `dfPathC`
+     (plain mode: the whole claim) and the free temporary names `dfgDir` (`tmpNames j [] 1 h`).
+   - So no proof of `EtcdServer.Defragment` can meet `Defrag.spec` as it is. A proof cannot wait on a ghost
+     invariant the way Go waits on a lock.
+   - **The two pieces must reach the backend after `defragMu.Lock`.** §6.1 changes the spec of `defrag`/`Defrag` so
+     the caller lends them through a hook, keyed by a token that `defragMu` guards. The spec is untrusted (proved).
+2. **`rdTok` and `levelTok 0` cannot both come from one gRPC thread.**
+   - The backend's `rdPool` is a level-0 thread pool (`RdPool.lean:127`): borrowing an `rdTok` uses the thread's
+     level-0 token.
+   - `defragNonBlocking` also needs `levelTok 0` for the bulk copy's bbolt read `Begin` (gap 7).
+   - It needs the `rdTok` only for the `b.mu` read slot around `odb := b.db` (gap 10, `backend.go:720`), and that read
+     happens *before* the bulk copy's `Begin`.
+   - So `defragNonBlocking`/`defrag`/`Defrag` should take `rdPool` (persistent) in place of `rdTok`. They borrow the
+     slot with the level-0 token, read-lock `b.mu`, read `b.db`, unlock, and give the slot back before the `Begin`.
+     The level-0 token is then free.
+   - Untrusted. About 40–80 lines in `backend__defragNonBlocking.lean` (`rdTok` is unfolded at line 312 and rebuilt at
+     415/647/807).
+3. **Today the code's share of the path claim belongs to the apply thread alone.**
+   - It sits in the snapshot resource `srvSnapResM` (plain: `bPath`; crash: `bPathQ … srvRowShare J`, `InvBoot.lean`'s
+     `Hpath`), which `applySnapshot` hands to `OpenSnapshotBackend`.
+   - `applyAll`'s live take (`SrvStore.take.law`) also borrows it, *outside* `bemu`: the take runs in `applyAll`, and
+     `applySnapshot` only then calls `bemu.Lock()`.
+   - A concurrent `Defragment` holds `bemu.RLock`, which delays `applySnapshot`'s `Lock` in Go but not the take.
+     Its rename onto `db` can therefore run between the take and the `Lock`.
+   - The ticket in flight is `S.Tkn i0 J j D`, and it names the old inode `i0`. That ticket is part of the member-disk
+     interface, which codex-1's sealing hides (§6.6, item M5).
+4. **Today the cross-machine served theorem does not reach the Maintenance RPCs** (§6.7). `etcdSvc` has no
+   Maintenance entry: no client spec can deposit such a call, and `Serve_dist` claims nothing about one.
+
+### 6.1 The backend side: the lend after `defragMu.Lock` (untrusted; proved specs and `isBackend`'s meaning)
+
+- **The key.**
+  - `BNames` gains `dfk : GName`, and `dfKey γ := token γ.dfk`.
+  - `defragMuOk`'s mutex guards `defragRes γ P b ∗ dfKey γ` (today `defragRes γ P b`).
+  - The proved `New` allocates the token (`NewAlloc`, beside `dmark`).
+- **The lend.**
+  ```lean
+  /-- The caller's lend of the defragmentation's exclusive pieces, at the backend's key: given the key and the
+  caller's resource `L`, the path claim by the mode and the temporary names, and the way back. -/
+  def dfLend (γ : BNames) (md : BMode hlc GF) (path : GoString) (L : IProp GF) : IProp GF :=
+    iprop(□ (dfKey γ -∗ L ={⊤}=∗ dfKey γ ∗ ∃ (J j : Ino) (h : NamesH),
+      dfPathC γ md path J ∗ dfgDir path j h ∗
+      (dfKey γ -∗ dfPathOut γ md path J -∗ (∃ h', dfgDir path j h') ={⊤}=∗ dfKey γ ∗ L)))
+  ```
+- **`Defrag.spec`, old** (as built in 3b): the text in `Spec/…/backend__Defrag.lean`, with the pre
+  `… ∗ levelTok 0 ∗ rdTok γ P b ∗ defragKeysOk γ P ∗ dfPathC γ md path J ∗ bFile γ path ∗ dfgDir path j h` and the
+  post `bOpen γ qo ∗ levelTok 0 ∗ rdTok γ P b ∗ dfPathOut γ md path J ∗ ∃ h', dfgDir path j h'`.
+- **`Defrag.spec`, new** (`defrag.spec` the same):
+  ```lean
+  abbrev backend.backend.Defrag.spec : Prop :=
+    ∀ [ThreadBoundLe GF (2 ^ 30 - 1)] [ReceiptBoundLe GF (2 ^ 63)]
+      (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+      (Hk : Data → IProp GF) (md : BMode hlc GF) (b : Loc) (qo : Qp) (path : GoString) (L : IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+        isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
+        bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdPool γ P b ∗ defragKeysOk γ P ∗
+        bFile γ path ∗ dfLend γ md path L ∗ L }}
+      (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Defrag")) (Val #()))
+    {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ L }}
+  ```
+  `defrag`'s proof applies the lend after `defragMu.Lock` (key in hand) and returns before the deferred `Unlock`.
+  `defragBlocking.spec` is unchanged. `defragNonBlocking.spec` changes only `rdTok` → `rdPool` (finding 2).
+- **Plain instance.** A caller that holds the pieces outright (a test, or the bootstrap defragmentation at
+  `bootstrap.go:399`, if it is ever proved) takes `L := dfPathC γ md path J ∗ dfgDir path j h` and the trivial lend: it
+  gives `L` and takes it back. The key is not needed for that, but stays in the hook's type.
+- **Polarity.** `isBackend*` reaches `defragMuOk`. The bootstrap axioms' posts and `Serve_dist`/`leaseTimeToLive.implOk`
+  (through `isServerReadM`'s `grantBackend`) hold `isBackend` positively.
+  - The new conjunct claims that `defragMu`'s resource also holds `dfKey γ`.
+  - **Producer:** the proved `New`, the only allocator of `BNames`. As for B4 (b), the axioms' backends come from
+    `storage.OpenBackend`/`RecoverSnapshotBackend` → `New`.
+  - `bNames_countable` changes as a type only (a field more). No axiom text changes.
+
+### 6.2 The server's lend cell (untrusted; the server's invariants)
+
+A new persistent fact of the server, kept in `isServerReadM` (or `srvRunPool`'s neighbour `srvVerPool`; the choice is
+made where `EtcdServer.Defragment`'s run gets its facts, §6.7):
+
+```lean
+/-- The namespace of the server's defragmentation cell. -/
+def srvDfN : Namespace := nroot .@ "srvDefrag"
+
+/-- **What the server knows of its current backend for a defragmentation** (persistent): the backend at its held
+resources, mode, commit invariant and tag; the safe-range keys' facts; the backend's file. -/
+def srvBeDf (d : mvcc.KBReal) (path : GoString) : IProp GF :=
+  iprop(∃ (gx : GName) (Pk Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
+      (Hk : backend.Data → IProp GF) (md : backend.BMode HasLC.hasLC GF),
+    backend.isBackendS d.γB d.P (mvccW gx) Pk Pkh Sv d.be Pr Hk ∗
+    backend.cmtInvMH d.γB d.P (mvccW gx) Pk Pkh Pr md Hk ∗ backend.bModeTag d.γB md.tagOf ∗
+    backend.defragKeysOk d.γB d.P ∗ backend.bFile d.γB path ∗ □ srvDfMode d md)
+
+/-- **The server's defragmentation cell** (persistent): for the current backend `d` (a quarter of `γbe`), its
+defragmentation facts, and either the pieces a defragmentation borrows (available), or the backend's key with the
+lending reader's share of `γbe` (lent), or the server closed (`Cleanup` took the pieces; the live flag at `true`). -/
+def srvDfCell (s : Loc) (E : apply.AEnv GF) (path : GoString) : IProp GF :=
+  inv srvDfN iprop(∃ d : mvcc.KBReal, dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗ srvBeDf d path ∗
+    ((∃ (md : backend.BMode HasLC.hasLC GF) (J j : Fs.Ino) (h : Fs.NamesH), ⌜srvDfModeIs d md⌝ ∗
+        backend.dfPathC d.γB md path J ∗ backend.dfgDir path j h) ∨
+     (backend.dfKey d.γB ∗ ∃ q : Qp, dghostVar E.γbe (DFrac.own q) (bkKey d)) ∨
+     dghostVar E.γlv DFrac.discard true))
+```
+
+(`srvDfMode`/`srvDfModeIs` pin the available pieces' mode to `srvBeDf`'s: one mode per backend, what the opener
+chose. The exact form is a proof choice.)
+
+- **The quarter of `γbe`.** Today `γbe` is held as: half in `bemuP`, a quarter in `srvBeOwn` (the apply thread), a
+  quarter in `srvWTPool`. The cell needs a share to agree on `d`. **Proposed:** `bemuP q` holds `γbe` at `q/4` (today
+  `q/2`), and the cell the other quarter. `bemuP 1` then holds ¼, and `applySnapshot`'s swap gathers ¼ + ¼ + ¼ + ¼.
+  - *Alternative* (no re-split): a fresh name `E.γdf` for the cell, with halves in `bemuP` and the cell.
+  - The alternative adds a field to `apply.AEnv`, a type every server axiom quantifies over, and a ghost variable
+    that only mirrors `γbe`. Not recommended.
+- **Exclusion.**
+  - *Lender against lender.* Lending puts `dfKey d.γB` into the cell. A lender holds the key from `defragMu`, so it
+    refutes the lent case: two `token`s.
+  - *Lender against the writer.* The lent case holds part `q` of the lender's `bemuP` quarter. The writer
+    (`applySnapshot`'s swap, `Cleanup`) holds `bemuP 1`, and with the apply thread's, the pool's and the cell's
+    quarters that is already all of `γbe`, so it refutes the lent case by adding the deposit (more than 1).
+  - *Closed.* A lender holds a share of the live flag at `false` (`srvVerPool`'s), so it refutes the closed case.
+- **The lend `EtcdServer.Defragment` passes to `Defrag`.** `L := dghostVar E.γbe (own (rfrac/4)) (bkKey d)`, the
+  reader's quarter of `γbe`, taken out of `bemuP rfrac` after `RLock` and put back before `RUnlock`.
+  `dfLend d.γB md path L` is proved once (`srvDfCell_lend`, about 80 lines):
+  - open the cell;
+  - agree its `d` with the reader's `d` (`dghostVar` agreement), and refute the lent and closed cases;
+  - take the pieces out, put the key and `L` in;
+  - on the way back, find the lent case (the key refutes the available case; the live flag the closed one), take the
+    key and `L` out, and put the returned pieces in.
+
+### 6.3 Where each of `Defrag`'s preconditions comes from
+
+| `Defrag` needs | `EtcdServer.Defragment` gets it from |
+|---|---|
+| `isBackendS`, `cmtInvMH … md`, `bModeTag γ md.tagOf`, `bFile`, `defragKeysOk` | the cell's `srvBeDf d path` (persistent, read on opening), at the `d` that `bemuP`'s quarter agrees on |
+| `bOpen γ qo` | `bemuP rfrac`'s open share `bOpen d.γB (QpMul rfrac rdOpen)`; the closed case refuted by `srvVerPool`'s live-flag share |
+| 3 `wbTok` | `srvWTPool E γp` (persistent; `γp` named in the server's facts), three takes (`srvWTPool_take_extra_d`, each `⧗ 1 ∗ £ 1` from a Go step of `Defragment`), agreeing `d` through the reader's share of `γbe`: the storage-version monitor's precedent. Spent (3b, gap 2); bounded by `receiptBound`, as the apply thread's takes are |
+| `levelTok 0` | the gRPC run's thread token: level 0 is free (the run pools are at levels 1–3, `srvLevels`) |
+| `rdPool` (in place of `rdTok`, finding 2) | `srvBeRO d`'s `rdPool` (persistent, in `bemuP`) |
+| `dfPathC γ md path J`, `dfgDir path j h` | the cell, through `dfLend` (§6.2) |
+| `L` | the reader's quarter of `γbe` |
+
+The fresh `db.tmp.*` names (`dfgDir`'s `tmpNames j [] 1 h`) come out of the snapshot directory's names claim:
+- the `.except [db]` claim in `srvRestartDirs`/`dataHalfK` (`InvBoot.lean`), which boot and `snapDirOwn` hold;
+- the snapshotter's `cleanupSnapdir` removes every leftover `db.tmp.*` at start, so the names are free when serving
+  starts;
+- in plain mode `NewServer`'s proof carves them out once and puts them in the cell;
+- in crash mode the rows hold the other half of the snapshot directory's claim (§6.6, M3).
+
+`defragKeysOk d.γB d.P` comes from:
+- the pure part, `KBReal.P_defragKeys` (B4 (c): `SB n = decide (n = keyName)`, `KV = mvcc.bucketKeyOk`, 17–18 bytes);
+- `fkVR γ g` with `g.1.1 = true`: mvcc's restore at the open (`fkWInit_of_wf`), kept by the store (`fkVM`/`fkVD`). It
+  needs a law of mvcc's API, `isMvcc_defragKeys` (a new law in `mvcc/Api.lean`; the store's facts stay sealed).
+
+It is put in `srvBeDf` where the backend is installed: `NewServer`'s proofs (from bootstrap's backend) and
+`applySnapshot` (from `Restore`'s).
+
+### 6.4 The writers: `applySnapshot` and `Cleanup` (untrusted; their proofs, not their specs' text)
+
+- **`applySnapshot`** (plain `SnapApplyWalk`, crash `SnapApplyWalkCrash`), after `bemu.Lock()`:
+  - opens the cell, refutes the lent case (by `bemuP 1`) and the closed case (by the apply thread's half of `γlv`), and
+    takes the old backend's pieces;
+  - passes the path claim to `OpenSnapshotBackend` where it goes today (`srvSnapResM`'s), and gets the new backend's
+    back from its post;
+  - after the swap of `γbe`, closes the cell at the new backend: `srvBeDf newbe` (`OpenSnapshotBackend`'s post and
+    `Restore`'s keys), the new path claim, and the same temporary names;
+  - before `Unlock`, so no reader sees the old backend.
+
+  The snapshot resource's text changes: the path claim leaves `srvSnapResM` for the cell. The proved
+  `applySnapshot.spec*` is untrusted; its text changes only in that resource.
+- **`Cleanup`**, under `bemu.Lock()`: takes the pieces (lent refuted by `bemuP 1`, closed by the flag at `false`) for
+  `backend.Close`'s `bPath` join, flips the live flag (as today) and leaves the closed case.
+- **`NewServer*`** (plain, crash, lent variants): allocate the cell with the boot backend's pieces (the path claim
+  from bootstrap's `Hpath`, today put in `srvSnapResM`) and `srvBeDf` from the bootstrap post. The cell's quarter of
+  `γbe` comes from re-splitting `bemuP`'s half at `bemu`'s `init_RWMutex`.
+
+### 6.5 The spec text
+
+**`EtcdServer.Defragment`** (new; `server.go:988`; to translate: add `"EtcdServer.Defragment"` to
+`Code/…/etcdserver.toml`):
+
+```lean
+/-- `s.Defragment()`: `bemu.RLock()`, `s.be.Defrag()`, `RUnlock`. A reader of `bemu` at the current backend's
+names with a share of the live flag at `false`, a level-0 token, the server's defragmentation cell and write budget;
+all given back; any error. -/
+abbrev EtcdServer.Defragment.spec : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (path : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0 ∗
+      srvDfCell s E path ∗ srvWTPool E γp }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Defragment")) (Val #()))
+  {{ (err : GoInterface), RET #err;
+      srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0 }}
+```
+
+No post claim: the response is empty, and `Defrag`'s frame (views unchanged) is internal to the backend's invariants.
+
+**`v3rpc.maintenanceServer.Defragment`** (new; `maintenance.go:119`; to translate: `"maintenanceServer.Defragment"`,
+`"healthNotifier.defragStarted"`, `"healthNotifier.defragFinished"`, `"healthNotifier.stopServe"`). Its triple is
+the shape `authMaintenanceServer.Defragment.spec`'s `guardedOk2` asks for, at the run's resource `E.RD`:
+
+```lean
+abbrev v3rpc.maintenanceServer.Defragment.spec : Prop :=
+  ∀ (ms s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk) (r : Loc) (γp : WTNames) (path : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      v3rpc.msIs ms s E ∗ srvDfCell s E path ∗ srvWTPool E γp ∗
+      srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0 }}
+    (App (App (Val (ms @!! go.GoType.PointerType v3rpc.maintenanceServer.ty @!! go!"Defragment"))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+      srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0 ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ ∃ h, defragRespIs resp h) }}
+```
+
+- `v3rpc.msIs ms s E` (new, persistent) holds the inner server's fields from `NewMaintenanceServer`: `ms.defrag` the
+  server as `Defragmenter`, `ms.lg`, `ms.hdr` (`newHeader(s)`'s, for `hdr.fill`), and
+  `ms.healthNotifier` (`newHealthNotifier`'s: the health server with `grpcHealthSrv`, its `stopGRPCServiceOnDefrag`
+  flag).
+- `NewMaintenanceServer.spec`'s post gains it (proved; untrusted).
+- The health notifier's `stopServe`/`startServe` are `SetServingStatus` on the health server; the `startServe`
+  spec exists.
+- The pre's run resources (`srvBemuReaderAt … ∗ live share ∗ levelTok 0`) are what the run borrows from `srvVerPool`
+  (level 3), plus level 0 of its token. §6.7 bundles them as the `E.RD`-style resource of the Maintenance rows.
+
+**Changed definitions** (old → new; all untrusted proof definitions, reached by axioms as §6.8 lists):
+- `bemuP s γbe γlv q`: `dghostVar γbe (DFrac.own q.half) (bkKey d)` → `dghostVar γbe (DFrac.own q.half.half) (bkKey d)`.
+- `backend.defragMuOk γ P b`: `sync.isMutex γm (bF go!"defragMu" b) (defragRes γ P b)` →
+  `sync.isMutex γm (bF go!"defragMu" b) iprop(defragRes γ P b ∗ dfKey γ)`.
+- `backend.BNames`: `+ dfk : GName`.
+- `srvSnapResM`/the boot handoff: the path claim leaves the apply thread's snapshot resource for `srvDfCell`.
+- `isServerReadM` (or the run's facts): `+ srvDfCell s E path ∗ srvWTPool E γp` (both persistent).
+
+### 6.6 Crash mode: the member-disk pieces (to come through codex-1's sealed interface; not designed here)
+
+`dfPathC`'s crash arm is code's half of the claim (`bPathQ γ.db path ½ J`) and the caller's hook `dfHookK γ i0 gq path
+J`. Code's half goes in the cell as in plain mode. The hook, and the rest below, belong to the member's data store
+(the m1 rows). Row 6 needs these pieces from the sealed member-disk interface, stated over the server's current
+backend:
+
+- **M1. The rename hook.** `dfHookK`'s first part: for any temporary name, the rows' `renStep` at `s2 = some ½`. It
+  needs the rows' half `osNames J (.only [db]) ½ h` of the name `db` and their exchange token `token gq` (with the
+  parked `inoPark`: the "inode quarter", `inoHold γ.db i0 gq i`). At the rename's commit both go to the renamed file
+  `i1` (`dfMoveLaw`). The rows' crash promise then accepts `db` naming either file until the directory sync: both hold
+  `Dc` durably, the old one in the crash-left form `dbFileDurCI` (3a).
+- **M2. The open step.** `dfHookK`'s second part, `dfOpenStep`: the rows' half of `db`'s claim lent to bbolt's crash
+  `Open` and given back unchanged.
+- **M3. The temporary names in crash mode.** The rows' half of the snapshot directory's `db.tmp.*` names (code's half
+  is in the cell). The rows' crash image must also accept a leftover `db.tmp.*` file: the next start's
+  `cleanupSnapdir` removes it (phase 0's `TestDefragCrash`).
+- **M4. Persistence or lending.** M1–M3 must be available to a `bemu` reader that is not the apply thread. Either the
+  interface gives them persistently (a `□` law over the rows' invariant, as `SrvStore.install.law` gives
+  `applySnapshot`'s `renStep`), or they go into the cell beside code's half. The cell's available case then takes
+  them and the writers hand them over as they do the path claim.
+- **M5. The live take.** `SrvStore.take.law` must not hold code's path share outside `bemu`'s write side. Today it
+  borrows `bPathQ … srvRowShare J` to pin `J`; `J` could be a persistent fact. The ticket in flight (`Tkn i0 J j D`)
+  must also stay valid if a concurrent `Defragment` renames `db` before `applySnapshot`'s `Lock`. That follows if the
+  sealed ticket does not name the inode, or if the take moves under the write lock. This is the one place where Go's
+  `bemu` does not order a defrag against the snapshot path, because the take is a ghost step taken early.
+
+Until M1–M5 exist, row 6 is plain mode only (§6.10, stage 6b), and the crash cell is built at 6d.
+
+### 6.7 The Maintenance dispatch, today and for the `Maint` workload
+
+**Today.**
+- In process:
+  - `v3rpc.Server` registers the seven Maintenance methods and `Snapshot` on the `*authMaintenanceServer`
+    (`v3rpc.maintRegs`/`maintSReg`, `InvGrpcStart.lean:468`, inside `serverRegsOk`).
+  - `clientPortTable_ok` (`v3rpc/Results.lean:2172`) proves each row's specs. The Defragment row is
+    `authMaintenanceServer.wp_isPermitted` and `wp_Defragment`.
+  - `authMaintenanceServer.Defragment.spec` is the admin guard, then the inner `maintenanceServer.Defragment` taken as
+    a `guardedOk2` contract. The inner method is names-only (`v3rpc.toml:80`), and no proof supplies the contract.
+- Across machines:
+  - `etcdSvc Γ mid` (`S2Interim.lean:470`) has no Maintenance entry, so `etcdAddrAt`'s protocol lets no client deposit
+    a Maintenance call. `Serve_dist` therefore claims nothing about one.
+  - The in-process `etcdstart.Serve` proof's run contracts (`grpcRunOkMd`) are needed only for flagged entries.
+- So nothing reaches `Defragment` today.
+
+**What the `Maint` workload (plan phase 3, row 9) needs.**
+1. **Run contracts** for the Maintenance handlers in process:
+   - `guardedOk2 (adminRes …) Pin E.RD … go!"Defragment"`, from `maintenanceServer.Defragment.wp_proof` (§6.5);
+   - the run's resource: a `srvVerPool` slot (level 3: `srvBemuReaderAt` and the live share), level 0 of the token,
+     and the persistent `srvDfCell`/`srvWTPool`;
+   - the same shape for `HashKV` (row 6's other method: `ms.hasher.HashByRev`, plan §2(c)) and `Alarm` (`GET` only,
+     below).
+2. **Table entries** in `etcdSvc`, auth off, beside the KV/lease/watch ones:
+   - `/etcdserverpb.Maintenance/Defragment`: unary, `defragReqWire`/`defragRespWire`, entry spec "any reply"
+     (`etcdDefragSpecV`: no content), `nr = false`;
+   - `/etcdserverpb.Maintenance/HashKV`: `hashAnswerOk` on success;
+   - `/etcdserverpb.Maintenance/Alarm`: request restricted to `action = GET` (so no client can deposit an
+     `ACTIVATE CORRUPT`), success post "no `CORRUPT` alarm".
+3. **`Serve_dist`'s justification** (its docstring): the in-process `Serve` proof covers the three entries through 1.
+4. **The client side**:
+   - translate and prove `maintenance.{Defragment,HashKV,AlarmList}` and `Client.Dial` per call (plan §2(c), row 9);
+   - the `Maint` client's proof;
+   - the deployment mirror's `Workload` kind 11 (already approved, #92).
+
+### 6.8 Axioms whose statements, or the definitions they reach, change
+
+There are no `axiom` declarations in the changed files, and **no axiom's text changes**, with one exception:
+**`etcdSvc`'s new entries (§6.7, item 2) change the meaning of `etcd_dist.Serve_dist.wp_proof`'s statement. That
+needs coordinator-E's and Upamanyu's approval.** `etcdSvc` is a definition its statement reaches, so it is trusted CSL
+spec text, though not the axiom's own text. A text scan of every axiom and the `.spec` it names
+(`scripts/axtext_row6.py`, names `bemuP`, `srvBemuReaderAt`, `srvBeRO`, `defragRes`, `defragMuOk`, `dfgDir`,
+`dfPathC`, `SrvStore`, `memOkS`, `srvSnapResM`, `srvWTPool`, `etcdSvc*`, `maintRegs`, `guardedOk2`, `isServerReadM`,
+`isServerReqM`, `memberUpL*`, `srvRunPool`) finds them only in `Serve_dist.spec`'s text (`memberUpL`/`memberUpOnL`,
+`etcdSvc`).
+
+| axiom | reaches | polarity | producer of positive occurrences / verdict |
+|---|---|---|---|
+| `etcd_dist.Serve_dist.wp_proof` | `etcdSvc` (via `etcdAddrAtW`) | **positive** (it claims the member serves each entry) | **claims more** (three new entries): the producer is the in-process proof of the three handlers (§6.7, items 1 and 3). **Approval needed.** |
+| `etcd_dist.Serve_dist.wp_proof` | `memberUpL` → `srvRunPool`/`srvVerPool` → `srvBemuReaderAt` → `bemuP`; `isBackend` → `defragMuOk` | `memberUpL` is `callerSupplied` (negative); `bemuP` sits inside `ownRWMutex`'s invariant (mixed) | consumes. `bemuP`'s quarter: a reader gets and returns less of `γbe`. `defragMuOk`: the mutex also guards `dfKey`, allocated by `New` |
+| `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist` | `isBackend*`/`newPostK*` → `defragMuOk`; `BNames` (`bNames_countable`) | positive (`isBackendS` in the post) | producer: the proved `New` (allocates `γ.dfk`, puts `dfKey` in `defragMu`); the axioms' backends come from `OpenBackend` → `New`. `bNames_countable`: a type change only |
+| `EtcdServer.leaseTimeToLive.implOk`, `EtcdServer.rangeStream.implOk` | `isServerReadM` (if the cell's facts go there), `isBackend` → `defragMuOk` | negative (pre), as in the 2b-1 walk | consume |
+| `EtcdServer.monitorStorageVersion.implOk` | `srvSVRes` → `srvBemuReaderAt` → `bemuP`; `srvWTPool` | `bemuP` mixed (inside `ownRWMutex`); `srvWTPool` negative | `bemuP` gives the reader a quarter of `γbe` in place of a half and takes the same back: the monitor's Go code only returns what `RLock` gave. Its producer is the monitor's code (unchanged), and the in-process proof's `bemuP` lemmas move by the same fraction. `srvWTPool`'s text is unchanged; `Defragment` is a new consumer |
+| `Watch_dist`, `RequestProgress_dist`, `authd.*_dist` | `isMvcc` only | unchanged | — |
+
+Before landing, the walker (`zz_scratch_polarity*`) runs on the built text, with `axdiff` and the fingerprints; nothing
+is re-recorded without coordinator-E.
+
+### 6.9 Interface to agree with codex-1 (the corruption checker)
+
+- `HashKV`'s entry and `maintenanceServer.HashKV`'s post use `hashAnswerOk γk r c hv` (plan §1). The checker's
+  `PeriodicCheck`/`CompactHashCheck` agreement uses the same predicate, so one definition and its agreement lemma.
+- `Alarm`'s entry promises "no `CORRUPT` alarm" on `GET`. That rests on the checker's apply invariant "no `CORRUPT`
+  ever committed" (`noCorruptProp`). The entry's request restriction to `GET` keeps clients from proposing one.
+- `NewMaintenanceServer`'s `ms.hasher` is `s.KV().HashStorage()`, the handle the checker's `newCorruptionChecker` also
+  reads. The two need one `hashStorage` fact from `NewServer`.
+- `Defragment` leaves mvcc's in-memory stored hashes (`hashesR`) alone and the backend's views unchanged (`Defrag`'s
+  frame), so a `CompactHashCheck` concurrent with a `Defragment` sees nothing move. Stated here; nothing for the checker
+  to add.
+- Thread levels: `Defragment` uses levels 0 (`rdPool`, bbolt) and 3 (`srvVerPool`). The checker's goroutines' levels
+  must leave the gRPC run's levels as they are.
+
+### 6.10 Size and staging
+
+| part | lines |
+|---|---|
+| backend: `dfk`/`dfKey` in `BNames`/`New`/`defragMuOk`; `dfLend` in `defrag`/`Defrag`; `rdPool` for `rdTok` in `defragNonBlocking`/`defrag`/`Defrag` | 300–500 |
+| server: `srvDfCell`, `srvBeDf`, `bemuP`'s quarter and its users (`Backend`, `StorageVersion`, `Cleanup`, `applySnapshot`, the monitor's take, `srvRunPool_init`), `srvDfCell_lend` | 500–900 |
+| cell producers: `NewServer*` (the path claim out of `srvSnapResM`, the temporary names carved, `srvBeDf` from bootstrap, `isMvcc_defragKeys`); `applySnapshot` plain and crash; `Cleanup` | 700–1300 |
+| `EtcdServer.Defragment`, `maintenanceServer.Defragment`, `msIs`, the health notifier's two methods (translation and proofs) | 300–500 |
+| crash-mode cell over codex-1's interface (consumer side) | 150–300 |
+| dispatch: run contracts for the three Maintenance rows, `etcdSvc` entries, `Serve_dist`'s justification (Defragment's share; `HashKV`/`Alarm` priced with their rows) | 250–500 |
+| notes, ledger | 100–150 |
+| **total** | **2300–4150, about 3200** |
+
+Proposed landings:
+- **6a, backend** (300–500): the key, the lend, `rdPool`. Fingerprints of the 15 bootstrap/server axioms move
+  (`defragMuOk`, `BNames`), and the polarity walk goes to coordinator-E. No trusted text.
+- **6b, server cell, plain mode** (1100–1900): `srvDfCell` and its producers in plain mode; `bemuP`'s quarter.
+  `monitorStorageVersion.implOk`'s fingerprint moves (mixed, §6.8). Crash-mode `NewServer` builds the cell without the
+  crash pieces' available case (closed to defragmentation until 6d), so no crash file waits on codex-1.
+- **6c, `Defragment` proved** (300–500): `EtcdServer.Defragment`, `maintenanceServer.Defragment`, linked, in plain
+  mode.
+- **6d, crash mode** (150–300 plus codex-1's interface): after codex-1's sealing lands (M1–M5).
+- **6e, dispatch** (250–500): **after approval of `etcdSvc`'s entries**, with row 9's client and workload.
+
+Risks:
+1. **M5.** A concurrent `Defragment` against the live take's ticket in flight. If the sealed ticket names the inode
+   and the take cannot move under the lock, the crash-mode cell needs another design.
+2. **The lend in `defrag`'s proof.** It must run between `Lock` and the first use of the pieces, and its return before
+   the deferred `Unlock`. That is mechanical, but every error path of `defragBlocking`/`defragNonBlocking` returns
+   through it.
+3. **`bemuP`'s quarter.** It touches every `bemuP` unfolding: about 25 files by `grep`. `etc/importers.py --count`
+   must run first.
+
+### Row 6a as built (2026-12-19; ledger "row 6 stage 6a"; branch `defrag-6a/2026-12-19`)
+
+Ordered by coordinator-E (6a of §6.10, with codex-1's crash-window review folded in). +180/−69 lines of proof and spec
+over `a960c942448` (estimate 300–500). No crash or m1 file is touched; no trusted text.
+
+- **The key.** `BNames.dfk`, `dfKey γ := token γ.dfk` (`InvBackend`); `defragMuOk`'s mutex guards
+  `defragRes γ P b ∗ dfKey γ`; the proved `New` allocates the token (`NewAlloc`); mvcc's `bNames_countable` gets the field.
+- **The lend.** `dfLend γ md path L` (`DefragOk`, persistent): at the key, `L` gives the path claim `dfPathC γ md path J`
+  and the temporary names `dfgDir path j h`, and takes them back as `dfPathOut ∗ ∃ h', dfgDir path j h'` for `L`.
+  `defrag.spec`/`Defrag.spec` take `dfLend γ md path L ∗ L` and give back `L`; `defrag`'s proof opens it right after
+  `defragMu.Lock` (`wp_Lock`'s post carries the key) and closes it before the deferred `Unlock`, on both branches.
+  `defragBlocking.spec` is unchanged.
+- **`rdPool` for `rdTok`.** `defragNonBlocking`/`defrag`/`Defrag` take the persistent `rdPool γ P b` and give back no
+  `rdTok`. `defragNonBlocking` borrows the slot with `levelTok 0` (`rdTok_borrowL0`; the later stripped with a credit
+  from `ForceCommit`'s return, `wp_apply (lc := 1)`) around `b.mu.RLock(); odb := b.db; b.mu.RUnlock()` and gives it
+  back (`rdTok_giveBackL0`) before the bulk copy's `Begin`.
+- **The crash hook keeps the evidence** (`DefragHook`): `dfMoveLaw γ i0 gq Dc gd Fm Qm` gives the old file at the swap's
+  data (`dbFileDurCI i Dc`) and lends a quarter `swpGen γ.db ¼ Dc gd true`; `dfHookK`'s rename part quantifies `Dc gd`;
+  `dfOpenStep` takes `⌜dbp = child d b ∧ NameOk b⌝`, `renameEntF src dbp x`, the sync's `osCommitLb (x + 1)` and code's
+  quarter, and gives back code's half with the open AU under `|NC={⊤}=>`. `finishDefrag` splits code's half at the
+  rename (`fdMovQ` keeps a quarter), keeps the rename's entry (`fd_renamedE`) and `syncParentDir`'s commit, and runs the
+  open step before the reopen. Lean checks: `dfOpen_renamedDur` (the receipts are `renamedDur src dbp`),
+  `swpGen_retired` (two halves and any further share of the swap's data are inconsistent: the caller's quarter is back
+  before `swap_liveK`).
+- **Remaining: 6b** (the server cell `srvDfCell` in plain mode, `bemuP`'s quarter, the writers), 6c, 6d, 6e (§6.10).
+
+### Row 6b-1 as built (2026-12-19; ledger "row 6 stage 6b-1" and its amendment 1; branch `defrag-6b/2026-12-19`)
+
+Ordered by coordinator-E (6b split: 6b-1 the quarter, the cell, `dfLend` keeping the key, the lend law; 6b-2 the
+producers, the writers, the carve and `srvSnapRes` losing `bPath`). About +340/−40 lines of proof and spec (bound
+1,500). No trusted text; the carve is not applied.
+
+- **`bemuP`'s quarter** (`InvApplier`): `bemuP s γbe γlv q` holds `γbe` at `q.half.half`, and a persistent conjunct
+  `srvDfIn s γbe γlv`, the cell as `bemu` holds it. In 6b-1 `srvDfIn` is the closed cell `srvDfOff γbe := inv srvDfN
+  (∃ d, dghostVar γbe ¼ (bkKey d))`, allocated by every `NewServer*` at `bemu`'s `init_RWMutex` from `bemu`'s former
+  half (`srvDfIn_alloc`). `applySnapshot`'s swap (`srv_be_swapRead`) opens it inside the write budget's invariant
+  (`srvDfN_srvWTN`), gathers ¼ + ¼ + ¼ + ¼, and closes it at the new backend. Because the cell's fact is inside
+  `bemuP`, a reader after `RLock` and a writer after `Lock` have it with no carrier (6c's `Defragment` reads it there;
+  the walks' and `Cleanup`'s spec texts need not carry it in 6b-2).
+- **The cell** (`etcdserver/SrvDfCell.lean`, defs): `srvBeDf d path` (plain mode: `isBackendS`, `cmtInvMH … .plain`,
+  `bModeTag`, `defragKeysOk`, `bFile`); `srvDfCell s γbe γlv γs path Tn := inv srvDfN (∃ d, γbe¼ (bkKey d) ∗ (free ∨
+  lent ∨ writing ∨ closed))`: free `srvBeDf ∗ γs 1 false ∗ (∃ J, bPathQ d.γB.db path 1 J) ∗ Tn`; lent `srvBeDf ∗ γs ½
+  true ∗ dfKey d.γB ∗ s.be ↦{rfrac/2}`; writing `γs ½ false ∗ ∃ v, s.be ↦ v`; closed `γlv □ true`. `Tn` is the
+  `db.tmp.*` names' slot, a parameter (6b-2 fills it after the carve's audit).
+- **`srvDfCell_lend`**: `srvDfCell … ⊢ dfLend d.γB .plain path (s.be ↦{rfrac/2} srvBeIface d.be ∗ γbe{qg} (bkKey d) ∗
+  γlv{ql} false)`, given `Tn`'s laws (`Tn ⊢ ∃ j h, dfgDir path j h`, `dfgDir path j h ⊢ Tn`). The first step agrees the
+  backend through `γbe`, refutes lent (two keys), writing (`s.be` over 1, `typedPointsto_iface_valid`) and closed (the
+  live flag), and leaves lent; the return finds its own lend by `γs` (whole in free, `false` in writing) and the live
+  flag, and frees the cell with the returned pieces.
+- **`dfLend`** (`DefragOk`): the first step keeps the key, the return gives it back, and each step takes `£ 1`
+  (amendment 1: the cell's states are not timeless); `defrag` takes the credits from `Lock`'s step and the
+  defragmentation call's step. `Defrag.spec`'s text is unchanged and it is stronger.
+- **API**: `etc/api/backend.txt` lists `DefragOk`, `DefragHook` and their in-package public imports (`DefragTmp`,
+  `DefragClo`, `RegSnap`, `SwapLaws`, `SwapLawsK`, the `createDefragTmpDB`/`finishDefrag` specs).
+- **Crash files** (share arithmetic and the closed cell only): each crash `NewServer*` splits `bemu`'s half of `γbe`
+  into ¼ + ¼ and allocates the closed cell with one quarter (`srvDfIn_alloc`); no other crash or m1 edit.
+- **codex-1's handoff** (`codex1-disk/2026-12-18` @ `f791be09956`, merged): the persistent `runMoveCellB` the member
+  supplies at each install belongs to the crash-mode cell (6d); the plain cell needs no slot for it.
+- **Deferred to 6b-2 (approved, coordinator-E via the lead, #92 7856054443):** codex-1's linear member permission
+  (`codex1-disk` @ `d42578e6a1a`) joins the free state's pieces beside the path claim; the defragmentation deposits it
+  in the member for the rename-to-sync window and returns it with the rest; the writing state takes it for the
+  snapshot rename. 6b-1 was done without it; its ledger entry comes first in 6b-2.
+- **Remaining: 6b-2** (the plain cell's producers in `NewServer*`, widening `srvDfIn` to `srvDfOff ∨ srvDfCell`, the
+  writers `applySnapshot`/`Cleanup` through the writing state, `SrvStore`'s `takePinned`, the carve, `srvSnapRes`
+  losing `bPath`), 6c, 6d, 6e.
