@@ -85,8 +85,9 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
             ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
               ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗
               memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl ∗
-              -- (#99 boot2) the initial corruption check's checker
-              srvInitCheckOk srv)) -∗
+              -- (#99 boot2) the initial corruption check's checker, at a restart (a first start's `Exist` answers
+              -- `false`: no initial check)
+              (⌜rb = false⌝ ∨ srvInitCheckOk srv))) -∗
           Φ (PairV #srv #err)) -∗
       WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }}) -∗ Φe #rb) -∗
     WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir')) {{ Φe }})
@@ -131,7 +132,7 @@ theorem MainLogger.wp_runC
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
     (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
-    (Hwf : d.WellFormed) (Hct : 0 ≤ sint.Z d.cfg.corruptCheckTime) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
+    (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
@@ -188,14 +189,18 @@ theorem MainLogger.wp_runC
   -- (#99 boot2) `restart := wal.Exist(cfg.WALDir())`: `WALDir()` the dedicated WAL directory
   ihave #Hpcfg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
   · iPkgInit
-  trace_state
-  sorry
-  /-
+  have Hwne : cfg.DedicatedWALDir' ≠ [] := by
+    rw [Hsc.1]; simp [memberCfg]
+  ipersist cfg
+  ihave #Hcfgf := cfg
+  iStructNamed Hcfgf
+  wp_apply (wp_WALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) $$ [] as -
+  · iframe #
   -- the `NewServer` step: `wal.Exist`, then `NewServer`
   iunfold MainLogger.nsStepC at HNS
   wp_apply HNS $$ [Htok] as %rb HNSW
   · isplitr
-    · ipureintro; exact ⟨Hsc.1, Hsc.2.1, Hsc.2.2, by simpa [configOf] using Hct⟩
+    · ipureintro; exact ⟨Hsc.1, Hsc.2.1, Hsc.2.2, by simpa [configOf] using Hwf.checkPeriods.1⟩
     iframe
     iframe #
     isplitr
@@ -212,11 +217,35 @@ theorem MainLogger.wp_runC
     iapply HΦ; itrivial
   subst Herr
   -- (#99 boot2) `if restart && c.InitialCorruptCheck { if err := s.CorruptionChecker().InitialCheck(); err != nil { panic } }`
-  iunfold srvInitCheckOk at Hic
-  icases Hic with ⟨%cc, %Ric, #Hccf, #Hict, HRic⟩
-  (try wp_auto)
-  trace_state
-  -/
+  icases Hic with (%Hrb | Hic)
+  focus
+    subst Hrb
+    (try wp_auto)
+  rotate_left
+  focus
+    iunfold srvInitCheckOk at Hic
+    icases Hic with ⟨%cc, %Ric, #Hccf, #Hict, HRic⟩
+    cases rb
+    focus (try wp_auto)
+    rotate_left
+    focus
+      rcases hic : d.cfg.initialCorruptCheck with _ | _
+      focus
+        try simp only [configOf, hic]
+        (try wp_auto)
+      rotate_left
+      focus
+        try simp only [configOf, hic]
+        (try wp_auto)
+        -- the check runs: `s.CorruptionChecker().InitialCheck()` returns `nil`
+        wp_apply (wp_CorruptionChecker srv (GoInterface.ok cc)) $$ []
+        · iframe #
+        (try wp_auto)
+        wp_apply Hict $$ [HRic] as %e ⟨%He, -⟩
+        · iexact HRic
+        subst He
+        (try wp_auto)
+  all_goals (
   obtain ⟨Hcg, HPl⟩ := Hγn
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
@@ -301,7 +330,7 @@ theorem MainLogger.wp_runC
   -- `holdForever()`: it does not return
   wp_apply wp_holdForever as HF
   iexfalso
-  iexact HF
+  iexact HF)
 
 
 end proof

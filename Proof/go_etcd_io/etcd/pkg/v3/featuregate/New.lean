@@ -83,9 +83,10 @@ theorem featuregate.New.wp_proof
     imodintro
     ipersist Hkm
     ipersist Hem
-    wp_auto
-    ipersist lg
+    irename lg => Hlgf
+    ipersist Hlgf
     ipersist special
+    wp_auto
     iapply HΦ
     isplitr
     · ipureintro; exact Hpnn
@@ -95,7 +96,7 @@ theorem featuregate.New.wp_proof
     · unfold featuregate.gateEnv
       iexists _, _, _
       isplitl []
-      · iexact lg
+      · iexact Hlgf
       isplitl []
       · iexact Hzl
       isplitl []
