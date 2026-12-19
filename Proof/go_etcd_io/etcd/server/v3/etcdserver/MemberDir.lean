@@ -344,12 +344,12 @@ def srvBuiltS (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
 
 /-- **The served rows** (§1.2's `srvServed`): the serve stock, watch, serve-built, storage version, monitors, ready
 closer, (#99) the corruption checks' `srvCorruptRaw`, the `ClientCertAuthEnabled` cell and the auth store (no-mode N3 m5a: every server's). -/
-def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
-    IProp GF :=
+def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (dir : w64 → List GoString) : IProp GF :=
   iprop(srvServeStock srv E ∗ srvWatchBuilt srv E ∗ srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
     srvMonitorCfg srv cfg ∗
     -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
-    srvCorruptRaw srv E ∗
+    srvCorruptRaw srv E dir ∗
     srvReadyCloser srv E ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ srvAuthStoreOn srv E.authMode E.RD)

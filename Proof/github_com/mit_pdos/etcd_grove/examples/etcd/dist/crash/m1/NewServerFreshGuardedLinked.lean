@@ -519,7 +519,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
             srvSVRes srv E ∗
             srvMonitorCfg srv cfg ∗
             -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
-            srvCorruptRaw srv E ∗
+            srvCorruptRaw srv E dir ∗
             srvReadyCloser srv E ∗
             srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
             srvServeSlots γn τ ∗
@@ -2643,18 +2643,31 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   -- (#99 boot5) what the corruption checks take: the checker, its hasher's storage, five `lgMu` slots,
   -- a `bemu` slot, the compaction check's period
   ihave HCR : srvCorruptRaw s
-      (Eguard : apply.AEnv etcdDistGF)
+      (Eguard : apply.AEnv etcdDistGF) dir
       $$ [HlgK HbmK Hccr Hhst]
   · iunfold srvCorruptRaw
-    iexists cc, hst
-    iframe Hccr Hhst HlgK
+    isplitl [HlgK HbmK Hccr Hhst]
+    · iexists cc, hst
+      iframe Hccr Hhst HlgK
+      isplitr
+      · iexact corruptionChecker
+      isplitr
+      · imodintro; iapply Hcc; iexact Hzlg
+      isplitl [HbmK]
+      · unfold srvBemuReaderAt; iexact HbmK
+      iexists _; iexact CompactHashCheckTimeS
+    -- (#99 boot5) the server's persistent facts: cluster (directory, id), logger, member id, ticks
     isplitr
-    · iexact corruptionChecker
+    · iexists _, _
+      isplitr; · iexact cluster
+      isplitr; · iexact Hrcd
+      iexact Hcid
     isplitr
-    · imodintro; iapply Hcc; iexact Hzlg
-    isplitl [HbmK]
-    · unfold srvBemuReaderAt; iexact HbmK
-    iexists _; iexact CompactHashCheckTimeS
+    · iexists _; isplitr; · iexact lg
+      iexact Hzlg
+    isplitr; · iexists _; iexact memberID
+    isplitr; · iexists _; iexact ElectionTicksS
+    iexists _; iexact TickMsS
   ihave HSV : srvSVRes s
       (Eguard : apply.AEnv etcdDistGF)
       $$ [HbmSV HlgSV]

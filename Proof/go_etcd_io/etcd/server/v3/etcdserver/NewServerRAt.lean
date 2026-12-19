@@ -487,7 +487,7 @@ abbrev NewServer.specRAt : Prop :=
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
           -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
-          srvCorruptRaw srv E ∗
+          srvCorruptRaw srv E dir ∗
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗

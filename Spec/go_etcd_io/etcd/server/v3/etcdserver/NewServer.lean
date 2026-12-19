@@ -378,7 +378,7 @@ abbrev NewServer.specG : Prop :=
           -- `monitorDowngrade`'s `lgMu` reader slot
           srvMonitorCfg srv cfg ∗
           -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
-          srvCorruptRaw srv E ∗
+          srvCorruptRaw srv E dir ∗
           -- (2026-10-23) the right to close `readych`, for `publishV3`
           srvReadyCloser srv E ∗
           -- (D21 M5, 2026-10-19) the server is member `id` of the network `γn`, its transport
@@ -503,7 +503,7 @@ abbrev NewServer.specGAt : Prop :=
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
           -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
-          srvCorruptRaw srv E ∗
+          srvCorruptRaw srv E dir ∗
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
@@ -618,7 +618,7 @@ abbrev NewServer.specGAtA : Prop :=
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
           -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
-          srvCorruptRaw srv E ∗
+          srvCorruptRaw srv E dir ∗
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
@@ -661,7 +661,7 @@ abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) : Prop :=
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
           MemberDir.srvBuiltS γa srv γA ci TM E ρ k0 E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
-          MemberDir.srvServed srv E cfg ∗
+          MemberDir.srvServed srv E cfg dir ∗
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
