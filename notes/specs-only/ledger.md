@@ -62077,3 +62077,57 @@ quarter into the closed cell (`srvDfIn_alloc`), framed into `bemuP`. Codex-1's l
 state (#92 7856054443) is deferred to 6b-2, as allowed.
 
 Decision: built as approved; the fingerprints await coordinator-E's re-record approval.
+
+### 2026-12-19, #98 row 6 stage 6b-2: the carve, the restart contract's arm-dependent post, the crash readers' temporary-name gate, the plain cell's names (RECORD, before the edits; branch `defrag-6b2b/2026-12-19`)
+
+**Trusted text** (coordinator-E, #98 7857031620 and 7857093978; codex-1 7857005443; the exact text of
+`scripts/row6/restart-post-cellcap.md` §1, applied as written, nothing more):
+
+- `api/snap/Defs.lean`: `snapDirOwnAtX xs` (`snapDirOwnAt`'s body over `.except xs`); `snapDirOwnAt` keeps its literal
+  body, `snapDirOwnAt_X : snapDirOwnAt = snapDirOwnAtX snapDirNames` by `rfl`; `snapDirOwnAtC := snapDirOwnAtX
+  (snapDirNames ++ backend.defragTmpList)`; `snapDirOwnAtQX`/`snapDirOwnRawX` the same generalization of
+  `snapDirOwnAtQ`/`snapDirOwnRaw` (which keep their literal bodies, `rfl` to the `X` form at `snapDirNames`);
+  `snap.defragTmpOwn sd` (approved body and docstring); `snapDirNamesX` (§1a).
+- `api/rafthttp/Net.lean`: `snapDirOpen γl := dghostVar γl DFrac.discard true`; `snapDirInvK`'s two arms (pinned whole
+  claim with the pin, or `snapDirOwnAtC` with `snapDirOpen γl`); `snapTmpN := nroot .@ "defrag_tmp"`;
+  `snapDirPublish sd J γl C`; `snapDirPre sd γd img Rm C` (the half `false` marker and the publication); proved
+  `snapDirPre_open` and `snapDirOpen_excl` at §1b's statements.
+- `InvRestart.lean`: `bootstrapRestartContract`, both cases: binders `(g : Bool) (C : IProp GF)` after `(rd : Bool)`,
+  the pre `(⌜g = false⌝ ∗ snapDirPre … C ∨ ⌜g = true⌝ ∗ snapDirInvH … ∗ snap.defragTmpOwn …)`, the post `snapDirInvH …
+  ∗ (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn …)`, the docstring paragraph of §1c. `bootstrapRestart.lean`:
+  the axiom's docstring, F1 paragraph only.
+
+**Untrusted choices** (each before its edit):
+
+- **One namespace.** codex-1's `defragTmpN` (`SnapDirTmp.lean`) becomes `abbrev defragTmpN := snapTmpN`, so the gate
+  codex-1 allocates is under the namespace `snapDirPublish` names; its disjointness lemmas unfold both.
+- **The crash frame's reader rides with the keep.** After the carve the open arm holds no claim on
+  `backend.defragTmpList`, so a crash reader (`snapDir_crash_law_holds`, `snapDir_crashRaw*`, `snapDir_crashRawMK`)
+  needs codex-1's boxed reader `□ (snapDirOpen γl -∗ snapCrash.tmpAccess L sd)` at the invariant's own `γl`. A new
+  defs-tier definition `snapDirKeepR sd γd img Rm` (in `SnapDirTmp.lean`, beside the reader): `snapDirKeep`'s body
+  with that reader at `hG.goose_localGS`. `keepInput_whole` is deleted (unprovable over the carved arm) and the eight
+  live calls go through `keepInput_split` (`keepInput_keepR : snapDirKeepR ⊢ keepInput`). `snapDirKeep` itself stays
+  (bare) for the plain first start's keep row, whose snapshot part only the stop token is read from.
+- **Producers of the pinned arm** (`snapDir_crash_law_holds`, `snapCrash.snapDirRaw_alloc`, `SnapDirRawRevive`): split
+  the fresh claim's path and call shares through codex-1's `tmpGate_prepare` before allocating `snapDirInvK`, give
+  `snapDirKeepR` (with the boxed reader) and `snapDirPre … (tmpCell L sd)`, the publication from `tmpPublish` through
+  the adapter `snapPart L J (.except xs) 1 h ⊣⊢ snapDirNamesX xs J h` (and its `.restrict` to the carved names). The
+  law's statement changes accordingly (its keep output `snapDirKeepR`, its prefix `snapDirPre … (tmpCell (atC L') sd)`).
+- **Producers of the open arm** (first starts): `snapDir_init` takes the carved claim (`∃ J h, snapDirOwnAtC …`); the
+  carve itself is `snap.snapDirOwnAt_carve` (codex-1's `carveIdle` over `onFs`, cases on `theFs`). Plain first starts
+  (`NewServer`, `NewServerLent`) keep `snap.defragTmpOwn` for the defragmentation cell; crash-mode first starts turn it
+  into an active gate (codex-1's `idleToCell`, boxed) and a `snapDirKeepR`.
+- **The contract's arm tag.** Crash-image restarts pass `g = false` and `C := tmpCell` (their prefix's publication);
+  graceful restarts (plain `NewServer.wp_proofRG`) pass `g = true` with the cell's `defragTmpOwn`, which the stopped
+  image carries from the stop; `bootstrapCrashContract.kept`/`.recover` (`InvCrashImage.lean`) take the same binders,
+  pre and post, so `bootstrapRestartContract_of_core` still goes through.
+- **The cell's slot.** 6b-1's `srvDfCell … Tn` gets `Tn := snap.defragTmpOwn sd` in plain mode; `srvDfIn` widens to
+  `srvDfOff γbe ∨ ∃ path γs, srvDfCell …` as far as the plain producers and writers need, with codex-1's permit `P`
+  (`runPermitB`; at rest the member and the free cell each hold half, the cell's `P = runIdleB γf`, `917d873f167`)
+  in the free state; crash mode keeps the closed cell (6d).
+
+**Polarity** (to be walked on the built axioms): the approved post's crash-image arm gains `C`, whose only producer is
+the caller's `snapDirPublish` fired by the proved `snapDirPre_open` (§4 of the draft); every other change is in a
+negative position or ghost-only (the half marker).
+
+Decision: trusted text approved (coordinator-E, #98); the untrusted choices are this record's.
