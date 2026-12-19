@@ -62341,3 +62341,13 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Reserve tmpN for the backend in the live defrag hook.
   The member supplies the destination update under the remaining mask.
   Other rename clients retain the original osAuMask by default.
+### 2026-12-19, #98 row 6d, construct the crash cell and its lend (zeldovich-codex-1)
+
+- **Specs.** The server's defrag cell allocation and crash lend.
+- **Defect.** A backend's crash hook uses persistent evidence from the
+  running member. The cell's old conversion law takes only linear
+  directory pieces. Those pieces survive a replacement, whereas the
+  current backend and its hook change.
+- **Change.** Let the caller present persistent hook evidence when
+  requesting a lend. Convert the idle ticket both ways, register the
+  live cell from the initial path and permit, and keep the plain law.
