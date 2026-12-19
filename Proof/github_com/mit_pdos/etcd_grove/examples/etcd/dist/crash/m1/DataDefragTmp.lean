@@ -381,8 +381,10 @@ def tmpCell (L : GooseLocalGS GF) (sd : GoString) : IProp GF :=
 final names at its pinned inode to the continuation exactly once. -/
 def tmpPublish (L : GooseLocalGS GF) (sd : GoString) (J : Ino) (γl : GName) : IProp GF :=
   iprop(∀ (E : CoPset) (h : NamesH), ⌜↑defragTmpN ⊆ E⌝ -∗
-    dghostVar γl (.own (1 : Qp).half) false -∗ snapPart L J (.only defragTmpList) 1 h ={E}=∗
-      dghostVar γl .discard true ∗ tmpCell L sd)
+    ⌜↑osShN ⊆ E⌝ -∗ dghostVar γl (.own (1 : Qp).half) false -∗
+    snapPart L J (.except snap.snapDirNames) 1 h ={E}=∗
+      dghostVar γl .discard true ∗ tmpCell L sd ∗
+      snapPart L J otherSnapNames 1 (h.restrict J otherSnapNames))
 
 /-- Register the reader before cleanup. Split off path and call shares
 at the allocation site, leaving the rest for the snapshot directory.
@@ -394,7 +396,7 @@ theorem tmpGate_prepare [go.BasicIntoValInj] [GoLocalContext] [go.Semantics]
     osInv (L := L) ∗ osSharedInv (L := L) R ∗ osPathS (L := L) R sd (.own q) J ∗
       osCallPerm (L := L) (callKey R sd) qc ∗ dghostVar γl (.own 1) false ⊢ |={E}=>
       osPathS (L := L) R sd (.own q.half) J ∗ osCallPerm (L := L) (callKey R sd) qc.half ∗
-      (dghostVar γl .discard true -∗ snapCrash.tmpAccess L sd) ∗
+      □ (dghostVar γl .discard true -∗ snapCrash.tmpAccess L sd) ∗
       dghostVar γl (.own (1 : Qp).half) false ∗ tmpPublish L sd J γl := by
   letI : HeapGS .hasLC GF := ⟨G, L⟩
   iintro ⟨#Hos, #Hsh, Hp, Hc, Hl⟩
@@ -407,18 +409,100 @@ theorem tmpGate_prepare [go.BasicIntoValInj] [GoLocalContext] [go.Semantics]
   have hp' := (osPathS_frac (L := L) R sd q.half.half q.half.half J).1
   rw [Qp.half_add_half] at hp'
   icases hp' $$ Hp' with ⟨Hp', Hread⟩
+  imod osPathS_persist (L := L) R sd _ J $$ Hread with #Hread
   imodintro; iframe Hp Hc Hl
-  isplitl [Hread]
-  · iapply tmpGate_access L R sd J _ γl γ defragTmpN ne defragTmpN_snap defragTmpN_shared
+  isplitr
+  · iintro !>
+    iapply tmpGate_access L R sd J .discard γl γ defragTmpN ne defragTmpN_snap defragTmpN_shared
       $$ [$Hsh $Hread $Hi]
   iunfold tmpPublish
-  iintro %F %h %hF Hl Hnames
-  imod tmpGate_open L J γl γ defragTmpN F hF h $$ [$Hi $Hl $Hg $Hnames] with ⟨#Ho, Hticket⟩
+  iintro %F %h %hF %hsh Hl Hnames
+  iunfold snapPart at Hnames
+  icases Hnames with ⟨Hn, %n, #Hlb, %hs⟩
+  imod osNames_split R J _ defragTmpList h hsh $$ Hsh Hn with ⟨Ht, Hr⟩
+  isimp only [defragTmp_inter] at Ht
+  imod tmpGate_open L J γl γ defragTmpN F hF (h.restrict J (.only defragTmpList))
+      $$ [$Hi $Hl $Hg Ht] with ⟨#Ho, Hticket⟩
+  · iunfold snapPart; iframe Ht; iexists n; iframe Hlb
+    ipureintro; exact snapNamesSafe_restrict hs (fun _ hb => (defragTmp_props hb).1)
   ihave #Hrow := tmpGate_active L J γl γ defragTmpN $$ [$Hi $Ho]
   imodintro; iframe Ho
+  isplitr [Hr]
+  rotate_left
+  · unfold snapPart otherSnapNames; iframe Hr; iexists n; iframe Hlb
+    ipureintro; exact snapNamesSafe_restrict hs (fun b hb => ((NameSet.mem_diff _ _ b).mp hb).1)
   iunfold tmpCell
   iexists R, q.half.half, qc.half, J, γ
   iframe Hos Hsh Hp' Hc' Hrow Hticket
+
+/-- The agreed snapshot arms expressed using the underlying directory
+fields, so that publication can be checked independently of the producer. -/
+def tmpDirArms [GoLocalContext] [go.Semantics] (L : GooseLocalGS GF) (sd : GoString)
+    (γl γh : GName) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  iprop(∃ (J : Ino) (h : NamesH),
+    (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
+    (onFs (snapCrash.dirFields L (snap.snapDirNames ++ defragTmpList) sd J h) ∗
+      dghostVar γl .discard true))
+
+/-- Release the cleanup pin without a later credit. Only the timeless
+name claim crosses the later. The snapshot body, path and call permissions
+stay under it until the complement is put back. -/
+theorem tmpGate_release [GoLocalContext] [go.Semantics] [go.BasicIntoValInj]
+    (L : GooseLocalGS GF) (sd : GoString) (γl γh : GName) (Body : IProp GF)
+    (J : Ino) (h : NamesH) (ne : FsNoErrAll) (E : CoPset) (hE : ↑snapDirN ⊆ E)
+    (hN : ↑defragTmpN ⊆ E \ ↑snapDirN) (hS : ↑osShN ⊆ E \ ↑snapDirN) :
+    inv snapDirN iprop(tmpDirArms L sd γl γh ∗ Body) ∗
+      ghostVar γh (1 : Qp).half (J, h) ∗ dghostVar γl (.own (1 : Qp).half) false ∗
+      tmpPublish L sd J γl ⊢ |={E}=> dghostVar γl .discard true ∗ tmpCell L sd := by
+  letI : HeapGS .hasLC GF := ⟨G, L⟩
+  have hfs := theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := ne)
+  iintro ⟨#Hi, Hpin, Hl, Hpub⟩
+  imod inv_acc hE $$ Hi with ⟨Hin, Hclose⟩
+  ihave Hcut : ▷ (dghostVar γl .discard true ∨
+      (snapPart L J (.except snap.snapDirNames) 1 h ∗
+      (dghostVar γl .discard true -∗ snapPart L J otherSnapNames 1 (h.restrict J otherSnapNames) -∗
+         (tmpDirArms L sd γl γh ∗ Body)))) $$ [Hin Hpin]
+  · inext
+    iunfold tmpDirArms at Hin
+    icases Hin with ⟨⟨%J', %h', Hdir⟩, Hbody⟩
+    icases Hdir with (⟨Hd, Hpin'⟩ | ⟨-, #Ho⟩)
+    rotate_left
+    · ileft; iexact Ho
+    ihave %he := ghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
+    iright
+    iunfold snap.snapDirOwnAt at Hd
+    isimp only [onFs_some hfs] at Hd
+    icases Hd with ⟨%d, %R, %q, %qc, %n, %hp, #Hos, #Hsi, Hp, Hc, Hn, #Hlb, %hnd, %hshort⟩
+    isplitl [Hn]
+    · iunfold snapPart; iframe Hn; iexists n; iframe Hlb
+      ipureintro; exact fun b hb K hk => ⟨fun ht => hnd b hb ht K hk, hshort b hb K hk⟩
+    iintro #Ho Hr
+    iunfold tmpDirArms
+    iframe Hbody
+    iexists J, h.restrict J otherSnapNames
+    iright; iframe Ho
+    iunfold snapPart at Hr
+    icases Hr with ⟨Hr, %nr, #Hlbr, %hs⟩
+    simp only [snapCrash.dirFields, onFs_some hfs]
+    iexists d, R, q, qc, nr
+    iframe Hos Hsi Hp Hc Hlbr
+    isplitr; · ipureintro; exact hp
+    isplitl [Hr]; · iExactEq Hr; rfl
+    ipureintro
+    exact ⟨fun b hb ht K hk => (hs b hb K hk).1 ht, fun b hb K hk => (hs b hb K hk).2⟩
+  icases later_or.1 $$ Hcut with ( >Ho | Hcut )
+  · ihave %he := dghostVar_agree γl false (.own (1 : Qp).half) true .discard $$ Hl Ho
+    cases he
+  icases later_sep.1 $$ Hcut with ⟨Hnames, Hback⟩
+  haveI : Timeless (snapPart L J (.except snap.snapDirNames) 1 h) := by unfold snapPart; infer_instance
+  imod Hnames with Hnames
+  iunfold tmpPublish at Hpub
+  imod Hpub $$ %_ %h %hN %hS Hl Hnames with ⟨#Ho, Hcell, Hr⟩
+  imod Hclose $$ [Hback Hr] with -
+  · inext; iapply Hback $$ Ho Hr
+  imodintro; iframe Ho Hcell
 
 /-- Recover the ordinary snapshot directory from independently updated
 claims. The new generation already has the raw claim on the entire
