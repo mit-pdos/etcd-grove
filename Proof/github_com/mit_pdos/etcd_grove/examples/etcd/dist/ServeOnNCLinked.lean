@@ -87,25 +87,24 @@ theorem leaseGrantRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
     memberWV T Γ mid ∗ grpcRunOkMd mh srv ics (client.etcdLeaseGrantSpecOn T E ρ γl) ⊢
       grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) mh srv ics
         (etcdLeaseGrantSpecVOn Γ mid) := by
-  refine grpcRunOkMd_reply mh srv ics _ _ _ false fun md id Φ Ψe => ?_
-  try simp only [Bool.false_eq_true, ↓reduceIte]
-  unfold client.etcdLeaseGrantSpecOn
-  iintro ⟨#Hw, H⟩
-  iunfold etcdLeaseGrantSpecVOn at H
-  icases H with ⟨#HΨe, %hz, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
-  imodintro
-  iapply (etcdLeaseGrantSpecVOn_M T E ρ γl Γ mid hM hk hh hr md id (fun m => iprop(|={⊤}=> Φ m)) Ψe
-    (by intro _; iintro H; imod H with H; iexact H))
-  iframe Hw
-  iunfold etcdLeaseGrantSpecVOn
-  iframe HΨe
-  isplitr
-  · ipureintro; exact hz
-  iexists n; iframe Hn
-  iexists Q, L₀; iframe HL0 Hau
-  iintro %m %hid Hq Hchk
-  imodintro
-  iapply Hk $$ %m %hid Hq Hchk
+  exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md id Φ Ψe =>
+    (show memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md id Φ Ψe ⊢
+        memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md id (fun m => iprop(|={⊤}=> Φ m)) Ψe by
+      iintro ⟨#Hw, H⟩
+      iframe Hw
+      iunfold etcdLeaseGrantSpecVOn at H
+      icases H with ⟨#HΨe, %hz, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
+      iunfold etcdLeaseGrantSpecVOn
+      iframe HΨe
+      isplitr
+      · ipureintro; exact hz
+      iexists n; iframe Hn
+      iexists Q, L₀; iframe HL0 Hau
+      iintro %m %hid Hq Hchk
+      imodintro
+      iapply Hk $$ %m %hid Hq Hchk).trans
+    ((etcdLeaseGrantSpecVOn_M T E ρ γl Γ mid hM hk hh hr md id (fun m => iprop(|={⊤}=> Φ m)) Ψe
+      (fun _ => by iintro H; imod H with H; iexact H)).trans Iris.fupd_intro)
 
 /-- LeaseRevoke: `etcdLeaseRevokeSpecVOn_M` at the view, the reply's continuation under an update. -/
 theorem leaseRevokeRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
@@ -115,23 +114,22 @@ theorem leaseRevokeRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
     memberWV T Γ mid ∗ grpcRunOkMd mh srv ics (client.etcdLeaseRevokeSpecOn T E ρ) ⊢
       grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) mh srv ics
         (etcdLeaseRevokeSpecVOn Γ mid) := by
-  refine grpcRunOkMd_reply mh srv ics _ _ _ false fun md id Φ Ψe => ?_
-  try simp only [Bool.false_eq_true, ↓reduceIte]
-  unfold client.etcdLeaseRevokeSpecOn
-  iintro ⟨#Hw, H⟩
-  iunfold etcdLeaseRevokeSpecVOn at H
-  icases H with ⟨#HΨe, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
-  imodintro
-  iapply (etcdLeaseRevokeSpecVOn_M T E ρ Γ mid hM hk hh hr md id (fun m => iprop(|={⊤}=> Φ m)) Ψe
-    (by intro _; iintro H; imod H with H; iexact H))
-  iframe Hw
-  iunfold etcdLeaseRevokeSpecVOn
-  iframe HΨe
-  iexists n; iframe Hn
-  iexists Q, L₀; iframe HL0 Hau
-  iintro %m Hq Hchk
-  imodintro
-  iapply Hk $$ %m Hq Hchk
+  exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md id Φ Ψe =>
+    (show memberWV T Γ mid ∗ etcdLeaseRevokeSpecVOn Γ mid md id Φ Ψe ⊢
+        memberWV T Γ mid ∗ etcdLeaseRevokeSpecVOn Γ mid md id (fun m => iprop(|={⊤}=> Φ m)) Ψe by
+      iintro ⟨#Hw, H⟩
+      iframe Hw
+      iunfold etcdLeaseRevokeSpecVOn at H
+      icases H with ⟨#HΨe, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
+      iunfold etcdLeaseRevokeSpecVOn
+      iframe HΨe
+      iexists n; iframe Hn
+      iexists Q, L₀; iframe HL0 Hau
+      iintro %m Hq Hchk
+      imodintro
+      iapply Hk $$ %m Hq Hchk).trans
+    ((etcdLeaseRevokeSpecVOn_M T E ρ Γ mid hM hk hh hr md id (fun m => iprop(|={⊤}=> Φ m)) Ψe
+      (fun _ => by iintro H; imod H with H; iexact H)).trans Iris.fupd_intro)
 
 /-- LeaseLeases: `etcdLeaseLeasesSpecVOn_M` at the view, at a lessor lower bound of the reader's invariant. -/
 theorem leaseLeasesRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName)
@@ -140,14 +138,15 @@ theorem leaseLeasesRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl
     iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ grpcRunOkMd mh srv ics (client.etcdLeaseLeasesSpecMd T E γl) ⊢
       grpcRunOkMd (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) mh srv ics
         (etcdLeaseLeasesSpecVOn Γ mid) := by
-  refine grpcRunOkMd_reply mh srv ics _ _ _ false fun md u Φ Ψe => ?_
-  try simp only [Bool.false_eq_true, ↓reduceIte]
-  unfold client.etcdLeaseLeasesSpecMd
-  iintro ⟨⟨#Hw, #Hri⟩, H⟩
-  imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hri with ⟨%j, #Hj⟩
-  imodintro
-  iapply (etcdLeaseLeasesSpecVOn_M T E γl Γ mid hM j md u Φ Ψe)
-  iframe Hw Hj H
+  exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md u Φ Ψe =>
+    (show iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ etcdLeaseLeasesSpecVOn Γ mid md u Φ Ψe ⊢
+        |={⊤}=> ∃ j, memberWV T Γ mid ∗ lease.lessorLb γl j ∗ etcdLeaseLeasesSpecVOn Γ mid md u Φ Ψe by
+      iintro ⟨⟨#Hw, #Hri⟩, H⟩
+      imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hri with ⟨%j, #Hj⟩
+      imodintro
+      iexists j
+      iframe Hw Hj H).trans
+    (Iris.fupd_mono (Iris.BI.exists_elim fun j => etcdLeaseLeasesSpecVOn_M T E γl Γ mid hM j md u Φ Ψe))
 
 /-- LeaseTimeToLive: `etcdLeaseTTLSpecVOn_M` at the view, at a lessor lower bound of the reader's invariant. -/
 theorem leaseTTLRun_NC (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName)
@@ -156,14 +155,15 @@ theorem leaseTTLRun_NC (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl 
     iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd T R E γl) ⊢
       grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
         (etcdLeaseTTLSpecVOn Γ mid) := by
-  refine grpcRunOkMd_reply mh srv ics _ _ _ false fun md req Φ Ψe => ?_
-  try simp only [Bool.false_eq_true, ↓reduceIte]
-  unfold client.etcdLeaseTTLSpecMd
-  iintro ⟨⟨#Hw, #Hri⟩, H⟩
-  imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hri with ⟨%j, #Hj⟩
-  imodintro
-  iapply (etcdLeaseTTLSpecVOn_M T R E γl Γ mid hM j md req Φ Ψe)
-  iframe Hw Hj H
+  exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md req Φ Ψe =>
+    (show iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
+        |={⊤}=> ∃ j, memberWV T Γ mid ∗ lease.lessorLb γl j ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe by
+      iintro ⟨⟨#Hw, #Hri⟩, H⟩
+      imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hri with ⟨%j, #Hj⟩
+      imodintro
+      iexists j
+      iframe Hw Hj H).trans
+    (Iris.fupd_mono (Iris.BI.exists_elim fun j => etcdLeaseTTLSpecVOn_M T R E γl Γ mid hM j md req Φ Ψe))
 
 /-- Authenticate: `authnRun_live` at a member whose auth names are the view's (no bridge). -/
 theorem authnRun_NC (Γ : DistView) (mid : w64) (mh : val) (srv : GoInterface) (ics : List GoFunc) :
@@ -348,15 +348,15 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, -, Hwb, #Hsf, Hbemu,
     Hpc, #Htls, #Hstore, #Hreg, #Hlr⟩
   obtain ⟨-, HEa, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
-  let ρ' : ReqNames := { ρ with wait := γw }
-  ihave #HreqT : isServerReqM true s E ρ' $$ []
-  · iexact HreqM
+  have hon : (AuthC.on (Γ.au mid)).isOn = true := rfl
+  ihave #HreqT : isServerReqM true s E ({ ρ with wait := γw } : ReqNames) $$ []
+  · rw [← hon]; iexact HreqM
   ihave #HrdT : isServerReadM true s E ρ.rd $$ []
-  · iexact HrdM
-  ihave %hau := isServerReqM_au true s E ρ' $$ HreqT
-  ihave #HreqA : isServerReqM ρ'.kv.au s E ρ' $$ []
+  · rw [← hon]; iexact HrdM
+  ihave %hau := isServerReqM_au true s E ({ ρ with wait := γw } : ReqNames) $$ HreqT
+  ihave #HreqA : isServerReqM ({ ρ with wait := γw } : ReqNames).kv.au s E ({ ρ with wait := γw } : ReqNames) $$ []
   · rw [hau]; iexact HreqT
-  ihave #HrdA : isServerReadM ρ'.kv.au s E ρ.rd $$ []
+  ihave #HrdA : isServerReadM ({ ρ with wait := γw } : ReqNames).kv.au s E ρ.rd $$ []
   · rw [hau]; iexact HrdT
   ihave #Hlr' : etcdstart.srvLeaseRdN s E Γ.kv.lm $$ []
   · iexact Hlr
@@ -366,26 +366,26 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
   ihave #Hupd := tokRegistry_R1Upd ρ.rd.raft (Γ.au mid) Γ.cl hai hcl $$ Hreg
   imod kvInvOn_rlog ρ.rd.raft ρ.rd.kv ⊤ (fun _ _ => CoPset.mem_full) $$ Hkvi with %hrl
   imod kvInvOn_c0 ρ.rd.raft ρ.rd.kv ⊤ (fun _ _ => CoPset.mem_full) $$ Hkvi with %hc
-  have hr : ρ'.raft.raft.log = Γ.kv.rlog := hrl.symm.trans hk.2.2.2.2.2.2.1
+  have hr : ({ ρ with wait := γw } : ReqNames).raft.raft.log = Γ.kv.rlog := hrl.symm.trans hk.2.2.2.2.2.2.1
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #HpinM : kvWlIsM ρ'.kv.au ρ'.kv none $$ []
+  ihave #HpinM : kvWlIsM ({ ρ with wait := γw } : ReqNames).kv.au ({ ρ with wait := γw } : ReqNames).kv none $$ []
   · rw [hau]; iunfold kvWlIsM; ipureintro; rfl
   iunfold etcdAddrAtW at Ha
   icases Ha with ⟨%σ, #Hga⟩
   ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ none mid) $$ Hga
   subst Hlg'
-  wp_apply (wp_ServeAt s a P P' E ρ' ρ.rd none cfg (fun _ _ _ => iprop(True)))
+  wp_apply (wp_ServeAt s a P P' E ({ ρ with wait := γw } : ReqNames) ρ.rd none cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
-    imod Serve_dist.servesOnNC s a ρ' E cfg mid Γ γn gs lis cid mid' R hau HEa hk hh hr hc
+    imod Serve_dist.servesOnNC s a ({ ρ with wait := γw } : ReqNames) E cfg mid Γ γn gs lis cid mid' R hau HEa hk hh hr hc
         HL Hms hlp $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hpc Hup; iframe #
     imodintro
