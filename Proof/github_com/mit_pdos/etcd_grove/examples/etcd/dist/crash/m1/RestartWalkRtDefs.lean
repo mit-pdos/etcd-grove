@@ -53,7 +53,6 @@ def builtRFRt (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
     bootSeal gBoot γA.m0.1 ∗
     (∃ c : w64, committedAtTerm γrn.node.cl srvClusterN γrn.t0 c ∗ ⌜(γrn.a0.length : Int) ≤ uint.Z c⌝) ∗
     K.Qo γrn ∗ K.Qs i0 h ∗
-    srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
     srvBuiltRCLRt (some (mode γA srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
@@ -65,7 +64,10 @@ def builtRFRt (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
       (MS := srvMetaSnap ρ.rd.raft.raft.cl γA (etcd_dist.Skel.rtMeta ρ.rd.raft.raft.cl tag)) ∗
     srvServeBuilt srv E cfg ∗
     srvSVRes srv E ∗
-    srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+    srvMonitorCfg srv cfg ∗
+    -- (#99 walx, 2026-12-19) the monitors' run configuration with the pool (`Start` builds the gRPC run pool from
+    -- the serving stock inside it; until then `srvServeStock srv E` beside `srvMonitorsOff srv`)
+    srvMonitorsRun srv E ρ.rd true ∗
     srvReadyCloser srv E ∗
     srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
     srvServeSlots γn τ ∗
@@ -544,9 +546,10 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   iframe Hil
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · -- (#99) the checks are on (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the row's `srvMonitorsOff`
-    -- becomes `srvMonitorsRun`'s running case (boot3, pending; WIP marker, never lands)
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hstk]
+  · -- (#99) the checks running (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): `srvMonitorsRun`'s running
+    -- case from the post's `srvCorruptRaw` (`CorruptRes.srvCorruptRes_initCheck`, `srvMonitorsRun_of_res`, as
+    -- `RestartLawGuardedLinked`'s) needs this producer's corruption-check hypotheses (WIP marker, never lands)
     sorry
   iunfold builtRFRt
   iexists γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
@@ -555,10 +558,10 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
     refine ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, hau', HE.2.2.2.2.2.2.1, HE.2.2.2.2.2.2.2.1, HE.2.2.2.2.2.2.2.2⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hseal HcatR Hauth Hoff
+  iframe Hseal HcatR Hauth HmonR
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
   have ⟨hLkSel, hPrSel⟩ := installedSelectionI (GF := etcdDistGF) γil ρ.rd k0 ρ.lw γA.ph.ls hlmρ hau'
-  iframe HQo HQs Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca Hkeep
+  iframe HQo HQs Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca Hkeep
   isplitl [Hbg]
   · rw [hLkSel, hPrSel, hraftR]
     iExactEq Hbg; rfl

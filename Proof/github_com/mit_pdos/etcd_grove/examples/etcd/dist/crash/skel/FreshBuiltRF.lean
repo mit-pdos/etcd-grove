@@ -243,11 +243,15 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     rw [hRm, hTk, hOwn, hCb, hHn]
     iframe Hsb Hgap Hview Htk
   ihave #Hli := lease.srvInv_srvInvAt srv E lm $$ Hls
+  -- (#99 walx, 2026-12-19) the row's monitors with the pool (`builtRF`'s `srvMonitorsRun … true`): here the checks off
+  -- and the serving stock (`srvMonitorsRun_of_offPool`); the fresh arm's running checks are the fresh producer's
+  ihave HmonR := srvMonitorsRun_of_offPool srv E ρ.rd $$ [Hstk]
+  · iframe Hoff Hstk
   iunfold builtRF
   iexists γa, γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data), i0, h,
     ρ.rd.raft.raft.boot.length
   rw [hkv]
-  iframe Hqo Hqs Hstk Hwb Hsb Hserve Hsv Hmc Hoff Hrc Hnm Htr Hslots Hcca Hau Hkeep
+  iframe Hqo Hqs Hwb Hsb Hserve Hsv Hmc HmonR Hrc Hnm Htr Hslots Hcca Hau Hkeep
   isplitr
   · ipureintro; exact ⟨hlg, hag, hγa, hγl, hh, hMem, hau⟩
   iexists [], [], (W64 0)

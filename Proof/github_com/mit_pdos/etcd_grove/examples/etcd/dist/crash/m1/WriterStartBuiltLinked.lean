@@ -66,7 +66,7 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
       (K γw γd γf γA ρw p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ crApplyNames ρ.rd ∧ ρ.kv.au = dep.cfg.auth⌝ ∗
     dghostVar γil DFrac.discard true ∗
     (K γw γd γf γA ρw p).Qo γrn ∗ (K γw γd γf γA ρw p).Qs i0 h ∗
-    srvServeStock srv E ∗ srvWatchBuilt srv E ∗
+    srvWatchBuilt srv E ∗
     srvBuiltRCLRt (some ((K γw γd γf γA ρw p).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
@@ -80,7 +80,10 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
       (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) ∗
     srvServeBuilt srv E cfg ∗
     srvSVRes srv E ∗
-    srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+    srvMonitorCfg srv cfg ∗
+    -- (#99 walx, 2026-12-19) the monitors' run configuration with the pool (`Start` builds the gRPC run pool from
+    -- the serving stock inside it; until then `srvServeStock srv E` beside `srvMonitorsOff srv`)
+    srvMonitorsRun srv E ρ.rd true ∗
     srvReadyCloser srv E ∗
     srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
     srvServeSlots γn τ ∗
@@ -106,6 +109,12 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
       true lg γn idm lm high := by
+  -- (#99 walx, 2026-12-19; WIP marker, never lands) the row carries `srvMonitorsRun srv E ρ.rd true` (the pool's serving
+  -- stock inside): `Start` at `pool := true`, with no `srvRunPool_init`. Its public form `EtcdServer.Start.specF`
+  -- (`WriterPublicStartLinked.lean`, boot's) has no `pool` parameter yet; the proof below (until the row change) is
+  -- kept for the port.
+  sorry
+/- (the proof until the row change)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro Hrb48 high srv ρ E₀ γl
@@ -224,6 +233,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   · iexact Hrr
   iexists τ
   iframe Hnm Hslots
+-/
 
 end X04
 end memberPin

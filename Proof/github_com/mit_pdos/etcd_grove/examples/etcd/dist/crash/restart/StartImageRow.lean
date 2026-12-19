@@ -69,7 +69,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
   iunfold builtRF at Hb
   icases Hb with ⟨%γa, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %HE,
-    -, -, Hstk, #Hwb, Hsb, Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
+    -, -, #Hwb, Hsb, Hserve, Hsv, Hmc, HoffR, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
   obtain ⟨hcl, hagree, hγa, hγl, -, hMem, hau⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
@@ -104,11 +104,8 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   iapply wp_fupd
-  -- (#99 boot2) the hash monitors off: `Start`'s run configuration
-  ihave HoffR := srvMonitorsRun_of_offPool srv E ρ.rd $$ [Hstk]
-  · isplitr
-    · iexact Hoff
-    iexact Hstk
+  -- (#99 walx, 2026-12-19) the row's run configuration with the pool (`srvMonitorsRun … true`: the serving stock and
+  -- the checks' resources), `Start`'s as is
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv

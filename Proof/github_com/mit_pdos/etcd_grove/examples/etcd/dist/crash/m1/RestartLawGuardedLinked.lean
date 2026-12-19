@@ -6,6 +6,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshStartBuiltLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
 
 @[expose] public section
 
@@ -108,6 +109,18 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec` (linked), every member's
+    -- peer URLs serving the history's hash answers at any URL map tied to the directory (the peer plumbing's
+    -- `hkvPeersOk_of_dir`), and the hash storage step (open: codex-1's storage law)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
   let KS := seams G π bl c d i
@@ -353,6 +366,34 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     ileft
     iframe Htok
     ipureintro; exact Hse.2
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (`srvCorruptRes_initCheck`): the running monitors' for the row, and the initial check, which borrows a store
+  -- token from the stock and gives it back before the row is built
+  have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd := by
+    refine ⟨?_, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩
+    rw [hraft]
+  ipersist Hli
+  ihave #Hprt : srvPeerRt srv $$ []
+  · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
+    iapply lease.srvInvAt_peerRt $$ Hinv
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+  · iunfold CorruptionCheck.srvCheckFacts
+    imodintro
+    isplitr
+    · iPkgInit
+    isplitr
+    · iexact Hcci
+    isplitr
+    · iexact Hprt
+    isplitr
+    · iintro %U %hU
+      iapply (hPeers ⟨fl, lctx, nh, gs, th, cr⟩ U hU)
+    iapply (hStore ⟨fl, lctx, nh, gs, th, cr⟩ E ρ.rd hmemOf)
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCC ⟨fl, lctx, nh, gs, th, cr⟩) srv E (dirD d)
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw Hstk
+  have hLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
   iright
   isplitr
@@ -366,16 +407,29 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   -- (#99) the initial check's checker at a restart (`rb = true`), with the row given back (`srvInitCheckOk srv ROW`):
   -- from `NewServer`'s post once the restart's spec posts `srvCorruptRaw` (WIP marker, never lands)
   iright
-  iapply (show ∀ Q : IProp etcdDistGF, Q ⊢ srvInitCheckOk srv Q from fun _ => sorry)
+  iapply Hic
+  iintro Hstk
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   iright
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · -- (#99) the checks are on in the dist member (`deployment.ServerCfg`'s periods, any `CompactHashCheck`): the built
-    -- row's `srvMonitorsOff` becomes `srvMonitorsRun`'s running case (boot3, pending)
-    sorry
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+      (memberCfg (configOf d m cl) lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+      rfl rfl (by exact Hct) rfl hLv)
+    iframe Hcres Hstk
+    isplitr
+    · iExactEq Hmc; rfl
+    isplitr
+    · iExactEq Hmd; rfl
+    isplitr
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
+    iExactEq Hmw; rfl
   iunfold builtRFRestartPinned
   iexists γw, γd, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
@@ -385,9 +439,9 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hil Hauth HtokReg Hroot Hoff
+  iframe Hil Hauth HtokReg Hroot HmonR
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
-  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
+  iframe Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
   isplitl [HQs]
@@ -408,9 +462,21 @@ theorem newServer_law_imageGuarded (a : Inputs)
     {lm : lease.Mode} (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec` (linked), every member's
+    -- peer URLs serving the history's hash answers at any URL map tied to the directory (the peer plumbing's
+    -- `hkvPeersOk_of_dir`), and the hash storage step (open: codex-1's storage law)
+    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
+    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
+        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
+    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
+        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
+          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
-  newServer_law_imageGuarded_lx c d bl i a Hd hcret hb Henv (Or.inr hlm) hprefix hSO hFresh
+  newServer_law_imageGuarded_lx c d bl i a Hd hcret hb Henv (Or.inr hlm) hprefix hSO hCC hPeers hStore hFresh
 
 end X04
 end member
