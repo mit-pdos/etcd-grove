@@ -59,7 +59,7 @@ def srvBeDfAt (d : mvcc.KBReal) (path : GoString) (md : backend.BMode HasLC.hasL
     backend.isBackendS d.γB d.P (mvccW gx) Pk Pkh Sv d.be Pr Hk ∗
     backend.cmtInvMH d.γB d.P (mvccW gx) Pk Pkh Pr md Hk ∗
     backend.bModeTag d.γB md.tagOf ∗
-    backend.defragKeysOk d.γB d.P ∗ backend.bFile d.γB path)
+    backend.defragKeysOk d.γB d.P ∗ backend.bFile d.γB path ∗ backend.rdPool d.γB d.P d.be)
 
 instance srvBeDfAt_persistent (d : mvcc.KBReal) (path : GoString) (md : backend.BMode HasLC.hasLC GF) :
     Persistent (srvBeDfAt d path md) := by unfold srvBeDfAt; infer_instance
