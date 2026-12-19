@@ -7,6 +7,7 @@ public import Code.go_etcd_io.etcd.client.v3.chunk2
 public import Code.go_etcd_io.etcd.client.v3.chunk3
 public import Code.go_etcd_io.etcd.client.v3.chunk4
 public import Code.go_etcd_io.etcd.client.v3.chunk5
+public import Code.go_etcd_io.etcd.client.v3.chunk6
 
 @[expose] public section
 

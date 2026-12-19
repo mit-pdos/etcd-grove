@@ -46,8 +46,60 @@ attribute [instance] Result.TypeAssumptions.type_repr
   Result.TypeAssumptions.String_unfold
   Result.TypeAssumptions.ptr_String_unfold
 
+class maintCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying maintCount.underlying maintCount
+  underlying : go.UnderlyingDirectedEq maintCount.ty maintCount.underlying
+  get_mu : ∀ (x : maintCount), go.IsGoStepPureDetTagged under (StructFieldGet maintCount.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : maintCount) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet maintCount.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : maintCount)))
+  get_defrags : ∀ (x : maintCount), go.IsGoStepPureDetTagged under (StructFieldGet maintCount.underlying go!"defrags") #x (Val #(x.defrags'))
+  set_defrags : ∀ (x : maintCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet maintCount.underlying go!"defrags") (PairV #x #y) (Val #(({ x with defrags' := y } : maintCount)))
+  get_compared : ∀ (x : maintCount), go.IsGoStepPureDetTagged under (StructFieldGet maintCount.underlying go!"compared") #x (Val #(x.compared'))
+  set_compared : ∀ (x : maintCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet maintCount.underlying go!"compared") (PairV #x #y) (Val #(({ x with compared' := y } : maintCount)))
+  get_alarmList : ∀ (x : maintCount), go.IsGoStepPureDetTagged under (StructFieldGet maintCount.underlying go!"alarmList") #x (Val #(x.alarmList'))
+  set_alarmList : ∀ (x : maintCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet maintCount.underlying go!"alarmList") (PairV #x #y) (Val #(({ x with alarmList' := y } : maintCount)))
+  method_set : go.MethodSetIs maintCount.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType maintCount.ty) []
+
+attribute [instance] maintCount.TypeAssumptions.type_repr
+  maintCount.TypeAssumptions.underlying
+  maintCount.TypeAssumptions.get_mu
+  maintCount.TypeAssumptions.set_mu
+  maintCount.TypeAssumptions.get_defrags
+  maintCount.TypeAssumptions.set_defrags
+  maintCount.TypeAssumptions.get_compared
+  maintCount.TypeAssumptions.set_compared
+  maintCount.TypeAssumptions.get_alarmList
+  maintCount.TypeAssumptions.set_alarmList
+  maintCount.TypeAssumptions.method_set
+  maintCount.TypeAssumptions.ptr_method_set
+
+class hashAnswer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying hashAnswer.underlying hashAnswer
+  underlying : go.UnderlyingDirectedEq hashAnswer.ty hashAnswer.underlying
+  get_hashRev : ∀ (x : hashAnswer), go.IsGoStepPureDetTagged under (StructFieldGet hashAnswer.underlying go!"hashRev") #x (Val #(x.hashRev'))
+  set_hashRev : ∀ (x : hashAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet hashAnswer.underlying go!"hashRev") (PairV #x #y) (Val #(({ x with hashRev' := y } : hashAnswer)))
+  get_compactRev : ∀ (x : hashAnswer), go.IsGoStepPureDetTagged under (StructFieldGet hashAnswer.underlying go!"compactRev") #x (Val #(x.compactRev'))
+  set_compactRev : ∀ (x : hashAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet hashAnswer.underlying go!"compactRev") (PairV #x #y) (Val #(({ x with compactRev' := y } : hashAnswer)))
+  get_hash : ∀ (x : hashAnswer), go.IsGoStepPureDetTagged under (StructFieldGet hashAnswer.underlying go!"hash") #x (Val #(x.hash'))
+  set_hash : ∀ (x : hashAnswer) (y : w32), go.IsGoStepPureDetTagged under (StructFieldSet hashAnswer.underlying go!"hash") (PairV #x #y) (Val #(({ x with hash' := y } : hashAnswer)))
+  method_set : go.MethodSetIs hashAnswer.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType hashAnswer.ty) []
+
+attribute [instance] hashAnswer.TypeAssumptions.type_repr
+  hashAnswer.TypeAssumptions.underlying
+  hashAnswer.TypeAssumptions.get_hashRev
+  hashAnswer.TypeAssumptions.set_hashRev
+  hashAnswer.TypeAssumptions.get_compactRev
+  hashAnswer.TypeAssumptions.set_compactRev
+  hashAnswer.TypeAssumptions.get_hash
+  hashAnswer.TypeAssumptions.set_hash
+  hashAnswer.TypeAssumptions.method_set
+  hashAnswer.TypeAssumptions.ptr_method_set
+
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Result_instance : Result.TypeAssumptions
+  maintCount_instance : maintCount.TypeAssumptions
+  hashAnswer_instance : hashAnswer.TypeAssumptions
   newUserClient_unfold : FuncUnfold newUserClient [] newUserClient.impl
   barrier_unfold : FuncUnfold barrier [] barrier.impl
   barriers_unfold : FuncUnfold barriers [] barriers.impl
@@ -91,6 +143,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RunLeaseCatchup_unfold : FuncUnfold RunLeaseCatchup [] RunLeaseCatchup.impl
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
+  pickInt_unfold : FuncUnfold pickInt [] pickInt.impl
+  RunMaint_unfold : FuncUnfold RunMaint [] RunMaint.impl
+  maintRound_unfold : FuncUnfold maintRound [] maintRound.impl
+  defragOne_unfold : FuncUnfold defragOne [] defragOne.impl
+  hashCheck_unfold : FuncUnfold hashCheck [] hashCheck.impl
+  alarmCheck_unfold : FuncUnfold alarmCheck [] alarmCheck.impl
   writerAttempt_unfold : FuncUnfold writerAttempt [] writerAttempt.impl
   writerCodec_unfold : FuncUnfold writerCodec [] writerCodec.impl
   writerOp_unfold : FuncUnfold writerOp [] writerOp.impl
@@ -132,10 +190,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
+  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
+  import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
-  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
   import_cache_Assumption : _root_.Perennial.go_etcd_io.etcd.cache.v3.Assumptions
   import_lintest_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions
@@ -143,6 +202,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
 
 attribute [instance] Assumptions.Result_instance
+  Assumptions.maintCount_instance
+  Assumptions.hashAnswer_instance
   Assumptions.newUserClient_unfold
   Assumptions.barrier_unfold
   Assumptions.barriers_unfold
@@ -186,6 +247,12 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.RunLeaseCatchup_unfold
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold
+  Assumptions.pickInt_unfold
+  Assumptions.RunMaint_unfold
+  Assumptions.maintRound_unfold
+  Assumptions.defragOne_unfold
+  Assumptions.hashCheck_unfold
+  Assumptions.alarmCheck_unfold
   Assumptions.writerAttempt_unfold
   Assumptions.writerCodec_unfold
   Assumptions.writerOp_unfold
@@ -227,10 +294,11 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
+  Assumptions.import_primitive_Assumption
+  Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
   Assumptions.import_fmt_Assumption
-  Assumptions.import_primitive_Assumption
   Assumptions.import_mvccpb_Assumption
   Assumptions.import_cache_Assumption
   Assumptions.import_lintest_Assumption

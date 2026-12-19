@@ -304,12 +304,13 @@ instance clientReady_persistent (c conn : Loc) (eps : List GoString) :
 
 /-! ## The gate -/
 
-/-- **The retry interceptor `ic` of the client `c`, once `c` is ready** (persistent; see the file
-header): on a connection `conn` to `eps` whose one interceptor `ic` is, with `clientReady c conn
-eps`, the contract in both modes. -/
+/-- **The retry interceptor `ic` of the client `c`, once `c` is ready** (persistent).
+Token refresh calls `c.Auth.Authenticate` on the client's original connection `conn`, even when
+`ic` belongs to a second connection made by `Client.Dial`. The later lets us establish the
+contract on the original connection itself by Löb induction (`isEtcdConn_of_ready`). -/
 def etcdInterceptorOkG (c : Loc) (ic : GoFunc) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (eps : List GoString),
-    clientReady c conn eps -∗ grpcConn conn eps [ic] [] clientRes -∗
+    clientReady c conn eps -∗ ▷ isEtcdConn conn eps -∗
       etcdInterceptorOk ic ∗ etcdInterceptorOkW ic)
 
 instance etcdInterceptorOkG_persistent (c : Loc) (ic : GoFunc) :
@@ -358,9 +359,11 @@ theorem isEtcdConn_of_ready (c conn : Loc) (eps : List GoString) (ic : GoFunc) :
     grpcConn (GF := GF) conn eps [ic] [] clientRes ∗ etcdInterceptorOkG c ic ∗ clientReady c conn eps ⊢
       isEtcdConn conn eps := by
   iintro ⟨#Hg, #Hok, #Hr⟩
+  iloeb as IH
   ihave #Hr' := Hr
-  unfold etcdInterceptorOkG
-  ihave ⟨#H1, #H2⟩ := Hok $$ %conn %eps Hr Hg
+  iunfold etcdInterceptorOkG at Hok
+  ihave ⟨#H1, #H2⟩ := Hok $$ %conn %eps Hr IH
+  iclear IH
   iunfold clientReady at Hr'
   icases Hr' with ⟨%_, %_, -, -, -, #Hcs⟩
   unfold isEtcdConn
@@ -373,6 +376,39 @@ theorem isEtcdConnG_ready (c conn : Loc) (eps : List GoString) :
   iintro ⟨⟨%ic, #Hg, #Hok, -⟩, #Hr⟩
   iapply isEtcdConn_of_ready c conn eps ic
   iframe #
+
+/-- A second connection made by `Client.Dial` uses the original connection `main` for
+authentication. Its own resolver determines its addresses `addrs`. -/
+theorem isEtcdConnG_ready_other (c main conn : Loc) (eps addrs : List GoString) :
+    clientReady (GF := GF) c main eps ∗ isEtcdConnG c main eps ∗ isEtcdConnG c conn addrs ⊢
+      isEtcdConn conn addrs := by
+  iintro ⟨#Hr, #Hm, #Hc⟩
+  ihave #Hmain : iprop(▷ isEtcdConn main eps) $$ []
+  · inext
+    iapply isEtcdConnG_ready c main eps
+    iframe Hm Hr
+  iunfold isEtcdConnG at Hm Hc
+  icases Hm with ⟨%mic, #Hmg, #Hmok, -⟩
+  icases Hc with ⟨%ic, #Hg, #Hok, #Hcs⟩
+  iunfold etcdInterceptorOkG at Hok
+  ihave ⟨#H1, #H2⟩ := Hok $$ %main %eps Hr Hmain
+  iunfold etcdConnStreamG at Hcs
+  icases Hcs with ⟨%d, %si, #Hco, %Hsi, #Hgate⟩
+  iunfold etcdStreamIcOkG at Hgate
+  ihave #Hr' : iprop(▷ clientReady c main eps) $$ []
+  · inext; iexact Hr
+  ihave #Hmg' : iprop(▷ grpcConn (GF := GF) main eps [mic] [] clientRes) $$ []
+  · inext; iexact Hmg
+  ihave #Hmok' : iprop(▷ etcdInterceptorOkG (GF := GF) c mic) $$ []
+  · inext; iexact Hmok
+  ihave #Hs := Hgate $$ %main %eps %mic Hr' Hmg' Hmok'
+  unfold isEtcdConn
+  iexists ic
+  iframe Hg H1 H2
+  unfold etcdConnStream
+  iexists d, si
+  iframe Hco Hs
+  ipureintro; exact Hsi
 
 /-- **The client is ready, by Löb induction** (phase7-s3-interceptor): its `Auth`, the token fetch's
 facts and the dial's connection give `clientReady`, whose stream interceptor's contract the gate
