@@ -94,7 +94,7 @@ axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom bootstrap.wp_proofOne 11015122520560562000
-axiom bootstrap.wp_proofRestart 12315316326697112014
+axiom bootstrap.wp_proofRestart 5700742000718671584
 axiom bootstrap.wp_proofUnserved 11214439745960802782
 axiom bootstrap.wp_proof_dist 3090827938353406366
 axiom bridge.New.wp_proof 17136378958166586917
@@ -116,7 +116,7 @@ axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom etcd_dist.RequestProgress_dist.wp_proof 8049170573462348003
-axiom etcd_dist.Serve_dist.wp_proof 15671537589510846942
+axiom etcd_dist.Serve_dist.wp_proof 5203576107092371522
 axiom etcd_dist.Watch_dist.wp_proof 15841507528272638823
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 12996376569428010021
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 12905059908751378435
@@ -279,8 +279,8 @@ axiom reflect.rtype.String.implOk 8719541242982391520
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 11829550707972304359
-axiom snap.Snapshotter.SaveDBFrom.implOk 6658186350099412322
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
+axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
 axiom storage.NewBackendQuota.wp_proof 881046196502010122
 axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 500806027212539560
 axiom streamKeyFromCtx.implOk 3371670946555748819

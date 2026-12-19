@@ -98,8 +98,8 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 11829550707972304359
-axiom snap.Snapshotter.SaveDBFrom.implOk 6658186350099412322
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
+axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
 axiom storage.NewBackendQuota.wp_proof 881046196502010122
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086

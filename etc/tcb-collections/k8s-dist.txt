@@ -55,7 +55,7 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Serve_dist.wp_proof 15671537589510846942
+axiom etcd_dist.Serve_dist.wp_proof 5203576107092371522
 axiom etcd_dist.Watch_dist.wp_proof 15841507528272638823
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
@@ -160,8 +160,8 @@ axiom reflect.rtype.String.implOk 8719541242982391520
 axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk 11829550707972304359
-axiom snap.Snapshotter.SaveDBFrom.implOk 6658186350099412322
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
+axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
 axiom storage.NewBackendQuota.wp_proof 881046196502010122
 axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 500806027212539560
 axiom strings.SplitN.implOk 8764524046979318199
