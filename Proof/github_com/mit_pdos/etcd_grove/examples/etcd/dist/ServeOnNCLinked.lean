@@ -408,4 +408,16 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
   iapply HΦ
   ipureintro; trivial
 
+/-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` (the interim
+axiom `Serve_dist.wp_proof`'s statement) under the deployment's `leasePeersOk`, which the axiom's text lacks (coordinator-E
+#92 7587499593: false of Go without it), from its two halves `specOnN_holds` and `specOffN_holds`. -/
+theorem Serve_dist.wp_proofP [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+    Serve_dist.specN (GF := GF) (hG := hG) :=
+  Serve_dist.wp_proof_of_on hlp (Serve_dist.specOnN_holds hlp)
+
+/-- `Serve_dist.spec` (the default slots, what `MainLogger.wp_proof` takes) from `Serve_dist.wp_proofP`. -/
+theorem Serve_dist.wp_proof_litP [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+    Serve_dist.spec (GF := GF) (hG := hG) :=
+  Serve_dist.spec_of_specN (Serve_dist.wp_proofP hlp)
+
 end Perennial.EtcdGrove.etcd_dist
