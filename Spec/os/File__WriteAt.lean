@@ -23,6 +23,8 @@ candidates, the old ones, then the data's byte (once per attempt that announced 
 -/
 module
 
+public import Proof.errors.StorageError
+
 public import Proof.os.Base
 public import Spec.fmt.ErrorOk
 public import Spec.os.WriteLong
@@ -114,6 +116,10 @@ abbrev os.File.WriteAt.specExtWith (Err : GoInterface → IProp GF) : Prop :=
       Err err }}
 
 abbrev os.File.WriteAt.specExt : Prop := os.File.WriteAt.specExtWith (GF := GF) fmtErrorOkOrNil
+
+abbrev os.File.WriteAt.specStorage : Prop := os.File.WriteAt.specWith (GF := GF) storageErrOrNil
+
+abbrev os.File.WriteAt.specExtStorage : Prop := os.File.WriteAt.specExtWith (GF := GF) storageErrOrNil
 
 end spec
 

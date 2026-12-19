@@ -489,8 +489,8 @@ theorem os.File.WriteAt.wp_ino (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
     · exact Or.inr ⟨h4.1, h4.2, hw'⟩
 
 /-- **`os.File.WriteAt.spec`**: `wp_ino`, its witness weakened (`FsNoErr` gives `FsNoErrIno`). -/
-theorem os.File.WriteAt.wp_storage :
-    os.File.WriteAt.specWith (GF := GF) (hG := hG) storageErrOrNil := by
+theorem os.File.WriteAt.wp_proofStorage :
+    os.File.WriteAt.specStorage (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs
   iintro %Φ Hpre HΦ
   iapply os.File.WriteAt.wp_ino f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs
@@ -510,7 +510,7 @@ theorem os.File.WriteAt.wp_storage :
 theorem os.File.WriteAt.wp_proof : os.File.WriteAt.spec (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs
   iintro %Φ Hpre HΦ
-  iapply os.File.WriteAt.wp_storage f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs $$ Hpre
+  iapply os.File.WriteAt.wp_proofStorage f fd name dqf sl data dqs off dq d m xs hw hoff hsz hend hpos hlen hxs $$ Hpre
   inext
   iintro %n %err ⟨Hfo, Hsl, Hfd, %j, %ys, %h, Hm, Hbs, Hc, Hok⟩
   ihave Hok := storageErrOrNil_fmt err $$ Hok

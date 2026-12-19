@@ -595,8 +595,8 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
           exact ⟨hA.1, hA.2.1, hA.2.2.1, hE'.1, hE'.2, hys', hcj',
             .inr ⟨rfl, (by intro h; cases h), oc.toNat, e, by omega, hPe, he0'⟩⟩
 
-theorem os.File.WriteAt.wp_storageExt :
-    os.File.WriteAt.specExtWith (GF := GF) (hG := hG) storageErrOrNil := by
+theorem os.File.WriteAt.wp_proofExtStorage :
+    os.File.WriteAt.specExtStorage (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl
   iintro %Φ Hpre HΦ
   -- a failed `pwrite` started at or past `maxBytes`, or the premises do not hold (`NoIoErr`: below
@@ -640,7 +640,7 @@ theorem os.File.WriteAt.wp_storageExt :
 theorem os.File.WriteAt.wp_proofExt : os.File.WriteAt.specExt (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl
   iintro %Φ Hpre HΦ
-  iapply os.File.WriteAt.wp_storageExt f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl $$ Hpre
+  iapply os.File.WriteAt.wp_proofExtStorage f fd name dqf sl data dqs off dq d m xs hwr hoff hbig hn hxl $$ Hpre
   inext
   iintro %n %err ⟨Hfo, Hsl, Hfd, %j, %a, %E, %ys, %h, Hm, Hbs, Hc, Hok⟩
   ihave Hok := storageErrOrNil_fmt err $$ Hok
