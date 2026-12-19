@@ -100,7 +100,7 @@ theorem StartServer.wp_proof
 /-- `StartServer.wp_proof` with the lessor at the caller's name (F7 step 2). -/
 theorem StartServer.wp_proofAt
     (wp_newServer : newServer.specAt (GF := GF) (hG := hG))
-    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) :
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     StartServer.specAt (GF := GF) (hG := hG) := by
   intro N name peerAddr client lg bootLog ctxs dir id γ ρ E₀ Φs γn lm γl Htb Hrb48 HrbN HwbN hvs hrule
     hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps Hname8 HnL Hpf Hcf Hbuq Hdbo

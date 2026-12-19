@@ -73,7 +73,8 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
     (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG))
     (hPC : corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG))
-    (hCHC : corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
+    -- (#99 boot6, 2026-12-19, lead-approved) `CompactHashCheck` runs only with the pool (not linked yet)
+    (hCHC : pool = true → corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL links prs qo pool := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, #HexReady, Hb, Htok, Hlg, Hlgm, Hsv, Hoff, Hlgd, Hrc⟩
@@ -270,7 +271,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     · isplitl
       · ileft; ipureintro; exact Ht0
       · ileft; ipureintro; exact Hb0
-    obtain ⟨-, h3⟩ := hp3
+    obtain ⟨hpool, h3⟩ := hp3
     iunfold srvCorruptRes at Hcres
     icases Hcres with ⟨%cm, %hz, %V, #Hcf, #Hck, Hcr, #HL, #HRd, Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hbe, %tch, #Hcht⟩
     iunfold srvRunPool at Hrp
@@ -334,7 +335,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
         ihave HT : iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ True) $$ [HlgR Hm]
         · iframe HlgR Hm
         iapply wp_fupd
-        wp_apply (hCHC (vocabTok V (srvHashTok s E iprop(True))) cm hz) $$ [Hcr HT]
+        wp_apply (hCHC hpool (vocabTok V (srvHashTok s E iprop(True))) cm hz) $$ [Hcr HT]
           as ⟨Hcr, HT⟩
         · iframe #; iframe Hcr; iExactEq HT; rfl
         ihave HT' : iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ True) $$ [HT]
@@ -461,7 +462,8 @@ theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
     (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG))
     (hPC : corruptionChecker.PeriodicCheck.spec (GF := GF) (hG := hG))
-    (hCHC : corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
+    -- (#99 boot6, 2026-12-19, lead-approved) `CompactHashCheck` runs only with the pool (not linked yet)
+    (hCHC : pool = true → corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL (pool := pool) :=
   EtcdServer.Start.wp_proofLink (lent := lent) (IL := IL) (pool := pool) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
     hStart hGA hLg hAdj hPub hReqT hPurge hMFD hMCV hMSV

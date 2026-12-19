@@ -24,6 +24,7 @@ stock) and the laws, the running case of `srvMonitorsRun … true` (no initial c
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__CompactHashCheck
 
 @[expose] public section
 
@@ -52,6 +53,14 @@ abbrev corruptStore.law : Prop :=
   ∀ (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames), v3rpc.memberOf γ γk γr →
     ⊢ (iprop(∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
         storageHashOk γ γk γr (mvcc.api.mvccReaders E.γ 1) h) : IProp GF)
+
+/-- **The #99 premises, bundled** (#99 boot6, 2026-12-19, the lead's ruling): the corruption checks' laws (the adapter
+laws and `InitialCheck.spec`), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and the two open facts.
+Threaded as one premise up to the dist boot theorems (`Skel.etcdBootCOff_*`), which take it on the #99 branches until
+`corruptLinks_law_holds` discharges it (the landing gate). -/
+abbrev corruptLinks.law : Prop :=
+  corruptChecks.law (GF := GF) (hG := hG) ∧ corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) ∧
+    corruptPeers.law (GF := GF) ∧ corruptStore.law (GF := GF)
 
 /-- **`srvCheckFacts` from the laws** and what the producer holds. -/
 theorem srvCheckFacts_of_laws (hPe : corruptPeers.law (GF := GF)) (hSt : corruptStore.law (GF := GF))

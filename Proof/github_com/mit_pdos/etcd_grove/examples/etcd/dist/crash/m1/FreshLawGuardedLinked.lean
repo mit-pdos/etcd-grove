@@ -2,6 +2,10 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.NewServerFreshGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealFreshLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshExistStep
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUInst
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 
 @[expose] public section
 
@@ -63,7 +67,9 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
-    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
+    -- (#99 boot6, 2026-12-19) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
+    (hCL : ∀ [hG : HeapGS .hasLC etcdDistGF], CorruptionCheck.corruptLinks.law (GF := etcdDistGF) (hG := hG)) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
   let R := member c d bl i (pinInputs a)
   let im := image c d bl
@@ -142,12 +148,29 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   subst Hcv
   -- `NewServer`'s step
   iunfold server.MainLogger.nsStepB
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   have hCfgOk := hCfg m cl lg cluster pu cu
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) hm
   rw [← Hcfgeq] at hCfgOk
+  -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())` on the first start's WAL probe: either answer gives the probe
+  -- back (`FreshExistStep.lean`), which `NewServer`'s `bootstrap` examines again
+  ihave #Pwal : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
+  · iPkgInit
+  wp_apply (WalU.walU_exist_spec (G := G) (fun L0 => by
+        letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
+        intro _ _ _ _
+        exact walfs.wal.wp_ExistFree walCodec walSrvMr)
+      (memberWalLoc (memberNameD d i)) ⟨fl, lctx, nh, gs, th, cr⟩ rfl cfg hCfgOk.2 γw) $$ [Hws] as %rb Hws
+  · iframe Pwal
+    iExactEq Hws; rfl
+  ihave Hws : (R.FW ⟨fl, lctx, nh, gs, th, cr⟩).walProbeU γw $$ [Hws]
+  · ihave Hp := WalU.walProbeU_of_exist (hG := hG) (memberWalLoc (memberNameD d i)) γw rb $$ [Hws]
+    · iExactEq Hws; rfl
+    iExactEq Hp; rfl
+  iapply HΦe
+  iintro %Φ' HΦ'
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
@@ -452,11 +475,30 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
-    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
+    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
     ipureintro; exact Hse.2
+  -- (#99 boot6) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (`srvCorruptRes_initCheck`, as the restart arm): the running monitors' for the row, and the initial check, which
+  -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
+  have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+    ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
+  ipersist Hli
+  ihave #Hprt : srvPeerRt srv $$ []
+  · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
+    iapply lease.srvInvAt_peerRt $$ Hinv
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL (hG := hG)).2.2.1 (hCL (hG := hG)).2.2.2)
+    · exact hmemOf
+    iframe Hcci Hprt
+    iPkgInit
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCL (hG := hG)).1 srv E (dirD d)
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw Hstk
+  have hLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
   iright
   isplitr
@@ -467,22 +509,29 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
       (by rw [hraft]; rfl) (by rw [hraft]; exact hrlog) (by rw [hraft, hc0', hc0]; exact Int.le_refl _)
       (by rw [hraft]; rfl), trivial⟩
+  iright
+  iapply Hic
+  iintro Hstk
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   ileft
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+      (memberCfg (configOf d m cl) lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+      rfl rfl (by exact Hct) rfl hLv)
+    iframe Hcres Hstk
     isplitr
     · iExactEq Hmc; rfl
     isplitr
     · iExactEq Hmd; rfl
     isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
     iExactEq Hmw; rfl
   iunfold builtRFFreshPinned
   iexists γw, γds, γf, (memberCfg (configOf d m cl) lg cluster pu cu
@@ -493,8 +542,8 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
-  iframe Hil Hauth HtokReg Hroot Hoff
-  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
+  iframe Hil Hauth HtokReg Hroot HmonR
+  iframe Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
   isplitl [HQs]
@@ -518,18 +567,34 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
-    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hCL : ∀ [hG : HeapGS .hasLC etcdDistGF], CorruptionCheck.corruptLinks.law (GF := etcdDistGF) (hG := hG)) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
-  newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr hlm) hprefix hSO Hfips
+  newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr hlm) hprefix hSO Hfips hCL
 
 end X04
 
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The #99 premises at every dist machine's instances** (#99 boot6, 2026-12-19; the lead's ruling): `corruptLinks.law`
+(`CorruptLaws.lean`) at the boot's instances and any heap. A hypothesis of the crash boot theorems on the #99 branches
+only, up to `etcdBootCOff_retention`/`_mono`/`_revocable`; THE LANDING GATE: `corruptLinks_law_holds` must discharge
+it before #99 lands. -/
+abbrev distCorruptLinks.law : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [hG : HeapGS .hasLC etcdDistGF], CorruptionCheck.corruptLinks.law (GF := etcdDistGF) (hG := hG)
+
 /-- The two boot paths and all client machines, parameterized by the RPC
 server proof for the deployment's auth mode. -/
 theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
+    -- (#99 boot6) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
+    (hCL : distCorruptLinks.law)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -550,13 +615,17 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
     exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hprefix hs
+      (fun L => (hCL (hG := ⟨G, atCtx L⟩)).1)
+      (fun L U hU => (hCL (hG := ⟨G, atCtx L⟩)).2.2.1 (dirD d) _ _ U hU)
+      (fun L E γr hm => (hCL (hG := ⟨G, atCtx L⟩)).2.2.2 E _ _ γr hm)
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips)
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips (fun {hG} => hCL (hG := hG)))
   · intro π L
     rw [Hcls.1]
     exact hServe L
 
 theorem etcdBootCNone_of_serve (au : Bool)
+    (hCL : distCorruptLinks.law)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -566,11 +635,15 @@ theorem etcdBootCNone_of_serve (au : Bool)
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
         Serve_dist.specAtNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au) :
     EtcdBootCAt (fun d => d.cfg.auth = au ∧ lmOf d = .none) := by
-  exact etcdBootCMode_of_serve au .none hServe
+  exact etcdBootCMode_of_serve au .none hCL hServe
 
 /-- Both startup paths accept the deployment's configured compactor. -/
-theorem etcdBootCOff_retention : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by
-  apply etcdBootCNone_of_serve false
+theorem etcdBootCOff_retention
+    -- (#99 boot6, 2026-12-19; the lead's ruling) the #99 premises, bundled (`CorruptLaws.lean`): a hypothesis on the
+    -- #99 branches only, until `corruptLinks_law_holds` discharges it (THE LANDING GATE)
+    (hCL : distCorruptLinks.law) :
+    EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by
+  apply etcdBootCNone_of_serve false hCL
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (Stage1.hServe L)
 
@@ -583,7 +656,8 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (d : Deployment)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
-    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    (hCL : distCorruptLinks.law) :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
@@ -599,7 +673,7 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  exact etcdBootCOff_retention d Hd ⟨Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
+  exact etcdBootCOff_retention hCL d Hd ⟨Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 end

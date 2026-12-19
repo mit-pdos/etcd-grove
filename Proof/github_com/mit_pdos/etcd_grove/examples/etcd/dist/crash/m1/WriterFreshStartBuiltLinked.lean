@@ -66,7 +66,7 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
       (K γw γd γf γA p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ crApplyNames ρ.rd ∧ ρ.kv.au = dep.cfg.auth⌝ ∗
     dghostVar γil DFrac.discard true ∗
     (K γw γd γf γA p).Qo γrn ∗ (K γw γd γf γA p).Qs i0 h ∗
-    srvServeStock srv E ∗ srvWatchBuilt srv E ∗
+    srvWatchBuilt srv E ∗
     srvBuiltRCL (some ((K γw γd γf γA p).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd ρ.rd.raft.raft.boot.length
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
@@ -80,7 +80,9 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
       (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) ∗
     srvServeBuilt srv E cfg ∗
     srvSVRes srv E ∗
-    srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+    -- (#99 boot6, 2026-12-19; until then the raw serving stock and `srvMonitorsOff`) the monitors' run configuration
+    -- with the gRPC run pool's stocks, the checks as the deployment says
+    srvMonitorCfg srv cfg ∗ srvMonitorsRun srv E ρ.rd true ∗
     srvReadyCloser srv E ∗
     srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
     srvServeSlots γn τ ∗
@@ -97,6 +99,8 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    -- (#99 boot6) `Start` with the pool: `CompactHashCheck`'s spec (not linked yet)
+    corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF) →
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     ∀ high : List EntryModel,
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
@@ -105,12 +109,12 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
       true lg γn idm lm high := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro Hrb48 high srv ρ E₀ γl
+  intro hCHC Hrb48 high srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   iunfold builtRFFreshPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %γA, %ci, %TM, %E, %γrn, %b,
-    %γk, %τ, %i0, %h, %γil, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
+    %γk, %τ, %i0, %h, %γil, %p, %HE, -, -, -, #Hwb, Hsb,
+    Hserve, Hsv, Hmc, Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberPinnedSeam cn dep bl i π a L γw0 γd γf γA p
@@ -156,7 +160,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
     (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
   have h' := wp_StartFreshPinned L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0 ρ none true (some high)
-    true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1)
+    true (fun _ => hCHC) true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1)
   simp only [readyCloserFrom, readyPrefix] at h'
   iapply wp_fupd
   imod etcd_dist.server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hrl
@@ -173,13 +177,8 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     iframe Hrch Hrc
   simp only [Bool.cond_true]
   icases Hlb0 with ⟨#Hlb, #Hready⟩
-  icases srvStartReaders_offM srv E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
-  -- (#85 S3) the gRPC run pool from the raw stocks and the read loop's slots
-  ihave Hpool := srvRunPool_init srv E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  -- (#99 boot6) `Start` built the gRPC run pool (`pool := true`)
+  icases srvStartReaders_onM srv E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · iapply etcd_dist.server.memberLeaseAt_of_snapshot srv E lm (∅, ∅, ∅)
     iapply lease.srvInv_at_empty $$ Hlease

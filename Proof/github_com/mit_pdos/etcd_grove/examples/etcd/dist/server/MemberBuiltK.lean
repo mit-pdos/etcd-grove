@@ -68,6 +68,64 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     memberBuiltL (GF := GF) s ρ E₀ lg γn id N sv m γl ={⊤}=∗ memberBuiltLK false s ρ E₀ lg γn id N sv m γl := by
   iintro Hmb
   iunfold memberBuiltL at Hmb
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff,
+    Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
+  have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := HE.2.1)
+  ihave Hsb := hB $$ [Hsb Hkeep]
+  · iframe Hsb
+    iapply (srvStop.slot_intro (γk := γk)
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      (h := by rfl)) $$ Hkeep
+  -- (#99 boot2) the hash monitors off: a run configuration (#99 boot4: with the pool, from the stocks)
+  ihave Hoff := srvMonitorsRun_of_offPool s E ρ.rd $$ [Hoff Hstk]
+  · isplitl [Hoff]
+    · iexact Hoff
+    iexact Hstk
+  imodintro
+  iunfold memberBuiltLK
+  iexists γA, ci, TM, E, γrn, b, cfg, τ,
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)), (W64 0), (W64 0),
+    bootKVOn, γa, ρ.rd.raft.raft.boot.length
+  isplitr
+  · ipureintro; exact HE
+  isplitl [Hwb]
+  · iexact Hwb
+  isplitl [Hsb]
+  · simp only [rnWalTokLM, Bool.cond_false]
+    iexact Hsb
+  iframe Hcca
+  iframe
+
+/-- **`memberBuiltL` with the hash monitors' run configuration** (#99 boot6, 2026-12-19): `memberBuiltL`'s rows with
+`srvMonitorsRun s E ρ.rd true` (the serving stocks, the checks off or running) in place of the raw serving stock and
+`srvMonitorsOff`: the dist member's, whose checks are as `deployment.ServerCfg` says (`MainLogger`). -/
+def memberBuiltLR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
+  iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+      (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (γk : GName) (τ : SrvTr GF) (γa : auth.AuthNames),
+    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
+    srvWatchBuilt s E ∗
+    isServerBuiltM s γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ρ.rd true ∗ srvMonitorRes s ∗
+    srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
+    memberPeerServeRes γn τ served ∗
+    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
+    -- (#84 part 2, B, 2026-12-05) the TLS fallback off, for `memberUpL`
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
+
+/-- `memberBuiltLR` is `memberBuiltLK false`, as `memberBuiltL_K`. -/
+theorem memberBuiltLR_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (N : Nat) (sv : Bool) (m : lease.Mode) (γl : GName) :
+    memberBuiltLR (GF := GF) s ρ E₀ lg γn id N sv m γl ={⊤}=∗ memberBuiltLK false s ρ E₀ lg γn id N sv m γl := by
+  iintro Hmb
+  iunfold memberBuiltLR at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hwb, Hsb, Hserve, Hsv, Hoff,
     Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
