@@ -277,6 +277,7 @@ private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG
       isplitr
       · ipureintro
         exact ⟨wdbOK_m w _ rfl rfl hok, fun h => absurd h (by decide)⟩
+      ihave Hfe := storageErr_fmt err $$ Hfe
       iright; iframe Hfe; ipureintro; exact ⟨rfl, he⟩
   · iapply fdatasync.wp_R wp_fdatasync db w.f w.fd p w.C [] w.m [] (fun _ => [])
         (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) hnsp
