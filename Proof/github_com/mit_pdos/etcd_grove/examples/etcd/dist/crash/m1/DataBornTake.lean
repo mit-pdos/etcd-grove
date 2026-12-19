@@ -142,7 +142,8 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
       iprop(takeRowB g γf WLb none ∗ floorCeilB γf γc u) iprop(True)
       (fun D => iprop(takeRowB g γf WLb (some j) ∗ floorCeilB γf γc u ∗ ghostMapElem g.γT j DFrac.discard D))
       $$ Hlc2 [] Hsv [Htr Hfr] [] [] Hnc with ⟨Hnc, %Dj, ⟨Htr, Hfr, #Hlit⟩, Hheld, #Himg⟩
-  · iunfold snapDirInvB; iexists γk, γl, γh; iunfold dirHB at Hdir; iexact Hdir
+  · iunfold snapDirInvB; iexists γk, γl, γh; iunfold dirHB at Hdir
+    icases Hdir with ⟨#Hdir, -⟩; iexact Hdir
   · iframe Htr Hfr
   · iintro ⟨Htr, Hfr⟩ Hrm
     icases takeRowB_none_live g γf WLb j hg $$ Htr Hrm with ⟨-, Hrm⟩

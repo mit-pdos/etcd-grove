@@ -917,6 +917,10 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
   icases hdN $$ Hdb with ⟨Hdb1, Hdb2⟩
   -- the invariant allocated from the body's map authority, the pin set and registered
   ihave Hauth := dataSnapAuthWU_trueE c img _ $$ Hauth
+  -- (row 6b-2, 2026-12-19) the carve: the defragmentation names into an active crash home, its reader into the row
+  imod (snap.snapDirOwn_carve (config.snapDirOf c.dd) ((⊤ : CoPset) \ ↑dataN) osShN_sub_noDataT) $$ Hown
+    with ⟨Hown, HdfT⟩
+  imod (snap.defragTmpOwn_access (config.snapDirOf c.dd) ((⊤ : CoPset) \ ↑dataN)) $$ HdfT with #Hacc
   imod snapDir_init (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ((⊤ : CoPset) \ ↑dataN)
     $$ Hown Hfree Hauth with ⟨Hkeep, #HinvH⟩
   iunfold snapDirKeep at Hkeep
@@ -925,7 +929,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
   ihave Hn := dataPinQU_join g.γps $$ [Hq Hsnaps]
   · iframe Hq Hsnaps
   imod dataPinRegU c img g γk ((⊤ : CoPset) \ ↑dataN) dataHN_sub_noDataU $$ Hreg Hn [] with #Hpin
-  · iunfold snapHandleU; iexists γl, γh; iexact Hi
+  · iunfold snapHandleU; iexists γl, γh; iframe Hi; iintro !> -; iexact Hacc
   -- the body closed out of the window
   have hwdb : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n :=
     fun y e E hy hwr => hw (y, e, E) hy go!"db" (by decide) hwr
@@ -965,7 +969,7 @@ theorem dataReturnSU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → I
   iframe Hnc Hvw Hm
   iexists γk
   iframe Hpin HinvH Hdr Hdb2
-  iunfold snapHandleU; iexists γl, γh; iexact Hi
+  iunfold snapHandleU; iexists γl, γh; iframe Hi; iintro !> -; iexact Hacc
 
 end iris
 

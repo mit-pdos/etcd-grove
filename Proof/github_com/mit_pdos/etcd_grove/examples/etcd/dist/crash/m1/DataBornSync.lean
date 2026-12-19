@@ -156,10 +156,10 @@ private theorem sync_register [FsNoErrAll] (c : DataNU) (img : GooseLocalGS GF �
   · iexists M, E; iexact Hraw
   imod snapCrash.snapDirRaw_alloc (atCtxD L) R (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) _
     $$ Hraw Hos Hsh with ⟨Hkeep, Hpre⟩
-  iunfold snapDirKeep at Hkeep
-  icases Hkeep with ⟨%γk, %γl, %γh, #Hsi, Htk⟩
+  iunfold snapDirKeepR at Hkeep
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hsi, Htk, #Hacc⟩
   imod Robust.dataReg_add g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS] with ⟨HrS, #Hps⟩
-  · iframe HrS; iunfold dirHB; iexact Hsi
+  · iframe HrS; iunfold dirHB; iframe Hsi Hacc
   imod Robust.dataReg_add g.γK (runSlotB c L γf g.γb) (runOpenKeyB r) $$ [HrK] with ⟨HrK, #Hpk⟩
   · iframe HrK
     isimp only [runSlotB, runOpenKeyB, runHB]
@@ -168,7 +168,10 @@ private theorem sync_register [FsNoErrAll] (c : DataNU) (img : GooseLocalGS GF �
     iexact Hrun
   imod Hclose $$ [HrI HrO HrK HrS] with -
   · inext; iunfold dataHBB; iframe HrI HrO HrK HrS
-  imod snapDirPre_open _ _ _ _ _ sync_dir_mask $$ Hpre with #Hdir
+  imod snapDirPre_open _ _ _ _ _ _ sync_dir_mask
+    (by unfold snapTmpN dataBN snapDirN; exact ndot_sub_diff2 _ _ _ (by decide) (by decide))
+    (by unfold Fs.osShN dataBN snapDirN; exact ndot_sub_diff2 _ _ _ (by decide) (by decide)) $$ Hpre
+    with ⟨#Hdir, -⟩
   imodintro
   iframe Hpk Hdir
   iexists γk, γl, γh

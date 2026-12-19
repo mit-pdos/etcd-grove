@@ -87,7 +87,9 @@ realization's, the member's `γn.N.img`) and the removal facts `snapRmM g.γrm` 
 `.snap.db` is removed before Start, `ReleaseSnapDBs` runs only on the server's run, `server.go:1123, :2164`; the body
 keeps half of the counter's authority at 0, `dataRestU`, so a crash refutes every removal fact). -/
 def snapHandleU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γk : GName) : IProp GF :=
-  iprop(∃ γl γh : GName, inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd γk γl γh img (snapRmM g.γrm)))
+  iprop(∃ γl γh : GName, inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd γk γl γh img (snapRmM g.γrm)) ∗
+    -- (row 6b-2, 2026-12-19) the keep's crash reader of the defragmentation names' home (`snapDirKeepR`)
+    □ (snapDirOpen γl -∗ snapCrash.tmpAccess hG.goose_localGS (config.snapDirOf c.dd)))
 
 instance snapHandleU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γk : GName) :
     Persistent (snapHandleU (GF := GF) c img g γk) := by

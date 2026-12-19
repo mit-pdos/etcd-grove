@@ -72,6 +72,15 @@ theorem snapDirKeepR_of_keep (sd : GoString) (γd : GName) (img : w64 → backen
 
 end keep
 
+/-- (row 6b-2) A namespace outside two others is in the mask without them (the prefix's end's mask facts at a
+caller's mask, `snapDirPre_open`'s `hT`/`hS`). -/
+theorem ndot_sub_diff2 (a b c : String) (hab : a ≠ b) (hac : a ≠ c) :
+    (↑(nroot .@ a) : CoPset) ⊆ ((⊤ : CoPset) \ ↑(nroot .@ b)) \ ↑(nroot .@ c) := by
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => ndot_ne_disjoint nroot hab q ⟨hq, hn⟩⟩,
+    fun hn => ndot_ne_disjoint nroot hac q ⟨hq, hn⟩⟩
+
 namespace etcd_dist.Skel
 
 section claim

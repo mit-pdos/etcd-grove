@@ -468,7 +468,7 @@ theorem runB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
     -- (ledger "the live install's lend") the lend record, its name read across the crash: the revival kit
     imod lendRB_revive Q L L' Dx true V' c img R0 ko $$ Hsi Hr Hlend with ⟨Hr, Hkit⟩
-    ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
+    ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
     imod snapCrash.snapDir_crashRawMK (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
         (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm' ko hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)

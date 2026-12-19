@@ -977,7 +977,9 @@ crash token `γk` in the `run` arm. Code holds the prefix end in `snapDirInvH`. 
 def dirHB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (γf : GName)
     (WLb : Nat → IProp GF) (x : GName × GName × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd x.1 x.2.1 x.2.2 (img L) (rmTB γf WLb))
+  iprop(inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd x.1 x.2.1 x.2.2 (img L) (rmTB γf WLb)) ∗
+    -- (row 6b-2, 2026-12-19) the keep's crash reader of the defragmentation names' home (`snapDirKeepR`)
+    □ (snapDirOpen x.2.1 -∗ snapCrash.tmpAccess (Robust.atCtxD L) (config.snapDirOf c.dd)))
 
 instance dirHB_persistent (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF)
     (γf : GName) (WLb : Nat → IProp GF) (x : GName × GName × GName) :
@@ -2053,10 +2055,11 @@ theorem bornRun_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.D
     iframe HrI HrO HrK HrS
   imodintro
   iunfold dirHB at Hdir
-  ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
-  · iunfold snapDirKeep
+  icases Hdir with ⟨#Hdir, #Hacc⟩
+  ihave Hkeep : snapDirKeepR (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
+  · iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hdir Htk
+    iframe Hdir Htk Hacc
   ihave Hsc := snapCallCB_join L (c.toN R) $$ [Hsc]
   · iframe Hsc Hos
   ihave Hroot := dataRootCB_join c L R $$ [Hroot]

@@ -2121,7 +2121,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hf
     ipureintro; exact hD2
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
-    ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
+    ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
     imod snapCrash.snapDir_crashRawMK (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R js
         (config.snapDirOf c.dd) c.γsd img img' (rmTB γf WLb) rem ko hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
@@ -2569,10 +2569,11 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
     iunfold dataHBB
     iframe HrI HrO HrK HrS
   iunfold dirHB at Hdir
-  ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
-  · iunfold snapDirKeep
+  icases Hdir with ⟨#Hdir, #Hacc⟩
+  ihave Hkeep : snapDirKeepR (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
+  · iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hdir Htk
+    iframe Hdir Htk Hacc
   ihave Hroot := dataRootCB_join c L R0 $$ [Hroot]
   · iframe Hroot Hos Hab Hsh
   iapply bornRunRen_recover Q L L' V' c R R0 k jd jm js i0 is hd hm xr er Ds img eqD
