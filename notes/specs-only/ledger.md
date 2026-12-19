@@ -62479,3 +62479,11 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Carry storageErr on failures using the stronger bbolt
   Begin, Commit, Put and Sync specs, preserving the copy and cleanup
   resources and both successful postconditions.
+### 2026-12-19, #98, pass storage errors through both defragmentation modes (zeldovich-codex-1)
+
+- **Specs.** DefragMark helpers, backend.defragBlocking, defragNonBlocking,
+  defrag, Defrag and EtcdServer.Defragment.
+- **Defect.** Returning only the error method loses the cause before
+  the Maintenance server runs the context checks.
+- **Change.** Pass the checked cause through the reader transaction and
+  cleanup to the server. Preserve all loan and writer postconditions.
