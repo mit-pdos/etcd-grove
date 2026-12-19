@@ -17,6 +17,8 @@ premise on the live data (2026-12-18: its bucket names fit `CreateBucketIfNotExi
 -/
 module
 
+public import Spec.fmt.ErrorOk
+
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragDefs
 public import Spec.go_etcd_io.bbolt.Api
@@ -48,14 +50,14 @@ abbrev backend.defragdb.spec : Prop :=
       ({{ R }} (App (Val (odb @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Begin")) (Val #false))
         {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
             (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, boltTx tx γo 1 (TxView.ro D) ∗ ⌜Pd D⌝ ∗ Q D) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ Rerr) }}) }}
+            (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ Rerr) }}) }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.defragdb))
       (Val #odb)) (Val #tmpdb)) (Val #limit))
   {{ (err : GoInterface), RET #err;
       ((levelTok γo.lvl ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ D : bbolt.Data, Q D)) ∨ Rerr ∨ R) ∗ boltCloser γt ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (D : bbolt.Data) (ν : Nat),
           ⌜Pd D⌝ ∗ boltStateV γt 1 D ν ∗ boltWr γt 1 false ∗ Q D) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
+       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ (D' : bbolt.Data) (ν : Nat) (s : Bool),
           boltStateV γt 1 D' ν ∗ boltWr γt 1 s)) }}
 
 end spec

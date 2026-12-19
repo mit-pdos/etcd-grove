@@ -335,8 +335,8 @@ theorem defragdb.wp_proof
     (hBucket : bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hCreate : bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
     (hFE : bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG))
-    (hPut : bbolt.Bucket.Put.spec (GF := GF) (hG := hG))
-    (hCommit : bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+    (hPut : bbolt.Bucket.Put_fmt.spec (GF := GF) (hG := hG))
+    (hCommit : bbolt.Tx.Commit_fmt.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
     backend.defragdb.spec (GF := GF) (hG := hG) := by
   intro _ _ _ odb tmpdb γo γt limit νt st Pd R Rerr Q
@@ -357,7 +357,7 @@ theorem defragdb.wp_proof
   rw [← bbolt.boltWr_eq_M] at hB1
   wp_apply hB1 $$ [$Hit Hwr Hcl] as %tmptx %err Hb
   · iframe Hwr Hcl
-  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, Hcl⟩ | ⟨⟨%Herr, %Hnull⟩, -, Hwr, Hcl, -⟩)
+  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, Hcl⟩ | ⟨⟨%Herr, %Hnull⟩, #Hfmt, Hwr, Hcl, -⟩)
   rotate_left
   · -- the first `Begin(true)` failed: returned before the defers
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -372,6 +372,7 @@ theorem defragdb.wp_proof
     iright
     isplitr
     · ipureintro; exact Herr
+    iframe Hfmt
     icases (bbolt.boltState_eq_V γt 1 ∅).1 $$ Ht with ⟨%ν, Ht⟩
     iexists ∅, ν, st
     iframe Ht Hwr
@@ -384,7 +385,7 @@ theorem defragdb.wp_proof
   have hD0 : D0 = ∅ := Hb0 rfl
   subst D0
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, #Hfmt, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed: the deferred rollback of the live writer
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -402,6 +403,7 @@ theorem defragdb.wp_proof
     iright
     isplitr
     · ipureintro; exact Herr
+    iframe Hfmt
     icases (bbolt.boltState_eq_V γt 1 ∅).1 $$ Ht with ⟨%ν, Ht⟩
     iexists ∅, ν, false
     iframe Ht Hwr
@@ -467,7 +469,7 @@ theorem defragdb.wp_proof
     ihave Hwb := dd_wr_backM ttx γt err $$ Htw Hwb
     icases Hwb with ⟨%m, Hwb, -⟩
     ihave Hwr := bbolt.boltWrM_boltWr γt 1 false m $$ Hwb
-    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, Hst⟩)
+    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, #Hfmt, Hst⟩)
     · subst He
       try wp_auto
       wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr ⟨-, -, Hlvl⟩
@@ -503,6 +505,7 @@ theorem defragdb.wp_proof
       iright
       isplitr
       · ipureintro; exact He
+      iframe Hfmt
       ihave Hst : ∃ Dx, bbolt.boltState γt 1 Dx $$ [Hst]
       · icases Hst with (⟨%ν2, Hs⟩ | Hs)
         · iexists _; iexact Hs
@@ -566,7 +569,7 @@ theorem defragdb.wp_proof
         "%HTq" ∷ ⌜Tq.rw = true ∧ Tq.base = Dq ∧ ttx1 ≠ Loc.null ∧ Tq.cur = Tt.cur.insert e.1 bk ∧
           ddCov md bk i⌝ ∗
         "Hpool" ∷ ddPool tx γo (TxView.ro D) ttx1 γt))
-      (fun _ _ => iprop(∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗
+      (fun _ err => iprop(fmtErrorOk err ∗ ∃ (ttx1 : Loc), tmptx_ptr ↦ ttx1 ∗ ⌜ttx1 ≠ Loc.null⌝ ∗
         ((bbolt.txClosed ttx1 ∗ bbolt.boltWr γt 1 false) ∨
          (∃ Tw : TxView, bbolt.boltTxRb ttx1 γt Tw ∗ bbolt.txWr ttx1 γt 1)) ∗
         (∃ Dx, bbolt.boltState γt 1 Dx) ∗ bbolt.boltCloser γt ∗
@@ -612,7 +615,7 @@ theorem defragdb.wp_proof
         ihave Hwb := dd_wr_backM ttx1 γt cerr $$ Htw Hwb
         icases Hwb with ⟨%m, Hwb, %Hm⟩
         imodintro
-        icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, Hst⟩)
+        icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, #Hfmt, Hst⟩)
         rotate_left
         · -- the commit failed: `return commitErr`
           obtain ⟨ei, rfl⟩ : ∃ ei, cerr = GoInterface.ok ei := by
@@ -626,6 +629,7 @@ theorem defragdb.wp_proof
           iright
           isplitr
           · ipureintro; exact Hce
+          iframe Hfmt
           iexists ttx1
           iframe tmptx Hcl Hpl
           isplitr
@@ -694,7 +698,7 @@ theorem defragdb.wp_proof
             bbolt.bboltEntryMax < e'.1.length + e'.2.length
         · -- `Put` refused the entry: its value back to the pool, the writer rollback-only, the pool's loans back
           isimp only [hc, ↓reduceIte] at Hpr
-          icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+          icases Hpr with ⟨%Hpe, #Hfmt, Hvs, Htt⟩
           icases Hpw with ⟨-, Hpw⟩
           ihave Hpool := Hpw $$ Hvs
           ihave Hrb := bbolt.boltTx_rb ntx γt (TxView.wr D2) hrw2 $$ Htt
@@ -710,6 +714,7 @@ theorem defragdb.wp_proof
           iright
           isplitr
           · ipureintro; exact Hpe
+          iframe Hfmt
           iexists ntx
           iframe tmptx Hcl Hpl
           isplitr
@@ -754,7 +759,7 @@ theorem defragdb.wp_proof
             bbolt.bboltEntryMax < e'.1.length + e'.2.length
         · -- `Put` refused the entry: its value back to the pool, the writer rollback-only, the pool's loans back
           isimp only [hc, ↓reduceIte] at Hpr
-          icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+          icases Hpr with ⟨%Hpe, #Hfmt, Hvs, Htt⟩
           icases Hpw with ⟨-, Hpw⟩
           ihave Hpool := Hpw $$ Hvs
           ihave Hrb := bbolt.boltTx_rb ttx1 γt Tq hrw1 $$ Htt
@@ -770,6 +775,7 @@ theorem defragdb.wp_proof
           iright
           isplitr
           · ipureintro; exact Hpe
+          iframe Hfmt
           iexists ttx1
           iframe tmptx Hcl Hpl
           isplitr
@@ -797,7 +803,7 @@ theorem defragdb.wp_proof
         iframe Htw Htb
         ipureintro
         exact ⟨hrw1, hbase1, htnn1, dd_put_view _ _ _ _ _ hcur1, ddCov_put md bk i e' hcov he'⟩
-    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %ttx1, tmptx, %htnn1, Hend, Hst, Hcl, Hpl⟩)
+    icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, #Hfmt, %ttx1, tmptx, %htnn1, Hend, Hst, Hcl, Hpl⟩)
     rotate_left
     · -- the visitor failed: a `Commit` (the writer closed) or a `Put` (the writer rollback-only)
       obtain ⟨ei, rfl⟩ : ∃ ei, ferr = GoInterface.ok ei := by
@@ -823,6 +829,7 @@ theorem defragdb.wp_proof
         iright
         isplitr
         · ipureintro; exact Hfe
+        iframe Hfmt
         icases Hst with ⟨%Dx, Hs⟩
         icases (bbolt.boltState_eq_V γt 1 Dx).1 $$ Hs with ⟨%ν, Hs⟩
         iexists Dx, ν, false
@@ -839,6 +846,7 @@ theorem defragdb.wp_proof
         iright
         isplitr
         · ipureintro; exact Hfe
+        iframe Hfmt
         icases Hst with ⟨%Dx, Hs⟩
         icases (bbolt.boltState_eq_V γt 1 Dx).1 $$ Hs with ⟨%ν, Hs⟩
         iexists Dx, ν, false
