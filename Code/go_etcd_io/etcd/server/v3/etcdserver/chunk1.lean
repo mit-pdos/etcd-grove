@@ -62,6 +62,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   CutPeer_unfold : MethodUnfold serverVersionAdapter.ty go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Defragment_unfold : MethodUnfold serverVersionAdapter.ty go!"Defragment" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Defragment"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DeleteRange_unfold : MethodUnfold serverVersionAdapter.ty go!"DeleteRange" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Done_unfold : MethodUnfold serverVersionAdapter.ty go!"Done" (LamV "$r"
@@ -358,6 +360,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Defragment" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Defragment"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DeleteRange" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Done" (LamV "$r"
@@ -642,6 +646,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.CommittedIndex_unfold
   serverVersionAdapter.TypeAssumptions.Compact_unfold
   serverVersionAdapter.TypeAssumptions.CutPeer_unfold
+  serverVersionAdapter.TypeAssumptions.Defragment_unfold
   serverVersionAdapter.TypeAssumptions.DeleteRange_unfold
   serverVersionAdapter.TypeAssumptions.Done_unfold
   serverVersionAdapter.TypeAssumptions.DowngradeEnabledHandler_unfold
@@ -790,6 +795,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_CommittedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Compact_unfold
   serverVersionAdapter.TypeAssumptions.ptr_CutPeer_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_Defragment_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DeleteRange_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Done_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
@@ -1227,6 +1233,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   CutPeer_unfold : MethodUnfold hasherAdapter.ty go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Defragment_unfold : MethodUnfold hasherAdapter.ty go!"Defragment" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Defragment"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DeleteRange_unfold : MethodUnfold hasherAdapter.ty go!"DeleteRange" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Done_unfold : MethodUnfold hasherAdapter.ty go!"Done" (LamV "$r"
@@ -1523,6 +1531,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Defragment" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Defragment"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"DeleteRange" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Done" (LamV "$r"
@@ -1809,6 +1819,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.CommittedIndex_unfold
   hasherAdapter.TypeAssumptions.Compact_unfold
   hasherAdapter.TypeAssumptions.CutPeer_unfold
+  hasherAdapter.TypeAssumptions.Defragment_unfold
   hasherAdapter.TypeAssumptions.DeleteRange_unfold
   hasherAdapter.TypeAssumptions.Done_unfold
   hasherAdapter.TypeAssumptions.DowngradeEnabledHandler_unfold
@@ -1957,6 +1968,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_CommittedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_Compact_unfold
   hasherAdapter.TypeAssumptions.ptr_CutPeer_unfold
+  hasherAdapter.TypeAssumptions.ptr_Defragment_unfold
   hasherAdapter.TypeAssumptions.ptr_DeleteRange_unfold
   hasherAdapter.TypeAssumptions.ptr_Done_unfold
   hasherAdapter.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
