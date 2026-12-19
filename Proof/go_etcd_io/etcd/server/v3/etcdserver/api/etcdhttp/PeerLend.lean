@@ -201,9 +201,9 @@ theorem etcdhttp.peerLend_leaseL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s 
   iframe
 
 /-- **The version route's need, under a later** (`/version` Stage C): a named `bemu` reader slot and
-a share of the server's live flag `E.γlv = false` from `srvVerPool` (borrowed at level 3), paired
+a share of the server's live flag `E.γlv = false` from `srvVerPool` (borrowed at level 4), paired
 with `levelTok 0` (for `backend.rdPool`). -/
-theorem etcdhttp.peerLend_verLive (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) :
+theorem etcdhttp.peerLend_verLive (HT : 5 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) :
     srvVerPool s E ⊢
       http.rsLends iprop(Rs ∗ threadTok)
         iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0)) := by
@@ -212,8 +212,9 @@ theorem etcdhttp.peerLend_verLive (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s
   icases Hp with ⟨%γ, #Hp⟩
   unfold http.rsLends
   iintro !> ⟨HR, Ht⟩
-  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
-  imod threadPool.borrowL srvVerN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
+  icases (etcdhttp.threadTok_levels0123 (GF := GF) (by omega)).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
+  icases (threadTokFrom_succ 4 (by omega)).1 $$ H4 with ⟨H4, H5⟩
+  imod threadPool.borrowL srvVerN 4 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H4] with ⟨HI, Hl⟩
   · iframe; iframe #
   imodintro
   isplitl [HI H0]
@@ -224,11 +225,13 @@ theorem etcdhttp.peerLend_verLive (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s
   icases Hv with ⟨Hbe, Hlv, >H0⟩
   ihave HI : iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)) $$ [Hbe Hlv]
   · inext; iframe Hbe Hlv
-  imod etcdhttp.giveBackL_later srvVerN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
+  imod etcdhttp.giveBackL_later srvVerN 4 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H4
   · iframe; iframe #
   imodintro
   iframe HR
-  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
+  iapply (etcdhttp.threadTok_levels0123 (GF := GF) (by omega)).2
+  iframe H0 H1 H2 H3
+  iapply (threadTokFrom_succ 4 (by omega)).2
   iframe
 
 /-- **The version route's need, under a later**: the `bemu` reader slot and the store token of the gRPC run
