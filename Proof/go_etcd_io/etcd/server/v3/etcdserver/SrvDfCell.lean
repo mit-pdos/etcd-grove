@@ -124,10 +124,10 @@ row 6c): the slot `Tn`, the permit `P` and the path claim to the mode's path cla
 free temporary names (`dfgDir`), keeping `Back J j` across the lend, and back. -/
 theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
     (d : mvcc.KBReal) (md : backend.BMode HasLC.hasLC GF) (Back : Fs.Ino → Fs.Ino → IProp GF)
-    (hTo : ∀ J : Fs.Ino, Tn ∗ P ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤ \ ↑srvDfN}=>
-      ∃ (j : Fs.Ino) (h : Fs.NamesH), backend.dfPathC d.γB md path J P ∗ backend.dfgDir path j h ∗ Back J j)
+    (hTo : ∀ J : Fs.Ino, Tn ∗ P ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤}=>
+      ∃ (j : Fs.Ino) (h : Fs.NamesH), backend.dfPathC d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ∗ Back J j)
     (hFrom : ∀ (J j : Fs.Ino) (h : Fs.NamesH),
-      Back J j ∗ backend.dfPathOut d.γB md path J P ∗ backend.dfgDir path j h ⊢ |={⊤ \ ↑srvDfN}=>
+      Back J j ∗ backend.dfPathOut d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ⊢ |={⊤ \ ↑srvDfN}=>
         Tn ∗ P ∗ ∃ J' : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J')
     (qg ql : Qp) :
     srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome ⊢
@@ -168,9 +168,10 @@ theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P
   icases (dghostVar_split (GF := GF) γs true (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)) $$ [Hs]
     with ⟨Hs1, Hs2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hs
-  imod (hTo J) $$ [$HT $HP $Hp] with ⟨%j, %h, Hpc, Hdir, Hback⟩
   imod Hclose $$ [Hg1 Hs1 Hkey Hbe] with -
   · inext; iunfold srvDfBody; iexists d1; iframe Hg1; iright; ileft; iframe Hdf Hs1 Hkey Hbe
+  -- The hook may need the full mask after the lend is recorded.
+  imod (hTo J) $$ [$HT $HP $Hp] with ⟨%j, %h, Hpc, Hdir, Hback⟩
   imodintro
   iexists J, j, h, P
   isplitl [Hpc]
@@ -227,7 +228,7 @@ theorem srvDfCell_lend_plain (s : Loc) (γbe γlv γs : GName) (path : GoString)
         iprop(srvBeAddr s ↦{DFrac.own sync.rfrac.half} srvBeIface d.be ∗
           dghostVar γbe (DFrac.own qg) (bkKey d) ∗ dghostVar γlv (DFrac.own ql) false) := by
   apply srvDfCell_lend s γbe γlv γs path Tn P d .plain (fun _ _ => P) _ _ qg ql
-  all_goals simp only [backend.BMode.tagOf, Option.isSome_none, srvDfPathQ, Bool.false_eq_true, ↓reduceIte]
+  all_goals simp only [backend.dfgDirM, backend.BMode.tagOf, Option.isSome_none, srvDfPathQ, Bool.false_eq_true, ↓reduceIte]
   · intro J
     iintro ⟨HT, HP, Hp⟩
     ihave ⟨%j, %h, Hdir⟩ := hTo $$ HT

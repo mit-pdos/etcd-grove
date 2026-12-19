@@ -15,7 +15,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpCell
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__createDefragTmpDB
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__finishDefrag
 
@@ -70,8 +70,8 @@ step gets a later credit (`defrag`'s from `Lock` and from the defragmentation's 
 an invariant. -/
 def dfLend (γ : BNames) (md : BMode hlc GF) (path : GoString) (L : IProp GF) : IProp GF :=
   iprop(□ (dfKey γ -∗ L -∗ £ 1 ={⊤}=∗ ∃ (J j : Ino) (h : NamesH) (U : IProp GF),
-    dfPathC γ md path J U ∗ dfgDir path j h ∗
-    (dfPathOut γ md path J U -∗ (∃ h' : NamesH, dfgDir path j h') -∗ £ 1 ={⊤}=∗ dfKey γ ∗ L)))
+    dfPathC γ md path J U ∗ dfgDirM md.tagOf.isSome path j h ∗
+    (dfPathOut γ md path J U -∗ (∃ h' : NamesH, dfgDirM md.tagOf.isSome path j h') -∗ £ 1 ={⊤}=∗ dfKey γ ∗ L)))
 
 instance dfLend_persistent (γ : BNames) (md : BMode hlc GF) (path : GoString) (L : IProp GF) :
     Persistent (dfLend (GF := GF) γ md path L) := by

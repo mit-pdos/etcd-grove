@@ -50,10 +50,10 @@ abbrev backend.backend.defragNonBlocking.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isBackendS γ P W Pk Pkh Sv b Pr Hk ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ bModeTag γ md.tagOf ∗
       bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdPool γ P b ∗ defragKeysOk γ P ∗ defragRes γ P b ∗
-      dfPathC γ md path J U ∗ bFile γ path ∗ dfgDir path j h }}
+      dfPathC γ md path J U ∗ bFile γ path ∗ dfgDirM md.tagOf.isSome path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defragNonBlocking")) (Val #()))
   {{ (err : GoInterface), RET #err; bOpen γ qo ∗ levelTok 0 ∗ defragRes γ P b ∗ dfPathOut γ md path J U ∗
-      ∃ h' : NamesH, dfgDir path j h' }}
+      ∃ h' : NamesH, dfgDirM md.tagOf.isSome path j h' }}
 
 end spec
 
