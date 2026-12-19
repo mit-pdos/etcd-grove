@@ -97,8 +97,15 @@ theorem featureGate.wp_proof
   (try wp_auto)
   iunfold ownFeatureGate at Hown
   icases Hown with ⟨-, Hg, #Henv, #Hfz⟩
-  wp_apply (wp_SFM p _ serverGateKnown ∅ _ _ (setFromMapOk_checks _ _)) $$ [Hg] as ⟨Hg, -⟩
-  · iframe Hg Henv; iframe
+  -- the map literal `{InitialCorruptCheck: ..., CompactHashCheck: ...}`
+  wp_apply (wp_map_make1 (K := GoString) (V := Bool) go.string go.bool) as %mm Hmm
+  (try wp_auto)
+  wp_apply wp_mapInsert $$ Hmm as Hmm
+  (try wp_auto)
+  wp_apply wp_mapInsert $$ Hmm as Hmm
+  (try wp_auto)
+  wp_apply (wp_SFM p mm serverGateKnown ∅ _ (DFrac.own 1) (setFromMapOk_checks _ _)) $$ [Hg Hmm] as ⟨Hg, -⟩
+  · iframe Hg Henv Hmm
   (try wp_auto)
   ihave Hg := featuregate.ownGate_freeze (GF := GF) (hG := hG) p _ _ $$ Hg
   imod Hg with #Hgate
@@ -121,6 +128,7 @@ theorem featureGate.wp_proof
     iExactEq H2
     congr 1
     simp (config := { decide := true }) [featuregate.gateValue, GMap.lookup_insert_eq_iff, GMap.lookup_union]
+    try word
   · ihave #H1 := Hv $$ %go!"LeaseCheckpoint"
     ihave #H2 := H1 $$ []
     · ipureintro; exact serverFeatures_registered _ (by simp [serverFeatures])
