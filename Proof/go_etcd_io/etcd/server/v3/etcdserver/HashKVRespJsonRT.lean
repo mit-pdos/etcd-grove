@@ -370,6 +370,208 @@ theorem objDec_jobj {S : Type} (mem : List w8 → Nat → List w8 → S → Opti
       (by rw [fields_cons_true] at hlen; simp [member_len] at hlen; omega) hok]
     rw [fields_cons_true]; simp [member_len]; omega
 
+/-! ## The handler's response -/
+
+open go_etcd_io.etcd.api.v3
+
+/-- What decoding the header's bytes does to a header: `Revision` set when written (non-zero). -/
+def hdrRes (cur : w64) (h : etcdserverpb.ResponseHeader) : etcdserverpb.ResponseHeader :=
+  if cur = W64 0 then h else { h with Revision' := cur }
+
+/-- The header's member step: `revision` is its only member. -/
+def rhStep (cur : w64) : List w8 → etcdserverpb.RhSt → etcdserverpb.RhSt :=
+  fun _ st => ⟨{ st.h with Revision' := cur }, st.err⟩
+
+theorem plain_lit (s : List w8) (h : ∀ c ∈ s, okB c) : membership.plainStr s := h
+
+theorem rh_decOk (bs : List w8) (cur : w64) :
+    decOk etcdserverpb.rhMember bs (rhStep cur) (hkvOptI go!"revision" cur) := by
+  intro m hm
+  unfold hkvOptI at hm
+  split at hm
+  · simp at hm
+  · simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    refine ⟨plain_lit _ (by decide), hkvJ.decI64_head cur, ?_⟩
+    rintro j X st hdrop ⟨c, r, rfl, hc⟩
+    unfold etcdserverpb.rhMember
+    rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
+    unfold etcdserverpb.rhI
+    rw [jInt_at cur hdrop (sepOk_numEnd hc)]
+    simp [rhStep]
+
+/-- **The header's decoding** at its bytes. -/
+theorem rhDec_at (bs X : List w8) (j : Nat) (cur : w64) (st : etcdserverpb.RhSt)
+    (h : bs.drop j = hkvJObj (hkvOptI go!"revision" cur) ++ X) :
+    etcdserverpb.rhDec bs j st =
+      some (⟨hdrRes cur st.h, st.err⟩, j + (hkvJObj (hkvOptI go!"revision" cur)).length) := by
+  unfold etcdserverpb.rhDec
+  rw [objDec_jobj _ _ bs X j st (rhStep cur) _ h (rh_decOk bs cur)]
+  congr 2
+  unfold hkvOptI hdrRes
+  by_cases hc : cur = W64 0
+  · simp only [hc, ↓reduceIte, List.foldl_nil]
+  · have hc' : ¬ cur = 0#64 := hc
+    simp [hc', rhStep]
+
+/-- The members of the handler's response. -/
+def hkvMs (x : HkvAnsM) : List (List w8 × List w8) :=
+  [(go!"header", hkvJObj (hkvOptI go!"revision" x.cur))] ++ hkvOptU32 go!"hash" x.hash ++
+    hkvOptI go!"compact_revision" x.crev ++ hkvOptI go!"hash_revision" x.hrev
+
+theorem hkvJson_ms (x : HkvAnsM) : hkvJson x = hkvJObj (hkvMs x) := rfl
+
+/-- The response's member step, on its four keys. -/
+def hrStep (x : HkvAnsM) : List w8 → etcdserverpb.HrSt → etcdserverpb.HrSt := fun key st =>
+  if key = go!"header" then
+    { st with hdr := some (hdrRes x.cur (st.hdr.getD (zero_val etcdserverpb.ResponseHeader))) }
+  else if key = go!"hash" then { st with hash := x.hash }
+  else if key = go!"compact_revision" then { st with crev := x.crev }
+  else { st with hrev := x.hrev }
+
+theorem w32_of_toNat (a : w32) : W32 (uint.Z (W64 ((a.toNat : Nat) : Int))) = a := by
+  have : a.toNat < 2 ^ 32 := a.isLt
+  apply BitVec.eq_of_toNat_eq
+  simp [W32, W64, uint.Z]
+  omega
+
+theorem hr_decOk (bs : List w8) (x : HkvAnsM) :
+    decOk etcdserverpb.hrMember bs (hrStep x) (hkvMs x) := by
+  intro m hm
+  simp only [hkvMs, List.mem_append, List.mem_singleton] at hm
+  rcases hm with ((hm | hm) | hm) | hm
+  · subst hm
+    dsimp only
+    refine ⟨plain_lit _ (by decide), ⟨_, _, by rw [hkvJObj_fields]; rfl, by decide⟩, ?_⟩
+    rintro j X st hdrop ⟨c, r, rfl, -⟩
+    have h0 : bs.drop j = W8 123 :: ((hkvJObj (hkvOptI go!"revision" x.cur)).drop 1 ++ c :: r) := by
+      rw [hdrop, hkvJObj_fields]; rfl
+    unfold etcdserverpb.hrMember
+    rw [if_pos rfl]
+    unfold etcdserverpb.hrHdr etcdserverpb.rhPDec
+    rw [dAt_at h0 (by decide)]
+    dsimp only
+    rw [if_neg (by decide), rhDec_at bs (c :: r) j x.cur _ hdrop]
+    simp only [Option.map_some, hrStep, ↓reduceIte]
+    try (cases st; rfl)
+  · unfold hkvOptU32 at hm
+    split at hm
+    · simp at hm
+    rename_i hh
+    simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    obtain ⟨d, ds, hdn⟩ : ∃ d ds, decN x.hash.toNat = d :: ds := by
+      cases h' : decN x.hash.toNat with
+      | nil => exact absurd h' (decN_ne_nil _)
+      | cons d ds => exact ⟨d, ds, rfl⟩
+    have hdd : isDig d = true := decN_digits _ d (by rw [hdn]; simp)
+    refine ⟨plain_lit _ (by decide), ⟨d, ds, by rw [decNat_eq_decN, hdn], (isDig_ne d hdd).1⟩, ?_⟩
+    rintro j X st hdrop ⟨c, r, rfl, hc⟩
+    rw [decNat_eq_decN] at hdrop ⊢
+    unfold etcdserverpb.hrMember
+    rw [if_neg (by decide), if_pos rfl]
+    unfold etcdserverpb.hrHash
+    rw [jUint_at x.hash.toNat _ hdrop (sepOk_numEnd hc) (by unfold etcdserverpb.maxU32; have := x.hash.isLt; omega)]
+    simp [hrStep, w32_of_toNat]
+  · unfold hkvOptI at hm
+    split at hm
+    · simp at hm
+    simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    refine ⟨plain_lit _ (by decide), hkvJ.decI64_head x.crev, ?_⟩
+    rintro j X st hdrop ⟨c, r, rfl, hc⟩
+    unfold etcdserverpb.hrMember
+    rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
+    unfold etcdserverpb.hrCrev
+    rw [jInt_at x.crev hdrop (sepOk_numEnd hc)]
+    simp [hrStep]
+  · unfold hkvOptI at hm
+    split at hm
+    · simp at hm
+    simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    refine ⟨plain_lit _ (by decide), hkvJ.decI64_head x.hrev, ?_⟩
+    rintro j X st hdrop ⟨c, r, rfl, hc⟩
+    unfold etcdserverpb.hrMember
+    rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+    unfold etcdserverpb.hrHrev
+    rw [jInt_at x.hrev hdrop (sepOk_numEnd hc)]
+    simp [hrStep]
+
+theorem hkvMs_fold (x : HkvAnsM) :
+    (hkvMs x).foldl (fun s m => hrStep x m.1 s) ⟨none, W32 0, W64 0, W64 0, false⟩ =
+      ⟨some (hdrRes x.cur (zero_val etcdserverpb.ResponseHeader)), x.hash, x.crev, x.hrev, false⟩ := by
+  have k1 : (go!"hash" = go!"header") = False := by decide
+  have k2 : (go!"compact_revision" = go!"header") = False := by decide
+  have k3 : (go!"compact_revision" = go!"hash") = False := by decide
+  have k4 : (go!"hash_revision" = go!"header") = False := by decide
+  have k5 : (go!"hash_revision" = go!"hash") = False := by decide
+  have k6 : (go!"hash_revision" = go!"compact_revision") = False := by decide
+  unfold hkvMs hkvOptU32 hkvOptI
+  by_cases a : x.hash = 0#32 <;> by_cases b : x.crev = 0#64 <;> by_cases c : x.hrev = 0#64 <;>
+    simp [a, b, c, hrStep, k1, k2, k3, k4, k5, k6]
+
+/-- **The handler's response bytes are one valid JSON value.** -/
+theorem hkvJson_validL (x : HkvAnsM) : validL (hkvJson x) := by
+  rw [hkvJson_ms]
+  refine validL_obj 1 _ numOrObj_scan (by decide) (hkvMs x) ?_
+  intro m hm
+  simp only [hkvMs, List.mem_append, List.mem_singleton] at hm
+  rcases hm with ((hm | hm) | hm) | hm
+  · subst hm
+    dsimp only
+    refine ⟨plain_lit _ (by decide), Or.inr ⟨hkvOptI go!"revision" x.cur, ?_, rfl⟩⟩
+    intro q hq
+    unfold hkvOptI at hq
+    split at hq
+    · simp at hq
+    simp only [List.mem_singleton] at hq
+    subst hq
+    dsimp only
+    exact ⟨plain_lit _ (by decide), Or.inl ⟨x.cur, rfl⟩⟩
+  · unfold hkvOptU32 at hm
+    split at hm
+    · simp at hm
+    simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    exact ⟨plain_lit _ (by decide), Or.inl (Or.inr ⟨x.hash.toNat, decNat_eq_decN _⟩)⟩
+  · unfold hkvOptI at hm
+    split at hm
+    · simp at hm
+    simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    exact ⟨plain_lit _ (by decide), Or.inl (Or.inl ⟨x.crev, rfl⟩)⟩
+  · unfold hkvOptI at hm
+    split at hm
+    · simp at hm
+    simp only [List.mem_singleton] at hm
+    subst hm
+    dsimp only
+    exact ⟨plain_lit _ (by decide), Or.inl (Or.inl ⟨x.hrev, rfl⟩)⟩
+
+/-- **The generated decoder reads the handler's response back**: from a zero `HashKVResponse`, no
+error, a header whose `Revision` is `x.cur` (`hdrRes_rev`), and `x`'s other fields. -/
+theorem hrDec_hkvJson (x : HkvAnsM) :
+    etcdserverpb.hrDec (hkvJson x) 0 ⟨none, W32 0, W64 0, W64 0, false⟩ =
+      some (⟨some (hdrRes x.cur (zero_val etcdserverpb.ResponseHeader)), x.hash, x.crev, x.hrev,
+        false⟩, (hkvJson x).length) := by
+  unfold etcdserverpb.hrDec
+  rw [objDec_jobj _ _ (hkvJson x) [] 0 _ (hrStep x) (hkvMs x) (by rw [hkvJson_ms]; simp)
+    (hr_decOk _ x), hkvMs_fold, hkvJson_ms]
+  simp
+
+theorem hdrRes_rev (cur : w64) : (hdrRes cur (zero_val etcdserverpb.ResponseHeader)).Revision' = cur := by
+  unfold hdrRes
+  split
+  · rename_i h; rw [h]; rfl
+  · rfl
+
 end hkvR
 
 end EtcdGrove
