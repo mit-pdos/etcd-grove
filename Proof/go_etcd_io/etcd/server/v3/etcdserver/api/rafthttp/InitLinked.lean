@@ -47,6 +47,10 @@ public import Proof.github_com.prometheus.client_golang.prometheus.NewCounterVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGaugeVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogramVec
 public import Proof.github_com.prometheus.client_golang.prometheus.ExponentialBuckets
+public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__With
+public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.github_com.prometheus.client_golang.prometheus.MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
@@ -251,54 +255,72 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"Local", go!"Remote"])); isplitr; (· ipureintro; rfl); iintro %sactivePeers ⟨SactivePeers, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"Local", go!"Remote"] _ _ rfl (by decide) (by decide) $$ [$SactivePeers] as %vactivePeers ⟨#LactivePeers, #NactivePeers⟩
+  ihave #KactivePeers : ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) vactivePeers [go!"Local", go!"Remote"]⌝ $$ []
+  · icases LactivePeers with %LactivePeers; ipureintro; exact EtcdGrove.prometheus.gaugeVecOk_of EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof EtcdGrove.prometheus.GaugeVec.With.wp_proof LactivePeers
   try wp_auto
   -- translated initializer of disconnectedPeers))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"Local", go!"Remote"])); isplitr; (· ipureintro; rfl); iintro %sdisconnectedPeers ⟨SdisconnectedPeers, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"Local", go!"Remote"] _ _ rfl (by decide) (by decide) $$ [$SdisconnectedPeers] as %vdisconnectedPeers ⟨#LdisconnectedPeers, #NdisconnectedPeers⟩
+  ihave #KdisconnectedPeers : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vdisconnectedPeers [go!"Local", go!"Remote"]⌝ $$ []
+  · icases LdisconnectedPeers with %LdisconnectedPeers; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LdisconnectedPeers
   try wp_auto
   -- translated initializer of sentBytes))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %ssentBytes ⟨SsentBytes, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"To"] _ _ rfl (by decide) (by decide) $$ [$SsentBytes] as %vsentBytes ⟨#LsentBytes, #NsentBytes⟩
+  ihave #KsentBytes : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vsentBytes [go!"To"]⌝ $$ []
+  · icases LsentBytes with %LsentBytes; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LsentBytes
   try wp_auto
   -- translated initializer of receivedBytes))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"From"])); isplitr; (· ipureintro; rfl); iintro %sreceivedBytes ⟨SreceivedBytes, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"From"] _ _ rfl (by decide) (by decide) $$ [$SreceivedBytes] as %vreceivedBytes ⟨#LreceivedBytes, #NreceivedBytes⟩
+  ihave #KreceivedBytes : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vreceivedBytes [go!"From"]⌝ $$ []
+  · icases LreceivedBytes with %LreceivedBytes; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LreceivedBytes
   try wp_auto
   -- translated initializer of sentFailures))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %ssentFailures ⟨SsentFailures, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"To"] _ _ rfl (by decide) (by decide) $$ [$SsentFailures] as %vsentFailures ⟨#LsentFailures, #NsentFailures⟩
+  ihave #KsentFailures : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vsentFailures [go!"To"]⌝ $$ []
+  · icases LsentFailures with %LsentFailures; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LsentFailures
   try wp_auto
   -- translated initializer of recvFailures))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"From"])); isplitr; (· ipureintro; rfl); iintro %srecvFailures ⟨SrecvFailures, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"From"] _ _ rfl (by decide) (by decide) $$ [$SrecvFailures] as %vrecvFailures ⟨#LrecvFailures, #NrecvFailures⟩
+  ihave #KrecvFailures : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vrecvFailures [go!"From"]⌝ $$ []
+  · icases LrecvFailures with %LrecvFailures; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LrecvFailures
   try wp_auto
   -- translated initializer of snapshotSend))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotSend ⟨SsnapshotSend, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"To"] _ _ rfl (by decide) (by decide) $$ [$SsnapshotSend] as %vsnapshotSend ⟨#LsnapshotSend, #NsnapshotSend⟩
+  ihave #KsnapshotSend : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vsnapshotSend [go!"To"]⌝ $$ []
+  · icases LsnapshotSend with %LsnapshotSend; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LsnapshotSend
   try wp_auto
   -- translated initializer of snapshotSendInflights))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotSendInflights ⟨SsnapshotSendInflights, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"To"] _ _ rfl (by decide) (by decide) $$ [$SsnapshotSendInflights] as %vsnapshotSendInflights ⟨#LsnapshotSendInflights, #NsnapshotSendInflights⟩
+  ihave #KsnapshotSendInflights : ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) vsnapshotSendInflights [go!"To"]⌝ $$ []
+  · icases LsnapshotSendInflights with %LsnapshotSendInflights; ipureintro; exact EtcdGrove.prometheus.gaugeVecOk_of EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof EtcdGrove.prometheus.GaugeVec.With.wp_proof LsnapshotSendInflights
   try wp_auto
   -- translated initializer of snapshotSendFailures))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotSendFailures ⟨SsnapshotSendFailures, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"To"] _ _ rfl (by decide) (by decide) $$ [$SsnapshotSendFailures] as %vsnapshotSendFailures ⟨#LsnapshotSendFailures, #NsnapshotSendFailures⟩
+  ihave #KsnapshotSendFailures : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vsnapshotSendFailures [go!"To"]⌝ $$ []
+  · icases LsnapshotSendFailures with %LsnapshotSendFailures; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LsnapshotSendFailures
   try wp_auto
   -- translated initializer of snapshotSendSeconds))
   try wp_auto
@@ -307,24 +329,32 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotSendSeconds ⟨SsnapshotSendSeconds, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogramVec.wp_proof _ _ _ _ _ _ _ [go!"To"] _ _ _ (by rfl) (by decide) (by decide) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ [$SsnapshotSendSeconds $BsnapshotSendSeconds] as %vsnapshotSendSeconds ⟨#LsnapshotSendSeconds, #NsnapshotSendSeconds⟩
+  ihave #KsnapshotSendSeconds : ⌜EtcdGrove.prometheus.histVecOk (GF := GF) vsnapshotSendSeconds [go!"To"]⌝ $$ []
+  · icases LsnapshotSendSeconds with %LsnapshotSendSeconds; ipureintro; exact EtcdGrove.prometheus.histVecOk_of EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof LsnapshotSendSeconds
   try wp_auto
   -- translated initializer of snapshotReceive))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"From"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotReceive ⟨SsnapshotReceive, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"From"] _ _ rfl (by decide) (by decide) $$ [$SsnapshotReceive] as %vsnapshotReceive ⟨#LsnapshotReceive, #NsnapshotReceive⟩
+  ihave #KsnapshotReceive : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vsnapshotReceive [go!"From"]⌝ $$ []
+  · icases LsnapshotReceive with %LsnapshotReceive; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LsnapshotReceive
   try wp_auto
   -- translated initializer of snapshotReceiveInflights))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"From"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotReceiveInflights ⟨SsnapshotReceiveInflights, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"From"] _ _ rfl (by decide) (by decide) $$ [$SsnapshotReceiveInflights] as %vsnapshotReceiveInflights ⟨#LsnapshotReceiveInflights, #NsnapshotReceiveInflights⟩
+  ihave #KsnapshotReceiveInflights : ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) vsnapshotReceiveInflights [go!"From"]⌝ $$ []
+  · icases LsnapshotReceiveInflights with %LsnapshotReceiveInflights; ipureintro; exact EtcdGrove.prometheus.gaugeVecOk_of EtcdGrove.prometheus.GaugeVec.WithLabelValues.wp_proof EtcdGrove.prometheus.GaugeVec.With.wp_proof LsnapshotReceiveInflights
   try wp_auto
   -- translated initializer of snapshotReceiveFailures))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"From"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotReceiveFailures ⟨SsnapshotReceiveFailures, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"From"] _ _ rfl (by decide) (by decide) $$ [$SsnapshotReceiveFailures] as %vsnapshotReceiveFailures ⟨#LsnapshotReceiveFailures, #NsnapshotReceiveFailures⟩
+  ihave #KsnapshotReceiveFailures : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vsnapshotReceiveFailures [go!"From"]⌝ $$ []
+  · icases LsnapshotReceiveFailures with %LsnapshotReceiveFailures; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LsnapshotReceiveFailures
   try wp_auto
   -- translated initializer of snapshotReceiveSeconds))
   try wp_auto
@@ -333,6 +363,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"From"])); isplitr; (· ipureintro; rfl); iintro %ssnapshotReceiveSeconds ⟨SsnapshotReceiveSeconds, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogramVec.wp_proof _ _ _ _ _ _ _ [go!"From"] _ _ _ (by rfl) (by decide) (by decide) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ [$SsnapshotReceiveSeconds $BsnapshotReceiveSeconds] as %vsnapshotReceiveSeconds ⟨#LsnapshotReceiveSeconds, #NsnapshotReceiveSeconds⟩
+  ihave #KsnapshotReceiveSeconds : ⌜EtcdGrove.prometheus.histVecOk (GF := GF) vsnapshotReceiveSeconds [go!"From"]⌝ $$ []
+  · icases LsnapshotReceiveSeconds with %LsnapshotReceiveSeconds; ipureintro; exact EtcdGrove.prometheus.histVecOk_of EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof LsnapshotReceiveSeconds
   try wp_auto
   -- translated initializer of rttSec))
   try wp_auto
@@ -341,6 +373,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"To"])); isplitr; (· ipureintro; rfl); iintro %srttSec ⟨SrttSec, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewHistogramVec.wp_proof _ _ _ _ _ _ _ [go!"To"] _ _ _ (by rfl) (by decide) (by decide) (EtcdGrove.prometheus.expBuckets_ok (by decide)) (by decide) $$ [$SrttSec $BrttSec] as %vrttSec ⟨#LrttSec, #NrttSec⟩
+  ihave #KrttSec : ⌜EtcdGrove.prometheus.histVecOk (GF := GF) vrttSec [go!"To"]⌝ $$ []
+  · icases LrttSec with %LrttSec; ipureintro; exact EtcdGrove.prometheus.histVecOk_of EtcdGrove.prometheus.HistogramVec.WithLabelValues.wp_proof LrttSec
   try wp_auto
   -- translated initializer of readBytesLimit))
   -- translated initializer of ErrExceedSizeLimit))

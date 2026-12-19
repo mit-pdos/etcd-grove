@@ -56,13 +56,16 @@ def dfOpenMask (γ : BNames) : CoPset := bbolt.boltAuMaskC γ.db.ns \ ↑cmtN
 `finishDefrag`'s): at any mask holding the commit invariant's and the quarters' namespaces, under the crash token, the
 moved file `Fm is` and the caller's share of the current file `inoHold γ.db i0 gq i` give the share at the renamed file
 `is`, the old file `i` in its crash-left form (the caller keeps it while a crash may still find `db` naming it) and
-code's `Qm is`. -/
-def dfMoveLaw (γ : BNames) (i0 : Ino) (gq : GName) (Fm Qm : Ino → IProp GF) : IProp GF :=
+code's `Qm is`. (#92 row 6a, codex-1's crash-window review) The old file at the swap's data `Dc` itself, and a quarter
+of the swap's data `swpGen` at `(Dc, gd, true)` lent to the caller until the open step (`dfOpenStep`), so that the
+caller's crash promise holds the same `Dc` whichever file a crash finds named `db`. -/
+def dfMoveLaw (γ : BNames) (i0 : Ino) (gq : GName) (Dc : Data) (gd : Gen) (Fm Qm : Ino → IProp GF) : IProp GF :=
   iprop(□ ∀ (is i : Ino) (E : CoPset), ⌜(↑cmtN : CoPset) ⊆ E ∧ (↑inoMN : CoPset) ⊆ E⌝ -∗ Fm is -∗
-    inoHold γ.db i0 gq i -∗ |NC={E}=> inoHold γ.db i0 gq is ∗ (∃ D : Data, dbFileDurCI i D) ∗ Qm is)
+    inoHold γ.db i0 gq i -∗ |NC={E}=> inoHold γ.db i0 gq is ∗ dbFileDurCI i Dc ∗
+      swpGen γ.db (1 : Qp).half.half Dc gd true ∗ Qm is)
 
-instance dfMoveLaw_persistent (γ : BNames) (i0 : Ino) (gq : GName) (Fm Qm : Ino → IProp GF) :
-    Persistent (dfMoveLaw (GF := GF) γ i0 gq Fm Qm) := by
+instance dfMoveLaw_persistent (γ : BNames) (i0 : Ino) (gq : GName) (Dc : Data) (gd : Gen) (Fm Qm : Ino → IProp GF) :
+    Persistent (dfMoveLaw (GF := GF) γ i0 gq Dc gd Fm Qm) := by
   unfold dfMoveLaw; infer_instance
 
 /-- `optsAtNoErrS` at the sync index `true` are options that sync (`Open`'s crash mode). -/
@@ -78,6 +81,24 @@ theorem dfOpts_ofSyncs (l : Loc) (dq : DFrac) (o : bbolt.OptsM) :
   unfold bbolt.optsAtNoErrS bbolt.optsAtSyncs bbolt.optsSyncs
   iintro ⟨%v, Hv, %h⟩
   iexists v; iframe Hv; ipureintro; exact ⟨h.1, h.2.1, fun _ => ⟨h.2.2.1, h.2.2.2⟩⟩
+
+/-- (#92 row 6a, the crash window's Lean check) **The old alternative is retired before later writes**: the swap's data
+has two halves (the commit invariant's swapping case's and code's) and a quarter of code's lent to the caller at the
+rename (`dfMoveLaw`); two halves and any further share are inconsistent. The live case, which every later write needs,
+is entered only by `swap_liveK`, from code's half: code has it whole only after the open step returned the caller's
+quarter (`dfOpenStep`), after the directory sync. So no caller still holds the old file's alternative (with its
+quarter) once the backend writes again. -/
+theorem swpGen_retired (γv : VDB) (q : Qp) (D1 D2 D3 : Data) (g1 g2 g3 : Gen) (c1 c2 c3 : Bool) :
+    swpGen (GF := GF) γv (1 : Qp).half D1 g1 c1 ∗ swpGen γv (1 : Qp).half D2 g2 c2 ∗ swpGen γv q D3 g3 c3 ⊢ False := by
+  unfold swpGen
+  iintro ⟨H1, H2, H3⟩
+  ihave %Ha := ghostVar_agree γv.swp ((D1, g1, c1) : Data × Gen × Bool) (1 : Qp).half (D2, g2, c2) (1 : Qp).half $$ H1 H2
+  simp only [Prod.mk.injEq] at Ha
+  obtain ⟨rfl, rfl, rfl⟩ := Ha
+  ihave H12 := (ghostVar_split_half (GF := GF) γv.swp 1 ((D1, g1, c1) : Data × Gen × Bool)).2 $$ [$H1 $H2]
+  ihave %Hv := ghostVar_valid_2 γv.swp ((D1, g1, c1) : Data × Gen × Bool) 1 (D3, g3, c3) q $$ H12 H3
+  exfalso; have := Hv.1; have := q.2
+  simp only [Qp.le_iff, Qp.val_add, Qp.val_one] at *; grind
 
 /-- The commit invariant's namespace lies in bbolt's crash `Open` mask. -/
 theorem cmtN_sub_boltAuMaskC (p : GoString) : (↑cmtN : CoPset) ⊆ bbolt.boltAuMaskC (dbNs p) := by
@@ -104,16 +125,35 @@ def dfOpenAU (γ : BNames) (J : Ino) (b : GoString) (h : NamesH) (l : Qp) : IPro
     (fun _ : Unit => osNames J (.only [b]) (DFrac.own (l + (1 : Qp).half)) h)
     (fun _ => osNames J (.only [b]) (DFrac.own l) h) (dfOpenMask γ)
 
-/-- See `dfOpenAU`: the caller's step for every split of `dbp` and every lent fraction. -/
+/-- See `dfOpenAU`: the caller's step for every split of `dbp` and every lent fraction. (#92 row 6a, codex-1's
+crash-window review) It gets this attempt's evidence: the split's name is a directory entry's (`NameOk`), the rename's
+log entry `x` of `src` onto `dbp` (`renameEntF`) and the directory sync's commit past it (`osCommitLb (x + 1)`: the
+rename is durable, `dfOpen_renamedDur`), and code's quarter of the swap's data at `(Dc, gd, true)`; under the crash
+token it gives back code's half of the swap's data (the quarter lent at the rename returned: `swpGen_retired`) with the
+open update. -/
 def dfOpenStep (γ : BNames) (dbp : GoString) (J : Ino) : IProp GF :=
-  iprop(∀ (d b : GoString) (h : NamesH) (l : Qp), ⌜dbp = child d b⌝ -∗ osNames J (.only [b]) (DFrac.own l) h -∗
-    dfOpenAU γ J b h l)
+  iprop(∀ (src d b : GoString) (h : NamesH) (l : Qp) (x : Nat) (Dc : Data) (gd : Gen),
+    ⌜dbp = child d b ∧ NameOk b⌝ -∗ renameEntF src dbp x -∗ osCommitLb (x + 1) -∗
+    swpGen γ.db (1 : Qp).half.half Dc gd true -∗ osNames J (.only [b]) (DFrac.own l) h -∗
+    |NC={⊤}=> swpGen γ.db (1 : Qp).half Dc gd true ∗ dfOpenAU γ J b h l)
+
+/-- (#92 row 6a, the crash window's Lean check) **The open step's receipts make the rename durable**: the rename's log
+entry and the directory sync's commit past it are `renamedDur src dbp`, the form `OpenSnapshotBackend` gives the
+member's crash law. So at the open step the caller can retire its crash promise's "`db` names the old file"
+alternative. -/
+theorem dfOpen_renamedDur [FsNoErrAll] (src dbp : GoString) (x : Nat) :
+    renameEntF (GF := GF) src dbp x ∗ osCommitLb (x + 1) ⊢ renamedDur src dbp := by
+  unfold renamedDur
+  rw [onFs_eq]
+  iintro ⟨H1, H2⟩
+  iexists x
+  iframe H1 H2
 
 /-- **The caller's hook for a crash-mode defragmentation** (`OpenSnapshotBackend`'s `renStep`, and the reopen's step):
 for any temporary name `src`, given `dfMoveLaw` of code's moved file, the caller's update at the rename of `src` onto
 `dbp` (code holds the whole claim on `src`, half of the claim on `dbp`, the caller the other half); and the open step. -/
 def dfHookK (γ : BNames) (i0 : Ino) (gq : GName) (dbp : GoString) (J : Ino) : IProp GF :=
-  iprop((∀ (src : GoString) (Fm Qm : Ino → IProp GF), dfMoveLaw γ i0 gq Fm Qm -∗
+  iprop((∀ (src : GoString) (Dc : Data) (gd : Gen) (Fm Qm : Ino → IProp GF), dfMoveLaw γ i0 gq Dc gd Fm Qm -∗
       renStep src dbp γ.db none (some (1 : Qp).half) J Fm Qm) ∗ dfOpenStep γ dbp J)
 
 /-- **What `finishDefrag` takes of the path claim, by the mode**: plain, the whole claim on `dbp` (`bPathQ` at `1`);

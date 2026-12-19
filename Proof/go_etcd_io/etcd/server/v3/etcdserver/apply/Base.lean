@@ -29,6 +29,7 @@ mvcc's.
 module
 
 -- (claim #34 stage 2) `config` imports `fmt` (`VerifyBootstrap`)
+public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Perennial.Proof.fmt.Base
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.apply
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.apply
@@ -1166,7 +1167,7 @@ GaugeVec__WithLabelValues.lean`) with its label names (D19l (iii)), `etcdserver/
 error variables it returns `errors.New` errors (`applyErrVars`). -/
 abbrev applyInit : IProp GF :=
   iprop((∃ gv : Loc, globalAddr alarms ↦□ gv ∗
-      ⌜EtcdGrove.prometheus.vecLabels gv [go!"server_id", go!"alarm_type"]⌝) ∗
+      ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) gv [go!"server_id", go!"alarm_type"]⌝) ∗
     (∃ e : GoInterfaceOk,
       globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt ↦□ GoInterface.ok e) ∗
     applyErrVars)

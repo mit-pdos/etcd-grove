@@ -61,7 +61,7 @@ theorem EtcdServer.StorageVersion.wp_proof
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hbr] as ⟨Hlk, Hbm⟩
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d, Hb, Hg, #Hro, Hop⟩
+  icases Hbm with ⟨%d, Hb, Hg, #Hro, Hop, #Hdf⟩
   icases Hop with (Hop | #HlvC)
   rotate_left
   · iexfalso
@@ -109,7 +109,7 @@ theorem EtcdServer.StorageVersion.wp_proof
     · iframe #
     (try wp_auto)
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hbr
-    · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro; ileft; iexact Hop
+    · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro Hdf; ileft; iexact Hop
     iapply HΦ
     iunfold srvBemuReaderAt
     iframe Hbr Hlv Htok0
@@ -122,7 +122,7 @@ theorem EtcdServer.StorageVersion.wp_proof
     imodintro
     (try wp_auto)
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg Hop] as Hbr
-    · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro; ileft; iexact Hop
+    · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro Hdf; ileft; iexact Hop
     iapply HΦ
     iunfold srvBemuReaderAt
     iframe Hbr Hlv Htok0

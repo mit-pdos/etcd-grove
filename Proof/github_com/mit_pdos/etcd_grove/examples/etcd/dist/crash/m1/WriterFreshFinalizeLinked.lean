@@ -321,11 +321,11 @@ theorem dataBorn_finalize_stage_freshWriter (gr : GName) (c : DataNU) (img : Goo
   icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
     #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
     Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
-  isimp only [runPinB] at Hpin
+  isimp only [runFileB] at Hpin
   icases Hpin with ⟨Hlive, HpinR⟩
   have hreq := hf.2.2.2.2.1
-  obtain ⟨rfl, rfl, hprov, rfl⟩ : γt = γt' ∧ i0 = i0' ∧ r = d.prov ∧ γc = γc' := by
-    simp only [Prod.mk.injEq] at hreq; exact ⟨hreq.1, hreq.2.1, hreq.2.2.1, hreq.2.2.2⟩
+  obtain ⟨rfl, hprov, rfl⟩ : γt = γt' ∧ r = d.prov ∧ γc = γc' := by
+    simp only [Prod.mk.injEq] at hreq; exact ⟨hreq.1, hreq.2.2.1, hreq.2.2.2⟩
   imod backend.cmtInvKcH_updKB_open γB P W Pk Pkh Pr i0 (freshPendingKB gr c γc g.γb ρ r γA π qG) (kbStageIC c g.γb)
       (pendingOut ρ γc) gic gout γt Hk q
       (⊤ \ ↑dataBN) hsubCmt
@@ -360,11 +360,11 @@ theorem dataBorn_finalize_stage_freshWriter (gr : GName) (c : DataNU) (img : Goo
     isimp only [dataBodyB]
     iframe Hv2 Htr Hsn Hfl
     isplitr; · ipureintro; exact hpr
-    iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+    iexists R, jd, jm, js, i0', hd, hm, hs, γt, γk, γl, γh, γc, nl
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htok Htk Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2
     isplitr
-    · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, by rw [hprov], by decide⟩
-    isimp only [runPinB]; iframe Hlive HpinR
+    · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1, by rw [hprov]; rfl, by decide⟩
+    isimp only [runFileB]; iframe Hlive HpinR
   imodintro
   iframe Hv Ho Hnc Hlb2
 

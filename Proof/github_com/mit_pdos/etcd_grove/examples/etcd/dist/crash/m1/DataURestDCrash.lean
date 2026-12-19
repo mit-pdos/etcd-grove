@@ -214,18 +214,17 @@ theorem restDB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   imodintro
   iunfold RestDR; iright; iexact HR
 
-/-- I-B, I-L. Take the commit payload once at the crash, before deciding
-which inode the recovered directory names. Only a surviving old file needs
-a bbolt transfer. A successful replacement can discard that continuation
-and still use the old payload to justify the pre-crash record. -/
-theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
-    (V' : Hist) (γb : BNames) (P : BParams) (W Pk : IProp GF) (i0 J : Ino)
+/-- I-B, I-L. Crash at the file currently owned by the member. The
+opening inode stays fixed through any number of defragmentations.
+The directory recovery proof chooses whether to use this continuation. -/
+theorem bkKc_crash_current (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (tt : Bool)
+    (V' : Hist) (γb : BNames) (P : BParams) (W Pk Pkh : IProp GF) (opened i0 J : Ino)
     (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γt gq : GName)
     (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (nec : FsNoErrAll) :
     ⊢ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
-      cmtInvKc (hG := ⟨G, atCtxD L⟩) γb P W Pk KB IC Out gic gout γt Hk Pr -∗
-      backend.inoPark (hG := ⟨G, atCtxD L⟩) γb.db i0 gq -∗ token (GF := GF) γt -∗ token (GF := GF) gq ={⊤}=∗
+      cmtInvKcH (hG := ⟨G, atCtxD L⟩) γb P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗
+      backend.inoHold (hG := ⟨G, atCtxD L⟩) γb.db opened gq i0 -∗ token (GF := GF) γt ={⊤}=∗
       ∃ Dl Dn : backend.Data, KB Dl Dn ∗
         ∀ Dx : List Ino, ⌜V'.now.entry J go!"db" = some (.file i0)⌝ -∗ ⌜i0 ∉ Dx⌝ -∗
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' ={⊤}=∗
@@ -234,10 +233,10 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
             crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: Dx) tt V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
-  iintro Hlc #Hcr #Hinv #Htag Htok Hq
+  iintro Hlc #Hcr #Hinv Hq Htok
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : backend.Data, dbCrashKeepA γb.db i0 Dl Dn ∗ KB Dl Dn) ∨
       (∃ Dl Dn : backend.Data, dbFileDurCI i0 Dn ∗ KB Dl Dn))) $$ [Htok Hq Hlc]
-  · iunfold cmtInvKc at Hinv
+  · iunfold cmtInvKcH at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
     icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
@@ -250,7 +249,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
     icases cmtBodyLast_forget _ _ _ _ _ _ Last $$ Hb with Hb
     iunfold cmtBodyK at Hb
     icases Hb with (⟨%Dc, %Dl, %i, Hi, Hrec, HK, -, -, -⟩ | Hsw | ⟨-, -, (⟨%Dl, %Dn, %i, Hi, Hrec, HK, -⟩ | ⟨%Dn, -, (⟨%Dl, %i, Hi, Hfd, HK⟩ | Ht)⟩)⟩)
-    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+    · imod backend.inoHold_agree γb.db opened gq i0 _ i _ backend.inoMN_sub_cmt $$ [$Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -260,7 +259,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
     · -- (#92 landing 2b-3 stage 2) a crash during the swap: the record or the old file durable
       icases backend.cmtSwapK_crash _ _ _ _ _ $$ Hsw with ⟨%Dl, %Dc, %i, Hi, Hrec, HK⟩
-      imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+      imod backend.inoHold_agree γb.db opened gq i0 _ i _ backend.inoMN_sub_cmt $$ [$Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -268,7 +267,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       icases Hrec with (Hrec | Hfd)
       · ileft; iexists Dl, Dc; iframe HK; iapply backend.dbCrashKeepA_of _ _ _ _ $$ Hrec
       · iright; iexists Dl, Dc; iframe Hfd HK
-    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+    · imod backend.inoHold_agree γb.db opened gq i0 _ i _ backend.inoMN_sub_cmt $$ [$Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
@@ -276,7 +275,7 @@ theorem bkKc_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (
       ileft
       iexists Dl, Dn
       iframe HK; iapply backend.dbCrashKeep_A _ _ _ _ $$ Hrec
-    · imod backend.inoPark_agree γb.db i0 gq _ i _ backend.inoMN_sub_cmt $$ [$Htag $Hq $Hi] with ⟨-, -, %hi⟩
+    · imod backend.inoHold_agree γb.db opened gq i0 _ i _ backend.inoMN_sub_cmt $$ [$Hq $Hi] with ⟨-, -, %hi⟩
       subst hi
       imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok

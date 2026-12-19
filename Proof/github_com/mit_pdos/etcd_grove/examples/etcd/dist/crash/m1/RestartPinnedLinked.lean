@@ -116,7 +116,7 @@ theorem memberRestartPinned_mono (π : NetProtoGS) (a : Inputs) (L : GooseLocalG
 theorem memberRestartPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (δ : ApplyNames) (ρw : GName) (ic : Cluster → Prop) (p : GName) (c0 : Nat) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.take.law (memberRestartPinnedStore c d bl i L γd γf δ ρw ic p) c0 := by
+    takePinned L (memberRestartPinnedStore c d bl i L γd γf δ ρw ic p) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γB I J ai j hij hj
   simp only [memberRestartPinnedStore, memberRestartPinnedTk, memberRestartStore, memberPinnedStore,
@@ -125,17 +125,17 @@ theorem memberRestartPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   icases Htk with (⟨Hpin, #Hreg, Htk⟩ | Htk)
   · have h := memberRestart_take c d bl i L γd γf δ ρw ic c0 γB I J ai j hij hj
     simp only [memberRestartStore, bornSrvStore] at h
-    imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, Hp, %D, %js, %src, Hout, Himg, Hheld⟩
+    imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
     imodintro
-    iframe Hnc Hp
+    iframe Hnc
     iexists D, js, src
     iframe Himg Hheld
     ileft; iframe Hpin Hreg Hout
   · have h := memberPinned_take c d bl i L γd γf δ ic p c0 γB I J ai j hij hj
     simp only [memberPinnedStore, memberSelectedStore, selectedStore, bornSrvStore] at h
-    imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, Hp, %D, %js, %src, Hout, Himg, Hheld⟩
+    imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
     imodintro
-    iframe Hnc Hp
+    iframe Hnc
     iexists D, js, src
     iframe Himg Hheld
     iright; iexact Hout
@@ -167,7 +167,7 @@ theorem memberRestartPinned_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLoc
   obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
   refine ⟨memberRestartPinnedStore c d bl i L γd γf δ ρw (fun cl => cl = c.γ.cl) p,
     ⟨memberRestartPinned_eq c d bl i π a L γw γd γf δ ρw p _ s' γr nid c0 hM,
-      memberRestartPinned_take c d bl i L γd γf δ ρw _ p c0, _, rfl⟩, ?_⟩
+      take_of_pinned L _ c0 (memberRestartPinned_take c d bl i L γd γf δ ρw _ p c0), _, rfl⟩, ?_⟩
   show γr.raft.raft.cl = c.γ.cl
   rw [hr]
 

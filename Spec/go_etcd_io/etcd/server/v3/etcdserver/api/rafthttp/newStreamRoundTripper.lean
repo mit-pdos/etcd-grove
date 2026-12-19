@@ -26,15 +26,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`newStreamRoundTripper(tlsInfo, dialTimeout)`** (the streams' round tripper): an error, or a round tripper of
-any network `H` (`http.roundTripperOk`), for a `TLSInfo` with no certificate (`transport.tlsEmpty`,
-`NewTimeoutTransport`'s premise, 2026-11-25). -/
+every network `H` whose dynamic type is `*http.Transport` (`transport.peerRtOk`, as `NewRoundTripper`'s; Go's
+`util.go`: `return transport.NewTimeoutTransport(tlsInfo, dialTimeout, ConnReadTimeout, ConnWriteTimeout)`), for a
+`TLSInfo` with no certificate (`transport.tlsEmpty`, `NewTimeoutTransport`'s premise, 2026-11-25).
+(etcd-grove#94 prober, 2026-12-18, coordinator-E 7844330556, `notes/specs-only/ledger.md`) Until then a round
+tripper of the one network `H` the caller chose (`http.roundTripperOk H rt`), which does not say it is an
+`*http.Transport`: `Transport.Start` now makes `probing.rtProbeOk` of it (`rafthttp.rtProbeOk_of_peerRtOk`), which with
+`probing.NewProber`'s post gives the `probing.proberOk` that `rafthttp.addPeerToProber` takes. -/
 abbrev rafthttp.newStreamRoundTripper.spec : Prop :=
-  ∀ (H : http.HttpNet GF) (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
+  ∀ (tls : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt : w64),
   transport.tlsEmpty tls →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp }}
     (App (App (Val (@! rafthttp.newStreamRoundTripper)) (Val #tls)) (Val #dt))
   {{ (rt err : GoInterface), RET (PairV #rt #err);
-      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ http.roundTripperOk H rt }}
+      ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ transport.peerRtOk rt }}
 
 end spec
 

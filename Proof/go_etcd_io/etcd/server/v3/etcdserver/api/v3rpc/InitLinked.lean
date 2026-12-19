@@ -64,6 +64,10 @@ public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Dec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewCounterVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGaugeVec
 public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogramVec
+public import Proof.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__WithLabelValues
+public import Proof.github_com.prometheus.client_golang.prometheus.GaugeVec__With
+public import Proof.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.github_com.prometheus.client_golang.prometheus.MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
@@ -282,12 +286,16 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   wp_apply (wp_slice_literal (l := [go!"Type", go!"API"])); isplitr; (· ipureintro; rfl); iintro %sstreamFailures ⟨SstreamFailures, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"Type", go!"API"] _ _ rfl (by decide) (by decide) $$ [$SstreamFailures] as %vstreamFailures ⟨#LstreamFailures, #NstreamFailures⟩
+  ihave #KstreamFailures : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vstreamFailures [go!"Type", go!"API"]⌝ $$ []
+  · icases LstreamFailures with %LstreamFailures; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LstreamFailures
   try wp_auto
   -- translated initializer of clientRequests))
   try wp_auto
   wp_apply (wp_slice_literal (l := [go!"type", go!"client_api_version"])); isplitr; (· ipureintro; rfl); iintro %sclientRequests ⟨SclientRequests, -⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounterVec.wp_proof _ _ _ _ _ [go!"type", go!"client_api_version"] _ _ rfl (by decide) (by decide) $$ [$SclientRequests] as %vclientRequests ⟨#LclientRequests, #NclientRequests⟩
+  ihave #KclientRequests : ⌜EtcdGrove.prometheus.counterVecOk (GF := GF) vclientRequests [go!"type", go!"client_api_version"]⌝ $$ []
+  · icases LclientRequests with %LclientRequests; ipureintro; exact EtcdGrove.prometheus.counterVecOk_of EtcdGrove.prometheus.CounterVec.WithLabelValues.wp_proof LclientRequests
   try wp_auto
   -- translated initializer of watchSendLoopWatchStreamDuration))
   wp_apply EtcdGrove.prometheus.ExponentialBuckets.wp_proof _ _ _ (by rfl) (by decide) as %bwatchSendLoopWatchStreamDuration BwatchSendLoopWatchStreamDuration

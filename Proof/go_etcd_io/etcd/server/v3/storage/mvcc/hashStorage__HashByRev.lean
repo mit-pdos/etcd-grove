@@ -2,7 +2,8 @@
 The proof of `Spec/.../mvcc/hashStorage__HashByRev.lean` (#85, 2026-12-04): `hashMu` read-locked by
 a slot borrowed from the hash storage's pool with the caller's level-0 token (given back after
 `RUnlock`; 2026-12-05) over the stored hashes (`hashesR`); the store's reader from the caller's loan
-(`readerLoan`), with a step's later credit; a hash stored for `rev`: `hashMu` released,
+(`readerLoan`), with a step's later credit; a hash stored for `rev ≠ 0` (fork fix 9e431751e:
+`rev = 0`, the latest revision, never reads a stored hash): `hashMu` released,
 `currentRev` read under the store's `revMu` (the reader's slot, `revMuInv_currentRev_acc`); else
 `hashMu` released and `store.hashByRev` (its spec, a hypothesis).
 -/
@@ -71,43 +72,52 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
     · iframe; ipureintro; rw [hsj]; exact hx
     (try wp_auto)
     wp_if_destruct
-    · -- a stored hash for `rev`: `hashMu` released, `currentRev` read under `revMu`
-      wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hhl Hf Hsl Hcap] as Hhm
-      · inext
-        iunfold mvcc.hashesR
-        iexists sl, xs
-        iframe
-        ipureintro; exact Hlen
-      imod threadPool.giveBackL mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hpl $Hln $Hhm]
-        with Htk0
-      wp_auto_lc 1
-      imod Hloan $$ [$Hlc1 $HT] with ⟨Hrd, Hback⟩
-      iunfold mvcc.storeReaderC at Hrd
-      iNamedSuffix Hrd "R"
-      wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HrevMuR] as ⟨Hrevl, HP⟩
-      wp_auto_lc 2
-      imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.revMuInv s γ sync.rfrac)) $$ Hlc2 HP with HP
-      icases mvcc.revMuInv_currentRev_acc s γ sync.rfrac $$ HP with ⟨%cur, Hcur, Hback⟩
-      (try wp_auto)
-      ihave HP := Hback $$ Hcur
-      wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hrevl HP] as HrevMuR
-      · inext; iexact HP
-      ihave Hrd : mvcc.storeReaderC s γ $$ [HmuR HrevMuR HtkR]
-      · iunfold mvcc.storeReaderC
-        iframe
-      imod Hback $$ Hrd with HT
-      (try wp_auto)
+    · -- `rev = 0` (the latest revision): no stored hash is returned for it (fork fix 9e431751e)
       wp_for_post
-      iapply HΦ
-      iframe Htk0 HT
-      iunfold mvcc.hashErrOk; ileft; ipureintro; rfl
-    · wp_for_post
       iframe
       iexists (j + 1), x
       have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
       rw [hw]
       iframe
       ipureintro; omega
+    · wp_if_destruct
+      · -- a stored hash for `rev`: `hashMu` released, `currentRev` read under `revMu`
+        wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hhl Hf Hsl Hcap] as Hhm
+        · inext
+          iunfold mvcc.hashesR
+          iexists sl, xs
+          iframe
+          ipureintro; exact Hlen
+        imod threadPool.giveBackL mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hpl $Hln $Hhm]
+          with Htk0
+        wp_auto_lc 1
+        imod Hloan $$ [$Hlc1 $HT] with ⟨Hrd, Hback⟩
+        iunfold mvcc.storeReaderC at Hrd
+        iNamedSuffix Hrd "R"
+        wp_apply +noauto sync.RWMutex.wp_RLock $$ [$HrevMuR] as ⟨Hrevl, HP⟩
+        wp_auto_lc 2
+        imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.revMuInv s γ sync.rfrac)) $$ Hlc2 HP with HP
+        icases mvcc.revMuInv_currentRev_acc s γ sync.rfrac $$ HP with ⟨%cur, Hcur, Hback⟩
+        (try wp_auto)
+        ihave HP := Hback $$ Hcur
+        wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hrevl HP] as HrevMuR
+        · inext; iexact HP
+        ihave Hrd : mvcc.storeReaderC s γ $$ [HmuR HrevMuR HtkR]
+        · iunfold mvcc.storeReaderC
+          iframe
+        imod Hback $$ Hrd with HT
+        (try wp_auto)
+        wp_for_post
+        iapply HΦ
+        iframe Htk0 HT
+        iunfold mvcc.hashErrOk; ileft; ipureintro; rfl
+      · wp_for_post
+        iframe
+        iexists (j + 1), x
+        have hw : W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) := by word
+        rw [hw]
+        iframe
+        ipureintro; omega
   · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
     simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
     (try wp_auto)

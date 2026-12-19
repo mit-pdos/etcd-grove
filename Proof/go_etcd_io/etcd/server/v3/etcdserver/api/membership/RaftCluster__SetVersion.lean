@@ -52,9 +52,9 @@ local macro "metric_set" : tactic => `(tactic| (
   wp_apply wp_mapInsert go.string am _ _ _ $$ [Ham] as Ham
   · iframe Ham
   (try wp_auto)
-  wp_apply hWith cvm am [go!"cluster_version"] _ _ $$ [Ham] as %g ⟨%gi, %Hgi, #Hgset, -⟩
+  wp_apply Hcvml.2 am _ _ $$ [Ham] as %g ⟨%gi, %Hgi, #Hgset, -⟩
   · iframe #; iframe Ham; ipureintro
-    exact ⟨Hcvml, prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hcs (semver.semverStr_render _)))⟩
+    exact (prometheus.labelMapOk_one _ _ (utf8Valid_of_ascii _ (Hcs (semver.semverStr_render _))))
   subst Hgi
   (try wp_auto)
   wp_apply Hgset

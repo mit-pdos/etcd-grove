@@ -73,10 +73,10 @@ theorem rafthttp.peerStatus.activate.wp_proof
     · ipureintro; rfl
     iintro %lsl ⟨Hlsl, -⟩
     (try wp_auto)
-    wp_apply hWLV vAP _ [go!"Local", go!"Remote"] [ls, ids'] _ $$ [$Hlsl] as %g ⟨%gi, %Hgi, #Hg, -⟩
+    wp_apply HAPl.1 _ [ls, ids'] _ $$ [$Hlsl] as %g ⟨%gi, %Hgi, #Hg, -⟩
     · iframe #
       ipureintro
-      refine ⟨HAPl, by simp, fun v hv => ?_⟩
+      refine ⟨by simp, fun v hv => ?_⟩
       simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
       rcases hv with rfl | rfl
       · exact utf8Valid_of_ascii _ (Hls ▸ types.idStr_ascii _)

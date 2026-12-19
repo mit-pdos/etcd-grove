@@ -73,7 +73,7 @@ theorem EtcdServer.Cleanup.wp_proof
   -- flag is still `false`; with it the census gives the backend's whole open token
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hbm with Hbm
   iunfold bemuP at Hbm
-  icases Hbm with ⟨%d1, Hbe1, Hg1, #Hro1, Hop1⟩
+  icases Hbm with ⟨%d1, Hbe1, Hg1, #Hro1, Hop1, #Hdf1⟩
   ihave %Hk := dghostVar_agree γbe (bkKey d1) _ (bkKey d) _ $$ Hg1 Hγbe
   have hγ : d1.γB = d.γB := congrArg Prod.fst Hk
   icases Hop1 with (Hop1 | #Hlv1)
@@ -97,7 +97,7 @@ theorem EtcdServer.Cleanup.wp_proof
   · iframe #; inext
     iunfold bemuP
     iexists d1
-    iframe Hbe1 Hg1 Hro1
+    iframe Hbe1 Hg1 Hro1 Hdf1
     iright; iexact Hlv
   (try wp_auto)
   -- `s.compactor.Stop()`, if any

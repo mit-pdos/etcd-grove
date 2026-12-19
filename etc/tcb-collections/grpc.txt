@@ -34,7 +34,7 @@ axioms (^|\.)(toGRPCErrorMap_init|client\.v3\.(initFuncsOk|init_0_implOk))$
 axioms ^(etcdStreamInterceptor|etcdResolver_grpc|v3rpc\.codec_proto)$
 axioms ^(Client\.(Close|Endpoints|streamClientInterceptor)|WithRequireLeader|withVersion|streamKeyFromCtx)\.wp_proof$
 axioms ^(credentials\.perRPCCredential\.GetRequestMetadata|endpoint\.RequiresCredentials|errors\.IsStatusErr|v3rpc\.logUnaryRequestStats)\.wp_proof$
-axioms ^(transport\.NewTimeoutTransport|httputil\.GracefulClose|types\.NewURLs|leasehttp\.RenewHTTP|rafthttp\.addPeerToProber)\.wp_proof$
+axioms ^(transport\.NewTimeoutTransport|httputil\.GracefulClose|types\.NewURLs|rafthttp\.addPeerToProber)\.wp_proof$
 axioms ^rafthttp\.netErrNotRemoved_ok$
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -70,7 +70,7 @@ axiom http.Error_implOk 10644262903027784340
 axiom http.Flush_implOk 9439776069645015378
 axiom http.HandleFunc_implOk 9254700064266898567
 axiom http.Handle_implOk 9865363151752330483
-axiom http.NewRequest_implOk 7914634536794086630
+axiom http.NewRequest_implOk 11564108168082660908
 axiom http.NewServeMux_implOk 17315587509205228535
 axiom http.ReadAll_any_okP 16867656804290867841
 axiom http.ReadAll_ok 18092042108982818835
@@ -125,7 +125,7 @@ axiom pbRangeResponseT_reg 12064044941462686315
 axiom pbTxnRequestT_reg 10937605886888505431
 axiom pbTxnResponseT_reg 4744793367167775268
 axiom probing.NewHandler.implOk 12577937698013809339
-axiom probing.NewProber.implOk 11785064470289415449
+axiom probing.NewProber.implOk 4917377101031939423
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115

@@ -168,7 +168,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     (hUnlock : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG)) :
     backend.backend.defragNonBlocking.spec (GF := GF) (hG := hG) := by
   intro hT hR γ P W Pk Pkh Sv Pr Hk md b qo path J j h
-  wp_start as ⟨#HbS, #Hcmt, #Htag, Hopen, Hwb1, Hwb2, Hwb3, Hlvl0, Hrd, #Hko, Hres, Hpath, #Hbf, Hdir⟩
+  wp_start as ⟨#HbS, #Hcmt, #Htag, Hopen, Hwb1, Hwb2, Hwb3, Hlvl0, #Hrd, #Hko, Hres, Hpath, #Hbf, Hdir⟩
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · iunfold dfgDir at Hdir
     isimp only [onFs_none hfs] at Hdir
@@ -256,7 +256,7 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     try wp_auto
     iapply HΦ
     ihave Hpath := dfPathC_out γ md _ J $$ Hpath
-    iframe Hopen Hlvl0 Hrd Hpath
+    iframe Hopen Hlvl0 Hpath
     isplitl [Hdbr Hdg]
     · iunfold defragRes; iexists dbr; iframe Hdbr Hdg
     iexists h'
@@ -304,13 +304,15 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   ihave Hobs := dmark_armObsM γ P W Pk Pkh Pr md Hk Pr b qo $$ [$Hcmt $Htag Hsr]
   · iunfold srdRight at Hsr; iexact Hsr
   ihave #Hreq := commitReqD_true γ P Pk Pkh Sv b (Pr := Pr) (Hk := Hk)
-  wp_apply (hFC γ P W Pk Pkh Sv Pr Hk b qo iprop(True) (fun _ => iprop(True))
+  wp_apply (lc := 1) (hFC γ P W Pk Pkh Sv Pr Hk b qo iprop(True) (fun _ => iprop(True))
       (ghostVar γ.dmark (1 : Qp).half (some ∅ : Option Data))) $$ [$HbS $Hopen $Hwb1 $Hobs $Hreq]
     as ⟨Hopen, Hmk, -⟩
-  try wp_auto
-  -- `b.mu.RLock()` with the caller's reader token (gap 10), `odb := b.db` (`defragRes`'s quarter), `RUnlock`
-  iunfold rdTok at Hrd
-  icases Hrd with ⟨%rt2, #Hrt2, Hrmu, Hcrt, Hbms⟩
+  -- `b.mu.RLock()` with a reader slot (gap 10), `odb := b.db` (`defragRes`'s quarter), `RUnlock`; (#92 row 6a) the
+  -- slot borrowed from the backend's pool with the level-0 token and given back after, before the bulk copy's `Begin`
+  imod rdTok_borrowL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hrd $Hlvl0] with ⟨Hrdt, Hloan⟩
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrdt with Hrdt
+  iunfold rdTok at Hrdt
+  icases Hrdt with ⟨%rt2, #Hrt2, Hrmu, Hcrt, Hbms⟩
   icombine Hrt Hrt2 gives %Hrte
   subst Hrte
   iunfold bmSlot at Hbms
@@ -318,6 +320,9 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   wp_apply sync.RWMutex.wp_RLock $$ [$Hsync $Hbmu] as ⟨Hrl, Hdbf⟩
   try wp_auto
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hsync $Hrl $Hdbf] as Hbmu
+  ihave Hrdt : rdTok γ P b $$ [Hrmu Hcrt Hbmu]
+  · iunfold rdTok; iexists rt; iframe Hrt Hrmu Hcrt; iunfold bmSlot; iexists db2; iframe Hbdb2 Hbmu
+  imod rdTok_giveBackL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hloan $Hrdt] with Hlvl0
   try wp_auto
   wp_apply (hSince _) $$ [$Hmclk] as %dur1 -
   try wp_auto
@@ -411,8 +416,6 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     iframe Hopen Hpath
     isplitl [Hlt]
     · rw [← hgl]; iexact Hlt
-    isplitl [Hrmu Hcrt Hbmu]
-    · iunfold rdTok; iexists rt; iframe Hrt Hrmu Hcrt; iunfold bmSlot; iexists db2; iframe Hbdb2 Hbmu
     isplitl [Hdbr Hg16 Hdtok]
     · iunfold defragRes; iexists gd.db; iframe Hdbr; iunfold dfGen; iframe Hdtok
       iapply genCurAt_mk γ.db _ gd; iframe Hg16 Hgat
@@ -643,8 +646,6 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     · iunfold bOpen; iframe Hopn Hcls
     isplitl [Hlvb]
     · rw [← hgl]; iexact Hlvb
-    isplitl [Hrmu Hcrt Hbmu]
-    · iunfold rdTok; iexists rt; iframe Hrt Hrmu Hcrt; iunfold bmSlot; iexists db2; iframe Hbdb2 Hbmu
     isplitl [Hdbr Hdg]
     · iunfold defragRes; iexists gd.db; iframe Hdbr Hdg
     iexists h'
@@ -803,8 +804,6 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
   · iunfold bOpen; iframe Hopn Hcls
   isplitl [Hlvb]
   · rw [← hgl]; iexact Hlvb
-  isplitl [Hrmu Hcrt Hbmu]
-  · iunfold rdTok; iexists rt; iframe Hrt Hrmu Hcrt; iunfold bmSlot; iexists db2; iframe Hbdb2 Hbmu
   isplitl [HpQ]
   · iexact HpQ
   iexists h'

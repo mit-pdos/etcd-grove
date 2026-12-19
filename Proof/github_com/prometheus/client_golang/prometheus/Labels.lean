@@ -17,7 +17,9 @@ with buckets `NewHistogram` accepts and no label `le` (what its lazily built his
 `NewGaugeVec`, `NewHistogramVec`, metric-vecs 2026-11-19; until then the trust-boundary axioms
 `<X>_init` of the vectors' untranslated initializers, `etc/gen-init.py`). The witnesses of those
 specs' axioms read it by its shared interpretation `vecLabels.interp` (`ImplOkWitness.lean`: not nil,
-label names valid and distinct; #94 rule G-6).
+label names valid and distinct; #94 rule G-6). The packages' facts do not state it (#94 interp9, 2026-12-18):
+they state the vectors' method facts `counterVecOk`/`gaugeVecOk`/`histVecOk` (`VecOk.lean`), which their
+initializers derive from it, so that no axiom reaches it through `isPkgInit`.
 -/
 module
 
