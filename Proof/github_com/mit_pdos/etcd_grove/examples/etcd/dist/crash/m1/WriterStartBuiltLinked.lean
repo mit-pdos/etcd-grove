@@ -100,7 +100,10 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
 /-- Public Start consumes the constructor row at the restored tag and
 returns the serving member and stop right in keep mode. -/
 theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
-    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) :
+    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode)
+    -- (#99 walx, 2026-12-19) `CompactHashCheck`'s spec: `Start` with the pool runs `monitorCompactHash`'s checks
+    (hCHC : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     receiptBound etcdDistGF ≤ 2 ^ 48 →
@@ -109,20 +112,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
       true lg γn idm lm high := by
-  -- (#99 walx, 2026-12-19; WIP marker, never lands) the row carries `srvMonitorsRun srv E ρ.rd true` (the pool's serving
-  -- stock inside): `Start` at `pool := true`, with no `srvRunPool_init`. Its public form `EtcdServer.Start.specF`
-  -- (`WriterPublicStartLinked.lean`, boot's) has no `pool` parameter yet; the proof below (until the row change) is
-  -- kept for the port.
-  sorry
-/- (the proof until the row change)
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro Hrb48 high srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   iunfold builtRFRestartPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
-    %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
+    %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, #Hwb, Hsb,
+    Hserve, Hsv, Hmc, HmonR, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberRestartPinnedSeam cn dep bl i π a L γw0 γd γf γA ρw p
@@ -166,7 +163,10 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
     (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
-  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag true (some high)
+  -- (#99 walx) `Start` with the pool (`srvMonitorsRun srv E ρ.rd true`, the row's): no `srvRunPool_init` after
+  have h' := EtcdServer.wp_StartL_of_startF
+    (wp_startRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag) true (some high) true
+    (fun _ => hCHC)
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   simp only [readyCloserFrom, readyPrefix] at h'
   iapply wp_fupd
@@ -179,18 +179,12 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, trivial⟩
-    iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres HreqHigh
+    iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv HmonR Hmres HreqHigh
     iunfold srvReadyCloser
     iframe Hrch Hrc
   simp only [Bool.cond_true]
   icases Hlb0 with ⟨#Hlb, #Hready⟩
-  icases srvStartReaders_offM srv E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
-  -- (#85 S3) the gRPC run pool from the raw stocks and the read loop's slots
-  ihave Hpool := srvRunPool_init srv E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM srv E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
     iapply etcd_dist.server.memberLeaseAt_of_snapshot $$ Hinv
@@ -233,7 +227,6 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   · iexact Hrr
   iexists τ
   iframe Hnm Hslots
--/
 
 end X04
 end memberPin

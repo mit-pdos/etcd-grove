@@ -1,6 +1,7 @@
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartLawGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ThmARealLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -59,16 +60,9 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    -- (#99 walx, 2026-12-19) the corruption checks' laws (`newServer_law_imageGuarded_lx`'s)
-    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
-    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
-        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
-    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
-          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm := by
   have hname := memberNameD_len d i Hd
@@ -87,8 +81,8 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
     fr := fresh_withBuilt R B c d bl i
       (freshCfg c d bl i (pinInputs a) Hd hb h crashCoreUF_law_holds crashCoreRF_law_holds lm)
-    newServer := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCC hPeers hStore hf
-    start := start_guarded c d bl i a lm }
+    newServer := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCK hf
+    start := start_guarded c d bl i a lm hCK }
 
 /-- `hypsGuarded_lx` at the deployment's own lease mode. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
@@ -98,19 +92,12 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
     {lm : lease.Mode} (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    -- (#99 walx, 2026-12-19) the corruption checks' laws (`newServer_law_imageGuarded_lx`'s)
-    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
-    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
-        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
-    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
-          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm :=
-  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCC hPeers hStore hf
+  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCK hf
 
 end X04
 

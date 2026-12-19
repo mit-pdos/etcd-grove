@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -245,17 +246,9 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
     -- member)
     (hEx : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), R.cfgOk cfg →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walR.Exist.spec R cfg)
-    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec`, every member's peer URLs
-    -- serving the history's hash answers at any URL map tied to the directory, and the hash storage step (open)
-    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
-    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
-        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
-    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
-          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i := by
   intro L γm ds cv lg hL h3
@@ -496,9 +489,9 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
     · iexact Hprt
     isplitr
     · iintro %U %hU
-      iapply (hPeers ⟨fl, lctx, nh, gs, th, cr⟩ U hU)
-    iapply (hStore ⟨fl, lctx, nh, gs, th, cr⟩ E ρ.rd hmemOf)
-  icases CorruptionCheck.srvCorruptRes_initCheck (hCC ⟨fl, lctx, nh, gs, th, cr⟩) srv E (dirD d)
+      iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (dirD d) _ _ U hU)
+    iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2 E _ _ ρ.rd hmemOf)
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
   · iframe Hcf Hraw Hstk
   have hLv : srvLevels (GF := etcdDistGF) := by
@@ -567,7 +560,7 @@ theorem builtR_selLaw_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half)) :
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true) :
     builtR.selLaw R KS := by
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -607,7 +600,7 @@ theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etc
       SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half))
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     -- (#99 walx, 2026-12-19) `wal.Exist(cfg.WALDir())` before `NewServer` (`server.go` `MainLogger`) at the image:
@@ -615,21 +608,13 @@ theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etc
     -- member)
     (hEx : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), R.cfgOk cfg →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walR.Exist.spec R cfg)
-    -- (#99 walx, 2026-12-19) the corruption checks: the adapter laws and `InitialCheck.spec`, every member's peer URLs
-    -- serving the history's hash answers at any URL map tied to the directory, and the hash storage step (open)
-    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
-    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
-        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
-    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
-          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
   newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS (fun _ => KS) selInstDef hImgSel
-    (builtR_selLaw_of_E R KS hR hStartSel) hClId hCfg hEx hCC hPeers hStore hFresh
+    (builtR_selLaw_of_E R KS hR hStartSel) hClId hCfg hEx hCK hFresh
 
 end law4Sel
 
