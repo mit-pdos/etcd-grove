@@ -62383,3 +62383,15 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Save the persistent reader pool alongside the commit
   invariant at the cell's own parameters. Extract the pool from the same
   opening image that supplies the key bounds.
+
+### 2026-12-19, #98, preserve defragmentation errors (zeldovich-codex-1)
+
+- **Specs.** Additional bbolt Put and Commit results, the three backend
+  copy loops, temporary file creation, both defragmenters, Defrag and
+  EtcdServer.Defragment.
+- **Defect.** The RPC converts the returned error to a gRPC status.
+  A bare non-nil interface does not justify invoking its Error method.
+- **Change.** Preserve the actual error evidence already used by bbolt
+  logging, by CreateTemp and by the Begin calls. Keep the previous
+  bbolt interfaces for clients that discard this information. Carry
+  the evidence through cleanup, including failures while copying.
