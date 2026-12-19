@@ -62267,3 +62267,12 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   The reopen returns the permit to the cell. Early returns preserve it.
   Parameterize the cell's path fraction, defaulting to the plain whole
   claim. Keep the public defrag caller's lend and return unchanged.
+
+### 2026-12-19, #92 row 6d, exclude a crashed member at rename commit (zeldovich-codex-1)
+
+- **Specs.** dfMoveLaw and swap_renameK.
+- **Defect.** osAUncPre returns notCrashed to the primitive before
+  exposing the commit continuation, so that continuation cannot lend
+  it to the swap. The member still has the open backend's token.
+- **Change.** Use the token at the same name as the commit invariant's
+  crashed arm to exclude that arm and return it in the same update.
