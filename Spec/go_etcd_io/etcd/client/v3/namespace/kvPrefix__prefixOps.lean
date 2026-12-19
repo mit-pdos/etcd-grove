@@ -30,7 +30,7 @@ abbrev kvPrefix.prefixOps.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.«namespace» ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       structFieldRef go_etcd_io.etcd.client.v3.«namespace».kvPrefix go!"pfx" kv ↦□ q ∗ opsTAt sl ts ∗
-      ⌜nsPfxOk q ∧ OpT.pfxSizeOkL q ts⌝ }}
+      ⌜nsPfxOk q ∧ OpT.lenBndL q.length ts⌝ }}
     (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.«namespace».kvPrefix.ty @!!
       go!"prefixOps")) (Val #sl))
   {{ (sl' : GoSlice), RET #sl'; opsTAt sl' (OpT.pfxL q ts) }}
