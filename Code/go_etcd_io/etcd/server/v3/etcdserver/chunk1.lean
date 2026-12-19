@@ -1277,8 +1277,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"GoAttach"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   HardStop_unfold : MethodUnfold hasherAdapter.ty go!"HardStop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HardStop"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  HashByRev_unfold : MethodUnfold hasherAdapter.ty go!"HashByRev" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"HashByRev"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"HashStorage"))) (Var "$r"))))
   HashKVHandler_unfold : MethodUnfold hasherAdapter.ty go!"HashKVHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HashKVHandler"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Hashes_unfold : MethodUnfold hasherAdapter.ty go!"Hashes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"Hashes"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"HashStorage"))) (Var "$r"))))
   IsIDRemoved_unfold : MethodUnfold hasherAdapter.ty go!"IsIDRemoved" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"IsIDRemoved"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   IsLearner_unfold : MethodUnfold hasherAdapter.ty go!"IsLearner" (LamV "$r"
@@ -1582,8 +1586,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"GoAttach"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_HardStop_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"HardStop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HardStop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_HashByRev_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"HashByRev" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"HashByRev"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"HashStorage"))) (Var "$r")))))
   ptr_HashKVHandler_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"HashKVHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HashKVHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Hashes_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Hashes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"Hashes"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"HashStorage"))) (Var "$r")))))
   ptr_IsIDRemoved_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"IsIDRemoved" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"IsIDRemoved"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_IsLearner_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"IsLearner" (LamV "$r"
@@ -1870,7 +1878,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ForceSnapshot_unfold
   hasherAdapter.TypeAssumptions.GoAttach_unfold
   hasherAdapter.TypeAssumptions.HardStop_unfold
+  hasherAdapter.TypeAssumptions.HashByRev_unfold
   hasherAdapter.TypeAssumptions.HashKVHandler_unfold
+  hasherAdapter.TypeAssumptions.Hashes_unfold
   hasherAdapter.TypeAssumptions.IsIDRemoved_unfold
   hasherAdapter.TypeAssumptions.IsLearner_unfold
   hasherAdapter.TypeAssumptions.IsMemberExist_unfold
@@ -2024,7 +2034,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_ForceSnapshot_unfold
   hasherAdapter.TypeAssumptions.ptr_GoAttach_unfold
   hasherAdapter.TypeAssumptions.ptr_HardStop_unfold
+  hasherAdapter.TypeAssumptions.ptr_HashByRev_unfold
   hasherAdapter.TypeAssumptions.ptr_HashKVHandler_unfold
+  hasherAdapter.TypeAssumptions.ptr_Hashes_unfold
   hasherAdapter.TypeAssumptions.ptr_IsIDRemoved_unfold
   hasherAdapter.TypeAssumptions.ptr_IsLearner_unfold
   hasherAdapter.TypeAssumptions.ptr_IsMemberExist_unfold
