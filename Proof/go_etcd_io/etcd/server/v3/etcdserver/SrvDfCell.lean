@@ -79,20 +79,20 @@ instance srvBeDf_persistent (d : mvcc.KBReal) (path : GoString) (crash : Bool) :
 def srvDfPathQ (crash : Bool) : Qp := if crash then (1 : Qp).half else 1
 
 /-- **The cell's states** (see the file header): free, lent, writing, closed. -/
-def srvDfBody (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF) (crash : Bool := false) : IProp GF :=
+def srvDfBody (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF) (crash : Bool := false) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
     ((srvBeDf d path crash ∗ dghostVar γs (DFrac.own 1) false ∗ (∃ J : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ crash) J) ∗ Tn ∗
-        P) ∨
+        P d.γB) ∨
      (srvBeDf d path crash ∗ dghostVar γs (DFrac.own (1 : Qp).half) true ∗ backend.dfKey d.γB ∗
         srvBeAddr s ↦{DFrac.own sync.rfrac.half} srvBeIface d.be) ∨
      (dghostVar γs (DFrac.own (1 : Qp).half) false ∗ ∃ v : GoInterface, srvBeAddr s ↦ v) ∨
      dghostVar γlv DFrac.discard true))
 
 /-- **The server's defragmentation cell** (persistent; see the file header). -/
-def srvDfCell (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF) (crash : Bool := false) : IProp GF :=
+def srvDfCell (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF) (crash : Bool := false) : IProp GF :=
   inv srvDfN (srvDfBody s γbe γlv γs path Tn P crash)
 
-instance srvDfCell_persistent (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF) (crash : Bool) :
+instance srvDfCell_persistent (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF) (crash : Bool) :
     Persistent (srvDfCell (GF := GF) s γbe γlv γs path Tn P crash) := by
   unfold srvDfCell; infer_instance
 
@@ -122,13 +122,13 @@ the first step takes the free state's pieces and leaves the lent state (the key,
 `true`); the return finds its own lend by `γs` and puts the pieces back. The conversion (`hTo`, `hFrom`, the caller's,
 row 6c): the slot `Tn`, the permit `P` and the path claim to the mode's path claim (`dfPathC`) and the directory with the
 free temporary names (`dfgDir`), keeping `Back J j` across the lend, and back. -/
-theorem srvDfCell_lend_with (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
-    (d : mvcc.KBReal) (md : backend.BMode HasLC.hasLC GF) (Back : Fs.Ino → Fs.Ino → IProp GF)
-    (K : IProp GF) (hTo : ∀ J : Fs.Ino, K ∗ Tn ∗ P ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤}=>
-      ∃ (j : Fs.Ino) (h : Fs.NamesH), backend.dfPathC d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ∗ Back J j)
-    (hFrom : ∀ (J j : Fs.Ino) (h : Fs.NamesH),
-      Back J j ∗ backend.dfPathOut d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ⊢ |={⊤ \ ↑srvDfN}=>
-        Tn ∗ P ∗ ∃ J' : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J')
+theorem srvDfCell_lend_with (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF)
+    (d : mvcc.KBReal) (md : backend.BMode HasLC.hasLC GF) (Back : Fs.Ino → Fs.Ino → IProp GF → IProp GF)
+    (K : IProp GF) (hTo : ∀ J : Fs.Ino, K ∗ Tn ∗ P d.γB ∗ backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J ⊢ |={⊤}=>
+      ∃ (j : Fs.Ino) (h : Fs.NamesH) (U : IProp GF), backend.dfPathC d.γB md path J U ∗ backend.dfgDirM md.tagOf.isSome path j h ∗ Back J j U)
+    (hFrom : ∀ (J j : Fs.Ino) (h : Fs.NamesH) (U : IProp GF),
+      Back J j U ∗ backend.dfPathOut d.γB md path J U ∗ backend.dfgDirM md.tagOf.isSome path j h ⊢ |={⊤ \ ↑srvDfN}=>
+        Tn ∗ P d.γB ∗ ∃ J' : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J')
     (qg ql : Qp) :
     srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome ∗ □ K ⊢
       backend.dfLend d.γB md path
@@ -171,9 +171,9 @@ theorem srvDfCell_lend_with (s : Loc) (γbe γlv γs : GName) (path : GoString) 
   imod Hclose $$ [Hg1 Hs1 Hkey Hbe] with -
   · inext; iunfold srvDfBody; iexists d1; iframe Hg1; iright; ileft; iframe Hdf Hs1 Hkey Hbe
   -- The hook may need the full mask after the lend is recorded.
-  imod (hTo J) $$ [$HK $HT $HP $Hp] with ⟨%j, %h, Hpc, Hdir, Hback⟩
+  imod (hTo J) $$ [$HK $HT $HP $Hp] with ⟨%j, %h, %U, Hpc, Hdir, Hback⟩
   imodintro
-  iexists J, j, h, P
+  iexists J, j, h, U
   isplitl [Hpc]
   · iexact Hpc
   isplitl [Hdir]
@@ -211,7 +211,7 @@ theorem srvDfCell_lend_with (s : Loc) (γbe γlv γs : GName) (path : GoString) 
   -- lent: the lender's own; the pieces back, the key and the share of `s.be` out
   ihave Hs := dghostVar_halves_one γs true $$ [$Hs2 $Hs]
   imod dghostVar_update false γs true $$ Hs with Hs
-  imod (hFrom J j h') $$ [$Hback $Hout $Hdir'] with ⟨HT, HP, Hpath⟩
+  imod (hFrom J j h' U) $$ [$Hback $Hout $Hdir'] with ⟨HT, HP, Hpath⟩
   imod Hclose $$ [Hg2 Hs Hpath HT HP] with -
   · inext; iunfold srvDfBody; iexists d2; iframe Hg2; ileft; iframe Hdf2 Hs HT HP Hpath
   imodintro
@@ -226,13 +226,20 @@ theorem srvDfCell_lend (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P
       Back J j ∗ backend.dfPathOut d.γB md path J P ∗ backend.dfgDirM md.tagOf.isSome path j h ⊢ |={⊤ \ ↑srvDfN}=>
         Tn ∗ P ∗ ∃ J' : Fs.Ino, backend.bPathQ d.γB.db path (srvDfPathQ md.tagOf.isSome) J')
     (qg ql : Qp) :
-    srvDfCell s γbe γlv γs path Tn P md.tagOf.isSome ⊢
+    srvDfCell s γbe γlv γs path Tn (fun _ => P) md.tagOf.isSome ⊢
       backend.dfLend d.γB md path
         iprop(srvBeAddr s ↦{DFrac.own sync.rfrac.half} srvBeIface d.be ∗
           dghostVar γbe (DFrac.own qg) (bkKey d) ∗ dghostVar γlv (DFrac.own ql) false) := by
   iintro #Hc
-  iapply srvDfCell_lend_with s γbe γlv γs path Tn P d md Back iprop(True)
-    (fun J => by iintro ⟨-, H⟩; iapply (hTo J) $$ H) hFrom qg ql $$ []
+  iapply srvDfCell_lend_with s γbe γlv γs path Tn (fun _ => P) d md (fun J j U => iprop(⌜U = P⌝ ∗ Back J j)) iprop(True)
+    (fun J => by
+      iintro ⟨-, H⟩
+      imod (hTo J) $$ H with ⟨%j, %h, Hp, Hd, Hb⟩
+      imodintro; iexists j, h, P; iframe Hp Hd Hb; ipureintro; rfl)
+    (fun J j h U => by
+      iintro ⟨⟨%he, Hb⟩, Hp, Hd⟩
+      subst U
+      iapply (hFrom J j h) $$ [$Hb $Hp $Hd]) qg ql $$ []
   iframe Hc
   iintro !>; itrivial
 
@@ -242,7 +249,7 @@ theorem srvDfCell_lend_plain (s : Loc) (γbe γlv γs : GName) (path : GoString)
     (hTo : Tn ⊢ ∃ (j : Fs.Ino) (h : Fs.NamesH), backend.dfgDir path j h)
     (hFrom : ∀ (j : Fs.Ino) (h : Fs.NamesH), backend.dfgDir (GF := GF) path j h ⊢ Tn)
     (d : mvcc.KBReal) (qg ql : Qp) :
-    srvDfCell s γbe γlv γs path Tn P ⊢
+    srvDfCell s γbe γlv γs path Tn (fun _ => P) ⊢
       backend.dfLend d.γB (backend.BMode.plain : backend.BMode HasLC.hasLC GF) path
         iprop(srvBeAddr s ↦{DFrac.own sync.rfrac.half} srvBeIface d.be ∗
           dghostVar γbe (DFrac.own qg) (bkKey d) ∗ dghostVar γlv (DFrac.own ql) false) := by
@@ -266,14 +273,14 @@ theorem srvDfCell_lend_plain (s : Loc) (γbe γlv γs : GName) (path : GoString)
 state's pieces out at the cell's backend `d1` (`γbe`'s agreement: `d`'s key), `s.be` whole into the writing state, the
 writer's half of `γs` at `false`. The lent state is refuted by the lender's share of `s.be`, the writing state by its
 whole `s.be`, the closed one by the live flag. -/
-theorem srvDfCell_writeBegin (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
+theorem srvDfCell_writeBegin (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF)
     (d : mvcc.KBReal) (v : GoInterface) (qg ql : Qp) (crash : Bool := false) :
     srvDfCell s γbe γlv γs path Tn P crash ∗ dghostVar γbe (DFrac.own qg) (bkKey d) ∗
       dghostVar γlv (DFrac.own ql) false ∗ srvBeAddr s ↦ v ∗ £ 1 ={⊤}=∗
     dghostVar γbe (DFrac.own qg) (bkKey d) ∗ dghostVar γlv (DFrac.own ql) false ∗
       dghostVar γs (DFrac.own (1 : Qp).half) false ∗
       ∃ d1 : mvcc.KBReal, ⌜bkKey d1 = bkKey d⌝ ∗ srvBeDf d1 path crash ∗
-        (∃ J : Fs.Ino, backend.bPathQ d1.γB.db path (srvDfPathQ crash) J) ∗ Tn ∗ P := by
+        (∃ J : Fs.Ino, backend.bPathQ d1.γB.db path (srvDfPathQ crash) J) ∗ Tn ∗ P d1.γB := by
   iintro ⟨#Hc, Hg, Hlv, Hbe, Hlc⟩
   iunfold srvDfCell at Hc
   iinv Hc with Hb Hclose
@@ -314,11 +321,11 @@ theorem srvDfCell_writeBegin (s : Loc) (γbe γlv γs : GName) (path : GoString)
 free one at `d'`, with `d'`'s pieces; `γbe` moved to `d'` from the writer's three quarters (`q`) and the cell's; `s.be`
 out, whole, for the store. The free state is refuted by `γs` whole, the lent one by `γs`'s value, the closed one by the
 live flag. -/
-theorem srvDfCell_writeEnd (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF)
+theorem srvDfCell_writeEnd (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF)
     (d0 d' : mvcc.KBReal) (q ql : Qp) (hq : q + (1 : Qp).half.half = 1) (crash : Bool := false) :
     srvDfCell s γbe γlv γs path Tn P crash ∗ dghostVar γs (DFrac.own (1 : Qp).half) false ∗
       dghostVar γbe (DFrac.own q) (bkKey d0) ∗ dghostVar γlv (DFrac.own ql) false ∗
-      srvBeDf d' path crash ∗ (∃ J : Fs.Ino, backend.bPathQ d'.γB.db path (srvDfPathQ crash) J) ∗ Tn ∗ P ∗ £ 1 ={⊤}=∗
+      srvBeDf d' path crash ∗ (∃ J : Fs.Ino, backend.bPathQ d'.γB.db path (srvDfPathQ crash) J) ∗ Tn ∗ P d'.γB ∗ £ 1 ={⊤}=∗
     (∃ v : GoInterface, srvBeAddr s ↦ v) ∗ dghostVar γbe (DFrac.own q) (bkKey d') ∗
       dghostVar γlv (DFrac.own ql) false := by
   iintro ⟨#Hc, Hs, Hg, Hlv, #Hdf, Hp, HT, HP, Hlc⟩
@@ -362,7 +369,7 @@ theorem srvDfCell_writeEnd (s : Loc) (γbe γlv γs : GName) (path : GoString) (
 
 /-- **The writer closes the cell** (`Cleanup`, under the write lock, the live flag whole at `false`): the writing state to
 the closed one, the live flag flipped to `true` for good, `s.be` out. -/
-theorem srvDfCell_writeClose (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn P : IProp GF) (crash : Bool := false) :
+theorem srvDfCell_writeClose (s : Loc) (γbe γlv γs : GName) (path : GoString) (Tn : IProp GF) (P : backend.BNames → IProp GF) (crash : Bool := false) :
     srvDfCell s γbe γlv γs path Tn P crash ∗ dghostVar γs (DFrac.own (1 : Qp).half) false ∗
       dghostVar γlv (DFrac.own 1) false ∗ £ 1 ={⊤}=∗
     (∃ v : GoInterface, srvBeAddr s ↦ v) ∗ dghostVar γlv DFrac.discard true := by
