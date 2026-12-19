@@ -7,6 +7,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 

@@ -21,6 +21,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.R
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCrashW33R
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorReg
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -987,7 +988,7 @@ theorem hyps (Hd : d.WellFormed)
   newServer := newServer_law_image (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
     mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg
     (builtR_law_of_E _ a.seams (by intros; rfl)
-      (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
+      (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) true (fun _ => (hCK L).2.1)))
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a))
     (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hCK hf

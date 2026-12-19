@@ -14,6 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -101,6 +102,22 @@ theorem startSel_of_snapSel [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil γA s c0 hok)
 
+/-- (#99 walx, 2026-12-19) **`startSel_of_snapSel` with the pool** (the restart rows' `srvMonitorsRun … true`). -/
+theorem startSel_of_snapSelPool [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
+    {Inst : SelInst (GF := etcdDistGF)} (hSnapSel : snapSel.law KS tickets Inst)
+    -- (#99 walx, 2026-12-19) `Start` with the pool (the restart row's): `CompactHashCheck`'s spec
+    (hCHC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF)) :
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
+        EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
+          (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true :=
+  fun L γw γd γf γil γA s c0 hok =>
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil γA s c0 hok) true (fun _ => hCHC L)
+
 /-- **`builtR.selLaw` at the ticket seam, into `builtRE KS`** (ledger 2026-12-14 "The restart built row binds its ticket
 seam"): `builtR_selLinkLawT_of_E` at `(stageLink γil, stagePr, some (1/4))` and `T := fun γA => tickets γA L γw γd γf`,
 with `Start` at every ticket mode. At `tickets := fun _ => KS` it is `builtR_selLaw_of_E`. -/
@@ -113,7 +130,7 @@ theorem builtR_selLawT_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half)) :
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true) :
     builtR.selLaw R KS tickets Inst := by
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -158,7 +175,7 @@ theorem newServer_law_imageSel_linked [HasExt reflectExt] (R : ImgR etcdDistGF) 
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
   newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets Inst hImgSel
-    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hEx hCK hFresh
+    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSelPool KS tickets hSnapSel (fun L => (hCK L).2.1))) hClId hCfg hEx hCK hFresh
 
 end law4SelLinked
 

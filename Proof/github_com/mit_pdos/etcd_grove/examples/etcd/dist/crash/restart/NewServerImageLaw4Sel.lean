@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -559,7 +560,7 @@ theorem builtR_selLaw_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half)) :
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true) :
     builtR.selLaw R KS := by
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -599,7 +600,7 @@ theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etc
       SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half))
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     -- (#99 walx, 2026-12-19) `wal.Exist(cfg.WALDir())` before `NewServer` (`server.go` `MainLogger`) at the image:
