@@ -124,6 +124,33 @@ theorem Serve_dist.specOff_of_N (h : Serve_dist.specOffN (GF := GF) (hG := hG)) 
     exact Hp
   iexact HΦ
 
+/-- `specN` gives `spec` (`Serve_dist.wp_proof_lit`'s argument, for any proof of `specN`): the default member's parts
+give the narrowed ones. -/
+theorem Serve_dist.spec_of_specN (h : Serve_dist.specN (GF := GF) (hG := hG)) :
+    Serve_dist.spec (GF := GF) (hG := hG) := by
+  intro _ _ π s a ρ E₀ lg γn mid Γ wl hau
+  iintro %Φ ⟨Hinit, Hlg, %Hp, Hm, Hwl, Ha⟩ HΦ
+  unfold callerSupplied
+  have hmono : ∀ b : Bool,
+      (if b then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
+        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid)) ⊢
+      (if b then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
+          (PC := iprop(∃ γd, srvProcOk γn s mid γd)) (LR := fun s E m => etcdstart.srvLeaseRdN s E m)
+        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := iprop(∃ γd, srvProcOk γn s mid γd))
+          (LR := fun s E m => etcdstart.srvLeaseRdN s E m)) := by
+    intro b
+    cases b
+    · exact (etcdstart.memberUpL_PC_mono s ρ E₀ lg γn mid _ _ (etcdstart.srvPeerCtl_procOk γn s mid)).trans
+        (etcdstart.memberUpL_LR_mono s ρ E₀ lg γn mid _ _ _ fun E => etcdstart.srvLeaseRd_N s E _)
+    · exact (etcdstart.memberUpOnL_PC_mono s ρ E₀ lg γn mid _ _ _ (etcdstart.srvPeerCtl_procOk γn s mid)).trans
+        (etcdstart.memberUpOnL_LR_mono s ρ E₀ lg γn mid _ _ _ _ fun E => etcdstart.srvLeaseRd_N s E _)
+  ihave Hm' := hmono Γ.auth $$ Hm
+  iapply (h s a ρ E₀ lg γn mid Γ wl hau) $$ [Hinit Hlg Hm' Hwl Ha]
+  · unfold callerSupplied; iframe Hinit Hlg Hwl Ha Hm'
+    ipureintro
+    exact Hp
+  iexact HΦ
+
 /-- **`Serve_dist.specN` from its two halves at its slots** (#98 srvd-off, 2026-12-19): as `spec_of_split`. -/
 theorem Serve_dist.specN_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOnN (GF := GF) (hG := hG))
     (hOff : Serve_dist.specOffN (GF := GF) (hG := hG)) : Serve_dist.specN (GF := GF) (hG := hG) := by
