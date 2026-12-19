@@ -5,6 +5,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintJoin
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maintRound
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMaint
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MembersDefs
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
@@ -40,15 +41,6 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-abbrev RunMaint.spec (Member : GoString → IProp GF) : Prop :=
-  ∀ (eps : GoSlice) (addrs : List GoString) (loops rounds : w64),
-  Nonempty (WEnv GF) → threadBound GF ≤ 2 ^ 30 →
-  addrs ≠ [] → (∀ a ∈ addrs, Net.addrOk a = true) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-     levelTok 0 ∗ eps ↦*□ addrs ∗ ([∗list] ep ∈ addrs, Member ep) }}
-    (App (App (App (Val (@! client.RunMaint)) (Val #eps)) (Val #loops)) (Val #rounds))
-  {{ (r : client.Result), RET #r; levelTok 0 }}
 
 theorem RunMaint.wp_proof
     (Member : GoString → IProp GF) [∀ ep, Persistent (Member ep)]
