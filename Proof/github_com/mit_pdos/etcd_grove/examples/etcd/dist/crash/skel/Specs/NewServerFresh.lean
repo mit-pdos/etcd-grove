@@ -239,6 +239,8 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
             srvMonitorCfg srv cfg ∗
+            -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+            srvCorruptRaw srv E ∗
             srvReadyCloser srv E ∗
             srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
             srvServeSlots γn τ ∗
