@@ -681,7 +681,8 @@ theorem restartWireInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law 
     (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (lw : GName)
     (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0)) :
     restartWireInv (GF := GF) γr π bk ρ γst γs D A0 lw ∗
       £ 1 ∗
       dghostVar γst (DFrac.own (1 : Qp).half) (some (some (γm, r_t)) : PrePubPhase) ∗
@@ -2603,7 +2604,8 @@ theorem restartOpenGateInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.
     (ρ γpre γcl γst γret lw : GName) (γs : KVSNames) (D : Data) (A0 : List EntryModel)
     (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0)) :
     restartOpenGateInv (GF := GF) γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
       £ 1 ∗
       dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗

@@ -125,6 +125,54 @@ theorem watchSpecW_of_V (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk 
   rw [if_pos htbl]
   iexact Hd
 
+/-- **A response at a principal binding `B` is one at the trivial TLS fact** (#98 client axioms, 2026-12-19:
+the auth-on entry's content is `v3rpc.watchDnB` since lean's `infoBindV` change): with `T := True` the binding
+`infoBoundT` holds of any principal, so the create's check carries over with its binding dropped. -/
+theorem watchDnB_true (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (γs : StreamNames)
+    (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (tok : Option GoString) (j : Nat) (m : v3rpc.WatchRespM) :
+    v3rpc.watchDnB B γs R W j m ⊢ v3rpc.watchDnT (fun _ => iprop(True)) γs R W tok j m := by
+  unfold v3rpc.watchDnB v3rpc.watchDnT
+  iintro ⟨%r, %hr, Haux, %hh, Hout⟩
+  iexists r
+  isplitr
+  · ipureintro; exact hr
+  iframe Haux
+  isplitr
+  · ipureintro; exact hh
+  icases Hout with (⟨%hsrc, Hc, Haf⟩ | Hmv)
+  · ileft
+    isplitr
+    · ipureintro; exact hsrc
+    iframe Haf
+    unfold v3rpc.ctrlOkB v3rpc.ctrlOkT
+    icases Hc with ⟨%i, %req, Hup, %hans, Hw, Hat⟩
+    iexists i, req
+    iframe Hup Hat
+    isplitr
+    · ipureintro; exact hans
+    unfold v3rpc.ctrlWatcherB v3rpc.ctrlWatcherT
+    cases req with
+    | create c =>
+      by_cases hc : m.canceled = true
+      · simp only [hc, ↓reduceIte]; itrivial
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+        icases Hw with ⟨%ri, %hrg', Hreg, Hid, Hpk, Hsent, Hlo, Ha⟩
+        iexists ri
+        iframe Hreg Hid Hpk Hsent Hlo
+        isplitr
+        · ipureintro; exact hrg'
+        unfold v3rpc.watchAuthedB v3rpc.watchAuthedT
+        icases Ha with ⟨%M, %info, #Htag, Hcl, -⟩
+        iexists M, info
+        iframe Htag Hcl
+        iintro !> -
+        unfold v3rpc.infoBoundT
+        iright; iright; itrivial
+    | cancel _ => itrivial
+    | progress => itrivial
+    | other => itrivial
+  · iright; iexact Hmv
+
 /-- **A response of the table's entry is one the client reads** (auth on: the member's TLS fact dropped). -/
 theorem watchSpecW_of_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv) (a : GoString)
     (mid : w64) :
@@ -144,7 +192,7 @@ theorem watchSpecW_of_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (h
   · ipureintro; intro h; rw [htbl] at h; cases h
   unfold WEnv.tlsOf
   rw [if_pos htbl]
-  iapply (watchDnT_true tls γs R W (auth.mdTokenOf md) j m) $$ Hd
+  iapply (watchDnB_true _ γs R W (auth.mdTokenOf md) j m) $$ Hd
 
 /-- **An endpoint serving a member of the view registers the `Watch` stream the client reads** (either auth mode). -/
 theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv)

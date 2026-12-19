@@ -30,7 +30,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- **`w.RequestProgress(ctx)`**: asks the gRPC stream of `ctx` for a progress notification (a
 `*progressRequest` on its `reqc`, which `run` forwards to the server; `reqP`), with no logical
 effect for the caller; returns `nil`, `ctx`'s error, the stream's close error or `errors.New`'s,
-each one grpc's `status` accepts. -/
+each one grpc's `status` accepts, at one of etcd's client error types (`clientErrTyOk`; until #98 client
+axioms, 2026-12-19, `statusErrOk err`: `RequestProgress_dist`'s post since #94 pindist). -/
 abbrev watcher.RequestProgress.spec : Prop :=
   ∀ (V : WEnv GF) (w : Loc) (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
@@ -38,7 +39,7 @@ abbrev watcher.RequestProgress.spec : Prop :=
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isClientWatcherR V w ∗
       context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!! go!"RequestProgress")) (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; statusErrOk err }}
+  {{ (err : GoInterface), RET #err; clientErrTyOk err }}
 
 end spec
 

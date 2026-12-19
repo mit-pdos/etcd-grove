@@ -66,7 +66,8 @@ theorem restart_wire_full_lifecycle_uTrue_test [HasExt reflectExt]
     (hDclm : claimOfP bk.P D = kvClaim γr.kv A0)
     (hStOk : imageStOk (kvModel γr.kv A0) (crevOf γr.kv A0))
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0))
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0))
     (hcbl : mvcc.batchLimitOk cfg.CompactionBatchLimit')
     (hreach : mvcc.api.MvccReachable ⟨kvModel γr.kv A0, crevOf γr.kv A0, none⟩)
     (hpi : mvcc.pendItems (kvModel γr.kv A0) [] = ∅)
@@ -287,7 +288,8 @@ theorem restart_open_gate_selected_uTrue_test [HasExt reflectExt]
     (hDclm : claimOfP bk.P D = kvClaim γr.kv A0)
     (hStOk : imageStOk (kvModel γr.kv A0) (crevOf γr.kv A0))
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0))
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0))
     (hcbl : mvcc.batchLimitOk cfg.CompactionBatchLimit')
     (hreach : mvcc.api.MvccReachable ⟨kvModel γr.kv A0, crevOf γr.kv A0, none⟩)
     (hpi : mvcc.pendItems (kvModel γr.kv A0) [] = ∅)
