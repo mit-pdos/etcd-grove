@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmp
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
+public import Spec.os.CreateTemp
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -58,6 +59,35 @@ def dfgDirC (path : GoString) (j : Ino) : IProp GF :=
 Plain mode retains the full claim at the supplied history. -/
 def dfgDirM (crash : Bool) (path : GoString) (j : Ino) (h : NamesH) : IProp GF :=
   if crash then dfgDirC path j else dfgDir path j h
+
+
+section tickets
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- Plain mode owns the whole temporary namespace. In crash mode the
+idle ticket selects the invariant which owns that namespace. -/
+def tmpIdle (m : Option GName) (j : Ino) (h : NamesH) : IProp GF :=
+  match m with
+  | none => tmpNames j [] 1 h
+  | some γ => iprop(inv tmpN (tmpRowB j γ) ∗ ghostVar γ (1 : Qp).half (none : Option (GoString × NamesH)))
+
+def tmpQ : Option GName → Qp
+  | none => 1
+  | some _ => (1 : Qp).half
+
+/-- The caller also holds the selected name at fraction tmpQ m. -/
+def tmpRest (m : Option GName) (j : Ino) (b : GoString) (hb h2 : NamesH) : IProp GF :=
+  match m with
+  | none => tmpNames j [b] 1 h2
+  | some γ => iprop(inv tmpN (tmpRowB j γ) ∗ ghostVar γ (1 : Qp).half (some (b, hb)))
+
+def tmpPicked (m : Option GName) (j : Ino) (h : NamesH) (b : GoString) (i : Ino) : IProp GF :=
+  iprop(∃ hb h2 : NamesH, ⌜hb.cur !! b = some (.file i)⌝ ∗
+    osNames j (.only [b]) (.own (tmpQ m)) hb ∗ tmpRest m j b hb h2 ∗
+    ⌜m = none → ∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
+      os.namesNoDir j (.only [b]) hb n ∧ os.namesNoDir j ((NameSet.only defragTmpList).diff [b]) h2 n⌝)
+
+end tickets
 
 end Perennial.EtcdGrove.backend
 

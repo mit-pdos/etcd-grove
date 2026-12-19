@@ -464,7 +464,7 @@ theorem os.File.wp_Name :
 
 theorem backend.wp_createDefragTmpDB [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.backend.backend.createDefragTmpDB.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.createDefragTmpDB.wp_proof filepath.wp_Dir _root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked os.File.wp_Name bbolt.wp_Open
+  EtcdGrove.backend.backend.createDefragTmpDB.wp_proof filepath.wp_Dir _root_.Perennial.EtcdGrove.os.CreateTemp.wp_linked _root_.Perennial.EtcdGrove.os.CreateTemp.wp_linkedWith _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateExclSnc os.File.wp_Name bbolt.wp_Open
 
 theorem backend.wp_Size :
     EtcdGrove.backend.backend.Size.spec (GF := GF) (hG := hG) :=
