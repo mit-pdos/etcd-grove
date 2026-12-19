@@ -161,3 +161,33 @@ func TestDoBadHost(t *testing.T) {
 	_, err := client().Do(req)
 	noEtcdError(t, "bad host", err)
 }
+
+// TestBackgroundTimeoutCause is the Go evidence for `ctxCauseOkBackground.law` (#99): a
+// WithTimeout(Background()) child, as getPeerHashKVs makes, has as context.Cause nil before it is
+// done, and context.DeadlineExceeded after its timeout or context.Canceled after its cancel: the
+// causes `v3rpc.ctxCauseOk` admits (context errors), never another error.
+func TestBackgroundTimeoutCause(t *testing.T) {
+	if c := context.Cause(context.Background()); c != nil {
+		t.Fatalf("Background's cause %v", c)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	if c := context.Cause(ctx); c != nil {
+		t.Fatalf("live child's cause %v", c)
+	}
+	<-ctx.Done()
+	if c := context.Cause(ctx); c != context.DeadlineExceeded {
+		t.Fatalf("timed-out child's cause %v", c)
+	}
+	cancel()
+	if c := context.Cause(ctx); c != context.DeadlineExceeded {
+		t.Fatalf("cause changed by a later cancel: %v", c)
+	}
+	ctx2, cancel2 := context.WithTimeout(context.Background(), time.Minute)
+	cancel2()
+	if c := context.Cause(ctx2); c != context.Canceled {
+		t.Fatalf("canceled child's cause %v", c)
+	}
+	if e := ctx2.Err(); e != context.Canceled {
+		t.Fatalf("canceled child's Err %v", e)
+	}
+}
