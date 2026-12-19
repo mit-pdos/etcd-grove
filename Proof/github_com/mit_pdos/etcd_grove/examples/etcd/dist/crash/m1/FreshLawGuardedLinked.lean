@@ -69,7 +69,8 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
     -- (#99 boot6, 2026-12-19) the #99 premises, bundled (`CorruptLaws.lean`; the landing gate)
-    (hCL : ∀ [hG : HeapGS .hasLC etcdDistGF], CorruptionCheck.corruptLinks.law (GF := etcdDistGF) (hG := hG)) :
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
   let R := member c d bl i (pinInputs a)
   let im := image c d bl
@@ -490,11 +491,11 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
     iapply lease.srvInvAt_peerRt $$ Hinv
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
-  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL (hG := hG)).2.2.1 (hCL (hG := hG)).2.2.2)
+  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2)
     · exact hmemOf
     iframe Hcci Hprt
     iPkgInit
-  icases CorruptionCheck.srvCorruptRes_initCheck (hCL (hG := hG)).1 srv E (dirD d)
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
   · iframe Hcf Hraw Hstk
   have hLv : srvLevels (GF := etcdDistGF) := by
@@ -568,7 +569,8 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     {lm : lease.Mode} (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off)
-    (hCL : ∀ [hG : HeapGS .hasLC etcdDistGF], CorruptionCheck.corruptLinks.law (GF := etcdDistGF) (hG := hG)) :
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
   newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr hlm) hprefix hSO Hfips hCL
 
@@ -588,7 +590,8 @@ abbrev distCorruptLinks.law : Prop :=
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions],
       letI := etcdNetExtsCrashInterpD4b
-      ∀ [hG : HeapGS .hasLC etcdDistGF], CorruptionCheck.corruptLinks.law (GF := etcdDistGF) (hG := hG)
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] (L : GooseLocalGS etcdDistGF),
+        letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; CorruptionCheck.corruptLinks.law (GF := etcdDistGF)
 
 /-- The two boot paths and all client machines, parameterized by the RPC
 server proof for the deployment's auth mode. -/
@@ -615,9 +618,9 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
     exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hprefix hs
-      (fun L => hCL (hG := ⟨G, atCtx L⟩))
+      (hCL (G := G))
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips (fun {hG} => hCL (hG := hG)))
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips (hCL (G := G)))
   · intro π L
     rw [Hcls.1]
     exact hServe L
