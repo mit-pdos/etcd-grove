@@ -803,6 +803,7 @@ theorem Work.wp_proof_dist
   simp only [↓reduceIte]
   icases Hv with ⟨Hel, Hcons⟩
   iunfold watchStateElemPD at Hel
+  iunfold respAtP at Hel
   icases Hel with ⟨%r, %σ, %c, %c', ⟨#Hresp, -⟩, -, -, -, -, #Hau', -⟩
   iunfold respAt at Hresp
   icases Hresp with ⟨#Hevs, -, -⟩
