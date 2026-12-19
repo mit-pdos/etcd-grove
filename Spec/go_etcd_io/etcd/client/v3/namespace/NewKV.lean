@@ -12,6 +12,7 @@ noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
+namespace «namespace»
 
 open Iris Iris.BI client
 
@@ -35,5 +36,6 @@ abbrev NewKV.spec : Prop :=
 
 end spec
 
+end «namespace»
 end EtcdGrove
 end Perennial
