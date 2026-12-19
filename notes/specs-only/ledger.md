@@ -62130,3 +62130,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Defect.** It restated a raw thread bound between the client program and the constructor.
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
+
+### 2026-12-19, #99 http: `HashByRev.spec` without `isContext` (sub-helper http-gph, branch `d4-c99-http-gph/2026-12-19`, RECORD before the edit)
+
+- **Spec.** `HashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/HashByRev.lean`).
+- **Defect.** Its premise asked `context.isContext ctx cd` besides `ctxDoneErr`, `netCtxOk`, `ctxCauseOk`. Its proof
+  never uses it (`HashByRev.wp_proof` binds it and drops it: `ClientDo` takes `ctxDoneErr`), and its caller
+  `getPeerHashKVs` cannot give it together with `ctxCauseOk`: `ctxCauseOk` is opaque, produced only by trusted
+  producers, of which the one for `context.WithTimeout(context.Background(), d)` is `v3rpc.wp_WithTimeout_weak`
+  (`bg = true`), whose child is a `ctxChildErr` (its `Err` may also be the no-leader error), not an `isContext`;
+  Perennial's `WithTimeoutBackground` gives `isContext` but no `ctxCauseOk`, and one call takes one spec.
+- **Change.** Drop `isContext ctx cd` from the premise (a stronger spec; the proof unchanged but its intro pattern).
+  `getPeerHashKVs.wp_proof` then gets every context fact from `wp_WithTimeout_weak`'s `bg = true` arm (already in the
+  trust base); `ctxCauseOkBackground.law` is then not needed by it.
