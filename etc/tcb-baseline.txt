@@ -118,10 +118,6 @@ axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom etcd_dist.RequestProgress_dist.wp_proof 11029746990346656523
 axiom etcd_dist.Serve_dist.wp_proof 9602313637935405062
 axiom etcd_dist.Watch_dist.wp_proof 10893665528694700347
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 8132321886786017405
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 5663127031897338891
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 49287560461982200
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 12076601615682528247
 axiom etcd_dist.authd.WatchOn_dist.wp_proof 2996580181122410107
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
