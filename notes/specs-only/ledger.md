@@ -62450,3 +62450,23 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   wrapped cause of a formatting call with one %w, including a failed
   file stat. Keep cause evidence on failure through spill and Commit.
   Derive the existing public contracts by discarding the extra evidence.
+
+### 2026-12-19, #98, carry the storage error through the bbolt write path (zeldovich-codex-1)
+
+- **Specs.** File.WriteAt and WriteAtExt proof variants, bbolt fileSize,
+  grow, write_ext, writeMeta and fdatasync.
+- **Defect.** The write proofs keep the Error method but lose whether the
+  actual result is a PathError, raw errno or an errors.New leaf. The
+  Maintenance RPC must compare the error with context errors and look
+  it up in a Go map.
+- **Change.** Retain the concrete cause when wrapping errno and when
+  formatting errors. Reuse the existing no-wrap formatting rule. Give
+  clients that need only the original result its projection.
+
+### 2026-12-19, #98, report the cause of DB.Sync errors (zeldovich-codex-1)
+
+- **Specs.** DB.Sync_storage and its existing DB.Sync projection.
+- **Defect.** A temporary copy in defragdbAndTrackLastKeys can fail at
+  Sync. Its failure propagates through the nonblocking backend path.
+- **Change.** Retain the concrete fdatasync errno in the new rule.
+  Keep the old rule by projecting its formatting evidence.
