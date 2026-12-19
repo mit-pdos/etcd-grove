@@ -615,9 +615,7 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
     exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hprefix hs
-      (fun L => (hCL (hG := ⟨G, atCtx L⟩)).1)
-      (fun L U hU => (hCL (hG := ⟨G, atCtx L⟩)).2.2.1 (dirD d) _ _ U hU)
-      (fun L E γr hm => (hCL (hG := ⟨G, atCtx L⟩)).2.2.2 E _ _ γr hm)
+      (fun L => hCL (hG := ⟨G, atCtx L⟩))
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
         (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips (fun {hG} => hCL (hG := hG)))
   · intro π L

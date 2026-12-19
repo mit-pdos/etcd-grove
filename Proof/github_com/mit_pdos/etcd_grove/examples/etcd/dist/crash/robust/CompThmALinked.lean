@@ -100,19 +100,9 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
   M5). -/
   hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
-  /-- (#99 walx) the corruption checks (`newServerR/F_of_specCaseComp`'s). -/
-  hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    CorruptionCheck.corruptChecks.law (GF := etcdDistGF)
-  hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
-      ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨(memberClD c d boot).γ, [], W64 0⟩
-        (c.view false).kv)
-  hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames),
-      v3rpc.memberOf ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr →
-      ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
-        CorruptionCheck.storageHashOk ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv γr
-          (mvcc.api.mvccReaders E.γ 1) h
+  /-- (#99 walx) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean). -/
+  hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    CorruptionCheck.corruptLinks.law (GF := etcdDistGF)
 
 /-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
 theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -122,7 +112,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
     MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCC hL.hPeers hL.hStore hL.hCL
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCK hL.hCL
 
 end compA
 

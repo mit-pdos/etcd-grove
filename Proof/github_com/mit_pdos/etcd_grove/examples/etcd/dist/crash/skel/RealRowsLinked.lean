@@ -973,16 +973,9 @@ theorem hyps (Hd : d.WellFormed)
         (a.seams L γw γd γf).Sd (a.seams L γw γd γf).Pr
         (a.seams L γw γd γf).Qo)
     (himg : imgRestart.law (member c d bl i a) a.seams c d i)
-    -- (#99 walx, 2026-12-19) the corruption checks (`newServer_law_image*`'s `hCC`, `hPeers`, `hStore`)
-    (hCC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptChecks.law (GF := etcdDistGF))
-    (hPeers : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ U : w64 → Option (List GoString), (∀ k us, U k = some us → us = dirD d k) →
-        ⊢ hkvPeersOk U (CorruptionCheck.hkvMemberAns (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk))
-    (hStore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ (E : apply.AEnv etcdDistGF) (γr : ReadNames), v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk γr →
-        ⊢ ∀ h : GoInterface, mvcc.api.hashStoreOk (GF := etcdDistGF) E.γ h -∗
-          CorruptionCheck.storageHashOk ⟨c.γ, [], W64 0⟩ c.γk γr (mvcc.api.mvccReaders E.γ 1) h)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
@@ -997,7 +990,7 @@ theorem hyps (Hd : d.WellFormed)
       (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a))
-    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hCC hPeers hStore hf
+    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hCK hf
   start := hst
 end X04
 end member
