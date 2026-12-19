@@ -78,7 +78,7 @@ def memberShare (peer ep : GoString) (c : ClusterNames) (ctxs : List (List w8)) 
     memberSliceOf c [id] [id] ctxs (LogEntry.toEntries boot 0) id ∗ etcdAddrAt ep c.view id ∗
     memberNamesShare (c.ls id) (c.au id) ∗
     ∃ gr : GName, peerRegInv (Gg := G) gr ∗
-      peerAddrG (Gg := G) gr (etcdstart.dir1 peer id) { c.γ with reg := c.reg id } peer)
+      peerAddrG (Gg := G) gr (etcdstart.dir1 peer id) { c.γ with reg := c.reg id } c.γk peer)
 
 /-- **The member machine's share, once its addresses pass its check** (2026-11-24): `Member` returns at
 once unless `peer` and `client` are valid (`AddrOk`) and distinct, so the start owes it `memberShare` only

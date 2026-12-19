@@ -323,7 +323,7 @@ abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KSA : ApplyNames → Res
       server.MainLogger.nsStepB
         -- (W02 selected handover) at the seam of the open's apply names `γA` (the core's, its ticket's), a reading one
         (fun srv ρ E₀ γl => iprop(∃ γA : ApplyNames, ⌜γA.rd = true⌝ ∗
-          freshReturn R (KSA γA) γsd c.γ Rn L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl qo (IA γA L)))
+          freshReturn R (KSA γA) γsd c.γ Rn L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) γl qo (IA γA L)))
         (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
 
 set_option maxHeartbeats 3200000 in
@@ -377,7 +377,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hSdA : ∀ (γA : ApplyNames) L γw γd γf, (KSA γA L γw γd γf).Sd = (KS L γw γd γf).Sd) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
     (hCfg : cfgOk.law R d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd)
+      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ c.γk).N.img γsd)
     -- (W02, ledger 2026-12-12) the stores' handovers W45, D59 (run by the core at its last step) and their
     -- pre-handover parts' timelessness (`FreshSpecs.preT`); (W45 Addendum 7, P1.b′) D59 at the floor the data store
     -- pinned, so that the core starts raft's node at the seam's snapshot hook at it
@@ -559,22 +559,22 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iPkgInit
   ihave #Pesrv : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) $$ []
-  · iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) $$ []
+  · iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
-  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ) $$ []
-  · iapply peerAddrsOk_of_facts c.net c.γ d
+  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) $$ []
+  · iapply peerAddrsOk_of_facts c.net c.γ c.γk d
     isplitr
     · iexact Hpaf
     iexact Hnp
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := γr } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
-      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ))) $$ []
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ c.γk))) $$ []
   · imodintro
     iintro %pid %a %ha
-    iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+    iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
     iexact Hpaf
   have htok : (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)).InitialClusterToken'
@@ -586,7 +586,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
         (⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ : BootURLs) (by rw [htok, hps]; exact hvsγ))
     rw [hidG, htok, hdir]
     iunfold bootRTOk
-    iexists memberNet (hG := hG) c.net (dirD d) c.γ
+    iexists memberNet (hG := hG) c.net (dirD d) c.γ c.γk
     isplitr
     · iexact Hpeers
     iexact Hnp
@@ -636,7 +636,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iapply (hNS (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
-      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
+      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) γsd .none γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (fun γA γB i0 => iprop(⌜γA.rd = true⌝ ∗ ∃ hl : Loc, R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
         freshTicket R (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf) γB i0 ⟨fl, lctx, nh, gs, th, cr⟩ ∗
@@ -838,7 +838,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
     srv ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) lg
-    (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl
+    (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none γl
     (hlog'.trans hlog) (hch'.trans hch) (hau'.trans hcau) (by rw [hlmρ]; decide)
     γa γA ci TM E γrn b γk τ i0 γrn.wal.h f
     ⟨rfl, HE.1, HE.2.1, HE.2.2.1, rfl⟩ hk.2.1
@@ -934,9 +934,9 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
   -- (#99 boot6) the row from the handover's return is an update (W27's supply, `freshComplete`): at either `Exist`
   -- answer, under the initial check's give-back for a restart (`srvInitCheckOk_mono_upd`)
   ihave Hconv : iprop((∃ γA : ApplyNames, ⌜γA.rd = true⌝ ∗
-      freshReturn R (KSA γA) γsd c.γ Rn ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl qo
+      freshReturn R (KSA γA) γsd c.γ Rn ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) γl qo
         (IA γA ⟨fl, lctx, nh, gs, th, cr⟩)) ={⊤}=∗
-      R.BuiltR ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl) $$ []
+      R.BuiltR ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none γl) $$ []
   · iintro Hret
     icases Hret with ⟨%γA, %hrdA, Hret⟩
     iunfold freshReturn at Hret

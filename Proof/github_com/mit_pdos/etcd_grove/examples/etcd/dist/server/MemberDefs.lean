@@ -175,11 +175,12 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 `gr` (`peerRegInv`) and, for each start member `m`, `m.peer`'s HTTP protocol the raft protocol of the cluster's
 network names at the registry `gr`, the directory `dir` and the raft names `γ` (`peerAddrG`, `S5Interim.lean`).
 (#84 S4, 2026-12-04: until then `httpAddrAt γ m.id m.peer`, the opaque `httpPeerSvc`.) -/
-def peerAddrFactsAt (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (ms : List ClusterMember) : IProp GF :=
-  iprop(peerRegInv gr ∗ [∗list] m ∈ ms, peerAddrG gr dir γ m.peer)
+def peerAddrFactsAt (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames) (ms : List ClusterMember) :
+    IProp GF :=
+  iprop(peerRegInv gr ∗ [∗list] m ∈ ms, peerAddrG gr dir γ γk m.peer)
 
-instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft)
-    (ms : List ClusterMember) : Persistent (peerAddrFactsAt (GF := GF) gr dir γ ms) := by
+instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames)
+    (ms : List ClusterMember) : Persistent (peerAddrFactsAt (GF := GF) gr dir γ γk ms) := by
   unfold peerAddrFactsAt; infer_instance
 
 /-- **Member `i`'s share of the cluster's start** (of the deployment `d`, at the cluster's names `c`): the
@@ -198,7 +199,7 @@ def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : Lis
   iprop(∃ cret : Nat,
     ⌜ClusterOk c ps boot lm cret d.ids d.cfg.auth ∧
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗
-    clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
+    clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ c.γk (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
     Addr ∗
     memberNamesShare (c.ls (d.ids.getD i (W64 0))) (c.au (d.ids.getD i (W64 0))) ∗

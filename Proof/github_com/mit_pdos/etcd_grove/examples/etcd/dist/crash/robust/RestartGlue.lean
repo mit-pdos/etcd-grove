@@ -149,10 +149,10 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iPkgInit
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
   -- (#84 S4) the member's network's HTTP side, from the start's peer facts
-  have Hγn0 : (memberNet (hG := hG) c.net (dirD d) c.γ).N = srvNet ρ.rd.raft.raft ∧
-      (memberNet (hG := hG) c.net (dirD d) c.γ).dir = dirD d := ⟨by rw [hγ]; rfl, rfl⟩
-  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) $$ []
-  · iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+  have Hγn0 : (memberNet (hG := hG) c.net (dirD d) c.γ c.γk).N = srvNet ρ.rd.raft.raft ∧
+      (memberNet (hG := hG) c.net (dirD d) c.γ c.γk).dir = dirD d := ⟨by rw [hγ]; rfl, rfl⟩
+  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) $$ []
+  · iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
@@ -216,7 +216,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       ρ.rd.raft.raft (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
-      (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none γl γa iprop(emp) hmode
+      (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) .none γl γa iprop(emp) hmode
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
             Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
@@ -296,11 +296,11 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     isplitl [Hγa]
     · iexact Hγa
     isplitr
-    · iapply (rafthttp.memberNet_intro (memberNet (hG := hG) c.net (dirD d) c.γ) _ _ (memberIdD d i) (dirD d)
+    · iapply (rafthttp.memberNet_intro (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) _ _ (memberIdD d i) (dirD d)
         Hγn0.1 Hγn0.2 Hdok hvs)
       isplitr
       · iexact Hnet
-      iapply (peerAddrsOk_of_facts c.net c.γ d)
+      iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
       isplitr
       · iexact Hpaf
       iexact Hnp
@@ -336,7 +336,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
-        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
+        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
@@ -406,7 +406,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
-      (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')), at₀, (W64 0),
+      (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk')), at₀, (W64 0),
     MemberDir.startKV ρ.rd.kv A', γa, k0
   isplitr
   · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
@@ -517,10 +517,10 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iPkgInit
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
   -- (#84 S4) the member's network's HTTP side, from the start's peer facts
-  have Hγn0 : (memberNet (hG := hG) c.net (dirD d) c.γ).N = srvNet ρ.rd.raft.raft ∧
-      (memberNet (hG := hG) c.net (dirD d) c.γ).dir = dirD d := ⟨by rw [hγ]; rfl, rfl⟩
-  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) $$ []
-  · iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+  have Hγn0 : (memberNet (hG := hG) c.net (dirD d) c.γ c.γk).N = srvNet ρ.rd.raft.raft ∧
+      (memberNet (hG := hG) c.net (dirD d) c.γ c.γk).dir = dirD d := ⟨by rw [hγ]; rfl, rfl⟩
+  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) $$ []
+  · iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
@@ -584,7 +584,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       ρ.rd.raft.raft (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
-      (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none γl γa iprop(emp) hmode
+      (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) .none γl γa iprop(emp) hmode
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
             Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
@@ -661,11 +661,11 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     isplitl [Hγa]
     · iexact Hγa
     isplitr
-    · iapply (rafthttp.memberNet_intro (memberNet (hG := hG) c.net (dirD d) c.γ) _ _ (memberIdD d i) (dirD d)
+    · iapply (rafthttp.memberNet_intro (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) _ _ (memberIdD d i) (dirD d)
         Hγn0.1 Hγn0.2 Hdok hvs)
       isplitr
       · iexact Hnet
-      iapply (peerAddrsOk_of_facts c.net c.γ d)
+      iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
       isplitr
       · iexact Hpaf
       iexact Hnp
@@ -701,7 +701,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
-        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
+        (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
@@ -771,7 +771,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
-      (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')), at₀, (W64 0),
+      (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) γk') (srvTrStopK γk')), at₀, (W64 0),
     MemberDir.startKV ρ.rd.kv A', γa, k0
   isplitr
   · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩

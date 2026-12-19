@@ -76,7 +76,7 @@ theorem slotNS_crashed
         { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' (.crashed w) -∗
       srvRaftLogInv ρ.rd.raft -∗ srvReqIds ρ E₀ (memberIdD d i) -∗ MemberDir.kvMember ρ E₀ -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false) := by
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false) := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
@@ -100,7 +100,7 @@ theorem slotNS_crashed
   have hslg : lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm .none := by
     rw [Hkc.1.2.2.2.2.2.2.2.2.1, Hcok.2.2.2.2.2.2.2.2.1]; exact lease.runCfg_none
   -- the member's network names, an atom (as `member_crash_boot`'s `γn`)
-  generalize hγn' : memberNet (hG := hG) c.net (dirD d) c.γ = γn
+  generalize hγn' : memberNet (hG := hG) c.net (dirD d) c.γ c.γk = γn
   have hγn := hγn'.symm
   have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
   generalize hcl : cv.Cluster' = cl at Hcv
@@ -120,7 +120,7 @@ theorem slotNS_crashed
   · imodintro
     iintro %pid %a %ha
     rw [hγn]
-    iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+    iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
     iexact Hpaf
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
   · iapply context.isClosedchanInit_of_init
@@ -138,7 +138,7 @@ theorem slotNS_crashed
     ⟨by rw [hγn]; rfl, Hγndir⟩
   ihave #Hnet : netHttpOk γn (memberIdD d i) $$ []
   · rw [hγn]
-    iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+    iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
@@ -346,7 +346,7 @@ theorem slotNS_crashed
       isplitr
       · iexact Hnet
       rw [hγn]
-      iapply (peerAddrsOk_of_facts c.net c.γ d)
+      iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
       isplitr
       · iexact Hpaf
       iexact Hnp

@@ -10,7 +10,7 @@ Go computes at its URLs `BootGoD`), the request names' KV names `kvCongr` to the
 `notes/etcd-dist-plan.md` §18.3, no publication). `serverConfig(c, lg)`'s
 configuration (`memberCfg`, auth off) to `NewServer` on a member machine (`NewServer.specG_dist` at the deployment's
 setting off and the share's compaction mode; no-mode N3 m5a: the member built at `.on (c.au id)`, its fresh auth names
-`Hγa` from the share's `memberNamesShare`; the member's network `memberNet c.net (dirD d) c.γ`, its HTTP side from the start's
+`Hγa` from the share's `memberNamesShare`; the member's network `memberNet c.net (dirD d) c.γ c.γk`, its HTTP side from the start's
 `peerAddrFactsAt`, `netHttpOk_of_facts`; the
 member's lessor at `c.ls id`, its half and slot from the share's `memberNamesShare`; `etcdURLsFit` from the
 deployment's `addrOk`), its post made `memberBuiltL` (as `etcdstart.newServerMode`) and split (`memberBuiltL_split`)
@@ -178,13 +178,13 @@ theorem MainLogger.wp_proof
       Hidr HU ⟨boot, Hbf.boot, rfl⟩ $$ Pesrv
   -- (#84 S4) the member's network names: the cluster's stream registry `c.net`, the directory and its raft names
   -- (`memberNet`), the start's peer address facts at them (`peerFactAt`): its own peer address and every other peer's
-  obtain ⟨γn, hγn⟩ : ∃ γn : NetNames GF, γn = memberNet (hG := hG) c.net (dirD d) c.γ := ⟨_, rfl⟩
+  obtain ⟨γn, hγn⟩ : ∃ γn : NetNames GF, γn = memberNet (hG := hG) c.net (dirD d) c.γ c.γk := ⟨_, rfl⟩
   have HγnN : γn.N = srvNet ({ c.γ with reg := c.reg idm } : SrvRaft) := by rw [hγn]; rfl
   have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
   have Hγn0 : γn.N = srvNet ({ c.γ with reg := c.reg idm } : SrvRaft) ∧ γn.dir = dirD d := ⟨HγnN, Hγndir⟩
   ihave #Hown : http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) $$ []
   · rw [hγn]
-    iapply (peerFactAt c.net c.γ d idm m.peer Hdir)
+    iapply (peerFactAt c.net c.γ c.γk d idm m.peer Hdir)
     iexact Hpaf
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := c.reg idm } : SrvRaft).vs ∧ pid ≠ idm ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -192,7 +192,7 @@ theorem MainLogger.wp_proof
   · imodintro
     iintro %pid %a %ha
     rw [hγn]
-    iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+    iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
     iexact Hpaf
   -- the member's `memberBoot`, from its slice
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -319,14 +319,14 @@ theorem MainLogger.wp_proof
       -- (#84 S4) the member's network's HTTP side, from the start's peer facts
       ihave #Hnet : netHttpOk γn idm $$ []
       · rw [hγn]
-        iapply netHttpOk_of_facts c.net c.γ d idm Hdok.1
+        iapply netHttpOk_of_facts c.net c.γ c.γk d idm Hdok.1
         isplitr
         · iexact Hpaf
         iexact Hnp
       -- (lease 7(b) Phase B) every listed peer URL answers the raft protocol, for `NewServer`'s `#Hpao`
       ihave #Hpao : peerAddrsOk γn $$ []
       · rw [hγn]
-        iapply peerAddrsOk_of_facts c.net c.γ d
+        iapply peerAddrsOk_of_facts c.net c.γ c.γk d
         isplitr
         · iexact Hpaf
         iexact Hnp
@@ -602,14 +602,14 @@ theorem MainLogger.wp_proof
     -- (#84 S4) the member's network's HTTP side, from the start's peer facts
     ihave #Hnet : netHttpOk γn idm $$ []
     · rw [hγn]
-      iapply netHttpOk_of_facts c.net c.γ d idm Hdok.1
+      iapply netHttpOk_of_facts c.net c.γ c.γk d idm Hdok.1
       isplitr
       · iexact Hpaf
       iexact Hnp
     -- (lease 7(b) Phase B) every listed peer URL answers the raft protocol, for `NewServer`'s `#Hpao`
     ihave #Hpao : peerAddrsOk γn $$ []
     · rw [hγn]
-      iapply peerAddrsOk_of_facts c.net c.γ d
+      iapply peerAddrsOk_of_facts c.net c.γ c.γk d
       isplitr
       · iexact Hpaf
       iexact Hnp

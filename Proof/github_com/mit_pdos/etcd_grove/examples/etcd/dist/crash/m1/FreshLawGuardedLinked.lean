@@ -91,7 +91,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     facadeL_clId c d bl i im pB (W64 0) X
   have hCfg : cfgOk.law R d i := facadeL_cfgOk c d bl i im pB (W64 0) X
   have hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd :=
+      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ c.γk).N.img γsd :=
     facadeL_dataNamesOk c d bl i im pB (W64 0) X
   have hRecv : ImgR.freshRecv.spec R a.seams γsd c (memberIdD d i) :=
     freshRecv c d bl i (pinInputs a) hsd
@@ -278,22 +278,22 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     iPkgInit
   ihave #Pesrv : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) $$ []
-  · iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) $$ []
+  · iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
-  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ) $$ []
-  · iapply peerAddrsOk_of_facts c.net c.γ d
+  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) $$ []
+  · iapply peerAddrsOk_of_facts c.net c.γ c.γk d
     isplitr
     · iexact Hpaf
     iexact Hnp
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := γr } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
-      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ))) $$ []
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ c.γk))) $$ []
   · imodintro
     iintro %pid %a %ha
-    iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+    iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
     iexact Hpaf
   have htok : (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)).InitialClusterToken'
@@ -305,7 +305,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
         (⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ : BootURLs) (by rw [htok, hps]; exact hvsγ))
     rw [hidG, htok, hdir]
     iunfold bootRTOk
-    iexists memberNet (hG := hG) c.net (dirD d) c.γ
+    iexists memberNet (hG := hG) c.net (dirD d) c.γ c.γk
     isplitr
     · iexact Hpeers
     iexact Hnp
@@ -408,7 +408,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   iapply (hNS (memberCfg (configOf d m cl) lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
-      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd lm γl γa
+      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) γsd lm γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (memberSdL (G := G) γsd ⟨fl, lctx, nh, gs, th, cr⟩ γf) γf rfl
       hidnz hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
