@@ -508,7 +508,7 @@ theorem zap.Logger.wp_Error :
 
 theorem backend.wp_cleanupTmpDB :
     EtcdGrove.backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileS zap.wp_String zap.wp_Error zap.Logger.wp_Error
+  EtcdGrove.backend.backend.cleanupTmpDB.wp_proof bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.os.RemoveAll.wp_proofFileWith zap.wp_String zap.wp_Error zap.Logger.wp_Error
 
 theorem os.wp_Rename :
     EtcdGrove.os.Rename.spec (GF := GF) (hG := hG) :=
