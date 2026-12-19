@@ -592,6 +592,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_ClusterVersion_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ClusterVersion" EtcdServer.ClusterVersion.impl
   ptr_CommittedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"CommittedIndex" EtcdServer.CommittedIndex.impl
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Compact" EtcdServer.Compact.impl
+  ptr_CorruptionChecker_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"CorruptionChecker" EtcdServer.CorruptionChecker.impl
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"CutPeer" EtcdServer.CutPeer.impl
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange" EtcdServer.DeleteRange.impl
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Done" EtcdServer.Done.impl
@@ -677,6 +678,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_getAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getAppliedIndex" EtcdServer.getAppliedIndex.impl
   ptr_getCommittedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex" EtcdServer.getCommittedIndex.impl
   ptr_getLead_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getLead" EtcdServer.getLead.impl
+  ptr_getPeerHashKVs_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getPeerHashKVs" EtcdServer.getPeerHashKVs.impl
   ptr_getTerm_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getTerm" EtcdServer.getTerm.impl
   ptr_getTxPostLockInsideApplyHook_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getTxPostLockInsideApplyHook" EtcdServer.getTxPostLockInsideApplyHook.impl
   ptr_isActive_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"isActive" EtcdServer.isActive.impl
@@ -719,6 +721,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_snapshot_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"snapshot" EtcdServer.snapshot.impl
   ptr_snapshotIfNeededAndCompactRaftLog_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"snapshotIfNeededAndCompactRaftLog" EtcdServer.snapshotIfNeededAndCompactRaftLog.impl
   ptr_start_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"start" EtcdServer.start.impl
+  ptr_triggerCorruptAlarm_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"triggerCorruptAlarm" EtcdServer.triggerCorruptAlarm.impl
   ptr_waitAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex" EtcdServer.waitAppliedIndex.impl
   ptr_waitLeader_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"waitLeader" EtcdServer.waitLeader.impl
   ptr_waitLeaseAckWindow_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"waitLeaseAckWindow" EtcdServer.waitLeaseAckWindow.impl
@@ -849,6 +852,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_ClusterVersion_unfold
   EtcdServer.TypeAssumptions.ptr_CommittedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_Compact_unfold
+  EtcdServer.TypeAssumptions.ptr_CorruptionChecker_unfold
   EtcdServer.TypeAssumptions.ptr_CutPeer_unfold
   EtcdServer.TypeAssumptions.ptr_DeleteRange_unfold
   EtcdServer.TypeAssumptions.ptr_Done_unfold
@@ -934,6 +938,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_getAppliedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_getCommittedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_getLead_unfold
+  EtcdServer.TypeAssumptions.ptr_getPeerHashKVs_unfold
   EtcdServer.TypeAssumptions.ptr_getTerm_unfold
   EtcdServer.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
   EtcdServer.TypeAssumptions.ptr_isActive_unfold
@@ -976,6 +981,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_snapshot_unfold
   EtcdServer.TypeAssumptions.ptr_snapshotIfNeededAndCompactRaftLog_unfold
   EtcdServer.TypeAssumptions.ptr_start_unfold
+  EtcdServer.TypeAssumptions.ptr_triggerCorruptAlarm_unfold
   EtcdServer.TypeAssumptions.ptr_waitAppliedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_waitLeader_unfold
   EtcdServer.TypeAssumptions.ptr_waitLeaseAckWindow_unfold
