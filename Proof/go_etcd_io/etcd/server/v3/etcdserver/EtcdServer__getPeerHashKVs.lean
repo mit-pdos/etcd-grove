@@ -50,15 +50,15 @@ private theorem wp_slice_for_range_brk {V : Type} [ZeroVal V] [TypedPointsto (GF
     □ (∀ (i : Nat) (x : V), ⌜vs[i]? = some x⌝ -∗ P i -∗
         WP (App (App (Val #body) (Val #(W64 i))) (Val #x))
           {{ bv, (⌜bv = executeVal ∨ bv = continueVal⌝ ∗ P (i + 1)) ∨ (⌜bv = breakVal⌝ ∗ Q) }}) -∗
-    (P vs.length -∗ Φ executeVal) -∗ (Q -∗ Φ executeVal) -∗
+    ((P vs.length ∨ Q) -∗ Φ executeVal) -∗
     WP (App (App (Val (slice.forRange t)) (Val #sl)) (Val #body)) {{ Φ }} := by
-  iintro Hs HP #Hiter HΦ HΦQ
+  iintro Hs HP #Hiter HΦ
   ihave %Hlen := ownSlice_len _ _ _ $$ Hs
   unfold slice.forRange
   wp_auto
   ihave Hinv : (∃ (j : Nat), "i" ∷ i_ptr ↦ W64 j ∗ "HP" ∷ P j ∗ "Hs" ∷ sl ↦*{dq} vs ∗
-      "HΦ" ∷ (P vs.length -∗ Φ executeVal) ∗ "HΦQ" ∷ (Q -∗ Φ executeVal) ∗ "%Hj" ∷ ⌜j ≤ vs.length⌝ :
-      IProp GF) $$ [i HP Hs HΦ HΦQ]
+      "HΦ" ∷ ((P vs.length ∨ Q) -∗ Φ executeVal) ∗ "%Hj" ∷ ⌜j ≤ vs.length⌝ :
+      IProp GF) $$ [i HP Hs HΦ]
   · iexists 0
     iframe
     ipureintro; omega
@@ -95,12 +95,14 @@ private theorem wp_slice_for_range_brk {V : Type} [ZeroVal V] [TypedPointsto (GF
         ipureintro; exact hj1
     · subst hbv
       iapply wp_for_post_break
-      iapply HΦQ $$ HQ
+      iapply HΦ
+      iright; iexact HQ
   · have hc : ¬ sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
     simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
     have hjl : j = vs.length := by omega
     subst hjl
-    iapply HΦ $$ HP
+    iapply HΦ
+    ileft; iexact HP
 
 end loop
 
@@ -151,6 +153,66 @@ theorem EtcdServer.getPeerHashKVs.wp_proof
   wp_auto
   wp_apply (hMembers cl _ U) $$ [] as %msl ⟨%l, Hmsl, Hms, %Hvals⟩
   · iframe #
+  ihave %Hmlen := ownSlice_len _ _ _ $$ Hmsl
+  wp_apply (wp_slice_make3 (V := peerInfo) (W64 0) msl.len ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; exact Hmlen.2⟩)
+    as %psl0 ⟨Hpsl0, Hpcap0, -⟩
+  ihave Hpcap0 := ownSliceCapZero_ownSliceCap _ $$ Hpcap0
+  ipersist s
+  wp_apply (wp_slice_for_range_brk _ msl (l.map Prod.fst) (DFrac.own 1) _
+    (fun j => iprop(∃ (psl : GoSlice) (ps : List peerInfo) (x : Loc),
+      peers_ptr ↦ psl ∗ psl ↦* ps ∗ ownSliceCap peerInfo psl (DFrac.own 1) ∗ m_ptr ↦ x ∗
+      ([∗list] p ∈ l.drop j, membership.memberOwnV p.1 p.2) ∗ ([∗list] p ∈ ps, gphPeerOk U me p)))
+    iprop(⌜False⌝)) $$ Hmsl [peers Hpsl0 Hpcap0 m Hms]
+  · iexists psl0, [], _
+    rw [List.drop_zero]
+    iframe
+    rw [BigSepL.bigSepL_nil.to_eq]
+    itrivial
+  · imodintro
+    iintro %j %x %hx ⟨%psl, %ps, %x0, peers, Hps, Hpcap, m, Hms, #Hpok⟩
+    rw [List.getElem?_map, Option.map_eq_some_iff] at hx
+    obtain ⟨p, hp, rfl⟩ := hx
+    rw [List.drop_eq_getElem_cons (List.getElem?_eq_some_iff.mp hp).1,
+      (List.getElem?_eq_some_iff.mp hp).2]
+    icases Hms with ⟨Hp, Hms⟩
+    iunfold membership.memberOwnV at Hp
+    icases Hp with ⟨%Hpnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
+    imod ownSlice_persist $$ Hpus with #Hpus
+    wp_auto
+    wp_apply (hMemberID s me) $$ []
+    · iframe #
+    by_cases hid : p.2.id = me
+    · rw [decide_eq_true hid]
+      wp_auto
+      ileft
+      isplitr
+      · ipureintro; right; rfl
+      iexists psl, ps, p.1
+      iframe
+      iexact Hpok
+    · rw [decide_eq_false hid]
+      wp_auto
+      wp_apply (wp_slice_literal (V := peerInfo) [peerInfo.mk p.2.id pu])
+      isplitr
+      · ipureintro; rfl
+      iintro %sl1 ⟨Hsl1, -⟩
+      wp_apply (wp_slice_append (V := peerInfo) psl ps _ [peerInfo.mk p.2.id pu] (DFrac.own 1))
+        $$ [$Hps $Hpcap $Hsl1] as %psl' ⟨Hps, Hpcap, -⟩
+      ileft
+      isplitr
+      · ipureintro; left; rfl
+      iexists psl', ps ++ [peerInfo.mk p.2.id pu], p.1
+      iframe
+      iapply BigSepL.bigSepL_snoc.2
+      iframe #
+      unfold gphPeerOk
+      iexists p.2.peerURLs
+      iframe #
+      ipureintro
+      exact ⟨Hvals p (List.mem_of_getElem? hp), hid⟩
+  iintro (⟨%psl, %ps, %x, peers, Hps, Hpcap, m, -, #Hpok⟩ | %Hf)
+  rotate_left
+  · exact Hf.elim
   wp_auto
   sorry
 
