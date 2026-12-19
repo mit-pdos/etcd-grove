@@ -1,6 +1,7 @@
 /- Public Start at the same families as the verified internal start. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GoAttachSwap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__publishV3
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnce
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
@@ -366,10 +367,10 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
   -- each running check borrows a store token and a read-loop slot from the run pool with the monitor
   -- goroutine's level 3, a later credit stripping the loan's later, and gives them back
   ihave HresKC : iprop((⌜tcc = W64 0⌝ ∨ ⌜3 < threadBound GF⌝ ∗
-        srvPeriodicOk s iprop(srvLgReader s ∗ levelTok 3) ∗ srvLgReader s ∗ srvLgReader s ∗
+        srvPeriodicOk s iprop(srvLgReader s ∗ levelTok 3 ∗ levelTok 0) ∗ srvLgReader s ∗ srvLgReader s ∗
         srvBemuReaderAt s E.γbe E.γlv) ∗
       (⌜bch = false⌝ ∨ ∃ cm : Loc, ⌜3 < threadBound GF⌝ ∗
-        srvCompactOk s iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3) ∗
+        srvCompactOk s iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3 ∗ levelTok 0) ∗
         CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ srvLgReader s ∗
         ∃ t' : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t')) $$ [Hmon]
   · icases Hmon with (⟨%Ht0, %Hb0⟩ | ⟨%hp3, Hcres, #Hrp⟩)
@@ -390,7 +391,7 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
       iexists ⟨go.GoType.PointerType corruptionChecker.ty, #cm⟩
       isplitr
       · iexact Hcf
-      iintro !> %Φ !> ⟨Hlc, HlgR, H3⟩ HΦ
+      iintro !> %Φ !> ⟨Hlc, HlgR, H3, H0⟩ HΦ
       iapply fupd_wp
       imod threadPool.borrowL srvRunN 3 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpl H3] with ⟨HI, Hl⟩
       · iframe; iframe #
@@ -403,22 +404,23 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
       subst Hrkeq
       icases HL $$ %(readReader vd2.read γr) with ⟨#HH, #HP⟩
       ihave #HRd' := HRd $$ %vd2.read Hrk HrdN'
-      ihave HT : iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ readReader vd2.read γr) $$ [HlgR Hm Hrr]
-      · iframe HlgR Hm Hrr
+      ihave HT : iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ readReader vd2.read γr)
+          $$ [HlgR H0 Hm Hrr]
+      · iframe HlgR H0 Hm Hrr
       iapply wp_fupd
       wp_apply (hPC (vocabTok V (srvHashTok s E (readReader vd2.read γr))) cm hz) $$ [HT]
         as %e HT
       · iframe #; iExactEq HT; rfl
-      ihave HT' : iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ readReader vd2.read γr) $$ [HT]
+      ihave HT' : iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ readReader vd2.read γr) $$ [HT]
       · iExactEq HT; rfl
-      icases HT' with ⟨HlgR, Hm, Hrr⟩
+      icases HT' with ⟨HlgR, ⟨H0, Hm⟩, Hrr⟩
       imod threadPool.giveBackL srvRunN 3 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpl Hl Hm Hrr Hbm]
         with H3
       · iframe Hpl Hl Hm Hbm
         iunfold srvReadReader
         iexists vd2.read; iframe Hrk Hrr
       imodintro
-      iapply HΦ; iframe HlgR H3
+      iapply HΦ; iframe HlgR H3 H0
     · iright
       iexists cm
       iframe Hcr Hlg₃ Hlg₄
@@ -429,7 +431,7 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
         iexists ⟨go.GoType.PointerType corruptionChecker.ty, #cm⟩
         isplitr
         · iexact Hcf
-        iintro !> %Φ !> ⟨Hlc, Hcr, HlgR, H3⟩ HΦ
+        iintro !> %Φ !> ⟨Hlc, Hcr, HlgR, H3, H0⟩ HΦ
         iapply fupd_wp
         imod threadPool.borrowL srvRunN 3 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpl H3] with ⟨HI, Hl⟩
         · iframe; iframe #
@@ -437,24 +439,24 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
         imodintro
         icases HI with ⟨Hm, Hrr, Hbm⟩
         icases HL $$ %(iprop(True) : IProp GF) with ⟨#HH, #HP⟩
-        ihave HT : iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ True) $$ [HlgR Hm]
-        · iframe HlgR Hm
+        ihave HT : iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ True) $$ [HlgR H0 Hm]
+        · iframe HlgR H0 Hm
         iapply wp_fupd
         wp_apply (hCHC hpool (vocabTok V (srvHashTok s E iprop(True))) cm hz) $$ [Hcr HT]
           as ⟨Hcr, HT⟩
         · iframe #; iframe Hcr; iExactEq HT; rfl
-        ihave HT' : iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ True) $$ [HT]
+        ihave HT' : iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ True) $$ [HT]
         · iExactEq HT; rfl
-        icases HT' with ⟨HlgR, Hm, -⟩
+        icases HT' with ⟨HlgR, ⟨H0, Hm⟩, -⟩
         imod threadPool.giveBackL srvRunN 3 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpl Hl Hm Hrr Hbm]
           with H3
         · iframe Hpl Hl Hm Hrr Hbm
         imodintro
-        iapply HΦ; iframe Hcr HlgR H3
+        iapply HΦ; iframe Hcr HlgR H3 H0
       iexists tch; iexact Hcht
   icases HresKC with ⟨HresK, HresC⟩
   wp_apply wp_GoAttach_tokT hGA s γg _ iprop(⌜tcc = W64 0⌝ ∨ ⌜3 < threadBound GF⌝ ∗
-      srvPeriodicOk s iprop(srvLgReader s ∗ levelTok 3) ∗ srvLgReader s ∗ srvLgReader s ∗
+      srvPeriodicOk s iprop(srvLgReader s ∗ levelTok 3 ∗ levelTok 0) ∗ srvLgReader s ∗ srvLgReader s ∗
       srvBemuReaderAt s E.γbe E.γlv) $$ [Hgr HresK] as Hgr
   · iframe Hgr HresK
     iintro !> %Φ' ⟨HresK, Hrun, Htf⟩ HΦ'
@@ -470,14 +472,21 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
     icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ Htf with ⟨G1, Gt2⟩
     icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ Gt2 with ⟨G2, Gt3⟩
     icases (threadTokFrom_succ (GF := GF) 3 h3).1 $$ Gt3 with ⟨G3, Gt4⟩
+    -- (#99 boot7) the checks' storage lock slot: the goroutine lends its level 1 for level 0 (`goAttach_lend0`)
+    imod (goAttach_lend0 s γg) $$ [Hrun G1] with ⟨Hpd, H0⟩
+    · iframe Hgok Hrun G1
     (try wp_auto)
-    wp_apply (hKVH γr.kv.au s E γr tcc iprop(srvLgReader s ∗ levelTok 3) Htcc) $$ [HlgR G3 HlgK HbeK]
-      as ⟨HlgR, G3⟩
-    · iframe #; iframe HlgR G3
+    iapply wp_fupd
+    wp_apply (hKVH γr.kv.au s E γr tcc iprop(srvLgReader s ∗ levelTok 3 ∗ levelTok 0) Htcc) $$ [HlgR G3 H0 HlgK HbeK]
+      as ⟨HlgR, G3, H0⟩
+    · iframe #; iframe HlgR G3 H0
       iright
       iunfold srvKVHashRes; iunfold srvCheckMonRes
       iframe Hrd HlgOk HleadS Hck₁ HlgK HbeK
       iexists _; iexact HmidS
+    imod (goAttach_return0 s γg) $$ [Hpd H0] with ⟨Hrun, G1⟩
+    · iframe Hgok Hpd H0
+    imodintro
     iapply HΦ'
     iframe Hrun
     iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
@@ -487,7 +496,7 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
     iapply (threadTokFrom_succ (GF := GF) 3 h3).2
     iframe G3 Gt4
   wp_apply wp_GoAttach_tokT hGA s γg _ iprop(⌜bch = false⌝ ∨ ∃ cm : Loc, ⌜3 < threadBound GF⌝ ∗
-      srvCompactOk s iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3) ∗
+      srvCompactOk s iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3 ∗ levelTok 0) ∗
       CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ srvLgReader s ∗
       ∃ t' : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t') $$ [Hgr HresC] as Hgr
   · iframe Hgr HresC
@@ -504,15 +513,22 @@ theorem EtcdServer.Start.wp_proofLinkF {pool : Bool} {lent : Option (SrvLent GF)
     icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ Htf with ⟨G1, Gt2⟩
     icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ Gt2 with ⟨G2, Gt3⟩
     icases (threadTokFrom_succ (GF := GF) 3 h3).1 $$ Gt3 with ⟨G3, Gt4⟩
+    -- (#99 boot7) the checks' storage lock slot: the goroutine lends its level 1 for level 0 (`goAttach_lend0`)
+    imod (goAttach_lend0 s γg) $$ [Hrun G1] with ⟨Hpd, H0⟩
+    · iframe Hgok Hrun G1
     (try wp_auto)
+    iapply wp_fupd
     wp_apply (hCH γr.kv.au s E γr fg bch
-        iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3)) $$ [Hcr HlgR G3 HlgC]
-      as ⟨-, -, G3⟩
-    · iframe #; iframe Hcr HlgR G3
+        iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3 ∗ levelTok 0)) $$ [Hcr HlgR G3 H0 HlgC]
+      as ⟨-, -, G3, H0⟩
+    · iframe #; iframe Hcr HlgR G3 H0
       iright
       iunfold srvCompactHashRes; iunfold srvCheckMonRes
       iframe Hrd HlgOk HleadS Hck₂ HlgC Htch
       iexists _; iexact HmidS
+    imod (goAttach_return0 s γg) $$ [Hpd H0] with ⟨Hrun, G1⟩
+    · iframe Hgok Hpd H0
+    imodintro
     iapply HΦ'
     iframe Hrun
     iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2

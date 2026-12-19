@@ -248,8 +248,13 @@ theorem MainLogger.wp_runC
         wp_apply (wp_CorruptionChecker srv (GoInterface.ok cc)) $$ []
         · iframe #
         (try wp_auto)
-        wp_apply Hict $$ [HRic] as %e ⟨%He, HRic⟩
-        · iexact HRic
+        -- (#99 boot7) the check lends the main thread's level 0 (held here: before `Start`, `NewServer` gave
+        -- the thread token back), the storage lock's reader slot
+        icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, Htf⟩
+        wp_apply Hict $$ [H0 HRic] as %e ⟨%He, H0, HRic⟩
+        · iframe H0 HRic
+        ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [H0 Htf]
+        · iframe H0 Htf
         iapply fupd_wp
         imod HQic $$ HRic with Hmb
         imodintro
