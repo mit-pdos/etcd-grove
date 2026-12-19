@@ -77,13 +77,15 @@ translate = ["!*",
   "LeaseServer.LeaseKeepAlive", "LeaseServer.leaseKeepAlive",
   # the auth plan's A2 (2026-10-23): auth.go's AuthAdmin (the API layer's admin and
   # authenticated-user guards) and maintenance.go's guarded wrappers (the inner
-  # maintenanceServer methods stay names only: the wrappers' specs take their triples)
+  # wrappers take the inner methods as triples)
   "AuthAdmin.isPermitted", "AuthAdmin.requireAuthInfo",
   "authMaintenanceServer.isPermitted", "authMaintenanceServer.requireAuthInfo",
   "authMaintenanceServer.Defragment", "authMaintenanceServer.Snapshot",
   "authMaintenanceServer.Hash", "authMaintenanceServer.HashKV", "authMaintenanceServer.Alarm",
   "authMaintenanceServer.Status", "authMaintenanceServer.MoveLeader",
   "authMaintenanceServer.Downgrade",
+  # Defrag workload (#98): the inner method reads the MVCC hash and fills the response.
+  "maintenanceServer.HashKV",
   # the auth plan's A3, the API layer (2026-10-24): auth.go's AuthServer wrappers (each calls
   # the server's method of the same name through the Authenticator interface, then togRPCError)
   "AuthServer.AuthEnable", "AuthServer.AuthDisable", "AuthServer.AuthStatus",
