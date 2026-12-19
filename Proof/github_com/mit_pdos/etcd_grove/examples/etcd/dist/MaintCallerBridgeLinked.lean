@@ -1,0 +1,194 @@
+/- A Maintenance member's one registered service supplies every ordinary
+method with the original refusal flag. Project the endpoint facts and
+lease slots needed by clients on different machines. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMixedLinked
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxHeartbeats 1500000
+
+noncomputable section
+
+namespace Perennial.EtcdGrove.etcd_dist
+
+open Iris Iris.BI Iris.ProofMode Net client CorruptionCheck etcd_dist_client
+open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+  [GoGlobalContext]
+
+section global
+variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+variable [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- A boot with the empty committed prefix and zero initial index only
+uses the cluster name and KV view for Maintenance answers. -/
+def viewHashAnswer (Γ : DistView) (r c : w64) (x : w32) : IProp GF :=
+  match Γ.cl with
+  | none => iprop(False)
+  | some cl =>
+    let lb (L : List EntryModel) := iprop(isCommittedLogLb cl (L.map EntryModel.toLE) ∗
+      ⌜srvIdxOkW (W64 0) L⌝)
+    iprop(∃ A B : List EntryModel, lb A ∗ lb B ∗
+      ⌜mvcc.LogB (kvModel Γ.kv A) ∧ -1 ≤ sint.Z c ∧ sint.Z c ≤ sint.Z r ∧
+        sint.Z r < (kvModel Γ.kv A).length ∧ sint.Z c ≤ crevOf Γ.kv B ∧
+        x = mvcc.hashOfLog (kvModel Γ.kv A) (sint.Z c) (sint.Z r)⌝)
+
+theorem viewHashAnswer_eq (c : ClusterNames) :
+    viewHashAnswer (GF := GF) c.view = hashAnswerOk ⟨c.γ, [], W64 0⟩ c.γk := rfl
+
+theorem maintAddrAt_view (c : ClusterNames) (a : GoString) (mid : w64) :
+    maintAddrAt (GF := GF) c a mid =
+      etcdAddrAtMaintW a c.view none mid (viewHashAnswer c.view) := by
+  rw [viewHashAnswer_eq]
+
+theorem callerMembersAt_sub (Γ : DistView) {eps eps' : List GoString} (h : ∀ a ∈ eps', a ∈ eps) :
+    callerMembersAt (Gg := G) eps Γ ⊢ callerMembersAt eps' Γ := by
+  unfold callerMembersAt
+  refine intuitionistically_of_intuitionistic.2.trans (BigSepL.bigSepL_intro fun k x hx => ?_)
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem (h x (List.mem_of_getElem? hx))
+  exact intuitionistically_elim.trans (BigSepL.bigSepL_lookup hj)
+
+theorem maintClientsAt_rotate (c : ClusterNames) (d : Deployment) (i : Nat) :
+    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ⊢
+      callerMembersAt (rotateL (d.members.map Member.client) i) c.view := by
+  iintro H
+  iapply (callerMembersAt_sub c.view (fun _ h => mem_rotateL h))
+  iapply maintClientsAt_callers c d $$ H
+
+/-- Each lease reader knows the actual member selected by the endpoint
+and the lessor slot for that same member, even in a rotated list. -/
+def callerLeaseMember (Γ : DistView) (a : GoString) : IProp GF :=
+  iprop(⌜addrOk a = true⌝ ∗ ∃ mid : w64, callerAddrAt a Γ mid ∗ lease.lessorSlot (Γ.ls mid))
+
+instance callerLeaseMember_persistent (Γ : DistView) (a : GoString) :
+    Persistent (callerLeaseMember (GF := GF) Γ a) := by
+  unfold callerLeaseMember; infer_instance
+
+theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
+    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions] (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
+    ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ∗
+      ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ⊢
+    [∗list] a ∈ d.members.map Member.client, callerLeaseMember c.view a := by
+  rw [cmsD_eq, BigSepL.bigSepL_map, BigSepL.bigSepL_map]
+  iintro ⟨#Hreg, #Hsl⟩
+  ihave #Hsl := slots_members (GF := GF) d c $$ Hsl
+  ihave #H : [∗list] m ∈ d.members,
+      (maintAddrAt (GF := GF) c m.client (memberId (go!"http://" ++ m.peer) d.token) ∗
+        lease.lessorSlot (GF := GF) (c.ls (memberId (go!"http://" ++ m.peer) d.token))) $$ []
+  · iapply BigSepL.bigSepL_sep_eqv.2
+    isplitl []
+    · iExactEq Hreg; rfl
+    · iexact Hsl
+  iapply (BigSepL.bigSepL_impl (Ψ := fun (_ : Nat) (m : Member) => callerLeaseMember c.view m.client)) $$ H
+  imodintro
+  iintro %k %m %hk ⟨#Ha, #Hs⟩
+  iunfold callerLeaseMember
+  isplitr
+  · ipureintro
+    apply Hd.addrs.2
+    simp only [Deployment.addrs]
+    exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, List.mem_of_getElem? hk, by simp⟩)
+  iexists memberId (go!"http://" ++ m.peer) d.token
+  isplitl []
+  · iapply callerAddrAt_of_maint _ c.view _ (viewHashAnswer c.view)
+    iExactEq Ha; rfl
+  · iExactEq Hs; rfl
+
+theorem callerLeaseMember_addr (Γ : DistView) (eps : List GoString) :
+    ([∗list] a ∈ eps, callerLeaseMember (G := G) Γ a) ⊢ callerMembersAt eps Γ := by
+  unfold callerMembersAt callerLeaseMember
+  iintro H
+  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
+  iintro ⟨-, %mid, Ha, -⟩
+  iexists mid; iexact Ha
+
+end global
+
+section calls
+variable [HasExt idIssueExt] [hG : HeapGS .hasLC GF] [go.Semantics]
+  [go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : NetProtoGS]
+
+/-- One endpoint and one slot witness all the method registrations
+used by the workloads. The lease reader keeps the very same member id. -/
+theorem maintAddrAt_calls (c : ClusterNames) (a : GoString) (mid : w64) :
+    maintAddrAt (G := hG.goose_globalGS) c a mid ⊢
+      maintService (viewHashAnswer c.view) a ∗ kvViewAt a c.γk ∗
+      callerAddrAt (Gg := hG.goose_globalGS) a c.view mid ∗
+      ∃ σ : NetSlotGS, grpcStreamSvcAt (Gg := hG.goose_globalGS) (π := π) (σ := σ)
+        a go!"/etcdserverpb.Watch/Watch" watchReqWire watchRespWire watchUpV
+          (etcdWatchSpecV c.γk mid) := by
+  rw [maintAddrAt_view]
+  iintro #Ha
+  ihave #Hcaller := callerAddrAt_of_maint a c.view mid (viewHashAnswer c.view) $$ Ha
+  isplitl []
+  · iapply maintService_of_addr a c.view none mid (viewHashAnswer c.view) rfl $$ Ha
+  isplitl []
+  · ihave #Hkv := kvViewAt_of_callerAddr a c.view mid rfl $$ Hcaller
+    iExactEq Hkv; rfl
+  iframe Hcaller
+  ihave Hs := watchReg_of_callerAddr a c.view mid rfl $$ Hcaller
+  iExactEq Hs; rfl
+
+theorem kvViewAt_of_callers (Γ : DistView) (hauth : Γ.auth = false) (eps : List GoString) :
+    callerMembersAt (Gg := hG.goose_globalGS) eps Γ ⊢ [∗list] a ∈ eps, kvViewAt a Γ.kv := by
+  unfold callerMembersAt
+  iintro H
+  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
+  iintro ⟨%mid, Ha⟩
+  iapply kvViewAt_of_callerAddr _ Γ mid hauth $$ Ha
+
+/-- Exactly the KV field and the non-refusing RPCs a remote node's
+transaction calls use, for any rotation of the real endpoints. -/
+theorem maintNode_kvCalls (c : ClusterNames) (d : Deployment) (i : Nat)
+    (cl : Loc) (V : WEnv GF) :
+    isNewClient cl (rotateL (d.members.map Member.client) i) V ∗ clientNoProxy cl ∗
+      ([∗list] n ∈ cmsD d, maintAddrAt (G := hG.goose_globalGS) c n.client n.id) ⊢
+    ∃ api : Loc, kvCallsAt cl api c.view := by
+  iintro ⟨Hcl, Hnp, Hreg⟩
+  ihave Hm := maintClientsAt_rotate c d i $$ Hreg
+  ihave Hv := kvViewAt_of_callers c.view rfl _ $$ Hm
+  iapply kvCallsAt_of_new cl _ V c.view $$ [$Hcl $Hnp $Hv]
+
+theorem leaseRegs_of_callers {Req Rep : ProtoMsg GF} (eps : List GoString)
+    (Γ : DistView) (M : w64 → Prop) (name : GoString) (S : w64 → GrpcSpec Req Rep)
+    (S' : GrpcSpec Req Rep)
+    (h : ∀ mid, M mid → etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid name =
+      some (.unary ⟨Req.wire, Rep.wire, GrpcSpec.md (S mid), false⟩))
+    (hw : ∀ mid, M mid → ∀ m Φ, S' m Φ ⊢ S mid m Φ) :
+    ([∗list] a ∈ eps, ∃ mid : w64, ⌜M mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid) ⊢
+      isGrpcRpcsMd eps name (GrpcSpec.md S') := by
+  induction eps with
+  | nil => iintro -; unfold isGrpcRpcsMd; itrivial
+  | cons a rest ih =>
+    cases rest with
+    | nil =>
+      iintro H
+      ihave Ha := (BigSepL.bigSepL_singleton (PROP := IProp GF)
+        (Φ := fun _ (a : GoString) =>
+          iprop(∃ mid : w64, ⌜M mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid))).1 $$ H
+      unfold isGrpcRpcsMd
+      iapply (leaseReg_of_callerAddr a Γ M name S S' h hw) $$ Ha
+    | cons b bs =>
+      iintro H
+      icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ha, Hr⟩
+      unfold isGrpcRpcsMd
+      isplitl [Ha]
+      · iapply (leaseReg_of_callerAddr a Γ M name S S' h hw) $$ Ha
+      · iapply ih $$ Hr
+
+end calls
+end Perennial.EtcdGrove.etcd_dist
+end
