@@ -157,7 +157,7 @@ abbrev MemberDiskI.firstNames.law [GoGlobalContext] [lctx : GoLocalContext] [sem
 /-- **(4) newServer**: in generation `L` (at the statement's Go context, its thread bound `etcdThreads`, `ETCD_VERIFY`
 off), from the dist server package's initialization, the logger, member `i`'s configuration `cv`, its address facts,
 the cluster's facts and the boot program's side `code γm L ds`, the `NewServer` step of `MainLogger`'s run at keep mode
-`true`, any lessor name, the start's network names `memberNet c.net (dirD d) c.γ`, member `i`'s id, lease mode `.none`
+`true`, any lessor name, the start's network names `memberNet c.net (dirD d) c.γ c.γk`, member `i`'s id, lease mode `.none`
 and the cluster's view (`MainLogger.nsStepB`: `NewServer(cfg)` at the member's configuration either fails with the
 thread token or builds the member at the interface's row `I.built γm L ds … γl` (batch 3, L8: by default `memberBuiltLK
 true … γl`, `MainLogger.nsStepC`'s), at request names `kvCongr` to the view's). The generation's local state is
@@ -187,7 +187,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       (if lm = .revocable then iprop(I.code γm L ds ∗
           spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L ds) -∗
       server.MainLogger.nsStepB
-        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
+        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (serveCongrAt c au withRaft))
 
 /-- **(4) at the plain row** (`MainLogger.nsStepC`, the statement before batch 3; no `atCtx` shadow): what a
@@ -212,7 +212,7 @@ abbrev MemberDiskI.newServerC.law [GoGlobalContext] [lctx : GoLocalContext] [sem
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       I.code γm L ds -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false))
 
 /-- (4) from its plain-row form, at a realization with the default row (definitional). -/
 theorem MemberDiskI.newServer.law_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -254,9 +254,9 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     ∀ high : List EntryModel,
     server.MainLogger.startBAt au
-      (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl ∗
+      (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap au ρ.kv))
-      true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm high (df := df.map (fun f => f L))
+      true lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm high (df := df.map (fun f => f L))
 
 /-- **(6) at the default row** (every realization with `builtO = none`): `MainLogger.startB_builtLK`. -/
 theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

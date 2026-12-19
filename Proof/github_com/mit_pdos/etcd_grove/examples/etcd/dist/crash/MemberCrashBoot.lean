@@ -319,12 +319,12 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
       icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
       -- (#84 S4) the member's network names (`memberNet` at the cluster's stream registry `c.net`; `srvNet` reads no
       -- registry name) and its own peer address's protocol, from the start's peer facts
-      obtain ⟨γn, hγn⟩ : ∃ γn : NetNames etcdDistGF, γn = memberNet (hG := hG) c.net (dirD d) c.γ := ⟨_, rfl⟩
+      obtain ⟨γn, hγn⟩ : ∃ γn : NetNames etcdDistGF, γn = memberNet (hG := hG) c.net (dirD d) c.γ c.γk := ⟨_, rfl⟩
       have Hγndir : γn.dir = dirD d := by rw [hγn]; rfl
       have HγnN0 : γn.N = srvNet c.γ := by rw [hγn]; rfl
       ihave #Hown : http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) $$ []
       · rw [hγn]
-        iapply (peerFactAt c.net c.γ d (memberIdD d i) m.peer Hdir)
+        iapply (peerFactAt c.net c.γ c.γk d (memberIdD d i) m.peer Hdir)
         iexact Hpaf
       -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
@@ -460,7 +460,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               ⟨by rw [hγn]; rfl, Hγndir⟩
             ihave #Hnet : netHttpOk γn (memberIdD d i) $$ []
             · rw [hγn]
-              iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+              iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
               isplitr
               · iexact Hpaf
               iexact Hnp
@@ -517,7 +517,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             · imodintro
               iintro %pid %a %ha
               rw [hγn]
-              iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+              iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
               iexact Hpaf
             ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
             · iapply context.isClosedchanInit_of_init
@@ -725,7 +725,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                 isplitr
                 · iexact Hnet
                 rw [hγn]
-                iapply (peerAddrsOk_of_facts c.net c.γ d)
+                iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
                 isplitr
                 · iexact Hpaf
                 iexact Hnp
@@ -912,7 +912,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             · imodintro
               iintro %pid %a %ha
               rw [hγn]
-              iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+              iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
               iexact Hpaf
             ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
             · iapply context.isClosedchanInit_of_init
@@ -937,7 +937,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               ⟨by rw [hγn]; rfl, Hγndir⟩
             ihave #Hnet : netHttpOk γn (memberIdD d i) $$ []
             · rw [hγn]
-              iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+              iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
               isplitr
               · iexact Hpaf
               iexact Hnp
@@ -1195,7 +1195,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
                 isplitr
                 · iexact Hnet
                 rw [hγn]
-                iapply (peerAddrsOk_of_facts c.net c.γ d)
+                iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
                 isplitr
                 · iexact Hpaf
                 iexact Hnp

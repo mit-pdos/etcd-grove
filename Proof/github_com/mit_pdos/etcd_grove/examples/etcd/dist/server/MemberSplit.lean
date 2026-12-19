@@ -200,27 +200,27 @@ theorem bigSepL_mem_any {A : Type _} (Φ : A → IProp GF) (l : List A) (x : A) 
 
 /-- **A peer address fact of the start, at the member's network names**: every host `a` of the directory (at any
 `pid`) serves the raft protocol of `memberNet gr (dirD d) γ`. -/
-theorem peerFactAt (gr : GName) (γ : SrvRaft) (d : Deployment) (pid : w64) (a : GoString)
+theorem peerFactAt (gr : GName) (γ : SrvRaft) (γk : KVNames) (d : Deployment) (pid : w64) (a : GoString)
     (h : go!"http://" ++ a ∈ dirD d pid) :
-    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ⊢
-      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet gr (dirD d) γ))) := by
+    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ γk (cmsD d) ⊢
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet gr (dirD d) γ γk))) := by
   obtain ⟨cm, hcm, -, hpe⟩ := cmsD_of_dirD d pid a h
   rw [← hpe]
   iintro H
   iunfold peerAddrFactsAt at H
   icases H with ⟨-, Hl⟩
-  iapply peerAddrG_member gr (dirD d) γ cm.peer
-  iapply (bigSepL_mem_any (fun m : ClusterMember => peerAddrG (Gg := hG.goose_globalGS) gr (dirD d) γ m.peer)
+  iapply peerAddrG_member gr (dirD d) γ γk cm.peer
+  iapply (bigSepL_mem_any (fun m : ClusterMember => peerAddrG (Gg := hG.goose_globalGS) gr (dirD d) γ γk m.peer)
     (cmsD d) cm hcm) $$ Hl
 
 /-- **The member's network's HTTP side from the start's peer facts** (`netHttpOk`, `NewServer`'s `#Hnet`): the
 cluster's stream registry and every other member's host registered with the raft protocol (`netHttpOk_of_dir`), each
 address dialed directly (`noProxyEnv`). -/
-theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w64) (hd0 : dirD d 0 = []) :
-    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
-      netHttpOk (memberNet gr (dirD d) γ) lid := by
+theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (γk : KVNames) (d : Deployment) (lid : w64) (hd0 : dirD d 0 = []) :
+    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ γk (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
+      netHttpOk (memberNet gr (dirD d) γ γk) lid := by
   iintro ⟨#Hpf, #Hnp⟩
-  iapply netHttpOk_of_dir (memberNet gr (dirD d) γ) lid hd0
+  iapply netHttpOk_of_dir (memberNet gr (dirD d) γ γk) lid hd0
   isplitr
   · iunfold peerAddrFactsAt at Hpf
     icases Hpf with ⟨Hr, -⟩
@@ -230,7 +230,7 @@ theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w
   iintro %id %h %hh
   iunfold http.httpProtoAt
   isplitr
-  · iapply (peerFactAt gr γ d id h hh.2) $$ Hpf
+  · iapply (peerFactAt gr γ γk d id h hh.2) $$ Hpf
   iunfold http.proxyOk
   iright
   iapply noProxyEnv_http $$ Hnp
@@ -238,16 +238,16 @@ theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w
 /-- **Every listed member's peer URL answers the raft protocol, from the start's peer facts** (`peerAddrsOk`, the
 member's `rafthttp.memberNet`, M1 2026-12-06): `netHttpOk_of_facts`'s per-host step at every member, the member's own
 included, each address dialed directly (`noProxyEnv`). -/
-theorem peerAddrsOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) :
-    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
-      peerAddrsOk (memberNet gr (dirD d) γ) := by
+theorem peerAddrsOk_of_facts (gr : GName) (γ : SrvRaft) (γk : KVNames) (d : Deployment) :
+    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ γk (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
+      peerAddrsOk (memberNet gr (dirD d) γ γk) := by
   iintro ⟨#Hpf, #Hnp⟩
   iunfold peerAddrsOk
   imodintro
   iintro %id %h %hh
   iunfold http.httpProtoAt
   isplitr
-  · iapply (peerFactAt gr γ d id h hh) $$ Hpf
+  · iapply (peerFactAt gr γ γk d id h hh) $$ Hpf
   iunfold http.proxyOk
   iright
   iapply noProxyEnv_http $$ Hnp
