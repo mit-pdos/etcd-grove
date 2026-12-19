@@ -33,7 +33,7 @@ The running server supplies the defrag call. The GET proposal and
 application result ensure the alarm list is empty. -/
 theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
+    (input d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
     {lm : lease.Mode} (hlx : leaseModeOk d lm) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps) :
@@ -51,14 +51,14 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
         ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
           env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
           Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
-            (serverProg d i) env (Pc i)⌝ ∗
+            (serverProg (d.withClientPlan input) i) env (Pc i)⌝ ∗
         (authExpiryCap d.cfg.auth c.γk -∗ [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
           ⌜L.goose_go_local_context = lctx⌝ -∗
           ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
-  have hcs := clusterStartDCC_R_lx_at d Hd hlx boot Hbf Henv Hfips Hmux Hrb
+  have hcs := clusterStartDCC_R_lx_at_input input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
     (maintAddrAt (GF := etcdDistGF)) maintClientsAt_start (some server.liveDfAt)
     (fun c i hcret hprefix hs => Skel.Stage1.liveLaws c d boot i _ Hd hcret Hrb Henv hlx hprefix hs Hfips)

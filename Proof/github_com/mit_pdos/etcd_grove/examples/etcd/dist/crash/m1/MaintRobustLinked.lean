@@ -3,6 +3,7 @@ optional concurrent key writers. Clients start by calling their generated entry
 points on the same endpoints. Members run the ordinary crash program. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintClusterLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintDirectLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintClientListLinked
 
 @[expose] public section
@@ -25,11 +26,13 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 
 /-- The server boot, Maintenance registration, calls, and restart path all use
-the same member addresses and cluster names. -/
+the same member addresses and cluster names. Both values of d.cfg.auth
+are covered. These direct programs never run an authentication workload,
+so they do not enable authentication. -/
 theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
+    (d : Deployment) (Hd : d.WellFormed)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (xs : List (MixedClient × state)) (hu : (mixedPrefixes xs).Nodup)
     (hn : ∀ n σ, (MixedClient.durable n, σ) ∈ xs → 0 ≤ sint.Z n)
@@ -58,15 +61,17 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
-  have hcs := clusterStartDCC_maint (lm := lmOf d) d Hd ha (Or.inr rfl)
-    boot Hbf Henv Hfips Hmux hb
+  have hcs := clusterStartDCC_maint (lm := .none) d d.directPlan
+    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb
+  rw [Deployment.directPlan_input] at hcs
+  simp only [show d.directPlan.members = d.members from rfl, show cmsD d.directPlan = cmsD d from rfl,
+    show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
   imod hcs $$ Hreg Hm with ⟨%c, %Pc, %Hc, -, Hetcd, #Hcs, -, %Hwp, Hfirst⟩
-  ihave Hcap : authExpiryCap d.cfg.auth c.γk $$ []
+  ihave Hcap : authExpiryCap false c.γk $$ []
   · iunfold authExpiryCap
     iintro !> %h
-    exact absurd (ha.symm.trans h) (by decide)
+    exact absurd h Bool.false_ne_true
   ihave Hfirst := Hfirst $$ Hcap
-  isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
   imod (mixedClientListBoot c d Hd Hfips boot Hbf Hc.1 xs hu hn
     (fun x h => Hbinlog x.2 (List.mem_append_right _ (List.mem_map_of_mem h)))) $$ [$Hcs $Hetcd] with ⟨%Ps, %Hclients, Hshares⟩
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
@@ -116,7 +121,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
 theorem etcd_robust_mixed [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false)
+    (d : Deployment) (Hd : d.WellFormed)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (loops rounds n : w64) (hn : 0 ≤ sint.Z n)
     (σs : List state) (σm σp σd : state) (g : GlobalState)
@@ -128,7 +133,7 @@ theorem etcd_robust_mixed [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) (mixedClients d loops rounds n σm σp σd) g
       etcdThreads etcdSteps := by
-  refine etcd_robust_clientList d Hd ha boot Hbf Henv
+  refine etcd_robust_clientList d Hd boot Hbf Henv
     [(.maint loops rounds, σm), (.putget, σp), (.durable n, σd)] ?_ ?_ σs g Hσs Hσc HEnv Hbinlog Hfips Hmux
   · change [etcd_dist_client.putgetPfx, etcd_dist_client.durablePfx].Nodup; decide
   intro n' σ h
