@@ -62131,3 +62131,38 @@ the caller's `snapDirPublish` fired by the proved `snapDirPre_open` (§4 of the 
 negative position or ghost-only (the half marker).
 
 Decision: trusted text approved (coordinator-E, #98); the untrusted choices are this record's.
+
+### 2026-12-19, #98 row 6 stage 6b-2 as built (branch `defrag-6b2b/2026-12-19`)
+
+Built over lean `dccef7afe3b` and codex-1's `codex1-disk/2026-12-18` @ `94b246d8328`; full VM build green. The approved
+trusted text applied as written (record above). Differences from the record's untrusted choices:
+
+- **The keep with its reader** is `snapDirKeepR` (new module `SnapDirKeepR.lean`); `snapDirKeep` stays bare for the
+  plain first start's keep row (`srvSnapKeepB`). Every crash-side holder of a keep or its names carries the reader:
+  `srvSnapKeep`, `srvSnapKeepK`, `SrvKeep`'s `.restart` row, `CrashImageK.srvKeepRest`, the crash images, the robust
+  `snapHandle`, codex-1's `dirHB`, `snapHandleU`, `dataRunB`. `keepInput_whole` is deleted; the eight calls use
+  `keepInput_keepR` (through `keepInput_split`).
+- **Plain mode's names live in the stop slot** (`srvStop.imagePart` gains `snap.defragTmpOwn`), not yet in the cell's
+  `Tn`: `NewServer` carves them (`snap.snapDirOwn_carve`), `HardStop` puts them in the graceful image, `NewServerR`
+  lends them with `g = true` (`C := emp`, `snapDirArm_grace`) and keeps what comes back. `srvDfIn`'s widening and
+  codex-1's permit `P` in the free cell are left for the cell's stage.
+- **The stopped image is graceful only** (codex-1's option (b), #98 7858996445): `srvDiskImageAt`'s snapshot row is
+  `snapDirInvH ∗ snap.defragTmpOwn`, its `snapDirPre` disjunct dropped. `srvDiskImageAt` is trusted (reached from
+  `etcd_dist.Serve_dist.wp_proof` through `memberUpL`/`srvStopRight`/`srvDoneInv`); its only producer is the plain
+  stop path, which has the names. `NewServerRAt.srvCrashImageAt_disk` (unused) is deleted, so a crash image never
+  becomes a graceful one.
+- **Crash paths build the cell closed**: crash-mode first starts put the names in an active gate
+  (`snap.defragTmpOwn_access`); restarts drop the prefix's capability where they build no cell (`snapDirPre_emp`;
+  `BootRestartComp` at `C := emp`); the crash law and `snapDirRaw_alloc` publish at codex-1's `tmpCell`.
+- **`backend.defragTmpList`** is trusted (reached through `snapDirOwnAtC` and `defragTmpOwn`); `DefragTmp.lean`'s
+  header says so. `defragTmpN := snapTmpN`.
+- **`m1/WalP1Alloc`** (a merge break with codex-1's `PreDB` pair): the permit dropped there (no external users).
+
+Gates: all but tcb and the VM-only iris-premise/ufwrite/premisefix. `tcb-report --check`: CHANGED
+`bootstrap.wp_proofRestart`, `snap.Snapshotter.SaveDBFrom.implOk`, `snap.Snapshotter.ReleaseSnapDBs.implOk`,
+`etcd_dist.Serve_dist.wp_proof`; no NEW or GONE. `axdiff` against `dccef7afe3b`: no change (590). Polarity walk: only
+these four axioms reach a changed definition; producers: `snapDir_init`/`snapDirPre_open` (the open arm), the persistent
+handle unchanged, the lent names (`g = true`), the caller's `snapDirPublish` (the only source of `C`), and the plain
+stop path (`srvDiskImage`'s names).
+
+Decision: approved, coordinator-E, #98 (`srvDiskImageAt` graceful-only; the 4 fingerprints)
