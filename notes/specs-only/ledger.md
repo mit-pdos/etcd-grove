@@ -62498,3 +62498,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   that takes the client's atomic read update and returns hashSamplePost
   with the reader and level tokens. Use the real cache and fresh paths.
   Preserve the existing KV facade and its callers.
+
+### 2026-12-19, #98, retain the Maintenance receiver and prove HashKV (zeldovich-codex-1)
+
+- **Specs.** Add a stronger result alongside v3rpc.NewMaintenanceServer
+  and the contract for the inner maintenanceServer.HashKV.
+- **Defect.** A non-nil interface alone gives no way to call the hasher
+  or fill the response header. The wrapper assumes an inner method
+  which is currently translated by name alone.
+- **Change.** Translate the pinned inner HashKV method. Preserve the
+  link from the auth wrapper to its inner receiver, the header fields,
+  and the sampled HashStorage contract. On a successful read return
+  exactly the sampled hash, compact revision and hash revision. Keep
+  the existing weak constructor proof available to other callers.
