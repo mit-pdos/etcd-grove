@@ -28,7 +28,7 @@ without a file has its removal fact `Rm`.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrashInput
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirTmp
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
@@ -604,14 +604,6 @@ variable [sem : go.Semantics]
 program's instances over `lctx` (`go.Semantics`, the file extension's `FsCtx`) apply at it. -/
 abbrev atC (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_context := lctx }
 
-/-- A crash reader is tied to the directory by its path, even when
-the member registered it before learning the directory inode. -/
-def tmpAccess (L : GooseLocalGS GF) (sd : GoString) : IProp GF :=
-  letI : HeapGS .hasLC GF := ⟨G, L⟩
-  onFs iprop(∀ (Q : OsState → OsState → Prop) (L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
-    (V : Hist) (R : Roots) (J : Ino), osPathS (L := L) R sd DFrac.discard J -∗
-      tmpRead Q L L' D tt V R J (⊤ \ ↑snapDirN))
-
 /-- The crash token and the directory arm it protects. Reading the arm
 returns a way to close it with the very same fields. A pinned prefix
 covers all names, an open carved directory needs the member's reader. -/
@@ -758,14 +750,6 @@ theorem namesOf_nil_valAfterN (V : Hist) (hV : V.2 = []) (j : Ino) (N : NameSet)
     List.getLast?_nil]
   rw [restrictN_lookup _ _ _ hb, entsOf_lookup]
   rfl
-
-/-- The file system's shared invariant is outside the snapshot directory's: its steps can be taken with the
-latter open. -/
-theorem osShN_snapDirN : (↑osShN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
-  unfold osShN snapDirN
-  intro p hp
-  rw [Iris.Std.LawfulSet.mem_diff]
-  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "rafthttp_snap_dir") p ⟨hp, h'⟩⟩
 
 section read
 variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt]
