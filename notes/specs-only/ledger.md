@@ -62123,3 +62123,10 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Decision.** Require a nonnegative requested revision at the client call and RPC contract.
   Establish that fact at the call sites. The reply still supplies H at its returned hash revision
   and compaction revision. No change to the workload's precondition or registration axioms.
+
+### 2026-12-19, #98, Maintenance constructor bound (zeldovich-codex-1, #91 7860190164)
+
+- **Spec.** `etcdstart.NewClients.maintSpec`.
+- **Defect.** It restated a raw thread bound between the client program and the constructor.
+- **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
+  program supplies the instance from its existing bound. The numeric requirement is unchanged.
