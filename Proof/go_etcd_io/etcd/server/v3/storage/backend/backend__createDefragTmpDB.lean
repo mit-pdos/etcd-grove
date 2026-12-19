@@ -31,6 +31,19 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Fs go_etcd_io.etcd.server.v3.storage.backend backend
 
+section pure
+variable [GooseExts]
+
+/-- `os.namesNoDir` of a claim restricted to some of its names. -/
+private theorem cdt_namesNoDir_restrict {j : Ino} {N M M' : NameSet} {h : NamesH} {n : Nat}
+    (hs : os.namesNoDir j N h n) (hM : ∀ b, M.Mem b → N.Mem b) (hM' : ∀ b, M.Mem b → M'.Mem b) :
+    os.namesNoDir j M (h.restrict j M') n := by
+  intro b hb K hK i
+  rw [NamesH.valAfter_restrict h j M' K b (hM' b hb)]
+  exact hs b (hM b hb) K hK i
+
+end pure
+
 /-- `filepath.Dir(d/b)` of a clean absolute `d` and a name `b`: `d`. -/
 private theorem cdt_dir_child {d b : GoString} (hd : filepath.CleanAbs d) (hb : NameOk b) :
     path.dirModel (child d b) = d := by
@@ -131,7 +144,7 @@ theorem backend.backend.createDefragTmpDB.wp_proof
       (by decide) (by decide)
       (fun k hk => ((NameSet.only defragTmpList).mem_diff [] _).2
         ⟨(mem_defragTmpList _).2 (cdt_tmpName k hk), by simp⟩))
-    $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, %h', Hn, %hother, Hres⟩
+    $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, %h', Hn, %hother, %hnd, Hres⟩
   icases Hres with (⟨%k, %fd, %x, %s, %i, %hres, -, Hm, Hf, -, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hok⟩)
   rotate_left
   · -- `CreateTemp` failed: `nil, "", err`
@@ -147,7 +160,8 @@ theorem backend.backend.createDefragTmpDB.wp_proof
     · ipureintro; exact herr
     iexists h'
     try unfold tmpNames
-    iexact Hn
+    iframe Hn
+    ipureintro; exact hnd
   obtain ⟨rfl, hk, hfd, hcur, hfit⟩ := hres
   ipersist temp
   iunfold bbolt.optsAtNoErr at Hopts
@@ -229,7 +243,19 @@ theorem backend.backend.createDefragTmpDB.wp_proof
   isplitr
   · ipureintro; exact ⟨rfl, cdt_tmpName k hk, hbn, hfit, hbcur, hns, hlv⟩
   try unfold tmpNames
-  iexact Hr
+  iframe Hr
+  ipureintro
+  intro n hs
+  have hs' := hnd n hs
+  refine ⟨cdt_namesNoDir_restrict hs' (fun c hc => ?_) (fun c hc => ?_),
+    cdt_namesNoDir_restrict hs'
+      (fun c hc => (NameSet.mem_diff _ _ c).2 ⟨((NameSet.mem_diff _ _ c).1 hc).1, by simp⟩)
+      (fun c hc => (NameSet.mem_diff _ _ c).2
+        ⟨(NameSet.mem_diff _ _ c).2 ⟨((NameSet.mem_diff _ _ c).1 hc).1, by simp⟩, ((NameSet.mem_diff _ _ c).1 hc).2⟩)⟩
+  · have hc' : c = os.tmpName go!"db.tmp.*" k := by simpa [NameSet.Mem] using hc
+    subst hc'; exact hbnN
+  · have hc' : c = os.tmpName go!"db.tmp.*" k := by simpa [NameSet.Mem] using hc
+    subst hc'; exact (NameSet.mem_inter _ _ _).2 ⟨hbnN, List.mem_singleton_self _⟩
 
 end proof
 

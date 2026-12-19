@@ -34,7 +34,8 @@ claim on the other free names given back (`tmpNames j [bn] 1 _`, at some history
 may have created files at other temporary names). The claim covers every temporary
 name (`os.CreateTemp`'s spec needs it; ledger 2026-12-18): a caller merges `bn`'s back once the file is gone.
 On an error: the claim on the free names back, at some history (a file created and its removal failed
-stays). Lean-first (no Rocq counterpart).
+stays). Either way no name of the claim becomes a directory in any crash (`os.namesNoDir`, `os.CreateTemp`'s; row 6c,
+2026-12-19). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -44,6 +45,7 @@ public import Spec.go_etcd_io.bbolt.Api
 public import Spec.go_etcd_io.bbolt.Options
 public import Spec.go_etcd_io.bbolt.Logger
 public import Spec.os.OpenFileS
+public import Spec.os.CreateTemp
 
 @[expose] public section
 
@@ -95,8 +97,12 @@ abbrev backend.backend.createDefragTmpDB.spec : Prop :=
           bbolt.isBolt tmpdb γt ∗ bbolt.boltIno γt i ∗ bbolt.boltCloser γt ∗ bbolt.boltWr γt 1 false ∗
           bbolt.boltStateV γt 1 ∅ ν ∗
           osNames j (.only [bn]) (DFrac.own 1) hb ∗
-          tmpNames j [bn] 1 h2) ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ h' : NamesH, tmpNames j [] 1 h')) }}
+          tmpNames j [bn] 1 h2 ∗
+          ⌜∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
+            os.namesNoDir j (.only [bn]) hb n ∧ os.namesNoDir j ((NameSet.only defragTmpList).diff [bn]) h2 n⌝) ∨
+       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ h' : NamesH, tmpNames j [] 1 h' ∗
+          ⌜∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
+            os.namesNoDir j ((NameSet.only defragTmpList).diff []) h' n⌝)) }}
 
 end spec
 

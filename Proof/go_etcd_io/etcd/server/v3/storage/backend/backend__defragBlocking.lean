@@ -306,8 +306,8 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       (nroot .@ "defragTmp") 0 hbn0 (defragOptsOk_of_ok o hok) dfgTmpN_osN)
     $$ [$Hdbm $Hcl0 $Hpd $Hcp $Htn] as %tmpdb %tdbp %err ⟨Hdbm, Hcl0, -, Hpd, Hcp, Hcr⟩
   · iframe #
-  icases Hcr with (⟨%He, %bn, %γt, %it, %ν, %hb, %h2, %hcr, #Htdb, #Htino, Htcl, Htwr, HtSt, Hbn, Htn⟩ |
-    ⟨%He, %h', Htn⟩)
+  icases Hcr with (⟨%He, %bn, %γt, %it, %ν, %hb, %h2, %hcr, #Htdb, #Htino, Htcl, Htwr, HtSt, Hbn, Htn, -⟩ |
+    ⟨%He, %h', Htn, -⟩)
   rotate_left
   · -- `createDefragTmpDB` failed: `return err`; the locks released
     ihave Hrest : dbRestS γ.db gd $$ [Hino0 Hcl0 Hhist]

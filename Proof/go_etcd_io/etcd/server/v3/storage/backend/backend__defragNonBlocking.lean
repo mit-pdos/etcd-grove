@@ -241,8 +241,8 @@ theorem backend.backend.defragNonBlocking.wp_proof [ExtSemantics clockExt] [Cloc
     $$ [$Hdbr Hopen Hdg $Hpd $Hcp $Htn] as %tmpdb %tdbp %err ⟨Hdbr, ⟨-, Hopen, Hdg⟩, -, Hpd, Hcp, Hcr⟩
   · iframe #
     iframe Hopen Hdg
-  icases Hcr with (⟨%He, %bn, %γt, %it, %ν, %hb, %h2, %hcr, #Htdb, #Htino, Htcl, Htwr, HtSt, Hbn, Htn⟩ |
-    ⟨%He, %h', Htn⟩)
+  icases Hcr with (⟨%He, %bn, %γt, %it, %ν, %hb, %h2, %hcr, #Htdb, #Htino, Htcl, Htwr, HtSt, Hbn, Htn, -⟩ |
+    ⟨%He, %h', Htn, -⟩)
   rotate_left
   · -- `createDefragTmpDB` failed: `return err`; `isDefragActive.Set(0)`, `safeRangeDeleteMu.Unlock()`
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by

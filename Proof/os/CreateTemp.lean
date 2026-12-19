@@ -64,11 +64,12 @@ theorem os.CreateTemp.wp_proof
   irename «try» => Htry
   ihave HI : (∃ (t : w64) (hc : NamesH), "Htry" ∷ try_ptr ↦ t ∗ "Hn" ∷ osNames j N (DFrac.own 1) hc ∗
       "Hp" ∷ osPathS R dir dq j ∗ "Hperm" ∷ osCallPerm (callKey R dir) qc ∗
-      "%Hc" ∷ ⌜∀ b, (∀ k : w64, k.toNat < 2 ^ 32 → b ≠ os.tmpName pattern k) → hc.cur !! b = h.cur !! b⌝ :
+      "%Hc" ∷ ⌜∀ b, (∀ k : w64, k.toNat < 2 ^ 32 → b ≠ os.tmpName pattern k) → hc.cur !! b = h.cur !! b⌝ ∗
+      "%Hnd" ∷ ⌜∀ n, os.namesNoDir j N h n → os.namesNoDir j N hc n⌝ :
       IProp GF) $$ [Htry Hn Hp Hperm]
   · iexists _, h
     iframe
-    ipureintro; intro _ _; rfl
+    ipureintro; exact ⟨fun _ _ => rfl, fun _ hs => hs⟩
   wp_for HI
   wp_apply wp_nextRandom $$ [$Hpkg] as %k %hk
   try wp_auto
@@ -77,10 +78,11 @@ theorem os.CreateTemp.wp_proof
       (W64 2 ||| W64 64 ||| W64 128) (W32 384)
       (by unfold Fs.OpenExclOk Fs.O_CREAT Fs.O_EXCL Fs.O_CLOEXEC; decide) (by decide)
       (os.tmpName_nameOk pattern k hs hn) (hN k hk))
-    $$ [$Hpkg $Hos $Hsi $Hp $Hperm $Hn] as %f %err ⟨Hp, Hperm, %h', Hn, %hother, Hres⟩
+    $$ [$Hpkg $Hos $Hsi $Hp $Hperm $Hn] as %f %err ⟨Hp, Hperm, %h', Hn, %hother, %hnd1, Hres⟩
   have hc' : ∀ b, (∀ k : w64, k.toNat < 2 ^ 32 → b ≠ os.tmpName pattern k) → h'.cur !! b = h.cur !! b := by
     intro b hb
     rw [hother b (hb k hk), Hc b hb]
+  have hnd' : ∀ n, os.namesNoDir j N h n → os.namesNoDir j N h' n := fun n hs => hnd1 n (Hnd n hs)
   try wp_auto
   icases Hres with (⟨%fd, %x, %s0, %i, ⟨%herr, %hfd, %hcur, %hfit⟩, Hl, Hm, Hf, Hoff, Hfd⟩ |
     ⟨⟨%herr, %hf⟩, %e, %he, #Hep⟩)
@@ -96,6 +98,8 @@ theorem os.CreateTemp.wp_proof
     iframe Hn
     isplitr
     · ipureintro; exact hc'
+    isplitr
+    · ipureintro; exact hnd'
     ileft
     iexists k, fd, x, s0, i
     iframe Hl Hm Hf Hoff Hfd
@@ -113,6 +117,8 @@ theorem os.CreateTemp.wp_proof
       iframe Hn
       isplitr
       · ipureintro; exact hc'
+      isplitr
+      · ipureintro; exact hnd'
       iright
       isplitr
       · ipureintro; exact ⟨herr, rfl⟩
@@ -126,7 +132,7 @@ theorem os.CreateTemp.wp_proof
         iframe
         iexists t + W64 1, h'
         iframe
-        ipureintro; exact hc'
+        ipureintro; exact ⟨hc', hnd'⟩
       · rw [decide_eq_false ht]
         try wp_auto
         wp_alloc pe as Hpe
@@ -142,6 +148,8 @@ theorem os.CreateTemp.wp_proof
         iframe Hn
         isplitr
         · ipureintro; exact hc'
+        isplitr
+        · ipureintro; exact hnd'
         iright
         isplitr
         · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
