@@ -1,0 +1,68 @@
+# Maintenance in the deployed client list (#98)
+
+## Scope
+
+The [direct clients](direct-clients.md) call the generated workload functions.
+The deployed list also runs validation, dispatch, synchronization and remote
+nodes. A Maintenance workload has one orchestrator and no remote nodes.
+Go permits at most one workload of each kind. That orchestrator can still
+run many concurrent loops. Authentication workloads run alone.
+
+## Boot and registration
+
+`Deployment.authOff_of_maint` derives the authentication setting from
+validation. A deployment containing Maintenance takes the full service
+registration on fresh boot and restart. The other branch uses the original
+registration. Both branches use `etcdBootC_of_shares` for the same machines,
+in the same order. Invalid inputs still reach the validation proof.
+
+`etcdSvcMaintW_preserves` proves equality of every previously defined entry.
+The extra methods are Defragment, HashKV and Alarm. `etcdSvcMaintW_authOn`
+proves equality of the entire tables when authentication is on.
+`maintAddrAt_calls` gets the KV and Watch contracts and the Maintenance
+service from one address registration. `maintClientsAt_lease` pairs that
+member's address with its own lessor slot before hiding the member ID.
+Hash agreement is instantiated with each invoking machine's local names.
+
+## Watch review
+
+The old `membersAt` demands an exact table even for a caller that uses
+one method. The full table and the old table differ on Maintenance names.
+One cannot use a second registration to meet that demand. A registration
+fixes the protocol at the address across restarts.
+
+The proposed caller precondition uses `callerMembersAt`. The witness
+for each endpoint includes the actual service table and slot context.
+For each method defined by the original table the new lookup must return
+the very same entry, including its refusal flag. An authenticated caller
+additionally requires whole-table equality. Server obligations stay exact.
+
+The review concerns `Watch_dist.wp_proof`, `RequestProgress_dist.wp_proof`
+and `authd.WatchOn_dist.wp_proof`. In the unauthenticated case
+`watchReg_of_callerAddr` derives the original Watch stream contract for
+the same member. Progress uses the existing stream. In the authenticated
+case `callerAddrAt_authOn` recovers the old precondition. The prior
+[Watch review, section 3](../axiom-review/p2-watch-c.md#3-the-none-entries)
+explains why an unspecified method never guaranteed that its Go handler
+was absent. The extension gives no authority to call a new method through
+an old entry.
+
+Until review, `etcdBootC_maint` has an explicit `MaintStableStart` premise.
+It asks for `etcd_start_stable` with this caller view. The final proof
+must discharge it internally, keep the public statements unchanged, and
+check both the crash and no-crash dependency reports.
+
+## Exercising the deployed code
+
+From `examples/` with the pinned Go toolchain, run
+
+```sh
+go test ./etcd/dist -run '^(TestWellFormed|TestMainBootOnly)$'
+DIST_RUN=1 DIST_WANT=maint DIST_OPS=75 go test -count=1 -short -v ./etcd/dist -run '^TestDist$'
+```
+
+The first command checks all legal pairings and the Watch plus Maintenance
+startup path. The second requests a random mix containing Maintenance.
+Inspect the workload list, number of crashes, defrags, hash comparisons
+and alarm reads. A checked round can have zero successful comparisons.
+The safety statement does not guarantee that an operation will finish.
