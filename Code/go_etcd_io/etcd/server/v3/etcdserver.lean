@@ -89,6 +89,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   getClusterFromRemotePeers_unfold : FuncUnfold getClusterFromRemotePeers [] getClusterFromRemotePeers.impl
   getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
+  HashByRev_unfold : FuncUnfold HashByRev [] HashByRev.impl
   leaseTTLKeyFits_unfold : FuncUnfold leaseTTLKeyFits [] leaseTTLKeyFits.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   monitorFileDescriptor_unfold : FuncUnfold monitorFileDescriptor [] monitorFileDescriptor.impl
@@ -153,6 +154,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
   import_sort_Assumption : _root_.Perennial.sort.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
+  import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
+  import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_mvcc_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions
   import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
@@ -251,6 +254,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.getClusterFromRemotePeers_unfold
   Assumptions.getRemotePeerURLs_unfold
   Assumptions.newCorruptionChecker_unfold
+  Assumptions.HashByRev_unfold
   Assumptions.leaseTTLKeyFits_unfold
   Assumptions.«init.0_unfold»
   Assumptions.monitorFileDescriptor_unfold
@@ -315,6 +319,8 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_raftpb_Assumption
   Assumptions.import_sort_Assumption
   Assumptions.import_strconv_Assumption
+  Assumptions.import_rpctypes_Assumption
+  Assumptions.import_bytes_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_mvcc_Assumption
   Assumptions.import_lease_Assumption
