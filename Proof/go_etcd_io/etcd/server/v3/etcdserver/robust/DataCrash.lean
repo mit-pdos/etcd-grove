@@ -1109,6 +1109,7 @@ theorem dataSnap_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   iunfold dataKeptW at Hkept
   iunfold dataRmW at HW
+  ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 c.R js
       (config.snapDirOf c.dd) c.γd (dataImgG c cl g) cl.imgC
       (dataRmG (hG := ⟨G, atCtxD L⟩) c g) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) ko hlkJ hDs hDt
@@ -1171,6 +1172,7 @@ theorem dataSnap_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     iframe Hinv Htok
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   iunfold dataKeptW at Hkept
+  ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 c.R js
       (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataImgG c cl g)
       (dataRmG (hG := ⟨G, atCtxD L⟩) c g) (dataRmG (hG := ⟨G, atCtxD L'⟩) c g) none hlkJ hDs hDt
@@ -2184,6 +2186,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     (fun x hx => by simp only [dataClA]; exact List.mem_append_left _ hx) hrd hsd (dataLeftHA_all hH) hlkJ
     $$ Hsi Hcl
   iunfold dataKeptW at Hk
+  ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L')
       (D3 ++ (D2 ++ (D1 ++ D))) tt V' hV2 c.R js
       (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataImgG c cl g)

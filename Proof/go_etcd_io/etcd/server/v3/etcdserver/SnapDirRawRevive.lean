@@ -281,7 +281,7 @@ theorem snapDir_crashRawMK (Q : OsState → OsState → Prop) (L L' : GooseLocal
     (hJ : lookupH R V' sd = some (.dir J))
     (hD : ∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x))
     (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) :
-    ⊢ £ 1 -∗ snapDirKeep (hG := ⟨G, L⟩) sd γd img Rm -∗ crashed (hC := L.goose_crashGS) -∗
+    ⊢ £ 1 -∗ keepInput L sd γd img Rm -∗ crashed (hC := L.goose_crashGS) -∗
       (∀ S : w64 → Prop, □ (∀ i, ⌜S i⌝ → Rm i) -∗ □ (∀ i, ⌜S i ∧ kidx ko ≠ some i⌝ → Rm' i)) -∗
       □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
       snapDirKeptF (hG := ⟨G, L⟩) R V' sd -∗ osSharedInv (L := L) R -∗
@@ -305,62 +305,14 @@ theorem snapDir_crashRawMK (Q : OsState → OsState → Prop) (L L' : GooseLocal
       freeG (hG := ⟨G, L⟩) (osInv (L := L)) (osSharedInv (L := L)) (snap.snapDBPath sd i) := by
     intro i; unfold fileFreeDur; rw [onFs_some hfs]; rfl
   iintro Hlc Hkeep #Hcrd HW #Himg #Hk #Hsh Hcr Hown Hslots Hkit
+  ihave HK1 := kept_readPath L R V' sd (⊤ \ ↑snapDirN) $$ Hk
+  imod keep_crash_read nec Q L L' D tt V' R J sd γd img Rm hJ
+    $$ Hlc Hkeep Hcrd HK1 Hsh Hcr with ⟨Hb, Hcr, #Hpd, %hsafe⟩
   ihave #HkJ : keptJ (hG := ⟨G, L⟩) R sd J $$ []
   · iunfold keptJ
     iintro !> %dq %j Hp
-    iunfold snapDirKeptF at Hk
-    ihave %h := Hk $$ Hp
-    ipureintro; rw [hJ] at h; injection h with h; injection h with h; exact h.symm
-  unfold snapDirKeep
-  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
-  iinv Hinv with Hi Hclose
-  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, L⟩) sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
-  iunfold snapDirInvK at Hi
-  icases Hi with ⟨⟨%J0, %h0, Hown0, Harm0⟩, Hb⟩
-  icases Hb with (Hb | ⟨-, Ht⟩)
-  rotate_left
-  · iexfalso; iapply token_exclusive $$ Htok Ht
-  irevert Hown0
-  unfold snap.snapDirOwnAt
-  rw [onFs_some hfs]
-  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0, %hsh0⟩
-  have hsd0 : sd0 = sd := by
-    have h0' := congrFun hp0 0
-    unfold snap.snapDBPath at h0'
-    exact (List.append_cancel_right h0').symm
-  subst sd0
-  imod crashRest_roots Q L L' D tt V' R R0 (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hsh Hsh0 Hcr
-    with ⟨%hR0, Hcr⟩
-  subst R0
-  ihave Hd0 : dirR (hG := ⟨G, L⟩) R sd J0 h0 $$ [Hp0 Hc0 Hn0]
-  · iunfold dirR
-    iexists q0, qc0, n0
-    iframe Hp0 Hc0 Hn0 Hlb0
-    ipureintro; exact ⟨hnd0, hsh0⟩
-  imod dirCrash Q L L' D tt V' hV R J J0 sd h0 hJ (⊤ \ ↑snapDirN) osShN_snapDirN $$ HkJ Hsh Hcr Hd0 Hown
-    with ⟨%hJ0, Hcr, Hd0, Hdn⟩
-  subst J0
-  -- the old claim back into the old invariant, closed on its crashed arm
-  iunfold dirR at Hd0
-  icases Hd0 with ⟨%q2, %qc2, %n2, Hp2, Hc2, Hn2, #Hlb2, %hnd2, %hsh2⟩
-  ihave Hown0 : snap.snapDirOwnAt (hG := ⟨G, L⟩) (snap.snapDBPath sd) J h0 $$ [Hp2 Hc2 Hn2]
-  · iunfold snap.snapDirOwnAt
-    rw [onFs_some hfs]
-    iexists sd, R, q2, qc2, n2
-    isplitr; · ipureintro; rfl
-    isplitr; · iexact Hosi0
-    isplitr; · iexact Hsh0
-    iframe Hp2 Hc2 Hn2 Hlb2
-    ipureintro; exact ⟨hnd2, hsh2⟩
-  imod Hclose $$ [Hown0 Harm0 Htok] with -
-  · inext
-    iunfold snapDirInvK
-    isplitl [Hown0 Harm0]
-    · iexists J, h0
-      iframe Hown0 Harm0
-    iright
-    iframe Hcrd Htok
-  -- the contents, at the file system's invariants
+    iapply osPathS_agree (L := L) R sd dq DFrac.discard j J $$ Hp Hpd
+  imod dirOwnRawR_safe L' R J sd V' hV hsafe $$ Hown with Hdn
   iunfold snapDirBody at Hb
   icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
   ihave HM := (BigSepM.bigSepM_mono_of_forall (Ψ := fun i Dt =>

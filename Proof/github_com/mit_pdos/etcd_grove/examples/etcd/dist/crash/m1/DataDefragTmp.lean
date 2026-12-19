@@ -15,6 +15,30 @@ namespace Perennial.EtcdGrove.etcd_dist.Skel
 
 open Iris Iris.BI Iris.ProofMode Fs backend
 
+/-- This invariant can be opened both during exclusive create and
+inside the snapshot directory's crash proof. -/
+def defragTmpN : Namespace := nroot .@ "defrag_tmp"
+
+theorem defragTmpN_au : (↑defragTmpN : CoPset) ⊆ osAuMask := by
+  unfold osAuMask defragTmpN osN osShN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+  exact ⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "osfs") p ⟨hp, h⟩⟩,
+    fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "osfsShared") p ⟨hp, h⟩⟩
+
+theorem defragTmpN_snap : (↑defragTmpN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
+  unfold defragTmpN snapDirN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩
+
+theorem defragTmpN_shared : (↑osShN : CoPset) ⊆ (⊤ \ ↑snapDirN) \ ↑defragTmpN := by
+  unfold osShN snapDirN defragTmpN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+  exact ⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩,
+    fun h => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "defrag_tmp") p ⟨hp, h⟩⟩
+
 section pure
 variable [GooseExts]
 
@@ -223,6 +247,127 @@ theorem tmpRow_crash [go.BasicIntoValInj] (Q : OsState → OsState → Prop)
   rcases (os.nameSet_merge_single (.only defragTmpList) b hb a).mp ha with hm | hm
   · exact hs a hm
   · exact hk a hm
+
+/-- The member may install this crash reader before releasing the cell.
+Opening the temporary-name invariant costs no second credit and needs
+neither the cell's ticket nor the interrupted thread's file share. -/
+theorem defragTmp_read [go.BasicIntoValInj] (Q : OsState → OsState → Prop)
+    (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool) (V : Hist) (R : Roots)
+    (J : Ino) (γ : GName) (N : Namespace) (E : CoPset) (hN : ↑N ⊆ E)
+    (hdis : ↑osShN ⊆ E \ ↑N) :
+    inv N (tmpRow L J γ) ⊢ snapCrash.tmpRead Q L L' D tt V R J E := by
+  unfold snapCrash.tmpRead
+  iintro #Hi #Hsi Hcr
+  imod inv_acc hN $$ Hi with ⟨Hrow, Hclose⟩
+  imod Hrow with Hrow
+  imod tmpRow_crash Q L L' D tt V R J γ _ hdis $$ [$Hsi $Hrow $Hcr] with ⟨Hrow, Hcr, %hs⟩
+  imod Hclose $$ [Hrow] with -
+  · inext; iexact Hrow
+  imodintro
+  iframe Hcr
+  ipureintro; exact hs
+
+/-- Bind the crash reader to the member's directory. The retained path
+is checked against the snapshotter's path using the old roots. -/
+theorem defragTmp_access [go.BasicIntoValInj] [GoLocalContext] [go.Semantics]
+    (L : GooseLocalGS GF) (R0 : Roots) (sd : GoString) (J0 : Ino) (q : DFrac)
+    (γ : GName) (N : Namespace) (ne : FsNoErrAll)
+    (hN : ↑N ⊆ (⊤ : CoPset) \ ↑snapDirN) (hdis : ↑osShN ⊆ ((⊤ : CoPset) \ ↑snapDirN) \ ↑N) :
+    osSharedInv (L := L) R0 ∗ osPathS (L := L) R0 sd q J0 ∗ inv N (tmpRow L J0 γ) ⊢
+      snapCrash.tmpAccess L sd := by
+  have hfs := theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := ne)
+  unfold snapCrash.tmpAccess
+  rw [onFs_some hfs]
+  iintro ⟨#Hsh0, Hp0, #Hi⟩ %Q %L' %D %tt %V %R %J Hp
+  iunfold snapCrash.tmpRead
+  iintro #Hsh Hcr
+  imod snapCrash.crashRest_roots Q L L' D tt V R R0 _ snapCrash.osShN_snapDirN
+      $$ Hsh Hsh0 Hcr with ⟨%he, Hcr⟩
+  subst R0
+  ihave %hj := osPathS_agree (L := L) R sd q DFrac.discard J0 J $$ Hp0 Hp
+  subst J0
+  ihave Hr := defragTmp_read Q L L' D tt V R J γ N _ hN hdis $$ Hi
+  iunfold snapCrash.tmpRead at Hr
+  iapply Hr $$ Hsh Hcr
+
+
+/-- Until cleanup finishes, the prefix still owns the entire directory.
+The pending marker and the published marker have different values so
+that even a fractional pending share excludes publication. -/
+def tmpGate (L : GooseLocalGS GF) (J : Ino) (γl γ : GName) : IProp GF :=
+  iprop(dghostVar γl (.own (1 : Qp).half) false ∨
+    dghostVar γl .discard true ∗ tmpRow L J γ)
+
+instance tmpGate_timeless (L : GooseLocalGS GF) (J : Ino) (γl γ : GName) :
+    Timeless (tmpGate L J γl γ) := by unfold tmpGate; infer_instance
+
+omit Of in
+theorem tmpGate_alloc (L : GooseLocalGS GF) (J : Ino) (γl : GName) (N : Namespace) (E : CoPset) :
+    dghostVar (GF := GF) γl (.own 1) false ⊢ |={E}=> ∃ γ : GName,
+      inv N (tmpGate L J γl γ) ∗ dghostVar γl (.own (1 : Qp).half) false ∗
+      ghostVar γ 1 (none : Option (GoString × NamesH)) := by
+  iintro Hl
+  have hf := (dghostVar_fractional (GF := GF) γl false).fractional (1 : Qp).half (1 : Qp).half |>.1
+  rw [Qp.half_add_half] at hf
+  icases hf $$ Hl with ⟨Hl, Hl'⟩
+  imod ghostVar_alloc (none : Option (GoString × NamesH)) with ⟨%γ, Hg⟩
+  imod inv_alloc N E (tmpGate L J γl γ) $$ [Hl] with #Hi
+  · inext; iunfold tmpGate; ileft; iexact Hl
+  imodintro; iexists γ; iframe Hi Hl' Hg
+
+omit Of in
+theorem tmpGate_open (L : GooseLocalGS GF) (J : Ino) (γl γ : GName) (N : Namespace)
+    (E : CoPset) (hN : ↑N ⊆ E) (h : NamesH) :
+    inv N (tmpGate L J γl γ) ∗ dghostVar γl (.own (1 : Qp).half) false ∗
+      ghostVar γ 1 (none : Option (GoString × NamesH)) ∗ snapPart L J (.only defragTmpList) 1 h ⊢
+      |={E}=> dghostVar γl .discard true ∗ ghostVar γ (1 : Qp).half (none : Option (GoString × NamesH)) := by
+  iintro ⟨#Hi, Hl, Hg, Ht⟩
+  imod inv_acc hN $$ Hi with ⟨Ha, Hclose⟩
+  imod Ha with Ha
+  iunfold tmpGate at Ha
+  icases Ha with (Hl' | ⟨#Ho, -⟩)
+  rotate_left
+  · ihave %he := dghostVar_agree γl false (.own (1 : Qp).half) true .discard $$ Hl Ho
+    cases he
+  have hf := (dghostVar_fractional (GF := GF) γl false).fractional (1 : Qp).half (1 : Qp).half |>.2
+  rw [Qp.half_add_half] at hf
+  ihave Hl := hf $$ [$Hl $Hl']
+  imod dghostVar_update true γl false $$ Hl with Hl
+  imod dghostVar_persist γl 1 true $$ Hl with #Ho
+  icases (ghostVar_split_half γ 1 _).1 $$ Hg with ⟨Hg, Hg'⟩
+  imod Hclose $$ [Hg' Ht] with -
+  · inext; iunfold tmpGate; iright; iframe Ho
+    iunfold tmpRow; iexists none; iframe Hg'
+    isimp only [tmpContents]; iexists h; iexact Ht
+  imodintro; iframe Ho Hg
+
+omit Of in
+/-- The published marker lets code and the crash reader use exactly
+the same invariant as if there had been no pinned prefix. -/
+theorem tmpGate_active (L : GooseLocalGS GF) (J : Ino) (γl γ : GName) (N : Namespace) :
+    inv N (tmpGate L J γl γ) ∗ dghostVar γl .discard true ⊢ inv N (tmpRow L J γ) := by
+  iintro ⟨#Hi, #Ho⟩
+  iapply inv_iff $$ Hi
+  inext; imodintro
+  unfold tmpGate
+  isplit
+  · iintro (Hl | ⟨-, Ht⟩)
+    · ihave %he := dghostVar_agree γl false (.own (1 : Qp).half) true .discard $$ Hl Ho
+      cases he
+    iexact Ht
+  iintro Ht; iright; iframe Ho Ht
+
+/-- A crash client can register this implication while cleanup is still
+pinned. The open marker activates it without taking the cell ticket. -/
+theorem tmpGate_access [go.BasicIntoValInj] [GoLocalContext] [go.Semantics]
+    (L : GooseLocalGS GF) (R : Roots) (sd : GoString) (J : Ino) (q : DFrac)
+    (γl γ : GName) (N : Namespace) (ne : FsNoErrAll)
+    (hN : ↑N ⊆ (⊤ : CoPset) \ ↑snapDirN) (hdis : ↑osShN ⊆ ((⊤ : CoPset) \ ↑snapDirN) \ ↑N) :
+    osSharedInv (L := L) R ∗ osPathS (L := L) R sd q J ∗ inv N (tmpGate L J γl γ) ⊢
+      dghostVar γl .discard true -∗ snapCrash.tmpAccess L sd := by
+  iintro ⟨#Hsh, Hp, #Hi⟩ #Ho
+  ihave #Hrow := tmpGate_active L J γl γ N $$ [$Hi $Ho]
+  iapply defragTmp_access L R sd J q γ N ne hN hdis $$ [$Hsh $Hp $Hrow]
 
 /-- Recover the ordinary snapshot directory from independently updated
 claims. The new generation already has the raw claim on the entire

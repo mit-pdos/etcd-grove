@@ -242,6 +242,7 @@ theorem dataSnapU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     iframe Hinv Htok
   iunfold dataKeptW at Hkept
   isimp only [DataNU.toN_R, DataNU.toN_dd] at Hkept
+  ihave Hkeep := snapCrash.keepInput_whole (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 g.R js
       (config.snapDirOf c.dd) c.γsd img img (snapRmM (hG := ⟨G, atCtxD L⟩) g.γrm) (fun _ => iprop(False)) none
       hlkJ hDs hDt

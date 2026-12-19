@@ -581,6 +581,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
     isplitr; · iexact HosiA
     isplitr; · iexact Hsh'
     iframe Hp' Hcs' Hex
+  ihave Hsnap := snapCrash.keepInput_whole (etcd_dist.atCtx L) _ _ _ _ $$ Hsnap
   imod hlaw $$ Hlc Hsnap Hcr Hrm Himgg Hkf [Hrest] Hown Hslots with ⟨%Dk, Hsnap', Hspre, -⟩
   · isplitr
     · iexact Hsh
