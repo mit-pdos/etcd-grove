@@ -63324,3 +63324,17 @@ with empty workloads and auth disabled for the direct clients, keeping members,
 token and all physical configuration fields. Prove the same direct-client
 safety claim for either value of the deployment flag. No change to Go,
 TopLevelRobustness, trusted definitions, assumptions, or trust records.
+
+### 2026-12-19, #98, typed opt-in Maintenance workload (zeldovich-codex-1)
+
+- **Scope.** Rebase the workload part of b7661e97534 approved in #92
+  7754198853. Keep the server settings and the lease compatibility logic
+  separate. The request is to exercise Maintenance via MainReady.
+- **Mirror.** Maint has kind 11. Clients counts concurrent loops, below
+  2^31. Ops counts rounds. Both fields must be nonnegative. It creates
+  no node machines, writes no user keys, and needs no setup. Auth
+  workloads remain exclusive. The existing rule permits one of each kind.
+- **Proof.** RunMaint consumes hash agreement and the three Maintenance
+  registrations on the actual member tables. Other callers must retain
+  their own entries on those same tables. Any trusted statement or
+  fingerprint changes are for review before landing.
