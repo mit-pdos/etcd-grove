@@ -32,6 +32,7 @@ public import Net.Proof.models_lab.jsoncodec.DecInt
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
 public import Perennial.Proof.errors.Base
 public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 
 @[expose] public section
 
@@ -123,18 +124,19 @@ theorem hkvProtoOkC_of_hkvProtoOk (P : http.Proto GF) (Hk : HkvAns GF) (h : hkvP
 
 /-! ## The checker's peers -/
 
-/-- **The other members' peer URLs serve hash answers** (persistent; `getPeerHashKVs`'s premise): every peer
-URL `ep` of a member `pid ≠ me` of the cluster's URL map `U` (`membership.isRaftClusterU`) is `http://host`, a
-grammar host whose protocol `P` takes the client's request and carries `pid`'s answers (`hkvClientOk P (Hk
-pid)`). The dist deployment's: `U` the boot members' URLs, `P` the peer address's registered protocol. -/
-def hkvPeersOk (U : w64 → Option (List GoString)) (me : w64) (Hk : w64 → HkvAns GF) : IProp GF :=
-  iprop(□ ∀ (pid : w64) (us : List GoString) (ep : GoString),
-    ⌜U pid = some us ∧ pid ≠ me ∧ ep ∈ us⌝ -∗
+/-- **The cluster's peer URLs serve hash answers** (persistent; `getPeerHashKVs`'s premise): every peer URL `ep` of
+the cluster's URL map `U` (`membership.isRaftClusterU`; any key: `Members()` states no tie between the members
+map's keys and the members' ids) is `http://host`, a grammar host whose protocol `P` takes the client's request
+and carries the answer contract `Hk` (`hkvClientOk P Hk`). The dist deployment's: `U` the boot members' URLs, `P`
+the peer address's registered protocol, `Hk` the cluster's (`hkvMemberAns` of the history names). -/
+def hkvPeersOk (U : w64 → Option (List GoString)) (Hk : HkvAns GF) : IProp GF :=
+  iprop(□ ∀ (k : w64) (us : List GoString) (ep : GoString),
+    ⌜U k = some us ∧ ep ∈ us⌝ -∗
     ∃ (host : GoString) (P : http.Proto GF),
-      ⌜ep = go!"http://" ++ host ∧ http.urlHostOk host ∧ hkvClientOk P (Hk pid)⌝ ∗ http.httpProtoAt host P)
+      ⌜ep = go!"http://" ++ host ∧ http.urlHostOk host ∧ hkvClientOk P Hk⌝ ∗ http.httpProtoAt host P)
 
-instance hkvPeersOk_persistent (U : w64 → Option (List GoString)) (me : w64) (Hk : w64 → HkvAns GF) :
-    Persistent (hkvPeersOk U me Hk) := by
+instance hkvPeersOk_persistent (U : w64 → Option (List GoString)) (Hk : HkvAns GF) :
+    Persistent (hkvPeersOk U Hk) := by
   unfold hkvPeersOk; infer_instance
 
 /-- **`errors.Is(err, x)` can run for every `rpctypes.EtcdError` value `x`** (persistent): `err`'s error tree `S`,
@@ -171,6 +173,14 @@ def transportErrEtcdTree.law : Prop :=
   (∀ (ctx : GoInterfaceOk) (err : GoInterface), http.transportErr (GF := GF) ctx err ⊢ hkvEtcdIsOk err) ∧
   ∀ (rd err : GoInterface), http.readErrOf (GF := GF) rd err ⊢ hkvEtcdIsOk err
 
+/-- **`context.Background()`'s causes are context errors** (#99, the lead and E, 2026-12-19; NOT PROVED: the opaque
+`v3rpc.ctxCauseOk` has no producer for `Background()`, `SrvCtxWeak.lean`; `getPeerHashKVs.wp_proof` takes it as a
+hypothesis, and nothing links over it until E rules). `Background()` is never canceled (its `Err()` is `nil`, it holds
+no `*cancelCtx`), so a `WithTimeout` child stores its own `Canceled`/`DeadlineExceeded` as its cause. Go evidence:
+`examples/premisefix/transporterrtree`'s `TestBackgroundTimeoutCause`. -/
+def ctxCauseOkBackground.law : Prop :=
+  ⊢ v3rpc.ctxCauseOk (GF := GF) context.backgroundCtxVal
+
 /-- **A received answer** (`HashByRev`'s success): a fresh response `r` (owned) whose `Header` is set (owned),
 with `□ Hk rev` of its answer. What `InitialCheck` (`p.resp.Header.MemberId`) and `PeriodicCheck`
 (`p.resp.Header.Revision`) dereference, and what they compare. -/
@@ -178,14 +188,14 @@ def hkvRespRcvd (Hk : HkvAns GF) (rev : w64) (r : Loc) : IProp GF :=
   iprop(∃ (v : etcdserverpb.HashKVResponse) (h : etcdserverpb.ResponseHeader),
     r ↦ v ∗ v.Header' ↦ h ∗ ⌜r ≠ null ∧ v.Header' ≠ null⌝ ∗ □ Hk rev (hkvAnsOf v h))
 
-/-- **An entry of `getPeerHashKVs`'s result** at `l`: a peer `pid ≠ me` of the URL map `U`, its URLs `us`
-(the `eps` slice, read-only), and either a received answer of `pid` at `rev` (`resp ≠ nil`, `err` nil) or no
-response and a non-nil error the checker can log and walk (`hkvErrOk`). -/
-def hkvPeerEntry (U : w64 → Option (List GoString)) (me : w64) (Hk : w64 → HkvAns GF) (rev : w64)
+/-- **An entry of `getPeerHashKVs`'s result** at `l`: a peer, another member than `me`, its URLs `us` (the `eps`
+slice, read-only) a member's of the URL map `U`, and either a received answer at `rev` (`resp ≠ nil`, `err` nil) or
+no response and a non-nil error the checker can log and walk (`hkvErrOk`). -/
+def hkvPeerEntry (U : w64 → Option (List GoString)) (me : w64) (Hk : HkvAns GF) (rev : w64)
     (l : Loc) : IProp GF :=
   iprop(∃ (p : go_etcd_io.etcd.server.v3.etcdserver.peerHashKVResp) (us : List GoString),
-    l ↦ p ∗ p.peerInfo'.eps' ↦*□ us ∗ ⌜U p.peerInfo'.id' = some us ∧ p.peerInfo'.id' ≠ me⌝ ∗
-    ((⌜p.err' = GoInterface.nil⌝ ∗ hkvRespRcvd (Hk p.peerInfo'.id') rev p.resp') ∨
+    l ↦ p ∗ p.peerInfo'.eps' ↦*□ us ∗ ⌜(∃ k, U k = some us) ∧ p.peerInfo'.id' ≠ me⌝ ∗
+    ((⌜p.err' = GoInterface.nil⌝ ∗ hkvRespRcvd Hk rev p.resp') ∨
      (⌜p.resp' = null ∧ p.err' ≠ GoInterface.nil⌝ ∗ hkvErrOk p.err')))
 
 end defs
