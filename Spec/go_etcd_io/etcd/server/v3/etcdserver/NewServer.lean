@@ -108,6 +108,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWatchBuilt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
@@ -376,6 +377,8 @@ abbrev NewServer.specG : Prop :=
           -- (audit B4a, D19m) the hash and downgrade monitors' configuration fields and
           -- `monitorDowngrade`'s `lgMu` reader slot
           srvMonitorCfg srv cfg ∗
+          -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+          srvCorruptRaw srv E ∗
           -- (2026-10-23) the right to close `readych`, for `publishV3`
           srvReadyCloser srv E ∗
           -- (D21 M5, 2026-10-19) the server is member `id` of the network `γn`, its transport
@@ -499,6 +502,8 @@ abbrev NewServer.specGAt : Prop :=
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
+          -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+          srvCorruptRaw srv E ∗
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
@@ -612,6 +617,8 @@ abbrev NewServer.specGAtA : Prop :=
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
+          -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+          srvCorruptRaw srv E ∗
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
