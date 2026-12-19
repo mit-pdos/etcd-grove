@@ -62313,3 +62313,21 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   that removes the name. Restore the idle ticket on return. In plain
   mode the caller still holds the whole temporary claim and proves the
   same history guarantees as before.
+- **Specs.** Server defrag cell, lend and writer interfaces.
+- **Defect.** A fixed running-member permit names the first writer.
+  A snapshot changes the writer. An unconstrained existential cannot
+  relate its witness to the backend whose path the cell lends.
+- **Change.** Index the permit by backend names in the free state and
+  at replacement. Let the conversion choose the hook's permit at lend
+  and save a continuation that restores the cell's permit on return.
+  Keep the constant-permit specialization for plain mode.
+
+### 2026-12-19, #98 row 6d, select the move token in the hook (zeldovich-codex-1)
+
+- **Specs.** The backend's defrag move law and the running member's permit.
+- **Defect.** The reader knows the backend's names and mode, but those
+  names alone do not identify the token in the current writer's crash
+  invariant. The writer owns that token at rename.
+- **Change.** Supply the move law for any such invariant of this backend.
+  The hook presents the invariant, inode, and token of its running writer.
+  Carry this evidence in the cell permit for the current backend.
