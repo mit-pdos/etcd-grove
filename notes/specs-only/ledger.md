@@ -62199,3 +62199,34 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Trust base.** −1 axiom (`leasehttp.RenewHTTP.wp_proof`); `http.NewRequest_implOk`'s fingerprint moves (a widening).
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
+
+### 2026-12-19, #98 row 6 stage 6c: the cell's permit, the generalized lend, the writer laws, `os.CreateTemp`'s no-directory fact (RECORD, before the edits; branch `defrag-6c/2026-12-19`)
+
+Ruling: coordinator-E, #98, D1 option (a) (`notes/defrag-proof/plan-6c.md` §3): 6c lands untrusted work only; `srvDfIn`
+keeps its text (its widening is 6d's).
+
+- **`os.CreateTemp.spec`** (`Spec/os/CreateTemp.lean`, proved, Lean-first). *Defect* (plan-6c F1's risk, checked first):
+  the post says only what the claim's names hold now (`h'.cur`), so no caller can show that a crash cut of `h'` leaves no
+  temporary name a directory, which `snap.defragTmpOwn` (trusted) asks of the names the defragmentation returns.
+  *Evidence:* `os.OpenFile.specCreateExclS`'s `crOut` (this repository's) logs each attempt's create of a regular file
+  (`<[b := .file i]>`), so the fact holds and is provable here; Perennial's `os` is not involved. *Change:* a pure
+  predicate `os.namesNoDir j N h n` (no name of `N` is a directory after any crash keeping the entries below `n`), and
+  the post gains `⌜∀ n, os.namesNoDir j N h n → os.namesNoDir j N h' n⌝`; `os.wp_openExclIn` (one attempt) the same.
+- **`backend.createDefragTmpDB.spec`**: the post gains the same transfer, from the claim given to the two returned
+  (`bn`'s and the other free names'), or to the claim given back on an error.
+- **`srvDfCell`/`srvDfBody`** (`etcdserver/SrvDfCell.lean`, reached by no axiom): the free state adds a permit `P`
+  (`srvDfCell s γbe γlv γs path Tn P`), which the server never names (codex-1's `runIdleB` in crash mode, `emp` in plain
+  mode, 6d). `srvDfCell_lend` takes one caller-chosen conversion pair over the free state's movable pieces (`Tn`, `P`,
+  the path claim) to `dfPathC`/`dfgDir` and back (plan-6c §2.4); 6b-1's two `Tn` laws become its instance. New writer laws
+  `srvDfCell_writeBegin`/`_writeEnd` (§2.5). The definitions stay in `SrvDfCell.lean` (F2's move is needed only by the
+  widening).
+- **`dfgDir`** (plan-6c §2.6, F1's fix): carrying `osCommitLb n ∗ ⌜namesNoDir …⌝` needs every producer of a returned
+  `dfgDir` to keep the fact, including `defragBlocking`/`defragNonBlocking`'s success path, where the temporary name
+  comes back through `finishDefrag` (`os.Rename`'s `fileFreeQ src`) or `cleanupTmpDB` (`os.RemoveAll`), whose
+  predicates (`nameAtFQ`, `fileFreeQ`) hide the name's history. If that ripple is not small, `dfgDir` keeps its text in
+  6c and the rest of F1 is handed to 6d (the record "as built" says which).
+- **Trust base.** Expected: no axiom, no fingerprint moves (the polarity walk with seeds `srvDfIn`, `srvDfCell`,
+  `srvDfBody`, `srvBeDf`, `srvDfOff`, `dfgDir`, `tmpNames`, `dfLend`, `os.CreateTemp.spec`, `os.namesNoDir`,
+  `createDefragTmpDB.spec` confirms it on the built text).
+
+Decision: D1(a), coordinator-E, #98; the edits are untrusted (stop and report if the walk finds otherwise).
