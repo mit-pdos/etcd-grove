@@ -21,12 +21,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `strings.SplitN(s, sep, n)`: some owned slice of strings. -/
+/-- `strings.SplitN(s, sep, n)`: an owned slice of strings. For two parts and a
+nonempty separator absent from s, there is no second part. -/
 abbrev strings.SplitN.spec : Prop :=
   ∀ (s sep : GoString) (n : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.strings }}
     (App (App (App (Val (@! _root_.Perennial.strings.SplitN)) (Val #s)) (Val #sep)) (Val #n))
-  {{ (sl : GoSlice), RET #sl; ∃ xs : List GoString, sl ↦* xs }}
+  {{ (sl : GoSlice), RET #sl; ∃ xs : List GoString, sl ↦* xs ∗
+      ⌜n = W64 2 → sep ≠ [] → ¬ (sep <:+: s) → xs.length < 2⌝ }}
 
 end spec
 

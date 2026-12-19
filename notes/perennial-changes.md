@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Translate strings.SplitN and genSplit (#98, 2026-12-19)
+
+The Maintenance client's per-member dial needs the endpoint unchanged when
+`strings.SplitN(ep, "://", 2)` finds no separator. Perennial pins an opaque
+`SplitN.impl`. The local `strings.SplitN.implOk` gives an owned result and now
+rules out a second part for an absent nonempty separator and a limit of two.
+
+Translate `SplitN` and `genSplit` over the existing Index model, following the
+Fields work in perennial#748. Account for `len(s)+1` at MaxInt in the unbounded
+string model, as well as the empty separator's UTF-8 path and negative limits.
+Prove the owned-slice post and bound, then retire the local axiom.
+
 ### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
 
 - **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),
