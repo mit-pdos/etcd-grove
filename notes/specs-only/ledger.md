@@ -62370,3 +62370,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   so the filter removes nothing. For a held reader and matching logical
   view, recover the sorted walk and exact membership in a physical bucket
   thinned only by registered deletions. Keep the existing safety projection.
+
+### 2026-12-19, #98 row 5b, expose the read transaction's key walk to MVCC (zeldovich-codex-1)
+
+- **Specs.** Internal keyWalkTx in isKeyBackendG and its restore variant.
+- **Defect.** The abstract ReadTx contract drops the link between the
+  visitor's exact sequence and the bucket even when the reader holds a
+  matching view.
+- **Change.** While the read token and a view coexist, return both plus
+  evidence of an ordered walk of exactly the physical bucket. Allow
+  deletions via snapThin up to except-0, so the existing changes of
+  deletion predicate preserve the law. This does not assume the view
+  sampled earlier under revMu remains current.
