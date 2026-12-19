@@ -442,14 +442,14 @@ theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise e
 /-! ## The transaction's output -/
 
 /-- **A committed transaction's output passes `outEqual`** against the model's at `gstOf σ`: the
-reply of `txnOkAt` (the server's verdict, responses and revision at `σ`), read by `txnRes`, for a
+reply of `txnOkAtW` (the server's verdict, responses and revision at `σ`), read by `txnRes`, for a
 generated transaction the model does not refuse for too many operations. -/
-theorem txn_outEqual (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
+theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
     (hk : KeysIn σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
-    (ok : Bool) (ms : List OpRespM) (rv : w64) (hok : txnOkAt (txW x) σ ok ms rv) :
+    (ok : Bool) (ms : List OpRespM) (rv : w64) (hok : txnOkAtW (txW x) σ ok ms rv) :
     outEqualL x (mrunL x (gstOf σ)).2.2 { zOut with rev := rv, ok := ok, res := txnResL x (topTxL x) ok ms }
       (mrunL x (gstOf σ)).2.1 = true := by
-  obtain ⟨hv, hrel, hrv, -, -, -, hnr, hnone⟩ := hok
+  obtain ⟨hv, hrel, hrv, hnr, hnone⟩ := hok
   have hs := σ.kvs_sorted
   -- the model does not refuse
   have hbo : ((branchOkL x (-1) x.thn).2 && (branchOkL x (-1) x.els).2) = true := by
@@ -546,6 +546,14 @@ theorem txn_outEqual (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVS
   unfold outEqualL
   simp only [zOut, hkind, oe30, oe31, oe32]
   simpa [l1, l2] using l3
+
+/-- **A committed transaction's output passes `outEqual`** (`txn_outEqualW` at `txnOkAt`'s reply). -/
+theorem txn_outEqual (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
+    (hk : KeysIn σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (ok : Bool) (ms : List OpRespM) (rv : w64) (hok : txnOkAt (txW x) σ ok ms rv) :
+    outEqualL x (mrunL x (gstOf σ)).2.2 { zOut with rev := rv, ok := ok, res := txnResL x (topTxL x) ok ms }
+      (mrunL x (gstOf σ)).2.1 = true :=
+  txn_outEqualW x hx hkind σ hk htm ok ms rv hok.weak
 
 end pure
 
