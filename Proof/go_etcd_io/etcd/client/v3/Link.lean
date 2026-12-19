@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.client.v3.Client__streamClientInterceptor
 public import Proof.go_etcd_io.etcd.client.v3.Client__unaryClientInterceptor
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__Clone
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__GetCompare
+public import Proof.go_etcd_io.etcd.client.v3.Cmp__WithKeyBytes
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__ensureCompare
 public import Proof.go_etcd_io.etcd.client.v3.CompactOp__applyCompactOpts
 public import Proof.go_etcd_io.etcd.client.v3.CompactOp__toRequest
@@ -51,8 +52,13 @@ public import Proof.go_etcd_io.etcd.client.v3.OpCompact
 public import Proof.go_etcd_io.etcd.client.v3.OpDelete
 public import Proof.go_etcd_io.etcd.client.v3.OpGet
 public import Proof.go_etcd_io.etcd.client.v3.OpPut
+public import Proof.go_etcd_io.etcd.client.v3.OpResponse__Del
+public import Proof.go_etcd_io.etcd.client.v3.OpResponse__Put
+public import Proof.go_etcd_io.etcd.client.v3.OpResponse__Txn
 public import Proof.go_etcd_io.etcd.client.v3.OpWatch
 public import Proof.go_etcd_io.etcd.client.v3.Op__IsSortOptionValid
+public import Proof.go_etcd_io.etcd.client.v3.Op__WithKeyBytes
+public import Proof.go_etcd_io.etcd.client.v3.Op__WithRangeBytes
 public import Proof.go_etcd_io.etcd.client.v3.Op__applyOpts
 public import Proof.go_etcd_io.etcd.client.v3.Op__isWrite
 public import Proof.go_etcd_io.etcd.client.v3.Op__toRangeRequest
@@ -411,6 +417,10 @@ theorem v3.Cmp.wp_GetCompare :
     EtcdGrove.Cmp.GetCompare.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Cmp.GetCompare.wp_proof v3.Cmp.wp_ensureCompare
 
+theorem v3.Cmp.wp_WithKeyBytes :
+    EtcdGrove.Cmp.WithKeyBytes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.WithKeyBytes.wp_proof
+
 theorem v3.wp_NewOp :
     EtcdGrove.NewOp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewOp.wp_proof
@@ -439,9 +449,29 @@ theorem v3.wp_OpPut :
     EtcdGrove.OpPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpPut.wp_proof v3.Op.wp_applyOpts
 
+theorem v3.OpResponse.wp_Del :
+    EtcdGrove.OpResponse.Del.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.OpResponse.Del.wp_proof
+
+theorem v3.OpResponse.wp_Put :
+    EtcdGrove.OpResponse.Put.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.OpResponse.Put.wp_proof
+
+theorem v3.OpResponse.wp_Txn :
+    EtcdGrove.OpResponse.Txn.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.OpResponse.Txn.wp_proof
+
 theorem v3.wp_OpWatch :
     EtcdGrove.OpWatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpWatch.wp_proof v3.Op.wp_applyOpts
+
+theorem v3.Op.wp_WithKeyBytes :
+    EtcdGrove.Op.WithKeyBytes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Op.WithKeyBytes.wp_proof
+
+theorem v3.Op.wp_WithRangeBytes :
+    EtcdGrove.Op.WithRangeBytes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Op.WithRangeBytes.wp_proof
 
 theorem ResponseHeader.wp_GetRevision :
     EtcdGrove.ResponseHeader.GetRevision.spec (GF := GF) (hG := hG) :=

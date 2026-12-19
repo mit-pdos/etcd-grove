@@ -20,6 +20,14 @@ cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
 Cmp__ensureCompare:
 Cmp__Clone: cloneCompare
 Cmp__GetCompare: Cmp__ensureCompare
+# (#100, 2026-12-19) what client/v3/namespace calls of clientv3 that nothing else did: the setters of
+# a forwarded `Op`'s key and range end and of a cloned comparison's key, and the response accessors
+Cmp__WithKeyBytes:
+Op__WithKeyBytes:
+Op__WithRangeBytes:
+OpResponse__Put:
+OpResponse__Del:
+OpResponse__Txn:
 # The trust boundary: grpc's `ClientConn.Invoke` of any registered unary method (the generic
 # transport contract, the retry interceptor included; `google_golang_org/grpc/InvGrpc.lean`) and
 # `grpc.StaticMethod()` (axioms).
