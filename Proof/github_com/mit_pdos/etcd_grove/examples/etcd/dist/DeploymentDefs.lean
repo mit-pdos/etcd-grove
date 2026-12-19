@@ -97,18 +97,21 @@ inductive Workload where
   /-- restartN's durability check over `puts ≤ 256` Puts: acknowledged keys present at version
   1, other keys only from attempted Puts (no revision check) -/
   | durable (puts : Nat)
+  /-- Concurrent Maintenance loops, each running this many rounds. -/
+  | maint (loops rounds : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
+  | .maint .. => 11
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -139,6 +142,7 @@ def Workload.BoundsOk : Workload → Prop
   | .watch w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
+  | .maint c _ => c < 2 ^ 31
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
@@ -284,6 +288,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseCatchup, w => w.kind = W64 8
   | .leaseExpiry, w => w.kind = W64 9
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
+  | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/
