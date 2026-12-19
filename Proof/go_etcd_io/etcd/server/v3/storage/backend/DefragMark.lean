@@ -443,7 +443,7 @@ mark (`dmark_arm`): bbolt's read update fires in the commit invariant's open cas
 (`dmarkOk_raise`: `markFacts D D`). On an error the mark is raised too, at some data (the update, given back, is
 fired). -/
 theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
-    (h : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (h : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo q : Qp) (gd : Gen) (D0 : Data)
     (g : FkG) (hg1 : g.1.1 = true) (hns : γ.db.ns = dbNs path) :
   {{ cmtInv γ P W Pk ∗ bOpen γ qo ∗ genCur γ.db q (some gd) ∗ genAt γ.db gd.k gd ∗ levelTok gd.names.lvl ∗
@@ -452,7 +452,7 @@ theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ genCur γ.db q (some gd) ∗ ∃ D : Data, bbolt.boltTx tx gd.names 1 (bbolt.TxView.ro D) ∗
         bOpen γ qo ∗ ghostVar γ.dmark (1 : Qp).half (some D : Option Data) ∗ ⌜entWfD (fkEnt P) D⌝) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ levelTok gd.names.lvl ∗ |={⊤}=> genCur γ.db q (some gd) ∗ ∃ D : Data, bOpen γ qo ∗
+      (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ levelTok gd.names.lvl ∗ |={⊤}=> genCur γ.db q (some gd) ∗ ∃ D : Data, bOpen γ qo ∗
         ghostVar γ.dmark (1 : Qp).half (some D : Option Data)) }} := by
   iintro %Φ ⟨#Hinv, Hopen, Hgc, #Hga, Hlt, #Hfv, Hmk⟩ HΦ
   icases genAt_facts γ.db gd.k gd $$ Hga with %hf

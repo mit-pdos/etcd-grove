@@ -21,6 +21,7 @@ counterpart).
 -/
 module
 
+public import Proof.errors.StorageError
 public import Spec.fmt.ErrorOk
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragOk
@@ -54,7 +55,7 @@ abbrev backend.backend.defragNonBlocking.spec : Prop :=
       bOpen γ qo ∗ wbTok γ ∗ wbTok γ ∗ wbTok γ ∗ levelTok 0 ∗ rdPool γ P b ∗ defragKeysOk γ P ∗ defragRes γ P b ∗
       dfPathC γ md path J U ∗ bFile γ path ∗ dfgDirM md.tagOf.isSome path j h }}
     (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"defragNonBlocking")) (Val #()))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ bOpen γ qo ∗ levelTok 0 ∗ defragRes γ P b ∗ dfPathOut γ md path J U ∗
+  {{ (err : GoInterface), RET #err; storageErrOrNil err ∗ bOpen γ qo ∗ levelTok 0 ∗ defragRes γ P b ∗ dfPathOut γ md path J U ∗
       ∃ h' : NamesH, dfgDirM md.tagOf.isSome path j h' }}
 
 end spec

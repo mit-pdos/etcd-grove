@@ -286,7 +286,7 @@ a reader slot and the armed mark, the mark raised to the data `D` the read trans
 update is the crash-aware one (`ncAUd true`), through the live case's record (its half at its version, a quarter lent,
 as `beginGlue_DBBeginK`). On an error the mark is raised too, at some data, under `|NC={⊤}=>`. -/
 theorem dmark_beginM [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
-    (h : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (h : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
     (md : BMode HasLC.hasLC GF) (Hk : Data → IProp GF) (path : GoString) (qo q : Qp) (gd : Gen) (D0 : Data)
     (g : FkG) (hg1 : g.1.1 = true) (hns : γ.db.ns = dbNs path) :
@@ -296,7 +296,7 @@ theorem dmark_beginM [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ genCur γ.db q (some gd) ∗ ∃ D : Data, bbolt.boltTx tx gd.names 1 (bbolt.TxView.ro D) ∗
         bOpen γ qo ∗ ghostVar γ.dmark (1 : Qp).half (some D : Option Data) ∗ ⌜entWfD (fkEnt P) D⌝) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ levelTok gd.names.lvl ∗ |NC={⊤}=> genCur γ.db q (some gd) ∗ ∃ D : Data,
+      (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ levelTok gd.names.lvl ∗ |NC={⊤}=> genCur γ.db q (some gd) ∗ ∃ D : Data,
         bOpen γ qo ∗ ghostVar γ.dmark (1 : Qp).half (some D : Option Data)) }} := by
   cases md with
   | plain =>

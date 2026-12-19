@@ -143,7 +143,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     (hLInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hUC : backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG))
     (hDD : backend.defragdb.spec (GF := GF) (hG := hG))
-    (hBegin : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hCleanup : backend.backend.cleanupTmpDB.spec (GF := GF) (hG := hG))
     (hUB : backend.backend.unsafeBegin.spec (GF := GF) (hG := hG))
     (hFin : backend.backend.finishDefrag.spec (GF := GF) (hG := hG))
@@ -270,7 +270,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     try wp_auto
     iapply HΦ
     isplitr
-    · iapply fmtErrorOkOrNil_of _; iapply storageErr_fmt _ $$ Hfmt
+    · iapply storageErrOrNil_of _ $$ Hfmt
     ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hopen Hres Hpath
     iexists h'
@@ -380,7 +380,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
       {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
         (⌜err = GoInterface.nil⌝ ∗ ∃ D : bbolt.Data, bbolt.boltTx tx nmk 1 (bbolt.TxView.ro D) ∗ ⌜D = Sk⌝ ∗
           bbolt.boltState nmk (1 : Qp).half Sk) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ levelTok nmk.lvl ∗ |={⊤}=> bbolt.boltState nmk (1 : Qp).half Sk) }}) $$ []
+        (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ levelTok nmk.lvl ∗ |={⊤}=> bbolt.boltState nmk (1 : Qp).half Sk) }}) $$ []
   · iintro !> %Φ' ⟨Hlt, Hs⟩ HΦ'
     ihave Hau : AU <{ ∃∃ (q' : Qp) (D : Data), bbolt.boltState nmk q' D }> @ ⊤ \ ↑nmk.ns, ∅
         <{ bbolt.boltState nmk q' D, COMM bbolt.boltState nmk (1 : Qp).half Sk ∗ ⌜D = Sk⌝ }> $$ [Hs]
@@ -490,7 +490,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     try wp_auto
     iapply HΦ
     isplitr
-    · iapply fmtErrorOkOrNil_of _ $$ Hfmt
+    · iapply storageErrOrNil_of _ $$ Hfmt
     ihave Hopn := db_dgv_join γ.opn qo.half $$ [$Hopn $Hql]
     ihave Hpath := dfPathC_out γ md _ J U $$ Hpath
     iframe Hpath
@@ -576,7 +576,7 @@ theorem backend.backend.defragBlocking.wp_proof [ExtSemantics clockExt] [ClockSe
     try wp_auto
     iapply HΦ
     isplitr
-    · subst errf; iapply fmtErrorOkOrNil_nil
+    · subst errf; iapply storageErrOrNil_nil
     ihave Hopn := db_dgv_join γ.opn qo.half $$ [$Hopn $Hql]
     isplitl [Hopn Hcls]
     · iunfold bOpen; iframe Hopn Hcls
