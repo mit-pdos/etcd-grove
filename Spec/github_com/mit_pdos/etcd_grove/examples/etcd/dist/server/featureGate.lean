@@ -8,7 +8,8 @@ positive), given up read-only: the gate's contract and the three features the se
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
-public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
+public import Spec.go_uber_org.zap.Defs
 
 @[expose] public section
 
@@ -19,10 +20,10 @@ namespace EtcdGrove
 namespace etcd_dist
 namespace server
 
-open Iris Iris.BI
+open Iris Iris.BI Net
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

@@ -22,7 +22,7 @@ namespace EtcdGrove
 namespace etcd_dist
 namespace server
 
-open Iris Iris.BI Iris.ProofMode map
+open Iris Iris.BI Iris.ProofMode map Net
 
 section pure
 variable [GooseExts]
@@ -69,7 +69,7 @@ theorem gateValue_checks_lease (b1 b2 : Bool) :
 end pure
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
