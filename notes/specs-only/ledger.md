@@ -62149,8 +62149,14 @@ lease slot `LR : Loc → apply.AEnv GF → lease.Mode → IProp GF` (default `fu
 is `srvLeaseRd` without `srvPeerRt` (the lessor's reader side and pool, its mode, its first snapshot, empty or at mode
 `none`); the axiom states `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd` and `LR := srvLeaseRdN`. The old
 statement stays the theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvLeaseRd_N`, `memberUpL_LR_mono`,
-`memberUpOnL_LR_mono` beside pinH's `PC` lemmas). Polarity: a weaker precondition (the axiom claims more), true of Go by
-the evidence above. No top-level statement changes; no axiom, `sorry` or `native_decide` added.
+`memberUpOnL_LR_mono` beside pinH's `PC` lemmas). Polarity (mechanical walk, 2026-12-19, over `lean` 3ac74348510: `PolReach2.lean`,
+`/shared/tmp/ps2/servedist/scripts/`, which unfolds a definition applied to an argument naming a target with the
+arguments substituted, so a slot's argument is walked where the body uses it): `srvLeaseRdN` occurs only negatively
+(`srvLeaseRdN- ← memberUpOnL- ← Serve_dist.spec+ ← Serve_dist.wp_proof+`; no `+` occurrence): a weaker precondition,
+the axiom claims more, true of Go by the evidence above. The δ-closure walk (ClosHit) still reaches `srvPeerRt` and
+the seven opaques through `Serve_dist.spec`'s own type, its `optParam` defaults `LR := srvLeaseRd` and `PC :=
+srvPeerCtl`, which the axiom overrides; with `Serve_dist.spec` cut, nothing; `etc/pin-check.py` (which does not walk
+the defaults): the seven rows gone, no new finding. No top-level statement changes; no axiom, `sorry` or `native_decide` added.
 
 Closure of the top-level statements (coordinator-E's condition, #98 7859890894): see the branch's review (the
 `etcd_robust`, `etcd_robust_nocrash`, `k8s_robust` walks); if `Serve_dist.wp_proof` or a changed definition is in one
