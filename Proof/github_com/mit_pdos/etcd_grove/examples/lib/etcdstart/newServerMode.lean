@@ -317,8 +317,11 @@ theorem newServerMode.wp_proofAt
   -- (per-type stage B2) the raw stocks framed explicitly (`srvServeStock`)
   isplitr
   rotate_left
-  · isplitl [Hstk]
-    · iexact Hstk
+  · -- (#99 boot6) the hash monitors off, with the pool's stocks: `memberBuiltL`'s run configuration
+    ihave Hmr := srvMonitorsRun_of_offPool srv E ρ.rd $$ [Hstk]
+    · isplitr
+      · iexact Hoff
+      iexact Hstk
     iframe
     iframe #
   ipureintro

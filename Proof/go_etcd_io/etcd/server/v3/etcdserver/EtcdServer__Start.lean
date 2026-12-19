@@ -266,10 +266,11 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
         srvCompactOk s iprop(CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ levelTok 3) ∗
         CorruptionCheck.checkerReader cm ∗ srvLgReader s ∗ srvLgReader s ∗
         ∃ t' : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t')) $$ [Hmon]
-  · icases Hmon with (⟨%Ht0, %Hb0⟩ | ⟨%h3, Hcres, #Hrp⟩)
+  · icases Hmon with (⟨%Ht0, %Hb0⟩ | ⟨%hp3, Hcres, #Hrp⟩)
     · isplitl
       · ileft; ipureintro; exact Ht0
       · ileft; ipureintro; exact Hb0
+    obtain ⟨-, h3⟩ := hp3
     iunfold srvCorruptRes at Hcres
     icases Hcres with ⟨%cm, %hz, %V, #Hcf, #Hck, Hcr, #HL, #HRd, Hlg₁, Hlg₂, Hlg₃, Hlg₄, Hbe, %tch, #Hcht⟩
     iunfold srvRunPool at Hrp

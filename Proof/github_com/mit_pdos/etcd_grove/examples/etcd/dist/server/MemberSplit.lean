@@ -428,19 +428,17 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold etcdstart.memberBuiltL at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
     Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
-  isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
+  isplitl [Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
   · iunfold etcdstart.memberBuiltL
     iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, γa
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
     isplitl [Hwb]
     · iexact Hwb
     isplitl [Hsb]
@@ -501,19 +499,17 @@ theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold etcdstart.memberBuiltOnL at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
     Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Htls, #HBF⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
-  isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
+  isplitl [Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
   · iunfold etcdstart.memberBuiltOnL
     iexists γA, ci, TM, E, γrn, b, cfg, γk, τ
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
     isplitl [Hwb]
     · iexact Hwb
     isplitl [Hsb]
