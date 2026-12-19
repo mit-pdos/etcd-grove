@@ -10,7 +10,7 @@ namespace Perennial.EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 def srvDfLoan (s : Loc) (γbe γlv : GName) (d : mvcc.KBReal) (ql : Qp) : IProp GF :=
