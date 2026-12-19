@@ -46,8 +46,10 @@ abbrev etcdserverpb.HashKVResponse.JSONModelUnmarshal.spec : Prop :=
       ((⌜¬ models_lab.jsoncodec.validL bs ∧ err ≠ GoInterface.nil⌝ ∗ p ↦ v ∗
           etcdserverpb.hdrOwn v.Header' hdr0) ∨
        (⌜models_lab.jsoncodec.validL bs ∧ (err = GoInterface.nil ↔ st'.err = false)⌝ ∗
-        ∃ hp : Loc, p ↦ { v with Header' := hp, Hash' := st'.hash, CompactRevision' := st'.crev,
-            HashRevision' := st'.hrev } ∗ etcdserverpb.hdrOwn hp st'.hdr)) }}
+        ∃ hp : Loc,
+          p ↦ { v with Header' := hp, Hash' := st'.hash, CompactRevision' := st'.crev,
+                       HashRevision' := st'.hrev } ∗
+          etcdserverpb.hdrOwn hp st'.hdr)) }}
 
 end spec
 
