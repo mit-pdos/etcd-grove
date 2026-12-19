@@ -1,21 +1,17 @@
 /-
-**The dist member's two open corruption-check facts, as named laws, and the producers' step** (#99 boot6,
+**The dist member's open corruption-check fact, as a named law, and the producers' step** (#99 boot6,
 2026-12-19; the lead's text). Lean-first. A defs module.
 
 `srvCheckFacts` (`CorruptRes.lean`) holds, besides what a producer derives (the package inits, the closed channel,
-the peer round tripper `srvPeerRt`), two clauses no proof gives yet. Each producer of the dist member's check
-resources (`MainLogger.wp_proof`, the crash boot's fresh and restart arms) takes them as ONE named hypothesis each, so
-that their later discharge is a local swap:
+the peer round tripper `srvPeerRt`, the server's applied and store invariants), one clause no proof gives yet, which
+each producer takes as ONE named hypothesis, so that its later discharge is a local swap:
 * `corruptPeers.law` (H1): every member's peer URLs, at any URL map tied to the directory `dir`, serve
-  `hkvMemberAns γ γk` (`hkvPeersOk`). To be discharged by the peer handler's `hkvPeersOk_of_dir` from `peerDirOk`
-  (the handler sub-helper's branch), and narrowed to it.
-* `corruptStore.law` (H2): the mvcc hash storage fact `hashStoreOk E.γ h` gives the checker's `storageHashOk` at the
-  store token. To be replaced by the bridge helper (`Th` with `levelTok 0`, `hashStoreAnswer`, `hashStoreInv`,
-  `memberOf`).
-**Both are stated over every name, as the lead specified: neither holds at arbitrary names** (a peer answers for its
-cluster's history only; a store's hashes are the history's only when it applies the history's log). They are
-placeholders for the narrowed laws above, carried as hypotheses up to the linking modules; not to be discharged as
-stated.
+  `hkvMemberAns γ γk` (`hkvPeersOk`). **Stated over every name, and false as stated** (a peer answers for its cluster's
+  history only, and the raft protocol's `200` at `hkvPath` carries no content claim yet): a placeholder until the
+  handler branch's merge (#99 boot7 step 2: the member net's `hkv` tied to the answer contract, `peerDirOk`, and
+  `hkvPeersOk_of_dir`, whose one open premise goes to the proposed `muxRedirectNarrow.law`).
+(#99 boot7, 2026-12-20) The former `corruptStore.law` (H2) is gone: the bridge's `storageHashOk_of_store` proves the
+storage step from the server's invariants (`CorruptRes.lean`).
 
 `srvMonitorsRun_fresh`: from `NewServer`'s post (`srvCorruptRaw`, the monitors' configuration fields, the serving
 stock) and the laws, the running case of `srvMonitorsRun … true` (no initial check: a first start's `Exist` answers
@@ -43,52 +39,45 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **(H1) The peers serve hash answers** (see the file header: a placeholder, stated over every name). -/
+/-- **(H1) The peers serve hash answers** (see the file header: a placeholder, stated over every name; replaced at
+the handler merge). -/
 abbrev corruptPeers.law : Prop :=
   ∀ (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames) (U : w64 → Option (List GoString)),
     (∀ k us, U k = some us → us = dir k) → ⊢ hkvPeersOk (GF := GF) U (hkvMemberAns γ γk)
 
-/-- **(H2) The hash storage step** (see the file header: a placeholder, stated over every name). -/
-abbrev corruptStore.law : Prop :=
-  ∀ (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames), v3rpc.memberOf γ γk γr →
-    ⊢ (iprop(∀ h : GoInterface, mvcc.api.hashStoreOk E.γ h -∗
-        storageHashOk γ γk γr (mvcc.api.mvccReaders E.γ 1) h) : IProp GF)
-
 /-- **The #99 premises, bundled** (#99 boot6, 2026-12-19, the lead's ruling): the corruption checks' laws (the adapter
-laws and `InitialCheck.spec`), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and the two open facts.
+laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and
+the peers' fact. (#99 boot7, 2026-12-20) The storage fact is gone: `storageHashOk_of_store` proves it.
 Threaded as one premise up to the dist boot theorems (`Skel.etcdBootCOff_*`), which take it on the #99 branches until
 `corruptLinks_law_holds` discharges it (the landing gate). -/
 abbrev corruptLinks.law : Prop :=
   corruptChecks.law (GF := GF) (hG := hG) ∧ corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) ∧
-    corruptPeers.law (GF := GF) ∧ corruptStore.law (GF := GF)
+    corruptPeers.law (GF := GF)
 
-/-- **`srvCheckFacts` from the laws** and what the producer holds. -/
-theorem srvCheckFacts_of_laws (hPe : corruptPeers.law (GF := GF)) (hSt : corruptStore.law (GF := GF))
+/-- **`srvCheckFacts` from the peers' law** and what the producer holds: the package, the closed channel, the peer
+round tripper, and the server's applied and store invariants (`NewServer`'s post). -/
+theorem srvCheckFacts_of_laws (hPe : corruptPeers.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
-    (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr) :
+    (γr : ReadNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
-      srvPeerRt s ⊢ srvCheckFacts s E dir γ γk γr := by
-  iintro ⟨#Hpkg, #Hcci, #Hprt⟩
+      srvPeerRt s ∗ srvAppliedInvM s E γr ∗ □ hashStoreInv E.kv E.γ γr E.γs ⊢ srvCheckFacts s E dir γ γk γr := by
+  iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi⟩
   iunfold srvCheckFacts
   imodintro
-  iframe Hpkg Hcci Hprt
-  isplitr
-  · iintro %U %hU
-    iapply (hPe dir γ γk U hU)
-  iintro %h Hh
-  ihave #H2 := hSt E γ γk γr hmem
-  iapply H2 $$ %h Hh
+  iframe Hpkg Hcci Hprt Hai Hsi
+  iintro %U %hU
+  iapply (hPe dir γ γk U hU)
 
 /-- **The running monitors' configuration at a first start** (see the file header). -/
 theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
-    (hPe : corruptPeers.law (GF := GF)) (hSt : corruptStore.law (GF := GF))
+    (hPe : corruptPeers.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) (γ : ServerRaftNames) (γk : KVNames)
     (γr : ReadNames) (hmem : v3rpc.memberOf γ γk γr)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fg : GoInterface) (b : Bool)
     (hd : cfg.DowngradeCheckTime' = W64 0) (hw : cfg.MaxWALFiles' = W64 0)
     (ht : 0 ≤ sint.Z cfg.CorruptCheckTime') (hfg : cfg.ServerFeatureGate' = fg) (hLv : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
-      srvPeerRt s ∗ srvCorruptRaw s E dir ∗
+      srvPeerRt s ∗ srvAppliedInvM s E γr ∗ □ hashStoreInv E.kv E.γ γr E.γs ∗ srvCorruptRaw s E dir ∗
       srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ cfg.CorruptCheckTime' ∗
       srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ cfg.DowngradeCheckTime' ∗
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ cfg.ServerFeatureGate' ∗
@@ -96,10 +85,10 @@ theorem srvMonitorsRun_fresh (hL : corruptChecks.law (GF := GF) (hG := hG))
       srvCfgFieldAddr s go!"MaxWALFiles" ↦□ cfg.MaxWALFiles' ∗
       srvServeStock s E ⊢
     srvMonitorsRun s E γr true := by
-  obtain ⟨hH, hP, hR, hI⟩ := hL
-  iintro ⟨#Hpkg, #Hcci, #Hprt, Hraw, #Hc, #Hd, #Hf, #Hfo, #Hm, Hstk⟩
-  ihave #Hf0 := srvCheckFacts_of_laws hPe hSt s E dir γ γk γr hmem $$ [$Hpkg $Hcci $Hprt]
-  icases srvCorruptRes_of_raw hH hP hR hI s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, -, -⟩
+  obtain ⟨hH, hP, hR, hI, hp, hr⟩ := hL
+  iintro ⟨#Hpkg, #Hcci, #Hprt, #Hai, #Hsi, Hraw, #Hc, #Hd, #Hf, #Hfo, #Hm, Hstk⟩
+  ihave #Hf0 := srvCheckFacts_of_laws hPe s E dir γ γk γr $$ [$Hpkg $Hcci $Hprt $Hai $Hsi]
+  icases srvCorruptRes_of_raw hH hP hR hI hp hr s E dir γ γk γr hmem $$ [Hraw] with ⟨Hres, -, -⟩
   · iframe Hraw; iexact Hf0
   iapply (srvMonitorsRun_of_res s E γr cfg fg b hd hw ht hfg hLv)
   iframe Hc Hd Hf Hfo Hm Hres Hstk

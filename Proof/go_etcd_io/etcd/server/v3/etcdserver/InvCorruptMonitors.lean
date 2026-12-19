@@ -27,6 +27,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CorruptionCheckerDefs
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageHashes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 
 @[expose] public section
@@ -103,7 +105,8 @@ vocabulary; no store reader token: lead's ruling (ii)/(iii), the monitors borrow
 pool `srvRunPool` that `Start` builds, `InitialCheck` borrows one of `srvServeStock`'s tokens and gives it
 back): the checker field (`srvCheckerField`), `newCorruptionChecker`'s post with the server's logger
 (`checkerOk` of the hasher `hasherAdapter{s, h}`, the checker's `mux` reader token), the hash storage `h`
-(`srv.kv.HashStorage()`, `hashStoreOk`), five `lgMu` reader slots (one in the thread resources of each of
+(`srv.kv.HashStorage()`; #99 boot7, 2026-12-20, the bridge: its two method contracts `hashStoreAnswer` and
+`hashStoreHashes`, `mvcc.api.watchableStore.HashStorage.answerH`'s, in place of `hashStoreOk`), five `lgMu` reader slots (one in the thread resources of each of
 the three goroutines that call the checker, `InitialCheck`, `monitorKVHash`, `monitorCompactHash`, and each
 monitor's own for its `Logger()` calls), `monitorKVHash`'s `bemu` reader slot and the compaction check's
 period field. (#99 boot5, for the restart producers) Also the server's persistent facts the adapter laws read,
@@ -114,7 +117,7 @@ configuration's `ElectionTicks` and `TickMs` fields. A member's producer turns i
 def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) : IProp GF :=
   iprop((∃ (cm : Loc) (h : GoInterface), srvCheckerField s cm ∗
     □ CorruptionCheck.checkerOk cm (interface.mkOk hasherAdapter.ty #(hasherAdapter.mk s h)) ∗
-    CorruptionCheck.checkerReader cm ∗ mvcc.api.hashStoreOk E.γ h ∗
+    CorruptionCheck.checkerReader cm ∗ mvcc.api.hashStoreAnswer E.γ h ∗ mvcc.api.hashStoreHashes E.γ h ∗
     srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗ srvLgReader s ∗
     srvBemuReaderAt s E.γbe E.γlv ∗
     ∃ t : w64, srvCfgFieldAddr s go!"CompactHashCheckTime" ↦□ t) ∗
@@ -125,10 +128,11 @@ def srvCorruptRaw (s : Loc) (E : apply.AEnv GF) (dir : w64 → List GoString) : 
     (∃ tm : w64, srvCfgFieldAddr s go!"TickMs" ↦□ tm))
 
 /-- **The thread resources of a hash goroutine's checks**: an `lgMu` reader slot (the checks' `Logger()`
-calls), one store reader token (the hash storage's `Th`; a monitor borrows it from `srvRunPool` around each
-check) and the further resources `Tr`. -/
+calls), the hash storage's `Th` (#99 boot7, 2026-12-20, the bridge: `levelTok 0 ∗ mvccReaders E.γ 1`, the storage's
+lock's level-0 reader slot and one store reader token; a monitor borrows the token from `srvRunPool` around each
+check and lends its level 1 for the level 0, `goAttach_lend0`) and the further resources `Tr`. -/
 abbrev srvHashTok (s : Loc) (E : apply.AEnv GF) (Tr : IProp GF) : IProp GF :=
-  iprop(srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ Tr)
+  iprop(srvLgReader s ∗ (levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) ∗ Tr)
 
 /-- **What the running monitors take** (#99 boot3, 2026-12-19; lead-approved, generic in the member's
 vocabulary because `Start`'s spec is below the history's definitions, `MaintHashAgree` importing `ModeSpecs`
@@ -201,14 +205,15 @@ theorem srvMonitorsRun_of_offPool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 
 /-- **The initial check, as the dist member calls it** (#99 boot2, 2026-12-19; boot3: `R` given back, lead's
 ruling (iii)): the server's `corruptionChecker` field (read-only) holds a checker whose `InitialCheck()` returns
-`nil`, taking and giving back the resource `R` (`corruptionChecker.InitialCheck.spec`'s `V.Tok`: an `lgMu` slot
+`nil`, taking and giving back the caller's level-0 token (#99 boot7, 2026-12-20: the hash storage's lock's reader slot; the
+caller, `MainLogger`'s main thread before `Start`, lends its own) and the resource `R` (`corruptionChecker.InitialCheck.spec`'s `V.Tok`: an `lgMu` slot
 and a store reader token borrowed from `srvServeStock`; no read barrier: it runs before the read loop), and `R`,
 which with `R ={⊤}=∗ Q` (#99 boot6: an update, so that a producer can finish its row after it) gives the rest of the member back (`Q`: the member built, its stocks whole). -/
 def srvInitCheckOk (s : Loc) (Q : IProp GF) : IProp GF :=
   iprop(∃ (cc : GoInterfaceOk) (R : IProp GF),
     structFieldRef EtcdServer go!"corruptionChecker" s ↦□ GoInterface.ok cc ∗
-    □ ({{ R }} (App (Val #(methods cc.ty go!"InitialCheck" cc.v)) (Val #()))
-      {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ R }}) ∗ R ∗ (R ={⊤}=∗ Q))
+    □ ({{ levelTok 0 ∗ R }} (App (Val #(methods cc.ty go!"InitialCheck" cc.v)) (Val #()))
+      {{ (e : GoInterface), RET #e; ⌜e = GoInterface.nil⌝ ∗ levelTok 0 ∗ R }}) ∗ R ∗ (R ={⊤}=∗ Q))
 
 /-- **The initial check's row, updated** (#99 boot6): the give-back composes with an update of the row. -/
 theorem srvInitCheckOk_mono_upd (s : Loc) (Q Q' : IProp GF) :
