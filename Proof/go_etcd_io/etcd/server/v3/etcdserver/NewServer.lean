@@ -423,6 +423,8 @@ theorem NewServer.wp_proofGAtA_keeps
           ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
             (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
             ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+            -- (etcd-grove#98 Serve_dist P1, 2026-12-19) the token registry at `γa`'s token map
+            tokRegistry ρ.rd.raft γa.tok ∗
             -- (CS-6) the partial keep row (`srvKeepRowP`), the stop's token in it
             srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn ∗
             srvServeStock srv E ∗
@@ -2338,7 +2340,7 @@ theorem NewServer.wp_proofGAtA_keeps
   icases HABfi with ⟨HAresB, HFI⟩
   imod srvTokRights_install ρ.rd.raft ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, rawTag := if ρ.rd.kv.lm = .revocable then some (δjournal,leaseTags.writer (GF := GF) (mvcc.api.mvccLeases γm) ρ.rd) else none } : apply.AEnv GF) γa
       (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) (HM0.2.1 trivial)
-    $$ [HFI] with ⟨HTR, -, #HrootSource⟩
+    $$ [HFI] with ⟨HTR, #Hreg, #HrootSource⟩
   · iExactEq HFI; rfl
   ihave #Hroot := srvRootAuth_pack s γa M tp ast (HM0.2.1 trivial)
     $$ [$authStore $HtpExact $HstExact $HrootSource]
@@ -2566,6 +2568,8 @@ theorem NewServer.wp_proofGAtA_keeps
     (⟨t, c⟩ : SrvTr GF)
   isplitr
   · ipureintro; exact ⟨hγs, HM0.2.1 trivial, Hγl⟩
+  isplitr
+  · iexact Hreg
   isplitl [Hkeep]
   · iexact Hkeep
   isplitl [HsvStk]
@@ -3460,7 +3464,7 @@ theorem NewServer.wp_proofGAtA
   iintro !> %srv %err ⟨HR, Hpost⟩
   iapply HΦ
   iframe HR
-  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hkeep, Hstk, Hwb, Hbuilt, Hrest⟩)
+  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, #Hreg, Hkeep, Hstk, Hwb, Hbuilt, Hrest⟩)
   · ileft; iexact Hl
   iright
   isplitr
@@ -3469,6 +3473,8 @@ theorem NewServer.wp_proofGAtA
   iexists γA, ci, TM, E, γrn, b, γk, τ
   isplitr
   · ipureintro; exact Hq
+  isplitr
+  · iexact Hreg
   ihave Hst := srvKeepRowP_stop (GF := GF) γ id cfg.DataDir' cfg.DedicatedWALDir' γrn $$ Hkeep
   ihave Hbuilt := srvBuiltGK_unkeep (GF := GF) _ _ _ _ _ _ _ _ _ _ _ _ _ _ $$ [Hst Hbuilt]
   · iframe Hst Hbuilt
@@ -3651,7 +3657,7 @@ theorem NewServer.wp_proofGAt
     iexact Htail
   iintro !> %srv %err ⟨-, Hpost⟩
   iapply HΦ
-  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, Hrest⟩)
+  icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, -, Hrest⟩)
   · ileft; iexact Hl
   iright
   isplitr
