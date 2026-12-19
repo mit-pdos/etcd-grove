@@ -80,7 +80,8 @@ theorem nsBelow_count (σ : KVState) (h : NsKeys σ) :
     unfold inRange
     split
     · exact absurd ‹_› hne
-    · simp [hb]
+    · have hne0 : ¬ nsPfx = [0#8] := by decide
+      simp [hb, hne0]
   unfold txn.srvCount
   rw [hnil]
   simp [rangeWireOf, opGetModel, opFold, countGetOpts, withRangeM, withCountOnlyM, txn.rangeOpOf]
