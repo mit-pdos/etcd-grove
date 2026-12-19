@@ -3,6 +3,7 @@ caller-supplied atomic update at their respective revision samples. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorage
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ReadApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.hashStorage__HashByRev
@@ -65,6 +66,14 @@ theorem mvcc.hashStorage.HashByRev.wp_linked_answer [ThreadBoundLe GF (2 ^ 30)]
     {{ (h : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #h #cur) #err);
         levelTok 0 ∗ T ∗ mvcc.hashErrOk err ∗ mvcc.api.hashSamplePost Q rev h cur err }} :=
   mvcc.hashStorage.HashByRev.wp_answer hp s γ rev T Q (mvcc.store.hashByRev.wp_answer s γ rev Q)
+
+theorem mvcc.api.store.HashStorage.wp_linked_answer [ThreadBoundLe GF (2 ^ 30)] :
+    mvcc.api.store.HashStorage.answer (GF := GF) :=
+  mvcc.api.store.HashStorage.wp_answer mvcc.hashStorage.HashByRev.wp_linked_answer
+
+theorem mvcc.api.watchableStore.HashStorage.wp_linked_answer [ThreadBoundLe GF (2 ^ 30)] :
+    mvcc.api.watchableStore.HashStorage.answer (GF := GF) :=
+  mvcc.api.watchableStore.HashStorage.wp_answer mvcc.hashStorage.HashByRev.wp_linked_answer
 
 end proof
 end EtcdGrove
