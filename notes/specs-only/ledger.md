@@ -63377,3 +63377,20 @@ callers still require exact registration. No changes to trust records.
   original caller facts at the exact member, with its lease slot, for the
   deployment endpoints and every rotated subset. Keep the real registration
   at each endpoint. Use only proved method projections at the client heap.
+
+### 2026-12-19, #98, ordinary KV nodes over a shared registration (zeldovich-codex-1)
+
+- **Specs.** The endpoint component of `kvNodePreT` and `kvClientAt`,
+  and the auth-on premise of the internal `userClientAt_conn` projection.
+- **Defect.** Requiring equality of the entire registration at each
+  endpoint prevents clients from using preserved KV entries on a member
+  serving the three Maintenance methods.
+- **Evidence.** Reads, writes and leased transactions use the original
+  method entries, including all refusal flags. The auth-on path uses an
+  exact table. The four callers of `userClientAt_conn` have the auth flag.
+- **Decision.** Use `callerMembersAt` for the endpoint component. Move the
+  caller projection below the client definitions to avoid a dependency
+  cycle. Keep the ordinary constructor as a proved specialization.
+  `membersAt`, `watchClientAt` and the exact service remain unchanged.
+  A reverse dependency check of 197 loaded Proof/Spec axioms found none
+  reaching `kvNodePreT` or `kvClientAt`.
