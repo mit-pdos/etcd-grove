@@ -106,8 +106,8 @@ theorem featureGate.wp_proof
   (try wp_auto)
   wp_apply (wp_SFM p mm serverGateKnown ∅ _ (DFrac.own 1) (setFromMapOk_checks _ _)) $$ [Hg Hmm] as ⟨Hg, -⟩
   · iframe Hg Henv Hmm
-  (try wp_auto)
   imod (featuregate.ownGate_freeze _ _ _) $$ Hg with #Hgate
+  (try wp_auto)
   ihave ⟨#Hfg, #Hv⟩ := Hfz $$ Hgate
   iapply HΦ
   isplitr
