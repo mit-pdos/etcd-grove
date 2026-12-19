@@ -107,7 +107,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   iunfold server.MainLogger.nsStepC
   iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   iunfold compCodeX at Hcode
-  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai, Hdir, #Hsrl, Hids, Hkv⟩
+  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai0, Hdir, #Hsrl, Hids, Hkv⟩
+  iunfold MemberDir.kvMember at Hkv
+  icases Hkv with ⟨%hkvp, Hkv⟩
   obtain ⟨hNdd, hsd, hnm, hmode, hraft, hrau⟩ := hpure
   cases dsd with
   | fresh cs => exact absurd hsd (by simp [slotDirOf])
@@ -287,7 +289,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     isplitl [Hids]
     · iexact Hids
     isplitl [Hkv]
-    · iexact Hkv
+    · iunfold MemberDir.kvMember
+      iframe Hkv
+      ipureintro; exact hkvp
     isplitl [Hlh Hls]
     · iapply (lease.lessorFresh_intro γl)
       isplitl [Hlh]
@@ -334,6 +338,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iapply lease.srvInvAt_peerRt $$ Hli
   ihave Hlr : srvLeaseRd srv E .none $$ []
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+  iunfold MemberDir.srvBuiltS at Hbuilt
+  icases CorruptionCheck.srvBuiltRC_storage (by rw [hkvp.2.1]; rfl) $$ Hbuilt with ⟨Hbuilt, #Hai, #Hsi⟩
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -341,8 +347,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltS at Hbuilt
-      iExactEq Hbuilt; rfl
+    · iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -353,18 +358,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     rw [hraft', hγ]
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
       ρ.rd $$ []
-  · iunfold CorruptionCheck.srvCheckFacts
-    imodintro
-    isplitr
-    · iPkgInit
-    isplitr
-    · iexact Hcci
-    isplitr
-    · iexact Hprt
-    isplitr
-    · iintro %U %hU
-      iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (dirD d) _ _ U hU)
-    iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2 E _ _ ρ.rd hmemOf)
+  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2)
+    iframe Hcci Hprt Hai Hsi
+    iPkgInit
   icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
   · iframe Hcf HCR Hstk
@@ -476,7 +472,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   iunfold server.MainLogger.nsStepC
   iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   iunfold compCode at Hcode
-  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai, Hdir, #Hsrl, Hids, Hkv⟩
+  icases Hcode with ⟨%N, %n, %γt, %γtw, %r, %dsd, %ρ, %E₀, %hpure, #Hdst, #Hwst, #Hai0, Hdir, #Hsrl, Hids, Hkv⟩
+  iunfold MemberDir.kvMember at Hkv
+  icases Hkv with ⟨%hkvp, Hkv⟩
   obtain ⟨hNdd, hsd, hnm, hmode, hraft, hrau⟩ := hpure
   cases dsd with
   | crashed w' => exact absurd hsd (by simp [slotDirOf])
@@ -652,7 +650,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     isplitl [Hids]
     · iexact Hids
     isplitl [Hkv]
-    · iexact Hkv
+    · iunfold MemberDir.kvMember
+      iframe Hkv
+      ipureintro; exact hkvp
     isplitl [Hlh Hls]
     · iapply (lease.lessorFresh_intro γl)
       isplitl [Hlh]
@@ -699,6 +699,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iapply lease.srvInvAt_peerRt $$ Hli
   ihave Hlr : srvLeaseRd srv E .none $$ []
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+  iunfold MemberDir.srvBuiltS at Hbuilt
+  icases CorruptionCheck.srvBuiltRC_storage (by rw [hkvp.2.1]; rfl) $$ Hbuilt with ⟨Hbuilt, #Hai, #Hsi⟩
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -706,8 +708,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltS at Hbuilt
-      iExactEq Hbuilt; rfl
+    · iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -718,18 +719,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     rw [hraft', hγ]
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
       ρ.rd $$ []
-  · iunfold CorruptionCheck.srvCheckFacts
-    imodintro
-    isplitr
-    · iPkgInit
-    isplitr
-    · iexact Hcci
-    isplitr
-    · iexact Hprt
-    isplitr
-    · iintro %U %hU
-      iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (dirD d) _ _ U hU)
-    iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2 E _ _ ρ.rd hmemOf)
+  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2)
+    iframe Hcci Hprt Hai Hsi
+    iPkgInit
   icases CorruptionCheck.srvCorruptRes_initCheckOpt (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hstk, Hinit⟩
   · iframe Hcf HCR Hstk

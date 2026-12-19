@@ -478,19 +478,11 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
   ihave #Hprt : srvPeerRt srv $$ []
   · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
     iapply lease.srvInvAt_peerRt $$ Hinv
+  icases CorruptionCheck.srvBuiltRCL_storage (by rw [hch']; rfl) $$ Hbg with ⟨Hbg, #Hai, #Hsi⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
-  · iunfold CorruptionCheck.srvCheckFacts
-    imodintro
-    isplitr
-    · iPkgInit
-    isplitr
-    · iexact Hcci
-    isplitr
-    · iexact Hprt
-    isplitr
-    · iintro %U %hU
-      iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.1 (dirD d) _ _ U hU)
-    iapply ((hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2.2 E _ _ ρ.rd hmemOf)
+  · iapply (CorruptionCheck.srvCheckFacts_of_laws (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2)
+    iframe Hcci Hprt Hai Hsi
+    iPkgInit
   icases CorruptionCheck.srvCorruptRes_initCheck (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
       ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
   · iframe Hcf Hraw Hstk
