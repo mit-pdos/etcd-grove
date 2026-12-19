@@ -105,6 +105,22 @@ def TxnModel.pfx (p : GoString) (t : TxnModel) : TxnModel :=
   { cmps := t.cmps.map (CmpModel.pfx p), thenOps := TxnOp.pfxL p t.thenOps,
     elseOps := TxnOp.pfxL p t.elseOps }
 
+/-- **A comparison of bounded size** (`opSizeOk`'s bound, for a comparison): its key and range end. -/
+def cmpSizeOk (c : CmpModel) : Prop := c.key.length + c.rangeEnd.length ≤ 2 ^ 30
+
+mutual
+/-- **An operation tree whose prefixed requests are of bounded size**: every leaf's `opSizeOk (o.pfx p)`,
+every nested comparison's `cmpSizeOk (c.pfx p)` (what `kvPrefix.prefixOp`'s `prefixInterval` needs: its
+`make` of `len(pfx)+len(key)` bytes). -/
+def OpT.pfxSizeOk (p : GoString) : OpT → Prop
+  | .leaf o => opSizeOk (o.pfx p)
+  | .txn _ cs ts es => (∀ c ∈ cs, cmpSizeOk (c.pfx p)) ∧ OpT.pfxSizeOkL p ts ∧ OpT.pfxSizeOkL p es
+/-- `OpT.pfxSizeOk` of each tree. -/
+def OpT.pfxSizeOkL (p : GoString) : List OpT → Prop
+  | [] => True
+  | t :: ts => OpT.pfxSizeOk p t ∧ OpT.pfxSizeOkL p ts
+end
+
 /-- **A key-value with its key's first `n` bytes dropped** (`unprefix…Response`'s `Key[len(pfx):]`). -/
 def EtcdKv.unpfx (n : Nat) (v : EtcdKv) : EtcdKv := { v with key := v.key.drop n }
 
@@ -340,22 +356,26 @@ def commitPreV (γ : KVNames) (wl : Option KVWl) (dup : Bool) (W : TxnModel) (Q 
 
 /-- **A transaction builder of the view at `pfx`** (`t`, a `clientv3.Txn` interface value, with abstract
 state `B`, as the cache's `txnBuilderSpecO`): `If`, `Then` and `Else` append the caller's comparisons and
-operations, unprefixed, to the state; `Commit` sends the prefixed transaction (`commitPreV`, `txnOutV`). -/
+operations, unprefixed, to the state, for comparisons and operations whose prefixed sizes are bounded
+(`cmpSizeOk`, `OpT.pfxSizeOkL`, as `opSizeOk` of `Get`'s: the wrapper's `prefixInterval` allocates
+`len(pfx)+len(key)` bytes); `Commit` sends the prefixed transaction (`commitPreV`, `txnOutV`). -/
 def txnViewSpec (t : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool)
     (B : TxnBuild → IProp GF) : IProp GF :=
   iprop(
     (□ ∀ (b : TxnBuild) (sl : GoSlice) (ms : List CmpModel),
-      {{ B b ∗ cmpsAt sl ms ∗ ⌜b.cif = false ∧ b.cthen = false ∧ b.celse = false⌝ }}
+      {{ B b ∗ cmpsAt sl ms ∗ ⌜b.cif = false ∧ b.cthen = false ∧ b.celse = false ∧
+            ∀ m ∈ ms, cmpSizeOk (m.pfx pfx)⌝ }}
         (App (Val #(methods t.ty go!"If" t.v)) (Val #sl))
       {{ RET #(GoInterface.ok t);
           B { b with model := { b.model with cmps := b.model.cmps ++ ms }, cif := true } }}) ∗
     (□ ∀ (b : TxnBuild) (sl : GoSlice) (ts : List OpT) (ops : List TxnOp),
-      {{ B b ∗ opsTAt sl ts ∗ ⌜OpT.txnOps ts = some ops ∧ b.cthen = false ∧ b.celse = false⌝ }}
+      {{ B b ∗ opsTAt sl ts ∗ ⌜OpT.txnOps ts = some ops ∧ b.cthen = false ∧ b.celse = false ∧
+            OpT.pfxSizeOkL pfx ts⌝ }}
         (App (Val #(methods t.ty go!"Then" t.v)) (Val #sl))
       {{ RET #(GoInterface.ok t);
           B { b with model := { b.model with thenOps := b.model.thenOps ++ ops }, cthen := true } }}) ∗
     (□ ∀ (b : TxnBuild) (sl : GoSlice) (ts : List OpT) (ops : List TxnOp),
-      {{ B b ∗ opsTAt sl ts ∗ ⌜OpT.txnOps ts = some ops ∧ b.celse = false⌝ }}
+      {{ B b ∗ opsTAt sl ts ∗ ⌜OpT.txnOps ts = some ops ∧ b.celse = false ∧ OpT.pfxSizeOkL pfx ts⌝ }}
         (App (Val #(methods t.ty go!"Else" t.v)) (Val #sl))
       {{ RET #(GoInterface.ok t);
           B { b with model := { b.model with elseOps := b.model.elseOps ++ ops }, celse := true } }}) ∗
