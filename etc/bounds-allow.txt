@@ -228,6 +228,10 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/Nod
 # from `etcdThreads` by the orchestrator machine's boot (as `kvremote/Node`'s), not a top-level premise.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newClient|RunPutGet|RunDurable|RunCompact|RunCache)\.lean$
 
+# (#98, 2026-12-19) RunMaint forwards the same machine bound to newClient.maintSpec
+# for each endpoint (RunMaint.wp_proof). Boot fixes it from etcdThreads as above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMaint\.lean$ decl=^RunMaint\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged
