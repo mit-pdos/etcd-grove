@@ -62294,3 +62294,16 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   that lower bound. On reopen the job gets the bound by agreement. Track required keys
   through the scan and prove the digest for a cacheable real compaction job. Keep the
   restored cursor's list empty and derive the initial coverage from the incoming cut.
+
+### 2026-12-19, #98 row 5, carry API evidence to the scheduled hash (zeldovich-codex-1)
+
+- **Specs.** MVCC compaction callbacks and job precondition in LockArm and InvCompact,
+  updateCompactRev, compact, scheduleCompaction and the internal storedHash predicate.
+- **Defect.** The canonical digest proof uses the job's certified log. A later reader
+  needs a notified prefix and a lower bound on the API compaction revision. The callback
+  and unlock discarded both facts. Resume may have no API update at this point.
+- **Change.** Obtain the notified prefix on a strict advance inside the API callback.
+  Obtain the compaction bound from the revision slot before unlock. Carry both with
+  the same job log. Use the strict advance proved by the ordinary caller to supply
+  the existing storedHash predicate for a cacheable result on a real backend. Keep
+  the identity callback for resume and preserve its false publication flag.
