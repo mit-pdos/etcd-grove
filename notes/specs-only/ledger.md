@@ -62462,3 +62462,28 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Change.** Split the existing compactFloor laws and hashSamplePost into a
   public module. Keep the floor sealed and re-export it to the existing
   cache proof. Expose the pure HashAnswer vocabulary to server clients.
+
+### 2026-12-19, #98 row 5b, publish and consume both peer bounds (zeldovich-codex-1)
+
+- **Specs.** Internal compaction witness, read update and client
+  specialization in MaintHashSample and MaintHashSampleLinked.
+- **Defect.** kvReadAt's retention permit does not certify a committed
+  compaction. The applied log length can stay fixed while compaction
+  advances. Neither fact by itself is a sufficient bound for the checker.
+- **Change.** Publish the upper witness from kvApplied and the lower
+  bound from the writer's agreement with kvStoreInv. Use a separate
+  committed witness for the log. Check the lower bound at a fresh read
+  after the barrier. Give RunMaint the agreement law internally.
+
+### 2026-12-19, #98 row 5b, bind the compact floor to the applied index (zeldovich-codex-1)
+
+- **Specs.** Internal appliedCompactFloor and its publication and read
+  rules in MaintHashSample.
+- **Defect.** An appliedLogAt entry can be deposited before its compaction
+  takes effect. The barrier must use the ghost applied index itself.
+- **Change.** Pair a committed prefix through the index with its published
+  MVCC floor. Derive both compaction bounds from the writer, and compare
+  the lower bound against appliedPrefixLb using the index authority.
+- **Supporting rule.** Add compactFloor_mono in Api.HashSample so a reader
+  can weaken a later index's floor to the requested prefix, keeping the
+  monotone counter private to MVCC.
