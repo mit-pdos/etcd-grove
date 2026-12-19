@@ -43,12 +43,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-theorem MainReady.wp_proofKv (OP : List GoString → w64 → IProp GF)
+theorem MainReady.wp_proofKv (OP : List GoString → List GoString → w64 → IProp GF)
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hRun : RunKV.spec (GF := GF) (hG := hG) OP) :
     MainReady.specKv (GF := GF) (hG := hG) OP := by
-  intro w eps nodes ns ready
-  wp_start as ⟨%Hk, #Hnodes, #Hready, HOP⟩
+  intro w eps nodes epsL ns ready
+  wp_start as ⟨%Hk, #Heps, #Hnodes, #Hready, HOP⟩
   wp_auto
   wp_if_destruct
   · wp_func_call; wp_call; wp_auto
@@ -62,7 +62,7 @@ theorem MainReady.wp_proofKv (OP : List GoString → w64 → IProp GF)
     iunfold readySpec at Hready
     wp_apply Hready
     -- the switch: kind 0, `RunKV`
-    wp_apply (hRun nodes ns w.ops ready) $$ [HOP] as %r -
+    wp_apply (hRun eps nodes epsL ns w.ops ready) $$ [HOP] as %r -
     · iunfold readySpec; iframe #; iframe
     iapply HΦ; ipureintro; trivial
   · wp_func_call; wp_call; wp_auto
