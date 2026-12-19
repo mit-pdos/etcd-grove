@@ -1,6 +1,7 @@
 /- Defragmentation borrows the current backend under the server read lock.
 The cell selects the mode and the matching member supplies the lend. -/
 module
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvDfCell
 
 @[expose] public section
@@ -60,7 +61,7 @@ abbrev EtcdServer.Defragment.spec : Prop :=
       srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (.own ql) false ∗ levelTok 0 ∗
       srvDfReady s E.γbe E.γlv ∗ srvWTPool E γp }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Defragment")) (Val #()))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+  {{ (err : GoInterface), RET #err; storageErrOrNil err ∗ srvBemuReaderAt s E.γbe E.γlv ∗
       dghostVar E.γlv (.own ql) false ∗ levelTok 0 }}
 
 end Perennial.EtcdGrove
