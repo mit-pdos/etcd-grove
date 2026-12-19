@@ -193,15 +193,15 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 }
 
 // featureGate is etcd's default server feature gate with c's corruption checks: InitialCorruptCheck
-// as c says, CompactHashCheck on exactly when its period is positive. (etcd's embed sets the
-// gates from its --feature-gates flag the same way, through SetFromMap.)
+// as c says, CompactHashCheck on exactly when its period is positive. It overrides the two
+// features' defaults (both alpha and not locked, so neither call fails or logs), which Enabled then
+// answers as etcd's embed's --feature-gates (SetFromMap) would; SetFromMap's own log line formats
+// an atomic.Value with %v, which the verified fmt model does not cover (#99).
 func featureGate(c Config, lg *zap.Logger) featuregate.FeatureGate {
 	fg := features.NewDefaultServerFeatureGate(c.Name, lg)
 	if m, ok := fg.(featuregate.MutableFeatureGate); ok {
-		m.SetFromMap(map[string]bool{
-			string(features.InitialCorruptCheck): c.InitialCorruptCheck,
-			string(features.CompactHashCheck):    c.CompactHashCheckTime > 0,
-		})
+		m.OverrideDefault(features.InitialCorruptCheck, c.InitialCorruptCheck)
+		m.OverrideDefault(features.CompactHashCheck, c.CompactHashCheckTime > 0)
 	}
 	return fg
 }
