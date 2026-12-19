@@ -62404,3 +62404,15 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   loads. Return the sample, the two revisions and the actual digest
   inputs on success. Prove the error paths require a positive request.
   Keep the later read lock's publication obligation separate.
+
+### 2026-12-19, #98 row 5b, publish the key bucket at read-buffer writeback (zeldovich-codex-1)
+
+- **Specs.** Internal lemmas about sessPuts and the read transaction's
+  visible entries, including an Unlock that commits immediately.
+- **Defect.** The previous proof requested a live client view share,
+  which can be unavailable between writeback and commit.
+- **Change.** Prove that a put session publishes the writer's full
+  non-hook data at writeback. A final hook-bucket deletion preserves
+  that equality. Derive the physical walk from the published thin
+  view without borrowing a client share, so the same coverage proof
+  applies during that interval.
