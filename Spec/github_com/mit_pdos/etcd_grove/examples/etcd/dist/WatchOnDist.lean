@@ -63,8 +63,9 @@ statement with the auth row; mirrors `watcher.Watch.spec`, server side `v3rpc.wa
 caller's persistent read update of the cluster's KV state, by a client of the endpoints `eps` whose principal is
 its configured user (`principalOf cfg`; no context of the watch's stream key sends an issued token, `outTokOkS`;
 its own tokens the log's for that user, `watchUserAt`, C1 since 2026-12-10), given a floor above `L₀` at every endpoint's member (`watchFloorsD`), returns an SPSC channel whose `i`-th
-response is one firing of the update and a read of that state from the cursor's position `i` to `i + 1`
-(`watchStateRespOkP`), whose compaction revision is the cluster's permit (`cmpOkOf Γ.kv`), and which, when it
+response is a read of a state from the cursor's position `i` to `i + 1` (`watchStateRespOkP`) and, when it
+carries the state (not an error, and with events or a progress notification), one firing of the update at that
+state (`watchStateElemPD`, as `Watch_dist`'s since G2; #98 W1, 2026-12-19), whose compaction revision is the cluster's permit (`cmpOkOf Γ.kv`), and which, when it
 has events, carries the check of its stream's create (`watchCheckedD`): some member of the endpoints passed it
 for the user `""` or the principal's, at the auth history after a committed prefix extending `L₀`. The channel
 spans the watcher's reconnections, as `Watch_dist`'s; each re-created stream is checked again, at the member
@@ -89,7 +90,7 @@ abbrev WatchOn_dist.spec : Prop :=
     (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
         go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
   {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-      isSpsc γw.spsc ch (watchStateElemP Γ.kv γw (opWatchModel key opts).watchNorm Q
+      isSpsc γw.spsc ch (watchStateElemPD Γ.kv γw (opWatchModel key opts).watchNorm Q
         (watchCheckedD eps Γ γR (principalOf cfg) L₀ (opWatchModel key opts).key
           (opWatchModel key opts).base.rangeEnd))
         (fun _ => iprop(True)) ∗

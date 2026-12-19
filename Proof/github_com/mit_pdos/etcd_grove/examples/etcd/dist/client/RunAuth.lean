@@ -6,7 +6,7 @@ Proof of `RunAuth.specWith PS` (the dist auth workload; authkv's `Run.wp_proof`,
 state, no event); the set-up's puts under it (`akHist_writeAu`, `opHistOk_setupPut`); barrier 1's floors; root's
 and u's clients; the principals at their machines, handed `akDistEnv`; root's Put of `z/end` (`opHistOk_endPut`);
 root's watch of everything (`WatchOn_dist` with the history's read update, `akHist_readAu`; each event admitted,
-`root_resp`), checked by `CheckHistory`; u's watch of `[a, b)` (`u_resp`: the range is u's). The watches' auth
+`root_respD`), checked by `CheckHistory`; u's watch of `[a, b)` (`u_respD`: the range is u's). The watches' auth
 rows are not used. Lean-first (no Rocq counterpart); F7 stage S6.
 -/
 module
@@ -378,9 +378,9 @@ theorem RunAuth.wp_proof
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_all_okD
-  ihave #Hhch := etcdstart.isRespChan_of_state hch _ γh _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Hhsp
+  ihave #Hhch := etcdstart.isRespChan_of_stateD hch _ γh _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Hhsp
   (try wp_auto)
-  -- `evs, ok := collectFor(hch, hcancel, end.Header.Revision)`: every event admitted (`root_resp`)
+  -- `evs, ok := collectFor(hch, hcancel, end.Header.Revision)`: every event admitted (`root_respD`)
   iunfold putRespMsg at Hemsg
   icases Hemsg with ⟨%Hnn, %eh, %epk, #Hehd, #Hehf, -⟩
   iunfold hdrFull at Hehf
@@ -393,11 +393,11 @@ theorem RunAuth.wp_proof
     rw [← h10]
     iframe Hhcons Hhcur
     ipureintro; rfl
-  wp_apply (wp_collectFor (etcdstart.stateOk _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
+  wp_apply (wp_collectFor (etcdstart.stateOkD _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
       (fun _ e => iprop(⌜rootEvOk e⌝)) iprop(True) hch γh hcancel _ (W64 0) trivial
       (fun _ _ _ _ => inferInstance)
-      (fun c c' v r => etcdstart.stateOk_closeErr _ _ c c' v r)
-      (fun n c c' v r hne hI => root_resp _ n c c' v r hne hI))
+      (fun c c' v r => etcdstart.stateOkD_closeErr _ _ c c' v r)
+      (fun n c c' v r hne hI => root_respD _ n c c' v r hne hI))
     $$ [Hhcons] as %esl %eok Hcol
   · iframe; iframe #
     iintro !>; itrivial
@@ -416,7 +416,7 @@ theorem RunAuth.wp_proof
   · iframe; try iframe #
   (try wp_auto)
   -- u's watch of `[a, b)` from revision 1 at `au` (`uctx, ucancel := context.WithCancel(...)`;
-  -- `ucli.Watcher.Watch(uctx, "a", WithRange("b"), WithRev(1))`): its events are of `[a, b)` (`u_resp`)
+  -- `ucli.Watcher.Watch(uctx, "a", WithRange("b"), WithRev(1))`): its events are of `[a, b)` (`u_respD`)
   wp_apply context.wp_Background
   wp_apply context.wp_WithCancel_Background iprop(True) $$ [$Pctx $Hcci]
     as %uctx %γuctx %ucancel ⟨#Hucancel, #Huctx, -, #uctxFrom⟩
@@ -464,7 +464,7 @@ theorem RunAuth.wp_proof
     ipureintro; exact watch_ab_okD
   rw [OpFull.watchNorm_of_ne (opWatchModel lo [withRangeM hi, withRevM (W64 1)])
     (by rw [watch_ab_ok.2.1]; decide)]
-  ihave #Huch := etcdstart.isRespChan_of_state uch _ γu _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Husp
+  ihave #Huch := etcdstart.isRespChan_of_stateD uch _ γu _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Husp
   (try wp_auto)
   -- `uevs, ok := collectFor(uch, ucancel, auth.LastIn(evs))`
   wp_apply (wp_LastIn esl evs (DFrac.own 1)) $$ [Hes] as Hes
@@ -475,11 +475,11 @@ theorem RunAuth.wp_proof
     rw [← h10]
     iframe Hucons Hucur
     ipureintro; rfl
-  wp_apply (wp_collectFor (etcdstart.stateOk _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
+  wp_apply (wp_collectFor (etcdstart.stateOkD _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
       (fun _ e => iprop(⌜permittedK go!"u" e.Key'⌝)) iprop(True) uch γu ucancel _ (W64 0) trivial
       (fun _ _ _ _ => inferInstance)
-      (fun c c' v r => etcdstart.stateOk_closeErr _ _ c c' v r)
-      (fun n c c' v r hne hI => u_resp _ ⟨watch_ab_ok.2.1, watch_ab_ok.2.2⟩ _ n c c' v r hne hI))
+      (fun c c' v r => etcdstart.stateOkD_closeErr _ _ c c' v r)
+      (fun n c c' v r hne hI => u_respD _ ⟨watch_ab_ok.2.1, watch_ab_ok.2.2⟩ _ n c c' v r hne hI))
     $$ [Hucons] as %usl %uok Hucol
   · iframe; iframe #
     iintro !>; itrivial
