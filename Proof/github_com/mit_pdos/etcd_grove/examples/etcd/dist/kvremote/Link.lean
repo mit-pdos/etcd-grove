@@ -113,6 +113,10 @@ variable [NaInvG GF]
 theorem wp_Orch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof EtcdGrove.etcd_txnlin.wp_Model wp_Codec EtcdGrove.etcd_txnlin.wp_Gen EtcdGrove.remote.wp_Run
 
+/-- `Orch` at any far-side state (etcd-grove#100: the namespaced store's), linked. -/
+theorem wp_OrchS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : Orch.specS (GF := GF) (hG := hG) :=
+  Orch.wp_proofS EtcdGrove.etcd_txnlin.wp_Model wp_Codec EtcdGrove.etcd_txnlin.wp_Gen EtcdGrove.remote.wp_Run
+
 end linkedNet
 
 section linkedNode
