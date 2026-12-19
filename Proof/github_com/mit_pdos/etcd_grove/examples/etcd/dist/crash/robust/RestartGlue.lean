@@ -367,7 +367,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     isplitr
     · iPkgInit
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
-    iapply (peerAddrsOk_of_facts c.net c.γ d)
+    iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
     isplitr
     · iexact Hpaf
     iexact Hnp
@@ -737,7 +737,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     isplitr
     · iPkgInit
     iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
-    iapply (peerAddrsOk_of_facts c.net c.γ d)
+    iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
     isplitr
     · iexact Hpaf
     iexact Hnp

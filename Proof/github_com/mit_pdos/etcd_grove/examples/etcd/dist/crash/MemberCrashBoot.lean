@@ -784,7 +784,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               · iPkgInit
               iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok)
               rw [hγn]
-              iapply (peerAddrsOk_of_facts c.net c.γ d)
+              iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
               isplitr
               · iexact Hpaf
               iexact Hnp
@@ -1259,7 +1259,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
               · iPkgInit
               iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok)
               rw [hγn]
-              iapply (peerAddrsOk_of_facts c.net c.γ d)
+              iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
               isplitr
               · iexact Hpaf
               iexact Hnp
