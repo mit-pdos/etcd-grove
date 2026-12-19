@@ -502,7 +502,7 @@ theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
   iintro H
   iunfold etcdstart.memberBuiltOnL at H
   icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
-    Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Htls, #HBF⟩
+    Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Htls, #HBF, #Hreg⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
@@ -543,7 +543,9 @@ theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     · iexact Hkeep
     isplitr
     · iexact Htls
-    iexact HBF
+    isplitr
+    · iexact HBF
+    iexact Hreg
   · isplitr
     · iexact Hrr
     iexists τ
@@ -562,7 +564,7 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
   iintro H
   iunfold etcdstart.memberUpOnL at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, Htls,
-    Hbon, #Hlrd⟩
+    Hbon, #Hreg, #Hlrd⟩
   ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
   isplitl [Hlb Hgo Hrr Hwb Hsf Hbemu Hpc Htls Hbon]
@@ -571,7 +573,7 @@ theorem memberUpOnL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Htls Hbon Hlrd
+    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Htls Hbon Hreg Hlrd
   isplitl [Hlg]
   · iexact Hlg
   iexists (AuthC.on γa).isOn, E, { ρ with wait := γw }

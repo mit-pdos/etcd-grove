@@ -380,7 +380,7 @@ theorem MainLogger.wp_proof
         · ipureintro; exact Hdbo
         -- (`Hγa`, the member's fresh auth names, framed above)
         ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
-      icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
+      icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, -,
         Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, -, Hkeep⟩)
       · -- `NewServer` failed
         (try wp_auto)
@@ -644,7 +644,7 @@ theorem MainLogger.wp_proof
       · ipureintro; exact Hdbo
       -- (`Hγa`, the member's fresh auth names, framed above)
       ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
-    icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
+    icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, #Hreg,
       Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, #HBF, #Hroot,
       Hkeep⟩)
     · -- `NewServer` failed: return
@@ -720,8 +720,10 @@ theorem MainLogger.wp_proof
       · iexact Hkeep
       isplitr
       · iexact Hntls
-      iexact Hbon
-      ipureintro; exact ⟨HEa, HEam, rfl, ⟨rfl, rfl⟩, rfl, HEl, hrau⟩
+      isplitr
+      · iexact Hbon
+      iexact Hreg
+      ipureintro; exact ⟨HEa, HEam, rfl, ⟨rfl, rfl⟩, rfl, HEl, hrau, rfl⟩
     -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
     icases memberBuiltOnL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
       (2 ^ 48 - 1) (c.au idm) lm (c.ls idm) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩

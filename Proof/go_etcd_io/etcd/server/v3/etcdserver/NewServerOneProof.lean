@@ -345,7 +345,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   iapply HΦ
   isplitl [HR]
   · iexact HR
-  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq,
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, -,
     Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, -, Hsk⟩)
   · ileft
     isplitr
