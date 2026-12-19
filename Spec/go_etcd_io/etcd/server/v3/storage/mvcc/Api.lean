@@ -556,9 +556,18 @@ hashkv: the store's read transactions have no walk of the bucket), so the `HashB
 `hashStoreOk` takes it as a premise: no mvcc result rests on it, only a client calling `HashByRev`. -/
 @[no_expose] def hashByRev.law : Prop := mvcc.store.hashByRev.spec (GF := GF) (hG := hG)
 
+/-- Evidence for a cached hash of this store at an already compacted revision. -/
+@[no_expose] def hashOk (γ : MvccName) (kh : KeyValueHash) : IProp GF :=
+  storedHash (γ : StoreNames).api kh
+
+instance hashOk_persistent (γ : MvccName) (kh : KeyValueHash) :
+    Persistent (hashOk (GF := GF) γ kh) := by
+  unfold hashOk storedHash
+  infer_instance
+
 /-- **The hash storage `h` of the store `γ`** (persistent): an interface value, not `nil` (#85
 hashkv3, 2026-12-05: until then a clause per method at every `interface.mkOk ty v` equal to `h`,
-which said nothing of a `nil` `h`, whose method calls panic), whose `Store` does not panic, and
+which said nothing of a `nil` `h`, whose method calls panic), whose `Store` takes a certified hash, and
 whose `HashByRev(rev)` (#85 hashkv3, 2026-12-05, ledger), at any `rev`, under `store.hashByRev`'s
 spec (`hashByRev.law`) and the thread bound its lock's reader counter needs, with a level-0 token
 (the hash storage pools its lock's reader slots, `notes/bounds-plan.md`) and a reader token, both
@@ -567,7 +576,7 @@ given back, returns some hash and revision, the error `nil`, `ErrCompacted` or `
 def hashStoreOk (γ : MvccName) (h : GoInterface) : IProp GF :=
   iprop(∃ (ty : go.GoType) (v : val), ⌜h = interface.mkOk ty v⌝ ∗
     (□ ∀ kh : KeyValueHash,
-      {{ True }} (App (Val #(methods ty go!"Store" v)) (Val #kh)) {{ RET #(); True }}) ∗
+      {{ hashOk γ kh }} (App (Val #(methods ty go!"Store" v)) (Val #kh)) {{ RET #(); True }}) ∗
     □ ∀ rev : w64, ⌜hashByRev.law (GF := GF)⌝ -∗ ⌜ThreadBoundLe GF (2 ^ 30)⌝ -∗
       {{ levelTok 0 ∗ mvccReaders γ 1 }} (App (Val #(methods ty go!"HashByRev" v)) (Val #rev))
       {{ (kh : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #kh #cur) #err);
@@ -778,7 +787,7 @@ abbrev KV.Restore.contract (ty : go.GoType) (v : val) : Prop :=
       (if u then iprop(Post ∗ Y) else iprop(Pre ∗ X)) ∗
       lease.leaseOwn (mvccLeases γ) L (pendItems σ'.log []) ∗ ∃ σ : MvccState, Q σ }}
 
-/-- **`HashStorage()`**: the store's hash storage (`hashStoreOk`: its `Store` does not panic, its
+/-- **`HashStorage()`**: the store's hash storage (`hashStoreOk`: its `Store` takes a certified hash, its
 `HashByRev` returns). -/
 abbrev KV.HashStorage.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName),

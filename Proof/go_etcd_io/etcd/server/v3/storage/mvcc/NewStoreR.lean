@@ -295,7 +295,7 @@ theorem mvcc.NewStore.wp_proofR
   imod dghostVar_persist γx 1 stopc $$ Hx with #Hx
   (try wp_auto)
   iStructNamed «$r0»
-  wp_apply hHash as %hp ⟨#Hhs, #HhsSt⟩
+  wp_apply hHash as %hp ⟨HinitHashes, #HhsSt⟩
   · iexact Hlz
   (try wp_auto)
   wp_alloc rv as Hrv
@@ -411,6 +411,7 @@ theorem mvcc.NewStore.wp_proofR
   · rw [hγmk]; iexact Hmk
   icases mvcc.mwSlot_alloc γ $$ Hmk with ⟨Hslot, Hmrest⟩
   rw [← hγrcv, ← hγjc, ← hγrcl, ← hγjs] at *
+  imod HinitHashes $$ %γ.api with #Hhs
   ihave #HisSched' : schedule.isFifo sc γ.sch $$ []
   · rw [hγs]; iexact HisFifo
   rw [← hγi, ← hγc, ← hγr]

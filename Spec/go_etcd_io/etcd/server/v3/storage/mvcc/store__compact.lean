@@ -30,12 +30,12 @@ returned queue ends with the new job's postcondition. The returned channel
 gives the receive right for `compactDone s γ rev`.
 
 The caller lends a share of the fields to read the scheduler. The job leases
-its own share from `storeStopR`. The proof of `hashStorage.Store` currently
-tracks the guard and leaves the contents of the cache unspecified. -/
+its own share from `storeStopR`. A publishing job runs on a tracked backend
+and gives `hashStorage.Store` the resulting certificate. -/
 abbrev mvcc.store.compact.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (trace : Loc) (rev prev : w64) (pcc : Bool) (te : Bool) (q : Qp)
     (o : mvcc.StoreObjs) (cq : Int),
-  trace ≠ null → cq ≤ sint.Z rev → (pcc = true → cq = sint.Z prev ∧ cq < sint.Z rev) →
+  trace ≠ null → cq ≤ sint.Z rev → (pcc = true → cq = sint.Z prev ∧ cq < sint.Z rev ∧ γ.kb.isSome = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.compactJobPre s γ rev cq ∗
       mvcc.compactQueue γ cq ∗ traceutil.ownTrace trace te ∗ mvcc.fieldShareAt s γ q o }}
     (App (App (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"compact")) (Val #trace))

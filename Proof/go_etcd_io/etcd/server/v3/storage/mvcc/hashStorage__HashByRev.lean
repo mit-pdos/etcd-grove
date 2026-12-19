@@ -47,9 +47,9 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
     with ⟨Hhm, Hln⟩
   wp_apply +noauto sync.RWMutex.wp_RLock $$ [$Hhm] as ⟨Hhl, HP⟩
   wp_auto_lc 2
-  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.hashesR hp sync.rfrac)) $$ Hlc2 HP with HP
+  imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.hashesR hp γ.api sync.rfrac)) $$ Hlc2 HP with HP
   iunfold mvcc.hashesR at HP
-  icases HP with ⟨%sl, %xs, Hf, Hsl, Hcap, %Hlen⟩
+  icases HP with ⟨%sl, %xs, Hf, Hsl, Hcap, #Hcache, %Hlen⟩
   wp_auto
   iclear Hlc1
   ihave %Hsl := ownSlice_len $$ Hsl
@@ -86,6 +86,7 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
         · inext
           iunfold mvcc.hashesR
           iexists sl, xs
+          iframe Hcache
           iframe
           ipureintro; exact Hlen
         imod threadPool.giveBackL mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hpl $Hln $Hhm]
@@ -125,6 +126,7 @@ theorem mvcc.hashStorage.HashByRev.wp_proof
     · inext
       iunfold mvcc.hashesR
       iexists sl, xs
+      iframe Hcache
       iframe
       ipureintro; exact Hlen
     imod threadPool.giveBackL mvcc.hashPoolN 0 γp _ ⊤ CoPset.subseteq_top $$ [$Hpl $Hln $Hhm]

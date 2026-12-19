@@ -128,11 +128,11 @@ theorem mvcc.store.compact.wp_proof
     wp_auto
     ihave Htok := Hw $$ [HQ HR]
     · iframe HQ HR
-    wp_apply (h3 s γ rev prev mvcc.q8 oj cq pcc hq hcache) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hkey, Hres⟩
+    wp_apply (h3 s γ rev prev mvcc.q8 oj cq pcc hq (fun h => ⟨(hcache h).1, (hcache h).2.1⟩)) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hkey, Hres⟩
     · iframe #
     ihave Htok : mvcc.compactTok γ (sint.Z rev) $$ [Hidx Hjr Hjc Hkey]
     · iunfold mvcc.compactTok; iframe Hjr Hjc Hkey; iexists (sint.Z rev); iframe Hidx; ipureintro; exact Int.le_refl _
-    icases Hres with (⟨%Herr, #Hdone, Hdigest, Hstored⟩ | ⟨Herr, #Hstopped⟩)
+    icases Hres with (⟨%Herr, #Hdone, Hdigest, #Hstored⟩ | ⟨Herr, #Hstopped⟩)
     · subst Herr
       wp_auto
       ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -143,7 +143,8 @@ theorem mvcc.store.compact.wp_proof
         · iframe #
         wp_join_done
       · (try wp_auto)
-        wp_apply (h6 shs h) $$ [$HhsOk]
+        isimp only [and_self, (hcache rfl).2.2, ↓reduceIte] at Hstored
+        wp_apply (h6 shs h γ.api) $$ [$HhsOk $Hstored]
         wp_join_done
       iunfold mvcc.compactCloser at Hcl
       icases Hcl with ⟨%γc', Hcl⟩

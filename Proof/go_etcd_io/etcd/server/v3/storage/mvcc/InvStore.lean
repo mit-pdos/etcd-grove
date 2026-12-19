@@ -5830,7 +5830,7 @@ def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
     "%Hcfgl" ∷ ⌜0 < sint.Z scfg.CompactionBatchLimit' ∧ sint.Z scfg.CompactionBatchLimit' ≤ rangeLimitMax⌝ ∗
     "#Hhashes" ∷ s.[store, go!"hashes"] ↦□
       (interface.mkOk (go.GoType.PointerType hashStorage.ty) #shs : GoInterface) ∗
-    "#HhsOk" ∷ mvcc.hashStorageOk shs ∗
+    "#HhsOk" ∷ mvcc.hashStorageOk shs γ.api ∗
     "#HhsSt" ∷ shs.[hashStorage, go!"store"] ↦□ s ∗
     "#Hwi" ∷ writerInv s γ ∗
     "#Hpool" ∷ readerPool γ ∗

@@ -37,7 +37,7 @@ reader token, cannot hand over without a step.) -/
 abbrev mvcc.hashStorage.HashByRev.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (hp s : Loc) (γ : mvcc.StoreNames) (rev : w64) (T : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.hashStorageOk hp ∗ hp.[hashStorage, go!"store"] ↦□ s ∗ mvcc.isStore s γ ∗
+      mvcc.hashStorageOk hp γ.api ∗ hp.[hashStorage, go!"store"] ↦□ s ∗ mvcc.isStore s γ ∗
       levelTok 0 ∗ T ∗ mvcc.readerLoan s γ T }}
     (App (Val (hp @!! go.GoType.PointerType hashStorage.ty @!! go!"HashByRev")) (Val #rev))
   {{ (h : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #h #cur) #err);

@@ -768,3 +768,21 @@ This postpones the ghost initialization of the lock on the empty slice.
 The physical code stays unchanged. A separate Lean trial of this constructor
 and both branches of Store checked with the stronger guard. The production
 guard and public insertion contract still need to change together.
+
+### Live cache guard and Store contracts integrated (2026-12-19, #98)
+
+The proof now instantiates the one-use initializer in both store constructors.
+Every element guarded by hashMu has a storedHash certificate. The ordinary
+Compact implementation gets the real backend witness from the API's open
+token. Its internal scheduling contract requires that witness only when the
+job may publish. Resume satisfies the contract because it skips publication.
+The public Compact contract is unchanged. The public Store clause now requires
+hashOk, and the compaction caller supplies the certificate from scheduleCompaction.
+
+The guard uses only the logical API names. In particular, isStore_withPhys
+still holds by reflexivity. Using an optional certificate indexed by the
+physical backend would have invalidated that equality. The reader currently
+returns the certificates to the lock on both exits. It still needs to connect
+a cache hit to the separate header sample under revMu, including during
+restore (§7 A5), and a cache miss to the fresh hash proof. The trust baseline
+has not been updated.

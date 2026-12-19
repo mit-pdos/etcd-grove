@@ -45,14 +45,6 @@ theorem compactFloor_sample (γ : MvccName) (σ : MvccState) (c : Int) :
   iframe Ha Hp Hc Hnl Hrc
   ipureintro; exact ⟨hr, h⟩
 
-@[no_expose] def hashOk (γ : MvccName) (kh : KeyValueHash) : IProp GF :=
-  storedHash (γ : StoreNames).api kh
-
-instance hashOk_persistent (γ : MvccName) (kh : KeyValueHash) :
-    Persistent (hashOk (GF := GF) γ kh) := by
-  unfold hashOk storedHash
-  infer_instance
-
 theorem compact_lt_log {σ : MvccState} (hr : MvccReachable σ) :
     2 ≤ σ.log.length ∧ σ.crev < (σ.log.length : Int) := by
   induction hr with
