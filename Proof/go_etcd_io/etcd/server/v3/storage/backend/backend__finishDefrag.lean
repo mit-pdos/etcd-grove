@@ -658,13 +658,14 @@ theorem backend.backend.finishDefrag.wp_proof [ExtSemantics clockExt] [ClockSemO
       iexists Rr, d, bnm, dq, qc, hh
       iframe Hosinv Hsh Hpp Hcp Hnm
       ipureintro; exact ⟨hdbp, hbnm, hip, hfit⟩
-    ihave #Hlaw : dfMoveLaw γ i0 gq γk Dc gd qn (fdMovF γ qn gd Dc ip i0') (fdMovQ γ gd Dc) $$ []
+    ihave #Hlaw : dfMoveLaw γ Dc gd qn (fdMovF γ qn gd Dc ip i0') (fdMovQ γ gd Dc) $$ []
     · iunfold dfMoveLaw
-      iintro !> %is %i %E %hE HF Hho Htokm
+      iintro !> %io %gqo %γto %Po %Wo %Pko %Pkho %Pro %KBo %ICo %Outo %gico %gouto %Hko #Hcmto
+        %is %i %E %hE HF Hho Htokm
       iunfold fdMovF at HF
       icases HF with ⟨Hf, Hopn, Hb', Hs, Hqa, Hqb⟩
-      imod swap_renameK γ P W Pk Pkh Pr Hk KB IC Out gic gout γk qn gd Dc i0 gq i ip i0' is E hE $$
-          [$Hcmt $Hopn $Hb' $Hs $Hho $Hqa $Hqb $Hf $Htokm] with ⟨Htokm, -, Hopn, Hb', Hs, Hho, Hqa, Hqb, Hold⟩
+      imod swap_renameK γ Po Wo Pko Pkho Pro Hko KBo ICo Outo gico gouto γto qn gd Dc io gqo i ip i0' is E hE $$
+          [$Hcmto $Hopn $Hb' $Hs $Hho $Hqa $Hqb $Hf $Htokm] with ⟨Htokm, -, Hopn, Hb', Hs, Hho, Hqa, Hqb, Hold⟩
       -- The member keeps a quarter of the swap data through directory sync.
       iunfold swpGen at Hs
       icases (ghostVar_split_half (GF := GF) γ.db.swp (1 : Qp).half ((Dc, gd, true) : Data × Gen × Bool)).1 $$ Hs

@@ -61,14 +61,18 @@ moved file `Fm is` and the caller's share of the current file `inoHold γ.db i0 
 code's `Qm is`. (#92 row 6a, codex-1's crash-window review) The old file at the swap's data `Dc` itself, and the open flag, a quarter of
 the current generation and a quarter of the swap's data `swpGen` at `(Dc, gd, true)` lent to the caller until the directory sync (`dfSyncStep`), so that the
 caller's crash promise holds the same `Dc` whichever file a crash finds named `db`. -/
-def dfMoveLaw (γ : BNames) (i0 : Ino) (gq γt : GName) (Dc : Data) (gd : Gen) (qo : Qp) (Fm Qm : Ino → IProp GF) : IProp GF :=
-  iprop(□ ∀ (is i : Ino) (E : CoPset), ⌜(↑cmtN : CoPset) ⊆ E ∧ (↑inoMN : CoPset) ⊆ E⌝ -∗ Fm is -∗
+def dfMoveLaw (γ : BNames) (Dc : Data) (gd : Gen) (qo : Qp) (Fm Qm : Ino → IProp GF) : IProp GF :=
+  iprop(□ ∀ (i0 : Ino) (gq γt : GName) (P : BParams) (W Pk Pkh : IProp GF)
+      (Pr : GMap GoString BktData → IProp GF) (KB IC : Data → Data → IProp GF)
+      (Out : Data → IProp GF) (gic gout : GName) (Hk : Data → IProp GF),
+    cmtInvKcH γ P W Pk Pkh Pr KB IC Out gic gout γt Hk -∗
+    ∀ (is i : Ino) (E : CoPset), ⌜(↑cmtN : CoPset) ⊆ E ∧ (↑inoMN : CoPset) ⊆ E⌝ -∗ Fm is -∗
     inoHold γ.db i0 gq i -∗ token γt -∗ |={E}=> token γt ∗ inoHold γ.db i0 gq is ∗ dbFileDurCI i Dc ∗
       dghostVar γ.opn (DFrac.own qo) false ∗ genCur γ.db (1 : Qp).half.half none ∗
       swpGen γ.db (1 : Qp).half.half Dc gd true ∗ Qm is)
 
-instance dfMoveLaw_persistent (γ : BNames) (i0 : Ino) (gq γt : GName) (Dc : Data) (gd : Gen) (qo : Qp) (Fm Qm : Ino → IProp GF) :
-    Persistent (dfMoveLaw (GF := GF) γ i0 gq γt Dc gd qo Fm Qm) := by
+instance dfMoveLaw_persistent (γ : BNames) (Dc : Data) (gd : Gen) (qo : Qp) (Fm Qm : Ino → IProp GF) :
+    Persistent (dfMoveLaw (GF := GF) γ Dc gd qo Fm Qm) := by
   unfold dfMoveLaw; infer_instance
 
 /-- `optsAtNoErrS` at the sync index `true` are options that sync (`Open`'s crash mode). -/
@@ -157,10 +161,10 @@ theorem dfOpen_renamedDur [FsNoErrAll] (src dbp : GoString) (x : Nat) :
 
 /-- The caller chooses its receipt. Rename exchanges the permit for this
 receipt, directory sync consumes it and reopen returns the permit. -/
-def dfHookK (γ : BNames) (i0 : Ino) (gq γt : GName) (dbp : GoString) (J : Ino) (U : IProp GF) : IProp GF :=
+def dfHookK (γ : BNames) (dbp : GoString) (J : Ino) (U : IProp GF) : IProp GF :=
   iprop(∃ Receipt : Ino → Data → Gen → Qp → IProp GF,
     (∀ (src : GoString) (Dc : Data) (gd : Gen) (qo : Qp) (Fm Qm : Ino → IProp GF),
-      dfMoveLaw γ i0 gq γt Dc gd qo Fm Qm -∗ U -∗
+      dfMoveLaw γ Dc gd qo Fm Qm -∗ U -∗
       renStep src dbp γ.db none (some (1 : Qp).half) J Fm (fun i => iprop(Qm i ∗ Receipt i Dc gd qo))) ∗
     dfSyncStep γ dbp J U Receipt)
 
@@ -169,7 +173,7 @@ crash, code's half (the opener keeps the other half in its crash invariant), the
 def dfPath (γ : BNames) (md : BMode hlc GF) (dbp : GoString) (J : Ino) (U : IProp GF) : IProp GF :=
   match md with
   | .plain => bPathQ γ.db dbp 1 J
-  | .crash i0 _ _ _ _ _ γt gq _ _ => iprop(bPathQ γ.db dbp (1 : Qp).half J ∗ U ∗ dfHookK γ i0 gq γt dbp J U)
+  | .crash _ _ _ _ _ _ _ _ _ _ => iprop(bPathQ γ.db dbp (1 : Qp).half J ∗ U ∗ dfHookK γ dbp J U)
 
 /-- **What `finishDefrag` gives back of the path claim, by the mode** (naming the renamed file),
 with the permit in crash mode. -/
@@ -191,7 +195,7 @@ specs'): the crash mode's hook at the program's instances (`onFs`); `dfPath` onc
 def dfPathC (γ : BNames) (md : BMode hlc GF) (dbp : GoString) (J : Ino) (U : IProp GF) : IProp GF :=
   match md with
   | .plain => bPathQ γ.db dbp 1 J
-  | .crash i0 _ _ _ _ _ γt gq _ _ => iprop(bPathQ γ.db dbp (1 : Qp).half J ∗ U ∗ onFs iprop(dfHookK γ i0 gq γt dbp J U))
+  | .crash _ _ _ _ _ _ _ _ _ _ => iprop(bPathQ γ.db dbp (1 : Qp).half J ∗ U ∗ onFs iprop(dfHookK γ dbp J U))
 
 theorem dfPathC_eq [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [FsNoErrAll] (γ : BNames) (md : BMode hlc GF)
     (dbp : GoString) (J : Ino) (U : IProp GF) : dfPathC (GF := GF) γ md dbp J U = dfPath γ md dbp J U := by
