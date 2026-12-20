@@ -62,27 +62,59 @@ theorem etcdSvc_watch_on (Γ : DistView) (mid : w64) (hauth : Γ.auth = true) :
   unfold etcdSvc etcdSvcOn authon.etcdWatchSvcOn
   simp (config := { decide := true }) [hauth]
 
-/-- **What a table client's facts (`V.T`) must be of the view** (persistent; #98 WatchOn W3, 2026-12-19): at an
-address `a` of the members serving member `mid`, the entry's server facts give `V.T.srv a`, `V.T.up`'s bounds are
+/-- **What a table client's facts (`V.T`) must be of the view at an address `a` serving member `mid`** (persistent;
+#98 WatchOn W3, 2026-12-19): the entry's server facts give `V.T.srv a`, `V.T.up`'s bounds are
 the entry's create content (`0` with auth off, `watchUpV`; published at `mid`'s auth store with auth on,
 `watchUpVOn`), and the entry's principal binding (none with auth off; `infoBindV` with auth on) gives `V.T.bnd`. -/
-def tblWLaws [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) : IProp GF :=
-  iprop(□ ∀ (a : GoString) (mid : w64), ⌜a ∈ V.addrs⌝ -∗ etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
-    (□ ∀ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF),
+def tblWLawsAt (V : WEnv GF) (Γ : DistView) (a : GoString) (mid : w64) : IProp GF :=
+  iprop((□ ∀ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF),
       (if Γ.auth then authon.watchSrvAtVOn Γ mid R W else watchSrvAtV Γ.kv mid R W) -∗ V.T.srv a R) ∗
     (□ ∀ b : Nat, V.T.up b ==∗
       (if Γ.auth then iprop(□ auth.authPubLbM (.on (Γ.au mid)) b) else iprop(⌜b = 0⌝))) ∗
     (□ ∀ (tok : Option GoString) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       (if Γ.auth then authon.infoBindV Γ.cl tok info else iprop(True)) -∗ V.T.bnd tok info))
 
+instance tblWLawsAt_persistent (V : WEnv GF) (Γ : DistView) (a : GoString) (mid : w64) :
+    Persistent (tblWLawsAt V Γ a mid) := by
+  unfold tblWLawsAt; infer_instance
+
+/-- `tblWLawsAt` at every member of the view any address of the members serves. -/
+def tblWLaws [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) : IProp GF :=
+  iprop(□ ∀ (a : GoString) (mid : w64), ⌜a ∈ V.addrs⌝ -∗ etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
+    tblWLawsAt V Γ a mid)
+
 instance tblWLaws_persistent [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) :
     Persistent (tblWLaws V Γ) := by
   unfold tblWLaws; infer_instance
 
+/-- **The endpoints with the table facts' laws at the member each serves** (persistent; #98 WatchOn W4 (b)): what
+the `Watch` stream's registrations are built from. Each endpoint's member is the one its own address fact names (an
+auth-on client's table facts carry its floor there, `authd.tblOn`), so no two facts of one address need agree. -/
+def tblMembers [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString) : IProp GF :=
+  iprop([∗list] a ∈ eps, ∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid)
+
+instance tblMembers_persistent [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString) :
+    Persistent (tblMembers V Γ eps) := by
+  unfold tblMembers; infer_instance
+
+/-- `tblWLaws` at every endpoint of `membersAt`. -/
+theorem tblMembers_of [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString)
+    (hs : ∀ a ∈ eps, a ∈ V.addrs) :
+    membersAt (Gg := hG.goose_globalGS) eps Γ ∗ tblWLaws V Γ ⊢ tblMembers V Γ eps := by
+  iintro ⟨#Hm, #HT⟩
+  unfold membersAt tblMembers
+  iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hm
+  iintro !> %k %x %hk ⟨%mid, #Ha⟩
+  have hx : x ∈ eps := List.mem_of_getElem? hk
+  iunfold tblWLaws at HT
+  ihave #Hl := HT $$ %x %mid %(hs x hx) Ha
+  iexists mid
+  iframe Ha Hl
+
 /-- `tblZero`'s facts hold of every view. -/
 theorem tblWLaws_zero [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (hT : V.T = tblZero) :
     ⊢ tblWLaws V Γ := by
-  unfold tblWLaws
+  unfold tblWLaws tblWLawsAt
   rw [hT]
   simp only [tblZero]
   iintro !> %a %mid %_ha -
@@ -235,13 +267,13 @@ theorem watchSpecW_of_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (h
 /-- **An endpoint serving a member of the view registers the `Watch` stream the client reads** (either auth mode),
 given the table client's facts (`tblWLaws`). -/
 theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv)
-    (a : GoString) (ha : a ∈ V.addrs) :
-    (∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid) ∗ tblWLaws V Γ ⊢
+    (a : GoString) :
+    (∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid) ⊢
       isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
         go!"/etcdserverpb.Watch/Watch" (watchUpW V) (watchSpecW V a) := by
-  iintro ⟨⟨%mid, #Ha⟩, #HT⟩
-  iunfold tblWLaws at HT
-  ihave ⟨#Hsv, #Hup, #Hbn⟩ := HT $$ %a %mid %ha Ha
+  iintro ⟨%mid, #Ha, #HT⟩
+  iunfold tblWLawsAt at HT
+  icases HT with ⟨#Hsv, #Hup, #Hbn⟩
   iunfold etcdAddrAt at Ha
   icases Ha with ⟨%σ, #Ha⟩
   cases hauth : Γ.auth
@@ -280,32 +312,28 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
 
 /-- **Every endpoint registers the `Watch` stream the client reads.** -/
 theorem tbl_watch_streams [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv) :
-    ∀ eps : List GoString, (∀ a ∈ eps, a ∈ V.addrs) →
-      membersAt (Gg := hG.goose_globalGS) eps Γ ∗ tblWLaws V Γ ⊢
+    ∀ eps : List GoString, tblMembers V Γ eps ⊢
       isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) eps
         go!"/etcdserverpb.Watch/Watch" (fun _ => watchUpW V) (fun a md => watchSpecW V a md)
-  | [], _ => by
+  | [] => by
     iintro -
     simp only [isGrpcStreamsMd]
     itrivial
-  | [a], hs => by
-    unfold membersAt
+  | [a] => by
+    unfold tblMembers
     simp only [isGrpcStreamsMd]
-    iintro ⟨Hm, #HT⟩
+    iintro Hm
     icases (BigSepL.bigSepL_cons).1 $$ Hm with ⟨#Ha, -⟩
-    iapply tbl_watch_stream V htbl Γ hk a (hs a (by simp))
-    iframe Ha HT
-  | a :: b :: rest, hs => by
-    have ih := tbl_watch_streams V htbl Γ hk (b :: rest) (fun x hx => hs x (List.mem_cons_of_mem a hx))
-    unfold membersAt at ih ⊢
+    iapply tbl_watch_stream V htbl Γ hk a $$ Ha
+  | a :: b :: rest => by
+    have ih := tbl_watch_streams V htbl Γ hk (b :: rest)
+    unfold tblMembers at ih ⊢
     simp only [isGrpcStreamsMd]
-    iintro ⟨Hm, #HT⟩
+    iintro Hm
     icases (BigSepL.bigSepL_cons).1 $$ Hm with ⟨#Ha, #Hr⟩
     isplitl []
-    · iapply tbl_watch_stream V htbl Γ hk a (hs a (by simp))
-      iframe Ha HT
-    iapply ih
-    iframe Hr HT
+    · iapply tbl_watch_stream V htbl Γ hk a $$ Ha
+    iapply ih $$ Hr
 
 /-- **A table client's facts at every connection to the endpoints** (`watchConnFacts`, one-way, no `fireCap`), for
 any table environment `V` over the endpoints (#98 WatchOn W3: until then `tableWEnv`'s only): the packages', the
@@ -317,11 +345,11 @@ theorem tblWEnv_conn [π : NetProtoGS]
     (hA : V.addrs = eps) (hp : V.pfx ≠ []) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ∗
-      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ∗ tblWLaws V Γ ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ tblMembers V Γ eps ∗
+      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ⊢
     □ ∀ (conn : Loc) (ics : List GoFunc), etcdWatchConn (GF := GF) conn eps ics -∗
       watchConnFacts { V with conn := conn, ics := ics } := by
-  iintro ⟨#P1, #P2, #P3, #Hms, #Ht, #HT⟩
+  iintro ⟨#P1, #P2, #P3, #Hms, #Ht⟩
   have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := Or.inr (by go_type_set)
   ihave #H8 := client.errorsNewOk_of (GF := GF) hAs
   ihave #H9 := client.ctxErrClientAllW_of wp_ErrAny hAs $$ P3
@@ -332,12 +360,10 @@ theorem tblWEnv_conn [π : NetProtoGS]
     iPkgInit
   iintro !> %conn %ics #Hc
   have ha : WEnv.addrs (GF := GF) { V with conn := conn, ics := ics } = eps := hA
-  have hTe : tblWLaws (GF := GF) { V with conn := conn, ics := ics } Γ = tblWLaws V Γ := rfl
-  ihave #HT' : iprop(tblWLaws (GF := GF) { V with conn := conn, ics := ics } Γ) $$ []
-  · rw [hTe]; iexact HT
-  ihave #Hst := tbl_watch_streams { V with conn := conn, ics := ics } htbl Γ hk eps
-    (fun a h => by rw [ha]; exact h) $$ [Hms HT']
-  · iframe Hms HT'
+  have hTe : tblMembers (GF := GF) { V with conn := conn, ics := ics } Γ eps = tblMembers V Γ eps := rfl
+  ihave #HT' : iprop(tblMembers (GF := GF) { V with conn := conn, ics := ics } Γ eps) $$ []
+  · rw [hTe]; iexact Hms
+  ihave #Hst := tbl_watch_streams { V with conn := conn, ics := ics } htbl Γ hk eps $$ HT'
   unfold watchConnFacts
   rw [ha]
   iframe Hc Hst H2 Heof H8 H9 H10
@@ -368,10 +394,13 @@ theorem tableWEnv_conn [π : NetProtoGS]
       watchConnFacts { tableWEnv Γ eps t V0 with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Hms, #Ht⟩
   ihave #HT := tblWLaws_zero (tableWEnv Γ eps t V0) Γ rfl
+  ihave #HM := tblMembers_of (tableWEnv Γ eps t V0) Γ eps (fun a h => by rw [tableWEnv_addrs]; exact h)
+    $$ [Hms HT]
+  · iframe Hms HT
   iapply (tblWEnv_conn wp_ErrAny Γ eps (tableWEnv Γ eps t V0) rfl rfl (tableWEnv_addrs Γ eps t V0)
     (by simp [tableWEnv]) hne)
   rw [show ((tableWEnv (GF := GF) Γ eps t V0).mem 0).2.tag = t from rfl]
-  iframe P1 P2 P3 Hms Ht HT
+  iframe P1 P2 P3 HM Ht
 
 /-- **`New`'s `Watcher`, a client of the table, is a client watcher without the firing capability**
 (`isNewClient_watcherR_of` at `tblWEnv_conn`), at any table environment over the endpoints with `New`'s connection
@@ -383,13 +412,13 @@ theorem watchClientAt_watcherRT [π : NetProtoGS]
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps V Γ ∗
-      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ∗ tblWLaws V Γ ⊢
+      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ∗ tblMembers V Γ eps ⊢
     ∃ (conn wc lg : Loc) (ics : List GoFunc),
       isClientWatcherR { V with conn := conn, ics := ics, wc := wc, lg := lg } w := by
   iintro ⟨#P1, #P2, #P3, #Hwc, #Ht, #HT⟩
   iunfold watchClientAt at Hwc
-  icases Hwc with ⟨#Hnc, -, #Hwf, #Hms⟩
-  ihave #Hf := tblWEnv_conn wp_ErrAny Γ eps V htbl hk hA hp hne $$ [P1 P2 P3 Hms Ht HT]
+  icases Hwc with ⟨#Hnc, -, #Hwf, -⟩
+  ihave #Hf := tblWEnv_conn wp_ErrAny Γ eps V htbl hk hA hp hne $$ [P1 P2 P3 HT Ht]
   · iframe #
   ihave ⟨%w', %conn, %wc, %lg, %ics, #Hwf', #HwR⟩ :=
     isNewClient_watcherR_of cl eps V hA $$ [Hnc Hf]
@@ -416,10 +445,16 @@ theorem watchClientAt_watcherR [π : NetProtoGS]
       isClientWatcherR { tableWEnv Γ eps t V0 with conn := conn, ics := ics, wc := wc, lg := lg } w := by
   iintro ⟨#P1, #P2, #P3, #Hwc, #Ht⟩
   ihave #HT := tblWLaws_zero (tableWEnv Γ eps t V0) Γ rfl
+  ihave #Hwc' := Hwc
+  iunfold watchClientAt at Hwc'
+  icases Hwc' with ⟨-, -, -, #Hms⟩
+  ihave #HM := tblMembers_of (tableWEnv Γ eps t V0) Γ eps (fun a h => by rw [tableWEnv_addrs]; exact h)
+    $$ [Hms HT]
+  · iframe Hms HT
   iapply (watchClientAt_watcherRT wp_ErrAny cl w eps (tableWEnv Γ eps t V0) Γ rfl rfl
     (tableWEnv_addrs Γ eps t V0) (by simp [tableWEnv]) hne)
   rw [show ((tableWEnv (GF := GF) Γ eps t V0).mem 0).2.tag = t from rfl]
-  iframe P1 P2 P3 Hwc Ht HT
+  iframe P1 P2 P3 Hwc Ht HM
 
 end table
 

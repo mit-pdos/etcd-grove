@@ -6,15 +6,15 @@
 watch the caller's row `Rw`, given its law (`client.rowLawW`) and the table facts' content of the creates' bound
 (`□ V.T.up n`). For an auth-on view (`Γ.auth = true`):
 
-* `tblOn Γ eps`: the table facts (`WTbl`) of a client of the endpoints `eps`: the principal binding the view's
-  (`authon.infoBindV Γ.cl`), a server the member an endpoint serves with its tag's mode (`etcdAddrAt`, the
-  auth-on mode of `Γ.au mid`), a bound published at every endpoint's member's auth store.
-* `tblWLaws_on`: they meet the auth-on entries (`tblWLaws`), so that `watchClientAt_watcherRT` makes the client's
-  `Watcher` a client watcher at `{ tableWEnv Γ eps t V0 with T := tblOn Γ eps }`.
-* `rowLawW_on`: with the connection's attempts carrying the principal's tokens (`attemptTokOk`, C1's `userTokAt`),
-  the caller's metadata sending no issued token (`outTokOkS`), and at every endpoint's member (`etcdAddrAt`) a floor
-  above `L₀` at most the bound `n` (`authFloorD`), a created response's check gives `watchCheckedD`
-  (`authon.watchCheckV_D`): the row law at `Rw := watchCheckedD eps Γ γR P L₀`.
+* `tblMembers_on`: an auth-on client's table facts (`authd.tblOn Γ γR L₀ m`, fixed at `New`: the view's principal
+  binding, a server the member an endpoint serves with that member's floor above `L₀` at `m`, the bound `m`) meet the
+  auth-on entries at the members its floors (`watchFloorsDm`) name, so that `watchClientAt_watcherRT` makes the
+  client's `Watcher` a client watcher at `{ tableWEnv Γ eps t V0 with T := tblOn Γ γR L₀ m }` with no agreement of
+  two facts of one address.
+* `rowLawW_on`: with the connection's attempts carrying the principal's tokens (`attemptTokOk`, C1's `userTokAt`)
+  and the caller's metadata sending no issued token (`outTokOkS`), a created response's check at the bound `m` gives
+  `watchCheckedD` (`authon.watchCheckV_D` at the server's floor): the row law at `Rw := watchCheckedD eps Γ γR P L₀`.
+* `watchUserAt_watcherRT`: the watcher and its connection's token fact, from `watchUserAt`.
 -/
 module
 
@@ -44,60 +44,58 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **An auth-on table client's facts** (see the file header): the view's principal binding, a server the member an
-endpoint serves in its auth-on mode, a bound published at every endpoint's member. -/
-def tblOn [π : NetProtoGS] (Γ : DistView) (eps : List GoString) : WTbl GF :=
-  ⟨fun tok info => authon.infoBindV Γ.cl tok info,
-   fun a R => iprop(∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ ⌜R.mid = mid⌝ ∗
-     auth.modeTag R.tag (.on (Γ.au mid))),
-   fun b => iprop(□ ∀ (a : GoString) (mid : w64), ⌜a ∈ eps⌝ -∗ etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
-     auth.authPubLbM (.on (Γ.au mid)) b)⟩
-
-/-- **`tblOn`'s facts meet the auth-on entries.** -/
-theorem tblWLaws_on [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString) (hT : V.T = tblOn Γ eps)
-    (hA : V.addrs = eps) (hauth : Γ.auth = true) : ⊢ tblWLaws V Γ := by
-  unfold tblWLaws
+/-- **An auth-on table client's facts meet the entries at its floors' members** (`tblOn`'s server fact from the
+member's `watchSrvAtVOn` and the floor's own address fact; the bound `m` published by the floor). -/
+theorem tblMembers_on [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (γR : ServerRaftNames) (L₀ : List EntryModel)
+    (m : Nat) (eps : List GoString) (hT : V.T = tblOn Γ γR L₀ m) (hauth : Γ.auth = true) :
+    watchFloorsDm eps Γ γR L₀ m ⊢ tblMembers V Γ eps := by
+  iintro #Hf
+  unfold watchFloorsDm tblMembers
+  iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hf
+  iintro !> %k %a %_hk ⟨%mid, #Ha, #Hfl⟩
+  iexists mid
+  iframe Ha
+  unfold tblWLawsAt
   rw [hT, hauth]
   simp only [tblOn, ↓reduceIte]
-  iintro !> %a %mid %ha #Ha
   isplitr
   · iintro !> %R %W #Hw
     iunfold authon.watchSrvAtVOn at Hw
     icases Hw with ⟨%Hp, #Htag, -⟩
     iexists mid
-    iframe Ha Htag
+    iframe Htag Ha Hfl
     ipureintro; exact Hp.1
   isplitr
-  · iintro !> %b #Hb
+  · iintro !> %b %hb
+    subst hb
+    ihave #Hfl' := Hfl
+    unfold authFloorD
+    icases Hfl' with ⟨#Hpub, -⟩
     imodintro
     iintro !>
-    have ha' : a ∈ eps := hA ▸ ha
-    iapply Hb $$ %a %mid %ha' Ha
+    iexact Hpub
   iintro !> %tok %info #Hi
   iexact Hi
 
 /-- **The row law at `watchCheckedD`** (see the file header): a created response's check at a server the table names
-at an endpoint, for a principal bound at the view at the token of an attempt of the caller's stream key, with the
-floor of the endpoint's member at most the bound `n`, gives `watchCheckedD` of the checked key and range end. -/
+at an endpoint (with its floor above `L₀` at `m`), for a principal bound at the view at the token of an attempt of
+the caller's stream key, at the bound `m`, gives `watchCheckedD` of the checked key and range end. -/
 theorem rowLawW_on [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString) (γR : ServerRaftNames)
-    (P : Option GoString) (L₀ : List EntryModel) (om : GrpcMd) (n : Nat) (hT : V.T = tblOn Γ eps)
+    (P : Option GoString) (L₀ : List EntryModel) (om : GrpcMd) (m : Nat) (hT : V.T = tblOn Γ γR L₀ m)
     (hA : V.addrs = eps) (ho : outTokOkS P om) :
-    attemptTokOk V.conn (userTokP Γ.cl P) ∗
-      (□ ∀ (a : GoString) (mid : w64), ⌜a ∈ eps⌝ -∗ etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
-        ∃ m : Nat, ⌜m ≤ n⌝ ∗ authFloorD Γ γR mid L₀ m) ⊢
-      rowLawW V om n (fun key rangeEnd => watchCheckedD eps Γ γR P L₀ key rangeEnd) := by
-  iintro ⟨#Hat, #Hf⟩
+    attemptTokOk V.conn (userTokP Γ.cl P) ⊢
+      rowLawW V om m (fun key rangeEnd => watchCheckedD eps Γ γR P L₀ key rangeEnd) := by
+  iintro #Hat
   unfold rowLawW
   rw [hT]
   simp only [tblOn]
-  iintro !> %m %md %a %R %key %re %Hk #Hmd ⟨%mid, #Haddr, %Hmid, #Htag⟩ #Ha
+  iintro !> %m' %md %a %R %key %re %Hk #Hmd ⟨%mid, %Hmid, #Htag, #Haddr, #Hfl⟩ #Ha
   have ham : a ∈ eps := hA ▸ Hk.2
-  have hoT : outTokOk P m := ho m Hk.1
-  ihave ⟨%m0, %Hm0, #Hfl⟩ := Hf $$ %a %mid %ham Haddr
-  imod (tokAttV_of_attempt V.conn Γ.cl P m md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Hat Hmd] with #Htk
+  have hoT : outTokOk P m' := ho m' Hk.1
+  imod (tokAttV_of_attempt V.conn Γ.cl P m' md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Hat Hmd] with #Htk
   · iframe Hat Hmd
-  imod (authon.watchCheckV_D Γ γR P m hoT mid L₀ m0 n Hm0 R.tag (auth.mdTokenOf md) key re) $$ [Htk Hfl Htag Ha]
-    with ⟨%info, %L, #HL, %Hp⟩
+  imod (authon.watchCheckV_D Γ γR P m' hoT mid L₀ m m (Nat.le_refl m) R.tag (auth.mdTokenOf md) key re)
+    $$ [Htk Hfl Htag Ha] with ⟨%info, %L, #HL, %Hp⟩
   · iframe Htk Hfl Htag Ha
   imodintro
   iintro !>
@@ -130,7 +128,7 @@ theorem watchUserAt_watcherRT [π : NetProtoGS]
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchUserAt cl w eps V Γ cfg ∗
-      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ∗ tblWLaws V Γ ⊢
+      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ∗ tblMembers V Γ eps ⊢
     ∃ (conn wc lg : Loc) (ics : List GoFunc),
       isClientWatcherR { V with conn := conn, ics := ics, wc := wc, lg := lg } w ∗
       attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) := by
