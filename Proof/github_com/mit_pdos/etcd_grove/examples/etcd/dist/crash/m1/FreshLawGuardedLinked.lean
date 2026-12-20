@@ -496,7 +496,7 @@ theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
-        (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
+        (CorruptionCheck.hkvProtoLen_net _) srv E (dirD d) _ _ ρ.rd
         (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
     isplitr

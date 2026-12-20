@@ -7,11 +7,10 @@
 * `hkvReqAdmit_raft`, `hkvProtoContent_raft`: the corruption checker's client gets its request admitted, and from a
   `200` the content, given `γn.hkv ⊢ hkvBodyOk Hk` (the client's side).
 The client's third law, `hkvProtoLen` (every answer at `hkvPath` shorter than `2^60` bytes): (#99 helper "mux",
-2026-12-20) `hkvProtoLen_raft`, under the narrowed mux law (`http.muxRedirectNarrow.law`, `raftMuxL`): raft's protocol
-bounds every answer there under it (`raftRespOk`), which every proof admitting an answer meets (the muxes by
-`http.mux_handlerOk_either`: no redirect at `/members/hashkv` under the law). Until then not proved: the current mux
-axiom asks every protocol to admit an unbounded `307` at every request the mux does not route, `/members/hashkv` at the
-raft transport's own mux included. Untrusted: proved lemmas. Lean-first.
+2026-12-20) `hkvProtoLen_raft`: raft's protocol bounds every answer there (`raftRespOk`), which every proof admitting an
+answer meets (the muxes by the mux axiom's narrowed `307` clause, `http.mux_handlerOk_ok`: no redirect at
+`/members/hashkv`). (#99 gate, 2026-12-20) Unconditional: until then under the narrowed mux law (`raftMuxL`), as the mux
+axiom asked every protocol to admit an unbounded `307` at every request the mux does not route. Untrusted: proved lemmas. Lean-first.
 -/
 module
 
@@ -45,7 +44,7 @@ theorem hkvProtoOkC_raft (Rh : RaftHttp GF) (Hk : HkvAns GF)
       intro h; subst h; simp at hst
     have h200 : st ≠ W64 200 := by
       intro h; subst h; simp at hst
-    iapply (raftProto_resp_hkvAt Rh R γk st w hp h403 h410 (fun _ => by assumption))
+    iapply (raftProto_resp_hkvAt Rh R γk st w hp h403 h410 (by assumption))
     iintro %h
     exact absurd h h200
   · show verHdrOk hs
@@ -60,7 +59,7 @@ theorem hkvProtoOkC_raft (Rh : RaftHttp GF) (Hk : HkvAns GF)
     iunfold hkvBodyOk at Hb'
     icases Hb' with ⟨%x, %hw, -⟩
     iapply (raftProto_resp_hkvAt Rh R γk (W64 200) w hp (by decide) (by decide)
-      (fun _ => hw ▸ hkvJson_length_lt x))
+      (hw ▸ hkvJson_length_lt x))
     iintro %_ !>
     iapply (htie R w)
     iexact Hb
@@ -107,12 +106,11 @@ theorem hkvProtoContent_raft (Rh : RaftHttp GF) (Hk : HkvAns GF)
   iapply (htie R w)
   iexact Hk
 
-/-- **Every answer at `hkvPath` is short, under the narrowed mux law** (#99 helper "mux", 2026-12-20; `hkvProtoLen`):
-raft's protocol's length clause (`raftProto_resp_hkvLen`). -/
-theorem hkvProtoLen_raft (Rh : RaftHttp GF) (hL : raftMuxL (GF := GF)) :
-    hkvProtoLen (raftProto Rh) := by
+/-- **Every answer at `hkvPath` is short** (#99 helper "mux", 2026-12-20; `hkvProtoLen`): raft's protocol's length
+clause (`raftProto_resp_hkvLen`). -/
+theorem hkvProtoLen_raft (Rh : RaftHttp GF) : hkvProtoLen (raftProto Rh) := by
   intro R γk st w hp
-  exact raftProto_resp_hkvLen Rh hL R γk st w hp
+  exact raftProto_resp_hkvLen Rh R γk st w hp
 
 /-- **A directory's peer addresses serve a network's raft protocol** (persistent; #99, helper "http", 2026-12-19):
 every entry of `dir` (any key, the member's own included) is `http://a` of a grammar host `a` (`urlHostOk`) whose

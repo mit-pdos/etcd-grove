@@ -70,13 +70,13 @@ instance etcdhttp.routeOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs : 
 ask, stated of every request): the mux's `404` at Go's `notFoundBody` (and `http.NotFound`'s, the `/` pattern's),
 its `307` at a redirect body, no header or `Location`. Replaces the draft's `peerMuxProtoOk`, which admitted those
 statuses at every body: no protocol that constrains a path's bodies (raft's `/members` clause) meets that. (#99 mux,
-2026-12-20) The `307` not at `/members/hashkv` under the narrowed mux law (`raftMuxL`): there Go's mux does not redirect
-(a clean path, and the peer mux registers no `/members/hashkv/`; `nphMuxInv_handlerOk`, `mux_handlerOk_either`), and raft's
-protocol bounds its answers' length (`raftRespOk`). -/
+2026-12-20) The `307` not at `/members/hashkv`: there Go's mux does not redirect (a clean path, and the peer mux registers
+no `/members/hashkv/`; `nphMuxInv_handlerOk`, from the mux axiom's narrowed `307` clause), and raft's protocol bounds its
+answers' length (`raftRespOk`). -/
 def etcdhttp.peerMuxAnsOk (P : http.Proto GF) : Prop :=
   (∀ (R : http.HReq) (γk : GName), ⊢ P.resp R γk (W64 404) http.notFoundBody) ∧
   (∀ (R : http.HReq) (γk : GName) (w : List w8), http.muxRedirBody w →
-    (raftMuxL (GF := GF) → R.path ≠ raftHkvPath) → ⊢ P.resp R γk (W64 307) w) ∧
+    R.path ≠ raftHkvPath → ⊢ P.resp R γk (W64 307) w) ∧
   (∀ R : http.HReq, P.rhdr R []) ∧
   (∀ (R : http.HReq) (loc : GoString), P.rhdr R (http.hdrSet [] go!"Location" loc))
 
@@ -207,9 +207,9 @@ theorem etcdhttp.peerMuxAnsOk_raft (Rh : RaftHttp GF) : etcdhttp.peerMuxAnsOk (r
   refine ⟨fun R γk => ?_, fun R γk w hw hn => ?_, fun _ => verHdrOk_nil,
     fun _ loc => verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
   · iapply raftProto_resp_of' <;> first | decide |
-      exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ _ => http.notFoundBody_len
+      exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len
   · iapply raftProto_resp_of' <;> first | decide |
-      exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun hL hp => absurd hp (hn hL)
+      exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ | exact fun hp => absurd hp hn
 
 /-- **The raft member's protocol admits the `/version` handler's answers** (as `dgProtoOk_raft`): at `verPath`
 (neither `/raft`, the snapshot path, `/members`, `/leases/internal` nor under the stream prefix) every status but
@@ -223,7 +223,7 @@ theorem etcdhttp.verProtoOk_raft (Rh : RaftHttp GF) : etcdhttp.verProtoOk (raftP
     refine raftProto_resp_intro' Rh R γk st w ?_ (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)) ?_
     · skip
       refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_,
-        fun _ h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)⟩
+        fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath etcdhttp.verPath; decide)⟩
       · exfalso
         have h2 := hm.2
         rw [hp] at h2

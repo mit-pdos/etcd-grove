@@ -89,12 +89,12 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
   · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-      (memberIdD d i) lm ((hCK L).2.1) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
+      (memberIdD d i) lm ((hCK L).2) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
     iframe Hhigh Hcap
   iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-    (memberIdD d i) lm ((hCK L).2.1) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
+    (memberIdD d i) lm ((hCK L).2) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
   iframe Hhigh Hcap
@@ -384,7 +384,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
-        (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
+        (CorruptionCheck.hkvProtoLen_net _) srv E (dirD d) _ _ ρ.rd
         (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
     isplitr

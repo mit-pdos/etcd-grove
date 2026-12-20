@@ -83,15 +83,15 @@ network's `hkv` claim of its body when it is a `200` (#99, helper "http", 2026-1
 the snapshot path, `/members`, `/leases/internal`, nor under the stream prefix. -/
 theorem raftProto_resp_hkvAt (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
     (hp : R.path = hkvPath) (h403 : st ≠ W64 403) (h410 : st ≠ W64 410)
-    (hl : raftMuxL (GF := GF) → w.length < 2 ^ 60) :
+    (hl : w.length < 2 ^ 60) :
     (⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ (raftProto Rh).resp R γk st w := by
-  show iprop(⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ iprop(⌜raftRespOk (raftMuxL (GF := GF)) R st w⌝ ∗
+  show iprop(⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ iprop(⌜raftRespOk R st w⌝ ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
     (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w))
   iintro #Hk
   isplitr
   · ipureintro
-    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun hL _ => hl hL⟩
+    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun _ => hl⟩
     · exfalso
       have h2 := hm.2
       rw [hp] at h2

@@ -363,7 +363,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     -- (#99 boot9) at the start's names (`memberClD`'s raft names and the view's KV names are `c`'s)
     rw [show (memberClD c d boot).γ = c.γ from rfl, show (c.view false).kv = c.γk from rfl]
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
-        (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
+        (CorruptionCheck.hkvProtoLen_net _) srv E (dirD d) _ _ ρ.rd
         (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
     isplitr
@@ -735,7 +735,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     -- (#99 boot9) at the start's names (`memberClD`'s raft names and the view's KV names are `c`'s)
     rw [show (memberClD c d boot).γ = c.γ from rfl, show (c.view false).kv = c.γk from rfl]
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
-        (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
+        (CorruptionCheck.hkvProtoLen_net _) srv E (dirD d) _ _ ρ.rd
         (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
     isplitr

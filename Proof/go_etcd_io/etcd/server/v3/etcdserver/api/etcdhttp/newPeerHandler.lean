@@ -145,7 +145,7 @@ theorem etcdhttp.nph_regs_bigSep (H : http.HttpNet GF) (a : GoString) (Rs : IPro
 
 /-- **The built mux is a handler of `a`**: `mux_handlerOk_spec` over the registrations, with the mux's own
 answers admitted by `peerMuxAnsOk`. -/
-theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_handlerOk_specE H)
+theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_handlerOk_spec H)
     (hgo : net.http.godebugHttpmuxgo121 ≠ go!"1") (a : GoString) (Rs : IProp GF)
     (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (m : Loc) (S : List GoString)
     (hS : go!"/members/hashkv/" ∉ S) :
@@ -164,9 +164,9 @@ theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
       iapply (hAns.1 R γk)
     · iintro %hw
       obtain ⟨hrd, hw⟩ := hw
-      -- (#99 mux) under the narrowed law, no redirect at `/members/hashkv`: no `/members/hashkv/` is registered
-      iapply (hAns.2.1 R γk w hw (fun hL hp => ?_))
-      have h1 := hrd (raftMuxL_here hL)
+      -- (#99 mux) no redirect at `/members/hashkv` (the axiom's narrowed `307`): no `/members/hashkv/` is registered
+      iapply (hAns.2.1 R γk w hw (fun hp => ?_))
+      have h1 := hrd
       rw [http.muxRedirects_hkv _ _ hp (fun h => hS (hreg _ h))] at h1
       exact absurd h1 (by decide)
   · ipureintro
@@ -224,7 +224,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
     (hNSM : http.NewServeMux_spec (GF := GF))
     (hHdl : http.Handle_spec (GF := GF))
     (hHF : http.HandleFunc_spec (GF := GF))
-    (hMux : ∀ H : http.HttpNet GF, http.mux_handlerOk_specE H)
+    (hMux : ∀ H : http.HttpNet GF, http.mux_handlerOk_spec H)
     (hNF : ∀ H : http.HttpNet GF, http.NotFound.spec H)
     (hCl : EtcdServer.Cluster.spec (GF := GF) (hG := hG)) :
     etcdhttp.newPeerHandler.spec (GF := GF) := by
