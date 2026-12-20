@@ -541,9 +541,9 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             -- (#99 boot8, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` on the data directory the generation's keep slot
             -- holds (`existBefore.dir.law`'s case `(gen, fresh)`, proved: `existBefore.dir_gen_fresh_holds`), then `NewServer`
             rw [hwd]
-            wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) ⟨inferInstance, inferInstance, inferInstance⟩
+            wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) (.gen ⟨inferInstance, inferInstance, inferInstance⟩
                 ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ { (memberClD c d boot).γ with reg := r } γc γi γo γoq a (fun _ => iprop(True)) x γw γbk γd γdr)
-                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) (distCtxs d)
+                (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)) rfl (distCtxs d)
                 { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) _ rfl)
                 $$ [Hwa Hva Hph Hnb Hreg Hγc Hγi Hγbk Hγo Hγoq Hcw Hcdr] as %rb Hmd
             · simp only [srvMemberDir]

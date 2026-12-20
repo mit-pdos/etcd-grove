@@ -380,7 +380,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   ihave #Hprt : srvPeerRt srv $$ []
   · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
     iapply lease.srvInvAt_peerRt $$ Hinv
-  icases CorruptionCheck.srvBuiltRCLRt_storage (by rw [hch']; rfl) $$ Hbg with ⟨Hbg, #Hai, #Hsi⟩
+  icases CorruptionCheck.srvBuiltRCL_storage (by rw [hch']; rfl) $$ Hbg with ⟨Hbg, #Hai, #Hsi⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)

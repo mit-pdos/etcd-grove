@@ -214,9 +214,9 @@ theorem slotNS_fresh
   -- (#99 boot9, as `member_crash_boot`) `restart := wal.Exist(cfg.WALDir())` on the data directory `code` holds
   -- (`existBefore.dir.law`'s case `(gen, fresh)`: `existBefore.dir_gen_fresh_holds`), then `NewServer`
   rw [hwd]
-  wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) ⟨inferInstance, inferInstance, inferInstance⟩
+  wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) (.gen ⟨inferInstance, inferInstance, inferInstance⟩
       ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr
-      (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) (distCtxs d)
+      (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)) rfl (distCtxs d)
       { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) _ rfl)
       $$ [Hmd] as %rb Hmd
   · iexact Hmd

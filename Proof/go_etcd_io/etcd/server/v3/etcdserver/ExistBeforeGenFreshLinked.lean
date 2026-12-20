@@ -28,15 +28,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`existBefore.dir.law` at `(gen, fresh ctxs)`**, at the WAL Link's `Exist`. -/
 theorem existBefore.dir_gen_fresh_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
-    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (ctxs : List (List w8)) (γ : SrvRaft) (ρ : ReqNames)
-    (id : w64) (dd : GoString) (hat : (SrvCustody.gen X L γph γt kr KbL KbcL).atHeap (hG := hG)) :
+    (κ : SrvCustody GF) (hκ : κ.keeps = true) (ctxs : List (List w8)) (γ : SrvRaft) (ρ : ReqNames)
+    (id : w64) (dd : GoString) (hat : κ.atHeap (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
-        srvMemberDir (.gen X L γph γt kr KbL KbcL) γ ρ id dd (.fresh ctxs) }}
+        srvMemberDir κ γ ρ id dd (.fresh ctxs) }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #(srvWalDirOf dd)))
-    {{ (b : Bool), RET #b; srvMemberDir (.gen X L γph γt kr KbL KbcL) γ ρ id dd (.fresh ctxs) }} :=
-  existBefore.dir_gen_fresh_of (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) X L γph γt kr KbL KbcL
-    ctxs γ ρ id dd hat
+    {{ (b : Bool), RET #b; srvMemberDir κ γ ρ id dd (.fresh ctxs) }} :=
+  existBefore.dir_gen_fresh_of (_root_.Perennial.EtcdGrove.walfs.wal.wp_Exist walCodec walSrvMr) κ hκ ctxs γ ρ id dd hat
 
 end linked
 
