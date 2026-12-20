@@ -16,7 +16,7 @@ noncomputable section
 
 namespace go_etcd_io.etcd.server.v3.etcdserver
 
-/-- go: corrupt.go:518:22 -/
+/-- go: corrupt.go:519:22 -/
 noncomputable def EtcdServer.HashKVHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -33,7 +33,7 @@ noncomputable def EtcdServer.HashKVHandler.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0"))))))
 
-/-- go: corrupt.go:522:25 -/
+/-- go: corrupt.go:523:25 -/
 noncomputable def hashKVHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "w"
@@ -253,7 +253,7 @@ noncomputable def hashKVHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : v
 
 /-- HashByRev fetch hash of kv store at the given rev via http call to the given url
 
-    go: corrupt.go:579:6 -/
+    go: corrupt.go:580:6 -/
 noncomputable def HashByRev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "cid"

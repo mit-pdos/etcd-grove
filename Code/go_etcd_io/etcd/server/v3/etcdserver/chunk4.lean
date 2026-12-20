@@ -3509,7 +3509,7 @@ noncomputable def getRemotePeerURLs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "us") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
 
-/-- go: corrupt.go:63:6 -/
+/-- go: corrupt.go:64:6 -/
 noncomputable def newCorruptionChecker.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "s"
@@ -3531,7 +3531,7 @@ noncomputable def newCorruptionChecker.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType corruptionChecker.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType corruptionChecker.ty)))) (Var "$res0")))))))
 
-/-- go: corrupt.go:75:24 -/
+/-- go: corrupt.go:76:24 -/
 noncomputable def hasherAdapter.ReqTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam BAnon
@@ -3546,7 +3546,7 @@ noncomputable def hasherAdapter.ReqTimeout.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: corrupt.go:79:24 -/
+/-- go: corrupt.go:80:24 -/
 noncomputable def hasherAdapter.PeerHashByRev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "rev"
@@ -3563,7 +3563,7 @@ noncomputable def hasherAdapter.PeerHashByRev.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType peerHashKVResp.ty))))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType peerHashKVResp.ty))))) (Var "$res0"))))))
 
-/-- go: corrupt.go:83:24 -/
+/-- go: corrupt.go:84:24 -/
 noncomputable def hasherAdapter.TriggerCorruptAlarm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "memberID"
@@ -3579,7 +3579,7 @@ noncomputable def hasherAdapter.TriggerCorruptAlarm.impl [GooseExts] [GoGlobalCo
     before serving any peer/client traffic. Only mismatch when hashes
     are different at requested revision, with same compact revision.
 
-    go: corrupt.go:90:30 -/
+    go: corrupt.go:91:30 -/
 noncomputable def corruptionChecker.InitialCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -3827,7 +3827,7 @@ noncomputable def corruptionChecker.InitialCheck.impl [GooseExts] [GoGlobalConte
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef corruptionChecker.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType corruptionChecker.ty)))) (Var "cm"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: corrupt.go:179:30 -/
+/-- go: corrupt.go:180:30 -/
 noncomputable def corruptionChecker.PeriodicCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -4108,7 +4108,7 @@ noncomputable def corruptionChecker.PeriodicCheck.impl [GooseExts] [GoGlobalCont
     ongoing on one of the members, or it was unresponsive. In such situation the
     method still passes without raising alarm.
 
-    go: corrupt.go:277:30 -/
+    go: corrupt.go:278:30 -/
 noncomputable def corruptionChecker.CompactHashCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -4186,7 +4186,7 @@ noncomputable def corruptionChecker.CompactHashCheck.impl [GooseExts] [GoGlobalC
     	true: successfully checked hash on whole cluster or raised alarms, so no need to check next hash
     	false: skipped some members, so need to check next hash
 
-    go: corrupt.go:302:30 -/
+    go: corrupt.go:303:30 -/
 noncomputable def corruptionChecker.checkPeerHashes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam "leaderHash"
@@ -4458,7 +4458,7 @@ noncomputable def corruptionChecker.checkPeerHashes.impl [GooseExts] [GoGlobalCo
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Pair (Var "leaderID") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: corrupt.go:392:30 -/
+/-- go: corrupt.go:393:30 -/
 noncomputable def corruptionChecker.handleConsistentHash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam "hash"
@@ -4532,7 +4532,7 @@ noncomputable def corruptionChecker.handleConsistentHash.impl [GooseExts] [GoGlo
   (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))))
 
-/-- go: corrupt.go:416:30 -/
+/-- go: corrupt.go:417:30 -/
 noncomputable def corruptionChecker.uncheckedRevisions.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -4578,21 +4578,23 @@ noncomputable def corruptionChecker.uncheckedRevisions.impl [GooseExts] [GoGloba
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty))) (Pair (Var "hash") (Var "$value"))))))))))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Var "hashes")))
-  (Let "$a1" (Lam "i"
-  (Lam "j"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Var "hashes"))
+  (Let "$a1" (Lam "a"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (Var "j"))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty go!"Revision"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Var "hashes")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty go!"Revision"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Var "hashes")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))))))
+  (Let "b" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty))) (Var "b"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty))) (Var "a"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty go!"Revision"))) (Var "b")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty go!"Revision"))) (Var "a")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.cmp.Compare [go.int64]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sort.Slice' []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.slices.SortFunc [(go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty), _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Pair (Var "hashes") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -4603,7 +4605,7 @@ noncomputable def corruptionChecker.uncheckedRevisions.impl [GooseExts] [GoGloba
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef corruptionChecker.ty go!"mux"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType corruptionChecker.ty)))) (Var "cm")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)))) (Var "$res0"))))))
 
-/-- go: corrupt.go:434:22 -/
+/-- go: corrupt.go:435:22 -/
 noncomputable def EtcdServer.triggerCorruptAlarm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "id"
@@ -4630,7 +4632,7 @@ noncomputable def EtcdServer.triggerCorruptAlarm.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty)))) (Pair (Var "a") (Var "$r0"))))))))))
   (Val #()))))
 
-/-- go: corrupt.go:456:22 -/
+/-- go: corrupt.go:457:22 -/
 noncomputable def EtcdServer.getPeerHashKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rev"

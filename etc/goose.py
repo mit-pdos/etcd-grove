@@ -725,7 +725,11 @@ PROJECTS = [
         # follower that has not applied that compaction (issues/etcd-mvcc-hashbyrev-zero-stored.md). The tests are
         # 62f140cf5 (`TestHashByRevZeroAfterCompactZero`, server/storage/mvcc;
         # `TestPeriodicCheckNoFalseAlarmAfterCompactZero`, tests/integration: both fail on 62f140cf5, pass on 9e431751e).
-        rev="9e431751ebf15c717d71a5c05878dda712ac5a14",
+        # Then (2026-12-19, #99, the #99 lead) a6650bcb1, branch `fix-corrupt-slicessort/2026-12-19` (on 9e431751e):
+        # `corruptionChecker.uncheckedRevisions` sorts its hashes with `slices.SortFunc` and `cmp.Compare` in place
+        # of `sort.Slice` (which needs `reflectlite.Swapper`, not modelled), newest first as before; no behaviour
+        # change (the order of equal revisions is unspecified in both).
+        rev="a6650bcb13a0e6ca1c9d52396336909935f638b6",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
