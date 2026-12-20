@@ -43,7 +43,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `hkvPeersOk_of_dir`. (#99 helper "mux", 2026-12-20) Proved: `hkvProtoLenMux_holds`. Its antecedent is the narrowed mux
 law at every local state of the machine (`raftMuxL`; was the law at the machine's own state, which `raftProto` cannot
 name: the protocol reads no local state, `GlobalProto.lean`), which the dist deployment's premise gives at every `L`
-(`distCorruptLinks.law`; `raftMuxL_of_links`). -/
+(`distCorruptLinks.law`, at every `sem`, `G`, `L`: its `.2.2`). -/
 abbrev hkvProtoLenMux.step : Prop :=
   raftMuxL (GF := GF) → ∀ γn : NetNames GF, hkvProtoLen (raftProto (netRh γn))
 
@@ -52,14 +52,6 @@ under the narrowed mux law (`raftRespOk`, `hkvProtoLen_raft`); every proof that 
 (the muxes through `http.mux_handlerOk_either`, the peer handlers' admissions narrowed). -/
 theorem hkvProtoLenMux_holds : hkvProtoLenMux.step (GF := GF) :=
   fun hL γn => hkvProtoLen_raft (netRh γn) hL
-
-/-- **`raftMuxL` from the #99 bundle at every local state** (#99 helper "mux"): the bundle's third field
-(`corruptLinks.law`'s), at each local state of the machine's global state and Go context. -/
-theorem raftMuxL_of_links
-    (h : ∀ L : GooseLocalGS GF, corruptLinks.law (GF := GF)
-      (hG := ⟨hG.goose_globalGS, { L with goose_go_local_context := hG.goose_localGS.goose_go_local_context }⟩)) :
-    raftMuxL (GF := GF) :=
-  fun L => (h L).2.2
 
 /-- **The #99 premises, bundled** (#99 boot6, 2026-12-19, the lead's ruling): the corruption checks' laws (the adapter
 laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and

@@ -630,15 +630,18 @@ request it redirects, so the raft transport's mux, which routes nothing at `/mem
 pattern `/members/hashkv/`), answers there only its `404`; without it the clause claims nothing, and the muxes' proofs
 use the current axiom (`mux_handlerOk_ok`). So no proof outside the #99 deployment takes the law; the corruption
 checker's client gets the bound from it (`raftProto_resp_hkvLen`). The law at EVERY local state of the machine's global
-state and Go context, so that `raftProto` reads no local state (S2, `GlobalProto.lean`: one protocol at every machine of
-one global state, by `rfl`); the dist deployment's #99 premise gives it so (`distCorruptLinks.law`, at every `L`). -/
+state and Go context and every instance of Go's semantics, so that `raftProto` reads no local state (S2,
+`GlobalProto.lean`: one protocol at every machine of one global state, by `rfl`) and needs no `go.Semantics`; the dist
+deployment's #99 premise gives it so (`distCorruptLinks.law`: at every `sem`, `G`, `L`). -/
 abbrev raftMuxL : Prop :=
-  ∀ L : GooseLocalGS GF, http.muxRedirectNarrow.law (GF := GF)
+  ∀ (L : GooseLocalGS GF) (s : @go.Semantics _ hG.goose_localGS.goose_go_local_context _),
+    http.muxRedirectNarrow.law (GF := GF)
     (hG := ⟨hG.goose_globalGS, { L with goose_go_local_context := hG.goose_localGS.goose_go_local_context }⟩)
+    (sem := s)
 
 /-- `raftMuxL` gives the law at the machine's own state. -/
-theorem raftMuxL_here (hL : raftMuxL (GF := GF)) : http.muxRedirectNarrow.law (GF := GF) :=
-  hL hG.goose_localGS
+theorem raftMuxL_here [sem : go.Semantics] (hL : raftMuxL (GF := GF)) : http.muxRedirectNarrow.law (GF := GF) :=
+  hL hG.goose_localGS sem
 
 /-- **What a raft member's answer claims, purely** (`raftProto.resp`'s pure part; #89 Q1, 2026-12-04, gathered in
 one definition so that a new clause edits only this file): a `/raft` or snapshot answer is not a `403`, no answer is
