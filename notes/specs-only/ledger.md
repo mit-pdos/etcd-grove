@@ -62343,3 +62343,22 @@ Decision: pending coordinator-E.
   interim axiom `Serve_dist.wp_proof` (accepted by coordinator-E: the Serve_dist lead proves it outright,
   `LEADSERVE.md` "#100 coordination"). No premise, no axiom.
 - **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
+
+## 2026-12-19 — `Serve_dist` proved: the axiom `etcd_dist.Serve_dist.wp_proof` retired (etcd-grove-d4 Serve_dist lead, #98; branch `d4-servedist/2026-12-19`)
+
+- **`Serve_dist.wp_proof`**: axiom → theorem `Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.specN` (`dist/ServeOnNCLinked.lean`).
+  Defect of the axiom: its text lacked `leasePeersOk`, without which it is false of Go (coordinator-E #92 7587499593; a follower's
+  `LeaseTimeToLive` forwards to the leader's peer URLs, `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Polarity: claims less.
+  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below.
+- **putget's `putget_safe.spec` and putgetk's `putgetK_safe.spec`** (top level): + `(HLeasePeers : leasePeersOk)` after `Hdbo`, the premise
+  `etcd_safe_nocrash` carries (`EtcdEnv.leasePeers`). Polarity: claims less. Decision: coordinator (2026-12-19), no new axiom (the
+  drafted `leasePeersOk_holds` interim axioms of `notes/p2-serve.md` §8 dropped); sign-off asked of Upamanyu via coordinator-E on #98.
+- **`etcdstart.memberUpOnL`** (P1, P2a): + `tokRegistry ρ.rd.raft γa.tok`, + `cfg.MaxTxnOps' = W64 128`. Evidence: `R1Upd (Γ.au mid) Γ.cl`,
+  needed by every auth-on entry, has no other source than the registry (`tokRegistry_R1Upd`), which `NewServer.wp_proofGAtA` allocated
+  (`srvTokRights_install`) and dropped; `etcdstart.Serve.specAt` takes `MaxTxnOps' = 128`. Polarity: asks more of `Serve_dist`'s caller;
+  supplied by proof: `NewServer.specGAtA`'s and `NewServer.specG_dist`'s posts gain the registry (claim more, proved; no axiom reaches
+  them), `memberBuiltOnL`, `wp_Start_builtOnL`, `memberUpOnL_intro`, MainLogger's auth-on arm. Decision: coordinator (route (a)).
+- **Internal laws narrowed** (ask less): `Serve_dist.servesOff.law`, `leaseEnts_served`, `servesOff_with` take `∃ γd, srvProcOk` and
+  `srvLeaseRdN`; the crash line's auth-on run lemmas generalized over the bridge (`*_of_conv`), their statements unchanged; an unused
+  `dist.server.Assumptions` section instance dropped from `ServeOnNCLinked` and five crash/m1 files.
+- Included with it: d4-clientax's stronger watch entry (its own ledger entries) and #100 G4's `opRespRel` strengthening (its own entry above).
