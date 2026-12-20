@@ -135,13 +135,13 @@ func randomCfg(ws []Workload) ServerCfg {
 // RandomDeployment is a random well-formed deployment of k members at the addresses addr(i)
 // (peer and client), its names and token tagged by tag, with the workloads ws (RandomWorkloads)
 // and their client machines' addresses nodes (nodes[j]: deployment.NodeCount(ws[j]) of them): a
-// random server configuration for ws, and the first token tag-<n> whose member ids pass
+// random server configuration for ws, a defrag mode per member, and the first token tag-<n> whose member ids pass
 // WellFormed's condition 3.
 func RandomDeployment(tag string, k int, addr func(i int) (peer, client string), ws []Workload, nodes [][]string) (Deployment, error) {
 	d := Deployment{Cfg: randomCfg(ws), Workloads: ws, Nodes: nodes}
 	for i := 0; i < k; i++ {
 		p, c := addr(i)
-		d.Members = append(d.Members, Member{Name: fmt.Sprintf("%s-%d", tag, i), Peer: p, Client: c})
+		d.Members = append(d.Members, Member{Name: fmt.Sprintf("%s-%d", tag, i), Peer: p, Client: c, BlockingDefrag: pick(false, true)})
 	}
 	for n := 0; n < 1000; n++ {
 		d.Token = fmt.Sprintf("%s-%d", tag, n)

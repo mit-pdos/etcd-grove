@@ -3,8 +3,8 @@
 `server.serverConfig(c, lg)` (`examples/etcd/dist/server`): the member's `config.ServerConfig`, `memberCfg`
 (`MemberDefs.lean`) of `c`, `lg`, the initial cluster's map, the member's URL slices and the server's feature
 gate (`featureGate`'s, #99 boot 2026-12-19: `InitialCorruptCheck` as `c` says, `CompactHashCheck` on exactly
-when its period is positive, `LeaseCheckpoint` off; until then `NewDefaultServerFeatureGate`'s, with
-`CompactHashCheck` off). `lg` is a zap logger (the gate keeps it). The map's keys are
+when its period is positive, `LeaseCheckpoint` off, and `NonBlockingDefrag` on unless this member
+requests blocking defrag). `lg` is a zap logger (the gate keeps it). The map's keys are
 the initial cluster's names (distinct), each slice the one peer URL of its entry (`iuP`); the map, its slices and
 the URL slices read-only.
 -/
@@ -54,7 +54,8 @@ abbrev serverConfig.spec : Prop :=
         go!"InitialCorruptCheck" cv.InitialCorruptCheck' ∗
       featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
         go!"CompactHashCheck" (decide (0 < sint.Z cv.CompactHashCheckTime')) ∗
-      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"LeaseCheckpoint" false }}
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"LeaseCheckpoint" false ∗
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"NonBlockingDefrag" (!cv.BlockingDefrag') }}
 
 end spec
 

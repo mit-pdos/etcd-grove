@@ -82,7 +82,7 @@ noncomputable def MainLogger [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- holdForever keeps the process alive: a member runs until its machine crashes.
 
-    go: server.go:74:6 -/
+    go: server.go:76:6 -/
 noncomputable def holdForever.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -97,7 +97,7 @@ noncomputable def holdForever.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- ConfigOf is member i's configuration in the deployment d (0 <= i < len(d.Members)).
 
-    go: server.go:81:6 -/
+    go: server.go:83:6 -/
 noncomputable def ConfigOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -123,7 +123,8 @@ noncomputable def ConfigOf.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v10" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"CorruptCheckTime"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
   (Let "$v11" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"CompactHashCheckTime"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
   (Let "$v12" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.ServerCfg.ty go!"InitialCorruptCheck"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty go!"Cfg"))) (Var "d"))))
-  (App (Val (GoInstruction (CompositeLiteral Config.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Peer")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Client")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Cluster")) (ElementExpression (go.GoType.SliceType Peer.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"Token")) (ElementExpression go.string (Var "$v4"))), (KeyedElement (some (KeyField go!"CompactorMode")) (ElementExpression go.string (Var "$v5"))), (KeyedElement (some (KeyField go!"Retention")) (ElementExpression go.int64 (Var "$v6"))), (KeyedElement (some (KeyField go!"SnapCount")) (ElementExpression go.uint64 (Var "$v7"))), (KeyedElement (some (KeyField go!"CatchUp")) (ElementExpression go.uint64 (Var "$v8"))), (KeyedElement (some (KeyField go!"Auth")) (ElementExpression go.bool (Var "$v9"))), (KeyedElement (some (KeyField go!"CorruptCheckTime")) (ElementExpression go.int64 (Var "$v10"))), (KeyedElement (some (KeyField go!"CompactHashCheckTime")) (ElementExpression go.int64 (Var "$v11"))), (KeyedElement (some (KeyField go!"InitialCorruptCheck")) (ElementExpression go.bool (Var "$v12")))])))))))))))))))
+  (Let "$v13" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member.ty go!"BlockingDefrag"))) (Var "m")))
+  (App (Val (GoInstruction (CompositeLiteral Config.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Peer")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Client")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Cluster")) (ElementExpression (go.GoType.SliceType Peer.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"Token")) (ElementExpression go.string (Var "$v4"))), (KeyedElement (some (KeyField go!"CompactorMode")) (ElementExpression go.string (Var "$v5"))), (KeyedElement (some (KeyField go!"Retention")) (ElementExpression go.int64 (Var "$v6"))), (KeyedElement (some (KeyField go!"SnapCount")) (ElementExpression go.uint64 (Var "$v7"))), (KeyedElement (some (KeyField go!"CatchUp")) (ElementExpression go.uint64 (Var "$v8"))), (KeyedElement (some (KeyField go!"Auth")) (ElementExpression go.bool (Var "$v9"))), (KeyedElement (some (KeyField go!"CorruptCheckTime")) (ElementExpression go.int64 (Var "$v10"))), (KeyedElement (some (KeyField go!"CompactHashCheckTime")) (ElementExpression go.int64 (Var "$v11"))), (KeyedElement (some (KeyField go!"InitialCorruptCheck")) (ElementExpression go.bool (Var "$v12"))), (KeyedElement (some (KeyField go!"BlockingDefrag")) (ElementExpression go.bool (Var "$v13")))]))))))))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -155,7 +156,7 @@ noncomputable def ConfigOf.impl [GooseExts] [GoGlobalContext] : val :=
 /-- MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
     (MainDeploymentLogger).
 
-    go: server.go:95:6 -/
+    go: server.go:98:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -173,7 +174,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     formed (deployment.WellFormed) and has a member i, MainLogger of member i's configuration
     (ConfigOf); otherwise it returns at once.
 
-    go: server.go:102:6 -/
+    go: server.go:105:6 -/
 noncomputable def MainDeploymentLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -206,7 +207,7 @@ noncomputable def MainDeploymentLogger.impl [GooseExts] [GoGlobalContext] : val 
     the Lean statement needs no premise about the deployment. On a crash the machine reruns it from its
     files: a first start, or a restart from the WAL. The server is not started and nothing is served.
 
-    go: server.go:116:6 -/
+    go: server.go:119:6 -/
 noncomputable def MainBootOnly.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "i"
@@ -280,7 +281,7 @@ noncomputable def MainBootOnly.impl [GooseExts] [GoGlobalContext] : val :=
     auto-compactor (Retention 0), and no workload whose cluster grants leases (authLease, leaseCatchup,
     leaseExpiry: Lean's lmOf d = .none).
 
-    go: server.go:141:6 -/
+    go: server.go:144:6 -/
 noncomputable def bootOnlyClass.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -328,7 +329,7 @@ noncomputable def bootOnlyClass.impl [GooseExts] [GoGlobalContext] : val :=
 /-- serverConfig is the member's etcd configuration: c's, with the examples' fixed values for the
     rest (etcdstart's newServerMode and StartMemberAuth).
 
-    go: server.go:155:6 -/
+    go: server.go:158:6 -/
 noncomputable def serverConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -413,12 +414,13 @@ noncomputable def serverConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty))) (Var "$res0"))))))
 
 /-- featureGate is etcd's default server feature gate with c's corruption checks: InitialCorruptCheck
-    as c says, CompactHashCheck on exactly when its period is positive. It overrides the two
-    features' defaults (both alpha and not locked, so neither call fails or logs), which Enabled then
+    as c says, CompactHashCheck on exactly when its period is positive. NonBlockingDefrag is on unless this member
+    requests blocking defrag. All three features allow changing their defaults (two alpha and one
+    beta, all unlocked), so the calls succeed without logging. Enabled then
     answers as etcd's embed's --feature-gates (SetFromMap) would; SetFromMap's own log line formats
     an atomic.Value with %v, which the verified fmt model does not cover (#99).
 
-    go: server.go:200:6 -/
+    go: server.go:204:6 -/
 noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -449,10 +451,15 @@ noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"NonBlockingDefrag"))
+  (Let "$a1" (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BlockingDefrag"))) (Var "c"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty go!"OverrideDefault"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty))) (Var "m"))) (Var "$a0")) (Var "$a1")))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"CompactHashCheck"))
   (Let "$a1" (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"CompactHashCheckTime"))) (Var "c"))) (Val #(W64 0))))
-  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty go!"OverrideDefault"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty))) (Var "m"))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty go!"OverrideDefault"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.MutableFeatureGate.ty))) (Var "m"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"InitialCorruptCheck"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"InitialCorruptCheck"))) (Var "c")))
@@ -472,7 +479,7 @@ noncomputable def featureGate.impl [GooseExts] [GoGlobalContext] : val :=
     HTTP_PROXY or http_proxy for http URLs, HTTPS_PROXY or https_proxy for https URLs) nonempty.
     NO_PROXY and REQUEST_METHOD only ever turn a proxy off, so they are not read.
 
-    go: server.go:213:6 -/
+    go: server.go:218:6 -/
 noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -491,7 +498,7 @@ noncomputable def proxyEnvSet.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- inCluster says whether c's own name and peer address are an entry of its initial cluster.
 
-    go: server.go:219:6 -/
+    go: server.go:224:6 -/
 noncomputable def inCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -528,7 +535,7 @@ noncomputable def inCluster.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Main runs one member with no logging (MainLogger).
 
-    go: server.go:229:6 -/
+    go: server.go:234:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Seq (App (Val exceptionDo)
@@ -543,7 +550,7 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
     (and the process) without a panic: the theorem then has nothing to say about this member's
     later behavior, and its peers see it as a member that never answers.
 
-    go: server.go:236:6 -/
+    go: server.go:241:6 -/
 noncomputable def MainLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "lg"
@@ -768,9 +775,10 @@ structure Config [GooseExts] where
   CorruptCheckTime' : w64
   CompactHashCheckTime' : w64
   InitialCorruptCheck' : Bool
+  BlockingDefrag' : Bool
 
 noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
-  ⟨Config.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Config.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Config.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Name" go.string),
@@ -785,7 +793,8 @@ noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
 (go.field_decl.FieldDecl go!"Auth" go.bool),
 (go.field_decl.FieldDecl go!"CorruptCheckTime" go.int64),
 (go.field_decl.FieldDecl go!"CompactHashCheckTime" go.int64),
-(go.field_decl.FieldDecl go!"InitialCorruptCheck" go.bool)]
+(go.field_decl.FieldDecl go!"InitialCorruptCheck" go.bool),
+(go.field_decl.FieldDecl go!"BlockingDefrag" go.bool)]
 
 @[irreducible] noncomputable def Config.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Config.fieldsUnsealed
@@ -826,6 +835,8 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_CompactHashCheckTime : ∀ (x : Config) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"CompactHashCheckTime") (PairV #x #y) (Val #(({ x with CompactHashCheckTime' := y } : Config)))
   get_InitialCorruptCheck : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"InitialCorruptCheck") #x (Val #(x.InitialCorruptCheck'))
   set_InitialCorruptCheck : ∀ (x : Config) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"InitialCorruptCheck") (PairV #x #y) (Val #(({ x with InitialCorruptCheck' := y } : Config)))
+  get_BlockingDefrag : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"BlockingDefrag") #x (Val #(x.BlockingDefrag'))
+  set_BlockingDefrag : ∀ (x : Config) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"BlockingDefrag") (PairV #x #y) (Val #(({ x with BlockingDefrag' := y } : Config)))
   method_set : go.MethodSetIs Config.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Config.ty) []
 
@@ -857,6 +868,8 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.set_CompactHashCheckTime
   Config.TypeAssumptions.get_InitialCorruptCheck
   Config.TypeAssumptions.set_InitialCorruptCheck
+  Config.TypeAssumptions.get_BlockingDefrag
+  Config.TypeAssumptions.set_BlockingDefrag
   Config.TypeAssumptions.method_set
   Config.TypeAssumptions.ptr_method_set
 

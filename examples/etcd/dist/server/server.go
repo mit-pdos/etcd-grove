@@ -68,6 +68,8 @@ type Config struct {
 	CorruptCheckTime     int64
 	CompactHashCheckTime int64
 	InitialCorruptCheck  bool
+	// Use the blocking defrag implementation on this member.
+	BlockingDefrag bool
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -87,7 +89,8 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 	return Config{Name: m.Name, Peer: m.Peer, Client: m.Client, Cluster: cl, Token: d.Token,
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
-		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck}
+		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
+		BlockingDefrag: m.BlockingDefrag}
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -193,8 +196,9 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 }
 
 // featureGate is etcd's default server feature gate with c's corruption checks: InitialCorruptCheck
-// as c says, CompactHashCheck on exactly when its period is positive. It overrides the two
-// features' defaults (both alpha and not locked, so neither call fails or logs), which Enabled then
+// as c says, CompactHashCheck on exactly when its period is positive. NonBlockingDefrag is on unless this member
+// requests blocking defrag. All three features allow changing their defaults (two alpha and one
+// beta, all unlocked), so the calls succeed without logging. Enabled then
 // answers as etcd's embed's --feature-gates (SetFromMap) would; SetFromMap's own log line formats
 // an atomic.Value with %v, which the verified fmt model does not cover (#99).
 func featureGate(c Config, lg *zap.Logger) featuregate.FeatureGate {
@@ -202,6 +206,7 @@ func featureGate(c Config, lg *zap.Logger) featuregate.FeatureGate {
 	if m, ok := fg.(featuregate.MutableFeatureGate); ok {
 		m.OverrideDefault(features.InitialCorruptCheck, c.InitialCorruptCheck)
 		m.OverrideDefault(features.CompactHashCheck, c.CompactHashCheckTime > 0)
+		m.OverrideDefault(features.NonBlockingDefrag, !c.BlockingDefrag)
 	}
 	return fg
 }
