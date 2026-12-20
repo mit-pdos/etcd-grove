@@ -148,7 +148,7 @@ theorem keyReadSnapCR_empty (View : Qp → Bucket → IProp GF) (RT NC : IProp G
 
 /-- **`keyCleanRead` with the records** (what `store.restore` takes of a backend holding data, its
 `NC` the records' resource; D22's walk builds it from `keyCleanRead_of_backendC`). -/
-def keyCleanReadR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC : IProp GF)
+def keyCleanReadViewR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC : IProp GF)
     (r : CmpRecs) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
     □ (∀ (q : Qp) (m : Bucket),
@@ -156,13 +156,40 @@ def keyCleanReadR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC :
       {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); View q m ∗
           ∃ L : IProp GF, L ∗ keyReadSnapCR View RT NC r rt m L }}))
 
+/-- Retain the ability to re-read the metadata after the bucket view
+has moved into the revision lock. Only an interrupted image needs it. -/
+def keyCleanReadR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC : IProp GF)
+    (r : CmpRecs) : IProp GF :=
+  if r.resumes then iprop(resumeRead b iprop(RT ∗ NC) r ∗ keyCleanReadViewR b View RT NC r)
+  else keyCleanReadViewR b View RT NC r
+
+omit package_sem in
+theorem keyCleanReadR_split (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC : IProp GF)
+    (r : CmpRecs) :
+    keyCleanReadR b View RT NC r ⊣⊢
+      (if r.resumes then resumeRead b iprop(RT ∗ NC) r else iprop(True)) ∗
+      keyCleanReadViewR b View RT NC r := by
+  unfold keyCleanReadR
+  cases hr : r.resumes <;> simp only [Bool.false_eq_true, ↓reduceIte]
+  · exact true_sep.symm
+  · exact .rfl
+
 instance keyCleanReadR_persistent (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT NC : IProp GF) (r : CmpRecs) : Persistent (keyCleanReadR b View RT NC r) := by
-  unfold keyCleanReadR; infer_instance
+  unfold keyCleanReadR keyCleanReadViewR; split <;> infer_instance
 
 theorem keyCleanReadR_empty (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC : IProp GF) :
     keyCleanReadR b View RT NC CmpRecs.empty = keyCleanRead b View RT NC := by
-  unfold keyCleanReadR keyCleanRead; simp only [keyReadSnapCR_empty]
+  unfold keyCleanReadR keyCleanReadViewR keyCleanRead
+  simp only [CmpRecs.resumes_empty, Bool.false_eq_true, ↓reduceIte, keyReadSnapCR_empty]
+
+omit package_sem in
+theorem keyCleanReadR_resume (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT NC : IProp GF)
+    (r : CmpRecs) (hr : r.resumes = true) :
+    keyCleanReadR b View RT NC r ⊢ resumeRead b iprop(RT ∗ NC) r := by
+  unfold keyCleanReadR
+  rw [ite_eq_left hr]
+  iintro ⟨H, -⟩; iexact H
 
 /-- **`isKeyBackendG` with the records** (its two `ReadTx`s' snapshots at `r`). -/
 def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT NC : IProp GF)
@@ -196,7 +223,7 @@ def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT 
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO }}) ∗
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT RO View Del }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗
@@ -405,11 +432,9 @@ def restoreDone (s : Loc) (b : GoInterface) (ti : Loc) (q1 : Qp) (dqb dqi dqc : 
       (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
     pendCost L' [])
 
-/-- **The resume, as `restore()`'s caller provides it**: if the records resume a compaction,
-`s.compactLockfree(sched)` from `Done` ends in `Fin`, whatever it returns (`restore()` only logs the
-error); else `Done` is `Fin`. `store.Restore` in compaction mode provides it from
-`compactLockfree.spec` (the store's invariant re-established at the new names first, the new
-backend's unset hook lent); `NewStore`'s, over a fresh bucket, never resumes. -/
+/-- On a resuming image, check the two records before handing the
+restore resources to the writer. The compaction then runs with the new
+invariant. Otherwise the caller converts `Done` to `Fin` directly. -/
 def resumeK (s : Loc) (r : CmpRecs) (Done Fin : IProp GF) : IProp GF :=
   if r.resumes then
     iprop(∀ Ψ : val → IProp GF, Done -∗
@@ -594,9 +619,33 @@ theorem keyCleanReadR_frame (b : GoInterface) (View : Qp → Bucket → IProp GF
     (r : CmpRecs) (X : IProp GF) :
     keyCleanReadR (GF := GF) b View RT NC r ⊢ keyCleanReadR b View iprop(RT ∗ X) NC r := by
   iintro #H
-  iunfold keyCleanReadR at H
-  iunfold keyCleanReadR
-  icases H with ⟨%bi, %Hbi, #HR⟩
+  icases (keyCleanReadR_split (GF := GF) b View RT NC r).1 $$ H with ⟨#Hresume, Hview⟩
+  iapply (keyCleanReadR_split b View iprop(RT ∗ X) NC r).2
+  iunfold keyCleanReadViewR at Hview
+  iunfold keyCleanReadViewR
+  icases Hview with ⟨%bi, %Hbi, #HR⟩
+  isplitr
+  · cases hr : r.resumes
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    simp only [↓reduceIte]
+    iunfold resumeRead at Hresume
+    iunfold resumeRead
+    icases Hresume with ⟨%bj, %Hbj, #Hr⟩
+    iexists bj
+    isplitr; · ipureintro; exact Hbj
+    iintro !> %Φ !> - HΦ
+    wp_apply Hr as %rt #Hlock
+    iapply HΦ
+    iintro !> %Ψ !> ⟨⟨HT, HX⟩, HN⟩ HΨ
+    wp_apply Hlock $$ [$HT $HN] as ⟨%Rd, %Tok, HK, #Hcap, #Hrd, #Hu⟩
+    iapply HΨ
+    iexists Rd, iprop(Tok ∗ X)
+    iframe HK HX
+    isplitr; · iapply rdCap_frame; iexact Hcap
+    isplitr; · iintro !>; iapply metaReadSpecR_frame; iexact Hrd
+    iintro %Ξ !> ⟨HK, HX⟩ HΞ
+    wp_apply Hu $$ [$HK] as ⟨HT, HN⟩
+    iapply HΞ; iframe HT HN HX
   iexists bi
   isplitr
   · ipureintro; exact Hbi

@@ -49,7 +49,7 @@ abbrev v3rpc.authMaintenanceServer.Defragment.spec : Prop :=
         Q }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"Defragment"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (adminWhy s E.authMode n tok) resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (fun e0 => iprop(adminWhy s E.authMode n tok e0 ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)) resp err }}
 
 end spec
 

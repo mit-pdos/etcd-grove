@@ -178,7 +178,7 @@ private theorem mvcc.store.Compact.wp_plain (hcore : mvcc.store.Compact.core (GF
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜sint.Z rev ≤ σ.crev⌝)
       iprop(mvcc.api.crevAuth (γ : mvcc.StoreNames).api (1 : Qp).half.half c ∗
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜(σ.rev : Int) < sint.Z rev⌝)
-      X Y te htr hcmp hc hpos1
+      X Y te htr hcmp (by rw [hkb]; rfl) hc hpos1
       (mvcc.slotF_share_excl (γ := (γ : mvcc.StoreNames).withPhys p) rfl q)
       (mvcc.slotFr_share_excl ((γ : mvcc.StoreNames).withPhys p) q))
     $$ [Hright Hctx Htrc HRT HF Hcb HX] [-]

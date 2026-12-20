@@ -42,9 +42,10 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 
 /-- A member's share keeps its names' `ClusterOk` (pure; the share kept). -/
 theorem memberShareD_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) (i : Nat) :
-    memberShareD (GF := GF) c lm d ps ctxs boot i ⊢
-      memberShareD (GF := GF) c lm d ps ctxs boot i ∗
+    (ctxs : List (List w8)) (boot : List LogEntry) (i : Nat)
+    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    memberShareD (GF := GF) c lm d ps ctxs boot i Addr ⊢
+      memberShareD (GF := GF) c lm d ps ctxs boot i Addr ∗
         ⌜∃ cret : Nat, ClusterOk c ps boot lm cret d.ids d.cfg.auth⌝ := by
   iintro Hs
   iunfold memberShareD at Hs
@@ -59,9 +60,10 @@ theorem memberShareD_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (p
 
 /-- The members' shares keep their names' `ClusterOk` (pure, when there is a member). -/
 theorem memberShares_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64)
-    (ctxs : List (List w8)) (boot : List LogEntry) (ms : List Member) :
-    ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i) ⊢
-      ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i) ∗
+    (ctxs : List (List w8)) (boot : List LogEntry) (ms : List Member)
+    (Addr : Nat → IProp GF := fun i => etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i (Addr i)) ⊢
+      ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i (Addr i)) ∗
         ⌜ms ≠ [] → ∃ cret : Nat, ClusterOk c ps boot lm cret d.ids d.cfg.auth⌝ := by
   cases ms with
   | nil =>
@@ -73,7 +75,7 @@ theorem memberShares_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (p
     iintro Hs
     ihave Hs := BigSepL.bigSepL_cons.1 $$ Hs
     icases Hs with ⟨H0, Hr⟩
-    ihave H0 := memberShareD_ok c lm d ps ctxs boot 0 $$ H0
+    ihave H0 := memberShareD_ok c lm d ps ctxs boot 0 (Addr 0) $$ H0
     icases H0 with ⟨H0, %Hok⟩
     isplitl [H0 Hr]
     · iapply BigSepL.bigSepL_cons.2
@@ -173,6 +175,8 @@ theorem clusterStartDCC [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalCon
   simp only [ha, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at hcs
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  ihave Hms : [∗list] i ↦ _m ∈ d.members, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i $$ [Hms]
+  · iExactEq Hms; rw [ha]
   ihave Hms := memberShares_ok c .none d (distPs d) (distCtxs d) boot d.members $$ Hms
   icases Hms with ⟨Hms, %Hok⟩
   obtain ⟨cret', Hok⟩ := Hok hne

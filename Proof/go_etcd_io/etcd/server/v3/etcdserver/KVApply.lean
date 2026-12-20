@@ -298,12 +298,13 @@ theorem batchStep_crev (c₀ : w64) {cl : w64} (lm : lease.Mode) (m : EntryModel
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | hc | hg | hr | hl
+        rcases hm ht hd rq hdec with hp | hc | hg | hr | hl | ha
         · exact absurd hk (plainReqL_nonCmp _ rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk
         · rw [hr.2.1] at hk; cases hk
         · exact absurd hk (primaryPropOk_nonCmp rq hl)
+        · exact absurd hk (alarmGetPropOk_nonCmp rq ha)
       -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
       by_cases hsk : apply.claimSkips cl rq (decide (uint.Z c₀ < uint.Z m.index))
       · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide

@@ -253,8 +253,11 @@ etcd-snapdb-removed-before-dirsync.md`); the names of the indices in neither, fr
 coordinator-E 7420468359 and etcd-grove-03 7422252074): the ghost name `γl`'s token discarded. While a restart's
 prefix (`bootstrapSnapshot`'s `TouchDirAll` and `RemoveMatchFile`s) cleans the snapshot directory it holds `γl`'s whole
 token (`snapDirPre`), which this excludes (`snapDirOpen_excl`): so a holder of the open handle `snapDirInvH` never
-meets the invariant in its pinned state. -/
-def snapDirOpen (γl : GName) : IProp GF := dghostVar γl DFrac.discard ()
+meets the invariant in its pinned state. (row 6b-2, 2026-12-19, #98 7857031620) A Boolean marker: the prefix's end is
+`γl` at `true`, discarded; while the prefix runs, `γl` is at `false`, its halves held by the prefix (`snapDirPre`) and
+by the caller's crash home of the defragmentation names (codex-1's gate), and the disagreement `true ≠ false` is the
+exclusion. -/
+def snapDirOpen (γl : GName) : IProp GF := dghostVar γl DFrac.discard true
 
 instance snapDirOpen_persistent (γl : GName) : Persistent (snapDirOpen (GF := GF) γl) := by
   unfold snapDirOpen; infer_instance
@@ -283,11 +286,14 @@ claim's history while a restart's prefix, holding the other half (`snapDirPre`),
 invariant (no one else can log on it in between: the shared mode's writes need the history below the call's start,
 across the call); or the prefix's end (`snapDirOpen γl`, persistent), after which the history is free again for the
 snapshot axioms, whose handle `snapDirInvH` carries `snapDirOpen γl`. The claim never leaves the invariant, so a crash
-during the prefix is a crash (`snapDir_crash.law` ignores the arm and allocates the next generation's pinned). -/
+during the prefix is a crash (`snapDir_crash.law` ignores the arm and allocates the next generation's pinned).
+(row 6b-2, 2026-12-19, #98 7857031620) The open arm's claim omits the defragmentation's temporary names
+(`snap.snapDirOwnAtC`): at the prefix's end they go to the caller's crash home (`snapDirPre`'s `snapDirPublish`). -/
 @[no_expose] def snapDirInvK (sd : GoString) (γd γk γl γh : GName) (img : w64 → backend.Data → IProp GF)
     (Rm : w64 → IProp GF) : IProp GF :=
-  iprop((∃ (J : Fs.Ino) (h : Fs.NamesH), snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗
-      (ghostVar γh (1 : Qp).half (J, h) ∨ snapDirOpen γl)) ∗
+  iprop((∃ (J : Fs.Ino) (h : Fs.NamesH),
+      (snap.snapDirOwnAt (snap.snapDBPath sd) J h ∗ ghostVar γh (1 : Qp).half (J, h)) ∨
+      (snap.snapDirOwnAtC (snap.snapDBPath sd) J h ∗ snapDirOpen γl)) ∗
     (snapDirBody sd γd img Rm ∨ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token γk))
 
 /-- **The snapshot directory `sd`'s invariant** (persistent; D6-T6 round 3, 2026-11-24, the lead's
@@ -323,17 +329,70 @@ def snapTouchOwn (h : Fs.NamesH) : IProp GF :=
   backend.onFs iprop(⌜∀ i, h.cur !! go!".touch" ≠ some (.file i)⌝ ∨
     ∃ i, ⌜h.cur !! go!".touch" = some (.file i)⌝ ∗ trFile i False)
 
+/-- (row 6b-2) The namespace of the defragmentation names' crash home (codex-1's `tmpGate`/`tmpRow` invariant;
+`defragTmpN` is this). Disjoint from `snapDirN` and `Fs.osShN`. -/
+def snapTmpN : Namespace := nroot .@ "defrag_tmp"
+
+/-- (row 6b-2, 2026-12-19) **The restart prefix's publication of the defragmentation names**: the caller's
+obligation, held by the pinned prefix (`snapDirPre`) at its directory `J` and marker `γl`. At any mask holding
+`snapTmpN` and the file system's shared namespace, given the prefix's half of the pending marker (`γl` at `false`)
+and the pinned claim's names as the prefix's cleanup left them (`snapDirNamesX snapDirNames J h`, every name but
+the snapshot files'), it gives:
+- the persistent open marker `snapDirOpen γl`;
+- the caller's capability `C`;
+- the claim without the defragmentation names (`backend.defragTmpList`) at some history, which the invariant's open
+  arm holds (`snapDirOwnAtC`).
+
+It is applied once, in the ghost step that ends the prefix (`snapDirPre_open`), with the snapshot directory's
+invariant open. So the defragmentation names never leave an invariant: the step that takes them from `snapDirInvK`'s
+pinned arm hands them to the caller's crash home in the same step.
+
+**What a producer instantiates.** The crash law's and `snapDirRaw_alloc`'s producers take
+`C := tmpCell (L := the generation) sd`, codex-1's ticket for the first `CreateTemp`, and prove this from
+`tmpGate_prepare` (§2).
+
+`h` is universally quantified: the prefix's cleanup steps the history, and the obligation must hold at the history
+the prefix ends at. `J` is the pin's directory, which no step changes. -/
+def snapDirPublish (sd : GoString) (J : Fs.Ino) (γl : GName) (C : IProp GF) : IProp GF :=
+  iprop(∀ (E : CoPset) (h : Fs.NamesH), ⌜↑snapTmpN ⊆ E⌝ -∗ ⌜↑Fs.osShN ⊆ E⌝ -∗
+    dghostVar γl (DFrac.own (1 : Qp).half) false -∗ snap.snapDirNamesX snap.snapDirNames J h ={E}=∗
+      snapDirOpen γl ∗ C ∗ ∃ h' : Fs.NamesH, snap.snapDirNamesX (snap.snapDirNames ++ backend.defragTmpList) J h')
+
 /-- **The snapshot directory's invariant, as a restart's prefix holds it** (exclusive; F1 option 2, 2026-12-04, #50
-7422122844): the invariant, the pin's other half at the claim's `(J, h)` and the whole of `γl`'s token, so that the
-invariant's arm is the pin (`snapDirOpen_excl`) and the claim's history is `h` until the prefix ends
-(`snapDirPre_open`). What a crash gives the next generation (`snapDir_crash.law`), for `bootstrapSnapshot`'s restart
-arm (`bootstrapSnapDirClean.spec`). (F1 option 2, phase B, 2026-12-04, ledger) With the leftover probe file
+7422122844): the invariant, the pin's other half at the claim's `(J, h)` and half of `γl`'s pending marker (at
+`false`; the other half is in the caller's crash home, codex-1's `tmpGate`), so that the invariant's arm is the pin
+(`snapDirOpen_excl`, by disagreement with `snapDirOpen γl`'s `true`) and the claim's history is `h` until the prefix
+ends (`snapDirPre_open`). What a crash gives the next generation (`snapDir_crash.law`), for `bootstrapSnapshot`'s
+restart arm (`bootstrapSnapDirClean.spec`). (F1 option 2, phase B, 2026-12-04, ledger) With the leftover probe file
 (`snapTouchOwn h`): a `.touch` the claim's history `h` names as a regular file is held whole, as `bootFs.restartDir`'s,
-so that the prefix's `TouchDirAll` can truncate it. -/
+so that the prefix's `TouchDirAll` can truncate it.
+
+(row 6b-2, 2026-12-19, #98 7857031620, 7857093978) **With the caller's publication of the defragmentation names**
+(`snapDirPublish sd J γl C`). At the prefix's end the invariant's arm becomes the open one, whose claim omits
+`backend.defragTmpList` (`snapDirOwnAtC`). The prefix hands those names, in the same ghost step, to the caller's
+obligation, which puts them in the caller's crash home and gives back `snapDirOpen γl` and the capability `C`
+(`snapDirPre_open`). **How it is allocated** (the crash law `snapDir_crash_law_holds`, `snapCrash.snapDirRaw_alloc`):
+1. From the fresh claim of the new generation (`snapDirOwnRaw`), with `osInv`, `osSharedInv R`, the path share
+   `osPathS R sd (own q) J`, the call share `osCallPerm (callKey R sd) qc`, and a fresh `dghostVar γl (own 1) false`,
+   codex-1's `tmpGate_prepare` gives:
+   - half of the path and call shares (back to the claim for `snapDirOwnAt`);
+   - the boxed crash reader `□ (snapDirOpen γl -∗ snapCrash.tmpAccess L sd)` (to the crash frame, beside
+     `snapDirKeep`, through `keepInput_split`);
+   - the half marker;
+   - `tmpPublish L sd J γl`, which is this obligation at `C := tmpCell L sd`.
+
+   Its invariant `inv snapTmpN (tmpGate L J γl γ)` is allocated there, inactive (the gate's half of the marker), with
+   the full idle ticket `ghostVar γ 1 none` captured by the continuation.
+2. The pinned `snapDirInvK` is allocated over the rest, as today.
+
+The capability `C` is thus built only from the caller's own resources: a quarter of its path share, half of its call
+share, the gate invariant (activated into `inv snapTmpN (tmpRow L J γ)`), and the idle half-ticket the publication's
+`tmpGate_open` leaves. Nothing about the names is minted. -/
 def snapDirPre (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) : IProp GF :=
+    (Rm : w64 → IProp GF) (C : IProp GF) : IProp GF :=
   iprop(∃ (γk γl γh : GName) (J : Fs.Ino) (h : Fs.NamesH), inv snapDirN (snapDirInvK sd γd γk γl γh img Rm) ∗
-    ghostVar γh (1 : Qp).half (J, h) ∗ dghostVar γl (DFrac.own 1) () ∗ snapTouchOwn h)
+    ghostVar γh (1 : Qp).half (J, h) ∗ dghostVar γl (DFrac.own (1 : Qp).half) false ∗ snapTouchOwn h ∗
+    snapDirPublish sd J γl C)
 
 /-- **The snapshot directory's invariant with its crash token** (exclusive; D6-T6): what the crash frame
 keeps (`snapDir_init` gives it; the crash law takes it at the old generation and gives it at the new). -/
@@ -362,63 +421,139 @@ theorem snapDirInvH_bare (sd : GoString) (γd : GName) (img : w64 → backend.Da
 
 /-- The prefix's handle's bare one (F1 option 2), keeping the prefix's. -/
 theorem snapDirPre_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    snapDirPre (GF := GF) sd γd img Rm ⊢ snapDirInvB sd γd img Rm ∗ snapDirPre sd γd img Rm := by
+    (Rm : w64 → IProp GF) (C : IProp GF) :
+    snapDirPre (GF := GF) sd γd img Rm C ⊢ snapDirInvB sd γd img Rm ∗ snapDirPre sd γd img Rm C := by
   unfold snapDirPre snapDirInvB
-  iintro ⟨%γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht⟩
+  iintro ⟨%γk, %γl, %γh, %J, %h, #Hi, Hh, Hl, Ht, Hp⟩
   isplitr
   · iexists γk, γl, γh; iexact Hi
-  · iexists γk, γl, γh, J, h; iframe Hi Hh Hl Ht
+  · iexists γk, γl, γh, J, h; iframe Hi Hh Hl Ht Hp
 
 /-- (F1 option 2, 2026-12-04) **The bare handle from either handle** (the prefix's or the open one), which is kept: what
 a restart's image and `bootstrap`'s restart contracts hold. -/
 theorem snapDirPreOr_bare (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) :
-    snapDirPre (GF := GF) sd γd img Rm ∨ snapDirInvH sd γd img Rm ⊢
-      snapDirInvB sd γd img Rm ∗ (snapDirPre sd γd img Rm ∨ snapDirInvH sd γd img Rm) := by
+    (Rm : w64 → IProp GF) (C : IProp GF) :
+    snapDirPre (GF := GF) sd γd img Rm C ∨ snapDirInvH sd γd img Rm ⊢
+      snapDirInvB sd γd img Rm ∗ (snapDirPre sd γd img Rm C ∨ snapDirInvH sd γd img Rm) := by
   iintro (H | #H)
-  · icases snapDirPre_bare sd γd img Rm $$ H with ⟨#Hb, H⟩
+  · icases snapDirPre_bare sd γd img Rm C $$ H with ⟨#Hb, H⟩
     iframe Hb
     ileft; iexact H
   · ihave #Hb := snapDirInvH_bare sd γd img Rm $$ H
     iframe Hb
     iright; iexact H
 
-/-- **The prefix's token excludes the prefix's end** (F1 option 2): a holder of the open handle (`snapDirOpen γl`)
-and the prefix (`γl`'s whole token) are never both. -/
+/-- (row 6b-2) The defragmentation names' namespace is outside the snapshot directory's. -/
+theorem snapTmpN_snapDirN : (↑snapTmpN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
+  unfold snapTmpN snapDirN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "defrag_tmp" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩
+
+/-- (row 6b-2) The file system's shared namespace is outside the snapshot directory's. -/
+theorem osShN_snapDirN_top : (↑Fs.osShN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
+  unfold Fs.osShN snapDirN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "rafthttp_snap_dir") p ⟨hp, h⟩⟩
+
+/-- **The prefix's marker excludes the prefix's end** (F1 option 2; row 6b-2, 2026-12-19: by disagreement of the
+Boolean marker): a holder of the open handle (`snapDirOpen γl`, `true`) and of a half of the prefix's pending marker
+(`false`) are never both. -/
 theorem snapDirOpen_excl (γl : GName) :
-    snapDirOpen (GF := GF) γl ∗ dghostVar γl (DFrac.own 1) () ⊢ False := by
+    snapDirOpen (GF := GF) γl ∗ dghostVar γl (DFrac.own (1 : Qp).half) false ⊢ False := by
   unfold snapDirOpen
   iintro ⟨Ho, Hl⟩
-  ihave %Hv := dghostVar_valid_2 γl () DFrac.discard () (DFrac.own 1) $$ Ho Hl
-  exfalso; have := DFrac.valid_op_own Hv.1; simp at this
+  ihave %he := dghostVar_agree γl true DFrac.discard false (DFrac.own (1 : Qp).half) $$ Ho Hl
+  cases he
 
-/-- **The prefix's end** (F1 option 2, 2026-12-04, #50 7422122844): the prefix's handle gives the open one. `γl`'s
-token is discarded and its persistent witness put in the invariant's arm in place of the pin (the claim stays, at
-its current history); the pin's half is dropped. -/
-theorem snapDirPre_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) :
-    snapDirPre (GF := GF) sd γd img Rm ⊢ |={E}=> snapDirInvH sd γd img Rm := by
+/-- (row 6b-2) `snap.snapDirNamesX` is timeless: what crosses the later at the prefix's end. -/
+instance snapDirNamesX_timeless (xs : List GoString) (J : Fs.Ino) (h : Fs.NamesH) :
+    Timeless (snap.snapDirNamesX (GF := GF) xs J h) := by
+  unfold snap.snapDirNamesX
+  rcases hc : backend.theFs GF with _ | c
+  · rw [backend.onFs_none hc]; infer_instance
+  · rw [backend.onFs_some hc]; letI := c.S; letI := c.ok; letI := c.has; infer_instance
+
+/-- (row 6b-2) **`snapDirOwnAtX`'s name part, and the way back**: the claim gives its names (`snapDirNamesX xs J h`)
+and, for the names of any `ys` at any history, the claim over `ys` with the same invariants and path and call shares
+(`tmpGate_release`'s `Hback` shape). -/
+theorem snapDirOwnAtX_names (xs : List GoString) (sd : GoString) (J : Fs.Ino) (h : Fs.NamesH) :
+    snap.snapDirOwnAtX (GF := GF) xs (snap.snapDBPath sd) J h ⊢ snap.snapDirNamesX xs J h ∗
+      ∀ (ys : List GoString) (h' : Fs.NamesH), snap.snapDirNamesX ys J h' -∗
+        snap.snapDirOwnAtX ys (snap.snapDBPath sd) J h' := by
+  unfold snap.snapDirOwnAtX snap.snapDirNamesX
+  cases hc : backend.theFs GF with
+  | none =>
+    simp only [backend.onFs_none hc]
+    iintro H; iexfalso; iexact H
+  | some c =>
+    simp only [backend.onFs_some hc]
+    iintro ⟨%d, %R, %q, %qc, %n, %hp, #Hos, #Hsi, Hp, Hc, Hn, #Hlb, %hnd, %hshort⟩
+    isplitl [Hn]
+    · iexists n; iframe Hn Hlb; ipureintro; exact ⟨hnd, hshort⟩
+    iintro %ys %h' ⟨%n', Hn', #Hlb', %hnd', %hshort'⟩
+    iexists d, R, q, qc, n'
+    iframe Hos Hsi Hp Hc Hn' Hlb'
+    ipureintro; exact ⟨hp, hnd', hshort'⟩
+
+/-- (row 6b-2) `snapDirOwnAtX_names` at `snapDirOwnAt` (`snapDirOwnAtX snapDirNames`, `rfl`). -/
+theorem snapDirOwnAt_names (sd : GoString) (J : Fs.Ino) (h : Fs.NamesH) :
+    snap.snapDirOwnAt (GF := GF) (snap.snapDBPath sd) J h ⊢ snap.snapDirNamesX snap.snapDirNames J h ∗
+      ∀ (ys : List GoString) (h' : Fs.NamesH), snap.snapDirNamesX ys J h' -∗
+        snap.snapDirOwnAtX ys (snap.snapDBPath sd) J h' :=
+  snapDirOwnAtX_names snap.snapDirNames sd J h
+
+/-- **The prefix's end** (F1 option 2, 2026-12-04, #50 7422122844; row 6b-2, 2026-12-19, #98 7857031620): the prefix's
+handle gives the open one and the caller's capability `C`. In one ghost step with the snapshot directory's invariant
+open: the open arm is refuted (`snapDirOpen_excl`'s disagreement), the pin agreed, the pinned claim's names
+(timeless) taken across the later, the caller's publication fired at `E \ snapDirN` (it gives `snapDirOpen γl`, `C`
+and the names without `backend.defragTmpList`), and the invariant closed in its open arm over the rest of the claim.
+No later credit. -/
+theorem snapDirPre_open (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (C : IProp GF) (E : CoPset) (hE : ↑snapDirN ⊆ E) (hT : ↑snapTmpN ⊆ E \ ↑snapDirN)
+    (hS : ↑Fs.osShN ⊆ E \ ↑snapDirN) :
+    snapDirPre (GF := GF) sd γd img Rm C ⊢ |={E}=> snapDirInvH sd γd img Rm ∗ C := by
   unfold snapDirPre snapDirInvH
-  iintro ⟨%γk, %γl, %γh, %J, %h, #Hinv, -, Hl, -⟩
-  imod dghostVar_persist γl 1 () $$ Hl with #Ho
-  iinv Hinv with Hi Hclose <;> try exact hE
-  imod Hclose $$ [Hi] with -
+  iintro ⟨%γk, %γl, %γh, %J, %h, #Hinv, Hpin, Hl, -, Hpub⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  ihave Hcut : ▷ (snapDirOpen γl ∨ (snap.snapDirNamesX snap.snapDirNames J h ∗
+      (∀ h' : Fs.NamesH, snap.snapDirNamesX (snap.snapDirNames ++ backend.defragTmpList) J h' -∗
+        snapDirOpen γl -∗ snapDirInvK sd γd γk γl γh img Rm))) $$ [Hi Hpin]
   · inext
     iunfold snapDirInvK at Hi
-    iunfold snapDirInvK
-    icases Hi with ⟨⟨%J', %h', Hown, -⟩, Hb⟩
-    iframe Hb
-    iexists J', h'
-    iframe Hown
+    icases Hi with ⟨⟨%J', %h', Harm⟩, Hb⟩
+    icases Harm with (⟨Hd, Hpin'⟩ | ⟨-, #Ho⟩)
+    rotate_left
+    · ileft; iexact Ho
+    ihave %he := ghostVar_agree _ _ _ _ _ $$ Hpin Hpin'
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
     iright
-    iunfold snapDirOpen
-    iexact Ho
+    icases snapDirOwnAt_names sd J h $$ Hd with ⟨Hn, Hback⟩
+    iframe Hn
+    iintro %h'' Hn' #Ho
+    iunfold snapDirInvK
+    iframe Hb
+    iexists J, h''
+    iright
+    iframe Ho
+    iunfold snap.snapDirOwnAtC
+    iapply Hback $$ Hn'
+  icases later_or.1 $$ Hcut with (Ho | Hcut)
+  · iunfold snapDirOpen at Ho
+    imod Ho with Ho
+    ihave %he := dghostVar_agree γl false (DFrac.own (1 : Qp).half) true DFrac.discard $$ Hl Ho
+    cases he
+  icases later_sep.1 $$ Hcut with ⟨Hnames, Hback⟩
+  imod Hnames with Hnames
+  iunfold snapDirPublish at Hpub
+  imod Hpub $$ %_ %h %hT %hS Hl Hnames with ⟨#Ho, HC, %h', Hn'⟩
+  imod Hclose $$ [Hback Hn'] with -
+  · inext; iapply Hback $$ %h' Hn' Ho
   imodintro
+  iframe HC
   iexists γk, γl, γh
-  iframe Hinv
-  iunfold snapDirOpen
-  iexact Ho
+  iframe Hinv Ho
 
 /-- **A snapshot at index `j` or above was opened** (persistent; D22 receiver epochs, S8d,
 2026-10-24; the orchestrator's decision on W1, `notes/decisions.md`): a lower bound of the
@@ -759,25 +894,27 @@ names are raft's `RaftNames.reSnapLoc`, fixed before the member starts): from th
 map's authority, empty, the directory's invariant (a fresh data directory: no `.snap.db` file), which
 keeps the right (claim #34, 2026-11-23: the claim on the directory's other names; until then the right
 named the map). (F1 option 2, 2026-12-04, #50 7422122844) In the open state (the carve happens before the
-invariant, so a first start has no prefix to pin): the keep and the open handle. -/
+invariant, so a first start has no prefix to pin): the keep and the open handle. (row 6b-2, 2026-12-19) From the claim
+without the defragmentation's temporary names (`snap.snapDirOwnAtC`, the open arm's), which the caller carved
+(`snapCrash.snapDirOwnAt_carve`), keeping `snap.defragTmpOwn` for its defragmentation cell. -/
 theorem snapDir_init (sd : GoString)
     (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (E : CoPset) :
-    ⊢ snap.snapDirOwn (snap.snapDBPath sd) -∗ snapFreeAll (snap.snapDBPath sd) -∗
+    ⊢ (∃ (J : Fs.Ino) (h : Fs.NamesH), snap.snapDirOwnAtC (snap.snapDBPath sd) J h) -∗
+      snapFreeAll (snap.snapDBPath sd) -∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ={E}=∗
       snapDirKeep sd γd img Rm ∗ snapDirInvH sd γd img Rm := by
   iintro Ho Hfree Ha
-  iunfold snap.snapDirOwn at Ho
   icases Ho with ⟨%J, %h, Ho⟩
   imod token_alloc (GF := GF) with ⟨%γk, Ht⟩
-  imod dghostVar_alloc (GF := GF) () with ⟨%γl, Hl⟩
-  imod dghostVar_persist γl 1 () $$ Hl with #Hop
+  imod dghostVar_alloc (GF := GF) true with ⟨%γl, Hl⟩
+  imod dghostVar_persist γl 1 true $$ Hl with #Hop
   imod ghostVar_alloc (GF := GF) ((J, h) : Fs.Ino × Fs.NamesH) with ⟨%γh, -⟩
   imod (inv_alloc snapDirN E (snapDirInvK sd γd γk γl γh img Rm)) $$ [Ho Ha Hfree] with #Hi
   · iunfold snapDirInvK
     isplitl [Ho]
     · iexists J, h
-      iframe Ho
       iright
+      iframe Ho
       iunfold snapDirOpen
       iexact Hop
     ileft

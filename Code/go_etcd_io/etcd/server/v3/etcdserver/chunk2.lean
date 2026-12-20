@@ -593,6 +593,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_CommittedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"CommittedIndex" EtcdServer.CommittedIndex.impl
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Compact" EtcdServer.Compact.impl
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"CutPeer" EtcdServer.CutPeer.impl
+  ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Defragment" EtcdServer.Defragment.impl
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange" EtcdServer.DeleteRange.impl
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Done" EtcdServer.Done.impl
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler" EtcdServer.DowngradeEnabledHandler.impl
@@ -850,6 +851,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_CommittedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_Compact_unfold
   EtcdServer.TypeAssumptions.ptr_CutPeer_unfold
+  EtcdServer.TypeAssumptions.ptr_Defragment_unfold
   EtcdServer.TypeAssumptions.ptr_DeleteRange_unfold
   EtcdServer.TypeAssumptions.ptr_Done_unfold
   EtcdServer.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold

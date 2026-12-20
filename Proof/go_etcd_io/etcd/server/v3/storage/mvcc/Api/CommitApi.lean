@@ -213,8 +213,9 @@ private theorem hashStoreOk_of (hHS : mvcc.hashStorage.Store.spec (GF := GF) (hG
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %kh %Φ !> - HΦ
-    wp_apply (hHS shs kh) $$ [$Hpkg $HhsOk]
+  · iintro !> %kh %Φ !> Hcert HΦ
+    iunfold hashOk at Hcert
+    wp_apply (hHS shs kh γ.api) $$ [$Hpkg $HhsOk $Hcert]
     iapply HΦ; itrivial
   · iintro !> %rev %Hlaw %Htb %Φ !> ⟨Htk0, Hrt⟩ HΦ
     haveI := Htb

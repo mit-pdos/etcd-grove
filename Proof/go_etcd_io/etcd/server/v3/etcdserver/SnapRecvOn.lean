@@ -58,7 +58,10 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         · exact growsOk_refl _
         · split
           · rcases hm ht hd rq hdec with h | hc
-            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩ | hpr
+            · rcases plainEntryOn_none rq h with hp | ⟨ha, -⟩ | hpr | hag
+              rotate_right
+              · rw [chainLog_nonwrite rq lt log (alarmGetPropOk_nonwrite rq hag) ch]
+                exact growsOk_refl _
               · exact chainLog_growsOk rq lt log hp.1 hl ch
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
@@ -685,7 +688,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
   · rw [← hk, ← hcr]; iexact Him0
   -- the compaction revision's permit (`crevOf_cpOk_on`)
   rw [Hw.2]
-  iexact HCp
+  iapply kvCpAt_of_log γr A' _ (fun _ => Int.le_refl _) $$ [$HCp $HA']
 
 /-- **The apply thread's KV ghost state jumps to a longer committed log, in the mode `on`**
 (`kv_cert_jump`'s counterpart): certified, at the mode-on model's state after `A'`. -/

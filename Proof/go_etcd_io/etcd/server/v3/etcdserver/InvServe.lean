@@ -185,12 +185,12 @@ def srvRunN : Namespace := nroot .@ "srvRun"
 /-- The `/version` live-`bemu` pool's namespace (`/version` Stage C). -/
 def srvVerN : Namespace := nroot .@ "srvVer"
 
-/-- **The `/version` route's live-`bemu` pool** (`/version` Stage C; level 3; persistent): a named `bemu` reader slot
+/-- **The `/version` route's live-`bemu` pool** (`/version` Stage C; level 4; persistent): a named `bemu` reader slot
 paired with a share of the server's live flag `E.γlv = false` (refuting `bemuP`'s closed case so `StorageVersion`
-always sees an open backend). Borrowed with level 3 of the request's thread token, leaving level 0 free for the
+always sees an open backend). Borrowed with level 4 of the request's thread token, leaving level 0 free for the
 backend's `rdPool`. Built alongside `srvRunPool` from `srvServeStock`. -/
 def srvVerPool (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ γ : GName, threadPool.isThreadPoolL srvVerN 3 γ
+  iprop(∃ γ : GName, threadPool.isThreadPoolL srvVerN 4 γ
     iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false))
 
 instance srvVerPool_persistent (s : Loc) (E : apply.AEnv GF) :
@@ -265,7 +265,7 @@ theorem srvRunPool_init (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em : Co
   imod threadPool.initL srvRunN 3
       iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) Em srvRevokePoolN
       (by simp only [srvRevokePoolN, backend.rdPoolN] at Hbd ⊢; omega) $$ Hpr with ⟨%γ, #Hpool⟩
-  imod threadPool.initL srvVerN 3
+  imod threadPool.initL srvVerN 4
       iprop(srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false) Em srvRevokePoolN
       (by simp only [srvRevokePoolN, backend.rdPoolN] at Hbd ⊢; omega) $$ Hv with ⟨%γv, #Hvpool⟩
   imodintro

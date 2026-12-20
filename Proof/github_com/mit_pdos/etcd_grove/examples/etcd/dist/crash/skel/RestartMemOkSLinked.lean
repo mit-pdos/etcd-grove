@@ -59,7 +59,7 @@ theorem seams_memOkS (π : NetProtoGS) (hInstall : bornInstall c d bl i) :
     L γd γf (fun cl => cl = c.γ.cl) c0
   rw [← heq] at hT
   refine ⟨bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i) L γd γf
-      (srvImageM γr.raft.raft) Tkn (fun cl => cl = c.γ.cl), ⟨?_, hT, hI⟩, ?_⟩
+      (srvImageM γr.raft.raft) Tkn (fun cl => cl = c.γ.cl), ⟨?_, hT, hI⟩, ?_, rfl⟩
   · exact seams_lentAtEq c d bl i π L γw γd γf Tkn (fun cl => cl = c.γ.cl) s' γr nid c0 hM
   · obtain ⟨r, hr⟩ := hreg
     show γr.raft.raft.cl = c.γ.cl

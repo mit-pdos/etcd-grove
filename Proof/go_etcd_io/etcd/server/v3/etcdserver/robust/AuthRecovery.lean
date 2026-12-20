@@ -147,11 +147,12 @@ theorem authHistTie_alloc_restart (E : apply.AEnv GF) (γr : ReadNames) (γa : a
 theorem appliedPubM_restartAt (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (i : w64)
     (hai : γr.raft.ai0 = W64 0) (hi : uint.Z i = A.length) :
     srvRLogLb (GF := GF) γr.raft A ⊢
-      authPubAt E.authMode (kvAuth γr.kv A) -∗ appliedPubM E γr i := by
-  iintro #HL #Hp
+      authPubAt E.authMode (kvAuth γr.kv A) -∗
+      mvcc.api.compactFloor E.γ (crevOf γr.kv A) -∗ appliedPubM E γr i := by
+  iintro #HL #Hp #Hfloor
   unfold appliedPubM
   iexists A
-  iframe HL
+  iframe HL Hfloor
   isplitr
   · ipureintro; rw [hai, hi]; word
   rw [← kvRaftOfOn_claimMaskFrom_fst _ _ (W64 0) A _ _ rfl]

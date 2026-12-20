@@ -98,7 +98,8 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f)
     (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2)
     (p γil gBoot : GName) (TMo : TMFam GF) (TMoh : ApplyNames → TMFam GF)
-    (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
+    (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
+    (pathAt : backend.BNames → Fs.Ino → IProp GF) :
     let Lk := crLink (GF := GF) γr ρ.lw γr.raft.raft.boot.length γil
     let CIP := incomingCIP (GF := GF) fresh gBoot ρ.lw γr.raft.raft.cl
     let q := (1 : Qp).half.half
@@ -118,10 +119,10 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
-        quota wad Lr recs U reqOf fresh γr.raft.raft.boot.length γil gBoot p Ir Q ∗
+        quota wad Lr recs U reqOf fresh γr.raft.raft.boot.length γil gBoot p Ir Q pathAt ∗
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
     |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl
-      Lk (some q) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn (SnapshotRow.guarded p hSnap).be Chan TMnh := by
+      Lk (some q) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn (SnapshotRow.guarded p hSnap).be Chan TMnh pathAt := by
   intro Lk CIP q HkS tag TMn TMnh Chan
   have hTMc := incomingTM_claimLaw (GF := GF) fresh γr.raft.raft.cl tag ρ.lw Ir Q
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
@@ -336,8 +337,8 @@ variable (L : GooseLocalGS etcdDistGF)
 the new writer at the received index. Movements of live leases use the prefix
 of the committed log and the lessor's record of ids it has already seen. -/
 theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
-    snapPinnedLaw L fresh := by
+    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (key : Option GName := none) :
+    snapPinnedLaw L fresh key := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro cn dep bl i γd γf p γil gBoot owner δ ic k0 hSnap Hr hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR
@@ -349,7 +350,7 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
     hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
     hauthI γnc γw q hns rt hrt hc0 hch hlog0 reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
   iintro %Φ Hpre HΦ
-  icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
+  icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #HdfOff, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
   iunfold srvRestRpM at HRS
   icases HRS with ⟨HRS, Hclh, Htag⟩
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
@@ -526,7 +527,7 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
       exact h
     rw [srvIds_lg E _ (apply.AEnv.lg_true_of_lm (by rw [hm]; decide))]
   iapply wp_fupd
-  iapply (applySnapshot_walkPinned L fresh cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
+  iapply (applySnapshot_walkPinned L fresh key cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
     hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe
     Hp hsh hWA hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP
     hmmap hdd tI hmeta st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec)
@@ -561,7 +562,9 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
       hmbP.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c idm quota wad A' hxA.1 hAA'
       hlive hA'.2 hcatch hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
       (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT
-      p γil gBoot TMo TMoh IrIn QIn) $$ [Hw Hclh]
+      p γil gBoot TMo TMoh IrIn QIn
+      (fun B J => incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γd γf key)
+          s E.γbe E.γlv cfg.DataDir' J key B)) $$ [Hw Hclh]
   · iframe #
     iframe Hw Hclh
   imod Hpost

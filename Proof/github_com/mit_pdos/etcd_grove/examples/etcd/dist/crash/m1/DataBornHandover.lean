@@ -118,9 +118,9 @@ theorem dataBorn_narrow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       iexists 3
       iframe Hbit Hpf3
       iexists BornPh.run u rp
-      isimp only [dataBodyB] at Hbody
+      isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
       icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf, Hrest⟩, Hsn, Hfl⟩
-      isimp only [dataBodyB]
+      isimp only [bornModeB, BornPh.mode, dataBodyB]
       iframe Hv2 Htr Hsn Hfl
       isplitr; · ipureintro; exact hpr
       iexists R, jd, jm, js, i0', hd, hm, hs, γt', γk, γl, γh, γc', nl
@@ -534,7 +534,7 @@ theorem dataBorn_handoverN (c : DataNU) (img : GooseLocalGS GF → w64 → backe
               (fun w' d' => RestDBwFN c img eqD (NR' L') w' L' d')⌝ ∗
         DS ∗ tokD ∗
         codeDFB c img eqD L γd γf (walLbN NR L γf) bk ∗
-        walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
+        (walPinPend γf ∗ runPermitB γf) ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro _ Hho Hpre
   iunfold backendHoB at Hho

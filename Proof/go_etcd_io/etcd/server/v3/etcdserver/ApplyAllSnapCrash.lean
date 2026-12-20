@@ -118,9 +118,9 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   -- (M6b-6) the member's data store `S` (`SrvLentAt`) and its certificate law
-  obtain ⟨S, ⟨hEq, htake, hinst⟩, hic⟩ := hLA s γr nid γn.commit0 hMem
+  obtain ⟨S, ⟨hEq, htake, hinst⟩, hic, hdfSlot⟩ := hLA s γr nid γn.commit0 hMem
   obtain ⟨hTk, hRm, hCb, hloc, hImgEq, hIM⟩ := hEq
-  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
+  simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2, SrvLent.pathAt, SrvLent.offAt, hdfSlot]
   cases hM : E.authMode with
   | any => exact absurd hM hany
   | offN γo =>
@@ -185,7 +185,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     iapply (nodeSnapLocal_elem γr.raft.raft.cl nid γd (by rw [Hsloc'.1]; exact hsl))
     iexact Hsloc
   -- (M6b-6) the backend's own resources at the mode: the ticket `L.Tk d.γB i0 J ag` at the current backend's names and inode `i0`
-  icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #Hbf0, HTk0⟩
+  icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #HdfOff, #Hbf0, HTk0⟩
   obtain rfl := srvBkTie_inj d d0 (hkb.symm.trans Hkb0)
   icombine Half Hal0 gives %Hale
   subst Hale
@@ -422,7 +422,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     isplitl
     · rw [hxm]; iexact HkaL
     ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
-  imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ HKV Hka
+  imod srvApplyKVOn_appliedPub hPers s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ Hkvi1 HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   -- (#90 S7b, pg35) T3′'s floor at the image's index: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
   icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
@@ -490,6 +490,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
   -- the snapshot path's resources at the mode, the ticket back at the new backend's inode `is` and directory `J'`
+  ihave #HdfOff' : srvDfOff (GF := GF) E'.γbe $$ []
+  · rw [beSucc_γbe hbs]; iexact HdfOff
   ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ ⌜γr.kv.lm = .revocable → L.rowOk E'.lpRow γr⌝ ∗
       (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
@@ -498,14 +500,14 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       backend.bOpen d.γB (srvOpenQ E'.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
+      srvDfOff E'.γbe ∗ backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
     isplitr
     · ipureintro
       obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs
       rw [hE]; exact HleaseRow
     iexists is, J', d', al, cfg.DataDir'
-    iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
+    iframe Hstopc Hbo Half Hcfdd Hpath HdfOff' Hbf'
     isplitr
     · ipureintro; exact hkb'
     rw [hTk, HddS']

@@ -133,7 +133,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOv : internal.common.Page.Overflow.spec (GF := GF) (hG := hG))
     (hId : internal.common.Page.Id.spec (GF := GF) (hG := hG))
     (hUBS : internal.common.UnsafeByteSlice.spec (GF := GF) (hG := hG))
-    (hWriteAt : os.File.WriteAt.specExt (GF := GF) (hG := hG))
+    (hWriteAt : os.File.WriteAt.specExtStorage (GF := GF) (hG := hG))
     (hWC : os.File.WriteAt.specCrashILLongR (GF := GF) (hG := hG))
     (hSyncR : fdatasync.spec (GF := GF) (hG := hG))
     (hInc : TxStats.IncWrite.spec (GF := GF) (hG := hG)) :
@@ -582,7 +582,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         cases lg with
         | nil => unfold boltLogger; iexfalso; iexact Hlgok
         | ok li =>
-        simp only [fmtErrorOkOrNil]
+        simp only [storageErrOrNil]
         icases Herr with #Herr
         try wp_auto
         wp_apply wp_slice_literal
@@ -596,7 +596,8 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         · simp only [show sint.nat (W64 (0 + 1)) = 1 from rfl, List.set_cons_succ,
             List.set_cons_zero]
           iexact Hsl3
-        · log_args_ok
+        · ihave #Hfmt := storageErr_fmt _ $$ Herr
+          log_args_ok
         try wp_auto
         wp_for_post
         wp_for_post
@@ -818,7 +819,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       -- `NoSync` off: the sync
       try wp_auto
       icases (slotsOwn_split b l K.p (bufSlots bufs) wb'').1 $$ Hso with ⟨Hsc, Hss⟩
-      wp_apply fdatasync.wp_R hSyncR K.db f fd K.p C Lw om' (bufSlots bufs) wb'' dqf dqf hns
+      wp_apply fdatasync.wp_R_storage hSyncR K.db f fd K.p C Lw om' (bufSlots bufs) wb'' dqf dqf hns
         (fun hcs => ⟨hndB, fun s hs => ⟨HwbA s hs, hBin s hs⟩, fun r0 hr0 k h1 h2 _ =>
           HLw r0 hr0 k h1 h2⟩) $$ [Hf Hfo Hfd Hm Hss]
         as %e2 ⟨Hf, Hfo, Hfd, Hss, Hr⟩
@@ -853,7 +854,8 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         · simp only [show sint.nat (W64 (0 + 1)) = 1 from rfl,
             show sint.nat (W64 (0 + 1 + 1)) = 2 from rfl, List.set_cons_succ, List.set_cons_zero]
           iexact Hsl3
-        · log_args_ok
+        · ihave #Hfmt := storageErr_fmt _ $$ Hfe
+          log_args_ok
         try wp_auto
         ihave Hall := slotsOwn_anyZ b l K.p (bufSlots bufs) wb'' om'.size HwbA hBin $$ Hso
         icases errZ_final b K.p bufs _ T wb om.size om'.size (List.Perm.refl _) hnd (by omega) hwb

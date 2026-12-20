@@ -161,7 +161,10 @@ class healthNotifier.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_stopGRPCServiceOnDefrag : ∀ (x : healthNotifier) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"stopGRPCServiceOnDefrag") (PairV #x #y) (Val #(({ x with stopGRPCServiceOnDefrag' := y } : healthNotifier)))
   method_set : go.MethodSetIs healthNotifier.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType healthNotifier.ty) [(go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragFinished", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragStarted", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.startServe", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.stopServe", (some (go.signature.Signature [go.string] false [])))]
+  ptr_defragFinished_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"defragFinished" healthNotifier.defragFinished.impl
+  ptr_defragStarted_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"defragStarted" healthNotifier.defragStarted.impl
   ptr_startServe_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"startServe" healthNotifier.startServe.impl
+  ptr_stopServe_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"stopServe" healthNotifier.stopServe.impl
 
 attribute [instance] healthNotifier.TypeAssumptions.type_repr
   healthNotifier.TypeAssumptions.underlying
@@ -173,7 +176,10 @@ attribute [instance] healthNotifier.TypeAssumptions.type_repr
   healthNotifier.TypeAssumptions.set_stopGRPCServiceOnDefrag
   healthNotifier.TypeAssumptions.method_set
   healthNotifier.TypeAssumptions.ptr_method_set
+  healthNotifier.TypeAssumptions.ptr_defragFinished_unfold
+  healthNotifier.TypeAssumptions.ptr_defragStarted_unfold
   healthNotifier.TypeAssumptions.ptr_startServe_unfold
+  healthNotifier.TypeAssumptions.ptr_stopServe_unfold
 
 class streamsMap.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying streamsMap.underlying streamsMap
@@ -520,6 +526,9 @@ class maintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_UnsafeMaintenanceServer : ∀ (x : maintenanceServer) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.UnsafeMaintenanceServer), go.IsGoStepPureDetTagged under (StructFieldSet maintenanceServer.underlying go!"UnsafeMaintenanceServer") (PairV #x #y) (Val #(({ x with UnsafeMaintenanceServer' := y } : maintenanceServer)))
   method_set : go.MethodSetIs maintenanceServer.ty [(go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedMaintenanceServer", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType maintenanceServer.ty) [(go!"Alarm", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty), go.error]))), (go!"Defragment", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty), go.error]))), (go!"Downgrade", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty), go.error]))), (go!"Hash", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty), go.error]))), (go!"HashKV", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty), go.error]))), (go!"MoveLeader", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty), go.error]))), (go!"Snapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty), _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Maintenance_SnapshotServer.ty] false [go.error]))), (go!"Status", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedMaintenanceServer", (some (go.signature.Signature [] false [])))]
+  ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Alarm" maintenanceServer.Alarm.impl
+  ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Defragment" maintenanceServer.Defragment.impl
+  ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"HashKV" maintenanceServer.HashKV.impl
 
 attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.underlying
@@ -553,6 +562,9 @@ attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.set_UnsafeMaintenanceServer
   maintenanceServer.TypeAssumptions.method_set
   maintenanceServer.TypeAssumptions.ptr_method_set
+  maintenanceServer.TypeAssumptions.ptr_Alarm_unfold
+  maintenanceServer.TypeAssumptions.ptr_Defragment_unfold
+  maintenanceServer.TypeAssumptions.ptr_HashKV_unfold
 
 class authMaintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying authMaintenanceServer.underlying authMaintenanceServer

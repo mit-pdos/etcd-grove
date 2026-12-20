@@ -640,16 +640,27 @@ theorem srvAuthApplyResB_publish {Ch : apply.KChan GF} (s : Loc) (ua : GoInterfa
 /-- **The apply thread publishes the auth state at its applied log** (E3u): from its KV row at the
 latest auth state `sa` and the model's tie of `sa` to the committed raft log `A`, the auth state at
 the log through `i` published (`appliedPubM`, what `setAppliedIndex.spec` takes with auth on). -/
-theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
+theorem srvApplyKVOn_appliedPub [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    [srvSem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (hp : mvcc.api.persistent.law (GF := GF)) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (sa : auth.AuthState) (γa : auth.AuthNames) (hM : E.authMode = .on γa) (γr : ReadNames)
     (A : List EntryModel) (i : w64) (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) (B : IProp GF := srvBeOwn s E lw)
     (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x sa B Ch ⊢ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x sa B Ch -∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
       srvApplyKVOn s E γw γA lw x sa B Ch ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
       appliedPubM E γr i := by
-  iintro HKV Hka
+  iintro #Hk HKV Hka
+  iunfold srvKVInvs at Hk
+  icases Hk with ⟨-, -, -, -, #Hs, -⟩
   iunfold srvApplyKVOn at HKV
   icases HKV with ⟨%ua, Hua, #Hb, Hapf, Hakv, Hbe, Hrev, HAR, Hw⟩
+  icases srvApplyKVW_cmpRight (Ch := Ch) E ua x $$ Hakv with ⟨Hcr, Hput⟩
+  iunfold apply.cmpRight at Hcr
+  iunfold apply.cmpRight at Hput
+  imod srvApi.compactFloor_of_share hp E.kv E.γ E.Nx E.Cp E.γs (apply.cmpShare Ch.loan) x.crev
+    $$ Hs Hcr with ⟨Hcr, #Hfloor⟩
+  ihave Hakv := Hput $$ Hcr
   imod srvAuthApplyResB_publish s ua E γa sa hM $$ Hb HAR with ⟨HAR, #Hpa⟩
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hka, %Hch⟩
@@ -675,6 +686,8 @@ theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x :
   iframe HA
   isplitr
   · ipureintro; exact hi
+  isplitr
+  · rw [← Hch.2]; iexact Hfloor
   rw [← kvAuth_unmasked, show kvAuth γr.kv A = sa by unfold kvAuth; rw [← Hst]]
   iexact Hpa
 

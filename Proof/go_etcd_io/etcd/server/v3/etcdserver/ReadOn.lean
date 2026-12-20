@@ -992,7 +992,7 @@ theorem authFloor_of_pubFrom (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
   iunfold appliedPubFrom at HpF
   icases HpF with ⟨%i0, %hci, #Hpi⟩
   iunfold appliedPubM at Hpi
-  icases Hpi with ⟨%A, #HA, %hA, #Hpa⟩
+  icases Hpi with ⟨%A, #HA, %hA, -, #Hpa⟩
   ihave #Hpa' : authPubAt (GF := GF) (.on γa)
       (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1 $$ []
   · rw [← hM]; iexact Hpa

@@ -91,10 +91,10 @@ def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : R
     (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ)
+      snapDirKeepR (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-      snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      (∃ C : IProp GF, snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) C) ∗
       monoNatAuthOwn γm 1 c))
 
 /-- **An image's disk** (`memberRestart` less proto's rows), at the registry name `γm` of the image's writer and the

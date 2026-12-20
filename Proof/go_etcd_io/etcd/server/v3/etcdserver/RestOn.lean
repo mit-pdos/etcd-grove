@@ -236,6 +236,17 @@ theorem kvEntryOn_primary (c₀ : w64) (ch : apply.Chain) (s : OnState) (m : Ent
   rw [kvEntryOn_nonwrite c₀ ch s m rq hdec hl.2.1 (primaryPropOk_nonwrite rq hl),
     kvTable_nonwrite _ _ _ _ hw]
 
+/-- **An alarm read's step of the mode-`on` model** (#98 Alarm GET): nothing changes, the table as `kvTable` says
+(the identity). -/
+theorem kvEntryOn_alarmGet (c₀ : w64) (ch : apply.Chain) (s : OnState) (m : EntryModel)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hl : alarmGetPropOk rq) :
+    kvEntryOn c₀ ch s m = (s.1, s.2.1, kvTable c₀ ch s.2.2 m) := by
+  have hw : m.data = [] ∨ m.typ ≠ W32 0 ∨ ∀ rq', apply.irrDecode m.data = some rq' →
+      ¬ writeKind (apply.dispatchKind rq') :=
+    Or.inr (Or.inr fun rq' h => by rw [hdec] at h; cases h; exact alarmGetPropOk_nonwrite rq hl)
+  rw [kvEntryOn_nonwrite c₀ ch s m rq hdec hl.2.1 (alarmGetPropOk_nonwrite rq hl),
+    kvTable_nonwrite _ _ _ _ hw]
+
 /-- **A grant dispatched at the start's chain in either auth mode** (`dispatchStep_start_grant` at
 `on`: the auth layer checks no grant): applied, or the backend's rejection. -/
 theorem dispatchStep_start_grantB (on : Bool) (rq : apply.IRRModel) (hg : apply.grantKindOk rq)
@@ -418,6 +429,21 @@ theorem kv_certPre_primaryOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : K
   imodintro
   iintro %oc %hs
   rw [chainStep_primary_logAfter rq hl log c oc hs, hNx]
+  isplitl []
+  · iexact Hc
+  · iexact HcT
+
+/-- `kv_certPre_primaryOn` for an alarm read (#98 Alarm GET; its outcomes keep the log,
+`chainStep_alarmGet_logAfter`). -/
+theorem kv_certPre_alarmGetOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
+    (hNx : E.Nx = kvNxOn γ γk)
+    (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (hl : alarmGetPropOk rq) :
+    kvNxOn (GF := GF) γ γk log ∗ □ E.NxT (log) ⊢ apply.certPre E c rq log := by
+  iintro ⟨#Hc, #HcT⟩
+  unfold apply.certPre
+  imodintro
+  iintro %oc %hs
+  rw [chainStep_alarmGet_logAfter rq hl log c oc hs, hNx]
   isplitl []
   · iexact Hc
   · iexact HcT

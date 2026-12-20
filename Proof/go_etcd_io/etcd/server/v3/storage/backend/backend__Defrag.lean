@@ -34,7 +34,7 @@ theorem backend.backend.Defrag.wp_proof
   wp_start as ⟨#Hb, #Hcmt, #Htag, Hopen, Hwb, Hwb2, Hwb3, Hlt, #Hrd, #Hok, #Hbf, #Hlend, HL⟩
   try wp_auto
   wp_apply (hD γ P W Pk Pkh Sv Pr Hk md b qo path L) $$ [$Hb $Hcmt $Htag $Hopen $Hwb $Hwb2 $Hwb3 $Hlt $Hrd $Hok $Hbf $Hlend $HL]
-    as %err ⟨Hopen, Hlt, HL⟩
+    as %err ⟨Hfmt, Hopen, Hlt, HL⟩
   try wp_auto
   iapply HΦ
   iframe

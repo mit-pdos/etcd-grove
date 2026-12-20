@@ -85,9 +85,10 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 /-- The ticket taken by applyAll carries the image certificate needed by
 the new batch lock. Reading it leaves the ticket intact for rename. -/
 theorem memberPinned_image (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (ic : Cluster → Prop) (p : GName) (γ : ApplyNames) (old J : Ino) (j : w64) (D : Data) :
+    (ic : Cluster → Prop) (p : GName) (γ : ApplyNames) (old J : Ino) (j : w64) (D : Data)
+    (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let T := memberPinnedStore c d bl i L γd γf γ ic p
+    let T := memberPinnedStore c d bl i L γd γf γ ic p key
     T.Tkn old J j D ⊢ srvImageM (memberClD c d bl).γ j D ∗ T.Tkn old J j D := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   simp only [memberPinnedStore, memberSelectedStoreAt, selectedTakenAt, bornTakenAt]
@@ -105,17 +106,18 @@ replacement and the updated half issue a ticket of the original store type. -/
 theorem memberPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (ic : Cluster → Prop) (p : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
-    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
+    (γo : VDB) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D)
+    (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
-    let T := memberPinnedStore c d bl i L γd γf γ ic p
+    let T := memberPinnedStore c d bl i L γd γf γ ic p key
     let Wlb := seamLbStar c d i L γf
     let path := config.backendPathOf C.dd;
     let E := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN;
     ⊢ dghostVar π.wr (DFrac.own 1) false -∗
       □ Wlb (uint.nat j) -∗ □ floorNz γf -∗
       (∃ m : Membership, confAt C.γ.cl (uint.nat j) m ∗ confRowW C.γ.cl j D m) -∗
-      T.Tkn old J j D -∗
+      withBornWriteB γf key (T.Tkn old J j D) -∗
       |==> ∃ (g : DataGB) (ρ0 γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp etcdDistGF),
         ⌜gnAtB g γf⌝ ∗ bootClosed g.γb ∗
@@ -135,14 +137,16 @@ theorem memberPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
           applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
-              ((applyRegd (γ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ T.Tk γB i J j) ∗
+              ((applyRegd (γ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ withBornWriteB γf key (T.Tk γB i J j)) ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
   dsimp only [T, memberPinnedStore]
-  iintro Hwr Hwl Hnz Hconf ⟨%φ, %ρ0, Hpin, #Hreg, Htk⟩
-  have h := memberSelected_install c d bl i L γd γf ic ρ0 (γ.withPh φ) π j J old D γo F hlive
+  iintro Hwr Hwl Hnz Hconf Htk
+  icases (withBornWriteB_sep γf key _).1 $$ Htk with ⟨⟨%φ, %ρ0, Hpin, #Hreg, Htk⟩, Hfree⟩
+  ihave Htk := (withBornWriteB_sep γf key _).2 $$ [$Htk $Hfree]
+  have h := memberSelected_install c d bl i L γd γf ic ρ0 (γ.withPh φ) π j J old D γo F hlive key
   have hph : ∀ χ, (γ.withPh φ).withPh χ = γ.withPh χ := fun _ => rfl
   have hmd : ∀ γc γb ρ r q gi go' gt,
       pendingMd (GF := etcdDistGF) (memberDataNU c d bl i) γc γb ρ r (γ.withPh φ) π q gi go' gt =
@@ -164,7 +168,10 @@ theorem memberPinned_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   imod Hclose $$ Hcur with ⟨Hact, Hname, Hino, Hrm⟩
   imodintro
   iframe Hname Hino Hrm
+  icases (withBornWriteB_sep γf key _).1 $$ Hact with ⟨Hact, Hfree⟩
   iintro ⟨#Hreg', Hp⟩
+  iapply (withBornWriteB_sep γf key _).2
+  iframe Hfree
   iunfold memberPinnedTk
   iexists futPhys π γB, ρ
   iframe Hp Hreg'

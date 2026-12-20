@@ -11,6 +11,7 @@ Proved in `Proof/os/RemoveAllFileS.lean` (`specSubS`'s file branch). Lean-first 
 module
 
 public import Spec.os.RemoveAll
+public import Proof.os.SharedAu
 
 @[expose] public section
 
@@ -38,6 +39,29 @@ abbrev os.RemoveAll.specFileS : Prop :=
     (App (Val (@! os.RemoveAll)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
       (∃ h' : NamesH, osNames j (.only [b]) (DFrac.own 1) h' ∗ ⌜EntsSub h'.cur h.cur⌝) ∗
+      fmtErrorOkOrNil err }}
+
+/-- Lend the remainder of a file claim at each modifying unlink or
+unlinkat. Each step leaves the history unchanged or logs one deletion.
+The caller keeps its own fraction between steps, including retries. -/
+abbrev os.RemoveAll.access (j : Ino) (b : GoString) (dq : DFrac) (P : NamesH → IProp GF) : Prop :=
+  ∀ (h : NamesH) (i : Ino) (s : Nat), h.cur !! b = some (.file i) →
+  osNames j (.only [b]) dq h ∗ P h ⊢ |={osAuMask, ∅}=>
+    osNames j (.only [b]) (.own 1) h ∗
+    (∀ h' : NamesH, ⌜h' = h ∨ ∃ x, h' = h.log x ⟨.remove j b (.file i), s⟩
+        (restrictN (.only [b]) (GMap.delete b h.cur))⌝ -∗
+      osNames j (.only [b]) (.own 1) h' ={∅, osAuMask}=∗ osNames j (.only [b]) dq h' ∗ P h')
+
+abbrev os.RemoveAll.specFileWith : Prop :=
+  ∀ (d b : GoString) (j : Ino) (R : Roots) (qd qc : Qp) (h : NamesH)
+    (dq : DFrac) (P : NamesH → IProp GF),
+  os.RemoveAll.access j b dq P →
+  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗
+      osNames j (.only [b]) dq h ∗ P h ∗ osCallPerm (callKey R d) qc }}
+    (App (Val (@! os.RemoveAll)) (Val #(child d b)))
+  {{ (err : GoInterface), RET #err; osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) qc ∗
+      (∃ h' : NamesH, osNames j (.only [b]) dq h' ∗ P h' ∗ ⌜EntsSub h'.cur h.cur⌝) ∗
       fmtErrorOkOrNil err }}
 
 end spec

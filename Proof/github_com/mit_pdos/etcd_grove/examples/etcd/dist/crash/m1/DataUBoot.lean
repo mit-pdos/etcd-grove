@@ -391,7 +391,7 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
   obtain ⟨cx, hcx⟩ := hcx
   haveI := fsNoErrAll_of_theFsU hcx
   have hlen' : cfg.DataDir'.length < 2 ^ 60 := by rw [← hdd]; have := hfit.1; omega
-  have hS1 := hspec.2 cfg c.γsd img (snapRmM g.γrm) hlen'
+  have hS1 := hspec.2 cfg c.γsd img (snapRmM g.γrm) iprop(emp) hlen'
   simp only [backend.onFs_eq] at hS1
   rw [← hdd] at hS1
   iunfold dataCodePreUM at Hpre
@@ -430,7 +430,7 @@ theorem dataU.bootstrapSnapshot_holdsPre [go.BasicIntoValInj] (c : DataNU) (imgF
     iunfold dataFSTouchUM at HT
     icases HT with ⟨Hsd, %ht⟩
     icases Hph with ⟨%γk, #Hpin, #Hh⟩
-    wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH⟩
+    wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH, -⟩
     · iframe Hz Hab Hsd
     iapply HΦ
     isplitl [Hv Hp Hsp1 HsM Hed Hem Hdb Hdr Hnc0 Hcp Hk Hfin Hct Hcq Hrm]

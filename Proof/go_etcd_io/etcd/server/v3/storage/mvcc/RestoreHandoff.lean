@@ -69,21 +69,6 @@ def mvcc.restoreFinWith (J : IProp GF) (q : Qp)
     mvcc.restoreOnRest γ R ∗
     mvcc.idxCert γ.idx ([[], []] ++ R) ∗ mvcc.api.shareTok γ.api q ∗ □ mvcc.writerReg s (γ.withPhys p')))
 
-abbrev mvcc.store.compactLockfree.specAt (q : Qp) : Prop :=
-  ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (cp : Int) (P : IProp GF) (hk : Option val)
-    (Pre Q Post : IProp GF) (dq : DFrac) (X Y : IProp GF),
-  mvcc.storeCmp γ → cp < sint.Z rev → 1 ≤ sint.Z rev →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.isStore s γ ∗ mvcc.muInvLag s γ (sint.Z rev) cp ∗ mvcc.compactRightR s γ (sint.Z rev) ∗
-      mvcc.crevPermAt γ (sint.Z rev) ∗
-      mvcc.lockCtxM γ P hk Pre Q Post dq ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ ghostVar γ.wr 1 () ∗
-      mvcc.api.shareTok γ.api q ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
-    (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"compactLockfree")) (Val #rev))
-  {{ (ch : GoChan) (err : GoInterface), RET (PairV #ch #err); mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗
-      ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q ∗ ⌜err = GoInterface.nil⌝ ∗ mvcc.muInvAt s γ 1 (sint.Z rev) ∗
-      mvcc.compactRightR s γ (sint.Z rev) ∗ mvcc.crevLb γ.idx (sint.Z rev) ∗ Post ∗
-      mvcc.compactChan ch (mvcc.compactDone s γ (sint.Z rev)) ∗ mvcc.lagTok γ (sint.Z rev) cp ∗ Y }}
-
 /-- Both Restore modes use the same reader pools, with a separate
 token for the compaction job when it is enabled. -/
 abbrev mvcc.restoreOpenStock (γ : mvcc.StoreNames) (n : Nat) : IProp GF :=

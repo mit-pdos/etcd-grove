@@ -7,6 +7,7 @@ raised by `count`), after a remap (`DB.mmap`) when the new mark's page is past t
 -/
 module
 
+public import Spec.fmt.ErrorfPlain
 public import Proof.go_etcd_io.bbolt.Mmap.Remap
 public import Proof.go_etcd_io.bbolt.Mmap.MmapSize
 public import Proof.go_etcd_io.bbolt.Mmap.GrowSize
@@ -78,7 +79,7 @@ abbrev DB.allocate.spec : Prop :=
         wtxW K tx r m (Xr.withHwm hwm) ∗ wdbW' fr K tx Xr.v w' ∗
         bytesPointsto p (DFrac.own 1) (allocBuf id (sint.nat count)) ∗
         ⌜p ≠ null ∧ dbAllocRes X Xr w w' txid (sint.nat count) id hwm⌝) ∨
-      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗
+      (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗
         ((wtxW K tx r m X ∗ wdbW' fr K tx X.v w) ∨
          (∃ (X' : WX) (w' : WDb), wtxLost K tx r m X' ∗ wdbLost' fr K tx X'.v w' ∗
            ⌜(∃ Xd b, derefRel X Xd ∧ X' = Xd.rebase b) ∧ w'.C = w.C ∧ w'.fl = w.fl⌝)))) }}
@@ -177,7 +178,8 @@ theorem fbTok_wLive (B : BNs) (C : CommitSt) (fl : FLPg) (v v' : View) (F : GMap
     fbTok (GF := GF) B C fl (wLive v C) F ⊢ fbTok B C fl (wLive v' C) F := .rfl
 
 theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
-    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG))
+    (hPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
+    (hWrap : fmt.ErrorfWraps.spec (GF := GF) (hG := hG))
     (hMmapSize : DB.mmapSize.spec (GF := GF) (hG := hG))
     (hGrowSize : DB.growSize.spec (GF := GF) (hG := hG))
     (hMmap : DB.mmap.spec (GF := GF) (hG := hG))
@@ -309,7 +311,7 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       minsz_ptr ↦ ((pg + count + W64 1) * W64 4096) ∗ «$res0_ptr» ↦ (null : Loc) ∗
       ((⌜v = executeVal⌝ ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
        (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, «$res1_ptr» ↦ e ∗ ⌜e ≠ interface.nil⌝ ∗
-         fmtErrorOk e))))) $$ [db minsz «$res0» «$res1»]
+         storageErr e))))) $$ [db minsz «$res0» «$res1»]
     · by_cases hmx : sint.Z (W64 0) < sint.Z mx
       · rw [decide_eq_true hmx]
         wp_auto
@@ -318,7 +320,7 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         try wp_auto
         irevert Hms
         rcases hmo : mmapSizeOf (sint.nat ((pg + count + W64 1) * W64 4096)) with _ | sz
-        · iintro ⟨%hne, #HeS⟩
+        · iintro ⟨%hne, #HeS, %x, %hex, #Hcell⟩
           cases err with
           | nil => exact absurd rfl hne.1
           | ok ii =>
@@ -328,15 +330,12 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           isplitr
           · ipureintro; rfl
           iintro %sl2 ⟨Hsl2, -⟩
-          wp_apply hErrorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+          wp_apply hWrap _ _ [GoInterface.ok ii] [ii] ii ?wf ?ww (by simp) $$ [Hsl2] as %ei ⟨#HiS, #Hw⟩
+          case wf => errargs_wf
+          case ww => wraps_err
           · iframe
-            fmt_args_intro
-            isplitl
-            · iapply fmt.argOkAt_of_fmtErrorOkOrNil
-              isplitr
-              · ipureintro; decide
-              · iapply fmtErrorOkOrNil_of $$ HeS
-            · itrivial
+            iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+            iapply errOk_of_fmtErrorOk $$ HeS
           try wp_auto
           iframe
           iright
@@ -346,7 +345,10 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           iframe
           isplitr
           · ipureintro; exact fun h => nomatch h
-          iapply fmtErrorOk_of_errorf ei Hty $$ HiS
+          isimp only [hex] at Hw
+          iapply storageErr_wrapString ei x go!"mmap too large" (by decide) $$ [HiS Hw Hcell]
+          iunfold errStrCell at Hcell
+          iframe #
         · iintro %hok
           obtain ⟨rfl, hsz⟩ := hok
           ihave %hgoos : ⌜goosLinux⌝ $$ []
@@ -556,7 +558,14 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
             iright
             isplitr
             · ipureintro; exact hne
-            iframe HeOk
+            isplitr
+            · have heq : ii = e := by
+                obtain ⟨it, iv⟩ := ii
+                obtain ⟨et, ev⟩ := e
+                simp only [GoInterfaceOk.mk.injEq]
+                exact ⟨hty, hl'.trans (by rw [hll]; exact hl.symm)⟩
+              rw [heq]
+              iexact HeOk2
             icases Hcase with (⟨H1, H2⟩ | ⟨%Xd, %b, %w', H1, H2, %h⟩)
             · ileft
               iframe H1
@@ -575,7 +584,7 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
             isplitr
             · ipureintro; rfl
             iintro %sl2 ⟨Hsl2, -⟩
-            wp_apply hErrorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+            wp_apply (hPlain _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl2] as %ex ⟨-, %msg, -, -, #HiS⟩
             · iframe
               fmt_args_intro
               isplitl
@@ -591,7 +600,8 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
             isplitr
             · ipureintro; exact fun h => nomatch h
             isplitr
-            · iapply fmtErrorOk_of_errorf ei Hty $$ HiS
+            · iapply storageErr_string ex
+              iapply errorString_fmtErrorOk $$ HiS
             icases Hcase with (⟨H1, H2⟩ | ⟨%Xd, %b, %w', H1, H2, %h⟩)
             · ileft
               iframe H1
@@ -610,7 +620,7 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           isplitr
           · ipureintro; rfl
           iintro %sl2 ⟨Hsl2, -⟩
-          wp_apply hErrorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+          wp_apply (hPlain _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl2] as %ex ⟨-, %msg, -, -, #HiS⟩
           · iframe
             fmt_args_intro
             isplitl
@@ -626,7 +636,8 @@ theorem DB.allocate.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           isplitr
           · ipureintro; exact fun h => nomatch h
           isplitr
-          · iapply fmtErrorOk_of_errorf ei Hty $$ HiS
+          · iapply storageErr_string ex
+            iapply errorString_fmtErrorOk $$ HiS
           icases Hcase with (⟨H1, H2⟩ | ⟨%Xd, %b, %w', H1, H2, %h⟩)
           · ileft
             iframe H1

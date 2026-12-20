@@ -53,13 +53,15 @@ theorem kvEntry_growsOkOnNR [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Le
         · exact growsOk_refl _
         · split
           · rcases hm ht hd rq hdec with h | hc
-            · rcases h with ((hp | hg | hr | hpr) | ⟨ha, -⟩)
+            · rcases h with ((hp | hg | hr | hpr | hag) | ⟨ha, -⟩)
               · rcases hp with hp | ⟨hr, -⟩
                 · exact chainLog_growsOk rq lt log hp.1 hl ch
                 · exact absurd hr hlm
               · exact chainLog_growsOk_lease rq lt log (Or.inl hg.2.1) ch
               · exact chainLog_growsOk_lease rq lt log (Or.inr hr.2.1) ch
               · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
+                exact growsOk_refl _
+              · rw [chainLog_nonwrite rq lt log (alarmGetPropOk_nonwrite rq hag) ch]
                 exact growsOk_refl _
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
@@ -297,11 +299,12 @@ index `i`, `uint.Z i = |A|`): the auth state the store published at its boot (`s
 is the committed log's (`kvAuth γr.kv A = srvAuthSt0`, at `au = false`: `kvAuth_st0_of_lb`). -/
 theorem appliedPubM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (i : w64)
     (hai : γr.raft.ai0 = W64 0) (hi : uint.Z i = A.length) (hst : kvAuth γr.kv A = srvAuthSt0) :
-    srvRLogLb (GF := GF) γr.raft A ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr i := by
-  iintro #HL #Hp
+    srvRLogLb (GF := GF) γr.raft A ⊢ authPubAt E.authMode srvAuthSt0 -∗
+      mvcc.api.compactFloor E.γ (crevOf γr.kv A) -∗ appliedPubM E γr i := by
+  iintro #HL #Hp #Hfloor
   unfold appliedPubM
   iexists A
-  iframe HL
+  iframe HL Hfloor
   isplitr
   · ipureintro; rw [hai, hi]; word
   unfold kvAuth kvFold at hst
@@ -438,7 +441,7 @@ theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInt
     (γ : MvccName) (γr : ReadNames) (γs : KVSNames) (A : List EntryModel) (c : Int)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A)
     (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
-      txn.NoDupKeysPerRev (kvModel γr.kv A)) :
+      txn.NoDupKeysPerRev (kvModel γr.kv A)) (hc : c = crevOf γr.kv A) :
     isMvcc (GF := GF) kv γ ∗ mvccState γ (stAt (kvModel γr.kv A) c) ∗ newServerStoreFreshA γs ∗
       srvRLogLb γr.raft A ∗ (⌜c = -1⌝ ∨ kvCmpPermit γr.kv c) ∗ ⧖ (mvcc.logCh (kvModel γr.kv A))
       ={⊤}=∗ kvStoreInv kv γ γr false γs ∗ wSt γs (kvModel γr.kv A) c ∗ crOwn γs c := by
@@ -472,7 +475,9 @@ theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInt
       show (stAt (kvModel γr.kv A) c).notifiedLog = kvModel γr.kv A from rfl]
     iframe Hs Hst Hcr Hsl Hnl Hnx Hr
     iunfold crevOk
-    iexact Hcp
+    iapply kvCpAt_of_log γr A c (by intro _; rw [hc]; exact Int.le_refl _) $$ [Hcp Hlb]
+    iunfold kvCpOk
+    iframe Hlb Hcp
   imodintro
   iunfold kvStoreInvG
   iunfold wSt

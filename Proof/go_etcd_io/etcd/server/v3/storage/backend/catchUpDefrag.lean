@@ -10,7 +10,7 @@ contents hold `D`'s bucket on the first `j` names and `Dt`'s elsewhere (`cuMix`)
 (`cuCov`): its entries agree with the live bucket's, every entry the copy has visited is present, and
 so is every live entry below the recorded last key (a safe-range bucket's recorded part, `bktUpTo`).
 Every `limit` entries of a safe-range bucket the writer commits (its whole right comes back with the
-mapping flag set) and `Begin(true)` reopens it, which then cannot fail (`DB.Begin.spec`'s flag and
+mapping flag set) and `Begin(true)` reopens it, which then cannot fail (`DB.Begin_storage.spec`'s flag and
 closer token).
 -/
 module
@@ -368,7 +368,7 @@ private theorem cu_wr_back [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : L
 set_option maxRecDepth 100000 in
 theorem catchUpDefrag.wp_proof
     (hVerify : backend.verifyBulkCopyConsistency.spec (GF := GF) (hG := hG))
-    (hBegin : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (hBegin : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (hCursor : bbolt.Tx.Cursor.spec (GF := GF) (hG := hG))
     (hFirst : bbolt.Cursor.First.spec (GF := GF) (hG := hG))
     (hNext : bbolt.Cursor.Next.spec (GF := GF) (hG := hG))
@@ -377,8 +377,8 @@ theorem catchUpDefrag.wp_proof
     (hBCursor : bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG))
     (hSeek : bbolt.Cursor.Seek.spec (GF := GF) (hG := hG))
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG))
-    (hCommit : bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
-    (hPut : bbolt.Bucket.Put.spec (GF := GF) (hG := hG))
+    (hCommit : bbolt.Tx.Commit_storage.spec (GF := GF) (hG := hG))
+    (hPut : bbolt.Bucket.Put_storage.spec (GF := GF) (hG := hG))
     (hCreate : bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
     (hFE : bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG))
     (hRollback : bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
@@ -396,7 +396,7 @@ theorem catchUpDefrag.wp_proof
   icases Hlks with #Hlks
   icases Hit with #Hit
   wp_apply HBeg $$ [$HR] as %tx %err Hb
-  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, HRerr⟩)
+  icases Hb with (⟨%Herr, %D, Htx, %HPd, HQm⟩ | ⟨%Herr, #Hfmt, HRerr⟩)
   rotate_left
   · -- the live `Begin(false)` failed
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -411,6 +411,7 @@ theorem catchUpDefrag.wp_proof
     iright
     isplitr
     · ipureintro; exact Herr
+    iframe Hfmt
     iexists Dt, νt, st
     iframe Ht Hwr
   subst Herr
@@ -423,7 +424,7 @@ theorem catchUpDefrag.wp_proof
   rw [← bbolt.boltWr_eq_M] at hB1
   wp_apply hB1 $$ [$Hit Hwr Hcl] as %tmptx %err Hb
   · iframe Hwr Hcl
-  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, Hcl⟩ | ⟨⟨%Herr, %Hnull⟩, -, Hwr, Hcl, -⟩)
+  icases Hb with (⟨%Herr, #Httdb, %D0, Htt, #Htw, Hcl⟩ | ⟨⟨%Herr, %Hnull⟩, #Hfmt, Hwr, Hcl, -⟩)
   rotate_left
   · -- the first `Begin(true)` failed
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
@@ -440,6 +441,7 @@ theorem catchUpDefrag.wp_proof
     iright
     isplitr
     · ipureintro; exact Herr
+    iframe Hfmt
     icases (bbolt.boltState_eq_V γt 1 Dt).1 $$ Ht with ⟨%ν, Ht⟩
     iexists Dt, ν, st
     iframe Ht Hwr
@@ -505,7 +507,7 @@ theorem catchUpDefrag.wp_proof
     ihave Hwb := cu_wr_backM ttx γt err $$ Htw Hwb
     icases Hwb with ⟨%m, Hwb, -⟩
     ihave Hwr := bbolt.boltWrM_boltWr γt 1 false m $$ Hwb
-    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, Hst⟩)
+    icases Hr with (⟨%He, %ν2, HQ, -⟩ | ⟨%He, #Hfmt, Hst⟩)
     · subst He
       try wp_auto
       wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr ⟨-, -, Hlvl⟩
@@ -536,6 +538,7 @@ theorem catchUpDefrag.wp_proof
       iright
       isplitr
       · ipureintro; exact He
+      iframe Hfmt
       ihave Hst : bbolt.boltState γt 1 Tt.cur ∨ bbolt.boltState γt 1 Dc $$ [Hst]
       · icases Hst with (⟨%ν2, Hs⟩ | Hs)
         · ileft; iexact Hs
@@ -602,36 +605,9 @@ theorem catchUpDefrag.wp_proof
       wp_apply hCreate ttx γt Tt ck e.1 dq $$ [$Htt $Hck] as %tb %cerr ⟨Hck, Hc⟩
       · ipureintro; exact ⟨hrw, hfn⟩
       ihave Htx := Hckw $$ Hck
-      by_cases h0 : e.1.length = 0
-      · isimp only [h0, ↓reduceIte] at Hc
-        icases Hc with ⟨%Hce, Htt⟩
-        obtain ⟨ei, rfl⟩ : ∃ ei, cerr = GoInterface.ok ei := by
-          cases cerr with
-          | nil => exact absurd rfl Hce
-          | ok ei => exact ⟨ei, rfl⟩
-        try wp_auto
-        wp_for_post
-        wp_apply hRbF ttx γt Tt $$ [$Htt] as %rerr ⟨-, #Hdone, Hwb⟩
-        try isimp only [hrw, ↓reduceIte] at Hwb
-        ihave Hwr := cu_wr_back ttx γt $$ Htw Hwb
-        iapply fupd_wp
-        imod cuPool_done tx γo (TxView.ro D) ttx $$ [Hdone Hpool] with Hpl
-        · iframe Hdone Hpool
-        ihave Htx := (cu_tx_split tx γo (TxView.ro D)).2 $$ [Htx Hpl]
-        · iframe Htx Hpl
-        imodintro
-        try wp_auto
-        wp_apply hRbF tx γo (TxView.ro D) $$ [$Htx] as %rerr2 ⟨-, -, Hlvl⟩
-        iapply HΦ
-        iframe Hlkm Hcl
-        isplitl [Hlvl HQm]
-        · ileft; iframe Hlvl; iright; iexists D; iexact HQm
-        iright
-        isplitr
-        · ipureintro; exact Hce
-        icases (bbolt.boltState_eq_V γt 1 Dc).1 $$ Ht with ⟨%ν, Ht⟩
-        iexists Dc, ν, false
-        iframe Ht Hwr
+      have h0 : e.1.length ≠ 0 := by
+        have := (hnames e.1 md hmd).1
+        omega
       isimp only [h0, ↓reduceIte, cu_create] at Hc
       icases Hc with ⟨%Hce, #Htb, Htt⟩
       subst Hce
@@ -656,7 +632,7 @@ theorem catchUpDefrag.wp_proof
         (fun i => iprop(∃ (bk : BktData),
           "tmpb" ∷ tmpb_ptr ↦ tb ∗ "Htt" ∷ bbolt.boltTx ttx γt 1 (Tt.setBkt e.1 bk) ∗
           "%Hbk" ∷ ⌜cuCov md bk (fun _ => False) 0 i⌝ ∗ "Hpool" ∷ cuPool tx γo (TxView.ro D) ttx))
-        (fun _ _ => iprop(∃ (bk : BktData), tmpb_ptr ↦ tb ∗ bbolt.boltTx ttx γt 1 (Tt.setBkt e.1 bk) ∗
+        (fun _ err => iprop(storageErr err ∗ ∃ (bk : BktData), tmpb_ptr ↦ tb ∗ bbolt.boltTx ttx γt 1 (Tt.setBkt e.1 bk) ∗
           cuPool tx γo (TxView.ro D) ttx)))
         $$ [$Htx tmpb Hfw Hpool] as %ferr ⟨Htx, Hr⟩
       · isplitr
@@ -691,7 +667,7 @@ theorem catchUpDefrag.wp_proof
         by_cases hc : (e'.1.length = 0 ∨ bbolt.maxKeySize < e'.1.length ∨
             bbolt.bboltEntryMax < e'.1.length + e'.2.length)
         · isimp only [hc, ↓reduceIte] at Hpr
-          icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+          icases Hpr with ⟨%Hpe, #Hfmt, Hvs, Htt⟩
           icases Hpw with ⟨-, Hpw⟩
           ihave Hpool := Hpw $$ Hvs
           try wp_auto
@@ -700,6 +676,7 @@ theorem catchUpDefrag.wp_proof
           iright
           isplitr
           · ipureintro; exact Hpe
+          iframe Hfmt
           iexists bk
           iframe
         · isimp only [hc, ↓reduceIte] at Hpr
@@ -718,7 +695,7 @@ theorem catchUpDefrag.wp_proof
           iframe
           ipureintro
           exact cuCov_put md bk _ 0 i e' Hbk he'
-      icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, %bk, tmpb, Htt, Hpool⟩)
+      icases Hr with (⟨%Hfe, HI3⟩ | ⟨%i, ⟨%Hfe, -⟩, #Hfmt, %bk, tmpb, Htt, Hpool⟩)
       rotate_left
       · -- a `Put` failed
         obtain ⟨ei, rfl⟩ : ∃ ei, ferr = GoInterface.ok ei := by
@@ -745,6 +722,7 @@ theorem catchUpDefrag.wp_proof
         iright
         isplitr
         · ipureintro; exact Hfe
+        iframe Hfmt
         icases (bbolt.boltState_eq_V γt 1 Dc).1 $$ Ht with ⟨%ν, Ht⟩
         iexists Dc, ν, false
         iframe Ht Hwr
@@ -909,7 +887,7 @@ theorem catchUpDefrag.wp_proof
           ihave Hwb := cu_wr_backM ttx2 γt cerr $$ Htw2 Hwb
           icases Hwb with ⟨%m, Hwb, %Hm⟩
           imodintro
-          icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, Hst⟩)
+          icases Hr with (⟨%Hce, %ν2, Ht, -⟩ | ⟨%Hce, #Hfmt, Hst⟩)
           rotate_left
           · -- the commit failed: `return commitErr`, the closed writer rolled back
             obtain ⟨ei, rfl⟩ : ∃ ei, cerr = GoInterface.ok ei := by
@@ -932,6 +910,7 @@ theorem catchUpDefrag.wp_proof
             iright
             isplitr
             · ipureintro; exact Hce
+            iframe Hfmt
             ihave Hst : bbolt.boltState γt 1 Tq.cur ∨ bbolt.boltState γt 1 Dq $$ [Hst]
             · icases Hst with (⟨%ν2, Hs⟩ | Hs)
               · ileft; iexact Hs
@@ -1001,7 +980,7 @@ theorem catchUpDefrag.wp_proof
               bbolt.bboltEntryMax < e'.1.length + e'.2.length)
           · -- the `Put` failed: `return err`
             isimp only [hc, ↓reduceIte] at Hpr
-            icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+            icases Hpr with ⟨%Hpe, #Hfmt, Hvs, Htt⟩
             icases Hpw with ⟨-, Hpw⟩
             ihave Hpool := Hpw $$ Hvs
             obtain ⟨ei, rfl⟩ : ∃ ei, perr = GoInterface.ok ei := by
@@ -1029,6 +1008,7 @@ theorem catchUpDefrag.wp_proof
             iright
             isplitr
             · ipureintro; exact Hpe
+            iframe Hfmt
             icases (bbolt.boltState_eq_V γt 1 (Tq.cur)).1 $$ Ht with ⟨%ν, Ht⟩
             iexists (Tq.cur), ν, false
             iframe Ht Hwr
@@ -1066,7 +1046,7 @@ theorem catchUpDefrag.wp_proof
               bbolt.bboltEntryMax < e'.1.length + e'.2.length)
           · -- the `Put` failed: `return err`
             isimp only [hc, ↓reduceIte] at Hpr
-            icases Hpr with ⟨%Hpe, Hvs, Htt⟩
+            icases Hpr with ⟨%Hpe, #Hfmt, Hvs, Htt⟩
             icases Hpw with ⟨-, Hpw⟩
             ihave Hpool := Hpw $$ Hvs
             obtain ⟨ei, rfl⟩ : ∃ ei, perr = GoInterface.ok ei := by
@@ -1094,6 +1074,7 @@ theorem catchUpDefrag.wp_proof
             iright
             isplitr
             · ipureintro; exact Hpe
+            iframe Hfmt
             icases (bbolt.boltState_eq_V γt 1 (Dq)).1 $$ Ht with ⟨%ν, Ht⟩
             iexists (Dq), ν, false
             iframe Ht Hwr

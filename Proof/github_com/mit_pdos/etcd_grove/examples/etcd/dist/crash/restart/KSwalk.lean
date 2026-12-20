@@ -40,7 +40,7 @@ link-holes 2026-12-12, ledger "bsnapR: …": until then also the open handle `sn
 route needs the `?` law `bootstrapSnapDirCleanOpen.spec`), after it its invariant (`snapDirInvH`). -/
 def ksSnapDir (dd : GoString) (γ : SrvRaft) (id : w64) (Rm : w64 → IProp GF) (pre : Bool) : IProp GF :=
   iprop(∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-    if pre then snapDirPre (config.snapDirOf dd) γs (srvImageM γ) Rm
+    if pre then snapDirPre (config.snapDirOf dd) γs (srvImageM γ) Rm iprop(emp)
     else snapDirInvH (config.snapDirOf dd) γs (srvImageM γ) Rm)
 
 end snapdir

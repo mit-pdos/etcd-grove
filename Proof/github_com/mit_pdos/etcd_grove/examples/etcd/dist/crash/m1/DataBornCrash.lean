@@ -883,13 +883,13 @@ theorem bornRun_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) (hren : d.ren = none) (pw : Prop)
     (hSp : ∀ Dl j, ¬ S Dl j → j = 0 ∨ pw)
     -- (I-S; WAL lead 89, agy-1 #92 7683710385) a linear frame the removal refutation may use (`runB_crash`'s `F0`)
-    (F : IProp GF) :
+    (F : IProp GF) (defrag : Bool := false) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       rmCrashLaw WLb NR w' -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r logged owner) -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r logged owner) defrag -∗ recRowB g.γrc γf WLb d -∗
       takeRowB g γf WLb x -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
         iprop(□ (∀ (γc : GName) (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗
@@ -913,7 +913,7 @@ theorem bornRun_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #Hdet #HrmF #Hc0 #Hcr #Hgd #Hh Hb Hrow Htr #Hnr #HSD Hin Hic #Hpw HFr
   iunfold rmCrashLaw at HrmF
-  imod bornRun_revive c img eqD L γf g WLb o d w' x p u r logged owner hren $$ Hgd Hh Hb with HF
+  imod bornRun_revive c img eqD L γf g WLb o d w' x p u r logged owner hren defrag $$ Hgd Hh Hb with HF
   iunfold bornRunF at HF
   icases HF with ⟨⟨%γc, %ko, %hko, Hfr, Hrun⟩, #Hlb⟩
   icases dataRunB_saved c img eqD (noRecord w') d.prov L d (kbStageB c γc g.γb d.prov) (rmTB γf WLb) ko $$ Hrun
@@ -1015,13 +1015,13 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hrc : rcAtF γf g.γrc) (hgn : gnAtB g γf) (S : backend.Data → Nat → Prop)
     (hS : ∀ Dl j, ¬ S Dl j → j ≤ uint.nat (metaIdx Dl)) (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat)
     (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) (hren : d.ren = none) (pw : Prop)
-    (hSp : ∀ Dl j, ¬ S Dl j → j = 0 ∨ pw) :
+    (hSp : ∀ Dl j, ¬ S Dl j → j = 0 ∨ pw) (defrag : Bool := false) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r logged owner) -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.running x p u r logged owner) defrag -∗ recRowB g.γrc γf WLb d -∗
       takeRowB g γf WLb x -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
         iprop(□ (∀ (γc : GName) (k : w64) (Dl Dn : backend.Data), ⌜d.snaps !! uint.nat k ≠ none⌝ -∗
@@ -1045,7 +1045,7 @@ theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
   iintro #Himg #Hdet #Hwlw #Hc0 #Hcr #Hgd #Hh Hb Hrow Htr #Hnr #HSD Hin Hic #Hpw
   ihave #HrcL := rmCrashLaw_of_wlb WLb hcG $$ Hwlw
   imod bornRun_crashN Q L L' V' c img eqD γf g WLb (fun _ => iprop(False)) w' d R C A A2 SD hfs hdf hQ hSD hrc hgn S hS x p u r logged owner hren pw hSp
-    iprop(True) $$ Himg Hdet HrcL Hc0 Hcr Hgd Hh Hb Hrow Htr [] HSD Hin Hic Hpw [] with ⟨%Dl, %Dn, %D', %C', HC', Hp, Hpre, HFR, HR, -⟩
+    iprop(True) defrag $$ Himg Hdet HrcL Hc0 Hcr Hgd Hh Hb Hrow Htr [] HSD Hin Hic Hpw [] with ⟨%Dl, %Dn, %D', %C', HC', Hp, Hpre, HFR, HR, -⟩
   · iintro !> %γc %k %Dl %Dn %h1 %h2 ⟨Hf, -⟩ HK Hrm
     iapply Hnr $$ %γc %k %Dl %Dn %h1 %h2 Hf HK Hrm
   · ipureintro; trivial
@@ -2060,7 +2060,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
       osSharedInv (L := atCtxD L') R -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
       Robust.dataSnapOwnJ L' (c.toN R) -∗ osSpineDur jd [go!"member", go!"snap"] js -∗
-      £ 1 -∗ snapDirKeep (config.snapDirOf c.dd) c.γsd img (rmTB γf WLb) -∗
+      £ 1 -∗ snapDirKeepR (config.snapDirOf c.dd) c.γsd img (rmTB γf WLb) -∗
       takeRowB g γf WLb (some k) -∗ □ (∀ i D, img i D -∗ img' i D) ={⊤}=∗
       ∃ (Dr : List Ino) (Dl Dn : backend.Data) (ko : Option (w64 × backend.Data)) (idb : Ino)
           (D' : backend.Data) (d' : DA) (M : GMap w64 backend.Data) (E : GMap w64 Unit),
@@ -2121,6 +2121,7 @@ theorem bornRunRen_directory (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hf
     ipureintro; exact hD2
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
+    ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
     imod snapCrash.snapDir_crashRawMK (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R js
         (config.snapDirOf c.dd) c.γsd img img' (rmTB γf WLb) rem ko hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
@@ -2274,7 +2275,7 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
       osPathS (L := atCtxD L) R0 (config.snapDirOf c.dd) DFrac.discard js -∗ □ img L k Ds -∗
       dbCertS c.γ (some (uint.nat k)) Ds -∗ bbolt.fileHoldsMDurC is Ds -∗
       £ 1 -∗ runCrashB L i0 (kbStageB c γc g.γb d.prov) γt -∗ token γt -∗
-      £ 1 -∗ snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
+      £ 1 -∗ snapDirKeepR (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       dataRootU c L R0 -∗ idPfxInv c.gen c.pfx -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
       crashed (hC := (atCtxD L).goose_crashGS) ={⊤}=∗
@@ -2568,10 +2569,11 @@ theorem bornRunRen_pending (Q : OsState → OsState → Prop) (L L' : GooseLocal
     iunfold dataHBB
     iframe HrI HrO HrK HrS
   iunfold dirHB at Hdir
-  ihave Hkeep : snapDirKeep (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
-  · iunfold snapDirKeep
+  icases Hdir with ⟨#Hdir, #Hacc⟩
+  ihave Hkeep : snapDirKeepR (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) $$ [Htk]
+  · iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hdir Htk
+    iframe Hdir Htk Hacc
   ihave Hroot := dataRootCB_join c L R0 $$ [Hroot]
   · iframe Hroot Hos Hab Hsh
   iapply bornRunRen_recover Q L L' V' c R R0 k jd jm js i0 is hd hm xr er Ds img eqD
@@ -2628,13 +2630,13 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
     (d : DA) (C : List LogEntry) (A A2 : List Nat) (w w' : Robust.WalAbs)
     [Persistent (NR' w')]
     (hM : MOk (P := skelP) C (dataAOf d) A) (hcG : Skel.Model.walAbsCrashG (walOf w) (walOf w'))
-    (pw : Prop) (hpw : walSyncedIn (walOf w') → pw) :
+    (pw : Prop) (hpw : walSyncedIn (walOf w') → pw) (key : Option GName := none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let W : Nat → IProp GF := fun j => iprop(WLb j ∨ NRw);
     ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       □ (NRw -∗ NR w ∗ NR' w') -∗
       □ (⌜¬ noRecord w'⌝ → bootClosed g.γb) -∗ □ bootOpened g.γb -∗
-      skelClb c.γ.cl C -∗ dataStoreB c img eqD L g γd γf W -∗ dataAbsU γd (1 : Qp).half d -∗
+      skelClb c.γ.cl C -∗ dataStoreB c img eqD L g γd γf W (defrag := key) -∗ dataAbsU γd (1 : Qp).half d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataTokB L g -∗
       iprop((∃ R, dataInU L L' Q R c.dd V') ∗
         idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L'))) -∗
@@ -2671,6 +2673,14 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
   · inext; iright; iframe Hcr Htok
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d0, Hw, #Hlr, #Hlp, Hpv, Hrow, %n, Hbit, -, %ph, -, Htr, Hb⟩
+  ihave Htr : takeRowB g γf W ph.inst $$ [Htr]
+  · cases key <;> isimp only [bornTakeRowB] at Htr <;> icases Htr with ⟨Htr, -⟩ <;> iexact Htr
+  let defrag := (bornModeB true key ph).isSome
+  ihave Hb : dataBodyB c eqD L γf g W n d0 ph defrag $$ [Hb]
+  · dsimp only [defrag]
+    cases h : bornModeB true key ph <;> isimp only [h] at Hb
+    · iExactEq Hb; rfl
+    icases Hb with ⟨-, Hb⟩; iExactEq Hb; rfl
   -- (I-S; WAL lead 60) the registry back from the store's invariant
   imod floorInvB_takeEq L c.γr c.γsd γd γf d0 d $$ [Hfi Hcr Hw Hda] with ⟨Hfreg, %e⟩
   · iframe Hfi Hcr Hw Hda
@@ -2691,6 +2701,8 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
   ihave #Hdet := hDet
   cases ph with
   | rest v p k sp hd =>
+    ihave Hb : dataBodyB c eqD L γf g W n d (.rest v p k sp hd) $$ [Hb]
+    · iExactEq Hb; rfl
     imod bornRest_crashN Q L L' V' c img eqD γf g W NR' n v p k sp hd w' d R C A A2 SD hfs hdf hM hSD (gnAtB_rcAtF hgn)
         pw
       $$ Himg HrcL Hh Hbit Hgd Hop Hb Hrow HSD Hin Hic Hpw
@@ -2701,7 +2713,9 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
     isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
     isplitr; · iexact Hwl
     ileft; iexact HFR
-  | ropen =>
+  | ropen j γo γc odb owner =>
+    ihave Hb : dataBodyB c eqD L γf g W n d (.ropen j γo γc odb owner) $$ [Hb]
+    · iExactEq Hb; rfl
     iunfold bootOpened at Hop
     ihave %hn1 := monoNatLbOwn_valid g.γb (1 : Qp).half n 1 $$ Hbit Hop
     have hn1 := hn1.2
@@ -2723,6 +2737,8 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
       first | exact hj | simpa [daCur] using hj
     ileft; iexact HFR
   | ren j =>
+    ihave Hb : dataBodyB c eqD L γf g W n d (.ren j) $$ [Hb]
+    · iExactEq Hb; rfl
     -- (I-S; WAL lead 87, lead 89) the renamed index's bound: `WLb j` gives the crashed WAL's evidence, `NRw` the
     -- non-return witness beside the floor retired at `True`
     by_cases hr : d.ren = some j
@@ -2767,7 +2783,7 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
       isplitr; · ipureintro; exact ⟨List.prefix_refl C, hok.1, hok.2⟩
       isplitr; · iexact Hwl
       iright; iframe HFR Hn'
-  | running x p u r logged owner =>
+  | running x p u r logged owner mode =>
     isimp only [BornPh.inst] at Htr
     by_cases hren : d.ren = none
     case neg =>
@@ -2777,6 +2793,21 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
         icases Hb with ⟨%hs, -⟩
         exact absurd hs.2.1 hren
       | some k =>
+        -- A logged snapshot rename and a defrag loan are disjoint.
+        ihave Hb : dataBodyB c eqD L γf g W n d (.running (some k) p u r logged owner) $$ [Hb]
+        · cases h : bornModeB true key (.running (some k) p u r logged owner mode)
+          · isimp only [defrag, h] at Hb; iExactEq Hb; rfl
+          isimp only [defrag, h, Option.isSome, dataBodyB, runDbWindowB] at Hb
+          icases Hb with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf,
+            HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hw, Hl, Hps, Hrest⟩, Hsn, Hfl⟩
+          icases Hw with (⟨-, Hdbn, Hpk, Htok⟩ | ⟨%ρ, %he, -⟩)
+          · isimp only [dataBodyB]
+            iframe Hsn Hfl
+            isplitr; · ipureintro; exact hpr
+            iexists R0, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+            iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hl Hpk Hps Htok Hrest
+            ipureintro; exact hf
+          exact absurd he.2 hren
         imod bornRunRen_pending Q L L' V' c img eqD γf g W NR' w' d R C A A2 SD hfs hdf hQ hSD
             hgn k p u r logged owner hren hM
           $$ Himg Hdet HrcL Hc0 Hcr Hgd Hh Hb Hrow Htr HSD Hin Hic
@@ -2819,6 +2850,8 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
     -- (I-S; WAL lead 87, lead 89) the run keeps a held image when the floor's witness is refuted (`¬ pw`, every
     -- positive index) or above the payload's durable data; a removal's receipt at a kept positive index makes the
     -- floor positive, hence its witness, hence `pw`
+    ihave Hb : dataBodyB c eqD L γf g W n d (.running x p u r logged owner) defrag $$ [Hb]
+    · iExactEq Hb; rfl
     imod bornRun_crashN Q L L' V' c img eqD γf g W NR' w' d R C A A2 SD hfs hdf hQ hSD (gnAtB_rcAtF hgn) hgn
         (fun Dl j => (¬ pw ∧ 0 < j) ∨ uint.nat (metaIdx Dl) < j)
         (fun Dl j h => Nat.le_of_not_lt (not_or.1 h).2) x p u r logged owner hren pw
@@ -2827,7 +2860,7 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
           by_cases hj : j = 0
           · exact .inl hj
           · exact .inr (Classical.byContradiction fun hp => h1 ⟨hp, Nat.pos_of_ne_zero hj⟩))
-        iprop(True)
+        iprop(True) defrag
       $$ Himg Hdet HrcL Hc0 Hcr Hgd Hh Hb Hrow Htr [] HSD Hin Hic Hpw []
       with ⟨%Dl, %Dn, %D', %C', #HC', %hok, -, #HFR, HR, -⟩
     · iintro !> %γc %k %Dl %Dn %_ %hk ⟨Hfr, -⟩ HK Hrm

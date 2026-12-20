@@ -25,6 +25,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse__PbModelSize
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse__PbModelSize
 
 @[expose] public section
 
@@ -146,6 +147,31 @@ theorem sizeOk_txnRespLent (hS : TxnResponse.PbModelSize.specHdrLent (GF := GF) 
     ⊢ sizeOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #l)
       (txnRespLent l dqI dqR t) :=
   sizeOk_of_modelSize _ (by go_type_set) l _ _ (hS l t dqI dqR)
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+/-- **An owned `*AlarmResponse`** (#98 Alarm GET, 2026-12-19: an Alarm `GET`'s reply), lending it whole
+(`PbModelSize(false)` over the owned message, `specOwned`). -/
+theorem sizeOk_alarmRespOwn (hS : AlarmResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (l : Loc) (c : AlarmRespC) :
+    ⊢ sizeOk (GF := GF) (interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #l)
+      (alarmRespOwnC l c) := by
+  refine sizeOk_of_modelSize _ (by go_type_set) l _ (fun _ => True) ?_
+  iintro %Φ ⟨#Hat, Hown⟩ HΦ
+  iunfold alarmRespOwnC at Hown
+  icases Hown with ⟨%sc, %ph, %ss, %ps, Hown⟩
+  have h := hS l c sc ph ss ps false
+  simp only [Bool.false_eq_true, ↓reduceIte] at h
+  iapply h $$ [Hown]
+  · iframe Hown; iframe #
+  inext
+  iintro %n ⟨%sc', Hown, -, -⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; trivial
+  iunfold alarmRespOwnC
+  iexists sc', ph, ss, ps
+  iexact Hown
 
 set_option synthInstance.maxSize 512 in
 set_option synthInstance.maxHeartbeats 200000 in

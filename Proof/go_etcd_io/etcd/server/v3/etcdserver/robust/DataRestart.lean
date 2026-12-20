@@ -150,7 +150,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       walBornG γbn ={E}=∗
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
-        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        (∃ C : IProp GF, snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) C) ∗
         dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
@@ -223,8 +223,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     · iapply bbolt.fileHoldsMDurC_S $$ Hc
     · iexfalso; ipureintro; exact hD h0
   -- the snapshot directory's invariant and token
-  iunfold snapDirKeep at Hkeep
-  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htk⟩
+  iunfold snapDirKeepR at Hkeep
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htk, #Hacc⟩
   -- fresh names
   -- (D10) the payload pair `γdb`, whole in the payload; the open's constants `γdt` at `(x, D)`, in halves
   imod ghostVar_alloc (GF := GF) (D, D) with ⟨%γdb, Hdb⟩
@@ -269,7 +269,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     · iunfold pinSlot; iright; iexists γk
       isplitr
       · iunfold dataPin; iexact Hps
-      iunfold snapHandle; iexists γl, γh
+      iunfold snapHandle; iexists γl, γh; iframe Hacc
       rw [show dataImgG c cl g = (fun i D => iprop(cl.imgC i D)) from rfl,
         show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
@@ -332,7 +332,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
       (∃ (Js : Ino) (Dm : backend.Data), iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js, Dm), x0, none) : DataTk))) ∨
       ghostMapElem γlt i DFrac.discard ()))) from rfl]
-    iexact Hpre
+    iexists _; iexact Hpre
   isplitl [Htf]
   · iexists x
     iframe Hxlb

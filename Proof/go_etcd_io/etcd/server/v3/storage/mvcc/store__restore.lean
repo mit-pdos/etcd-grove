@@ -87,8 +87,9 @@ theorem mvcc.store.restore.wp_proof
       go_etcd_io.etcd.server.v3.lease.LeaseID.ty) as %ktl Hktl
     (try wp_auto)
     -- `tx := s.b.ReadTx()` over the clean view at the records; `tx.RLock()`
-    iunfold mvcc.keyCleanReadR at Hcr
-    icases Hcr with ⟨%bi, %Hbi, #HCR⟩
+    icases (mvcc.keyCleanReadR_split _ _ _ _ _).1 $$ Hcr with ⟨-, HcrPair⟩
+    iunfold mvcc.keyCleanReadViewR at HcrPair
+    icases HcrPair with ⟨%bi, %Hbi, #HCR⟩
     subst Hbi
     (try wp_auto)
     wp_apply HCR $$ %q %(mvcc.bucketOfEnts ents) [$Hbv $Hrt] as %rt ⟨Hbv, %L, HL, #Hsnap⟩

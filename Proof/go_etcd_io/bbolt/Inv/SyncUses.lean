@@ -167,7 +167,7 @@ theorem fdatasync.wp_H (h : fdatasync.spec (GF := GF) (hG := hG)) :
             bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗
             ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
               (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
-         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bWShare p a m bs ∗ bRanges p R)) }} := by
+         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ storageErr err ∗ bWShare p a m bs ∗ bRanges p R)) }} := by
   intro db f fd p a a' m bs R dqf dq hns hpr
   classical
   iintro %Φ ⟨#Hpk, #Hos, #Hinv, Hf, Hfo, Hfd, HW, HR⟩ HΦ
@@ -221,7 +221,7 @@ theorem fdatasync.wp_H (h : fdatasync.spec (GF := GF) (hG := hG)) :
 
 /-- **`fdatasync(db)` outside a crash invariant, no bytes held, an error witnessing `¬ FsNoErr`**
 (`DB.init`'s syncs: the file `{ path := p.path, ino := i }`, `R := []`). -/
-theorem fdatasync.wp_W (h : fdatasync.spec (GF := GF) (hG := hG)) :
+theorem fdatasync.wp_W_storage (h : fdatasync.spec (GF := GF) (hG := hG)) :
     ∀ (db f : Loc) (fd : w64) (p : BFile) (i : Ino) (m : OsMeta) (dqf dq : DFrac),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗
         db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd i) ∗
@@ -230,7 +230,7 @@ theorem fdatasync.wp_W (h : fdatasync.spec (GF := GF) (hG := hG)) :
     {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
         osFd fd dq (dbFd i) ∗
         (∃ m' : OsMeta, osMeta i (DFrac.own 1) m' ∗ ⌜m'.size = m.size ∧ m'.maps = m.maps⌝) ∗
-        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err) }} := by
+        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ storageErr err) }} := by
   intro db f fd p i m dqf dq
   iintro %Φ ⟨#Hpk, #Hos, Hf, Hfo, Hfd, Hm⟩ HΦ
   let p' : BFile := { path := p.path, ino := i, cs := none }
@@ -254,6 +254,27 @@ theorem fdatasync.wp_W (h : fdatasync.spec (GF := GF) (hG := hG)) :
     · iexists m; iframe; ipureintro; exact ⟨rfl, rfl⟩
     · iright; iframe #; ipureintro; exact he
 
+theorem fdatasync.wp_W (h : fdatasync.spec (GF := GF) (hG := hG)) :
+    ∀ (db f : Loc) (fd : w64) (p : BFile) (i : Ino) (m : OsMeta) (dqf dq : DFrac),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗
+        db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd i) ∗
+        osMeta i (DFrac.own 1) m }}
+      (App (Val #(functions fdatasync [])) (Val #db))
+    {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
+        osFd fd dq (dbFd i) ∗
+        (∃ m' : OsMeta, osMeta i (DFrac.own 1) m' ∗ ⌜m'.size = m.size ∧ m'.maps = m.maps⌝) ∗
+        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err) }} := by
+  intro db f fd p i m dqf dq
+  iintro %Φ Hpre HΦ
+  iapply fdatasync.wp_W_storage h db f fd p i m dqf dq $$ Hpre
+  inext
+  iintro %err ⟨Hf, Hfo, Hfd, Hm, Hr⟩
+  iapply HΦ; iframe Hf Hfo Hfd Hm
+  icases Hr with (H | ⟨He, Hst⟩)
+  · ileft; iexact H
+  iright; iframe He
+  iapply storageErr_fmt $$ Hst
+
 /-- **`fdatasync(db)` outside a crash invariant, no bytes held** (`fdatasync.wp_W`, its error arm
 forgetting `¬ FsNoErr`: `Tx.writeMeta`'s sync outside crash mode). -/
 theorem fdatasync.wp_plain (h : fdatasync.spec (GF := GF) (hG := hG)) :
@@ -265,10 +286,10 @@ theorem fdatasync.wp_plain (h : fdatasync.spec (GF := GF) (hG := hG)) :
     {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
         osFd fd dq (dbFd i) ∗
         (∃ m' : OsMeta, osMeta i (DFrac.own 1) m' ∗ ⌜m'.size = m.size ∧ m'.maps = m.maps⌝) ∗
-        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err) }} := by
+        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ storageErr err) }} := by
   intro db f fd p i m dqf dq
   iintro %Φ Hpre HΦ
-  iapply fdatasync.wp_W h db f fd p i m dqf dq $$ Hpre
+  iapply fdatasync.wp_W_storage h db f fd p i m dqf dq $$ Hpre
   inext
   iintro %err ⟨Hf, Hfo, Hfd, Hm, Hr⟩
   iapply HΦ
@@ -323,7 +344,8 @@ theorem fdatasync.wp_S (h : fdatasync.spec (GF := GF) (hG := hG)) :
           osBytes i 0 (DFrac.own 1) (xs.map (fun x => durB x.1)) := hR1 0 _
       iapply hR2.1 $$ HR
   · iright
-    iframe Hm Hek
+    ihave Hfmt := storageErr_fmt _ $$ Hek
+    iframe Hm Hfmt
     isplitr
     · ipureintro; exact he
     · iapply (hR1 0 xs).1 $$ HR
@@ -334,7 +356,7 @@ the ranges `L` written since the last sync lie, in crash mode, inside the slots 
 sizes are the size alone (`lo = hi = size`, what `writeMeta`'s commit point needs); an error only if
 the file system can fail. `fdatasync.spec` at `bMeta`'s share (`a' := a`, idle at `C`), the slots as
 the ranges. -/
-theorem fdatasync.wp_R (h : fdatasync.spec (GF := GF) (hG := hG)) :
+theorem fdatasync.wp_R_storage (h : fdatasync.spec (GF := GF) (hG := hG)) :
     ∀ (db f : Loc) (fd : w64) (p : BFile) (C : CommitSt) (L : List (Nat × Nat)) (m : OsMeta)
       (S : List Nat) (g : Nat → List w8) (dqf dq : DFrac),
     bNsOk p →
@@ -349,7 +371,7 @@ theorem fdatasync.wp_R (h : fdatasync.spec (GF := GF) (hG := hG)) :
         ((⌜err = interface.nil⌝ ∗ ∃ m' : OsMeta, bMeta p C [] m' ∗
             ⌜m'.size = m.size ∧ m'.maps = m.maps ∧
               (p.cs ≠ none → m'.lo = m'.size ∧ m'.hi = m'.size)⌝) ∨
-         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bMeta p C L m)) }} := by
+         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ storageErr err ∗ bMeta p C L m)) }} := by
   intro db f fd p C L m S g dqf dq hns hcr
   iintro %Φ ⟨#Hpk, #Hos, #Hinv, Hf, Hfo, Hfd, Hm, HS⟩ HΦ
   icases slots_ranges p g S $$ HS with ⟨%R, HR, %hR⟩
@@ -444,6 +466,33 @@ theorem fdatasync.wp_R (h : fdatasync.spec (GF := GF) (hG := hG)) :
         $$ [Hown Ha]
       iframe
     ipureintro; exact ⟨rfl, rfl, fun _ => ⟨rfl, rfl⟩⟩
+
+theorem fdatasync.wp_R (h : fdatasync.spec (GF := GF) (hG := hG)) :
+    ∀ (db f : Loc) (fd : w64) (p : BFile) (C : CommitSt) (L : List (Nat × Nat)) (m : OsMeta)
+      (S : List Nat) (g : Nat → List w8) (dqf dq : DFrac),
+    bNsOk p →
+    (p.cs ≠ none → S.Nodup ∧ (∀ s ∈ S, (g s).length = 4096 ∧ 4096 * (s + 1) ≤ m.size) ∧
+      ∀ r ∈ L, ∀ k, r.1 ≤ k → k < r.1 + r.2 → k < m.size → k / 4096 ∈ S) →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
+        db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
+        bMeta p C L m ∗ [∗list] s ∈ S, osSlot p s (g s) }}
+      (App (Val #(functions fdatasync [])) (Val #db))
+    {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
+        osFd fd dq (dbFd p.ino) ∗ ([∗list] s ∈ S, osSlot p s (g s)) ∗
+        ((⌜err = interface.nil⌝ ∗ ∃ m' : OsMeta, bMeta p C [] m' ∗
+            ⌜m'.size = m.size ∧ m'.maps = m.maps ∧
+              (p.cs ≠ none → m'.lo = m'.size ∧ m'.hi = m'.size)⌝) ∨
+         (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bMeta p C L m)) }} := by
+  intro db f fd p C L m S g dqf dq hns hcr
+  iintro %Φ Hpre HΦ
+  iapply fdatasync.wp_R_storage h db f fd p C L m S g dqf dq hns hcr $$ Hpre
+  inext
+  iintro %err ⟨Hf, Hfo, Hfd, HS, Hr⟩
+  iapply HΦ; iframe Hf Hfo Hfd HS
+  icases Hr with (H | ⟨He, Hst, Hm⟩)
+  · ileft; iexact H
+  iright; iframe He Hm
+  iapply storageErr_fmt $$ Hst
 
 /-- **`fdatasync(db)`, a commit's second sync in crash mode** (W1, `Tx.writeMeta`): the new meta
 page's bytes (its slot, `C'`'s current meta) the only ones written since the last sync
