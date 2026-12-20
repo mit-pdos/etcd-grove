@@ -546,7 +546,7 @@ def mux_handlerOk_specP (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
       (□ ∀ (R : HReq) (γk : GName) (w : List w8),
         ⌜muxRoute (regs.map Prod.fst) R = none⌝ → (H.proto a).req R γk -∗
           (⌜w = notFoundBody⌝ → (H.proto a).resp R γk (W64 404) w) ∗
-          (⌜muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
+          (⌜muxRedirects (regs.map Prod.fst) R = true ∧ muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
       ⌜∀ (R : HReq) (loc : GoString), muxRoute (regs.map Prod.fst) R = none →
         (H.proto a).rhdr R [] ∧ (H.proto a).rhdr R (hdrSet [] go!"Location" loc)⌝ -∗
       handlerOkP Q H a Rs (interface.mkOk (go.GoType.PointerType
@@ -878,7 +878,10 @@ the claim is about that body, not about whatever an instance binds the method en
 `muxOwn`, `handlerFor`, `respWriter`, `reqAt` needed (`notes/axiom-review/pinS-http.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
-theorem `mux_handlerOk_ok`. -/
+theorem `mux_handlerOk_ok`.
+(#99 gate, 2026-12-19, #99 7875562633, 7876579717; PENDING coordinator-E's sign-off at landing) Its `307` premise asked
+only for a request Go's mux redirects (`muxRedirects`, `mux_handlerOk_spec`'s docstring; evidence
+`examples/premisefix/httpmux` `TestHashKVNoRedirect`): the premise asks less, the axiom claims more. -/
 axiom mux_handlerOk_okP [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) : mux_handlerOk_specP (httpPredsLit : HttpPreds GF) H
 
 /-- `mux_handlerOk_okP` at its old statement, `mux_handlerOk_spec` (`rfl` of the predicates). -/
