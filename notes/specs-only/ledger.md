@@ -63411,3 +63411,14 @@ excluding kind 11. Keep EtcdBootCAt, both top-level statements, deployment
 validation, hardware and environment assumptions unchanged. Use the full
 registration at the boot for deployments containing Maintenance, with
 the same client and member indices. Reuse the common machine boot proof.
+
+### 2026-12-20, #98 client address contracts (zeldovich-codex-1)
+
+The exact table in membersAt excludes an auth-off server registering the
+three Maintenance handlers even when every pre-existing entry is preserved.
+Use callerAddrAt at each endpoint, retaining the actual slot, member, old
+entries including refusal flags, and whole-table equality for auth on.
+Leave server and restart registration exact. Watch_dist, RequestProgress_dist
+and authd.WatchOn_dist reach this definition on the pre-retirement tree.
+Coordinator-E approved this change in #98 comment 7895766920. Check for
+remaining axiom dependencies after integrating the Watch proofs.
