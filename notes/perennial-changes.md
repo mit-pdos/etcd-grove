@@ -6284,3 +6284,15 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   values, named string and integer types (their underlying value) -- over Perennial's reflect model, with a
   `fmt.Arg` case per kind (or one `Arg.any` whose output is unspecified but which never gets stuck, enough for
   log lines). General, not shaped by this caller: every `%v` of a struct in a log line hits it.
+
+## A fully owned slice of structs is shorter than `maxAddr` (2026-12-20, #99 gate)
+
+- **Where.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/KvHashSliceBound.lean` (local), for
+  `corruptionChecker.uncheckedRevisions`: `slices.SortFunc`'s spec needs `≤ 2^62` elements, and the slice is
+  `Hashes()`'s, of unknown length.
+- **Limitation.** `ownSlice_length_lt_maxAddr_of_cells` (`Golang/Theory/SliceBounds.lean`) needs each element's
+  points-to to be one heap cell holding `#v`; a struct (or any integer: `bytesPointsto`) is not.
+- **Proposed change.** Its statement for a cell `h l` of value `g v` the element's points-to contains
+  (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
+  `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
+  `SortFunc` of a slice built elsewhere needs it.
