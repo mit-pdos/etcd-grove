@@ -45,6 +45,7 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+  etcdNetExts_hasReflect  -- (#99 gate (C)) the corruption checker's linked laws (`corruptLinks_law_holds`)
 
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
@@ -118,7 +119,7 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
   exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux i d.members[i]
     (List.getElem?_eq_getElem hl) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ)) Hbl
-    (fun _ => CorruptionCheck.corruptLinks_law_holds)
+    (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
 
 
 /-! ## `EtcdKvBootNC`, discharged (§21.1 step 5) -/
