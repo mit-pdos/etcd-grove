@@ -1,7 +1,7 @@
 /-
 **The adapter laws, linked** (#99, 2026-12-19): `adapterHash.law` and `adapterRead.law`
 (`CorruptionCheckerAdapter.lean`) from their `_of` lemmas (`CorruptionCheckerAdapterOf.lean`) and the server's
-linked results. `adapterPeer.law` is not linked yet: `getPeerHashKVs` rests on laws pending E.
+linked results. (#99 gate (C), 2026-12-19) `adapterPeer.law` too, over the linked `hasherAdapter.PeerHashByRev`.
 -/
 module
 
@@ -31,6 +31,12 @@ theorem adapterHash_law_holds : adapterHash.law (GF := GF) :=
 
 theorem adapterRead_law_holds : adapterRead.law (GF := GF) :=
   adapterRead.law_of EtcdServer.wp_LinearizableReadNotify
+
+theorem adapterPeer_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.TypeAssumptions]
+    [_root_.Perennial.google_golang_org.grpc.codes.Code.TypeAssumptions] :
+    adapterPeer.law (GF := GF) :=
+  adapterPeer.law_of hasherAdapter.wp_PeerHashByRev
 
 end Perennial.EtcdGrove.CorruptionCheck
 

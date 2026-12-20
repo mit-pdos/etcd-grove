@@ -5,6 +5,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintClusterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintDirectLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintClientListLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 
 @[expose] public section
 
@@ -42,8 +43,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs ++ (xs.map Prod.snd), (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    -- (#99 boot9) the #99 premises, bundled (`distCorruptLinks.law`): on the #99 branches until `corruptLinks_law_holds`
-    (hCL : Skel.distCorruptLinks.law) :
+    :
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) (mixedClientList d xs) g
       etcdThreads etcdSteps := by
@@ -64,7 +64,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   have hcs := clusterStartDCC_maint (lm := .none) d d.directPlan
-    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb (fun L => hCL L)
+    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb (fun L => Skel.distCorruptLinks_law_holds L)
   rw [Deployment.directPlan_input] at hcs
   simp only [show d.directPlan.members = d.members from rfl, show cmsD d.directPlan = cmsD d from rfl,
     show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
@@ -132,13 +132,12 @@ theorem etcd_robust_mixed [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (Hbinlog : ∀ σ ∈ σs ++ [σm, σp, σd], (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    -- (#99 boot9) the #99 premises, bundled (`distCorruptLinks.law`): on the #99 branches until `corruptLinks_law_holds`
-    (hCL : Skel.distCorruptLinks.law) :
+    :
     @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
       (servers d σs) (mixedClients d loops rounds n σm σp σd) g
       etcdThreads etcdSteps := by
   refine etcd_robust_clientList d Hd boot Hbf Henv
-    [(.maint loops rounds, σm), (.putget, σp), (.durable n, σd)] ?_ ?_ σs g Hσs Hσc HEnv Hbinlog Hfips Hmux hCL
+    [(.maint loops rounds, σm), (.putget, σp), (.durable n, σd)] ?_ ?_ σs g Hσs Hσc HEnv Hbinlog Hfips Hmux
   · change [etcd_dist_client.putgetPfx, etcd_dist_client.durablePfx].Nodup; decide
   intro n' σ h
   simp at h

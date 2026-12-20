@@ -19,6 +19,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLawsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.AdequacyClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
@@ -117,6 +118,7 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
   exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux i d.members[i]
     (List.getElem?_eq_getElem hl) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ)) Hbl
+    (fun _ => CorruptionCheck.corruptLinks_law_holds)
 
 
 /-! ## `EtcdKvBootNC`, discharged (§21.1 step 5) -/

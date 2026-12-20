@@ -956,6 +956,17 @@ corruptionChecker__InitialCheck: =_root_.Perennial.errors.wp_Is zap_Logger__Info
 cmp_Compare:
 corruptionChecker__uncheckedRevisions: cmp_Compare
 corruptionChecker__CompactHashCheck: corruptionChecker__uncheckedRevisions corruptionChecker__checkPeerHashes zap_Logger__Info zap_Int zap_String zap_Duration types_ID__String
+# (#99 gate (C), 2026-12-19) the peer path linked: `HashByRev` over `NewRequest_spec`'s literal form (B1) and the
+# trust-boundary axiom `transportErrEtcdTree_okP` (B2, `=transportErrEtcdTree_law_holds`), json.Marshal of the
+# request (etcdserverpb's generated encoder), `getPeerHashKVs` (the members' URLs, a `HashByRev` per member) and the
+# adapter's `PeerHashByRev`.
+etcdserverpb_jencA_HashKVRequest: =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+HashKVRequest__JSONModelMarshalPtr: etcdserverpb_jencA_HashKVRequest
+json_MarshalHashKVRequestPtr: =_root_.Perennial.encoding.json.Marshal.wp HashKVRequest__JSONModelMarshalPtr
+HashByRev: json_MarshalHashKVRequestPtr json_UnmarshalHashKVResponsePtr bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContextCancel_ok types_ID__String_ptr leasehttp_ClientDo =http.respRead_ok =http.RespClose_ok =_root_.Perennial.io.wp_ReadAll strings_Contains fmt_ErrorfPlainB =rpctypes.EtcdError.Error.wp_proof =transportErrEtcdTree_law_holds
+membership_RaftCluster__Members+U: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
+EtcdServer__getPeerHashKVs: membership_RaftCluster__Members+U EtcdServer__MemberID EtcdServer__Logger membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout HashByRev zap_Logger__Warn zap_String zap_Int64 zap_Error =_root_.Perennial.context.wp_Background
+hasherAdapter__PeerHashByRev: EtcdServer__getPeerHashKVs
 schema_NewAuthBackend:
 schema_NewAlarmBackend:
 # (D22 receiver epochs, S8c) proved from its body, for `applySnapshot`'s `cluster.SetBackend`.
