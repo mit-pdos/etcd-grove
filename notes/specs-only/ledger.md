@@ -8,6 +8,41 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
+
+- **Spec.** `WatchOn_dist.spec` (`Spec/.../etcd/dist/WatchOnDist.lean`; an axiom until this change);
+  `etcd_auth.Work.spec_dist` (`Spec/.../lib/authwork/WorkDist.lean`); `principalClient.spec`
+  (`Spec/.../etcd/dist/client/principalClient.lean`). SpecPlan: no counterpart.
+- **Defect.** (W2) `WatchOn_dist` was stated for every watcher environment `V`; the watcher's lock invariant
+  (`watcherMu V`) reads all of `V`, the table facts `V.T` included, so `V` is fixed at `New` and a proof over the
+  service table needs `V` the table environment (as `Watch_dist`'s R1). (W4) Its floors were one per endpoint
+  (`watchFloorsD`, `∃ mid m` each); a watch's creates carry one bound for every address (grpc's request content is one
+  for every address, SW1, and the creates go before the first response names the address: won-cl's report,
+  option (a) infeasible), and the row needs the serving member's floor at most that bound and its published index at
+  least it, so one floor `m` for all the watch's endpoints. Without an agreement lemma for `etcdAddrAt` (none; the
+  address facts are sealed), the server facts the table client reads must come from the floor's own `etcdAddrAt`, so
+  the floor is in the environment's table facts (`tblOn Γ γR L₀ m`), fixed at `New` with the floor. Its callers then
+  name that environment: `Work.spec_dist` (any `V` until now) takes the client at
+  `{ tableWEnv Γ [a] t V0 with T := tblOn Γ γR L₀ m }`, its tag, the floor at `a`, and the principals' environment
+  at the set-up prefix `L₀` (`akDistEnvAt`, `akDistEnv`'s body at its `Lset`: the refusal of `c/` needs the floor's
+  prefix to extend it); `principalClient.spec` takes the environment as a function of the endpoint it picks
+  (`Vf : GoString → WEnv GF`), since the floor is the picked endpoint's.
+- **Evidence.** The client proof (`watcher.Watch.spec` at `tbl = true` over `tblOn`, `WatchOnTable.lean`): the row is
+  `watchCheckV_D` at the response's server, whose table fact carries the floor and its `etcdAddrAt`; the bound `m` is
+  published at the serving member by its floor's first conjunct. `RunAuth` (single endpoints `[a0]`, `[au]`, the
+  barriers before the clients) and `principalOp` (the principals' environment before the client) meet the new
+  preconditions.
+- **Change.** `WatchOn_dist.spec`: binders `t V0 m` in place of `V`; pre `callerSupplied (watchUserAt cl w eps
+  { tableWEnv Γ eps t V0 with T := tblOn Γ γR L₀ m } Γ cfg) ∗ auth.modeTag t .off ∗ ⌜eps ≠ []⌝ ∗
+  watchFloorsDm eps Γ γR L₀ m` (in place of `watchFloorsD eps Γ γR L₀`); post unchanged (element `watchStateElemPD`,
+  row `watchCheckedD`). It claims less (a specific environment, one floor). `Work.spec_dist`: binders `t V0 L₀ m` in
+  place of `V`, pre at that environment with `auth.modeTag t .off`, `watchFloorsDm [a] Γ γR L₀ m` and
+  `akDistEnvAt addrs Γ γR L₀` in place of `akDistEnv addrs Γ γR`. `principalClient.spec`: `Vf` in place of `V`.
+  The axiom `WatchOn_dist.wp_proof` becomes a theorem over `watcher.Watch.spec` and `context.ErrAny.spec`.
+- **Decision:** lead, 2026-12-19 (#98): W4(a) infeasible per won-cl, (b) with the floor in the table facts; the
+  intermediate specs `Work.spec_dist`, `principalClient.spec` restated as proof-internal (reached by no top-level
+  statement and no axiom); FYI coordinator-E.
+
 ## 2026-12-19: `watcher.Watch.spec`'s table arm (`tbl = true`) has no auth row (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`; lead's W3/W4, `/shared/tmp/etcd-grove-d4/dec19/WATCHON.md`)
 
 - **Spec.** `watcher.Watch.spec` (`Spec/go_etcd_io/etcd/client/v3/watcher__Watch.lean`), its `tbl = true` arm only (the
