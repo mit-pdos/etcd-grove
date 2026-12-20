@@ -33,6 +33,25 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net VsrModel
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- `uint.nat` of a word made from a natural below `2 ^ 64` (build speed: the decoders' index
+equations close by this rewrite and `omega` instead of `word`). -/
+theorem vsrnet.uint_nat_W64_natLt (n : Nat) (h : n < 2 ^ 64) : uint.nat (W64 (n : Int)) = n := by
+  word
+
+/-- The member names' bytes need no escaping (`Member.spec_plain`'s premise), decided once per name
+(build speed: each `decide` took about 0.2s). -/
+theorem vsrnet.okB_key_client_id : ∀ c ∈ (go!"client_id" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_commit_num : ∀ c ∈ (go!"commit_num" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_id : ∀ c ∈ (go!"id" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_last_stable_view_num : ∀ c ∈ (go!"last_stable_view_num" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_logs : ∀ c ∈ (go!"logs" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_op : ∀ c ∈ (go!"op" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_op_num : ∀ c ∈ (go!"op_num" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_replica_id : ∀ c ∈ (go!"replica_id" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_request : ∀ c ∈ (go!"request" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_result : ∀ c ∈ (go!"result" : List w8), JsonScan.okB c := by decide
+theorem vsrnet.okB_key_view_num : ∀ c ∈ (go!"view_num" : List w8), JsonScan.okB c := by decide
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
@@ -314,9 +333,9 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"id" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++
         (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"id" _ vsrnet.okB_key_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 := by simp; word
+        uint.nat i + 1 + 5 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN id ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++
           (V2 ++ ([125#8] ++ rest)))))))) := by
@@ -325,7 +344,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int)) +
         (JsonScan.decN id).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length]? = some 44#8 := hidx _ [] _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -334,14 +353,14 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · -- the member "client_id"
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"client_id" ++ 34#8 :: 58#8 :: (V1 ++
         ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"client_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"client_id" _ vsrnet.okB_key_client_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 + V0.length + 1 + 12 := by simp; word
+        uint.nat i + 1 + 5 + V0.length + 1 + 12 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN cid ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -350,7 +369,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN cid).length + 2 : Nat) : Int)) =
         uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length]? = some 44#8 :=
       hidx _ [] _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
@@ -360,14 +379,14 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     iframe
     iexists 2, _, _
     iframe
-    ipureintro; right; right; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; right; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · -- the member "op"
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op" ++ 34#8 :: 58#8 :: (V2 ++
         ([125#8] ++ rest))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op" _ vsrnet.okB_key_op hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 5 := by simp; word
+        uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 5 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op").length + 3 : Nat) : Int))) =
         34#8 :: (op ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -376,7 +395,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op").length + 3 : Nat) : Int)) +
         1 + op.length + 1 : Nat) : Int)) =
         uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 5 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 5 + V2.length]? =
         some 125#8 := hidx _ [] _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
@@ -519,9 +538,9 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"id" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest)))))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"id" _ vsrnet.okB_key_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 := by simp; word
+        uint.nat i + 1 + 5 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN id ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -529,7 +548,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int)) +
         (JsonScan.decN id).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -538,12 +557,12 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"client_id" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"client_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"client_id" _ vsrnet.okB_key_client_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 + V0.length + 1 + 12 := by simp; word
+        uint.nat i + 1 + 5 + V0.length + 1 + 12 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN cid ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -551,7 +570,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN cid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -560,12 +579,12 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     iframe
     iexists 2, _, _
     iframe
-    ipureintro; right; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 := by simp; word
+        uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -573,7 +592,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length]? = some 44#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -582,12 +601,12 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     iframe
     iexists 3, _, _
     iframe
-    ipureintro; right; right; right; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; right; right; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"result" ++ 34#8 :: 58#8 :: (V3 ++ ([125#8] ++ rest))) := by
       rw [hk, hb10, ← hM3]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"result" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"result" _ vsrnet.okB_key_result hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"result").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length + 1 + 9 := by simp; word
+        uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"result").length + 3 : Nat) : Int))) =
         34#8 :: (res ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb11, ← hV3]; simp
@@ -595,7 +614,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"result").length + 3 : Nat) : Int)) +
         1 + res.length + 1 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length + 1 + 9 + V3.length := by
-      rw [hvz, lV3]; word
+      rw [hvz, lV3, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length + 1 + 9 + V3.length]? = some 125#8 := hidx _ _ _ (by rw [hb12]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -713,9 +732,9 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -723,7 +742,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -732,12 +751,12 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op_num" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ vsrnet.okB_key_op_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN k ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -745,7 +764,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN k).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -754,12 +773,12 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     iframe
     iexists 2, _, _
     iframe
-    ipureintro; right; right; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; right; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V2 ++ ([125#8] ++ rest))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -767,7 +786,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length]? = some 125#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -885,9 +904,9 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -895,7 +914,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -904,12 +923,12 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"commit_num" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ vsrnet.okB_key_commit_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN c ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -917,7 +936,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN c).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -926,12 +945,12 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     iframe
     iexists 2, _, _
     iframe
-    ipureintro; right; right; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; right; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V2 ++ ([125#8] ++ rest))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -939,7 +958,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length + 1 + 13 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length + 1 + 13 + V2.length]? = some 125#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1036,9 +1055,9 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -1046,7 +1065,7 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1055,12 +1074,12 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V1 ++ ([125#8] ++ rest))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -1068,7 +1087,7 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length]? = some 125#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1186,9 +1205,9 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -1196,7 +1215,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1205,12 +1224,12 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op_num" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ vsrnet.okB_key_op_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN k ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -1218,7 +1237,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN k).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1227,12 +1246,12 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     iframe
     iexists 2, _, _
     iframe
-    ipureintro; right; right; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; right; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V2 ++ ([125#8] ++ rest))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -1240,7 +1259,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length]? = some 125#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1447,9 +1466,9 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
   rcases Hn with ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩ | ⟨rfl, hk, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -1457,7 +1476,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1466,12 +1485,12 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     iframe
     iexists 1, _, _
     iframe
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op_num" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ vsrnet.okB_key_op_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN k ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -1479,7 +1498,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN k).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1488,12 +1507,12 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     iframe
     iexists 2, _, _
     iframe
-    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"commit_num" ++ 34#8 :: 58#8 :: (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ vsrnet.okB_key_commit_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN c ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -1501,7 +1520,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN c).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length]? = some 44#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1510,12 +1529,12 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     iframe
     iexists 3, _, _
     iframe
-    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"request" ++ 34#8 :: 58#8 :: (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb10, ← hM3]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"request" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"request" _ vsrnet.okB_key_request hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"request").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"request").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.reqJV en.req en.cid en.op) ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))) := by
       rw [hvz, hb11, ← hV3]
@@ -1523,7 +1542,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"request").length + 3 : Nat) : Int)) +
         (VsrJson.ser (VsrJson.reqJV en.req en.cid en.op)).length : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length := by
-      rw [hvz, lV3]; word
+      rw [hvz, lV3, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length]? = some 44#8 := hidx _ _ _ (by rw [hb12]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1532,12 +1551,12 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     iframe
     iexists 4, _, _
     iframe
-    ipureintro; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V4 ++ ([125#8] ++ rest))) := by
       rw [hk, hb13, ← hM4]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length + 1 + 13 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb14, ← hV4]; simp
@@ -1545,7 +1564,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length + 1 + 13 + V4.length := by
-      rw [hvz, lV4]; word
+      rw [hvz, lV4, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length + 1 + 13 + V4.length]? = some 125#8 := hidx _ _ _ (by rw [hb15]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1751,9 +1770,9 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
   · simp only [show decide (1 < 0) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest)))))))))))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (v) ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -1761,7 +1780,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (v)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1773,13 +1792,13 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 1) = false from rfl]; iexact HL
-    ipureintro; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 1) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"logs" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"logs" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"logs" _ vsrnet.okB_key_logs hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.logsJV es) ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))))) := by
       rw [hvz, hb5, ← hV1]
@@ -1789,7 +1808,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
       iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int)) +
         (VsrJson.ser (VsrJson.logsJV es)).length : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1802,13 +1821,13 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     isplitl [Hown Hcap]
     · rw [show decide (1 < 2) = true from rfl]; simp only [vsrnet.logsRes]; isplitl [Hown]; · iexact Hown
       iexact Hcap
-    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 2) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"last_stable_view_num" ++ 34#8 :: 58#8 :: (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest)))))))))))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"last_stable_view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"last_stable_view_num" _ vsrnet.okB_key_last_stable_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"last_stable_view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"last_stable_view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (lnv) ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -1816,7 +1835,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"last_stable_view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (lnv)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length]? = some 44#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1828,13 +1847,13 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 3) = true from rfl]; iexact HL
-    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 3) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op_num" ++ 34#8 :: 58#8 :: (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb10, ← hM3]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ vsrnet.okB_key_op_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (es.length) ++ 34#8 :: ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb11, ← hV3]; simp
@@ -1842,7 +1861,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (es.length)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length := by
-      rw [hvz, lV3]; word
+      rw [hvz, lV3, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length]? = some 44#8 := hidx _ _ _ (by rw [hb12]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1854,13 +1873,13 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 4) = true from rfl]; iexact HL
-    ipureintro; right; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 4) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"commit_num" ++ 34#8 :: 58#8 :: (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb13, ← hM4]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ vsrnet.okB_key_commit_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (c) ++ 34#8 :: ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb14, ← hV4]; simp
@@ -1868,7 +1887,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (c)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length := by
-      rw [hvz, lV4]; word
+      rw [hvz, lV4, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length]? = some 44#8 := hidx _ _ _ (by rw [hb15]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -1880,13 +1899,13 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 5) = true from rfl]; iexact HL
-    ipureintro; right; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 5) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V5 ++ ([125#8] ++ rest))) := by
       rw [hk, hb16, ← hM5]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length + 1 + 13 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (rid) ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb17, ← hV5]; simp
@@ -1894,7 +1913,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN (rid)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length + 1 + 13 + V5.length := by
-      rw [hvz, lV5]; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz]; word)
+      rw [hvz, lV5, vsrnet.uint_nat_W64_natLt] <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lV5, lser, hlen, hk, hvz]; omega)
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length + 1 + 13 + V5.length]? = some 125#8 := hidx _ _ _ (by rw [hb18]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2078,9 +2097,9 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
   · simp only [show decide (3 < 0) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (v) ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -2088,7 +2107,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (v)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2100,13 +2119,13 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (3 < 1) = false from rfl]; iexact HL
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · simp only [show decide (3 < 1) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op_num" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ vsrnet.okB_key_op_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (k) ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb5, ← hV1]; simp
@@ -2114,7 +2133,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (k)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2126,13 +2145,13 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (3 < 2) = false from rfl]; iexact HL
-    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (3 < 2) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"commit_num" ++ 34#8 :: 58#8 :: (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ vsrnet.okB_key_commit_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (c) ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -2140,7 +2159,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (c)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length]? = some 44#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2152,13 +2171,13 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (3 < 3) = false from rfl]; iexact HL
-    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (3 < 3) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"logs" ++ 34#8 :: 58#8 :: (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb10, ← hM3]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"logs" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"logs" _ vsrnet.okB_key_logs hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.logsJV es) ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))) := by
       rw [hvz, hb11, ← hV3]
@@ -2168,7 +2187,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
       iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int)) +
         (VsrJson.ser (VsrJson.logsJV es)).length : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length := by
-      rw [hvz, lV3]; word
+      rw [hvz, lV3, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length]? = some 44#8 := hidx _ _ _ (by rw [hb12]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2181,13 +2200,13 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     isplitl [Hown Hcap]
     · rw [show decide (3 < 4) = true from rfl]; simp only [vsrnet.logsRes]; isplitl [Hown]; · iexact Hown
       iexact Hcap
-    ipureintro; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (3 < 4) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V4 ++ ([125#8] ++ rest))) := by
       rw [hk, hb13, ← hM4]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length + 1 + 13 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (rid) ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb14, ← hV4]; simp
@@ -2195,7 +2214,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN (rid)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length + 1 + 13 + V4.length := by
-      rw [hvz, lV4]; word
+      rw [hvz, lV4, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length + 1 + 13 + V4.length]? = some 125#8 := hidx _ _ _ (by rw [hb15]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2379,9 +2398,9 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
   · simp only [show decide (1 < 0) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"view_num" ++ 34#8 :: 58#8 :: (V0 ++ ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))))))) := by
       rw [hk, hb1, ← hM0]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"view_num" _ vsrnet.okB_key_view_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 := by simp; word
+        uint.nat i + 1 + 11 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (v) ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
@@ -2389,7 +2408,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (v)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
-      rw [hvz, lV0]; word
+      rw [hvz, lV0, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length]? = some 44#8 := hidx _ _ _ (by rw [hb3]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2401,13 +2420,13 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 1) = false from rfl]; iexact HL
-    ipureintro; right; left; exact ⟨rfl, by word, rfl⟩
+    ipureintro; right; left; exact ⟨rfl, by rw [vsrnet.uint_nat_W64_natLt] <;> omega, rfl⟩
   · simp only [show decide (1 < 1) = false from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"logs" ++ 34#8 :: 58#8 :: (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))) := by
       rw [hk, hb4, ← hM1]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"logs" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"logs" _ vsrnet.okB_key_logs hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.logsJV es) ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))) := by
       rw [hvz, hb5, ← hV1]
@@ -2417,7 +2436,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
       iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int)) +
         (VsrJson.ser (VsrJson.logsJV es)).length : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length := by
-      rw [hvz, lV1]; word
+      rw [hvz, lV1, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length]? = some 44#8 := hidx _ _ _ (by rw [hb6]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2430,13 +2449,13 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     isplitl [Hown Hcap]
     · rw [show decide (1 < 2) = true from rfl]; simp only [vsrnet.logsRes]; isplitl [Hown]; · iexact Hown
       iexact Hcap
-    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 2) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"commit_num" ++ 34#8 :: 58#8 :: (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))) := by
       rw [hk, hb7, ← hM2]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"commit_num" _ vsrnet.okB_key_commit_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 := by simp; word
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> omega
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (c) ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb8, ← hV2]; simp
@@ -2444,7 +2463,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (c)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length := by
-      rw [hvz, lV2]; word
+      rw [hvz, lV2, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length]? = some 44#8 := hidx _ _ _ (by rw [hb9]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2456,13 +2475,13 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 3) = true from rfl]; iexact HL
-    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; left; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 3) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"op_num" ++ 34#8 :: 58#8 :: (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))) := by
       rw [hk, hb10, ← hM3]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"op_num" _ vsrnet.okB_key_op_num hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (k) ++ 34#8 :: ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb11, ← hV3]; simp
@@ -2470,7 +2489,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (k)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length := by
-      rw [hvz, lV3]; word
+      rw [hvz, lV3, vsrnet.uint_nat_W64_natLt] <;> omega
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length]? = some 44#8 := hidx _ _ _ (by rw [hb12]; rfl)
     wp_apply (H.Next b dq bs _ 44#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs
@@ -2482,13 +2501,13 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     isplitl [Hp]; · iexact Hp
     isplitl [HL]
     · rw [show decide (1 < 4) = true from rfl]; iexact HL
-    ipureintro; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; word), rfl⟩
+    ipureintro; right; right; right; right; exact ⟨rfl, by (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz, hez]; rw [vsrnet.uint_nat_W64_natLt] <;> omega), rfl⟩
   · simp only [show decide (1 < 4) = true from rfl]
     have hm : bs.drop (uint.nat kw) = 34#8 :: (go!"replica_id" ++ 34#8 :: 58#8 :: (V4 ++ ([125#8] ++ rest))) := by
       rw [hk, hb13, ← hM4]; simp
-    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ (by decide) hm) $$ Hs as Hs
+    wp_apply (models_lab.jsoncodec.Member.spec_plain H.Member b dq bs kw go!"replica_id" _ vsrnet.okB_key_replica_id hm) $$ Hs as Hs
     have hvz : uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) =
-        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length + 1 + 13 := by simp; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; word)
+        uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length + 1 + 13 := by rw [vsrnet.uint_nat_W64_natLt] <;> simp <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk]; omega)
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (rid) ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb14, ← hV4]; simp
@@ -2496,7 +2515,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN (rid)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length := by
-      rw [hvz, lV4]; (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz]; word)
+      rw [hvz, lV4, vsrnet.uint_nat_W64_natLt] <;> (clear_props_except [Hlen, hl63, lV0, lV1, lV2, lV3, lV4, lser, hlen, hk, hvz]; omega)
     have hc : bs[uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length]? = some 125#8 := hidx _ _ _ (by rw [hb15]; rfl)
     wp_apply (H.Next b dq bs _ 125#8 (by omega)
       (by rw [hez, models_lab.jsoncodec.skipEnd_ns' bs _ _ hc (by decide)]; exact hc)) $$ Hs as Hs

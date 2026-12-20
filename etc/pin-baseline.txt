@@ -86,6 +86,7 @@ cs etcd_dist.RequestProgress_dist.wp_proof .Unwrap via etcd_dist.RequestProgress
 cs etcd_dist.RequestProgress_dist.wp_proof .Value via context.foreignCtxValue
 cs etcd_dist.RequestProgress_dist.wp_proof .Value via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .? via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Alarm via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Apply via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .ApplyLeasePrimary via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .AuthDisable via etcd_dist.Serve_dist.spec
