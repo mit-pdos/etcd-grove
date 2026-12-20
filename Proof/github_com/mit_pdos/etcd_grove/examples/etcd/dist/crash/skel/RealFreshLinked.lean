@@ -363,16 +363,20 @@ theorem walHandover
 `walU_exist`'s two answers, each a probe again (`FreshExistStep.lean`). -/
 theorem fresh_existProbe : freshExistProbe.law (member c d bl i a) := by
   intro L hL
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  -- the generation at the deployment's context, literally (as `FreshLawGuardedLinked`): `walU_exist_spec`'s WP names
+  -- `go.sem_fn` at `atCtx L`'s context, which then reduces to `lctx` syntactically
+  obtain ⟨fl, c0, nh, gs, th, cr⟩ := L
+  dsimp only at hL
+  subst c0
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, ‹GoLocalContext›, nh, gs, th, cr⟩⟩
   intro cfg γw hc
   iintro %Φ ⟨#Hpkg, Hp⟩ HΦ
   wp_apply (WalU.walU_exist_spec (G := G) (fun L0 => by
         letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
         intro _ _ _ _
         exact walfs.wal.wp_ExistFree walCodec walSrvMr)
-      (memberWalLoc (memberNameD d i)) L hL cfg hc.2 γw) $$ [Hp] as %b Hb
-  · iframe Hpkg
-    iExactEq Hp; rfl
+      (memberWalLoc (memberNameD d i)) ⟨fl, _, nh, gs, th, cr⟩ rfl cfg hc.2 γw) $$ [Hp] as %b Hb
+  · iExactEq Hp; rfl
   iapply HΦ
   ihave Hq := WalU.walProbeU_of_exist (memberWalLoc (memberNameD d i)) γw b $$ [Hb]
   · iExactEq Hb; rfl
