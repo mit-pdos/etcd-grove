@@ -30,7 +30,6 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [go_etcd_io.etcd.client.v3.Assumptions]
 
-variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 open go_etcd_io.etcd.api.v3 authon
 set_option maxHeartbeats 2200000
 

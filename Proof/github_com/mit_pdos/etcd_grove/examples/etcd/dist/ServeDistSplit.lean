@@ -1,9 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
 **`Serve_dist.spec` from its two halves** (#84 part 2, step C, 2026-12-05): `Serve_dist.specOff` (auth off, with
-`leasePeersOk`) and `Serve_dist.specOn` (auth on) give `Serve_dist.spec` under `leasePeersOk`. What links the
-auth-off theorem `Serve_dist.wp_proofOff` in once its hypotheses are proved, with the auth-on half the axiom: the
-callers of `Serve_dist.spec` then take `leasePeersOk` from the top level's `EtcdEnv.leasePeers`.
+`leasePeersOk`) and `Serve_dist.specOn` (auth on) give `Serve_dist.spec` under `leasePeersOk`. Both halves are
+proved since 2026-12-19 (at `specN`'s slots: `specN_of_split`, `Serve_dist.wp_proof` in `ServeOnNCLinked.lean`); the
+callers of `Serve_dist.spec` take `leasePeersOk` from their top level (`EtcdEnv.leasePeers`, putget's and putgetk's
+premise).
 -/
 module
 

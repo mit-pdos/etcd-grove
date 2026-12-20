@@ -33,7 +33,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
@@ -408,16 +407,20 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
   iapply HΦ
   ipureintro; trivial
 
-/-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` (the interim
-axiom `Serve_dist.wp_proof`'s statement) under the deployment's `leasePeersOk`, which the axiom's text lacks (coordinator-E
-#92 7587499593: false of Go without it), from its two halves `specOnN_holds` and `specOffN_holds`. -/
-theorem Serve_dist.wp_proofP [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+/-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` under the
+deployment's `leasePeersOk`, from its two halves `specOnN_holds` and `specOffN_holds`. A theorem since 2026-12-19; until
+then the trust-boundary axiom of the same name (`Proof/.../etcd/dist/ServeDist.lean`, deleted; its docstring, in git
+history, says why each entry of the table is true of Go), whose text lacked `leasePeersOk` (coordinator-E #92
+7587499593: false of Go without it, a follower's `LeaseTimeToLive` forwarding to the leader's peer URLs,
+`issues/etcd-leasehttp-timetolive-nil-response-panic.md`). -/
+theorem Serve_dist.wp_proof [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
     Serve_dist.specN (GF := GF) (hG := hG) :=
   Serve_dist.wp_proof_of_on hlp (Serve_dist.specOnN_holds hlp)
 
-/-- `Serve_dist.spec` (the default slots, what `MainLogger.wp_proof` takes) from `Serve_dist.wp_proofP`. -/
-theorem Serve_dist.wp_proof_litP [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+/-- `Serve_dist.spec` (the default slots, what the members' proofs take) from `Serve_dist.wp_proof`
+(`spec_of_specN`). -/
+theorem Serve_dist.wp_proof_lit [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
     Serve_dist.spec (GF := GF) (hG := hG) :=
-  Serve_dist.spec_of_specN (Serve_dist.wp_proofP hlp)
+  Serve_dist.spec_of_specN (Serve_dist.wp_proof hlp)
 
 end Perennial.EtcdGrove.etcd_dist

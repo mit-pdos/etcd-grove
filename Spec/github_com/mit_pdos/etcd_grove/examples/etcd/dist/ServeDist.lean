@@ -109,9 +109,10 @@ abbrev Serve_dist.spec
 2026-12-16; ledger of that date, "`Serve_dist`: the process fact for the peer control"): the started member's
 `memberUpL`/`memberUpOnL` hold `∃ γd, srvProcOk γn s mid γd` (its logger, member id, cluster, stats and raft node, as
 the server keeps them) where `Serve_dist.spec` has `etcdstart.srvPeerCtl γn s mid`, which adds the transport's state
-`trState` (whose peers' stream writers reach net/http's `respWriterOpq`) and one of its reader tokens. The interim axiom
-`Serve_dist.wp_proof`'s statement: it asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact,
-`srvPeerCtl_procOk`), which is the theorem `Serve_dist.wp_proof_lit`. True of Go: `Serve` builds the client gRPC
+`trState` (whose peers' stream writers reach net/http's `respWriterOpq`) and one of its reader tokens. The statement of
+`Serve_dist.wp_proof` (an axiom until 2026-12-19, since a theorem under `leasePeersOk`, `ServeOnNCLinked.lean`): it
+asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact, `srvPeerCtl_procOk`), which is the theorem
+`Serve_dist.wp_proof_lit`. True of Go: `Serve` builds the client gRPC
 server and its handlers, which never call the raft transport (the peer server is `PeerServe_dist`'s); of the peer
 control only the member id is read (`ServeOffLinked.lean`'s `servesOff_law_holds`).
 (etcd-grove#94 interp-reach servedist, 2026-12-19; ledger of that date, "`Serve_dist`: the lease reader side without the
