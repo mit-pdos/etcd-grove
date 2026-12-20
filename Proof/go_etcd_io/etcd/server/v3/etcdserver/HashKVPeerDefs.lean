@@ -17,8 +17,8 @@ definitions only. Lean-first.
   `HashKVRequest`, `etcdserverpb.hkvDecode`).
 * `hkvBodyOk Hk R w`: a `200`'s body at `hkvPath` is `hkvJson x` of an answer with `□ Hk (hkvReqRev R) x`.
 * `hkvErrOk err`: a peer request's error, as the checker logs and walks it (`http.errStrOk`, and `errors.Is` against
-  `rpctypes.EtcdError` values, `hkvEtcdIsOk`); `transportErrEtcdTree.law`: net/http's errors are such errors (NOT
-  PROVED, a hypothesis pending E).
+  `rpctypes.EtcdError` values, `hkvEtcdIsOk`); `transportErrEtcdTree.law`: net/http's errors are such errors (the
+  trust-boundary axiom `transportErrEtcdTree_okP`, `TransportErrEtcdCore.lean`).
 * `hkvProtoContent P Hk` (the client's law of a protocol): every `200` at `hkvPath` has such a body.
   `hkvProtoOkC P Hk` (the handler's, `hkvProtoOk` with the `200` narrowed to `hkvBodyOk`): the protocol admits
   the handler's `405`/`400`/`412` with any body and a `200` with a content body. `hkvReqAdmit P`: the
@@ -162,10 +162,11 @@ def hkvErrOk (err : GoInterface) : IProp GF := iprop(http.errStrOk err ∗ hkvEt
 instance hkvErrOk_persistent (err : GoInterface) : Persistent (hkvErrOk (GF := GF) err) := by
   unfold hkvErrOk; infer_instance
 
-/-- **net/http's errors have no `rpctypes.EtcdError` in their trees** (#99, the lead and E, 2026-12-19; NOT
-PROVED: a law over the opaque `http.transportErr` and `http.readErrOf`, which state no law of their trees,
-`Proof/net/http/Boundary.lean`; `HashByRev.wp_proof` takes it as a hypothesis, and nothing links over it until E
-rules). An error `Client.Do` returns for a request of context `ctx`, or a `Read` of a response body `rd` returns,
+/-- **net/http's errors have no `rpctypes.EtcdError` in their trees** (#99, the lead and E, 2026-12-19): a law over
+the opaque `http.transportErr` and `http.readErrOf`, which state no law of their trees (`Proof/net/http/Boundary.lean`),
+so not provable from them: it holds by the trust-boundary axiom `transportErrEtcdTree_okP` (#99 gate (B2),
+`TransportErrEtcdCore.lean`, `transportErrEtcdTree_law_holds`), which `HashByRev.wp_proof`'s hypothesis is passed by the
+Link. An error `Client.Do` returns for a request of context `ctx`, or a `Read` of a response body `rd` returns,
 is walkable for `EtcdError` targets. Go evidence: `examples/premisefix/transporterrtree` (connection refused, a
 deadline and a cancel through `Request.Cancel`, a body cut mid-way or timed out, a bad host: no `EtcdError` in the
 tree, `errors.As`). -/
