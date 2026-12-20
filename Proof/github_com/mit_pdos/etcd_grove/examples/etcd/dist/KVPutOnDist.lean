@@ -40,7 +40,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
   intro π cl api eps V Γ cfg γR L₀ ctx cd om key val sl gs Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Hctx, Hce, Hopts, %Hp, #Hau, %Hsz⟩ HΦ
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg hauth $$ Huc
-  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   wp_apply (wp_PutG api conn (ms.map Prod.fst) ctx om cd key val sl gs
     (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdPutSpecVOn (GF := GF) Γ))

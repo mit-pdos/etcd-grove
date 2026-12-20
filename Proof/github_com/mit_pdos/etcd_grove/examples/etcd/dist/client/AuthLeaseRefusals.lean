@@ -286,8 +286,12 @@ theorem membersAt_of_leaseMembers [π : NetProtoGS] (Γ : DistView) (addrs : Lis
       membersAt (Gg := hG.goose_globalGS) addrs Γ := by
   iintro H
   iunfold membersAt
-  iapply (BigSepL.bigSepL_mono (fun {_ a} _ => leaseMember_member Γ a ha))
-  iexact H
+  iapply (BigSepL.bigSepL_mono (fun {_ a} _ => ?_)) $$ H
+  iintro Hm
+  iunfold leaseMember at Hm
+  icases Hm with ⟨-, %mid, Ha, -⟩
+  iexists mid
+  iexact Ha
 
 /-- The endpoints of lease members are valid addresses. -/
 theorem addrOk_of_leaseMembers [π : NetProtoGS] (Γ : DistView) :

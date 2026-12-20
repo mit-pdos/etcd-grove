@@ -213,7 +213,7 @@ theorem leaseClientAtL_of_members [π : NetProtoGS] (cl lp : Loc) (eps : List Go
   isplitl []
   · iexact Hlf
   iapply (BigSepL.bigSepL_mono_of_forall (PROP := IProp GF)
-    (Φ := fun _ (a : GoString) => iprop(∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid))
+    (Φ := fun _ (a : GoString) => iprop(∃ mid : w64, callerAddrAt (Gg := hG.goose_globalGS) a Γ mid))
     (Ψ := fun _ (a : GoString) =>
       iprop(∃ mid : w64, ⌜(fun _ => True : w64 → Prop) mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid))
     (fun {_ _} => by
@@ -222,7 +222,7 @@ theorem leaseClientAtL_of_members [π : NetProtoGS] (cl lp : Loc) (eps : List Go
       isplitl []
       · ipureintro
         trivial
-      iapply callerAddrAt_of_addr $$ Ha)) $$ Hm
+      iexact Ha)) $$ Hm
 
 /-- The `*lessor` `lp` of a lease client of `eps` reads a remote over a connection to `eps`. -/
 theorem lessorRemote_of_leaseClientAtL [π : NetProtoGS] (cl lp : Loc) (eps : List GoString)
