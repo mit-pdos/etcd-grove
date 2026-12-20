@@ -39,31 +39,7 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     · rw [h5] at h; exact absurd h (by decide)
     · rw [h6] at h; exact absurd h (by decide)
 
-/-- Stable clients need only the member methods of the actual table.
-The server registration stays exact across all restarts. -/
-abbrev MaintStableStart : Prop :=
-  ∀ [GoGlobalContext] [GoLocalContext] [go.Semantics]
-    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-    [github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
-    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    [Gg : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS],
-  ∀ (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
-    (Hbf : BootFacts d boot) (Hrb : receiptBound etcdDistGF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv etcdDistGF))
-    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
-    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj),
-    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := etcdDistGF) c false -∗
-      etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
-      callerMembersAt (Gg := Gg) (d.members.map Member.client) c.view -∗
-      ([∗list] ep ∈ d.members.map Member.client, leaseMember (Gg := Gg) c.view ep) -∗
-      maintCalls (Gg := Gg) d -∗
-      ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
-      ∃ ρ : RemoteGS,
-        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
-        [∗list] n ↦ _x ∈ d.nodeList,
-          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n)
-
-theorem etcdBootC_maint (hstart : MaintStableStart) :
+theorem etcdBootC_maint :
     EtcdBootCAt (fun d => ¬ d.NoMaint) := by
   intro _ _ _ _ _ _ _ _ _ d Hd hm σs σc σn Hp Hfips Hmux G hb
   have ha := Deployment.authOff_of_maint Hd hm
@@ -79,9 +55,11 @@ theorem etcdBootC_maint (hstart : MaintStableStart) :
   isimp only [ha] at Hcf
   isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave #Hmem := maintClientsAt_callers c d $$ Hcs
+  ihave #Hmem : membersAt (Gg := G) (d.members.map Member.client) c.view $$ [Hmem]
+  · iExactEq Hmem; rfl
   ihave #Hlm := maintClientsAt_lease c d Hd $$ [$Hcs $Hsl]
   ihave #Hma := maintClientsAt_calls c d Hd $$ Hcs
-  imod (hstart d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
+  imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
     $$ Hreg Hcf Hetcd Hmem Hlm Hma Hn with ⟨%ρ, HO, HN⟩
   ihave #Hcap : authExpiryCap d.cfg.auth c.γk $$ []
   · iunfold authExpiryCap
