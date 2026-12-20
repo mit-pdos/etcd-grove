@@ -15,8 +15,8 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 6176237473032052259
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 5642701550262362119
-axiom pbTxnResponseT_reg 10830433306510133208
+axiom pbTxnRequestT_reg 266008292799614940
+axiom pbTxnResponseT_reg 1487370586471572487
 axiom proto.EqualStatus.implOk 8659041911876047228
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
