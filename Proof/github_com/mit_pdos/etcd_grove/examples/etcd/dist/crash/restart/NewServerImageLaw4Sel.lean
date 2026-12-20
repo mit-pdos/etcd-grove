@@ -501,7 +501,7 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
   iframe Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨⟨hcg, ⟨by rw [hraft]; try rfl, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩⟩, trivial⟩
   iright
   iapply Hic
   iintro Hstk

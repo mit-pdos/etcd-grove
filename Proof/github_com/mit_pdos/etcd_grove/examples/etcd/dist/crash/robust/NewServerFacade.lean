@@ -96,6 +96,15 @@ theorem serveCongrAt.of_reg (c : ClusterNames) (au withRaft : Bool) (ρ : ReqNam
   · exact h
   · exact ⟨h, hr⟩
 
+/-- **The `NewServer` step's request names at the interface** (#99 boot9, 2026-12-19): `serveCongrAt`, and the member's read
+names are the cluster history's (`v3rpc.memberOf`), which the peer hashKV route's answer source needs
+(`hkvAnsSrc_member`; the producers have it: `hmemOf`). -/
+def serveMemberAt (c : ClusterNames) (au withRaft : Bool) (ρ : ReqNames) : Prop :=
+  serveCongrAt c au withRaft ρ ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd
+
+theorem serveMemberAt.congr {c : ClusterNames} {au withRaft : Bool} {ρ : ReqNames}
+    (h : serveMemberAt c au withRaft ρ) : serveCongrAt c au withRaft ρ := h.1
+
 end defs
 
 section built
@@ -188,7 +197,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
           spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L ds) -∗
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (serveCongrAt c au withRaft))
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (serveMemberAt c au withRaft))
 
 /-- **(4) at the plain row** (`MainLogger.nsStepC`, the statement before batch 3; no `atCtx` shadow): what a
 realization with the default row (`builtO = none`) proves; `MemberDiskI.newServer.law_of_none` turns it into (4). -/
@@ -212,7 +221,8 @@ abbrev MemberDiskI.newServerC.law [GoGlobalContext] [lctx : GoLocalContext] [sem
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       I.code γm L ds -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false))
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd))
 
 /-- (4) from its plain-row form, at a realization with the default row (definitional). -/
 theorem MemberDiskI.newServer.law_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

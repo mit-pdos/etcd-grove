@@ -1424,7 +1424,8 @@ theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List 
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L .fresh -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)) :=
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)) :=
   hNSF L γm cv lg hL hT
 
 /-- (4) newServer's `.image w` arm: `RestartComp.lean`'s `I_comp_newServer_image_X` at `compRP`, over
@@ -1446,7 +1447,8 @@ theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GNa
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L (.image w) -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)) :=
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)) :=
   I_comp_newServer_image_X (compRP Wc Dc) c d boot i P hNS w L γm cv lg hL hT
 
 /-- **(4) newServer**, by the abstract state's case (the two arms above). -/

@@ -62,6 +62,9 @@ theorem slotNS_fresh
         (.fresh ctxs))
     (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (L : GooseLocalGS etcdDistGF) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (r γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
@@ -76,7 +79,8 @@ theorem slotNS_fresh
         { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' (.fresh (distCtxs d)) -∗
       srvRaftLogInv ρ.rd.raft -∗ srvReqIds ρ E₀ (memberIdD d i) -∗ MemberDir.kvMember ρ E₀ -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false) := by
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd) := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
@@ -106,7 +110,7 @@ theorem slotNS_fresh
   generalize hcl : cv.Cluster' = cl at Hcv
   subst Hcv
   iunfold server.MainLogger.nsStepC
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   imod (lessorSlot_allocH (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
   -- (P4-25) `bootstrap`'s contract at the member's registry `r` (`bootPremiseDist`, as `MainLogger.wp_proof`)
   -- (P4-31) `bootstrap`'s spec at the ambient instance `hG` (not `atCtx ⟨fl, lctx, …⟩`)
@@ -136,7 +140,7 @@ theorem slotNS_fresh
     isplitr
     · iexact Hpaf
     iexact Hnp
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
   have hdd : cfg.DataDir' = (memberCfgD d i).DataDir' := by
     rw [Hcfgeq]; simp only [memberCfgD, memberDirCfg, members_getD d i m hm]; rfl
@@ -169,6 +173,8 @@ theorem slotNS_fresh
     have h := Hcls.2.2
     word
   have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
+  have HLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold etcdThreads srvLevelK srvRevokeK; omega
   have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have HU8 : ∀ k, (M.lookup k).isSome → utf8Valid k := by
@@ -205,20 +211,35 @@ theorem slotNS_fresh
         (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
       (.fresh (distCtxs d)) :=
     hNSF ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr (distCtxs d)
+  -- (#99 boot9, as `member_crash_boot`) `restart := wal.Exist(cfg.WALDir())` on the data directory `code` holds
+  -- (`existBefore.dir.law`'s case `(gen, fresh)`: `existBefore.dir_gen_fresh_holds`), then `NewServer`
+  rw [hwd]
+  wp_apply (existBefore.dir_gen_fresh_holds (GF := etcdDistGF) (hG := hG) ⟨inferInstance, inferInstance, inferInstance⟩
+      ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr
+      (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) (distCtxs d)
+      { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) _ rfl)
+      $$ [Hmd] as %rb Hmd
+  · iexact Hmd
+  iapply HΦe
+  iintro %Φ' HΦ'
   (try wp_auto)
   -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
   -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
   rw [show memberCfg
         { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
           CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-          CatchUp' := d.cfg.catchUp, Auth' := false } lg cluster pu cu
+          CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
+          CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
       memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
           Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-          CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+          CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+          CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+          CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
   -- (no-mode N3 m5a) this generation's fresh auth names (every server is built at `.on γa`)
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
@@ -227,7 +248,10 @@ theorem slotNS_fresh
           Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-          CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+          CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+          CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+          CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+          InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
       { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
       γn (dirD d) .none γl γa iprop(emp) trivial
@@ -237,7 +261,10 @@ theorem slotNS_fresh
             Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
-            CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
+            CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
+            CorruptCheckTime' := (configOf d m cl).CorruptCheckTime',
+            CompactHashCheckTime' := (configOf d m cl).CompactHashCheckTime',
+            InitialCorruptCheck' := (configOf d m cl).InitialCorruptCheck' } lg cluster pu cu
           (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
   iapply wpNS2 $$ [Htok Hmd Hids Hkvm Hlh Hls Hγa]
   · iunfold bootPremiseDistK at Hbp
@@ -347,31 +374,43 @@ theorem slotNS_fresh
   icases Hnetup with ⟨#Hnm, Htokp, HServeR⟩
   iunfold MemberDir.srvLeaseRun at Hlrun
   icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
+  icases (BI.persistent_entails_left (lease.srvInvAt_peerRt srv E _ _)) $$ Hli with ⟨Hli, #Hprt⟩
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+  -- (#99 boot9) the storage facts of `srvCheckFacts`, kept from the built row (`srvBuiltRC_storage`)
+  iunfold MemberDir.srvBuiltS at Hbuilt
+  icases CorruptionCheck.srvBuiltRC_storage (by rw [Hkc.1.2.2.1, Hcok.2.2.2.2.2.1]; rfl) $$ Hbuilt with ⟨Hbuilt, #Hst⟩
+  icases Hst with ⟨#Hai, #Hsi⟩
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) bootKVOn (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
       $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltS at Hbuilt
-      iExactEq Hbuilt; rfl
+    · iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
+  -- (#99 boot9, as `member_crash_boot`) the corruption checks' resources (`srvCorruptRes_initCheck`): the running
+  -- monitors' for the row, and the initial check, valid at either `Exist` answer
+  have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+    ⟨by rw [hraft]; try rfl, Hkc.1.2.1, Hkc.1.2.2.1, Hkc.1.2.2.2.1⟩
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+  · iapply (CorruptionCheck.srvCheckFacts_of_dir γn
+        (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+        (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
+    iframe Hcci Hprt Hai Hsi
     isplitr
-    · iExactEq Hmc; rfl
+    · iPkgInit
+    iapply (CorruptionCheck.peerDirOk_of_addrs γn (dirD d) Hγndir Hdok)
+    rw [hγn]
+    iapply (peerAddrsOk_of_facts c.net c.γ c.γk d)
     isplitr
-    · iExactEq Hmd; rfl
-    isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
-    iExactEq Hmw; rfl
+    · iexact Hpaf
+    iexact Hnp
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [HCR Hstk] with ⟨Hcres, Hic⟩
+  · iframe Hcf HCR Hstk
   iapply HΦ'
   iright
   isplitr
@@ -380,7 +419,24 @@ theorem slotNS_fresh
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨Hkc.1, trivial⟩
+  · ipureintro; exact ⟨⟨Hkc.1, hmemOf⟩, trivial⟩
+  iright
+  iapply Hic
+  iintro Hstk
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+        (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+        rfl rfl (by exact Hct) rfl HLv)
+    iframe Hcres Hstk
+    isplitr
+    · iExactEq Hmc; rfl
+    isplitr
+    · iExactEq Hmd; rfl
+    isplitr
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
+    iExactEq Hmw; rfl
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -388,8 +444,6 @@ theorem slotNS_fresh
     (W64 0), bootKVOn, γa, k0
   isplitr
   · ipureintro; exact ⟨HEa, HEam, hrau, rfl, ⟨rfl, rfl⟩, rfl, HEl, rfl⟩
-  isplitl [Hstk]
-  · iexact Hstk
   isplitr
   · iexact Hwb
   isplitl [Hsb]
@@ -398,8 +452,8 @@ theorem slotNS_fresh
   · iExactEq Hserve; rfl
   isplitl [Hsv]
   · iexact Hsv
-  isplitr
-  · iexact Hoff
+  isplitl [HmonR]
+  · iexact HmonR
   isplitl [Hlgm]
   · iexact Hlgm
   isplitl [Hrc]

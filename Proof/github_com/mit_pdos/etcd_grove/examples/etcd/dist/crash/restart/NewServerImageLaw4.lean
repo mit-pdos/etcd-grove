@@ -132,7 +132,7 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
           spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L .fresh) -∗
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L .fresh srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (Robust.serveCongrAt c au withRaft))
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (Robust.serveMemberAt c au withRaft))
 
 set_option maxHeartbeats 3200000 in
 /-- **Law (4) at an image** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`, `Hcls`, `hb`,
@@ -421,7 +421,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   iframe Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨⟨hcg, ⟨by rw [hraft]; try rfl, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩⟩, trivial⟩
   iright
   iapply Hic
   iintro Hstk

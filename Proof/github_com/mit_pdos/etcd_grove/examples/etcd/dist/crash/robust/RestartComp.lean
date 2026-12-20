@@ -252,7 +252,8 @@ abbrev newServerR.law (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot 
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false))
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd))
 
 /-- **`NewServer`'s first start over the components** (`newServerR.law`'s twin at `.fresh`, H7-restcrash 2026-12-09,
 ledger "`newServerF.law`"): `newServer.law`'s `.fresh` case at `compCode` (no restart form: the store at `walRepR`'s
@@ -273,7 +274,8 @@ abbrev newServerF.law (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCode (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L .fresh -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false))
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd))
 
 /-- **(4) newServer's `.image w` arm** (`I_comp_newServer_image`'s statement at `compCodeX`), from `newServerR.law`. -/
 theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -290,7 +292,8 @@ theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deploym
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)) :=
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)) :=
   hNS w L γm cv lg hL hT
 
 end laws

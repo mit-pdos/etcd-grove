@@ -404,7 +404,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   iexists ρ, E₀, γl
   isplitr
   · ipureintro
-    refine ⟨Robust.serveCongrAt.of_reg c d.cfg.auth withRaft ρ ?_ (by rw [hraft]), trivial⟩
+    refine ⟨⟨Robust.serveCongrAt.of_reg c d.cfg.auth withRaft ρ ?_ (by rw [hraft]), hmemOf⟩, trivial⟩
     exact server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
       (by rw [hraft]; rfl) (hcg.2.2.2.2.2.2.1.symm.trans hrlog) (by rw [hraft, hc0']; exact Int.le_refl _)
       (by rw [hraft]; rfl)

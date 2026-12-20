@@ -384,7 +384,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨⟨hnm.1, hmemOf⟩, trivial⟩
   -- (#99 walx) `Exist`'s answer: `false`, the row as is; `true`, the initial check, the row given back
   iapply (CorruptionCheck.initCheck_post rb srv E _)
   isplitl [Hstk]
@@ -754,7 +754,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · iexact Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨⟨hnm.1, hmemOf⟩, trivial⟩
   -- (#99 walx) `Exist`'s answer: `false`, the row as is; `true`, the initial check, the row given back
   iapply (CorruptionCheck.initCheck_post rb srv E _)
   isplitl [Hstk]
