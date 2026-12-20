@@ -237,7 +237,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hZError : zap.Error.spec (GF := GF) (hG := hG)) :
     rafthttp.streamHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpfx
-  have Hnm : R.path ≠ membersPath := streamPfx_ne_members _ Hpfx
+  have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath :=
+    ⟨streamPfx_ne_members _ Hpfx, streamPfx_ne_hkv _ Hpfx⟩
   have Hnk : R.path ≠ raftHkvPath := streamPfx_ne_hkv _ Hpfx
   have Hnp : R.path ≠ probingPath := streamPfx_ne_probing _ Hpfx
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs

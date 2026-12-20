@@ -6,14 +6,17 @@
   `hkvBodyOk Hk ⊢ γn.hkv` (the handler's side);
 * `hkvReqAdmit_raft`, `hkvProtoContent_raft`: the corruption checker's client gets its request admitted, and from a
   `200` the content, given `γn.hkv ⊢ hkvBodyOk Hk` (the client's side).
-The client's third law, `hkvProtoLen` (every answer at `hkvPath` shorter than `2^60` bytes), is not proved: the
-mux's `307` (`http.mux_handlerOk_spec` asks every protocol to admit it at every redirect body for every request the
-mux does not route; the raft transport's own mux routes nothing at `/members/hashkv`) has no bound. Untrusted:
-proved lemmas. Lean-first.
+The client's third law, `hkvProtoLen` (every answer at `hkvPath` shorter than `2^60` bytes): (#99 helper "mux",
+2026-12-20) `hkvProtoLen_raft`, under the narrowed mux law (`http.muxRedirectNarrow.law`, `raftMuxL`): raft's protocol
+bounds every answer there under it (`raftRespOk`), which every proof admitting an answer meets (the muxes by
+`http.mux_handlerOk_either`: no redirect at `/members/hashkv` under the law). Until then not proved: the current mux
+axiom asks every protocol to admit an unbounded `307` at every request the mux does not route, `/members/hashkv` at the
+raft transport's own mux included. Untrusted: proved lemmas. Lean-first.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVPeerDefs
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKVLen
 
 @[expose] public section
 
@@ -42,7 +45,7 @@ theorem hkvProtoOkC_raft (Rh : RaftHttp GF) (Hk : HkvAns GF)
       intro h; subst h; simp at hst
     have h200 : st ≠ W64 200 := by
       intro h; subst h; simp at hst
-    iapply (raftProto_resp_hkvAt Rh R γk st w hp h403 h410)
+    iapply (raftProto_resp_hkvAt Rh R γk st w hp h403 h410 (fun _ => by assumption))
     iintro %h
     exact absurd h h200
   · show verHdrOk hs
@@ -53,7 +56,11 @@ theorem hkvProtoOkC_raft (Rh : RaftHttp GF) (Hk : HkvAns GF)
     rw [heq] at h1
     revert h1; decide
   · iintro #Hb
-    iapply (raftProto_resp_hkvAt Rh R γk (W64 200) w hp (by decide) (by decide))
+    ihave #Hb' := Hb
+    iunfold hkvBodyOk at Hb'
+    icases Hb' with ⟨%x, %hw, -⟩
+    iapply (raftProto_resp_hkvAt Rh R γk (W64 200) w hp (by decide) (by decide)
+      (fun _ => hw ▸ hkvJson_length_lt x))
     iintro %_ !>
     iapply (htie R w)
     iexact Hb
@@ -100,6 +107,13 @@ theorem hkvProtoContent_raft (Rh : RaftHttp GF) (Hk : HkvAns GF)
   iapply (htie R w)
   iexact Hk
 
+/-- **Every answer at `hkvPath` is short, under the narrowed mux law** (#99 helper "mux", 2026-12-20; `hkvProtoLen`):
+raft's protocol's length clause (`raftProto_resp_hkvLen`). -/
+theorem hkvProtoLen_raft (Rh : RaftHttp GF) (hL : raftMuxL (GF := GF)) :
+    hkvProtoLen (raftProto Rh) := by
+  intro R γk st w hp
+  exact raftProto_resp_hkvLen Rh hL R γk st w hp
+
 /-- **A directory's peer addresses serve a network's raft protocol** (persistent; #99, helper "http", 2026-12-19):
 every entry of `dir` (any key, the member's own included) is `http://a` of a grammar host `a` (`urlHostOk`) whose
 registered protocol is `raftProto (netRh γn)` and which the member dials directly (`http.httpProtoAt`: the protocol
@@ -114,8 +128,7 @@ instance peerDirOk_persistent (γn : NetNames GF) (dir : w64 → List GoString) 
 
 /-- **`getPeerHashKVs`'s premise from the deployment's directory** (#99): every URL list of a map `U` whose lists are
 the directory's carries the answer contract `Hk` the network's `hkv` claim gives, given the protocol's length law at
-`hkvPath` (`hkvProtoLen`, NOT proved for `raftProto`: the mux's `307`, see the file header; a hypothesis until the
-lead's ruling). The dist deployment's `Hk` is `CorruptionCheck.hkvMemberAns γ γk`. -/
+`hkvPath` (`hkvProtoLen`: `hkvProtoLen_raft` under the narrowed mux law, see the file header). The dist deployment's `Hk` is `CorruptionCheck.hkvMemberAns γ γk`. -/
 theorem hkvPeersOk_of_dir (γn : NetNames GF) (dir : w64 → List GoString) (Hk : HkvAns GF)
     (htie : ∀ R w, γn.hkv R w ⊢ hkvBodyOk Hk R w) (hlen : hkvProtoLen (raftProto (netRh γn)))
     (U : w64 → Option (List GoString)) (hU : ∀ k us, U k = some us → us = dir k) :

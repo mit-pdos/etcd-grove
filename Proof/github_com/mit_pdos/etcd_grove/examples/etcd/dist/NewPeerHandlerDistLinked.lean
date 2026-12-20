@@ -68,7 +68,7 @@ theorem NewPeerHandler_dist.wp_proof [HasExt reflectExt] : NewPeerHandler_dist.s
     etcdhttp.allowMethod.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok
   have hNPH : etcdhttp.newPeerHandler.spec (GF := GF) :=
     etcdhttp.newPeerHandler.wp_proof http.NewServeMux_ok http.Handle_ok http.HandleFunc_ok
-      http.mux_handlerOk_ok (fun H => http.NotFound.wp_proof H (http.Error_ok H))
+      http.mux_handlerOk_either (fun H => http.NotFound.wp_proof H (http.Error_ok H))
       EtcdServer.wp_Cluster
   have hMarHKV : encoding.json.MarshalHashKVResponsePtr.specBytes (GF := GF) (hG := hG) :=
     encoding.json.MarshalHashKVResponsePtr.wp_proofBytes _root_.Perennial.encoding.json.Marshal.wp

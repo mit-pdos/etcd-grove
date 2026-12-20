@@ -40,11 +40,18 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The raft protocol's answers at `/members/hashkv` are bounded** (#99 boot7, 2026-12-20): the one open premise of
-`hkvPeersOk_of_dir`. A NAMED STEP for helper "mux", NOT a premise of anything: FALSE of today's `raftProto` (no length
-conjunct, and the current mux axiom forces an unbounded `307`); "mux" adds the conjunct to `raftProto`, proves the muxes
-and peer handlers admit only bounded answers at `hkvPath` (through `muxRedirectNarrow.law`), and proves this. -/
+`hkvPeersOk_of_dir`. (#99 helper "mux", 2026-12-20) Proved: `hkvProtoLenMux_holds`. Its antecedent is the narrowed mux
+law at every local state of the machine (`raftMuxL`; was the law at the machine's own state, which `raftProto` cannot
+name: the protocol reads no local state, `GlobalProto.lean`), which the dist deployment's premise gives at every `L`
+(`distCorruptLinks.law`, at every `sem`, `G`, `L`: its `.2.2`). -/
 abbrev hkvProtoLenMux.step : Prop :=
-  http.muxRedirectNarrow.law (GF := GF) → ∀ γn : NetNames GF, hkvProtoLen (raftProto (netRh γn))
+  raftMuxL (GF := GF) → ∀ γn : NetNames GF, hkvProtoLen (raftProto (netRh γn))
+
+/-- **`hkvProtoLenMux.step` holds** (#99 helper "mux", 2026-12-20): `raftProto`'s length clause at `/members/hashkv`,
+under the narrowed mux law (`raftRespOk`, `hkvProtoLen_raft`); every proof that the protocol admits an answer meets it
+(the muxes through `http.mux_handlerOk_either`, the peer handlers' admissions narrowed). -/
+theorem hkvProtoLenMux_holds : hkvProtoLenMux.step (GF := GF) :=
+  fun hL γn => hkvProtoLen_raft (netRh γn) hL
 
 /-- **The #99 premises, bundled** (#99 boot6, 2026-12-19, the lead's ruling): the corruption checks' laws (the adapter
 laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and

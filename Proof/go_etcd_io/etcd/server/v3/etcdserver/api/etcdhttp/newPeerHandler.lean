@@ -145,14 +145,15 @@ theorem etcdhttp.nph_regs_bigSep (H : http.HttpNet GF) (a : GoString) (Rs : IPro
 
 /-- **The built mux is a handler of `a`**: `mux_handlerOk_spec` over the registrations, with the mux's own
 answers admitted by `peerMuxAnsOk`. -/
-theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_handlerOk_spec H)
+theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_handlerOk_specE H)
     (hgo : net.http.godebugHttpmuxgo121 ≠ go!"1") (a : GoString) (Rs : IProp GF)
-    (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (m : Loc) (S : List GoString) :
+    (hAns : etcdhttp.peerMuxAnsOk (H.proto a)) (m : Loc) (S : List GoString)
+    (hS : go!"/members/hashkv/" ∉ S) :
     etcdhttp.nphMuxInv H a Rs m S ⊢
       http.handlerOk H a Rs (interface.mkOk (go.GoType.PointerType
         _root_.Perennial.net.http.ServeMux.ty) #m) := by
   unfold etcdhttp.nphMuxInv
-  iintro ⟨%regs, Hm, -, #Hr⟩
+  iintro ⟨%regs, Hm, %hreg, #Hr⟩
   iapply (hMux hgo m regs a Rs) $$ Hm
   · iapply (etcdhttp.nph_regs_bigSep H a Rs regs (regs.map Prod.fst))
     iexact Hr
@@ -162,7 +163,12 @@ theorem etcdhttp.nphMuxInv_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
       subst hw
       iapply (hAns.1 R γk)
     · iintro %hw
-      iapply (hAns.2.1 R γk w hw)
+      obtain ⟨hrd, hw⟩ := hw
+      -- (#99 mux) under the narrowed law, no redirect at `/members/hashkv`: no `/members/hashkv/` is registered
+      iapply (hAns.2.1 R γk w hw (fun hL hp => ?_))
+      have h1 := hrd (raftMuxL_here hL)
+      rw [http.muxRedirects_hkv _ _ hp (fun h => hS (hreg _ h))] at h1
+      exact absurd h1 (by decide)
   · ipureintro
     intro R loc _
     exact ⟨hAns.2.2.1 R, hAns.2.2.2 R loc⟩
@@ -218,7 +224,7 @@ theorem etcdhttp.newPeerHandler.wp_proof
     (hNSM : http.NewServeMux_spec (GF := GF))
     (hHdl : http.Handle_spec (GF := GF))
     (hHF : http.HandleFunc_spec (GF := GF))
-    (hMux : ∀ H : http.HttpNet GF, http.mux_handlerOk_spec H)
+    (hMux : ∀ H : http.HttpNet GF, http.mux_handlerOk_specE H)
     (hNF : ∀ H : http.HttpNet GF, http.NotFound.spec H)
     (hCl : EtcdServer.Cluster.spec (GF := GF) (hG := hG)) :
     etcdhttp.newPeerHandler.spec (GF := GF) := by
@@ -488,7 +494,9 @@ theorem etcdhttp.newPeerHandler.wp_proof
   iintro Hinv
   wp_auto
   iapply HΦ
-  iapply (etcdhttp.nphMuxInv_handlerOk H (hMux H) hgo a Rs hAns m _)
+  iapply (etcdhttp.nphMuxInv_handlerOk H (hMux H) hgo a Rs hAns m
+    [go!"/version", go!"/members/hashkv", go!"/downgrade/enabled", go!"/leases/internal", go!"/leases",
+      go!"/members/promote/", go!"/members", go!"/raft" ++ go!"/", go!"/raft", go!"/"] (by decide))
   iexact Hinv
 
 end proof
