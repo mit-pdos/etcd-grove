@@ -37,9 +37,9 @@ premises instead of describing them: an empty key (`ErrEmptyKey`) and an invalid
 (`ErrInvalidSortOption`).
 
 **The laws** (statements here, proved in the linking modules):
-- `kvViewRaw.law`: the raw `*kv` of `isKvW` is the view at `[]` (from the proved `kv.*.spec`). It needs the
-  owned `Key` fields of the decoded responses, which today's gRPC reply models do not give: see
-  `/shared/tmp/etcd-grove-d4/dec19/ns100-iface.md`, step 2.
+- `kvViewRaw.law`: the raw `*kv` of `isKvW` is the view at `[]` (from the proved `kv.*.specO`, `kv.Do.spec`,
+  `kv.Txn.spec`, `txn.*.spec`: `KVViewRaw.lean`'s `kvViewRaw_law_of`, linked in `KVViewRawLinked.lean`), the
+  decoded replies' `Key` fields owned by the gRPC reply models (`recvOwn`).
 - `NewKV.spec` (`Spec/go_etcd_io/etcd/client/v3/namespace/NewKV.lean`, once the package is translated):
   `kvViewAt v p` and `nsPfxOk q` give `kvViewAt (NewKV v q) (p ++ q)`.
 -/
