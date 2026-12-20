@@ -41,8 +41,9 @@ back to `rev` (a lemma of the proof), so the contract is at `rev`.
 
 **The client and the context.** `cc` is `getPeerHashKVs`'s `&http.Client{Transport: s.peerRt, CheckRedirect:
 … ErrUseLastResponse}` (`clientAt cc rt 0 cr`, `redirLastOk cr`, `transport.peerRtOk rt`); the context is
-`context.WithTimeout(context.Background(), …)`'s (`isContext`, with `leasehttp.ClientDo`'s context facts:
-`ctxDoneErr`, `netCtxOk`, `ctxCauseOk`). `req.Cancel = ctx.Done()` installs the context's `Done` channel in the
+`context.WithTimeout(context.Background(), …)`'s, with `leasehttp.ClientDo`'s context facts (`ctxDoneErr`,
+`netCtxOk`, `ctxCauseOk`; not `isContext`, which `v3rpc.wp_WithTimeout_weak`'s child, the one with `ctxCauseOk`,
+does not give: ledger, 2026-12-19, "`HashByRev.spec` without `isContext`"). `req.Cancel = ctx.Done()` installs the context's `Done` channel in the
 `WithContext` copy (`http.WithContext_implSpecP`'s `cancelFromDone`).
 
 **Go**: `json.Marshal` of the request (no error: jsongen's encoder), `http.NewRequest(GET, url + "/members/hashkv",
@@ -55,7 +56,7 @@ abbrev HashByRev.spec : Prop :=
     (cr : GoFunc) (url host : GoString) (rev : w64) (P : http.Proto GF) (Hk : HkvAns GF),
   url = go!"http://" ++ host → http.urlHostOk host → hkvClientOk P Hk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      context.isContext ctx cd ∗ v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
+      v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
       http.clientAt cc rt (W64 0) cr ∗ http.redirLastOk cr ∗ transport.peerRtOk rt ∗
       http.httpProtoAt host P }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.HashByRev))

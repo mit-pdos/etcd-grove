@@ -67,7 +67,7 @@ theorem HashByRev.wp_proof
     (htel : transportErrEtcdTree.law (GF := GF)) :
     HashByRev.spec (GF := GF) (hG := hG) := by
   intro ctx cd cid cc rt cr url host rev P Hk hurl hhost hcl
-  wp_start as ⟨#Hctx, #Hde, #Hnc, #Hcc, #Hcli, #Hredir, #Hrt, #Hpa⟩
+  wp_start as ⟨#Hde, #Hnc, #Hcc, #Hcli, #Hredir, #Hrt, #Hpa⟩
   obtain ⟨hadm, hcont, hlen⟩ := hcl
   ihave #Pjson : isPkgInit (PROP := IProp GF) pkg_id.encoding.json $$ []
   · iPkgInit
