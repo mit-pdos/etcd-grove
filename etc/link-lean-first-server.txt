@@ -943,9 +943,9 @@ config_ServerConfig__PeerDialTimeout:
 addFeatureGateMetrics: prometheus_GaugeVec__With
 newCorruptionChecker:
 # (#99, 2026-12-19) the corruption checker's control flow (corrupt.go), over its hasher's contracts
-# (`CorruptionCheckerDefs.lean`): no `TriggerCorruptAlarm` is reachable. `CompactHashCheck` waits for
-# `uncheckedRevisions` (the fork's slices.SortFunc re-translation), `hasherAdapter.PeerHashByRev` for
-# `getPeerHashKVs`' laws (pending E).
+# (`CorruptionCheckerDefs.lean`): no `TriggerCorruptAlarm` is reachable. `hasherAdapter.PeerHashByRev` waits for
+# `getPeerHashKVs`' laws (pending E). (#99 gate, 2026-12-20) `uncheckedRevisions` proved over the fork's
+# a6650bcb1 (`slices.SortFunc` with `cmp.Compare`), and with it `CompactHashCheck` linked.
 context_WithTimeoutBackground:
 zap_Uint32:
 hasherAdapter__ReqTimeout: config_ServerConfig__ReqTimeout
@@ -953,6 +953,9 @@ corruptionChecker__handleConsistentHash: =_root_.Perennial.sync.rwmutex.RWMutex.
 corruptionChecker__checkPeerHashes: corruptionChecker__handleConsistentHash zap_Logger__Warn zap_Int zap_String types_ID__String_ptr =_root_.Perennial.fmt.wp_Sprintf
 corruptionChecker__PeriodicCheck: context_WithTimeoutBackground zap_Logger__Info zap_Int
 corruptionChecker__InitialCheck: =_root_.Perennial.errors.wp_Is zap_Logger__Info zap_Logger__Warn zap_String zap_Strings zap_Int64 zap_Uint32 zap_Duration zap_Error types_ID__String types_ID__String_ptr
+cmp_Compare:
+corruptionChecker__uncheckedRevisions: cmp_Compare
+corruptionChecker__CompactHashCheck: corruptionChecker__uncheckedRevisions corruptionChecker__checkPeerHashes zap_Logger__Info zap_Int zap_String zap_Duration types_ID__String
 schema_NewAuthBackend:
 schema_NewAlarmBackend:
 # (D22 receiver epochs, S8c) proved from its body, for `applySnapshot`'s `cluster.SetBackend`.

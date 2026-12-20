@@ -331,10 +331,12 @@ public import Proof.context.WithCancelBackground
 public import Proof.context.WithTimeoutBackground
 public import Proof.context.WithTimeoutTodo
 public import Proof.context.WithValue
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__CompactHashCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__InitialCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__PeriodicCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__checkPeerHashes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__handleConsistentHash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__uncheckedRevisions
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToBackendFileName
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToSnapDir
@@ -4461,9 +4463,9 @@ theorem config.ServerConfig.wp_VerifyBootstrap [ExtSemantics clockExt] [ClockSem
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.VerifyBootstrap.wp_proof config.ServerConfig.wp_hasLocalMember config.ServerConfig.wp_advertiseMatchesCluster config.wp_CheckDuplicateURL types.URLsMap.wp_String config.ServerConfig.wp_ShouldDiscover fmt.wp_Errorf
 
-theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) :=
-  corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr
+theorem corruptionChecker.wp_uncheckedRevisions :
+    corruptionChecker.uncheckedRevisions.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.uncheckedRevisions.wp_proof cmp.wp_Compare
 
 theorem corruptionChecker.wp_handleConsistentHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     corruptionChecker.handleConsistentHash.spec (GF := GF) (hG := hG) :=
@@ -4472,6 +4474,14 @@ theorem corruptionChecker.wp_handleConsistentHash [ExtSemantics clockExt] [Clock
 theorem corruptionChecker.wp_checkPeerHashes [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     corruptionChecker.checkPeerHashes.spec (GF := GF) (hG := hG) :=
   corruptionChecker.checkPeerHashes.wp_proof corruptionChecker.wp_handleConsistentHash zap.Logger.wp_Warn zap.wp_Int' zap.wp_String types.ID.wp_String_ptr _root_.Perennial.fmt.wp_Sprintf
+
+theorem corruptionChecker.wp_CompactHashCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.CompactHashCheck.wp_proof corruptionChecker.wp_uncheckedRevisions corruptionChecker.wp_checkPeerHashes zap.Logger.wp_Info zap.wp_Int' zap.wp_String zap.wp_Duration types.ID.wp_String
+
+theorem corruptionChecker.wp_InitialCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    corruptionChecker.InitialCheck.spec (GF := GF) (hG := hG) :=
+  corruptionChecker.InitialCheck.wp_proof _root_.Perennial.errors.wp_Is zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Strings zap.wp_Int64 zap.wp_Uint32 zap.wp_Duration zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr
 
 theorem etcdhttp.wp_allowMethod [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.allowMethod.spec (GF := GF) (hG := hG) :=
