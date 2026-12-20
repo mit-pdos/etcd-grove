@@ -52,4 +52,7 @@ outside the direct-client theorem.
   require proving the absence of each alarm at its potential source.
 
 The existing `etcd_safe : etcd_robust.spec` remains a separate result.
-The review branch retains the trust records of its base for comparison.
+The direct proof keeps the exact client membership premise. The three Watch
+axioms still reach it. See [the fingerprint review](https://github.com/mit-pdos/etcd-grove/issues/98#issuecomment-7895766920)
+and [the Alarm GET review](https://github.com/mit-pdos/etcd-grove/issues/91#issuecomment-7895836533)
+for the approved changes to existing assumptions.
