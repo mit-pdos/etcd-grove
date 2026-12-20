@@ -225,7 +225,7 @@ theorem k8sBootNC_holds : K8sBootNC := by
       exact etcd_dist.server.member_boot_none d.cluster Hd.1 boot Hbf Henv Hfips Hmux i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
         -- (#99 gate (C)) the #99 premises, proved
-        (fun _ => EtcdGrove.CorruptionCheck.corruptLinks_law_holds)
+        (fun L => EtcdGrove.CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, etcd_dist.atCtx L⟩))
     · rcases Nat.lt_or_ge i (m + orchCount) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = m + j := ⟨i - m, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append, hA, hB]; omega),
