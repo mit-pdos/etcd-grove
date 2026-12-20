@@ -43,25 +43,6 @@ closure bootstrap.wp_proof_dist *go.uber.org/zap.SugaredLogger.sweetenFields
 closure bootstrap.wp_proof_dist go.uber.org/zap.getMessage
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Build via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Close via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .CloseSend via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Context via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Deadline via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Done via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Err via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Error via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Get via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .GetRequestMetadata via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Is via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Put via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .RecvMsg via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .RequireTransportSecurity via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .ResolveNow via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .SendMsg via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Unwrap via etcd_dist.authd.WatchOn_dist.spec
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via context.foreignCtxValue
-cs etcd_dist.authd.WatchOn_dist.wp_proof .Value via etcd_dist.authd.WatchOn_dist.spec
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
 interp-reach grpc.ClientConn.Invoke.wp_proof grpcReqModelOf
 cs grpc.ClientConn.NewStream.wp_proof .Value via context.foreignCtxValue
