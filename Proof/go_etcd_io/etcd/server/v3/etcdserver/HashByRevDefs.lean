@@ -1,11 +1,9 @@
 /-
 **`HashByRev`'s vocabulary** (#99, helper "http", 2026-12-19): the request it sends (`hkvHReq`), its body read
-as an `io.Reader` with a bound (`hkvBodyReaderOk`, from `respRead_spec` and the protocol's `hkvProtoLen`), and
-`newRequestHashKV.law`: `http.NewRequest` at the literal URL `"http://" + host + "/members/hashkv"`, the
-`NewRequest_spec` instance `HashByRev` needs. **The law is not proved**: `NewRequest_spec`'s literal form admits
-only `/leases` (`Proof/net/http/Boundary.lean`); its widening to `/members/hashkv` waits for E's ruling (#99;
-evidence `examples/premisefix/httphost`, whose `paths` include `/members/hashkv`). `HashByRev.wp_proof` takes it
-as a hypothesis; nothing links over it until then. Lean-first.
+as an `io.Reader` with a bound (`hkvBodyReaderOk`, from `respRead_spec` and the protocol's `hkvProtoLen`).
+(#99 gate (B1), 2026-12-19) The request is built by `http.NewRequest_spec` at its literal URL form
+`"http://" + host + "/members/hashkv"` (the axiom's widening, #99 7874298880; was the hypothesis
+`newRequestHashKV.law`). Lean-first.
 -/
 module
 
@@ -36,17 +34,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- **`http.NewRequest(meth, "http://" + host + "/members/hashkv", body)`** (see the file header): as
-`http.NewRequest_spec` at its literal form. -/
-def newRequestHashKV.law : Prop :=
-  ∀ (meth u : GoString) (body : GoInterface) (K : http.Body) (host : GoString),
-    u = go!"http://" ++ host ++ hkvPath → http.urlHostOk host → (meth = go!"POST" ∨ meth = go!"GET") →
-    ⊢ {{ http.bodyHas (GF := GF) body K }}
-        (App (App (App (Val (@! _root_.Perennial.net.http.NewRequest)) (Val #meth)) (Val #u))
-          (Val #body))
-      {{ (r : Loc), RET (PairV #r #GoInterface.nil);
-          http.reqOwn r ⟨meth, host, hkvPath, [], K.bytes⟩ ∗ http.reqStream r K }}
 
 /-- What an error of a response body's `Read` means: its `Error()` returns, it was a `Read`'s of `rd`, and at
 `io.EOF` (`eof`), for a method but `HEAD`/`CONNECT`, the handler wrote what was read, whole. -/

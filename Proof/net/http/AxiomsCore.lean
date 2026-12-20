@@ -85,7 +85,7 @@ def Error_implSpec (impl : val) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpec (impl : val) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ path = go!"/leases")) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -290,7 +290,7 @@ def Error_implSpecP (impl : val) (Q : HttpPreds GF) (H : HttpNet GF) : Prop :=
 
 def NewRequest_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = Q.urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ path = go!"/leases")) →
+    (u = Q.urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -771,6 +771,8 @@ axiom RespClose_implOk [_root_.Perennial.net.http.Assumptions] (H : HttpNet GF) 
 grammar host keeps `Host = host`; it claims nothing about which listener the host reaches.
 (lease 7(b) Phase B, 2026-12-19, coordinator-E #92 7856373158) Also of the literal URL `"http://" ++ host ++ "/leases"`
 (`NewRequest_spec`'s docstring; evidence `examples/premisefix/httphost`).
+(#99 gate, 2026-12-19, #99 7874298880) And of `"http://" ++ host ++ "/members/hashkv"` (`corrupt.go`'s `HashByRev`;
+same evidence).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`) and
 the opaque bodies, so that the statement names each opaque it speaks of (pin gate G-6); the old statement is the
 theorem `NewRequest_implOk_lit`. -/

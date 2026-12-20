@@ -2,7 +2,7 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/HashByRev.lean` (#99, helper "http", 2026-12-19). Lean-first.
 As `leasehttp.RenewHTTP`'s: the request marshalled (`MarshalHashKVRequestPtr.spec`, its bytes `hkvReqJson rev`),
 built (`bytes.NewReader`, `http.NewRequest` of the literal URL `"http://" + host + "/members/hashkv"`,
-`newRequestHashKV.law`), its context set with its `Cancel` lent (`WithContextCancel_spec`), its two headers set,
+`NewRequest_spec`'s literal form), its context set with its `Cancel` lent (`WithContextCancel_spec`), its two headers set,
 `req.Cancel = ctx.Done()` (closing the copy with `cancelFromDone`), sent by `leasehttp`'s client
 (`leasehttp.ClientDo.spec`, at the network whose every host speaks the host's protocol `P`, which takes the
 request, `hkvReqAdmit`), the body read whole (`io.ReadAll` over the bounded body reader, `hkvBodyReaderOk` and
@@ -53,7 +53,7 @@ theorem HashByRev.wp_proof
     (hMar : encoding.json.MarshalHashKVRequestPtr.spec (GF := GF) (hG := hG))
     (hUnm : encoding.json.UnmarshalHashKVResponsePtr.spec (GF := GF) (hG := hG))
     (hNR : bytes.NewReader.spec (GF := GF) (hG := hG))
-    (hNewRequest : newRequestHashKV.law (GF := GF))
+    (hNewRequest : http.NewRequest_spec (GF := GF))
     (hSet : http.HeaderSetPtr_spec (GF := GF))
     (hWithContext : http.WithContextCancel_spec (GF := GF))
     (hIDString : types.ID.String_ptr.spec (GF := GF) (hG := hG))
@@ -88,7 +88,8 @@ theorem HashByRev.wp_proof
   try wp_auto
   wp_apply (hNewRequest go!"GET" (url ++ go!"/members/hashkv")
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
-      (.fixed (hkvReqJson rev)) host (by rw [hurl]; simp [hkvPath]) hhost (Or.inr rfl))
+      (.fixed (hkvReqJson rev)) host hkvPath
+      (Or.inr ⟨by rw [hurl]; simp [hkvPath], Or.inr rfl⟩) hhost (by unfold hkvPath; decide) (Or.inr rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas

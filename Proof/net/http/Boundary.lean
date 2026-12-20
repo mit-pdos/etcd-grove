@@ -1727,10 +1727,12 @@ Go sends `""` as `/` and `"a"` as `/a`, where `reqAt` gives the server the clien
 the one caller needing it: `leasehttp.RenewHTTP`); the narrowest form, E's choice (a general plain path was false:
 `url.Parse` refuses a control byte, codex-1 #92 7856345528). `url.Parse` of it keeps `Host = host` and `Path = "/leases"`
 (`examples/premisefix/httphost`'s `keeps`, every grammar host, `GET` and `POST`; `TestLiteralPathBytes` for printable
-bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). -/
+bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). (#99 gate, 2026-12-19,
+#99 7874298880) Also the literal `"http://" ++ host ++ "/members/hashkv"`, as `corrupt.go`'s `HashByRev` builds it
+(`url + PeerHashKVPath`), the only other caller; the same evidence (`/members/hashkv` is in `httphost`'s `paths`). -/
 def NewRequest_spec : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ path = go!"/leases")) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
