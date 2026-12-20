@@ -82,9 +82,10 @@ theorem watchCheckOk_tok (tag : GName) (s conn : Loc) (om : GrpcMd) (n : Nat)
 (`InvWatch.lean`, which this file imports) is `watchCheckOk`'s body at the first member, the
 watch's context, bound, request key and range end. -/
 theorem wsRow_eq [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    (V : WEnv GF) (P : WsPrm GF) :
+    (V : WEnv GF) (P : WsPrm GF) (hd : P.dist = false) :
     wsRow V P = iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
-      P.omd P.n P.key P.ed)) := rfl
+      P.omd P.n P.key P.ed)) := by
+  unfold wsRow; rw [if_neg (by simp [hd])] <;> rfl
 
 /-- **The client's watcher, with its connection's token fact** (G2's F-W3, 2026-10-30;
 `isNewClient_watcher` with `clientTokAt`): `New`'s client at one server has a `Watcher` field that

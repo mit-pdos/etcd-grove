@@ -8,6 +8,62 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
+
+- **Spec.** `WatchOn_dist.spec` (`Spec/.../etcd/dist/WatchOnDist.lean`; an axiom until this change);
+  `etcd_auth.Work.spec_dist` (`Spec/.../lib/authwork/WorkDist.lean`); `principalClient.spec`
+  (`Spec/.../etcd/dist/client/principalClient.lean`). SpecPlan: no counterpart.
+- **Defect.** (W2) `WatchOn_dist` was stated for every watcher environment `V`; the watcher's lock invariant
+  (`watcherMu V`) reads all of `V`, the table facts `V.T` included, so `V` is fixed at `New` and a proof over the
+  service table needs `V` the table environment (as `Watch_dist`'s R1). (W4) Its floors were one per endpoint
+  (`watchFloorsD`, `∃ mid m` each); a watch's creates carry one bound for every address (grpc's request content is one
+  for every address, SW1, and the creates go before the first response names the address: won-cl's report,
+  option (a) infeasible), and the row needs the serving member's floor at most that bound and its published index at
+  least it, so one floor `m` for all the watch's endpoints. Without an agreement lemma for `etcdAddrAt` (none; the
+  address facts are sealed), the server facts the table client reads must come from the floor's own `etcdAddrAt`, so
+  the floor is in the environment's table facts (`tblOn Γ γR L₀ m`), fixed at `New` with the floor. Its callers then
+  name that environment: `Work.spec_dist` (any `V` until now) takes the client at
+  `{ tableWEnv Γ [a] t V0 with T := tblOn Γ γR L₀ m }`, its tag, the floor at `a`, and the principals' environment
+  at the set-up prefix `L₀` (`akDistEnvAt`, `akDistEnv`'s body at its `Lset`: the refusal of `c/` needs the floor's
+  prefix to extend it); `principalClient.spec` takes the environment as a function of the endpoint it picks
+  (`Vf : GoString → WEnv GF`), since the floor is the picked endpoint's.
+- **Evidence.** The client proof (`watcher.Watch.spec` at `tbl = true` over `tblOn`, `WatchOnTable.lean`): the row is
+  `watchCheckV_D` at the response's server, whose table fact carries the floor and its `etcdAddrAt`; the bound `m` is
+  published at the serving member by its floor's first conjunct. `RunAuth` (single endpoints `[a0]`, `[au]`, the
+  barriers before the clients) and `principalOp` (the principals' environment before the client) meet the new
+  preconditions.
+- **Change.** `WatchOn_dist.spec`: binders `t V0 m` in place of `V`; pre `callerSupplied (watchUserAt cl w eps
+  { tableWEnv Γ eps t V0 with T := tblOn Γ γR L₀ m } Γ cfg) ∗ auth.modeTag t .off ∗ ⌜eps ≠ []⌝ ∗
+  watchFloorsDm eps Γ γR L₀ m` (in place of `watchFloorsD eps Γ γR L₀`); post unchanged (element `watchStateElemPD`,
+  row `watchCheckedD`). It claims less (a specific environment, one floor). `Work.spec_dist`: binders `t V0 L₀ m` in
+  place of `V`, pre at that environment with `auth.modeTag t .off`, `watchFloorsDm [a] Γ γR L₀ m` and
+  `akDistEnvAt addrs Γ γR L₀` in place of `akDistEnv addrs Γ γR`. `principalClient.spec`: `Vf` in place of `V`.
+  The axiom `WatchOn_dist.wp_proof` becomes a theorem over `watcher.Watch.spec` and `context.ErrAny.spec`.
+- **Decision:** lead, 2026-12-19 (#98): W4(a) infeasible per won-cl, (b) with the floor in the table facts; the
+  intermediate specs `Work.spec_dist`, `principalClient.spec` restated as proof-internal (reached by no top-level
+  statement and no axiom); FYI coordinator-E.
+
+## 2026-12-19: `watcher.Watch.spec`'s table arm (`tbl = true`) has no auth row (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`; lead's W3/W4, `/shared/tmp/etcd-grove-d4/dec19/WATCHON.md`)
+
+- **Spec.** `watcher.Watch.spec` (`Spec/go_etcd_io/etcd/client/v3/watcher__Watch.lean`), its `tbl = true` arm only (the
+  in-process arm, `tbl = false`, unchanged word for word). SpecPlan: `watcher__Watch.lean` has no table arm.
+- **Defect.** The table arm's element was `watchStateElemPD ... iprop(True)`: no row, so `etcd_dist.authd.WatchOn_dist`
+  (the auth row `watchCheckedD` of a response with events) could not be proved over it. The client also dropped the
+  auth-on entry's principal binding (`WatchTable.lean`'s `watchDnB_true`) and sent every create at bound `0`.
+- **Evidence.** The ingredients exist dist-side (`AuthOnWatch.lean`'s `watchCreatedV_D`: the created response's check at
+  `infoBindV Γ.cl tok`, a floor at most the create's bound, the token fact give `watchCheckedD`'s content under `|={⊤}=>`),
+  but the client must take that step (the element's row is fixed inside `isSpsc`; no weakening lemma). The bound cannot
+  be chosen per stream address: grpc's request content is one for every address (`watchClient.Watch.spec`'s
+  `fun _ => Up`, SW1: a transparent retry replays the requests at another address), and the creates go out before the
+  first response names the address; so a watch's creates carry one bound, the caller's `n`.
+- **Change.** The table arm becomes `∀ Rw, {{ ... ∗ ⌜V.tbl = true⌝ ∗ □ V.T.up n ∗ rowLawW V om n Rw }} ...
+  {{ ... watchStateElemPD V.kv γw norm Q (Rw key rangeEnd) ... }}` (the gate `□ (⌜V.nm = 1 ∧ 0 < n⌝ → authPubLbM ...)`
+  dropped from it: it reads a stand-in member), with the environment's table fields `V.T` (`WTbl`: the principal
+  binding `bnd`, the server fact `srv`, a create bound's content `up`) and the caller's row law `rowLawW` (a created
+  response's check at the stream's binding, at the bound `n`, gives `□ Rw key rangeEnd` under `|={⊤}=>`). `Watch_dist`
+  instantiates it trivially (`Rw := True`, `n = 0`, `tableWEnv`'s `T` trivial).
+- **Decision:** pending (lead; the WatchOn route was approved as W1/W2 restate + W4 by the coordinator, #98 7876670254).
+
 ## 2026-12-17: the no-refusal certificate's trusted text deleted: `etcd_noRefusal`, `etcd_noOtherRefusal`, `grpcSrvAtLis`, `noRefusalAt`, `noOtherRefusalAt`, `grpcInvokerOk`'s certificate clause, `grpcServeTokAt`'s bound-server disjunct, `bridge.New`'s post conjunct (zeldovich-proving-2, branch `p2-norefusal/2026-12-17`; #92 7797631237, approved in principle by coordinator-E 7797670062; `notes/grpc-nr-e.md` "Retirement plan")
 
 - **Spec.** The axioms `etcd_noRefusal`, `etcd_noOtherRefusal` (`v3rpc/NoRefusal.lean`, deleted), `grpcSrvAtLis`
@@ -62362,3 +62418,23 @@ Decision: pending coordinator-E.
   `srvLeaseRdN`; the crash line's auth-on run lemmas generalized over the bridge (`*_of_conv`), their statements unchanged; an unused
   `dist.server.Assumptions` section instance dropped from `ServeOnNCLinked` and five crash/m1 files.
 - Included with it: d4-clientax's stronger watch entry (its own ledger entries) and #100 G4's `opRespRel` strengthening (its own entry above).
+### 2026-12-19, #98 WatchOn W1: `WatchOn_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`), as `Watch_dist`'s G2
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchOnDist.lean` (`etcd_dist.authd.WatchOn_dist.spec`,
+  post; the interim axiom `WatchOn_dist.wp_proof`, `Proof/.../etcd/dist/WatchOnDist.lean`). SpecPlan: none. The row
+  `watchCheckedD` and the rest of the statement unchanged (the environment's restatement, W2, comes later).
+- **Defect.** The channel's element `watchStateElemP Γ.kv γw norm Q (watchCheckedD …)` carried `□ Q σ` (one firing of the
+  caller's read update at the cluster's state) on every response, including errors (the client's close error, cancels,
+  compactions), created notifications and empty responses, which come from no read of the cluster's state. A client of
+  the service table holds no firing capability (option C, 2026-12-10), so retiring the axiom from the server side cannot
+  give a firing there: the same defect as `Watch_dist`'s, fixed by G2 (2026-12-10, entry above).
+- **Change.** The element is `watchStateElemPD Γ.kv γw norm Q (watchCheckedD …)`: `□ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨
+  r.isProgressNotify = true)⌝ → □ Q σ)` in place of `□ Q σ`. **Claims less** (`watchStateElemP_D`). Callers: `RunAuth`'s
+  root and u watches read the channel at `etcdstart.stateOkD` (`isRespChan_of_stateD`, `stateOkD_closeErr`) with the
+  new `etcd_auth.root_respD`/`u_respD` (`RootWatch.lean`, from `stateOkD_events`: a non-error response with events gives
+  `stateOk`); `WorkDist`'s watch of `c/` unfolds `watchStateElemPD` (it reads only the row). No `Spec/` text of a caller
+  changes.
+- **Evidence.** Every caller reads `Q` only on a response with events (the proofs above). Go: as G2 (clientv3 `watch.go`:
+  the close error is the client's own, cancels and compaction responses carry no events, the created notification is
+  sent before any read).
+- **Decision.** coordinator decision 2026-12-19, FYI coordinator-E #98 7876670254.

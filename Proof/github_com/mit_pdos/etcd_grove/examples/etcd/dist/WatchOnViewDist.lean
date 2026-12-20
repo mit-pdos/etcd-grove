@@ -9,6 +9,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchClientDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 public import Proof.go_etcd_io.etcd.client.v3.StreamKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 
@@ -65,6 +66,34 @@ instance watchFloorsD_persistent [NetProtoGS] (eps : List GoString) (Γ : DistVi
     (γR : ServerRaftNames) (L₀ : List EntryModel) :
     Persistent (watchFloorsD (GF := GF) eps Γ γR L₀) := by
   unfold watchFloorsD authFloorD; infer_instance
+
+/-- A floor is persistent. -/
+instance authFloorD_persistentW (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (L₀ : List EntryModel) (m : Nat) :
+    Persistent (authFloorD (GF := GF) Γ γR mid L₀ m) := by
+  unfold authFloorD; infer_instance
+
+/-- **Every endpoint's member has applied the requested prefix `L₀`, at one floor `m`** (persistent; #98 WatchOn W4
+(b), 2026-12-19): `watchFloorsD` with the same published index `m` at every endpoint, so that a watch's creates
+carry one bound (`m`) whichever endpoint they reach. -/
+def watchFloorsDm [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (L₀ : List EntryModel) (m : Nat) : IProp GF :=
+  iprop([∗list] a ∈ eps, ∃ mid : w64,
+    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ authFloorD Γ γR mid L₀ m)
+
+instance watchFloorsDm_persistent [NetProtoGS] (eps : List GoString) (Γ : DistView)
+    (γR : ServerRaftNames) (L₀ : List EntryModel) (m : Nat) :
+    Persistent (watchFloorsDm (GF := GF) eps Γ γR L₀ m) := by
+  unfold watchFloorsDm authFloorD; infer_instance
+
+/-- **The table facts of an auth-on watch client at the floor `m` above `L₀`** (#98 WatchOn W3/W4, 2026-12-19;
+`client.WTbl`, fixed at `New`): the view's principal binding (`authon.infoBindV`); of a server that sent a response
+at an endpoint `a`, the member `mid` it is, in its auth-on mode, serving `a`, with its floor above `L₀` at `m`; the
+creates' bound `m` (published at every endpoint's member by its floor). -/
+def tblOn [NetProtoGS] (Γ : DistView) (γR : ServerRaftNames) (L₀ : List EntryModel) (m : Nat) : WTbl GF :=
+  ⟨fun tok info => authon.infoBindV Γ.cl tok info,
+   fun a R => iprop(∃ mid : w64, ⌜R.mid = mid⌝ ∗ auth.modeTag R.tag (.on (Γ.au mid)) ∗
+     etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ authFloorD Γ γR mid L₀ m),
+   fun b => iprop(⌜b = m⌝)⟩
 
 /-- **A watch's check, at the cluster** (persistent; `watchCheckOk` across machines, at the view): the
 create that the response's gRPC stream carried was checked by member `mid` of the endpoints, for an

@@ -136,8 +136,15 @@ theorem Work.wp_proof_dist
     (wp_Commit : Txn_CommitOn_dist.spec (GF := GF) (hG := hG))
     (wp_WatchOn : WatchOn_dist.spec (GF := GF) (hG := hG)) :
     Work.spec_dist (GF := GF) (hG := hG) := by
-  intro EA FA RA π cl api w who a addrs V Γ cfg γR hwho ha hauth hau hP hAs
-  wp_start as ⟨Hlt, #Huc, #Hwc, #Henv⟩
+  intro EA FA RA π cl api w who a addrs t V0 Γ cfg γR L₀ m hwho ha hauth hau hP hAs
+  -- (#98 WatchOn W2) the client's environment, named until the watch
+  generalize hVe : ({ etcd_dist.tableWEnv Γ [a] t V0 with T := etcd_dist.authd.tblOn Γ γR L₀ m } :
+    client.WEnv GF) = V
+  wp_start as ⟨Hlt, #Huc, #Hwc, #Ht, #HenvA, #Hflm⟩
+  ihave #Henv : etcd_dist_client.akDistEnv addrs Γ γR $$ []
+  · iapply (etcd_dist_client.akDistEnv_iff_at (GF := GF) addrs Γ γR).2
+    iexists L₀
+    iexact HenvA
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave ⟨%γz, %hs, %Lset, %r, #HE⟩ := akCallEnvD_of cl api a addrs V Γ cfg γR who hauth hau hP $$ []
@@ -772,16 +779,20 @@ theorem Work.wp_proof_dist
   · iunfold etcd_dist.authd.watchUserAt
     iframe #
     ipureintro; exact Hcfgtok
-  ihave ⟨%Lw, %hγR', #HLw, #Hfl, #Hrefute⟩ := akDistEnv_watch addrs Γ γR a ha (principalOf cfg)
-    (akPrin_three hP) $$ Henv
+  ihave ⟨%hγR', #Hrefute⟩ := etcd_dist_client.akDistEnvAt_watch addrs Γ γR L₀ a (principalOf cfg)
+    (akPrin_three hP) $$ HenvA
   ihave #Hau := akHist_readAu Γ.kv $$ Hinv
   iunfold kvReadAu at Hau
   iunfold kvAu at Hau
   (try wp_auto)
-  wp_apply (wp_WatchOn cl w [a] V Γ cfg γR Lw wci wcd' (akOut who) go!"c/" _ [withPrefixM, withRevM (W64 1)]
+  subst hVe
+  wp_apply (wp_WatchOn cl w [a] t V0 Γ cfg γR L₀ m wci wcd' (akOut who) go!"c/" _
+      [withPrefixM, withRevM (W64 1)]
       (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR' (outTokOkS_reqMd _ who (akPrin_bad hP)))
     $$ [] as %wch %γw ⟨#Hsp, Hcons, -⟩
   · unfold callerSupplied; iframe #
+    isplitr
+    · ipureintro; exact List.cons_ne_nil _ _
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_c_okD
@@ -802,9 +813,9 @@ theorem Work.wp_proof_dist
     iapply HΦ; iframe Hlt; try itrivial
   simp only [↓reduceIte]
   icases Hv with ⟨Hel, Hcons⟩
-  ihave Hel := watchStateElemP_elem _ _ _ _ _ _ _ $$ Hel
-  iunfold watchStateElem at Hel
-  icases Hel with ⟨%r, %σ, %c, %c', #Hresp, -, -, -, -, #Hau', -⟩
+  iunfold watchStateElemPD at Hel
+  iunfold respAtP at Hel
+  icases Hel with ⟨%r, %σ, %c, %c', ⟨#Hresp, -⟩, -, -, -, -, #Hau', -⟩
   iunfold respAt at Hresp
   icases Hresp with ⟨#Hevs, -, -⟩
   iunfold eventsAt at Hevs
@@ -826,7 +837,7 @@ theorem Work.wp_proof_dist
     iframe
   · -- events: the watch was granted, which it was not (`akDistEnv_watch`)
     ihave #Hw := Hau' $$ %he
-    ihave #Hw2 : watchCheckedD [a] Γ γR (principalOf cfg) Lw go!"c/" go!"c0" $$ [Hw]
+    ihave #Hw2 : watchCheckedD [a] Γ γR (principalOf cfg) L₀ go!"c/" go!"c0" $$ [Hw]
     · iExactEq Hw
       first
       | rfl

@@ -63,7 +63,8 @@ theorem Watch_dist.wp_proof
     ctx cs om key sl opts rev Q 0
   simp only [↓reduceIte] at wp_WatchT
   have hk : (tableWEnv (GF := GF) Γ eps t V0).kv = Γ.kv := rfl
-  iapply wp_WatchT $$ []
+  -- (#98 WatchOn W3) no row: `Rw := True`, the bound `0` (`tblZero`'s), a law that holds outright
+  iapply (wp_WatchT (fun _ _ => iprop(True))) $$ []
   · iframe #
     isplitr
     · ipureintro
@@ -71,8 +72,18 @@ theorem Watch_dist.wp_proof
     isplitr
     · ipureintro
       exact Hreq
-    iintro !> %h
-    exact absurd h.2 (Nat.lt_irrefl 0)
+    isplitr
+    · ipureintro
+      rfl
+    isplitr
+    · iintro !>
+      simp only [tableWEnv, tblZero]
+      itrivial
+    unfold rowLawW
+    iintro !> %m %md %a %R %k %e %_ - - -
+    imodintro
+    iintro !>
+    itrivial
   inext
   iintro %ch %γw Hpost
   isimp only [hk] at Hpost

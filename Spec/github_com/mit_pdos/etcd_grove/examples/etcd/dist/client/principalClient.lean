@@ -4,9 +4,11 @@
 anonymously through `eps[1 % k]` and anyone else anonymously through `eps[0]` (`newClient`).
 
 **The triple**: from the members' client addresses `addrs` (the slice `eps`, every address serving a member of
-the auth-on view `Γ`), either `nil` and a user client `userCli cl a V Γ cfg` of one address `a ∈ addrs` whose
-principal is `who`'s (`u`, `v`) or none (the anonymous client): what `etcd_auth.Work.spec_dist` takes of its
-client; or an error. Lean-first (no Rocq counterpart).
+the auth-on view `Γ`), either `nil` and a user client `userCli cl a (Vf a) Γ cfg` of one address `a ∈ addrs`
+whose principal is `who`'s (`u`, `v`) or none (the anonymous client): what `etcd_auth.Work.spec_dist` takes of its
+client; or an error. (#98 WatchOn W2, 2026-12-19) The client's watcher environment is the caller's for the address
+picked (`Vf a`; until then one `V` for every address): an auth-on watch client's environment carries the floor of
+its endpoint's member. Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -36,7 +38,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- See the file header. -/
 abbrev principalClient.spec : Prop :=
-  ∀ [π : NetProtoGS] (eps : GoSlice) (addrs : List GoString) (who : GoString) (V : WEnv GF) (Γ : DistView),
+  ∀ [π : NetProtoGS] (eps : GoSlice) (addrs : List GoString) (who : GoString) (Vf : GoString → WEnv GF)
+    (Γ : DistView),
   threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs → addrs ≠ [] →
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) → Γ.auth = true →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
@@ -45,7 +48,7 @@ abbrev principalClient.spec : Prop :=
       (Val #who))
   {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (a : GoString) (cfg : go_etcd_io.etcd.client.v3.Config),
-          ⌜a ∈ addrs⌝ ∗ userCli cl a V Γ cfg ∗
+          ⌜a ∈ addrs⌝ ∗ userCli cl a (Vf a) Γ cfg ∗
           ⌜principalOf cfg = none ∨ (principalOf cfg = some who ∧ (who = go!"u" ∨ who = go!"v"))⌝) ∨
         ⌜err ≠ GoInterface.nil⌝) }}
 
