@@ -559,7 +559,7 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
   subst hph
   icases ghostVar_agree g.γpv _ _ _ _ $$ Hpc Hpv with %hpv
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpv
-  isimp only [dataBodyB] at Hb
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
   have hz : d.db = none → n = 0 := fun h => (hn.2.1 h).1
   have hn1 : n = 1 → ¬ bkPreImageU D := by
@@ -610,7 +610,7 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
       iframe Hn Hpf
       iexists (BornPh.rest (some (js, hs, hs)) none)
       iframe Hv' Htr
-      isimp only [dataBodyB]
+      isimp only [bornModeB, BornPh.mode, dataBodyB]
       iframe Hc Hf Hst
       iexists w0; iframe HB0; ipureintro; exact hn
     imodintro
@@ -643,6 +643,7 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
     iexists n
     iframe Hn Hpf
     iexists (BornPh.ropen js γo γc d.db)
+    isimp only [bornModeB, BornPh.mode]
     iframe Hv' Hb
     iExactEq Htr; rfl
   imodintro

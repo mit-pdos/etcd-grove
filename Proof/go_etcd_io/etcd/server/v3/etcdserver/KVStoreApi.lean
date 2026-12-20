@@ -19,6 +19,8 @@ chain's `backendIsA` (`notes/mvcc-migration/server.md`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommittedCompact
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelM
@@ -74,11 +76,10 @@ def kvNx (γr : ReadNames) (log : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜kvModel γr.kv A = log ∧
     mvcc.LogPutsLe etcdKeyMax log ∧ txn.NoDupKeysPerRev log⌝)
 
-/-- **The compaction revision is permitted** (persistent): never compacted, or a cluster permit
-(`kvCpOk γr.kv`'s; the `cmp` removal's Stage B, 2026-12-06: no longer `-1` in a cluster of compaction mode
-`false`, `crevOk_off.law` gone). Downward closed by `kvCmpPermit_le`. -/
+/-- Keep the retention permit and the committed revision witness
+together at the store's current compaction revision. -/
 def crevOk (γr : ReadNames) (c : Int) : IProp GF :=
-  iprop(⌜c = -1⌝ ∨ kvCmpPermit γr.kv c)
+  kvCpAt γr c
 
 /-- **A certified lower bound of the notified log** (persistent; the watch path's `histLb`): `L` a
 prefix of the notified log, and of a log that is the KV model of a committed raft log, well formed,

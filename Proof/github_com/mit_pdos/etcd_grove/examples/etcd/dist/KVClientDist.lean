@@ -185,6 +185,49 @@ theorem kvViewAt_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth =
       iunfold membersAt
       iexact Hr
 
+/-- The registrations at the client's actual targets suffice even when
+each member also serves unrelated methods. -/
+theorem isKv_of_views (api : Loc) (eps : List GoString) (γk : KVNames) :
+    kvObjAt (GF := GF) api eps ∗ ([∗list] a ∈ eps, kvViewAt a γk) ⊢ client.isKv api γk false := by
+  iintro ⟨#Hobj, #Hv⟩
+  unfold client.isKv
+  iexists eps
+  iframe Hobj
+  isplitl []
+  · iapply (BigSepL.bigSepL_mono (PROP := IProp GF) (Φ := fun _ a => kvViewAt a γk)
+      (Ψ := fun _ a => client.kvRegsV a γk) (l := eps) (fun _ => kvViewAt_regs _ _)) $$ Hv
+  unfold client.kvDupNR kvWriteNR
+  iright
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_put a γk) eps) $$ Hv
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_del a γk) eps) $$ Hv
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_txn a γk) eps) $$ Hv
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_range a γk) eps) $$ Hv
+
+/-- Exactly what the promoted Put and Get calls use. -/
+def kvCallsAt (cl api : Loc) (Γ : DistView) : IProp GF :=
+  iprop(clientF cl go!"KV" ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
+    client.isKv api Γ.kv false)
+
+instance kvCallsAt_persistent (cl api : Loc) (Γ : DistView) :
+    Persistent (kvCallsAt (GF := GF) cl api Γ) := by unfold kvCallsAt; infer_instance
+
+theorem kvCallsAt_of_new (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) :
+    isNewClient cl eps V ∗ clientNoProxy cl ∗ ([∗list] a ∈ eps, kvViewAt a Γ.kv) ⊢
+      ∃ api : Loc, kvCallsAt cl api Γ := by
+  iintro ⟨#Hcl, -, #Hv⟩
+  iunfold isNewClient at Hcl
+  icases Hcl with ⟨-, -, ⟨%api, #Hkf, #Hobj⟩, -⟩
+  iexists api
+  iunfold kvCallsAt; iframe Hkf
+  iapply isKv_of_views api eps Γ.kv $$ [$Hobj $Hv]
+
 /-- **A KV client of an auth-off view's members is a client of the cluster's KV that sends a write at
 most once** (stage B′, 2026-11-28): `kvClientAt`'s `*kv` over the endpoints, each endpoint registering
 etcd's KV methods at the view specs, every write method (and, K8-51, `Range`) flagged as never refusing at every endpoint. -/
@@ -202,25 +245,16 @@ theorem isKv_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString
     exact (go.intoVal_inj h).symm
   subst hapi
   ihave #Hv := kvViewAt_of_members Γ hauth eps $$ Hms
-  unfold client.isKv
-  iexists eps
-  iframe Hobj
-  isplitl []
-  · iapply (BigSepL.bigSepL_mono (PROP := IProp GF) (Φ := fun _ a => kvViewAt a Γ.kv)
-      (Ψ := fun _ a => client.kvRegsV a Γ.kv) (l := eps) (fun _ => kvViewAt_regs _ _)) $$ Hv
-  unfold client.kvDupNR kvWriteNR
-  iright
-  isplitl []
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_put a Γ.kv) eps) $$ Hv
-  isplitl []
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_del a Γ.kv) eps) $$ Hv
-  isplitl []
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_txn a Γ.kv) eps) $$ Hv
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_range a Γ.kv) eps) $$ Hv
+  iapply isKv_of_views _ eps Γ.kv $$ [$Hobj $Hv]
+
+theorem kvCallsAt_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
+    (Γ : DistView) (hauth : Γ.auth = false) :
+    kvClientAt cl api eps V Γ ⊢ kvCallsAt cl api Γ := by
+  iintro #Hkc
+  ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
+  iunfold kvClientAt at Hkc
+  icases Hkc with ⟨-, -, #Hkf, -⟩
+  iunfold kvCallsAt; iframe Hkf Hkv
 
 /-- An auth-off member's address registers `Txn` at the wide view spec (its table's entry, `etcdKvSvc_txn`). -/
 theorem txnRegL_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :

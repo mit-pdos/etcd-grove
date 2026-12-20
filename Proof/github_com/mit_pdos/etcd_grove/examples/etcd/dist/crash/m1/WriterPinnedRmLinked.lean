@@ -56,7 +56,7 @@ theorem memberPinned_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etc
   rw [hn]
   iintro !> #Hsync #Hnz0 Hres Hnc
   simp only [srvSnapResL, memberPinnedSeam, memberSelectedSeam, RestartSeam.modeAt, memberPinnedTk, memberSelectedStoreAt]
-  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf,
+  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #HdfOff, #Hbf,
     ⟨⟨%φ, %ρ, Hpin, #Hreg, Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
   ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
   · iintro !> -; iexact Hnz0
@@ -91,7 +91,7 @@ theorem memberPinned_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etc
   iframe Hnc
   isplitl [Hbo Hp Hv Hpin]
   · iexists I, J, b, al, dd
-    iframe Hst Hbo Hal Hdd Hp Hbf Hpx
+    iframe Hst Hbo Hal Hdd Hp HdfOff Hbf Hpx
     isplitr
     · ipureintro; exact hbk
     iexists φ, ρ

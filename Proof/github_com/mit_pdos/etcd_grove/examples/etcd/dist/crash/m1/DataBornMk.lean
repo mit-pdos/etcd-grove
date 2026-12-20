@@ -369,7 +369,7 @@ theorem bornRep_focusO {T : Type} (c : DataNU) (eqD : backend.Data → backend.D
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   icases hF n d $$ [Hc Hx] with ⟨Ha, Hk⟩
   · iframe Hc Hx
@@ -386,10 +386,10 @@ theorem bornRep_focusO {T : Type} (c : DataNU) (eqD : backend.Data → backend.D
   iframe Hn Hpf
   iexists (BornPh.rest v (p' t) k)
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
-  isimp only [BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hw
 
 /-- (I-F, I-B; Data/K1 lead 28, ledger "the mkdir window", addendum 4 (a)) **The `mkdir` lender's state**: code's
@@ -462,7 +462,7 @@ theorem bornRep_closeU (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, Hw⟩
   imod hC n d $$ [Hc Hx] with ⟨Hc, Hy⟩
   · iframe Hc Hx
@@ -476,10 +476,10 @@ theorem bornRep_closeU (c : DataNU) (eqD : backend.Data → backend.Data → Pro
   iframe Hn Hpf
   iexists (BornPh.rest v p' k')
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
-  isimp only [BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hc Hw
 
 /-- The lent fraction: the store's half and the lender state's quarter. -/

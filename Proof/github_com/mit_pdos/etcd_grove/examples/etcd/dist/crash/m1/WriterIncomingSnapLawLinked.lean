@@ -1,4 +1,5 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingWalkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applySnapshotCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreezeHeld
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingModeLinked
@@ -42,7 +43,7 @@ variable (L : GooseLocalGS etcdDistGF)
 /-- The snapshot step needed by the apply loop. It can be used while the
 walk and its implementation are still being checked. -/
 abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] : Prop :=
+    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (key : Option GName := none) : Prop :=
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
@@ -129,8 +130,8 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
     (γp : WTNames)
     (stp : Loc)
     (i0 J : Fs.Ino)
-    (hSdd : (memberPinStore cn dep bl i L γd γf owner δ ic p).dd = cfg.DataDir')
-    (hCb : Cb = (memberPinStore cn dep bl i L γd γf owner δ ic p).Cb)
+    (hSdd : (memberPinStore cn dep bl i L γd γf owner δ ic p key).dd = cfg.DataDir')
+    (hCb : Cb = (memberPinStore cn dep bl i L γd γf owner δ ic p key).Cb)
     (hHn : Hn = floorNz γf)
     (hnf : cfg.UnsafeNoFsync' = false)
     (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
@@ -170,7 +171,7 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
     (hlog0 : γr.kv.log0 = [[], []])
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph),
-    let S := memberPinStore cn dep bl i L γd γf owner δ ic p
+    let S := memberPinStore cn dep bl i L γd γf owner δ ic p key
     let Lk := crLink (GF := etcdDistGF) γr ρ.lw γr.raft.raft.boot.length γil
     let CIP := incomingCIP (GF := etcdDistGF) fresh gBoot ρ.lw γr.raft.raft.cl
     let HkS := crHookAt (GF := etcdDistGF) (incomingTrip fresh ρ.lw) (1 : Qp).half.half
@@ -200,7 +201,8 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
        (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
          (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
        □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
-       backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
+       incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γd γf key)
+          s E.γbe E.γlv cfg.DataDir' J key d.γB ∗ incomingOff E.γbe key ∗
        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
        ⌜EtcdVerifyOff (GF := etcdDistGF)⌝ ∗
        storage.isBackendHooks hk
@@ -240,7 +242,9 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
         (Val #ap))
     {{ RET #(); ciRaftTerm γ.ci rt ∗
        srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl
-         Lk (some (1 : Qp).half.half) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn be Chan TMnh ∗
+         Lk (some (1 : Qp).half.half) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn be Chan TMnh
+         (fun B J => incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γd γf key)
+          s E.γbe E.γlv cfg.DataDir' J key B) ∗
        notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗
        rnWalTokA γw (srvRAddr s) q Own Cb Hn }}
 

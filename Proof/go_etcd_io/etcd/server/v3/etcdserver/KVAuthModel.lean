@@ -122,10 +122,11 @@ field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a 
 (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
 needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
 removal's Stage B, 2026-12-06, and with no mode since Stage B′); (lease timing S5 stage B, ledger 2026-12-07)
-or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s). -/
+or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s); (#98 Alarm GET, ledger 2026-12-19) or an alarm read
+(`alarmGetPropOk`, `plainEntryM`'s). -/
 def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq) ∨
+    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq ∨ alarmGetPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
 /-- Every entry of the mode-`on` log at the lease mode `lm`. -/
@@ -466,14 +467,17 @@ theorem kvModel_liveSt (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLea
 /-- At the lease mode `none`, a request of `plainEntryOn`'s disjuncts other than a compaction is what it
 was (no lease request). -/
 theorem plainEntryOn_none (rq : apply.IRRModel)
-    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq ∨ primaryPropOk rq) ∨
+    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq ∨ primaryPropOk rq ∨
+        alarmGetPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) :
-    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ primaryPropOk rq := by
-  rcases h with ((h1 | h | h | h) | h)
+    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ primaryPropOk rq ∨
+      alarmGetPropOk rq := by
+  rcases h with ((h1 | h | h | h | h) | h)
   · exact Or.inl ((plainReqL_none rq).1 h1)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
-  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr h))
   · exact Or.inr (Or.inl h)
 
 /-- An admitted admin request is not of a kind the auth layer's KV checks see (`authKVKind`). -/
@@ -522,7 +526,9 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
         split
         · rfl
         · rcases hp ht hd rq hdec with h | hc
-          · rcases plainEntryOn_none rq h with h | h | h
+          · rcases plainEntryOn_none rq h with h | h | h | h
+            rotate_right
+            · exact chainTable_nonwrite rq lt (alarmGetPropOk_nonwrite rq h) ch
             · exact chainTable_plain rq lt h.1 ch
             · have hw : ¬ writeKind (apply.dispatchKind rq) := by
                 have hk := h.1

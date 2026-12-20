@@ -43,8 +43,8 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [BornPh.run, dataBodyB, runMemberRest] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, dataBodyB, runMemberRest] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
     Hcd, Htd, Hcm, ⟨Hh, Htm⟩, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   icases snapCallCB_lend c L R jd hf.1 $$ Hsc with ⟨%q, Hq, Hsc, %hR⟩
@@ -62,9 +62,9 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hn Hpf
   iexists (BornPh.running none (some (jm, hm)) u r false owner)
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
   iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
@@ -88,8 +88,8 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [dataBodyB, runMemberRest] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB, runMemberRest] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
     Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   obtain ⟨ej, eh⟩ := Prod.mk.inj heq
@@ -106,9 +106,9 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hn Hpf
   iexists (BornPh.running none (some (J, h')) u r false owner)
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
   iframe Htr
-  isimp only [dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
   iexists R, jd, J, js, i0, hd, h', hs, γt, γk, γl, γh, γc, nl
@@ -142,8 +142,8 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [dataBodyB, runMemberRest] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB, runMemberRest] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
     Hcd, Htd, Hcm, %heq, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   obtain ⟨ej, eh⟩ := Prod.mk.inj heq
@@ -163,9 +163,9 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hn Hpf
   iexists (BornPh.running none none u r false owner)
   iframe Hv'
-  isimp only [BornPh.run, BornPh.inst]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst]
   iframe Htr
-  isimp only [BornPh.run, dataBodyB]
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, dataBodyB]
   iframe Hsn Hfl
   isplitr; · ipureintro; exact hpr
   iexists R, jd, J, js, i0, hd, h, hs, γt, γk, γl, γh, γc, nl

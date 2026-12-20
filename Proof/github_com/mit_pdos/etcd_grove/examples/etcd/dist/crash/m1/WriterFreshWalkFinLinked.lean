@@ -45,7 +45,7 @@ theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLo
   iunfold freshWalkRows at HU
   isimp only [Bool.false_eq_true, ↓reduceIte] at HU
   icases HU with ⟨%γf, %g, %γo, %i0, %r, %γc, %ρ, %γA, %gBoot, %bk, %cil, %d, %D, %gic, %gout, %Hk,
-    #Hbd, %hgn, #HDS, Hv, HC, #Hmove, Hlwh, #Hseal, #Hbk, %hp, Hrows, Hck, Hhalf, %hHkRel, Hphase,
+    #Hbd, %hgn, #HDS, Hv, HC, #Hmove, Htmp, Hlwh, #Hseal, #Hbk, %hp, Hrows, Hck, Hhalf, %hHkRel, Hphase,
     #HBS, #HSC, Hleft, Hreserve, Hpl, Hrb, Hrd, Hdl, Hhv, Hsr, Hclaim, Hok, Hwb⟩
   iunfold preFinB_U at Hpf
   icases Hpf with ⟨%γf0, %g0, #Hbd0, %hgn0, Hpf0⟩
@@ -86,12 +86,12 @@ theorem dataU.Finalize_freshWalk [HasExt reflectExt] (c : DataNU) (img : GooseLo
     iframe #
     iapply freshRestPr_rbUpdS_memBkts γr k0 γA.ph.ls lw gr (backend.rbData d.P D)
   ihave HbB : freshWalkRows c img eqD p L γd sto.backend' lw γl gr γr γs k0 Ir cfg WLb true
-      $$ [Hv Hopen Hlwh H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 Hbp H17
+      $$ [Hv Hopen Htmp Hlwh H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 Hbp H17
           Hck Hhalf Hphase Hleft Hreserve Hpl Hrb Hrd Hdl Hhv Hsr Hclaim Hok]
   · iunfold freshWalkRows
     isimp only [ite_true, ↓reduceIte]
     iexists γf, g, γo, i0, r, γc, ρ, γA, gBoot, bk, cil, d, D, gic, gout, Hk
-    iframe Hbd HDS Hv Hmove Hlwh Hseal Hbk Hck Hhalf Hphase
+    iframe Hbd HDS Hv Hmove Htmp Hlwh Hseal Hbk Hck Hhalf Hphase
     isplitr; · ipureintro; exact hgn
     isplitl [Hopen]
     · iunfold bkCloseBG

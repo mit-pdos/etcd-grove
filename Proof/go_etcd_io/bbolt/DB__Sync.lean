@@ -6,7 +6,7 @@ system does not fail (whole pages), the sync is `fdatasync.spec` at the coverage
 byte of the file taken around the sync step from the writer side and the store (`store_borrow`,
 `sync_file_bytes`): on success the `OsMeta` synced with no cut (`mSyn`), what `boltWr γ 1 true` promises
 `DB.Close` at `caller true`; otherwise (crash mode, or a file system that can fail) `fdatasync.spec` on
-held ranges (`fdatasync.wp_R`), which needs no bytes, and the synced flag promises nothing there (the slot's idle fact is under
+held ranges (`fdatasync.wp_R_storage`), which needs no bytes, and the synced flag promises nothing there (the slot's idle fact is under
 `p.cs = none ∧ FsNoErr`). The side goes back with `wr_sync_end`: on success the right's count reset.
 The logging (a debug line, and a deferred line of the outcome) is `DB.Begin_err`'s.
 -/
@@ -180,7 +180,7 @@ private theorem sync_upd (B : BNs) (N : Namespace) (p : BFile) (w : WDb) (hok : 
 /-- **`DB.Sync`'s `fdatasync(db)`** (see the file header), with the idle writer side's parts
 (`wdbOwn_sync`): the side back (but the path, which the deferred log reads), its facts, and the
 outcome: success (`ok`; the side synced outside crash mode when the file system does not fail), or
-an error, witnessing `¬ FsNoErr`, a `fmtErrorOk` one. -/
+an error, witnessing `¬ FsNoErr`, a `storageErr` one. -/
 private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG)) (B : BNs) (N : Namespace) (db : Loc)
     (p : BFile) (sp : Loc) (t0 : Nat) (w : WDb) (hok : wdbOK w) (hnsp : bNsOk p)
     (hosE : (↑osN : CoPset) ⊆ (⊤ : CoPset) \ ↑(pagesN N)) :
@@ -207,7 +207,7 @@ private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG
         ∃ (ok : Bool) (w' : WDb), (db.[DB, go!"path"] ↦{DFrac.own (1 : Qp).half} p.path -∗ wdbOwn B db p sp t0 w') ∗
           ⌜wdbOK w' ∧ (ok = true → p.cs = none → FsNoErr → wSynced w')⌝ ∗
           ((⌜ok = true ∧ err = interface.nil⌝) ∨
-           (⌜ok = false ∧ err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err)) }} := by
+           (⌜ok = false ∧ err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ storageErr err)) }} := by
   iintro %Φ ⟨#Hpkg, #Hos, #Hci, #Hpi, Hosm, Hfile, Hfo, Hfd, Hmob, Hwb, Hcur, Hfl, H1, H2, H3, Hback⟩ HΦ
   by_cases hD : p.cs = none ∧ FsNoErr
   · obtain ⟨hcs, hfs⟩ := hD
@@ -278,7 +278,7 @@ private theorem wp_sync_call (wp_fdatasync : fdatasync.spec (GF := GF) (hG := hG
       · ipureintro
         exact ⟨wdbOK_m w _ rfl rfl hok, fun h => absurd h (by decide)⟩
       iright; iframe Hfe; ipureintro; exact ⟨rfl, he⟩
-  · iapply fdatasync.wp_R wp_fdatasync db w.f w.fd p w.C [] w.m [] (fun _ => [])
+  · iapply fdatasync.wp_R_storage wp_fdatasync db w.f w.fd p w.C [] w.m [] (fun _ => [])
         (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) hnsp
         (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
       $$ [Hfile Hfo Hfd Hosm]
@@ -325,11 +325,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem DB.Sync.wp_proof
+theorem DB.Sync_storage.wp_proof
     (wp_Logger : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.Logger.spec (GF := GF) (hG := hG))
     (wp_fdatasync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       fdatasync.spec (GF := GF) (hG := hG)) :
-    DB.Sync.spec (GF := GF) (hG := hG) := by
+    DB.Sync_storage.spec (GF := GF) (hG := hG) := by
   intro _ _ _ db γ s
   wp_start as ⟨#Hdb, Hclo, Hwr⟩
   unfold isBolt isBoltDef isBoltP
@@ -549,7 +549,8 @@ theorem DB.Sync.wp_proof
           interface.mkOk go.string #p.path, GoInterface.ok ii] _ iprop(True) _
         (by decide) (by decide) rfl $$ Hlgok [Hsl2] [] [] as Hsl2 -
       · iframe
-      · log_args_ok
+      · ihave #Hfmt := storageErr_fmt _ $$ Hfe
+        log_args_ok
       try wp_auto
       ihave Hwo := Hw $$ Hpath
       imod wr_sync_end (bnsOf γ.gs γ.lvl) γ.ns db p sp t0 ⊤ CoPset.subseteq_top false w' hw'
@@ -576,6 +577,21 @@ theorem DB.Sync.wp_proof
       isplitr
       · iexact Hfe
       · iexact Hwr
+
+theorem DB.Sync.wp_proof
+    (hSync : DB.Sync_storage.spec (GF := GF) (hG := hG)) :
+    DB.Sync.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ db γ s
+  wp_start_folded as Hpre
+  wp_apply hSync db γ s $$ Hpre as %err ⟨Hclo, Hr⟩
+  iapply HΦ
+  iframe Hclo
+  icases Hr with (H | ⟨%he, #Herr, Hwr⟩)
+  · ileft; iexact H
+  · iright; iframe Hwr
+    isplitr
+    · ipureintro; exact he
+    iapply storageErr_fmt _ $$ Herr
 
 end main
 

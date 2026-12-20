@@ -44,6 +44,7 @@ closure bootstrap.wp_proof_dist go.uber.org/zap.getMessage
 cs context.WithCancelValCtx.wp_core .Value via context.foreignCtxValue
 cs context.WithValue.wp_core .Value via context.foreignCtxValue
 cs etcd_dist.Serve_dist.wp_proof .? via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Alarm via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .Apply via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .ApplyLeasePrimary via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .AuthDisable via etcd_dist.Serve_dist.spec

@@ -656,8 +656,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   subst d' γB
   haveI : ∀ l, Persistent (B.E.Nx l) := by rw [hNx]; intro l; unfold kvNxOn; infer_instance
   haveI : ∀ l, Timeless (B.E.Nx l) := by rw [hNx]; intro l; unfold kvNxOn; infer_instance
-  haveI : ∀ c, Persistent (B.E.Cp c) := by rw [Hwit.2]; intro c; unfold kvCpOk; infer_instance
-  haveI : ∀ c, Timeless (B.E.Cp c) := by rw [Hwit.2]; intro c; unfold kvCpOk; infer_instance
+  haveI : ∀ c, Persistent (B.E.Cp c) := by rw [Hwit.2]; intro c; infer_instance
+  haveI : ∀ c, Timeless (B.E.Cp c) := by rw [Hwit.2]; intro c; infer_instance
   -- (keepfix (c)) a committed entry's term is not 0 (the stop commit's hook keeps `metaTMR`)
   ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
   -- the lessor's stop right and the auth store's invariant at the server's field (the slot's)
@@ -677,7 +677,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hloc : C.γr.raft.raft.snapLoc C.rn.id = some γdo := by
     rw [hidm]; exact Hsrop.2.2.2.2.1
   iunfold srvSnapRes at Hsr
-  icases Hsr with ⟨%d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, #Hbf⟩
+  icases Hsr with ⟨%d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -, #Hbf⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
   subst d2
   -- the apply thread's KV resources, with its auth row (`srvAuthApplyResB`)
@@ -919,7 +919,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     $$ [Hrl HA] with ⟨#Hconf, %hconf⟩
   · iframe Hrl HA
   -- the registry's authority and the WAL's files
-  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, HrDirs⟩
+  icases srvStop.image_inputs C.s cfg C.rn dd $$ [Himp Hdd] with ⟨⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, HrDirs, Hdf⟩
   · iframe Himp Hdd
   iunfold rnWalClosed at Hwc
   icases Hwc with ⟨%st2, #Hst2, Hw⟩
@@ -1034,10 +1034,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
         ileft; ipureintro; omega
   isplitr
   · -- (F1 option 2, 2026-12-04) a graceful stop's handle: the open one
-    iright
     rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)
-  iexact Hγm
+  -- (row 6b-2) with the defragmentation names, the stop slot's
+  iframe Hdf Hγm
 
 end proof
 

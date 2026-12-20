@@ -44,15 +44,15 @@ its pre's `snapDirPre` disjunct alone: a crash image's `member/snap`, `bootstrap
 `bootstrap.go:214-257`). -/
 abbrev bootstrapSnapshot.specRestartPre : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : GName) (img : w64 → backend.Data → IProp GF)
-    (Rm : w64 → IProp GF),
+    (Rm : w64 → IProp GF) (C : IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
-      (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∗ backend.onFs Fs.osAboveInv) }}
+      (snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm C ∗ backend.onFs Fs.osAboveInv) }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
       snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
-      snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm }}
+      snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C }}
 
 /-- (bsnap) **`bootstrapSnapshot` without the open handle's restart**: `specLent` and `specRestartPre`. -/
 abbrev bootstrapSnapshot.specPre : Prop :=
@@ -60,8 +60,8 @@ abbrev bootstrapSnapshot.specPre : Prop :=
 
 /-- The full spec gives the narrower one (its `.restart` pre's first disjunct). -/
 theorem bootstrapSnapshot.specPre_of (h : bootstrapSnapshot.spec (GF := GF)) : bootstrapSnapshot.specPre (GF := GF) := by
-  refine ⟨fun cfg R jm qm hm sn nl q r Ld LdJ => h cfg _, fun cfg γd img Rm hlen => ?_⟩
-  have h1 := h cfg (.restart γd img Rm) hlen trivial
+  refine ⟨fun cfg R jm qm hm sn nl q r Ld LdJ => h cfg _, fun cfg γd img Rm C hlen => ?_⟩
+  have h1 := h cfg (.restart γd img Rm C) hlen trivial
   iintro %Φ ⟨#Hpkg, #Hz, Hsd, Hab⟩ HΦ
   iapply h1 $$ [Hsd Hab] HΦ
   iframe Hpkg Hz

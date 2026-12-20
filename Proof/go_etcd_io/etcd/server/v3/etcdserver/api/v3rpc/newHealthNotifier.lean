@@ -53,11 +53,16 @@ theorem v3rpc.newHealthNotifier.wp_proof
   iStructNamed «$r0»
   ipersist hs
   ipersist lg
+  ipersist stopGRPCServiceOnDefrag
   wp_apply (hStart «$r0_ptr» _ lg)
   · iframe #
   (try wp_auto)
   iapply HΦ
-  iframe
+  iframe Hlr
+  iunfold v3rpc.healthNotifierIs
+  iexists «$r0_ptr», hs, lg, b
+  iframe #
+  ipureintro; rfl
 
 end proof
 

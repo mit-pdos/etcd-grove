@@ -27,20 +27,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.kvHasher.Hash.wp_proof (hSum : hash.crc32.digest.Sum32.spec (GF := GF) (hG := hG)) :
     mvcc.kvHasher.Hash.spec (GF := GF) (hG := hG) := by
-  intro hp h
+  intro hp h bs
   wp_start as ⟨Hh, Hok⟩
-  iunfold mvcc.kvHasherOk at Hok
-  icases Hok with ⟨%d, %tab, %c, %Hhash, Hd, #Ht⟩
+  iunfold mvcc.kvHasherAt at Hok
+  icases Hok with ⟨%d, %tab, %Hhash, Hd, #Ht⟩
   wp_auto
   rw [Hhash]
   wp_auto
   wp_apply hSum $$ Hd as Hd
   iapply HΦ
   iframe Hh
-  iunfold mvcc.kvHasherOk
-  iexists d, tab, c
-  iframe Hd Ht
-  ipureintro; exact Hhash
+  isplitl [Hd]
+  · iunfold mvcc.kvHasherAt
+    iexists d, tab
+    iframe Hd Ht
+    ipureintro; exact Hhash
+  ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 end proof
 

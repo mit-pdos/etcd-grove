@@ -140,6 +140,21 @@ theorem metaReadSpecR_none (rt : GoInterfaceOk) (Rd : GoSlice → GoString → I
     (Tok : IProp GF) :
     metaReadSpecR (GF := GF) rt none Rd Tok = metaReadSpec rt false Rd Tok := rfl
 
+/-- The reader token carries the records flag through both reads and returns it at unlock. -/
+def resumeRead (b : GoInterface) (R : IProp GF) (r : CmpRecs) : IProp GF :=
+  iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
+    □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+       {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt);
+         □ ({{ R }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
+            {{ RET #(); ∃ (Rd : GoSlice → GoString → IProp GF) (Tok : IProp GF),
+              Tok ∗ rdCap Rd Tok ∗ □ metaReadSpecR rt (some r) Rd Tok ∗
+              ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #()))
+                {{ RET #(); R }}) }}) }}))
+
+instance resumeRead_persistent (b : GoInterface) (R : IProp GF) (r : CmpRecs) :
+    Persistent (resumeRead b R r) := by
+  unfold resumeRead; infer_instance
+
 end reader
 
 end mvcc

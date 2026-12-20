@@ -58,11 +58,19 @@ private def freshPinnedHo (γA : ApplyNames) (ρw p : GName) : FreshBackendHo et
 
 variable (π : NetProtoGS) (a : Inputs)
 
+/-- The one-shot ticket returns the permit from the same floor as the
+writer. This changes only the data component of the handover. -/
+private def freshPermitSeam (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (γA : ApplyNames) (p : GName) : RestartSeam etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let K := memberPinnedSeam c d bl i π a L γw γd γf γA p
+  { K with TkS := fun s c0 B I J idx => iprop(runPermitB γf ∗ K.TkS s c0 B I J idx) }
+
 /-- Recover the pre-open floor and deposit the live store in the fresh
 cell. The other running half goes into the ticket at its original writer. -/
 private theorem dataHandoverAtPinned (γA : ApplyNames) (ρw p : GName) (hrd : γA.rd = true) :
     ImgR.dataHandoverAt.spec (member c d bl i (pinInputs a))
-      (fun L γw γd γf => memberPinnedSeam c d bl i π a L γw γd γf γA p)
+      (fun L γw γd γf => freshPermitSeam c d bl i π a L γw γd γf γA p)
       (fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf)
       (freshPinnedHo c d bl i γA ρw p) := by
   intro L E γd γf bk Lk Ir cfg γw γB i0 RH WH RU FU γc γt γa
@@ -77,7 +85,7 @@ private theorem dataHandoverAtPinned (γA : ApplyNames) (ρw p : GName) (hrd : �
   iunfold freshPinnedBackend at Hho
   icases Hho with ⟨%γf1, %g, %x, #Hbd, %hgn, #HDS, Hv, #Hcl, %hi, #Hsw, #HmoveCell⟩
   iunfold PreDB at Hpre
-  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, Hpend, %w0, #Hb0, %hw0⟩
+  icases Hpre with ⟨%γf0, %g0, #Hbd0, %hgn0, Htok, ⟨Hpend, Hpermit⟩, %w0, #Hb0, %hw0⟩
   ihave %heqf := bornPinD_agree γd γf1 γf0 $$ Hbd Hbd0
   subst heqf
   ihave %heqp := bornPinD_agree γd γf γf1 $$ HP Hbd
@@ -101,11 +109,12 @@ private theorem dataHandoverAtPinned (γA : ApplyNames) (ρw p : GName) (hrd : �
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
   isplitl [Htok]; · iexact Htok
-  isplitl [Hv Hpin]
+  isplitl [Hv Hpin Hpermit]
   · iunfold freshTicket
     iintro %cfg' %srv %c0 %J %hc #Hdd
     have heq : cfg'.DataDir' = (memberDataNU c d bl i).dd := hc.1
-    simp only [memberPinnedSeam]
+    simp only [freshPermitSeam, memberPinnedSeam]
+    iframe Hpermit
     isplitl [Hv Hpin]
     · iunfold memberPinnedTk
       iexists γA.ph, ρw
@@ -138,7 +147,7 @@ def freshPinnedReturn (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA :
   iprop(K.Qo γrn ∗ K.Qs i0 h ∗ K.RD ∗ rnWalViewKF γrn.walK rnViewK0 true ∗
     □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ K.Cb j) ∗
     □ (∀ l : List LogEntry, Perennial.EtcdGrove.walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ K.Hn) ∗
-    (∀ J : Ino, K.TkS srv γrn.commit0 γB i0 J (W64 0)))
+    (∀ J : Ino, runPermitB γf ∗ K.TkS srv γrn.commit0 γB i0 J (W64 0)))
 
 /-- Complete the handover at the last step of NewServer. The constructor
 uses the WAL handle from bootstrap and the deposit returned by raft.
@@ -195,7 +204,7 @@ theorem freshPinnedHandover
   ihave #HC : R.K.Clb [] $$ []
   · have hnil : ⊢ R.K.Clb [] := skelClb_nil (GF := etcdDistGF) (memberClD c d bl).γ.cl
     iapply hnil
-  imod fresh_handoverAt R (fun L γw γd γf => memberPinnedSeam c d bl i π a L γw γd γf γA p)
+  imod fresh_handoverAt R (fun L γw γd γf => freshPermitSeam c d bl i π a L γw γd γf γA p)
     (fun _ γd γf => bornPinD (GF := etcdDistGF) γd γf) hD Rc Rn hWh L rfl
     γw γd γc γt γa γh γp γl γs γf wh bk Lk (fun _ => iprop(True)) [] cfg γB i0
     $$ Hmi Hlc1 Hlc2 HnU HRc Hrows HP Hcell Hth Hnc H0 HC Hwh Hds [Hbk Hpin]
@@ -218,7 +227,8 @@ theorem freshPinnedHandover
   isplitr; · iintro !>; iExactEq Hhn; rfl
   iintro %J
   iunfold freshTicket at Hcd
-  iapply Hcd $$ %cfg %srv %γrn.commit0 %J %hc Hdd
+  ihave Htk := Hcd $$ %cfg %srv %γrn.commit0 %J %hc Hdd
+  iExactEq Htk; rfl
 
 end X04
 end memberSel

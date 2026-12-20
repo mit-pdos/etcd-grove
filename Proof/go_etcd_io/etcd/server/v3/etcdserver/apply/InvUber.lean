@@ -171,9 +171,10 @@ def kvFloorOk (rq : IRRModel) (v3 : Bool) (F log : mvcc.Log) (o : Outcome) : Pro
 
 /-- The uber-applier's chain after `dispatch(rq, v3)`: the same, or after an alarm request
 (`uberApplier.Alarm` calls `restoreAlarms` on an `ACTIVATE` or `DEACTIVATE`) the chain the alarm
-store's answers ask for. -/
+store's answers ask for (#98 Alarm GET, 2026-12-19: not after a `GET`, which `uberApplier.Alarm` passes through). -/
 def chainAfter (rq : IRRModel) (v3 : Bool) (c c' : Chain) : Prop :=
-  c' = c ∨ (v3 = true ∧ dispatchKind rq = .alarm ∧ ∃ ns cr, c' = alarmChain c.authOn ns cr)
+  c' = c ∨ (v3 = true ∧ dispatchKind rq = .alarm ∧ (∀ a, rq.alarm = some a → a.action ≠ alarmActGet) ∧
+    ∃ ns cr, c' = alarmChain c.authOn ns cr)
 
 /-- **The state `apply.Apply` changes**: the committed log of the KV, the uber-applier's
 current chain, and the compaction revision `crev` the apply thread's compaction resources are at
@@ -747,6 +748,10 @@ def dispatchAnswer (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp err : Go
   | .authStatus => iprop(∃ r : Loc, ⌜resp =
       interface.mkOk (go.GoType.PointerType etcdserverpb.AuthStatusResponse.ty) #r ∧
         (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) r err)
+  -- (#98 Alarm GET, 2026-12-19) an alarm read (`rqOk` admits only `GET`): the store's empty answer, owned
+  | .alarm => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AlarmResponse.ty) #r ∧ err = GoInterface.nil⌝ ∗
+      alarmGetResp r)
   | _ => iprop(True)
 
 /-- **Without an error the answer does not depend on the trace** (only a compaction's error arm

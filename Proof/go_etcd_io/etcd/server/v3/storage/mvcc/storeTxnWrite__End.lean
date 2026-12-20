@@ -26,6 +26,55 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+/-- Only the ghost update at writeback needs the reserved quarter.
+The writer already holds the new index authority. Every log from the
+publication invariant is a prefix of it, including the initial image. -/
+theorem mvcc.published.update (γ : mvcc.StoreNames) (old L : mvcc.Log) (m m' : mvcc.Bucket)
+    (q : Qp) (W : IProp GF) :
+    mvcc.published (GF := GF) γ old ∗ mvcc.idxLogAuth γ.idx q L ∗ mvcc.idxCert γ.idx L ∗
+      mvcc.bucketLog γ L m' ∗ mvcc.bucketView γ mvcc.txQ m ∗
+      mvcc.bucketView γ (1 : Qp).half.half.half m ∗
+      (mvcc.bucketView γ (1 : Qp).half m' -∗ W) ⊢
+    mvcc.bucketView γ (1 : Qp).half.half m ={⊤, ⊤ \ ↑mvcc.publicationN}=∗
+      mvcc.bucketView γ 1 m ∗
+      (mvcc.bucketView γ 1 m' ={⊤ \ ↑mvcc.publicationN, ⊤}=∗ W ∗
+        mvcc.revBucket γ (1 : Qp).half L ∗ mvcc.idxLogAuth γ.idx q L) := by
+  iintro ⟨#Hpub, Hlog, #Hcert, #Hbl, Htx, Hcmp, Hret⟩ Hrev
+  iunfold mvcc.published at Hpub
+  icases Hpub with ⟨%g, -, #Hi⟩
+  imod inv_acc (E := ⊤) (N := mvcc.publicationN) (P := mvcc.publicationBody (GF := GF) γ g)
+    CoPset.subseteq_top $$ Hi with ⟨Hb, Hclose⟩
+  iunfold mvcc.publicationBody at Hb
+  imod Hb
+  icases Hb with ⟨%L0, Ha, #Hc0, Hv⟩
+  ihave %Hpre := mvcc.idxLogAuth_cert_prefix γ.idx q L L0 $$ [Hlog]
+  · iframe Hlog Hc0
+  iunfold mvcc.bucketViewL at Hv
+  icases Hv with ⟨%m0, Hv, -⟩
+  icases mvcc.bucketView_join_quarters γ m m0 $$ [$Hrev $Hv] with ⟨-, Hwhole⟩
+  imodintro
+  isplitl [Hwhole Htx Hcmp]
+  · iapply mvcc.bucketView_join3 γ m $$ [$Hwhole $Htx $Hcmp]
+  iintro Hv
+  icases (mvcc.bucketView_halves γ 1 m').1 $$ Hv with ⟨Hw, Hr⟩
+  icases (mvcc.bucketView_quarters γ m').1 $$ Hr with ⟨Hr, Hp⟩
+  imod monoListAuthOwn_update L Hpre $$ Ha with ⟨Ha, #Hlb⟩
+  imod Hclose $$ [Ha Hp] with -
+  · inext
+    iunfold mvcc.publicationBody
+    iexists L
+    iframe Ha Hcert
+    iunfold mvcc.bucketViewL
+    iexists m'; iframe Hp Hbl
+  imodintro
+  iframe Hlog
+  isplitl [Hw Hret]
+  · iapply Hret $$ Hw
+  iunfold mvcc.revBucket
+  isplitl [Hr]
+  · iunfold mvcc.bucketViewL; iexists m'; iframe Hr Hbl
+  iunfold mvcc.published; iexists g; iframe Hlb Hi
+
 theorem mvcc.storeTxnWrite.End.wp_proofDue (D : Option (IProp GF)) : mvcc.storeTxnWrite.End.specDue (GF := GF) (hG := hG) D := by
   intro trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R Zu
   wp_start as ⟨Htw, #HhookC, HPu, #HokN, Hq, HG, #HFG, Hcb⟩
@@ -187,6 +236,8 @@ theorem mvcc.storeTxnWrite.End.wp_proofDue (D : Option (IProp GF)) : mvcc.storeT
     -- compaction mode); the commit's puts keep it of the committed log
     iunfold mvcc.compactRes at Hcres
     icases Hcres with ⟨%sched, %fin, %nf, %mC, Hmeta, Hfin, %Hnf, Hmk, HbmC, HtrC⟩
+    iunfold mvcc.revBucket at HbucketL
+    icases HbucketL with ⟨HbucketL, #Hpub⟩
     iunfold mvcc.bucketViewL at HbucketL
     icases HbucketL with ⟨%m1, HbucketL, -⟩
     iunfold mvcc.bucketViewL at Hbv
@@ -196,7 +247,6 @@ theorem mvcc.storeTxnWrite.End.wp_proofDue (D : Option (IProp GF)) : mvcc.storeT
     ihave %He2 := mvcc.bucketView_agree γ _ _ mC m $$ [HbmC Hbv]
     · iframe HbmC Hbv
     subst m1 mC
-    ihave Hview := mvcc.bucketView_join3 γ m $$ [$HbucketL $Hbv $HbmC]
     ihave #Hbl' := mvcc.bucketLog_append γ ilog pend m Hne $$ Hbl
     -- `tw.tx.Unlock()`: the write-back, then the batch lock's resource at the committed log
     -- (half the new view), the other half kept for `s.revMu`
@@ -238,14 +288,15 @@ theorem mvcc.storeTxnWrite.End.wp_proofDue (D : Option (IProp GF)) : mvcc.storeT
       $$ [$Hbt $Hlocked] with ⟨%U, Hlocked, #Hul⟩
     iunfold mvcc.unlockAt at Hul
     icases Hul with ⟨-, #HUnlock⟩
-    ihave #HUnlock' := HUnlock $$ %m
-      %(iprop(mvcc.bucketViewL γ (1 : Qp).half (ilog ++ [pend])))
-    wp_apply HUnlock' $$ [$Hlocked $Hview $HP Hwk HwvW Hmeta Hfin Hmk HtrC] as Hbucket
-    · iintro Hv
-      icases (mvcc.bucketView_halves γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
-      icases (mvcc.bucketView_quarters γ _).1 $$ Hv1 with ⟨Hv1, Hv1b⟩
-      ihave Hv2 : mvcc.bucketViewL γ (1 : Qp).half (ilog ++ [pend]) $$ [Hv2]
-      · iunfold mvcc.bucketViewL; iexists _; iframe Hv2; iexact Hbl'
+    ihave #HUnlock' := HUnlock $$ %((1 : Qp).half.half) %m
+      %(iprop(mvcc.revBucket γ (1 : Qp).half (ilog ++ [pend]) ∗
+        mvcc.idxLogAuth γ.idx (mvcc.revQ γ 1) (ilog ++ [pend]))) %(⊤ \ ↑mvcc.publicationN)
+    wp_apply HUnlock' $$ [$Hlocked $HbucketL $HP HlogL Hbv HbmC Hwk HwvW Hmeta Hfin Hmk HtrC]
+      as ⟨Hbucket, HlogL⟩
+    · iapply mvcc.published.update γ ilog (ilog ++ [pend]) m _ (mvcc.revQ γ 1) (mvcc.storeW s γ)
+        $$ [$Hpub $HlogL $Hcert' $Hbl' $Hbv $HbmC Hwk HwvW Hmeta Hfin Hmk HtrC]
+      iintro Hv
+      icases (mvcc.bucketView_quarters γ _).1 $$ Hv with ⟨Hv1, Hv1b⟩
       ihave Hv1b : mvcc.bucketViewL γ (1 : Qp).half.half (ilog ++ [pend]) $$ [Hv1b]
       · iunfold mvcc.bucketViewL; iexists _; iframe Hv1b; iexact Hbl'
       icases (mvcc.bucketView_halves γ (1 : Qp).half.half _).1 $$ Hv1 with ⟨Hv1, HvC⟩
@@ -253,7 +304,6 @@ theorem mvcc.storeTxnWrite.End.wp_proofDue (D : Option (IProp GF)) : mvcc.storeT
       · iunfold mvcc.bucketViewL; iexists _; iframe Hv1; iexact Hbl'
       ihave HwPin : mvcc.wrPin γ (ilog ++ [pend]) $$ [Hv1b]
       · iunfold mvcc.wrPin; iexact Hv1b
-      iframe Hv2
       iapply mvcc.storeW_put s γ
       iframe Hreg
       iunfold mvcc.writerRes

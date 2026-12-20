@@ -123,7 +123,7 @@ abbrev Tx.writeMeta.spec : Prop :=
       ∃ j : Nat, (∃ om' : OsMeta, bMeta K.p (if j = 4096 then C' else C) [] om' ∗
         ⌜om'.size = om.size ∧ om'.maps = om.maps⌝) ∗
       Ψ j ∗ ⌜(j = 0 ∨ j = 4096) ∧ (err = interface.nil → j = 4096)⌝ ∗
-        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err) }}
+        (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ storageErr err) }}
 
 end spec
 
@@ -191,7 +191,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hPIB : DB.pageInBuffer.spec (GF := GF) (hG := hG))
     (hWrite : internal.common.Meta.Write.spec (GF := GF) (hG := hG))
     (hId : internal.common.Page.Id.spec (GF := GF) (hG := hG))
-    (hWriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
+    (hWriteAt : os.File.WriteAt.specStorage (GF := GF) (hG := hG))
     (hSync : fdatasync.spec (GF := GF) (hG := hG))
     (hInc : TxStats.IncWrite.spec (GF := GF) (hG := hG))
     (hWC : os.File.WriteAt.specCrashILR (GF := GF) (hG := hG)) :
@@ -417,7 +417,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
   | ok ei =>
     -- the write failed: unlock, log, return the error
     have hj : j = 0 ∨ j = 4096 := hj01
-    simp only [fmtErrorOkOrNil]
+    simp only [storageErrOrNil]
     wp_auto
     wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
     · iexact HR
@@ -454,7 +454,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       isplitr
       · iapply logArgOk_of_fmtErrorOk
         · simp [methodVerbs]
-        iexact Herr
+        iapply storageErr_fmt _ $$ Herr
       iempintro
     try wp_auto
     iapply HΦ
@@ -552,7 +552,8 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         · simp only [show sint.nat (W64 (0 + 1)) = 1 from rfl,
             show sint.nat (W64 (0 + 1 + 1)) = 2 from rfl, List.set_cons_succ, List.set_cons_zero]
           iexact Hsl3
-        · log_args_ok
+        · ihave #Hfmt := storageErr_fmt _ $$ Hfe
+          log_args_ok
         try wp_auto
         iapply HΦ
         unfold metaSummed

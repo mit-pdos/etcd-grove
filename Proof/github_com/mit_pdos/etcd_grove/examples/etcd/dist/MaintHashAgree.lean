@@ -16,16 +16,17 @@ open Iris Iris.BI Iris.ProofMode etcd_dist
 
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {GF : BundledGFunctors}
 
-/-- Pair the *returned* hash and compaction revisions with a committed witness.
-The floor bound is retained for the checker's subsequent read barrier. -/
+section global
+variable [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-- The digest uses the sampled log. An independent prefix bounds
+the compact revision since a compact need not advance the log. -/
 def hashAnswerOk (γ : ServerRaftNames) (γk : KVNames) (r c : w64) (x : w32) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗
+  iprop(∃ A B : List EntryModel, srvRLogLb γ A ∗ srvRLogLb γ B ∗
     ⌜mvcc.LogB (kvModel γk A) ∧ -1 ≤ sint.Z c ∧ sint.Z c ≤ sint.Z r ∧
-      sint.Z r < (kvModel γk A).length ∧ sint.Z c ≤ crevOf γk A ∧
+      sint.Z r < (kvModel γk A).length ∧ sint.Z c ≤ crevOf γk B ∧
       x = mvcc.hashOfLog (kvModel γk A) (sint.Z c) (sint.Z r)⌝)
 
 instance hashAnswerOk_persistent (γ : ServerRaftNames) (γk : KVNames) (r c : w64) (x : w32) :
@@ -33,9 +34,39 @@ instance hashAnswerOk_persistent (γ : ServerRaftNames) (γk : KVNames) (r c : w
   unfold hashAnswerOk
   infer_instance
 
+end global
+
+variable [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
 omit sem raftAsm in
 /-- The local storage registry may differ. The Raft prefix, start index,
 and the three fields used by the KV fold must agree with the history. -/
+theorem hashAnswerOk_of_prefixes (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
+    (hm : v3rpc.memberOf γ γk γr) (A B : List EntryModel) (r c : w64) (x : w32)
+    (hb : mvcc.LogB (kvModel γr.kv A))
+    (hc : -1 ≤ sint.Z c) (hcr : sint.Z c ≤ sint.Z r)
+    (hr : sint.Z r < (kvModel γr.kv A).length) (hf : sint.Z c ≤ crevOf γr.kv B)
+    (hx : x = mvcc.hashOfLog (kvModel γr.kv A) (sint.Z c) (sint.Z r)) :
+    srvRLogLb (GF := GF) γr.raft A ∗ srvRLogLb γr.raft B ⊢ hashAnswerOk γ γk r c x := by
+  obtain ⟨hg, hc0, hch, hlog⟩ := hm
+  iintro ⟨#HA, #HB⟩
+  iunfold hashAnswerOk
+  iexists A, B
+  isplitr
+  · rw [← hg]
+    iExactEq HA; rfl
+  isplitr
+  · rw [← hg]
+    iExactEq HB; rfl
+  ipureintro
+  rw [← kvModel_congr γk γr.kv hc0 hch hlog]
+  unfold crevOf at hf
+  rw [hc0, hch] at hf
+  exact ⟨hb, hc, hcr, hr, hf, hx⟩
+
+omit sem raftAsm in
 theorem hashAnswerOk_of_member (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
     (hm : v3rpc.memberOf γ γk γr) (A : List EntryModel) (r c : w64) (x : w32)
     (hb : mvcc.LogB (kvModel γr.kv A))
@@ -43,18 +74,9 @@ theorem hashAnswerOk_of_member (γ : ServerRaftNames) (γk : KVNames) (γr : Rea
     (hr : sint.Z r < (kvModel γr.kv A).length) (hf : sint.Z c ≤ crevOf γr.kv A)
     (hx : x = mvcc.hashOfLog (kvModel γr.kv A) (sint.Z c) (sint.Z r)) :
     srvRLogLb (GF := GF) γr.raft A ⊢ hashAnswerOk γ γk r c x := by
-  obtain ⟨hg, hc0, hch, hlog⟩ := hm
   iintro #HA
-  iunfold hashAnswerOk
-  iexists A
-  isplitr
-  · rw [← hg]
-    iExactEq HA; rfl
-  ipureintro
-  rw [← kvModel_congr γk γr.kv hc0 hch hlog]
-  unfold crevOf at hf
-  rw [hc0, hch] at hf
-  exact ⟨hb, hc, hcr, hr, hf, hx⟩
+  iapply hashAnswerOk_of_prefixes γ γk γr hm A A r c x hb hc hcr hr hf hx
+  isplit <;> iexact HA
 
 omit sem raftAsm in
 /-- At the KV sample, retain the apply thread's resources and publish only
@@ -93,7 +115,7 @@ theorem hashAnswerOk_peer_bounds (γ : ServerRaftNames) (γk : KVNames)
         ⌜sint.Z header < (kvModel γk P).length ∧ sint.Z c ≤ crevOf γk P⌝ := by
   iintro ⟨#HA, #Hanswer⟩
   iunfold hashAnswerOk at Hanswer
-  icases Hanswer with ⟨%B, #HB, %hB⟩
+  icases Hanswer with ⟨%L, %B, -, #HB, %hB⟩
   obtain ⟨-, -, -, -, hf, -⟩ := hB
   iapply peer_bounds_join γ γk A B _ _ hh hf
   iframe HA HB
@@ -102,8 +124,8 @@ theorem hashAnswerOk_agree (γ : ServerRaftNames) (γk : KVNames) (r c : w64) (x
     hashAnswerOk (GF := GF) γ γk r c x ∗ hashAnswerOk γ γk r c y ⊢ ⌜x = y⌝ := by
   iintro ⟨#Hx, #Hy⟩
   iunfold hashAnswerOk at Hx Hy
-  icases Hx with ⟨%A, #HA, %ha⟩
-  icases Hy with ⟨%B, #HB, %hb⟩
+  icases Hx with ⟨%A, %C, #HA, -, %ha⟩
+  icases Hy with ⟨%B, %D, #HB, -, %hb⟩
   obtain ⟨hA, hc, hcr, hrA, -, hx⟩ := ha
   obtain ⟨hB, -, -, hrB, -, hy⟩ := hb
   iapply hash_eq_of_committed γ γk A B _ _ x y hA hB hc hcr hrA hrB hx hy

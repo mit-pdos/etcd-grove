@@ -11,7 +11,7 @@ public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Proof.go_etcd_io.bbolt.Inv.BFileCommit
 public import Proof.go_etcd_io.bbolt.Inv.BFilePoison
 public import Proof.go_etcd_io.bbolt.Inv.BFileSync
-public import Spec.fmt.ErrorOk
+public import Proof.errors.StorageError
 
 @[expose] public section
 
@@ -68,7 +68,7 @@ abbrev fdatasync.spec : Prop :=
       osFd fd dq (dbFd p.ino) ∗
       ((⌜err = interface.nil⌝ ∗ Q true ∗
           ∃ c, bWShare p a' (m.syncedBy cv c) (bs.map (fun x => durB x.1))) ∨
-       (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ Q false ∗ bWShare p a m bs)) }}
+       (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ storageErr err ∗ Q false ∗ bWShare p a m bs)) }}
 
 end spec
 

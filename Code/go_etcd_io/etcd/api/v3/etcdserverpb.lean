@@ -266,6 +266,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RegisterClusterServer_unfold : FuncUnfold RegisterClusterServer [] RegisterClusterServer.impl
   NewMaintenanceClient_unfold : FuncUnfold NewMaintenanceClient [] NewMaintenanceClient.impl
   RegisterMaintenanceServer_unfold : FuncUnfold RegisterMaintenanceServer [] RegisterMaintenanceServer.impl
+  _Maintenance_Alarm_Handler_unfold : FuncUnfold _Maintenance_Alarm_Handler [] _Maintenance_Alarm_Handler.impl
+  _Maintenance_Defragment_Handler_unfold : FuncUnfold _Maintenance_Defragment_Handler [] _Maintenance_Defragment_Handler.impl
+  _Maintenance_HashKV_Handler_unfold : FuncUnfold _Maintenance_HashKV_Handler [] _Maintenance_HashKV_Handler.impl
   NewAuthClient_unfold : FuncUnfold NewAuthClient [] NewAuthClient.impl
   RegisterAuthServer_unfold : FuncUnfold RegisterAuthServer [] RegisterAuthServer.impl
   _Auth_AuthEnable_Handler_unfold : FuncUnfold _Auth_AuthEnable_Handler [] _Auth_AuthEnable_Handler.impl
@@ -511,6 +514,9 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.RegisterClusterServer_unfold
   Assumptions.NewMaintenanceClient_unfold
   Assumptions.RegisterMaintenanceServer_unfold
+  Assumptions._Maintenance_Alarm_Handler_unfold
+  Assumptions._Maintenance_Defragment_Handler_unfold
+  Assumptions._Maintenance_HashKV_Handler_unfold
   Assumptions.NewAuthClient_unfold
   Assumptions.RegisterAuthServer_unfold
   Assumptions._Auth_AuthEnable_Handler_unfold

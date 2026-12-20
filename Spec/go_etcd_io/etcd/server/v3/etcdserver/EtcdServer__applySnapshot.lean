@@ -278,7 +278,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
            -- (wal-link L2, T1) the file taken from the directory with the removal counter sealed in
            storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index') D (monoNatAuthOwn γt 1 nt) ∗
-           backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗
+           backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗ srvDfOff E.γbe ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
            ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -531,7 +531,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
              (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
            □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
-           backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
+           backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ srvDfOff E.γbe ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
            ⌜EtcdVerifyOff (GF := GF)⌝ ∗

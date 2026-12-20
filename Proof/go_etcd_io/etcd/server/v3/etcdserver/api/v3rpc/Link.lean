@@ -132,7 +132,10 @@ public import Proof.google_golang_org.grpc.internal.grpcsync.NewEvent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.headerFillingRangeStream__Send
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.header__fill
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.header__fillWithoutRevision
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier__defragFinished
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier__defragStarted
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier__startServe
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier__stopServe
 public import Proof.google_golang_org.grpc.health.NewServer
 public import Proof.google_golang_org.grpc.health.Server__SetServingStatus
 public import Proof.google_golang_org.grpc.health.Server__setServingStatusLocked
@@ -145,6 +148,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Ran
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__RangeStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Alarm
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Defragment
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__HashKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.membersToProtoMembers
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Get
@@ -190,6 +196,7 @@ public import Proof.strings.ToLower
 public import Proof.time.Duration__Seconds
 public import Proof.time.Duration__Seconds_ptr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCErrorStorage
 public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Tracer__Start
 public import Proof.unicode.utf8.ValidString
@@ -209,6 +216,8 @@ public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base
 public import Perennial.Proof.errors.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceHash
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
 public import Proof.go_etcd_io.etcd.pkg.v3.adt.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
@@ -615,6 +624,11 @@ theorem wp_NewLeaseServer :
     EtcdGrove.v3rpc.NewLeaseServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.NewLeaseServer.wp_proof wp_newHeader zap.wp_NewNop
 
+theorem wp_NewMaintenanceServer_hash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [ThreadBoundLe GF (2 ^ 30)] :
+    EtcdGrove.v3rpc.NewMaintenanceServer.hashSpec (GF := GF) :=
+  EtcdGrove.v3rpc.NewMaintenanceServer.wp_hash EtcdServer.wp_KV mvcc.api.watchableStore.HashStorage.wp_linked_answer wp_newHeader zap.wp_NewNop
+
 theorem wp_NewMaintenanceServer :
     EtcdGrove.v3rpc.NewMaintenanceServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.NewMaintenanceServer.wp_proof EtcdServer.wp_KV mvcc.api.mvccApi_watchableStore_HashStorage_wp_api wp_newHeader zap.wp_NewNop
@@ -831,9 +845,16 @@ theorem grpc_prometheus.ServerMetrics.wp_InitializeMetrics :
     EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 
+theorem wp_Server_withMaintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
+    (hNewM : v3rpc.Server.constructMaintenance P R) :
+    v3rpc.Server.withMaintenance P R :=
+  EtcdGrove.v3rpc.Server.wp_proof P R grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_NewServer wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer hNewM etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
+
 theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.Server.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.Server.wp_proof grpc.wp_CustomCodec grpc.wp_StatsHandler otelgrpc.wp_NewServerHandler grpc.wp_ChainUnaryInterceptor grpc.wp_ChainStreamInterceptor grpc.wp_MaxRecvMsgSize grpc.wp_MaxSendMsgSize grpc.wp_MaxConcurrentStreams grpc.wp_NewServer wp_getServerMetrics wp_newLogUnaryInterceptor grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor wp_newUnaryInterceptor grpc_prometheus.ServerMetrics.wp_StreamServerInterceptor wp_newStreamInterceptor config.ServerConfig.wp_MaxRequestBytesWithOverhead wp_NewQuotaKVServer etcdserverpb.wp_RegisterKVServer wp_NewWatchServer etcdserverpb.wp_RegisterWatchServer wp_NewQuotaLeaseServer etcdserverpb.wp_RegisterLeaseServer wp_NewClusterServer etcdserverpb.wp_RegisterClusterServer wp_NewAuthServer etcdserverpb.wp_RegisterAuthServer health.wp_NewServer wp_newHealthNotifier grpc_health_v1.wp_RegisterHealthServer wp_NewMaintenanceServer etcdserverpb.wp_RegisterMaintenanceServer grpc_prometheus.ServerMetrics.wp_InitializeMetrics
+  EtcdGrove.v3rpc.Server.plain wp_NewMaintenanceServer (wp_Server_withMaintenance _ _)
 
 theorem etcdserverpb.wp__Auth_AuthEnable_Handler :
     EtcdGrove.etcdserverpb._Auth_AuthEnable_Handler.spec (GF := GF) (hG := hG) :=
@@ -967,6 +988,18 @@ theorem wp_filterNoPut :
     EtcdGrove.v3rpc.filterNoPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.filterNoPut.wp_proof
 
+theorem healthNotifier.wp_defragFinished :
+    EtcdGrove.v3rpc.healthNotifier.defragFinished.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.healthNotifier.defragFinished.wp_proof healthNotifier.wp_startServe
+
+theorem healthNotifier.wp_stopServe :
+    EtcdGrove.v3rpc.healthNotifier.stopServe.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.healthNotifier.stopServe.wp_proof zap.wp_String zap.Logger.wp_Warn health.Server.wp_SetServingStatus grpc_health_v1.HealthCheckResponse_ServingStatus.wp_String
+
+theorem healthNotifier.wp_defragStarted :
+    EtcdGrove.v3rpc.healthNotifier.defragStarted.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.healthNotifier.defragStarted.wp_proof healthNotifier.wp_stopServe
+
 theorem kvServer.wp_Compact :
     EtcdGrove.v3rpc.kvServer.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Compact.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError header.wp_fill
@@ -974,6 +1007,22 @@ theorem kvServer.wp_Compact :
 theorem kvServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.RangeStream.wp_proof wp_checkRangeStreamRequest wp_togRPCError headerFillingRangeStream.wp_Send EtcdServer.wp_RangeStream
+
+theorem maintenanceServer.wp_Alarm :
+    EtcdGrove.v3rpc.maintenanceServer.Alarm.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.Alarm.wp_proof EtcdServer.wp_Alarm header.wp_fill wp_togRPCError
+
+theorem wp_togRPCErrorStorage :
+    EtcdGrove.v3rpc.togRPCError.specStorage (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.togRPCError.wp_proofStorage errors.wp_Is errors.wp_IsDeadlineExceeded status.wp_Error
+
+theorem maintenanceServer.wp_Defragment :
+    EtcdGrove.v3rpc.maintenanceServer.Defragment.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.Defragment.wp_proof zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error healthNotifier.wp_defragStarted healthNotifier.wp_defragFinished header.wp_fill wp_togRPCErrorStorage
+
+theorem maintenanceServer.wp_HashKV :
+    EtcdGrove.v3rpc.maintenanceServer.HashKV.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.HashKV.wp_proof header.wp_fill wp_togRPCError
 
 theorem storage.wp_NewBackendQuota :
     EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=

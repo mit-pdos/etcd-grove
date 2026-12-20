@@ -1,12 +1,12 @@
 /-
 `DB.grow` (bbolt, internal): its spec (U0b of `notes/bbolt-proof-plan.md`, a frozen
 cross-unit contract). Proved by U4; used by U10 (`Commit`). Proof:
-`Proof/go_etcd_io/bbolt/DB__grow.lean` (a `sorry` until U4).
+`Proof/go_etcd_io/bbolt/DB__grow.lean`.
 -/
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.WdbFlag
-public import Spec.fmt.ErrorOk
+public import Proof.errors.StorageError
 
 @[expose] public section
 
@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `db.grow(sz)` by the live writer: the file truncated up to (about) `sz` and synced unless
 `NoGrowSync` (`wdbGrown`: only the file's size and the `W` slots it adds change); an error is a
-`fmtErrorOk` one, the file's size possibly changed. Batch 37: `sz + AllocSize` is an `int64`
+`storageErr`, the file's size possibly changed. Batch 37: `sz + AllocSize` is an `int64`
 (`grow` truncates to it above `AllocSize`; session S3g: at most `maxMapSize`, the file's bound,
 `wdbSz`) and `sz` a whole number of pages (so is the grown file,
 `wdbOK`'s page clause); `Commit` passes `(pgid + 1) · 4096`. W1 (crash mode, stage B step 4): on
@@ -46,7 +46,7 @@ abbrev DB.grow.spec : Prop :=
   {{ (err : GoInterface), RET #err; ∃ w' : WDb, wdbW' fr K tx v w' ∗ ⌜wdbGrown w w'⌝ ∗
       ((⌜err = interface.nil⌝ ∗
         (K.db.[DB, go!"NoGrowSync"] ↦□ false -∗ ⌜min (sint.Z sz).toNat (mapLen w.ms) ≤ w'.m.size⌝)) ∨
-        ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err) }}
+        ⌜err ≠ interface.nil⌝ ∗ storageErr err) }}
 
 end spec
 

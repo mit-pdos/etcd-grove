@@ -57,7 +57,7 @@ theorem mvcc.store.compact.wp_proof
     (h8 : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
     (h9 : traceutil.Trace.Step.spec (GF := GF) (hG := hG)) :
     mvcc.store.compact.spec (GF := GF) (hG := hG) := by
-  intro s γ trace rev prev pcc te q o Htr
+  intro s γ trace rev prev pcc te q o cq Htr hq hcache
   wp_start as ⟨#Hjob, Hq, Htrc, Hfs⟩
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.schedule $$ []
   · iPkgInit
@@ -94,7 +94,7 @@ theorem mvcc.store.compact.wp_proof
   (try wp_auto)
   wp_apply (h0 γ.sch _ _
       iprop(mvcc.compactCloser ch (mvcc.compactDone s γ (sint.Z rev)) ∗ R ∗
-        (Q ∗ R -∗ mvcc.compactTok γ (sint.Z rev)))
+        (Q ∗ R -∗ mvcc.compactTok γ cq))
       Q (mvcc.compactTok γ (sint.Z rev))) $$ [] as %j #Hj
   · iframe #
     iunfold schedule.jobFnSpec
@@ -121,17 +121,18 @@ theorem mvcc.store.compact.wp_proof
       imodintro
       iapply HΦj
       iframe Hrun
+      iapply mvcc.compactTok_mono γ cq (sint.Z rev) hq
       iapply Hw; iframe HQ HR
     | nil =>
     simp only [↓reduceIte]
     wp_auto
     ihave Htok := Hw $$ [HQ HR]
     · iframe HQ HR
-    wp_apply (h3 s γ rev prev mvcc.q8 oj) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hkey, Hres⟩
+    wp_apply (h3 s γ rev prev mvcc.q8 oj cq pcc hq (fun h => ⟨(hcache h).1, (hcache h).2.1⟩)) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hkey, Hres⟩
     · iframe #
     ihave Htok : mvcc.compactTok γ (sint.Z rev) $$ [Hidx Hjr Hjc Hkey]
     · iunfold mvcc.compactTok; iframe Hjr Hjc Hkey; iexists (sint.Z rev); iframe Hidx; ipureintro; exact Int.le_refl _
-    icases Hres with (⟨%Herr, #Hdone⟩ | ⟨Herr, #Hstopped⟩)
+    icases Hres with (⟨%Herr, #Hdone, Hdigest, #Hstored⟩ | ⟨Herr, #Hstopped⟩)
     · subst Herr
       wp_auto
       ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -142,7 +143,8 @@ theorem mvcc.store.compact.wp_proof
         · iframe #
         wp_join_done
       · (try wp_auto)
-        wp_apply (h6 shs h) $$ [$HhsOk]
+        isimp only [and_self, (hcache rfl).2.2, ↓reduceIte] at Hstored
+        wp_apply (h6 shs h γ.api) $$ [$HhsOk $Hstored]
         wp_join_done
       iunfold mvcc.compactCloser at Hcl
       icases Hcl with ⟨%γc', Hcl⟩
@@ -194,7 +196,7 @@ theorem mvcc.store.compact.wp_proof
   (try wp_auto)
   wp_apply (h8 fi γ.sch j
       iprop(mvcc.compactCloser ch (mvcc.compactDone s γ (sint.Z rev)) ∗ R ∗
-        (Q ∗ R -∗ mvcc.compactTok γ (sint.Z rev)))
+        (Q ∗ R -∗ mvcc.compactTok γ cq))
       Q (mvcc.compactTok γ (sint.Z rev)) (some (Ps, p, post))) $$ [Hcl HR Hw Hq] as Hq
   · iframe #
     simp only [schedule.schedPre]

@@ -443,7 +443,7 @@ mark (`dmark_arm`): bbolt's read update fires in the commit invariant's open cas
 (`dmarkOk_raise`: `markFacts D D`). On an error the mark is raised too, at some data (the update, given back, is
 fired). -/
 theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt] [FsNoErrAll]
-    (h : bbolt.DB.Begin.spec (GF := GF) (hG := hG))
+    (h : bbolt.DB.Begin_storage.spec (GF := GF) (hG := hG))
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (path : GoString) (qo q : Qp) (gd : Gen) (D0 : Data)
     (g : FkG) (hg1 : g.1.1 = true) (hns : γ.db.ns = dbNs path) :
   {{ cmtInv γ P W Pk ∗ bOpen γ qo ∗ genCur γ.db q (some gd) ∗ genAt γ.db gd.k gd ∗ levelTok gd.names.lvl ∗
@@ -452,7 +452,7 @@ theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ genCur γ.db q (some gd) ∗ ∃ D : Data, bbolt.boltTx tx gd.names 1 (bbolt.TxView.ro D) ∗
         bOpen γ qo ∗ ghostVar γ.dmark (1 : Qp).half (some D : Option Data) ∗ ⌜entWfD (fkEnt P) D⌝) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ levelTok gd.names.lvl ∗ |={⊤}=> genCur γ.db q (some gd) ∗ ∃ D : Data, bOpen γ qo ∗
+      (⌜err ≠ GoInterface.nil⌝ ∗ storageErr err ∗ levelTok gd.names.lvl ∗ |={⊤}=> genCur γ.db q (some gd) ∗ ∃ D : Data, bOpen γ qo ∗
         ghostVar γ.dmark (1 : Qp).half (some D : Option Data)) }} := by
   iintro %Φ ⟨#Hinv, Hopen, Hgc, #Hga, Hlt, #Hfv, Hmk⟩ HΦ
   icases genAt_facts γ.db gd.k gd $$ Hga with %hf
@@ -533,7 +533,7 @@ theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
     ghostVar γ.dmark (1 : Qp).half (some p.1 : Option Data) ∗ ⌜entWfD (fkEnt P) p.1⌝)) 1 false false false
   simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
   wp_apply h' $$ [$Hdb $Hlt $Hau] as %tx %err Hr
-  icases Hr with (⟨%He, -, %D, Htx, %ν, ⟨Hgc, Hopen, Hmk, %hwf⟩, -⟩ | ⟨%He, -, Hlt, Hau⟩)
+  icases Hr with (⟨%He, -, %D, Htx, %ν, ⟨Hgc, Hopen, Hmk, %hwf⟩, -⟩ | ⟨%He, #Hfmt, Hlt, Hau⟩)
   · iapply HΦ
     ileft
     isplitr
@@ -546,7 +546,7 @@ theorem dmark_begin [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
     iright
     isplitr
     · ipureintro; exact He.1
-    iframe Hlt
+    iframe Hfmt Hlt
     imod readAU_fire_any gd.names (fun p => iprop(genCur γ.db q (some gd) ∗ bOpen γ qo ∗
         ghostVar γ.dmark (1 : Qp).half (some p.1 : Option Data) ∗ ⌜entWfD (fkEnt P) p.1⌝)) $$ Hau
       with ⟨%p, Hgc, Hopen, Hmk, -⟩
