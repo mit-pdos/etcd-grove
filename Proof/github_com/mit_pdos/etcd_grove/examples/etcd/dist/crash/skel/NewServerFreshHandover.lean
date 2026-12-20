@@ -76,11 +76,11 @@ invariant and the hash storage's store invariant (`hashStoreInv_of_kvInvsU`). -/
 private theorem srvBuiltGF_storage [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
     [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF)
-    (Cb : Nat → IProp GF) (Hn : IProp GF) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
-    (qo : Option Qp) (hc : apply.chainCompacts γr.kv.ch0 = true) :
+    {t : Option Fs.Ino} {q : w64 → IProp GF} {s : Loc} {γ : ApplyNames} {ci : Loc} {TM : MetaCI → IProp GF}
+    {E : apply.AEnv GF} {ρ : ReqNames} {γr : ReadNames} {Er : RNEnv GF} {γn : RNNames GF}
+    {b : GoInterface} {ai₀ c₀ : w64} {x₀ : apply.ApplyKV} {N : Nat} {Own : w64 → IProp GF}
+    {Cb : Nat → IProp GF} {Hn : IProp GF} {Lk : TLink GF} {PrW : GMap GoString backend.BktData → IProp GF}
+    {qo : Option Qp} (hc : apply.chainCompacts γr.kv.ch0 = true) :
     srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) (qo := qo) ⊢
       srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) (qo := qo) ∗
       □ (srvAppliedInvM s E γr ∗ CorruptionCheck.hashStoreInv E.kv E.γ γr E.γs) := by
@@ -758,7 +758,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- (#99 boot7) the storage facts of `srvCheckFacts`, kept from the built row (walx's `srvBuiltRCL_storage`)
   -- (#99 boot9) the row's pin and installed facts first: the storage facts are the inner `srvBuiltRCL`'s
   icases Hbg with ⟨%γf', #Hpin', #HilInstalled, Hbg⟩
-  icases srvBuiltGF_storage _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hch', hch]; rfl) $$ Hbg with ⟨Hbg, #Hst⟩
+  icases srvBuiltGF_storage (by rw [hch', hch]; rfl) $$ Hbg with ⟨Hbg, #Hst⟩
   icases Hst with ⟨#Hai, #Hsi⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
