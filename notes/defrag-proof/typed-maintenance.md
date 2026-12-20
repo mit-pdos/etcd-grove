@@ -31,7 +31,8 @@ one method. The full table and the old table differ on Maintenance names.
 One cannot use a second registration to meet that demand. A registration
 fixes the protocol at the address across restarts.
 
-The proposed caller precondition uses `callerMembersAt`. The witness
+The [approved caller precondition](https://github.com/mit-pdos/etcd-grove/issues/98#issuecomment-7895766920)
+uses `callerAddrAt` at each endpoint of `membersAt`. The witness
 for each endpoint includes the actual service table and slot context.
 For each method defined by the original table the new lookup must return
 the very same entry, including its refusal flag. An authenticated caller
@@ -47,10 +48,12 @@ explains why an unspecified method never guaranteed that its Go handler
 was absent. The extension gives no authority to call a new method through
 an old entry.
 
-Until review, `etcdBootC_maint` has an explicit `MaintStableStart` premise.
-It asks for `etcd_start_stable` with this caller view. The final proof
-must discharge it internally, keep the public statements unchanged, and
-check both the crash and no-crash dependency reports.
+The proof of `etcdBootC_maint` applies `etcd_start_stable` directly to
+the shares from this registration. The final `etcd_safe` theorem keeps
+its original type. The deployment type now includes the new workload.
+The proof of `etcd_safe_nocrash` reuses `etcd_safe` by showing that
+an all-stable run has no possible crash step. The standalone direct
+theorems still cover multiple Maintenance clients.
 
 ## Exercising the deployed code
 
