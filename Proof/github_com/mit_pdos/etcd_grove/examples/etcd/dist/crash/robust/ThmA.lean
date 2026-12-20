@@ -166,7 +166,7 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
     (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF))
     (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm Addr df)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMember (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      c d.cfg.auth lm m.client (memberIdD d i) Addr (df.map (· L))))
+      c d.cfg.auth lm m.client (memberIdD d i) Addr (df.map (· L)))
     -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
@@ -586,7 +586,7 @@ theorem member_crash_boot_R_any_at [HasExt reflectExt] [GoGlobalContext] [lctx :
     (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF))
     (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm Addr df)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMember (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      c d.cfg.auth lm m.client (memberIdD d i) Addr (df.map (· L))))
+      c d.cfg.auth lm m.client (memberIdD d i) Addr (df.map (· L)))
     -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :

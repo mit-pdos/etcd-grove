@@ -327,7 +327,7 @@ theorem slotNS_fresh
     · iexact Htok
     -- the data directory held by the generation's keep slot (`srvMemberDir (gen …) (fresh _)`)
     isplitl [Hmd]
-    · iexact Hmd
+    · iExactEq Hmd; rfl
     isplitr
     · iexact Hsrl
     isplitl [Hids]

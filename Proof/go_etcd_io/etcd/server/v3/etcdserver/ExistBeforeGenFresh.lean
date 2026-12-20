@@ -32,6 +32,20 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **A witness of the first start's key** (#99 boot9): some `SrvKN` satisfies `srvKeyF …` at every phase (its
+fields the key's names, the rest arbitrary), the `kp` that `bootFirstK_step5` (`hkp : ∀ ph, kr ph kp`) takes. -/
+theorem srvKeyF_witness (ρ : ReqNames) (γ : SrvRaft) (γc γi γo γoq : GName) (a : WalA GF) (sd : w64 → IProp GF)
+    (x : CrashNames) (γw γk γd γdr : GName) :
+    ∃ kp : SrvKN GF, kp.h.toWalA = a ∧ kp.γw = γw ∧ ∀ ph, srvKeyF ρ γ γc γi γo γoq a sd x γw γk γd γdr ph kp :=
+  let sh : WalFs.WalShN := { γ := γc, γl := γc, inc := 0, mu := default }
+  let h : WalH GF := { toWalA := a, inj := inferInstance, w := null, γ := sh, md := [], γh := γc }
+  ⟨{ γ := γ, ρo := ρ, h := h,
+     νk := { ν := { h := h, view := γc, cm := γc, ok := γc, stop := γc, app := γc }, tk := γc, x := x, tkn := γc,
+             sd := sd, γu := γc, γc := γc, γs := γc, ab := fun _ _ => iprop(True), bc := iprop(True), rk := 0 },
+     cid := W64 0, γb := default, i0 := default, Dl := ∅, Dn := ∅, J := default, γd := γd, γm := γc, jd := default,
+     γc := γc, γi := γi, γo := γo, γq := γc, γpf := γc, γw := γw, γk := γk, γdr := γdr, γoq := γoq },
+   rfl, rfl, fun _ => ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩⟩
+
 /-- **`existBefore.dir.law`'s case `(gen, fresh ctxs)`** (see the file header). -/
 theorem existBefore.dir_gen_fresh_of
     (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],

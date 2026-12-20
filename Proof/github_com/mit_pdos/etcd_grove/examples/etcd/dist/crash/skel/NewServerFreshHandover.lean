@@ -71,6 +71,26 @@ private theorem srvBuiltGF_with_cb [GooseExts] [GooseSemantics] [GooseInterp]
   iexists st
   iframe Hst Hwo Hwap Hdur Hrdw Hsave Hsdo Hown Hcb Hbc Hhn
 
+/-- (#99 boot9) **`srvBuiltGF`'s storage clause** (kept; as `CorruptionCheck.srvBuiltRCL_storage`): the applied-index
+invariant and the hash storage's store invariant (`hashStoreInv_of_kvInvsU`). -/
+private theorem srvBuiltGF_storage [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+    [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF)
+    (Cb : Nat → IProp GF) (Hn : IProp GF) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
+    (qo : Option Qp) (hc : apply.chainCompacts γr.kv.ch0 = true) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) (qo := qo) ⊢
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) (qo := qo) ∗
+      □ (srvAppliedInvM s E γr ∗ CorruptionCheck.hashStoreInv E.kv E.γ γr E.γs) := by
+  apply BI.persistent_entails_left
+  unfold srvBuiltGF
+  iintro ⟨-, -, -, -, -, -, -, -, #Hai, #Hkvi, -⟩
+  imodintro
+  iframe Hai
+  iapply (CorruptionCheck.hashStoreInv_of_kvInvsU s E γr hc) $$ Hkvi
+
 section pin
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -324,7 +344,7 @@ abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KSA : ApplyNames → Res
         -- (W02 selected handover) at the seam of the open's apply names `γA` (the core's, its ticket's), a reading one
         (fun srv ρ E₀ γl => iprop(∃ γA : ApplyNames, ⌜γA.rd = true⌝ ∗
           freshReturn R (KSA γA) γsd c.γ Rn L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) γl qo (IA γA L)))
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view false) false (Robust.serveMemberAt c false false))
 
 set_option maxHeartbeats 3200000 in
 /-- **I-F. The first start of law (4) at any member realization** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`,
@@ -736,7 +756,9 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
   icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
   -- (#99 boot7) the storage facts of `srvCheckFacts`, kept from the built row (walx's `srvBuiltRCL_storage`)
-  icases CorruptionCheck.srvBuiltRCL_storage (by rw [hch', hch]; rfl) $$ Hbg with ⟨Hbg, #Hst⟩
+  -- (#99 boot9) the row's pin and installed facts first: the storage facts are the inner `srvBuiltRCL`'s
+  icases Hbg with ⟨%γf', #Hpin', #HilInstalled, Hbg⟩
+  icases srvBuiltGF_storage _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hch', hch]; rfl) $$ Hbg with ⟨Hbg, #Hst⟩
   icases Hst with ⟨#Hai, #Hsi⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
@@ -762,7 +784,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iframe Htok
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨⟨hcg, hmemOf⟩, trivial⟩
   iright
   iapply Hic
   iintro Hstk
@@ -790,7 +812,6 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
     γrn, i0, ci, E, γil
-  icases Hbg with ⟨%γf', #Hpin', #HilInstalled, Hbg⟩
   ihave #Hpin := hPinF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf $$ HPf
   ihave %heqf := (R.FD ⟨fl, lctx, nh, gs, th, cr⟩).pinF_agree γds γf γf' $$ Hpin Hpin'
   subst γf'

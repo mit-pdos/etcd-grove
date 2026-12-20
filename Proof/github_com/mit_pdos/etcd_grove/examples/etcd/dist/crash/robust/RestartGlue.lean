@@ -360,6 +360,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
       ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+    -- (#99 boot9) at the start's names (`memberClD`'s raft names and the view's KV names are `c`'s)
+    rw [show (memberClD c d boot).γ = c.γ from rfl, show (c.view false).kv = c.γk from rfl]
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
         (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
         (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
@@ -730,6 +732,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨(memberClD c d boot).γ, [], W64 0⟩ (c.view false).kv
       ρ.rd $$ []
   · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+    -- (#99 boot9) at the start's names (`memberClD`'s raft names and the view's KV names are `c`'s)
+    rw [show (memberClD c d boot).γ = c.γ from rfl, show (c.view false).kv = c.γk from rfl]
     iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
         (CorruptionCheck.hkvProtoLenMux_holds (hCK ⟨fl, lctx, nh, gs, th, cr⟩).2.2 _) srv E (dirD d) _ _ ρ.rd
         (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
