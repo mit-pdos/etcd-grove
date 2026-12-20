@@ -26,7 +26,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **The #99 premises hold at every dist machine's instances.** -/
 theorem distCorruptLinks_law_holds : distCorruptLinks.law := by
   intro _ _ _ _ _ _ _ _ _ G L
-  exact CorruptionCheck.corruptLinks_law_holds
+  exact CorruptionCheck.corruptLinks_law_holds (hG := ⟨G, atCtx L⟩)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 
