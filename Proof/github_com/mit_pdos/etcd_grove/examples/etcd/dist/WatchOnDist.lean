@@ -77,9 +77,11 @@ theorem WatchOn_dist.wp_proof
     · ipureintro; rfl
     iintro !>
     simp only [tblOn]
-    ipureintro; rfl
+    ipureintro; trivial
   inext
   iintro %ch %γw Hpost
+  have hk : (tableWEnv (GF := GF) Γ eps t V0).kv = Γ.kv := rfl
+  isimp only [hk] at Hpost
   iapply HΦ
   iexact Hpost
 
