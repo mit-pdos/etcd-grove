@@ -111,6 +111,45 @@ theorem rowLawW_on [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List G
     ipureintro; exact ham
   ipureintro; exact Hp
 
+/-- **The watcher's connection, without the firing capability** (`watcherConnAt_of_watcher`'s, of
+`isClientWatcherR`). -/
+theorem watcherConnAt_of_watcherR (V : WEnv GF) (w : Loc) :
+    isClientWatcherR V w ⊢ watcherConnAt w V.conn := by
+  unfold isClientWatcherR watchSrvFacts watcherConnAt
+  iintro ⟨%callSl, %vs, -, #Hr, -, -, -, -, -, ⟨#Hs, -⟩, -⟩
+  iexists V.wc
+  iframe Hr Hs
+
+/-- **An auth-on watch client of the view is a client watcher at a table environment, its connection's attempts
+carrying the principal's tokens** (`watchClientAt_watcherRT` and C1's `userTokAt`, `attemptTokOk_of_watcher`): what
+`watcher.Watch.spec` at `tbl = true` and `rowLawW_on` take. -/
+theorem watchUserAt_watcherRT [π : NetProtoGS]
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config)
+    (htbl : V.tbl = true) (hk : V.kv = Γ.kv) (hA : V.addrs = eps) (hp : V.pfx ≠ []) (hne : eps ≠ []) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchUserAt cl w eps V Γ cfg ∗
+      auth.modeTag (V.mem 0).2.tag auth.AuthMode.off ∗ tblWLaws V Γ ⊢
+    ∃ (conn wc lg : Loc) (ics : List GoFunc),
+      isClientWatcherR { V with conn := conn, ics := ics, wc := wc, lg := lg } w ∗
+      attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) := by
+  iintro ⟨#P1, #P2, #P3, #Hu, #Ht, #HT⟩
+  iunfold watchUserAt at Hu
+  icases Hu with ⟨#Hwc, -, -, #Htok⟩
+  ihave ⟨%conn, %wc, %lg, %ics, #HwR⟩ := watchClientAt_watcherRT wp_ErrAny cl w eps V Γ htbl hk hA hp hne
+    $$ [P1 P2 P3 Hwc Ht HT]
+  · iframe #
+  ihave #Hc := watcherConnAt_of_watcherR _ w $$ HwR
+  ihave #Hwc' := Hwc
+  iunfold watchClientAt at Hwc'
+  icases Hwc' with ⟨-, -, #Hwf, -⟩
+  rw [userTokAt_eq]
+  ihave #Hk := attemptTokOk_of_watcher cl eps (userTokP Γ.cl (principalOf cfg)) w conn $$ [Hwf Hc Htok]
+  · iframe #
+  iexists conn, wc, lg, ics
+  iframe HwR Hk
+
 end tbl
 
 end etcd_dist
