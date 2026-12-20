@@ -69,3 +69,29 @@ startup path. The second requests a random mix containing Maintenance.
 Inspect the workload list, number of crashes, defrags, hash comparisons
 and alarm reads. A checked round can have zero successful comparisons.
 The safety statement does not guarantee that an operation will finish.
+
+## Crashes during defragmentation
+
+Run this test on the deployment with the corruption checks and per-member
+defrag setting wired into server startup. From `examples/` run
+
+```sh
+DIST_RUN=1 go test -count=1 -v -timeout=2h ./etcd/dist -run '^TestDefragCrash$'
+```
+
+The first deployment runs KV with Maintenance. The second runs Compact,
+PutGet and Durable with Maintenance. Both enable the initial corruption
+check and draw positive periods for both background checks. The test sets
+opposite defrag modes on the first two members. It watches the snapshot
+directory and requests a crash on creation, write, close, rename and
+reopen. By default it targets each event three times per deployment.
+The crash follows observation of the event, so the member may already
+have executed more instructions. Each log entry reports the member's
+configured mode and whether the harness simulated power loss. The test
+requires every event in each deployment. It samples members randomly,
+so inspect the logs for coverage of each mode at each event.
+
+`robust.Run.CrashThen` uses the existing group lock and crash/restart
+path. The callback records files left behind while the member is down.
+Ordinary crashes pass a nil callback. This is test harness code outside
+the translated member and client programs.

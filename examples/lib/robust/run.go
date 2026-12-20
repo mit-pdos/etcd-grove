@@ -233,7 +233,10 @@ func (r *Run) start(rs *Restartable) error {
 
 // crash crashes rs of g (SIGKILL, then its files synced or its disk's power lost) and restarts it
 // after a random downtime.
-func (r *Run) crash(g *Group, rs *Restartable) {
+func (r *Run) crash(g *Group, rs *Restartable) { r.crashBetween(g, rs, nil) }
+
+// crashBetween is crash, running between (if not nil) while rs is down.
+func (r *Run) crashBetween(g *Group, rs *Restartable, between func()) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	select {
@@ -255,12 +258,40 @@ func (r *Run) crash(g *Group, rs *Restartable) {
 		r.Fail(fmt.Errorf("crash of %s: %v", rs.Name, err))
 		return
 	}
+	if between != nil {
+		between()
+	}
 	time.Sleep(time.Duration(rand.Int64N(int64(r.cfg.Downtime) + 1)))
 	if err := r.start(rs); err != nil {
 		r.Fail(fmt.Errorf("restart of %s: %v", rs.Name, err))
 		return
 	}
 	r.Stats.Restarts.Add(1)
+}
+
+// CrashThen crashes rs now, as the crashers do (Config.Crash: SIGKILL, then its files synced or its
+// disk's power lost), runs between (if not nil) while it is down, then restarts it after a random
+// downtime: for a test that aims crashes at points of the process's own choosing. It returns once rs
+// has restarted (or the run has stopped), and whether rs is one of the run's restartables.
+func (r *Run) CrashThen(rs *Restartable, between func()) bool {
+	r.mu.Lock()
+	gs := append([]*Group(nil), r.groups...)
+	r.mu.Unlock()
+	var g *Group
+	for _, x := range gs {
+		x.mu.Lock()
+		for _, y := range x.rs {
+			if y == rs {
+				g = x
+			}
+		}
+		x.mu.Unlock()
+	}
+	if g == nil {
+		return false
+	}
+	r.crashBetween(g, rs, between)
+	return true
 }
 
 // crasher crashes a random restartable of g at once, then at random times until stop (the first
