@@ -89,7 +89,8 @@ docstring names `WatchOn_dist`'s streams) applied with the full line's round 3 (
 
 **Margin.** The row is cluster-level only (no member-local check at `Γ.au mid`): what the auth workload's
 refused watch needs. The watcher's lock: as `Watch_dist` (this axiom locks `w.mu` and says nothing of it in
-its post; `WatchDist.lean`'s header, trigger (4): reviewed with this axiom). -/
+its post; `WatchDist.lean`'s header, trigger (4): reviewed with this axiom). The read update fires only on a
+response that carries the state (`watchStateElemPD`, #98 W1 2026-12-19, as `Watch_dist`'s G2): it claims less. -/
 axiom WatchOn_dist.wp_proof : WatchOn_dist.spec (GF := GF) (hG := hG)
 
 end proof

@@ -802,9 +802,9 @@ theorem Work.wp_proof_dist
     iapply HΦ; iframe Hlt; try itrivial
   simp only [↓reduceIte]
   icases Hv with ⟨Hel, Hcons⟩
-  ihave Hel := watchStateElemP_elem _ _ _ _ _ _ _ $$ Hel
-  iunfold watchStateElem at Hel
-  icases Hel with ⟨%r, %σ, %c, %c', #Hresp, -, -, -, -, #Hau', -⟩
+  iunfold watchStateElemPD at Hel
+  iunfold respAtP at Hel
+  icases Hel with ⟨%r, %σ, %c, %c', ⟨#Hresp, -⟩, -, -, -, -, #Hau', -⟩
   iunfold respAt at Hresp
   icases Hresp with ⟨#Hevs, -, -⟩
   iunfold eventsAt at Hevs

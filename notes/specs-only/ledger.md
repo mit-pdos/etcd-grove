@@ -62252,3 +62252,24 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Defect.** It restated a raw thread bound between the client program and the constructor.
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
+
+### 2026-12-19, #98 WatchOn W1: `WatchOn_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`), as `Watch_dist`'s G2
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchOnDist.lean` (`etcd_dist.authd.WatchOn_dist.spec`,
+  post; the interim axiom `WatchOn_dist.wp_proof`, `Proof/.../etcd/dist/WatchOnDist.lean`). SpecPlan: none. The row
+  `watchCheckedD` and the rest of the statement unchanged (the environment's restatement, W2, comes later).
+- **Defect.** The channel's element `watchStateElemP Γ.kv γw norm Q (watchCheckedD …)` carried `□ Q σ` (one firing of the
+  caller's read update at the cluster's state) on every response, including errors (the client's close error, cancels,
+  compactions), created notifications and empty responses, which come from no read of the cluster's state. A client of
+  the service table holds no firing capability (option C, 2026-12-10), so retiring the axiom from the server side cannot
+  give a firing there: the same defect as `Watch_dist`'s, fixed by G2 (2026-12-10, entry above).
+- **Change.** The element is `watchStateElemPD Γ.kv γw norm Q (watchCheckedD …)`: `□ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨
+  r.isProgressNotify = true)⌝ → □ Q σ)` in place of `□ Q σ`. **Claims less** (`watchStateElemP_D`). Callers: `RunAuth`'s
+  root and u watches read the channel at `etcdstart.stateOkD` (`isRespChan_of_stateD`, `stateOkD_closeErr`) with the
+  new `etcd_auth.root_respD`/`u_respD` (`RootWatch.lean`, from `stateOkD_events`: a non-error response with events gives
+  `stateOk`); `WorkDist`'s watch of `c/` unfolds `watchStateElemPD` (it reads only the row). No `Spec/` text of a caller
+  changes.
+- **Evidence.** Every caller reads `Q` only on a response with events (the proofs above). Go: as G2 (clientv3 `watch.go`:
+  the close error is the client's own, cancels and compaction responses carry no events, the created notification is
+  sent before any read).
+- **Decision.** coordinator decision 2026-12-19, FYI coordinator-E #98 7876670254.
