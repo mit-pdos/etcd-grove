@@ -870,7 +870,7 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
       (hNSF i) (hNSC i) (fun L => hBK L) hCrashC hCL)
-    hServe
+    hServe hCL
 
 end bridge
 

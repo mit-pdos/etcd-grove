@@ -58,10 +58,12 @@ laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not lin
 (#99 boot7, 2026-12-20) the narrowed mux law `http.muxRedirectNarrow.law` (the proposal under E's review, believed
 true; until then the false placeholder `corruptPeers.law`, over every name, deleted). The storage fact is gone:
 `storageHashOk_of_store` proves it. Threaded as one premise up to the dist boot theorems (`Skel.etcdBootCOff_*`), which
-take it on the #99 branches until `corruptLinks_law_holds` discharges it (the landing gate). -/
+take it on the #99 branches until `corruptLinks_law_holds` discharges it (the landing gate). (#99 boot9, 2026-12-20,
+the lead's ruling) The third field is the narrowed mux law quantified uniformly (`raftMuxL`: every local state and
+every `go.Semantics`), as `hkvProtoLenMux.step` takes it: the same proposed law, still a hypothesis pending E. -/
 abbrev corruptLinks.law : Prop :=
   corruptChecks.law (GF := GF) (hG := hG) ∧ corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) ∧
-    http.muxRedirectNarrow.law (GF := GF)
+    raftMuxL (GF := GF)
 
 /-- **`srvCheckFacts` from the peers' directory** (#99 boot7; the peers clause by the handler branch's
 `hkvPeersOk_of_dir`): given the protocol's length bound (`hkvProtoLenMux.step`'s conclusion) and the network's `hkv`
