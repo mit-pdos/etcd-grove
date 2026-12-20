@@ -63365,3 +63365,12 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Drop `isContext ctx cd` from the premise (a stronger spec; the proof unchanged but its intro pattern).
   `getPeerHashKVs.wp_proof` then gets every context fact from `wp_WithTimeout_weak`'s `bg = true` arm (already in the
   trust base); `ctxCauseOkBackground.law` is then not needed by it.
+
+### 2026-12-20, #98 per-member defrag mode (zeldovich-codex-1)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/{featureGate,serverConfig}.lean`.
+- **Defect.** The deployment includes a blocking mode per member, but ConfigOf drops it and the
+  server gate retains the default. Neither postcondition records the member's selection.
+- **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
+  the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
+  Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
