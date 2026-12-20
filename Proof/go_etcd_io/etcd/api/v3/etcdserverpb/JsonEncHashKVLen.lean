@@ -6,7 +6,7 @@ length clause at `/members/hashkv` (`raftRespOk`) admits it. Pure. Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
-public import Proof.go_etcd_io.raft.v3.raftpb.ConfStateJson
+public import Net.Proof.models_lab.jsoncodec.DecLen
 
 @[expose] public section
 
@@ -23,14 +23,14 @@ theorem hkv_decI64_length_le (x : w64) : (models_lab.jsoncodec.decI64 x).length 
   unfold models_lab.jsoncodec.decI64
   split
   · simp only [List.length_append, List.length_singleton]
-    have := raftpb.decU64_length_le (-x)
+    have := models_lab.jsoncodec.decU64_length_le (-x)
     omega
-  · have := raftpb.decU64_length_le x
+  · have := models_lab.jsoncodec.decU64_length_le x
     omega
 
 /-- A `uint32`'s value in decimal: at most 21 bytes. -/
 theorem hkv_decNat32_length_le (x : w32) : (models_lab.jsoncodec.decNat x.toNat).length ≤ 21 := by
-  have := raftpb.decNat_length_le 9 x.toNat (Nat.lt_trans x.isLt (by decide))
+  have := models_lab.jsoncodec.decNat_length_le 9 x.toNat (Nat.lt_trans x.isLt (by decide))
   omega
 
 /-- The members' bytes, each a member's and a separator at most. -/
