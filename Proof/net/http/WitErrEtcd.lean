@@ -2,8 +2,7 @@
 **The witness of `transportErrEtcdTree_okP`** (#99 gate (B2), 2026-12-19; consistency-only, `Interp.lean`), stated at the
 interpreted record `httpPredsInterp` (`InterpAll.lean`). Under the shared reading an error `Client.Do` makes is of
 dynamic type `context.deadlineExceededError` (`modelErr`, `InterpErr.lean`), a leaf without an `Is` method, not of
-`EtcdError`'s type: a one-error tree (`hkvEtcdIsOk_leaf`). A body's `Read` makes none (`readErrOfRaw.interp` is
-`False`). Untrusted.
+`EtcdError`'s type: a one-error tree (`hkvEtcdIsOk_leaf`), whatever the context (`ctxCauseOk` unused). Untrusted.
 -/
 module
 
@@ -35,24 +34,18 @@ theorem transportErrEtcdTree_okP_witness
     [_root_.Perennial.google_golang_org.grpc.codes.Code.TypeAssumptions]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.context.Assumptions] :
     transportErrEtcdTree_specP (httpPredsInterp : http.HttpPreds GF) := by
-  refine ⟨fun ctx err => ?_, fun rd err => ?_⟩
-  · iintro HT
-    ihave %Hty := http.transportErrP_interp_ty ctx err $$ HT
-    obtain ⟨ii, rfl, hty⟩ := Hty
-    obtain ⟨t, v⟩ := ii
-    simp only at hty
-    subst hty
-    have hl := deadlineExceededError_leaf (GF := GF) v
-    iapply hkvEtcdIsOk_leaf _ hl.1 hl.2 (fun h => by
-      exfalso; revert h
-      unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty _root_.Perennial.context.deadlineExceededError.ty
-      simp)
-  · unfold http.readErrOfP
-    dsimp only
-    unfold http.readErrOfRaw.interp
-    iintro #H
-    iexfalso
-    iexact H
+  intro ctx err
+  iintro ⟨-, HT⟩
+  ihave %Hty := http.transportErrP_interp_ty ctx err $$ HT
+  obtain ⟨ii, rfl, hty⟩ := Hty
+  obtain ⟨t, v⟩ := ii
+  simp only at hty
+  subst hty
+  have hl := deadlineExceededError_leaf (GF := GF) v
+  iapply hkvEtcdIsOk_leaf _ hl.1 hl.2 (fun h => by
+    exfalso; revert h
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty _root_.Perennial.context.deadlineExceededError.ty
+    simp)
 
 end witnesses
 

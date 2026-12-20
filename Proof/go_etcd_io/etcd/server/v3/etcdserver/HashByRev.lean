@@ -183,7 +183,10 @@ theorem HashByRev.wp_proof
     · ipureintro; exact ⟨rfl, Herr⟩
     iunfold hkvErrOk
     iframe HerrS
-    iapply htel.1 ctx _ $$ Hte
+    iapply htel ctx _
+    isplitr
+    · iexact Hcc
+    · iexact Hte
   subst Hnil
   ihave #Hra0 := Hra
   iunfold http.respAt at Hra0
@@ -233,7 +236,10 @@ theorem HashByRev.wp_proof
     · ipureintro; exact ⟨rfl, Hrn.1⟩
     iunfold hkvErrOk
     iframe HeS
-    iapply htel.2 _ _ $$ HeR
+    iapply htel ctx _
+    isplitr
+    · iexact Hcc
+    · iapply Hre $$ HeR
   subst Hrn
   iunfold hkvBodyE at HE
   icases HE with ⟨-, -, #Hwhole⟩

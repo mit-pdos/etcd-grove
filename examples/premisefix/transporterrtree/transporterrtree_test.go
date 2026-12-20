@@ -7,6 +7,8 @@
 // boundary's examples do: connection refused, a context deadline (WithTimeout) and a cancel
 // (Request.Cancel, as HashByRev sets it), the server closing the connection mid-body, an unparsable
 // host, and a server that never answers (the client's own deadline).
+// A request context made by WithCancelCause and cancelled with rpctypes.ErrGRPCNoLeader (the causes
+// v3rpc.ctxCauseOk admits; coordinator-E, #99 7895916823) is the last case.
 package transporterrtree
 
 import (
@@ -160,4 +162,73 @@ func TestDoBadHost(t *testing.T) {
 	req, _ := http.NewRequest("GET", "http://no-such-host.invalid:1/members/hashkv", nil)
 	_, err := client().Do(req)
 	noEtcdError(t, "bad host", err)
+}
+
+// The cause case (coordinator-E, #99 7895916823): `transportErrEtcdTree_okP` holds at a context whose
+// causes are `v3rpc.ctxCauseOk`'s, `context.Canceled`, `DeadlineExceeded` or `rpctypes.ErrGRPCNoLeader`
+// (grpc's *status.Error, whose Is returns false at a target that is not a *status.Error). A request context
+// made by WithCancelCause and cancelled with ErrGRPCNoLeader: Do's error, and a body read's error once the
+// context is cancelled mid-body, hold no EtcdError, and errors.Is against the rpctypes errors returns false.
+func noLeaderCtx(t *testing.T) (context.Context, func()) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	t.Cleanup(func() { cancel(nil) })
+	return ctx, func() { cancel(rpctypes.ErrGRPCNoLeader) }
+}
+
+func logCause(t *testing.T, name string, err error) {
+	t.Helper()
+	t.Logf("%s: cause ErrGRPCNoLeader in the tree: %v", name, errors.Is(err, rpctypes.ErrGRPCNoLeader))
+}
+
+func TestDoNoLeaderCause(t *testing.T) {
+	for _, setCancel := range []bool{false, true} {
+		ctx, cancel := noLeaderCtx(t)
+		req, _ := http.NewRequest("GET", "http://"+silentServer(t)+"/members/hashkv", nil)
+		req = req.WithContext(ctx)
+		if setCancel {
+			req.Cancel = ctx.Done() //nolint:staticcheck // as HashByRev
+		}
+		go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+		_, err := client().Do(req)
+		name := "no-leader cause, Do"
+		if setCancel {
+			name += " (req.Cancel set)"
+		}
+		noEtcdError(t, name, err)
+		logCause(t, name, err)
+	}
+}
+
+func TestBodyNoLeaderCause(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		buf := make([]byte, 4096)
+		c.Read(buf)
+		c.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n{"))
+		<-done
+		c.Close()
+	}()
+	ctx, cancel := noLeaderCtx(t)
+	req, _ := http.NewRequest("GET", "http://"+l.Addr().String()+"/members/hashkv", nil)
+	req = req.WithContext(ctx)
+	req.Cancel = ctx.Done() //nolint:staticcheck // as HashByRev
+	resp, err := client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
+	_, err = io.ReadAll(resp.Body)
+	noEtcdError(t, "no-leader cause, body", err)
+	logCause(t, "no-leader cause, body", err)
 }
