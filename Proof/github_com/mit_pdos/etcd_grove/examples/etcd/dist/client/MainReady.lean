@@ -156,7 +156,7 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd11 : decide (w.kind = W64 11) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
-    have hd12 : decide (w.kind = W64 12) = false :=
+    have hd14 : decide (w.kind = W64 14) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     wp_auto
@@ -169,7 +169,7 @@ theorem MainReady.wp_proof
       iterate 6 ((try simp only [hd1, hd2, hd5, hd6, hd8]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 14 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12]); (try wp_auto))
+      iterate 14 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd14]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto

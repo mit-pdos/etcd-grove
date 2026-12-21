@@ -108,7 +108,7 @@ inductive Workload where
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
-  | .maint .. => 11 | .moveLeader .. => 12
+  | .maint .. => 11 | .moveLeader .. => 14
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -296,7 +296,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseExpiry, w => w.kind = W64 9
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
   | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
-  | .moveLeader c o, w => w.kind = W64 12 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .moveLeader c o, w => w.kind = W64 14 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/

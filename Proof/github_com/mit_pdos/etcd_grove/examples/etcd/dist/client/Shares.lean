@@ -237,7 +237,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
   -- (#101 item 10) the moveLeader workload's share is Maintenance's: every member's endpoint at the Maintenance
   -- table, which serves `Status` and `MoveLeader` too
-  else if w.kind = W64 11 ∨ w.kind = W64 12 then maintShare (Gg := Gg) eps
+  else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -297,7 +297,7 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlShare_maint (h : w.kind = W64 11 ∨ w.kind = W64 12) :
+theorem wlShare_maint (h : w.kind = W64 11 ∨ w.kind = W64 14) :
     wlShare (Gg := Gg) w eps ns = maintShare (Gg := Gg) eps := by
   rcases h with h | h <;> simp [wlShare, h]
 

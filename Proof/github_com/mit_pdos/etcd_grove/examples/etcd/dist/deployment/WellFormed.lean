@@ -140,11 +140,17 @@ theorem strlen_le (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 2 ^ 63)
   word
 
 theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
-    (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
+    (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len)
+    (x : GoString) (hx : kindNameList[sint.nat k]? = some x) (hne : x ≠ ([] : GoString)) :
     kindKnown k := by
-  have h12 : kindNameList.length = 13 := rfl
+  have hlen := kindNameList_length
+  have hlt : sint.nat k < 15 := by word
   unfold kindKnown
-  constructor <;> word
+  refine ⟨by word, by word, fun he => ?_, fun he => ?_⟩ <;>
+  · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
+    simp only at hc
+    rw [hc] at hx
+    exact hne (Option.some.inj hx).symm
 
 /-- The `addrs` map holds the addresses `ad` checked so far: valid, short, distinct. -/
 def addrsOk (mp : GMap GoString Bool) (ad : List GoString) : Prop :=
@@ -335,7 +341,23 @@ theorem WellFormed.wp_proof
         ihave %Hkl := ownSlice_len _ _ _ $$ Hknl
         wp_if_destruct
         · err_exit
-        · have hkk := kind_known _ _ hk0 Hif Hkl.1 Hkl.2
+        · -- (#101 item 10) the kind's name is not empty (12 and 13 are other items' kinds)
+          have hlenIf := Hif
+          wp_apply hNames as %knl2 Hknl2
+          ihave %Hkl2 := ownSlice_len _ _ _ $$ Hknl2
+          have hlt2 : sint.nat ww.kind < kindNameList.length := by
+            rw [kindNameList_length]; have := Hkl.1; rw [kindNameList_length] at this; word
+          obtain ⟨x, hx⟩ : ∃ x, kindNameList[sint.nat ww.kind]? = some x :=
+            ⟨_, List.getElem?_eq_getElem hlt2⟩
+          have hb : 0 ≤ sint.Z ww.kind ∧ sint.Z ww.kind < sint.Z knl2.len := ⟨by word, by
+            have := Hkl2.1; rw [kindNameList_length] at this; word⟩
+          (try simp only [hb, and_self, ↓reduceIte])
+          wp_apply (wp_load_slice_index knl2 (sint.Z ww.kind) kindNameList (DFrac.own 1) x hb.1) $$ [Hknl2] as Hknl2
+          · iframe; ipureintro; rw [show (sint.Z ww.kind).toNat = sint.nat ww.kind by word]; exact hx
+          wp_if_destruct
+          · err_exit
+          have hxne : x ≠ ([] : GoString) := fun h => Hif (by subst h; rfl)
+          have hkk := kind_known _ _ hk0 hlenIf Hkl.1 Hkl.2 x hx hxne
           wp_apply hBounds
           by_cases hb : ww.goBoundsOk
           · rw [decide_eq_true hb]

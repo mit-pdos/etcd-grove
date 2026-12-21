@@ -566,22 +566,22 @@ def SoleBounds (s : Workload) (ns : List GoString) : Prop :=
 /-- **The classes of a well-formed deployment with auth off** (§27.1, D1; §27.2's `classOf_spec`), with the
 pure facts the start needs:
 - E: no workload, no client machine;
-- Ls: one or more lease, Maintenance or leader-transfer workloads (kinds 7–9, 11 and 12), no client machine.
+- Ls: one or more lease, Maintenance or leader-transfer workloads (kinds 7–9, 11 and 14), no client machine.
 - S: the sole writer `s` at index `j` (kind 0-2) with its client machines `ns` (`SoleBounds`), every other
-  workload a `leaseRead`, `maint` or `moveLeader` (kind 7, 11 or 12) with no client machine, the lease mode `none`.
+  workload a `leaseRead`, `maint` or `moveLeader` (kind 7, 11 or 14) with no client machine, the lease mode `none`.
 - P: at least one of `compact`/`putget`/`durable` (kinds 3, 4, 10), the others of these, `leaseRead` or `maint`,
   no client machine, the lease mode `none`. -/
 theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = false) :
     (d.workloads = [] ∧ d.nodes = []) ∨
-    (d.workloads ≠ [] ∧ (∀ w ∈ d.workloads, w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9 ∨ w.kind = W64 11 ∨ w.kind = W64 12) ∧
+    (d.workloads ≠ [] ∧ (∀ w ∈ d.workloads, w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9 ∨ w.kind = W64 11 ∨ w.kind = W64 14) ∧
       ∀ ns ∈ d.nodes, ns = []) ∨
     (∃ (j : Nat) (s : Workload) (ns : List GoString), d.workloads[j]? = some s ∧ d.nodes[j]? = some ns ∧
       (s.kind = W64 0 ∨ s.kind = W64 1 ∨ s.kind = W64 2) ∧
-      (∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 12) ∧
+      (∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 14) ∧
       (∀ (j' : Nat) (ns' : List GoString), d.nodes[j']? = some ns' → j' ≠ j → ns' = []) ∧
       SoleBounds s ns ∧ lmOf d = .none) ∨
     ((∃ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 10) ∧
-      (∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 12) ∧
+      (∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 14) ∧
       (∀ ns ∈ d.nodes, ns = []) ∧ lmOf d = .none) := by
   have Hd' := Hd
   obtain ⟨t, he, hw⟩ := Hd'
@@ -636,7 +636,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
     cases htw'
     have hb := hbnd s (List.mem_of_getElem? hj)
     -- the other workloads do not write keys or grant leases
-    have hoth' : ∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 12 := by
+    have hoth' : ∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 14 := by
       intro j' w' hj' hne
       obtain ⟨tw, htw, hen'⟩ := cls_forall₂_get hws hj'
       rw [hen'.kind]
@@ -688,7 +688,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
           simp only [typed.Workload.kindW, typed.Workload.kind] <;> exact ⟨by decide, by decide, by decide⟩
       · rcases hoth' j' w hj' hjj with h | h | h <;> rw [h] <;> exact ⟨by decide, by decide, by decide⟩
   · -- P
-    have hpk' : ∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 12 := by
+    have hpk' : ∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 14 := by
       intro w hwm
       obtain ⟨tw, htw, e⟩ := hkind hwm
       rw [e]
@@ -721,7 +721,7 @@ theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.l
   by_cases ha : typed.Workload.auth ∈ t.workloads
   · rw [hcomp.2.1 ⟨.auth, ha, rfl⟩]
     decide
-  have hsub : t.workloads.map typed.Workload.kind ⊆ [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12] := by
+  have hsub : t.workloads.map typed.Workload.kind ⊆ [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 14] := by
     intro k hk
     obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hk
     cases w <;> first | exact absurd hw ha | simp [typed.Workload.kind]

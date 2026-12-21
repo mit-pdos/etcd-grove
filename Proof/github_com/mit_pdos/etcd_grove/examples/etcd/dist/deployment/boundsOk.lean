@@ -201,7 +201,7 @@ theorem boundsOk.wp_proof :
       | (obtain rfl : d = false := by
           rw [← hd]; simp only [decide_eq_false_iff_not]; rintro ⟨h1, h2⟩; word
          wp_end)
-  by_cases h11 : kd = W64 11 ∨ kd = W64 12
+  by_cases h11 : kd = W64 11 ∨ kd = W64 14
   · have hiff : Workload.goBoundsOk ⟨kd, cl, op⟩ ↔ (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) := by
       unfold Workload.goBoundsOk; dsimp only
       rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10, if_pos h11]

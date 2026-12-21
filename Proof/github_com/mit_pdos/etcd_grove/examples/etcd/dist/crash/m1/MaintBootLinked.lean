@@ -40,7 +40,7 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
       rcases auth_class Hd ha with h5 | h6
       · rw [h5] at h; exact absurd h (by decide)
       · rw [h6] at h; exact absurd h (by decide)
-    · have h : W64 12 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
+    · have h : W64 14 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
       rcases auth_class Hd ha with h5 | h6
       · rw [h5] at h; exact absurd h (by decide)
       · rw [h6] at h; exact absurd h (by decide)

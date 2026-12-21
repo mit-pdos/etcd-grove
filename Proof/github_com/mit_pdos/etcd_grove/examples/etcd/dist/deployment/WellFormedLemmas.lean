@@ -86,15 +86,17 @@ def typedOf (d : Deployment) : typed.Deployment where
   workloads := d.workloads.map typedW
   nodes := d.nodes
 
-/-- A known kind is one of `0, ..., 12`. -/
+/-- A known kind is one of `0, ..., 11` or `14` (12 and 13 are other items' kinds). -/
 theorem kindKnown_cases (k : w64) (h : kindKnown k) :
     k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 3 ∨ k = W64 4 ∨ k = W64 5 ∨ k = W64 6 ∨
-    k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 ∨ k = W64 11 ∨ k = W64 12 := by
+    k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 ∨ k = W64 11 ∨ k = W64 14 := by
   unfold kindKnown at h
-  have h' : uint.nat k < 13 := by word
+  have h' : uint.nat k < 15 := by word
+  have h12 : uint.nat k ≠ 12 := by word
+  have h13 : uint.nat k ≠ 13 := by word
   rcases (by omega : uint.nat k = 0 ∨ uint.nat k = 1 ∨ uint.nat k = 2 ∨ uint.nat k = 3 ∨
     uint.nat k = 4 ∨ uint.nat k = 5 ∨ uint.nat k = 6 ∨ uint.nat k = 7 ∨ uint.nat k = 8 ∨
-    uint.nat k = 9 ∨ uint.nat k = 10 ∨ uint.nat k = 11 ∨ uint.nat k = 12) with
+    uint.nat k = 9 ∨ uint.nat k = 10 ∨ uint.nat k = 11 ∨ uint.nat k = 14) with
     e | e | e | e | e | e | e | e | e | e | e | e | e
   · left; word
   · right; left; word
