@@ -1,7 +1,6 @@
 package client
 
 import (
-	"context"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -16,7 +15,8 @@ import (
 // TestAuthAdminThreeMembers: the authAdmin workload against three in-process members with the token
 // provider (etcdstart.StartMembersAuth, as authN's): it is checked, with every permitted request
 // returning (no fault here, so each refusal follows a grant that was in effect); and its check is not
-// vacuous: aaRevoked panics on a principal that is still permitted (root, afterwards).
+// vacuous: aaRevoked panics on a principal that is still permitted (root, afterwards), and passes on
+// one that is refused (a client with no credentials).
 func TestAuthAdminThreeMembers(t *testing.T) {
 	pfx := fmt.Sprintf("authadmin%d", os.Getpid()%100000)
 	base := uint64(24000 + 10*rand.IntN(1000))
@@ -57,37 +57,18 @@ func TestAuthAdminThreeMembers(t *testing.T) {
 	if !panics(func() { aaRevoked(root, "root", "nothing", "root/x") }) {
 		t.Fatal("aaRevoked did not panic on a permitted principal")
 	}
-	// aaGranted's checks, live (a missing grant injected): user x with no role, and a client with no
-	// credentials while auth is on, are refused (ErrPermissionDenied, ErrUserEmpty), and aaGranted
-	// panics; root, permitted, passes
-	if n := aaGranted(root, "root", "nothing", "root/g", false); n != 2 {
+	// aaUse checks nothing: root, permitted, has both requests returned
+	if n := aaUse(root, "root/g"); n != 2 {
 		t.Fatalf("root's permitted requests: %d of 2 returned", n)
 	}
-	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.UserAdd(ctx, "x", "x-pw"); return err }) {
-		t.Fatal("UserAdd x failed")
-	}
-	x, err := newUserClient(eps[2], "x", "x-pw")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer x.Close()
-	if !panics(func() { aaGranted(x, "x", "UserAdd (no grant)", "x/g", false) }) {
-		t.Fatal("aaGranted did not panic on a user with no grant")
-	}
-	anon, err := newClient([]string{eps[1]})
+	// aaRevoked's check, live on a refused principal: a client with no credentials while auth is on
+	// (step 7's) is refused, so aaRevoked does not panic
+	anon, err := newClient([]string{eps[2]})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer anon.Close()
-	if !panics(func() { aaGranted(anon, "anon", "nothing (auth on)", "anon/g", true) }) {
-		t.Fatal("aaGranted did not panic on a client with no credentials while auth is on")
-	}
-	if panics(func() { aaGranted(anon, "anon", "nothing (auth on)", "anon/g", false) }) {
-		t.Fatal("aaGranted panicked on ErrUserEmpty for a principal with credentials")
-	}
-	// step 5's check, live: a client with a wrong password fails to connect (clientv3.New authenticates)
-	if bad, err := newUserClient(eps[1], "root", "wrong"); err == nil {
-		bad.Close()
-		t.Fatal("a client with a wrong password connected")
+	if panics(func() { aaRevoked(anon, "anon", "nothing (auth on)", "anon/x") }) {
+		t.Fatal("aaRevoked panicked on a client with no credentials while auth is on")
 	}
 }
