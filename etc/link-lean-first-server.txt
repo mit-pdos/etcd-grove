@@ -570,7 +570,7 @@ EtcdServer__MemberList: EtcdServer__requireAuthInfo+C RaftCluster__Members
 # (`server_authenticate_on`), as the admin entries' mode-`on` proofs are. UserAdd (the auth
 # plan's E2x, 2026-10-26) hashes the password, bcrypt's `GenerateFromPassword` the trust boundary
 # (D-AU6), and base64-encodes the hash (`StdEncoding`'s `EncodeToString`: base64's package fact,
-# `encoding/base64/Base.lean`); UserChangePassword is translated, not proved.
+# `encoding/base64/Base.lean`); UserChangePassword the same (#101 item 6, 2026-12-21).
 EtcdServer__AuthEnable:
 EtcdServer__AuthDisable:
 EtcdServer__AuthStatus:
@@ -578,6 +578,7 @@ EtcdServer__UserDelete:
 EtcdServer__UserGrantRole:
 bcrypt_GenerateFromPassword:
 EtcdServer__UserAdd: bcrypt_GenerateFromPassword
+EtcdServer__UserChangePassword: bcrypt_GenerateFromPassword
 EtcdServer__UserGet:
 EtcdServer__UserList:
 EtcdServer__UserRevokeRole:

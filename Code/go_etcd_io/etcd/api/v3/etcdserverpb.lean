@@ -24,6 +24,7 @@ public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk19
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk20
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk21
 public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk22
+public import Code.go_etcd_io.etcd.api.v3.etcdserverpb.chunk23
 
 @[expose] public section
 
@@ -273,11 +274,17 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewAuthClient_unfold : FuncUnfold NewAuthClient [] NewAuthClient.impl
   RegisterAuthServer_unfold : FuncUnfold RegisterAuthServer [] RegisterAuthServer.impl
   _Auth_AuthEnable_Handler_unfold : FuncUnfold _Auth_AuthEnable_Handler [] _Auth_AuthEnable_Handler.impl
+  _Auth_AuthDisable_Handler_unfold : FuncUnfold _Auth_AuthDisable_Handler [] _Auth_AuthDisable_Handler.impl
   _Auth_Authenticate_Handler_unfold : FuncUnfold _Auth_Authenticate_Handler [] _Auth_Authenticate_Handler.impl
   _Auth_UserAdd_Handler_unfold : FuncUnfold _Auth_UserAdd_Handler [] _Auth_UserAdd_Handler.impl
+  _Auth_UserDelete_Handler_unfold : FuncUnfold _Auth_UserDelete_Handler [] _Auth_UserDelete_Handler.impl
+  _Auth_UserChangePassword_Handler_unfold : FuncUnfold _Auth_UserChangePassword_Handler [] _Auth_UserChangePassword_Handler.impl
   _Auth_UserGrantRole_Handler_unfold : FuncUnfold _Auth_UserGrantRole_Handler [] _Auth_UserGrantRole_Handler.impl
+  _Auth_UserRevokeRole_Handler_unfold : FuncUnfold _Auth_UserRevokeRole_Handler [] _Auth_UserRevokeRole_Handler.impl
   _Auth_RoleAdd_Handler_unfold : FuncUnfold _Auth_RoleAdd_Handler [] _Auth_RoleAdd_Handler.impl
+  _Auth_RoleDelete_Handler_unfold : FuncUnfold _Auth_RoleDelete_Handler [] _Auth_RoleDelete_Handler.impl
   _Auth_RoleGrantPermission_Handler_unfold : FuncUnfold _Auth_RoleGrantPermission_Handler [] _Auth_RoleGrantPermission_Handler.impl
+  _Auth_RoleRevokePermission_Handler_unfold : FuncUnfold _Auth_RoleRevokePermission_Handler [] _Auth_RoleRevokePermission_Handler.impl
   import_protoimpl_Assumption : _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.Assumptions
   import_jsoncodec_Assumption : _root_.Perennial.models_lab.jsoncodec.Assumptions
   import_authpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Assumptions
@@ -522,11 +529,17 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.NewAuthClient_unfold
   Assumptions.RegisterAuthServer_unfold
   Assumptions._Auth_AuthEnable_Handler_unfold
+  Assumptions._Auth_AuthDisable_Handler_unfold
   Assumptions._Auth_Authenticate_Handler_unfold
   Assumptions._Auth_UserAdd_Handler_unfold
+  Assumptions._Auth_UserDelete_Handler_unfold
+  Assumptions._Auth_UserChangePassword_Handler_unfold
   Assumptions._Auth_UserGrantRole_Handler_unfold
+  Assumptions._Auth_UserRevokeRole_Handler_unfold
   Assumptions._Auth_RoleAdd_Handler_unfold
+  Assumptions._Auth_RoleDelete_Handler_unfold
   Assumptions._Auth_RoleGrantPermission_Handler_unfold
+  Assumptions._Auth_RoleRevokePermission_Handler_unfold
   Assumptions.import_protoimpl_Assumption
   Assumptions.import_jsoncodec_Assumption
   Assumptions.import_authpb_Assumption

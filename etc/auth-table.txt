@@ -26,6 +26,12 @@
 #   WHY     free text; required for none and excluded; every issues/, nonissues/ or notes/ file it
 #           names must exist
 #
+# Follow-up (#101 item 6, 7906350240): error identity for the KV refusal reasons. No proved client
+# spec says WHY a KV request failed: the refusal reason at apply is not carried to the proposer (the
+# rows' "stage M4"), nor through togRPCError/the gRPC status and the client's retries to the error
+# the client sees, so no proved workload can panic on "refused although permitted" (authAdmin's
+# aaGranted checks were withdrawn for this). A statement change to the proved KV error arms.
+#
 # The baseline etc/auth-mediation-baseline.txt records each row's status; `--check` refuses a row
 # weaker than its baseline, and a registration without a row.
 
@@ -66,7 +72,7 @@
 /etcdserverpb.Auth/AuthDisable admin e2e-apply A/authApplierV3__Apply,R/AuthServer__AuthDisable,S/EtcdServer__AuthDisable adminPass,needAdminPermission checked at apply; no refusal reason at the proposer: the mode-on proposer admits only AuthEnable, UserAdd, RoleAdd, UserGrantRole, RoleGrantPermission (adminPropOk)
 /etcdserverpb.Auth/UserAdd admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserAdd,S/EtcdServer__UserAdd adminPass,needAdminPermission checked at apply; refusal reason at the proposer, with auth on: adminOutOn's error (appliedErrM, adminTieAr: the principal not admitted at the committed prefix's auth state; M4)
 /etcdserverpb.Auth/UserDelete admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserDelete,S/EtcdServer__UserDelete adminPass,needAdminPermission checked at apply; no refusal reason at the proposer: the mode-on proposer admits only AuthEnable, UserAdd, RoleAdd, UserGrantRole, RoleGrantPermission (adminPropOk)
-/etcdserverpb.Auth/UserChangePassword admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserChangePassword adminPass,needAdminPermission checked at apply; EtcdServer.UserChangePassword is names-only (its wrapper is proved over the inner contract)
+/etcdserverpb.Auth/UserChangePassword admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserChangePassword,S/EtcdServer__UserChangePassword adminPass,needAdminPermission checked at apply; no refusal reason at the proposer: the mode-on proposer admits only AuthEnable, UserAdd, RoleAdd, UserGrantRole, RoleGrantPermission (adminPropOk)
 /etcdserverpb.Auth/UserGrantRole admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserGrantRole,S/EtcdServer__UserGrantRole adminPass,needAdminPermission checked at apply; refusal reason at the proposer, with auth on: adminOutOn's error (appliedErrM, adminTieAr: the principal not admitted at the committed prefix's auth state; M4)
 /etcdserverpb.Auth/UserRevokeRole admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserRevokeRole,S/EtcdServer__UserRevokeRole adminPass,needAdminPermission checked at apply; no refusal reason at the proposer: the mode-on proposer admits only AuthEnable, UserAdd, RoleAdd, UserGrantRole, RoleGrantPermission (adminPropOk)
 /etcdserverpb.Auth/UserList admin e2e-apply A/authApplierV3__Apply,R/AuthServer__UserList,S/EtcdServer__UserList adminPass,needAdminPermission checked at apply; no refusal reason at the proposer: the mode-on proposer admits only AuthEnable, UserAdd, RoleAdd, UserGrantRole, RoleGrantPermission (adminPropOk)
