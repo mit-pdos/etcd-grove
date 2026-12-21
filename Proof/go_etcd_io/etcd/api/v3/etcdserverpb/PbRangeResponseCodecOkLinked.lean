@@ -4,8 +4,9 @@
 `RangeResponse`'s generated methods and of its sub-messages' (`ResponseHeader`, `mvccpb.KeyValue`, linked in
 `PbPutResponseCodecOkLinked.lean`), over
 `models.lab`'s `pbcodec` (`Net/Proof/models_lab/Results.lean`) and `sync/atomic` (Perennial's `Link`).
-Neither rests on an axiom of this repository (`#print axioms`: Lean's only). A linking module; nothing
-imports it.
+Neither rests on an axiom of this repository (`#print axioms`: Lean's only). Also (#101 item 7, 2026-12-21)
+`pbRangeRespC_mergeOk_linked`, `PbMergeOk` at `RangeResponse` (`PbRangeResponseMerge.lean`: `proto.Merge`'s).
+A linking module.
 -/
 module
 
@@ -23,6 +24,9 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelUn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelSelf
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelMerge
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseMerge
 public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
@@ -92,12 +96,23 @@ theorem pbRangeRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbRangeRespC_codecOk_linked
     pbRangeRespC_ownedOk_linked (fun _ => trivial)
 
+theorem RangeResponse.wp_PbModelMerge : RangeResponse.PbModelMerge.spec (GF := GF) (hG := hG) :=
+  RangeResponse.PbModelMerge.wp_proof
+    (RangeResponse.PbModelMergeFrom.wp_proof ResponseHeader.PbModelMergeFrom.wp_proof
+      mvccpb.KeyValue.PbModelMergeFrom.wp_proof)
+
+/-- **`etcdserverpb.RangeResponse`'s generated merge methods meet `PbMergeOk`** (#101 item 7: `proto.Merge`
+at `RangeResponse`, `PbRangeResponseMerge.lean`), over their linked proofs. -/
+theorem pbRangeRespC_mergeOk_linked : PbMergeOk (pbRangeRespC (GF := GF)) pbRangeRespMerge :=
+  pbRangeRespC_mergeOk RangeResponse.PbModelSelf.wp_proof RangeResponse.wp_PbModelMerge
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbRangeRespC_codecOk_linked
 #print axioms pbRangeRespC_ownedOk_linked
 #print axioms pbRangeRespC_marshalFailOk_linked
+#print axioms pbRangeRespC_mergeOk_linked
 
 end EtcdGrove
 end Perennial

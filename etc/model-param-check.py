@@ -74,7 +74,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 64  # + 12 Auth admin registrations (AuthDisable, UserDelete, UserChangePassword, UserRevokeRole,
+MIN_REGS = 68  # + 2 Status (request and response, #101 items 4/10); 66: + the RangeStream stream registrations (pbRangeRequestST_reg, pbRangeStreamResponseT_reg, #101 item 7)
+# 64: + 12 Auth admin registrations (AuthDisable, UserDelete, UserChangePassword, UserRevokeRole,
 # RoleRevokePermission, RoleDelete request and response, #101 item 6); + 6 gRPC Maintenance registrations
 # (Defragment, HashKV, Alarm request and response, #98); + 2 MoveLeader (request and response, #101 item 10)
 # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,

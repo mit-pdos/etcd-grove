@@ -60,15 +60,16 @@ theorem Client.streamClientInterceptor.wp_proof
   ihave #Hros' := optApplyKeeps_of_ok ros $$ Hros
   wp_auto
   ipersist c
-  wp_apply_raw wp_reuse dp sl ros false $$ []
-  · iframe Hros' Hsl Hpkg
+  ihave #Hros0 := optApplyKeeps_nil ros false $$ Hros'
+  wp_apply_raw wp_reuse dp sl ros false [] $$ []
+  · iframe Hros0 Hsl Hpkg
     unfold retryOptsAt
     iexists dov
     iframe Hdov
     unfold optionsOk
     iapply backoffOkT_of $$ Hdbf
   inext
-  iintro %io ⟨#Hio, -, -⟩
+  iintro %io ⟨#Hio, -, -, -⟩
   wp_pures
   wp_alloc intOpts_ptr as intOpts
   wp_pures
@@ -133,8 +134,9 @@ theorem Client.streamClientInterceptor.wp_proof
     · iapply streamCallOptsOk_A $$ Hok
     (try wp_auto)
     ipersist Hr
-    wp_apply wp_reuse io r ros' false $$ [] as %co ⟨#Hco, -, -⟩
-    · iframe Hros2 Hr Hio
+    ihave #Hros3 := optApplyKeeps_nil ros' false $$ Hros2
+    wp_apply wp_reuse io r ros' false [] $$ [] as %co ⟨#Hco, -, -, -⟩
+    · iframe Hros3 Hr Hio
     (try wp_auto)
     ihave #Hco' := Hco
     iunfold retryOptsAt at Hco'

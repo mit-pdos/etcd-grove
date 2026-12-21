@@ -78,7 +78,7 @@ theorem defragHandler_of_registered [ErrorStringLeaf]
   iintro ⟨#Hp, #Hreq, #Hread, #Hcall, #Hm⟩
   ihave #Ha := srvAuthAt_of_viewsM _ s C.E ρ ρ.rd $$ [$Hreq $Hread]
   iunfold maintenanceAt at Hm
-  icases Hm with ⟨%ms, %aa, %hs, %hn, %cid, %mid, #Hams, %haa, #Hag, -, -, #Hhdr, #Hfields, #Hnot⟩
+  icases Hm with ⟨%ms, %aa, %hs, %hn, %cid, %mid, #Hams, %haa, #Hag, -, -, #Hhdr, #Hfields, #Hnot, -⟩
   ihave #Haa : v3rpc.authAdminIs aa s C.E $$ []
   · iunfold v3rpc.authAdminIs
     iframe #

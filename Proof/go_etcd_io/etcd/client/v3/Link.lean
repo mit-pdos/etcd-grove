@@ -64,6 +64,7 @@ public import Proof.go_etcd_io.etcd.client.v3.Op__isWrite
 public import Proof.go_etcd_io.etcd.client.v3.Op__toRangeRequest
 public import Proof.go_etcd_io.etcd.client.v3.Op__toRequestOp
 public import Proof.go_etcd_io.etcd.client.v3.Op__toTxnRequest
+public import Proof.go_etcd_io.etcd.client.v3.RangeStreamResponse__Err
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__GetRevision
 public import Proof.go_etcd_io.etcd.client.v3.RetryAuthClient
 public import Proof.go_etcd_io.etcd.client.v3.RetryClusterClient
@@ -167,6 +168,7 @@ public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
+public import Proof.google_golang_org.protobuf.proto.MergePb
 public import Proof.math.rand.Float64
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Build
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
@@ -189,6 +191,7 @@ public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Compact
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__DeleteRange
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Put
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Range
+public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__RangeStream
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Txn
 public import Proof.go_etcd_io.etcd.client.v3.retryLeaseClient__LeaseGrant
 public import Proof.go_etcd_io.etcd.client.v3.retryLeaseClient__LeaseKeepAlive
@@ -496,6 +499,10 @@ theorem v3.Op.wp_WithRangeBytes :
     EtcdGrove.Op.WithRangeBytes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Op.WithRangeBytes.wp_proof
 
+theorem v3.RangeStreamResponse.wp_Err :
+    EtcdGrove.RangeStreamResponse.Err.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.RangeStreamResponse.Err.wp_proof
+
 theorem ResponseHeader.wp_GetRevision :
     EtcdGrove.ResponseHeader.GetRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ResponseHeader.GetRevision.wp_proof
@@ -523,6 +530,14 @@ theorem v3.wp_WithFragment :
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
+
+theorem proto.wp_MergePb :
+    EtcdGrove.proto.MergePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.MergePb.wp_proof
+
+theorem v3.retryKVClient.wp_RangeStream :
+    EtcdGrove.retryKVClient.RangeStream.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryKVClient.RangeStream.wp_proof
 
 theorem time.Time.wp_IsZero :
     EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=

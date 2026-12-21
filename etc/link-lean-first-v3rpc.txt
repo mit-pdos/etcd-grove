@@ -91,6 +91,13 @@ _Auth_RoleGrantPermission_Handler:
 _Auth_AuthEnable_Handler:
 # C1's A5 (2026-10-31): `Authenticate`'s (it clears its decoded request's `Password`).
 _Auth_Authenticate_Handler:
+# #101 item 6 (the authAdmin workload): the six further admin methods it serves.
+_Auth_AuthDisable_Handler:
+_Auth_UserDelete_Handler:
+_Auth_UserChangePassword_Handler:
+_Auth_UserRevokeRole_Handler:
+_Auth_RoleRevokePermission_Handler:
+_Auth_RoleDelete_Handler:
 # Unit W-W (the gRPC stream wire): the generated stream handler of the Watch service
 # (rpc_grpc.pb.go: `srv.(WatchServer).Watch(&grpc.GenericServerStream{ServerStream: stream})`),
 # over the generic server-stream wrapper's methods (stream_interfaces.go), axioms: Goose does not
@@ -260,6 +267,10 @@ NewMaintenanceServer: EtcdServer__KV =mvcc.api.mvccApi_watchableStore_HashStorag
 maintenanceServer__HashKV: header__fill togRPCError
 EtcdServer__Alarm: @
 maintenanceServer__Alarm: EtcdServer__Alarm header__fill togRPCError
+# (d4-status-srv, 2026-12-21) the server's Status: the header's fill and semver's `String` (linked in the
+# server's Link); the server's calls are the spec's callee bundle (`v3rpc.statusCallee`)
+Version__String: @
+maintenanceServer__Status: header__fill Version__String
 NewLeaseServer: newHeader zap_NewNop
 NewQuotaLeaseServer: NewLeaseServer
 # The client lease's stage (c), its workload-free half (2026-10-18): lease.go's unary handlers over

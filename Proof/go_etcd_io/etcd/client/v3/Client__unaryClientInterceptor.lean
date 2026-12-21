@@ -66,14 +66,14 @@ theorem Client.unaryClientInterceptor.wp_proof
     (wp_refresh : Client.refreshToken.spec (GF := GF) (hG := hG))
     (wp_isSafeRetry : isSafeRetry.spec (GF := GF) (hG := hG)) :
     Client.unaryClientInterceptor.spec (GF := GF) (hG := hG) := by
-  intro c sl ros
+  intro c sl ros mxs
   wp_start as ⟨#Hc, #Hsl, #Hros⟩
   ihave Hci : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hci with ⟨-, ⟨%dp, %dov, #Hdp, #Hdov, #Hdbf, %Hdpol⟩, -⟩
   wp_auto
   ipersist c
-  wp_apply_raw wp_reuse dp sl ros true $$ []
+  wp_apply_raw wp_reuse dp sl ros true mxs $$ []
   · iframe Hros Hsl Hpkg
     unfold retryOptsAt
     iexists dov
@@ -81,7 +81,12 @@ theorem Client.unaryClientInterceptor.wp_proof
     unfold optionsOk
     iapply backoffOkT_of $$ Hdbf
   inext
-  iintro %io ⟨#Hio, %-, #Hiopol⟩
+  iintro %io ⟨#Hio, %-, #Hiopol, #Hiomax⟩
+  -- (#101 item 6) the interceptor's retry bound, with one entry per option
+  ihave #Hmx : iprop(□ (⌜mxs.length = ros.length⌝ -∗ retryOptsMax io (mxAfter mxs dov.max'))) $$ []
+  · iintro !> %hl
+    iapply Hiomax $$ %hl
+    unfold retryOptsMax; iexists dov; iframe Hdov; ipureintro; rfl
   -- (D29) the interceptor's options keep the default policy, `nonRepeatable`
   ihave #Hiop : retryOptsPol io (W8 1) $$ []
   · iapply Hiopol $$ %rfl
@@ -97,26 +102,28 @@ theorem Client.unaryClientInterceptor.wp_proof
   wp_auto
   iapply HΦ
   -- The refresh path's `getToken` calls `Authenticate` on the client's original connection.
-  unfold etcdInterceptorOkG
   iclear «$res0»
-  iintro !> %cconn %ceps #Hready #Hcg
-  -- (D29) both modes: any precondition persistent, or an ordinary one for a write on a
-  -- refusal-free connection
-  iapply etcdInterceptorOkM_split
-  iintro !> %md
+  -- (D29) the modes: any precondition persistent, or an ordinary one for a write on a
+  -- refusal-free connection, or (#101 item 6) for any call with scalar options on an interceptor whose
+  -- bound is at most one
+  iapply etcdInterceptorOk_combine
+  iintro !> %cconn %ceps %md #Hready #Hcg %Hmd1
   unfold etcdInterceptorOkM
   iintro !> %conn %addr %ics %dopts %inv %method %Req %Rep %hreq %hrep %Spec %m %Φ' %Ψe %ctx %cd %om %inp %out %opts
     %vs %Ψ !> ⟨Htok, #Hgc, #Hinv, #Hrpc, Hpre, #Hctx, #Hom, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
   -- (D29) a write's ordinary precondition, never retried (`.write`), or a persistent one (`.any`)
   obtain ⟨once, hon⟩ : ∃ b : Bool, b = (md != AttemptMode.any) := ⟨_, rfl⟩
-  ihave ⟨Hpre, %Hw, #HwN⟩ : iprop((if once then laterHid (attemptPre conn om Spec m Φ' Ψe) else iprop(□ laterHid (attemptPre conn om Spec m Φ' Ψe))) ∗
+  ihave ⟨Hpre, %Hw, %Hso, #HwN⟩ : iprop((if once then laterHid (attemptPre conn om Spec m Φ' Ψe) else iprop(□ laterHid (attemptPre conn om Spec m Φ' Ψe))) ∗
       ⌜md = AttemptMode.write → kvMethod method ∧ scalarOpts vs⌝ ∗
+      ⌜md = AttemptMode.once → scalarOpts vs⌝ ∗
       □ (⌜md = AttemptMode.write⌝ -∗ noRefusalFor method addr)) $$ [Hpre]
   · subst hon
     cases md
     · unfold modePre laterHid
       simp only [bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
       iframe Hpre
+      isplitl []
+      · ipureintro; intro h; cases h
       isplitl []
       · ipureintro; intro h; cases h
       · imodintro; iintro %h; cases h
@@ -126,7 +133,18 @@ theorem Client.unaryClientInterceptor.wp_proof
       iframe Hpre
       isplitl []
       · ipureintro; intro _; exact Hw
+      isplitl []
+      · ipureintro; intro h; cases h
       · imodintro; iintro -; iexact Hn
+    · unfold modePre laterHid
+      simp only [show (AttemptMode.once != AttemptMode.any) = true from rfl, ↓reduceIte]
+      icases Hpre with ⟨Hpre, %Hso⟩
+      iframe Hpre
+      isplitl []
+      · ipureintro; intro h; cases h
+      isplitl []
+      · ipureintro; intro _; exact Hso
+      · imodintro; iintro %h; cases h
   ihave Hout := Rep.blank_own out $$ Hblank
   (try wp_auto)
   wp_apply wp_withVersion ctx cd om $$ [$Hctx $Hom] as %c' ⟨%ci, %vsv, %Hc', -, #Hctx', %vver, #Hver⟩
@@ -146,8 +164,9 @@ theorem Client.unaryClientInterceptor.wp_proof
   ipersist Hg'
   ipersist Hr
   ihave #Hros'' := optApplyKeep_of_retryApplyOks ros' $$ Hros'
-  wp_apply wp_reuse io r ros' false $$ [] as %co ⟨#Hco, %Hco0, -⟩
-  · iframe Hros'' Hr Hio
+  ihave #Hros3 := optApplyKeeps_nil ros' false $$ Hros''
+  wp_apply wp_reuse io r ros' false [] $$ [] as %co ⟨#Hco, %Hco0, -, -⟩
+  · iframe Hros3 Hr Hio
   have Hopt : ∀ w ∈ gs ++ [pv], grpcOptOk [p_ptr] w := by
     intro w hw
     rcases List.mem_append.1 hw with hw | hw
@@ -173,6 +192,21 @@ theorem Client.unaryClientInterceptor.wp_proof
       icombine Hcov Hov2 gives %Heq
       subst Heq
       ipureintro; intro _; exact Hp2
+    · ipureintro; intro h; cases h
+  -- (#101 item 6) a one-attempt call's options are the interceptor's, of bound at most one
+  ihave %Hcovmax : ⌜md = AttemptMode.once → uint.nat cov.max' ≤ 1⌝ $$ []
+  · cases md
+    · ipureintro; intro h; cases h
+    · ipureintro; intro h; cases h
+    · have Hcoio : co = io := Hco0 (Hnone (Hso rfl))
+      subst Hcoio
+      obtain ⟨hl, hle⟩ := Hmd1 rfl
+      ihave Hm := Hmx $$ %hl
+      iunfold retryOptsMax at Hm
+      icases Hm with ⟨%ov2, #Hov2, %Hm2⟩
+      icombine Hcov Hov2 gives %Heq
+      subst Heq
+      ipureintro; intro _; rw [Hm2]; exact hle _
   ihave #Hcop : retryOptsPol co cov.retryPolicy' $$ []
   · unfold retryOptsPol; iexists cov; iframe Hcov; ipureintro; first | rfl | trivial
   icases options_fields_ro co cov $$ Hcov with ⟨#Hrp, #Hmax, #Hbf, #Hra⟩
@@ -281,6 +315,10 @@ theorem Client.unaryClientInterceptor.wp_proof
         cases md with
         | any => exact absurd h (by decide)
         | write => exact Hwa rfl
+        | once =>
+          have h1 := Hcovmax rfl
+          have h2 := Hif
+          word
       ihave ⟨Hsp, Hp⟩ : iprop(▷ attemptPre conn om Spec m Φ' Ψe ∗
           (if once then iprop(⌜a + W64 1 = W64 0⌝ -∗ ▷ attemptPre conn om Spec m Φ' Ψe) else iprop(□ laterHid (attemptPre conn om Spec m Φ' Ψe))))
           $$ [Hp]

@@ -58,9 +58,10 @@ theorem apply.applierV3backend.Range.wp_proof
   wp_apply hTODO
   obtain ⟨hr, hk, hlen, hsort⟩ := Hrq
   iapply wp_fupd
-  wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o true none false _)
-      $$ [$Hkv $Hmr $Hr $Hau]
-    as %resp %trace %err ⟨Hmr, %Htr, ⟨%te', Htrc⟩, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, Hhdr, #Hrt, %Hnd⟩
+  ihave #HrAt := (txn.rangeRequestIs_at r o).mp $$ Hr
+  wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r DFrac.discard o true none false _)
+      $$ [$Hkv $Hmr $HrAt $Hau]
+    as %resp %trace %err ⟨Hmr, -, %Htr, Htrc, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, Hhdr, #Hrt, %Hnd⟩
   · isplitr
     · iapply mvcc.txnCtx_todo
     isplitr
@@ -89,7 +90,7 @@ theorem apply.applierV3backend.Range.wp_proof
   iframe Hmr
   isplitr [Htrc]
   rotate_left
-  · iunfold apply.traceRes; iright; iexists te'; iexact Htrc
+  · iunfold apply.traceRes; iright; iexists false; iexact Htrc
   iapply apply.rangePost_backend
   iexists (.applied log false)
   isplitr

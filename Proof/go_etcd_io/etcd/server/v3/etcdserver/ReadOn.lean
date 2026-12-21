@@ -64,6 +64,18 @@ def kvStM (_on : Bool) (γk : KVNames) : List EntryModel → KVState := kvModelS
 theorem kvStM_false (γk : KVNames) : kvStM false γk = kvModelSt γk := rfl
 theorem kvStM_true (γk : KVNames) : kvStM true γk = kvModelSt γk := rfl
 
+/-- (d4-status-srv, 2026-12-21, #101 items 4/10) **What v3rpc's `Status` reads of the server beyond the reader's
+view** (persistent, from `start`: its snapshot bundle `srvSnapROL` and the two configuration fields it writes): the
+whole configuration read-only (`Config()` returns `s.Cfg`, a load of the whole struct, `server.go:466`), the alarm
+store with its lock (`Alarms()`, `server.go:2494`), and the cluster (`IsLearner()`, `GetDowngradeInfo()`). -/
+def srvStatusRO (s : Loc) : IProp GF :=
+  iprop((∃ cfg : go_etcd_io.etcd.server.v3.config.ServerConfig, srvCfgAddr s ↦□ cfg) ∗
+    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al) ∗
+    (∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl))
+
+instance srvStatusRO_persistent (s : Loc) : Persistent (srvStatusRO (GF := GF) s) := by
+  unfold srvStatusRO; infer_instance
+
 /-- **The server, as a reader sees it, in the auth mode `on`** (`srvReadFieldsAt` with the read
 notifier at the mode's state function, `srvAppliedInvM` and `srvKVInvsU`). -/
 def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : ReadFields) :
@@ -86,6 +98,8 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     srvLeadCheckOk s ∗
     -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
     srvLeaseClaimInv s E.γcl γr.kv ∗ srvLeaseConfInv γr.kv s ∗
+    -- (d4-status-srv, 2026-12-21) what `Status` reads (`srvStatusRO`)
+    srvStatusRO s ∗
     -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting; and the store
     -- runs (every built server is at `.on γa`, never `.any`)
     ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝)
@@ -562,7 +576,7 @@ theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
   ipureintro; exact Hau.1
 
 /-- The read view's store runs: the environment's mode is `.on γa` (no-mode N3 m5a). -/
@@ -572,7 +586,7 @@ theorem isServerReadM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
   ipureintro; exact Hau.2
 
 /-- **At the lease mode `none`, a committed raft log's lease table is empty** (auth-lease

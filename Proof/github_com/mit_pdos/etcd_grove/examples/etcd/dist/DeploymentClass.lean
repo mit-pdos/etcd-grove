@@ -9,7 +9,7 @@ The full start (`dist/Start.lean`) allocates a deployment's cluster and its work
 - S: one sole writer `s` (`kv` 0, `watch` 1, `cache` 2) optionally joined by `leaseRead` and `maint`.
 - P: `compact` 3, `putget` 4, `durable` 10 (at least one) optionally joined by `leaseRead` and `maint`.
 - Locks: `locks` 13 optionally joined by `leaseRead` and `maint`.
-and with auth on they are `[auth]` (5) or `[authLease]` (6) (`auth_class`; decisions Q1/Q2 of §27.7, which
+and with auth on they are `[auth]` (5), `[authLease]` (6) or `[authAdmin]` (12) (`auth_class`; decisions Q1/Q2 of §27.7, which
 `Compatible`/`WellFormed` carry). Here, over Go's deployment value:
 - `lmOf d` chooses revocable leases for all four workloads that grant leases.
   The remaining workloads grant none. See `lmOf_revocable_apart` and `lmOf_ne_mono`.
@@ -191,8 +191,9 @@ theorem class_typed {t : Deployment} (hw : t.WellFormed) (ha : t.cfg.auth = fals
         cases w' <;> simp [Workload.writesKeys, Workload.grantsLeases]
       refine Or.inr (Or.inr (Or.inr (Or.inl ⟨⟨w, hwm, ?_⟩, ?_⟩)))
       · have := hs' w hwm
-        revert hwk this hlock
-        cases w <;> simp [Workload.writesKeys, Workload.needsSoleWriter]
+        have h2 := hna w hwm
+        revert hwk this h2 hlock
+        cases w <;> simp [Workload.writesKeys, Workload.needsSoleWriter, Workload.needsAuth]
       · intro w' hw'm
         have h1 := hs' w' hw'm
         have hg : w'.grantsLeases = false := by
@@ -205,8 +206,9 @@ theorem class_typed {t : Deployment} (hw : t.WellFormed) (ha : t.cfg.auth = fals
             · have := hgr w' hw'm h w hwm he
               rw [hwk] at this
               cases this
-        revert h1 hg
-        cases w' <;> simp [Workload.needsSoleWriter, Workload.grantsLeases]
+        have h2 := hna w' hw'm
+        revert h1 hg h2
+        cases w' <;> simp [Workload.needsSoleWriter, Workload.grantsLeases, Workload.needsAuth]
     · have hp' : ∀ w ∈ t.workloads, w.writesKeys = false := fun w hm => by
         cases h : w.writesKeys
         · rfl
@@ -311,10 +313,11 @@ theorem kinds_nodup {d : Deployment} (Hd : d.WellFormed) : (d.workloads.map (·.
   cases a <;> cases b <;> simp only [typed.Workload.kindW, typed.Workload.kind] at e ⊢ <;>
     first | rfl | exact absurd e (by decide)
 
-/-- **The deployment with auth on is `[auth]` or `[authLease]`** (Q1: the token provider only with a workload that
-needs it; such a workload runs alone). -/
+/-- **The deployment with auth on is `[auth]`, `[authLease]` or `[authAdmin]`** (Q1: the token provider only with a
+workload that needs it; such a workload runs alone). -/
 theorem auth_class {d : Deployment} (Hd : d.WellFormed) (h : d.cfg.auth = true) :
-    d.workloads.map (·.kind) = [W64 5] ∨ d.workloads.map (·.kind) = [W64 6] := by
+    d.workloads.map (·.kind) = [W64 5] ∨ d.workloads.map (·.kind) = [W64 6] ∨
+      d.workloads.map (·.kind) = [W64 12] := by
   obtain ⟨t, he, hw⟩ := Hd
   have ha : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2.1]; exact h
   have hq1 : t.cfg.auth = true → ∃ w ∈ t.workloads, w.needsAuth = true := by
@@ -403,7 +406,43 @@ theorem class_authLease {d : Deployment} (Hd : d.WellFormed) (h6 : d.workloads.m
   refine ⟨hda, w, hw, hk, ?_⟩
   rw [hns, List.eq_nil_of_length_eq_zero hl]
 
-/-- **An `authLease` workload runs alone** (it needs auth, so the class is `[auth]` or `[authLease]`). -/
+/-- **The `authAdmin` class** (#101 item 6): a deployment whose one workload is `authAdmin` has auth on, that
+workload alone and one empty node list (`nodeCount .authAdmin = 0`). -/
+theorem class_authAdmin {d : Deployment} (Hd : d.WellFormed) (h12 : d.workloads.map (·.kind) = [W64 12]) :
+    d.cfg.auth = true ∧ ∃ w : Workload, d.workloads = [w] ∧ w.kind = W64 12 ∧ d.nodes = [[]] := by
+  obtain ⟨w, hw⟩ : ∃ w, d.workloads = [w] := by
+    have hl := congrArg List.length h12
+    rw [List.length_map] at hl
+    obtain ⟨w, hw⟩ := List.length_eq_one_iff.1 hl
+    exact ⟨w, hw⟩
+  have hk : w.kind = W64 12 := by rw [hw] at h12; simpa using h12
+  obtain ⟨t, he, htw⟩ := Hd
+  have hws := he.2.2.2.1
+  have hnn : t.nodes = d.nodes := he.2.2.2.2
+  obtain ⟨tw, htwm, hen⟩ := wf_mem he (show w ∈ d.workloads by rw [hw]; exact List.mem_singleton_self w)
+  have htk : tw = .authAdmin := by
+    have e := hen.kind
+    rw [hk] at e
+    clear htwm hen
+    cases tw <;> simp only [typed.Workload.kindW, typed.Workload.kind] at e ⊢ <;> first | rfl | exact absurd e (by decide)
+  subst htk
+  have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
+    grind [typed.Deployment.WellFormed]
+  have hta : t.cfg.auth = true := hauth _ htwm rfl
+  have hda : d.cfg.auth = true := by rw [he.2.2.1.2.2.2.1]; exact hta
+  have htl : t.workloads.length = 1 := by rw [hws.length_eq, hw]; rfl
+  have hl' : t.nodes.length = t.workloads.length := by grind [typed.Deployment.WellFormed]
+  obtain ⟨ns, hns⟩ := List.length_eq_one_iff.1 (show d.nodes.length = 1 by rw [← hnn, hl', htl])
+  obtain ⟨tw', htw'⟩ := List.length_eq_one_iff.1 htl
+  have e' : typed.Workload.authAdmin = tw' := List.mem_singleton.1 (htw' ▸ htwm)
+  obtain ⟨tw0, h0, hl0⟩ := typed.node_at htw (j := 0) (ns := ns) (by rw [hnn, hns]; rfl)
+  rw [htw'] at h0
+  cases h0
+  have hl : ns.length = 0 := by rw [hl0, ← e']; rfl
+  refine ⟨hda, w, hw, hk, ?_⟩
+  rw [hns, List.eq_nil_of_length_eq_zero hl]
+
+/-- **An `authLease` workload runs alone**. -/
 theorem kinds_of_authLease {d : Deployment} (Hd : d.WellFormed) (h : ∃ w ∈ d.workloads, w.kind = W64 6) :
     d.workloads.map (·.kind) = [W64 6] := by
   obtain ⟨w, hwm, hk⟩ := h
@@ -420,12 +459,16 @@ theorem kinds_of_authLease {d : Deployment} (Hd : d.WellFormed) (h : ∃ w ∈ d
     have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
       grind [typed.Deployment.WellFormed]
     rw [he.2.2.1.2.2.2.1]; exact hauth _ htwm rfl
-  rcases auth_class Hd ha with h5 | h6
+  rcases auth_class Hd ha with h5 | h6 | h12
   · exfalso
     have hm : W64 6 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hwm, hk⟩
     rw [h5] at hm
     simp at hm
   · exact h6
+  · exfalso
+    have hm : W64 6 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hwm, hk⟩
+    rw [h12] at hm
+    simp at hm
 
 /-- **The lease-granting mode's ids** (`clusterAllocN`'s `hap`): with a lease-granting workload
 the members' ids are apart in 15 bits (`WellFormed`'s `grantsLeases` clause). -/
@@ -572,7 +615,7 @@ theorem cretOf_auth {d : Deployment} (Hd : d.WellFormed) :
     apply d.hasKind_false
     intro w hw e
     have hm : W64 3 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-    rcases auth_class Hd ha with h | h <;> rw [h] at hm <;> simp at hm <;> exact absurd hm (by decide)
+    rcases auth_class Hd ha with h | h | h <;> rw [h] at hm <;> simp at hm <;> exact absurd hm (by decide)
   unfold cretOf
   rw [h3, if_neg (by decide), if_pos ha]
 
@@ -757,7 +800,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       rcases hothers tw (List.mem_of_getElem? htw) with rfl | rfl | ⟨c, o, rfl⟩ <;>
         exact List.eq_nil_of_length_eq_zero hl
 
-/-- Both auth workloads run alone. Any list with more than one workload
+/-- All three auth workloads run alone. Any list with more than one workload
 therefore contains at most the other eleven kinds. -/
 theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.length ≤ 11 := by
   obtain ⟨t, he, hw⟩ := Hd
@@ -766,13 +809,16 @@ theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.l
   by_cases ha : typed.Workload.auth ∈ t.workloads
   · rw [hcomp.2.1 ⟨.auth, ha, rfl⟩]
     decide
+  by_cases haa : typed.Workload.authAdmin ∈ t.workloads
+  · rw [hcomp.2.1 ⟨.authAdmin, haa, rfl⟩]
+    decide
   by_cases hal : typed.Workload.authLease ∈ t.workloads
   · rw [hcomp.2.1 ⟨.authLease, hal, rfl⟩]
     decide
   have hsub : t.workloads.map typed.Workload.kind ⊆ [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 13] := by
     intro k hk
     obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hk
-    cases w <;> first | exact absurd hw ha | exact absurd hw hal | simp [typed.Workload.kind]
+    cases w <;> first | exact absurd hw ha | exact absurd hw hal | exact absurd hw haa | simp [typed.Workload.kind]
   simpa using List.Nodup.length_le_of_subset hcomp.1 hsub
 
 /-- The client machines are the node lists' addresses, in order. -/
@@ -785,7 +831,7 @@ theorem nodeList_length_eq {d : Deployment} (Hd : d.WellFormed) : d.nodeList.len
   exact cls_nodeList_length _ _ hl.symm
 
 /-- **Fewer than `2 ^ 31` client machines** (auth off: only the sole writer's, `SoleBounds`; auth on: `[auth]`'s four
-or `[authLease]`'s none). -/
+or none for `[authLease]` and `[authAdmin]`). -/
 theorem nodeList_length_lt {d : Deployment} (Hd : d.WellFormed) : d.nodeList.length < 2 ^ 31 := by
   rw [nodeList_length_eq Hd]
   cases ha : d.cfg.auth

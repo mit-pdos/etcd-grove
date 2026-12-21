@@ -565,6 +565,7 @@ class retryKVClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"DeleteRange" retryKVClient.DeleteRange.impl
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"Put" retryKVClient.Put.impl
   ptr_Range_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"Range" retryKVClient.Range.impl
+  ptr_RangeStream_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"RangeStream" retryKVClient.RangeStream.impl
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"Txn" retryKVClient.Txn.impl
 
 attribute [instance] retryKVClient.TypeAssumptions.type_repr
@@ -577,6 +578,7 @@ attribute [instance] retryKVClient.TypeAssumptions.type_repr
   retryKVClient.TypeAssumptions.ptr_DeleteRange_unfold
   retryKVClient.TypeAssumptions.ptr_Put_unfold
   retryKVClient.TypeAssumptions.ptr_Range_unfold
+  retryKVClient.TypeAssumptions.ptr_RangeStream_unfold
   retryKVClient.TypeAssumptions.ptr_Txn_unfold
 
 class retryLeaseClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

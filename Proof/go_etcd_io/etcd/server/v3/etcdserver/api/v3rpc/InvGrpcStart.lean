@@ -224,7 +224,8 @@ theorem v3rpc.kvDesc_nodup (mds : List google_golang_org.grpc.MethodDesc)
 /-- The Auth service's methods `v3rpc.Server` registers that `examples/lib/authwork`'s `SetUp` calls, with
 the `*AuthServer` `p` (the auth plan's E3zb): `UserAdd`, `UserGrantRole`, `RoleAdd`,
 `RoleGrantPermission`, `AuthEnable`, and (C1's A5, 2026-10-31) `Authenticate`, which a client's `New`
-calls. -/
+calls; and (#101 item 6, 2026-12-21, the `authAdmin` workload) `AuthDisable`, `UserDelete`, `UserRevokeRole`,
+`RoleRevokePermission`, `RoleDelete` and `UserChangePassword`. -/
 def v3rpc.authRegs (p : Loc) : List (GoString × GoFunc × GoInterface) :=
   [(go!"/etcdserverpb.Auth/UserAdd", (functions etcdserverpb._Auth_UserAdd_Handler []),
      interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
@@ -237,6 +238,18 @@ def v3rpc.authRegs (p : Loc) : List (GoString × GoFunc × GoInterface) :=
    (go!"/etcdserverpb.Auth/AuthEnable", (functions etcdserverpb._Auth_AuthEnable_Handler []),
      interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
    (go!"/etcdserverpb.Auth/Authenticate", (functions etcdserverpb._Auth_Authenticate_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/AuthDisable", (functions etcdserverpb._Auth_AuthDisable_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/UserDelete", (functions etcdserverpb._Auth_UserDelete_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/UserRevokeRole", (functions etcdserverpb._Auth_UserRevokeRole_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/RoleRevokePermission", (functions etcdserverpb._Auth_RoleRevokePermission_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/RoleDelete", (functions etcdserverpb._Auth_RoleDelete_Handler []),
+     interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p),
+   (go!"/etcdserverpb.Auth/UserChangePassword", (functions etcdserverpb._Auth_UserChangePassword_Handler []),
      interface.mkOk (go.GoType.PointerType v3rpc.AuthServer.ty) #p)]
 
 /-- **The Auth service's registration contains `authRegs`** (from the descriptor's methods). -/
@@ -251,8 +264,9 @@ theorem v3rpc.authRegs_sub [go.CoreSemantics] (p : Loc) (mds : List google_golan
   simp only [v3rpc.authRegs, List.mem_cons, List.not_mem_nil, or_false] at hx
   simp only [v3rpc.authDescFuncs, List.map_cons, List.map_nil]
   -- the positions of UserAdd, UserGrantRole, RoleAdd, RoleGrantPermission, AuthEnable,
-  -- Authenticate
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
+  -- Authenticate, AuthDisable, UserDelete, UserRevokeRole, RoleRevokePermission, RoleDelete,
+  -- UserChangePassword
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · iterate 4 apply List.mem_cons_of_mem
     exact List.mem_cons_self ..
   · iterate 9 apply List.mem_cons_of_mem
@@ -263,6 +277,18 @@ theorem v3rpc.authRegs_sub [go.CoreSemantics] (p : Loc) (mds : List google_golan
     exact List.mem_cons_self ..
   · exact List.mem_cons_self ..
   · iterate 3 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 1 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 7 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 10 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 16 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 14 apply List.mem_cons_of_mem
+    exact List.mem_cons_self ..
+  · iterate 8 apply List.mem_cons_of_mem
     exact List.mem_cons_self ..
 
 /-- The Auth descriptor's names are distinct. -/
@@ -521,7 +547,7 @@ theorem v3rpc.serverRegsOk_sub {q pw ql pc pa pm : Loc} {regs sregs : List (GoSt
   · intro x hx
     simp only [v3rpc.authRegs, List.mem_cons, List.not_mem_nil, or_false] at hx
     simp only [List.mem_append, v3rpc.authAllRegs, List.mem_cons, List.not_mem_nil, or_false]
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   · intro x hx
     simp only [List.mem_append]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx))))

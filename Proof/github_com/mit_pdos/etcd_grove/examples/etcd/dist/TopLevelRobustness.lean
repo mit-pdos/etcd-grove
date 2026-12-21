@@ -65,27 +65,33 @@ whose one workload is `authLease` (kind 6). -/
 abbrev EtcdAuthLeaseBootNC : Prop :=
   EtcdBootNCAt (fun d => d.workloads.map (·.kind) = [W64 6])
 
+/-- **Named hypothesis (#101 item 6): the `authAdmin` workload's deployments boot** — `EtcdBootNC` at the
+deployments whose one workload is `authAdmin` (kind 12). -/
+abbrev EtcdAuthAdminBootNC : Prop :=
+  EtcdBootNCAt (fun d => d.workloads.map (·.kind) = [W64 12])
+
 /-- **`EtcdBootNC` by the token provider**: auth off from `Hoff`; auth on, the deployment's one workload is
-`auth` or `authLease` (`auth_class`), from `Ha` or `Hal`. -/
+`auth`, `authLease` or `authAdmin` (`auth_class`), from `Ha`, `Hal` or `Haa`. -/
 theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : EtcdBootNC := by
+    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : EtcdBootNC := by
   intro gctx lctx sem srvA clA d Hd σs σc σn Hp Hfips Hmux G hb
   cases h : d.cfg.auth
   · exact Hoff d Hd h σs σc σn Hp Hfips Hmux hb
-  · rcases auth_class Hd h with h5 | h6
+  · rcases auth_class Hd h with h5 | h6 | h12
     · exact Ha d Hd h5 σs σc σn Hp Hfips Hmux hb
     · exact Hal d Hd h6 σs σc σn Hp Hfips Hmux hb
+    · exact Haa d Hd h12 σs σc σn Hp Hfips Hmux hb
 
 /-- **The original service table boots**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
 then the full start (`etcd_start_legacy` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
-`[authLease]`, F7 fork: the remote names `ρ` and every machine's share `startShares`), then each machine's boot WP
+`[authLease]`, F7 fork, `etcd_startAuthAdmin` for `[authAdmin]`, #101 item 6: the remote names `ρ` and every machine's share `startShares`), then each machine's boot WP
 from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf d` (using `lmOf_ne_mono` and
 the shared expiry updates), an orchestrator's by `orchBoot` and a client machine's by
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
 theorem etcdBootNCOffAuth_holds :
     EtcdBootNCAt (fun d => (d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11) ∨ d.workloads.map (·.kind) = [W64 5] ∨
-      d.workloads.map (·.kind) = [W64 6]) := by
+      d.workloads.map (·.kind) = [W64 6] ∨ d.workloads.map (·.kind) = [W64 12]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
@@ -100,7 +106,8 @@ theorem etcdBootNCOffAuth_holds :
   imod (Or.elim HP
       (fun ha => etcd_start_legacy (GF := etcdDistGF) d ha.2 Hd ha.1 boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget)
       (fun h56 => Or.elim h56 (fun h5 => etcd_startAuth (GF := etcdDistGF) d Hd h5 boot Hbf hrb)
-        (fun h6 => etcd_startAuthLease (GF := etcdDistGF) d Hd h6 boot Hbf hrb))) $$ Hreg Hs
+        (fun h612 => Or.elim h612 (fun h6 => etcd_startAuthLease (GF := etcdDistGF) d Hd h6 boot Hbf hrb)
+          (fun h12 => etcd_startAuthAdmin (GF := etcdDistGF) d Hd h12 boot Hbf hrb)))) $$ Hreg Hs
     with ⟨%ρ, HM, HO, HN⟩
   imodintro
   iexists startShares (GF := etcdDistGF) (ρ := ρ) d boot
@@ -183,7 +190,14 @@ theorem etcdAuthBootNC_holds : EtcdAuthBootNC := by
 `client/RunAuthLeaseLinked.lean`). -/
 theorem etcdAuthLeaseBootNC_holds : EtcdAuthLeaseBootNC := by
   intro gctx lctx sem srvA clA d Hd h6 σs σc σn Hp Hfips Hmux G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr h6)) σs σc σn Hp Hfips Hmux hb
+  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr (Or.inl h6))) σs σc σn Hp Hfips Hmux hb
+
+/-- **`EtcdAuthAdminBootNC` holds** (#101 item 6): the `authAdmin` class's deployments boot,
+`etcdBootNCOffAuth_holds`'s fourth case (the start `etcd_startAuthAdmin`; the orchestrator's arm `RunAuthAdmin`,
+`client/RunAuthAdminLinked.lean`). -/
+theorem etcdAuthAdminBootNC_holds : EtcdAuthAdminBootNC := by
+  intro gctx lctx sem srvA clA d Hd h12 σs σc σn Hp Hfips Hmux G hb
+  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr (Or.inr h12))) σs σc σn Hp Hfips Hmux hb
 
 /-- **The members alone boot, at the lease mode `.none`** (#89 step 3, for `k8s_robust_nocrash`'s malformed
 deployments whose cluster is well-formed: there only the members run, so no lease is ever granted): for a
@@ -242,11 +256,11 @@ section today
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
-/-- **`etcd_safe_nocrash` from the auth-off boot and the two auth classes' boots** (`etcdBootNC_of_split`, the
+/-- **`etcd_safe_nocrash` from the auth-off boot and the three auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
 theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : etcd_robust_nocrash.spec :=
-  etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal)
+    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : etcd_robust_nocrash.spec :=
+  etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal Haa)
 
 /-- The same deployment and environment as etcd_safe with every machine stable. -/
 theorem etcd_safe_nocrash : etcd_robust_nocrash.spec :=

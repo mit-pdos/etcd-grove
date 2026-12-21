@@ -1,0 +1,60 @@
+/-
+`etcdserverpb._Auth_UserRevokeRole_Handler(srv, ctx, dec, interceptor)` (`api/etcdserverpb/rpc_grpc.pb.go`,
+the generated server-side handler of the Auth service's `UserRevokeRole`; translated for #101 item 6 (the authAdmin workload),
+as the KV service's for unit P3b). Lean-first (no Rocq counterpart); the vocabulary is
+`Proof/google_golang_org/grpc/InvGrpc.lean`.
+-/
+module
+
+public import Proof.google_golang_org.grpc.InvGrpc
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.api.v3
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
+
+/-- **`_Auth_UserRevokeRole_Handler(srv, ctx, dec, interceptor)`** for a service value `srv` whose type
+implements `AuthServer` (a method-set fact) and whose `UserRevokeRole` meets `Spec` with the resource `S` and the interceptors' resources `Rs`, which the chain lends the call (per-type stage B3), given
+what it owns of the decoded request (`grpcHandlerOwnOkMd`, at the run's metadata), for messages whose types are
+`*AuthUserRevokeRoleRequest`/`*AuthUserRevokeRoleResponse` (a zero `*AuthUserRevokeRoleRequest` is the request's blank), under the chain `ics` of transparent interceptors with
+their resources `Rs`, for requests with `Q` (which the decoded request has;
+`srvInterceptorsOk`, given `grpcSrvChainAll ics interceptor`), with grpc's
+`dec` for the request at `m` and `Spec` at the run's incoming metadata: decodes a new `*AuthUserRevokeRoleRequest` and runs `srv.UserRevokeRole`
+through the chain; the resources come back, and on success the response (as `any`) is at some
+`m'` with `Φ m'`. -/
+abbrev etcdserverpb._Auth_UserRevokeRole_Handler.spec : Prop :=
+  ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
+    (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
+    (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
+  Req.ty = etcdserverpb.AuthUserRevokeRoleRequest.ty → Rep.ty = etcdserverpb.AuthUserRevokeRoleResponse.ty →
+  go.typeSetContains srv.ty etcdserverpb.AuthServer.ty = true →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      (□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserRevokeRoleRequest) -∗ Req.blank l) ∗
+      grpcHandlerOwnOkMd #(methods srv.ty go!"UserRevokeRole" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ srvInterceptorsOk Q ics Rs ∗
+      (□ ∀ l : Loc, Req.recv l m -∗
+        Q (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserRevokeRoleRequest.ty) #l)) ∗
+      S ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+      grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
+    (methodHandlerCall (@! etcdserverpb._Auth_UserRevokeRole_Handler) #(GoInterface.ok srv)
+      #(GoInterface.ok ci) dec ui)
+  {{ (resp err : GoInterface), RET (PairV #resp #err); S ∗ ([∗list] R ∈ Rs, R) ∗
+      (⌜err = GoInterface.nil⌝ -∗ ∃ (l : Loc) (m' : Rep.M),
+        ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
+      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
+
+end spec
+
+end EtcdGrove
+end Perennial

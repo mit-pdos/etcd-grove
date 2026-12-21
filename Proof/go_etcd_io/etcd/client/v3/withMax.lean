@@ -41,7 +41,7 @@ theorem withMax.wp_proof :
   isplitr
   · unfold optionsOk at *
     iexact Hok
-  ipureintro; exact fun _ => rfl
+  ipureintro; exact ⟨fun _ => rfl, fun _ h => by cases h; rfl⟩
 
 end proof
 

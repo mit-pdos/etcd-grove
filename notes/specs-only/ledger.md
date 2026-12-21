@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: the admin `Auth_<M>_dist.specO` success arm has no lower bound on its log prefix, so `RunAuthAdmin.spec` is not provable from it (etcd-grove-d4 #101 item 6, R helper, branch `d4-s101-auth-r/2026-12-21`; DECIDED: coordinator, 2026-12-21: lower bound, mirroring KV writes)
+
+- **Spec.** The eleven `Auth_<M>_dist.specO` (`Spec/.../etcd/dist/Auth<M>DistO.lean`), through `adminRepliedD`
+  (`Proof/.../etcd/dist/AuthViewDist.lean`); server side `v3rpc.adminReplied` (`AuthService.lean`). SpecPlan: no
+  counterpart.
+- **Defect.** A success gives `adminDoneM` and `adminRecRes` at a prefix `L` before the entry, with nothing tying
+  `L` to what the caller knew committed before the call. When the step at `kvAuth L` succeeds without changing the
+  state (`.same`: `AuthDisable` at a disabled state, `AuthEnable` at an enabled one, `UserGrantRole` of a role held),
+  `adminRecRes` takes its `¬ admRec` arm: no `Q`, the `histAu1` not known fired, and nothing says it will not fire
+  later. With no lower bound, `L` may be an OLD prefix. Counter-model for `authadmin.go` step 7: `AuthDisable` is
+  answered at a set-up prefix (auth still disabled there), `.same`, unrecorded; `AuthEnable` succeeds; the
+  outstanding `AuthDisable` update then fires; anon's Put after `AuthEnable` is granted: `aaRevoked`'s panic is
+  not excluded. (Same shape, harmless for the checks, for step 4's `UserGrantRole w rw` at a step-2/3 prefix.) Go is
+  safe: the one attempt's entry is proposed after the request arrives, so its prefix extends every entry committed
+  before the call.
+- **Proposed change.** As the writes' `writeAuD`/`writeCheckedD` (`L₀`): each admin `_dist` form (and the server's
+  `adminReplied`/`adminDoneM` path) takes the caller's `srvReqLogLb γR L₀` and its success arm gives `L₀ <+: L`.
+  With it every admin call of `authadmin.go` is recorded at the exact current state (each one changes the state
+  there), so the workload's history is pinned step by step (the client's update fires exactly once, its `Q` gives
+  the log after the entry, the next call's `L₀`). Alternative: in the `¬ admRec` arm the update is returned unfired.
+- **Decision.** coordinator, 2026-12-21: lower bound, mirroring KV writes (each admin dist form takes the caller's `srvReqLogLb γR L₀`, its success arm adds `L₀ <+: L`; threaded through `v3rpc.adminReplied`/`adminDoneM`, `adminPreOn`, `SvcOnDefs`).
+
 ## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
 
 - **Spec.** `WatchOn_dist.spec` (`Spec/.../etcd/dist/WatchOnDist.lean`; an axiom until this change);
@@ -65147,6 +65169,75 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
 
+### 2026-12-21, #101 item 7 stage 1: `EtcdServer.rangeStream` proved over its body, its spec strengthened to the chunks' content (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__rangeStream.lean`;
+  until now proved from the trust-boundary axiom `EtcdServer.rangeStream.implOk` over goose's `opaque` body).
+  SpecPlan: no counterpart. New callee spec `adjustChunkLimit.spec`.
+- **Defect.** Its chunks said only "keys of `o`'s range" (`rangeChunkIs`): nothing ties them to the store's
+  state, to one another, to `Count`/`More`/the header revision, or says that a `nil` return sent the last
+  chunk; a stream analogue of `rangeReplyOk` (the client's `GetStream`) cannot be built on it.
+- **Change.** Prove it over the translated body (goose translates `rangeStream`, `adjustChunkLimit`,
+  `initialStreamChunkLimit`; the opaque, the axiom, its `implSpec` and witness go). The new spec keeps every
+  premise and adds two the one caller (`EtcdServer.RangeStream`) discharges: a floor `srvApi.kvLogLb E.γs F`
+  and a caller-owned cursor `C : Option RangeRead → Nat → Bool → IProp GF` (`C none 0 false`, and
+  `□ ∀ osv k sv c resp, C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗ Ψ resp ∗ (Ξ resp nil -∗
+  C (some sv) (k + c.kvs.length) c.fin.isSome)`; `rangeSendOk` unchanged). Each chunk is a `RangeChunkM`
+  (key-values, and on the last one header revision, `Count`, `More`), with the read it was served from
+  (`RangeRead`: the first page's certified log extending `F` and the revision read) and, when the request is
+  served exactly (`rangeExact`: key order, no revision filter, a revision `≥ 0`, fewer than `2 ^ 62` keys in the
+  range), the slice at offset `k` of the range's result at that one read (`rangeChunkAt`), the last ending at
+  the result's end with `Count` and `More` as a unary `Range` (`withTotalCount`) gives them. The post gives the
+  cursor back: `C (some sv) k true` on `nil` (the last chunk was sent), `C osv k false` on a read error.
+- **Why the guard.** Two known Go defects make the content claim false outside it: a non-key sort target
+  without an order passes `checkRangeStreamRequest` and pages are cut in the wrong order
+  (`issues/etcd-rangestream-sort-none.md`); a negative revision is not pinned
+  (`nonissues/etcd-rangestream-negative-revision-unpinned.md`). The size bound: `count` is an `int64` and a
+  page at limit `MaxInt64` reports no `More`; the read's receipt `⧖ (logCh log)` (in `rangeReadOk`) bounds
+  it under a `receiptBound`, which the server's specs do not carry today.
+- **Evidence.** The proof (`Proof/.../etcdserver/EtcdServer__rangeStream.lean`, the pure model
+  `RangeStreamModel.lean`); `EtcdServer.RangeStream`'s proof derives its unchanged `rangeChunkIs` premise from
+  `rangeChunkOk` at the trivial cursor.
+
+### 2026-12-21, #101 item 7 stage 1 (2): `txn.Range` and the request readers it calls take the request at any fraction (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`, `txn.executeRange.spec`, `txn.rangeLimit.spec`, `txn.filterRangeResults.spec`,
+  `txn.sortRangeResults.spec`, `txn.asembleRangeResponse.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`).
+  SpecPlan: no counterpart at this granularity.
+- **Defect.** Each takes the request read-only (`txn.rangeRequestIs r o`: every field `↦□`), so the one caller
+  that owns three of its fields, `EtcdServer.rangeStream` (it writes `Key`, `Limit`, `Revision` between pages,
+  `rangeRequestOwn`), cannot call `txn.Range` without giving them up: the reason its body was a trust boundary
+  (option (B) of 2026-11-21, which named (A), "a proof over a restated `txn.Range.spec`", as the replacement).
+- **Change.** Take `txn.rangeRequestAt r dq o` (`txn/RequestAt.lean`: those three fields at `dq`, as
+  `HasRevisionFilters`/`rangeSortOrder` already do) for any `dq`, and give it back in the post. At
+  `DFrac.discard` it is `rangeRequestIs` (`rangeRequestIs_at`, `.rfl`), persistent: every other caller is
+  unchanged in substance (it passes `rangeRequestIs` at `dq := DFrac.discard`, and keeps it). Only
+  strengthening (any fraction accepted; the returned fact is the one given).
+- **Evidence.** The functions only read the request (`apply/txn/range.go`); the proofs of the six re-checked.
+
+### 2026-12-21, #101 item 7 stage 1 (3): `EtcdServer.rangeStream` takes its trace not empty (item-7 helper; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec`: the premise `traceutil.ownTrace t te` (any `te`) becomes
+  `traceutil.ownTrace t false`, the binder `te` goes.
+- **Defect.** Found by the proof: each page's `txn.Range` gives the trace back only when the context's trace
+  is not empty (`txn.Range.spec`: `te = false → trace = t0`); with an empty one `EnsureTrace` makes a new
+  trace and the caller's `t` is not returned, so the post's `∃ te', ownTrace t te'` cannot be shown at
+  `te = true`.
+- **Change.** Take `te = false`: the one caller (`EtcdServer.RangeStream`) passes `false` (its trace comes
+  from `EnsureTrace`, not empty). A premise the caller already meets; no other change.
+
+### 2026-12-21, #101 item 7 stage 1 (4): `txn.Range` gives the trace back not empty, `txn.Count` gives it back (item-7 helper; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`: the post's `∃ te', traceutil.ownTrace trace te'` becomes
+  `traceutil.ownTrace trace false`. `txn.Count.spec`: the post adds `∃ tr, traceutil.ownTrace tr false ∗
+  ⌜∀ t0, ot = some t0 → te = false → tr = t0⌝` (the trace its `Range` used), which it dropped.
+- **Defect.** Found by `rangeStream`'s proof, which calls `Range` once per page and `Count` before its last
+  chunk with the caller's trace: after the first page the trace's emptiness was unknown (the next `Range`
+  needs `te = false` to give the caller's trace back), and after `Count` the caller's trace was gone, so
+  `rangeStream`'s post (`∃ te', ownTrace t te'`) could not be shown.
+- **Change.** Both strengthen the post only: `Range`'s proof already returns `ownTrace trace false`
+  (`EnsureTrace`'s trace is never empty: a context's is kept only when not empty, a new one is not);
+  `Count` returns what its `Range` returned. Callers are unaffected (they may drop it).
 ### 2026-12-21, #101 item 10, the auth wrapper's MoveLeader refusal keeps `srvErrOk` (d4-s101-mvl-fn)
 
 - **Spec.** `v3rpc.authMaintenanceServer.MoveLeader.spec`.
@@ -65313,6 +65404,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
+
+### 2026-12-21, #101 items 4/10: `authMaintenanceServer.Status`'s refusal keeps `srvErrOk` (zeldovich d4, branch `d4-status-srv/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `v3rpc.authMaintenanceServer.Status.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__Status.lean`).
+- **Defect.** On the guard's refusal (`requireAuthInfo` fails, `togRPCError`, `maintenance.go:381-383`) the post gave
+  the reason `authedWhy` but dropped `togRPCError`'s `srvErrOk` of the returned error, which the gRPC handler contract
+  (`grpcHandlerOkMd`) needs for every non-nil error: the Status handler on the registered receiver was unprovable.
+- **Evidence.** `togRPCError_out` already gives it (`Hsafe`); the proof discarded it (`-`). Same defect and fix as
+  `authMaintenanceServer.MoveLeader` (2026-12-21, #101 item 10, 9560e15cbf3) and `Defragment`/`Alarm` (#98).
+- **Change.** The refusal's reason becomes `fun e0 => authedWhy … e0 ∗ srvErrOk err` (Defragment's form). Stronger post;
+  no premise changes; the one-line proof change keeps `Hsafe`.
+
 ### 2026-12-21, the keep-alive TTL step, server side (zeldovich-proving-2 helper, branch `p2-ka-ttlsrv/2026-12-21`, RECORD before the edit)
 
 - **Goal.** The dist workload's `keepAliveCheck` (`examples/etcd/dist/client/lease.go`) panics when a successful

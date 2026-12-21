@@ -30,7 +30,7 @@ theorem authClient.RoleGrantPermission.wp_proof
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     authClient.RoleGrantPermission.spec (GF := GF) (hG := hG) := by
   intro api conn addr ci om cd name key rangeEnd permType Spec Q
-  wp_start as ⟨Hlt, #Hapi, #Hctx, #Hce, %Hkl, #Hrpc, #Hom, #Hpre, %Hsz⟩
+  wp_start as ⟨Hlt, #Hapi, #Hctx, #Hce, %Hkl, #Hrpc, #Hom, Hpre, %Hsz⟩
   iunfold authObjAtC at Hapi
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
@@ -45,9 +45,10 @@ theorem authClient.RoleGrantPermission.wp_proof
   · iframe «$a1» «$r0» Hksl Hrsl
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hkl⟩
   iunfold callOptsAt at Hsl
-  icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
+  icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
+  ihave Hpre := adminReqPre_of (GF := GF) conn addr vs _ Hvsc $$ Hpre
   wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» (name, ⟨permType, key, rangeEnd⟩) sl vs
-    $$ [Hlt Hsend] as %resp %err ⟨Hlt, -, Hres⟩
+    $$ [Hlt Hsend Hpre] as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe
     try (ipureintro; exact strsSizeOk.lt_3 Hsz)

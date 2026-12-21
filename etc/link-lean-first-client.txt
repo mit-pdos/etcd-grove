@@ -17,6 +17,9 @@ OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 # `proto.Clone` is an axiom (as in the concurrency package's Link); the vertical slice's unit V2
 proto_ClonePb:
 cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
+# (#101 item 7, 2026-12-21) protobuf's `proto.Merge` at a type meeting `PbMergeOk` (the streamed `Get`'s
+# `GetStreamToGetResponse` merges chunks at `RangeResponse`: `pbRangeRespC_mergeOk_linked`)
+proto_MergePb:
 Cmp__ensureCompare:
 Cmp__Clone: cloneCompare
 Cmp__GetCompare: Cmp__ensureCompare
@@ -64,6 +67,11 @@ withRepeatablePolicy:
 retryKVClient__Range: withRepeatablePolicy kVClient__Range
 retryKVClient__DeleteRange: kVClient__DeleteRange
 retryKVClient__Txn: kVClient__Txn
+# (#101 item 7) the streamed range: its chunk's getter, and the retrying wrapper's pass-through (stated as
+# its body; the stub's own `kVClient.RangeStream` is not proved: etcd's stream interceptor is proved only
+# for client-streaming descriptors)
+RangeStreamResponse__Err:
+retryKVClient__RangeStream:
 # (2026-10-26, the auth plan's E2h) the Auth stub (api/etcdserverpb/rpc_grpc.pb.go), the retry
 # client's Auth calls (client/v3/retry.go) and the client's Auth API (client/v3/auth.go) of the
 # admin calls `examples/lib/authwork`'s `SetUp` makes

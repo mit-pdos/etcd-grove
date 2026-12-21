@@ -4,6 +4,7 @@ client view. The member-specific conversions stay with each handler. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthAdmin
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -103,7 +104,31 @@ abbrev authAdminRuns (Γ : DistView) (mid : w64) (pa : Loc) (ics : List GoFunc) 
     grpcRunOkMd (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse)
       (@! etcdserverpb._Auth_AuthEnable_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-      ics (etcdAuthEnableSpecV Γ))
+      ics (etcdAuthEnableSpecV Γ) ∗
+    grpcRunOkMd (Req := pbAuthDisableRequest) (Rep := pbAuthDisableResponse)
+      (@! etcdserverpb._Auth_AuthDisable_Handler)
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      ics (etcdAuthDisableSpecV Γ) ∗
+    grpcRunOkMd (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse)
+      (@! etcdserverpb._Auth_UserDelete_Handler)
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      ics (etcdUserDeleteSpecV Γ) ∗
+    grpcRunOkMd (Req := pbAuthUserRevokeRoleRequest) (Rep := pbAuthUserRevokeRoleResponse)
+      (@! etcdserverpb._Auth_UserRevokeRole_Handler)
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      ics (etcdUserRevokeRoleSpecV Γ) ∗
+    grpcRunOkMd (Req := pbAuthRoleRevokePermissionRequest) (Rep := pbAuthRoleRevokePermissionResponse)
+      (@! etcdserverpb._Auth_RoleRevokePermission_Handler)
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      ics (etcdRoleRevokePermissionSpecV Γ) ∗
+    grpcRunOkMd (Req := pbAuthRoleDeleteRequest) (Rep := pbAuthRoleDeleteResponse)
+      (@! etcdserverpb._Auth_RoleDelete_Handler)
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      ics (etcdRoleDeleteSpecV Γ) ∗
+    grpcRunOkMd (Req := pbAuthUserChangePasswordRequest) (Rep := pbAuthUserChangePasswordResponse)
+      (@! etcdserverpb._Auth_UserChangePassword_Handler)
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      ics (etcdUserChangePasswordSpecV Γ))
 
 theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -116,7 +141,8 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
         (.stream ⟨watchReqWire, watchRespWire, watchUpVOn Γ mid, etcdWatchDnVOn Γ mid, etcdWatchSpecVOn Γ mid⟩) ⊢
       grpcServes (etcdSvcOn (GF := GF) Γ mid) ics sics regs sregs := by
   iintro ⟨#⟨HPut, HRange, HDeleteRange, HTxn⟩, #HleaseRuns,
-    #⟨HAuthenticate, HUserAdd, HUserGrantRole, HRoleAdd, HRoleGrantPermission, HAuthEnable⟩, #Hw⟩
+    #⟨HAuthenticate, HUserAdd, HUserGrantRole, HRoleAdd, HRoleGrantPermission, HAuthEnable,
+      HAuthDisable, HUserDelete, HUserRevokeRole, HRoleRevokePermission, HRoleDelete, HUserChangePassword⟩, #Hw⟩
   iunfold grpcServes
   iintro !> %name %ent %he
   unfold etcdSvcOn at he
@@ -280,6 +306,66 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
       pbAuthEnableRequestT pbAuthEnableResponseT pbAuthEnableRequest pbAuthEnableResponse rfl rfl
       (etcdAuthEnableSpecV Γ) pbAuthEnableRequestT_reg pbAuthEnableResponseT_reg
       (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HAuthEnable
+    iExactEq Hent; rfl
+  rw [ite_eq_right hn] at he
+  by_cases hn : name = go!"/etcdserverpb.Auth/AuthDisable"
+  · rw [ite_eq_left hn] at he
+    subst name; cases he
+    ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/AuthDisable" (functions etcdserverpb._Auth_AuthDisable_Handler [])
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      pbAuthDisableRequestT pbAuthDisableResponseT pbAuthDisableRequest pbAuthDisableResponse rfl rfl
+      (etcdAuthDisableSpecV Γ) pbAuthDisableRequestT_reg pbAuthDisableResponseT_reg
+      (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HAuthDisable
+    iExactEq Hent; rfl
+  rw [ite_eq_right hn] at he
+  by_cases hn : name = go!"/etcdserverpb.Auth/UserDelete"
+  · rw [ite_eq_left hn] at he
+    subst name; cases he
+    ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/UserDelete" (functions etcdserverpb._Auth_UserDelete_Handler [])
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      pbAuthUserDeleteRequestT pbAuthUserDeleteResponseT pbAuthUserDeleteRequest pbAuthUserDeleteResponse rfl rfl
+      (etcdUserDeleteSpecV Γ) pbAuthUserDeleteRequestT_reg pbAuthUserDeleteResponseT_reg
+      (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HUserDelete
+    iExactEq Hent; rfl
+  rw [ite_eq_right hn] at he
+  by_cases hn : name = go!"/etcdserverpb.Auth/UserRevokeRole"
+  · rw [ite_eq_left hn] at he
+    subst name; cases he
+    ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/UserRevokeRole" (functions etcdserverpb._Auth_UserRevokeRole_Handler [])
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      pbAuthUserRevokeRoleRequestT pbAuthUserRevokeRoleResponseT pbAuthUserRevokeRoleRequest pbAuthUserRevokeRoleResponse rfl rfl
+      (etcdUserRevokeRoleSpecV Γ) pbAuthUserRevokeRoleRequestT_reg pbAuthUserRevokeRoleResponseT_reg
+      (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HUserRevokeRole
+    iExactEq Hent; rfl
+  rw [ite_eq_right hn] at he
+  by_cases hn : name = go!"/etcdserverpb.Auth/RoleRevokePermission"
+  · rw [ite_eq_left hn] at he
+    subst name; cases he
+    ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/RoleRevokePermission" (functions etcdserverpb._Auth_RoleRevokePermission_Handler [])
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      pbAuthRoleRevokePermissionRequestT pbAuthRoleRevokePermissionResponseT pbAuthRoleRevokePermissionRequest pbAuthRoleRevokePermissionResponse rfl rfl
+      (etcdRoleRevokePermissionSpecV Γ) pbAuthRoleRevokePermissionRequestT_reg pbAuthRoleRevokePermissionResponseT_reg
+      (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HRoleRevokePermission
+    iExactEq Hent; rfl
+  rw [ite_eq_right hn] at he
+  by_cases hn : name = go!"/etcdserverpb.Auth/RoleDelete"
+  · rw [ite_eq_left hn] at he
+    subst name; cases he
+    ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/RoleDelete" (functions etcdserverpb._Auth_RoleDelete_Handler [])
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      pbAuthRoleDeleteRequestT pbAuthRoleDeleteResponseT pbAuthRoleDeleteRequest pbAuthRoleDeleteResponse rfl rfl
+      (etcdRoleDeleteSpecV Γ) pbAuthRoleDeleteRequestT_reg pbAuthRoleDeleteResponseT_reg
+      (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HRoleDelete
+    iExactEq Hent; rfl
+  rw [ite_eq_right hn] at he
+  by_cases hn : name = go!"/etcdserverpb.Auth/UserChangePassword"
+  · rw [ite_eq_left hn] at he
+    subst name; cases he
+    ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Auth/UserChangePassword" (functions etcdserverpb._Auth_UserChangePassword_Handler [])
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
+      pbAuthUserChangePasswordRequestT pbAuthUserChangePasswordResponseT pbAuthUserChangePasswordRequest pbAuthUserChangePasswordResponse rfl rfl
+      (etcdUserChangePasswordSpecV Γ) pbAuthUserChangePasswordRequestT_reg pbAuthUserChangePasswordResponseT_reg
+      (Hauth _ (by simp [v3rpc.authRegs])) hnd) $$ HUserChangePassword
     iExactEq Hent; rfl
   rw [ite_eq_right hn] at he
   cases he

@@ -23,10 +23,10 @@ translate = ["!*",
   # the request path (v3_server.go, tracing.go, util.go, interface.go, server.go): the KV
   # entry points, the proposal and its wait, the serialized read, and what they call
   "EtcdServer.Range", "EtcdServer.Put", "EtcdServer.DeleteRange", "EtcdServer.Txn",
-  # (auth-mediation M3, 2026-11-21) the streamed range's serialized read; its pages
-  # (`rangeStream`, `adjustChunkLimit`) are names only, a trust-boundary spec (option (B), the
-  # user's choice: `Spec/.../etcdserver/EtcdServer__rangeStream.lean`)
-  "EtcdServer.RangeStream",
+  # (auth-mediation M3, 2026-11-21) the streamed range's serialized read; (#101 item 7 stage 1,
+  # 2026-12-21) its pages (`rangeStream`, `adjustChunkLimit`, `initialStreamChunkLimit`) with bodies,
+  # proved over `txn.Range`/`txn.Count` (until then goose-trusted, the axiom `EtcdServer.rangeStream.implOk`)
+  "EtcdServer.RangeStream", "EtcdServer.rangeStream", "adjustChunkLimit", "initialStreamChunkLimit",
   # (the spec-first pilot, 2026-10-27: the auto-compactor's Compactable)
   "EtcdServer.Compact",
   "EtcdServer.raftRequest", "EtcdServer.doSerialize", "EtcdServer.processInternalRaftRequestOnce",
@@ -270,6 +270,11 @@ translate = ["!*",
   # (#85, 2026-12-04) the downgrade handler's `s.DowngradeInfo()` (a delegation to the cluster's) and
   # the version handler's `StorageVersion` (`bemu`'s read lock around `schema.DetectSchemaVersion`)
   "EtcdServer.DowngradeInfo", "EtcdServer.StorageVersion", "DowngradeEnabledPath",
+  # (d4-status-srv, 2026-12-21) what v3rpc's maintenanceServer.Status calls on the server: `Config`
+  # (server.go:466), `Alarms` (server.go:2494), and the version adapter's `GetStorageVersion`,
+  # `GetDowngradeInfo` (adapters.go:64-74)
+  "EtcdServer.Config", "EtcdServer.Alarms", "serverVersionAdapter.GetStorageVersion",
+  "serverVersionAdapter.GetDowngradeInfo",
   # (#85 hashkv3, 2026-12-05) the hashKV handler's path constant (its `r.URL.Path` check)
   "PeerHashKVPath",
   # (pinS boot, 2026-12-16, etcd-grove#94) `NewRaftLoggerZap` (until then trusted, the axiom
@@ -323,5 +328,5 @@ translate_types = true
 # `serverstorage.CreateConfigChangeEnts`/`GetEffectiveNodeIDsFromWALEntries` (server/storage/util.go), names only.
 # Until then names-only, translate-closure rows.
 trusted = ["init.0", "init.1", "init.2", "EtcdServer.monitorClusterVersions",
-  "EtcdServer.monitorStorageVersion", "EtcdServer.rangeStream", "EtcdServer.leaseTimeToLive",
+  "EtcdServer.monitorStorageVersion", "EtcdServer.leaseTimeToLive",
   "bootstrapExistingClusterNoWAL", "bootstrappedWAL.NewConfigChangeEntries"]

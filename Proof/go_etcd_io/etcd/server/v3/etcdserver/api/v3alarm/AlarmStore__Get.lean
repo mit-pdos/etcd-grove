@@ -27,10 +27,11 @@ instance (priority := high) alarmStore_typeRepr_u :
     TypeRepr v3alarm.AlarmStore.underlying v3alarm.AlarmStore :=
   go.type_repr_underlying (u := v3alarm.AlarmStore.underlying)
 
-/-- What `Get` accumulates in its result `ret`: some owned slice. -/
+/-- What `Get` accumulates in its result `ret`: some owned slice, each element a frozen alarm of some pair
+(`alarmMemAt`, from the lock's half of the sets). -/
 def alarmRet (ret : Loc) : IProp GF :=
   iprop(∃ (sl : GoSlice) (l : List Loc), ret ↦ sl ∗ sl ↦* l ∗
-    ownSliceCap Loc sl (DFrac.own 1))
+    ownSliceCap Loc sl (DFrac.own 1) ∗ [∗list] p ∈ l, ∃ (j : w64) (k : w32), alarmMemAt p j k)
 
 theorem alarmRet_nil (ret : Loc) : ret ↦ (zero_val GoSlice) ⊢ alarmRet (GF := GF) ret := by
   iintro Hr
@@ -39,7 +40,9 @@ theorem alarmRet_nil (ret : Loc) : ret ↦ (zero_val GoSlice) ⊢ alarmRet (GF :
   iframe Hr
   isplitl []
   · iapply ownSlice_nil
+  isplitl []
   · iapply ownSliceCap_nil
+  · iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- What `Get` accumulates in its result `ret`, with the user's half: an owned slice of the alarms of the
 pairs `l`, in order. -/
@@ -134,7 +137,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
         icases (BigSepM.bigSepM_lookup_acc (Φ := fun k t =>
             alarmSetAt (GF := GF) (DFrac.own (1 : Qp).half) S1 k t) Htv).1 $$ Hin with ⟨Hst, Hback⟩
         iunfold alarmSetAt at Hst
-        icases Hst with ⟨%im, Him, %Hr, Hims⟩
+        icases Hst with ⟨%im, Him, %Hr, #Hims⟩
         (try wp_func_lits)
         (try wp_auto)
         wp_bind (App (App (Val (map.forRange _ _)) _) _)
@@ -145,10 +148,10 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
         · iframe Hret; iexists _; iframe m
         isplitr
         · imodintro
-          iintro %i %key %vv ⟨%Hkey, %Hvv⟩ ⟨Hret, %x, Hmp⟩
+          iintro %i' %j %vv ⟨%Hj, %Hvv⟩ ⟨Hret, %x, Hmp⟩
           (try wp_auto)
           iunfold alarmRet at Hret
-          icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap⟩
+          icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap, Hps⟩
           (try wp_auto)
           wp_apply wp_slice_literal (V := Loc) [vv]
           isplitr
@@ -157,12 +160,17 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
           (try wp_auto)
           wp_apply wp_slice_append (V := Loc) _ _ _ _ _ $$ [$Hsl $Hcap $Hsl2] as %sl3 ⟨Hsl, Hcap, -⟩
           (try wp_auto)
+          icases (BigSepM.bigSepM_lookup_acc (Φ := fun (j : w64) (x : Loc) =>
+            alarmMemAt (GF := GF) x j key) Hvv).1 $$ Hims with ⟨#Hvm, -⟩
           unfold forMapPostcondition
           iright; ileft
           isplitr
           · ipureintro; rfl
-          isplitl [Hret Hsl Hcap]
-          · iunfold alarmRet; iexists sl3, _; iframe
+          isplitl [Hret Hsl Hcap Hps]
+          · iunfold alarmRet; iexists sl3, l ++ [vv]; iframe Hret Hsl Hcap
+            iapply BigSepL.bigSepL_snoc.2
+            iframe Hps
+            iexists j, key; iexact Hvm
           · iexists vv; iframe
         iintro ⟨Hret, Hmp⟩ Him
         (try wp_auto)
@@ -179,7 +187,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
       iintro ⟨Hret, -, Hin⟩ Hm
       (try wp_auto)
       iunfold alarmRet at Hret
-      icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap⟩
+      icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap, Hps⟩
       (try wp_auto)
       wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hin Hbe]
       · inext
@@ -192,7 +200,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
         ipureintro; exact HS
       (try wp_auto)
       iapply HΦ
-      iframe; ipureintro; simp
+      iexists l; iframe Hsl Hps
     · -- one type: its set, if any
       (try wp_auto)
       wp_apply (wp_map_lookup1 (K := w32) (V := GoMap) _ _ tm gm aty) $$ [$Hm] as Hm
@@ -204,7 +212,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
         rw [show (zero_val GoMap : GoMap) = map.nil from rfl]
         (try wp_auto)
         iunfold alarmRet at Hret
-        icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap⟩
+        icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap, Hps⟩
         (try wp_auto)
         wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hin Hbe]
         · inext
@@ -217,13 +225,13 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
           ipureintro; exact HS
         (try wp_auto)
         iapply HΦ
-        iframe; ipureintro; simp
+        iexists l; iframe Hsl Hps
       | some tv =>
         simp only [Option.getD_some]
         icases (BigSepM.bigSepM_lookup_acc (Φ := fun k t =>
             alarmSetAt (GF := GF) (DFrac.own (1 : Qp).half) S1 k t) hlk).1 $$ Hin with ⟨Hst, Hback⟩
         iunfold alarmSetAt at Hst
-        icases Hst with ⟨%im, Him, %Hr, Hims⟩
+        icases Hst with ⟨%im, Him, %Hr, #Hims⟩
         wp_bind (App (App (Val (map.forRange _ _)) _) _)
         iapply wp_map_for_range (fun (_keys : List w64) (_i : Int) => iprop(alarmRet ret_ptr ∗
             (∃ x : Loc, m_ptr ↦ x))) $$ Him
@@ -232,10 +240,10 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
         · iframe Hret; iexists _; iframe m
         isplitr
         · imodintro
-          iintro %i %key %vv ⟨%Hkey, %Hvv⟩ ⟨Hret, %x, Hmp⟩
+          iintro %i' %j %vv ⟨%Hj, %Hvv⟩ ⟨Hret, %x, Hmp⟩
           (try wp_auto)
           iunfold alarmRet at Hret
-          icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap⟩
+          icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap, Hps⟩
           (try wp_auto)
           wp_apply wp_slice_literal (V := Loc) [vv]
           isplitr
@@ -244,25 +252,30 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
           (try wp_auto)
           wp_apply wp_slice_append (V := Loc) _ _ _ _ _ $$ [$Hsl $Hcap $Hsl2] as %sl3 ⟨Hsl, Hcap, -⟩
           (try wp_auto)
+          icases (BigSepM.bigSepM_lookup_acc (Φ := fun (j : w64) (x : Loc) =>
+            alarmMemAt (GF := GF) x j aty) Hvv).1 $$ Hims with ⟨#Hvm, -⟩
           unfold forMapPostcondition
           iright; ileft
           isplitr
           · ipureintro; rfl
-          isplitl [Hret Hsl Hcap]
-          · iunfold alarmRet; iexists sl3, _; iframe
+          isplitl [Hret Hsl Hcap Hps]
+          · iunfold alarmRet; iexists sl3, l ++ [vv]; iframe Hret Hsl Hcap
+            iapply BigSepL.bigSepL_snoc.2
+            iframe Hps
+            iexists j, aty; iexact Hvm
           · iexists vv; iframe
         iintro ⟨Hret, Hmp⟩ Him
         (try wp_auto)
         iunfold alarmRet at Hret
-        icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap⟩
+        icases Hret with ⟨%sl, %l, Hret, Hsl, Hcap, Hps⟩
         (try wp_auto)
-        wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hback Him Hims Hbe]
+        wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm Hback Him Hbe]
         · inext
           iunfold alarmLockInv
           iexists tm, S1, ab
           iframe
           iunfold alarmMapAt; iexists gm; iframe Hm
-          isplitl [Hback Him Hims]
+          isplitl [Hback Him]
           · iunfold alarmSetsAt
             iapply Hback
             iunfold alarmSetAt
@@ -270,7 +283,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
           ipureintro; exact HS
         (try wp_auto)
         iapply HΦ
-        iframe; ipureintro; simp
+        iexists l; iframe Hsl Hps
   | some bS =>
     obtain ⟨be, S⟩ := bS
     -- (#89 step 4) the alarms of `S` of the type, each from its set

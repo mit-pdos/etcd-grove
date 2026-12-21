@@ -5,6 +5,7 @@ Lean-first; see `InvRange.lean`, `RangeModel.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestAt
 
 @[expose] public section
 
@@ -26,13 +27,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `filterRangeResults(rr, r)`: the key-values passing the request's revision filters
-(`kvFilterOk`), in order. -/
+(`kvFilterOk`), in order. The request at any fraction `dq` of its rewritable fields, given back (`txn.rangeRequestAt`; at
+`DFrac.discard` it is `rangeRequestIs`). -/
 abbrev txn.filterRangeResults.spec : Prop :=
-  ∀ (rr r : Loc) (o : OpFull) (rev count : w64) (vs : List EtcdKv),
+  ∀ (rr r : Loc) (dq : DFrac) (o : OpFull) (rev count : w64) (vs : List EtcdKv),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
-      txn.rangeResultIs rr rev count vs ∗ txn.rangeRequestIs r o }}
+      txn.rangeResultIs rr rev count vs ∗ txn.rangeRequestAt r dq o }}
     (App (App (Val (@! txn.filterRangeResults)) (Val #rr)) (Val #r))
-  {{ RET #(); txn.rangeResultIs rr rev count (vs.filter (kvFilterOk o)) }}
+  {{ RET #(); txn.rangeResultIs rr rev count (vs.filter (kvFilterOk o)) ∗
+      txn.rangeRequestAt r dq o }}
 
 end spec
 

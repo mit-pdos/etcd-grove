@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 13 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 13", len(kinds))
+	if len(kinds) != 14 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 14", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -273,12 +273,13 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("compatible lease workloads %v failed: %v", ws, err)
 		}
 	}
-	// Only Auth and AuthLease need the token provider, and each runs alone.
+	// Only Auth, AuthLease and AuthAdmin need the token provider, and each runs alone.
 	bad.Cfg.Auth = true
 	for _, ws := range [][]Workload{
 		{{Kind: deployment.LeaseExpiry}},
 		{{Kind: deployment.Locks}},
 		{{Kind: deployment.AuthLease}, {Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.AuthAdmin}, {Kind: deployment.PutGet}},
 	} {
 		bad.Workloads, bad.Nodes = ws, testNodes(ws)
 		if WellFormed(bad) == nil {
@@ -304,7 +305,7 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("maint beside %v failed: %v", x.Kind, err)
 		}
 	}
-	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.Maint} {
+	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.AuthAdmin, deployment.Maint} {
 		ws := []Workload{{Kind: k}, maint}
 		if _, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws)); err == nil {
 			t.Errorf("maint beside %v passed", k)
@@ -318,7 +319,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Maint + 1}, {Kind: deployment.Locks + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Locks + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -462,6 +463,7 @@ func TestMainBootOnly(t *testing.T) {
 	}{
 		{"auth", []Workload{{Kind: deployment.Auth}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
 		{"authLease", []Workload{{Kind: deployment.AuthLease}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
+		{"authAdmin", []Workload{{Kind: deployment.AuthAdmin}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
 		{"retention", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}},
 			ServerCfg{CompactorMode: deployment.CompactorRevision, Retention: 10, SnapCount: 100, CatchUp: 5}},
 		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},

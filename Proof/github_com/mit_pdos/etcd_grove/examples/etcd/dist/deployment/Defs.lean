@@ -34,9 +34,10 @@ theorem nameByteOk_iff (b : w8) : nameByteOk b = true ↔
 /-- `kindNames()`: the kinds' names, in the kinds' order. -/
 def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
-    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint", go!"", go!"locks"]
+    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
+    go!"authAdmin", go!"locks"]
 
-/-- A known kind has a nonempty name in the table. Index 12 is reserved. -/
+/-- A known kind has a nonempty name in the table. -/
 def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 14 ∧
   kindNameList.getD (sint.nat k) [] ≠ go!""
 
@@ -54,7 +55,7 @@ def kindNeedsSoleWriter (k : w64) : Bool :=
   decide (k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 5 ∨ k = W64 6)
 
 /-- `alone(k)`, `NeedsAuth(k)`. -/
-def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6)
+def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6 ∨ k = W64 12)
 
 /-- `grantsLeases(k)`. -/
 def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 13)

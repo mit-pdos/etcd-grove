@@ -41,10 +41,16 @@ theorem alone.wp_proof :
     wp_start
     wp_auto
     wp_end
-  rw [show kindAlone k = false by simp only [kindAlone, ne_eq, h5, h6, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
+  by_cases h12 : k = W64 12
+  · subst h12
+    rw [show kindAlone (W64 12) = true by decide]
+    wp_start
+    wp_auto
+    wp_end
+  rw [show kindAlone k = false by simp only [kindAlone, ne_eq, h5, h6, h12, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
   wp_start
   wp_auto
-  repeat (simp only [h5, h6, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h5, h6, h12, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 
 end proof

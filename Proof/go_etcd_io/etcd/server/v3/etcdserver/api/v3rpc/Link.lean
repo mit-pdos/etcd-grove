@@ -58,12 +58,18 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterMaintenanceServe
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterWatchServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Server
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SetProgressReportInterval
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_AuthDisable_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_AuthEnable_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_Authenticate_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleAdd_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleDelete_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleGrantPermission_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleRevokePermission_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserAdd_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserChangePassword_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserDelete_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserGrantRole_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserRevokeRole_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Put_Handler
@@ -153,6 +159,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceSe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Defragment
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__HashKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__MoveLeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Status
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.membersToProtoMembers
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Get
@@ -861,6 +868,10 @@ theorem wp_Server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.v3rpc.Server.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.Server.plain wp_NewMaintenanceServer (wp_Server_withMaintenance _ _)
 
+theorem etcdserverpb.wp__Auth_AuthDisable_Handler :
+    EtcdGrove.etcdserverpb._Auth_AuthDisable_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_AuthDisable_Handler.wp_proof
+
 theorem etcdserverpb.wp__Auth_AuthEnable_Handler :
     EtcdGrove.etcdserverpb._Auth_AuthEnable_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_AuthEnable_Handler.wp_proof
@@ -873,17 +884,37 @@ theorem etcdserverpb.wp__Auth_RoleAdd_Handler :
     EtcdGrove.etcdserverpb._Auth_RoleAdd_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_RoleAdd_Handler.wp_proof
 
+theorem etcdserverpb.wp__Auth_RoleDelete_Handler :
+    EtcdGrove.etcdserverpb._Auth_RoleDelete_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_RoleDelete_Handler.wp_proof
+
 theorem etcdserverpb.wp__Auth_RoleGrantPermission_Handler :
     EtcdGrove.etcdserverpb._Auth_RoleGrantPermission_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_RoleGrantPermission_Handler.wp_proof
+
+theorem etcdserverpb.wp__Auth_RoleRevokePermission_Handler :
+    EtcdGrove.etcdserverpb._Auth_RoleRevokePermission_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_RoleRevokePermission_Handler.wp_proof
 
 theorem etcdserverpb.wp__Auth_UserAdd_Handler :
     EtcdGrove.etcdserverpb._Auth_UserAdd_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_UserAdd_Handler.wp_proof
 
+theorem etcdserverpb.wp__Auth_UserChangePassword_Handler :
+    EtcdGrove.etcdserverpb._Auth_UserChangePassword_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_UserChangePassword_Handler.wp_proof
+
+theorem etcdserverpb.wp__Auth_UserDelete_Handler :
+    EtcdGrove.etcdserverpb._Auth_UserDelete_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_UserDelete_Handler.wp_proof
+
 theorem etcdserverpb.wp__Auth_UserGrantRole_Handler :
     EtcdGrove.etcdserverpb._Auth_UserGrantRole_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Auth_UserGrantRole_Handler.wp_proof
+
+theorem etcdserverpb.wp__Auth_UserRevokeRole_Handler :
+    EtcdGrove.etcdserverpb._Auth_UserRevokeRole_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Auth_UserRevokeRole_Handler.wp_proof
 
 theorem etcdserverpb.wp__KV_Compact_Handler :
     EtcdGrove.etcdserverpb._KV_Compact_Handler.spec (GF := GF) (hG := hG) :=
@@ -1013,7 +1044,7 @@ theorem kvServer.wp_Compact :
     EtcdGrove.v3rpc.kvServer.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Compact.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError header.wp_fill
 
-theorem kvServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem kvServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.RangeStream.wp_proof wp_checkRangeStreamRequest wp_togRPCError headerFillingRangeStream.wp_Send EtcdServer.wp_RangeStream
 
@@ -1036,6 +1067,10 @@ theorem maintenanceServer.wp_HashKV :
 theorem maintenanceServer.wp_MoveLeader :
     EtcdGrove.v3rpc.maintenanceServer.MoveLeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.MoveLeader.wp_proof EtcdServer.wp_MemberID header.wp_fill wp_togRPCError
+
+theorem maintenanceServer.wp_Status :
+    EtcdGrove.v3rpc.maintenanceServer.Status.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.Status.wp_proof header.wp_fill semver.Version.wp_String
 
 theorem storage.wp_NewBackendQuota :
     EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=

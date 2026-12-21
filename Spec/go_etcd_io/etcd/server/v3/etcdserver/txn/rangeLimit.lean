@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestAt
 
 @[expose] public section
 
@@ -24,13 +25,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
-/-- `rangeLimit(r)`: the limit `executeRange` reads with (`rangeLimitOf`). -/
+/-- `rangeLimit(r)`: the limit `executeRange` reads with (`rangeLimitOf`).
+The request at any fraction `dq` of its rewritable fields, given back (`txn.rangeRequestAt`; at
+`DFrac.discard` it is `rangeRequestIs`). -/
 abbrev txn.rangeLimit.spec : Prop :=
-  ∀ (r : Loc) (o : OpFull),
+  ∀ (r : Loc) (dq : DFrac) (o : OpFull),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
-      txn.rangeRequestIs r o }}
+      txn.rangeRequestAt r dq o }}
     (App (Val (@! txn.rangeLimit)) (Val #r))
-  {{ RET #(txn.rangeLimitOf o); True }}
+  {{ RET #(txn.rangeLimitOf o); txn.rangeRequestAt r dq o }}
 
 end spec
 

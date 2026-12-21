@@ -20,6 +20,9 @@ lease mode (`lmOf_authLease`), with no principal machine: the orchestrator's sha
 (`wlShare`'s kind 6; the boot state without `a/x`, `bootStOn_absent`; the lessor names injective, the cluster's
 `NamesInj`).
 
+`etcd_startAuthAdmin` (#101 item 6): the same for the deployments whose one workload is `authAdmin`, at the lease mode
+`lmOf d`, with no principal machine: the orchestrator's share `authAdminShare eps` (`wlShare`'s kind 12).
+
 No axiom, no `sorry`.
 -/
 module
@@ -44,6 +47,15 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 section pure
+
+/-- Auth and AuthAdmin run alone and neither grants leases. -/
+theorem lmOf_auth_no_leases {d : Deployment}
+    (hk : d.workloads.map (·.kind) = [W64 5] ∨ d.workloads.map (·.kind) = [W64 12]) :
+    lmOf d = .none := by
+  apply lmOf_none
+  intro w hw
+  have hm : w.kind ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, rfl⟩
+  rcases hk with h | h <;> rw [h, List.mem_singleton] at hm <;> rw [hm] <;> decide
 variable [GooseExts]
 
 /-- **The boot state in the mode `on` changes nothing**: the bootstrap log's entries are conf changes
@@ -161,15 +173,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
     iframe Hms
     iunfold authExpiryCap
     iintro !> - %hr
-    have hno : ∀ k : w64, k ≠ W64 5 → d.hasKind k = false := by
-      intro k hk
-      apply d.hasKind_false
-      intro w hw e
-      have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-      rw [h5] at hm
-      simp at hm
-      exact hk hm
-    rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+    rw [hlm, lmOf_auth_no_leases (d := d) (Or.inl h5)] at hr
     contradiction
   isplitl [Hetcd Hview Hu]
   · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj
@@ -281,6 +285,78 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
     isplitr
     · ipureintro
       exact ⟨rfl, show c.γk.lm = _ by rw [hlm, hlmr], hrl.symm, hinj.2, hinj.1, hax⟩
+    isplitr
+    · iexact Hlm
+    isplitr
+    · rw [show γR = ⟨c.γ, [], W64 0⟩ from rfl, show Γ.kv = c.γk from rfl]
+      iexact Hkvi
+    isplitr
+    · iexact HL0
+    rw [show Γ.kv = c.γk from rfl]
+    iframe Hetcd
+    iexact Hview
+  · iapply BigSepL.bigSepL_nil.2; iempintro
+
+
+/-- **The authAdmin class's start** (#101 item 6; see the file header): for a well-formed deployment whose one workload
+is `authAdmin`, as `etcd_startAuth` at the lease mode `lmOf d` with no client machine (`class_authAdmin`): the
+orchestrator's share is `authAdminShare eps` (`wlShare`'s kind 12: `authShare`'s parts but the principals), the members'
+shares as `etcd_start`'s (no authLease, so no expiry cap is needed: `authExpiryCap` holds vacuously), the remote
+library's names any (no principal machine). -/
+theorem etcd_startAuthAdmin (d : Deployment) (Hd : d.WellFormed) (h12 : d.workloads.map (·.kind) = [W64 12])
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) :
+    ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
+      ∃ ρ : RemoteGS,
+        ([∗list] i ↦ _m ∈ d.members, startShares (Gg := Gg) (ρ := ρ) d boot i) ∗
+        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
+        [∗list] n ↦ _x ∈ d.nodeList,
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
+  have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
+  have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
+  obtain ⟨hon, w, hw, hk, hns⟩ := class_authAdmin Hd h12
+  have hj : d.workloads[0]? = some w := by rw [hw]; rfl
+  have hnl : d.nodeList = [] := nodeList_nil (by rw [hns]; simp)
+  let eps := d.members.map Member.client
+  let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
+  -- (#90 pg26, S7a) the start with the clock tie's mirror, as `etcd_startAuth`'s
+  have hcs := EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
+  simp only [hon, ↓reduceIte] at hcs
+  iintro #Hreg Hs
+  simp only [Deployment.addrs]
+  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  obtain ⟨hlog, hlm, -, hinj⟩ := Hc
+  let Γ : DistView := c.view true
+  let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
+  ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c true $$ [Hcs Hsl]
+  · isplitl []
+    · iexact Hcs
+    · iexact Hsl
+  ihave #Hkvi := kvInvOn_of_clusterFacts (Gg := Gg) c $$ Hcf
+  imod (show ⊢ |==> srvReqLogLb (GF := GF) γR [] by unfold srvReqLogLb; exact monoListLbOwn_nil _) with #HL0
+  have hch := bootStOn_changes c.γk hlog (distPs d) _ hbl
+  imodintro
+  iexists ρ0
+  isplitl [Hms]
+  · iapply (members_shares (ρ := ρ0) d boot c) $$ [Hms]
+    rw [hon]
+    iframe Hms
+    iunfold authExpiryCap
+    iintro !> - %hr
+    rw [hlm, lmOf_auth_no_leases (d := d) (Or.inr h12)] at hr
+    contradiction
+  rw [hnl]
+  isplitl [Hetcd Hview]
+  · obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hj
+    rw [hw]
+    iapply BigSepL.bigSepL_singleton.2
+    simp only [Nat.add_zero] at he ⊢
+    rw [he, wlShare_authAdmin hk]
+    iunfold authAdminShare
+    iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
+    isplitr
+    · ipureintro; exact ⟨rfl, hrl.symm, hinj.2, hch⟩
     isplitr
     · iexact Hlm
     isplitr

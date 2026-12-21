@@ -132,9 +132,14 @@ theorem Client.dialSetupOpts.wp_proof
       iexists o2, v, GoInterface.ok cri
       iframe Ho2 Ho2c opts Hv
       ipureintro; exact ⟨fun h => (by cases h), fun _ => rfl⟩
-  wp_join iprop(c_ptr ↦ c ∗ ∃ n : w64, unaryMaxRetries_ptr ↦ n) with [c unaryMaxRetries]
-    as ⟨c, %nr, unaryMaxRetries⟩
-  all_goals try (iframe; iexists _; iframe)
+  wp_join iprop(c_ptr ↦ c ∗ ∃ n : w64, unaryMaxRetries_ptr ↦ n ∗
+      ⌜cfg.MaxUnaryRetries' = W64 1 → n = W64 1⌝) with [c unaryMaxRetries]
+    as ⟨c, %nr, unaryMaxRetries, %Hnr⟩
+  all_goals try (iframe c; iexists _; isplitl [unaryMaxRetries] <;> first
+    | iexact unaryMaxRetries
+    | (ipureintro; intro hm1; first
+        | exact hm1
+        | (exfalso; rw [hm1] at Hif; revert Hif; decide)))
   wp_join iprop(c_ptr ↦ c ∗ ∃ d : time.Duration, backoffWaitBetween_ptr ↦ d)
     with [c backoffWaitBetween] as ⟨c, %wb, backoffWaitBetween⟩
   all_goals try (iframe; iexists _; iframe)
@@ -148,9 +153,9 @@ theorem Client.dialSetupOpts.wp_proof
     all_goals (iframe; iexists _; iframe)
   wp_apply wp_rrBackoff c wb jf $$ [$Hc] as %bf #Hbf
   wp_apply wp_withBackoff bf $$ [$Hbf] as %rro #Hrro'
-  ihave #Hrro := optApplyKeep_ok _ _ $$ Hrro'
+  ihave #Hrro := optApplyKeep_ok _ _ _ $$ Hrro'
   wp_apply wp_withMax (W64 0) as %m0 #Hm0'
-  ihave #Hm0 := optApplyKeep_ok _ _ $$ Hm0'
+  ihave #Hm0 := optApplyKeep_ok _ _ _ $$ Hm0'
   wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m0, rro]
   isplitr
   · ipureintro; rfl
@@ -170,11 +175,16 @@ theorem Client.dialSetupOpts.wp_proof
   iintro %l2 ⟨Hl2, -⟩
   ipersist Hl2
   (try wp_auto)
-  ihave #Hros2 : iprop([∗list] ro ∈ [m1, rro], optApplyKeep (GF := GF) ro.applyFunc' true) $$ []
-  · iapply BigSepL.bigSepL_cons.2; iframe Hm1
-    iapply BigSepL.bigSepL_cons.2; iframe Hrro'
+  ihave #Hros2 : iprop([∗list] i ↦ ro ∈ [m1, rro], optApplyKeep (GF := GF) ro.applyFunc' true
+      (([some nr, none] : List (Option w64))[i]?)) $$ []
+  · iapply BigSepL.bigSepL_cons.2
+    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, List.getElem?_nil]
+    iframe Hm1
+    iapply BigSepL.bigSepL_cons.2
+    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, List.getElem?_nil]
+    iframe Hrro'
     iapply BigSepL.bigSepL_nil.2; itrivial
-  wp_apply wp_unaryIc c _ [m1, rro] $$ [$Hc $Hl2 $Hros2] as %ic #Hic
+  wp_apply wp_unaryIc c _ [m1, rro] [some nr, none] $$ [$Hc $Hl2 $Hros2] as %ic ⟨#Hic, #Hic1⟩
   wp_apply wp_WithUnaryInterceptor ic $$ [$Hgrpc] as %o4 #Ho4
   wp_apply wp_slice_literal (V := GoInterface) [o3, o4]
   isplitr
@@ -188,6 +198,13 @@ theorem Client.dialSetupOpts.wp_proof
   iapply HΦ
   iexists si, ic, tc
   iframe Ho5c Hic
+  ihave #Hic1' : iprop(□ (⌜cfg.MaxUnaryRetries' = W64 1⌝ -∗ etcdInterceptorOk1G c ic)) $$ []
+  · iintro !> %h1
+    iapply Hic1
+    ipureintro
+    refine ⟨rfl, fun n => ?_⟩
+    simp [mxAfter, Hnr h1]
+  iframe Hic1'
   isplitr
   · ipureintro; exact Htc
   isplitr

@@ -101,6 +101,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   # the client's `kv.Compact` (2026-11-01): the stub's `Compact`, the server's handler and the
   # method name
   "kVClient.Compact", "_KV_Compact_Handler", "KV_Compact_FullMethodName",
+  # (#101 item 7) the stub's server-streaming `RangeStream`, its method name and its client stream's alias
+  "kVClient.RangeStream", "KV_RangeStream_FullMethodName", "KV_RangeStreamClient",
   # unit P3b (the server end of the gRPC boundary): the generated server-side handlers of the KV
   # service's unary methods (`rpc_grpc.pb.go`: decode, then the interceptor or the service's
   # method) and their method names; the registration `RegisterKVServer` and its `ServiceDesc`
@@ -221,8 +223,12 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # (#94 batch S, helper ctx, 2026-12-16) `txnRequestStringer.String` trusted, the same way (an `opaque` body,
 # the claim `txnRequestStringer.String.implOk` with a model witness,
 # Proof/go_etcd_io/etcd/api/v3/etcdserverpb/NewLoggableTxnRequest.lean)
+# (d4-status-srv, 2026-12-21, #101 items 4/10) `AlarmMember.String` trusted the same way (an `opaque` body,
+# the claim `AlarmMember.String.implOk` with a model witness,
+# Proof/go_etcd_io/etcd/api/v3/etcdserverpb/AlarmMember__String.lean): v3rpc's `maintenanceServer.Status` formats
+# each alarm with it (`maintenance.go:301-303`). Until then names-only.
 trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
-  "RangeRequest.String", "txnRequestStringer.String"]
+  "RangeRequest.String", "txnRequestStringer.String", "AlarmMember.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

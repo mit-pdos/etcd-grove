@@ -215,18 +215,25 @@ theorem txn.sortRangeResults.wp_proof
     (hVal : txn.kvSortByValue.Less.spec (GF := GF) (hG := hG))
     (hSO : txn.rangeSortOrder.spec (GF := GF) (hG := hG)) :
     txn.sortRangeResults.spec (GF := GF) (hG := hG) := by
-  intro rr r lg o rev count vs
-  wp_start as ⟨Hrr, #Hr, %Hvalid, %Hprem⟩
-  ihave #Hr2 := Hr
-  iunfold txn.rangeRequestIs at Hr2
-  icases Hr2 with ⟨%Hnn, %ksl, %esl, %k, %e, %rv, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, #Hk, #Hks, #He, #Hes, #Hlim, #Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, -⟩
+  intro rr r lg dq o rev count vs
+  wp_start as ⟨Hrr, Hr, %Hvalid, %Hprem⟩
+  iunfold txn.rangeRequestAt at Hr
+  icases Hr with ⟨%Hnn, %ksl, %esl, %k, %e, %rv, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, Hk, #Hks, #He, #Hes, Hlim, Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, %Hkb, %Hend⟩
+  -- the three fields at `dq` are not read: put the request back together
+  ihave Hr : txn.rangeRequestAt r dq o $$ [Hk Hlim Hrev]
+  · iunfold txn.rangeRequestAt
+    isplitr
+    · ipureintro; exact Hnn
+    iexists ksl, esl, k, e, rv, limit, order, target, ser, ko, co, minM, maxM, minC, maxC
+    iframe Hk Hlim Hrev
+    iframe #
+    ipureintro; exact ⟨Ho, Hkb, Hend⟩
   iunfold txn.rangeResultIs at Hrr
   icases Hrr with ⟨%sl, %l, %Hl, Hrr, Hsl⟩
   iunfold txn.kvsOwnAt at Hsl
   icases Hsl with ⟨Hs, Hkv⟩
   wp_auto
-  wp_apply (hSO r DFrac.discard o) $$ [] as -
-  · iframe #; iapply (txn.rangeRequestIs_at r o).mp $$ Hr
+  wp_apply (hSO r dq o) $$ [$Hr] as Hr
   have Hso : W32 (sint.Z (txn.rangeSortOrderOf o)) =
       if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order := by
     rw [txn.rangeSortOrderOf_sext o target order (by subst Ho; rfl) (by subst Ho; rfl)]
@@ -354,6 +361,7 @@ theorem txn.sortRangeResults.wp_proof
       unfold txn.sorterR
       icases HR with ⟨Hs, Hkv, -⟩
       iapply HΦ
+      iframe Hr
       iexists l'.map Prod.snd
       isplitl
       · iunfold txn.rangeResultIs
@@ -381,6 +389,7 @@ theorem txn.sortRangeResults.wp_proof
         unfold txn.sorterR
         icases HR with ⟨Hs, Hkv, -⟩
         iapply HΦ
+        iframe Hr
         iexists l'.map Prod.snd
         isplitl
         · iunfold txn.rangeResultIs
@@ -403,6 +412,7 @@ theorem txn.sortRangeResults.wp_proof
         have he2 : o.effSortOrder ≠ W64 2 := by
           rw [Heffs]; exact fun h => hn2 ((sext32_eq so 2 (by omega) (by omega)).1 h)
         iapply HΦ
+        iframe Hr
         iexists vs
         isplitl
         · iunfold txn.rangeResultIs
@@ -416,6 +426,7 @@ theorem txn.sortRangeResults.wp_proof
         exact ⟨List.Perm.refl _, fun h => absurd h he1, fun h => absurd h he2, fun _ _ => rfl⟩
   · have Heff0 : o.effSortOrder = W64 0 := by rw [Heff, ite_eq_left Hif]
     iapply HΦ
+    iframe Hr
     iexists vs
     isplitl
     · iunfold txn.rangeResultIs
