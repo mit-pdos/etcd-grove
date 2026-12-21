@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: the range stream's per-chunk promise: one invariant over the chunks sent so far (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** The stream specification of `/etcdserverpb.KV/RangeStream` (new: `rangeStreamSpec`, `rangeDn`,
+  `Proof/.../v3rpc/RangeStreamSpec.lean`), what `kvServer.RangeStream`'s method contract (`grpcSsMethodOk`) gives
+  each chunk sent down and what `GetStream`'s client learns. Before it the method had no stream spec (no `Dn`).
+- **Need.** `checkStream` (`examples/etcd/dist/client/compact.go` on `p3-scw7`): `GetStream` with `WithRev(r)`,
+  `WithLimit(l)`, merged by `GetStreamToGetResponse`, equals `Get` with the same options, in `Count`, `More` and every
+  key-value, when the stream ended with its last chunk (the only one with a header) and both reads succeeded.
+- **Chosen contract.** One invariant, no per-case arms: the chunk `m` at position `j` holds `rangeDn j m`: the
+  stream's request `o` (`upAt` at `0`), the chunks `L` sent before it (`downLb`, `L.length = j`), a read `sv` of
+  the store (`rangeStreamReadOk`: a `kvLogLb` of the store's log, `sv.rv` the revision a `Range` of `o` reads at
+  its header), `o`'s check passed (`rangeStreamPassed`), `m` a chunk `c` (`rangeChunkMsgOk`) whose keys are in `o`'s
+  range, and, when `o` is served exactly at `sv` (`rangeExact`: key order, no revision filter, revision `≥ 0`),
+  the key-values of `L ++ [m]` concatenated (`rsKvs`) are a prefix of the range's result at `sv`
+  (`rstream.streamKvs o sv.st`), `L`'s exactly its first `rsKvsLen L`, and `c` is `rangeChunkAt o sv (rsKvsLen L)`:
+  the last chunk (`fin`) ends at `streamLen` with the read's header revision, `Count` and `More`. One `sv` for all
+  the chunks up to `m`: with revision `0` the reads of two pages differ unless pinned, and the server pins the
+  first page's (`rstream.rpin`), which is what lets it prove the prefix. The client takes the last chunk's `Dn`:
+  the merged response is the result at `sv`, its header revision `sv.hdr`; `Get` at that revision reads the same
+  state (`rstream.stateAt_prefix`: two lower bounds of the one store log).
+- **Not covered.** A non-exact request (custom sort order or revision filter: refused by `checkRangeStreamRequest`;
+  a negative revision, `nonissues/etcd-rangestream-negative-revision-unpinned.md`) gets only the range and auth
+  facts; `checkStream` sends neither.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals"): a new stream spec over proved predicates; whatever trusted
+  statement the registration moves (`GrpcStreamMethod`, the KV registration list) goes to E on #101 as a diff first.
+
 ## 2026-12-21: `checkRangeStreamRequest`'s and `kvServer.RangeStream`'s unsupported-request error says nothing grpc's server can take (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
 - **Spec.** `v3rpc.checkRangeStreamRequest.spec` (`Spec/.../v3rpc/checkRangeStreamRequest.lean`), its `none` arm, and
   `v3rpc.kvServer.RangeStream.spec`'s first disjunct `⌜¬ v3rpc.streamOk o ∧ err ≠ nil⌝`.
