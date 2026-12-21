@@ -106,17 +106,20 @@ instance rangeSendOk_persistent (rs : GoInterface) (Ψ : Loc → IProp GF)
 
 /-- **An error of the store's reads** (persistent): what `txn.Range`'s and `txn.Count`'s specs
 allow (`txn.rangeResult`): mvcc's `ErrFutureRev` or `ErrCompacted`, or `rangeKeys`' wrapped context
-error (`mvcc.rangeKeysErr`); `rangeWhyOut`'s last three cases. -/
-def rangeReadErr (err : GoInterface) : IProp GF :=
+error (`mvcc.rangeKeysErr`); `rangeWhyOut`'s last three cases. (#101 item 7, ledger 2026-12-21 "stream
+context (8)") The wrapped error is of the class `E` of the request context's `Err()` (`mvcc.CtxErrK.errIs`;
+by default a context error). -/
+def rangeReadErr (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop((∃ ef : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ GoInterface.ok ef : IProp GF) ∗
       ⌜err = GoInterface.ok ef⌝) ∨
     (∃ ec : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec : IProp GF) ∗
       ⌜err = GoInterface.ok ec⌝) ∨
-    mvcc.rangeKeysErr err)
+    mvcc.rangeKeysErr err E)
 
-instance rangeReadErr_persistent (err : GoInterface) : Persistent (rangeReadErr (GF := GF) err) := by
+instance rangeReadErr_persistent (err : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (rangeReadErr (GF := GF) err E) := by
   unfold rangeReadErr; infer_instance
 
 /-- **The stream `rs`'s `Context()`** (`grpc.ServerStream`, an interface): it returns the context

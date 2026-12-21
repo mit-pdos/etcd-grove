@@ -58,7 +58,7 @@ local macro "rs_get" : tactic => `(tactic| (
   iunfold srvReadFieldsAtM at HrdF
   icases HrdF with ⟨%vR, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%F0, #HF0, -⟩, -⟩⟩
   wp_apply (hRS ctx2 _ trc r o _ Ψ Ξ F0 C) $$ [Hmr Hlr Hown0 HK Hlim Hrev HCur]
-    as %errv ⟨Hmr, Hlr, -, Hback, Hres⟩
+    as %errv ⟨Hmr, Hlr, -, -, Hback, Hres⟩
   · iframe # Hmr Hlr Hown0
     isplitl [HK Hlim Hrev]
     · iunfold rangeRequestOwn
@@ -80,7 +80,8 @@ local macro "rs_get" : tactic => `(tactic| (
   iframe err Hmr Hlr Hback
   icases Hres with (⟨%He, -⟩ | ⟨%He, #HeE, #HeR, -⟩ | HΞ)
   · ileft; ipureintro; exact He
-  · iright; ileft; iframe HeE HeR; ipureintro; exact He
+  · ihave #HeA := reqErrIs_ctxK _ Hleaf $$ HCtxE HeE
+    iright; ileft; iframe HeA HeR; ipureintro; exact He
   · iright; iright; iexact HΞ))
 
 set_option hygiene false in
@@ -149,7 +150,7 @@ local macro "rs_out" : tactic => `(tactic| (
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
-theorem EtcdServer.RangeStream.wp_proof
+theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
     (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
     (hAS : «attribute».String.spec (GF := GF) (hG := hG))
@@ -182,7 +183,8 @@ theorem EtcdServer.RangeStream.wp_proof
   icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, -⟩, -⟩
+  icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
+  ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpkg
   iunfold rangeRequestOwn at Hr
   icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev0, %limit, %order, %target, %ser, %ko, %co, %minM,
     %maxM, %minC, %maxC, HK, #Hks, #HE, #Hes, Hlim, Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM,
@@ -277,6 +279,7 @@ theorem EtcdServer.RangeStream.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hctx2 := Hctx2W $$ Hctx1t
+  ihave #HrqC2 := mvcc.reqCtx_of_txnCtx _ _ $$ Hctx2
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
@@ -383,7 +386,8 @@ theorem EtcdServer.RangeStream.wp_proof
   icases Hau' with ⟨%aui, %Haui, #HIRP⟩
   iunfold apply.permCheck3LbR at HIRP
   have hDS := hDS s E ρ γr
-  have hRS := hRS s E ρ γr
+  have hRS := hRS s E ρ γr mvcc.ctxK
+  simp only [mvcc.ctxK_tok, mvcc.ctxK_errIs] at hRS
   wp_apply (hDS ctx2 _ tok _ _
     iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗

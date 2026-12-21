@@ -6511,11 +6511,13 @@ text first (S5: what `togRPCError`'s fallback makes a description of). (#101 ite
 "stream context (6)") The wrapped error is of the class `E` of the errors the request context's `Err()`
 returns once done (`mvcc.CtxErrK.errIs`: by default a context error, `isCtxErr`, and then the first
 conjunct is `ctxErrorf err`, `rangeKeysErr_ctxErrorf`; a stream handler's context also etcd's no-leader
-error): `err` is a `%w` chain ending at such an error (`wrapErrOf E`). -/
+error): `err` is a `%w` chain ending at such an error (`wrapErrOf E`), and (ledger "stream context (8)") the
+outer wrap's `inner` error is one (`□ E inner`: what links the wrap at `rangeKeys`' prefix to the class, for
+`v3rpc.srvErrIs_of_reqErrIs_weakK`). -/
 def rangeKeysErr (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop(wrapErrOf E err ∗
     (∃ (ii : GoInterfaceOk) (inner : GoInterface), ⌜err = GoInterface.ok ii⌝ ∗
-      EtcdGrove.fmt.errorfWrapIs ii inner go!"rangeKeys: context cancelled: ") ∗
+      EtcdGrove.fmt.errorfWrapIs ii inner go!"rangeKeys: context cancelled: " ∗ □ E inner) ∗
     ∃ (ii : GoInterfaceOk) (s : GoString), ⌜err = GoInterface.ok ii⌝ ∗
       □ ∀ Φ : val → IProp GF, ▷ Φ #(go!"rangeKeys: context cancelled: " ++ s) -∗
         WP (App (Val #(methods ii.ty go!"Error" ii.v)) (Val #())) {{ Φ }})

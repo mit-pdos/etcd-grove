@@ -55,10 +55,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     (hAdj : adjustChunkLimit.spec (GF := GF) (hG := hG))
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF)) :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) := by
-  have hRange := txn.Range.spec_ctx hRange
-  have hCount := txn.Count.spec_ctx hCount
-  intro s E ρ γr ctx cd t r o rs Ψ Ξ F C
-  wp_start as ⟨#Hsrv, #Hrd, Hmr, Hlr, #Hctx, #Hct, Hto, Hr, %Hvst, #HF, #Hsend, HC, #HW⟩
+  intro s E ρ γr κ ctx cd t r o rs Ψ Ξ F C
+  wp_start as ⟨#Hsrv, #Hrd, Hmr, Hlr, #Hctx, Htok, #Hct, Hto, Hr, %Hvst, #HF, #Hsend, HC, #HW⟩
   ihave #Hrd' := Hrd
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%w, #Hw⟩
@@ -74,10 +72,6 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
   icases Hsrv' with ⟨⟨%v, #Hv⟩, -⟩
   iunfold srvReqFieldsAtM at Hv
   icases Hv with ⟨-, -, -, -, -, #Hmrb, -⟩
-  ihave Hinit : (srvInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
-  ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpkg
   ihave #Papply : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
   ihave #HaInit : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
@@ -111,15 +105,12 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       iframe HK Hlim Hrev
       iframe #
       ipureintro; exact ⟨Ho, Hkb, Hend⟩
-    wp_apply (hRange ctx cd false w.lg w.kv E.γ r (DFrac.own 1) o false (some t) false
-        (srvApi.kvReadAtG E.Nx E.Cp E.γs F)) $$ [Hmr Hto HAU Hreq]
-      as %respv %trv %errv ⟨Hmr, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, -, -⟩
-    · iframe # Hmr Hreq
+    wp_apply (hRange κ ctx cd false w.lg w.kv E.γ r (DFrac.own 1) o false (some t) false
+        (srvApi.kvReadAtG E.Nx E.Cp E.γs F)) $$ [Hmr Htok Hto HAU Hreq]
+      as %respv %trv %errv ⟨Hmr, Htok, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, -, -⟩
+    · iframe # Hmr Hreq Htok
       isplitl [Hto]
       · simp only [traceutil.ownTraceOpt]; iexact Hto
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      isplitr
-      · itrivial
       isplitr
       · ipureintro; exact Hvst
       iunfold srvApi.auRead at HAU
@@ -137,17 +128,18 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       show W64 ((σ.log.length - 1 : Nat) : Int) = W64 ((σ.log.length : Int) - 1)
       congr 1
       omega
-    ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev o false $$ []
+    ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev o false
+        κ.errIs $$ []
     · rw [← hrev]; iexact Hres
     rcases errv with ei | _
-    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs respv (GoInterface.ok ei) _ _ _ o false
-        (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres'
+    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_reqErrIs κ respv (GoInterface.ok ei) _ _ _ o false
+        (by intro h; cases h) $$ HFut HCmp Hres'
       ihave #HeR := rangeReadErr_of_result respv (GoInterface.ok ei) _ _ _ o false
         (by intro h; cases h) $$ Hres'
       dsimp only
       wp_auto
       iapply HΦ
-      iframe Hmr Hlr
+      iframe Hmr Hlr Htok
       isplitl [Hto]
       · iexists false; iexact Hto
       isplitl [Hreq]
@@ -243,7 +235,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       wp_apply HS $$ [HΨ] as %errs HΞ
       · iexact HΨ
       iapply HΦ
-      iframe Hmr Hlr
+      iframe Hmr Hlr Htok
       isplitl [Hto]
       · iexists false; iexact Hto
       isplitl [Hreq]
@@ -282,12 +274,13 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       "HK" ∷ r.[etcdserverpb.RangeRequest, go!"Key"] ↦ ksl ∗ "#Hkc" ∷ ksl ↦*□ kc ∗
       "Hlim" ∷ r.[etcdserverpb.RangeRequest, go!"Limit"] ↦ lp ∗
       "Hrev" ∷ r.[etcdserverpb.RangeRequest, go!"Revision"] ↦ R ∗
-      "Hmr" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hlr" ∷ srvLgReader s ∗ "Hto" ∷ traceutil.ownTrace t false ∗
+      "Hmr" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hlr" ∷ srvLgReader s ∗ "Htok" ∷ κ.tok ∗
+      "Hto" ∷ traceutil.ownTrace t false ∗
       "HC" ∷ C osv k false ∗ "#Hph" ∷ rangeLoopPh E F o ph k kc R lp hrv osv ∗
       "%Hcur" ∷ ⌜sint.Z ksl.len < 2 ^ 63 - 1 ∧ rstream.cursorOk o kc⌝) $$
-        [count headerRev HK Hlim Hrev Hmr Hlr Hto HC]
+        [count headerRev HK Hlim Hrev Hmr Hlr Htok Hto HC]
     · iexists 0, k0, ksl, rev0, rstream.lp0 o, (zero_val w64 : w64), none, none
-      iframe count headerRev HK Hlim Hrev Hmr Hlr Hto HC Hks
+      iframe count headerRev HK Hlim Hrev Hmr Hlr Htok Hto HC Hks
       isplitr
       · iunfold rangeLoopPh
         isplitr
@@ -311,15 +304,12 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       iframe HK Hlim Hrev
       iframe #
       ipureintro; exact ⟨by rw [Ho]; rfl, Hcur.1, Hend⟩
-    wp_apply (hRange ctx cd false w.lg w.kv E.γ r (DFrac.own 1) (rstream.pageOp o kc R lp) false
-        (some t) false (srvApi.kvReadAtG E.Nx E.Cp E.γs fl)) $$ [Hmr Hto HAU Hreq]
-      as %respv %trv %errv ⟨Hmr, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, #Hrt, -⟩
-    · iframe # Hmr Hreq
+    wp_apply (hRange κ ctx cd false w.lg w.kv E.γ r (DFrac.own 1) (rstream.pageOp o kc R lp) false
+        (some t) false (srvApi.kvReadAtG E.Nx E.Cp E.γs fl)) $$ [Hmr Htok Hto HAU Hreq]
+      as %respv %trv %errv ⟨Hmr, Htok, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, #Hrt, -⟩
+    · iframe # Hmr Hreq Htok
       isplitl [Hto]
       · simp only [traceutil.ownTraceOpt]; iexact Hto
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      isplitr
-      · itrivial
       isplitr
       · ipureintro; exact Hvst
       iunfold srvApi.auRead at HAU
@@ -338,18 +328,18 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       congr 1
       omega
     ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev
-        (rstream.pageOp o kc R lp) false $$ []
+        (rstream.pageOp o kc R lp) false κ.errIs $$ []
     · rw [← hrev]; iexact Hres
     rcases errv with ei | _
-    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs respv (GoInterface.ok ei) _ _ _ _ false
-        (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres'
+    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_reqErrIs κ respv (GoInterface.ok ei) _ _ _ _ false
+        (by intro h; cases h) $$ HFut HCmp Hres'
       ihave #HeR := rangeReadErr_of_result respv (GoInterface.ok ei) _ _ _ _ false
         (by intro h; cases h) $$ Hres'
       dsimp only
       wp_auto
       wp_for_post
       iapply HΦ
-      iframe Hmr Hlr
+      iframe Hmr Hlr Htok
       isplitl [Hto]
       · iexists false; iexact Hto
       isplitl [Hreq]
@@ -558,7 +548,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · wp_auto
         wp_for_post
         iapply HΦ
-        iframe Hmr Hlr
+        iframe Hmr Hlr Htok
         isplitl [Hto]
         · iexists false; iexact Hto
         isplitl [HK Hlim Hrev]
@@ -567,7 +557,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · wp_auto
         wp_for_post
         iapply HΦ
-        iframe Hmr Hlr
+        iframe Hmr Hlr Htok
         isplitl [Hto]
         · iexists false; iexact Hto
         isplitl [HK Hlim Hrev]
@@ -638,10 +628,10 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         iunfold rangeStreamReadOk at Hsv1'
         icases Hsv1' with ⟨#Hfl1, -, -, %Hq1⟩
         ihave HAU2 := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs sv1'.log $$ HkS Hfl1
-        wp_apply (hCount ctx cd w.lg w.kv E.γ nk esl (v.key ++ [W8 0]) e (rstream.rpin o sv1') (some trv)
-            false (srvApi.kvReadAtG E.Nx E.Cp E.γs sv1'.log)) $$ [Hmr Hto HAU2]
-          as %rem %cerr ⟨Hmr, ⟨%tr2, Hto, %Htr2⟩, %σc, Hqc, %Hreachc, Hcres⟩
-        · iframe # Hmr
+        wp_apply (hCount κ ctx cd w.lg w.kv E.γ nk esl (v.key ++ [W8 0]) e (rstream.rpin o sv1') (some trv)
+            false (srvApi.kvReadAtG E.Nx E.Cp E.γs sv1'.log)) $$ [Hmr Htok Hto HAU2]
+          as %rem %cerr ⟨Hmr, Htok, ⟨%tr2, Hto, %Htr2⟩, %σc, Hqc, %Hreachc, Hcres⟩
+        · iframe # Hmr Htok
           isplitl [Hto]
           · simp only [traceutil.ownTraceOpt]; iexact Hto
           isplitr
@@ -661,7 +651,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -670,7 +660,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           isplitr
           · ipureintro; intro h; cases h
           isplitr
-          · iapply errVar_applyErrIs _ _ $$ HFut
+          · iapply reqErrIs_apply
+            iapply errVar_applyErrIs _ _ $$ HFut
             iexists ef; iframe Hef; ipureintro; rfl
           isplitr
           · iunfold rangeReadErr; ileft; iexists ef; iframe Hef; ipureintro; rfl
@@ -680,7 +671,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -689,7 +680,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           isplitr
           · ipureintro; intro h; cases h
           isplitr
-          · iapply errVar_applyErrIs _ _ $$ HCmp
+          · iapply reqErrIs_apply
+            iapply errVar_applyErrIs _ _ $$ HCmp
             iexists ec; iframe Hec; ipureintro; rfl
           isplitr
           · iunfold rangeReadErr; iright; ileft; iexists ec; iframe Hec; ipureintro; rfl
@@ -775,7 +767,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -784,7 +776,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -848,7 +840,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]

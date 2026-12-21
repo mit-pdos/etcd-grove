@@ -63972,3 +63972,30 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `ctxK`: no axiom or trusted statement names these specs.
 - **Evidence.** `server/etcdserver/v3_server.go:199,223,255` (`txn.Range(ctx, …)`, `txn.Count(ctx, …)` in
   `rangeStream` with the stream's context); `pkg/traceutil/trace.go` (`EnsureTrace`: `Get(ctx)`, `WithValue`).
+
+### 2026-12-21, #101 item 7 stream context (8): the errors a request leaves the server with, one class per request context (zeldovich-proving-3's item-7 continuation, step (c); RECORD before the edit)
+
+- **Specs.** New vocabulary `reqErrIs κ err` (`etcdserver/ReqErr.lean`); `mvcc.rangeKeysErr` (`InvStore.lean`), its
+  second conjunct; later in this step `EtcdServer.rangeStream.spec`, the read index's `isReadNotify`/`readErrIs` and
+  `read.Read.LinearizableReadNotify.spec`/`EtcdServer.LinearizableReadNotify.spec`, `EtcdServer.doSerialize.spec`.
+- **Defect.** The read path's error posts say `applyErrIs err` (an exact error tree at every target). Under a stream
+  handler's context (`mvcc.weakK`) the path returns `rpctypes.ErrGRPCNoLeader` (a `*status.Error`) as it is
+  (`LinearizableReadNotify`'s `ctx.Err()`) or wrapped by `rangeKeys`' `%w`, which have no such tree (`(*status.Error).Is`
+  panics at a typed-nil `*status.Error` target; "stream context (2)"): `applyErrIs` is false of them. `applyErrIs` is
+  vocabulary of trusted statements and stays as it is (lead's decision, 2026-12-21). Also, `rangeKeysErr err E` does not
+  link its outer `%w` node to the class `E`: its first conjunct (`wrapErrOf E`) is a chain of unknown prefixes, its second
+  the outer node at `rangeKeys`' prefix over some `inner` of no class, so no law can show the wrap matches no context
+  error (`v3rpc.ctxNoMatch_wrapChain` needs the prefixes).
+- **Change.** `rangeKeysErr`'s second conjunct gains `□ E inner` at its end (what `rangeKeys` returns:
+  `fmt.Errorf("rangeKeys: context cancelled: %w", ctx.Err())`, `inner` the context's error; a stronger post, proved by
+  `rangeKeys`). New `reqErrIs κ err := applyErrIs err ∨ □ κ.errIs err ∨ mvcc.rangeKeysErr err κ.errIs`: the class of
+  errors a request leaves the server with under the request context's `κ` (invariant: an apply/server error with its
+  exact tree, the context's own `Err()` error, or `rangeKeys`' `%w` of one). Laws: `reqErrIs_apply`/`_err`/`_rangeKeys`
+  (every `κ`); at `ctxK` it is `applyErrIs` (`reqErrIs_ctxK`, given the context errors' `applyErrIs` and
+  `*errors.errorString`'s method set, as `applyErrIs_ctxWrap`); at `weakK` a non-nil one is `togRPCError`'s input
+  (`v3rpc.srvErrIs_of_reqErrIs_weakK`, `StreamErr.lean`: the no-leader error and its `rangeKeys` wrap match no context
+  error). The read path's specs take `∀ κ` and return `reqErrIs κ` in place of `applyErrIs` (unary callers through
+  `_ctx` corollaries at `ctxK`, reading as before). Untrusted statements only; `applyErrIs` unchanged.
+- **Evidence.** `server/storage/mvcc/kvstore_txn.go:121`; `server/etcdserver/read/read.go:89-90` (`return ctx.Err()`);
+  `server/etcdserver/api/v3rpc/util.go` (`togRPCError`: two `errors.Is` at the context errors, the map lookup, the
+  fallback on `Error()`); the laws' proofs.

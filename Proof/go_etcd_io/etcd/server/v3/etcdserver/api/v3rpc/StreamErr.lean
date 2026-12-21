@@ -15,6 +15,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 public import Proof.errors.NewVar
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqErr
 
 @[expose] public section
 
@@ -404,6 +405,111 @@ theorem v3rpc.ctxNoMatch_wrapChain (pres : List GoString)
       iapply v3rpc.ctxNoMatch_wrap ii mid pre $$ Hpc Hw Hmid
 
 end wrap
+
+
+section reqErr
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [ctx_sem : _root_.Perennial.context.Assumptions] [err_sem : _root_.Perennial.errors.Assumptions]
+
+/-- **etcd's no-leader error matches no context error** (`v3rpc.ctxNoMatch`): its value is a `*status.Error`
+pointer grpc's `status` accepts (`rpctypesInit`), `v3rpc.ctxNoMatch_of_statusPtr`. -/
+theorem v3rpc.ctxNoMatch_of_noLeader :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      □ ∀ err : GoInterface, noLeaderErr err -∗ v3rpc.ctxNoMatch err := by
+  iintro ⟨#Hpr, #Hpc⟩
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpr
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%e, #He, #Hs, %Ht⟩, -⟩
+  iintro !> %err #Hn
+  iunfold noLeaderErr at Hn
+  icases Hn with ⟨%e', #He', %Heq⟩
+  icombine He He' gives %h
+  subst Heq
+  rw [← h]
+  iapply v3rpc.ctxNoMatch_of_statusPtr e Ht.1
+  isplitr
+  · iexact Hpc
+  · iexact Hs
+
+/-- `rangeKeys`' prefix is no prefix of `context.Canceled`'s message (their first bytes differ). -/
+theorem v3rpc.rangeKeysPre_ne_canceled :
+    ∀ s : GoString, go!"rangeKeys: context cancelled: " ++ s ≠ go!"context canceled" := by
+  intro s h
+  have h1 := congrArg List.head? h
+  simp only [List.cons_append, List.head?_cons] at h1
+  revert h1; decide
+
+/-- **At a stream handler's context, a non-nil error a request leaves the server with is one `togRPCError`
+takes** (`reqErrIs mvcc.weakK` gives `v3rpc.srvErrIs`): an `applyErrIs` error (`srvErrIs_of_applyErrIs`), the
+context's error as it is (a context error, `applyErrIs`; etcd's no-leader error, `srvErrIs_of_noLeader`), or
+`rangeKeys`' `%w` of one: of a context error, `applyErrIs_ctxWrap`; of the no-leader error, the wrap matches no
+context error (`ctxNoMatch_model` at `rangeKeys`' prefix, `ctxNoMatch_wrap`), is a pointer (`errKeyOk_ptr`) and
+its `Error()` returns (`rangeKeysErr`'s message). The premises are the server's package facts
+(`applyErrIs_of_isCtxErr`, `srvInit`'s `*errors.errorString` method set). -/
+theorem v3rpc.srvErrIs_of_reqErrIs_weakK
+    (hleaf : ∀ x : Loc, errLeaf ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      (□ ∀ c : GoInterface, context.isCtxErr c -∗ applyErrIs (GF := GF) c) ⊢
+      □ ∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗ reqErrIs (mvcc.weakK (GF := GF)) err -∗
+        v3rpc.srvErrIs err := by
+  simp only [reqErrIs, mvcc.weakK_errIs, mvcc.rangeKeysErr]
+  iintro ⟨#Hpr, #Hpc, #Hctx⟩
+  ihave #HnlS := v3rpc.srvErrIs_of_noLeader $$ [$Hpr $Hpc]
+  ihave #HnlM := v3rpc.ctxNoMatch_of_noLeader $$ [$Hpr $Hpc]
+  iintro !> %err %Hne #H
+  icases H with (#Ha | #He | ⟨-, ⟨%ii, %inner, %Hii, #Hw, #Hin⟩, %ii', %s, %Hii', #HE⟩)
+  · iapply v3rpc.srvErrIs_of_applyErrIs err Hne $$ Ha
+  · icases He with (#Hc | #Hn)
+    · iapply v3rpc.srvErrIs_of_applyErrIs err Hne
+      iapply Hctx $$ Hc
+    · iapply HnlS $$ Hn
+  subst Hii
+  cases Hii'
+  icases Hin with (#Hc | #Hn)
+  · ihave #Hwe := mvcc.wrapErrOf_wrap context.isCtxErr ii inner _ $$ Hw Hc
+    ihave #Hcf := (mvcc.wrapErrOf_ctxErrorf (GoInterface.ok ii)).1 $$ Hwe
+    iunfold mvcc.ctxErrorf at Hcf
+    ihave #Ha := applyErrIs_ctxWrap (GoInterface.ok ii) hleaf $$ Hcf Hctx
+    iapply v3rpc.srvErrIs_of_applyErrIs _ Hne $$ Ha
+  ihave #Hinn := HnlM $$ Hn
+  ihave #HM : errMsgOk (GF := GF) ii $$ []
+  · iunfold errMsgOk
+    iexists _
+    iexact HE
+  iunfold v3rpc.srvErrIs
+  isplitr
+  · ipureintro; exact Hne
+  iunfold EtcdGrove.fmt.errorfWrapIs at Hw
+  icases Hw with (#Hm | #Hw)
+  · ihave #HN := v3rpc.ctxNoMatch_model ii _ v3rpc.rangeKeysPre_ne_canceled $$ Hpc Hm
+    iunfold EtcdGrove.fmt.modelErrIs at Hm
+    icases Hm with ⟨%x, %Hx, -⟩
+    isplitr
+    · iright; iexact HN
+    isplitr
+    · ipureintro; subst Hx; exact errKeyOk_ptr _ ⟨_, x, rfl, rfl⟩
+    iexists ii
+    isplitr
+    · ipureintro; rfl
+    iapply errMsgOk_triple $$ HM
+  · ihave #HN := v3rpc.ctxNoMatch_wrap ii inner _ $$ Hpc Hw Hinn
+    iunfold EtcdGrove.fmt.wrapErrIs at Hw
+    icases Hw with ⟨%Hm, -⟩
+    isplitr
+    · iright; iexact HN
+    isplitr
+    · ipureintro; exact errKeyOk_ptr ii Hm.1
+    iexists ii
+    isplitr
+    · ipureintro; rfl
+    iapply errMsgOk_triple $$ HM
+
+end reqErr
 
 end EtcdGrove
 end Perennial

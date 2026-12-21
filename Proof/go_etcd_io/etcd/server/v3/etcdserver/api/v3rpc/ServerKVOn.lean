@@ -1214,7 +1214,7 @@ theorem rangeErrOther_facts (e kf kc : GoInterface) (hne : e ≠ GoInterface.nil
   · -- the `rangeKeys` wrap: Go's `*fmt.wrapError` (its description's prefix) or Perennial's model's
     -- `*errors.errorString` (its message cell; H0, 2026-11-18)
     iunfold mvcc.rangeKeysErr at Hk
-    icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw⟩, -⟩
+    icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw, -⟩, -⟩
     subst Hii
     iunfold EtcdGrove.fmt.errorfWrapIs at Hw
     icases Hw with (#HM | #HW)
@@ -1357,7 +1357,7 @@ theorem rangeErrOther_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterfa
   · -- the `rangeKeys` wrap: the model's `*errors.errorString` (its message cell), Go's
     -- `*fmt.wrapError` (an `Unwrap` method)
     iunfold mvcc.rangeKeysErr at Hk
-    icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw⟩, -⟩
+    icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw, -⟩, -⟩
     subst Hii
     iunfold EtcdGrove.fmt.errorfWrapIs at Hw
     iunfold EtcdGrove.errVarCell at CK
@@ -1450,7 +1450,7 @@ theorem rangeErrOther_ne_authNotEnabled (e kn : GoInterface) (hne : e ≠ GoInte
   · -- the `rangeKeys` wrap: the model's `*errors.errorString` (its message cell), Go's
     -- `*fmt.wrapError` (an `Unwrap` method)
     iunfold mvcc.rangeKeysErr at Hk
-    icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw⟩, -⟩
+    icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw, -⟩, -⟩
     subst Hii
     iunfold EtcdGrove.fmt.errorfWrapIs at Hw
     iunfold EtcdGrove.errVarCell at CK

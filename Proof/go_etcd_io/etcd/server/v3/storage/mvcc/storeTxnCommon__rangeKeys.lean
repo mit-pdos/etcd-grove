@@ -672,7 +672,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                   · iexists e0, _
                     isplitr
                     · ipureintro; rfl
-                    iframe Hw
+                    iframe Hw Hce
                   iexists e0
                   iunfold EtcdGrove.fmt.errorfWrapIs at Hw
                   icases Hw with (#HM | #HW)

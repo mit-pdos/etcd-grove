@@ -318,6 +318,29 @@ def srvErrIs (err : GoInterface) : IProp GF :=
 instance srvErrIs_persistent (err : GoInterface) : Persistent (srvErrIs (GF := GF) err) := by
   unfold srvErrIs; infer_instance
 
+open Iris.ProofMode in
+/-- **An error `togRPCError` can take, from the apply package's facts** (moved from `ServerKV.lean`, 2026-12-21, for `StreamErr.lean`): a non-nil error with
+`applyErrIs` (its tree, a safe map key, an `Error()` that returns). -/
+theorem srvErrIs_of_applyErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    applyErrIs (GF := GF) err ⊢ srvErrIs err := by
+  iintro #H
+  iunfold srvErrIs
+  isplitr
+  · ipureintro; exact hne
+  isplitr
+  · ileft; iexact H
+  ihave #Hkm : iprop(errKeyMsg err) $$ []
+  · iunfold applyErrIs at H; icases H with ⟨-, #Hkm, -⟩; iexact Hkm
+  iunfold errKeyMsg at Hkm
+  icases Hkm with (%Hn | ⟨%Hsafe, %ei, %Hei, #Hm⟩)
+  · exact absurd Hn hne
+  isplitr
+  · ipureintro; exact Hsafe
+  iexists ei
+  isplitr
+  · ipureintro; exact Hei
+  iapply errMsgOk_triple $$ Hm
+
 -- `errMsgP` (moved to `etcdserver/ErrMsg.lean`, auth-mediation M2, 2026-11-20)
 
 open Iris.ProofMode in

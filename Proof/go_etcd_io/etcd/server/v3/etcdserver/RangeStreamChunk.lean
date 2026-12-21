@@ -18,6 +18,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeStreamResponse
@@ -193,8 +194,8 @@ theorem rangeRequestBack_of_at (r : Loc) (o : OpFull) :
 
 /-- A store read's error is a `rangeReadErr`. -/
 theorem rangeReadErr_of_result (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64)
-    (crev : Int) (o : OpFull) (wt : Bool) (hne : err ≠ GoInterface.nil) :
-    txn.rangeResult (GF := GF) resp err log rev crev o wt ⊢ rangeReadErr err := by
+    (crev : Int) (o : OpFull) (wt : Bool) {E : GoInterface → IProp GF} (hne : err ≠ GoInterface.nil) :
+    txn.rangeResult (GF := GF) resp err log rev crev o wt E ⊢ rangeReadErr err E := by
   iunfold txn.rangeResult
   iunfold rangeReadErr
   iintro (⟨-, %ef, #Hef, %He⟩ | ⟨-, #He⟩ | ⟨%H, -⟩ | ⟨-, %ec, #Hec, %He⟩)
@@ -236,6 +237,33 @@ theorem rangeResult_errIs [_root_.Perennial.errors.Assumptions] (resp : Loc) (er
   · exact absurd H.2.1 hne
   · isplitr
     · ipureintro; exact H.2.2
+    iapply errVar_applyErrIs _ _ $$ Hvc
+    iexists ec; iframe Hec; ipureintro; exact He
+
+/-- **A range's error under the request context's `κ`**: no response, and an error the request leaves the
+server with (`reqErrIs κ`): mvcc's `ErrFutureRev` or `ErrCompacted` (`applyErrIs`), or `rangeKeys`' `%w` of the
+context's error (`mvcc.rangeKeysErr err κ.errIs`). At `ctxK`, `rangeResult_errIs` with `reqErrIs_ctxK`. -/
+theorem rangeResult_reqErrIs [_root_.Perennial.errors.Assumptions] (κ : mvcc.CtxErrK GF) (resp : Loc)
+    (err : GoInterface) (log : mvcc.Log) (rev : w64) (crev : Int) (o : OpFull) (wt : Bool)
+    (hne : err ≠ GoInterface.nil) :
+    errVarLeaf (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ⊢
+      errVarLeaf (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted -∗
+      txn.rangeResult resp err log rev crev o wt κ.errIs -∗ ⌜resp = null⌝ ∗ reqErrIs κ err := by
+  iintro #Hv #Hvc
+  iunfold txn.rangeResult
+  iintro (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
+  · isplitr
+    · ipureintro; exact H.2
+    iapply reqErrIs_apply
+    iapply errVar_applyErrIs _ _ $$ Hv
+    iexists ef; iframe Hef; ipureintro; exact He
+  · isplitr
+    · ipureintro; exact H.2.2.2.1
+    iapply reqErrIs_rangeKeys $$ He
+  · exact absurd H.2.1 hne
+  · isplitr
+    · ipureintro; exact H.2.2
+    iapply reqErrIs_apply
     iapply errVar_applyErrIs _ _ $$ Hvc
     iexists ec; iframe Hec; ipureintro; exact He
 
