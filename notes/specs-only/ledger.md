@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-21: the admin `Auth_<M>_dist.specO` success arm has no lower bound on its log prefix, so `RunAuthAdmin.spec` is not provable from it (etcd-grove-d4 #101 item 6, R helper, branch `d4-s101-auth-r/2026-12-21`; PROPOSED, not edited)
+## 2026-12-21: the admin `Auth_<M>_dist.specO` success arm has no lower bound on its log prefix, so `RunAuthAdmin.spec` is not provable from it (etcd-grove-d4 #101 item 6, R helper, branch `d4-s101-auth-r/2026-12-21`; DECIDED: coordinator, 2026-12-21: lower bound, mirroring KV writes)
 
 - **Spec.** The eleven `Auth_<M>_dist.specO` (`Spec/.../etcd/dist/Auth<M>DistO.lean`), through `adminRepliedD`
   (`Proof/.../etcd/dist/AuthViewDist.lean`); server side `v3rpc.adminReplied` (`AuthService.lean`). SpecPlan: no
@@ -28,7 +28,7 @@ One entry per defect, newest first, in this format:
   With it every admin call of `authadmin.go` is recorded at the exact current state (each one changes the state
   there), so the workload's history is pinned step by step (the client's update fires exactly once, its `Q` gives
   the log after the entry, the next call's `L₀`). Alternative: in the `¬ admRec` arm the update is returned unfired.
-- **Decision.** Pending (lead / coordinator).
+- **Decision.** coordinator, 2026-12-21: lower bound, mirroring KV writes (each admin dist form takes the caller's `srvReqLogLb γR L₀`, its success arm adds `L₀ <+: L`; threaded through `v3rpc.adminReplied`/`adminDoneM`, `adminPreOn`, `SvcOnDefs`).
 
 ## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
 
