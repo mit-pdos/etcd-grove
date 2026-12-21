@@ -22,6 +22,7 @@ then by the deployment's class (`class_authOff`):
   `cacheT γc` of the KV state at a change list `γc` it allocates at the boot state's changes `[[]]`,
   `bootSt_cache`; with the cache's pending writes `pendH_alloc`); the client machines'
   `∃ γc, kvNodePreT cacheG (cacheT γc)`;
+- Locks: distribute the KV half to the single Locks orchestrator. Lease readers and Maintenance use persistent facts.
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
   `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`).
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
@@ -703,7 +704,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       iapply hlease7 j w hj hk $$ H
     · exact hmaint j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
-      ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
+      ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩ |
+      ⟨-, hlocks, hn0, hlmr⟩
   · -- E: the members only
     have hnl : d.nodeList = [] := nodeList_nil (by rw [hn0]; simp)
     imodintro
@@ -942,6 +944,36 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       isplitl []
       · iexact Hreads
       · iexact HP
+    · iapply BigSepL.bigSepL_nil.2; iempintro
+
+  · -- Only Locks writes. Give that orchestrator the initial KV half exactly once.
+    -- Its peers use only the persistent registrations for reads and maintenance.
+    have hL1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 13] →
+        locksShare (Gg := Gg) eps ⊢
+          startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx hk
+      obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
+      rw [he, wlShare_locks (List.mem_singleton.mp hk)]
+    have hL2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 13] →
+        reads ⊢ startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx hk
+      rcases hlocks x (List.mem_of_getElem? hx) with h | h
+      · exact absurd (List.mem_singleton.mpr h) hk
+      exact hread (ρ := ρ0) k x hx h
+    imodintro
+    iexists ρ0
+    rw [nodeList_nil hn0]
+    isplitl [Hetcd]
+    · iapply (distribute (·.kind) (fun _ => locksShare (Gg := Gg) eps)
+        reads d.workloads [W64 13] _ (by decide) hknd hL1 hL2)
+      iframe Hreads
+      iapply BigSepL.bigSepL_singleton.2
+      unfold locksShare
+      iexists c.view, (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))
+      isplitr
+      · ipureintro; exact ⟨rfl, hlm.trans hlmr, hinj.1, hch⟩
+      iframe Hmem
+      iExactEq Hetcd; rfl
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- The original service table suffices when no orchestrator invokes Maintenance. -/

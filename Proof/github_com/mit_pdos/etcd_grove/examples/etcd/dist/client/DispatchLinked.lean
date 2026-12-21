@@ -4,7 +4,7 @@
 
 The orchestrator machine's and the client machine's entry points (`clientProg`, `nodeProg`) over every workload
 kind, their callees' proofs linked:
-- `wp_OrchestratorFull : Orchestrator.spec`: `Orchestrator`, `MainDeployment`, `MainReady` (F8's proofs) with the
+- `wp_OrchestratorFull : LocksCleanup → Orchestrator.spec`: `Orchestrator`, `MainDeployment`, `MainReady` (F8's proofs) with the
   deployment's functions (`deployment`'s `Link`) and every arm's linked workload: kv M1's (`MainReady.wp_proofKv`,
   `RunKV`, `kvremote.wp_Orch`), watch `wp_RunWatch` (N10a, `WatchLinked`), cache `wp_RunCache` (F6, `CacheLinked`),
   compact `wp_RunCompact` (F5, `CompactLinked`), putget and durable `wp_RunPutGet`/`wp_RunDurable` (N9a,
@@ -12,13 +12,13 @@ kind, their callees' proofs linked:
   `Results`), auth `wp_MainReadyAuth` (F7 S14, `RunAuthLinked`: `RunAuth` over the authd interim contracts and the
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
   authd interim contracts, the `Lease_*On_dist` ones among them), and Maintenance
-  `wp_RunMaint` at the shared member addresses.
+  `wp_RunMaint` at the shared member addresses. Locks uses `wp_RunLocks` given the two sessions’ cleanup proof.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
   list `cacheT γc` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
   arm `wp_NodeMainAuth` (F7 S13, `PrincipalsLinked`: the principal machines, over the authd interim contracts).
 
-No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#print axioms` below).
+The orchestrator still requires `LocksCleanup`. No `sorry`; the axioms are the workloads' interim contracts (`#print axioms` below).
 -/
 module
 
@@ -40,6 +40,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServi
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.PrincipalsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLeaseLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvLinked
 
@@ -77,7 +78,9 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
   [_root_.Perennial.crypto.sha1.Assumptions] [encoding.binary.Assumptions]
 
 /-- **Workload `j`'s orchestrator machine, of any workload** (`Orchestrator.spec`; see the file header). -/
-theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
+theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    [go_etcd_io.etcd.client.v3.concurrency.Assumptions]
+    (hClose : LocksCleanup (GF := GF) (hG := hG)) : Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -88,7 +91,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           unfold etcdLeaseGrantSpecLiveV
           iintro H
           iright
-          iexact H)) wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
+          iexact H)) (wp_RunLocks hClose) wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ

@@ -1,6 +1,9 @@
 /- The two competing sessions of RunLocks. Session cleanup is an explicit premise. -/
 module
 
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocks
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LocksLease
+
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContendLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContenderGetLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.SessionStartLinked
@@ -272,5 +275,42 @@ theorem wp_RunLocks_of_close [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
     first | wp_apply ended.wp_proof as %r - | wp_apply checked.wp_proof as %r -
     (try wp_auto)
     finishLocksSessions
+
+/-- Keys covered by the ownership proof for the two contests. -/
+def contestKey (k : GoString) : Prop := lockPrefix <+: k ∨ electionPrefix <+: k
+
+/-- Cleanup is needed only for an auth-off, revocable deployment with the
+Locks history invariant. In particular, it can use the same invariant as
+the transactions, grants and expiry revocations. -/
+abbrev LocksCleanup : Prop :=
+  ∀ [_π : NetProtoGS] (Γ : DistView) (γ : KMNames) (addrs : List GoString),
+    Γ.auth = false → Γ.kv.lm = .revocable → (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+    γ.kv = Γ.kv → γ.W = onePutLog contestKey → plainEndpoints addrs →
+    errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+    locksClose (GF := GF) (hG := hG) Γ γ addrs
+
+/-- Consume the unique KV half once, then derive both lease and transaction
+rights from the same invariant. No other writer can access these keys. -/
+theorem wp_RunLocks (hClose : LocksCleanup (GF := GF) (hG := hG)) :
+    RunLocks.spec (GF := GF) (hG := hG) := by
+  intro π eps addrs hV htb hpl hAs
+  iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
+  iunfold locksShare at Hsh
+  icases Hsh with ⟨%Γ, %σ, %Hview, #Hms, Hkv⟩
+  obtain ⟨ha, hl, hi, hc⟩ := Hview
+  imod fenceInv_alloc contestKey Γ.kv σ hc $$ Hkv with ⟨%γ, %Hγ, #Hinv, #Hlb⟩
+  ihave #Hright : kvLeaseRight (GF := GF) Γ.kv $$ []
+  · rw [← Hγ.1]
+    iapply locksLeaseRight γ contestKey Hγ.2 $$ Hinv
+  ihave #H1 : kmReachedAt (GF := GF) γ (W64 1) $$ []
+  · unfold kmReachedAt
+    iexists σ.changes
+    iframe Hlb
+    ipureintro; rw [hc]; decide
+  iapply wp_RunLocks_of_close Γ γ eps addrs (Classical.choice hV) htb hpl hpl.1 hAs
+    ha hl hi Hγ.1 contestKey Hγ.2 (fun _ => Or.inl) (fun _ => Or.inr)
+    (hClose Γ γ addrs ha hl hi Hγ.1 Hγ.2 hpl hAs) $$ [Hlt] HΦ
+  iframe Hlt
+  iframe #
 
 end Perennial.EtcdGrove.etcd_dist_client

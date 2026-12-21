@@ -21,6 +21,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 11 `maint` | `maintShare eps` (the three registered calls with one hash relation) |
   | 10 `durable` | `durableShare eps` (N9a) |
+  | 13 `locks` | the initial KV half for both contenders and their leases |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -214,6 +215,13 @@ def maintShare (eps : List GoString) : IProp GF :=
     ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
     (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)
 
+/-- Locks is the only writer in its deployment. Its orchestrator receives the
+initial KV half once and installs a single invariant for both sessions. -/
+def locksShare (eps : List GoString) : IProp GF :=
+  iprop(∃ (Γ : DistView) (σ : KVState),
+    ⌜Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧
+      σ.changes = [[]]⌝ ∗ membersAt (Gg := Gg) eps Γ ∗ etcdKV Γ.kv σ)
+
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvOrchPreNs (Gg := Gg) eps ns w.ops
@@ -230,6 +238,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
   else if w.kind = W64 11 then maintShare (Gg := Gg) eps
+  else if w.kind = W64 13 then locksShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -293,9 +302,14 @@ theorem wlShare_maint (h : w.kind = W64 11) :
     wlShare (Gg := Gg) w eps ns = maintShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_locks (h : w.kind = W64 13) :
+    wlShare (Gg := Gg) w eps ns = locksShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  repeat' rw [if_neg (fun he => h (by rw [he]; decide))]
+
 
 variable {c : w64} {addr : GoString}
 
