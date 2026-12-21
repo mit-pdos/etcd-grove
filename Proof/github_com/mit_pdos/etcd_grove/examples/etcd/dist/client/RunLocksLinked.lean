@@ -7,6 +7,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Loc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContendLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContenderGetLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.SessionStartLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.SessionCloseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
@@ -65,6 +66,7 @@ abbrev locksClose [π : NetProtoGS] (Γ : DistView) (γ : KMNames) (eps : List G
   ∀ (cl s : Loc) (σ : SessionNames) (id : w64) (V : WEnv GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗
     levelTok 0 ∗ isSession (EM := etcdModelOfKV γ) s σ cl id ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isPkgInit (PROP := IProp GF) pkg_id.context ∗
     isNewClient cl eps V ∗ clientNoProxy cl ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ∗
     kmInv γ ∗ kvLeaseRight Γ.kv }}
     (App (Val (s @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.concurrency.Session.ty @!! go!"Close")) (Val #()))
@@ -288,6 +290,24 @@ abbrev LocksCleanup : Prop :=
     γ.kv = Γ.kv → γ.W = onePutLog contestKey → plainEndpoints addrs →
     errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
     locksClose (GF := GF) (hG := hG) Γ γ addrs
+/-- Once the service is registered, both cleanups use the ordinary client.
+Each retry obtains its own authorization from the contenders' invariant. -/
+theorem locksCleanup_of_table
+    (htable : ∀ Γ : DistView, Γ.auth = false → Γ.kv.lm = .revocable →
+      RevokeTable (GF := GF) (hG := hG) Γ) :
+    LocksCleanup (GF := GF) (hG := hG) := by
+  intro π Γ γ addrs ha hl _hi hk hW _hp hAs cl s σ id V
+  letI : EtcdModel GF := etcdModelOfKV γ
+  iintro %Φ ⟨#Pn, Hlt, #Hs, #Pc, #Pctx, #Hcl, #Hnp, #Hm, #Hinv, -⟩ HΦ
+  ihave #Hrev := sessionRevokeClient_of_new cl addrs V Γ γ id contestKey hW hk
+    (htable Γ ha hl) hAs $$ [$Pc $Pctx $Hcl $Hnp $Hm $Hinv]
+  iapply Session.Close.wp_revoke Session.Orphan.wp_proof s σ cl id $$ [Hlt]
+  · iframe Pn Hlt Hs Hrev
+  inext
+  iintro %err ⟨Hlt, -⟩
+  iapply HΦ
+  iexact Hlt
+
 
 /-- Consume the unique KV half once, then derive both lease and transaction
 rights from the same invariant. No other writer can access these keys. -/
