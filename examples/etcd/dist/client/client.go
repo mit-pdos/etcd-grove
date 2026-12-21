@@ -188,6 +188,10 @@ func MainDeployment(d deployment.Deployment, j int, ready func()) Result {
 	if j < 0 || j >= len(d.Workloads) {
 		return ended("no such workload")
 	}
+	// Membership also needs the peer URLs and initial voter identities.
+	if d.Workloads[j].Kind == deployment.Membership {
+		return RunMembership(d, ready)
+	}
 	return MainReady(d.Workloads[j], d.Endpoints(), d.Nodes[j], ready)
 }
 

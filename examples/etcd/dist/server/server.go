@@ -21,6 +21,7 @@
 package server
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"os"
@@ -70,6 +71,8 @@ type Config struct {
 	InitialCorruptCheck  bool
 	// Use the blocking defrag implementation on this member.
 	BlockingDefrag bool
+	Reconfigure    bool // strict reconfiguration checks and one learner
+	Join           bool // join an existing cluster
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -82,7 +85,11 @@ func holdForever() {
 // ConfigOf is member i's configuration in the deployment d (0 <= i < len(d.Members)).
 func ConfigOf(d deployment.Deployment, i int) Config {
 	var cl []Peer
-	for _, m := range d.Members {
+	join := d.Reconfiguring() && i == len(d.Members)-1
+	for j, m := range d.Members {
+		if d.Reconfiguring() && !join && j == len(d.Members)-1 {
+			break
+		}
 		cl = append(cl, Peer{Name: m.Name, Addr: m.Peer})
 	}
 	m := d.Members[i]
@@ -90,7 +97,7 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
 		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
-		BlockingDefrag: m.BlockingDefrag}
+		BlockingDefrag: m.BlockingDefrag, Reconfigure: d.Reconfiguring(), Join: join}
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -106,7 +113,41 @@ func MainDeploymentLogger(d deployment.Deployment, i int, lg *zap.Logger) {
 	if deployment.WellFormed(d) != nil || i < 0 || i >= len(d.Members) {
 		return
 	}
-	MainLogger(ConfigOf(d, i), lg)
+	c := ConfigOf(d, i)
+	// A promoted voter may be needed for quorum. Only a fresh join
+	// waits for a quorum read, never a restart from the WAL.
+	if c.Join {
+		cfg := serverConfig(c, lg)
+		if !wal.Exist(cfg.WALDir()) && !waitForLearner(d, c.Peer, lg) {
+			return
+		}
+	}
+	MainLogger(c, lg)
+}
+
+// waitForLearner waits for a linearizable listing of this unstarted
+// learner. There is only one add and the address is never reused.
+// If no add took effect this machine can wait indefinitely.
+func waitForLearner(d deployment.Deployment, peer string, lg *zap.Logger) bool {
+	cli, err := etcdstart.NewClients(d.Endpoints(), lg)
+	if err != nil {
+		return false
+	}
+	defer cli.Close()
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
+		resp, err := cli.MemberList(ctx)
+		cancel()
+		if err == nil {
+			for _, m := range resp.Members {
+				if m.IsLearner && m.Name == "" && len(m.PeerURLs) == 1 &&
+					m.PeerURLs[0] == "http://"+peer && d.JoinIDOk(m.ID) {
+					return true
+				}
+			}
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
 }
 
 // MainBootOnly is member i's machine of the deployment d up to etcd's NewServer, for the boot-only
@@ -138,11 +179,11 @@ func MainBootOnly(d deployment.Deployment, i int) {
 	}
 }
 
-// bootOnlyClass says whether d is of the boot-only theorem's class (theorem A's): auth off, no
+// bootOnlyClass says whether d is of the boot-only theorem's class (theorem A's): fixed membership, auth off, no
 // auto-compactor (Retention 0), and no workload whose cluster grants leases (authLease, leaseCatchup,
 // leaseExpiry: Lean's lmOf d = .none).
 func bootOnlyClass(d deployment.Deployment) bool {
-	if d.Cfg.Auth || d.Cfg.Retention != 0 {
+	if d.Reconfiguring() || d.Cfg.Auth || d.Cfg.Retention != 0 {
 		return false
 	}
 	for _, w := range d.Workloads {
@@ -172,7 +213,8 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		PeerURLs:                types.URLs{{Scheme: "http", Host: c.Peer}},
 		ClientURLs:              types.URLs{{Scheme: "http", Host: c.Client}},
 		InitialClusterToken:     c.Token,
-		NewCluster:              true,
+		NewCluster:              !c.Join,
+		StrictReconfigCheck:     c.Reconfigure,
 		TickMs:                  100,
 		ElectionTicks:           10,
 		SnapshotCount:           c.SnapCount,
@@ -191,6 +233,9 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		// (examples/premisefix/simpletoken)
 		AuthToken: "simple",
 		TokenTTL:  300,
+	}
+	if c.Reconfigure {
+		cfg.MaxLearners = 1
 	}
 	return cfg
 }

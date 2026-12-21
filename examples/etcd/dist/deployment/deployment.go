@@ -31,13 +31,14 @@ const (
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
+	Membership               // add, promote and remove the last member
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "membership"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -154,10 +155,19 @@ func (d Deployment) String() string {
 		len(d.Members), comp, d.Cfg.SnapCount, d.Cfg.CatchUp, d.Cfg.Auth, strings.Join(ws, " "))
 }
 
-// Endpoints are the members' client addresses, in the members' order (the clients' eps).
+// Reconfiguring reserves the last member for the sole workload to add as a learner.
+func (d Deployment) Reconfiguring() bool {
+	return len(d.Workloads) == 1 && d.Workloads[0].Kind == Membership
+}
+
+// Endpoints are the original voters' addresses. In particular the harness does
+// not wait for an unadded member to serve before starting the workload.
 func (d Deployment) Endpoints() []string {
 	var eps []string
-	for _, m := range d.Members {
+	for i, m := range d.Members {
+		if d.Reconfiguring() && i == len(d.Members)-1 {
+			break
+		}
 		eps = append(eps, m.Client)
 	}
 	return eps
@@ -314,6 +324,31 @@ func memberIDs(d Deployment) []uint64 {
 	return ids
 }
 
+// InitialIDs are the original voters' IDs.
+// The joiner's ID from the initial URL map is only a placeholder. etcd
+// replaces it with the ID assigned at runtime by MemberAddAsLearner.
+func (d Deployment) InitialIDs() []uint64 {
+	ids := memberIDs(d)
+	if d.Reconfiguring() && len(ids) > 0 {
+		return ids[:len(ids)-1]
+	}
+	return ids
+}
+
+// JoinIDOk checks the actual ID before starting the new peer. Membership
+// runs alone, so no lease IDs need to be kept apart.
+func (d Deployment) JoinIDOk(id uint64) bool {
+	if !RaftIdOk(id) || id&0xffff == 0 {
+		return false
+	}
+	for _, old := range d.InitialIDs() {
+		if id&0xffff == old&0xffff {
+			return false
+		}
+	}
+	return true
+}
+
 // RaftIdOk says whether raft accepts id as a node's id: raft v3.7's Config.validate refuses an id
 // that IsLocalMsgTarget names, LocalAppendThread (math.MaxUint64) and LocalApplyThread
 // (math.MaxUint64-1), and StartNode panics on its error. (Exported for TestWellFormed: a deployment
@@ -432,6 +467,9 @@ func WellFormed(d Deployment) error {
 				return fmt.Errorf("workload kind %d needs the token provider", int(w.Kind))
 			}
 			needed = true
+		}
+		if w.Kind == Membership && (!d.Reconfiguring() || len(d.Members) < 4) {
+			return fmt.Errorf("membership needs three or more voters, a spare member and no other workload")
 		}
 		if w.Kind == Compact && c.Retention != 0 && c.CompactorMode == CompactorPeriodic {
 			return fmt.Errorf("compact under the periodic compactor")

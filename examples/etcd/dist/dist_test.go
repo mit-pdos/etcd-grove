@@ -317,7 +317,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Maint + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Membership + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
