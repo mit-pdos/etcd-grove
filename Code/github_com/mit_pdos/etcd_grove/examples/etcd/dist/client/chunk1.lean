@@ -3476,8 +3476,18 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (Pair (Var "$sw") (Val #(W64 14))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "eps"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Clients"))) (Var "w")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Ops"))) (Var "w")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve RunMoveLeader []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Val #()))))))))))))))))))))
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))))))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Kind.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload.ty go!"Kind"))) (Var "w")))
   (App (App (Val (GoInstruction (FuncResolve hasSetUp []))) (Val #())) (Var "$a0"))))
   (App (Val doExecute)
@@ -3513,7 +3523,7 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
     if d is well formed (deployment.WellFormed) and has a workload j, MainReady of that workload, the
     members' client endpoints and the workload's client machines; otherwise it returns at once.
 
-    go: client.go:189:6 -/
+    go: client.go:191:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -3563,7 +3573,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     clientProg d j): MainDeployment with no set-up signal (the binary's signal, a line on its output,
     is the harness's), its result discarded (a failed check panics).
 
-    go: client.go:202:6 -/
+    go: client.go:204:6 -/
 noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -3586,7 +3596,7 @@ noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
     has an n-th client machine, NodeMain, client machine c of workload j at its address
     d.Nodes[j][c]; otherwise it returns at once.
 
-    go: client.go:210:6 -/
+    go: client.go:212:6 -/
 noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"

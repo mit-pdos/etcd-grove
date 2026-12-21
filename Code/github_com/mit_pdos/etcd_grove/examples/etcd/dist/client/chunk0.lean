@@ -66,6 +66,16 @@ noncomputable def hashAnswer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] hashAnswer.ty
 
+noncomputable def moveCount.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.moveCount" [])
+
+attribute [irreducible] moveCount.ty
+
+noncomputable def statusAnswer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.statusAnswer" [])
+
+attribute [irreducible] statusAnswer.ty
+
 @[reducible] noncomputable def rootPw [GooseExts] [GoGlobalContext] : val :=
   #(go!"root-pw")
 
@@ -376,6 +386,12 @@ noncomputable def hashCheck [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def alarmCheck [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.alarmCheck"
 
+noncomputable def RunMoveLeader [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunMoveLeader"
+
+noncomputable def moveRound [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.moveRound"
+
 noncomputable def writerAttempt [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.writerAttempt"
 
@@ -634,6 +650,56 @@ noncomputable instance equals_unfold_hashAnswer [GooseExts] [GoGlobalContext] :
 
 @[reducible] noncomputable def hashAnswer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType hashAnswer.fields)
+
+structure moveCount [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.Mutex
+  tried' : w64
+  moved' : w64
+
+noncomputable instance moveCount.zero_val [GooseExts] : ZeroVal moveCount :=
+  ⟨moveCount.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def moveCount.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"tried" go.int),
+(go.field_decl.FieldDecl go!"moved" go.int)]
+
+@[irreducible] noncomputable def moveCount.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  moveCount.fieldsUnsealed
+
+noncomputable instance equals_unfold_moveCount [GooseExts] [GoGlobalContext] :
+    EqualsUnfold moveCount.fields moveCount.fieldsUnsealed :=
+  ⟨by unfold moveCount.fields; rfl⟩
+
+@[reducible] noncomputable def moveCount.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType moveCount.fields)
+
+structure statusAnswer [GooseExts] where
+  mk ::
+  i' : w64
+  id' : w64
+  lead' : w64
+  isLearner' : Bool
+
+noncomputable instance statusAnswer.zero_val [GooseExts] : ZeroVal statusAnswer :=
+  ⟨statusAnswer.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def statusAnswer.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"i" go.int),
+(go.field_decl.FieldDecl go!"id" go.uint64),
+(go.field_decl.FieldDecl go!"lead" go.uint64),
+(go.field_decl.FieldDecl go!"isLearner" go.bool)]
+
+@[irreducible] noncomputable def statusAnswer.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  statusAnswer.fieldsUnsealed
+
+noncomputable instance equals_unfold_statusAnswer [GooseExts] [GoGlobalContext] :
+    EqualsUnfold statusAnswer.fields statusAnswer.fieldsUnsealed :=
+  ⟨by unfold statusAnswer.fields; rfl⟩
+
+@[reducible] noncomputable def statusAnswer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType statusAnswer.fields)
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 

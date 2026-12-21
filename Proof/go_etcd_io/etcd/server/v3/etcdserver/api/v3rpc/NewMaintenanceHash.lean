@@ -80,6 +80,8 @@ theorem v3rpc.NewMaintenanceServer.wp_hash
     ipersist a
     ipersist healthNotifier
     ipersist rg; ipersist bg; ipersist cs; ipersist cg; ipersist vs
+    ipersist rg
+    ipersist lt
     iStructNamed hdr
     ipersist clusterID
     ipersist memberID

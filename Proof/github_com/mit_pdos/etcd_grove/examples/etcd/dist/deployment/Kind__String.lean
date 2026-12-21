@@ -35,14 +35,14 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
   · rw [show kindName k = go!"unknown" from ite_eq_right (fun h => by have := h.1; word)]
     wp_end
   have hk0 : 0 ≤ sint.Z k := by word
-  have hlen : kindNameList.length = 14 := rfl
+  have hlen : kindNameList.length = 15 := rfl
   wp_apply hNames as %sl Hsl
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_if_destruct
   · have hk : ¬ kindKnown k := by intro h; have := h.2.1; word
     rw [show kindName k = go!"unknown" from ite_eq_right hk]
     wp_end
-  have hk1 : sint.Z k < 14 := by word
+  have hk1 : sint.Z k < 15 := by word
   have hlt : sint.nat k < kindNameList.length := by word
   obtain ⟨x, hx⟩ : ∃ x, kindNameList[sint.nat k]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
   have hx' : kindNameList.getD (sint.nat k) [] = x := by rw [List.getD_eq_getElem?_getD, hx]; rfl

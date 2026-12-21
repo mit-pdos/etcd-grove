@@ -47,18 +47,20 @@ type Sizes struct {
 	DurablePuts        int
 	MaintLoops         int // the maint workload's concurrent loops
 	MaintRounds        int // and rounds per loop
+	MoveLoops          int // the moveLeader workload's concurrent loops
+	MoveRounds         int // and rounds per loop
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
 	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
-		MaintLoops: 2, MaintRounds: 30}
+		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20}
 	// The cache workload's 100 (not 200): its linearizability check (porcupine over txnwork.Model)
 	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
 	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
 	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
 	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256,
-		MaintLoops: 3, MaintRounds: 200}
+		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100}
 )
 
 // pick is a random element of xs.
@@ -67,7 +69,7 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache), a locks workload, or some of compact, putget and durable, each perhaps with leaseRead; or auth,
 // authLease or authAdmin alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry.
-// Any mix except auth, authLease or authAdmin may also run maint.
+// Any mix except auth, authLease or authAdmin may also run maint and moveLeader.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
 	switch rand.IntN(11) {
@@ -117,11 +119,14 @@ func RandomWorkloads(sz Sizes) []Workload {
 	return withMaint(ws, sz)
 }
 
-// withMaint is ws, perhaps with the maint workload (of the sizes sz) added: it writes no key, so it
-// runs beside every workload but the ones that run alone.
+// withMaint is ws, perhaps with the maint workload and the moveLeader workload (of the sizes sz) added:
+// they write no key, so they run beside every workload but the ones that run alone.
 func withMaint(ws []Workload, sz Sizes) []Workload {
 	if rand.IntN(2) == 0 {
 		ws = append(ws, Workload{Kind: deployment.Maint, Clients: sz.MaintLoops, Ops: sz.MaintRounds})
+	}
+	if rand.IntN(2) == 0 {
+		ws = append(ws, Workload{Kind: deployment.MoveLeader, Clients: sz.MoveLoops, Ops: sz.MoveRounds})
 	}
 	return ws
 }

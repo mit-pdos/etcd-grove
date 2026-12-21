@@ -65169,6 +65169,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
 
+### 2026-12-21, #101 item 10, serve Maintenance.MoveLeader on the member (d4-s101-mvl-pf-sv)
+
+- **Specs.** `v3rpc.authMaintenanceServer.MoveLeader.spec`; `v3rpc.maintFields` (`Spec/.../api/v3rpc/NewMaintenanceHash.lean`);
+  `etcdMaintSvc` (`dist/MaintWire.lean`).
+- **Defect.** As Defragment's before 2026-12-19: the auth wrapper's refusal arm loses the safety (`srvErrOk`) of the
+  error it returns, which grpc's handler contract needs. The constructor's post (`maintFields`) drops the `rg` and
+  `lt` fields `maintenanceServer.MoveLeader` reads (`s.lt`, `s.rg`: the server). The auth-off Maintenance table has no
+  MoveLeader entry though the member registers the method.
+- **Change.** Retain `srvErrOk err` beside `adminWhy` in the refusal witness (Defragment's form). `maintFields` also
+  holds `rg` and `lt` (both `*EtcdServer` `s`, as `defrag` and `a`). Add `/etcdserverpb.Maintenance/MoveLeader` at
+  `maintSpecMd etcdMoveLeaderSpecV` to `etcdMaintSvc` (proved served, `moveLeader_served_at`); the client gets it
+  through its own predicate `moveLeaderService` (`moveLeaderService_of_addr`), `maintService` unchanged.
 ### 2026-12-21, #101 item 7 stage 1: `EtcdServer.rangeStream` proved over its body, its spec strengthened to the chunks' content (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
 
 - **Spec.** `EtcdServer.rangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__rangeStream.lean`;

@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
 
 @[expose] public section
 
@@ -197,7 +198,7 @@ open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
 
 variable {GF : BundledGFunctors}
 
-/-- The four unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
+/-- The five unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
 and 10) at the trivial fact of the answer. -/
 def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
@@ -210,6 +211,8 @@ def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IPro
     else if name = go!"/etcdserverpb.Maintenance/Status" then
       some (.unary ⟨statusReqWire, statusRespWire,
         maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True))), false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/MoveLeader" then
+      some (.unary ⟨moveLeaderReqWire, moveLeaderRespWire, maintSpecMd etcdMoveLeaderSpecV, false⟩)
     else none
 
 end etcd_dist
