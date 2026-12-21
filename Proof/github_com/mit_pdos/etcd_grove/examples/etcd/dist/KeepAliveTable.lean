@@ -27,6 +27,10 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt 
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- An auth-off, revocable-mode table's `LeaseKeepAlive` entry is `etcdLeaseSvc`'s. -/
 theorem etcdSvc_ka (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable) :
@@ -94,6 +98,26 @@ theorem leaseKAStreamOk_at [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid
   iexists kaUpV, etcdKaSpecV Γ.kv
   iframe Hs
   iapply kaUpZero_V
+
+/-- **What `lessor.KeepAlive` takes of a lease client of one endpoint**: the `*lessor`'s `lessorAt` and the
+endpoint's keep-alive stream (`leaseKAStreamOk_at`). -/
+theorem lessorKA_of_leaseClientAtL [π : NetProtoGS] (cl lp : Loc) (a : GoString) (V : WEnv GF)
+    (Γ : DistView) (M : w64 → Prop) (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable) :
+    view.leaseClientAtL cl lp [a] V Γ M ⊢ lessorAt lp [a] ∗ leaseKAStreamOk a := by
+  iintro #H
+  iunfold view.leaseClientAtL at H
+  icases H with ⟨#Hcl, -, #Hlf, #Hms⟩
+  icases (BigSepL.bigSepL_cons).1 $$ Hms with ⟨⟨%mid, -, #Ha⟩, -⟩
+  isplitl []
+  · iunfold isNewClient at Hcl
+    icases Hcl with ⟨-, -, -, -, ⟨%lp', #Hlf', #Hls⟩, -⟩
+    ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Hlf Hlf'
+    have hlp : lp' = lp := by
+      have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
+      exact (go.intoVal_inj h).symm
+    subst hlp
+    iexact Hls
+  iapply leaseKAStreamOk_at a Γ mid hauth hlm $$ Ha
 
 end table
 
