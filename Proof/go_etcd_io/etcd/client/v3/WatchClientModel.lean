@@ -140,13 +140,13 @@ theorem idLive_exists {L : List WatchRespM} {X : w64} (h : idLive L X) :
 /-- The responses with events of the watch id `X`, by their mvcc response (strict M1: by id). -/
 theorem sentEvsOf_snoc (L : List WatchRespM) (m : WatchRespM) (X : w64) :
     sentEvsOf (L ++ [m]) X =
-      sentEvsOf L X ++ (match m.src with
+      sentEvsOf L X ++ (match m.srcDone with
         | some ρ => if ρ.2.id = X ∧ ρ.2.evs ≠ [] then [ρ.2] else []
         | none => []) := by
   unfold sentEvsOf
   rw [List.filterMap_append, List.map_append, List.filter_append]
   congr 1
-  cases h : m.src with
+  cases h : m.srcDone with
   | none => simp [h]
   | some ρ =>
     by_cases hc : ρ.2.id = X ∧ ρ.2.evs ≠ []

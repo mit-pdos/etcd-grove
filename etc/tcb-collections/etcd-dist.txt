@@ -57,7 +57,7 @@ axiom bootstrap.wp_proof_dist 17898866933528811788
 axiom context.WithCancelValCtx.wp_core 14770393203661266860
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.Serve_dist.wp_proof 4358891607593421064
+axiom etcd_dist.Serve_dist.wp_proof 5542880288437829319
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
@@ -193,7 +193,7 @@ axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.logUnaryRequestStats.implOk 5008661113900542155
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
-axiom v3rpc.pbWatchResponseT_reg 129244701172412115
+axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl

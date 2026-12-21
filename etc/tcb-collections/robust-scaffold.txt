@@ -161,7 +161,7 @@ axiom txn.WarnOfExpensiveRequest.implOk 11002037393636909322
 axiom txn.WarnOfFailedRequest.implOk 1477012727500665528
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
-axiom v3rpc.pbWatchResponseT_reg 129244701172412115
+axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
