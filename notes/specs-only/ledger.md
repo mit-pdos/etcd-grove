@@ -63999,3 +63999,9 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Evidence.** `server/storage/mvcc/kvstore_txn.go:121`; `server/etcdserver/read/read.go:89-90` (`return ctx.Err()`);
   `server/etcdserver/api/v3rpc/util.go` (`togRPCError`: two `errors.Is` at the context errors, the map lookup, the
   fallback on `Error()`); the laws' proofs.
+- **Addendum (the read index, same day).** `isReadNotify` and `read.Read.LinearizableReadNotify.spec` take `∀ κ`, pre
+  `mvcc.reqCtx κ false ctx cd ∗ κ.tok` (was `mvcc.txnCtx ctx cd`), and return `κ.tok` and `(applyErrIs err ∗ readErrIs
+  err) ∨ □ κ.errIs err` (the read loop's error, or the context's own: `read.go:90`), which gives `reqErrIs κ err`
+  (`reqErrIs_of_read`); `readErrIs` itself is unchanged. The old statement is `isReadNotifyCtx`, a corollary
+  (`isReadNotify_ctx`, at `ctxK`, with `applyErrIs_of_isCtxErr`) the unary callers use. The read proof no longer
+  takes `context.ErrDone.spec` (the context's `Err()` comes from `mvcc.reqCtx`).

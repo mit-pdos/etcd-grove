@@ -90,9 +90,12 @@ theorem EtcdServer.MemberList.wp_proof
       iframe #
       iintro %h; cases h
   · (try wp_auto)
-    iunfold isReadNotify at HRN
-    ispecialize HRN $$ %ctx %cd %c %g %Q
-    wp_apply HRN $$ [$Hrr] as %err Herr
+    ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+    · iPkgInit
+    ihave #HRN' := isReadNotify_ctx _ _ _ $$ HpkR HRN
+    iunfold isReadNotifyCtx at HRN'
+    ispecialize HRN' $$ %ctx %cd %c %g %Q
+    wp_apply HRN' $$ [$Hrr] as %err Herr
     · iframe #
     icases Herr with ⟨Hrr, #Herr, #HrdE, Hri⟩
     (try wp_auto)

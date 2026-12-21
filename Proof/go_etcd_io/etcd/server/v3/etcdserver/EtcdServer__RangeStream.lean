@@ -290,8 +290,10 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
   ipersist rs
   ipersist ctx
   have Hser : o.base.serializable = ser := by subst Ho; rfl
-  ihave #HisRead' := HisRead
-  iunfold isReadNotify at HisRead'
+  ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+  iunfold isReadNotifyCtx at HisRead'
   -- `if !r.Serializable { err := s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
   -- { return err } }`
   wp_join (Q := fun v => iprop(

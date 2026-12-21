@@ -133,8 +133,10 @@ theorem downgradeEnabledHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Cloc
       as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, -⟩
     (try wp_auto)
     -- `h.server.read.LinearizableReadNotify(ctx)`, with the read loop's slot, at the committed index `0`
-    ihave #HisRead' := HisRead
-    iunfold isReadNotify at HisRead'
+    ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+    · iPkgInit
+    ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+    iunfold isReadNotifyCtx at HisRead'
     iunfold srvReadReader at Hrrd
     icases Hrrd with ⟨%rd', #Hrd0, Hrrd⟩
     icombine Hread Hrd0 gives %Hrdeq

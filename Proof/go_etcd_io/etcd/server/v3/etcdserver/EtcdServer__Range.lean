@@ -706,8 +706,10 @@ theorem EtcdServer.Range.wp_proof
     rw [← hM]; iexact HLb
   ihave #Hpub' : auth.authPubLbM (GF := GF) (.on γa) n $$ []
   · rw [← hM]; iexact Hpub
-  ihave #HisRead' := HisRead
-  iunfold isReadNotify at HisRead'
+  ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+  iunfold isReadNotifyCtx at HisRead'
   have Hser : o.base.serializable = ser := by subst Ho; rfl
   -- `if !r.Serializable { err = s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
   -- { return nil, err } }`, joined (`wp_join`): falling through, at a log `logR` the read opens at

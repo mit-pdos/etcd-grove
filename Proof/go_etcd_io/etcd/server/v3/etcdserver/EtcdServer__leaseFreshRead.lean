@@ -141,8 +141,10 @@ theorem EtcdServer.leaseFreshRead.wp_proof [ExtSemantics clockExt] [ClockSemOk] 
   · iframe #
   (try wp_auto)
   -- `s.read.LinearizableReadNotify(cctx)`, with the read loop's slot, at the committed index `0`
-  ihave #HisRead' := HisRead
-  iunfold isReadNotify at HisRead'
+  ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+  iunfold isReadNotifyCtx at HisRead'
   iunfold srvReadReader at Hrrd
   icases Hrrd with ⟨%rd, #Hrd0, Hrrd⟩
   icombine Hread Hrd0 gives %Hrdeq
