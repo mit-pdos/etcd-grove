@@ -105,6 +105,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   barriers_unfold : FuncUnfold barriers [] barriers.impl
   collectFor_unfold : FuncUnfold collectFor [] collectFor.impl
   RunAuth_unfold : FuncUnfold RunAuth [] RunAuth.impl
+  aaErr_unfold : FuncUnfold aaErr [] aaErr.impl
+  aaReq_unfold : FuncUnfold aaReq [] aaReq.impl
+  aaGrant_unfold : FuncUnfold aaGrant [] aaGrant.impl
+  aaGrantUser_unfold : FuncUnfold aaGrantUser [] aaGrantUser.impl
+  aaUse_unfold : FuncUnfold aaUse [] aaUse.impl
+  aaRevoked_unfold : FuncUnfold aaRevoked [] aaRevoked.impl
+  RunAuthAdmin_unfold : FuncUnfold RunAuthAdmin [] RunAuthAdmin.impl
   reqCtx_unfold : FuncUnfold reqCtx [] reqCtx.impl
   refused_unfold : FuncUnfold refused [] refused.impl
   grantPut_unfold : FuncUnfold grantPut [] grantPut.impl
@@ -182,12 +189,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_authwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
+  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
-  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
@@ -209,6 +216,13 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.barriers_unfold
   Assumptions.collectFor_unfold
   Assumptions.RunAuth_unfold
+  Assumptions.aaErr_unfold
+  Assumptions.aaReq_unfold
+  Assumptions.aaGrant_unfold
+  Assumptions.aaGrantUser_unfold
+  Assumptions.aaUse_unfold
+  Assumptions.aaRevoked_unfold
+  Assumptions.RunAuthAdmin_unfold
   Assumptions.reqCtx_unfold
   Assumptions.refused_unfold
   Assumptions.grantPut_unfold
@@ -286,12 +300,12 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_clientv3_Assumption
   Assumptions.import_authwork_Assumption
   Assumptions.import_etcdstart_Assumption
+  Assumptions.import_strconv_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_lease_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
-  Assumptions.import_strconv_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
   Assumptions.import_primitive_Assumption
