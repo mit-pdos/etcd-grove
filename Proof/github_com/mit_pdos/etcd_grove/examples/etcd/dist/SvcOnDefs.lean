@@ -13,7 +13,9 @@ The entries: `KV` `Put`, `Range`, `DeleteRange`, `Txn` (`etcdPutSpecVOn`, `etcdR
 `etcdTxnSpecVOn`); `Lease` `LeaseGrant`, `LeaseRevoke`, `LeaseLeases` (`etcdLeaseGrantSpecVOn`,
 `etcdLeaseRevokeSpecVOn`, `etcdLeaseLeasesSpecVOn`); `Watch` (`watchUpVOn`, `etcdWatchDnVOn`, `etcdWatchSpecVOn`);
 `Auth` `Authenticate`, `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable`
-(`etcdAuthenticateSpecV`, `etcdUserAddSpecV`, ...). Every section below names the file its text came from.
+(`etcdAuthenticateSpecV`, `etcdUserAddSpecV`, ...); and (#101 item 6, 2026-12-21) `AuthDisable`, `UserDelete`,
+`UserRevokeRole`, `RoleRevokePermission`, `RoleDelete`, `UserChangePassword` (`etcdAuthDisableSpecV`, ...; written here,
+their member direction `_M` in `AuthOnAdminV.lean`). Every section below names the file its text came from.
 -/
 module
 
