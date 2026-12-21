@@ -9,6 +9,7 @@ AppendEntries request — `setTerm` (at the `currentTerm` store), `truncate` (at
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__appendEntries
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__getRPCHeader
 public import Hraft.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
@@ -38,6 +39,10 @@ public import Perennial.Spec.sync.atomic.Bool__Load
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.7s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

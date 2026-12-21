@@ -6,6 +6,7 @@ the successor's `chain'`, `termLen'`, `srvLen'` (`trackOut`) set on a copy of `n
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__Track
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__CommitRecOf
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__idx
@@ -30,6 +31,10 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tr
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.RaftOpLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.2s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").
