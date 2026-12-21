@@ -614,7 +614,8 @@ chain holds only grpc's, otel's and the transport's links (`TestRunCtxChain`). (
 T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`). (pinE
 grpcerr, 2026-12-16, #94) The error of a failed `RecvMsg` or `SendMsg` is of one of `srvStreamErrTy`'s
 dynamic types (a `*status.Error`, an `*errors.errorString`, the model's `connectionError`), stated
-first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line);
+first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line); a
+failed `SendMsg`'s is a `*status.Error` (`srvSendErrTy`, #101 item 7, 2026-12-21);
 `srvRawStreamIs_old` gives the arms without it. (#101 item 7, 2026-12-21, approved by coordinator-E,
 #101 7911565260) `ci` holds nothing at etcd's `traceutil.TraceKey{}`, in the chain form
 (`context.ctxValue ci traceutil.traceKeyVal (· = nil)`): what `grpcRunCtx ci` already says at `ci` of
@@ -645,7 +646,7 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
       {{ (err : GoInterface), RET #err; Rep.send l m ∗
           ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜srvStreamErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
