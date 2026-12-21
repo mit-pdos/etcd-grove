@@ -177,46 +177,77 @@ theorem watchEvents_sorted (L : Log) (hlen : L.length < 2 ^ 63) (r : WatchRange)
     have h2 : sint.Z (W64 (m2 : Int)) = m2 := by word
     omega
 
+/-! ## A watcher's selected events (I-W; #101 item 11, 2026-12-21: `v3rpc.selEvents`, the range's
+events its filters keep) -/
+
+theorem selEvents_mem_rev (log : Log) (s : v3rpc.WSel) (a b : Nat) (ev : EvM)
+    (h : ev ∈ v3rpc.selEvents log s a b) : ∃ j, a ≤ j ∧ j < b ∧ ev.kv.modRev = W64 (j : Int) :=
+  v3rpc.watchEvents_mem_rev log s.rg a b ev (v3rpc.mem_selEvents h)
+
+/-- **The events between two consecutive cumulative blocks** (`v3rpc.watchEvents_mid`'s). -/
+theorem selEvents_mid (log : Log) (s : v3rpc.WSel) (lo d0 d1 : Nat) (evs : List EvM)
+    (h0 : lo ≤ d0) (h : v3rpc.selEvents log s lo d0 ++ evs = v3rpc.selEvents log s lo d1) :
+    evs = [] ∨ (d0 ≤ d1 ∧ evs = v3rpc.selEvents log s d0 d1) := by
+  rcases Nat.le_total d0 d1 with hle | hle
+  · right
+    refine ⟨hle, ?_⟩
+    rw [v3rpc.selEvents_append log s h0 hle] at h
+    exact List.append_cancel_left h
+  · left
+    by_cases hl : lo ≤ d1
+    · rw [v3rpc.selEvents_append log s hl hle] at h
+      have := congrArg List.length h
+      simp only [List.length_append] at this
+      exact List.eq_nil_of_length_eq_zero (by omega)
+    · rw [v3rpc.selEvents_empty log s (show d1 ≤ lo by omega)] at h
+      exact (List.append_eq_nil_iff.1 h).2
+
+/-- A watcher's selected events are in revision order. -/
+theorem selEvents_sorted (L : Log) (hlen : L.length < 2 ^ 63) (s : v3rpc.WSel) (a b : Nat) :
+    (v3rpc.selEvents L s a b).Pairwise (fun e f => sint.Z e.kv.modRev ≤ sint.Z f.kv.modRev) := by
+  unfold v3rpc.selEvents mvcc.filtered
+  exact (watchEvents_sorted L hlen s.rg a b).filter _
+
 /-- **The cut of a watcher's events, one response on** (pure): the events `E` dispatched so far
 (none, or a watcher's events of the revisions `[lo, d1)` of a log `L1`), then the response's
 events `evs` (not none), are the watcher's events of `[lo, d2)` of a log `L2` comparable with
 `L1`: then `d2` is within `L2`, and `evs` are the events of `[a, d2)` for an `a ≥ lo` above
 every revision of `E`. -/
-theorem cut_step (L1 L2 : Log) (hc : L1 <+: L2 ∨ L2 <+: L1) (r : WatchRange) (lo d1 d2 : Nat)
+theorem cut_step (L1 L2 : Log) (hc : L1 <+: L2 ∨ L2 <+: L1) (r : v3rpc.WSel) (lo d1 d2 : Nat)
     (E evs : List EvM)
-    (h1 : E = [] ∨ (E = watchEvents L1 r lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length))
-    (h2 : E ++ evs = watchEvents L2 r lo d2) (h2l : d2 ≤ L2.length ∨ d2 ≤ lo) (hne : evs ≠ []) :
+    (h1 : E = [] ∨ (E = v3rpc.selEvents L1 r lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length))
+    (h2 : E ++ evs = v3rpc.selEvents L2 r lo d2) (h2l : d2 ≤ L2.length ∨ d2 ≤ lo) (hne : evs ≠ []) :
     d2 ≤ L2.length ∧ lo ≤ d2 ∧ ∃ a, lo ≤ a ∧ (∀ e ∈ E, ∃ j, j < a ∧ e.kv.modRev = W64 (j : Int)) ∧
-      evs = watchEvents L2 r a d2 := by
+      evs = v3rpc.selEvents L2 r a d2 := by
   have hlo : lo < d2 := by
     refine Classical.byContradiction fun hc' => ?_
-    rw [watchEvents_empty L2 r (show d2 ≤ lo by omega)] at h2
+    rw [v3rpc.selEvents_empty L2 r (show d2 ≤ lo by omega)] at h2
     exact hne (List.append_eq_nil_iff.1 h2).2
   have hd2 : d2 ≤ L2.length := h2l.resolve_right (by omega)
   refine ⟨hd2, by omega, ?_⟩
   rcases h1 with rfl | ⟨rfl, hl1, hd1⟩
   · exact ⟨lo, Nat.le_refl _, fun e he => by simp at he, by simpa using h2⟩
   · obtain ⟨L, p1, p2, -⟩ := v3rpc.longer_log hc
-    have e1 := watchEvents_prefix p1 r (lo := lo) hd1
-    have e2 := watchEvents_prefix p2 r (lo := lo) hd2
+    have e1 := v3rpc.selEvents_prefix p1 r (lo := lo) hd1
+    have e2 := v3rpc.selEvents_prefix p2 r (lo := lo) hd2
     rw [e1, e2] at h2
-    rcases v3rpc.watchEvents_mid L r lo d1 d2 evs hl1 h2 with h | ⟨hle, hev⟩
+    rcases selEvents_mid L r lo d1 d2 evs hl1 h2 with h | ⟨hle, hev⟩
     · exact absurd h hne
     · refine ⟨d1, hl1, fun e he => ?_, ?_⟩
-      · obtain ⟨j, -, hj, hm⟩ := v3rpc.watchEvents_mem_rev L1 r lo d1 e he
+      · obtain ⟨j, -, hj, hm⟩ := selEvents_mem_rev L1 r lo d1 e he
         exact ⟨j, hj, hm⟩
-      · rw [hev, watchEvents_prefix p2 r (lo := d1) hd2]
+      · rw [hev, v3rpc.selEvents_prefix p2 r (lo := d1) hd2]
 
 /-! ## The range -/
 
 /-- **A key the registered range covers is in the request's range**: the range registered for a
 create request (`createRangeOk`) of a non-empty key covers only keys of the request's range. -/
-theorem covers_inRange (c : v3rpc.CreateReqM) (id : w64) (r : WatchRange) (k : GoString)
+theorem covers_inRange (c : v3rpc.CreateReqM) (id : w64) (r : v3rpc.WSel) (k : GoString)
     (hc : v3rpc.createRangeOk c id r) (hkey : c.key ≠ []) (hcov : r.covers k = true) :
     inRange c.key c.rangeEnd k = true := by
-  obtain ⟨hk, -, -, he⟩ := hc
+  obtain ⟨⟨hk, -, -, he⟩, -⟩ := hc
   rw [if_neg hkey] at hk
-  unfold WatchRange.covers at hcov
+  unfold v3rpc.WSel.covers WatchRange.covers at hcov
   unfold inRange
   by_cases h0 : c.rangeEnd = []
   · rw [if_pos h0] at he
@@ -713,12 +744,12 @@ theorem evs_after (Dm : List v3rpc.WatchRespM) (X : w64) (pre : List mvcc.api.WR
   simp
 
 /-- **The pure core of a dispatch**: the cut one response on. -/
-theorem content_cut (L L1 : mvcc.Log) (rg : mvcc.WatchRange) (lo d d1 : Nat)
+theorem content_cut (L L1 : mvcc.Log) (rg : v3rpc.WSel) (lo d d1 : Nat)
     (E evs : List mvcc.EvM) (hcmp : L1 <+: L ∨ L <+: L1)
-    (hflat : E ++ evs = mvcc.watchEvents L rg lo d) (hdL : d ≤ L.length ∨ d ≤ lo) (hne : evs ≠ [])
-    (hcut : E = [] ∨ (E = mvcc.watchEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length)) :
+    (hflat : E ++ evs = v3rpc.selEvents L rg lo d) (hdL : d ≤ L.length ∨ d ≤ lo) (hne : evs ≠ [])
+    (hcut : E = [] ∨ (E = v3rpc.selEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length)) :
     d ≤ L.length ∧ lo ≤ d ∧ ∃ a, lo ≤ a ∧ (∀ e ∈ E, ∃ j, j < a ∧ e.kv.modRev = W64 (j : Int)) ∧
-      evs = mvcc.watchEvents L rg a d :=
+      evs = v3rpc.selEvents L rg a d :=
   cut_step L1 L hcmp rg lo d1 d E evs hcut hflat hdL hne
 
 theorem zipWith_evModel_rev (evs : List mvcc.EvM) (kvs : List Loc) (h : kvs.length = evs.length) :
@@ -748,15 +779,15 @@ place of mvcc's `idxSealed`), its id's responses with events sent before it, the
 received (`mvccOk`'s, `hfilt`). -/
 theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (hb : w64)
     (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
-    (pre : List mvcc.api.WResp) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (hi : w64)
+    (pre : List mvcc.api.WResp) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (hi : w64)
     (sl : GoSlice) (ps : List Loc) (hdr : w64) (L : mvcc.Log) (d : Nat)
     (hsrc : m.src = some (n, x)) (hxX : x.evs ≠ [] → x.id = X)
     (hfilt : x.evs ≠ [] → v3rpc.sentEvsOf Dm X ++ [x] =
       ((pre ++ [x]).filter (fun y => decide (y.id = X))).filter (fun y => decide (y.evs ≠ [])))
-    (hrecv : x.evs ≠ [] → mvcc.api.recvEvs (pre ++ [x]) X = mvcc.watchEvents L rg lo d ∧
+    (hrecv : x.evs ≠ [] → mvcc.api.recvEvs (pre ++ [x]) X = v3rpc.selEvents L rg lo d ∧
       d ≤ L.length)
     (hps : ps.length = x.evs.length) (hok : wsReqOk V.pfx P) (hpfx : V.pfx ≠ [])
-    (hcr : v3rpc.createRangeOk (createOf P.key P.ed rr P.pn srr P.bd P.o.base.prevKV) X rg)
+    (hcr : v3rpc.createRangeOk (createOf P.key P.ed rr P.pn srr P.bd P.o.base.prevKV (opFilterTypes P.o)) X rg)
     (hrr : P.rev = W64 0 ∨ sint.Z P.rev ≤ sint.Z rr) (hlor : sint.Z rr ≤ (lo : Int))
     (hhb : sint.Z hb < sint.Z rr ∨ sint.Z hb < 0)
     (hhi : (evsOf Dm X = [] ∧ hi = hb) ∨
@@ -766,7 +797,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
       ⌜qs[k]? = some q⌝ → pkSent r x.id ev0 q) ∗
     srvWLaws V.W ∗ (⌜x.evs ≠ []⌝ -∗ □ V.W.histLb L) ∗
       (⌜evsOf Dm X = []⌝ ∨ ∃ (L1 : mvcc.Log) (d1 : Nat), □ V.W.histLb L1 ∗
-        ⌜evsOf Dm X = mvcc.watchEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝) ∗
+        ⌜evsOf Dm X = v3rpc.selEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝) ∗
       sl ↦*□ ps ∗ ([∗list] y ∈ ps.zip x.evs, evRdK (GF := GF) y.1 y.2) ⊢
     |={⊤}=> ∃ es : List EvModel, eventsAt sl es ∗ ⌜es.length = x.evs.length⌝ ∗
       ⌜dispOk P.rev hi ((es.getLast?.map EvModel.rev).getD hi) ⟨es, W64 0, false, false, hdr⟩⌝ ∗
@@ -774,7 +805,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
         ∃ e, (evsOf (Dm ++ [m]) X).getLast? = some e ∧
           (es.getLast?.map EvModel.rev).getD hi = e.kv.modRev⌝ ∗
       (⌜evsOf (Dm ++ [m]) X = []⌝ ∨ ∃ (L1 : mvcc.Log) (d1 : Nat), □ V.W.histLb L1 ∗
-        ⌜evsOf (Dm ++ [m]) X = mvcc.watchEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝) ∗
+        ⌜evsOf (Dm ++ [m]) X = v3rpc.selEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝) ∗
       (∃ kvs : List Loc, ⌜es.map EvModel.erasePk = List.zipWith evModelOf x.evs kvs ∧
           kvs.length = x.evs.length⌝ ∗
         □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜x.evs[k]? = some ev⌝ → ⌜kvs[k]? = some kv⌝ →
@@ -859,7 +890,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
   ihave #HL := HLw $$ %hne
   obtain ⟨hflat, hdL⟩ := hrecv hne
   rw [evs_after Dm X pre x (hfilt hne)] at hflat
-  have hflat' : evsOf Dm X ++ x.evs = mvcc.watchEvents L rg lo d := hflat
+  have hflat' : evsOf Dm X ++ x.evs = v3rpc.selEvents L rg lo d := hflat
   ihave %HLw := srvWLaws_model V.W L $$ [$Hlaws $HL]
   imodintro
   have Hlo : sint.Z P.rev ≤ (lo : Int) := by
@@ -869,7 +900,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
   -- the cut
   ihave %Hcc : ⌜d ≤ L.length ∧ lo ≤ d ∧ ∃ a, lo ≤ a ∧
       (∀ e ∈ evsOf Dm X, ∃ j, j < a ∧ e.kv.modRev = W64 (j : Int)) ∧
-      x.evs = mvcc.watchEvents L rg a d⌝ $$ []
+      x.evs = v3rpc.selEvents L rg a d⌝ $$ []
   · icases Hcut with (%HE | ⟨%L1, %d1, #HL1, %HE1⟩)
     · ipureintro
       exact content_cut L L rg lo d 0 (evsOf Dm X) x.evs (Or.inl (List.prefix_refl _)) hflat'
@@ -883,10 +914,10 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
   obtain ⟨hdd, hlod, a, hla, hEj, hevs⟩ := Hcc
   have hLlen : L.length < 2 ^ 63 := HLw.2.1
   have hmemrev : ∀ ev ∈ x.evs, ∃ j, a ≤ j ∧ j < d ∧ ev.kv.modRev = W64 (j : Int) := by
-    intro ev hev; rw [hevs] at hev; exact v3rpc.watchEvents_mem_rev L rg a d ev hev
+    intro ev hev; rw [hevs] at hev; exact selEvents_mem_rev L rg a d ev hev
   have hsorted : EvRevSorted (List.zipWith evModelOf x.evs kvs) := by
     unfold EvRevSorted
-    have h1 := watchEvents_sorted L hLlen rg a d
+    have h1 := selEvents_sorted L hLlen rg a d
     rw [← hevs] at h1
     have h2 : ((List.zipWith evModelOf x.evs kvs).map EvModel.rev).Pairwise
         (fun x y => sint.Z x ≤ sint.Z y) := by

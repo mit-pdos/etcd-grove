@@ -519,15 +519,15 @@ theorem watchGRPCStream.run.wp_proof
         icases Hro with ⟨-, -, -, -, -, -, -, -, #Rflts, -⟩
         wp_take_receipt as Hrcpt
         wp_apply wp_toPB (wsF «$r0_ptr» go!"initReq") P0.key P0.ed P0.rev P0.pn P0.flt
-          (DFrac.own (1 : Qp).half) P0.sr P0.bd P0.o.base.prevKV $$ [Hrev2] as %preq ⟨Hrev2, Hpsend⟩
+          (DFrac.own (1 : Qp).half) P0.sr P0.bd P0.o.base.prevKV (opFilterTypes P0.o) $$ [Hrev2] as %preq ⟨Hrev2, Hpsend⟩
         · iframe Rflts prevKV filters fragment progressNotify end' key; iframe
         imod v3rpc.pbWatchRequest_send_intro preq
-          (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV))
+          (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV (opFilterTypes P0.o)))
           (wsReqOk_wire Hok _ _ _ _ _) $$ Hpsend with Hpsend
         ihave #Hbdc := wsBdOk_cur V P0 $$ [Hconn Hbd0]
         · iframe Hconn Hbd0
         icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt⟩
-        wp_apply HSend $$ %S.L %preq %(.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV))
+        wp_apply HSend $$ %S.L %preq %(.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV (opFilterTypes P0.o)))
           %(levelTok 0) [Hl0 Hstok Hpsend] as %err ⟨Hl0, -, Hres⟩
         · isplitr
           · ipureintro; rfl
@@ -551,7 +551,7 @@ theorem watchGRPCStream.run.wp_proof
             | none => rfl
             | some i => exact absurd hl (HgOk.2.2.2.2.2.2.2.2.2.1 i h).2.2
           ihave Hmk : iprop(∀ L2 : List v3rpc.WatchReqM,
-              ⌜L2 = S.L ∨ L2 = S.L ++ [.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV)]⌝ -∗
+              ⌜L2 = S.L ∨ L2 = S.L ++ [.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV (opFilterTypes P0.o))]⌝ -∗
               cliSendTok (Req := v3rpc.pbWatchRequest) γs L2 -∗
               ∃ (L' : List v3rpc.WatchReqM) (si : Option Nat),
               cliSendTok (Req := v3rpc.pbWatchRequest) γs L' ∗ ⌜client.addCase S L' si si⌝ ∗
@@ -571,7 +571,7 @@ theorem watchGRPCStream.run.wp_proof
               · ipureintro
                 exact Or.inr (Or.inr ⟨hl, ⟨_, rfl⟩, rfl, rfl⟩)
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S.L.length
-                (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV)) (by simp) $$ Hlb
+                (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV (opFilterTypes P0.o))) (by simp) $$ Hlb
               ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
               unfold client.upAtOpt
               iexact Hu
@@ -1742,13 +1742,13 @@ theorem watchGRPCStream.run.wp_proof
           icases Hro2 with ⟨-, #Rkey, #Rend, -, #Rpn, #Rfrag, -, #Rflt, #Rflts, #Rprev⟩
           wp_take_receipt as Hrcpt
           wp_apply wp_toPB (wsF P2.ws go!"initReq") P2.key P2.ed B2.rr P2.pn P2.flt
-            (DFrac.own q2) B2.srr P2.bd P2.o.base.prevKV $$ [Hrv2] as %preq ⟨Hrv2, Hpsend⟩
+            (DFrac.own q2) B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o) $$ [Hrv2] as %preq ⟨Hrv2, Hpsend⟩
           · iframe Rprev Rflts Rflt Rfrag Rpn Rend Rkey; iframe
           ihave %Hwl := wsIs_wire V P2 B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV $$ HP2
           imod v3rpc.pbWatchRequest_send_intro preq
-            (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) Hwl $$ Hpsend with Hpsend
+            (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))) Hwl $$ Hpsend with Hpsend
           icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt⟩
-          wp_apply HSend $$ %S.L %preq %(.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) %(levelTok 0) [Hl0 Hstok Hpsend]
+          wp_apply HSend $$ %S.L %preq %(.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))) %(levelTok 0) [Hl0 Hstok Hpsend]
             as %err ⟨Hl0, -, Hres'⟩
           · isplitr
             · ipureintro; rfl
@@ -1774,7 +1774,7 @@ theorem watchGRPCStream.run.wp_proof
           · have hne2 : S1.l.dropWhile (fun y => decide (y = null)) ≠ [] := by
               intro e0; rw [e0] at hhd; simp at hhd
             ihave Hmk : iprop(∀ L2 : List v3rpc.WatchReqM,
-                ⌜L2 = S.L ∨ L2 = S.L ++ [.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)]⌝ -∗
+                ⌜L2 = S.L ∨ L2 = S.L ++ [.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))]⌝ -∗
                 cliSendTok (Req := v3rpc.pbWatchRequest) γs L2 -∗
                 ∃ (L' : List v3rpc.WatchReqM) (si : Option Nat),
                 cliSendTok (Req := v3rpc.pbWatchRequest) γs L' ∗
@@ -1797,7 +1797,7 @@ theorem watchGRPCStream.run.wp_proof
                 · ipureintro
                   exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
                 ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S1.L.length
-                  (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
+                  (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))) (by simp) $$ Hlb
                 ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
                 unfold client.upAtOpt
                 iexact Hu
@@ -2870,14 +2870,14 @@ theorem watchGRPCStream.run.wp_proof
         icases Hro2 with ⟨-, #Rkey, #Rend, -, #Rpn, #Rfrag, -, #Rflt, #Rflts, #Rprev⟩
         wp_take_receipt as Hrc0
         wp_apply wp_toPB (wsF P2.ws go!"initReq") P2.key P2.ed B2.rr P2.pn P2.flt
-          (DFrac.own q2) B2.srr P2.bd P2.o.base.prevKV $$ [Hrv2] as %preq ⟨Hrv2, Hpsend⟩
+          (DFrac.own q2) B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o) $$ [Hrv2] as %preq ⟨Hrv2, Hpsend⟩
         · iframe Rprev Rflts Rflt Rfrag Rpn Rend Rkey; iframe
         ihave %Hwl := wsIs_wire V P2 B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV $$ HP2
         imod v3rpc.pbWatchRequest_send_intro preq
-          (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) Hwl $$ Hpsend with Hpsend
+          (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))) Hwl $$ Hpsend with Hpsend
         icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt⟩
         wp_apply HSend2 $$ %([] : List v3rpc.WatchReqM) %preq
-          %(.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) %(levelTok 0) [Hl0 Hstok2 Hpsend]
+          %(.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))) %(levelTok 0) [Hl0 Hstok2 Hpsend]
           as %err3 ⟨Hl0, -, Hres'⟩
         · isplitr
           · ipureintro; rfl
@@ -2904,7 +2904,7 @@ theorem watchGRPCStream.run.wp_proof
                 (S.reconnect l').l.dropWhile (fun y => decide (y = null)) ≠ [])⌝ ∗
             client.upAtOpt γs' si (client.createOfB P2 B2)) $$ [Hres']
         · ihave Hmk : iprop(∀ L2 : List v3rpc.WatchReqM,
-              ⌜L2 = [] ∨ L2 = [] ++ [.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)]⌝ -∗
+              ⌜L2 = [] ∨ L2 = [] ++ [.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))]⌝ -∗
               cliSendTok (Req := v3rpc.pbWatchRequest) γs' L2 -∗
               ∃ (L' : List v3rpc.WatchReqM) (si : Option Nat),
               cliSendTok (Req := v3rpc.pbWatchRequest) γs' L' ∗
@@ -2927,7 +2927,7 @@ theorem watchGRPCStream.run.wp_proof
               · ipureintro
                 exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs' _ 0
-                (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
+                (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV (opFilterTypes P2.o))) (by simp) $$ Hlb
               ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
               unfold client.upAtOpt
               iexact Hu

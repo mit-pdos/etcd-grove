@@ -27,8 +27,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`FiltersFromRequest(creq)`**: a slice of filter functions, at most one per filter type of
-the request, none for a request with no filters. -/
+/-- **`FiltersFromRequest(creq)`**: a fresh slice of the filter functions of the request's filter
+types (`v3rpc.filterFuncs`: `filterNoPut` for `NOPUT`, `filterNoDelete` for `NODELETE`, nothing for
+another value; SpecPlan's statement, #101 item 11, 2026-12-21: until then a length bound). -/
 abbrev v3rpc.FiltersFromRequest.spec : Prop :=
   ∀ (cr : Loc) (fs : GoSlice) (filters : List w32) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -36,7 +37,7 @@ abbrev v3rpc.FiltersFromRequest.spec : Prop :=
     (App (Val (@! v3rpc.FiltersFromRequest)) (Val #cr))
   {{ (sl : GoSlice), RET #sl;
       structFieldRef etcdserverpb.WatchCreateRequest go!"Filters" cr ↦{dq} fs ∗
-      ∃ fl : List GoFunc, sl ↦* fl ∗ ⌜fl.length ≤ filters.length ∧ (filters = [] → fl = [])⌝ }}
+      sl ↦* v3rpc.filterFuncs filters }}
 
 end spec
 
