@@ -106,6 +106,53 @@ abbrev EtcdServer.LeaseTimeToLive.spec : Prop :=
                 (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
                   else iprop(True))))) }}
 
+/-- **`LeaseTimeToLive.spec` over `leaseTimeToLive`'s abstract assumption on the member** (narrow R1, 2026-12-21):
+its triple with `leasePeersOk` replaced by the precondition `□ Pre s E` that `leaseTimeToLive.specP Pre` takes, the
+rest unchanged; proved from it (`LeaseTimeToLive.wp_proofP`). -/
+abbrev EtcdServer.LeaseTimeToLive.specP (Pre : Loc → apply.AEnv GF → IProp GF) : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (tok : Option GoString) (r : Loc) (dq : DFrac)
+    (v : etcdserverpb.LeaseTimeToLiveRequest) (n m : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
+      srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
+      lease.lessorLb γl m ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
+      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ r ↦{dq} v ∗ □ Pre s E }}
+    (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseTimeToLive"))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗
+      levelTok lease.lessorLvl ∗ r ↦{dq} v ∗
+      ((⌜err = GoInterface.nil⌝ ∗
+          (∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗ ⌜w.Header' ≠ null⌝ ∗
+            ⌜w.ID' = v.ID'⌝ ∗
+            (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+              ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+            (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+            □ (leaseTTLRow s γl -∗
+                (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
+                lease.leaseAbsentFrom γl m v.ID') ∗
+            (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗
+              ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+              (if v.Keys' then
+                leaseCheckFrom (srvTLSId s) E tok n (fun info =>
+                  [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
+               else iprop(True)))) ∗
+          authedOutB s E.authMode tok GoInterface.nil ∗
+          leaseCheckFrom (srvTLSId s) E tok n
+            (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
+              else iprop(True))) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+          □ (∀ e : GoInterfaceOk,
+              globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
+              errIsTrue err (GoInterface.ok e) -∗
+              (leaseTTLRow s γl -∗ lease.leaseAbsentFrom γl m v.ID') ∗
+              authedOutB s E.authMode tok GoInterface.nil ∗
+              leaseCheckFrom (srvTLSId s) E tok n
+                (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
+                  else iprop(True))))) }}
+
 end spec
 
 end EtcdGrove

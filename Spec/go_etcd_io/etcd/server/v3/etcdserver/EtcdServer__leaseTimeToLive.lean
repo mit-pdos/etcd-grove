@@ -168,6 +168,39 @@ abbrev EtcdServer.leaseTimeToLive.spec : Prop :=
               errIsTrue err (GoInterface.ok e) -∗ leaseTTLRow s γl -∗
               lease.leaseAbsentFrom γl m v.ID'))) }}
 
+/-- **`leaseTimeToLive.spec` over an abstract assumption on the member** (narrow R1, 2026-12-21): its triple with the
+deployment premise `leasePeersOk` replaced by a persistent precondition `□ Pre s E` on the member, the rest unchanged.
+`leaseTimeToLive.spec` with `leasePeersOk` gives it at `Pre := fun _ _ => emp` (`leaseTimeToLive.specP_of_spec`); a
+contract at another `Pre` (what the member's cluster's peer URLs answer at `/leases/internal`) is a trust-boundary
+axiom of its own. The chain from the gRPC lease reads up to `Serve_dist`'s auth-off half is generic in it (`…P`). -/
+abbrev EtcdServer.leaseTimeToLive.specP (Pre : Loc → apply.AEnv GF → IProp GF) : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
+    (v : etcdserverpb.LeaseTimeToLiveRequest) (m : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvPlainPeerUrls s ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗
+      context.isContext ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      lease.lessorLb γl m ∗ r ↦{dq} v ∗ □ Pre s E }}
+    (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLive"))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗
+      r ↦{dq} v ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗
+          ⌜w.Header' ≠ null⌝ ∗ ⌜w.ID' = v.ID'⌝ ∗
+          (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+            ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+          (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+          (∃ kbs : List GoSlice, w.Keys' ↦* kbs ∗
+            [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) ∗
+          □ (leaseTTLRow s γl -∗
+              (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
+              lease.leaseAbsentFrom γl m v.ID')) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+          □ (∀ e : GoInterfaceOk,
+              globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
+              errIsTrue err (GoInterface.ok e) -∗ leaseTTLRow s γl -∗
+              lease.leaseAbsentFrom γl m v.ID'))) }}
+
 end spec
 
 end EtcdGrove

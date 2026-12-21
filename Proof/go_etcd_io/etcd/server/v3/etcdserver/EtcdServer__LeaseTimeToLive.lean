@@ -17,6 +17,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__requireAuthI
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTTLP
 
 @[expose] public section
 
@@ -38,15 +39,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.LeaseTimeToLive.wp_proof
+/-- **`LeaseTimeToLive.specP`, for any assumption `Pre` on the member** (narrow R1, 2026-12-21): the proof, over the
+contract `leaseTimeToLive.specP Pre`, whose `□ Pre s E` it passes on. `wp_proof` is its instance at `leasePeersOk`. -/
+theorem EtcdServer.LeaseTimeToLive.wp_proofP (Pre : Loc → apply.AEnv GF → IProp GF)
     (hReq : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
     (hChk : EtcdServer.checkLeaseTimeToLive.spec (GF := GF) (hG := hG))
-    (hTTL : EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG))
+    (hTTL : EtcdServer.leaseTimeToLive.specP (GF := GF) (hG := hG) Pre)
     (hKeys : EtcdServer.checkLeaseTimeToLiveKeys.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
-    EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := by
-  intro Hpeers s E ρ γr γl ctx cd tok r dq v n m
-  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, %Hbound, Hreq⟩
+    EtcdServer.LeaseTimeToLive.specP (GF := GF) (hG := hG) Pre := by
+  intro s E ρ γr γl ctx cd tok r dq v n m
+  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, %Hbound, Hreq, #HPre⟩
   ihave #Hurls := isServerReqM_plainPeerUrls ρ.kv.au s E ρ $$ Hq
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   ihave ⟨%st, %cca, #Has, #Hreqa, #Hreqb, #Hcca, #HLb⟩ := leaseCheckSetup s E n $$ [$Hau $Hlb $Hpub]
@@ -123,7 +126,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
       simp only [TypedPointsto.typedPointstoDef, hK]
       iframe
     -- `resp, err := s.leaseTimeToLive(ctx, r)`
-    wp_apply (hTTL Hpeers s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
+    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
         ⟨Htok, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
     icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
@@ -247,7 +250,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
     · iapply typedPointsto_combine _ _ _ Hrn
       simp only [TypedPointsto.typedPointstoDef, hK]
       iframe
-    wp_apply (hTTL Hpeers s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
+    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
         ⟨Htok, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
     icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
@@ -293,6 +296,18 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
         iframe Hout
         (try simp only [hK, Bool.false_eq_true, ↓reduceIte]); iexact Hcf
       · exact absurd rfl Hne
+
+/-- **`LeaseTimeToLive.spec`**, the instance of `wp_proofP` at the trivial assumption, under `leasePeersOk`
+(`leaseTimeToLive.specP_of_spec`, `LeaseTimeToLive.spec_of_specP`). -/
+theorem EtcdServer.LeaseTimeToLive.wp_proof
+    (hReq : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
+    (hChk : EtcdServer.checkLeaseTimeToLive.spec (GF := GF) (hG := hG))
+    (hTTL : EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG))
+    (hKeys : EtcdServer.checkLeaseTimeToLiveKeys.spec (GF := GF) (hG := hG))
+    (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
+    EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := fun hP =>
+  EtcdServer.LeaseTimeToLive.spec_of_specP
+    (EtcdServer.LeaseTimeToLive.wp_proofP _ hReq hChk (EtcdServer.leaseTimeToLive.specP_of_spec hTTL hP) hKeys hAS) hP
 
 end proof
 
