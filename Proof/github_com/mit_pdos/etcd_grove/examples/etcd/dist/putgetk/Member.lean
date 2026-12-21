@@ -11,7 +11,7 @@ at the cluster's names); `StartMember` on a member machine is the named hypothes
 `etcd_putgetN.dirN`, well formed by `dirN_ok`, within the transport's bound since the ids' 16 low bits are
 distinct, `idPfxsOf_ok`; the URLs `urlsN`; the names `nameOf j` distinct, ASCII and short) and from the share
 (every peer address's `httpAddrAt`, `peerAddrFacts`); `etcdstart.Serve` on a member machine is
-`etcd_dist.Serve_dist` (interim axiom) at the cluster's view, the request names' KV names `kvCongr` to its
+`etcd_dist.Serve_dist` (a callee spec; proved since 2026-12-19, `Serve_dist.wp_proof_lit`) at the cluster's view, the request names' KV names `kvCongr` to its
 (`memberBoot_of_slice`; O1 option B, `notes/etcd-dist-plan.md` §18.3, no publication); `holdForever()` does not
 return.
 -/

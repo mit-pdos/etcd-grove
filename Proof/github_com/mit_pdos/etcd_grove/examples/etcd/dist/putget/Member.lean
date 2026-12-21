@@ -9,8 +9,8 @@ member's start bundle from `ETCD_VERIFY` off (the precondition's `EtcdVerifyOff`
 (`etcdstart.memberStartRes_one`); `etcdstart.StartServer` from the named premises and the member's slice of the
 deployment's start (`etcd_dist.wp_StartServer1_slice`: its `memberBoot` from the slice, O1 option B,
 `notes/etcd-dist-plan.md` §18.3), whose request names' KV names are `kvCongr` to the cluster's view's;
-`etcdstart.Serve` on a member machine at the view (`etcd_dist.Serve_dist`, a trust-boundary axiom until #24's S2,
-`notes/putget-dist-plan.md` §12); `holdForever()`, which does not return. Every step's error ends `Member` (`return`).
+`etcdstart.Serve` on a member machine at the view (`etcd_dist.Serve_dist`, a callee spec; a trust-boundary axiom until
+2026-12-19, since the theorem `Serve_dist.wp_proof_lit`; `notes/putget-dist-plan.md` §12); `holdForever()`, which does not return. Every step's error ends `Member` (`return`).
 (Until 2026-11-25 the member allocated its names itself, `wp_StartServer1`, and published its view with the client's
 invariant, `env_publish`.)
 -/

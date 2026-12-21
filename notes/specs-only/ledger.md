@@ -63792,6 +63792,58 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
 
+### 2026-12-19, #94 interp-reach (servedist), zeldovich-proving-2 (helper A), `Serve_dist`: the lease reader side without the peers' round tripper (`etcd_dist.Serve_dist.wp_proof`) (branch `p2-servedist/2026-12-19`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist.lean`, `Serve_dist.spec` (the axiom in
+`Proof/.../etcd/dist/ServeDist.lean`).
+
+Defect: not false; pin gate G-6 `interp-reach`, the seven rows `interp-reach etcd_dist.Serve_dist.wp_proof
+http.{netErrRaw,reqCtxRaw,reqRestRaw,reqStreamRaw,respCloserRaw,respReaderOpq,transportOkRaw}` left by the pinH entry
+of 2026-12-16 ("`Serve_dist`: the process fact for the peer control"). The precondition's `memberUpL`/`memberUpOnL`
+hold the member's lease part `etcdstart.srvLeaseRd s E m`, i.e. `lease.srvInv`/`lease.srvInvAt`, whose first conjunct is
+the server's peer round tripper `srvPeerRt s` (`peerRt ↦□ rt ∗ transport.peerRtOk rt`), and `transport.peerRtOk` reaches
+the seven opaques through `http.roundTripperOk` (`transportOk`, `reqStream`, `netErr`, `respReader`, `respCloser`,
+`reqOwn`/`reqRest`, `reqCtxBg`/`reqCtx`).
+
+Evidence:
+- The δ-closure walk (`/shared/tmp/ps2/servedist/reach2.out`, ClosHit over `ServeDist` at `eac7befca8b`): every
+  path from the axiom to the seven goes through `srvLeaseRd → lease.srvInvAt → srvPeerRt → transport.peerRtOk`
+  (or through `Serve_dist.spec`'s default `PC := srvPeerCtl`, an `optParam` in its type, which the gate does not walk);
+  with `srvPeerRt` and `srvPeerCtl` cut, none is reached.
+- The table `etcdSvc`/`etcdSvcW`/`etcdSvcOn` (`S2Interim.lean`) has no `LeaseKeepAlive` entry: its lease entries are
+  `LeaseGrant`, `LeaseRevoke` (auth on), `LeaseLeases`, `LeaseTimeToLive`. The only proved consumer of `srvPeerRt` in
+  `Serve`'s handlers is the keep-alive's renewal contract (`v3rpc.raftLeaseRenew_of_server`, `ServerLeaseRead.lean`,
+  over `EtcdServer.LeaseRenew.spec`), i.e. `LeaseServer.LeaseKeepAlive` (etcd at the pin `a49521940`,
+  `server/etcdserver/api/v3rpc/lease.go:136`) → `EtcdServer.LeaseRenew` → `leasehttp.RenewHTTP(cctx, id, lurl,
+  s.peerRt)` (`server/etcdserver/v3_server.go:489, 554`): a method no client can call at a `Serve_dist` address.
+- `LeaseTimeToLive`'s follower path also uses `s.peerRt` (`v3_server.go:653`, `leasehttp.TimeToLiveHTTP`), but its
+  contract, the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk` (`Proof/.../etcdserver/ImplOk.lean`,
+  statement `EtcdServer.leaseTimeToLive.spec`), takes no `srvPeerRt`: the narrowed `Serve_dist` assumes nothing of the
+  round tripper beyond what that axiom already does. The other uses of `s.peerRt` are off `Serve`'s handlers:
+  `PromoteMember` (`server.go:1524, 1547`, the Cluster service: no table entry), `getMembersVersions`
+  (`adapters.go:69`, `cluster_util.go:147`: the version monitor `Start` runs) and `getPeerHashKVs` (`corrupt.go:456,
+  471`: the corruption checker). `s.peerRt` is written once, by `NewServer` (`server.go:279, 340`).
+
+Change (implemented on `p2-servedist/2026-12-19`, not landed): `memberUpL`/`memberUpOnL` (`MemberLessor.lean`) take a
+lease slot `LR : Loc → apply.AEnv GF → lease.Mode → IProp GF` (default `fun s E m => srvLeaseRd s E m`, depending on no earlier argument; every other use unchanged),
+`Serve_dist.spec` a function `LR` (default the same, `etcdstart.srvLeaseRd`); the new `etcdstart.srvLeaseRdN s E m`
+is `srvLeaseRd` without `srvPeerRt` (the lessor's reader side and pool, its mode, its first snapshot, empty or at mode
+`none`); the axiom states `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd` and `LR := srvLeaseRdN`. The old
+statement stays the theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvLeaseRd_N`, `memberUpL_LR_mono`,
+`memberUpOnL_LR_mono` beside pinH's `PC` lemmas). Polarity (mechanical walk, 2026-12-19, over `lean` 3ac74348510: `PolReach2.lean`,
+`/shared/tmp/ps2/servedist/scripts/`, which unfolds a definition applied to an argument naming a target with the
+arguments substituted, so a slot's argument is walked where the body uses it): `srvLeaseRdN` occurs only negatively
+(`srvLeaseRdN- ← memberUpOnL- ← Serve_dist.spec+ ← Serve_dist.wp_proof+`; no `+` occurrence): a weaker precondition,
+the axiom claims more, true of Go by the evidence above. The δ-closure walk (ClosHit) still reaches `srvPeerRt` and
+the seven opaques through `Serve_dist.spec`'s own type, its `optParam` defaults `LR := srvLeaseRd` and `PC :=
+srvPeerCtl`, which the axiom overrides; with `Serve_dist.spec` cut, nothing; `etc/pin-check.py` (which does not walk
+the defaults): the seven rows gone, no new finding. No top-level statement changes; no axiom, `sorry` or `native_decide` added.
+
+Closure of the top-level statements (coordinator-E's condition, #98 7859890894): see the branch's review (the
+`etcd_robust`, `etcd_robust_nocrash`, `k8s_robust` walks); if `Serve_dist.wp_proof` or a changed definition is in one
+of their trust closures, the change also needs Frans's/Upamanyu's approval.
+
+Decision: pending coordinator-E.
 ### 2026-12-19, #98 row 6 stage 6c: the cell's permit, the generalized lend, the writer laws, `os.CreateTemp`'s no-directory fact (RECORD, before the edits; branch `defrag-6c/2026-12-19`)
 
 Ruling: coordinator-E, #98, D1 option (a) (`notes/defrag-proof/plan-6c.md` §3): 6c lands untrusted work only; `srvDfIn`
@@ -64413,6 +64465,24 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   `LEADSERVE.md` "#100 coordination"). No premise, no axiom.
 - **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
 
+## 2026-12-19 — `Serve_dist` proved: the axiom `etcd_dist.Serve_dist.wp_proof` retired (etcd-grove-d4 Serve_dist lead, #98; branch `d4-servedist/2026-12-19`)
+
+- **`Serve_dist.wp_proof`**: axiom → theorem `Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.specN` (`dist/ServeOnNCLinked.lean`).
+  Defect of the axiom: its text lacked `leasePeersOk`, without which it is false of Go (coordinator-E #92 7587499593; a follower's
+  `LeaseTimeToLive` forwards to the leader's peer URLs, `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Polarity: claims less.
+  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below.
+- **putget's `putget_safe.spec` and putgetk's `putgetK_safe.spec`** (top level): + `(HLeasePeers : leasePeersOk)` after `Hdbo`, the premise
+  `etcd_safe_nocrash` carries (`EtcdEnv.leasePeers`). Polarity: claims less. Decision: coordinator (2026-12-19), no new axiom (the
+  drafted `leasePeersOk_holds` interim axioms of `notes/p2-serve.md` §8 dropped); sign-off asked of Upamanyu via coordinator-E on #98.
+- **`etcdstart.memberUpOnL`** (P1, P2a): + `tokRegistry ρ.rd.raft γa.tok`, + `cfg.MaxTxnOps' = W64 128`. Evidence: `R1Upd (Γ.au mid) Γ.cl`,
+  needed by every auth-on entry, has no other source than the registry (`tokRegistry_R1Upd`), which `NewServer.wp_proofGAtA` allocated
+  (`srvTokRights_install`) and dropped; `etcdstart.Serve.specAt` takes `MaxTxnOps' = 128`. Polarity: asks more of `Serve_dist`'s caller;
+  supplied by proof: `NewServer.specGAtA`'s and `NewServer.specG_dist`'s posts gain the registry (claim more, proved; no axiom reaches
+  them), `memberBuiltOnL`, `wp_Start_builtOnL`, `memberUpOnL_intro`, MainLogger's auth-on arm. Decision: coordinator (route (a)).
+- **Internal laws narrowed** (ask less): `Serve_dist.servesOff.law`, `leaseEnts_served`, `servesOff_with` take `∃ γd, srvProcOk` and
+  `srvLeaseRdN`; the crash line's auth-on run lemmas generalized over the bridge (`*_of_conv`), their statements unchanged; an unused
+  `dist.server.Assumptions` section instance dropped from `ServeOnNCLinked` and five crash/m1 files.
+- Included with it: d4-clientax's stronger watch entry (its own ledger entries) and #100 G4's `opRespRel` strengthening (its own entry above).
 ### 2026-12-19, #100, `kv.Get.specO`: over `isKvW kv γ wl dup` for any `wl` (KVO2)
 
 - **Spec.** `kv.Get.specO` (`Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`).
@@ -65063,6 +65133,36 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
 
+### 2026-12-21, #101 item 11 W2: watch event filters end to end (helper W2 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `v3rpc.FiltersFromRequest.spec`; `v3rpc.watchReqOk` (`WatchMsgModel.lean`); the client's
+  `KVState.rangeEvents`, `client.rangeLogEvents` (`WatchStateDefs.lean`), `OpFull.isRangeWatchP`
+  (`cache/v3/InvEtcdTxn.lean`), `client.createOf`/`wrRO` (`client/v3/InvWatch.lean`); hence the statements of
+  `watcher.Watch.spec` and `Watch_dist.spec` (their text unchanged, their meaning widened).
+- **Defect.** A watch with `WithFilterPut`/`WithFilterDelete` (create request `Filters` = `NOPUT`/`NODELETE`)
+  is outside every spec: `watchReqOk` forbids filters, `isRangeWatchP` forbids the options, and
+  `FiltersFromRequest.spec` gives only a length bound, so `recvLoop` cannot give mvcc's `Watch` the filters'
+  contracts (it registered every watcher with `fs = []`). etcd_robust's watch workload (#101 item 11) uses both.
+- **Change.** `FiltersFromRequest.spec` returns `sl ↦* filterFuncs fl` (SpecPlan's statement: `filterNoPut` for
+  `0`, `filterNoDelete` for `1`, nothing for another value, which the code ignores); `watchReqOk` no longer
+  restricts `filters`; the server's registry entry (`RegInfo`) records the request's filter types and the run's
+  invariant says each watcher's mvcc filters are theirs (`filterPreds`), in place of "every watcher unfiltered";
+  the client builds `filters` from `filterPut`/`filterDelete` (`toPB`, `watch.go:307-313`); `rangeEvents` and
+  `rangeLogEvents` keep only the events the op's filters pass (a put filter drops PUT events, a delete filter
+  drops DELETE events: `evKept`), so that a filtered watch's responses are described exactly; with no filter
+  `evKept` is `true` and both are what they were; `isRangeWatchP` admits the two filters.
+
+### 2026-12-21, #101 item 11 W2 (for W4's RunWatch): an error response of a watch carries no events (RECORD before the edit)
+
+- **Spec.** `watchStateRespOk` (`client/v3/WatchStateDefs.lean`), hence `watcher.Watch.spec`'s and `Watch_dist.spec`'s
+  responses (`watchStateRespOkP`).
+- **Defect.** The error case (`watchErr v ∧ c' = c`, with `closeErrOk`) leaves `r.events` unconstrained, so a client
+  cannot conclude that a filtered watch's error response delivered no event (W4's `checkNoEvent`), although every
+  error response the client builds has none (`sendCloseSubstream`'s and the compaction/cancel responses of
+  `WatchApiLemmas`; `WatchResume.respKind_err` proves it of the closeErr-free ones).
+- **Change.** The error case also says `r.events = []`. A strengthening of the post; the producers build `events := []`.
+  Likewise the error case of `rawRespOk` (the server-level contract `watchStateRespOk` is derived from,
+  `WatchFire`), whose producer (`WatchRun`'s compaction response) has no events (`hes0`).
 ### 2026-12-21, #101 item 2: the keep-alive channels' content (zeldovich-proving-2, branch `p2-keepalive-lib/2026-12-21`, RECORD before the edit)
 
 - **Specs.** `lessor.KeepAlive.spec` (`Spec/go_etcd_io/etcd/client/v3/lessor__KeepAlive.lean`); the cache package's

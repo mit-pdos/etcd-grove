@@ -47,6 +47,7 @@ private theorem leaseEntriesAtMember (s : Loc) (E : apply.AEnv GF) (ρ : ReqName
     ihave #Hlr := server.memberLeaseReady_reader s E ρ.rd Γ.kv.lm $$ Hlr
     iunfold server.memberLeaseAt at Hlr
     rw [ite_eq_left hn]
+    ihave #Hlr := etcdstart.srvLeaseRd_N s E Γ.kv.lm $$ Hlr
     iapply (leaseEnts_served s E ρ ρ.rd A sics regs sregs il im iu Γ.kv.lm rfl hlm Γ.kv hk
       hA hau Hrb HT hp hl hnd)
     iframe #

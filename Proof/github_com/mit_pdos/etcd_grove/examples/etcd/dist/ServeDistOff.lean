@@ -15,6 +15,7 @@ its distinct names and `grpcServes`, from `servesOff.law`; `grpcRepliesFit`; the
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistSplit
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistCanonical
 
 @[expose] public section
@@ -37,11 +38,13 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem Serve_dist.wp_proofOff
+/-- **`Serve_dist.specOffN`** (#98 srvd-off, 2026-12-19: at `Serve_dist.specN`'s slots, the member's process fact and
+`srvLeaseRdN`, which are all `servesOff.law` takes of its peer control and lease part; `Serve.specAt` takes neither). -/
+theorem Serve_dist.wp_proofOffN
     (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
     (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
-    Serve_dist.specOff (GF := GF) (hG := hG) := by
+    Serve_dist.specOffN (GF := GF) (hG := hG) := by
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA hlp
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
@@ -96,6 +99,14 @@ theorem Serve_dist.wp_proofOff
   iapply HΦ
   ipureintro; trivial
 
+/-- **`Serve_dist.specOff`**, from `wp_proofOffN` (`specOff_of_N`). -/
+theorem Serve_dist.wp_proofOff
+    (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
+    (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
+    Serve_dist.specOff (GF := GF) (hG := hG) :=
+  Serve_dist.specOff_of_N (Serve_dist.wp_proofOffN wp_ServeAt h_kvNR h_servesOff)
+
 /-- **`Serve_dist.specCanonOffNone` (theorem A's `Serve`), proved over the same laws** (hServe H3, 2026-12-10;
 coordinator-E #92 7587361108): `wp_proofOff` at the keep mode `K` (`memberUpLK`, whose stop right, the only part `K`
 changes, `Serve` never uses: dropped as there), any lessor name `γl` (the table at `.none` names none:
@@ -113,6 +124,9 @@ theorem Serve_dist.wp_proofOffNone
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, #Hlb, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
+  -- (#98 srvd-off) the law's narrowed parts
+  ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
+  ihave #Hlr := etcdstart.srvLeaseRd_N s E _ $$ Hlr
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit

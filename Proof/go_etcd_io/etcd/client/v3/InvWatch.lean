@@ -1079,12 +1079,13 @@ instance watchSrvFacts_persistent (V : WEnv GF) : Persistent (watchSrvFacts V) :
   unfold watchSrvFacts; infer_instance
 
 /-- The create request `toPB` builds from a watch request's fields: the key and range end, the
-start revision, the progress flag, no filter, the previous key-values flag `pk` (k8s 7f-3c:
+start revision, the progress flag, the filter types `fl` (I-W, #101 item 11, 2026-12-21: the
+watch's, `opFilterTypes`; until then none), the previous key-values flag `pk` (k8s 7f-3c:
 `WithPrevKV`), the automatic id, no fragments; the ghost fields `sr` and (G2, 2026-10-30) `bound`,
 the client's bound on the auth store's published index (`WsPrm.bd`). -/
-def createOf (key ed : GoString) (rv : w64) (pn : Bool) (sr : Bool) (bd : Nat) (pk : Bool) :
-    v3rpc.CreateReqM :=
-  { key := key, rangeEnd := ed, startRev := rv, progressNotify := pn, filters := [],
+def createOf (key ed : GoString) (rv : w64) (pn : Bool) (sr : Bool) (bd : Nat) (pk : Bool)
+    (fl : List w32) : v3rpc.CreateReqM :=
+  { key := key, rangeEnd := ed, startRev := rv, progressNotify := pn, filters := fl,
     prevKv := pk, watchId := W64 0, fragment := false, sr := sr, bound := bd }
 
 /-! ## One watch: its request and its substream -/
@@ -1161,14 +1162,14 @@ structure WsPrm (GF : BundledGFunctors) where
 /-- **The key `key` and range end `ed` register exactly their range** (pure; G2, 2026-10-30,
 until then a prefix watch): every watcher range the server may register for a create of a key
 that the server reads as `key` (an empty key as `"\x00"`, `OpFull.watchNorm`) and of the range
-end `ed` (`v3rpc.createRangeOk`) covers exactly the keys of `[key, ed)` as the client reads it
+end `ed` (`v3rpc.createRgOk`, the range of `v3rpc.createRangeOk`) covers exactly the keys of `[key, ed)` as the client reads it
 (`inRange`). It holds of every range of a non-empty `key`: a point, a from-key range (`ed = [0]`)
 and a proper range (`rangeExact_point`, `rangeExact_fromKey`, `rangeExact_proper`;
 `rangeExact_of_ne`). -/
 def rangeExact (key ed : GoString) : Prop :=
   ∀ (c : v3rpc.CreateReqM) (id : w64) (r : mvcc.WatchRange),
     (if c.key = [] then [W8 0] else c.key) = key → c.rangeEnd = ed →
-    v3rpc.createRangeOk c id r → ∀ k, r.covers k = inRange key ed k
+    v3rpc.createRgOk c id r → ∀ k, r.covers k = inRange key ed k
 
 /-- **The watch promises completeness** (K2e-7d): its start revision was read from the server's
 store (`sr`), a non-zero one, and its range is registered exactly (`rangeExact`; until G2, a
@@ -1200,9 +1201,11 @@ def wsReqOk (_pfx : GoString) (P : WsPrm GF) : Prop :=
 watch's request, at any start revision (a resume's), below `grpcMsgMax`. -/
 theorem wsReqOk_wire {pfx : GoString} {P : WsPrm GF} (h : wsReqOk pfx P) (rv : w64) (pn sr : Bool)
     (bd : Nat) (pk : Bool) :
-    v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk)) < grpcMsgMax := by
+    v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk (opFilterTypes P.o))) < grpcMsgMax := by
   obtain ⟨-, -, -, -, -, -, -, h⟩ := h
-  simp only [v3rpc.watchReqWireLen, createOf, List.length_nil]
+  have hl : (opFilterTypes P.o).length ≤ 2 := by
+    unfold opFilterTypes; split <;> split <;> simp
+  simp only [v3rpc.watchReqWireLen, createOf]
   unfold wireSlack grpcMsgMax; omega
 
 /-- **The row of a watch's responses with events** (persistent; G2, 2026-10-30): with one member,
@@ -1360,6 +1363,10 @@ theorem isRangeWatchP_watchNorm (o : OpFull) (rev : w64) :
 theorem watchNorm_prevKV (o : OpFull) : o.watchNorm.base.prevKV = o.base.prevKV := by
   unfold OpFull.watchNorm; split <;> rfl
 
+/-- The normalization keeps the event filters' types (I-W). -/
+theorem watchNorm_opFilterTypes (o : OpFull) : opFilterTypes o.watchNorm = opFilterTypes o := by
+  unfold OpFull.watchNorm; split <;> rfl
+
 /-- **The member at an address, with one member** (G2; #92 watchdist: a pure fact of the members, in place
 of `V` at member `0`). -/
 theorem WEnv.memOf_one (V : WEnv GF) (a : GoString) (ha : a ∈ V.addrs) (h1 : V.nm = 1) :
@@ -1482,7 +1489,7 @@ def retcP (V : WEnv GF) (d : Bool) (o : OpFull) (rev : w64) (sr : Bool) (Q : KVS
 
 /-- **The read-only fields of a `watchRequest`** at `l` (all but `rev` and `retc`), at the watch's
 values: the context, the key and range end, the flags (`fragment` false; k8s 7f-3c: `prevKV` the
-watch's, `P.o.base.prevKV`), the filters' slice (nil: no filter). -/
+watch's, `P.o.base.prevKV`), the filters' slice (I-W: the watch's filter types, `opFilterTypes`). -/
 def wrRO (l : Loc) (P : WsPrm GF) : IProp GF :=
   iprop(structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"ctx" l ↦□
       (interface.ok P.ctx : GoInterface) ∗
@@ -1493,7 +1500,7 @@ def wrRO (l : Loc) (P : WsPrm GF) : IProp GF :=
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"fragment" l ↦□ false ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"watchBufLogEnabled" l ↦□ P.wbl ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"filters" l ↦□ P.flt ∗
-    P.flt ↦*□ ([] : List w32) ∗
+    P.flt ↦*□ opFilterTypes P.o ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"prevKV" l ↦□ P.o.base.prevKV)
 
 instance wrRO_persistent (l : Loc) (P : WsPrm GF) : Persistent (wrRO l P) := by
@@ -1697,7 +1704,7 @@ theorem wsIs_bd (V : WEnv GF) (P : WsPrm GF) :
 
 /-- **A watch's creates fit a gRPC message** (`wsReqOk_wire`). -/
 theorem wsIs_wire (V : WEnv GF) (P : WsPrm GF) (rv : w64) (pn sr : Bool) (bd : Nat) (pk : Bool) :
-    wsIs V P ⊢ ⌜v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk)) < grpcMsgMax⌝ := by
+    wsIs V P ⊢ ⌜v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk (opFilterTypes P.o))) < grpcMsgMax⌝ := by
   iintro #H
   iunfold wsIs at H
   icases H with ⟨-, -, -, -, -, -, %Hok, -⟩

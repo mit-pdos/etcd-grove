@@ -49,7 +49,6 @@ DEFAULT_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-allow.txt")
 DEEPER = (
     "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk",
     "Perennial.EtcdGrove.EtcdServer.rangeStream.implOk",
-    "Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof",
 )
 
 
