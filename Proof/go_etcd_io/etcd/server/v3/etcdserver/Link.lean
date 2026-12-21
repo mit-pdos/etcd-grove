@@ -73,6 +73,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberList
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MendPeer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MoveLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__NewUberApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__NextRequestID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Process
@@ -99,6 +100,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Term
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UpdateMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserDelete
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGrantRole
@@ -629,6 +631,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.quorum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftConfig
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__ReadIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__ReadState
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__TransferLeadership
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__advanceTicks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__apply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.raftNode__getLatestTickTs
@@ -3247,6 +3250,14 @@ theorem EtcdServer.wp_MendPeer :
     EtcdServer.MendPeer.spec (GF := GF) (hG := hG) :=
   EtcdServer.MendPeer.wp_proof rafthttp.Transport.wp_MendPeer
 
+theorem raftNode.wp_TransferLeadership :
+    raftNode.TransferLeadership.spec (GF := GF) (hG := hG) :=
+  raftNode.TransferLeadership.wp_proof
+
+theorem EtcdServer.wp_MoveLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.MoveLeader.spec (GF := GF) (hG := hG) :=
+  EtcdServer.MoveLeader.wp_proof membership.RaftCluster.wp_Member EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String zap.Logger.wp_Info raftNode.wp_TransferLeadership EtcdServer.wp_Lead zap.wp_Duration
+
 theorem EtcdServer.wp_NewUberApplier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG) :=
   EtcdServer.NewUberApplier.wp_proof EtcdServer.wp_KV apply.wp_NewUberApplier EtcdServer.wp_ApplyLeasePrimaryAt EtcdServer.wp_LeaseClaimCurrent
@@ -4218,6 +4229,10 @@ theorem EtcdServer.wp_UpdateMember [HasExt reflectExt] :
 theorem EtcdServer.wp_UserAdd :
     EtcdServer.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdServer.UserAdd.wp_proof bcrypt.wp_GenerateFromPassword
+
+theorem EtcdServer.wp_UserChangePassword :
+    EtcdServer.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdServer.UserChangePassword.wp_proof bcrypt.wp_GenerateFromPassword
 
 theorem EtcdServer.wp_UserDelete :
     EtcdServer.UserDelete.spec (GF := GF) (hG := hG) :=

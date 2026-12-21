@@ -148,6 +148,15 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "authClient.Authenticate", "Auth_Authenticate_FullMethodName",
   # C1's A5 (2026-10-31): the generated server-side handler of `Authenticate`
   "_Auth_Authenticate_Handler",
+  # #101 item 6 (2026-12-21, the `authAdmin` workload): the stub's revocations, password change and
+  # `AuthDisable`, their method names and the generated server-side handlers
+  "authClient.AuthDisable", "authClient.UserDelete", "authClient.UserChangePassword",
+  "authClient.UserRevokeRole", "authClient.RoleRevokePermission", "authClient.RoleDelete",
+  "Auth_AuthDisable_FullMethodName", "Auth_UserDelete_FullMethodName",
+  "Auth_UserChangePassword_FullMethodName", "Auth_UserRevokeRole_FullMethodName",
+  "Auth_RoleRevokePermission_FullMethodName", "Auth_RoleDelete_FullMethodName",
+  "_Auth_AuthDisable_Handler", "_Auth_UserDelete_Handler", "_Auth_UserChangePassword_Handler",
+  "_Auth_UserRevokeRole_Handler", "_Auth_RoleRevokePermission_Handler", "_Auth_RoleDelete_Handler",
   # (prove-ps2-client2, 2026-11-22) the generated Cluster and Maintenance stubs' constructors
   # (`clientv3.RetryClusterClient`/`RetryMaintenanceClient` call them)
   "NewClusterClient", "NewMaintenanceClient",
@@ -156,6 +165,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "maintenanceClient.HashKV", "Maintenance_HashKV_FullMethodName", "_Maintenance_HashKV_Handler",
   "maintenanceClient.Status", "Maintenance_Status_FullMethodName", "_Maintenance_Status_Handler",
   "maintenanceClient.Alarm", "Maintenance_Alarm_FullMethodName", "_Maintenance_Alarm_Handler",
+  # #101 item 10 (the moveLeader workload): the stub, the method name and the handler of MoveLeader
+  "maintenanceClient.MoveLeader", "Maintenance_MoveLeader_FullMethodName", "_Maintenance_MoveLeader_Handler",
   # the closed lease example (2026-11-02): the Lease stub's two reads, their method names and
   # handlers, the request of `Leases` and the getters the client reads
   "leaseClient.LeaseTimeToLive", "leaseClient.LeaseLeases", "Lease_LeaseTimeToLive_FullMethodName",

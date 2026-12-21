@@ -128,6 +128,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MemberList"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   MendPeer_unfold : MethodUnfold serverVersionAdapter.ty go!"MendPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MendPeer"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  MoveLeader_unfold : MethodUnfold serverVersionAdapter.ty go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MoveLeader"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   NewUberApplier_unfold : MethodUnfold serverVersionAdapter.ty go!"NewUberApplier" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   NextRequestID_unfold : MethodUnfold serverVersionAdapter.ty go!"NextRequestID" (LamV "$r"
@@ -438,6 +440,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MemberList"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_MendPeer_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"MendPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MendPeer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MoveLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_NewUberApplier_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"NewUberApplier" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_NextRequestID_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"NextRequestID" (LamV "$r"
@@ -701,6 +705,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.MemberID_unfold
   serverVersionAdapter.TypeAssumptions.MemberList_unfold
   serverVersionAdapter.TypeAssumptions.MendPeer_unfold
+  serverVersionAdapter.TypeAssumptions.MoveLeader_unfold
   serverVersionAdapter.TypeAssumptions.NewUberApplier_unfold
   serverVersionAdapter.TypeAssumptions.NextRequestID_unfold
   serverVersionAdapter.TypeAssumptions.Process_unfold
@@ -857,6 +862,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_MemberID_unfold
   serverVersionAdapter.TypeAssumptions.ptr_MemberList_unfold
   serverVersionAdapter.TypeAssumptions.ptr_MendPeer_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_MoveLeader_unfold
   serverVersionAdapter.TypeAssumptions.ptr_NewUberApplier_unfold
   serverVersionAdapter.TypeAssumptions.ptr_NextRequestID_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Process_unfold
@@ -1349,6 +1355,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MemberList"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   MendPeer_unfold : MethodUnfold hasherAdapter.ty go!"MendPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MendPeer"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  MoveLeader_unfold : MethodUnfold hasherAdapter.ty go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MoveLeader"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   NewUberApplier_unfold : MethodUnfold hasherAdapter.ty go!"NewUberApplier" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   NextRequestID_unfold : MethodUnfold hasherAdapter.ty go!"NextRequestID" (LamV "$r"
@@ -1664,6 +1672,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MemberList"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_MendPeer_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"MendPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MendPeer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"MoveLeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_NewUberApplier_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"NewUberApplier" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_NextRequestID_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"NextRequestID" (LamV "$r"
@@ -1937,6 +1947,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.MemberID_unfold
   hasherAdapter.TypeAssumptions.MemberList_unfold
   hasherAdapter.TypeAssumptions.MendPeer_unfold
+  hasherAdapter.TypeAssumptions.MoveLeader_unfold
   hasherAdapter.TypeAssumptions.NewUberApplier_unfold
   hasherAdapter.TypeAssumptions.NextRequestID_unfold
   hasherAdapter.TypeAssumptions.PeerHashByRev_unfold
@@ -2096,6 +2107,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_MemberID_unfold
   hasherAdapter.TypeAssumptions.ptr_MemberList_unfold
   hasherAdapter.TypeAssumptions.ptr_MendPeer_unfold
+  hasherAdapter.TypeAssumptions.ptr_MoveLeader_unfold
   hasherAdapter.TypeAssumptions.ptr_NewUberApplier_unfold
   hasherAdapter.TypeAssumptions.ptr_NextRequestID_unfold
   hasherAdapter.TypeAssumptions.ptr_PeerHashByRev_unfold

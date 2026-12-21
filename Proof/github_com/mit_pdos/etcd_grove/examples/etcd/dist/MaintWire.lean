@@ -12,6 +12,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
 
 @[expose] public section
 
@@ -92,6 +94,18 @@ instance StatusRespC.msgCountable : Pos.Countable StatusRespC :=
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
 
+instance MoveLeaderReqC.msgCountable : Pos.Countable MoveLeaderReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.targetID, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance MoveLeaderRespC.msgCountable : Pos.Countable MoveLeaderRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
 section wire
 variable [GooseExts] [GoGlobalContext]
 
@@ -119,6 +133,12 @@ abbrev statusReqWire : ProtoWire :=
 
 abbrev statusRespWire : ProtoWire :=
   ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance⟩
+
+abbrev moveLeaderReqWire : ProtoWire :=
+  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance⟩
+
+abbrev moveLeaderRespWire : ProtoWire :=
+  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance⟩
 
 end wire
 

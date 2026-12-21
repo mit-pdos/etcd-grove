@@ -32,14 +32,21 @@ variable [sem : go.Semantics]
 /-- **What the leadership check reads of the server `s`** (persistent): its raft wrapper's `tickMu`
 with the lock's pools of reader slots (`rnTickPool`: `isActive` borrows one around
 `getLatestTickTs`); the wrapper's node, whose `Status()` returns (`raftStatus`; raft's node API's
-`node.Status`); and `s.ctx`, a context (`ensureLeadership`'s `WithTimeout` parent) whose values are
+`node.Status`) and (#101 item 10, 2026-12-21) whose `TransferLeadership` returns (`MoveLeader`;
+`isRaftNodeIfc`'s clause); and `s.ctx`, a context (`ensureLeadership`'s `WithTimeout` parent) whose values are
 `Background()`'s (`ctxValueFrom`; prove-ps2-srvgoroutines, 2026-11-24: `publishV3`'s request context, a
 deadline child of it, has the request path's context facts). -/
 def srvLeadCheckOk (s : Loc) : IProp GF :=
   iprop((∃ mu : Loc, rnTickMuAddr (srvRAddr s) ↦□ mu ∗ rnTickPool (srvRAddr s) mu) ∗
     (∃ (n : GoInterface) (ni : GoInterfaceOk), rnNodeAddr (srvRAddr s) ↦□ n ∗ ⌜n = GoInterface.ok ni⌝ ∗
       □ ({{ True }} (App (Val #(methods ni.ty go!"Status" ni.v)) (Val #()))
-        {{ (st : go_etcd_io.raft.v3.Status), RET #st; True }})) ∗
+        {{ (st : go_etcd_io.raft.v3.Status), RET #st; True }}) ∗
+      -- (#101 item 10, 2026-12-21) `TransferLeadership`, which `MoveLeader` calls (`isRaftNodeIfc`'s)
+      □ (∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lead tr : w64),
+        {{ nodeCtx ctx cd }}
+          (App (App (App (Val #(methods ni.ty go!"TransferLeadership" ni.v)) (Val #(GoInterface.ok ctx)))
+            (Val #lead)) (Val #tr))
+        {{ RET #(); True }})) ∗
     (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
       structFieldRef EtcdServer go!"ctx" s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗
       _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx))
@@ -73,14 +80,17 @@ theorem srvLeadCheckOk_of
   iunfold isRaftNode at Hr
   iNamed Hr
   iunfold isRaftNodeIfc at Hni
-  icases Hni with ⟨%ni, %Hnieq, -, -, -, -, -, -, -, #Hisn⟩
+  icases Hni with ⟨%ni, %Hnieq, -, -, -, -, -, -, -, #HTL, #Hisn⟩
+  have Hni' : ni = ⟨go.GoType.PointerType go_etcd_io.raft.v3.node.ty, #γ.nl.loc⟩ := by
+    rw [Hnif] at Hnieq; cases Hnieq; rfl
+  subst Hni'
   iunfold srvLeadCheckOk
   isplitr
   · iexists mu
     iframe Hmu Htp
   isplitr
   · iexists n, ⟨go.GoType.PointerType go_etcd_io.raft.v3.node.ty, #γ.nl.loc⟩
-    iframe Hn
+    iframe Hn HTL
     isplitr
     · ipureintro; rw [Hnif]
     iintro !> %Φ !> - HΦ

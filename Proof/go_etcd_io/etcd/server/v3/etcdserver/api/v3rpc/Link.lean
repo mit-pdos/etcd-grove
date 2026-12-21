@@ -152,6 +152,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryReque
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Alarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Defragment
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__HashKV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__MoveLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Status
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.membersToProtoMembers
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
@@ -1032,6 +1033,10 @@ theorem maintenanceServer.wp_Defragment :
 theorem maintenanceServer.wp_HashKV :
     EtcdGrove.v3rpc.maintenanceServer.HashKV.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.HashKV.wp_proof header.wp_fill wp_togRPCError
+
+theorem maintenanceServer.wp_MoveLeader :
+    EtcdGrove.v3rpc.maintenanceServer.MoveLeader.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.MoveLeader.wp_proof EtcdServer.wp_MemberID header.wp_fill wp_togRPCError
 
 theorem maintenanceServer.wp_Status :
     EtcdGrove.v3rpc.maintenanceServer.Status.spec (GF := GF) (hG := hG) :=

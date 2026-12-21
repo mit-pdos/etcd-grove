@@ -65063,6 +65063,13 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
 
+### 2026-12-21, #101 item 10, the auth wrapper's MoveLeader refusal keeps `srvErrOk` (d4-s101-mvl-fn)
+
+- **Spec.** `v3rpc.authMaintenanceServer.MoveLeader.spec`.
+- **Defect.** As Defragment's before 2026-12-19: the auth wrapper's refusal arm loses the safety (`srvErrOk`) of the
+  error it returns (`togRPCError`'s), which grpc's handler contract needs to serve the method.
+- **Change.** Retain `srvErrOk err` beside `adminWhy` in the refusal witness (Defragment's form). The proof already
+  had the fact (`togRPCError_out`); two lines.
 ### 2026-12-21, #101 item 8 (and item 11): `kv.Do.spec` gets its transaction arm (etcd-grove-d4 lead 101-8, branch `d4-s101-ord-fn/2026-12-21`, RECORD before the edit)
 
 - **Spec.** `kv.Do.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Do.lean`), its generic form `kv.Do.specG`
