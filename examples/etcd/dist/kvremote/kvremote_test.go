@@ -116,7 +116,7 @@ func TestOneMember(t *testing.T) {
 
 // TestOneMemberNS is TestOneMember with the kv workload's client machines (NodeNS: two of each kind
 // of wrapper, Namespaced): porcupine says Ok, and a client without the wrapper finds every key under
-// Namespace (none outside, some inside).
+// Namespace (none outside; how many inside is logged).
 func TestOneMemberNS(t *testing.T) {
 	name := fmt.Sprintf("kvremotens%d", os.Getpid()%100000)
 	walarea.Reset(t, name)
@@ -155,11 +155,8 @@ func TestOneMemberNS(t *testing.T) {
 	if n := count("\x00", Namespace) + count(NamespaceEnd, "\x00"); n != 0 {
 		t.Fatalf("%d keys outside the namespace", n)
 	}
-	if n := count(Namespace, NamespaceEnd); n == 0 {
-		t.Fatalf("no key under the namespace")
-	} else {
-		t.Logf("%d keys under %q", n, Namespace)
-	}
+	// Informational only: a random workload may delete every key by its end, so 0 is not a failure.
+	t.Logf("%d keys under %q", count(Namespace, NamespaceEnd), Namespace)
 }
 
 // oneMemberOps is TestOneMember's operations per client: $KVREMOTE_OPS, default 30.
