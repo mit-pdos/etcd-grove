@@ -65,18 +65,18 @@ def idH (γs : StreamNames) (X : w64) : IProp GF :=
 
 /-- The create request of a watch. -/
 abbrev createOfP (P : WsPrm GF) : v3rpc.CreateReqM :=
-  createOf P.key P.ed P.rev P.pn P.sr P.bd P.o.base.prevKV
+  createOf P.key P.ed P.rev P.pn P.sr P.bd P.o.base.prevKV (opFilterTypes P.o)
 
 /-- (D25) The create request of a registration's base. -/
 abbrev createOfB (P : WsPrm GF) (B : RegB) : v3rpc.CreateReqM :=
-  createOf P.key P.ed B.rr P.pn B.srr P.bd P.o.base.prevKV
+  createOf P.key P.ed B.rr P.pn B.srr P.bd P.o.base.prevKV (opFilterTypes P.o)
 
 /-- **A registered substream's place in the run** (persistent; K2e-7d; strict M1: the run's
 registry entry and received list, in place of mvcc's watcher and channel): the run's registry
 entry of the id `X` (its range `rg`, first revision `lo`, stamp `k`), a snapshot `l` of the run's
 received list from its created response (at least `k` long), whose responses of id `-1` were all
 sent down before the created one (among `L`). -/
-def regSnap (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange)
+def regSnap (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X : w64) (rg : v3rpc.WSel)
     (lo : Nat) : IProp GF :=
   iprop(∃ (r : v3rpc.WRun GF) (k : Nat) (l : List mvcc.api.WResp) (L : List v3rpc.WatchRespM),
     streamAuxIs γs (v3rpc.auxOf r) ∗ v3rpc.regIs r.γreg X ⟨rg, lo, k⟩ ∗ v3rpc.rcvLb r.γr l ∗
@@ -84,7 +84,7 @@ def regSnap (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X : w64) (rg : mvc
       y.id = W64 (-1) → ∃ m' ∈ L, m'.src = some (n, y)⌝)
 
 instance regSnap_persistent (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat) : Persistent (regSnap (GF := GF) γs Dm X rg lo) := by
+    (rg : v3rpc.WSel) (lo : Nat) : Persistent (regSnap (GF := GF) γs Dm X rg lo) := by
   unfold regSnap; infer_instance
 
 /-- **The previous key-values flag the run recorded for the id `X`** (persistent; k8s 7f-3c):
@@ -115,19 +115,19 @@ events (`wsRow`, from the created response's check); (k8s 7f-3c) the run recorde
 previous key-values flag for `X` (`pkReg`). Strict M1: the run's registry entry, in
 place of mvcc's `watcherIs`/`idAssigned`. -/
 def regFacts (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF) (B : RegB)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) : IProp GF :=
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) : IProp GF :=
   iprop(⌜v3rpc.createRangeOk (createOfB P B) X rg ∧ sint.Z B.rr ≤ (lo : Int) ∧
       (B.rr ≠ W64 0 → (lo : Int) = sint.Z B.rr)⌝ ∗
     regSnap γs Dm X rg lo ∗ wsRow V P ∗ pkReg γs X P.o.base.prevKV)
 
 instance regFacts_persistent (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
-    (P : WsPrm GF) (B : RegB) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) :
+    (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel) (lo : Nat) :
     Persistent (regFacts V γs Dm P B X rg lo) := by
   unfold regFacts; infer_instance
 
 /-- `regFacts` over more responses. -/
 theorem regFacts_mono (V : WEnv GF) (γs : StreamNames) {Dm Dm' : List v3rpc.WatchRespM}
-    (P : WsPrm GF) (B : RegB) (X : w64) (rg : mvcc.WatchRange) (lo : Nat)
+    (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel) (lo : Nat)
     (hp : Dm <+: Dm') : regFacts V γs Dm P B X rg lo ⊢ regFacts V γs Dm' P B X rg lo := by
   unfold regFacts regSnap
   iintro ⟨%H1, ⟨%r, %k, %l, %L, #Ha, #Hi, #Hl, %Hp⟩, #H7, #H8⟩
@@ -145,14 +145,14 @@ abbrev evsSoFar (Dm : List v3rpc.WatchRespM) (X : w64) : List mvcc.EvM := evsOf 
 dispatched so far (`rev - 1` if none), the events so far a cut of the watcher's events of a
 certified log (strict M1: the member's `histLb`, in place of mvcc's `idxSealed`). -/
 def cursorOk (V : WEnv GF) (P : WsPrm GF) (B : RegB) (Dm : List v3rpc.WatchRespM) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat) (hi : w64) : IProp GF :=
+    (rg : v3rpc.WSel) (lo : Nat) (hi : w64) : IProp GF :=
   iprop(⌜(evsSoFar Dm X = [] ∧ hi = B.hb) ∨
       (∃ e, (evsSoFar Dm X).getLast? = some e ∧ hi = e.kv.modRev)⌝ ∗
     (⌜evsSoFar Dm X = []⌝ ∨ ∃ (L1 : mvcc.Log) (d1 : Nat), □ V.W.histLb L1 ∗
-      ⌜evsSoFar Dm X = mvcc.watchEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝))
+      ⌜evsSoFar Dm X = v3rpc.selEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝))
 
 instance cursorOk_persistent (V : WEnv GF) (P : WsPrm GF) (B : RegB) (Dm : List v3rpc.WatchRespM)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (hi : w64) :
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) (hi : w64) :
     Persistent (cursorOk V P B Dm X rg lo hi) := by
   unfold cursorOk; infer_instance
 
@@ -240,7 +240,7 @@ theorem cur2Places_auth (P : WsPrm GF) (C2 : List w64) :
 dispatched): `γh2`'s positions `C2`, and, unless the watch promises no completeness or the
 substream stopped, one more than the responses, the last the cursor (`cur2Ok`). -/
 def cur2St (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF) (B : RegB)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc) : IProp GF :=
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc) : IProp GF :=
   iprop(∃ C2 : List w64, cur2Places P C2 ∗
     (⌜P.γ.cpl = false⌝ ∨ dghostVar P.γx DFrac.discard true ∨
       ⌜C2.length = sent.length + 1⌝ ∗ ∃ c2 : w64, ⌜C2.getLast? = some c2⌝ ∗
@@ -248,7 +248,7 @@ def cur2St (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : W
 
 /-- `cur2St` over more responses, none of the watcher's events. -/
 theorem cur2St_mono (V : WEnv GF) (γs : StreamNames) {Dm Dm' : List v3rpc.WatchRespM}
-    (P : WsPrm GF) (B : RegB) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc)
+    (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc)
     (h : evsOf Dm' X = evsOf Dm X) (hp : Dm <+: Dm') :
     cur2St V γs Dm P B X rg lo sent ⊢ cur2St V γs Dm' P B X rg lo sent := by
   unfold cur2St
@@ -288,7 +288,7 @@ def wsRest (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : W
       ⌜regBOk P B⌝ ∗ startOk V B.srr B.rr ∗ sspscProducer P.γr sent ∗
       monoListAuthOwn P.γhi 1 C ∗ monoListAuthOwn P.γh2 1 C2 ∗
       wsReqF P.ws go!"rev" ↦{DFrac.own q} B.rr ∗ upAtOpt γs si (createOfB P B)))
-  | .reg X => iprop(∃ (B : RegB) (rg : mvcc.WatchRange) (lo : Nat)
+  | .reg X => iprop(∃ (B : RegB) (rg : v3rpc.WSel) (lo : Nat)
       (sent : List Loc) (C : List w64),
       ⌜regBOk P B⌝ ∗ startOk V B.srr B.rr ∗
       regFacts V γs Dm P B X rg lo ∗ sspscProducer P.γr sent ∗ monoListAuthOwn P.γhi 1 C ∗
@@ -360,7 +360,7 @@ theorem queued_send (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchResp
 /-- **After a dispatch to a stopped substream's registration** (D25): its registered state with
 nothing but the stop (`γx`) for the contract's facts. -/
 theorem reg_post_dead (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
-    (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange)
+    (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (X : w64) (rg : v3rpc.WSel)
     (lo : Nat) (sent : List Loc) (C C2 : List w64) (b : Bool) (wr : Loc)
     (d : DnInfo GF) (γend : GName) (n : Nat) :
     dghostVar P.γx DFrac.discard true ∗ regFacts V γs Dm P B X rg lo ∗ startOk V B.srr B.rr ∗
@@ -799,25 +799,32 @@ theorem recvElem_of (V : WEnv GF) (P : WsPrm GF) (k : Nat) (hk : k ≠ 0) (m : v
 
 /-- **What a promised completeness says of a watch** (pure; K2e-7d): its start revision was read,
 non-zero, and its registered range covers exactly the watch's range (`rangeExact`). -/
-theorem cpl_facts (V : WEnv GF) (P : WsPrm GF) (B : RegB) (X : w64) (rg : mvcc.WatchRange)
+theorem cpl_facts (V : WEnv GF) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel)
     (hok : wsReqOk V.pfx P) (hc : P.γ.cpl = cplOf P) (hcpl : P.γ.cpl = true) (hB : regBOk P B)
     (hcr : v3rpc.createRangeOk (createOfB P B) X rg) :
     B.srr = true ∧ 1 ≤ sint.Z B.rr ∧
       (∀ k, rg.covers k = inRange P.o.key P.o.base.rangeEnd k) ∧
-      rg.startRev = B.rr ∧ rg.id = X := by
+      rg.rg.startRev = B.rr ∧ rg.rg.id = X := by
   obtain ⟨hsr, hr1⟩ := hB.2.2 hcpl
   rw [hc] at hcpl
   obtain ⟨-, hex, -⟩ := cplCond_iff.1 hcpl
   obtain ⟨-, -, -, hkey, hed, -, -⟩ := hok
-  refine ⟨hsr, hr1, ?_, hcr.2.1, hcr.2.2.1⟩
-  exact hex (createOfB P B) X rg hkey hed hcr
+  refine ⟨hsr, hr1, ?_, hcr.1.2.1, hcr.1.2.2.1⟩
+  exact hex (createOfB P B) X rg.rg hkey hed hcr.1
 
-/-- **A promised watch's registered range is the watch's range** (`cpl_facts`). -/
-theorem cpl_cov (V : WEnv GF) (P : WsPrm GF) (B : RegB) (X : w64) (rg : mvcc.WatchRange)
+/-- **A promised watch's registered selection is the watch's** (`cpl_facts`; I-W: its filters the
+watch's, `createRangeOk`'s). -/
+theorem cpl_cov (V : WEnv GF) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel)
     (hok : wsReqOk V.pfx P) (hc : P.γ.cpl = cplOf P) (hcpl : P.γ.cpl = true) (hB : regBOk P B)
     (hcr : v3rpc.createRangeOk (createOfB P B) X rg) :
-    ∀ k, rg.covers k = inRange P.o.key P.o.base.rangeEnd k :=
-  (cpl_facts V P B X rg hok hc hcpl hB hcr).2.2.1
+    ∀ ev, rg.keeps ev = (inRange P.o.key P.o.base.rangeEnd ev.kv.key && evKept P.o ev) := by
+  intro ev
+  have h1 := (cpl_facts V P B X rg hok hc hcpl hB hcr).2.2.1 ev.kv.key
+  have h2 : v3rpc.fltKeeps rg.flt ev = evKept P.o ev :=
+    (v3rpc.fltKeeps_of_createRangeOk hcr ev).trans (fltKeeps_opFilterTypes P.o ev)
+  unfold v3rpc.WSel.keeps
+  rw [← h2]
+  exact congrArg (· && v3rpc.fltKeeps rg.flt ev) h1
 
 /-- **A promised watch's first revision is its start revision** (`regFacts`' pure part). -/
 theorem cpl_lo (rr : w64) (lo : Nat) (h : rr ≠ W64 0 → (lo : Int) = sint.Z rr)
@@ -831,7 +838,7 @@ covered (`progCovd`), or a broadcast and the client asked to cancel it. -/
 theorem regCov (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat) (hsrc : m.src = some (n, x)) (hxe : x.evs = [])
+    (rg : v3rpc.WSel) (lo : Nat) (hsrc : m.src = some (n, x)) (hxe : x.evs = [])
     (hxc : x.compactRev = W64 0) (hX1 : X ≠ W64 (-1)) (hj : Dm.length = j)
     (hlive : v3rpc.idLive Dm X) (hxid : x.id = X ∨ x.id = W64 (-1)) :
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
@@ -866,7 +873,7 @@ cache's contract from the cursor and the cursor after it (`cmpl_cov`, `cmpl_mono
 theorem prog_cmpl (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat) (c2 : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse)
+    (rg : v3rpc.WSel) (lo : Nat) (c2 : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse)
     (r' : RespModel) (hj : Dm.length = j) (hsrc : m.src = some (n, x)) (hxe : x.evs = [])
     (hlive : v3rpc.idLive Dm X) (hX1 : X ≠ W64 (-1)) (hxid : x.id = X ∨ x.id = W64 (-1))
     (hok : wsReqOk V.pfx P) (hcplP : P.γ.cpl = cplOf P) (hcpl : P.γ.cpl = true)
@@ -927,7 +934,7 @@ theorem prog_cmpl (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
 /-- **The second cursor, pending the dispatch's outcome** (K2e-7d): `γh2`'s positions, two more
 than the responses dispatched before (the new one's), the last the cursor after the response. -/
 def cur2Pend (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF)
-    (B : RegB) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc)
+    (B : RegB) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc)
     (C2 : List w64) :
     IProp GF :=
   iprop(cur2Places P C2 ∗
@@ -940,7 +947,7 @@ response (`hstep`, with the persistent facts `Q`, when the watch promises comple
 cursor's pending state and the response's completeness part (`recvCmpl`), or the substream had
 stopped. -/
 theorem cmpl_step (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
-    (m : v3rpc.WatchRespM) (P : WsPrm GF) (B : RegB) (X : w64) (rg : mvcc.WatchRange) (lo : Nat)
+    (m : v3rpc.WatchRespM) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel) (lo : Nat)
     (sent : List Loc) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel)
     (Q : IProp GF) [Persistent Q] (hkst : P.kv.st = V.kst)
     (hstep : P.γ.cpl = true → ∀ c2 : w64, cur2Ok V γs B.rr Dm X rg lo c2 ∗ Q ⊢
@@ -1034,7 +1041,7 @@ substream's registry entry, `regSnap`): its id's received events up to it the ra
 of a certified log, its id's responses with events sent before it, then it, those received. -/
 theorem reg_events (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
-    (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp) (rg : mvcc.WatchRange)
+    (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp) (rg : v3rpc.WSel)
     (lo : Nat) (hsrc : m.src = some (n, x)) (hX1 : x.id ≠ W64 (-1)) (hj : Dm.length = j) :
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       regFacts V γs Dm P B x.id rg lo ∗ v3rpc.downLbW γs Dm ⊢
@@ -1042,7 +1049,7 @@ theorem reg_events (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB)
         ⌜(x.evs ≠ [] → v3rpc.sentEvsOf Dm x.id ++ [x] =
             ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter
               (fun y => decide (y.evs ≠ []))) ∧
-          mvcc.api.recvEvs (pre ++ [x]) x.id = mvcc.watchEvents L rg lo d ∧ d ≤ L.length⌝ := by
+          mvcc.api.recvEvs (pre ++ [x]) x.id = v3rpc.selEvents L rg lo d ∧ d ≤ L.length⌝ := by
   iintro ⟨#Hl, #Ho, #Hax, #Hmv, #Hrf, #Hdn⟩
   iunfold regFacts at Hrf
   iunfold regSnap at Hrf
@@ -1078,7 +1085,7 @@ of the events received with this response). -/
 theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
-    (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc) (C : List w64)
+    (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc) (C : List w64)
     (h : Loc) (sl : GoSlice) (ps : List Loc) (kvs : List Loc)
     (hsrc : m.src = some (n, x)) (hev : m.evs.length = x.evs.length)
     (hfl : m.compactRev = W64 0 ∧ m.canceled = false ∧ m.created = false)
@@ -1159,7 +1166,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
       ⌜x.evs ≠ [] → (v3rpc.sentEvsOf Dm x.id ++ [x] =
           ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter
             (fun y => decide (y.evs ≠ []))) ∧
-        mvcc.api.recvEvs (pre ++ [x]) x.id = mvcc.watchEvents L rg lo d ∧ d ≤ L.length⌝) $$ []
+        mvcc.api.recvEvs (pre ++ [x]) x.id = v3rpc.selEvents L rg lo d ∧ d ≤ L.length⌝) $$ []
   · by_cases hne : x.evs = []
     · imodintro
       iexists [], [], 0
@@ -1322,7 +1329,7 @@ cursors kept. -/
 theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
-    (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc) (C : List w64)
+    (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc) (C : List w64)
     (h : Loc) (sl : GoSlice) (ps : List Loc) (kvs : List Loc)
     (hsrc : m.src = some (n, x)) (hev : m.evs.length = x.evs.length)
     (hfl : m.compactRev ≠ W64 0 ∧ m.canceled = true ∧ m.created = false ∧ m.evs = [] ∧
@@ -1430,7 +1437,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
         isplitr
         · iunfold rawRespOk; ileft
           isplitr
-          · ipureintro; exact ⟨hv, rfl⟩
+          · ipureintro; exact ⟨hv, rfl, hes0⟩
           simp only [wrOf]; iapply closeErrOk_nil
         iapply cur2Ok_mono V γs B.rr x.id rg lo c2 hevs (List.prefix_append _ _) $$ Hc)
     iframe Hc2
@@ -1510,7 +1517,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
 theorem reg_pre_any (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
-    (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc) (C : List w64)
+    (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc) (C : List w64)
     (h : Loc) (sl : GoSlice) (ps : List Loc) (kvs : List Loc)
     (hsrc : m.src = some (n, x)) (hev : m.evs.length = x.evs.length)
     (hfl : m.created = false ∧ ((m.compactRev = W64 0 ∧ m.canceled = false) ∨
@@ -1549,7 +1556,7 @@ theorem reg_pre_any (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
 /-- **After dispatching to a registered substream**: its state over the new response, whether
 the send succeeded or failed. -/
 theorem reg_post (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B) (Dm : List v3rpc.WatchRespM)
-    (m : v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange) (lo : Nat)
+    (m : v3rpc.WatchRespM) (X : w64) (rg : v3rpc.WSel) (lo : Nat)
     (sent : List Loc) (C' C2 : List w64) (b : Bool) (wr : Loc) (d : DnInfo GF) (γend : GName)
     (n : Nat) :
     regFacts V γs Dm P B X rg lo ∗ startOk V B.srr B.rr ∗ monoListAuthOwn P.γhi 1 C' ∗
@@ -1620,7 +1627,7 @@ by the same one, and the substream's state after it. Strict M1: the response the
 theorem bcast_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
     (Dm : List v3rpc.WatchRespM) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (nx : Nat) (x : mvcc.api.WResp) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat) (sent : List Loc) (C : List w64)
+    (rg : v3rpc.WSel) (lo : Nat) (sent : List Loc) (C : List w64)
     (h : Loc) (sl : GoSlice) (hsrc : m.src = some (nx, x)) (hev : x.evs = [])
     (hfl : m.compactRev = W64 0 ∧ m.canceled = false ∧ m.created = false) (hhn : h ≠ null)
     (hj : Dm.length = j) (hok : wsReqOk V.pfx P) (hcplP : P.γ.cpl = cplOf P)
@@ -1731,7 +1738,7 @@ theorem bcast_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
 K2e-7d; strict M1: `progCovd`): for the substream `ws` at the id `X`, whatever its values. -/
 def bcastCov (V : WEnv GF) (γs : StreamNames) (S : RunSt) (r : v3rpc.WRun GF) (nx : Nat)
     (x : mvcc.api.WResp) (X : w64) (ws : Loc) : IProp GF :=
-  iprop(□ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat),
+  iprop(□ ∀ (P : WsPrm GF) (B : RegB) (rg : v3rpc.WSel) (lo : Nat),
     ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗ noCancelOk S P (.reg X) -∗
       (progCovd r S.Dm nx x X rg lo ∨ dghostVar P.γx DFrac.discard true))
 
@@ -1743,7 +1750,7 @@ instance bcastCov_persistent (V : WEnv GF) (γs : StreamNames) (S : RunSt) (r : 
 /-- **One id's registered watcher**: two `regFacts` of one id name one range and first revision
 (the run's registry entry, by the stream's auxiliary name). -/
 theorem regFacts_agree (V : WEnv GF) (γs : StreamNames) (Dm Dm' : List v3rpc.WatchRespM)
-    (P P' : WsPrm GF) (B B' : RegB) (X : w64) (rg rg' : mvcc.WatchRange) (lo lo' : Nat) :
+    (P P' : WsPrm GF) (B B' : RegB) (X : w64) (rg rg' : v3rpc.WSel) (lo lo' : Nat) :
     regFacts V γs Dm P B X rg lo ∗ regFacts V γs Dm' P' B' X rg' lo' ⊢ ⌜rg = rg' ∧ lo = lo'⌝ := by
   iintro ⟨#H1, #H2⟩
   iunfold regFacts at H1 H2
@@ -1774,7 +1781,7 @@ theorem bcast_regPair (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       v3rpc.downLbW γs S.Dm ∗ wsElem V G n γs S ws ⊢
       |={⊤}=> wsElem V G n γs S ws ∗ □ (v3rpc.cancelQ γs X ∨
-        □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat), ⌜P.ws = ws⌝ -∗
+        □ ∀ (P : WsPrm GF) (B : RegB) (rg : v3rpc.WSel) (lo : Nat), ⌜P.ws = ws⌝ -∗
           regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo) := by
   iintro ⟨#Hl, #Ho, #Hax, #Hmv, #Hdn, Hw⟩
   unfold wsElem
@@ -1864,7 +1871,7 @@ theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
         □ (∀ (X : w64) (ws : Loc), ⌜S.M !! X = some ws⌝ -∗ bcastCov V γs S r nx x X ws) := by
   iintro ⟨#Hl, #Ho, #Hax, #Hmv, #Hdn, Ht, Hm⟩
   ihave Hm2 := BigSepM.bigSepM_impl (Ψ := fun X ws => iprop(|={⊤}=> wsElem V G n γs S ws ∗
-      □ (v3rpc.cancelQ γs X ∨ □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat),
+      □ (v3rpc.cancelQ γs X ∨ □ ∀ (P : WsPrm GF) (B : RegB) (rg : v3rpc.WSel) (lo : Nat),
         ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo)))
       $$ Hm []
   · iintro !> %X %ws %hX Hw
@@ -1874,16 +1881,16 @@ theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
   rw [BigSepM.bigSepM_sep_eq]
   icases Hm2 with ⟨Hm, #Hps⟩
   ihave #Hps' : □ ([∗map] X ↦ ws ∈ S.M, v3rpc.cancelQ γs X ∨
-      □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat),
+      □ ∀ (P : WsPrm GF) (B : RegB) (rg : v3rpc.WSel) (lo : Nat),
         ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo) $$ []
   · iintro !>
     iapply (BigSepM.bigSepM_mono (fun {_ _} _ => by iintro #H; iexact H)) $$ Hps
   ihave #Hl2 := (BigSepM.bigSepM_toList (Φ := fun X ws => iprop(v3rpc.cancelQ (GF := GF) γs X ∨
-      □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat),
+      □ ∀ (P : WsPrm GF) (B : RegB) (rg : v3rpc.WSel) (lo : Nat),
         ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo))
       (m := S.M)).1 $$ Hps'
   ihave ⟨Ht, #Hcc⟩ := cov_cancel γs S.L (fun X ws => iprop(□ ∀ (P : WsPrm GF) (B : RegB)
-      (rg : mvcc.WatchRange) (lo : Nat), ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗
+      (rg : v3rpc.WSel) (lo : Nat), ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗
         progCovd r S.Dm nx x X rg lo)) (Iris.Std.toList S.M) $$ [Ht]
   · iframe Ht Hl2
   imodintro
@@ -1895,7 +1902,7 @@ theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
   obtain ⟨i, hi⟩ := List.getElem?_of_mem hmem
   ihave #Hc := (BigSepL.bigSepL_lookup (Φ := fun _ (kv : w64 × Loc) =>
     iprop(⌜∃ i : Nat, S.L[i]? = some (.cancel kv.1)⌝ ∨ □ ∀ (P : WsPrm GF) (B : RegB)
-      (rg : mvcc.WatchRange) (lo : Nat), ⌜P.ws = kv.2⌝ -∗ regFacts V γs S.Dm P B kv.1 rg lo -∗
+      (rg : v3rpc.WSel) (lo : Nat), ⌜P.ws = kv.2⌝ -∗ regFacts V γs S.Dm P B kv.1 rg lo -∗
         progCovd (GF := GF) r S.Dm nx x kv.1 rg lo)) hi) $$ Hcc
   icases Hc with (%Hcan | #Hc)
   · obtain ⟨i', hi'⟩ := Hcan

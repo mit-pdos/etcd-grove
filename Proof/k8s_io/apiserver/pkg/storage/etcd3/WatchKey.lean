@@ -37,7 +37,8 @@ theorem mem_rangeEvents {σ : KVState} {o : OpFull} {lo hi : Nat} {ev : mvcc.EvM
   rw [List.mem_range'] at hm
   obtain ⟨i, hi, rfl⟩ := hm
   refine ⟨lo + 1 * i, by omega, by omega, hev, ?_⟩
-  simpa using hr
+  simp only [Bool.and_eq_true] at hr
+  exact hr.1
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp]

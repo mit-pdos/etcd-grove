@@ -207,6 +207,8 @@ theorem rangeEvents_cw (σ : KVState) (o : OpFull) (hk : compactPfx <+: o.key)
   obtain ⟨l, hl, hev⟩ := List.mem_flatten.1 h1
   obtain ⟨r, -, rfl⟩ := List.mem_map.1 hl
   have hkey : ev.kv.key = o.key := by
+    simp only [Bool.and_eq_true] at hin
+    replace hin := hin.1
     unfold inRange at hin
     rw [hend] at hin
     simpa using hin

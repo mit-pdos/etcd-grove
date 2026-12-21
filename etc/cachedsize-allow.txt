@@ -888,6 +888,10 @@ spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.spec 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwned 1
+# (#101 item 11, 2026-12-21, v3rpc.sendFragments) specOwnedV: specOwned with the struct value named (watchRespOwnV;
+# specOwned is proved from it), the same premise: cached only with the owned level's cache cacheStore of the size
+# and the frozen sub-messages under their witnesses (watchRespSubFresh): it reads only refreshed levels
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelSize.lean WatchResponse.PbModelSize.specOwnedV 1
 # (#37 S4.3 batch H, 2026-12-04) AuthDisableRequest, AuthStatusRequest, AuthUserListRequest, AuthRoleListRequest (no
 # field): AuthEnableRequest's files renamed, its argument.
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthDisableRequest__PbModelAppend.lean AuthDisableRequest.PbModelAppend.spec 1

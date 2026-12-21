@@ -99,6 +99,16 @@ abbrev srvIface (s : Loc) : GoInterface :=
 /-- The field `f` of the run's `serverWatchStream`. -/
 abbrev swsF (sws : Loc) (f : GoString) : Loc := structFieldRef serverWatchStream f sws
 
+/-- **The filter functions `FiltersFromRequest` builds of the filter types `fl`** (I-W; SpecPlan's
+`filterFuncs`): `filterNoPut` for `NOPUT` (`0`), `filterNoDelete` for `NODELETE` (`1`), nothing for
+another value (`default:`); in order, so that they implement `filterPreds fl`. -/
+def filterFuncs (fl : List w32) : List GoFunc :=
+  fl.filterMap fun ft =>
+    if ft = W32 0 then some (functions go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.filterNoPut [])
+    else if ft = W32 1 then
+      some (functions go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.filterNoDelete [])
+    else none
+
 end addrs
 
 section defs

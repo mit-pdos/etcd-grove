@@ -46,7 +46,8 @@ theorem sint_nat_cast (x : w64) (h : 0 ≤ sint.Z x) : ((sint.nat x : Nat) : Int
 
 /-- **One response of the watch** (see the file header). -/
 theorem resp_state (γc : GName) (P : List (GoString × GoString)) (hpk : ∀ kv ∈ P, wkPfx <+: kv.1)
-    (o : OpFull) (hk : o.key = wkPfx) (he : o.base.rangeEnd = prefixRangeEnd wkPfx) (n : Nat)
+    (o : OpFull) (hk : o.key = wkPfx) (he : o.base.rangeEnd = prefixRangeEnd wkPfx)
+    (hfp : o.base.filterPut = false) (n : Nat)
     (c c' : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel)
     (hne : ¬ watchErr v) (hcur : etcdstart.Cur n c) :
     ⊢ etcdstart.stateOk (GF := GF) o (wkReadQ γc P) c c' v r ={⊤}=∗
@@ -77,7 +78,7 @@ theorem resp_state (γc : GName) (P : List (GoString × GoString)) (hpk : ∀ kv
     have he0 := isProgressNotify_events hp
     have hpn : ((sint.nat r.hdrRev : Nat) : Int) = sint.Z r.hdrRev := sint_nat_cast _ (by omega)
     have hc' : etcdstart.Cur n r.hdrRev := by
-      rw [rangeEvents_plan P wkPfx o hrange hpk σ (sint.nat r.hdrRev) hW hok (sint.nat c + 1)
+      rw [rangeEvents_plan P wkPfx o hrange hpk hfp σ (sint.nat r.hdrRev) hW hok (sint.nat c + 1)
         (sint.nat r.hdrRev + 1) (by omega) (by omega)] at hnil
       simp only [List.map_eq_nil_iff, List.range'_eq_nil_iff] at hnil
       unfold etcdstart.Cur at hcur ⊢
@@ -91,7 +92,7 @@ theorem resp_state (γc : GName) (P : List (GoString × GoString)) (hpk : ∀ kv
   · obtain ⟨-, hne', -, hlt, -, -, hok⟩ := H
     have hcn' : ((sint.nat c' : Nat) : Int) = sint.Z c' := sint_nat_cast _ (by omega)
     have h63 := hok.2.2.1
-    rw [rangeEvents_plan P wkPfx o hrange hpk σ (sint.nat c') hW hok (sint.nat c + 1)
+    rw [rangeEvents_plan P wkPfx o hrange hpk hfp σ (sint.nat c') hW hok (sint.nat c + 1)
       (sint.nat c' + 1) (by omega) (by omega)]
     iunfold eventsIs at Hev
     icases Hev with ⟨%hlen, #Hall⟩
