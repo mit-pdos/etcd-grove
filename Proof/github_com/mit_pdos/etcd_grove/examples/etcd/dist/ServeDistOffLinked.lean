@@ -4,8 +4,8 @@
 with its callees linked, `etcdstart.Serve.wp_proofAt` over the callees `etcdstart`'s `Link.lean` passes
 `Serve.wp_proof` (`net.Listen.specProto` from `net.Listen.wp_proofProto` over Net's `Listen`, as `AdequacyMember`'s),
 and `Serve_dist.servesOff_law_holds`. What is left is the KV entries' interface `Serve_dist.kvNR.law` (part (ii)).
-Not wired into any `Link.lean` or top-level result: the `Serve_dist` axiom stays until `kvNR.law` is proved (the
-swap recipe: `notes/p2-serve.md` §8).
+`kvNR.law` is proved (`kvNRim_law_of`); `specOffN_holds` is the auth-off half of the theorem `Serve_dist.wp_proof`
+(`ServeOnNCLinked.lean`, since 2026-12-19).
 -/
 module
 
@@ -72,6 +72,37 @@ theorem Serve_dist.specCanonOffNone_holds [HasExt reflectExt] [ExtSemantics cloc
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions] :
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) :=
   Serve_dist.specCanonOffNone_of_kvNR Serve_dist.kvNRim_law_of
+
+/-- **`Serve_dist.specOffN`, given the KV entries' no-refusal interface** (#98 srvd-off, 2026-12-19): `specOff_of_kvNR`
+at `Serve_dist.specN`'s slots (`wp_proofOffN`). -/
+theorem Serve_dist.specOffN_of_kvNR [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) :
+    Serve_dist.specOffN (GF := GF) (hG := hG) :=
+  Serve_dist.wp_proofOffN
+    (etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
+      (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
+      client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds)
+    h_kvNR Serve_dist.servesOff_law_holds
+
+/-- **The auth-off half at `Serve_dist.specN`'s slots, proved** (#98 srvd-off, 2026-12-19): `specOffN_of_kvNR` over
+`kvNRim_law_of`. -/
+theorem Serve_dist.specOffN_holds [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions] :
+    Serve_dist.specOffN (GF := GF) (hG := hG) :=
+  Serve_dist.specOffN_of_kvNR Serve_dist.kvNRim_law_of
+
+/-- **`Serve_dist.specN` from its auth-on half** (#98 srvd-off, 2026-12-19; what the theorem
+`Serve_dist.wp_proof` applies): `specN_of_split` with the auth-off half proved (`specOffN_holds`), under the deployment's
+`leasePeersOk`, which the retired axiom's text lacked (coordinator-E #92 7587499593: false of Go without it). -/
+theorem Serve_dist.wp_proof_of_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
+    (hlp : leasePeersOk) (hOn : Serve_dist.specOnN (GF := GF) (hG := hG)) :
+    Serve_dist.specN (GF := GF) (hG := hG) :=
+  Serve_dist.specN_of_split hlp hOn Serve_dist.specOffN_holds
 
 end linked
 

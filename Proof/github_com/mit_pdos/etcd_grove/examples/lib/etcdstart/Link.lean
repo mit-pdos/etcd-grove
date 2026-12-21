@@ -195,6 +195,10 @@ theorem wp_NewClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     EtcdGrove.etcdstart.NewClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewClient.wp_proof wp_NewClients
 
+theorem wp_NewClientsO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.etcdstart.NewClients.specO (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdstart.NewClients.wp_proofO client.v3.clientv3.wp_NewO grpc.wp_WithNoProxy
+
 theorem net.wp_ListenHttp :
     EtcdGrove.net.Listen.specHttp (GF := GF) (hG := hG) :=
   EtcdGrove.net.Listen.wp_proofHttp _root_.Perennial.net.Listen.wp_proof

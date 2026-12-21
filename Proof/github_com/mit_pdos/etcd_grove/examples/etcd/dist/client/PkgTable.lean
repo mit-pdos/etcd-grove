@@ -96,6 +96,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.go_etcd_io.etcd.client.v3.credentials, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.credentials),
    (pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint),
    (pkg_id.go_etcd_io.etcd.client.v3.internal.resolver, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.resolver),
+   (pkg_id.go_etcd_io.etcd.client.v3.«namespace», isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.«namespace»),
    (pkg_id.go_etcd_io.etcd.pkg.v3.adt, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.adt),
    (pkg_id.go_etcd_io.etcd.pkg.v3.contention, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.contention),
    (pkg_id.go_etcd_io.etcd.pkg.v3.crc, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.crc),
@@ -1236,39 +1237,43 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h12, h128, h11, h22, h45, True.intro⟩
-  have h238 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc (getIsPkgInit (GF := GF)) := by
+  have h238 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3.«namespace» (getIsPkgInit (GF := GF)) := by
+    refine And.intro ?_ ?_
+    · rfl
+    exact ⟨h12, h56, h67, h112, h113, h124, h10, True.intro⟩
+  have h239 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact True.intro
-  have h239 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest (getIsPkgInit (GF := GF)) := by
+  have h240 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h10, h6, h11, h237, True.intro⟩
-  have h240 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient (getIsPkgInit (GF := GF)) := by
+  have h241 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h10, h11, h237, h239, True.intro⟩
-  have h241 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (getIsPkgInit (GF := GF)) := by
+    exact ⟨h10, h11, h237, h240, True.intro⟩
+  have h242 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h69, h11, h237, h233, h239, h240, True.intro⟩
-  have h242 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork (getIsPkgInit (GF := GF)) := by
+    exact ⟨h69, h11, h237, h233, h240, h241, True.intro⟩
+  have h243 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h12, h237, h233, h112, h111, h113, h124, h234, True.intro⟩
-  have h243 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote (getIsPkgInit (GF := GF)) := by
+  have h244 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h11, h237, h124, h50, h238, h234, h241, h242, True.intro⟩
-  have h244 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
+    exact ⟨h11, h237, h124, h238, h50, h239, h234, h242, h243, True.intro⟩
+  have h245 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.cache.v3 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h23, h12, h5, h22, h10, h11, h112, h113, h124, h111, h207, True.intro⟩
-  have h245 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
+  have h246 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h50, h107, h124, h235, h234, h73, h211, h69, h10, h236, h18, h237, h243, h233, h112, h238, h241, h22, h111, h244, h239, h240, h242, True.intro⟩
-  exact h245
+    exact ⟨h12, h11, h50, h107, h124, h235, h234, h18, h73, h211, h69, h10, h236, h237, h244, h233, h112, h239, h242, h22, h111, h245, h240, h241, h243, True.intro⟩
+  exact h246
 
 end table
 

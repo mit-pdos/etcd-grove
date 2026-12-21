@@ -48,6 +48,26 @@ theorem clientv3.New.wp_proofMaint (wp_newClient : newClient.spec (GF := GF) (hG
   iapply HΦ
   iexact Hres
 
+/-- `New` with the client's `KV` field owned (etcd-grove#100). -/
+theorem clientv3.New.wp_proofO (wp_newClient : newClient.specO (GF := GF) (hG := hG)) :
+    clientv3.New.specO (GF := GF) (hG := hG) := by
+  intro _ cfg eps V P
+  wp_start as ⟨Hlt, #Hcfg, #Hauth⟩
+  ihave #Hcfg' := Hcfg
+  iunfold clientCfgOk at Hcfg'
+  icases Hcfg' with ⟨#Heps, -, %Hpure, -⟩
+  ihave %Hel := ownSlice_len _ _ _ $$ Heps
+  wp_auto
+  rw [decide_eq_false (show ¬ (cfg.Endpoints'.len = W64 0) by
+    intro h; rw [h] at Hel; have h0 := Hel.1
+    exact Hpure.1.1 (List.eq_nil_of_length_eq_zero (by rw [h0]; rfl)))]
+  wp_auto
+  ipersist cfg
+  wp_apply wp_newClient cfg_ptr cfg eps V P $$ [$Hlt $cfg $Hcfg $Hauth] as %cl %err Hres
+  · iframe #
+  iapply HΦ
+  iexact Hres
+
 /-- Project the original interface for clients that do not use Maintenance. -/
 theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
     clientv3.New.spec (GF := GF) (hG := hG) := by

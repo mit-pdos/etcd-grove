@@ -7,9 +7,10 @@ workloads are all `kv` (`KvOnly`). The dispatch of `examples/etcd/dist/client` (
 call `kvremote.Orch` (the orchestrator) and `kvremote.Node` (a client machine). Their specs (P9, §11.3 steps
 3-4) are not written yet, so the dispatch is proved for **any** precondition of theirs:
 
-* `OP nodes ops`: what `Orch(nodes, ops, timeout)` needs beyond its package and its address slice (the
-  pending library's names, the budget units, the client machines' `remoteAddr`s, ...: step 5's share for
-  the orchestrator);
+* `OP eps nodes ops`: what `RunKV(eps, nodes, ops, ready)` needs beyond its package and its slices: what
+  `Orch(nodes, ops, timeout)` needs (the pending library's names, the budget units, the client machines'
+  `remoteAddr`s, ...: step 5's share for the orchestrator) and what its read of the store at the members'
+  client endpoints `eps` without the wrapper needs (etcd-grove#100, `client/NsRead.lean`'s `kvRawRead`);
 * `NP c addr eps`: what `Node(c, addr, eps)` needs beyond its package and its endpoint slice (step 5's
   share for client machine `c`).
 
@@ -100,10 +101,10 @@ instance readySpec_persistent (f : GoFunc) : Persistent (readySpec (GF := GF) f)
 
 /-- **The orchestrator machine `j`'s share**: `OP` at workload `j`'s client machines' addresses and its
 operation count, when the deployment has a workload `j` (otherwise the program returns at once). -/
-def orchShare (OP : List GoString → w64 → IProp GF) (d : Deployment) (j : w64) : IProp GF :=
+def orchShare (OP : List GoString → List GoString → w64 → IProp GF) (d : Deployment) (j : w64) : IProp GF :=
   if 0 ≤ sint.Z j then
     match d.workloads[sint.nat j]?, d.nodes[sint.nat j]? with
-    | some w, some ns => OP ns w.ops
+    | some w, some ns => OP (d.members.map Member.client) ns w.ops
     | _, _ => iprop(True)
   else iprop(True)
 
@@ -118,9 +119,10 @@ def nodeShare (NP : w64 → GoString → List GoString → IProp GF) (d : Deploy
   else iprop(True)
 
 /-- **Law**: workload `j`'s share, when the deployment has a workload `j`. -/
-theorem orchShare_eq (OP : List GoString → w64 → IProp GF) (d : Deployment) (j : w64) (w : Workload)
-    (ns : List GoString) (h0 : 0 ≤ sint.Z j) (hw : d.workloads[sint.nat j]? = some w)
-    (hns : d.nodes[sint.nat j]? = some ns) : orchShare OP d j = OP ns w.ops := by
+theorem orchShare_eq (OP : List GoString → List GoString → w64 → IProp GF) (d : Deployment) (j : w64)
+    (w : Workload) (ns : List GoString) (h0 : 0 ≤ sint.Z j) (hw : d.workloads[sint.nat j]? = some w)
+    (hns : d.nodes[sint.nat j]? = some ns) :
+    orchShare OP d j = OP (d.members.map Member.client) ns w.ops := by
   unfold orchShare; rw [if_pos h0, hw, hns]
 
 /-- **Law**: the `n`-th client machine's share, when the deployment has an `n`-th client machine. -/

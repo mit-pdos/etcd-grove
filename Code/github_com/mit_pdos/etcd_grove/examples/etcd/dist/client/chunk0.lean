@@ -298,6 +298,12 @@ noncomputable def RunDurable [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def RunKV [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunKV"
 
+noncomputable def countRange [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.countRange"
+
+noncomputable def outsideNamespace [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.outsideNamespace"
+
 noncomputable def leaseGrant [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.leaseGrant"
 

@@ -36,7 +36,7 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
     (hNd : Deployment.Node.spec (GF := GF) (hG := hG))
-    (hNM : NodeMain.specKv (GF := GF) (hG := hG) NP) :
+    (hNM : NodeMain.specKv (GF := GF) (hG := hG) (fun _ _ _ => iprop(False)) NP) :
     NodeDeployment.specKv (GF := GF) (hG := hG) NP := by
   intro v d n
   wp_start as ⟨%Hp, #Hd, Hsh⟩
@@ -105,6 +105,7 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
       rw [nodeShare_eq NP d n w (sint.nat c) a hn0 hnl', hcc]
       wp_apply (hNM w c a eps (d.members.map Member.client)) $$ [Hsh]
       · iframe #
+        rw [if_pos hk]
         iframe
         ipureintro
         refine ⟨Or.inl hk, fun _ _ => ?_⟩

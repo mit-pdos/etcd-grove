@@ -7,7 +7,8 @@ is safe from the member's share of the distributed start (`memberShare` at the c
 start (`DistBootWpST`: its files' and listeners' start resources, no package initialized, its main thread's
 token, the logic's bounds: at most `2 ^ 48` receipts, the thread bound `putgetThreads`).
 Linked: `Member.wp_proof` at its callees' linked results (`etcdstart`'s `Link`, `zap.NewNop`'s,
-`time.Sleep`'s, and the trust-boundary axiom `etcd_dist.Serve_dist.wp_proof`), `putget`'s `wp_initialize'`.
+`time.Sleep`'s, and `etcd_dist.Serve_dist.wp_proof_lit`, a theorem since 2026-12-19, at the statement's `leasePeersOk`,
+until then a trust-boundary axiom), `putget`'s `wp_initialize'`.
 
 The steps: the file extension's start (`etcdNetFs_start`); the member's WAL area from its machine's files
 (`wp_walAreas`, over `MemberFiles`: `FsInit` and `etcdWalAreasInit` of its data directory); the package's
@@ -27,7 +28,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Member
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOnNCLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.holdForever
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AddrOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.decimal
@@ -107,7 +108,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     (peer client : GoString) (hlp : peer.length + 1 < 2 ^ 63) (hlc : client.length + 1 < 2 ^ 63)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (Hbf : etcdstart.BootFacts id ctxs boot)
     (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
-    (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk) (HLeasePeers : leasePeersOk)
     (Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (Hfips : crypto.fips140.GodebugFips140Off)
     (σm : state) (Hm : MemberFiles σm)
     (HEnv : (extLocal Fs.fsExt σm.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σm.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -169,7 +170,7 @@ theorem member_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   have hCd : bootFs.fsCtx.law (GF := putgetGF) := ⟨_, backend.theFs_eq putgetGF (ne := etcdFsNoErr)⟩
   ihave #Hpr := etcdstart.premises_holds name peer client (2 ^ 48 - 1) id ctxs boot (by decide) hCd Hfips Hbg $$ Hsrvpkg
   wp_apply (Member.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartServerAt
-      (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
+      (holdForever.wp_proof time.Sleep.wp_proof) (etcd_dist.Serve_dist.wp_proof_lit HLeasePeers)
       (AddrOk.wp_proof decimal.wp_proof) mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
       peer client id ctxs boot c Hbf hlp hlc

@@ -431,7 +431,7 @@ theorem newServerMode.wp_proofF
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
-  icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
+  icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, -, Hstk,
     #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; isplitl [HR]; · iexact HR

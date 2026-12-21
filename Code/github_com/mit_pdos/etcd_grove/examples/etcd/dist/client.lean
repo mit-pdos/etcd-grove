@@ -140,6 +140,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   durableValue_unfold : FuncUnfold durableValue [] durableValue.impl
   RunDurable_unfold : FuncUnfold RunDurable [] RunDurable.impl
   RunKV_unfold : FuncUnfold RunKV [] RunKV.impl
+  countRange_unfold : FuncUnfold countRange [] countRange.impl
+  outsideNamespace_unfold : FuncUnfold outsideNamespace [] outsideNamespace.impl
   leaseGrant_unfold : FuncUnfold leaseGrant [] leaseGrant.impl
   leaseList_unfold : FuncUnfold leaseList [] leaseList.impl
   listed_unfold : FuncUnfold listed [] listed.impl
@@ -251,6 +253,8 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.durableValue_unfold
   Assumptions.RunDurable_unfold
   Assumptions.RunKV_unfold
+  Assumptions.countRange_unfold
+  Assumptions.outsideNamespace_unfold
   Assumptions.leaseGrant_unfold
   Assumptions.leaseList_unfold
   Assumptions.listed_unfold

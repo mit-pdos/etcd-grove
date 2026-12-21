@@ -3,7 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`. Lean-first (no Rocq 
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.txn__Commit
+public import Spec.go_etcd_io.etcd.client.v3.txn__CommitO
 public import Spec.go_etcd_io.etcd.client.v3.retryKVClient__Txn
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Perennial.Proof.sync.Link
@@ -196,10 +196,11 @@ theorem txn.Commit.wp_membersW (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF)
 /-- `t.Commit()` on a builder over a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27):
 `txn.Commit.wp_generic` at the view spec the `*kv`'s endpoints register (`isKv`,
 `kvRegsV_rpcTxn`; the builder's connection the `*kv`'s, `txnObjAt_conn`), met by the caller's update
-at `γ` (`txnPre_V`); the reply facts are the spec's (`txnStOk`). -/
-theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
+at `γ` (`txnPre_V`); the reply facts are the spec's (`txnStOk`). The one proof of `txn.Commit` (#100): the reply's key-values' `Key`
+fields owned (`txn.Commit.specO`); `txn.Commit.spec` is its corollary (`txn.Commit.wp_proof`, below). -/
+theorem txn.Commit.wp_proofO (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    txn.Commit.spec (GF := GF) (hG := hG) := by
+    txn.Commit.specO (GF := GF) (hG := hG) := by
   intro tp addr api γ wl dup ci cd b Q
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hkt, #Hkv, %Hp, %Hw, Hu, %Hsz⟩ HΦ
   icases txnAuL_split dup api γ wl (txnWireOf b.model) Q $$ Hu with (Hu | ⟨%Hd, #HkL, Hu⟩)
@@ -359,6 +360,13 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
         rintro (he | he) <;> subst he
         · exact absurd dupKeyDesc_mem_handlerDescs hdh
         · exact absurd tooManyOpsDesc_mem_handlerDescs hdh
+
+/-- `txn.Commit.spec`: `txn.Commit.wp_proofO` through `txn.Commit.spec_of_specO` (the reply persisted). -/
+theorem txn.Commit.wp_proof
+    (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    txn.Commit.spec (GF := GF) (hG := hG) :=
+  txn.Commit.spec_of_specO (txn.Commit.wp_proofO wp_retry_Txn wp_ContextError)
 
 end proof
 

@@ -35,7 +35,6 @@ local instance grantPast_persistent (γ : GName) (k : KVNames) (P : List EntryMo
   unfold grantPast grantListingFloor
   infer_instance
 
-variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 set_option maxHeartbeats 2100000 in
 theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
     (hk : kvCongr ρ.rd.kv Γ.kv) (hau : ρ.kv.au = false) (hn : Γ.kv.lm ≠ .none)

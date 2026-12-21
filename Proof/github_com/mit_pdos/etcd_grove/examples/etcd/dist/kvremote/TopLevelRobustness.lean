@@ -22,6 +22,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Ade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLawsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.AdequacyClient
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
@@ -274,16 +275,17 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
 /-- **The machines' shares of M1's start** (one `kv` workload with client machines `ns`, `w.ops` operations):
-member `i`'s `memberShareD`, then the orchestrator's `kvOrchPre`, then each client machine's `kvNodePre` at its index
+member `i`'s `memberShareD`, then the orchestrator's `kvOrchPreNs`, then each client machine's `kvNodePreNs` at its index
 `c`, its address `a` and the members' client addresses rotated by `c`. -/
 def kvShares (d : Deployment) (boot : List LogEntry) (w : Workload) (ns : List GoString) (ρ : RemoteGS) (i : Nat) :
     IProp etcdDistGF :=
   if i < d.members.length then
     iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)
-  else if i = d.members.length then kvOrchPre (GF := etcdDistGF) (ρ := ρ) ns w.ops
+  else if i = d.members.length then
+    kvOrchPreNs (GF := etcdDistGF) (ρ := ρ) (d.members.map Member.client) ns w.ops
   else match d.nodeList[i - (d.members.length + 1)]? with
     | some (_, c, a) =>
-      kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)
+      kvNodePreNs (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)
     | none => iprop(True)
 
 theorem kvShares_member {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
@@ -293,13 +295,14 @@ theorem kvShares_member {d : Deployment} {boot : List LogEntry} {w : Workload} {
   unfold kvShares; rw [if_pos h]
 
 theorem kvShares_orch {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
-    {ρ : RemoteGS} : kvShares d boot w ns ρ d.members.length = kvOrchPre (GF := etcdDistGF) (ρ := ρ) ns w.ops := by
+    {ρ : RemoteGS} : kvShares d boot w ns ρ d.members.length =
+      kvOrchPreNs (GF := etcdDistGF) (ρ := ρ) (d.members.map Member.client) ns w.ops := by
   unfold kvShares; rw [if_neg (Nat.lt_irrefl _), if_pos rfl]
 
 theorem kvShares_node {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
     {ρ : RemoteGS} {k : Nat} {w' : Workload} {c : Nat} {a : GoString} (hk : d.nodeList[k]? = some (w', c, a)) :
     kvShares d boot w ns ρ (k + (d.members.length + 1)) =
-      kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c) := by
+      kvNodePreNs (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c) := by
   unfold kvShares
   rw [if_neg (show ¬ (k + (d.members.length + 1) < d.members.length) by omega),
     if_neg (show ¬ (k + (d.members.length + 1) = d.members.length) by omega),
@@ -310,8 +313,8 @@ end shares
 /-- **`EtcdKvBootNC` holds** (see the file header): the net extension's registry (`netProto_alloc`), then
 - no workload: the members' start (`member_boot_dist_law`), each member's machine from its `memberShareD`;
 - one `kv` workload: `kv_start_deployment` over `member_boot_dist_law`, the members' machines from their
-  `memberShareD` (`kvMemberBoot`), the orchestrator's from `kvOrchPre` (`kvOrchBoot`), each client machine's from its
-  `kvNodePre` (`kvNodeBoot`), built from the members' address facts and its address's `remoteAddr`. -/
+  `memberShareD` (`kvMemberBoot`), the orchestrator's from `kvOrchPreNs` (`kvOrchBoot`), each client machine's from its
+  `kvNodePreNs` (`kvNodeBoot`), the store at the namespaced `kvSysNs` (etcd-grove#100), built from the members' address facts and its address's `remoteAddr`. -/
 theorem etcdKvBootNC_holds : EtcdKvBootNC := by
   intro gctx lctx sem srvA clA d Hd Hscope σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
@@ -329,7 +332,8 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
       exact List.eq_nil_of_length_eq_zero this
     subst hc0 hn0'
     simp only [Deployment.addrs, hn0, List.flatten_nil, List.append_nil]
-    imod (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2) $$ Hreg Hs with ⟨%Γ, -, -, -, HMS⟩
+    imod (member_boot_dist_law (GF := etcdDistGF) (fun γk => kvSysNs γk gstOfNs) (kvSysNs_boot kvAll)
+        d Hd boot Hbf hrb Hscope.2) $$ Hreg Hs with ⟨%Γ, -, -, -, HMS⟩
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     imodintro
@@ -362,14 +366,15 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
     have hσn : σn.length = ns.length := by rw [Hσn.1, nodeList_length hw1 hn1]
     have hcl : (servers d σs ++ clients d [σo]).length = d.members.length + 1 := by
       simp [servers, clients, Hσs.1]
-    imod (kv_start_deployment (GF := etcdDistGF) d w ns hw1 hn1 Hd.addrs.1
+    imod (kv_start_deployment (GF := etcdDistGF) (fun γk => kvSysNs γk gstOfNs) d w ns hw1 hn1 Hd.addrs.1
         ⟨by unfold etcdSteps at hb; omega, hb1, hb2, hb3⟩ (membersShareKv (GF := etcdDistGF) d boot)
-        (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2)) $$ Hreg Hs
+        (member_boot_dist_law (GF := etcdDistGF) (fun γk => kvSysNs γk gstOfNs) (kvSysNs_boot kvAll)
+          d Hd boot Hbf hrb Hscope.2)) $$ Hreg Hs
       with ⟨%Γ, %ρ, %Hauth, HMS, Ho, #Hmem, #Ha⟩
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     have Hnodes : (iprop(□ membersAt (GF := etcdDistGF) (d.members.map Member.client) Γ ∗
-        □ [∗list] a ∈ ns, remoteAddr (kvRG (GF := etcdDistGF) kvAll (kvSys Γ.kv) kvEop) a) : IProp etcdDistGF) ⊢
+        □ [∗list] a ∈ ns, remoteAddr (kvRG (GF := etcdDistGF) kvAll (kvSysNs Γ.kv gstOfNs) kvEop) a) : IProp etcdDistGF) ⊢
         [∗list] k ↦ _x ∈ nodeMachines d σn, kvShares d boot w ns ρ (k + (servers d σs ++ clients d [σo]).length) :=
       bigSepL_of_box _ _ (fun k x hk => by
         try dsimp only
@@ -380,16 +385,14 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
         obtain ⟨⟨w', c', a⟩, hx⟩ : ∃ x, d.nodeList[k]? = some x := ⟨_, List.getElem?_eq_getElem hkl⟩
         rw [hcl, kvShares_node hx]
         iintro ⟨#Hm, #Ha'⟩
-        iunfold kvNodePre
-        iunfold kvNodePreT
+        iunfold kvNodePreNs
         iexists Γ
         isplitr
         · ipureintro
           exact ⟨Hauth, rotateL_plain Hd c', EtcdGrove.rpctypesEtcdError_asTarget,
             etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds⟩
         isplitl []
-        · iapply callerMembersAt_of_members
-          iapply (membersAt_sub Γ (fun a h => mem_rotateL h)) $$ Hm
+        · iapply (membersAt_sub Γ (fun a h => mem_rotateL h)) $$ Hm
         · obtain ⟨j, hj⟩ := List.getElem?_of_mem (nodeList_addr hw1 hn1 hx)
           iapply (BigSepL.bigSepL_lookup hj) $$ Ha')
     imodintro
@@ -439,7 +442,12 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
         · simp only [clients, List.mapIdx_cons, List.mapIdx_nil]
           iapply BigSepL.bigSepL_singleton.2
           rw [hsl, Nat.zero_add, kvShares_orch]
-          iexact Ho
+          iunfold kvOrchPreNs
+          iexists Γ
+          isplitr
+          · ipureintro; exact Hauth
+          iframe Ho
+          iexact Hmem
       · iapply Hnodes
         isplitr
         · imodintro

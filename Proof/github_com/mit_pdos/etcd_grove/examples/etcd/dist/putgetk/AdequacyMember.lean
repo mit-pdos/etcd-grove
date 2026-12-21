@@ -9,8 +9,8 @@ files (`MemberFiles i`), the package's initialization (its registration rights a
 `regQs` is putget's list, so `putget_regQsOk` serves), the two slice literals (`wp_strSliceLit`: a list of
 `2 ^ 63` strings or more exits angelically), then `Member.wp_proof` at its callees' linked results
 (`Valid`, `AddrOK`, `decimal`, `MemberID` over Perennial's `crypto.sha1.wp_Sum`, `Name` over `FormatUint`,
-`holdForever` over `time.Sleep`, `zap.NewNop`, the interim axioms `etcd_dist.Serve_dist.wp_proof` and
-`bootstrap.wp_proof_dist`) and the
+`holdForever` over `time.Sleep`, `zap.NewNop`, `etcd_dist.Serve_dist.wp_proof_lit` (a theorem since
+2026-12-19, at the statement's `leasePeersOk`), the interim axiom `bootstrap.wp_proof_dist`) and the
 named hypothesis `StartMember_dist` (S5's member side, `HSM`).
 -/
 module
@@ -149,7 +149,7 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
     (peers clients : List GoString) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hblf : BootLogFacts (idsOf peers) ps ctxs boot)
     (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
-    (Hdbo : storage.diskOk)
+    (Hdbo : storage.diskOk) (HLeasePeers : leasePeersOk)
     (Hbgo : BootGoK peers clients ps ctxs)
     (Hfips : crypto.fips140.GodebugFips140Off)
     (i : Nat) (hi : i < peers.length) (σm : state) (Hm : MemberFiles i σm)
@@ -212,7 +212,7 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
   wp_apply (Member.wp_proof
       (Valid.wp_proof (AddrOK.wp_proof decimal.wp_proof) (MemberID.wp_proof crypto.sha1.wp_Sum))
       (Name.wp_proof etcdstart.strconv.wp_FormatUint) zap.NewNop.wp_proof
-      (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
+      (holdForever.wp_proof time.Sleep.wp_proof) (etcd_dist.Serve_dist.wp_proof_lit HLeasePeers)
       (fun S5' => HSM hG S5') mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
       (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
