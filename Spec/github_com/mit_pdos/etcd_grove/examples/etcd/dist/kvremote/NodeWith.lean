@@ -36,6 +36,15 @@ abbrev Node.specWith (NP : w64 → GoString → List GoString → IProp GF) : Pr
     (App (App (App (Val (@! kvremote.Node)) (Val #c)) (Val #addr)) (Val #eps))
   {{ RET #(); True }}
 
+/-- `NodeNS` (the kv workload's client machine through the namespace wrapper, etcd-grove#100) is safe from
+`NP c addr eps` and its own endpoint slice. -/
+abbrev NodeNS.specWith (NP : w64 → GoString → List GoString → IProp GF) : Prop :=
+  ∀ (c : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗
+      eps ↦* epsL ∗ NP c addr epsL }}
+    (App (App (App (Val (@! kvremote.NodeNS)) (Val #c)) (Val #addr)) (Val #eps))
+  {{ RET #(); True }}
+
 end spec
 
 end etcd_dist

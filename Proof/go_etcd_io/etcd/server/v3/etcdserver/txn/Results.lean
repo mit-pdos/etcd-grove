@@ -124,15 +124,16 @@ theorem range_rangeSel [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] 
         (Val #kv)) (Val #r)) (Val #withTotal))
     {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
         mvcc.api.mvccReaders γ 1 ∗ ⌜trace ≠ null⌝ ∗
-        (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ∃ σ : MvccState, Q σ ∗ ⌜Reach σ⌝ ∗
+        traceutil.ownTrace trace false ∗ ∃ σ : MvccState, Q σ ∗ ⌜Reach σ⌝ ∗
           rangeResultClient resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal }} := by
   wp_start_folded as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, Hnd, #Hlg, %Hvs, Hau⟩
   ihave %Hset := rangeRequestIs_sortSet r o $$ Hr
-  iapply (wp_Range ctx cd nd lg kv γ r o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
+  ihave #HrAt := (rangeRequestIs_at r o).mp $$ Hr
+  iapply (wp_Range ctx cd nd lg kv γ r DFrac.discard o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
   · iframe # ∗
     ipureintro; exact Hvs
   inext
-  iintro %resp %tr %err ⟨Hrd, %Htr, Hte, -, %σ, HQ, %Hreach, #Hres, -, -⟩
+  iintro %resp %tr %err ⟨Hrd, -, %Htr, Hte, -, %σ, HQ, %Hreach, #Hres, -, -⟩
   iapply HΦ
   iframe Hrd Hte
   isplitr

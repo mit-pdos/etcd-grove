@@ -355,7 +355,8 @@ theorem watchChan.syncPaginated.wp_proof
   iunfold rangeRespRecv at Hrecv
   icases Hrecv with ⟨%Hnn, %h, #Hh, #Hhf, #Hmore, #Hcount⟩
   iunfold rangeRespKvsOwn at Hown
-  icases Hown with ⟨%sl2, %ps, #Hkvf2, Hsl2, #Hkvs⟩
+  icases Hown with ⟨%sl2, %ps, #Hkvf2, Hsl2, Hkvs⟩
+  imod client.kvsIsK_persist ps _ $$ Hkvs with #Hkvs
   iunfold txn.kvsIs at Hkvs
   icases Hkvs with ⟨%Hlen, #Hall⟩
   obtain ⟨hsel, hrevσ, hle', hfitσ⟩ := Hσ

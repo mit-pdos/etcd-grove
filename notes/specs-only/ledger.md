@@ -63040,6 +63040,79 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **Change.** Use the same `ThreadBoundLe` instance as `clientv3.New.maintSpec`. The client
   program supplies the instance from its existing bound. The numeric requirement is unchanged.
 
+### 2026-12-19, #100, the client's `KV` field owned after `New` (ns100-wl H4)
+
+- **Spec.** `isNewClient` (`client/v3/InvClientNewResult.lean`), given by `newClient.spec`, `clientv3.New.spec` and
+  `etcdstart.NewClients.spec`.
+- **Defect.** It hands the client's `KV` field out read-only (`clientF cl "KV" ↦□`; `newClient.lean` persists it), so
+  the documented use `cli.KV = namespace.NewKV(cli.KV, "my-prefix/")` (`client/v3/namespace/doc.go`), which
+  `kvremote.NodeNS` does before any call, is unprovable: no proof can store to the field.
+- **Evidence.** `client/v3/namespace/doc.go`; `examples/etcd/dist/kvremote/kvremote.go` `NodeNS`.
+- **Proposed change.** An owned variant `isNewClientO` (`isNewClient` with the `KV` field at full fraction), returned by
+  O-variants of `newClient.spec`, `clientv3.New.spec` and `etcdstart.NewClients.spec`; the law
+  `isNewClientO ⊢ |==> isNewClient`, from which the existing specs follow unchanged. No trust change, no premise.
+- **Decision.** Approved by the d4 #100 lead (2026-12-19).
+### 2026-12-19, #100, `Cmp.GetCompare`/`Cmp.ensureCompare` at a fraction (H2b wrap2)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/Cmp__GetCompare.lean`, `Cmp__ensureCompare.lean`.
+- **Defect.** Both took `cmpp ↦ c` whole, though with their premise `c.c' ≠ nil` they only read it.
+  `namespace.kvPrefix.prefixCmps` calls `cs[i].GetCompare()` on the caller's read-only `[]Cmp` (`cmpsAt`:
+  `↦*□`), so no caller could hold the whole cell.
+- **Evidence.** `client/v3/compare.go:45,119`: `ensureCompare` writes only when `cmp.c == nil`;
+  `client/v3/namespace/kv.go` `prefixCmps`.
+- **Change.** `cmpp ↦{dq} c` in pre and post (a strict generalization; every caller rebuilt unchanged).
+  SpecPlan's `Cmp.GetCompare.spec` takes `cp ↦ c` and covers the nil case, which writes; no change there.
+
+### 2026-12-19, #100, `kv.Do`'s reply: the other `OpResponse` fields are nil (H2e wrap5, GAP 3)
+
+- **Spec.** `doOut` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`; the post of `kv.Do.spec`, `kv.Do.specG`,
+  `kv.Do.specM`) and the view's `doOutV` (`namespace/KVView.lean`, the post of `kvViewDo`).
+- **Defect.** Both described only the field of the operation's type (`r.get'` for a range, `r.put'`, `r.del'`),
+  nothing of the other three. `namespace.kvPrefix.Do` dispatches on `r.Get() != nil`, then `r.Put() != nil`,
+  `r.Del() != nil`, `r.Txn() != nil` (`client/v3/namespace/kv.go:96-105`): for a put, the contract allowed a
+  non-nil `r.get'` of unknown content, which the wrapper would unprefix (`unprefixGetResponse`), so the
+  wrapper's `Do` was unprovable.
+- **Evidence.** `client/v3/kv.go:213-250`: `kv.Do` returns `OpResponse{get: ...}`, `OpResponse{put: ...}`,
+  `OpResponse{del: ...}` or, on an error, `OpResponse{}`: the fields other than the op's own are always nil.
+- **Change.** `doOut`/`doOutV` also say `doOthersNil o r` (`r.txn'` nil, and each of `r.get'`, `r.put'`,
+  `r.del'` nil unless it is the op's own). A strengthening of a proved post (`kv.Do.wp_generic` re-proved: the
+  returned struct is a literal); the callers (`kv.Get`/`Put`/`Delete`, the namespace methods) drop it.
+- **Decision.** d4 #100 lead, 2026-12-19.
+
+### 2026-12-19, #100, `opRespRel`: a txn reply's put/delete previous key-values lie at the op's key/range (G4, GAP 4)
+
+- **Spec.** `opRespRel` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`), through `opRespsRel` the post of
+  `txn.Commit.spec` (`txnStOk`), the view's `txnOutV` (`namespace/KVView.lean`), `txnStOkV`/`txnStOkVOn`
+  and so `etcdTxnSpecVL`, which the interim axiom `Serve_dist.wp_proof`'s statement reaches.
+- **Defect.** A put's `PrevKv` and a delete's `PrevKvs` in a transaction's response were unconstrained (`True`;
+  the delete's count only). `namespace.txnPrefix.Commit` strips the prefix of every key in the inner reply
+  (`unprefixTxnResponse`, `client/v3/namespace/kv.go`: `resp.PrevKv.Key = resp.PrevKv.Key[len(pfx):]`,
+  likewise `PrevKvs`), which panics on a key shorter than the prefix: with the old relation it was unprovable.
+- **Evidence.** The server returns the put key's previous entry or nothing, and a delete's deleted range
+  (`server/etcdserver/txn/txn.go` `put`: `rr.KVs[0]` of `Range(p.Key, nil)`; `deleteRange`: `rr.KVs` of
+  `Range(dr.Key, dr.RangeEnd)`); proved already in the txn package's `responseOpIs`
+  (`etcdserver/txn/InvTxn.lean`: `prev = none ∨ prev = mvcc.findKey k s`, `prevs = rangeIn s o` or `[]`).
+- **Change.**
+  `| .put k _ _, .put, .put _ prev => ∀ kv ∈ prev, kv.key = k` (likewise `.putKeep k _`, `.putIgnVal k _`);
+  `| .delete o, .delete n, .delete _ d prevs => d = W64 (n : Int) ∧ ∀ kv ∈ prevs, inRange o.key o.base.rangeEnd kv.key = true`.
+  A strengthening of a proved post (`opResp_of_responseOp` re-proved from `responseOpIs`). Positive in the
+  interim axiom `Serve_dist.wp_proof` (accepted by coordinator-E: the Serve_dist lead proves it outright,
+  `LEADSERVE.md` "#100 coordination"). No premise, no axiom.
+- **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
+
+### 2026-12-19, #100, `kv.Get.specO`: over `isKvW kv γ wl dup` for any `wl` (KVO2)
+
+- **Spec.** `kv.Get.specO` (`Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`).
+- **Defect.** Its precondition took `isKv kv γ dup`, the members' unrestricted registrations. The view law
+  `client.kvViewRaw.law` (`namespace/KVView.lean`) starts from `isKvW api γ wl dup` at any workload `wl`, and
+  `isKvW` gives `isKv` only at `wl = none` (`isKvW_none`): the law's `Get` was unprovable from the spec.
+- **Evidence.** A range does not depend on `wl`: `kvRegsVW`'s `Range` registration is `kvRegsV`'s
+  (`etcdRangeSpecV γ`, `client/v3/KVService.lean`), and `kv.Get.wp_proofO` already went through `kv.Do.spec`
+  over `isKvW` (at `none`, via `isKv_W`), whose range arm (`doRunOk`'s first) names no `wl`.
+- **Change.** `kv.Get.specO` quantifies `wl : Option KVWl` and takes `isKvW kv γ wl dup` in place of `isKv kv γ
+  dup`. A weaker precondition of a proved spec (no premise, no axiom, no trust); `kv.Get.spec` (over `isKv`)
+  stays its corollary through `isKv_W` (`kv.Get.spec_of_specO`), and its callers pass `isKv_W`.
+- **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
 ### 2026-12-19, #98 WatchOn W1: `WatchOn_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`), as `Watch_dist`'s G2
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchOnDist.lean` (`etcd_dist.authd.WatchOn_dist.spec`,
@@ -63676,3 +63749,73 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
+
+### 2026-12-21, #101 item 7 stage 1: `EtcdServer.rangeStream` proved over its body, its spec strengthened to the chunks' content (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__rangeStream.lean`;
+  until now proved from the trust-boundary axiom `EtcdServer.rangeStream.implOk` over goose's `opaque` body).
+  SpecPlan: no counterpart. New callee spec `adjustChunkLimit.spec`.
+- **Defect.** Its chunks said only "keys of `o`'s range" (`rangeChunkIs`): nothing ties them to the store's
+  state, to one another, to `Count`/`More`/the header revision, or says that a `nil` return sent the last
+  chunk; a stream analogue of `rangeReplyOk` (the client's `GetStream`) cannot be built on it.
+- **Change.** Prove it over the translated body (goose translates `rangeStream`, `adjustChunkLimit`,
+  `initialStreamChunkLimit`; the opaque, the axiom, its `implSpec` and witness go). The new spec keeps every
+  premise and adds two the one caller (`EtcdServer.RangeStream`) discharges: a floor `srvApi.kvLogLb E.γs F`
+  and a caller-owned cursor `C : Option RangeRead → Nat → Bool → IProp GF` (`C none 0 false`, and
+  `□ ∀ osv k sv c resp, C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗ Ψ resp ∗ (Ξ resp nil -∗
+  C (some sv) (k + c.kvs.length) c.fin.isSome)`; `rangeSendOk` unchanged). Each chunk is a `RangeChunkM`
+  (key-values, and on the last one header revision, `Count`, `More`), with the read it was served from
+  (`RangeRead`: the first page's certified log extending `F` and the revision read) and, when the request is
+  served exactly (`rangeExact`: key order, no revision filter, a revision `≥ 0`, fewer than `2 ^ 62` keys in the
+  range), the slice at offset `k` of the range's result at that one read (`rangeChunkAt`), the last ending at
+  the result's end with `Count` and `More` as a unary `Range` (`withTotalCount`) gives them. The post gives the
+  cursor back: `C (some sv) k true` on `nil` (the last chunk was sent), `C osv k false` on a read error.
+- **Why the guard.** Two known Go defects make the content claim false outside it: a non-key sort target
+  without an order passes `checkRangeStreamRequest` and pages are cut in the wrong order
+  (`issues/etcd-rangestream-sort-none.md`); a negative revision is not pinned
+  (`nonissues/etcd-rangestream-negative-revision-unpinned.md`). The size bound: `count` is an `int64` and a
+  page at limit `MaxInt64` reports no `More`; the read's receipt `⧖ (logCh log)` (in `rangeReadOk`) bounds
+  it under a `receiptBound`, which the server's specs do not carry today.
+- **Evidence.** The proof (`Proof/.../etcdserver/EtcdServer__rangeStream.lean`, the pure model
+  `RangeStreamModel.lean`); `EtcdServer.RangeStream`'s proof derives its unchanged `rangeChunkIs` premise from
+  `rangeChunkOk` at the trivial cursor.
+
+### 2026-12-21, #101 item 7 stage 1 (2): `txn.Range` and the request readers it calls take the request at any fraction (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`, `txn.executeRange.spec`, `txn.rangeLimit.spec`, `txn.filterRangeResults.spec`,
+  `txn.sortRangeResults.spec`, `txn.asembleRangeResponse.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`).
+  SpecPlan: no counterpart at this granularity.
+- **Defect.** Each takes the request read-only (`txn.rangeRequestIs r o`: every field `↦□`), so the one caller
+  that owns three of its fields, `EtcdServer.rangeStream` (it writes `Key`, `Limit`, `Revision` between pages,
+  `rangeRequestOwn`), cannot call `txn.Range` without giving them up: the reason its body was a trust boundary
+  (option (B) of 2026-11-21, which named (A), "a proof over a restated `txn.Range.spec`", as the replacement).
+- **Change.** Take `txn.rangeRequestAt r dq o` (`txn/RequestAt.lean`: those three fields at `dq`, as
+  `HasRevisionFilters`/`rangeSortOrder` already do) for any `dq`, and give it back in the post. At
+  `DFrac.discard` it is `rangeRequestIs` (`rangeRequestIs_at`, `.rfl`), persistent: every other caller is
+  unchanged in substance (it passes `rangeRequestIs` at `dq := DFrac.discard`, and keeps it). Only
+  strengthening (any fraction accepted; the returned fact is the one given).
+- **Evidence.** The functions only read the request (`apply/txn/range.go`); the proofs of the six re-checked.
+
+### 2026-12-21, #101 item 7 stage 1 (3): `EtcdServer.rangeStream` takes its trace not empty (item-7 helper; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec`: the premise `traceutil.ownTrace t te` (any `te`) becomes
+  `traceutil.ownTrace t false`, the binder `te` goes.
+- **Defect.** Found by the proof: each page's `txn.Range` gives the trace back only when the context's trace
+  is not empty (`txn.Range.spec`: `te = false → trace = t0`); with an empty one `EnsureTrace` makes a new
+  trace and the caller's `t` is not returned, so the post's `∃ te', ownTrace t te'` cannot be shown at
+  `te = true`.
+- **Change.** Take `te = false`: the one caller (`EtcdServer.RangeStream`) passes `false` (its trace comes
+  from `EnsureTrace`, not empty). A premise the caller already meets; no other change.
+
+### 2026-12-21, #101 item 7 stage 1 (4): `txn.Range` gives the trace back not empty, `txn.Count` gives it back (item-7 helper; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`: the post's `∃ te', traceutil.ownTrace trace te'` becomes
+  `traceutil.ownTrace trace false`. `txn.Count.spec`: the post adds `∃ tr, traceutil.ownTrace tr false ∗
+  ⌜∀ t0, ot = some t0 → te = false → tr = t0⌝` (the trace its `Range` used), which it dropped.
+- **Defect.** Found by `rangeStream`'s proof, which calls `Range` once per page and `Count` before its last
+  chunk with the caller's trace: after the first page the trace's emptiness was unknown (the next `Range`
+  needs `te = false` to give the caller's trace back), and after `Count` the caller's trace was gone, so
+  `rangeStream`'s post (`∃ te', ownTrace t te'`) could not be shown.
+- **Change.** Both strengthen the post only: `Range`'s proof already returns `ownTrace trace false`
+  (`EnsureTrace`'s trace is never empty: a context's is kept only when not empty, a new one is not);
+  `Count` returns what its `Range` returned. Callers are unaffected (they may drop it).

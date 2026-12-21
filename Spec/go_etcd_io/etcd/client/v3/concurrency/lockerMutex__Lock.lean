@@ -4,7 +4,7 @@
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvMutex
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvAcquisition
 
 @[expose] public section
 
@@ -28,7 +28,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 mutex `m`, for a client whose context is cancelable (`Mutex.Lock` takes one), knowing etcd has
 reached `lo`: `Mutex.Lock`'s `nil` case (the lock held, or the key re-created); or, on any error
 (which every client call allows), the panic `panic(err)` (`PanicV` of the error as an
-`interface{}`), with the mutex in some state. -/
+`interface{}`), with the mutex in some state.
+
+On success, `acquisition` records whether the initial transaction created the session key
+or reused one already present. -/
 abbrev lockerMutex.Lock.spec : Prop :=
   ∀ (lm m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : MutexSt)
     (cctx : GoInterfaceOk) (ccs : context.ContextDesc (IProp GF)) (lo : w64),
@@ -40,7 +43,8 @@ abbrev lockerMutex.Lock.spec : Prop :=
       ((⌜r = #()⌝ ∗ ∃ (key : GoString) (rev R : w64) (hdr : Loc),
         mutexState m ⟨key, rev, hdr⟩ ∗ hdrRevAt hdr R ∗ etcdReached R ∗
         (lockedAt pfx key rev R ∨ keyRecreated pfx key rev R) ∗
-        ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z R⌝) ∨
+        (∃ (resp : Loc) (fresh : Bool), acquisition pfx key id rev resp fresh) ∗
+        ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z R ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z R⌝) ∨
       (∃ err : GoInterface, ⌜err ≠ GoInterface.nil ∧ r = PanicV #err⌝ ∗
         ∃ st' : MutexSt, mutexState m st'))) }}
 

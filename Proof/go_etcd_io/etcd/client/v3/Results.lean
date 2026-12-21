@@ -468,11 +468,17 @@ theorem opResp_of_responseOp (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : Li
       isplitl
       · ipureintro; exact Hrn
       · ipureintro; exact Hhn
-    · ipureintro; simp [opRespRel]
+    · ipureintro
+      simp only [opRespRel]
+      refine ⟨by trivial, fun kv hkv => ?_⟩
+      split at hkv
+      · unfold rangeIn at hkv
+        exact (List.mem_filter.1 hkv).2
+      · simp at hkv
   | .put k v l, .put | .putKeep k v, .put | .putIgnVal k l, .put =>
     simp only [txn.responseOpIs]
     iintro #H
-    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prev, #Hrr, -⟩
+    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prev, #Hrr, %Hp⟩
     subst Hu
     iexists (OpRespM.put rev prev)
     isplitl
@@ -480,7 +486,14 @@ theorem opResp_of_responseOp (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : Li
       isplitl; · ipureintro; exact Hn
       iexists w, r
       iframe #
-    · ipureintro; simp [opRespRel]
+    · ipureintro
+      simp only [opRespRel]
+      intro kv hkv
+      rw [Option.mem_def] at hkv
+      rcases Hp with rfl | rfl
+      · cases hkv
+      · unfold mvcc.findKey at hkv
+        simpa using List.find?_some hkv
   | .get _, .put | .get _, .delete _ | .get _, .txn .. | .delete _, .range .. | .delete _, .put
   | .delete _, .txn .. | .put .., .range .. | .put .., .delete _ | .put .., .txn ..
   | .putKeep .., .range .. | .putKeep .., .delete _ | .putKeep .., .txn ..
@@ -3082,6 +3095,7 @@ theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
     refine ⟨?_, rfl, rfl⟩
     unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
     simp
+  iapply wp_fupd
   iapply (v3.kv.wp_PutM api ms ci cd key val sl [] Q F) $$ [Hlt Hau]
   · iframe #
     iframe Hlt
@@ -3107,9 +3121,11 @@ theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
       iExactEq Hau; rfl
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod putCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold putCallOut at Hout
+  iunfold putCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []
@@ -3207,6 +3223,7 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
             deleteReplied x.E x.γr F (txn.deleteOpOf key [] false) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hregs, #HF, #Hctx', #Hce, #Hopts, Hau⟩ HΦ
+  iapply wp_fupd
   iapply (v3.kv.wp_DeleteM api ms ci cd key sl [] Q F) $$ [Hlt Hau]
   · iframe #
     iframe Hlt
@@ -3234,9 +3251,11 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
       iExactEq Hau; rfl
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod deleteCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold deleteCallOut at Hout
+  iunfold deleteCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []
@@ -3272,6 +3291,7 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
             txnReplied x.E x.γr x.γr c F (txnWireOf b.model) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hfacts, Hnp⟩ HΦ
+  iapply wp_fupd
   iapply (v3.txn.wp_CommitMW tp ms wl ci cd b c F Q) $$ [Hlt Hobj Hnp]
   · iframe Hobj
     iframe Hlt
@@ -3299,9 +3319,11 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
       iexact Hu
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod txnCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold txnCallOut at Hout
+  iunfold txnCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []

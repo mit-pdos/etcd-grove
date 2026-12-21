@@ -778,29 +778,6 @@ instance rangeRespRecv_persistent (l : Loc) (m : RangeRespM) :
     Persistent (rangeRespRecv (GF := GF) l m) := by
   unfold rangeRespRecv; infer_instance
 
-/-- **The owned key-values of a decoded `*pb.RangeResponse` `l` holding `m`** (k8s 7e-1;
-`pbRangeResponse.recvOwn`): its `Kvs` slice (field read-only), whose cells the caller owns
-(Kubernetes' store writes `resp.Kvs[i] = nil`), each element read-only. -/
-def rangeRespKvsOwn (l : Loc) (m : RangeRespM) : IProp GF :=
-  iprop(∃ (sl : GoSlice) (ps : List Loc),
-    structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦* ps ∗ txn.kvsIs ps m.kvs)
-
-/-- **A decoded `*pb.RangeResponse` `l` holding `m`, its `Kvs` cells owned** (k8s 7e-1): what a
-`Range` call returns (`rangeCallOut`); `rangeRespMsgO_persist` gives `rangeRespMsg`. -/
-def rangeRespMsgO (l : Loc) (m : RangeRespM) : IProp GF :=
-  iprop(rangeRespRecv l m ∗ rangeRespKvsOwn l m)
-
-theorem rangeRespMsgO_persist (l : Loc) (m : RangeRespM) :
-    rangeRespMsgO (GF := GF) l m ⊢ |==> rangeRespMsg l m := by
-  unfold rangeRespMsgO rangeRespRecv rangeRespKvsOwn rangeRespMsg
-  iintro ⟨⟨%Hnn, %h, #HH, #Hh, #HM, #HC⟩, %sl, %ps, #HK, Hsl, #Hkvs⟩
-  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-  imodintro
-  isplitr
-  · ipureintro; exact Hnn
-  iexists h, sl, ps
-  iframe #
-
 /-- **The `*pb.DeleteRangeResponse` `l` holds the message `m`** (read-only). -/
 def delRespMsg (l : Loc) (m : DelRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
@@ -897,6 +874,304 @@ def txnRespMsg (l : Loc) (m : TxnRespM) : IProp GF :=
 instance txnRespMsg_persistent (l : Loc) (m : TxnRespM) :
     Persistent (txnRespMsg (GF := GF) l m) := by
   unfold txnRespMsg; infer_instance
+
+/-! ### Replies whose key-values' `Key` fields the caller owns (#100, moved here from
+`namespace/KVView.lean`, `KVViewLaws.lean`: the KV reply models' `recvOwn`, evidence `examples/axiomcx/respkvown`) -/
+
+namespace client
+
+/-- **The `*mvccpb.KeyValue` `l` holds `v`, its `Key` field owned** (`txn.kvIs` but the `Key` field at
+`1`; the key's bytes read-only). -/
+def kvIsK (l : Loc) (v : EtcdKv) : IProp GF :=
+  iprop(∃ keySl valSl : GoSlice,
+    structFieldRef mvccpb.KeyValue go!"Key" l ↦ keySl ∗ keySl ↦*□ v.key ∗
+    structFieldRef mvccpb.KeyValue go!"CreateRevision" l ↦□ v.createRev ∗
+    structFieldRef mvccpb.KeyValue go!"ModRevision" l ↦□ v.modRev ∗
+    structFieldRef mvccpb.KeyValue go!"Version" l ↦□ v.version ∗
+    structFieldRef mvccpb.KeyValue go!"Value" l ↦□ valSl ∗ valSl ↦*□ v.value ∗
+    structFieldRef mvccpb.KeyValue go!"Lease" l ↦□ v.lease ∗ ⌜l ≠ null⌝)
+
+/-- The `*mvccpb.KeyValue`s `ps` hold, in order, `kvs`, their `Key` fields owned. -/
+def kvsIsK (ps : List Loc) (kvs : List EtcdKv) : IProp GF :=
+  iprop([∗list] p;v ∈ ps;kvs, kvIsK p v)
+
+/-- **A `*pb.RangeResponse` holding `m`, its key-values' `Key` fields owned** (`rangeRespMsg` but
+`kvsIsK`). -/
+def rangeRespMsgK (l : Loc) (m : RangeRespM) : IProp GF :=
+  iprop(rangeRespRecv l m ∗ ∃ (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦*□ ps ∗ kvsIsK ps m.kvs)
+
+/-- **A `*pb.PutResponse` holding `m`, its previous key-value's `Key` field owned**. -/
+def putRespMsgK (l : Loc) (m : PutRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ h pk : Loc,
+    structFieldRef etcdserverpb.PutResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.PutResponse go!"PrevKv" l ↦□ pk ∗
+    match m.prev with
+    | none => iprop(⌜pk = null⌝)
+    | some v => iprop(⌜pk ≠ null⌝ ∗ kvIsK pk v))
+
+/-- **A `*pb.DeleteRangeResponse` holding `m`, its previous key-values' `Key` fields owned**. -/
+def delRespMsgK (l : Loc) (m : DelRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" l ↦□ m.deleted ∗
+    structFieldRef etcdserverpb.DeleteRangeResponse go!"PrevKvs" l ↦□ sl ∗ sl ↦*□ ps ∗
+    kvsIsK ps m.prevs)
+
+mutual
+/-- **A `*pb.ResponseOp` holding `m`, its key-values' `Key` fields owned** (`opRespMsg` but `kvsIsK`/
+`kvIsK`, recursively). -/
+def opRespMsgK (p : Loc) : OpRespM → IProp GF
+  | .range rev kvs more count => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h : Loc) (sl : GoSlice) (ps : List Loc),
+      structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
+        (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseRange.ty) #w :
+          GoInterface) ∗
+      structFieldRef etcdserverpb.ResponseOp_ResponseRange go!"ResponseRange" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ kvsIsK ps kvs ∗
+      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ more ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ count)
+  | .put rev prev => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h pk : Loc),
+      structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
+        (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty) #w :
+          GoInterface) ∗
+      structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
+      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
+      structFieldRef etcdserverpb.PutResponse go!"PrevKv" r ↦□ pk ∗
+      match prev with
+      | none => iprop(⌜pk = null⌝)
+      | some v => iprop(⌜pk ≠ null⌝ ∗ kvIsK pk v))
+  | .delete rev n prevs => iprop(⌜p ≠ null⌝ ∗ ∃ (w r : Loc),
+      structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
+        (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseDeleteRange.ty)
+          #w : GoInterface) ∗
+      structFieldRef etcdserverpb.ResponseOp_ResponseDeleteRange go!"ResponseDeleteRange" w ↦□ r ∗
+      ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+      structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
+      structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" r ↦□ n ∗
+      structFieldRef etcdserverpb.DeleteRangeResponse go!"PrevKvs" r ↦□ sl ∗ sl ↦*□ ps ∗
+      kvsIsK ps prevs)
+  | .txn rev ok resps => iprop(⌜p ≠ null⌝ ∗ ∃ (w r h : Loc) (sl : GoSlice) (ps : List Loc),
+      structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
+        (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseTxn.ty) #w :
+          GoInterface) ∗
+      structFieldRef etcdserverpb.ResponseOp_ResponseTxn go!"ResponseTxn" w ↦□ r ∗ ⌜r ≠ null⌝ ∗
+      structFieldRef etcdserverpb.TxnResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
+      structFieldRef etcdserverpb.TxnResponse go!"Succeeded" r ↦□ ok ∗
+      structFieldRef etcdserverpb.TxnResponse go!"Responses" r ↦□ sl ∗ sl ↦*□ ps ∗
+      opRespsMsgK ps resps)
+
+/-- The `*pb.ResponseOp`s `ps` hold, in order, the messages `ms`, their keys owned. -/
+def opRespsMsgK : List Loc → List OpRespM → IProp GF
+  | [], [] => iprop(True)
+  | p :: ps, m :: ms => iprop(opRespMsgK p m ∗ opRespsMsgK ps ms)
+  | _, _ => iprop(False)
+end
+
+/-- **A `*pb.TxnResponse` holding `m`, its key-values' `Key` fields owned**. -/
+def txnRespMsgK (l : Loc) (m : TxnRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.TxnResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.TxnResponse go!"Succeeded" l ↦□ m.succeeded ∗
+    structFieldRef etcdserverpb.TxnResponse go!"Responses" l ↦□ sl ∗ sl ↦*□ ps ∗
+    opRespsMsgK ps m.resps)
+
+section persistK
+open Iris.ProofMode
+
+theorem kvIsK_persist (l : Loc) (v : EtcdKv) : kvIsK (GF := GF) l v ⊢ |==> txn.kvIs l v := by
+  unfold kvIsK txn.kvIs
+  iintro ⟨%ks, %vs, Hk, #H1, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hk with #Hk
+  imodintro
+  iexists ks, vs
+  iframe #
+  ipureintro; exact Hn
+
+theorem kvsIsK_persist : ∀ (ps : List Loc) (kvs : List EtcdKv),
+    kvsIsK (GF := GF) ps kvs ⊢ |==> txn.kvsIs ps kvs
+  | [], [] => by
+    unfold kvsIsK txn.kvsIs
+    iintro -
+    imodintro
+    isplitr
+    · ipureintro; rfl
+    imodintro
+    iintro %i %p %v %Hp
+    simp at Hp
+  | p :: ps, v :: vs => by
+    iintro H
+    unfold kvsIsK
+    icases H with ⟨H1, H2⟩
+    imod kvIsK_persist p v $$ H1 with #H1
+    ihave H2' : iprop(kvsIsK (GF := GF) ps vs) $$ [H2]
+    · unfold kvsIsK; iexact H2
+    imod kvsIsK_persist ps vs $$ H2' with #H2
+    imodintro
+    unfold txn.kvsIs
+    icases H2 with ⟨%Hl, #H2⟩
+    isplitr
+    · ipureintro; simp [Hl]
+    imodintro
+    iintro %i %q %w %Hq %Hw
+    cases i with
+    | zero =>
+      simp at Hq Hw
+      subst Hq Hw
+      iexact H1
+    | succ i =>
+      simp at Hq Hw
+      ispecialize H2 $$ %i %q %w %Hq %Hw
+      iexact H2
+  | [], _ :: _ => by
+    unfold kvsIsK; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by
+    unfold kvsIsK; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+
+theorem rangeRespMsgK_persist (l : Loc) (m : RangeRespM) :
+    rangeRespMsgK (GF := GF) l m ⊢ |==> rangeRespMsg l m := by
+  unfold rangeRespMsgK rangeRespRecv rangeRespMsg
+  iintro ⟨⟨%Hnn, %h, #HH, #Hh, #HM, #HC⟩, %sl, %ps, #HK, #Hsl, Hkvs⟩
+  imod kvsIsK_persist ps m.kvs $$ Hkvs with #Hkvs
+  imodintro
+  isplitr
+  · ipureintro; exact Hnn
+  iexists h, sl, ps
+  iframe #
+
+theorem putRespMsgK_persist (l : Loc) (m : PutRespM) :
+    putRespMsgK (GF := GF) l m ⊢ |==> putRespMsg l m := by
+  rcases m with ⟨hdr, _ | v⟩
+  · unfold putRespMsgK putRespMsg
+    dsimp only
+    iintro ⟨#Hnn, %h, %pk, #HH, #Hh, #HP, #Hpk⟩
+    imodintro
+    iframe #
+  · unfold putRespMsgK putRespMsg
+    dsimp only
+    iintro ⟨#Hnn, %h, %pk, #HH, #Hh, #HP, #Hpk, Hv⟩
+    imod kvIsK_persist pk v $$ Hv with #Hv
+    imodintro
+    iframe #
+
+theorem delRespMsgK_persist (l : Loc) (m : DelRespM) :
+    delRespMsgK (GF := GF) l m ⊢ |==> delRespMsg l m := by
+  unfold delRespMsgK delRespMsg
+  iintro ⟨%Hnn, %h, %sl, %ps, #HH, #Hh, #HD, #HP, #Hsl, Hkvs⟩
+  imod kvsIsK_persist ps m.prevs $$ Hkvs with #Hkvs
+  imodintro
+  isplitr
+  · ipureintro; exact Hnn
+  iexists h, sl, ps
+  iframe #
+
+mutual
+theorem opRespMsgK_persist (p : Loc) : ∀ m : OpRespM,
+    opRespMsgK (GF := GF) p m ⊢ |==> opRespMsg p m
+  | .range rev kvs more count => by
+    unfold opRespMsgK opRespMsg txn.rangeResponseIs
+    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, #HH, #Hh, #HV, #HK, #Hsl, Hkvs, #HM, #HC⟩
+    imod kvsIsK_persist ps kvs $$ Hkvs with #Hkvs
+    imodintro
+    iframe #
+  | .put rev prev => by
+    cases prev with
+    | none =>
+      unfold opRespMsgK opRespMsg txn.putResponseIs
+      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, #HH, #Hh, #HV, #HP, #Hpk⟩
+      imodintro
+      iframe #
+    | some v =>
+      unfold opRespMsgK opRespMsg txn.putResponseIs
+      dsimp only
+      iintro ⟨#Hnn, %w, %r, %h, %pk, #HR, #HW, #Hr, #HH, #Hh, #HV, #HP, #Hpk, Hv⟩
+      imod kvIsK_persist pk v $$ Hv with #Hv
+      imodintro
+      isplitr
+      · iexact Hnn
+      iexists w, r
+      isplitr
+      · iexact HR
+      isplitr
+      · iexact HW
+      isplitr
+      · iexact Hr
+      iexists h, pk
+      iframe #
+  | .delete rev n prevs => by
+    unfold opRespMsgK opRespMsg
+    iintro ⟨#Hnn, %w, %r, #HR, #HW, #Hr, %h, %sl, %ps, #HH, #Hh, #HV, #HD, #HP, #Hsl, Hkvs⟩
+    imod kvsIsK_persist ps prevs $$ Hkvs with #Hkvs
+    imodintro
+    iframe #
+  | .txn rev ok resps => by
+    unfold opRespMsgK opRespMsg
+    iintro ⟨#Hnn, %w, %r, %h, %sl, %ps, #HR, #HW, #Hr, #HH, #Hh, #HV, #HS, #HP, #Hsl, Hrs⟩
+    imod opRespsMsgK_persist ps resps $$ Hrs with #Hrs
+    imodintro
+    iframe #
+
+theorem opRespsMsgK_persist : ∀ (ps : List Loc) (ms : List OpRespM),
+    opRespsMsgK (GF := GF) ps ms ⊢ |==> opRespsMsg ps ms
+  | [], [] => by
+    unfold opRespsMsgK opRespsMsg
+    iintro -
+    imodintro
+    ipureintro; trivial
+  | p :: ps, m :: ms => by
+    unfold opRespsMsgK opRespsMsg
+    iintro ⟨H1, H2⟩
+    imod opRespMsgK_persist p m $$ H1 with #H1
+    imod opRespsMsgK_persist ps ms $$ H2 with #H2
+    imodintro
+    iframe #
+  | [], _ :: _ => by unfold opRespsMsgK; iintro H; iexfalso; iexact H
+  | _ :: _, [] => by unfold opRespsMsgK; iintro H; iexfalso; iexact H
+end
+
+theorem txnRespMsgK_persist (l : Loc) (m : TxnRespM) :
+    txnRespMsgK (GF := GF) l m ⊢ |==> txnRespMsg l m := by
+  unfold txnRespMsgK txnRespMsg
+  iintro ⟨%Hnn, %h, %sl, %ps, #HH, #Hh, #HS, #HR, #Hsl, Hrs⟩
+  imod opRespsMsgK_persist ps m.resps $$ Hrs with #Hrs
+  imodintro
+  isplitr
+  · ipureintro; exact Hnn
+  iexists h, sl, ps
+  iframe #
+
+end persistK
+
+end client
+
+/-- **The owned key-values of a decoded `*pb.RangeResponse` `l` holding `m`** (k8s 7e-1;
+`pbRangeResponse.recvOwn`): its `Kvs` slice (field read-only), whose cells the caller owns
+(Kubernetes' store writes `resp.Kvs[i] = nil`), each element's `Key` field owned (`client.kvsIsK`, #100:
+`namespace`'s `unprefixGetResponse` writes it; evidence `examples/axiomcx/respkvown`), the rest read-only. -/
+def rangeRespKvsOwn (l : Loc) (m : RangeRespM) : IProp GF :=
+  iprop(∃ (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦* ps ∗ client.kvsIsK ps m.kvs)
+
+/-- **A decoded `*pb.RangeResponse` `l` holding `m`, its `Kvs` cells owned** (k8s 7e-1): what a
+`Range` call returns (`rangeCallOut`); `rangeRespMsgO_persist` gives `rangeRespMsg`. -/
+def rangeRespMsgO (l : Loc) (m : RangeRespM) : IProp GF :=
+  iprop(rangeRespRecv l m ∗ rangeRespKvsOwn l m)
+
+theorem rangeRespMsgO_persist (l : Loc) (m : RangeRespM) :
+    rangeRespMsgO (GF := GF) l m ⊢ |==> rangeRespMsg l m := by
+  unfold rangeRespMsgO rangeRespRecv rangeRespKvsOwn rangeRespMsg
+  iintro ⟨⟨%Hnn, %h, #HH, #Hh, #HM, #HC⟩, %sl, %ps, #HK, Hsl, Hkvs⟩
+  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+  imod client.kvsIsK_persist ps m.kvs $$ Hkvs with #Hkvs
+  imodintro
+  isplitr
+  · ipureintro; exact Hnn
+  iexists h, sl, ps
+  iframe #
 
 /-! ## A transaction request in the client's memory (unit V2) -/
 
@@ -1294,11 +1569,30 @@ theorem kvErr_ne (err : GoInterface) (y : Loc) (msg : GoString)
 
 /-- **What a unary `Put` call returns** to the client (every layer's postcondition: the stub's,
 the retry client's, `kv.Do`'s at its `put` field): `nil` and a response holding a message `m`
-(`putRespMsg`) with the run's knowledge `Q m`; or a client error that grpc's `status` accepts
-(`statusErrOk`, unit P3a: `ContextError` passes it to `rpctypes.Error`) and no response. -/
+(`client.putRespMsgK`: its previous key-value's `Key` field owned, #100) with the run's knowledge `Q m`; or a
+client error that grpc's `status` accepts (`statusErrOk`, unit P3a: `ContextError` passes it to
+`rpctypes.Error`) and no response. `putCallOut_persist` gives the read-only `putCallOutP`. -/
 def putCallOut (Q : PutRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : PutRespM, client.putRespMsgK resp m ∗ Q m) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err))
+
+/-- **`putCallOut` with the reply read-only** (`putRespMsg`; what it was until #100). -/
+def putCallOutP (Q : PutRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : PutRespM, putRespMsg resp m ∗ Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err))
+
+theorem putCallOut_persist (Q : PutRespM → IProp GF) (resp : Loc) (err : GoInterface) :
+    putCallOut Q resp err ⊢ |==> putCallOutP Q resp err := by
+  unfold putCallOut putCallOutP
+  iintro (⟨%He, %m, Hm, Hq⟩ | H)
+  · imod client.putRespMsgK_persist _ _ $$ Hm with #Hm
+    imodintro
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    iexists m
+    iframe Hm Hq
+  · imodintro; iright; iexact H
 
 /-- **What a unary `Range` call returns** to the client (as `putCallOut`). -/
 def rangeCallOut (Q : RangeRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
@@ -1324,15 +1618,53 @@ theorem rangeCallOut_persist (Q : RangeRespM → IProp GF) (resp : Loc) (err : G
     iframe Hm Hq
   · imodintro; iright; iexact H
 
-/-- **What a unary `DeleteRange` call returns** (as `putCallOut`; the vertical slice's unit V2). -/
+/-- **What a unary `DeleteRange` call returns** (as `putCallOut`, its previous key-values' `Key` fields owned;
+the vertical slice's unit V2). -/
 def deleteCallOut (Q : DelRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : DelRespM, client.delRespMsgK resp m ∗ Q m) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err))
+
+/-- **`deleteCallOut` with the reply read-only** (`delRespMsg`; what it was until #100). -/
+def deleteCallOutP (Q : DelRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : DelRespM, delRespMsg resp m ∗ Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err))
 
-/-- **What a unary `Txn` call returns** (as `putCallOut`; the vertical slice's unit V2). -/
+theorem deleteCallOut_persist (Q : DelRespM → IProp GF) (resp : Loc) (err : GoInterface) :
+    deleteCallOut Q resp err ⊢ |==> deleteCallOutP Q resp err := by
+  unfold deleteCallOut deleteCallOutP
+  iintro (⟨%He, %m, Hm, Hq⟩ | H)
+  · imod client.delRespMsgK_persist _ _ $$ Hm with #Hm
+    imodintro
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    iexists m
+    iframe Hm Hq
+  · imodintro; iright; iexact H
+
+/-- **What a unary `Txn` call returns** (as `putCallOut`, its key-values' `Key` fields owned at every depth;
+the vertical slice's unit V2). -/
 def txnCallOut (Q : TxnRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : TxnRespM, client.txnRespMsgK resp m ∗ Q m) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err))
+
+/-- **`txnCallOut` with the reply read-only** (`txnRespMsg`; what it was until #100). -/
+def txnCallOutP (Q : TxnRespM → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : TxnRespM, txnRespMsg resp m ∗ Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err))
+
+theorem txnCallOut_persist (Q : TxnRespM → IProp GF) (resp : Loc) (err : GoInterface) :
+    txnCallOut Q resp err ⊢ |==> txnCallOutP Q resp err := by
+  unfold txnCallOut txnCallOutP
+  iintro (⟨%He, %m, Hm, Hq⟩ | H)
+  · imod client.txnRespMsgK_persist _ _ $$ Hm with #Hm
+    imodintro
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    iexists m
+    iframe Hm Hq
+  · imodintro; iright; iexact H
 
 /-! ## The KV service's messages -/
 
@@ -1615,21 +1947,26 @@ instance delRespSend_persistent (l : Loc) (m : DelRespM) : Persistent (delRespSe
   unfold delRespSend; infer_instance
 
 /-- **A `*pb.PutResponse`** on the wire (see the file header): the sender's frozen (`putRespSend`), the receiver's
-decoded copy field by field (`putRespMsg`). Until 2026-12-05 the sender's was the field-wise `putRespMsg`, which
+decoded copy field by field, its previous key-value's `Key` field owned (`recvOwn`, `client.putRespMsgK`; #100,
+2026-12-19: protobuf-go decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the
+read-only `putRespMsg` as `recv`). Until 2026-12-05 the sender's was the field-wise `putRespMsg`, which
 pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbPutResponse : ProtoMsg GF where
   ty := etcdserverpb.PutResponse.ty
   M := PutRespM
   tree := putRespTree
   send := putRespSend
-  recv := putRespMsg
+  recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
+  recvOwn := client.putRespMsgK
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutResponse))
   own l := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
 /-- **A `*pb.RangeResponse`** on the wire (see the file header): the sender's frozen (`rangeRespSend`), the
-receiver's decoded copy (`rangeRespRecv`, its owned `Kvs` `rangeRespKvsOwn`). Until 2026-12-05 the sender's was the
+receiver's decoded copy (`rangeRespRecv`, its owned `Kvs` `rangeRespKvsOwn`: the slice's cells and, since #100,
+2026-12-19, each element's `Key` field; protobuf-go decodes every `KeyValue` and its bytes fresh,
+`examples/axiomcx/respkvown`). Until 2026-12-05 the sender's was the
 field-wise `rangeRespMsg`, which pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R,
 ledger 2026-12-05). -/
 def pbRangeResponse : ProtoMsg GF where
@@ -1661,15 +1998,17 @@ def pbDeleteRangeRequest : ProtoMsg GF where
   blank_own l := by iintro H; iexists _; iexact H
 
 /-- **A `*pb.DeleteRangeResponse`** on the wire: the sender's frozen (`delRespSend`), the receiver's decoded copy
-field by field (`delRespMsg`). Until 2026-12-05 the sender's was the field-wise `delRespMsg`, which pinned no
+field by field, its previous key-values' `Key` fields owned (`recvOwn`, `client.delRespMsgK`; #100, 2026-12-19,
+`examples/axiomcx/respkvown`; until then the read-only `delRespMsg` as `recv`). Until 2026-12-05 the sender's was the field-wise `delRespMsg`, which pinned no
 level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbDeleteRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.DeleteRangeResponse.ty
   M := DelRespM
   tree := delRespTree
   send := delRespSend
-  recv := delRespMsg
+  recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
+  recvOwn := client.delRespMsgK
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
@@ -1715,16 +2054,19 @@ instance txnRespSend_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespSe
   unfold txnRespSend; infer_instance
 
 /-- **A `*pb.TxnResponse`** on the wire (the vertical slice's unit V2; as `pbPutResponse`): the sender's frozen
-(`txnRespSend`), the receiver's decoded copy field by field (`txnRespMsg`: the header, `Succeeded`, the responses,
-nested). Until 2026-12-05 the sender's was the field-wise `txnRespMsg`, which pinned no level's unknown fields
+(`txnRespSend`), the receiver's decoded copy field by field, its key-values' `Key` fields owned at every depth
+(`recvOwn`, `client.txnRespMsgK`: the header, `Succeeded`, the responses, nested; #100, 2026-12-19, protobuf-go
+decodes every `KeyValue` and its bytes fresh, `examples/axiomcx/respkvown`; until then the read-only `txnRespMsg` as
+`recv`). Until 2026-12-05 the sender's was the field-wise `txnRespMsg`, which pinned no level's unknown fields
 (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbTxnResponse : ProtoMsg GF where
   ty := etcdserverpb.TxnResponse.ty
   M := TxnRespM
   tree := txnRespTree
   send := txnRespSend
-  recv := txnRespMsg
+  recv l _ := iprop(⌜l ≠ null⌝)
   recv_persistent _ _ := inferInstance
+  recvOwn := client.txnRespMsgK
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
   own l := iprop(∃ v : etcdserverpb.TxnResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H

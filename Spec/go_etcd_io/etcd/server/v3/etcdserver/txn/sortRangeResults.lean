@@ -5,6 +5,7 @@ Lean-first; see `InvRange.lean`, `RangeModel.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvRange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestAt
 
 @[expose] public section
 
@@ -30,15 +31,17 @@ permutation sorted by the target, ascending or descending, when `effSortOrder` i
 unchanged otherwise). Premises: the sort target is one of the protobuf's (`validSortTarget`; else
 `lg.Panic`), and a sort sorts at most `2 ^ 62` key-values safe to sort (`mvcc.api.kvSortOk`:
 positive revisions and versions, strict M1, 2026-11-05, in place of `txn.kvOk`'s non-negative
-ones; `sort.Sort`'s premise; the comparators' `(a - b) < 0` does not overflow). -/
+ones; `sort.Sort`'s premise; the comparators' `(a - b) < 0` does not overflow). The request at any fraction `dq` of its rewritable fields, given back (`txn.rangeRequestAt`; at
+`DFrac.discard` it is `rangeRequestIs`). -/
 abbrev txn.sortRangeResults.spec : Prop :=
-  ∀ (rr r lg : Loc) (o : OpFull) (rev count : w64) (vs : List EtcdKv),
+  ∀ (rr r lg : Loc) (dq : DFrac) (o : OpFull) (rev count : w64) (vs : List EtcdKv),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
-      txn.rangeResultIs rr rev count vs ∗ txn.rangeRequestIs r o ∗ ⌜txn.validSortTarget o⌝ ∗
+      txn.rangeResultIs rr rev count vs ∗ txn.rangeRequestAt r dq o ∗ ⌜txn.validSortTarget o⌝ ∗
       ⌜(o.effSortOrder = W64 1 ∨ o.effSortOrder = W64 2) →
         vs.length ≤ 2 ^ 62 ∧ ∀ v ∈ vs, mvcc.api.kvSortOk v⌝ }}
     (App (App (App (Val (@! txn.sortRangeResults)) (Val #rr)) (Val #r)) (Val #lg))
-  {{ RET #(); ∃ vs' : List EtcdKv, txn.rangeResultIs rr rev count vs' ∗ ⌜txn.srvSorted o vs vs'⌝ }}
+  {{ RET #(); txn.rangeRequestAt r dq o ∗
+      ∃ vs' : List EtcdKv, txn.rangeResultIs rr rev count vs' ∗ ⌜txn.srvSorted o vs vs'⌝ }}
 
 end spec
 

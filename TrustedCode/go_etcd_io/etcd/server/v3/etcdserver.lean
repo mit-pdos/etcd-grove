@@ -137,11 +137,6 @@ opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : va
 `EtcdServer.monitorStorageVersion.implOk`. -/
 opaque EtcdServer.monitorStorageVersion.impl [GooseExts] [GoGlobalContext] : val
 
-/-- `v3_server.go:198-274` `func (s *EtcdServer) rangeStream(ctx context.Context, r *pb.RangeRequest, rs
-pb.KV_RangeStreamServer) error`: the range in pages (`adjustChunkLimit`), each sent by `rs.Send`. Claim:
-`EtcdServer.rangeStream.implOk`. -/
-opaque EtcdServer.rangeStream.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
 *pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
 forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claim: `EtcdServer.leaseTimeToLive.implOk`. -/
