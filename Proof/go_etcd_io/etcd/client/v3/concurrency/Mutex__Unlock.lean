@@ -92,13 +92,13 @@ theorem Mutex.Unlock.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx
     icases Hops with ⟨%kv, %cctx, %ccs, #HKV, -, -, -, -, -, #HDel⟩
     wp_auto
     ihave #Hnil := optsAt_nil (GF := GF)
-    iunfold isEtcdDeleteKV at HDel
+    iunfold isContenderDeleteKV at HDel
     wp_apply HDel $$ %ctx %cs %st.key %slice.nil %([] : List (OpFull → OpFull)) %lo [$Hlt $Hctx $HctxC $Hnil $Hlo] as %dresp %derr ⟨Hlt, #Hd⟩
     · (try iframe Hlt)
       ipureintro
       refine ⟨deleteOp_not_panics st.key, ?_⟩
       rw [(deleteOp_fields st.key).1, (deleteOp_fields st.key).2]
-      exact ⟨keyRangeUnder_key pfx st.key Hif, deleteOp_size Hkl⟩
+      exact ⟨keyRangeUnder_key pfx st.key Hif, rfl, deleteOp_size Hkl⟩
     iunfold deleteResult at Hd
     icases Hd with (%Hne | ⟨%Heq, %r', %s', #Hr', %Hd, #Hts⟩)
     · obtain ⟨e, rfl⟩ : ∃ e, derr = GoInterface.ok e := by

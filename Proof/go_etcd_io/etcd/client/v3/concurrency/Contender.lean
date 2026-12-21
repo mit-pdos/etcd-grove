@@ -2,6 +2,7 @@
 shapes so a caller can prove its own invariant at each write. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.QueueGet
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvElection
 
 @[expose] public section
@@ -91,6 +92,32 @@ theorem isContenderTxnKV_of_full (kv : GoInterfaceOk) (pfx : GoString) :
   iframe Hl Hb
   ipureintro; exact Hu.1
 
+/-- Unlock supplies an actual delete operation, even after applying options. -/
+def isContenderDeleteKV (kv : GoInterfaceOk) (pfx : GoString) : IProp GF :=
+  iprop(□ ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (key : GoString)
+      (sl : GoSlice) (gs : List (OpFull → OpFull)) (lo : w64),
+    {{ levelTok 0 ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ optsAt sl gs ∗
+        etcdReached lo ∗
+        ⌜¬ opDeletePanics key gs ∧
+          KeyRangeUnder pfx (opDeleteModel key gs).key (opDeleteModel key gs).base.rangeEnd ∧
+          (opDeleteModel key gs).t = W64 3 ∧ opSizeOk (opDeleteModel key gs)⌝ }}
+      (App (App (App (Val #(methods kv.ty go!"Delete" kv.v)) (Val #(GoInterface.ok ctx)))
+        (Val #key)) (Val #sl))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (deleteResult pfx lo (opDeleteModel key gs) err) }})
+
+instance isContenderDeleteKV_persistent (kv : GoInterfaceOk) (pfx : GoString) :
+    Persistent (isContenderDeleteKV (GF := GF) kv pfx) := by
+  unfold isContenderDeleteKV; infer_instance
+
+theorem isContenderDeleteKV_of_full (kv : GoInterfaceOk) (pfx : GoString) :
+    isEtcdDeleteKV (GF := GF) kv pfx ⊢ isContenderDeleteKV kv pfx := by
+  unfold isEtcdDeleteKV isContenderDeleteKV
+  iintro #H !> %ctx %cs %key %sl %gs %lo %Φ !> ⟨Hl, #Hctx, #Hmd, #Hopts, #Hlo, %Hp⟩ HΦ
+  ihave #Hd := H $$ %ctx %cs %key %sl %gs %lo
+  iapply Hd $$ [Hl] HΦ
+  iframe Hl Hctx Hmd Hopts Hlo
+  ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.2⟩
+
 variable [go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 /-- The client operations shared by Lock and Campaign. The retry loop
@@ -100,14 +127,18 @@ def contenderOps (cl : Loc) (pfx : GoString) : IProp GF :=
     clientKVAddr cl ↦□ GoInterface.ok kv ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" cl ↦□ GoInterface.ok cctx ∗
     context.isContext cctx ccs ∗ metadata.outgoingCtxOkC cctx ∗
-    isEtcdKV kv pfx ∗ isContenderTxnKV kv pfx ∗ isEtcdDeleteKV kv pfx)
+    isQueueKV kv pfx ∗ isContenderTxnKV kv pfx ∗ isContenderDeleteKV kv pfx)
 
 theorem contenderOps_full (cl : Loc) (pfx : GoString) :
     isEtcdMutexClient (GF := GF) cl pfx ⊢ contenderOps cl pfx := by
   unfold isEtcdMutexClient contenderOps
   iintro ⟨%kv, %w, %ctx, %cs, #Hkv, -, #Hf, #Hctx, #Hmd, #Hg, #Ht, #Hd, -⟩
   iexists kv, ctx, cs
-  iframe Hkv Hf Hctx Hmd Hg Hd
-  iapply isContenderTxnKV_of_full $$ Ht
+  iframe Hkv Hf Hctx Hmd
+  isplitl []
+  · iapply isQueueKV_of_full $$ Hg
+  isplitl []
+  · iapply isContenderTxnKV_of_full $$ Ht
+  iapply isContenderDeleteKV_of_full $$ Hd
 
 end Perennial.EtcdGrove.concurrency
