@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 12 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 12", len(kinds))
+	if len(kinds) != 13 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 13", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -241,14 +241,14 @@ func TestWellFormed(t *testing.T) {
 		t.Errorf("no workload, no token provider failed: %v", err)
 	}
 	// A workload that grants leases excludes other key writers (§27.7 Q2).
-	// LeaseRead can accompany either grant workload with auth off.
+	// LeaseRead can accompany any grant workload with auth off.
 	lws := []Workload{{Kind: deployment.LeaseRead}, {Kind: deployment.LeaseCatchup}}
 	bad, err = RandomDeployment("wfl", 3, addr, lws, testNodes(lws))
 	if err != nil {
 		t.Fatal(err)
 	}
 	bad.Cfg.Retention = 0
-	for _, g := range []deployment.Kind{deployment.LeaseCatchup, deployment.LeaseExpiry} {
+	for _, g := range []deployment.Kind{deployment.LeaseCatchup, deployment.LeaseExpiry, deployment.Locks} {
 		for _, x := range []Workload{{Kind: deployment.PutGet}, {Kind: deployment.Compact}, {Kind: deployment.Durable, Clients: 1}} {
 			bad.Workloads = []Workload{x, {Kind: g}}
 			bad.Nodes = [][]string{{}, {}}
@@ -277,6 +277,7 @@ func TestWellFormed(t *testing.T) {
 	bad.Cfg.Auth = true
 	for _, ws := range [][]Workload{
 		{{Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.Locks}},
 		{{Kind: deployment.AuthLease}, {Kind: deployment.LeaseExpiry}},
 	} {
 		bad.Workloads, bad.Nodes = ws, testNodes(ws)
@@ -296,7 +297,7 @@ func TestWellFormed(t *testing.T) {
 		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
 		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
 		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
-		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, {Kind: deployment.Locks},
 	} {
 		ws := []Workload{x, maint}
 		if _, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws)); err != nil {
@@ -317,7 +318,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Maint + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Maint + 1}, {Kind: deployment.Locks + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -465,6 +466,7 @@ func TestMainBootOnly(t *testing.T) {
 			ServerCfg{CompactorMode: deployment.CompactorRevision, Retention: 10, SnapCount: 100, CatchUp: 5}},
 		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},
 		{"leaseExpiry", []Workload{{Kind: deployment.LeaseExpiry}}, in},
+		{"locks", []Workload{{Kind: deployment.Locks}}, in},
 	}
 	for k, c := range out {
 		t.Run("out/"+c.name, func(t *testing.T) {
