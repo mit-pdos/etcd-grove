@@ -62,6 +62,10 @@ axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
 axiom etcd_dist.pbDefragmentResponseT_reg 13776857879904583301
 axiom etcd_dist.pbHashKVRequestT_reg 6453627931706575297
 axiom etcd_dist.pbHashKVResponseT_reg 11635552433077928103
+axiom etcd_dist.pbMoveLeaderRequestT_reg 10280007807267853310
+axiom etcd_dist.pbMoveLeaderResponseT_reg 15094090414567808162
+axiom etcd_dist.pbStatusRequestT_reg 7151537894457367441
+axiom etcd_dist.pbStatusResponseT_reg 17358597067819500366
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Close.wp_proof 16880133887339251691
