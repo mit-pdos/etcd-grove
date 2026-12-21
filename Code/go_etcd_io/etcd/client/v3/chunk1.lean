@@ -496,6 +496,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Revoke_unfold : MethodUnfold Client.ty go!"Revoke" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"Revoke"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
+  Status_unfold : MethodUnfold Client.ty go!"Status" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Status"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Txn_unfold : MethodUnfold Client.ty go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Watch_unfold : MethodUnfold Client.ty go!"Watch" (LamV "$r"
@@ -526,6 +528,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Revoke" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"Revoke"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
   ptr_SetEndpoints_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"SetEndpoints" Client.SetEndpoints.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Status" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Status"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Watch_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Watch" (LamV "$r"
@@ -596,6 +600,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.KeepAliveOnce_unfold
   Client.TypeAssumptions.Put_unfold
   Client.TypeAssumptions.Revoke_unfold
+  Client.TypeAssumptions.Status_unfold
   Client.TypeAssumptions.Txn_unfold
   Client.TypeAssumptions.Watch_unfold
   Client.TypeAssumptions.ptr_AlarmList_unfold
@@ -614,6 +619,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Put_unfold
   Client.TypeAssumptions.ptr_Revoke_unfold
   Client.TypeAssumptions.ptr_SetEndpoints_unfold
+  Client.TypeAssumptions.ptr_Status_unfold
   Client.TypeAssumptions.ptr_Txn_unfold
   Client.TypeAssumptions.ptr_Watch_unfold
   Client.TypeAssumptions.ptr_autoSync_unfold

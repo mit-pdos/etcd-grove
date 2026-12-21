@@ -174,6 +174,7 @@ class maintenance.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_AlarmList_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"AlarmList" maintenance.AlarmList.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Defragment" maintenance.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"HashKV" maintenance.HashKV.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Status" maintenance.Status.impl
 
 attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.underlying
@@ -190,6 +191,7 @@ attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.ptr_AlarmList_unfold
   maintenance.TypeAssumptions.ptr_Defragment_unfold
   maintenance.TypeAssumptions.ptr_HashKV_unfold
+  maintenance.TypeAssumptions.ptr_Status_unfold
 
 class snapshotReadCloser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying snapshotReadCloser.underlying snapshotReadCloser
@@ -625,6 +627,7 @@ class retryMaintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLo
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Alarm" retryMaintenanceClient.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Defragment" retryMaintenanceClient.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"HashKV" retryMaintenanceClient.HashKV.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Status" retryMaintenanceClient.Status.impl
 
 attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.underlying
@@ -635,6 +638,7 @@ attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.ptr_Alarm_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Defragment_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_HashKV_unfold
+  retryMaintenanceClient.TypeAssumptions.ptr_Status_unfold
 
 class retryAuthClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying retryAuthClient.underlying retryAuthClient
@@ -1161,19 +1165,6 @@ attribute [instance] watchRequest.TypeAssumptions.type_repr
   watchRequest.TypeAssumptions.method_set
   watchRequest.TypeAssumptions.ptr_method_set
   watchRequest.TypeAssumptions.ptr_toPB_unfold
-
-class progressRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying progressRequest.underlying progressRequest
-  underlying : go.UnderlyingDirectedEq progressRequest.ty progressRequest.underlying
-  method_set : go.MethodSetIs progressRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType progressRequest.ty) [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
-  ptr_toPB_unfold : MethodUnfold (go.GoType.PointerType progressRequest.ty) go!"toPB" progressRequest.toPB.impl
-
-attribute [instance] progressRequest.TypeAssumptions.type_repr
-  progressRequest.TypeAssumptions.underlying
-  progressRequest.TypeAssumptions.method_set
-  progressRequest.TypeAssumptions.ptr_method_set
-  progressRequest.TypeAssumptions.ptr_toPB_unfold
 
 end go_etcd_io.etcd.client.v3
 
