@@ -33,19 +33,20 @@ def srcOf (rcv : List mvcc.api.WResp) (S : List Nat) : List (Nat × mvcc.api.WRe
 
 /-- **The sources of the responses sent** (I-W; #101 item 11, fragments): the messages that complete a
 response (`srcDone`) are the sent indices' (`S`'s, in order), and every message's source is one of them (a
-fragment's response is completed before the next response: `sendFragments` sends a cut back to back). -/
+fragment's response is completed before the next response: `sendFragments` sends a cut back to back), and the
+last message sent completes its response (`lastDone`: between two responses, none is half sent). -/
 def SrcsOk (rcv : List mvcc.api.WResp) (S : List Nat) (D : List WatchRespM) : Prop :=
   D.filterMap WatchRespM.srcDone = srcOf rcv S ∧
-    ∀ m ∈ D, ∀ p, m.src = some p → p ∈ D.filterMap WatchRespM.srcDone
+    (∀ m ∈ D, ∀ p, m.src = some p → p ∈ D.filterMap WatchRespM.srcDone) ∧ lastDone D
 
-theorem srcsOk_nil (rcv : List mvcc.api.WResp) : SrcsOk rcv [] [] := ⟨rfl, by simp⟩
+theorem srcsOk_nil (rcv : List mvcc.api.WResp) : SrcsOk rcv [] [] := ⟨rfl, by simp, lastDone_nil⟩
 
 /-- A message's source is among the completed ones. -/
 theorem SrcsOk.mem {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM}
     (hD : SrcsOk rcv S D) {p : Nat × mvcc.api.WResp} (hp : p ∈ D.filterMap WatchRespM.src) :
     p ∈ srcOf rcv S := by
   obtain ⟨m, hm, hs⟩ := List.mem_filterMap.1 hp
-  rw [← hD.1]; exact hD.2 m hm p hs
+  rw [← hD.1]; exact hD.2.1 m hm p hs
 
 /-- **The send loop's history** (see the file header). -/
 def SendHist (rcv : List mvcc.api.WResp) (D : List WatchRespM) (S : List Nat) : Prop :=
@@ -285,7 +286,7 @@ theorem fwdIdx_direct {rcv : List mvcc.api.WResp} {D : List WatchRespM} (r : mvc
     (hsent : ∀ p ∈ D.filterMap WatchRespM.src, p.1 < rcv.length) :
     fwdIdx D rcv.length r := by
   intro i m' n' y hi hs _
-  exact hsent (n', y) (List.mem_filterMap.2 ⟨m', List.mem_of_getElem? hi, hs⟩)
+  exact hsent (n', y) (List.mem_filterMap.2 ⟨m', List.mem_of_getElem? hi, WatchRespM.srcDone_src hs⟩)
 
 /-- **`fwdIdx`, for a buffered response `n` of `X0 ≠ -1` flushed.** -/
 theorem fwdIdx_flush {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List Nat}
@@ -300,7 +301,7 @@ theorem fwdIdx_flush {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → 
     · rw [hid] at h; exact h
   have hn : n ∈ idxOf rcv X0 := by rw [hI.split X0, hp]; simp
   have hnS : n ∉ S := pend_not_sent hI hp
-  exact hH i m' n' y X0 n hi hs hX0 hl' hn hnS
+  exact hH i m' n' y X0 n hi (WatchRespM.srcDone_src hs) hX0 hl' hn hnS
 
 end v3rpc
 end EtcdGrove

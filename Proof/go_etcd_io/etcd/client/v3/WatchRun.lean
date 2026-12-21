@@ -81,7 +81,7 @@ def regSnap (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X : w64) (rg : v3r
   iprop(∃ (r : v3rpc.WRun GF) (k : Nat) (l : List mvcc.api.WResp) (L : List v3rpc.WatchRespM),
     streamAuxIs γs (v3rpc.auxOf r) ∗ v3rpc.regIs r.γreg X ⟨rg, lo, k⟩ ∗ v3rpc.rcvLb r.γr l ∗
     ⌜k ≤ l.length ∧ L <+: Dm ∧ ∀ (n : Nat) (y : mvcc.api.WResp), l[n]? = some y →
-      y.id = W64 (-1) → ∃ m' ∈ L, m'.src = some (n, y)⌝)
+      y.id = W64 (-1) → ∃ m' ∈ L, m'.srcDone = some (n, y)⌝)
 
 instance regSnap_persistent (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X : w64)
     (rg : v3rpc.WSel) (lo : Nat) : Persistent (regSnap (GF := GF) γs Dm X rg lo) := by
@@ -927,7 +927,7 @@ theorem prog_cmpl (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
   · rw [← hrW]; iexact HL
   imodintro
   iapply cmpl_prog V γs B.rr Ls m x pre X rg lo c2 P.o hcov L (p + 1) p q hpx hp63 hqc hqp hE
-    (Nat.le_refl _) (Or.inl (Nat.le_refl _)) hd3 hlop Hlo hrev1 hsnoc (by rw [hpre]; exact hsrc)
+    (Nat.le_refl _) (Or.inl (Nat.le_refl _)) hd3 hlop Hlo hrev1 hsnoc (by rw [hpre, v3rpc.WatchRespM.srcDone_whole hfrW]; exact hsrc)
     hxe hlive v r' hv
     ⟨hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.trans Hm.2.1⟩
   iframe Hc HL' Hl Hpos

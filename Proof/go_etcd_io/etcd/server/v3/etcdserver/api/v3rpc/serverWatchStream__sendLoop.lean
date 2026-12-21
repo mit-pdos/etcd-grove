@@ -373,7 +373,7 @@ open Iris.ProofMode in
 theorem v3rpc.sendSt_neg1 (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WResp)
     (D : List v3rpc.WatchRespM) :
     v3rpc.sendSt r idsL pendL rcv D ⊢ ⌜∀ (n : Nat) (x : mvcc.api.WResp), rcv[n]? = some x →
-      x.id = W64 (-1) → ∃ m' ∈ D, m'.src = some (n, x)⌝ := by
+      x.id = W64 (-1) → ∃ m' ∈ D, m'.srcDone = some (n, x)⌝ := by
   iintro HS
   iunfold v3rpc.sendSt at HS
   icases HS with ⟨%S, %pend, %IM, %PM, %M, %HSI, -, -, -, -, -, -⟩
@@ -1197,7 +1197,8 @@ local macro "watch_resp" : tactic => `(tactic| (
         isplitr
         · ipureintro
           refine ⟨rfl, HwvI.2.1, rfl, rfl, fun hn => (hL _ hn).1 (hd.resolve_right hn), ?_, ?_,
-            v3rpc.src_fresh hD rcv.length (fun h => absurd (hI.bound _ h) (Nat.lt_irrefl _)),
+            fun m' hm' y h => v3rpc.src_fresh hD rcv.length (fun h => absurd (hI.bound _ h) (Nat.lt_irrefl _))
+              m' hm' y (v3rpc.WatchRespM.srcDone_src h),
             v3rpc.fwdIdx_direct x (v3rpc.sent_idx hD hI.bound),
             fun X => v3rpc.fwdEvs_direct hI hL hD x X⟩
           · intro _ X hl hX
@@ -1481,7 +1482,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         List.drop_zero, v3rpc.upd_self]
       exact hI1
     · simp only [show sint.Z (W64 0) = 0 from rfl, Int.toNat_zero, List.take_zero, List.append_nil]
-      exact v3rpc.srcOf_ctrl rcv S D m Hm.2.2 hD
+      exact v3rpc.srcOf_ctrl rcv S D m Hm.2.2 Hans.2.2.2.1 hD
     · simp only [show sint.Z (W64 0) = 0 from rfl, Int.toNat_zero, List.take_zero, List.append_nil]
       exact v3rpc.sendHist_ctrl m Hm.2.2 hH
   wp_for HF
@@ -1555,7 +1556,8 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         refine ⟨rfl, hxpF.2.2, rfl, hln,
           fun hn' => (hLk _ hn').1 (by rw [hxid]; simp [GMap.lookup_insert]),
           fun h => absurd (hxid.symm.trans h) hX0, ?_,
-          v3rpc.src_fresh hDk n (v3rpc.pend_not_sent hIk hpk),
+          fun m' hm' y h => v3rpc.src_fresh hDk n (v3rpc.pend_not_sent hIk hpk) m' hm' y
+            (v3rpc.WatchRespM.srcDone_src h),
           v3rpc.fwdIdx_flush hIk hpk hHk xp.1 hxid hX0,
           fun Y => v3rpc.fwdEvs_flush hIk hpk hDk xp.1 hxid hX0 Y⟩
         intro hev
@@ -1802,7 +1804,7 @@ local macro "ctrl_rest" : tactic => `(tactic| (
         icases HS with ⟨%S, %pend, %IM, %PM, %M, %HSI, HIM, HPM, Hcaps, #Hpsl, #HM, #Hrok⟩
         obtain ⟨hI, hD, hPM, hL, hH, hMI⟩ := HSI
         have hD' : v3rpc.SrcsOk rcv S (D ++ [m]) :=
-          v3rpc.srcOf_ctrl rcv S D m Hm.2.2 hD
+          v3rpc.srcOf_ctrl rcv S D m Hm.2.2 Hans.2.2.2.1 hD
         by_cases hw : m.watchId = W64 (-1)
         · simp only [hw, _root_.decide_true, Bool.not_true, ↓reduceIte]
           wp_auto

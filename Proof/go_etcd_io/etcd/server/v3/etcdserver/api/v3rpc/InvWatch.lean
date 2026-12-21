@@ -414,7 +414,8 @@ the `j` responses `L` sent before it; the received list's lower bound and the sn
 `pre ++ [x]`; for a `-1` response, every id live after `L` is a watcher of the snapshot's `S` (its
 created response was sent before the receive, so it registered before the snapshot); if `x` has
 events, its id's responses with events sent before `j`, then `x`, are its id's responses with
-events received; no response before it came from `n`; what was forwarded before it (`fwdEvs`,
+events received; no response before it came from `n` (none completed: `srcDone`, so that the facts hold
+at each fragment of the response too, `mvccOk_ext`); what was forwarded before it (`fwdEvs`,
 `fwdIdx`). -/
 def mvccOk (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
   iprop(∃ (n : Nat) (x : mvcc.api.WResp) (pre : List mvcc.api.WResp) (L : List WatchRespM)
@@ -424,7 +425,7 @@ def mvccOk (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
       (x.id = W64 (-1) → ∀ X, idLive L X → X ≠ W64 (-1) → (S.ws !! X).isSome) ∧
       (x.evs ≠ [] → sentEvsOf L x.id ++ [x] =
         ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter (fun y => decide (y.evs ≠ []))) ∧
-      (∀ m' ∈ L, ∀ y, m'.src ≠ some (n, y)) ∧ fwdIdx L n x ∧
+      (∀ m' ∈ L, ∀ y, m'.srcDone ≠ some (n, y)) ∧ fwdIdx L n x ∧
       (∀ X, fwdEvs L pre x X)⌝ ∗
     monoListLbOwn r.γs.down L ∗ rcvLb r.γr (pre ++ [x]) ∗
     rcvSnap r (pre ++ [x]) σ S ∗ evsSentOk r x m.evs)
@@ -464,7 +465,7 @@ def createdAfter (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
       regIs r.γreg m.watchId i ∗ rcvLb r.γr l ∗ monoListLbOwn r.γs.down L ∗
       ⌜i.k ≤ l.length ∧ L.length = j ∧
         ∀ (n : Nat) (x : mvcc.api.WResp), l[n]? = some x → x.id = W64 (-1) →
-          ∃ m' ∈ L, m'.src = some (n, x)⌝)
+          ∃ m' ∈ L, m'.srcDone = some (n, x)⌝)
   else iprop(True)
 
 instance createdAfter_persistent (r : WRun GF) (j : Nat) (m : WatchRespM) :
