@@ -4,7 +4,7 @@
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvMutex
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvAcquisition
 
 @[expose] public section
 
@@ -29,7 +29,10 @@ under the prefix (`fmt.Sprintf("%s%x", pfx, lease)`); then the transaction (`acq
 error (with `myKey` written), or a response at a revision `r ≥ lo` (`acquireResp`: etcd's state at
 `r` has `myKey` with create revision `myRev`, and `Responses[1]` lists the first-created key under
 the prefix in that state), `myRev` being the response's revision if the key was created, its
-create revision otherwise. -/
+create revision otherwise.
+
+On success, `acquisition` records whether the initial transaction created the session key
+or reused one already present. -/
 abbrev Mutex.tryAcquire.spec : Prop :=
   ∀ (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : MutexSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (lo : w64),
@@ -40,6 +43,7 @@ abbrev Mutex.tryAcquire.spec : Prop :=
       (⌜err = GoInterface.nil⌝ ∗ ∃ (key : GoString) (rev r : w64) (hdr : Loc),
         mutexState m { st with key := key, rev := rev } ∗ etcdReached r ∗
         acquireResp resp pfx key rev r hdr ∗
+        (∃ fresh : Bool, acquisition pfx key id rev resp fresh) ∗
         ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z r ∧
           sint.Z r < 2 ^ 63 - 1⌝)) }}
 

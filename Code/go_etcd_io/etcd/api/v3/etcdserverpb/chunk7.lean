@@ -198,6 +198,7 @@ class maintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Alarm" maintenanceClient.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Defragment" maintenanceClient.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"HashKV" maintenanceClient.HashKV.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenanceClient.ty) go!"Status" maintenanceClient.Status.impl
 
 attribute [instance] maintenanceClient.TypeAssumptions.type_repr
   maintenanceClient.TypeAssumptions.underlying
@@ -208,6 +209,7 @@ attribute [instance] maintenanceClient.TypeAssumptions.type_repr
   maintenanceClient.TypeAssumptions.ptr_Alarm_unfold
   maintenanceClient.TypeAssumptions.ptr_Defragment_unfold
   maintenanceClient.TypeAssumptions.ptr_HashKV_unfold
+  maintenanceClient.TypeAssumptions.ptr_Status_unfold
 
 class MaintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq MaintenanceServer.ty MaintenanceServer.underlying
