@@ -622,9 +622,21 @@ func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, 
 		t.Errorf("round %d: %v (work directory kept: %s)", round, res.Err, work)
 		return nil
 	}
+	moving := false
+	for _, w := range ws {
+		moving = moving || w.Kind == deployment.MoveLeader
+	}
 	for _, l := range res.Lines {
 		if strings.HasPrefix(l, "leaseCatchup: checked") && l != "leaseCatchup: checked (minimum TTL expired)" {
-			t.Errorf("round %d: leaseCatchup did not observe the minimum-TTL lease expire", round)
+			if moving {
+				// Waived beside moveLeader (#101 item 10, option (b)): every new leader extends
+				// the leases' expiries, so frequent transfers can keep the minimum-TTL lease alive
+				// while leaseCatchup polls; its expiry path is exercised by the rounds without it.
+				catchupWaived++
+				t.Logf("round %d: leaseCatchup's minimum-TTL expiry requirement waived beside moveLeader (%d waivers so far)", round, catchupWaived)
+			} else {
+				t.Errorf("round %d: leaseCatchup did not observe the minimum-TTL lease expire", round)
+			}
 		}
 		if err := cacheNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
@@ -633,6 +645,10 @@ func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, 
 	os.RemoveAll(work)
 	return res.Lines
 }
+
+// catchupWaived counts the rounds whose leaseCatchup minimum-TTL expiry requirement was waived
+// because moveLeader ran beside it (deployRoundOf).
+var catchupWaived int
 
 // cacheNonVacuous checks a checked cache workload's result line (client.RunCache's note): its
 // linearizability check saw successful gets of the cache overlapping successful Puts, and gets that
@@ -699,7 +715,7 @@ func TestDist(t *testing.T) {
 // leaseExpiry beside moveLeader at the full sizes, with the faults of TestDist, and requires leaseExpiry
 // checked; it runs every round and reports in how many the check was reached. DIST_MOVE=0 drops
 // moveLeader (the baseline); DIST_CATCHUP=1 adds leaseCatchup (whose minimum-TTL lease deployRound
-// requires to be seen expiring: beside moveLeader it often is not, an open question of the review).
+// requires to be seen expiring, except beside moveLeader, where the requirement is waived).
 // Like TestDist it runs only with DIST_RUN set; DIST_ROUNDS rounds (default 3).
 func TestMoveLeaderLeaseExpiry(t *testing.T) {
 	if os.Getenv("DIST_RUN") == "" {
