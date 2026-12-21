@@ -99,6 +99,8 @@ inductive Workload where
   | durable (puts : Nat)
   /-- Concurrent Maintenance loops, each running this many rounds. -/
   | maint (loops rounds : Nat)
+  /-- Two sessions contend for a mutex and then for election leadership. -/
+  | locks
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
@@ -106,6 +108,7 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11
+  | .locks => 13
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -133,7 +136,7 @@ def Workload.needsAuth : Workload → Bool
 
 /-- A workload that grants leases (whose ids must be apart in 15 bits across the members). -/
 def Workload.grantsLeases : Workload → Bool
-  | .authLease | .leaseCatchup | .leaseExpiry => true
+  | .authLease | .leaseCatchup | .leaseExpiry | .locks => true
   | _ => false
 
 /-- The workload's own bounds (today's drivers' premises). -/
@@ -290,6 +293,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseRead, w => w.kind = W64 7
   | .leaseCatchup, w => w.kind = W64 8
   | .leaseExpiry, w => w.kind = W64 9
+  | .locks, w => w.kind = W64 13
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
   | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 

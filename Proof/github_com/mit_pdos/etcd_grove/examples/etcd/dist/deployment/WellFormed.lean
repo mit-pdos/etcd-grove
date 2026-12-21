@@ -139,11 +139,10 @@ theorem strlen_le (n k : Nat) (hn : n < 2 ^ 63) (hk : k < 2 ^ 63)
     (h : ¬ sint.Z (W64 (n : Int)) > sint.Z (W64 (k : Int))) : n ≤ k := by
   word
 
-theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
+theorem kind_index_bounds (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (h2 : ¬ sint.Z s.len ≤ sint.Z k) (hl : kindNameList.length = sint.nat s.len) (h0 : 0 ≤ sint.Z s.len) :
-    kindKnown k := by
-  have h12 : kindNameList.length = 12 := rfl
-  unfold kindKnown
+    0 ≤ sint.Z k ∧ sint.Z k < 14 := by
+  have hlen : kindNameList.length = 14 := rfl
   constructor <;> word
 
 /-- The `addrs` map holds the addresses `ad` checked so far: valid, short, distinct. -/
@@ -335,7 +334,24 @@ theorem WellFormed.wp_proof
         ihave %Hkl := ownSlice_len _ _ _ $$ Hknl
         wp_if_destruct
         · err_exit
-        · have hkk := kind_known _ _ hk0 Hif Hkl.1 Hkl.2
+        · obtain ⟨hk, h14⟩ := kind_index_bounds _ _ hk0 Hif Hkl.1 Hkl.2
+          wp_apply hNames as %names Hnames
+          ihave %Hlen := ownSlice_len _ _ _ $$ Hnames
+          have h14' : kindNameList.length = 14 := rfl
+          have hin : 0 ≤ sint.Z ww.kind ∧ sint.Z ww.kind < sint.Z names.len := ⟨hk, by word⟩
+          have hlt : sint.nat ww.kind < kindNameList.length := by word
+          obtain ⟨name, hname⟩ : ∃ name, kindNameList[sint.nat ww.kind]? = some name :=
+            ⟨_, List.getElem?_eq_getElem hlt⟩
+          simp only [hin, _root_.and_self, ↓reduceIte]
+          wp_apply (wp_load_slice_index names (sint.Z ww.kind) kindNameList (DFrac.own 1) name hk)
+            $$ [Hnames] as -
+          · iframe; ipureintro; rw [show (sint.Z ww.kind).toNat = sint.nat ww.kind by word]; exact hname
+          wp_if_destruct
+          · err_exit
+          have hkk : kindKnown ww.kind := by
+            refine ⟨hk, h14, ?_⟩
+            rw [List.getD_eq_getElem?_getD, hname]
+            exact Hif
           wp_apply hBounds
           by_cases hb : ww.goBoundsOk
           · rw [decide_eq_true hb]
