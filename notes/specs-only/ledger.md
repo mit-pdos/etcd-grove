@@ -8,6 +8,15 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `kvServer.RangeStream`'s post drops `srvErrOk` of its returned error (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** `v3rpc.kvServer.RangeStream.spec`'s post (`Spec/.../v3rpc/kvServer__RangeStream.lean`).
+- **Defect.** The method contract (`grpcSsMethodOk`) returns an error grpc's server takes (`srvErrOk`) on every
+  path; the post gives it only for `¬ streamOk` (entry below), not for the `rangeCheck` error, nor for what
+  `togRPCError` returns (its spec's post has `srvErrOk e`, which the proof drops), nor for `nil`.
+- **Change.** The post adds `go_etcd_io.etcd.cache.v3.srvErrOk err` beside `levelTok` (`checkErr_srvErrOk`,
+  `togRPCError`'s post, `srvErrOk_nil`). A stronger post of a proved spec; nothing trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals").
+
 ## 2026-12-21: the range stream's per-chunk step is an update (`==∗`) (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
 - **Spec.** The caller's per-chunk step of `EtcdServer.rangeStream.spec`, `EtcdServer.RangeStream.spec` and
   `v3rpc.kvServer.RangeStream.spec`: `C osv k false -∗ rangeChunkOk … -∗ [rangeStreamPassed … -∗]
