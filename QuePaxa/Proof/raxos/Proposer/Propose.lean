@@ -12,6 +12,7 @@ peer's token), and takes the next step (`next`, `adopt`) or decides (`fast`, `sl
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import QuePaxa.Proof.raxos.Proposer.Esp
 public import QuePaxa.Proof.raxos.Proposer.Conv
@@ -21,6 +22,10 @@ public import Perennial.Proof.sync.Results
 public import Proof.math.rand.IntnPos
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -9% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 variable [Perennial.raxos.QpCfg]
 

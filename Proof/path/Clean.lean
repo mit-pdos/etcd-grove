@@ -3,12 +3,17 @@ Proof of `Spec/path/Clean.lean`. Lean-first; the lazy buffer: `Proof/path/Defs.l
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.path.Clean
 public import Spec.path.lazybuf__index
 public import Spec.path.lazybuf__append
 public import Spec.path.lazybuf__string
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.9s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

@@ -4,6 +4,7 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (W3/
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.NameLoans
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllProbe
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__reopenAtRecord
@@ -71,6 +72,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllHard
 import all Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 3.0s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

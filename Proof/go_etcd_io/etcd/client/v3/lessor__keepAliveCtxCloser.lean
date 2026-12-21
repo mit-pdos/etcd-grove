@@ -97,7 +97,7 @@ theorem lessor.keepAliveCtxCloser.wp_proof
       (try wp_auto)
       iapply HΦ; itrivial
     · simp only [Option.getD_some, Option.isSome_some, decide_true]
-      icases (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+      icases (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
         (m := mm) Hlk).1 $$ HM with ⟨Hka, HM⟩
       iunfold kaOwn at Hka
       icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd', %γkd', Hchs, Hchsl, Hchscap,
@@ -140,10 +140,10 @@ theorem lessor.keepAliveCtxCloser.wp_proof
           wp_apply wp_load_slice_index chsS (sint.Z n) _ (DFrac.own 1) (chs[sint.nat n]'Hlt2) Hn.1
             $$ [Hchsl] as Hchsl
           · iframe; ipureintro; exact List.getElem?_eq_getElem Hlt2
-          icases bigSepL_eraseIdx (fun c => chanTok (GF := GF) c) chs (sint.nat n) Hlt2 $$ Htoks
+          icases bigSepL_eraseIdx (fun c => chanTok (GF := GF) id c) chs (sint.nat n) Hlt2 $$ Htoks
             with ⟨Htok, Htoks⟩
           (try wp_auto)
-          wp_apply wp_chanTok_close (chs[sint.nat n]'Hlt2) $$ [$Htok]
+          wp_apply wp_chanTok_close id (chs[sint.nat n]'Hlt2) $$ [$Htok]
           (try wp_auto)
           ihave %Hcw := ownSlice_wf _ _ _ $$ Hctxsl
           ihave %Hchw := ownSlice_wf _ _ _ $$ Hchsl
@@ -185,7 +185,7 @@ theorem lessor.keepAliveCtxCloser.wp_proof
               iexists mref, mm, stv, scf, e
               iframe
               iframe #
-              iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+              iapply (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
                 (m := mm) Hlk).2
               iframe HM
               unfold kaOwn
@@ -219,10 +219,10 @@ theorem lessor.keepAliveCtxCloser.wp_proof
             wp_apply wp_load_slice_index chsS (sint.Z n) _ (DFrac.own 1) (chs[sint.nat n]'Hlt2) Hn.1
               $$ [Hchsl] as Hchsl
             · iframe; ipureintro; exact List.getElem?_eq_getElem Hlt2
-            icases bigSepL_eraseIdx (fun c => chanTok (GF := GF) c) chs (sint.nat n) Hlt2 $$ Htoks
+            icases bigSepL_eraseIdx (fun c => chanTok (GF := GF) id c) chs (sint.nat n) Hlt2 $$ Htoks
               with ⟨Htok, Htoks⟩
             (try wp_auto)
-            wp_apply wp_chanTok_close (chs[sint.nat n]'Hlt2) $$ [$Htok]
+            wp_apply wp_chanTok_close id (chs[sint.nat n]'Hlt2) $$ [$Htok]
             (try wp_auto)
             ihave %Hcw := ownSlice_wf _ _ _ $$ Hctxsl
             ihave %Hchw := ownSlice_wf _ _ _ $$ Hchsl
@@ -264,7 +264,7 @@ theorem lessor.keepAliveCtxCloser.wp_proof
                 iexists mref, mm, stv, scf, e
                 iframe
                 iframe #
-                iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+                iapply (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
                   (m := mm) Hlk).2
                 iframe HM
                 unfold kaOwn
@@ -301,7 +301,7 @@ theorem lessor.keepAliveCtxCloser.wp_proof
             iexists mref, mm, stv, scf, e
             iframe
             iframe #
-            iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+            iapply (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
               (m := mm) Hlk).2
             iframe HM
             unfold kaOwn

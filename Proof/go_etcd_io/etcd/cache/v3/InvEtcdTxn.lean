@@ -1374,24 +1374,41 @@ instance isEtcdRangeWatcher_persistent (w : GoInterfaceOk) (pfx : GoString) :
 /-! ## Leases -/
 
 omit EM in
-/-- **The invariant of a channel of pointers whose close is the token `γc`'s holder's**: the
-channel's state, whatever it is, and, once it is closed, the token (`ghostVar γc 1 ()`,
-exclusive). The holder of the token (the sender: the client's lessor) can rule out the closed
-state, so it may send and close; anyone else may only receive (a receive never closes). -/
-def chanAnyInv (γ : ChanNames) (γc : GName) : IProp GF :=
+/-- **The invariant of a channel of pointers whose close is the token `γc`'s holder's, every value
+of which satisfies `P`** (p2-keepalive, #101 item 2, 2026-12-21: `P` added, `True` until then): the
+channel's state, whatever it is, `□ P v` of every value it holds (buffered, pending, committed, or
+left to drain after the close) and, once it is closed, the token (`ghostVar γc 1 ()`, exclusive).
+The holder of the token (the sender: the client's lessor) can rule out the closed state, so it may
+send (giving `□ P v`) and close; anyone else may only receive (a receive never closes), and a
+received value satisfies `P`. -/
+def chanAnyInvP (γ : ChanNames) (γc : GName) (P : Loc → IProp GF) : IProp GF :=
   iprop(∃ s : ChanState Loc, ownChan γ Loc s ∗
     match s with
-    | .Closed _ => ghostVar γc 1 ()
+    | .Buffered buf => [∗list] v ∈ buf, □ P v
+    | .SndPending v => □ P v
+    | .SndCommit v => □ P v
+    | .Closed drain => ghostVar γc 1 () ∗ [∗list] v ∈ drain, □ P v
     | _ => iprop(True))
 
 omit EM in
+/-- A channel of pointers whose values satisfy `P` (see `chanAnyInvP`): a receive yields a value
+satisfying `P`, or finds it closed. -/
+def isChanAnyP (γ : ChanNames) (ch : Loc) (P : Loc → IProp GF) : IProp GF :=
+  iprop(isChan ch γ Loc ∗ ∃ γc : GName, inv (nroot .@ "etcd_anychan") (chanAnyInvP γ γc P))
+
+omit EM in
+instance isChanAnyP_persistent (γ : ChanNames) (ch : Loc) (P : Loc → IProp GF) :
+    Persistent (isChanAnyP (GF := GF) γ ch P) := by
+  unfold isChanAnyP; infer_instance
+
+omit EM in
 /-- A channel of pointers with no promise to its receivers: a receive yields some value or finds
-it closed (the invariant `chanAnyInv` holds the channel's state, whatever it is; the right to
-close it is a token, `γc`, which the receivers do not hold: until 2026-10-18 the invariant held
-the state alone, which let anyone close the channel, so no real sender could rule out the closed
-state its sends and close need). -/
+it closed (some `isChanAnyP`, whose `P` the receiver does not know; the right to close it is a
+token, `γc`, which the receivers do not hold: until 2026-10-18 the invariant held the state alone,
+which let anyone close the channel, so no real sender could rule out the closed state its sends and
+close need). -/
 def isChanAny (γ : ChanNames) (ch : Loc) : IProp GF :=
-  iprop(isChan ch γ Loc ∗ ∃ γc : GName, inv (nroot .@ "etcd_anychan") (chanAnyInv γ γc))
+  iprop(∃ P : Loc → IProp GF, isChanAnyP γ ch P)
 
 omit EM in
 instance isChanAny_persistent (γ : ChanNames) (ch : Loc) :
