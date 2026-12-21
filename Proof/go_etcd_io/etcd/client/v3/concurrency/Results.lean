@@ -31,6 +31,9 @@ base of each printed in the build log (`#print axioms`). Every function of `mute
   `Lock` and `Campaign` calls, even when their own keys were lost. With distinct creation revisions,
   a later linearizable transaction testing both guards returns an error or `Succeeded = false`
   (`fenceTxn_exclusion`, or `fenceTxn_exclusion_of_tokens` given both creation commits' tokens).
+  Distinct lease IDs give distinct keys. If either acquisition created its key, their creation
+  revisions differ (`acquisition_distinct`). A double success requires two reused keys with
+  the same creation revision (`fenceTxn_conflict_requires_reuse`).
 * **Only the leader proclaims** (`proclaim_only_leader`, pure): a successful `Proclaim`'s step
   (what its spec returns, `proclaimedAt`) for a positive create revision `rev` happened on a state
   where the key had create revision `rev`, and leaves it so with the proclaimed value.
@@ -236,6 +239,9 @@ end Perennial
 #print axioms Perennial.EtcdGrove.concurrency.election_Leader
 #print axioms Perennial.EtcdGrove.concurrency.election_Observe
 #print axioms Perennial.EtcdGrove.concurrency.election_exclusion
+#print axioms Perennial.EtcdGrove.concurrency.sessionKey_injective
+#print axioms Perennial.EtcdGrove.concurrency.acquisition_distinct
+#print axioms Perennial.EtcdGrove.concurrency.fenceTxn_conflict_requires_reuse
 #print axioms Perennial.EtcdGrove.concurrency.lock_fence
 #print axioms Perennial.EtcdGrove.concurrency.campaign_fence
 #print axioms Perennial.EtcdGrove.concurrency.fenceTxn_exclusion

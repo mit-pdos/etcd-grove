@@ -54,7 +54,7 @@ theorem Mutex.Lock.wp_proof
   ihave #Hm' := Hm
   iunfold isMutex at Hm'
   icases Hm' with ⟨#Hms, #Hmpfx, ⟨%Hpfx, %Hpl⟩, #Hsess, #Hcl⟩
-  icases Hres with (⟨%Hne, %key0, Hst⟩ | ⟨%Hnil, %key, %rev, %r, %hdr, Hst, #Hr, #Hacq, %Hp⟩)
+  icases Hres with (⟨%Hne, %key0, Hst⟩ | ⟨%Hnil, %key, %rev, %r, %hdr, Hst, #Hr, #Hacq, Horigin, %Hp⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Hne
@@ -69,6 +69,7 @@ theorem Mutex.Lock.wp_proof
     iexact Hst
   subst Hnil
   wp_auto
+  icases Horigin with ⟨%fresh, Horigin⟩
   iunfold acquireResp at Hacq
   icases Hacq with ⟨%s0, %rsl, %ps, %p, %n, #HH, #Hhdr, #Hs0, %Hwf, #HR, #Hrsl, %Hp1, #Hop⟩
   iunfold mutexState at Hst
@@ -129,6 +130,8 @@ theorem Mutex.Lock.wp_proof
       iframe Hs0
       ipureintro
       exact ⟨Hwf.2, Hmin⟩
+    isplitl [Horigin]
+    · iexists resp, fresh; iexact Horigin
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1⟩
   ihave %Hrevs := etcdState_revs r pfx s0 $$ Hs0
   have Hlt : sint.Z ow.createRev < sint.Z rev := by
@@ -271,6 +274,8 @@ theorem Mutex.Lock.wp_proof
   · rcases Hfin with Hl | Hrc
     · ileft; unfold lockedAt; iexists s'; iframe Hs'; ipureintro; exact Hl
     · iright; unfold keyRecreated; iexists s'; iframe Hs'; ipureintro; exact Hrc
+  isplitl [Horigin]
+  · iexists resp, fresh; iexact Horigin
   ipureintro; exact ⟨Hp.1, HlR, Hp.2.2.1, Int.le_trans Hp.2.2.2.1 (Int.le_trans Hw.1 HRle')⟩
 
 end proof

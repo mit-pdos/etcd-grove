@@ -4,7 +4,7 @@
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvMutex
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvAcquisition
 
 @[expose] public section
 
@@ -33,7 +33,10 @@ takes one: Perennial's `wp_WithCancel`), knowing etcd has reached `lo`:
   unlocking and locking again in between makes `Lock` return `nil` without the lock (see
   `notes/STATUS.md`, "Mutex: mutual exclusion");
 * `ErrSessionExpired`: the key is absent at some `R ≥ lo`;
-* any other error, in some state (the mutex may have deleted its key, `Unlock`). -/
+* any other error, in some state (the mutex may have deleted its key, `Unlock`).
+
+On success, `acquisition` records whether the initial transaction created the session key
+or reused one already present. -/
 abbrev Mutex.Lock.spec : Prop :=
   ∀ (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : MutexSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (lo : w64),
@@ -43,6 +46,7 @@ abbrev Mutex.Lock.spec : Prop :=
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (key : GoString) (rev R : w64) (hdr : Loc),
         mutexState m ⟨key, rev, hdr⟩ ∗ hdrRevAt hdr R ∗ etcdReached R ∗
         (lockedAt pfx key rev R ∨ keyRecreated pfx key rev R) ∗
+        (∃ (resp : Loc) (fresh : Bool), acquisition pfx key id rev resp fresh) ∗
         ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z R ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z R⌝) ∨
       (isPkgErr ErrSessionExpired err ∗ ∃ (st' : MutexSt) (R : w64), mutexState m st' ∗
         etcdReached R ∗ etcdAbsent pfx st'.key R ∗ ⌜pfx <+: st'.key ∧ sint.Z lo ≤ sint.Z R⌝) ∨

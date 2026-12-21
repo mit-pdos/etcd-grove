@@ -8,6 +8,8 @@ distinct creation revisions. No timing or lease-liveness premise is needed.
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvElection
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvAcquisition
+public import Proof.fmt.WalName
 
 @[expose] public section
 
@@ -78,6 +80,56 @@ theorem fenceTxn_read (k₁ k₂ : GoString) (c₁ c₂ r : w64) (s : List EtcdK
   unfold runTxn TxnModel.branch
   dsimp only
   split <;> simp [fenceTxn, runOps, applyTxnOp, txnWrote, TxnOpResult.wrote]
+
+/-- Decoding the unpadded hexadecimal lease magnitude recovers the input. -/
+private theorem hexNat_roundtrip (n : Nat) :
+    fmt.hexValue (_root_.Perennial.fmt.hexNat n) = n ∧
+      ∀ b ∈ _root_.Perennial.fmt.hexNat n, fmt.isHexByte b = true := by
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    rcases Nat.lt_or_ge n 16 with h | h
+    · rw [_root_.Perennial.fmt.hexNat_of_lt h]
+      obtain ⟨h₁, h₂⟩ := fmt.hexDigitByte_hex h
+      simp [fmt.hexValue, h₁, h₂]
+    · rw [_root_.Perennial.fmt.hexNat_of_ge h]
+      obtain ⟨hval, hbytes⟩ := ih (n / 16) (by omega)
+      obtain ⟨h₁, h₂⟩ := fmt.hexDigitByte_hex (Nat.mod_lt n (by decide : 0 < 16))
+      constructor
+      · unfold fmt.hexValue at *
+        rw [List.foldl_append, List.foldl_cons, List.foldl_nil, hval, h₂]
+        omega
+      · intro b hb
+        rcases List.mem_append.mp hb with h | h
+        · exact hbytes b h
+        · rw [List.mem_singleton.mp h]; exact h₁
+
+/-- The minus sign is not a hexadecimal digit. -/
+private theorem hexNat_not_negative (n : Nat) (bs : GoString) :
+    _root_.Perennial.fmt.hexNat n ≠ W8 45 :: bs := by
+  intro he
+  have h := (hexNat_roundtrip n).2 (W8 45) (by rw [he]; simp)
+  exact absurd h (by decide)
+
+/-- Two different session lease IDs yield different keys under the same
+prefix, including when formatting a negative signed ID. -/
+theorem sessionKey_injective (pfx : GoString) (i j : w64)
+    (he : sessionKey pfx i = sessionKey pfx j) : i = j := by
+  unfold sessionKey at he
+  have hh := List.append_cancel_left he
+  simp only [_root_.Perennial.fmt.hexPad, _root_.Perennial.fmt.padZeros, Nat.zero_sub,
+    List.replicate_zero, List.nil_append] at hh
+  have hm : ∀ n m, _root_.Perennial.fmt.hexNat n = _root_.Perennial.fmt.hexNat m → n = m := by
+    intro n m h
+    exact (hexNat_roundtrip n).1.symm.trans ((congrArg fmt.hexValue h).trans (hexNat_roundtrip m).1)
+  have hz : sint.Z i = sint.Z j := by
+    split at hh <;> split at hh
+    · have := hm _ _ (List.cons.inj hh).2
+      omega
+    · exact absurd hh.symm (hexNat_not_negative _ _)
+    · exact absurd hh (hexNat_not_negative _ _)
+    · have := hm _ _ hh
+      omega
+  word
 
 section history
 variable {GF : BundledGFunctors} [EM : EtcdModel GF]
@@ -166,6 +218,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 
+omit [GooseSemantics] in
+/-- Two acquisitions by different sessions have different creation
+revisions if at least one initial transaction created its key. -/
+theorem acquisition_distinct (pfx k₁ k₂ : GoString) (id₁ id₂ c₁ c₂ : w64)
+    (t₁ t₂ : Loc) (b₁ b₂ : Bool) (hid : id₁ ≠ id₂) (hf : b₁ = true ∨ b₂ = true) :
+    acquisition (GF := GF) pfx k₁ id₁ c₁ t₁ b₁ ∗ acquisition pfx k₂ id₂ c₂ t₂ b₂ ⊢
+      ⌜c₁ ≠ c₂⌝ := by
+  unfold acquisition
+  iintro ⟨⟨%hk₁, -, H₁⟩, ⟨%hk₂, -, H₂⟩⟩
+  by_cases he : c₁ = c₂
+  · subst c₂
+    have hne : k₁ ≠ k₂ := fun h =>
+      hid (sessionKey_injective pfx id₁ id₂ (hk₁.symm.trans (h.trans hk₂)))
+    rcases hf with rfl | rfl
+    · ihave %H := acquisitionState_same_key pfx k₁ k₂ c₁ b₂ $$ [$H₁ $H₂]
+      exact absurd H hne
+    · ihave %H := acquisitionState_same_key pfx k₂ k₁ c₁ b₁ $$ [$H₂ $H₁]
+      exact absurd H.symm hne
+  ipureintro; exact he
+
 /-- Commit at a lower bound covering both waits. For two distinct creation
 revisions, either the RPC failed or its Succeeded field is false. The result
 does not assume either session is still alive. -/
@@ -210,6 +282,29 @@ theorem fenceTxn_exclusion_of_tokens (pfx k₁ k₂ : GoString) (c₁ c₂ R₁ 
     iapply etcdRevToken_excl c₁
     iframe
   iapply fenceTxn_exclusion pfx k₁ k₂ c₁ c₂ R₁ R₂ lo resp err h h₁ h₂
+  iframe H₁ H₂ Hres
+
+/-- On distinct leases, the only possible double success requires both
+acquisitions to have reused existing keys. A caller controlling all writes
+under this prefix can rule this out by proving at least one fresh create. -/
+theorem fenceTxn_conflict_requires_reuse (pfx k₁ k₂ : GoString) (id₁ id₂ c₁ c₂ R₁ R₂ lo : w64)
+    (t₁ t₂ : Loc) (b₁ b₂ : Bool) (resp : Loc) (err : GoInterface) (hid : id₁ ≠ id₂)
+    (h₁ : sint.Z R₁ ≤ sint.Z lo) (h₂ : sint.Z R₂ ≤ sint.Z lo) :
+    (fenceAt (GF := GF) pfx c₁ R₁ ∗ acquisition pfx k₁ id₁ c₁ t₁ b₁) ∗
+      (fenceAt pfx c₂ R₂ ∗ acquisition pfx k₂ id₂ c₂ t₂ b₂) ∗
+      txnCommitResult pfx lo (fenceTxn k₁ k₂ c₁ c₂) resp err ⊢
+      ⌜b₁ = false ∧ b₂ = false ∧ c₁ = c₂⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∨
+        (⌜err = GoInterface.nil⌝ ∗ structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦□ false) := by
+  iintro ⟨⟨#H₁, A₁⟩, ⟨#H₂, A₂⟩, Hres⟩
+  by_cases he : c₁ = c₂
+  · ileft
+    by_cases hf : b₁ = true ∨ b₂ = true
+    · ihave %H := acquisition_distinct pfx k₁ k₂ id₁ id₂ c₁ c₂ t₁ t₂ b₁ b₂ hid hf $$ [$A₁ $A₂]
+      exact absurd he H
+    ipureintro
+    exact ⟨Bool.eq_false_iff.2 (fun h => hf (.inl h)), Bool.eq_false_iff.2 (fun h => hf (.inr h)), he⟩
+  iright
+  iapply fenceTxn_exclusion pfx k₁ k₂ c₁ c₂ R₁ R₂ lo resp err he h₁ h₂
   iframe H₁ H₂ Hres
 
 end client

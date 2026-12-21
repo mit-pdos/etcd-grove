@@ -4,6 +4,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvAcquisition
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvElection
 
 @[expose] public section
@@ -36,7 +37,10 @@ knowing etcd has reached `lo`:
   `r`, `lo ≤ r ≤ R`);
 * an error, in some state (the transaction failed, the proclamation failed and `Resign` ran, or the
   wait failed: then `Resign` ran if the context is done, otherwise the leader session is cleared).
-The value is at most `2 ^ 28` bytes (2026-10-30: the requests carrying it fit a gRPC message). -/
+The value is at most `2 ^ 28` bytes (2026-10-30: the requests carrying it fit a gRPC message).
+
+On success, `acquisition` records whether the initial transaction created the session key
+or reused one already present. -/
 abbrev Election.Campaign.spec : Prop :=
   ∀ (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : ElectionSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (val : GoString) (lo : w64),
@@ -47,7 +51,9 @@ abbrev Election.Campaign.spec : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #val))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (key : GoString) (rev r rv R : w64) (hdr : Loc),
         electionState e s ⟨key, rev, s, hdr⟩ ∗ hdrRevAt hdr r ∗ etcdReached R ∗
-        keyValAt pfx key rev val rv ∗ (leaderAt pfx key rev R ∨ campaignLost pfx key rev R) ∗
+        keyValAt pfx key rev val rv ∗
+        (∃ (resp : Loc) (fresh : Bool), acquisition pfx key id rev resp fresh) ∗
+        (leaderAt pfx key rev R ∨ campaignLost pfx key rev R) ∗
         ⌜pfx <+: key ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z r ∧ sint.Z lo ≤ sint.Z r ∧
           sint.Z r ≤ sint.Z rv ∧ sint.Z rv ≤ sint.Z R⌝) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ st' : ElectionSt, electionState e s st')) }}
