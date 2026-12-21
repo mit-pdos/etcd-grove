@@ -108,7 +108,7 @@ theorem MainReady.wp_proof
       Γ.auth = false → RunMaint.spec (GF := GF) (hG := hG) (fun ep =>
         iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)))
     -- (#101 item 10) the moveLeader workload, at Maintenance's share
-    (hML : moveLeaderStatus.law (GF := GF) → ∀ [_π : NetProtoGS] (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
+    (hML : ∀ [_π : NetProtoGS] (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
       Γ.auth = false → RunMoveLeader.spec (GF := GF) (hG := hG) (fun ep =>
         iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H))) :
     MainReady.spec (GF := GF) (hG := hG) := by
@@ -416,7 +416,7 @@ theorem MainReady.wp_proof
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
   · -- maint
-    rw [wlShare_maint hk]
+    rw [wlShare_maint (Or.inl hk)]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
@@ -448,7 +448,7 @@ theorem MainReady.wp_proof
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
   · -- moveLeader (#101 item 10)
-    rw [wlShare_moveLeader hk]
+    rw [wlShare_maint (Or.inr hk)]
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
@@ -466,11 +466,10 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      icases Hsh with ⟨Hsh, %hMLaw⟩
       iunfold maintShare at Hsh
       icases Hsh with ⟨%Γ, %H, %hp, #Hag, #Hms⟩
       ihave #Hag := Hag $$ %hG.goose_localGS
-      wp_apply (hML hMLaw Γ H hp.1 eps epsL w.clients w.ops hV htb hp.2.1 hp.2.2) $$ [Hlt] as %r -
+      wp_apply (hML Γ H hp.1 eps epsL w.clients w.ops hV htb hp.2.1 hp.2.2) $$ [Hlt] as %r -
       · iframe #; iframe
         iapply (BigSepL.bigSepL_impl (Ψ := fun _ ep =>
           iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H))) $$ Hms

@@ -60,11 +60,5 @@ abbrev moveLeaderStatus.law : Prop :=
 
 end
 
-/-- `moveLeaderStatus.law` in every Goose context (for the deployment-level boot predicates, which bind their
-contexts inside). A premise only, never an axiom. -/
-abbrev moveLeaderStatusAll.law : Prop :=
-  ∀ [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext] {GF : BundledGFunctors},
-    moveLeaderStatus.law (GF := GF)
-
 end Perennial.EtcdGrove.etcd_dist
 end

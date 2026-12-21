@@ -80,8 +80,14 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
   [_root_.Perennial.crypto.sha1.Assumptions] [encoding.binary.Assumptions]
 
 /-- **Workload `j`'s orchestrator machine, of any workload** (`Orchestrator.spec`; see the file header). -/
-theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    -- (#101 item 10, open until #101 item 4 proves the server's Status) the members answer Status, and
+    -- Status's two registrations (codex-1 keeps them premises): `MoveLeaderStatusServe.lean`
+    (hML : moveLeaderStatus.law (GF := GF)) :
     Orchestrator.spec (GF := GF) (hG := hG) :=
+  have hS : moveLeaderStatusServe.law (GF := GF) (hG := hG) := (hML (hG := hG)).1
+  have hSReq := (hML (hG := hG)).2.1
+  have hSRep := (hML (hG := hG)).2.2
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -102,10 +108,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iframe #
           iapply (maintService_of_addr _ Γ none mid H ha) $$ Ha)
         (by
-          intro hML π Γ H ha eps addrs loops rounds hV htb hne hok
-          have hS : moveLeaderStatusServe.law (GF := GF) (hG := hG) := (hML (hG := hG)).1
-          have hSReq := (hML (hG := hG)).2.1
-          have hSRep := (hML (hG := hG)).2.2
+          intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
           iapply (wp_RunMoveLeader (fun _ _ => iprop(True)) hSReq hSRep eps addrs loops rounds hV htb hne hok)
             $$ [$Hpkg $Hlt $Heps] HΦ
