@@ -37,25 +37,23 @@ private theorem NewClients.wp_at
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG))
     (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF)
     (Htb : threadBound GF ≤ 2 ^ 30) (Hplain : plainEndpoints addrs)
-    (P : Loc → go_etcd_io.etcd.client.v3.Config → IProp GF) (Q : Loc → IProp GF)
+    (S : Loc → go_etcd_io.etcd.client.v3.Config → IProp GF) (Q : Loc → IProp GF)
     (wp_New : ∀ [ThreadBoundLe GF (2 ^ 30)] (cfg : go_etcd_io.etcd.client.v3.Config),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗
           (clientCfgOk cfg addrs ∗ clientAuthPre cfg addrs (fun _ => iprop(False))) }}
         (App (Val (@! go_etcd_io.etcd.client.v3.New)) (Val #cfg))
       {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
-          ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl addrs V ∗
-            clientTokAt cl addrs (fun _ => iprop(False)) ∗ P cl cfg) ∨
+          ((⌜err = GoInterface.nil⌝ ∗ S cl cfg) ∨
           ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }})
-    (keep : ∀ cl cfg, P cl cfg ⊢ clientF cl go!"cfg" ↦□ cfg ∗
-      (⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝ -∗ Q cl)) :
+    (keep : ∀ cl cfg, S cl cfg ⊢ clientF cl go!"cfg" ↦□ cfg ∗
+      (⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝ -∗ clientNoProxy cl -∗ Q cl)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         levelTok 0 ∗ (zapLoggerOk lg ∗ eps ↦*□ addrs) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients))
         (Val #eps)) (Val #lg))
     {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗
-        ((⌜err = GoInterface.nil⌝ ∗ isNewClient cl addrs V ∗
-          clientTokAt cl addrs (fun _ => iprop(False)) ∗ clientNoProxy cl ∗ Q cl) ∨
+        ((⌜err = GoInterface.nil⌝ ∗ Q cl) ∨
         ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }} := by
   wp_start as ⟨Hlt, #Hzlg, #Heps⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -94,7 +92,7 @@ private theorem NewClients.wp_at
       · exact Hplain
       · simp
     iapply clientAuthPre_anon; rfl
-  icases Hcl with (⟨%Hcerr, #Hnc, #Htok, HP⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, HP⟩ | %Hcfail)
   · subst Hcerr
     icases keep cl _ $$ HP with ⟨#Hcfg, HQ⟩
     -- the client dials with no proxy: its configuration's one option is `WithNoProxy()`'s
@@ -115,11 +113,11 @@ private theorem NewClients.wp_at
     iapply HΦ
     iframe Hlt
     ileft
-    iframe Hnc Htok HNP
     isplitr
     · ipureintro; rfl
     iapply HQ
-    ipureintro; exact ⟨rfl, rfl, rfl⟩
+    · ipureintro; exact ⟨rfl, rfl, rfl⟩
+    iexact HNP
   · obtain ⟨Hcerr, Hnull⟩ := Hcfail
     iapply HΦ
     iframe Hlt
@@ -131,29 +129,56 @@ theorem NewClients.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG))
     NewClients.spec (GF := GF) (hG := hG) := by
   intro eps addrs lg V Htb Hplain
   refine NewClients.wp_at wp_WithNoProxy eps addrs lg V Htb Hplain
-    (fun cl cfg => iprop(clientF cl go!"cfg" ↦□ cfg)) _ (fun cfg =>
+    (fun cl cfg => iprop(isNewClient cl addrs V ∗ clientTokAt cl addrs (fun _ => iprop(False)) ∗
+      clientF cl go!"cfg" ↦□ cfg)) _ (fun cfg =>
       wp_New cfg addrs V (fun _ => iprop(False))) ?_
   intro cl cfg
-  iintro #Hcfg
+  iintro ⟨#Hnc, #Htok, #Hcfg⟩
   iframe Hcfg
-  iintro H
+  iintro %H #HNP
+  iframe Hnc Htok HNP
   iexists cfg
-  iframe Hcfg H
+  iframe Hcfg
+  ipureintro; exact H
 
 theorem NewClients.wp_proofMaint (wp_New : clientv3.New.maintSpec (GF := GF) (hG := hG))
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
     NewClients.maintSpec (GF := GF) (hG := hG) := by
   intro Htb eps ep lg V Hplain Hp
   refine NewClients.wp_at wp_WithNoProxy eps [ep] lg V (ThreadBoundLe.le (GF := GF) _) (plainEndpoints_singleton ep Hplain)
-    (fun cl cfg => iprop(clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl [ep] cfg)) _
+    (fun cl cfg => iprop(isNewClient cl [ep] V ∗ clientTokAt cl [ep] (fun _ => iprop(False)) ∗
+      clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl [ep] cfg)) _
     (fun cfg => wp_New cfg [ep] V (fun _ => iprop(False))) ?_
   intro cl cfg
-  iintro ⟨#Hcfg, HM⟩
+  iintro ⟨#Hnc, #Htok, #Hcfg, HM⟩
   iframe Hcfg
-  iintro %H
+  iintro %H #HNP
+  iframe Hnc Htok HNP
   isplitr
   · iexists cfg; iframe Hcfg; ipureintro; exact H
   iapply clientMaintenance_singleton cl ep cfg H.2.1 Hp $$ HM
+
+/-- `NewClients` with the client's `KV` field owned (etcd-grove#100, `kvFieldO`), from `New.specO`. -/
+theorem NewClients.wp_proofO (wp_New : clientv3.New.specO (GF := GF) (hG := hG))
+    (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
+    NewClients.specO (GF := GF) (hG := hG) := by
+  intro eps addrs lg V Htb Hplain
+  refine NewClients.wp_at wp_WithNoProxy eps addrs lg V Htb Hplain
+    (fun cl cfg => iprop(kvFieldO cl addrs iprop(isNewClient cl addrs V ∗
+      clientTokAt cl addrs (fun _ => iprop(False)) ∗ clientMaintenance cl addrs cfg) ∗
+      clientF cl go!"cfg" ↦□ cfg)) _ (fun cfg =>
+      wp_New cfg addrs V (fun _ => iprop(False))) ?_
+  intro cl cfg
+  iintro ⟨HF, #Hcfg⟩
+  iframe Hcfg
+  iintro %H #HNP
+  iapply (kvFieldO_mono cl addrs _ _)
+  iframe HF
+  iintro ⟨#Hnc, #Htok, -⟩
+  iframe Hnc Htok HNP
+  iexists cfg
+  iframe Hcfg
+  ipureintro; exact H
 
 end proof
 

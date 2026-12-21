@@ -1,6 +1,8 @@
 /-
-`client.RunKV(nodes, ops, ready)` (the kv workload's orchestration): `ready()`, then `kvremote.Orch`, and a
-panic only on porcupine's `Illegal`. Proved for any precondition `OP` of `Orch` (`Orch.specWith OP`).
+`client.RunKV(eps, nodes, ops, ready)` (the kv workload's orchestration): `ready()`, then `kvremote.Orch`, a
+panic on porcupine's `Illegal`, then the read of the store without the wrapper (`outsideNamespace(eps)`) and a
+panic if it counts a key outside the namespace (etcd-grove#100). Proved for any precondition `OP eps nodes
+ops` that splits into one of `Orch` (`Orch.specWith`) and the raw read's (`kvRawRead eps`, `client/NsRead.lean`).
 Lean-first (no Rocq counterpart); N7-kv, M1 (`notes/etcd-dist-n7kv.md`).
 -/
 module
@@ -26,12 +28,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-/-- From `Orch`'s precondition at `nodes` and `ops`, `RunKV` does not panic. -/
-abbrev RunKV.spec (OP : List GoString → w64 → IProp GF) : Prop :=
-  ∀ (nodes : GoSlice) (ns : List GoString) (ops : w64) (ready : GoFunc),
+/-- From the precondition `OP` at the endpoints `epsL`, `nodes` and `ops`, `RunKV` does not panic. -/
+abbrev RunKV.spec (OP : List GoString → List GoString → w64 → IProp GF) : Prop :=
+  ∀ (eps nodes : GoSlice) (epsL ns : List GoString) (ops : w64) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      nodes ↦*□ ns ∗ readySpec ready ∗ OP ns ops }}
-    (App (App (App (Val (@! client.RunKV)) (Val #nodes)) (Val #ops)) (Val #ready))
+      eps ↦*□ epsL ∗ nodes ↦*□ ns ∗ readySpec ready ∗ OP epsL ns ops }}
+    (App (App (App (App (Val (@! client.RunKV)) (Val #eps)) (Val #nodes)) (Val #ops)) (Val #ready))
   {{ (r : client.Result), RET #r; True }}
 
 end spec

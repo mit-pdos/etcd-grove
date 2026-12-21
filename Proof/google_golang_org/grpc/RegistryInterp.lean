@@ -180,8 +180,8 @@ a unary method's reply (convention G-6; one registration per type, `etc/ModelPar
 - `etcdserverpb.DeleteRangeResponse` (`api/etcdserverpb/rpc.pb.go:981`)
   to `pbDeleteRangeResponseT` (`PerTypeKVRest.lean`, `pbDeleteRangeResponseT_reg`);
 - `etcdserverpb.TxnResponse` (`api/etcdserverpb/rpc.pb.go:1529`)
-  to `pbTxnResponseT`, when `go_etcd_io.etcd.client.v3.Assumptions` holds
-  (its record is stated under it) (`PerTypeKVRest.lean`, `pbTxnResponseT_reg`);
+  to `pbTxnResponseT` (`PerTypeKVRest.lean`, `pbTxnResponseT_reg`; until #100's owned reply key-values its record
+  was stated under `go_etcd_io.etcd.client.v3.Assumptions`, through `txnRespMsg`);
 - `etcdserverpb.CompactionResponse` (`api/etcdserverpb/rpc.pb.go:1650`)
   to `pbCompactionResponseT` (`PerTypeKVRest.lean`, `pbCompactionResponseT_reg`);
 - `etcdserverpb.LeaseGrantResponse` (`api/etcdserverpb/rpc.pb.go:2485`)
@@ -232,8 +232,7 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty then
       some (pbDeleteRangeResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty then
-      (if hA : go_etcd_io.etcd.client.v3.Assumptions then
-        some (pbTxnResponseT (GF := GF) (hG := h) (sem := s) (package_sem := hA)) else none)
+      some (pbTxnResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty then
       some (pbCompactionResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty then
@@ -1367,7 +1366,7 @@ theorem pbTxnResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte, package_sem, ↓reduceDIte]
+    go.GoType.Named.injEq, ↓reduceIte]
 
 end witness_client
 

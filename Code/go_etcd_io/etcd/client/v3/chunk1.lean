@@ -496,6 +496,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Revoke_unfold : MethodUnfold Client.ty go!"Revoke" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"Revoke"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
+  Status_unfold : MethodUnfold Client.ty go!"Status" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Status"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Txn_unfold : MethodUnfold Client.ty go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Watch_unfold : MethodUnfold Client.ty go!"Watch" (LamV "$r"
@@ -526,6 +528,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Revoke" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"Revoke"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
   ptr_SetEndpoints_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"SetEndpoints" Client.SetEndpoints.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Status" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Status"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Watch_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Watch" (LamV "$r"
@@ -596,6 +600,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.KeepAliveOnce_unfold
   Client.TypeAssumptions.Put_unfold
   Client.TypeAssumptions.Revoke_unfold
+  Client.TypeAssumptions.Status_unfold
   Client.TypeAssumptions.Txn_unfold
   Client.TypeAssumptions.Watch_unfold
   Client.TypeAssumptions.ptr_AlarmList_unfold
@@ -614,6 +619,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Put_unfold
   Client.TypeAssumptions.ptr_Revoke_unfold
   Client.TypeAssumptions.ptr_SetEndpoints_unfold
+  Client.TypeAssumptions.ptr_Status_unfold
   Client.TypeAssumptions.ptr_Txn_unfold
   Client.TypeAssumptions.ptr_Watch_unfold
   Client.TypeAssumptions.ptr_autoSync_unfold
@@ -775,6 +781,7 @@ class Cmp.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSema
   ptr_Clone_unfold : MethodUnfold (go.GoType.PointerType Cmp.ty) go!"Clone" Cmp.Clone.impl
   ptr_GetCompare_unfold : MethodUnfold (go.GoType.PointerType Cmp.ty) go!"GetCompare" Cmp.GetCompare.impl
   ptr_KeyBytes_unfold : MethodUnfold (go.GoType.PointerType Cmp.ty) go!"KeyBytes" Cmp.KeyBytes.impl
+  ptr_WithKeyBytes_unfold : MethodUnfold (go.GoType.PointerType Cmp.ty) go!"WithKeyBytes" Cmp.WithKeyBytes.impl
   ptr_WithPrefix_unfold : MethodUnfold (go.GoType.PointerType Cmp.ty) go!"WithPrefix" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Cmp.ty go!"WithPrefix"))) (App (Val (GoInstruction (GoLoad Cmp.ty))) (Var "$r"))))
   ptr_WithRange_unfold : MethodUnfold (go.GoType.PointerType Cmp.ty) go!"WithRange" (LamV "$r"
@@ -792,6 +799,7 @@ attribute [instance] Cmp.TypeAssumptions.type_repr
   Cmp.TypeAssumptions.ptr_Clone_unfold
   Cmp.TypeAssumptions.ptr_GetCompare_unfold
   Cmp.TypeAssumptions.ptr_KeyBytes_unfold
+  Cmp.TypeAssumptions.ptr_WithKeyBytes_unfold
   Cmp.TypeAssumptions.ptr_WithPrefix_unfold
   Cmp.TypeAssumptions.ptr_WithRange_unfold
   Cmp.TypeAssumptions.ptr_ensureCompare_unfold
@@ -995,9 +1003,18 @@ class OpResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_txn : ∀ (x : OpResponse) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet OpResponse.underlying go!"txn") (PairV #x #y) (Val #(({ x with txn' := y } : OpResponse)))
   method_set : go.MethodSetIs OpResponse.ty [(go!"Del", (some (go.signature.Signature [] false [(go.GoType.PointerType DeleteResponse.ty)]))), (go!"Get", (some (go.signature.Signature [] false [(go.GoType.PointerType GetResponse.ty)]))), (go!"Put", (some (go.signature.Signature [] false [(go.GoType.PointerType PutResponse.ty)]))), (go!"Txn", (some (go.signature.Signature [] false [(go.GoType.PointerType TxnResponse.ty)])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType OpResponse.ty) [(go!"Del", (some (go.signature.Signature [] false [(go.GoType.PointerType DeleteResponse.ty)]))), (go!"Get", (some (go.signature.Signature [] false [(go.GoType.PointerType GetResponse.ty)]))), (go!"Put", (some (go.signature.Signature [] false [(go.GoType.PointerType PutResponse.ty)]))), (go!"Txn", (some (go.signature.Signature [] false [(go.GoType.PointerType TxnResponse.ty)])))]
+  Del_unfold : MethodUnfold OpResponse.ty go!"Del" OpResponse.Del.impl
   Get_unfold : MethodUnfold OpResponse.ty go!"Get" OpResponse.Get.impl
+  Put_unfold : MethodUnfold OpResponse.ty go!"Put" OpResponse.Put.impl
+  Txn_unfold : MethodUnfold OpResponse.ty go!"Txn" OpResponse.Txn.impl
+  ptr_Del_unfold : MethodUnfold (go.GoType.PointerType OpResponse.ty) go!"Del" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve OpResponse.ty go!"Del"))) (App (Val (GoInstruction (GoLoad OpResponse.ty))) (Var "$r"))))
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType OpResponse.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve OpResponse.ty go!"Get"))) (App (Val (GoInstruction (GoLoad OpResponse.ty))) (Var "$r"))))
+  ptr_Put_unfold : MethodUnfold (go.GoType.PointerType OpResponse.ty) go!"Put" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve OpResponse.ty go!"Put"))) (App (Val (GoInstruction (GoLoad OpResponse.ty))) (Var "$r"))))
+  ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType OpResponse.ty) go!"Txn" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve OpResponse.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad OpResponse.ty))) (Var "$r"))))
 
 attribute [instance] OpResponse.TypeAssumptions.type_repr
   OpResponse.TypeAssumptions.underlying
@@ -1011,8 +1028,14 @@ attribute [instance] OpResponse.TypeAssumptions.type_repr
   OpResponse.TypeAssumptions.set_txn
   OpResponse.TypeAssumptions.method_set
   OpResponse.TypeAssumptions.ptr_method_set
+  OpResponse.TypeAssumptions.Del_unfold
   OpResponse.TypeAssumptions.Get_unfold
+  OpResponse.TypeAssumptions.Put_unfold
+  OpResponse.TypeAssumptions.Txn_unfold
+  OpResponse.TypeAssumptions.ptr_Del_unfold
   OpResponse.TypeAssumptions.ptr_Get_unfold
+  OpResponse.TypeAssumptions.ptr_Put_unfold
+  OpResponse.TypeAssumptions.ptr_Txn_unfold
 
 class kv.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying kv.underlying kv

@@ -7,7 +7,9 @@
 //     unknown outcome, Output{Err: true}, if it gets no answer; a read up to remote.ReadTries).
 //   - Client machine c (Node) is remote.ServeClient whose operation is txnwork.Call through its own
 //     clientv3 client of the cluster (txnlin's call without prophecies: the orchestrator's Do makes
-//     the prophecy).
+//     the prophecy). The kv workload's client machines are NodeNS: Node with the client's KV seen
+//     through etcd's namespace wrapper (client/v3/namespace), so that txnlin's keys land under
+//     Namespace in the cluster (etcd-grove#100).
 //
 // An operation whose call fails at the client machine (an etcd error) answers Output{Err: true}
 // too: the far side's unknown outcome, which txnlin's model takes as a pending write (it may take
@@ -25,6 +27,7 @@ import (
 	"github.com/anishathalye/porcupine"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/client/v3/namespace"
 	"go.uber.org/zap"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/enc"
@@ -321,6 +324,41 @@ func Node(c int, addr string, eps []string) {
 	if err != nil {
 		return
 	}
+	newClient := func(int) any { return cli }
+	op := func(sys any, in any) any {
+		return txnwork.Call(sys.(*clientv3.Client), in)
+	}
+	remote.ServeClient(c, addr, newClient, op, Codec(), Attempt)
+}
+
+// Namespace is the prefix under which the kv workload's keys land in the cluster: its client
+// machines (NodeNS) see the cluster's keys under it, without it. NamespaceEnd is the end of the
+// keys with it (clientv3.GetPrefixRangeEnd(Namespace): its last byte, '/', plus one).
+const (
+	Namespace    = "ns/"
+	NamespaceEnd = "ns0"
+)
+
+// Namespaced is client machine c's view of kv: etcd's namespace wrapper of kv with the prefix
+// Namespace, in one wrapper (c even) or as the wrapper "/" of the wrapper "ns" of kv (c odd: a
+// wrapper's keys are the inner one's under its prefix, so both are the keys under Namespace; the
+// two kinds of client in one history check that composing wrappers agrees with one).
+func Namespaced(c int, kv clientv3.KV) clientv3.KV {
+	if c%2 == 0 {
+		return namespace.NewKV(kv, Namespace)
+	}
+	return namespace.NewKV(namespace.NewKV(kv, "ns"), "/")
+}
+
+// NodeNS is the kv workload's client machine c: Node, its client's KV replaced by Namespaced's
+// wrapper of it, as etcd documents the wrapper's use (client/v3/namespace/doc.go: cli.KV =
+// namespace.NewKV(cli.KV, "my-prefix/")) before any call.
+func NodeNS(c int, addr string, eps []string) {
+	cli, err := etcdstart.NewClients(eps, zap.NewNop())
+	if err != nil {
+		return
+	}
+	cli.KV = Namespaced(c, cli.KV)
 	newClient := func(int) any { return cli }
 	op := func(sys any, in any) any {
 		return txnwork.Call(sys.(*clientv3.Client), in)
