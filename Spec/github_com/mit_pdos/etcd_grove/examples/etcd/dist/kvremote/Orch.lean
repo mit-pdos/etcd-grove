@@ -52,6 +52,18 @@ def kvOrchPre (ns : List GoString) (ops : w64) : IProp GF :=
     pendLib (Gg := Gg) (St := GSt) (J := InM) (txnFamG (GF := GF)) γ (txnFamG (GF := GF)).M.init ∗
     [∗list] a ∈ ns, budUnits (Gg := Gg) a (sint.nat ops * readTries))
 
+/-- **What the orchestrator needs, at any far-side state `sys`** (etcd-grove#100: the kv workload's store
+under its namespace, `kvSysNs`): `kvOrchPre`'s, the store's state `sys` in place of `kvSys γk`. -/
+def kvOrchPreS (sys : GSt → IProp GF) (ns : List GoString) (ops : w64) : IProp GF :=
+  iprop(∃ (γ : PendNames),
+    ⌜receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧
+      (ns.length : Int) * sint.Z ops < 2 ^ 60⌝ ∗
+    ([∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll sys kvEop) a) ∗
+    mapCtx (Gg := Gg) (I := VIn kvAll) ∗
+    pendCtx (Gg := Gg) (kvRG (GF := GF) kvAll sys kvEop) (txnFamG (GF := GF)) γ ∗
+    pendLib (Gg := Gg) (St := GSt) (J := InM) (txnFamG (GF := GF)) γ (txnFamG (GF := GF)).M.init ∗
+    [∗list] a ∈ ns, budUnits (Gg := Gg) a (sint.nat ops * readTries))
+
 end share
 
 section spec
@@ -66,6 +78,17 @@ abbrev Orch.spec : Prop :=
   ∀ (nodes : GoSlice) (ns : List GoString) (ops tmo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗
       nodes ↦*□ ns ∗ kvOrchPre (Gg := hG.goose_globalGS) ns ops }}
+    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch))
+      (Val #nodes)) (Val #ops)) (Val #tmo))
+  {{ (r : GoString), RET #r; ⌜r ≠ go!"Illegal"⌝ }}
+
+/-- **`Orch` at any far-side state** (etcd-grove#100): the same triple from `kvOrchPreS sys`, for a timeless
+`sys`. -/
+abbrev Orch.specS : Prop :=
+  ∀ (sys : GSt → IProp GF), (∀ st, Timeless (sys st)) →
+  ∀ (nodes : GoSlice) (ns : List GoString) (ops tmo : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗
+      nodes ↦*□ ns ∗ kvOrchPreS (Gg := hG.goose_globalGS) sys ns ops }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch))
       (Val #nodes)) (Val #ops)) (Val #tmo))
   {{ (r : GoString), RET #r; ⌜r ≠ go!"Illegal"⌝ }}
