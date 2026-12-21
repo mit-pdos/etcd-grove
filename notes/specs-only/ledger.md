@@ -63688,3 +63688,13 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** `callRange`'s post adds `ym.prev = []` (the Go code returns `Output{…}` without `Prev`);
   `outShape` adds `m.kind ≠ 1 → m.kind ≠ 2 → ym.prev = []`; a put's or delete's `Prev` is the model's
   (`outEqualL`'s `kvsEqualL`), a range of the store, bounded as a range's key-values are.
+
+### 2026-12-21, #101 item 11 (SCW, held): kvremote's store carries lease-zero (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** kvremote's `kvSysT` and `nodeRQ` (`NodeUpd.lean`), `lin_writeAu`; the cache workload's `HOk`,
+  `sysOut`/`sysOutG`/`sysIn`, `putClose` (`client/PendH.lean`); `cache_start`, `bootSt_cache` (`Start.lean`).
+- **Defect.** None in the old specs: `call`'s post now takes `leaseZ σ.kvs` (the lease comparison's verdict,
+  SCW 11), which a remote machine's update must supply from the store it reads.
+- **Change.** `kvSysT` holds `σ.leases = [] ∧ leaseZ σ.kvs` beside `gstOf σ = st`, kept by every update
+  (`lz_step`); `nodeRQ` passes `leaseZ` on. The boot state has it (`kvFold_boot`: no lease; `leaseZ_of_gst0`:
+  no key). The cache workload's invariant facts `HOk` carry it through its own reopenings of `kvSysT`.
