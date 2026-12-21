@@ -7,9 +7,9 @@ import (
 )
 
 // The kv workload (txnlinfaultsN's Main minus its start and partitioner; Lean: Workload.kv): one
-// client machine per client (kvremote.Node, each with a clientv3 client of its own) and this
+// client machine per client (kvremote.NodeKV, each with a clientv3 client of its own) and this
 // orchestrator (kvremote.Orch: remote.Run), each client running ops of txnlin's operations (gets,
-// lists, puts, deletes, transactions and compare-and-sets of the keys k0, k1, k2) at its machine,
+// lists, puts, deletes, transactions and compare-and-sets of the keys k0000 to k1023) at its machine,
 // the history checked by porcupine against txnlin's model, which starts from an empty store at
 // revision 1 (hence: the deployment's only workload writing keys) and lets a failed write take
 // effect at any later time, or never (the error rule: an error at the client machine, or a call to

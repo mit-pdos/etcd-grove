@@ -5,7 +5,7 @@
 //   - The orchestrator (Orch) is remote.Run of txnlin's model, generator and history check: client
 //     c's operations are calls to client machine c (remote.Do: a write gets one attempt and is an
 //     unknown outcome, Output{Err: true}, if it gets no answer; a read up to remote.ReadTries).
-//   - Client machine c (Node) is remote.ServeClient whose operation is txnwork.Call through its own
+//   - Client machine c (NodeKV) is remote.ServeClient whose operation is txnwork.Call through its own
 //     clientv3 client of the cluster (txnlin's call without prophecies: the orchestrator's Do makes
 //     the prophecy).
 //
@@ -25,8 +25,10 @@ import (
 	"github.com/anishathalye/porcupine"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/client/v3/leasing"
 	"go.uber.org/zap"
 
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/enc"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
@@ -305,11 +307,19 @@ func Codec() remote.Codec {
 	}
 }
 
+// The second KV client uses leasing. All others keep the full generator.
+func gen(c int) any {
+	if c == deployment.LeasingClient {
+		return txnwork.GenLeasing()
+	}
+	return txnwork.Gen(c)
+}
+
 // Orch is the orchestrator: len(nodes) clients of ops operations each, client c's made at the
 // client machine at nodes[c], the history checked by porcupine against txnlin's model within
 // timeout (none if timeout <= 0). Its verdict (the theorem: never Illegal).
 func Orch(nodes []string, ops int, timeout time.Duration) porcupine.CheckResult {
-	return remote.Run(txnwork.Model(), nodes, Codec(), txnwork.Gen, ops, Attempt, timeout)
+	return remote.Run(txnwork.Model(), nodes, Codec(), gen, ops, Attempt, timeout)
 }
 
 // Node is client machine c's program, at addr: a clientv3 client of the endpoints eps (in the
@@ -317,9 +327,27 @@ func Orch(nodes []string, ops int, timeout time.Duration) porcupine.CheckResult 
 // except at once if its client fails to be made (no retry: the orchestrator's calls to it then go
 // unanswered).
 func Node(c int, addr string, eps []string) {
+	node(c, addr, eps, false)
+}
+
+// NodeKV serves the KV workload. Only its leasing client grants a session
+// lease. GenLeasing never acquires a key, so the session owns no keys.
+func NodeKV(c int, addr string, eps []string) {
+	node(c, addr, eps, c == deployment.LeasingClient)
+}
+
+func node(c int, addr string, eps []string, leased bool) {
 	cli, err := etcdstart.NewClients(eps, zap.NewNop())
 	if err != nil {
 		return
+	}
+	if leased {
+		kv, closeKV, err := leasing.NewKV(cli, "lease/")
+		if err != nil {
+			return
+		}
+		defer closeKV()
+		cli.KV = kv
 	}
 	newClient := func(int) any { return cli }
 	op := func(sys any, in any) any {
