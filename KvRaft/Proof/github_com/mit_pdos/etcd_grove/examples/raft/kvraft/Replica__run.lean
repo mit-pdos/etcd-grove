@@ -41,6 +41,7 @@ messages sent (if not first), and the rest as before. `run`'s own `hs` is below 
 -/
 module
 
+public import Proof.AbstractBullets
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__run
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage__saveReady
 public import KvRaft.Proof.go_etcd_io.raft.v3.LemmasMiscR
@@ -70,6 +71,10 @@ public import KvRaft.Proof.go_etcd_io.raft.v3.Base
 public import Proof.go_etcd_io.raft.v3.FrameH
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -16% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

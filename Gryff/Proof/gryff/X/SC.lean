@@ -11,12 +11,17 @@ executed member by member (`resolveExec`, `critical_step` with the guard from `e
 -/
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.X.Access
 public import Gryff.Proof.gryff.X.Tag
 public import Gryff.Proof.gryff.X.Sort
 public import Gryff.Proof.gryff.Replica.ExecDefs
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 noncomputable section
 

@@ -3,6 +3,7 @@ Proof of `Spec/EtcdServer__apply.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__apply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SDRun
@@ -37,6 +38,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EntryLinkOps
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.0s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

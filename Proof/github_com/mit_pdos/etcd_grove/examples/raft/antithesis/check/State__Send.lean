@@ -3,6 +3,7 @@ Lean-first (no Rocq counterpart). #33 S3b W5 (2026-11-23): the proof of `State.S
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.State__Send
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.State__clone
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event__msg
@@ -41,6 +42,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.chec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Within.Send
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.1s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").
