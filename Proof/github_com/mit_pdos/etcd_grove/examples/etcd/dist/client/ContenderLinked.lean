@@ -21,7 +21,7 @@ variable [cn : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem wp_locks_waitDeletes (γ : KMNames) :
     waitDeletes.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ) := by
   intro ctx cs cl pfx maxCreateRev lo
-  iintro %Φ ⟨#Hp, Hlt, #Hcl, #Hctx, #Hmd, #Hcc, #Hlo, %Hreq⟩ HΦ
+  iintro %Φ ⟨#Hp, Hlt, #Hcl, #Hctx, #Hmd, #Hlo, %Hreq⟩ HΦ
   iunfold locksClient at Hcl
   icases Hcl with ⟨-, #Hq⟩
   iapply (wp_waitDeletes_queue γ ctx cs cl pfx maxCreateRev lo) $$ [Hlt] HΦ

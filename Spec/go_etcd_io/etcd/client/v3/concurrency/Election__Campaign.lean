@@ -25,7 +25,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-/-- **`e.Campaign(ctx, val)`**, from any state, for a cancelable context (`waitDeletes` takes one),
+/-- **`e.Campaign(ctx, val)`**, from any state, for any context with valid outgoing metadata,
 knowing etcd has reached `lo`:
 * `nil`: the election's key `key` (under the prefix), created at `rev`, with `val` as its value at a
   revision `rv` (`keyValAt`: put by the transaction, found there, or proclaimed), and at the revision
@@ -45,7 +45,7 @@ abbrev Election.Campaign.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : ElectionSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (val : GoString) (lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx C ∗
-      electionState e s st ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
+      electionState e s st ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
       etcdReached lo ∗ ⌜val.length ≤ concStrMax⌝) }}
     (App (App (Val (e @!! go.GoType.PointerType Election.ty @!! go!"Campaign"))
       (Val #(GoInterface.ok ctx))) (Val #val))
