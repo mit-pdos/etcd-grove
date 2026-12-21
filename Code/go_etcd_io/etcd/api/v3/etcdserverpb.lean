@@ -267,6 +267,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewMaintenanceClient_unfold : FuncUnfold NewMaintenanceClient [] NewMaintenanceClient.impl
   RegisterMaintenanceServer_unfold : FuncUnfold RegisterMaintenanceServer [] RegisterMaintenanceServer.impl
   _Maintenance_Alarm_Handler_unfold : FuncUnfold _Maintenance_Alarm_Handler [] _Maintenance_Alarm_Handler.impl
+  _Maintenance_Status_Handler_unfold : FuncUnfold _Maintenance_Status_Handler [] _Maintenance_Status_Handler.impl
   _Maintenance_Defragment_Handler_unfold : FuncUnfold _Maintenance_Defragment_Handler [] _Maintenance_Defragment_Handler.impl
   _Maintenance_HashKV_Handler_unfold : FuncUnfold _Maintenance_HashKV_Handler [] _Maintenance_HashKV_Handler.impl
   _Maintenance_MoveLeader_Handler_unfold : FuncUnfold _Maintenance_MoveLeader_Handler [] _Maintenance_MoveLeader_Handler.impl
@@ -516,6 +517,7 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.NewMaintenanceClient_unfold
   Assumptions.RegisterMaintenanceServer_unfold
   Assumptions._Maintenance_Alarm_Handler_unfold
+  Assumptions._Maintenance_Status_Handler_unfold
   Assumptions._Maintenance_Defragment_Handler_unfold
   Assumptions._Maintenance_HashKV_Handler_unfold
   Assumptions._Maintenance_MoveLeader_Handler_unfold
