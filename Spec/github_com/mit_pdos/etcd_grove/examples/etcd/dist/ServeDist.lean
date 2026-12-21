@@ -81,7 +81,9 @@ The distinct-auth-names premise binds only auth-on views (re-review C's N2: `Γ.
 so an auth-off start need not pad it).
 The caller's rep (the started member, `etcdstart.memberUpOnL`/`memberUpL`) is marked `callerSupplied` per coordinator-E's ruling (i) (etcd-grove#94 7757790827, `notes/axiom-review/pindist.md` "(i)"; 2026-12-16): the identity, so the meaning is unchanged; the pin gate reports the interface methods inside it as caller-supplied (`cs`). -/
 abbrev Serve_dist.spec
-    (PC : Loc → NetNames GF → w64 → IProp GF := fun s γn id => etcdstart.srvPeerCtl γn s id) : Prop :=
+    (PC : Loc → NetNames GF → w64 → IProp GF := fun s γn id => etcdstart.srvPeerCtl γn s id)
+    -- (etcd-grove#94 interp-reach servedist, 2026-12-19) the member's lease part, `srvLeaseRd` by default
+    (LR : Loc → apply.AEnv GF → lease.Mode → IProp GF := fun s E m => etcdstart.srvLeaseRd s E m) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (Γ : DistView) (wl : Option KVWl),
@@ -94,8 +96,8 @@ abbrev Serve_dist.spec
         kvCongr ρ.rd.kv Γ.kv ∧
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
-      callerSupplied (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid)
-        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid)) ∗
+      callerSupplied (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid) (LR := LR)
+        else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := PC s γn mid) (LR := LR)) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
       kvWlIsM Γ.auth Γ.kv wl ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
@@ -107,13 +109,21 @@ abbrev Serve_dist.spec
 2026-12-16; ledger of that date, "`Serve_dist`: the process fact for the peer control"): the started member's
 `memberUpL`/`memberUpOnL` hold `∃ γd, srvProcOk γn s mid γd` (its logger, member id, cluster, stats and raft node, as
 the server keeps them) where `Serve_dist.spec` has `etcdstart.srvPeerCtl γn s mid`, which adds the transport's state
-`trState` (whose peers' stream writers reach net/http's `respWriterOpq`) and one of its reader tokens. The interim axiom
-`Serve_dist.wp_proof`'s statement: it asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact,
-`srvPeerCtl_procOk`), which is the theorem `Serve_dist.wp_proof_lit`. True of Go: `Serve` builds the client gRPC
+`trState` (whose peers' stream writers reach net/http's `respWriterOpq`) and one of its reader tokens. The statement of
+`Serve_dist.wp_proof` (an axiom until 2026-12-19, since a theorem, `ServeOnNCLinked.lean`; under `leasePeersOk` until
+narrow R1, 2026-12-21, which put the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto` in its place): it
+asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact, `srvPeerCtl_procOk`), which is the theorem
+`Serve_dist.wp_proof_lit`. True of Go: `Serve` builds the client gRPC
 server and its handlers, which never call the raft transport (the peer server is `PeerServe_dist`'s); of the peer
-control only the member id is read (`ServeOffLinked.lean`'s `servesOff_law_holds`). -/
+control only the member id is read (`ServeOffLinked.lean`'s `servesOff_law_holds`).
+(etcd-grove#94 interp-reach servedist, 2026-12-19; ledger of that date, "`Serve_dist`: the lease reader side without the
+peers' round tripper") Also with the member's lease part `etcdstart.srvLeaseRdN` in place of `srvLeaseRd`: without the
+peers' round tripper `srvPeerRt` (whose `transport.peerRtOk` reaches net/http's sealed client predicates), which only
+the keep-alive's renewal forwards through (`raftLeaseRenew_of_server`), and the table has no `LeaseKeepAlive` entry;
+`srvLeaseRd` gives it (`srvLeaseRd_N`). -/
 abbrev Serve_dist.specN : Prop :=
   Serve_dist.spec (GF := GF) (hG := hG) (PC := fun s γn id => iprop(∃ γd, srvProcOk γn s id γd))
+    (LR := fun s E m => etcdstart.srvLeaseRdN s E m)
 
 /-- **`Serve_dist.spec`'s auth-off half** (#84 part 2, step C, 2026-12-05; `notes/p2-serve.md` T3/T4): the
 statement at `Γ.auth = false`, with the deployment's lease premise `leasePeersOk` (the in-process lease run

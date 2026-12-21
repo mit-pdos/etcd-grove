@@ -524,6 +524,8 @@ EtcdServer__checkLeaseTimeToLive: EtcdServer__AuthInfoFromCtx EtcdServer__AuthSt
 # The lease read entry points (the lease-read plan, 2026-10-31). The trust boundary:
 # `leaseTimeToLive` (names-only, a contract: the leader's re-lookup and the follower's forwarding).
 EtcdServer__leaseTimeToLive:
+# Its contract without `leasePeersOk` (narrow R1, 2026-12-21: `implOk_peerProto`), for `Serve_dist.wp_proof`.
+EtcdServer__leaseTimeToLive+Peer:
 EtcdServer__checkLeaseTimeToLiveKeys: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeaseTimeToLive EtcdServer__leaseTimeToLive EtcdServer__checkLeaseTimeToLiveKeys EtcdServer__AuthStore
 # The lease keep-alive entry point (the lease-renew plan, 2026-11-01; its contracts approved by

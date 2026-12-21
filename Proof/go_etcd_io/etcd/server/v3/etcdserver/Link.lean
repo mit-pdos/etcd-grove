@@ -4270,6 +4270,10 @@ theorem EtcdServer.wp_getPeerHashKVs [ExtSemantics clockExt] [ClockSemOk] [HasEx
     EtcdServer.getPeerHashKVs.spec (GF := GF) (hG := hG) :=
   EtcdServer.getPeerHashKVs.wp_proof membership.RaftCluster.wp_MembersU EtcdServer.wp_MemberID EtcdServer.wp_Logger membership.RaftCluster.wp_ID types.ID.wp_String config.ServerConfig.wp_ReqTimeout wp_HashByRev zap.Logger.wp_Warn zap.wp_String zap.wp_Int64 zap.wp_Error _root_.Perennial.context.wp_Background
 
+theorem EtcdServer.wp_leaseTimeToLivePeer :
+    EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG) :=
+  EtcdServer.leaseTimeToLive.wp_proofPeer
+
 theorem EtcdServer.wp_requireAuthInfo :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=
   EtcdServer.requireAuthInfo.wp_proof EtcdServer.wp_AuthInfoFromCtx

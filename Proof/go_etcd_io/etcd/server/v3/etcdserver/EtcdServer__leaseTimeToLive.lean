@@ -37,6 +37,14 @@ theorem EtcdServer.leaseTimeToLive.wp_proof : EtcdServer.leaseTimeToLive.spec (G
   wp_apply (EtcdServer.leaseTimeToLive.implOk hp s E ρ γr γl ctx cd r dq v m) $$ [$Hpre]
   iexact HΦ
 
+/-- `EtcdServer.leaseTimeToLive.specPeer` (the contract without `leasePeersOk`) from its trust-boundary axiom
+`EtcdServer.leaseTimeToLive.implOk_peerProto` (`ImplOk.lean`; narrow R1, 2026-12-21), as `wp_proof` from `implOk`. -/
+theorem EtcdServer.leaseTimeToLive.wp_proofPeer : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG) := by
+  intro s E ρ γr γl ctx cd r dq v m
+  wp_start as Hpre
+  wp_apply (EtcdServer.leaseTimeToLive.implOk_peerProto s E ρ γr γl ctx cd r dq v m) $$ [$Hpre]
+  iexact HΦ
+
 end proof
 
 end EtcdGrove

@@ -144,7 +144,8 @@ opaque EtcdServer.rangeStream.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
 *pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
-forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claim: `EtcdServer.leaseTimeToLive.implOk`. -/
+forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claims: `EtcdServer.leaseTimeToLive.implOk`,
+`EtcdServer.leaseTimeToLive.implOk_peerProto` (narrow R1, 2026-12-21: the same without `leasePeersOk`). -/
 opaque EtcdServer.leaseTimeToLive.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `bootstrap.go:343` (the fork's pin) `func bootstrapExistingClusterNoWAL(cfg config.ServerConfig, prt
