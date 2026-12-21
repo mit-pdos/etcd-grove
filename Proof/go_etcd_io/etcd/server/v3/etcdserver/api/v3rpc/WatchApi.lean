@@ -49,11 +49,124 @@ instance WResp.countable : Pos.Countable mvcc.api.WResp :=
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
 
-/-- **A registry entry**: what v3rpc records of a watcher at `Watch`'s commit (the API's `WInfo`
-but its filters, `[]` for every watcher of the server, and its liveness, which only `wsState`
-has). -/
-structure RegInfo where
+/-! ### Event filters (I-W; #101 item 11, 2026-12-21) -/
+
+/-- **The predicate of a create request's filter type** (I-W; `FiltersFromRequest`'s `switch`, mvcc's
+convention: an event the predicate holds of is dropped): `NOPUT` (`0`) drops puts, `NODELETE` (`1`)
+drops deletes, any other value is ignored (`default:`). -/
+def filterPred (ft : w32) : Option (mvcc.EvM → Bool) :=
+  if ft = W32 0 then some (fun ev => !ev.del)
+  else if ft = W32 1 then some (fun ev => ev.del)
+  else none
+
+/-- **The mvcc filter predicates of a create request's filter types** (I-W), in order. -/
+def filterPreds (fl : List w32) : List (mvcc.EvM → Bool) := fl.filterMap filterPred
+
+/-- **The filter types `fl` keep the event `ev`** (I-W): no `NOPUT` if it is a put, no `NODELETE`
+if it is a delete. -/
+def fltKeeps (fl : List w32) (ev : mvcc.EvM) : Bool :=
+  fl.all fun ft => !(ft = W32 0 && !ev.del) && !(ft = W32 1 && ev.del)
+
+theorem filterPred_head (ft : w32) (ev : mvcc.EvM) (L : List (mvcc.EvM → Bool)) :
+    ((match filterPred ft with | none => L | some b => b :: L).all fun p => !p ev) =
+      ((!(decide (ft = W32 0) && !ev.del) && !(decide (ft = W32 1) && ev.del)) &&
+        L.all fun p => !p ev) := by
+  unfold filterPred
+  by_cases h0 : ft = W32 0
+  · subst h0; cases hd : ev.del <;> simp [hd]
+  · by_cases h1 : ft = W32 1
+    · subst h1; cases hd : ev.del <;> simp [hd, h0]
+    · rw [if_neg h0, if_neg h1]
+      have e0 : decide (ft = W32 0) = false := decide_eq_false h0
+      have e1 : decide (ft = W32 1) = false := decide_eq_false h1
+      rw [e0, e1]; simp
+
+/-- A request's filter predicates drop exactly what its filter types do not keep. -/
+theorem filterPreds_all (fl : List w32) (ev : mvcc.EvM) :
+    (filterPreds fl).all (fun p => !p ev) = fltKeeps fl ev := by
+  induction fl with
+  | nil => rfl
+  | cons ft fl ih =>
+    unfold filterPreds fltKeeps at *
+    rw [List.all_cons, ← ih, List.filterMap_cons]
+    have key := filterPred_head ft ev (List.filterMap filterPred fl)
+    cases hf : filterPred ft <;> rw [hf] at key <;> simp only at key ⊢ <;> exact key
+
+/-- mvcc's filtering by a request's filter predicates keeps what the filter types keep. -/
+theorem filtered_filterPreds (fl : List w32) (evs : List mvcc.EvM) :
+    mvcc.filtered (filterPreds fl) evs = evs.filter (fltKeeps fl) := by
+  unfold mvcc.filtered
+  congr 1
+  funext ev
+  exact filterPreds_all fl ev
+
+open Classical in
+/-- **A filter list of the form `filterPreds fl`, its filter types** (I-W): some `fl` with
+`filterPreds fl = fs` (`[]` for a list of no such form). The registry records it
+(`regInfoOf`); the run's invariant says every watcher's filters have that form. -/
+def fltOf (fs : List (mvcc.EvM → Bool)) : List w32 :=
+  if h : ∃ fl, filterPreds fl = fs then Classical.choose h else []
+
+theorem filterPreds_fltOf (fs : List (mvcc.EvM → Bool)) (h : ∃ fl, filterPreds fl = fs) :
+    filterPreds (fltOf fs) = fs := by
+  unfold fltOf; rw [dite_eq_left_of_eq_true (eq_true h)]; exact Classical.choose_spec h
+
+/-- **What a watcher selects** (I-W): its range and its request's filter types. -/
+structure WSel where
   rg : mvcc.WatchRange
+  flt : List w32
+
+instance WSel.countable : Pos.Countable WSel :=
+  .ofInjective (fun s => Pos.Countable.encode (s.rg, s.flt))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+/-- The key `k` is in the selection's range. -/
+def WSel.covers (s : WSel) (k : GoString) : Bool := s.rg.covers k
+
+/-- **The selection keeps the event** (I-W): its key in the range, its type passing the filters. -/
+def WSel.keeps (s : WSel) (ev : mvcc.EvM) : Bool := s.rg.covers ev.kv.key && fltKeeps s.flt ev
+
+/-- **The events a watcher selects of the revisions `[lo, hi)` of `L`** (I-W): mvcc's watch events
+of its range (`mvcc.watchEvents`), those its filters keep (`mvcc.filtered`, `watcher.send`). -/
+def selEvents (L : mvcc.Log) (s : WSel) (lo hi : Nat) : List mvcc.EvM :=
+  mvcc.filtered (filterPreds s.flt) (mvcc.watchEvents L s.rg lo hi)
+
+theorem selEvents_eq (L : mvcc.Log) (s : WSel) (lo hi : Nat) :
+    selEvents L s lo hi = (mvcc.logEvents L lo hi).filter s.keeps := by
+  unfold selEvents mvcc.watchEvents WSel.keeps
+  rw [filtered_filterPreds, List.filter_filter]
+  congr 1; funext ev; rw [Bool.and_comm]
+
+/-- No filter: the range's events. -/
+theorem selEvents_nil (L : mvcc.Log) (rg : mvcc.WatchRange) (lo hi : Nat) :
+    selEvents L ⟨rg, []⟩ lo hi = mvcc.watchEvents L rg lo hi := by
+  unfold selEvents filterPreds mvcc.filtered; simp
+
+theorem selEvents_empty (L : mvcc.Log) (s : WSel) {lo hi : Nat} (h : hi ≤ lo) :
+    selEvents L s lo hi = [] := by
+  unfold selEvents; rw [mvcc.watchEvents_empty L s.rg h]; rfl
+
+theorem selEvents_append (L : mvcc.Log) (s : WSel) {lo mid hi : Nat} (h1 : lo ≤ mid)
+    (h2 : mid ≤ hi) :
+    selEvents L s lo hi = selEvents L s lo mid ++ selEvents L s mid hi := by
+  unfold selEvents mvcc.filtered
+  rw [mvcc.watchEvents_append L s.rg h1 h2, List.filter_append]
+
+theorem selEvents_prefix {L L' : mvcc.Log} (hp : L <+: L') (s : WSel) {lo hi : Nat}
+    (hhi : hi ≤ L.length) : selEvents L s lo hi = selEvents L' s lo hi := by
+  unfold selEvents; rw [mvcc.watchEvents_prefix hp s.rg hhi]
+
+theorem mem_selEvents {L : mvcc.Log} {s : WSel} {lo hi : Nat} {ev : mvcc.EvM}
+    (h : ev ∈ selEvents L s lo hi) : ev ∈ mvcc.watchEvents L s.rg lo hi := by
+  unfold selEvents mvcc.filtered at h; exact (List.mem_filter.1 h).1
+
+/-- **A registry entry**: what v3rpc records of a watcher at `Watch`'s commit (the API's `WInfo`
+but its liveness, which only `wsState` has; its filters by their filter types, `fltOf`: I-W, #101
+item 11, 2026-12-21, until then none, every watcher of the server being unfiltered). -/
+structure RegInfo where
+  rg : WSel
   lo : Nat
   k : Nat
 
@@ -64,7 +177,15 @@ instance RegInfo.countable : Pos.Countable RegInfo :=
       cases a; cases b; simp_all)
 
 /-- A watcher's registry entry. -/
-def regInfoOf (w : mvcc.api.WInfo) : RegInfo := ⟨w.rg, w.lo, w.k⟩
+def regInfoOf (w : mvcc.api.WInfo) : RegInfo := ⟨⟨w.rg, fltOf w.fs⟩, w.lo, w.k⟩
+
+/-- **A watcher's filters are a request's** (I-W): of the form `filterPreds fl`. -/
+def fsOk (fs : List (mvcc.EvM → Bool)) : Prop := ∃ fl, filterPreds fl = fs
+
+/-- A watcher's events received are its registry entry's selection's. -/
+theorem filtered_regInfoOf (w : mvcc.api.WInfo) (h : fsOk w.fs) (L : mvcc.Log) (lo hi : Nat) :
+    mvcc.filtered w.fs (mvcc.watchEvents L w.rg lo hi) = selEvents L (regInfoOf w).rg lo hi := by
+  unfold selEvents regInfoOf; simp only; rw [filterPreds_fltOf _ h]
 
 section addrs
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
@@ -209,7 +330,7 @@ permit at it, each of `S`'s watchers registered (`regIs`) and live or cancelled 
 request. -/
 def rcvSnapG (W : SrvW GF) (γreg : GName) (cq : w64 → IProp GF) (rs : List mvcc.api.WResp)
     (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState) : IProp GF :=
-  iprop(⌜mvcc.api.wsRecvOk σ S rs ∧ ∀ id w, S.ws !! id = some w → w.fs = []⌝ ∗
+  iprop(⌜mvcc.api.wsRecvOk σ S rs ∧ ∀ id w, S.ws !! id = some w → fsOk w.fs⌝ ∗
     W.histLb σ.notifiedLog ∗ W.crevOk σ.crev ∗
     □ ([∗map] id ↦ w ∈ S.ws, regIs γreg id (regInfoOf w) ∗ (⌜w.live = true⌝ ∨ cq id)))
 
@@ -243,7 +364,7 @@ def wsN : Namespace := (nroot .@ "v3rpc") .@ "ws"
 /-- **v3rpc's invariant of a run** (the draft's `wsInv`, at the run's names and its client's cancel
 requests `cq`; `InvWatch.lean`'s `wsInv r`): the stream's state `S`; the registry agrees with `S`
 (every watcher's `RegInfo`, its discarded entries kept, so the snapshot can copy them; the id
-tokens minted for exactly `S`'s ids); every watcher unfiltered; every watcher not live was
+tokens minted for exactly `S`'s ids); every watcher's filters a request's (`fsOk`, I-W); every watcher not live was
 cancelled at the client's request (`cq`); the stream open, or the close token deposited; (k8s 7f-3b)
 the map `γpk` of whether each registered watcher asked for previous key-values (`pkIs`, entered at
 the registration: its ids among the tokens'). -/
@@ -251,23 +372,24 @@ def wsInvG (ι : mvcc.api.WsName) (γreg γtok γpk γcl : GName) (cq : w64 → 
   iprop(∃ (S : mvcc.api.StreamState) (R : GMap w64 RegInfo) (T : GMap w64 Unit),
     mvcc.api.wsState ι S ∗ ghostMapAuth γreg 1 R ∗ ghostMapAuth γtok 1 T ∗
     ⌜∀ id, R !! id = (S.ws !! id).map regInfoOf ∧ ((T !! id).isSome ↔ (S.ws !! id).isSome)⌝ ∗
-    ⌜∀ id w, S.ws !! id = some w → w.fs = []⌝ ∗
+    ⌜∀ id w, S.ws !! id = some w → fsOk w.fs⌝ ∗
     □ ([∗map] id ↦ i ∈ R, regIs γreg id i) ∗
     ([∗map] id ↦ w ∈ S.ws, ⌜w.live = true⌝ ∨ cq id) ∗
     (⌜S.closed = false⌝ ∨ closeTok γcl) ∗
     (∃ P : GMap w64 Bool, ghostMapAuth γpk 1 P ∗ ⌜∀ id, (P !! id).isSome → (T !! id).isSome⌝))
 
-/-- The update `Watch` commits for a fresh, unfiltered watcher (the draft's O1 `COMM`): on a
+/-- The update `Watch` commits for a fresh watcher with the filter types `flt` (the draft's O1 `COMM`): on a
 closed stream the id `-1`; on an open one its registry entry, its token, the stream's sent count
 at its stamp, the certified log it starts after, nothing pending, its first revision and range,
 and (k8s 7f-3b) its previous key-value request `pk` entered (`pkIs`). -/
-def watchQ (W : SrvW GF) (ι : mvcc.api.WsName) (γreg γtok γpk : GName) (pk : Bool) (kk e : List w8)
+def watchQ (W : SrvW GF) (ι : mvcc.api.WsName) (γreg γtok γpk : GName) (pk : Bool) (flt : List w32)
+    (kk e : List w8)
     (endk : GoSlice) (startRev : w64) (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState)
     (id : w64) : IProp GF :=
   if S.closed then iprop(⌜id = W64 (-1)⌝) else
     iprop(∃ i : RegInfo, regIs γreg id i ∗ idTok γtok id ∗ pkIs γpk id pk ∗ mvcc.api.wsSentLb ι i.k ∗
       W.histLb σ.log ∗ ⌜σ.pending = none ∧ i.lo = mvcc.api.watchLo σ startRev ∧
-        i.rg = mvcc.watchRangeOf kk e endk startRev id⌝)
+        i.rg.rg = mvcc.watchRangeOf kk e endk startRev id ∧ filterPreds i.rg.flt = filterPreds flt⌝)
 
 /-! ## The laws as instances (from `persistent.law`) -/
 
@@ -351,12 +473,12 @@ theorem wsInvG_alloc (ι : mvcc.api.WsName) :
 
 /-- The registry's relation to the stream's state, after a fresh watcher registers. -/
 theorem rel_register (S : mvcc.api.StreamState) (R : GMap w64 RegInfo) (T : GMap w64 Unit)
-    (id : w64) (w : mvcc.api.WInfo) (hw : w.fs = [])
+    (id : w64) (w : mvcc.api.WInfo) (hw : fsOk w.fs)
     (Hrel : ∀ x, R !! x = (S.ws !! x).map regInfoOf ∧ ((T !! x).isSome ↔ (S.ws !! x).isSome))
-    (Hfs : ∀ x w, S.ws !! x = some w → w.fs = []) :
+    (Hfs : ∀ x w, S.ws !! x = some w → fsOk w.fs) :
     (∀ x, (R.insert id (regInfoOf w)) !! x = ((S.register id w).ws !! x).map regInfoOf ∧
       (((T.insert id ()) !! x).isSome ↔ ((S.register id w).ws !! x).isSome)) ∧
-    (∀ x w', (S.register id w).ws !! x = some w' → w'.fs = []) := by
+    (∀ x w', (S.register id w).ws !! x = some w' → fsOk w'.fs) := by
   refine ⟨fun x => ?_, fun x w' hx => ?_⟩
   · by_cases hx : id = x
     · subst hx
@@ -377,12 +499,12 @@ theorem rel_register (S : mvcc.api.StreamState) (R : GMap w64 RegInfo) (T : GMap
       rw [GMap.lookup_insert_ne _ _ hix] at this
       exact Hfs x w' this
 
-/-- **O1, `watch_au`**: the update `recvLoop` passes to `Watch` (unfiltered), from the run's
+/-- **O1, `watch_au`**: the update `recvLoop` passes to `Watch` (filtered by the request's filter types `flt`), from the run's
 invariant and the server's peek, at `⊤ \ ↑mvccN`. At the commit on an open stream, the registry
 and the id tokens get the fresh `id`, the watcher is live; on a closed one nothing changes. -/
 theorem watch_au (hP : mvcc.api.persistent.law (GF := GF)) (W : SrvW GF) (wsl : Loc)
     (ι : mvcc.api.WsName) (γreg γtok γpk γcl : GName) (kk e : List w8) (endk : GoSlice)
-    (startRev : w64) (pk : Bool) :
+    (startRev : w64) (pk : Bool) (flt : List w32) :
     inv wsN (wsInvG ι γreg γtok γpk γcl cq) ∗ srvWOk W wsl wsN ⊢
     AU <{ ∃∃ (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState),
           mvcc.api.mvccState W.γm σ ∗ mvcc.api.wsState ι S }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
@@ -390,9 +512,9 @@ theorem watch_au (hP : mvcc.api.persistent.law (GF := GF)) (W : SrvW GF) (wsl : 
           (if S.closed = true then ⌜id = W64 (-1)⌝ ∗ mvcc.api.wsState ι S
            else ⌜S.ws !! id = none ∧ id ≠ W64 (-1) ∧ σ.pending = none⌝ ∗ mvcc.api.wsSentLb ι k ∗
              mvcc.api.wsState ι (S.register id
-               { rg := mvcc.watchRangeOf kk e endk startRev id, fs := [],
+               { rg := mvcc.watchRangeOf kk e endk startRev id, fs := filterPreds flt,
                  lo := mvcc.api.watchLo σ startRev, k := k, live := true })),
-        COMM watchQ W ι γreg γtok γpk pk kk e endk startRev σ S id }> := by
+        COMM watchQ W ι γreg γtok γpk pk flt kk e endk startRev σ S id }> := by
   have : ∀ γ σ, Timeless (mvcc.api.mvccState (GF := GF) γ σ) := hP.2.2.2.2.2.1
   have : ∀ ι S, Timeless (mvcc.api.wsState (GF := GF) ι S) := hP.2.2.2.2.2.2.1
   have : ∀ ι n, Persistent (mvcc.api.wsSentLb (GF := GF) ι n) := hP.2.2.1
@@ -443,7 +565,7 @@ theorem watch_au (hP : mvcc.api.persistent.law (GF := GF)) (W : SrvW GF) (wsl : 
       icases Hres with ⟨%Hfr, #Hk, HS⟩
       obtain ⟨hfresh, -, hpend⟩ := Hfr
       let w : mvcc.api.WInfo :=
-        ⟨mvcc.watchRangeOf kk e endk startRev id, [], mvcc.api.watchLo σ startRev, k, true⟩
+        ⟨mvcc.watchRangeOf kk e endk startRev id, filterPreds flt, mvcc.api.watchLo σ startRev, k, true⟩
       have hR : R.lookup id = none := by rw [(Hrel id).1, hfresh]; rfl
       have hT : T.lookup id = none := by
         cases hc : T.lookup id with
@@ -467,7 +589,7 @@ theorem watch_au (hP : mvcc.api.persistent.law (GF := GF)) (W : SrvW GF) (wsl : 
       imod ghost_map_insert_persist id pk hP $$ HP with ⟨HP, #Hpk0⟩
       ihave #Hpk : pkIs (GF := GF) γpk id pk $$ []
       · iunfold pkIs; iexact Hpk0
-      have Hrel' := rel_register S R T id w rfl Hrel Hfs
+      have Hrel' := rel_register S R T id w ⟨flt, rfl⟩ Hrel Hfs
       ihave HPk : iprop(∃ P' : GMap w64 Bool, ghostMapAuth γpk 1 P' ∗
           ⌜∀ x, (P' !! x).isSome → ((T.insert id ()) !! x).isSome⌝) $$ [HP]
       · iexists P.insert id pk
@@ -517,7 +639,7 @@ theorem watch_au (hP : mvcc.api.persistent.law (GF := GF)) (W : SrvW GF) (wsl : 
           unfold mvcc.api.MvccState.notifiedLog; rw [hpend]
         rw [← hlog]
         iexact Hh
-      ipureintro; exact ⟨hpend, rfl, rfl⟩
+      ipureintro; exact ⟨hpend, rfl, rfl, filterPreds_fltOf _ ⟨flt, rfl⟩⟩
 
 /-! ## O2: the update `recvLoop` passes to `Cancel` -/
 

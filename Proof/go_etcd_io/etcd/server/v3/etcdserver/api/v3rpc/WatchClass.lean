@@ -52,13 +52,13 @@ theorem goStringLe_of_not_affLt {k x : GoString} (hx : x ≠ []) (h : ¬ adt.aff
 `r` a create request `c` registers (`createRangeOk`) covers only keys of `[watchKey c.key,
 c.rangeEnd)` in the model's sense (`auth.inRange`: the point, from the key on for `"\x00"`, the
 range otherwise). -/
-theorem createRangeOk_inRange (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) (x : GoString)
+theorem createRangeOk_inRange (c : CreateReqM) (id : w64) (r : WSel) (x : GoString)
     (h : createRangeOk c id r) (hx : r.covers x = true) :
     auth.inRange (apply.watchKey c.key) c.rangeEnd x := by
-  unfold createRangeOk at h
-  obtain ⟨hk, -, -, he⟩ := h
-  have hk' : r.key = apply.watchKey c.key := hk
-  unfold mvcc.WatchRange.covers at hx
+  unfold createRangeOk createRgOk at h
+  obtain ⟨⟨hk, -, -, he⟩, -⟩ := h
+  have hk' : r.rg.key = apply.watchKey c.key := hk
+  unfold WSel.covers mvcc.WatchRange.covers at hx
   unfold auth.inRange
   by_cases h1 : c.rangeEnd = []
   · simp only [h1, ↓reduceIte] at he ⊢
@@ -66,7 +66,7 @@ theorem createRangeOk_inRange (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) 
     simp only [decide_eq_true_eq] at hx
     rw [hx, hk']
   · simp only [h1, ↓reduceIte]
-    cases he' : r.end? with
+    cases he' : r.rg.end? with
     | none =>
       rw [he'] at hx he
       simp only [decide_eq_true_eq] at hx
@@ -80,7 +80,7 @@ theorem createRangeOk_inRange (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) 
       simp only [decide_eq_true_eq] at hx
       obtain ⟨hge, hlt⟩ := hx
       have hlt' := (adt.affCmp_neg_iff x e).1 hlt
-      have hge' := (adt.affCmp_nonneg_iff x r.key).1 hge
+      have hge' := (adt.affCmp_nonneg_iff x r.rg.key).1 hge
       have hxne : x ≠ [] := by
         have := hlt'.1
         rwa [goEmpty_eq] at this
@@ -98,7 +98,7 @@ theorem createRangeOk_inRange (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) 
 that permitted it: auth disabled there, or the principal (with a non-zero revision) a user with
 the root role, or one whose roles' permissions of type READ cover each key the watcher covers. -/
 theorem watch_permitted_covers [GooseExts] (st : auth.AuthState) (ai : auth.AuthInfoM) (c : CreateReqM)
-    (id : w64) (r : mvcc.WatchRange)
+    (id : w64) (r : WSel)
     (hp : auth.permitted st ai (apply.watchKey c.key) c.rangeEnd .read)
     (hk : auth.permKeysOk st) (hr : createRangeOk c id r) :
     st.enabled = false ∨
