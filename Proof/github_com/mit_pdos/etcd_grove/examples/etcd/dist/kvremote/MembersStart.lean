@@ -87,14 +87,18 @@ theorem kvSys_boot (G : InM → Prop) (γk : KVNames) (hlog : γk.log0 = [[], []
 
 /-- **`member_boot_dist.law`, proved at N5's shares** (see the file header): for a well-formed deployment at the
 bootstrap log `boot` (`BootFacts`) and a receipt budget of at most `2 ^ 60`. -/
-theorem member_boot_dist_law (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
+theorem member_boot_dist_law (sys : KVNames → GSt → IProp GF)
+    (hsys : ∀ (γk : KVNames), γk.log0 = [[], []] → ∀ (ps : List w64) (bl : List EntryM), srvBootLogOk ps bl →
+      etcdKV (Gg := Gg) γk (kvModelSt γk (bootEntries bl)) ⊢
+        (kvRG (GF := GF) kvAll (sys γk) kvEop).sysState (kvRG (GF := GF) kvAll (sys γk) kvEop).B.init)
+    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (Hauth : d.cfg.auth = false) :
-    member_boot_dist.law (Gg := Gg) d (membersShareKv d boot) := by
+    member_boot_dist.law (Gg := Gg) sys d (membersShareKv d boot) := by
   have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
   unfold member_boot_dist.law
   iintro #Hreg Hs
   imod (clusterStartD (G := Gg) d Hd boot Hbf Hrb Hauth) $$ Hreg Hs with ⟨%c, %Hlog, Hkv, #Hcs, Hms⟩
-  ihave Hsys := kvSys_boot kvAll c.γk Hlog (distPs d) _ (srvBootLogOk_of_BootLog _ _ _ Hbc.boot) $$ Hkv
+  ihave Hsys := hsys c.γk Hlog (distPs d) _ (srvBootLogOk_of_BootLog _ _ _ Hbc.boot) $$ Hkv
   imodintro
   iexists c.view
   isplitr

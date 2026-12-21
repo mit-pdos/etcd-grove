@@ -98,6 +98,37 @@ theorem kv_start (γk : KVNames) (ns : List GoString) (ops : w64) (hnd : ns.Nodu
   · unfold remoteAddr svcAddr
     iexact Ha
 
+/-- **`kv_start` at any far-side state `sys`** (timeless; etcd-grove#100: the namespaced store's): the
+orchestrator's `kvOrchPreS sys` and every client machine's `remoteAddr` at `kvRG kvAll sys kvEop`. -/
+theorem kv_startS (sys : GSt → IProp GF) [hT : ∀ st, Timeless (sys st)] (ns : List GoString) (ops : w64)
+    (hnd : ns.Nodup)
+    (hb : receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧
+      (ns.length : Int) * sint.Z ops < 2 ^ 60) :
+    ⊢ regCtx (Gg := Gg) -∗
+      ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗
+      (kvRG (GF := GF) kvAll sys kvEop).sysState (kvRG (GF := GF) kvAll sys kvEop).B.init ={⊤}=∗
+      ∃ ρ : RemoteGS, kvOrchPreS (ρ := ρ) sys ns ops ∗
+        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll sys kvEop) a := by
+  iintro #Hreg Hs Hsys
+  imod mapCtx_alloc (Gg := Gg) (I := VIn kvAll) ⊤ ns (sint.nat ops * readTries) hnd
+    with ⟨%ρ, -, #Hm, Hu⟩
+  imod pend_allocF (Gg := Gg) (kvRG (GF := GF) kvAll sys kvEop) ⊤ (txnFamG (GF := GF)) rfl $$ Hsys
+    with ⟨%γ, #Hp, Hl⟩
+  imod addrs_set_proto (Gg := Gg) ⊤
+      (fun a => reqP (Gg := Gg) (kvRG (GF := GF) kvAll sys kvEop).svc a)
+      (fun _ => repP (Gg := Gg) (kvRG (GF := GF) kvAll sys kvEop).svc) ns $$ Hreg Hs with #Ha
+  imodintro
+  iexists ρ
+  unfold kvOrchPreS
+  isplitl [Hl Hu]
+  · iexists γ
+    isplitr
+    · ipureintro; exact hb
+    unfold remoteAddr svcAddr
+    iframe Ha Hm Hp Hl Hu
+  · unfold remoteAddr svcAddr
+    iexact Ha
+
 /-- A member's id in the deployment (`Deployment.ids`'s). -/
 abbrev memberIdIn (d : Deployment) (m : Member) : w64 := memberId (go!"http://" ++ m.peer) d.token
 
@@ -124,13 +155,13 @@ hypothesis of `kv_start_deployment` until then): from the registry and the membe
 cluster's view `Γ` (auth off), its KV at the boot state (`kvSys Γ.kv` at the model's start: `etcdKV Γ.kv σ₀`,
 `etcdClusterStart`'s client `etcdKV` in lease mode `none`), every member's client address serving it
 (`etcdClusterStart`'s `clientSvcFacts`, at the view, of `clusterMembersOf d`), and the members' own shares `MS Γ`. -/
-abbrev member_boot_dist.law (d : Deployment)
+abbrev member_boot_dist.law (sys : KVNames → GSt → IProp GF) (d : Deployment)
     (MS : DistView → IProp GF) : Prop :=
   ⊢ regCtx (Gg := Gg) -∗
     ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset (Gg := Gg) a)
     ={⊤}=∗ ∃ (Γ : DistView), ⌜Γ.auth = false⌝ ∗
-      (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) Γ.kv) kvEop).sysState
-        (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) Γ.kv) kvEop).B.init ∗
+      (kvRG (GF := GF) kvAll (sys Γ.kv) kvEop).sysState
+        (kvRG (GF := GF) kvAll (sys Γ.kv) kvEop).B.init ∗
       clientSvcFacts (G := Gg) (clusterMembersOf d) Γ ∗
       MS Γ
 
@@ -138,17 +169,24 @@ abbrev member_boot_dist.law (d : Deployment)
 every address of the deployment unset, over the members' boot (`member_boot_dist`): the view `Γ`, the
 members' shares, the orchestrator's share at the workload's client machines and operation count, and
 each client machine's part of its share (the members' address facts, its `remoteAddr` at the cluster's
-store; the pure facts of `kvNodePre` and `kvNodePreL`'s level token and thread bound come from the machine's boot). -/
-theorem kv_start_deployment (d : Deployment) (w : Workload)
+store; the pure facts of `kvNodePre` and `kvNodePreL`'s level token and thread bound come from the machine's boot).
+The members' boot gives the store at `sys0`, which `hup` turns into `sys` at names `γr` it allocates (#101 item 8:
+the namespaced store's revision counter, `kvSysNs_upInit`). -/
+theorem kv_start_deployment (sys0 : KVNames → GSt → IProp GF) (sys : KVNames → GName → GSt → IProp GF)
+    [hT : ∀ γk γr st, Timeless (sys γk γr st)]
+    (hup : ∀ γk, (kvRG (GF := GF) kvAll (sys0 γk) kvEop).sysState (kvRG (GF := GF) kvAll (sys0 γk) kvEop).B.init ⊢
+      |==> ∃ γr, (kvRG (GF := GF) kvAll (sys γk γr) kvEop).sysState (kvRG (GF := GF) kvAll (sys γk γr) kvEop).B.init)
+    (d : Deployment) (w : Workload)
     (ns : List GoString) (_hw : d.workloads = [w]) (hn : d.nodes = [ns]) (hnd : d.addrs.Nodup)
     (hb : receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z w.ops ∧
       (ns.length : Int) * sint.Z w.ops < 2 ^ 60)
-    (MS : DistView → IProp GF) (member_boot_dist : member_boot_dist.law d MS) :
+    (MS : DistView → IProp GF) (member_boot_dist : member_boot_dist.law sys0 d MS) :
     ⊢ regCtx (Gg := Gg) -∗
       ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
-      ∃ (Γ : DistView) (ρ : RemoteGS), ⌜Γ.auth = false⌝ ∗ MS Γ ∗ kvOrchPre (ρ := ρ) ns w.ops ∗
+      ∃ (Γ : DistView) (γr : GName) (ρ : RemoteGS), ⌜Γ.auth = false⌝ ∗ MS Γ ∗
+        kvOrchPreS (ρ := ρ) (sys Γ.kv γr) ns w.ops ∗
         membersAt (Gg := Gg) (d.members.map Member.client) Γ ∗
-        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) Γ.kv) kvEop) a := by
+        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (sys Γ.kv γr) kvEop) a := by
   have hns : ns.Nodup := by
     have := hnd
     simp only [Deployment.addrs, hn, List.flatten_cons, List.flatten_nil, List.append_nil] at this
@@ -158,9 +196,10 @@ theorem kv_start_deployment (d : Deployment) (w : Workload)
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hc⟩
   imod member_boot_dist $$ Hreg Hm with ⟨%Γ, %Hauth, Hsys, #Hmem, HMS⟩
   ihave #Hmem := membersAt_of_members Γ d $$ Hmem
-  imod kv_start (γk := Γ.kv) ns w.ops hns hb $$ Hreg Hc Hsys with ⟨%ρ, Ho, #Ha⟩
+  imod (hup Γ.kv) $$ Hsys with ⟨%γr, Hsys⟩
+  imod kv_startS (sys Γ.kv γr) ns w.ops hns hb $$ Hreg Hc Hsys with ⟨%ρ, Ho, #Ha⟩
   imodintro
-  iexists Γ, ρ
+  iexists Γ, γr, ρ
   isplitr
   · ipureintro; exact Hauth
   iframe HMS Ho Hmem Ha

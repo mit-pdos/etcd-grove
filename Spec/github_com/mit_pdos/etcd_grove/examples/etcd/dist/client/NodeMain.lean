@@ -40,13 +40,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-/-- Of a `kv` or `cache` workload, from `Node`'s precondition at `c`, `addr` and the rotated endpoints, `NodeMain`
-does not panic. -/
-abbrev NodeMain.specKv (NP : w64 → GoString → List GoString → IProp GF) : Prop :=
+/-- Of a `kv` or `cache` workload, from `NodeNS`'s (kv, etcd-grove#100) or `Node`'s (cache) precondition at `c`,
+`addr` and the rotated endpoints, `NodeMain` does not panic. -/
+abbrev NodeMain.specKv (NP NPns : w64 → GoString → List GoString → IProp GF) : Prop :=
   ∀ (w : Workload) (c : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜(w.kind = W64 0 ∨ w.kind = W64 2) ∧
-        (0 ≤ sint.Z c → sint.Z c < sint.Z w.clients → sint.Z c + epsL.length ≤ 2 ^ 63)⌝ ∗ eps ↦*□ epsL ∗ NP c addr (rotateL epsL (sint.nat c)) }}
+        (0 ≤ sint.Z c → sint.Z c < sint.Z w.clients → sint.Z c + epsL.length ≤ 2 ^ 63)⌝ ∗ eps ↦*□ epsL ∗
+      (if w.kind = W64 0 then NPns else NP) c addr (rotateL epsL (sint.nat c)) }}
     (App (App (App (App (Val (@! client.NodeMain)) (Val #w.val)) (Val #c)) (Val #addr)) (Val #eps))
   {{ RET #(); True }}
 

@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.MembersStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ClusterStartClock
 
 @[expose] public section
@@ -785,8 +786,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       exact hread k x hx (hoth k x hx hkj)
     rcases hsk with hk0 | hk12
     · -- kv: M1's start of the store
-      ihave Hsys := kvSys_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd
-      imod (kv_start (Gg := Gg) c.γk ns s.ops hnsnd ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
+      ihave Hsys := kvSysNs_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd
+      imod (kvSysNs_upInit (Gg := Gg) kvAll c.γk) $$ Hsys with ⟨%γr, Hsys⟩
+      imod (kv_startS (Gg := Gg) (kvSysNs (Gg := Gg) c.γk γr gstOfNs) ns s.ops hnsnd
+          ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
         with ⟨%ρ, Ho, #Ha⟩
       imodintro
       iexists ρ
@@ -798,26 +801,30 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         · iexact Hreads
         iapply BigSepL.bigSepL_singleton.2
         rw [wlShare_kv hk0]
-        iexact Ho
+        iunfold kvOrchPreNs
+        iexists c.view, γr
+        isplitr
+        · ipureintro; rfl
+        rw [show c.view.kv = c.γk from rfl]
+        iframe Ho
+        iexact Hmem
       · have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
             membersAt (Gg := Gg) eps c.view ∗
-                remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) c.γk) kvEop) a ⊢
+                remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a ⊢
               wlNodeShare (Gg := Gg) (ρ := ρ) s (W64 c') a eps := by
           intro c' a _
           rw [wlNodeShare_kv hk0]
           iintro ⟨#Hm', #Ha'⟩
-          iunfold kvNodePre
-          iunfold kvNodePreT
-          iexists c.view
+          iunfold kvNodePreNs
+          iexists c.view, γr
           isplitr
           · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
           isplitl []
-          · iapply callerMembersAt_of_members
-            iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
+          · iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
           · rw [show c.view.kv = c.γk from rfl]
             iexact Ha'
         iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
-          (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) c.γk) kvEop) a) hX)
+          (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a) hX)
         imodintro
         isplitl []
         · iexact Hmem

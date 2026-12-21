@@ -203,6 +203,50 @@ theorem treeWp_kv (v : EtcdKv) (Φ : val → IProp GF) :
   iframe HK Hks HC HM HV HVa Hvs HL
   try (ipureintro; exact Hnn)
 
+/-- **A key-value, stored, its `Key` field owned** (`treeWp_kv` but `client.kvIsK`: #100's owned reply
+key-values). -/
+theorem treeWp_kvK (v : EtcdKv) (Φ : val → IProp GF) :
+    (∀ p : Loc, client.kvIsK p v -∗ Φ #p) ⊢ treeWp (kvTree v) Φ := by
+  iintro H
+  unfold kvTree
+  iapply (treeWp_ptr_fupd (V := mvccpb.KeyValue))
+  simp only [treeWp, treeWpL]
+  iapply treeWp_bytes
+  iintro %ksl %Hks Hks -
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  iapply treeWp_bytes
+  iintro %vsl %Hvs Hvs -
+  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro %p Hp
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨-, HK, HC, HM, HV, HVa, HL, -, -, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ v.createRev).dfractional_persist _ $$ HC with #HC
+  imod (typedPointsto_dfractional (GF := GF) _ v.modRev).dfractional_persist _ $$ HM with #HM
+  imod (typedPointsto_dfractional (GF := GF) _ v.version).dfractional_persist _ $$ HV with #HV
+  imod (typedPointsto_dfractional (GF := GF) _ vsl).dfractional_persist _ $$ HVa with #HVa
+  imod (typedPointsto_dfractional (GF := GF) _ v.lease).dfractional_persist _ $$ HL with #HL
+  imod ownSlice_persist _ _ _ $$ Hks with #Hks
+  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
+  imodintro
+  iapply H
+  unfold client.kvIsK
+  iexists ksl, vsl
+  iframe HK Hks HC HM HV HVa Hvs HL
+  try (ipureintro; exact Hnn)
+
+theorem kvsIsK_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
+    ([∗list] v;p ∈ kvs;ps, client.kvIsK (GF := GF) p v) ⊢ client.kvsIsK ps kvs := by
+  unfold client.kvsIsK
+  exact BigSepL2.bigSepL2_flip.1
+
 theorem kvsIs_of_sepL2 (kvs : List EtcdKv) (ps : List Loc) :
     ([∗list] v;p ∈ kvs;ps, txn.kvIs (GF := GF) p v) ⊢ txn.kvsIs ps kvs := by
   iintro #H
@@ -238,8 +282,8 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
   iintro %h Hh
   isplitr
   · ipureintro; exact isPanic_intoVal h
-  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => txn.kvIs (GF := GF) p v)
-    (fun a Φ => treeWp_kv a Φ))
+  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => client.kvIsK (GF := GF) p v)
+    (fun a Φ => treeWp_kvK a Φ))
   iintro %ps %sl %Hps Hkvs Hsl -
   isplitr
   · ipureintro; exact isPanic_intoVal sl
@@ -261,7 +305,7 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
   imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HK with #HK
   imod (typedPointsto_dfractional (GF := GF) _ m.more).dfractional_persist _ $$ HM with #HM
   imod (typedPointsto_dfractional (GF := GF) _ m.count).dfractional_persist _ $$ HC with #HC
-  ihave #Hkvs := kvsIs_of_sepL2 m.kvs ps $$ Hkvs
+  ihave Hkvs := kvsIsK_of_sepL2 m.kvs ps $$ Hkvs
   imodintro
   iframe Hs
   simp only [rangeRespRecv, rangeRespKvsOwn]

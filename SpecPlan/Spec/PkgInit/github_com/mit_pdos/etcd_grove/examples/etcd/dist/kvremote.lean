@@ -6,6 +6,8 @@ public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.time.Base
 public import SpecPlan.Spec.PkgInit.github_com.anishathalye.porcupine
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.«namespace»
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.ordering
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart

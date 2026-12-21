@@ -5,6 +5,7 @@ The premise `s.onDisk … = .ok o` is taken apart in the Go's order by `OnDiskPr
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.State__OnDisk
 public import Perennial.Golang.Theory.Join
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.onDisk__w
@@ -85,6 +86,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.chec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.OnDiskProofLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -17% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 5.8s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

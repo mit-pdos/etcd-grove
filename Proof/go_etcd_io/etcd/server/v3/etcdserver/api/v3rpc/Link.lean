@@ -70,6 +70,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Put_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Range_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseGrant_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseKeepAlive_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseLeases_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseRevoke_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseTimeToLive_Handler
@@ -907,18 +908,6 @@ theorem etcdserverpb.wp__Lease_LeaseGrant_Handler :
     EtcdGrove.etcdserverpb._Lease_LeaseGrant_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._Lease_LeaseGrant_Handler.wp_proof
 
-theorem etcdserverpb.wp__Lease_LeaseLeases_Handler :
-    EtcdGrove.etcdserverpb._Lease_LeaseLeases_Handler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdserverpb._Lease_LeaseLeases_Handler.wp_proof
-
-theorem etcdserverpb.wp__Lease_LeaseRevoke_Handler :
-    EtcdGrove.etcdserverpb._Lease_LeaseRevoke_Handler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdserverpb._Lease_LeaseRevoke_Handler.wp_proof
-
-theorem etcdserverpb.wp__Lease_LeaseTimeToLive_Handler :
-    EtcdGrove.etcdserverpb._Lease_LeaseTimeToLive_Handler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdserverpb._Lease_LeaseTimeToLive_Handler.wp_proof
-
 theorem grpc.GenericServerStream.wp_Recv :
     EtcdGrove.grpc.GenericServerStream.Recv.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.GenericServerStream.Recv.wp_proof
@@ -930,6 +919,22 @@ theorem grpc.GenericServerStream.wp_Send :
 theorem grpc.GenericServerStream.wp_Context :
     EtcdGrove.grpc.GenericServerStream.Context.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.GenericServerStream.Context.wp_proof
+
+theorem etcdserverpb.wp__Lease_LeaseKeepAlive_Handler :
+    EtcdGrove.etcdserverpb._Lease_LeaseKeepAlive_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Lease_LeaseKeepAlive_Handler.wp_proof grpc.GenericServerStream.wp_Recv grpc.GenericServerStream.wp_Send grpc.GenericServerStream.wp_Context
+
+theorem etcdserverpb.wp__Lease_LeaseLeases_Handler :
+    EtcdGrove.etcdserverpb._Lease_LeaseLeases_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Lease_LeaseLeases_Handler.wp_proof
+
+theorem etcdserverpb.wp__Lease_LeaseRevoke_Handler :
+    EtcdGrove.etcdserverpb._Lease_LeaseRevoke_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Lease_LeaseRevoke_Handler.wp_proof
+
+theorem etcdserverpb.wp__Lease_LeaseTimeToLive_Handler :
+    EtcdGrove.etcdserverpb._Lease_LeaseTimeToLive_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Lease_LeaseTimeToLive_Handler.wp_proof
 
 theorem etcdserverpb.wp__Watch_Watch_Handler :
     EtcdGrove.etcdserverpb._Watch_Watch_Handler.spec (GF := GF) (hG := hG) :=
@@ -1089,7 +1094,7 @@ theorem serverWatchStream.wp_recvLoop [ExtSemantics clockExt] [ClockSemOk] [HasE
 
 theorem serverWatchStream.wp_sendLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.serverWatchStream.sendLoop.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.serverWatchStream.sendLoop.wp_proof serverWatchStream.wp_newResponseHeader wp_GetProgressReportInterval wp_isClientCtxErr mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds wp_IsCreateEvent context.wp_TODO mvcc.api.mvccApi_wsChan_recv_law_holds mvcc.api.mvccApi_wsRecv_ok_law_holds mvcc.api.mvccApi_wsSentLb_zero_law_holds verify.wp_Assert _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop time.Duration.wp_Seconds time.Duration.wp_Seconds_ptr zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues mvcc.wp_ReportEventReceived
+  EtcdGrove.v3rpc.serverWatchStream.sendLoop.wp_proof serverWatchStream.wp_newResponseHeader wp_GetProgressReportInterval wp_isClientCtxErr mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds wp_IsCreateEvent context.wp_TODO mvcc.api.mvccApi_wsChan_recv_law_holds mvcc.api.mvccApi_wsRecv_ok_law_holds mvcc.api.mvccApi_wsSentLb_zero_law_holds verify.wp_Assert _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop time.Duration.wp_Seconds time.Duration.wp_Seconds_ptr zap.Logger.wp_Debug zap.Logger.wp_Warn zap.wp_Error prometheus.CounterVec.wp_WithLabelValues mvcc.wp_ReportEventReceived wp_sendFragments
 
 theorem watchServer.wp_Watch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.watchServer.Watch.spec (GF := GF) (hG := hG) :=

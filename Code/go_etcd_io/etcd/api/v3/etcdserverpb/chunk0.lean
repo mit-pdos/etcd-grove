@@ -1035,7 +1035,8 @@ opaque Cluster_MemberPromote_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Maintenance_Alarm_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/Alarm")
 
-opaque Maintenance_Status_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Status_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Status")
 
 @[reducible] noncomputable def Maintenance_Defragment_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/Defragment")

@@ -1236,25 +1236,26 @@ def OpFull.isRangeWatch (rev : w64) (o : OpFull) : Bool :=
 omit EM in
 /-- A watch of the range of `o` from revision `rev`, with `WithPrevKV` allowed (k8s 7f-3a/3c,
 `clientv3.Watcher`'s `Watch`), and (I-W, #101 item 11, 2026-12-21) the event filters
-`WithFilterPut`, `WithFilterDelete`: as `isRangeWatch`, without `o.base.prevKV = false`,
-`o.base.filterPut = false`, `o.base.filterDelete = false`. -/
+`WithFilterPut`, `WithFilterDelete` and `WithFragment` (the client reassembles a fragmented
+response before delivering it): as `isRangeWatch`, without `o.base.prevKV = false`,
+`o.base.fragment = false`, `o.base.filterPut = false`, `o.base.filterDelete = false`. -/
 def OpFull.isRangeWatchP (rev : w64) (o : OpFull) : Bool :=
-  decide (o.t = W64 1 ∧ o.base.rev = rev ∧ o.base.fragment = false)
+  decide (o.t = W64 1 ∧ o.base.rev = rev)
 
 omit EM in
-/-- The old condition is the new one without `WithPrevKV` and the event filters. -/
+/-- The old condition is the new one without `WithPrevKV`, `WithFragment` and the event filters. -/
 theorem OpFull.isRangeWatch_eq (rev : w64) (o : OpFull) :
-    o.isRangeWatch rev = (o.isRangeWatchP rev && !o.base.prevKV && !o.base.filterPut &&
-      !o.base.filterDelete) := by
+    o.isRangeWatch rev = (o.isRangeWatchP rev && !o.base.prevKV && !o.base.fragment &&
+      !o.base.filterPut && !o.base.filterDelete) := by
   unfold OpFull.isRangeWatch OpFull.isRangeWatchP
-  cases o.base.prevKV <;> cases o.base.filterPut <;> cases o.base.filterDelete <;>
-    simp [and_left_comm, and_assoc]
+  cases o.base.prevKV <;> cases o.base.fragment <;> cases o.base.filterPut <;>
+    cases o.base.filterDelete <;> simp [and_left_comm, and_assoc]
 
 omit EM in
 /-- A range watch without `WithPrevKV` is one with it allowed. -/
 theorem OpFull.isRangeWatchP_of {rev : w64} {o : OpFull} (h : o.isRangeWatch rev = true) :
     o.isRangeWatchP rev = true := by
-  rw [OpFull.isRangeWatch_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1.1.1
+  rw [OpFull.isRangeWatch_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1.1.1.1
 
 omit EM in
 /-- A range watch without `WithPrevKV` has no event filter. -/
@@ -1374,24 +1375,41 @@ instance isEtcdRangeWatcher_persistent (w : GoInterfaceOk) (pfx : GoString) :
 /-! ## Leases -/
 
 omit EM in
-/-- **The invariant of a channel of pointers whose close is the token `γc`'s holder's**: the
-channel's state, whatever it is, and, once it is closed, the token (`ghostVar γc 1 ()`,
-exclusive). The holder of the token (the sender: the client's lessor) can rule out the closed
-state, so it may send and close; anyone else may only receive (a receive never closes). -/
-def chanAnyInv (γ : ChanNames) (γc : GName) : IProp GF :=
+/-- **The invariant of a channel of pointers whose close is the token `γc`'s holder's, every value
+of which satisfies `P`** (p2-keepalive, #101 item 2, 2026-12-21: `P` added, `True` until then): the
+channel's state, whatever it is, `□ P v` of every value it holds (buffered, pending, committed, or
+left to drain after the close) and, once it is closed, the token (`ghostVar γc 1 ()`, exclusive).
+The holder of the token (the sender: the client's lessor) can rule out the closed state, so it may
+send (giving `□ P v`) and close; anyone else may only receive (a receive never closes), and a
+received value satisfies `P`. -/
+def chanAnyInvP (γ : ChanNames) (γc : GName) (P : Loc → IProp GF) : IProp GF :=
   iprop(∃ s : ChanState Loc, ownChan γ Loc s ∗
     match s with
-    | .Closed _ => ghostVar γc 1 ()
+    | .Buffered buf => [∗list] v ∈ buf, □ P v
+    | .SndPending v => □ P v
+    | .SndCommit v => □ P v
+    | .Closed drain => ghostVar γc 1 () ∗ [∗list] v ∈ drain, □ P v
     | _ => iprop(True))
 
 omit EM in
+/-- A channel of pointers whose values satisfy `P` (see `chanAnyInvP`): a receive yields a value
+satisfying `P`, or finds it closed. -/
+def isChanAnyP (γ : ChanNames) (ch : Loc) (P : Loc → IProp GF) : IProp GF :=
+  iprop(isChan ch γ Loc ∗ ∃ γc : GName, inv (nroot .@ "etcd_anychan") (chanAnyInvP γ γc P))
+
+omit EM in
+instance isChanAnyP_persistent (γ : ChanNames) (ch : Loc) (P : Loc → IProp GF) :
+    Persistent (isChanAnyP (GF := GF) γ ch P) := by
+  unfold isChanAnyP; infer_instance
+
+omit EM in
 /-- A channel of pointers with no promise to its receivers: a receive yields some value or finds
-it closed (the invariant `chanAnyInv` holds the channel's state, whatever it is; the right to
-close it is a token, `γc`, which the receivers do not hold: until 2026-10-18 the invariant held
-the state alone, which let anyone close the channel, so no real sender could rule out the closed
-state its sends and close need). -/
+it closed (some `isChanAnyP`, whose `P` the receiver does not know; the right to close it is a
+token, `γc`, which the receivers do not hold: until 2026-10-18 the invariant held the state alone,
+which let anyone close the channel, so no real sender could rule out the closed state its sends and
+close need). -/
 def isChanAny (γ : ChanNames) (ch : Loc) : IProp GF :=
-  iprop(isChan ch γ Loc ∗ ∃ γc : GName, inv (nroot .@ "etcd_anychan") (chanAnyInv γ γc))
+  iprop(∃ P : Loc → IProp GF, isChanAnyP γ ch P)
 
 omit EM in
 instance isChanAny_persistent (γ : ChanNames) (ch : Loc) :

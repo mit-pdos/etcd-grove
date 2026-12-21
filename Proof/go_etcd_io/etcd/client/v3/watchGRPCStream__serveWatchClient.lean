@@ -68,7 +68,8 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
     ihave ⟨Htok, #Hlb⟩ := cliRecvTok_lb $$ Htok
     -- (D25) the epoch's count past the response
     imod mono_nat_own_update (sent.length + 1) (Nat.le_succ _) $$ Hcnt with ⟨Hcnt, #Hcl⟩
-    imod v3rpc.pbWatchResponse_recv_view resp m $$ Hm with Hm
+    ihave Hm : v3rpc.watchRespRecv resp m $$ [Hm]
+    · iexact Hm
     wp_auto_lc 3
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2

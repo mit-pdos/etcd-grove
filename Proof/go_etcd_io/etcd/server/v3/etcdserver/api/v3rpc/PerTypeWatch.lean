@@ -395,7 +395,7 @@ theorem pbWatchResponseT_repSat : (pbWatchResponseT (GF := GF)).RepSat := by
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply (treeWp_sliceMap (V := Loc) evTree (fun ev p => mvcc.evIs (GF := GF) p ev)
     (fun a Φ => treeWp_ev a Φ))
-  iintro %ps %sl %Hps Hevs Hsl -
+  iintro %ps %sl %Hps Hevs Hsl Hcap
   isplitr
   · ipureintro; exact isPanic_intoVal sl
   simp [litBody, strctKes, kesσ, envσ]
@@ -420,7 +420,7 @@ theorem pbWatchResponseT_repSat : (pbWatchResponseT (GF := GF)).RepSat := by
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, ps
-  iframe HH Hh HW HCr HCa HCo HR HF HE Hsl Hevs
+  iframe HH Hh HW HCr HCa HCo HR HF HE Hsl Hcap Hevs
   ipureintro; exact Hlen
 
 /-- **`pbWatchRequestT`'s request model is satisfiable.** -/

@@ -42,6 +42,19 @@ abbrev newClient.spec : Prop :=
         clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl eps cfg) ∨
       ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
 
+/-- `newClient.spec` with the client's `KV` field owned (etcd-grove#100, `kvFieldO`): the same client once the
+field is made read-only (`newClient.spec` follows, `kvFieldO_persist`). -/
+abbrev newClient.specO : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (p : Loc) (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) (V : WEnv GF)
+    (P : GoString → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (p ↦□ cfg ∗ clientCfgOk cfg eps ∗
+      clientAuthPre cfg eps P) }}
+    (App (Val (@! go_etcd_io.etcd.client.v3.newClient)) (Val #p))
+  {{ (cl : Loc) (err : GoInterface), RET (PairV #cl #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗
+        kvFieldO cl eps iprop(isNewClient cl eps V ∗ clientTokAt cl eps P ∗ clientMaintenance cl eps cfg) ∗
+        clientF cl go!"cfg" ↦□ cfg) ∨
+      ⌜err ≠ GoInterface.nil ∧ cl = null⌝) }}
+
 end spec
 
 end EtcdGrove

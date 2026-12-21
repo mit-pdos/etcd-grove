@@ -418,6 +418,41 @@ theorem isNewClient_watcherR_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.
   iapply Hf
   iexact Hc
 
+/-- **The client's `KV` field, owned** (etcd-grove#100): `New` returns it at the full fraction, with the
+`*kv` it holds (`kvObjAt`), so that the caller may replace it (`cli.KV = namespace.NewKV(cli.KV, ...)`,
+`client/v3/namespace/doc.go`); `P` is what `New` gives once the field is made read-only
+(`kvFieldO_persist`). -/
+def kvFieldO (cl : Loc) (eps : List GoString) (P : IProp GF) : IProp GF :=
+  iprop(∃ api : Loc,
+    clientF cl go!"KV" ↦ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
+    kvObjAt api eps ∗
+    (clientF cl go!"KV" ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api -∗ P))
+
+/-- **Law**: the owned field made read-only gives `P`. -/
+theorem kvFieldO_persist (cl : Loc) (eps : List GoString) (P : IProp GF) :
+    kvFieldO cl eps P ⊢ |==> P := by
+  iintro H
+  iunfold kvFieldO at H
+  icases H with ⟨%api, KV, -, HP⟩
+  ipersist KV
+  imodintro
+  iapply HP
+  iexact KV
+
+/-- **Law**: `kvFieldO` is monotone in what the read-only field gives. -/
+theorem kvFieldO_mono (cl : Loc) (eps : List GoString) (P P' : IProp GF) :
+    kvFieldO cl eps P ∗ (P -∗ P') ⊢ kvFieldO cl eps P' := by
+  iintro ⟨H, HW⟩
+  iunfold kvFieldO at H
+  icases H with ⟨%api, KV, #Hobj, HP⟩
+  iunfold kvFieldO
+  iexists api
+  iframe KV Hobj
+  iintro #KV
+  iapply HW
+  iapply HP
+  iexact KV
+
 end defs
 
 end EtcdGrove

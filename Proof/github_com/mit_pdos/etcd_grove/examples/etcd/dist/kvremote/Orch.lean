@@ -65,21 +65,21 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-theorem Orch.wp_proof
+theorem Orch.wp_proofS
     (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Gen : Gen.spec (GF := GF) (hG := hG))
     (wp_Run : github_com.mit_pdos.etcd_grove.examples.lib.remote.Run.spec (GF := GF) (hG := hG)
       (St := GSt) (I := VIn kvAll) (O := VOut)) :
-    Orch.spec (GF := GF) (hG := hG) := by
-  intro nodes ns ops tmo
+    Orch.specS (GF := GF) (hG := hG) := by
+  intro sys hT nodes ns ops tmo
   wp_start as ⟨#Hnodes, Hpre⟩
-  iunfold kvOrchPre at Hpre
-  icases Hpre with ⟨%γk, %γ, %Hb, #Hra, #Hmap, #Hpend, Hlib, Hbud⟩
-  ihave #Hpend := pendCtx_kvRG kvAll (kvSys γk) kvEop γ $$ Hpend
+  iunfold kvOrchPreS at Hpre
+  icases Hpre with ⟨%γ, %Hb, #Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  ihave #Hpend := pendCtx_kvRG kvAll sys kvEop γ $$ Hpend
   ihave Hlib := pendLib_txnFamG γ $$ Hlib
   ihave #Hra := (BigSepL.bigSepL_mono (PROP := IProp GF) (l := ns)
-    (fun {_ a} _ => remoteAddr_kvRG kvAll (kvSys γk) kvEop a)) $$ Hra
+    (fun {_ a} _ => remoteAddr_kvRG kvAll sys kvEop a)) $$ Hra
   obtain ⟨hrb, hlen, hops, hprod⟩ := Hb
   ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
@@ -100,10 +100,10 @@ theorem Orch.wp_proof
     isplitr
     · ipureintro; exact Hp
     ipureintro; exact ⟨Hsc, Hs⟩
-  wp_apply (wp_Codec kvAll (kvSys γk) kvEop) as %cd #Hcd
+  wp_apply (wp_Codec kvAll sys kvEop) as %cd #Hcd
   ihave #Hgen : lintest.genSpec (GF := GF)
       (functions github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen [])
-      (fun x => iprop(∃ i, (kvR (GF := GF) kvAll (kvSys γk) kvEop).ivAt x i)) $$ []
+      (fun x => iprop(∃ i, (kvR (GF := GF) kvAll sys kvEop).ivAt x i)) $$ []
   · iunfold lintest.genSpec at Hg0
     iunfold lintest.genSpec
     iintro %id
@@ -125,9 +125,9 @@ theorem Orch.wp_proof
   ihave %Hal := ownSlice_len _ _ _ $$ Hnodes
   have hlen' : sint.Z nodes.len = ns.length := by
     have := Hal.1; word
-  wp_apply wp_Run (kvR kvAll (kvSys γk) kvEop) txnFam kvDec γ m nodes ns cd _ ops _ tmo pendN_kvEop
-    lintestN_kvEop (kvPendDec kvAll (kvSys γk) kvEop) (kvR_hinj kvAll (kvSys γk) kvEop)
-    (fun st => kvR_timeless kvAll (kvSys γk) kvEop st) hrb (by rw [hlen']; omega) hops
+  wp_apply wp_Run (kvR kvAll sys kvEop) txnFam kvDec γ m nodes ns cd _ ops _ tmo pendN_kvEop
+    lintestN_kvEop (kvPendDec kvAll sys kvEop) (kvR_hinj kvAll sys kvEop)
+    (fun st => kvR_timeless kvAll sys kvEop st) hrb (by rw [hlen']; omega) hops
     (by rw [hlen']; exact hprod) (sint.nat ops * readTries) (Nat.le_refl _) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
@@ -142,6 +142,28 @@ theorem Orch.wp_proof
   iapply HΦ
   ipureintro
   exact hr.1
+
+/-- `kvOrchPre` is `kvOrchPreS` at the cluster's KV state `kvSys γk`, for some `γk`. -/
+theorem kvOrchPre_S (ns : List GoString) (ops : w64) :
+    kvOrchPre (Gg := hG.goose_globalGS) (ρ := ρ) ns ops ⊣⊢
+      ∃ γk : KVNames, kvOrchPreS (Gg := hG.goose_globalGS) (ρ := ρ) (kvSys γk) ns ops := by
+  unfold kvOrchPre kvOrchPreS; exact .rfl
+
+/-- `Orch.spec`: `Orch.specS` at the cluster's KV state `kvSys γk`. -/
+theorem Orch.wp_proof
+    (wp_Model : Model.spec (GF := GF) (hG := hG))
+    (wp_Codec : Codec.spec (GF := GF) (hG := hG))
+    (wp_Gen : Gen.spec (GF := GF) (hG := hG))
+    (wp_Run : github_com.mit_pdos.etcd_grove.examples.lib.remote.Run.spec (GF := GF) (hG := hG)
+      (St := GSt) (I := VIn kvAll) (O := VOut)) :
+    Orch.spec (GF := GF) (hG := hG) := by
+  intro nodes ns ops tmo
+  iintro %Φ ⟨#Hpkg, #Hnodes, Hpre⟩ HΦ
+  icases (kvOrchPre_S ns ops).1 $$ Hpre with ⟨%γk, Hpre⟩
+  iapply (Orch.wp_proofS wp_Model wp_Codec wp_Gen wp_Run (kvSys γk) (fun st => inferInstance)
+    nodes ns ops tmo) $$ [Hpre] HΦ
+  iframe #
+  iframe
 
 end proof
 

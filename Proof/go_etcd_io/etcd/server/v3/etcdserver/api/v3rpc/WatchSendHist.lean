@@ -31,6 +31,23 @@ namespace v3rpc
 def srcOf (rcv : List mvcc.api.WResp) (S : List Nat) : List (Nat × mvcc.api.WResp) :=
   S.filterMap (fun n => (rcv[n]?).map (fun x => (n, x)))
 
+/-- **The sources of the responses sent** (I-W; #101 item 11, fragments): the messages that complete a
+response (`srcDone`) are the sent indices' (`S`'s, in order), and every message's source is one of them (a
+fragment's response is completed before the next response: `sendFragments` sends a cut back to back), and the
+last message sent completes its response (`lastDone`: between two responses, none is half sent). -/
+def SrcsOk (rcv : List mvcc.api.WResp) (S : List Nat) (D : List WatchRespM) : Prop :=
+  D.filterMap WatchRespM.srcDone = srcOf rcv S ∧
+    (∀ m ∈ D, ∀ p, m.src = some p → p ∈ D.filterMap WatchRespM.srcDone) ∧ lastDone D
+
+theorem srcsOk_nil (rcv : List mvcc.api.WResp) : SrcsOk rcv [] [] := ⟨rfl, by simp, lastDone_nil⟩
+
+/-- A message's source is among the completed ones. -/
+theorem SrcsOk.mem {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM}
+    (hD : SrcsOk rcv S D) {p : Nat × mvcc.api.WResp} (hp : p ∈ D.filterMap WatchRespM.src) :
+    p ∈ srcOf rcv S := by
+  obtain ⟨m, hm, hs⟩ := List.mem_filterMap.1 hp
+  rw [← hD.1]; exact hD.2.1 m hm p hs
+
 /-- **The send loop's history** (see the file header). -/
 def SendHist (rcv : List mvcc.api.WResp) (D : List WatchRespM) (S : List Nat) : Prop :=
   ∀ (i : Nat) (m' : WatchRespM) (n' : Nat) (y : mvcc.api.WResp) (X : w64) (k : Nat), D[i]? = some m' →
@@ -41,11 +58,11 @@ theorem sendHist_nil (rcv : List mvcc.api.WResp) (S : List Nat) : SendHist rcv [
 
 /-- The responses sent were received (each at its own index). -/
 theorem sent_idx {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM}
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S)
+    (hD : SrcsOk rcv S D)
     (hb : ∀ m ∈ S, m < rcv.length) :
     ∀ p ∈ D.filterMap WatchRespM.src, p.1 < rcv.length := by
   intro p hp
-  rw [hD] at hp
+  replace hp := hD.mem hp
   obtain ⟨m, hm, hmp⟩ := List.mem_filterMap.1 hp
   cases h : rcv[m]? with
   | none => rw [h] at hmp; cases hmp
@@ -61,6 +78,10 @@ theorem srcOf_snoc (rcv : List mvcc.api.WResp) (x : mvcc.api.WResp) (S : List Na
     simp only [List.filterMap_cons]
     rw [List.getElem?_append_left (hb a List.mem_cons_self),
       ih (fun m hm => hb m (List.mem_cons_of_mem _ hm))]
+
+theorem SrcsOk.recv {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM} (x : mvcc.api.WResp)
+    (hb : ∀ m ∈ S, m < rcv.length) (hD : SrcsOk rcv S D) : SrcsOk (rcv ++ [x]) S D := by
+  unfold SrcsOk; rw [srcOf_snoc rcv x S hb]; exact hD
 
 /-- The sent responses (without their indices) are the sent indices' responses. -/
 theorem srcOf_snd (rcv : List mvcc.api.WResp) (S : List Nat) :
@@ -186,7 +207,7 @@ theorem pend_not_sent {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 →
 /-- **The sent responses with events of the id `X`, by index**: those of the sent indices `S`
 whose indices of `X` are the first ones up to `n`. -/
 theorem sentEvs_idx {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM}
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) (X : w64)
+    (hD : SrcsOk rcv S D) (X : w64)
     (n : Nat) (hn : n ≤ rcv.length)
     (hS : S.filter (idOf rcv X) = (List.range n).filter (idOf rcv X)) :
     sentEvsOf D X =
@@ -212,7 +233,7 @@ theorem sentEvs_idx {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRe
     · simp
     · simp [hq m hqm]
   unfold sentEvsOf
-  rw [hD, srcOf_snd, List.filter_filter, take_eq_filterMap rcv n hn]
+  rw [hD.1, srcOf_snd, List.filter_filter, take_eq_filterMap rcv n hn]
   rw [show (fun x : mvcc.api.WResp => decide (x.evs ≠ []) && decide (x.id = X)) = p by
     funext x; simp [p, Bool.and_comm]]
   show (S.filterMap f).filter p = ((List.range n).filterMap f).filter p
@@ -224,7 +245,7 @@ theorem sentEvs_idx {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRe
 theorem fwdEvs_direct {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List Nat}
     {ids : w64 → Bool} {D : List WatchRespM} (hI : SendInv rcv S pend ids none)
     (hL : ∀ X, X ≠ W64 (-1) → (ids X = true ↔ idLive D X))
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) (r : mvcc.api.WResp) (X : w64) :
+    (hD : SrcsOk rcv S D) (r : mvcc.api.WResp) (X : w64) :
     fwdEvs D rcv r X := by
   intro hX hl _
   rw [← List.take_length (l := rcv)]
@@ -238,7 +259,7 @@ theorem fwdEvs_direct {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 →
 theorem fwdEvs_flush {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List Nat}
     {ids : w64 → Bool} {D : List WatchRespM} {X0 : w64} {n : Nat} {P : List Nat}
     (hI : SendInv rcv S pend ids (some X0)) (hp : pend X0 = n :: P)
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) (r : mvcc.api.WResp)
+    (hD : SrcsOk rcv S D) (r : mvcc.api.WResp)
     (hid : r.id = X0) (hX0 : X0 ≠ W64 (-1)) (X : w64) :
     fwdEvs D (rcv.take n) r X := by
   intro _ _ hr
@@ -265,7 +286,7 @@ theorem fwdIdx_direct {rcv : List mvcc.api.WResp} {D : List WatchRespM} (r : mvc
     (hsent : ∀ p ∈ D.filterMap WatchRespM.src, p.1 < rcv.length) :
     fwdIdx D rcv.length r := by
   intro i m' n' y hi hs _
-  exact hsent (n', y) (List.mem_filterMap.2 ⟨m', List.mem_of_getElem? hi, hs⟩)
+  exact hsent (n', y) (List.mem_filterMap.2 ⟨m', List.mem_of_getElem? hi, WatchRespM.srcDone_src hs⟩)
 
 /-- **`fwdIdx`, for a buffered response `n` of `X0 ≠ -1` flushed.** -/
 theorem fwdIdx_flush {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List Nat}
@@ -280,7 +301,7 @@ theorem fwdIdx_flush {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → 
     · rw [hid] at h; exact h
   have hn : n ∈ idxOf rcv X0 := by rw [hI.split X0, hp]; simp
   have hnS : n ∉ S := pend_not_sent hI hp
-  exact hH i m' n' y X0 n hi hs hX0 hl' hn hnS
+  exact hH i m' n' y X0 n hi (WatchRespM.srcDone_src hs) hX0 hl' hn hnS
 
 end v3rpc
 end EtcdGrove

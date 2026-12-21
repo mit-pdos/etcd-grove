@@ -4,16 +4,17 @@
 
 The two client-side machine kinds of a well-formed `kv`-only deployment (`KvOnly`), safe from their boot shares at
 `EtcdKvBootNC`'s bounds (`Net.DistBootWpSLT etcdThreads 0 etcdSteps`):
-- `kvOrchBoot`: workload `j`'s orchestrator machine (`clientProg d j`), from `kvOrchPre ns w.ops`, the orchestrator's
-  share at the global ghost state (`kvremote/Start.lean`'s `kv_start`, at the remote names `ρ` it allocated);
-- `kvNodeBoot`: the `n`-th client machine (`nodeProg d n`), from `kvNodePre (W64 c) a eps`, its share at the global
-  ghost state, `eps` the members' client addresses rotated by its index `c` in its workload. Its local part
-  (`kvNodePreL`: `levelTok 0`, the thread bound) comes from the machine's thread token (`threadTok_level0`) and the
+- `kvOrchBoot`: workload `j`'s orchestrator machine (`clientProg d j`), from `kvOrchPreNs eps ns w.ops`, the
+  orchestrator's share at the namespaced store (etcd-grove#100; `kvremote/Start.lean`'s `kv_start_deployment` at
+  `kvSysNs`, at the remote names `ρ` it allocated), `eps` the members' client addresses; `kvOrchRunPre`'s level token
+  comes from the machine's thread token, its pure facts from the machine and `WellFormed`;
+- `kvNodeBoot`: the `n`-th client machine (`nodeProg d n`), from `kvNodePreNs kvAll (W64 c) a eps`, its share at the
+  namespaced store, `eps` the members' client addresses rotated by its index `c` in its workload. Its local part
+  (`kvNodePreNsL`: `levelTok 0`, the thread bound) comes from the machine's thread token (`threadTok_level0`) and the
   thread bound `etcdThreads`.
 Each is the machine's initialization (the registration rights, `client`'s package initialization, as `BootBad`'s
 `clientBadWp`/`nodeBadWp`), the deployment's literal, then N7-kv's dispatch (`wp_OrchestratorKv`,
-`wp_NodeDeploymentKv`, `client/KvLinked.lean`) at P9's linked `kvremote.wp_Orch` (its timeout specialized to the
-dispatch's, `Orch.specWith`) and `kvremote.wp_Node` (`Node.specWith` at `kvNodePreL`).
+`wp_NodeDeploymentKv`, `client/KvLinked.lean`) at the linked `kvremote.wp_OrchS` and `kvremote.wp_NodeNS`.
 
 No axiom, no `sorry`, no hypothesis beyond `EtcdKvBootNC`'s.
 -/
@@ -22,6 +23,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 
 @[expose] public section
 
@@ -47,26 +50,28 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **Workload `j`'s orchestrator machine of a well-formed `kv`-only deployment** (see the file header), from the
 orchestrator's share at workload `j`'s client machines `ns` and operation count. -/
 theorem kvOrchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
-    [cl_sem : client.Assumptions]
+    [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hkv : KvOnly d) (Hfips : crypto.fips140.GodebugFips140Off)
     (j : Nat) (w : Workload) (ns : List GoString) (hj : j < 2 ^ 31)
     (hw : d.workloads[j]? = some w) (hns : d.nodes[j]? = some ns) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
-      (kvOrchPre (GF := etcdDistGF) (ρ := ρ) ns w.ops) := by
+      (kvOrchPreNs (GF := etcdDistGF) (ρ := ρ) (d.members.map Member.client) ns w.ops) := by
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
-  have hOrch : Orch.specWith (GF := etcdDistGF) (hG := hG)
-      (kvOrchPre (GF := etcdDistGF) (Gg := hG.goose_globalGS) (ρ := ρ)) :=
-    fun nodes ns ops => EtcdGrove.kvremote.wp_Orch (ρ := ρ) nodes ns ops (W64 0)
+  have hm : Nonempty (client.WEnv etcdDistGF) ∧ threadBound etcdDistGF ≤ 2 ^ 30 ∧
+      errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty :=
+    ⟨etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds,
+      by rw [hT]; unfold etcdThreads; omega, EtcdGrove.rpctypesEtcdError_asTarget⟩
   have hjZ : sint.Z (W64 j) = j := by word
   have hjN : sint.nat (W64 j) = j := by word
   iintro Hshare Hls Hgs Htok
   icases Net.localStart_fsEnv σ.world $$ Hls with ⟨%hE, -⟩
+  icases (threadTok_level0 (GF := etcdDistGF)).1 $$ Htok with ⟨Hlt, -⟩
   imod (prometheus.regKeys_alloc (GF := etcdDistGF) client.regQs client_regQsOk) with ⟨%γreg, Hregs⟩
   letI : prometheus.PromRegGS etcdDistGF := ⟨γreg⟩
   ihave Hns := prometheus.idToks_regsFree (GF := etcdDistGF) client.regQs $$ Hregs
@@ -78,14 +83,17 @@ theorem kvOrchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
-  wp_apply (wp_OrchestratorKv _ hOrch v d (W64 j)) $$ [Hshare]
+  wp_apply (wp_OrchestratorKv (ρ := ρ) v d (W64 j)) $$ [Hshare Hlt]
   · (try iframe #)
     isplitr
     · ipureintro
       exact ⟨fun _ => Hkv, Hfips⟩
-    · iintro %_
+    · iintro %hwf
       rw [orchShare_eq _ d (W64 j) w ns (by omega) (by rw [hjN]; exact hw) (by rw [hjN]; exact hns)]
-      iexact Hshare
+      iunfold kvOrchRunPre
+      iframe Hshare Hlt
+      ipureintro
+      exact ⟨hm.1, hm.2.1, members_plain hwf, hm.2.2⟩
   all_goals first | done | (ipureintro; rfl) | itrivial
 
 /-- **The `n`-th client machine of a well-formed `kv`-only deployment** (see the file header), from its share at
@@ -98,15 +106,13 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ
-      (kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)) := by
+      (kvNodePreNs (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)) := by
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [hT]; unfold etcdThreads; omega⟩
-  have hNode : Node.specWith (GF := etcdDistGF) (hG := hG) (kvNodePreL (GF := etcdDistGF) (ρ := ρ) kvAll) :=
-    EtcdGrove.kvremote.wp_Node (ρ := ρ) kvAll
   have hnZ : sint.Z (W64 n) = n := by word
   have hnN : sint.nat (W64 n) = n := by word
   have htb : threadBound etcdDistGF ≤ 2 ^ 30 := by rw [hT]; unfold etcdThreads; omega
@@ -124,15 +130,14 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
-  wp_apply (wp_NodeDeploymentKv _ hNode v d (W64 n)) $$ [Hshare Hlt]
+  wp_apply (wp_NodeDeploymentKv (ρ := ρ) (EtcdGrove.kvremote.wp_NodeNS (ρ := ρ)) v d (W64 n)) $$ [Hshare Hlt]
   · (try iframe #)
     isplitr
     · ipureintro
       exact ⟨fun _ => Hkv, Hfips⟩
     · iintro %_
       rw [nodeShare_eq _ d (W64 n) w c a (by omega) (by rw [hnN]; exact hl)]
-      iunfold kvNodePreL
-      iunfold kvNodePreLT
+      iunfold kvNodePreNsL
       isplitl [Hlt]
       · iexact Hlt
       isplitr
