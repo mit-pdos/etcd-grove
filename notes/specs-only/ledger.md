@@ -63761,3 +63761,16 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `kvOpStep` to the commit.
 - **Decision.** Open: needs the lead's (and the `ordering` spec's author's) approval; commit `a0c663c73e1` on
   `d4-s101-ord-pf/2026-12-21`, separate so it can be dropped.
+### 2026-12-21, #101 item 8: `kvOrdGet` takes the `Op`'s key non-empty; `ordering.NewKV.spec` takes `ThreadBoundLe GF (2 ^ 30)` (proving helper ord-pr, branch `d4-s101-ord-pr/2026-12-21`, proposed to lead 101-8)
+
+- **Spec.** `kvOrdGet` (`Proof/go_etcd_io/etcd/client/v3/ordering/Defs.lean`), `ordering.NewKV.spec`
+  (`Spec/go_etcd_io/etcd/client/v3/ordering/NewKV.lean`).
+- **Defect.** (1) `kvOrdGet` took `key ≠ []`, but `(*kvOrdering).Get` sends `OpGet(key, opts...)` through the inner view's
+  `Do` (`kv.go:56-79`), whose premise (`kvViewDo`) is on the `Op`'s key, `(opGetModel key opts).key ≠ []`; an option is any
+  transformer (`optSpecRes`; a caller's `OpOption` may call `op.WithKeyBytes(nil)`), so `key ≠ []` does not give it.
+  (2) `NewKV` builds `revMu`, which `getPrevRev` read-locks; its reader tokens go to a level-0 thread pool
+  (`notes/bounds-plan.md` B2, `sync.init_RWMutex_threadPoolL`), which needs `threadBound GF ≤ 2 ^ 30`.
+- **Change.** (1) `kvOrdGet`'s premise `key ≠ []` becomes `(opGetModel key opts).key ≠ []` (weaker for no caller that
+  passes a key-preserving option set). (2) `NewKV.spec` gets the leading binder `∀ [ThreadBoundLe GF (2 ^ 30)]`
+  (as leasing's `NewKV`, `2 ^ 29`).
+- **Decision.** Pending the lead's approval (separate commits, droppable).

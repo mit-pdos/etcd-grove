@@ -80,14 +80,16 @@ def ordQ (R : Int → IProp GF) (V : IProp GF) (prev : Int) (rev : KVState → I
 
 /-- **The ordering view's `Get`** (a part of `kvOrdAt`): `kvViewGet`'s at the prefixed range, a linearizable one, its
 update given the floor `prev` the call read (`□ R prev`) and checked (`ordQ`); the inner view's answer
-(`getOutV`), or the violation function's error with `V`. -/
+(`getOutV`), or the violation function's error with `V`. The key of the `Op` the options make is not empty
+(`(opGetModel key opts).key ≠ []`, not only `key`: the wrapper sends the `Op` through the inner `Do`, whose premise
+is on the `Op`'s key, and an option may change it; #101 item 8, ord-pr, 2026-12-21). -/
 def kvOrdGet (w : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (R : Int → IProp GF) (V : IProp GF) :
     IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
         (opts : List (OpFull → OpFull)) (Rs : IProp GF) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAtRes opts_sl opts Rs ∗ Rs ∗
           sortNamesIf (opGetModel key opts).base.sortSet ∗
-          ⌜¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1 ∧ key ≠ [] ∧
+          ⌜¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1 ∧ (opGetModel key opts).key ≠ [] ∧
             sortValid (opGetModel key opts) = true ∧ opSizeOk ((opGetModel key opts).pfx pfx) ∧
             (rangeWireOf ((opGetModel key opts).pfx pfx)).base.serializable = false⌝ ∗
           □ (∀ prev : Int, □ R prev -∗

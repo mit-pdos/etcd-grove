@@ -581,8 +581,20 @@ class kvOrdering.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_revMu : ∀ (x : kvOrdering) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet kvOrdering.underlying go!"revMu") (PairV #x #y) (Val #(({ x with revMu' := y } : kvOrdering)))
   method_set : go.MethodSetIs kvOrdering.ty [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.int64, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.CompactOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.CompactResponse.ty), go.error]))), (go!"Delete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty), go.error]))), (go!"Do", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.go_etcd_io.etcd.client.v3.Op.ty] false [_root_.Perennial.go_etcd_io.etcd.client.v3.OpResponse.ty, go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty), go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType kvOrdering.ty) [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.int64, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.CompactOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.CompactResponse.ty), go.error]))), (go!"Delete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty), go.error]))), (go!"Do", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, _root_.Perennial.go_etcd_io.etcd.client.v3.Op.ty] false [_root_.Perennial.go_etcd_io.etcd.client.v3.OpResponse.ty, go.error]))), (go!"Get", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.GetResponse.ty), go.error]))), (go!"GetStream", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)] true [_root_.Perennial.go_etcd_io.etcd.client.v3.GetStreamChan.ty, go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string, (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty), go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [_root_.Perennial.go_etcd_io.etcd.client.v3.Txn.ty]))), (go!"go.etcd.io/etcd/client/v3/ordering.getPrevRev", (some (go.signature.Signature [] false [go.int64]))), (go!"go.etcd.io/etcd/client/v3/ordering.setPrevRev", (some (go.signature.Signature [go.int64] false [])))]
+  Delete_unfold : MethodUnfold kvOrdering.ty go!"Delete" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty go!"Delete"))) (App (Val (GoInstruction (StructFieldGet kvOrdering.ty go!"KV"))) (Var "$r"))))
+  Do_unfold : MethodUnfold kvOrdering.ty go!"Do" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty go!"Do"))) (App (Val (GoInstruction (StructFieldGet kvOrdering.ty go!"KV"))) (Var "$r"))))
+  Put_unfold : MethodUnfold kvOrdering.ty go!"Put" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty go!"Put"))) (App (Val (GoInstruction (StructFieldGet kvOrdering.ty go!"KV"))) (Var "$r"))))
+  ptr_Delete_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"Delete" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty go!"Delete"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty))) (App (Val (GoInstruction (StructFieldRef kvOrdering.ty go!"KV"))) (Var "$r")))))
+  ptr_Do_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"Do" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty go!"Do"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty))) (App (Val (GoInstruction (StructFieldRef kvOrdering.ty go!"KV"))) (Var "$r")))))
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"Get" kvOrdering.Get.impl
   ptr_GetStream_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"GetStream" kvOrdering.GetStream.impl
+  ptr_Put_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"Put" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty go!"Put"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.KV.ty))) (App (Val (GoInstruction (StructFieldRef kvOrdering.ty go!"KV"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"Txn" kvOrdering.Txn.impl
   ptr_getPrevRev_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"getPrevRev" kvOrdering.getPrevRev.impl
   ptr_setPrevRev_unfold : MethodUnfold (go.GoType.PointerType kvOrdering.ty) go!"setPrevRev" kvOrdering.setPrevRev.impl
@@ -599,8 +611,14 @@ attribute [instance] kvOrdering.TypeAssumptions.type_repr
   kvOrdering.TypeAssumptions.set_revMu
   kvOrdering.TypeAssumptions.method_set
   kvOrdering.TypeAssumptions.ptr_method_set
+  kvOrdering.TypeAssumptions.Delete_unfold
+  kvOrdering.TypeAssumptions.Do_unfold
+  kvOrdering.TypeAssumptions.Put_unfold
+  kvOrdering.TypeAssumptions.ptr_Delete_unfold
+  kvOrdering.TypeAssumptions.ptr_Do_unfold
   kvOrdering.TypeAssumptions.ptr_Get_unfold
   kvOrdering.TypeAssumptions.ptr_GetStream_unfold
+  kvOrdering.TypeAssumptions.ptr_Put_unfold
   kvOrdering.TypeAssumptions.ptr_Txn_unfold
   kvOrdering.TypeAssumptions.ptr_getPrevRev_unfold
   kvOrdering.TypeAssumptions.ptr_setPrevRev_unfold
