@@ -27,7 +27,7 @@ roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom AlarmMember.String.implOk 15559148621629264073
 axiom EtcdServer.leaseTimeToLive.implOk 224470308926452407
 axiom EtcdServer.leaseTimeToLive.implOk_peerProto 10816147447999047399
-axiom EtcdServer.monitorClusterVersions.implOk 5391927223998101832
+axiom EtcdServer.monitorClusterVersions.implOk 6047108840968950101
 axiom EtcdServer.monitorStorageVersion.implOk 14362432821240847861
 axiom RangeRequest.String.implOk 16058058889461087083
 axiom auth.authStore.AuthInfoFromTLS.implOk 16576468904389694519

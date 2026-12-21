@@ -4,7 +4,7 @@ axiom Client.Close.implOk 4032220270459409755
 axiom DescribeConfChange.wp_proof 9458903389260638110
 axiom EtcdServer.leaseTimeToLive.implOk 224470308926452407
 axiom EtcdServer.leaseTimeToLive.implOk_peerProto 10816147447999047399
-axiom EtcdServer.monitorClusterVersions.implOk 5391927223998101832
+axiom EtcdServer.monitorClusterVersions.implOk 6047108840968950101
 axiom EtcdServer.monitorStorageVersion.implOk 14362432821240847861
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
