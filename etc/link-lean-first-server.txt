@@ -411,6 +411,8 @@ traceutil_Trace__InsertStep:
 txn_WarnOfExpensiveReadOnlyRangeRequest: @
 txn_WarnOfExpensiveReadOnlyTxnRequest: @
 etcdserverpb_RangeRequest__String:
+# (d4-status-srv, 2026-12-21) the trust boundary `AlarmMember.String.implOk` (v3rpc's Status formats each alarm)
+etcdserverpb_AlarmMember__String:
 proto_Size:
 etcdserver_isConnectedSince: time_Time__IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum

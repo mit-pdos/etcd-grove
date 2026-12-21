@@ -5,6 +5,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarmDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusCalleeLinked
 
 @[expose] public section
 
@@ -43,14 +44,17 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
-      □ (|==> idCred ρ.ids 1) ∗ □ v3rpc.defragCallee s (defragCall s E) ∗
-      □ statusCalleeAt s E (fun _ => True) ∗ maintenanceAt s C pm ∗
+      □ (|==> idCred ρ.ids 1) ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ maintenanceAt s C pm ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
     grpcServes (etcdMaintSvc (hashAnswerOk γ γk)) [il, im, iu] sics regs sregs := by
-  iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hscall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  -- (d4-status-srv) Status's calls on the server, from the reader's view
+  ihave #Hscall := statusCalleeAt_of_read ρ.kv.au s E ρ.rd $$ [$Psrv $Hread]
   unfold grpcServes
   iintro !> %name %ent %h
   unfold etcdMaintSvc at h
