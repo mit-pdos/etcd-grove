@@ -342,7 +342,7 @@ theorem EtcdServer.UserAdd.spec_on
       (adminPropOk_userAdd m (Hmn ▸ Hn) Hms) rfl
       (by
         unfold userAddHistAu
-        iintro #Hu
+        iintro Hu
         iapply Hu
         ipureintro; exact ⟨Hmn, Hmb, Hms⟩)
     iintro %l %err H
@@ -711,7 +711,7 @@ theorem EtcdServer.UserChangePassword.spec_on
       (adminPropOk_userChangePassword m) rfl
       (by
         unfold changePwHistAu
-        iintro #Hu
+        iintro Hu
         iapply Hu
         ipureintro; exact Hm)
     iintro %l %err H

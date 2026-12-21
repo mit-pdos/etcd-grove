@@ -1139,10 +1139,10 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserAddSpec, etcdUserAddSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hu, Hk⟩
-  ihave #Hu' : iprop(□ userAddHistAu s E ρ (auth.mdTokenOf md) m.name false Qa) $$ []
+  icases Hspec with ⟨#HΨe, %Qa, %Hn, Hu, Hk⟩
+  ihave Hu' : iprop(userAddHistAu s E ρ (auth.mdTokenOf md) m.name false Qa) $$ [Hu]
   · unfold userAddHistAu
-    iintro !> %um %Hum
+    iintro %um %Hum
     iapply adminHistAu_of_tok
     iapply Hu
     ipureintro; exact Hum
@@ -1153,7 +1153,7 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   iapply (userAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa ast r m.name m.pw [] o false []) $$
-    [Hpw Hhpw Hlt Hrd Hid]
+    [Hpw Hhpw Hlt Hrd Hid Hu']
   · unfold adminPreOn
     iframe; iframe #
     try (ipureintro; exact ⟨Hrn, Hn⟩)
@@ -1198,15 +1198,15 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleAddSpec, etcdRoleAddSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, %Hn, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m []) $$ [Hlt Hrd Hid]
+  iapply (roleAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authRoleAddIs, auth.roleAddReqIs, pbAuthRoleAddRequest]
     iframe; iframe #
@@ -1252,15 +1252,15 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserGrantRoleSpec, etcdUserGrantRoleSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, %Hn, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 m.2 []) $$ [Hlt Hrd Hid]
+  iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 m.2 []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authUserGrantRoleIs, pbAuthUserGrantRoleRequest]
     iframe; iframe #
@@ -1306,15 +1306,15 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleGrantPermissionSpec, etcdRoleGrantPermissionSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, %Hn, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 (some m.2) []) $$ [Hlt Hrd Hid]
+  iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 (some m.2) []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequest]
     iframe; iframe #
@@ -1357,8 +1357,8 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdAuthEnableSpec, etcdAuthEnableSpecW at Hk
-  icases Hk with ⟨#HΨe, %Qa, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hk with ⟨#HΨe, %Qa, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
@@ -1369,7 +1369,7 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   icases Hr with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
   ihave #Huf : apply.ufRoIs etcdserverpb.AuthEnableRequest r $$ []
   · unfold apply.ufRoIs EtcdPb.pbUfRo; iexists u, us; iframe Hu1 Hu2
-  iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid]
+  iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
@@ -1571,15 +1571,15 @@ theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdAuthDisableSpec, etcdAuthDisableSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (authDisable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid]
+  iapply (authDisable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
     try (ipureintro; exact Hrn)
@@ -1624,15 +1624,15 @@ theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserDeleteSpec, etcdUserDeleteSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.name []) $$ [Hlt Hrd Hid]
+  iapply (userDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.name []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
@@ -1676,15 +1676,15 @@ theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasEx
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserRevokeRoleSpec, etcdUserRevokeRoleSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userRevokeRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.name m.role []) $$ [Hlt Hrd Hid]
+  iapply (userRevokeRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.name m.role []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
@@ -1728,15 +1728,15 @@ theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] 
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleRevokePermissionSpec, etcdRoleRevokePermissionSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleRevokePermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.role m.key m.rangeEnd []) $$ [Hlt Hrd Hid]
+  iapply (roleRevokePermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.role m.key m.rangeEnd []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
@@ -1780,15 +1780,15 @@ theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleDeleteSpec, etcdRoleDeleteSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, #Hha, Hk⟩
-  ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
+  icases Hspec with ⟨#HΨe, %Qa, Hha, Hk⟩
+  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.role []) $$ [Hlt Hrd Hid]
+  iapply (roleDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.role []) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
@@ -1835,10 +1835,10 @@ theorem etcd_userChangePasswordHandlerOk [ExtSemantics clockExt] [ClockSemOk] [H
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserChangePasswordSpec, etcdUserChangePasswordSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, #Hu, Hk⟩
-  ihave #Hu' : iprop(□ changePwHistAu s E ρ (auth.mdTokenOf md) m.name m.password m.hashedPassword Qa) $$ []
+  icases Hspec with ⟨#HΨe, %Qa, Hu, Hk⟩
+  ihave Hu' : iprop(changePwHistAu s E ρ (auth.mdTokenOf md) m.name m.password m.hashedPassword Qa) $$ [Hu]
   · unfold changePwHistAu
-    iintro !> %cm %Hcm
+    iintro %cm %Hcm
     iapply adminHistAu_of_tok
     iapply Hu
     ipureintro; exact Hcm
@@ -1849,7 +1849,7 @@ theorem etcd_userChangePasswordHandlerOk [ExtSemantics clockExt] [ClockSemOk] [H
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   iapply (userChangePassword_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa ast r m.name m.password
-    m.hashedPassword []) $$ [Hpw Hhpw Hlt Hrd Hid]
+    m.hashedPassword []) $$ [Hpw Hhpw Hlt Hrd Hid Hu']
   · unfold adminPreOn
     iframe; iframe #
     try (ipureintro; exact Hrn)

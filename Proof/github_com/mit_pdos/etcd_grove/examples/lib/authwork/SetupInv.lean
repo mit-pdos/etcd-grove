@@ -687,8 +687,7 @@ theorem setup_pre_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
   isplitr
   · ipureintro; exact hlen
   isplitr
-  · imodintro
-    iintro %um %hum
+  · iintro %um %hum
     iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ (hj um hum.1 hum.2.1 hum.2.2) hj7 $$ Hc Hn Hx
   · iintro #Hr

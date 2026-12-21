@@ -75,11 +75,13 @@ instance hdrBindV_persistent (cl : Option Cluster) (tok : Option GoString) (hm :
     Persistent (hdrBindV (GF := GF) cl tok hm) := by
   unfold hdrBindV; infer_instance
 
-/-- **`histAu` at the view** (`ProposeOn.lean`'s text, the requested log's name `γl` in place of a member's
-`ServerRaftNames`: `srvReqLogLb γ` is `monoListLbOwn γ.raft.log`, `histAu_eq_V`). -/
+/-- **`histAu1` at the view** (`ProposeOn.lean`'s text, the requested log's name `γl` in place of a member's
+`ServerRaftNames`: `srvReqLogLb γ` is `monoListLbOwn γ.raft.log`, `histAu1_eq_V`; `histAu` is its `□`,
+`histAu_eq_V`). Fired at most once: an ordinary resource since #101 item 6 (2026-12-21; until then `histAu`'s
+`□ AU`), so a client whose admin calls make one attempt can offer it. -/
 def histAuV (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(□ AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+  iprop(AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
     <{ ∃ (hm : apply.HeaderModel) (L : List EntryModel) (e : EntryModel),
          Gb hm ∗ monoListLbOwn γl L ∗ monoListLbOwn γl (L ++ [e]) ∗
          ⌜apply.irrDecode e.data = some (apply.withHeader rq₀ hm) ∧ admStates γk L = hs ∧
@@ -91,10 +93,6 @@ def histAuV (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) 
          authHistView γk (hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]),
        COMM □ Q hs }>)
 
-instance histAuV_persistent (γl : GName) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq₀ : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    Persistent (histAuV (GF := GF) γl γk Gb rq₀ Q) := by
-  unfold histAuV; infer_instance
 
 /-- **What an admin call's success tells the caller, at the view** (persistent; `v3rpc.adminReplied` at the
 view's names: the requested log `γl` in place of the member's committed one, the publication dropped, the
@@ -399,7 +397,7 @@ def etcdUserAddSpecV (Γ : DistView) :
     GrpcMd → UserAddW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
-      □ (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
+      (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q) ∗
       (userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m.name Q -∗ Φ ()))
 
@@ -498,7 +496,7 @@ def etcdUserChangePasswordSpecV (Γ : DistView) :
   fun md (m : EtcdPb.AuthUserChangePasswordReqC) (Φ : EtcdPb.AuthUserChangePasswordRespC → IProp GF)
       (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
-      □ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+      (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) ∗
       (∀ c : EtcdPb.AuthUserChangePasswordRespC,
         changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q -∗ Φ c))

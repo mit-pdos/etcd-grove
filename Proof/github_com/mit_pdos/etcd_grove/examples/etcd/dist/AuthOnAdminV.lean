@@ -75,14 +75,14 @@ theorem etcdUserAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
       v3rpc.etcdUserAddSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdUserAddSpecV v3rpc.etcdUserAddSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, %Hl, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, %Hl, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
   isplitr
   · ipureintro; exact Hl
-  isplitr
-  · iintro !> %um %hum
+  isplitl [Hau]
+  · iintro %um %hum
     iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -107,7 +107,7 @@ theorem adminSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : Req
     memberAdmV T ρ Γ mid ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q ∗
         (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv tok rq Q -∗ Φ ()) ⊢
       v3rpc.authHistAuT T E ρ tok rq Q ∗ (v3rpc.adminReplied T E ρ tok rq Q -∗ |={⊤}=> Φ ()) := by
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, Hau, Hk⟩
   isplitr [Hk]
   · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
@@ -196,11 +196,11 @@ theorem etcdAuthDisableSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       v3rpc.etcdAuthDisableSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdAuthDisableSpecV v3rpc.etcdAuthDisableSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
-  isplitr
+  isplitl [Hau]
   · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -219,11 +219,11 @@ theorem etcdUserDeleteSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) 
       v3rpc.etcdUserDeleteSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdUserDeleteSpecV v3rpc.etcdUserDeleteSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
-  isplitr
+  isplitl [Hau]
   · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -242,11 +242,11 @@ theorem etcdUserRevokeRoleSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv 
       v3rpc.etcdUserRevokeRoleSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdUserRevokeRoleSpecV v3rpc.etcdUserRevokeRoleSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
-  isplitr
+  isplitl [Hau]
   · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -265,11 +265,11 @@ theorem etcdRoleRevokePermissionSpecV_M (T : IProp GF) [Persistent T] (E : apply
       v3rpc.etcdRoleRevokePermissionSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdRoleRevokePermissionSpecV v3rpc.etcdRoleRevokePermissionSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
-  isplitr
+  isplitl [Hau]
   · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -288,11 +288,11 @@ theorem etcdRoleDeleteSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) 
       v3rpc.etcdRoleDeleteSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdRoleDeleteSpecV v3rpc.etcdRoleDeleteSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
-  isplitr
+  isplitl [Hau]
   · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -311,12 +311,12 @@ theorem etcdUserChangePasswordSpecV_M (T : IProp GF) [Persistent T] (E : apply.A
       v3rpc.etcdUserChangePasswordSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdUserChangePasswordSpecV v3rpc.etcdUserChangePasswordSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, Hau, Hk⟩
   isplitr
   · iexact HΨe
   iexists Q
-  isplitr
-  · iintro !> %cm %hcm
+  isplitl [Hau]
+  · iintro %cm %hcm
     iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
@@ -371,7 +371,7 @@ theorem etcdUserAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
   isplitr
   · ipureintro; exact hl
   isplitr
-  · iintro !> %um %hum
+  · iintro %um %hum
     iapply (histAuV_of_D γR Γ.kv hr P om ho Γ.cl _ _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact ⟨hum.1, hum.2.1⟩

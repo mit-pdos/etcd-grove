@@ -154,7 +154,7 @@ theorem etcdUserChangePasswordSpecV_Datt [NetProtoGS] (eps : List GoString) (Γ 
   · iexact HΨe
   iexists Q
   isplitr
-  · iintro !> %cm %hcm
+  · iintro %cm %hcm
     iapply (histAuV_of_Datt γR Γ.kv hr P om ho Γ.cl conn md _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact hcm

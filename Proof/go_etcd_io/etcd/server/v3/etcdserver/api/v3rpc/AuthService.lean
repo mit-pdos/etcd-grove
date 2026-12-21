@@ -86,17 +86,13 @@ instance userAddReplied_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv
     Persistent (userAddReplied T E ρ tok name Q) := by
   unfold userAddReplied; infer_instance
 
-/-- **A client's update of the auth history by `rq`, at the token `tok`** (persistent; 5b):
-`histAu` at a binding `G` the header's binding to `tok` (`hdrBoundT`) converts to (`grantConv`, #92
+/-- **A client's update of the auth history by `rq`, at the token `tok`** (5b; ordinary since #101 item 6,
+2026-12-21: `histAu1`, fired at most once, where until then the persistent `histAu`; a persistent one gives it,
+`authHistAuT_intro`): `histAu1` at a binding `G` the header's binding to `tok` (`hdrBoundT`) converts to (`grantConv`, #92
 7730059901: an auth-on bridge's view binding; `G := hdrBoundT …`, `authHistAuT_intro`, is today's form). -/
 def authHistAuT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗ histAu ρ.raft ρ.kv G rq Q)
-
-instance authHistAuT_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
-    (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    Persistent (authHistAuT T E ρ tok rq Q) := by
-  unfold authHistAuT; infer_instance
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗ histAu1 ρ.raft ρ.kv G rq Q)
 
 end defsHF
 
@@ -121,7 +117,7 @@ def etcdUserAddSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → UserAddW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
-      □ (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
+      (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
         authHistAuT T E ρ (auth.mdTokenOf md) (irrUserAdd um) Q) ∗
       (userAddReplied T E ρ (auth.mdTokenOf md) m.name Q -∗ Φ ()))
 
@@ -465,7 +461,7 @@ def etcdUserChangePasswordSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqName
   fun md (m : EtcdPb.AuthUserChangePasswordReqC) (Φ : EtcdPb.AuthUserChangePasswordRespC → IProp GF)
       (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
-      □ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+      (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
         authHistAuT T E ρ (auth.mdTokenOf md) (irrUserChangePassword cm) Q) ∗
       (∀ c : EtcdPb.AuthUserChangePasswordRespC, changePwReplied T E ρ (auth.mdTokenOf md) m Q -∗ Φ c))
 
@@ -499,7 +495,7 @@ theorem adminHistAu_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : 
     authHistAuT (GF := GF) (srvTLSId s) E ρ tok rq Q ⊢
       adminHistAu s E ρ tok rq Q := by
   unfold authHistAuT adminHistAu
-  iintro ⟨%G, #Hc, #H⟩
+  iintro ⟨%G, #Hc, H⟩
   iexists G
   iframe H
   iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
@@ -510,6 +506,17 @@ theorem authHistAuT_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (to
     histAu ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q ⊢ authHistAuT (GF := GF) T E ρ tok rq Q := by
   unfold authHistAuT
   iintro #H
+  iexists (hdrBoundT T E.authMode tok)
+  isplitr
+  · iapply grantConv_refl
+  iapply histAu1_of_histAu $$ H
+
+/-- **An update fired at most once is one** (`G := hdrBoundT …`; #101 item 6, 2026-12-21). -/
+theorem authHistAuT_intro1 (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    histAu1 ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q ⊢ authHistAuT (GF := GF) T E ρ tok rq Q := by
+  unfold authHistAuT
+  iintro H
   iexists (hdrBoundT T E.authMode tok)
   iframe H
   iapply grantConv_refl
@@ -674,7 +681,7 @@ theorem authHistAuT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) 
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ authHistAuT T2 E ρ tok rq Q ⊢ authHistAuT T1 E ρ tok rq Q := by
   unfold authHistAuT
-  iintro ⟨#HT, %G, #Hc, #H⟩
+  iintro ⟨#HT, %G, #Hc, H⟩
   iexists G
   iframe H
   iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
@@ -688,14 +695,13 @@ theorem etcdUserAddSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNa
     (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ etcdUserAddSpecW T2 E ρ md m Φ Ψe ⊢ etcdUserAddSpecW T1 E ρ md m Φ Ψe := by
   unfold etcdUserAddSpecW
-  iintro ⟨#HT, He, %Q, %hl, #Ha, Hk⟩
+  iintro ⟨#HT, He, %Q, %hl, Ha, Hk⟩
   iframe He
   iexists Q
   isplitr
   · ipureintro; exact hl
-  isplitl []
-  · imodintro
-    iintro %um %h
+  isplitl [Ha]
+  · iintro %um %h
     iapply authHistAuT_mono T1 T2
     iframe HT
     iapply Ha $$ %um %h

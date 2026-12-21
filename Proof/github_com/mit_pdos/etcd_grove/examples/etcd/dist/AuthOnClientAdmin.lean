@@ -49,7 +49,6 @@ theorem histAuV_of_Datt (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.l
   rw [histAu_eq_V, hr]
   unfold histAuV
   iintro ⟨#Ha, #H⟩
-  imodintro
   iapply (aupd_post_stash_upd (attTokV conn cl P om md) (tokAttV cl P om (auth.mdTokenOf md))
     (by unfold attTokV; exact tokAttV_of_attempt conn cl P om md _ grpcConnN_kvAuM))
   rotate_left
@@ -108,7 +107,7 @@ theorem etcdUserAddSpecV_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView)
   isplitr
   · ipureintro; exact hl
   isplitr
-  · iintro !> %um %hum
+  · iintro %um %hum
     iapply (histAuV_of_Datt γR Γ.kv hr P om ho Γ.cl conn md _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact ⟨hum.1, hum.2.1⟩

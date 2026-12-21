@@ -133,10 +133,15 @@ instance tokAttV_persistent (cl : Option Cluster) (P : Option GoString) (om : Gr
 
 /-! ## Lemmas on the vocabulary -/
 
-/-- `histAu` is `histAuV` at its requested log's name. -/
+/-- `histAu` is `□ histAuV` at its requested log's name. -/
 theorem histAu_eq_V (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    histAu γ γk Gb rq₀ Q = histAuV γ.raft.log γk Gb rq₀ Q := rfl
+    histAu γ γk Gb rq₀ Q = iprop(□ histAuV γ.raft.log γk Gb rq₀ Q) := rfl
+
+/-- `histAu1` is `histAuV` at its requested log's name (#101 item 6). -/
+theorem histAu1_eq_V (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (rq₀ : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    histAu1 γ γk Gb rq₀ Q = histAuV γ.raft.log γk Gb rq₀ Q := rfl
 
 /-- `histAuV` at congruent names with the same auth history. -/
 theorem histAuV_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (hh : γk.hist = γk'.hist) (γl : GName)
@@ -152,8 +157,7 @@ theorem histAuV_mono_with (γl : GName) (γk : KVNames) (Gb Gb' : apply.HeaderMo
     (h : ∀ hm, P ∗ Gb hm ⊢ Gb' hm) :
     P ∗ histAuV (GF := GF) γl γk Gb' rq₀ Q ⊢ histAuV γl γk Gb rq₀ Q := by
   unfold histAuV
-  iintro ⟨#HP, #H⟩
-  imodintro
+  iintro ⟨#HP, H⟩
   iapply aupd_post_mono_with P
   rotate_left
   · iframe HP H
@@ -234,7 +238,7 @@ theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
   iexists (hdrBindV cl tok)
   isplitr
   · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
-  rw [histAu_eq_V, hr, histAuV_kvCongr hk hh]
+  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iexact H
 
 /-- **A member's admin reply gives the view's** (after an update: the member's committed prefix converted to
@@ -305,7 +309,9 @@ theorem histAuV_of_D (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.log 
     tokAttV cl P om tok ∗ histAu γR γk (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
       histAuV γk.rlog γk (hdrBindV cl tok) rq Q := by
   rw [histAu_eq_V, hr]
-  exact histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => userOk_of_bindV cl P om ho tok hm)
+  iintro ⟨#Ht, #H⟩
+  iapply (histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => userOk_of_bindV cl P om ho tok hm))
+  iframe Ht H
 
 /-- **The view's admin reply gives `authd`'s** (`adminRepliedD`), at the member `mid` that served the call. -/
 theorem adminRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)

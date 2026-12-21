@@ -509,6 +509,34 @@ instance histAu_persistent (γ : ServerRaftNames) (γk : KVNames)
     (Q : List auth.AuthState → IProp GF) : Persistent (histAu (GF := GF) γ γk Gb rq₀ Q) := by
   unfold histAu; infer_instance
 
+/-- **A client's update of the auth history by the admin request `rq₀`, fired at most once**
+(#101 item 6, option 2, 2026-12-21): `histAu`'s atomic update without the outer `□`, an ordinary
+resource that the one proposal carrying it spends at its entry's commit (`srvPropAu1`, fired at most
+once). Its result `□ Q hs` is persistent, as `histAu`'s. A persistent `histAu` is one
+(`histAu1_of_histAu`); a client whose admin calls make one attempt offers this one only. -/
+def histAu1 (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
+    (Q : List auth.AuthState → IProp GF) : IProp GF :=
+  iprop(AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+    <{ ∃ (hm : apply.HeaderModel) (L : List EntryModel) (e : EntryModel),
+         Gb hm ∗ srvReqLogLb γ L ∗ srvReqLogLb γ (L ++ [e]) ∗
+         ⌜apply.irrDecode e.data = some (apply.withHeader rq₀ hm) ∧ admStates γk L = hs ∧
+          auth.adminOk (hs.getLastD srvAuthSt0)
+            (some (auth.authInfoM (apply.principalOf (apply.withHeader rq₀ hm)))) ∧
+          authDet (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0) ∧
+          admStates γk (L ++ [e]) =
+            hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]⌝ ∗
+         authHistView γk (hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]),
+       COMM □ Q hs }>)
+
+/-- A persistent update of the history is one fired at most once. -/
+theorem histAu1_of_histAu (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
+    (Q : List auth.AuthState → IProp GF) :
+    histAu (GF := GF) γ γk Gb rq₀ Q ⊢ histAu1 γ γk Gb rq₀ Q := by
+  unfold histAu histAu1
+  exact intuitionistically_elim
+
 end defsHF
 
 section defs
@@ -655,7 +683,8 @@ revocable lease mode) a leased put or transaction, a grant (with its id's claim 
 or a revocation (`writePropOk`), every one carrying its client's update. Or (E3m) an admin request meeting `adminPropOk`, `Qr` its
 step's determinacy at the commit (`adminPropRes`): one needing no admin permission (C1's
 `Authenticate`) with nothing else; one needing it (5b) with its client's update of the auth
-history (`histAu`), `Qr` also its result if recorded (`adminRecRes`). Or (the `cmp` removal's Stage B,
+history (`histAu1`, fired at most once: #101 item 6, 2026-12-21; until then the persistent `histAu`), `Qr` also its
+result if recorded (`adminRecRes`). Or (the `cmp` removal's Stage B,
 2026-12-06; until then no compaction in the mode `on`) a compaction, `reqPropOk`'s form at the
 stamped request: in M2's scope, at a reached revision at least the cluster's retention behind a
 reached one (`kvRevLbZ`), its result trivial. (Lease timing S5 stage B, ledger 2026-12-07:) The non-write
@@ -685,7 +714,7 @@ def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
         apply.needAdminPermission (apply.withHeader rq₀ hm) = true ∧
         Qr = fun L => iprop(adminPropRes γk (apply.withHeader rq₀ hm) L ∗
           adminRecRes γk (apply.withHeader rq₀ hm) Q L)⌝ ∗
-      histAu γ γk Gb rq₀ Q) ∨
+      histAu1 γ γk Gb rq₀ Q) ∨
     (⌜compactPropOk (apply.withHeader rq₀ hm) ∧ rqShape γk.lm (apply.withHeader rq₀ hm) ∧
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜(apply.withHeader rq₀ hm).compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)))
@@ -1145,7 +1174,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           ipureintro; exact hg
         · itrivial
   · -- an admin request: the KV state kept, the step determinate at the commit
-    icases Had with (%Had | ⟨%Qh, %Had, #Hha⟩ | ⟨%Hcp, %r, %hr, #Hr⟩)
+    icases Had with (%Had | ⟨%Qh, %Had, Hha⟩ | ⟨%Hcp, %r, %hr, #Hr⟩)
     · -- (C1's A3) an `Authenticate`: needing no admin permission, out of the history
       obtain ⟨hadm, hna0, hQr⟩ := Had
       subst hQr
@@ -1250,7 +1279,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         imod Hclose $$ [HL Hσ Hh HG Heo] with -
         · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
         imodintro
-        itrivial
+        iframe Hha
       · iintro %e ⟨%He, HL⟩
         imod Hmask with -
         obtain ⟨het, hed, hidx, hsz⟩ := He
@@ -1300,7 +1329,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           ihave #Hlbe := monoListLbOwn_get γ.raft.log _ (L ++ [e]) $$ HL
           ihave #HlbL := monoListLbOwn_le L (List.prefix_append L [e]) $$ Hlbe
           ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk L) $$ Hh
-          iunfold histAu at Hha
+          iunfold histAu1 at Hha
           imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hmb
           ihave Hacc := aupd_aacc $$ Hha
           unfold atomic_acc
