@@ -63648,3 +63648,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
+
+### 2026-12-21, #101 item 11 (SCW, held): txnwork's model follows the op variants (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** txnwork's model vocabulary (`ModelLemmas.lean`: `InM`, `OutM`, `holdsL`, `mrunL`, `outEqualL`,
+  `cmpOkG`, `cmpInO`; `Order.lean`'s `cmpCmpO`; `Defs.lean`'s `inOwn`/`outOwn`) and the specs written in it
+  (`holds`, `mrun`, `outEqual`, `cmpCmp`, `cmpInput`, `gen.cmp`, `genAny`, `cmpOf`, `callPut`, `callDel`, `call`),
+  new `holdsVR`, `prevOf`, `kvsEqual`, `prevOpts`; kvremote's codec specs (`encCmp`/`decCmp`, `EncInput`/`DecInput`,
+  `EncOutput`/`DecOutput`).
+- **Defect.** None in the old specs: the Go code changed (SCW proposal `p3-scw11/2026-12-21`, 05ffe1b65ad):
+  `Cmp.End`, `CLease`, `Input.Prev`, `Output.Prev`, `holds` over a range.
+- **Change.** The pure model follows the Go functions one for one (`holdsVRL`, `holdsL` over the range's entries,
+  `prevOfL`, `kvsEqualL`); `inOwn` gains `Prev`, `outOwn` the `Prev` slice; the generator's comparisons draw a
+  target below 5 and a range end `endOkG`. The refinement to etcd's state (`holdsL_cmpM`) takes ranges as
+  `cmpHolds` does; a lease comparison needs every key's lease `0` (`LinkvOk` gains it: only this workload writes
+  the store and it attaches no lease).
