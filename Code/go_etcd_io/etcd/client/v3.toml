@@ -314,6 +314,12 @@ translate = [
   "PermWrite", "PermReadWrite", "RetryAuthClient", "retryAuthClient", "retryAuthClient.UserAdd",
   "retryAuthClient.UserGrantRole", "retryAuthClient.RoleAdd", "retryAuthClient.RoleGrantPermission",
   "retryAuthClient.AuthEnable",
+  # #101 item 6 (2026-12-21, the `authAdmin` workload): the client's revocations, its password
+  # change and `AuthDisable`, and `retryAuthClient`'s same six
+  "authClient.AuthDisable", "authClient.UserDelete", "authClient.UserChangePassword",
+  "authClient.UserRevokeRole", "authClient.RoleRevokePermission", "authClient.RoleDelete",
+  "retryAuthClient.AuthDisable", "retryAuthClient.UserDelete", "retryAuthClient.UserChangePassword",
+  "retryAuthClient.UserRevokeRole", "retryAuthClient.RoleRevokePermission", "retryAuthClient.RoleDelete",
   # the auth plan's C1 phase 2 (2026-10-28): a user client's token (`getToken`, the client's
   # `Authenticate` and its retrying wrapper's)
   "Client.getToken", "authClient.Authenticate", "retryAuthClient.Authenticate",
