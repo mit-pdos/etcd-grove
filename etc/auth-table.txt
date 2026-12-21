@@ -26,6 +26,12 @@
 #   WHY     free text; required for none and excluded; every issues/, nonissues/ or notes/ file it
 #           names must exist
 #
+# Follow-up (#101 item 6, 7906350240): error identity for the KV refusal reasons. No proved client
+# spec says WHY a KV request failed: the refusal reason at apply is not carried to the proposer (the
+# rows' "stage M4"), nor through togRPCError/the gRPC status and the client's retries to the error
+# the client sees, so no proved workload can panic on "refused although permitted" (authAdmin's
+# aaGranted checks were withdrawn for this). A statement change to the proved KV error arms.
+#
 # The baseline etc/auth-mediation-baseline.txt records each row's status; `--check` refuses a row
 # weaker than its baseline, and a registration without a row.
 
