@@ -38,6 +38,8 @@ theorem Auth_AuthDisable_dist.wp_proof (wp_AuthDisable : authClient.AuthDisable.
     Auth_AuthDisable_dist.spec (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, #Hau⟩ HΦ
+  -- (#101 item 6, S2) no lower bound of the requested log is known: the empty one
+  imod (srvReqLogLb_nil (GF := GF) γR) with #HL0
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
@@ -65,11 +67,13 @@ theorem Auth_AuthDisable_dist.wp_proof (wp_AuthDisable : authClient.AuthDisable.
     isplitl []
     · imodintro
       iintro %md #Hmd
-      iapply (etcdAuthDisableSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md Q (fun _ => iprop(True)))
+      iapply (etcdAuthDisableSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md Q [] (fun _ => iprop(True)))
       isplitl []
       · imodintro; iintro %_; itrivial
       isplitl []
       · iexact Hmd
+      isplitl []
+      · iexact HL0
       iexact Hau
     isplitl []
     · imodintro

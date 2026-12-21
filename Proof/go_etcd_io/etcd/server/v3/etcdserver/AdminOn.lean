@@ -10,7 +10,8 @@ covers the admin requests the mode admits (`reqPropOkOn`'s third case, `adminPro
 - `adminPreOn`, `adminOutOn`: `raftRequest.spec` with auth on's pre (but for the request and its
   permission; with, 5b, what gives the client's history update) and post, as the contract's `P`
   and `Q` (the post at the typed response's pointer); `adminQh`: the proposal's result, the step's
-  determinacy at the commit (`adminPropRes`) and the history update's result (`adminRecRes`).
+  determinacy at the commit (`adminPropRes`) and the history update's result (`adminRecRes`); `adminQhL`
+  also (#101 item 6, S2) a prefix of the requested log above the caller's lower bound (`adminLbRes`).
 - `reqPropOkM_true_admin`: an admin request meeting `adminPropOk`, with its client's history update
   (`histAu`), has `reqPropOkM true`, its result `adminQh`.
 - `authRaftOk_on`: `raftRequest.spec` with auth on gives the contract, for any `Q` `adminOutOn` gives.
@@ -183,10 +184,12 @@ def adminPreOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceO
 
 /-- **An admin request's client update of the auth history, at the server's header bound for the
 token `tok`** (5b; ordinary since #101 item 6, 2026-12-21): `histAu1` with `Gb` the bound the server stamps a header under
-(`hdrBoundM true`). -/
+(`hdrBoundM true`); and (#101 item 6, S2) the caller's lower bound `L₀` of the requested log, which the reply's
+prefix extends (`adminQhL`). -/
 def adminHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundM true s E tok) G ∗ histAu1 ρ.raft ρ.kv G rq Q)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
+  iprop(srvReqLogLb ρ.raft L₀ ∗
+    ∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundM true s E tok) G ∗ histAu1 ρ.raft ρ.kv G rq Q)
 
 end defs
 
@@ -206,6 +209,17 @@ def adminQh (γk : KVNames) (rq : apply.IRRModel) (Q : List auth.AuthState → I
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
   iprop(adminPropRes γk (apply.withHeader rq hm) L ∗
     adminRecRes γk (apply.withHeader rq hm) Q L)
+
+/-- **`adminQh` above the caller's lower bound** (#101 item 6, S2, 2026-12-21): with a prefix of the requested
+log (named `γl`) above `L₀`, at the fold and history of `L` (`adminLbRes`). -/
+def adminQhL (γl : GName) (γk : KVNames) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
+    (L₀ : List EntryModel) (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
+  iprop(adminQh γk rq Q hm L ∗ adminLbRes γl γk L₀ L)
+
+instance adminQhL_persistent (γl : GName) (γk : KVNames) (rq : apply.IRRModel)
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (hm : apply.HeaderModel) (L : List EntryModel) :
+    Persistent (adminQhL (GF := GF) γl γk rq Q L₀ hm L) := by
+  unfold adminQhL adminQh adminPropRes; infer_instance
 
 end defsHF
 
@@ -256,10 +270,11 @@ permission, at any header, with its client's update of the auth history (`histAu
 the step's determinacy at the commit and the update's result (`adminQh`). -/
 theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
-    (ha : adminPropOk rq)
+    (L₀ : List EntryModel) (ha : adminPropOk rq)
     (hna : apply.needAdminPermission rq = true) (hat : attrIdOk γ.raft.cfg rq) :
-    histAu1 (GF := GF) γ γk Gb rq Q ⊢ reqPropOkM true γ γk Gb rq (adminQh γk rq Q) := by
-  iintro Hha
+    srvReqLogLb γ L₀ ∗ histAu1 (GF := GF) γ γk Gb rq Q ⊢
+      reqPropOkM true γ γk Gb rq (adminQhL γ.raft.log γk rq Q L₀) := by
+  iintro ⟨#HL₀, Hha⟩
   iunfold reqPropOkM
   isplitr
   · iapply primaryStamp_other _ _ (fun hk => by have h := ha.1; unfold apply.adminKindOk at h; rw [hk] at h; exact h)
@@ -272,23 +287,24 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
   iright
   iright
   ileft
-  iexists Q
-  iframe Hha
+  iexists Q, L₀
+  iframe Hha HL₀
   ipureintro
   exact ⟨ha, hna, rfl⟩
 
 /-- `reqPropOkM_true_admin` under the permit's conversion (#92 7730059901). -/
 theorem reqPropOkM_adminC (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
-    (ha : adminPropOk rq)
+    (L₀ : List EntryModel) (ha : adminPropOk rq)
     (hna : apply.needAdminPermission rq = true) (hat : attrIdOk γ.raft.cfg rq) :
-    (∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ histAu1 (GF := GF) γ γk G rq Q) ⊢
-      reqPropOkMC on γ γk Gb rq (adminQh γk rq Q) := by
+    srvReqLogLb γ L₀ ∗ (∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ histAu1 (GF := GF) γ γk G rq Q) ⊢
+      reqPropOkMC on γ γk Gb rq (adminQhL γ.raft.log γk rq Q L₀) := by
   subst hon
-  iintro ⟨%G, #Hc, Hha⟩
+  iintro ⟨#HL₀, %G, #Hc, Hha⟩
   iapply reqPropOkMC_of_conv _ γ γk Gb G
   iframe Hc
-  iapply reqPropOkM_true_admin γ γk G rq Q ha hna hat $$ Hha
+  iapply reqPropOkM_true_admin γ γk G rq Q L₀ ha hna hat $$ [Hha]
+  iframe HL₀ Hha
 
 /-- **`dispatch`'s answer to an admitted admin request is a response of its type.** -/
 theorem dispatchAnswer_admin (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool)
@@ -357,12 +373,13 @@ admin request (`adminRespTy`, `adminPropOk`), `raftRequest.spec` with auth on is
 theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF)) (rq : apply.IRRModel) (F : mvcc.Log) (T : go.GoType)
-    (Hh : IProp GF) (Qa : List auth.AuthState → IProp GF) (Q : Loc → GoInterface → IProp GF)
+    (Hh : IProp GF) (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
+    (Q : Loc → GoInterface → IProp GF)
     (hid : rq.id = W64 0) (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (ha : adminPropOk rq)
     (hna : apply.needAdminPermission rq = true)
-    (hh : Hh ⊢ adminHistAu s E ρ tok rq Qa)
-    (hQ : ∀ l err, adminOutOn s E ρ tok rq F (adminQh ρ.kv rq Qa) T l err ⊢ Q l err) :
+    (hh : Hh ⊢ adminHistAu s E ρ tok rq Qa L₀)
+    (hQ : ∀ l err, adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Qa L₀) T l err ⊢ Q l err) :
     ⊢ authRaftOk (GF := GF) s ctx rq T (adminPreOn s E ρ ctx tok cd F Hh) Q := by
   iunfold authRaftOk
   iintro %p !> %Φ ⟨HP, Hirr, Hh⟩ HΦ
@@ -375,13 +392,13 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   have hRR := hRR s E ρ
   rw [hau] at hRR
   ihave Hperm : reqPropOkMC true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
-      (adminQh ρ.kv rq Qa) $$ [Hhh]
-  · iapply reqPropOkM_adminC (GF := GF) _ rfl ρ.raft ρ.kv _ rq Qa ha hna
+      (adminQhL ρ.raft.raft.log ρ.kv rq Qa L₀) $$ [Hhh]
+  · iapply reqPropOkM_adminC (GF := GF) _ rfl ρ.raft ρ.kv _ rq Qa L₀ ha hna
       (attrIdOk_of_kind _ _ (fun h => by rw [h] at hT; simp [adminRespTy] at hT))
     ihave Hau := hh $$ Hhh
     iunfold adminHistAu at Hau
     iexact Hau
-  wp_apply hRR ctx cd tok p rq (adminQh ρ.kv rq Qa) F hid (irrDepthOk_of_adminRespTy hT) $$ [Hrd Hard Hcred Hirr Hh Hperm]
+  wp_apply hRR ctx cd tok p rq (adminQhL ρ.raft.raft.log ρ.kv rq Qa L₀) F hid (irrDepthOk_of_adminRespTy hT) $$ [Hrd Hard Hcred Hirr Hh Hperm]
       as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe # Hrd Hard Hcred Hirr Hperm Hh
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, #HL, Hok, #HpAf, #HQh, #Hhb⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, Hfail⟩)
