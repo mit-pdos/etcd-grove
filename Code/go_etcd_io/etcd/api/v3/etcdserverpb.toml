@@ -154,6 +154,7 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   # The maintenance workload's unary RPC stubs and their method names
   "maintenanceClient.Defragment", "Maintenance_Defragment_FullMethodName", "_Maintenance_Defragment_Handler",
   "maintenanceClient.HashKV", "Maintenance_HashKV_FullMethodName", "_Maintenance_HashKV_Handler",
+  "maintenanceClient.Status", "Maintenance_Status_FullMethodName", "_Maintenance_Status_Handler",
   "maintenanceClient.Alarm", "Maintenance_Alarm_FullMethodName", "_Maintenance_Alarm_Handler",
   # the closed lease example (2026-11-02): the Lease stub's two reads, their method names and
   # handlers, the request of `Leases` and the getters the client reads
