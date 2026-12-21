@@ -1327,7 +1327,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h247 : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h11, h112, h94, h124, h235, h234, h59, h211, h55, h6, h236, h18, h237, h245, h233, h99, h240, h243, h22, h98, h246, h241, h242, h244, True.intro⟩
+    exact ⟨h12, h11, h112, h94, h124, h235, h234, h18, h59, h211, h55, h6, h236, h237, h245, h233, h99, h240, h243, h22, h98, h246, h241, h242, h244, True.intro⟩
   have h248 : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.runtime.schema (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
