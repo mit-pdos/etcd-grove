@@ -27,6 +27,13 @@ base of each printed in the build log (`#print axioms`). Every function of `mute
 * **`Proclaim`**, **`Resign`**, **`Leader`**, **`Observe`** (`election_*`): see their specs.
 * **Election exclusion** (`election_exclusion`): two leaders with different create revisions are
   never both present at a revision at or after both of their `leaderAt` revisions (the mutex's).
+* **Creation-revision fences** (`InvFence.lean`) exclude older creation revisions after successful
+  `Lock` and `Campaign` calls, even when their own keys were lost. With distinct creation revisions,
+  a later linearizable transaction testing both guards returns an error or `Succeeded = false`
+  (`fenceTxn_exclusion`, or `fenceTxn_exclusion_of_tokens` given both creation commits' tokens).
+  Distinct lease IDs give distinct keys. If either acquisition created its key, their creation
+  revisions differ (`acquisition_distinct`). A double success requires two reused keys with
+  the same creation revision (`fenceTxn_conflict_requires_reuse`).
 * **Only the leader proclaims** (`proclaim_only_leader`, pure): a successful `Proclaim`'s step
   (what its spec returns, `proclaimedAt`) for a positive create revision `rev` happened on a state
   where the key had create revision `rev`, and leaves it so with the proclaimed value.
@@ -50,6 +57,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Link
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSTMAtomic
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvFence
 
 @[expose] public section
 
@@ -231,6 +239,13 @@ end Perennial
 #print axioms Perennial.EtcdGrove.concurrency.election_Leader
 #print axioms Perennial.EtcdGrove.concurrency.election_Observe
 #print axioms Perennial.EtcdGrove.concurrency.election_exclusion
+#print axioms Perennial.EtcdGrove.concurrency.sessionKey_injective
+#print axioms Perennial.EtcdGrove.concurrency.acquisition_distinct
+#print axioms Perennial.EtcdGrove.concurrency.fenceTxn_conflict_requires_reuse
+#print axioms Perennial.EtcdGrove.concurrency.lock_fence
+#print axioms Perennial.EtcdGrove.concurrency.campaign_fence
+#print axioms Perennial.EtcdGrove.concurrency.fenceTxn_exclusion
+#print axioms Perennial.EtcdGrove.concurrency.fenceTxn_exclusion_of_tokens
 #print axioms Perennial.EtcdGrove.concurrency.proclaim_only_leader
 #print axioms Perennial.EtcdGrove.concurrency.stm_NewSTM
 #print axioms Perennial.EtcdGrove.concurrency.stm_atomicity
