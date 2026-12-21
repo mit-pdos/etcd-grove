@@ -63734,3 +63734,10 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   holds `rg` and `lt` (both `*EtcdServer` `s`, as `defrag` and `a`). Add `/etcdserverpb.Maintenance/MoveLeader` at
   `maintSpecMd etcdMoveLeaderSpecV` to `etcdMaintSvc` (proved served, `moveLeader_served_at`); the client gets it
   through its own predicate `moveLeaderService` (`moveLeaderService_of_addr`), `maintService` unchanged.
+### 2026-12-21, #101 item 10, the auth wrapper's MoveLeader refusal keeps `srvErrOk` (d4-s101-mvl-fn)
+
+- **Spec.** `v3rpc.authMaintenanceServer.MoveLeader.spec`.
+- **Defect.** As Defragment's before 2026-12-19: the auth wrapper's refusal arm loses the safety (`srvErrOk`) of the
+  error it returns (`togRPCError`'s), which grpc's handler contract needs to serve the method.
+- **Change.** Retain `srvErrOk err` beside `adminWhy` in the refusal witness (Defragment's form). The proof already
+  had the fact (`togRPCError_out`); two lines.
