@@ -1047,6 +1047,7 @@ class kVClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"DeleteRange" kVClient.DeleteRange.impl
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Put" kVClient.Put.impl
   ptr_Range_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Range" kVClient.Range.impl
+  ptr_RangeStream_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"RangeStream" kVClient.RangeStream.impl
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType kVClient.ty) go!"Txn" kVClient.Txn.impl
 
 attribute [instance] kVClient.TypeAssumptions.type_repr
@@ -1059,6 +1060,7 @@ attribute [instance] kVClient.TypeAssumptions.type_repr
   kVClient.TypeAssumptions.ptr_DeleteRange_unfold
   kVClient.TypeAssumptions.ptr_Put_unfold
   kVClient.TypeAssumptions.ptr_Range_unfold
+  kVClient.TypeAssumptions.ptr_RangeStream_unfold
   kVClient.TypeAssumptions.ptr_Txn_unfold
 
 class KVServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

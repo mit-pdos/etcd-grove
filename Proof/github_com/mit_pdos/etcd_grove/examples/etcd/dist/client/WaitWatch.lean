@@ -93,7 +93,7 @@ variable [cn : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem waitDelete_retry (wp_wait : waitDelete.onWatch (GF := GF) (hG := hG)) (γ : KMNames) :
     waitDelete.retry (GF := GF) (hG := hG) (queueClient γ) := by
   intro ctx cs cl pfx key rev
-  iintro %Φ ⟨#Hp, #Hcl, #Hctx, #Hmd, #Hcc, %Hreq⟩ HΦ
+  iintro %Φ ⟨#Hp, #Hcl, #Hctx, #Hmd, %Hreq⟩ HΦ
   iunfold queueClient at Hcl
   icases Hcl with ⟨%kv, %w, -, -, #Hwf, #Hw, #Hinv⟩
   ihave #Hww := waitWatch_of_kvWatcherW w γ key rev Hreq.2.1 Hreq.2.2 $$ [$Hw $Hinv]

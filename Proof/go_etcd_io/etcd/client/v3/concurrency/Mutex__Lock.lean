@@ -49,7 +49,7 @@ theorem Mutex.Lock.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, 
     (wp_Unlock : Mutex.Unlock.specAt (GF := GF) (hG := hG) C) :
     Mutex.Lock.specAt (GF := GF) (hG := hG) C := by
   intro m s γ client id pfx st ctx cs lo
-  wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hcc, #Hlo⟩
+  wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hlo⟩
   wp_auto
   wp_apply wp_tryAcquire m s γ client id pfx st ctx cs lo $$ [$Hlt $Hm $Hst $Hctx $HctxC $Hlo]
     as %resp %err ⟨Hlt, Hres⟩
@@ -145,7 +145,7 @@ theorem Mutex.Lock.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, 
   have Hpos := (Hrevs ow How).1
   have Hrev1 : 0 < sint.Z (rev - W64 1) := by word
   wp_apply wp_Client s γ client id $$ [$Hsess]
-  wp_apply wp_waitDeletes ctx cs client pfx (rev - W64 1) r $$ [$Hlt $Hcl $Hctx $HctxC $Hcc $Hr]
+  wp_apply wp_waitDeletes ctx cs client pfx (rev - W64 1) r $$ [$Hlt $Hcl $Hctx $HctxC $Hr]
     as %werr ⟨Hlt, Hwd⟩
   · (try iframe Hlt)
     ipureintro; exact ⟨Hpfx, Hpl, Int.le_of_lt Hrev1⟩

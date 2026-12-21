@@ -27,11 +27,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 theorem txn.filterRangeResults.wp_proof (hPrune : txn.pruneKVs.spec (GF := GF) (hG := hG)) :
     txn.filterRangeResults.spec (GF := GF) (hG := hG) := by
-  intro rr r o rev count vs
-  wp_start as ⟨Hres, #Hr⟩
-  ihave #Hr2 := Hr
-  iunfold txn.rangeRequestIs at Hr2
-  icases Hr2 with ⟨%Hnn, %ksl, %esl, %k, %e, %rv, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, #Hk, #Hks, #He, #Hes, #Hlim, #Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, -⟩
+  intro rr r dq o rev count vs
+  wp_start as ⟨Hres, Hr⟩
+  iunfold txn.rangeRequestAt at Hr
+  icases Hr with ⟨%Hnn, %ksl, %esl, %k, %e, %rv, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, Hk, #Hks, #He, #Hes, Hlim, Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, %Hkb, %Hend⟩
+  -- the three fields at `dq` are not read: put the request back together
+  ihave Hr : txn.rangeRequestAt r dq o $$ [Hk Hlim Hrev]
+  · iunfold txn.rangeRequestAt
+    isplitr
+    · ipureintro; exact Hnn
+    iexists ksl, esl, k, e, rv, limit, order, target, ser, ko, co, minM, maxM, minC, maxC
+    iframe Hk Hlim Hrev
+    iframe #
+    ipureintro; exact ⟨Ho, Hkb, Hend⟩
   wp_auto
   ipersist r
   wp_join iprop(rr_ptr ↦ rr ∗ txn.rangeResultIs rr rev count (vs.filter (fun v => decide (maxM = W64 0) || decide (sint.Z v.modRev ≤ sint.Z maxM)))) with [Hres rr] as ⟨rr, Hres⟩
@@ -108,6 +116,7 @@ theorem txn.filterRangeResults.wp_proof (hPrune : txn.pruneKVs.spec (GF := GF) (
     intro v _
     by_cases h : sint.Z v.createRev < sint.Z minC <;> simp [h] <;> omega
   iapply HΦ
+  iframe Hr
   iExactEq Hres
   congr 1
   subst Ho

@@ -94,10 +94,10 @@ theorem txn.kvsAt_persist' (l : List (Loc × EtcdKv)) :
     iframe #
 
 theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF := GF) (hG := hG) := by
-  intro rr r o rev count vs
-  wp_start as ⟨Hrr, #Hr⟩
-  iunfold txn.rangeRequestIs at Hr
-  icases Hr with ⟨%Hnn, %ksl, %esl, %k, %e, %rv, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, #Hk, #Hks, #He, #Hes, #Hlim, #Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, -⟩
+  intro rr r dq o rev count vs
+  wp_start as ⟨Hrr, Hr⟩
+  iunfold txn.rangeRequestAt at Hr
+  icases Hr with ⟨%Hnn, %ksl, %esl, %k, %e, %rv, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC, %maxC, Hk, #Hks, #He, #Hes, Hlim, Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM, #HmaxM, #HminC, #HmaxC, %Ho, %Hkb, %Hend⟩
   iunfold txn.rangeResultIs at Hrr
   icases Hrr with ⟨%sl, %l, %Hl, Hrr, Hown⟩
   iunfold txn.kvsOwnAt at Hown
@@ -121,8 +121,9 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
       sl' ↦* l'.map Prod.fst ∗ txn.kvsAt l' ∗
       «$r0_ptr».[etcdserverpb.RangeResponse, go!"More"] ↦ txn.srvMore o vs ∗
       rr_ptr ↦ rr ∗ r_ptr ↦ r ∗ resp_ptr ↦ «$r0_ptr» ∗
-      ⌜l'.map Prod.snd = txn.srvTrunc o vs⌝) with [Hrr Hsl Hkvs More rr r resp] as
-      ⟨%sl', %l', Hrr, Hsl, Hkvs, More, rr, r, resp, %Hl'⟩
+      structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦{dq} limit ∗
+      ⌜l'.map Prod.snd = txn.srvTrunc o vs⌝) with [Hrr Hsl Hkvs More rr r resp Hlim] as
+      ⟨%sl', %l', Hrr, Hsl, Hkvs, More, rr, r, resp, Hlim, %Hl'⟩
   · wp_if_destruct
     · ihave %Hwf := ownSlice_wf _ _ _ $$ Hsl
       have hb : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z limit ∧ sint.Z limit ≤ sint.Z sl.cap := by
@@ -287,7 +288,17 @@ theorem txn.asembleRangeResponse.wp_proof : txn.asembleRangeResponse.spec (GF :=
       $$ [stateH sizeCacheH unknownFieldsH Hu2] with #Hpb2
     · iframe
     wp_auto
+    -- the request back together
+    ihave Hr : txn.rangeRequestAt r dq o $$ [Hk Hlim Hrev]
+    · iunfold txn.rangeRequestAt
+      isplitr
+      · ipureintro; exact Hnn
+      iexists ksl, esl, k, e, rv, limit, order, target, ser, ko, co, minM, maxM, minC, maxC
+      iframe Hk Hlim Hrev
+      iframe #
+      ipureintro; exact ⟨Ho, Hkb, Hend⟩
     iapply HΦ
+    iframe Hr
     have e1 : (l'.map (fun x => (x.1, txn.respKv o x.2))).map Prod.fst = l'.map Prod.fst := by
       simp [List.map_map, Function.comp_def]
     have e2 : (l'.map (fun x => (x.1, txn.respKv o x.2))).map Prod.snd =

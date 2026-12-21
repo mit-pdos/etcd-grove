@@ -25,9 +25,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom Client.Close.implOk 17298087035052966823
-axiom EtcdServer.monitorClusterVersions.implOk 10412079835882614219
-axiom EtcdServer.monitorStorageVersion.implOk 11586560250331429619
+axiom Client.Close.implOk 2956199600001237448
+axiom EtcdServer.monitorClusterVersions.implOk 10219828697012459182
+axiom EtcdServer.monitorStorageVersion.implOk 9357946972590284875
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -98,28 +98,16 @@ axiom httputil.GracefulClose.implOk 13320150639094925628
 axiom io.Pipe.wp_proof 8757192280989588453
 axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
 axiom os.Getpagesize.implOk 7272034589610022841
-axiom pbAuthDisableRequestT_reg 17696303951207386573
-axiom pbAuthDisableResponseT_reg 12821773742141274376
 axiom pbAuthEnableRequestT_reg 18072858685710694539
 axiom pbAuthEnableResponseT_reg 5414224346144867710
 axiom pbAuthRoleAddRequestT_reg 8520900907821040180
 axiom pbAuthRoleAddResponseT_reg 1679405484505235873
-axiom pbAuthRoleDeleteRequestT_reg 12833916584100063000
-axiom pbAuthRoleDeleteResponseT_reg 13066120531687215219
 axiom pbAuthRoleGrantPermissionRequestT_reg 17602082544169584989
 axiom pbAuthRoleGrantPermissionResponseT_reg 9016616636309193898
-axiom pbAuthRoleRevokePermissionRequestT_reg 13247149498006261402
-axiom pbAuthRoleRevokePermissionResponseT_reg 15069031131512614000
 axiom pbAuthUserAddRequestT_reg 18028890361676713809
 axiom pbAuthUserAddResponseT_reg 13881131925811736902
-axiom pbAuthUserChangePasswordRequestT_reg 12876168381565548302
-axiom pbAuthUserChangePasswordResponseT_reg 10629965732840605406
-axiom pbAuthUserDeleteRequestT_reg 4297749828284279796
-axiom pbAuthUserDeleteResponseT_reg 6011447442508688852
 axiom pbAuthUserGrantRoleRequestT_reg 7890139918857983917
 axiom pbAuthUserGrantRoleResponseT_reg 17391234487929340549
-axiom pbAuthUserRevokeRoleRequestT_reg 4067957010807807537
-axiom pbAuthUserRevokeRoleResponseT_reg 11661744427694648954
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 12510154846888686234
@@ -140,7 +128,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 15206138476292230879
-axiom pbTxnRequestT_reg 15942677062770875944
+axiom pbTxnRequestT_reg 15789471008905950803
 axiom pbTxnResponseT_reg 12214991090250585579
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
@@ -167,12 +155,12 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 17949008444228781428
-axiom streamKeyFromCtx.implOk 888540983109355704
+axiom storage.NewBackendQuota.wp_proof 14096724926485518243
+axiom streamKeyFromCtx.implOk 6920500592710197371
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
-axiom txn.WarnOfExpensiveRequest.implOk 11002037393636909322
-axiom txn.WarnOfFailedRequest.implOk 1477012727500665528
+axiom txn.WarnOfExpensiveRequest.implOk 7805216298309888497
+axiom txn.WarnOfFailedRequest.implOk 11274602427789120683
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
@@ -219,7 +207,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.rangeStream.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
