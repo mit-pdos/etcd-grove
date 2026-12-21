@@ -76,47 +76,52 @@ instance kaUpOk_persistent (E : apply.AEnv GF) (γl : GName) (Up : Nat → KaReq
 
 /-- **The `j`th response `r` of a keep-alive stream** (persistent; K4): it answers the `j`th request
 `q` (its ID) and, unless its TTL is `0`, carries the renewal's verdict at `q`'s bounds for the
-token `tok`. -/
+token `tok`, and (the keep-alive TTL step, 2026-12-21) the renewal's content `Kt` of the lease and the TTL (the
+server's: in a revocable deployment the cluster's TTL of the lease, `ttlKNr`; default nothing). -/
 def kaDn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames) (tok : Option GoString)
-    (j : Nat) (r : w64 × w64) : IProp GF :=
+    (j : Nat) (r : w64 × w64) (Kt : w64 → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ q : KaReqM, upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗ ⌜r.1 = q.id⌝ ∗
-    (⌜r.2 = W64 0⌝ ∨ leaseCheckFrom (srvTLSId s) E tok q.nb
+    (⌜r.2 = W64 0⌝ ∨ □ Kt r.1 r.2 ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
       (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb q.id .write)))
 
 instance kaDn_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
-    (tok : Option GoString) (j : Nat) (r : w64 × w64) :
-    Persistent (kaDn (GF := GF) s E γl γs tok j r) := by
+    (tok : Option GoString) (j : Nat) (r : w64 × w64) (Kt : w64 → w64 → IProp GF) :
+    Persistent (kaDn (GF := GF) s E γl γs tok j r Kt) := by
   unfold kaDn
   haveI : ∀ q : KaReqM, Persistent (upAt (GF := GF) (Req := pbLeaseKeepAliveRequest) γs j q) :=
     fun q => upAt_persistent (Req := pbLeaseKeepAliveRequest) γs j q
   infer_instance
 
-/-- **The keep-alive stream's specification** (persistent): the handler's `Dn` is `kaDn`. -/
+/-- **The keep-alive stream's specification** (persistent): the handler's `Dn` is `kaDn` (at the renewals'
+content `Kt`). -/
 def kaStreamSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
-    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) : IProp GF :=
-  iprop(□ ∀ (j : Nat) (r : w64 × w64), Dn j r ∗-∗ kaDn s E γl γs tok j r)
+    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF)
+    (Kt : w64 → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(□ ∀ (j : Nat) (r : w64 × w64), Dn j r ∗-∗ kaDn s E γl γs tok j r Kt)
 
 instance kaStreamSpec_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
-    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) :
-    Persistent (kaStreamSpec (GF := GF) s E γl γs tok Dn) := by
+    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (Kt : w64 → w64 → IProp GF) :
+    Persistent (kaStreamSpec (GF := GF) s E γl γs tok Dn Kt) := by
   unfold kaStreamSpec; infer_instance
 
 /-! ## The contract -/
 
-/-- **The server's `LeaseRenew` answer** for a caller with the token `tok`, with the lower bounds `n`, `m`, for
-the lease `id`: `nil` and the key check's verdict (`.write`), or a non-nil `applyErrIs` error
-(`EtcdServer.LeaseRenew.spec`'s). -/
+/-- **The server's `LeaseRenew` answer** `(ttl, err)` for a caller with the token `tok`, with the lower bounds `n`,
+`m`, for the lease `id`: `nil` and the key check's verdict (`.write`), with (the keep-alive TTL step, 2026-12-21) the
+renewal's content `Kt id ttl`, or a non-nil `applyErrIs` error (`EtcdServer.LeaseRenew.spec`'s). -/
 def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
-    (id : w64) (err : GoInterface) : IProp GF :=
-  iprop((⌜err = GoInterface.nil⌝ ∗ leaseCheckFrom (srvTLSId s) E tok n
+    (id ttl : w64) (err : GoInterface) (Kt : w64 → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ □ Kt id ttl ∗ leaseCheckFrom (srvTLSId s) E tok n
       (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write)) ∨
     (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err))
 
 /-- **The server's `LeaseRenew`** (the keep-alive's contract, persistent; see the file header). (k8s
 7f-4, Addendum T-k) At a weak context (`srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl`,
 returned) whose causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`), as
-`EtcdServer.LeaseRenew.spec`. -/
-def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) : IProp GF :=
+`EtcdServer.LeaseRenew.spec`. (The keep-alive TTL step, 2026-12-21) A successful answer carries `Kt id ttl`
+(`renewAns`; default nothing). -/
+def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF)
+    (Kt : w64 → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (id : w64)
       (n m : Nat),
     {{ S' ∗ srvCtxWeak ci cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ci ∗
@@ -124,10 +129,11 @@ def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' :
         v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m }}
       (App (App (Val (srvM s go!"LeaseRenew")) (Val #(GoInterface.ok ci))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); S' ∗ levelTok v3rpc.ctxErrLvl ∗
-        renewAns s E γl tok n m id err }})
+        renewAns s E γl tok n m id ttl err Kt }})
 
-instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) :
-    Persistent (raftLeaseRenew au s E γl S') := by
+instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF)
+    (Kt : w64 → w64 → IProp GF) :
+    Persistent (raftLeaseRenew au s E γl S' Kt) := by
   unfold raftLeaseRenew; infer_instance
 
 end defs

@@ -90,10 +90,10 @@ local macro "ka_log_ret" lbl:term:max : tactic => `(tactic| (
 /-- The `j`th response `(id, ttl)` of the `j`th request `q` (`q.id = id`): its `Dn`, from the stream's
 specification, given a TTL of `0` or the check's verdict. -/
 private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
-    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (j : Nat) (q : KaReqM)
-    (id ttl : w64) (hid : q.id = id) :
-    v3rpc.kaStreamSpec s E γl γs tok Dn ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
-      (⌜ttl = W64 0⌝ ∨ leaseCheckFrom (srvTLSId s) E tok q.nb
+    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (Kt : w64 → w64 → IProp GF) (j : Nat)
+    (q : KaReqM) (id ttl : w64) (hid : q.id = id) :
+    v3rpc.kaStreamSpec s E γl γs tok Dn Kt ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
+      (⌜ttl = W64 0⌝ ∨ □ Kt id ttl ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
         (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb id .write)) ⊢
       Dn j (id, ttl) := by
   subst hid
@@ -155,7 +155,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hCV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.leaseKeepAlive.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd
+  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd Kt
   wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, HS, HR, HE⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'
@@ -263,7 +263,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     ihave %Hrn0 := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
     iunfold v3rpc.renewAns at Hans
-    icases Hans with (⟨%He, Hchk⟩ | ⟨%Hne, #Hae⟩)
+    icases Hans with (⟨%He, #HKt, Hchk⟩ | ⟨%Hne, #Hae⟩)
     · subst He
       wp_apply hIs (· = GoInterface.nil) (fun _ => False) GoInterface.nil (GoInterface.ok eNF)
         (fun tii h => by cases h; exact HNFl.1) (by intro ii tii h; cases h) $$ [] as %b ⟨%Hb, -, -⟩
@@ -275,7 +275,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
       subst hb
       ihave HDn : Dn Ld.length (v.ID', ttl) $$ [Hchk]
       · rw [Hlen]
-        iapply (ka_dn s E γl γs _ Dn L.length q v.ID' ttl Hqv)
+        iapply (ka_dn s E γl γs _ Dn Kt L.length q v.ID' ttl Hqv)
         iframe #
         iright
         iexact Hchk
@@ -293,7 +293,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
         | true =>
           ihave HDn : Dn Ld.length (v.ID', W64 0) $$ []
           · rw [Hlen]
-            iapply (ka_dn s E γl γs _ Dn L.length q v.ID' (W64 0) Hqv)
+            iapply (ka_dn s E γl γs _ Dn Kt L.length q v.ID' (W64 0) Hqv)
             iframe #
             ileft; ipureintro; rfl
           ka_send (W64 0)

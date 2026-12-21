@@ -65202,9 +65202,13 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Defect (C).** `EtcdServer.leaseRenewAsPrimary.spec`: on `nil`, nothing of the TTL. **Change**: also
   `⌜γr.kv.lm = .revocable⌝ -∗ ttlKN γr.kv id ttl` in the nil arm (from (B)'s record through the claim tie's TTL pin,
   `srvWPins`). A strengthening.
-- **Defect (D).** `EtcdServer.LeaseRenew.spec`: on `nil`, nothing of the TTL. **Change**: the nil arm also carries
-  the TTL fact (the leader's arm by (C)); see the entry's follow-up for the follower's arm.
+- **Defect (D).** `EtcdServer.LeaseRenew.spec`: on `nil`, nothing of the TTL. **Not changed yet (blocked)**: the
+  leader's arm has `ttlKNr γr.kv id ttl` by (C), but the follower's arm (`RenewHTTP` to the leader's peer URL, whose
+  protocol is `raftProto (netRh γn)` of a network `γn` that `waitLeader`'s `srvLeaderUrls` only gives existentially)
+  needs a tie between `γn`'s answer claim and the server's KV names, which no server fact carries (`srvPeerUrlsOk`
+  names only the raft names); see the session's report.
 - **Defect (E).** v3rpc's `renewAns`/`raftLeaseRenew`/`kaDn`/`kaStreamSpec`: a response carries nothing of the
   TTL. **Change**: a content parameter `Kt : w64 → w64 → IProp GF` (default `fun _ _ => True`, so the existing
   statements read as before), carried by `renewAns`'s nil arm (`Kt id ttl`) and `kaDn`'s non-zero disjunct
-  (`Kt r.1 r.2`); the server's linking instantiates it with the server's TTL fact.
+  (`Kt r.1 r.2`); the server's linking will instantiate it with the server's TTL fact once (D) gives it (until then
+  `raftLeaseRenew_of_server` is at the default).
