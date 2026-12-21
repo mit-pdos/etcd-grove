@@ -31,7 +31,7 @@ theorem Session.Close.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   ihave #Hs' := Hs
   iunfold isSession at Hs'
   icases Hs' with ⟨%ops, %o, %octx, %ocs, %ctx, %cs, %cancel, %donec, #HC, #HO, #HI, #Hx, #Hcn,
-    #HD, #Hops, %Ho, #Hoctx, #HoctxC, #Hctx, #HctxC, #Hcancel, #Hdone, #Hlease⟩
+    #HD, #Hops, %Ho, #Hoctx, #HoctxC, #Hctx, #HctxC, #Hcancel, #Hdone, #Hready⟩
   (try wp_auto)
   wp_apply hO s γ client id $$ [$Hs] as #Hsd
   (try wp_auto)
@@ -42,7 +42,9 @@ theorem Session.Close.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   (try wp_auto)
   wp_apply context.wp_WithTimeout $$ [$Hoctx] as %tctx %tγ %tcancel %d ⟨#Htc, #Htctx, #Htfrom⟩
   (try wp_auto)
-  unfold isEtcdLeaseClient
+  iunfold sessionRevokeReady at Hready
+  ihave #Hlease := Hready $$ %id Hrv
+  iunfold isEtcdLeaseClient at Hlease
   icases Hlease with ⟨%l, #Hlf, #Hl⟩
   unfold isEtcdLease
   icases Hl with ⟨-, -, #HRev⟩

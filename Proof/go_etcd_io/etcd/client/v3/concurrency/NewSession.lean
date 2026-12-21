@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.client.v3.concurrency.NewSession
 public import Spec.go_etcd_io.etcd.client.v3.Client__GetLogger
 public import Spec.go_etcd_io.etcd.client.v3.Client__Ctx
 public import Proof.go_etcd_io.raft.v3.FrameH
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.SessionStart
 
 @[expose] public section
 
@@ -31,9 +32,10 @@ set_option hygiene false in
 (`Hok : sessionLeaseOk ops sid`): after `Lease.Grant` (`ops.leaseID == NoLease`) and with the
 caller's lease. -/
 local macro "newsession_rest" sid:term:max lid:term:max : tactic => `(tactic| (
-    wp_apply context.wp_WithCancel iprop(True) pctx pcs $$ [$(frameH `Hpctx) $(frameH `Hpcc)]
+    wp_apply (context.wp_WithCancel_ctx pctx pcs iprop(True)) $$ [$(frameH `Hpctx)]
         as %ctx' %γ' %cancel ⟨#Hcancel, #Hctx', #Hcc', #Hfrom'⟩
     ihave #HC' := metadata.outgoingCtxOkC_from pctx ctx' $$ [$(frameH `Hfrom') $(frameH `HpC)]
+    iunfold context.cancelSpec at Hcancel
     ihave #Hcancel' := context.cancel_spec_forget _ _ _ $$ Hcancel
     (try wp_auto)
     wp_apply HKA $$ [$(frameH `Hctx') $(frameH `HC')] as %ka %err Hres
@@ -128,14 +130,25 @@ local macro "newsession_rest" sid:term:max lid:term:max : tactic => `(tactic| (
       · ipureintro; exact Hok
   ))
 
-theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
+/-- Start from the two lease operations used here. The optional revocation
+capability is passed through to the session for a later Close. -/
+theorem NewSession.wp_start_ops (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
     (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
-    NewSession.spec (GF := GF) (hG := hG) := by
+    ∀ (client : Loc) (cctx : GoInterface) (sl : GoSlice) (gs : List (SessionOpts → SessionOpts))
+      (pctx : GoInterfaceOk) (pcs : context.ContextDesc (IProp GF)),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗
+        sessionStartClient client cctx ∗ sessionRevokeReady client ∗ sessOptsAt sl gs ∗
+        ⌜(sessOptsFold gs (SessionOpts.init cctx)).ctx = GoInterface.ok pctx⌝ ∗
+        context.isContext pctx pcs ∗ metadata.outgoingCtxOkC pctx }}
+      (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.NewSession)) (Val #client)) (Val #sl))
+    {{ (s : Loc) (err : GoInterface), RET (PairV #s #err); levelTok 0 ∗
+        (⌜s = null ∧ err ≠ GoInterface.nil⌝ ∨
+          (⌜err = GoInterface.nil ∧ s ≠ null⌝ ∗ ∃ (γ : SessionNames) (id : w64),
+            isSession s γ client id ∗ ⌜sessionLeaseOk (sessOptsFold gs (SessionOpts.init cctx)) id⌝)) }} := by
   intro client cctx sl gs pctx pcs
-  wp_start as ⟨Hlt, #Hcl, #Hopts, %Hpc, #Hpctx, #Hpcc, #HpC⟩
-  ihave #Hcl' := Hcl
-  iunfold isEtcdSessionClient at Hcl'
-  icases Hcl' with ⟨#Hcf, #Hlease, #Hlg⟩
+  wp_start as ⟨Hlt, #Hcl, #Hready, #Hopts, %Hpc, #Hpctx, #HpC⟩
+  iunfold sessionStartClient at Hcl
+  icases Hcl with ⟨%l, #Hcf, #Hlg, #Hlf, #Hl⟩
   (try wp_auto)
   wp_apply hGL client $$ [$Hlg] as %lg #Hlg0
   (try wp_auto)
@@ -191,16 +204,12 @@ theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
   irename ctx => Hoctxf
   irename ttl => Hottlf
   irename leaseID => Holidf
-  ihave #Hl' := Hlease
-  iunfold isEtcdLeaseClient at Hl'
-  icases Hl' with ⟨%l, #Hlf, #Hl⟩
-  ihave #Hl2 := Hl
-  iunfold isEtcdLease at Hl2
-  icases Hl2 with ⟨#HGrant, #HKA, -⟩
+  iunfold sessionStartOps at Hl
+  icases Hl with ⟨#HGrant, #HKA⟩
   wp_if_destruct
   · (try wp_auto)
     wp_apply HGrant $$ [$Hlt $Hpctx $HpC] as %resp %err ⟨Hlt, Hres⟩
-    icases Hres with (%Herr | ⟨%Herr, %gid, %hdr, %r, #HID, %Hid, #Hhdr, %Hhdrnn, #Hrev, #Hreached⟩)
+    icases Hres with (%Herr | ⟨%Herr, %gid, #HID, %Hid⟩)
     · cases err with
       | nil => exact absurd rfl Herr
       | ok e =>
@@ -218,6 +227,23 @@ theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
       ⟨‹¬olid = W64 0›, fun _ => rfl⟩
     newsession_rest olid olid
 
+/-- The original client supplies the lease capability unconditionally. -/
+theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
+    (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
+    NewSession.spec (GF := GF) (hG := hG) := by
+  intro client cctx sl gs pctx pcs
+  iintro %Φ ⟨#P, Hlt, #Hcl, #Ho, %Hpc, #Hctx, -, #Hmd⟩ HΦ
+  ihave #Hstart := sessionStartClient_of_full client cctx $$ Hcl
+  iunfold isEtcdSessionClient at Hcl
+  icases Hcl with ⟨-, #Hlease, -⟩
+  iapply NewSession.wp_start_ops hGL hCtx client cctx sl gs pctx pcs $$ [Hlt] HΦ
+  iframe Hlt
+  iframe #
+  isplitr
+  · unfold sessionRevokeReady
+    iintro !> %id -
+    iexact Hlease
+  ipureintro; exact Hpc
 
 end proof
 

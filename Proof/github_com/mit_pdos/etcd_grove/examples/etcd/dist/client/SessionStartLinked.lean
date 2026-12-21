@@ -7,6 +7,9 @@ public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.SessionStart
 public import Proof.go_etcd_io.etcd.client.v3.LeaseClient
 public import Proof.context.Link
+public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
+public import Proof.go_etcd_io.etcd.client.v3.Client__Ctx
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.NewSession
 
 @[expose] public section
 noncomputable section
@@ -98,5 +101,33 @@ theorem sessionStartClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoStr
       unfold isChanAny
       iexists (kaRespFor (GF := GF) id)
       iexact Hany
+
+/-- Sessions for the KV model. This model issues no revocation permits.
+The result supports Lease, Orphan and the lock operations. Close still
+requires a permit even after NewSession returns successfully. -/
+theorem wp_newSession_kv (γk : KMNames) (cl : Loc) (cx : GoInterface)
+    (sl : GoSlice) (gs : List (SessionOpts → SessionOpts))
+    (pctx : GoInterfaceOk) (pcs : context.ContextDesc (IProp GF)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗
+        sessionStartClient cl cx ∗ sessOptsAt sl gs ∗
+        ⌜(sessOptsFold gs (SessionOpts.init cx)).ctx = GoInterface.ok pctx⌝ ∗
+        context.isContext pctx pcs ∗ metadata.outgoingCtxOkC pctx }}
+      (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.NewSession)) (Val #cl)) (Val #sl))
+    {{ (s : Loc) (err : GoInterface), RET (PairV #s #err); levelTok 0 ∗
+        (⌜s = null ∧ err ≠ GoInterface.nil⌝ ∨
+          (⌜err = GoInterface.nil ∧ s ≠ null⌝ ∗ ∃ (γ : SessionNames) (id : w64),
+            isSession (EM := etcdModelOfKV γk) s γ cl id ∗
+            ⌜sessionLeaseOk (sessOptsFold gs (SessionOpts.init cx)) id⌝)) }} := by
+  iintro %Φ ⟨#P, Hlt, #Hstart, #Ho, %Hpc, #Hctx, #Hmd⟩ HΦ
+  iapply NewSession.wp_start_ops (EM := etcdModelOfKV γk) client.v3.Client.wp_GetLogger
+    Client.Ctx.wp_proof cl cx sl gs pctx pcs $$ [Hlt] HΦ
+  iframe Hlt
+  iframe #
+  isplitr
+  · unfold sessionRevokeReady
+    iintro !> %id #Hpermit
+    iexfalso
+    iexact Hpermit
+  ipureintro; exact Hpc
 
 end Perennial.EtcdGrove.etcd_dist_client
