@@ -54,6 +54,11 @@ theorem WatchResponse.wp_PbModelSizeOwned : WatchResponse.PbModelSize.specOwned 
     _root_.Perennial.sync.atomic.wp_StoreInt32 ResponseHeader.wp_PbModelSize Event.wp_PbModelSize
 
 open models_lab.pbcodec in
+theorem WatchResponse.wp_PbModelSizeOwnedV : WatchResponse.PbModelSize.specOwnedV (GF := GF) (hG := hG) :=
+  WatchResponse.PbModelSize.wp_proofOwnedV SizeVarint.wp EncodeBool.wp _root_.Perennial.sync.atomic.wp_LoadInt32
+    _root_.Perennial.sync.atomic.wp_StoreInt32 ResponseHeader.wp_PbModelSize Event.wp_PbModelSize
+
+open models_lab.pbcodec in
 theorem WatchResponse.wp_PbModelAppend : WatchResponse.PbModelAppend.spec (GF := GF) (hG := hG) :=
   WatchResponse.PbModelAppend.wp_proof AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp EncodeBool.wp
     ResponseHeader.wp_PbModelSize ResponseHeader.wp_PbModelAppend Event.wp_PbModelSize Event.wp_PbModelAppend

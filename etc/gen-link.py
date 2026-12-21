@@ -722,7 +722,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--v3rpc": ["Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base", "Perennial.Proof.errors.Link",
                              "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceHash",
-                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked"],
+                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked",
+                             # (p3-opvar-frag, 2026-12-21) `proto.Size`'s `=` callee
+                             "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked"],
                  # mvcc's API results the txn proofs take as terms (`=mvcc.api.*` callees: the
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],

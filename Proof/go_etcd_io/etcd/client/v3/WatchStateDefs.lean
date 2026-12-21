@@ -144,7 +144,7 @@ instance eventsIs_persistent (es : List EvModel) (evs : List mvcc.EvM) :
 stream is at revision `c` and leaving it at `c'` (see the file header). -/
 def watchStateRespOk (o : OpFull) (σ : KVState) (c c' : w64)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) : IProp GF :=
-  iprop((⌜watchErr v ∧ c' = c⌝ ∗ closeErrOk v.closeErr') ∨
+  iprop((⌜watchErr v ∧ c' = c ∧ r.events = []⌝ ∗ closeErrOk v.closeErr') ∨
     ⌜¬ watchErr v ∧ r.events = [] ∧ r.isProgressNotify = false ∧ c' = c⌝ ∨
     ⌜¬ watchErr v ∧ r.isProgressNotify = true ∧ 0 ≤ sint.Z c ∧ sint.Z c ≤ sint.Z r.hdrRev ∧
       c' = r.hdrRev ∧ sint.Z r.hdrRev ≤ (σ.rev : Int) ∧
@@ -248,7 +248,7 @@ theorem posQ_of_resp (o : OpFull) (Q : KVState → IProp GF) (σ : KVState) (c c
   iintro ⟨#Hc, #HQ, #Hr⟩
   unfold watchStateRespOk
   icases Hr with (⟨%H, -⟩ | %H | %H | ⟨%H, -⟩)
-  · rw [H.2]; iexact Hc
+  · rw [H.2.1]; iexact Hc
   · rw [H.2.2.2]; iexact Hc
   · obtain ⟨-, -, h0, hle, hc', hrv, -, hok⟩ := H
     unfold posQ; iright; iexists σ; iframe HQ; ipureintro
@@ -465,7 +465,7 @@ key-values fixed (`v3rpc.watchKvRd`, the API's `evIs`'s); (k8s 7f-3c, the Draft'
 the events the log's up to their `PrevKv` pointers, each pointer `prevKvLogOk` of its event. -/
 def rawRespOk (W : v3rpc.SrvW GF) (o : OpFull) (c c' : w64)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) : IProp GF :=
-  iprop((⌜watchErr v ∧ c' = c⌝ ∗ closeErrOk v.closeErr') ∨
+  iprop((⌜watchErr v ∧ c' = c ∧ r.events = []⌝ ∗ closeErrOk v.closeErr') ∨
     ⌜¬ watchErr v ∧ r.events = [] ∧ r.isProgressNotify = false ∧ c' = c⌝ ∨
     (⌜¬ watchErr v ∧ r.isProgressNotify = true ∧ 0 ≤ sint.Z c ∧ sint.Z c ≤ sint.Z r.hdrRev ∧
         c' = r.hdrRev ∧ sint.Z r.hdrRev < 2 ^ 63 - 1⌝ ∗

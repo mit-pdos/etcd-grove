@@ -808,27 +808,27 @@ theorem watchRespOwnPre_split (sc : w32) (ph : Loc) (ps : List Loc) (c : WatchRe
   · simp only [↓reduceIte]; iintro ⟨%H, #Hs⟩; iframe Hs; ipureintro; intro _; exact H
 
 set_option maxHeartbeats 400000000 in
-theorem WatchResponse.PbModelSize.wp_proofOwned
+theorem WatchResponse.PbModelSize.wp_proofOwnedV
     (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
     (wp_EncodeBool : models_lab.pbcodec.EncodeBool.spec (GF := GF) (hG := hG))
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
     (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
     (wp_HdrSize : ResponseHeader.PbModelSize.spec (GF := GF) (hG := hG))
     (wp_EventSize : mvccpb.Event.PbModelSize.spec (GF := GF) (hG := hG)) :
-    WatchResponse.PbModelSize.specOwned (GF := GF) (hG := hG) := by
-  intro l c sc ph ss ps cached
+    WatchResponse.PbModelSize.specOwnedV (GF := GF) (hG := hG) := by
+  intro l sv c ps cached
   wp_start as ⟨Hown, Hpre⟩
-  ihave ⟨%Hsc0, #Hsf⟩ := watchRespOwnPre_split sc ph ps c cached $$ Hpre
-  iunfold watchRespOwnP at Hown
-  icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%ds, HS⟩, #Hks, ⟨%du, HUs⟩⟩
-  obtain ⟨hph, hwi, hcr, hca, hcrv, hcn, hfr, hss, hsc, Huf⟩ := Hv
+  ihave ⟨%Hsc0, #Hsf⟩ := watchRespOwnPre_split sv.sizeCache' sv.Header' ps c cached $$ Hpre
+  iunfold watchRespOwnV at Hown
+  icases Hown with ⟨Hl, %Hv, #Hh, ⟨%ds, HS⟩, #Hks, ⟨%du, HUs⟩⟩
+  obtain ⟨hwi, hcr, hca, hcrv, hcn, hfr, Huf⟩ := Hv
   ihave %Hul := ownSlice_len _ _ _ $$ HUs
   ihave %Hsl := ownSlice_len _ _ _ $$ HS
   ihave %Hll := BigSepL2.bigSepL2_length $$ Hks
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
-  rcases sv with ⟨st, PH, WI, CR, CA, CRV, CN, FR, SS, us, S⟩
-  simp only at hph hwi hcr hca hcrv hcn hfr hss hsc Hul ⊢
-  subst PH WI CR CA CRV CN FR SS S
+  rcases sv with ⟨st, ph, WI, CR, CA, CRV, CN, FR, ss, us, sc⟩
+  simp only at hwi hcr hca hcrv hcn hfr Hul Hsc0 Hsl ⊢
+  subst WI CR CA CRV CN FR
   iStructNamed Hl
   irename : ("_" ∷ True : IProp GF) => Htriv
   iclear Htriv
@@ -851,14 +851,13 @@ theorem WatchResponse.PbModelSize.wp_proofOwned
     iapply HΦ
     iexists sc
     isplitl
-    · unfold watchRespOwnP
-      iexists (etcdserverpb.WatchResponse.mk st ph c.watchId c.created c.canceled c.compactRevision c.cancelReason c.fragment ss us _)
+    · unfold watchRespOwnV
       isplitl [state Header WatchId Created Canceled CompactRevision CancelReason Fragment Events unknownFields sizeCache]
       · iapply typedPointsto_combine _ _ _ Hl0
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       isplitr
-      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
       iframe Hh Hks
       isplitl [HS]
       · iexists ds; iexact HS
@@ -1283,14 +1282,13 @@ theorem WatchResponse.PbModelSize.wp_proofOwned
         iapply HΦ
         iexists _
         isplitl [state Header WatchId Created Canceled CompactRevision CancelReason Fragment Events unknownFields sizeCache HUs HS]
-        · unfold watchRespOwnP
-          iexists (etcdserverpb.WatchResponse.mk st _ _ _ _ _ _ _ _ us _)
+        · unfold watchRespOwnV
           isplitl [state Header WatchId Created Canceled CompactRevision CancelReason Fragment Events unknownFields sizeCache]
           · iapply typedPointsto_combine _ _ _ Hl0
             simp only [TypedPointsto.typedPointstoDef]
             iframe
           isplitr
-          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
+          · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
           simp only [optHdr]
           try iframe #
           isplitl [HS]
@@ -1320,6 +1318,40 @@ theorem WatchResponse.PbModelSize.wp_proofOwned
                     · itrivial
                     · iapply Hacc
                       ipureintro; first | exact ⟨rfl, Hc⟩ | exact ⟨trivial, Hc⟩ | exact Hc))
+
+/-- **`specOwned` from `specOwnedV`** (the struct value hidden again). -/
+theorem WatchResponse.PbModelSize.specOwned_of_V
+    (hV : WatchResponse.PbModelSize.specOwnedV (GF := GF) (hG := hG)) :
+    WatchResponse.PbModelSize.specOwned (GF := GF) (hG := hG) := by
+  intro l c sc ph ss ps cached
+  wp_start_folded as ⟨Hown, Hpre⟩
+  ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  icases (watchRespOwnP_iff_V l c sc ph ss ps).1 $$ Hown with ⟨%v, Hown, %He⟩
+  obtain ⟨hph, hss, hsc⟩ := He
+  subst hph hss hsc
+  wp_apply (hV l v c ps cached) $$ [$Hat $Hown $Hpre] as %n ⟨%sc', Hown, %Hn, Hw⟩
+  iapply HΦ
+  iexists sc'
+  isplitl [Hown]
+  · iapply (watchRespOwnP_iff_V l c sc' v.Header' v.Events' ps).2
+    iexists { v with sizeCache' := sc' }
+    iframe Hown
+    ipureintro; exact ⟨rfl, rfl, rfl⟩
+  iframe Hw
+  ipureintro; exact Hn
+
+set_option maxHeartbeats 400000 in
+theorem WatchResponse.PbModelSize.wp_proofOwned
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_EncodeBool : models_lab.pbcodec.EncodeBool.spec (GF := GF) (hG := hG))
+    (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_HdrSize : ResponseHeader.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_EventSize : mvccpb.Event.PbModelSize.spec (GF := GF) (hG := hG)) :
+    WatchResponse.PbModelSize.specOwned (GF := GF) (hG := hG) :=
+  WatchResponse.PbModelSize.specOwned_of_V (WatchResponse.PbModelSize.wp_proofOwnedV wp_SizeVarint
+    wp_EncodeBool wp_LoadInt32 wp_StoreInt32 wp_HdrSize wp_EventSize)
 
 end proof
 

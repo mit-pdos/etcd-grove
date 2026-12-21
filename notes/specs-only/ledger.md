@@ -63716,3 +63716,15 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `rangeLogEvents` keep only the events the op's filters pass (a put filter drops PUT events, a delete filter
   drops DELETE events: `evKept`), so that a filtered watch's responses are described exactly; with no filter
   `evKept` is `true` and both are what they were; `isRangeWatchP` admits the two filters.
+
+### 2026-12-21, #101 item 11 W2 (for W4's RunWatch): an error response of a watch carries no events (RECORD before the edit)
+
+- **Spec.** `watchStateRespOk` (`client/v3/WatchStateDefs.lean`), hence `watcher.Watch.spec`'s and `Watch_dist.spec`'s
+  responses (`watchStateRespOkP`).
+- **Defect.** The error case (`watchErr v ∧ c' = c`, with `closeErrOk`) leaves `r.events` unconstrained, so a client
+  cannot conclude that a filtered watch's error response delivered no event (W4's `checkNoEvent`), although every
+  error response the client builds has none (`sendCloseSubstream`'s and the compaction/cancel responses of
+  `WatchApiLemmas`; `WatchResume.respKind_err` proves it of the closeErr-free ones).
+- **Change.** The error case also says `r.events = []`. A strengthening of the post; the producers build `events := []`.
+  Likewise the error case of `rawRespOk` (the server-level contract `watchStateRespOk` is derived from,
+  `WatchFire`), whose producer (`WatchRun`'s compaction response) has no events (`hes0`).

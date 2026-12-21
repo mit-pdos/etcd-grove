@@ -1437,7 +1437,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
         isplitr
         · iunfold rawRespOk; ileft
           isplitr
-          · ipureintro; exact ⟨hv, rfl⟩
+          · ipureintro; exact ⟨hv, rfl, hes0⟩
           simp only [wrOf]; iapply closeErrOk_nil
         iapply cur2Ok_mono V γs B.rr x.id rg lo c2 hevs (List.prefix_append _ _) $$ Hc)
     iframe Hc2
