@@ -25,9 +25,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom Client.Close.implOk 16660052369558965947
-axiom EtcdServer.monitorClusterVersions.implOk 12334218995324348891
-axiom EtcdServer.monitorStorageVersion.implOk 16494380163869935362
+axiom Client.Close.implOk 17524008328227540375
+axiom EtcdServer.monitorClusterVersions.implOk 10713837347594932583
+axiom EtcdServer.monitorStorageVersion.implOk 4346965453755874254
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -53,7 +53,7 @@ axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom context.WithCancelValCtx.wp_core 10503509035307493548
+axiom context.WithCancelValCtx.wp_core 14770393203661266860
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
@@ -153,12 +153,12 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 16132668247285770216
+axiom storage.NewBackendQuota.wp_proof 9122906362023723028
 axiom streamKeyFromCtx.implOk 3061565889314921018
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
-axiom txn.WarnOfExpensiveRequest.implOk 8928739320821154790
-axiom txn.WarnOfFailedRequest.implOk 12393282824852521668
+axiom txn.WarnOfExpensiveRequest.implOk 13618762164886840170
+axiom txn.WarnOfFailedRequest.implOk 14464575142682578272
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
