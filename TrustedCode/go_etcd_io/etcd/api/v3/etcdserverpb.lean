@@ -176,6 +176,16 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 trust-boundary axiom `RangeRequest.String.implOk`, which has a model witness `RangeRequest.String.implOk_witness` (in the axiom's file). -/
 opaque RangeRequest.String.impl [GooseExts] [GoGlobalContext] : val
 
+/-- `api/etcdserverpb/rpc.pb.go:4008` (the fork's pin) `func (x *AlarmMember) String() string`:
+`protoimpl.X.MessageStringOf(x)`, protobuf-go's reflection-driven prototext formatting (v1.36.12
+`internal/impl/api_export.go:175-177`, `encoding/prototext/encode.go:92-101`: `Format` returns `"<nil>"` for a nil
+or invalid message, else the marshalled text with `AllowPartial`, `EmitUnknown` and invalid UTF-8 allowed, its error
+discarded). (d4-status-srv, 2026-12-21, #101 items 4/10.)
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `AlarmMember.String.implOk`, which has a model witness `AlarmMember.String.implOk_witness` (in the axiom's file). -/
+opaque AlarmMember.String.impl [GooseExts] [GoGlobalContext] : val
+
 /-- `raft_internal_stringer.go:85-121` `func (as *txnRequestStringer) String() string`: formats the request's
 comparisons (a value comparison through `newLoggableValueCompare`, its value redacted to its size; the others
 by protobuf's `String()`) and its success and failure operations (`loggableRequestOp`: a put redacted by

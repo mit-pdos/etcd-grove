@@ -270,6 +270,11 @@ translate = ["!*",
   # (#85, 2026-12-04) the downgrade handler's `s.DowngradeInfo()` (a delegation to the cluster's) and
   # the version handler's `StorageVersion` (`bemu`'s read lock around `schema.DetectSchemaVersion`)
   "EtcdServer.DowngradeInfo", "EtcdServer.StorageVersion", "DowngradeEnabledPath",
+  # (d4-status-srv, 2026-12-21) what v3rpc's maintenanceServer.Status calls on the server: `Config`
+  # (server.go:466), `Alarms` (server.go:2494), and the version adapter's `GetStorageVersion`,
+  # `GetDowngradeInfo` (adapters.go:64-74)
+  "EtcdServer.Config", "EtcdServer.Alarms", "serverVersionAdapter.GetStorageVersion",
+  "serverVersionAdapter.GetDowngradeInfo",
   # (#85 hashkv3, 2026-12-05) the hashKV handler's path constant (its `r.URL.Path` check)
   "PeerHashKVPath",
   # (pinS boot, 2026-12-16, etcd-grove#94) `NewRaftLoggerZap` (until then trusted, the axiom

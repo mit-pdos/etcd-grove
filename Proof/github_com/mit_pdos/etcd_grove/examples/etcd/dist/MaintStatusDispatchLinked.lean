@@ -6,6 +6,10 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintHashDispatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvStatusMsg
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Maintenance_Status_Handler
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusRPC
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragPool
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsgSat
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
 
 @[expose] public section
 
@@ -89,5 +93,89 @@ theorem statusServed_of_run (spec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbSt
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbStatusRequestT, pbStatusResponseT]
   iexact Hrun
+
+abbrev statusRun (p : Loc) (ics : List GoFunc) : IProp GF :=
+  grpcRunOkMd (@! etcdserverpb._Maintenance_Status_Handler) (hashReceiver p) ics statusWireSpec
+
+/-- **The registered Status method runs** (d4-status-srv): the handler on the `*authMaintenanceServer`
+(`statusHandler`), through the interceptor chain (`statusMethod_of_handler`), with the per-call loans of
+Defragment's pools (`defragRunOk_of_pools`: level 0, the live backend reader, the KV readers). -/
+theorem statusRun_of_handler (γr : ReadNames) (A : v3rpc.KVAns GF)
+    (E : apply.AEnv GF) (hrev : A.revR = mvccReaders E.γ 1)
+    (s p : Loc) (il im iu : GoFunc) (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      statusHandler s A E p ∗ srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+      srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
+      srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ srvVerPool s E ⊢ statusRun p [il, im, iu] := by
+  iintro ⟨#Ppb, #Hh, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  let S : IProp GF := iprop(A.revR ∗ defragLive s E ∗ E.RD)
+  let Rs : List (IProp GF) := [srvLgReader s, iprop(True), levelTok 0]
+  ihave #Hics : srvInterceptorsOk (GF := GF) v3rpc.learnerReqOk [il, im, iu] Rs $$ []
+  · unfold Rs srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk srvInterceptorsOk
+    iframe #
+  have hrs : ([∗list] R ∈ Rs, R) ⊣⊢ iprop(srvLgReader s ∗ True ∗ levelTok 0 ∗ emp) := .rfl
+  have equiv : iprop(S ∗ [∗list] R ∈ Rs, R) ⊣⊢ iprop(statusSlot s A E ∗ srvLgReader s) := by
+    unfold S statusSlot statusPin defragCall
+    constructor
+    · iintro ⟨⟨Ha, Hv, Hd⟩, Hrs⟩
+      icases hrs.1 $$ Hrs with ⟨Hl, -, Ht, -⟩
+      iframe
+    · iintro ⟨⟨⟨Ha, Ht, Hv⟩, Hd⟩, Hl⟩
+      iframe Ha Hd Hv
+      iapply hrs.2; iframe
+  ihave #Hh' := grpcHandlerOkMd_slot _ _ _ _ _ equiv.1 equiv.2 $$ Hh
+  ihave #Hm := statusMethod_of_handler p [il, im, iu] iprop(A.revR ∗ defragLive s E ∗ E.RD) Rs
+    statusWireSpec $$ [$Ppb $Hh' $Hics]
+  have hb1 : defragBundle (GF := GF) s E γr ⊢ iprop((A.revR ∗ defragLive s E ∗ E.RD) ∗ [∗list] R ∈ Rs, R) ∗
+      iprop(srvLeadTimeReader s ∗ srvReadReader s γr ∗ srvBemuReader s) := by
+    unfold defragBundle
+    rw [hrev]
+    iintro ⟨Ht, Hl, ⟨Hlead, Hd⟩, ⟨Ha, Hread, Hbe⟩, Hlive⟩
+    iframe Hlead Hread Hbe Ha Hlive Hd
+    iapply hrs.2; iframe
+  have hb2 : iprop(((A.revR ∗ defragLive s E ∗ E.RD) ∗ [∗list] R ∈ Rs, R) ∗
+      (srvLeadTimeReader s ∗ srvReadReader s γr ∗ srvBemuReader s)) ⊢ defragBundle (GF := GF) s E γr := by
+    unfold defragBundle
+    rw [hrev]
+    iintro ⟨⟨⟨Ha, Hlive, Hd⟩, Hrs⟩, Hlead, Hread, Hbe⟩
+    icases hrs.1 $$ Hrs with ⟨Hl, -, Ht, -⟩
+    iframe
+  ihave #Hm' := grpcMethodOkMd_slot _ _ _ _ _ _ _ hb1 hb2 $$ Hm
+  unfold statusRun
+  iapply defragRunOk_of_pools s E γr _ _ _ _ HL $$ [$Hm' $Hb $Hr $Hv]
+
+/-- **Each member serves `Status`** (d4-status-srv; #101 items 4 and 10): at the exact registered tuple,
+under the server's calls (`statusCalleeAt`, at any fact `L` of the learner flag). -/
+theorem status_served_at [ErrorStringLeaf]
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+    (ρ : ReqNames) (s pm : Loc) (C : v3rpc.GrpcCfg GF)
+    (E : apply.AEnv GF) (wl : Option KVWl) (L : Bool → Prop)
+    (hA : C.A = v3rpc.srvKVAnsM ρ.kv.au s E ρ ρ.rd wl (W64 0) [] .none 0 none)
+    (hE : C.E = E) (il im iu : GoFunc) (sics : List GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface)) (q pw ql pc pa : Loc)
+    (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ statusCalleeAt s E L ∗
+      maintenanceAt s C pm ∗
+      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+      srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
+    grpcServesEnt [il, im, iu] sics regs sregs go!"/etcdserverpb.Maintenance/Status"
+      (.unary ⟨statusReqWire, statusRespWire, statusWireSpec, false⟩) := by
+  subst E
+  have hrev : C.A.revR = mvccReaders C.E.γ 1 := by rw [hA]; rfl
+  iintro ⟨#Hp, #Hreq, #Hread, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
+  · iPkgInit
+  ihave #Hh := statusHandler_of_registered v3rpc.maintenanceServer.wp_Status
+    v3rpc.authMaintenanceServer.wp_Status s pm C ρ L $$ [$Hp $Hreq $Hread $Hcall $Hm]
+  ispecialize Hil $$ %v3rpc.learnerReqOk
+  ispecialize Him $$ %v3rpc.learnerReqOk
+  iapply statusServed_of_run statusWireSpec pm _ sics regs sregs q pw ql pc pa hregs
+    pbStatusRequestT_reg pbStatusResponseT_reg
+  iapply statusRun_of_handler ρ.rd C.A C.E hrev s pm il im iu HL
+  iframe #
 
 end Perennial.EtcdGrove.CorruptionCheck

@@ -159,6 +159,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceSe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Defragment
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__HashKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__MoveLeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Status
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.membersToProtoMembers
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Get
@@ -1066,6 +1067,10 @@ theorem maintenanceServer.wp_HashKV :
 theorem maintenanceServer.wp_MoveLeader :
     EtcdGrove.v3rpc.maintenanceServer.MoveLeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.MoveLeader.wp_proof EtcdServer.wp_MemberID header.wp_fill wp_togRPCError
+
+theorem maintenanceServer.wp_Status :
+    EtcdGrove.v3rpc.maintenanceServer.Status.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.Status.wp_proof header.wp_fill semver.Version.wp_String
 
 theorem storage.wp_NewBackendQuota :
     EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=

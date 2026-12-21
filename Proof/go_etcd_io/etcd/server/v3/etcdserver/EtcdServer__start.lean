@@ -702,6 +702,23 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     · iPkgInit
     iapply srvLeadCheckOk_of hSt s Er γn cctx _
     iframe Hpraft Hrn Hctx Hcctx Hcfrom
+  -- (d4-status-srv, 2026-12-21) what `Status` reads: the snapshot bundle's configuration rebuild at the two
+  -- fields just persisted, its alarm store and cluster
+  ihave #Hstro : srvStatusRO s $$ []
+  · ihave ⟨%Rm, #Hrol⟩ := srvSnapROM_ex lent s ci E γr $$ Hsnapb
+    iunfold srvSnapROL at Hrol
+    icases Hrol with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
+      -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hal, -, -, #Hcla, #Hias, -, -, -, -, -, -, -,
+      #Hrcl, -, -, -, -, -, -, #Hrb, -⟩
+    iunfold srvStatusRO
+    isplitl
+    · iexists _
+      iapply Hrb $$ Hsc Hscu
+    isplitl
+    · iexists al
+      iframe #
+    iexists cl
+    iframe #
   ihave #Hrd : isServerReadM γr.kv.au s E γr $$ []
   · iunfold isServerReadM
     iexists ({ vd with read := rd, aw := awi, lc := lcn, stopping := sgc } : ReadFields)
@@ -723,6 +740,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     · iexact Hlci
     isplitr
     · iexact Hlcf
+    isplitr
+    · iexact Hstro
     ipureintro; exact ⟨rfl, γa, hm⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)

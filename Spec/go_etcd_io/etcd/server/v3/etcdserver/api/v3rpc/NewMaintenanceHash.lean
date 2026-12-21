@@ -4,6 +4,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthAdmin
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Status
 
 @[expose] public section
 
@@ -54,7 +55,9 @@ abbrev v3rpc.NewMaintenanceServer.hashSpec : Prop :=
         structFieldRef v3rpc.maintenanceServer go!"hasher" ms ↦□ hs ∗
         mvcc.api.hashStoreAnswer γ hs ∗
         v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-        v3rpc.maintFields ms s hn }}
+        v3rpc.maintFields ms s hn ∗
+        -- (d4-status-srv, 2026-12-21) the fields `Status` reads, its version adapter `va`
+        ∃ va : Loc, v3rpc.maintStatusFields ms s va }}
 
 end spec
 end EtcdGrove
