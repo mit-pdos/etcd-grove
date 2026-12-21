@@ -32,11 +32,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev Call_ns.spec : Prop :=
-  ∀ (cl : Loc) (γ : KVNames) (x : Input) (m : InM) (Q : KVState → IProp GF),
+  ∀ (cl : Loc) (γ : KVNames) (R : Int → IProp GF) (x : Input) (m : InM) (Q : KVState → IProp GF),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → GenIn m →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      (inOwn x m ∗ kvCliNs cl γ ∗ sortNamesOk ∗ callUpdNs γ m Q) }}
+      (inOwn x m ∗ kvCliNs cl γ R ∗ sortNamesOk ∗ callUpdNs γ R m Q) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Call)) (Val #cl))
       (Val #(boxIn x)))
   {{ (v : GoInterface), RET #v; levelTok 0 ∗ ∃ y : Output, ⌜v = boxOut y⌝ ∗ (⌜y = errOutput⌝ ∨

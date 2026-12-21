@@ -215,12 +215,14 @@ public import Proof.go_etcd_io.etcd.client.v3.authClient__UserAdd
 public import Proof.go_etcd_io.etcd.client.v3.authClient__UserGrantRole
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Grant
 public import Proof.go_etcd_io.etcd.client.v3.lessor__KeepAlive
+public import Proof.go_etcd_io.etcd.client.v3.lessor__KeepAliveOnce
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Leases
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Revoke
 public import Proof.go_etcd_io.etcd.client.v3.lessor__TimeToLive
 public import Proof.go_etcd_io.etcd.client.v3.lessor__closeRequireLeader
 public import Proof.go_etcd_io.etcd.client.v3.lessor__deadlineLoop
 public import Proof.go_etcd_io.etcd.client.v3.lessor__keepAliveCtxCloser
+public import Proof.go_etcd_io.etcd.client.v3.lessor__keepAliveOnce
 public import Proof.go_etcd_io.etcd.client.v3.lessor__recvKeepAlive
 public import Proof.go_etcd_io.etcd.client.v3.lessor__recvKeepAliveLoop
 public import Proof.go_etcd_io.etcd.client.v3.lessor__resetRecv
@@ -879,6 +881,10 @@ theorem v3.Op.wp_toTxnRequest :
     EtcdGrove.Op.toTxnRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Op.toTxnRequest.wp_proof v3.Op.wp_toRequestOp v3.Cmp.wp_Clone v3.Cmp.wp_GetCompare
 
+theorem v3.Op.wp_toTxnRequestO :
+    EtcdGrove.Op.toTxnRequest.specO (GF := GF) (hG := hG) :=
+  EtcdGrove.Op.toTxnRequest.wp_proofO v3.Op.wp_toRequestOp v3.Cmp.wp_Clone v3.Cmp.wp_GetCompare
+
 theorem v3.wp_RetryAuthClient :
     EtcdGrove.RetryAuthClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.RetryAuthClient.wp_proof wp_NewAuthClient
@@ -1071,9 +1077,13 @@ theorem v3.retryKVClient.wp_DeleteRange :
     EtcdGrove.retryKVClient.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryKVClient.DeleteRange.wp_proof kVClient.wp_DeleteRange
 
+theorem v3.retryKVClient.wp_Txn :
+    EtcdGrove.retryKVClient.Txn.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryKVClient.Txn.wp_proof kVClient.wp_Txn
+
 theorem v3.kv.wp_Do [HasExt reflectExt] :
     EtcdGrove.kv.Do.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kv.Do.wp_proof v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange v3.wp_ContextError
+  EtcdGrove.kv.Do.wp_proof v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange v3.wp_ContextError v3.Op.wp_toTxnRequestO v3.retryKVClient.wp_Txn
 
 theorem v3.kv.wp_Delete [HasExt reflectExt] :
     EtcdGrove.kv.Delete.spec (GF := GF) (hG := hG) :=
@@ -1138,10 +1148,6 @@ theorem v3.retryAuthClient.wp_UserAdd :
 theorem v3.retryAuthClient.wp_UserGrantRole :
     EtcdGrove.retryAuthClient.UserGrantRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.UserGrantRole.wp_proof etcdserverpb.authClient.wp_UserGrantRole
-
-theorem v3.retryKVClient.wp_Txn :
-    EtcdGrove.retryKVClient.Txn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.retryKVClient.Txn.wp_proof kVClient.wp_Txn
 
 theorem v3.retryLeaseClient.wp_LeaseGrant :
     EtcdGrove.retryLeaseClient.LeaseGrant.spec (GF := GF) (hG := hG) :=
@@ -1242,6 +1248,14 @@ theorem v3.lessor.wp_deadlineLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 theorem v3.lessor.wp_KeepAlive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lessor.KeepAlive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lessor.KeepAlive.wp_proof context.wp_WithValue v3.lessor.wp_keepAliveCtxCloser v3.lessor.wp_recvKeepAliveLoop v3.lessor.wp_deadlineLoop
+
+theorem v3.lessor.wp_keepAliveOnce [HasExt reflectExt] :
+    EtcdGrove.lessor.keepAliveOnce.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lessor.keepAliveOnce.wp_proof v3.retryLeaseClient.wp_LeaseKeepAlive LeaseKeepAliveResponse.wp_GetHeader v3.wp_ContextError
+
+theorem v3.lessor.wp_KeepAliveOnce [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.lessor.KeepAliveOnce.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lessor.KeepAliveOnce.wp_proof v3.lessor.wp_keepAliveOnce v3.wp_isHaltErr v3.wp_ContextError
 
 theorem v3.lessor.wp_Leases [HasExt reflectExt] :
     EtcdGrove.lessor.Leases.spec (GF := GF) (hG := hG) :=

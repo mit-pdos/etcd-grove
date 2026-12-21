@@ -253,11 +253,43 @@ theorem kvViewRaw_law_of
       iexact Herr
   isplitl []
   · -- Do
-    iintro !> %ctx %cd %op %o %Q %Φ !> ⟨Hlt, #Hctx, #Hce, Hat, Hrun, %Hok⟩ HΦ
+    iintro !> %ctx %cd %op %o %W %Q %Φ !> ⟨Hlt, #Hctx, #Hce, #Hat, Hpre⟩ HΦ
     iapply wp_fupd
-    wp_apply (wp_Do api γ wl dup ctx cd op o Q) $$ [$Hlt $Hat $Hrun] as %r %err ⟨Hlt, Heo, Hout⟩
-    · iframe #
+    by_cases ht : o.t = W64 4
+    · -- a transaction (#101 item 8): `kv.Do.spec`'s transaction arm at `W` (`W.pfx [] = W`)
+      simp only [ite_eq_left ht]
+      icases Hpre with ⟨HT, Hc⟩
+      iunfold opTxnIsP at HT
+      icases HT with ⟨%ts, %es, #Htr, %Hts⟩
+      wp_apply (wp_Do api γ wl dup ctx cd op o W Q) $$ [$Hlt Hc] as %r %err ⟨Hlt, Hout⟩
+      · simp only [ite_eq_left ht]
+        iframe #
+        isplitr
+        · iunfold opTxnIs
+          iexists ts, es
+          iframe #
+          ipureintro; exact ⟨Hts.1, Hts.2.1⟩
+        iunfold txnCommitPre
+        iexact Hc
+      simp only [ite_eq_left ht]
+      icases Hout with ⟨%Hn, Hout⟩
+      imodintro
+      iapply HΦ
+      iframe Hlt
+      isplitr
+      · ipureintro; exact Hn
+      iunfold doTxnOut at Hout
+      iexact Hout
+    simp only [ht, ↓reduceIte]
+    icases Hpre with ⟨Hrun, %Hok⟩
+    wp_apply (wp_Do api γ wl dup ctx cd op o W Q) $$ [$Hlt Hrun] as %r %err ⟨Hlt, Hout⟩
+    · simp only [ht, ↓reduceIte]
+      iframe #
+      isplitl [Hrun]
+      · iexact Hrun
       ipureintro; exact Hok.2
+    simp only [ht, ↓reduceIte]
+    icases Hout with ⟨Heo, Hout⟩
     iunfold doOut at Hout
     icases Hout with ⟨%Hn, Hout⟩
     by_cases h1 : o.t = W64 1
