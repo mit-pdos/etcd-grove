@@ -65271,3 +65271,17 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
+
+### 2026-12-21, SCW 11 (W11): the namespace path (#101 item 8) follows the op variants (zeldovich-proving-3 helper W11, branch `p3-scw11-watchwl/2026-12-21`, HELD with the SCW; RECORD before the edit)
+
+- **Specs.** `callPut_ns.spec`, `callDel_ns.spec` (`Spec/.../etcd/dist/kvremote/CallsNs.lean`), `Call_ns.spec`
+  (`Spec/.../etcd/dist/kvremote/CallNs.lean`); defs `kvSysNs0`/`kvSysNs` (`NsStore.lean`), `nodeRQNs` (`NodeUpdNs.lean`).
+- **Defect.** Merging lean's namespace path (item 8) into the SCW: the SCW's `callPut`/`callDel` take `prev`
+  (`txnwork.go`'s `Input.Prev`) and the model's `putIn`/`delIn` with it, and txnwork's `Call.spec` takes
+  `leaseZ σ.kvs` (W3's entries above: a lease compare reads lease `0`). The `_ns` specs still describe the
+  three-/two-argument calls and `Call_ns`'s post has no lease-zero premise: they no longer typecheck.
+- **Change.** As W3 did for the direct path: `callPut_ns`/`callDel_ns` take `prev : Bool` (the call's extra
+  argument; the update unchanged, `PrevKV` changes no step) and their posts are `mrunL (putIn key val ign prev)` /
+  `mrunL (delIn key e prev)` at the view; `Call_ns.spec`'s post takes `leaseZ σ.kvs` of the raw state (the view's
+  key-values are the raw ones' with keys stripped, leases kept). `kvSysNs0`/`kvSysNs` carry `σ.leases = [] ∧ leaseZ
+  σ.kvs` (as W3's `kvSysT`), kept by each step (`lz_step`), `nodeRQNs` carries `leaseZ σ.kvs` (as `nodeRQ`).
