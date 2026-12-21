@@ -22,6 +22,9 @@ No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#pr
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MoveLeaderStatusServe
+
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Rotate
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunKV
@@ -77,7 +80,13 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
   [_root_.Perennial.crypto.sha1.Assumptions] [encoding.binary.Assumptions]
 
 /-- **Workload `j`'s orchestrator machine, of any workload** (`Orchestrator.spec`; see the file header). -/
-theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
+theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    -- (#101 item 10, open until #101 item 4 proves the server's Status) the members answer Status, and
+    -- Status's two registrations (codex-1 keeps them premises): `MoveLeaderStatusServe.lean`
+    (hS : moveLeaderStatusServe.law (GF := GF) (hG := hG))
+    (hSReq : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF)))
+    (hSRep : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))) :
+    Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -96,7 +105,18 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ Hmembers
           iintro ⟨#Hag, %mid, #Ha⟩
           iframe #
-          iapply (maintService_of_addr _ Γ none mid H ha) $$ Ha)))
+          iapply (maintService_of_addr _ Γ none mid H ha) $$ Ha)
+        (by
+          intro π Γ H ha eps addrs loops rounds hV htb hne hok
+          iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
+          iapply (wp_RunMoveLeader (fun _ _ => iprop(True)) hSReq hSRep eps addrs loops rounds hV htb hne hok)
+            $$ [$Hpkg $Hlt $Heps] HΦ
+          iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
+          iintro ⟨-, %mid, #Ha⟩
+          iunfold moveLeaderMember
+          isplitl []
+          · iapply (hS ep Γ none mid H ha) $$ Ha
+          · iapply (moveLeaderService_of_addr _ Γ none mid H ha) $$ Ha)))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=
