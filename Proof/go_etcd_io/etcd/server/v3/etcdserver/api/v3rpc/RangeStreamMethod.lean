@@ -423,10 +423,16 @@ theorem rs_send (au : Bool) (s : Loc) (E : apply.AEnv GF) (γs : StreamNames) (t
 
 /-! ## The method -/
 
+/-- **The range stream's slot**: a read call's resources without its committed bound (`srvRdCall` but
+`committedAtLeast`, which the method takes at `0`) and level 4 (`v3rpc.ctxErrLvl`). -/
+def v3rpc.rsSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop((mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD) ∗
+    levelTok v3rpc.ctxErrLvl)
+
 /-- **`kvServer.RangeStream` is a server-streaming method** (`grpcSsMethodOk`; the file header): on the
 `*kvServer` `p` of the server `s` (`kvServerIs`), in the environment's auth mode (`E.authMode ≠ .any`), with
 the server's request and read resources (persistent) and the auth publication bound `n`, at the slot of a
-read call's resources and level 4 (`∃ c, srvRdCall s E γr c ∗ levelTok v3rpc.ctxErrLvl`, given back), the
+read call's resources and level 4 (`v3rpc.rsSlot`, given back), the
 client's content `True` and the stream specification `rangeStreamSpec` at the token of the stream's
 metadata (`auth.mdTokenOf`), from `kvServer.RangeStream`'s spec (`hRS`). -/
 theorem v3rpc.rs_ssMethodOk (hRS : v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG))
@@ -439,7 +445,7 @@ theorem v3rpc.rs_ssMethodOk (hRS : v3rpc.kvServer.RangeStream.spec (GF := GF) (h
       auth.authPubLbM E.authMode n ⊢
     grpcSsMethodOk (Req := v3rpc.pbRangeRequestS) (Rep := v3rpc.pbRangeStreamResponse)
       #(methods (go.GoType.PointerType v3rpc.kvServer.ty) go!"RangeStream" #p)
-      iprop(∃ c : w64, srvRdCall s E γr c ∗ levelTok v3rpc.ctxErrLvl) (fun _ _ => iprop(True))
+      (v3rpc.rsSlot s E γr) (fun _ _ => iprop(True))
       (fun md γs Dn => rangeStreamSpec ρ.kv.au s E γs (auth.mdTokenOf md) Dn) := by
   iintro ⟨#Hinit, #Hsrv, #Hpe, #Hreq, #Hrd, #HaLb, #Hpub⟩
   unfold grpcSsMethodOk
@@ -453,7 +459,17 @@ theorem v3rpc.rs_ssMethodOk (hRS : v3rpc.kvServer.RangeStream.spec (GF := GF) (h
   · iintro !> -; iexact HtokC0
   ihave ⟨-, #Hup0⟩ := (show srvRecvTok (Req := v3rpc.pbRangeRequestS) γs [v] ⊢ _ from
     srvRecvTok_upAt (Req := v3rpc.pbRangeRequestS) γs [] v) $$ HRt
-  icases HS with ⟨%c, Hcall, Htk⟩
+  iunfold v3rpc.rsSlot at HS
+  icases HS with ⟨⟨Hmv, Hlg, Hrr, HRD⟩, Htk⟩
+  imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
+  ihave #Hc0 : committedAtLeast γr (W64 0) $$ []
+  · unfold committedAtLeast; ileft
+    rw [show uint.nat (W64 0) = 0 from rfl]
+    iexact H0
+  ihave Hcall : srvRdCall s E γr (W64 0) $$ [Hmv Hlg Hrr HRD]
+  · iunfold srvRdCall
+    iframe
+    iframe #
   ihave Hga := dghostVar_alloc (GF := GF) ((0 : Nat), ([] : List EtcdKv))
   imod Hga with ⟨%g, Hg⟩
   ihave #Hst' := Hst
@@ -489,7 +505,7 @@ theorem v3rpc.rs_ssMethodOk (hRS : v3rpc.kvServer.RangeStream.spec (GF := GF) (h
     ipureintro
     exact ⟨rfl, fun _ h => by cases h⟩
   ihave #HW := rs_step ρ.kv.au s E γs (auth.mdTokenOf md) v g cid mid n
-  iapply (hRS p s A cid mid nt E ρ γr c ci cd (auth.mdTokenOf md) r v st
+  iapply (hRS p s A cid mid nt E ρ γr (W64 0) ci cd (auth.mdTokenOf md) r v st
     (rsPsi ρ.kv.au s E γs (auth.mdTokenOf md) v g cid mid) (rsXi γs g) none false n
     (rsC γs g v) hany) $$ [Hcall Htk Hr HC0]
   · iframe Hcall Htk Hr HC0
@@ -499,7 +515,9 @@ theorem v3rpc.rs_ssMethodOk (hRS : v3rpc.kvServer.RangeStream.spec (GF := GF) (h
   inext
   iintro %err ⟨Hcall, -, Htk, #Hse, -⟩
   iapply HΦ $$ %err Hse [Hcall Htk]
-  iexists c
+  iunfold v3rpc.rsSlot
+  iunfold srvRdCall at Hcall
+  icases Hcall with ⟨Hmv, Hlg, -, Hrr, HRD⟩
   iframe
 
 /-- **`quotaKVServer.RangeStream`** (the embedded service's, promoted) meets the server-streaming contract
