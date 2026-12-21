@@ -188,12 +188,14 @@ theorem wp_callRange_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
 theorem wp_callPut_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callPut_ns.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callPut_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
-    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_putOpts EtcdGrove.etcd_txnlin.wp_failOf
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_putOpts EtcdGrove.etcd_txnlin.wp_prevOpts
+    EtcdGrove.etcd_txnlin.wp_failOf EtcdGrove.etcd_txnlin.wp_kvsFrom
 
 theorem wp_callDel_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callDel_ns.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callDel_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
-    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_delOpts
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_delOpts EtcdGrove.etcd_txnlin.wp_prevOpts
+    EtcdGrove.etcd_txnlin.wp_kvsFrom
 
 theorem wp_callTxn_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callTxn_ns.spec (GF := GF) (hG := hG) :=

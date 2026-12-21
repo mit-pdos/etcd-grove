@@ -67,7 +67,8 @@ theorem kvSysNs_boot (G : InM → Prop) (γk : KVNames) (hlog : γk.log0 = [[], 
   · unfold kvSysNs0
     iexists kvModelSt γk (bootEntries bl)
     iframe H
-    ipureintro; exact ⟨hns, hst'⟩
+    ipureintro
+    exact ⟨hns, hst', congrArg Prod.snd (kvFold_boot γk ps bl hb), fun v hv' => by rw [hkvs] at hv'; cases hv'⟩
   · ipureintro
     exact ⟨⟨List.Pairwise.nil, fun e he => by cases he⟩, fun e he => by cases he⟩
 

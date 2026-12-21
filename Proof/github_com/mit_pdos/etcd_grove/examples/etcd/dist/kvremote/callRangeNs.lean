@@ -147,7 +147,7 @@ theorem callRange_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := G
       · simp only [zOut]; iapply BigSepL2.bigSepL2_nil.2; iempintro
       · iexact Hout
     ipureintro
-    refine ⟨rfl, fun hns hg => ?_⟩
+    refine ⟨⟨rfl, rfl⟩, fun hns hg => ?_⟩
     exact range_ns_out σ key e o hk ho hns (goodSt_len _ hg) m hok hc hrev
   · cases err with
     | nil => exact absurd rfl Herr.1

@@ -33,7 +33,7 @@ variable [GooseExts]
 /-- A transaction's output at a refusal of the apply (`Fail 1`) is the model's, unless the handler's
 check refuses it. -/
 theorem outOkAt_knf_ns (m : InM) (hg : GenIn m) (hk : m.kind = W64 3) (σ : KVState)
-    (hr : txnRefusedAt (txW m) σ) (hs : ¬ staticRef m) :
+    (hl : leaseZ σ.kvs) (hr : txnRefusedAt (txW m) σ) (hs : ¬ staticRef m) :
     outOkAt m (gstOf σ) (failOutM (W64 1)) := by
   obtain ⟨hchk, -, -, -, -, htm⟩ := genIn_txn m hg hk
   have hnone : txnRefusal (txW m) = none := by
@@ -44,7 +44,7 @@ theorem outOkAt_knf_ns (m : InM) (hg : GenIn m) (hk : m.kind = W64 3) (σ : KVSt
     · exact h
     · rw [if_neg h] at hnone; cases hnone
   unfold outOkAt
-  rw [(mrunL_txn_knf m hchk hk σ htm hbo hr).1]
+  rw [(mrunL_txn_knf m hchk hk σ hl htm hbo hr).1]
   exact outEqualL_fail _ _ _ (by decide)
 
 /-- The handler's duplicate-key refusal: the model's `Fail 2` at every store, which it leaves. -/
@@ -141,7 +141,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
   ihave #Hin' := Hin
   iunfold inOwn at Hin'
   icases Hin' with ⟨%hf, -⟩
-  obtain ⟨hkx, hkey, hval, hend, hign, hopt⟩ := hf
+  obtain ⟨hkx, hkey, hval, hend, hign, hopt, hprev⟩ := hf
   have hkr : 0 ≤ sint.Z m.kind ∧ sint.Z m.kind < 4 := ⟨hg.1.1, hg.1.2.1⟩
   wp_auto
   unfold callUpdNs callResNs
@@ -167,9 +167,9 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
       iexists σ
       iframe HQ
       ipureintro
-      intro hns _ hgs
+      intro hns _ hgs _
       have ho := outOkAt_range m hk (gstOf (viewSt nsPfx σ)) ym (Hok.2 hns hgs)
-      exact ⟨ho, outShape_range m hk ym (outOkAt_fail m _ ym ho (mrunL_range_fail m hk _)) Hok.1⟩
+      exact ⟨ho, outShape_range m hk ym (outOkAt_fail m _ ym ho (mrunL_range_fail m hk _)) Hok.1.1 Hok.1.2⟩
   have hk0 : m.kind ≠ W64 0 := by rw [← hkx]; exact Hif
   simp only [hk0, ↓reduceIte]
   wp_if_destruct
@@ -178,8 +178,8 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     obtain ⟨hign0, -⟩ := genIn_put m hg hk
     obtain ⟨hkey0, hsz⟩ := genIn_put_ns m hg hk
     simp only [hk, ↓reduceIte, _root_.true_or]
-    rw [hkey, hval, hign]
-    wp_apply wp_callPut cl γ R m.key m.val m.ign Q hAs hkey0 hign0 hsz $$ [$Hlt Hupd]
+    rw [hkey, hval, hign, hprev]
+    wp_apply wp_callPut cl γ R m.key m.val m.ign m.prev Q hAs hkey0 hign0 hsz $$ [$Hlt Hupd]
       as %y ⟨Hlt, Hy⟩
     · iframe #
       iframe
@@ -194,9 +194,9 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
       iexists σ
       iframe HQ
       ipureintro
-      intro hns _ _
+      intro hns _ _ _
       rw [Hok hns]
-      exact ⟨outOkAt_put m hk _, outShape_putIn m _ _ _ _⟩
+      exact ⟨outOkAt_put m hk _, outShape_putIn m hk _ _ _ _ _⟩
   have hk1 : m.kind ≠ W64 1 := by rw [← hkx]; exact Hif
   simp only [hk1, ↓reduceIte]
   wp_if_destruct
@@ -205,8 +205,8 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     obtain ⟨hkey0, -⟩ := genIn_del m hg hk
     have hsz := genIn_del_ns m hg hk
     simp only [hk, ↓reduceIte, _root_.or_true]
-    rw [hkey, hend]
-    wp_apply wp_callDel cl γ R m.key m.end_ Q hAs hkey0 hsz $$ [$Hlt Hupd]
+    rw [hkey, hend, hprev]
+    wp_apply wp_callDel cl γ R m.key m.end_ m.prev Q hAs hkey0 hsz $$ [$Hlt Hupd]
       as %y ⟨Hlt, Hy⟩
     · iframe #
       iframe
@@ -221,9 +221,9 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
       iexists σ
       iframe HQ
       ipureintro
-      intro hns _ hgs
+      intro hns _ hgs _
       rw [Hok hns hgs]
-      exact ⟨outOkAt_del m hk _, outShape_delIn m _ _ _⟩
+      exact ⟨outOkAt_del m hk _, outShape_delIn m hk _ _ _ _⟩
   -- a transaction
   have hk2 : m.kind ≠ W64 2 := by rw [← hkx]; exact Hif
   have hk : m.kind = W64 3 := by
@@ -265,7 +265,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     isplitl [HQ]
     · iexact HQ
     · ipureintro
-      exact fun hns hs _ => ⟨outOkAt_knf_ns m hg hk _ (Hr.2 hns) hs, outShape_fail m _⟩
+      exact fun hns hs _ hl => ⟨outOkAt_knf_ns m hg hk _ (leaseZ_viewSt σ hns hl) (Hr.2 hns) hs, outShape_fail m _⟩
   · -- the handler's duplicate-key refusal
     obtain ⟨e, he, -⟩ := Hd
     have hd : txnRefusal (txW m) ≠ none := by rw [he]; simp
@@ -286,7 +286,8 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     iexists σ
     iframe HQ
     ipureintro
-    exact fun hns _ hgs => ⟨txn_outEqualW m hchk hk _ (keysIn_of_goodSt _ hgs) htm ok ms rv (Hok hns),
+    exact fun hns _ hgs hl => ⟨txn_outEqualW m hchk hk _ (keysIn_of_goodSt _ hgs) (leaseZ_viewSt σ hns hl) htm ok ms rv
+      (Hok hns),
       outShape_txn m hk rv ok ms⟩
 
 end proof
