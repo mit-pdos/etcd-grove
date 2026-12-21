@@ -63772,5 +63772,5 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   for a transaction the apply runs (`kvOpStep`'s `σ.commit (srvRunTxn …)`), `σ.rev` for one it refuses. Read-only:
   unchanged. `Commit`'s proof (branch `d4-s101-ord-pr`, `txnRevOf_fits`) needs the arm's paths-ok fact to rewrite
   `kvOpStep` to the commit.
-- **Decision.** Open: needs the lead's (and the `ordering` spec's author's) approval; commit `a0c663c73e1` on
-  `d4-s101-ord-pf/2026-12-21`, separate so it can be dropped.
+- **Decision.** coordinator, 2026-12-21: accepted; refused writes have no revision (commit `a0c663c73e1`, in
+  `d4-s101-ord-fn/2026-12-21` through `d4-s101-ord-pr`).
