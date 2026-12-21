@@ -48,6 +48,13 @@ def adminRespTy : apply.ReqKind → Option go.GoType
   | .authRoleAdd => some etcdserverpb.AuthRoleAddResponse.ty
   | .authUserGrantRole => some etcdserverpb.AuthUserGrantRoleResponse.ty
   | .authRoleGrantPermission => some etcdserverpb.AuthRoleGrantPermissionResponse.ty
+  -- #101 item 6 (the authAdmin workload): the six further admin requests its server answers
+  | .authDisable => some etcdserverpb.AuthDisableResponse.ty
+  | .authUserDelete => some etcdserverpb.AuthUserDeleteResponse.ty
+  | .authUserChangePassword => some etcdserverpb.AuthUserChangePasswordResponse.ty
+  | .authUserRevokeRole => some etcdserverpb.AuthUserRevokeRoleResponse.ty
+  | .authRoleRevokePermission => some etcdserverpb.AuthRoleRevokePermissionResponse.ty
+  | .authRoleDelete => some etcdserverpb.AuthRoleDeleteResponse.ty
   | _ => none
 
 /-- **An admin request is within protobuf's recursion limit** (`proto.MarshalIRR`'s premise):
@@ -104,6 +111,47 @@ theorem adminPropOk_roleGrantPermission (name : GoString) (w : Option auth.PermW
   ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrRoleGrantPermission, apply.irrEmpty],
    by simp [apply.noSideEffect, irrRoleGrantPermission, apply.irrEmpty],
    by simp [irrRoleGrantPermission, apply.irrEmpty],
+   rolesSorted_srvAuthSt0⟩
+
+/-! #101 item 6: the six further admitted admin requests (`apply.adminKindOk` admits each). -/
+
+theorem adminPropOk_authDisable : adminPropOk irrAuthDisable :=
+  ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrAuthDisable, apply.irrEmpty],
+   by simp [apply.noSideEffect, irrAuthDisable, apply.irrEmpty],
+   by simp [irrAuthDisable, apply.irrEmpty],
+   rolesSorted_srvAuthSt0⟩
+
+theorem adminPropOk_userDelete (name : GoString) : adminPropOk (irrUserDelete name) :=
+  ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrUserDelete, apply.irrEmpty],
+   by simp [apply.noSideEffect, irrUserDelete, apply.irrEmpty],
+   by simp [irrUserDelete, apply.irrEmpty],
+   rolesSorted_srvAuthSt0⟩
+
+theorem adminPropOk_userChangePassword (m : apply.ChangePasswordModel) :
+    adminPropOk (irrUserChangePassword m) :=
+  ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrUserChangePassword, apply.irrEmpty],
+   by simp [apply.noSideEffect, irrUserChangePassword, apply.irrEmpty],
+   by simp [irrUserChangePassword, apply.irrEmpty],
+   rolesSorted_srvAuthSt0⟩
+
+theorem adminPropOk_userRevokeRole (name role : GoString) :
+    adminPropOk (irrUserRevokeRole name role) :=
+  ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrUserRevokeRole, apply.irrEmpty],
+   by simp [apply.noSideEffect, irrUserRevokeRole, apply.irrEmpty],
+   by simp [irrUserRevokeRole, apply.irrEmpty],
+   rolesSorted_srvAuthSt0⟩
+
+theorem adminPropOk_roleRevokePermission (role key rangeEnd : GoString) :
+    adminPropOk (irrRoleRevokePermission role key rangeEnd) :=
+  ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrRoleRevokePermission, apply.irrEmpty],
+   by simp [apply.noSideEffect, irrRoleRevokePermission, apply.irrEmpty],
+   by simp [irrRoleRevokePermission, apply.irrEmpty],
+   rolesSorted_srvAuthSt0⟩
+
+theorem adminPropOk_roleDelete (role : GoString) : adminPropOk (irrRoleDelete role) :=
+  ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrRoleDelete, apply.irrEmpty],
+   by simp [apply.noSideEffect, irrRoleDelete, apply.irrEmpty],
+   by simp [irrRoleDelete, apply.irrEmpty],
    rolesSorted_srvAuthSt0⟩
 
 end pure
@@ -260,6 +308,38 @@ theorem dispatchAnswer_admin (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool
     (cases hT; iintro ⟨%r, %h, #Hro⟩; isplitl
      · iexists r; iframe Hro; ipureintro; exact h
      ipureintro; exact ⟨r, h.1⟩)
+
+omit package_sem in
+/-- **The response message of an admin request kind** (#101 item 6): the protobuf instance whose frozen
+view `dispatch`'s answer gives (`apply.dispatchAnswer`'s `adminRespRo`), for the kinds whose reply the
+service passes on frozen. -/
+def adminRespC : apply.ReqKind → Option (PbTypeC GF)
+  | .authDisable => some EtcdPb.pbAuthDisableRespC
+  | .authUserDelete => some EtcdPb.pbAuthUserDeleteRespC
+  | .authUserChangePassword => some EtcdPb.pbAuthUserChangePasswordRespC
+  | .authUserRevokeRole => some EtcdPb.pbAuthUserRevokeRoleRespC
+  | .authRoleRevokePermission => some EtcdPb.pbAuthRoleRevokePermissionRespC
+  | .authRoleDelete => some EtcdPb.pbAuthRoleDeleteRespC
+  | _ => none
+
+omit package_sem in
+/-- **Without an error, `dispatch`'s answer to such an admin request is its message, frozen**
+(`adminRespRo`'s success arm; #101 item 6). -/
+theorem dispatchAnswer_admin_ro (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool)
+    (tr : Loc) (o : apply.Outcome) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
+    (hT : adminRespTy (apply.dispatchKind rq) = some T)
+    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
+    apply.dispatchAnswer (GF := GF) rq log skip (interface.mkOk (go.GoType.PointerType T) #l)
+      GoInterface.nil tr o ⊢ ∃ c : I.data.C, I.data.roC l c := by
+  unfold apply.dispatchAnswer
+  revert hT hI
+  cases apply.dispatchKind rq <;> intro hT hI <;> simp only [adminRespTy, adminRespC, reduceCtorEq] at hT hI <;>
+    (cases hT; cases hI; iintro ⟨%r, %h, Hro⟩
+     rw [← apply.mkOk_ptr_inj _ _ _ h.1]
+     iunfold apply.adminRespRo at Hro
+     icases Hro with (⟨%hc, -⟩ | Hro)
+     · exact absurd rfl hc
+     iexact Hro)
 
 omit package_sem in
 /-- **Without an error, `dispatch`'s answer to an admitted admin request is not `nil`** (a fresh

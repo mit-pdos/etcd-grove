@@ -33,6 +33,8 @@ public import Proof.go_etcd_io.etcd.client.v3.KVServiceOn
 public import Proof.go_etcd_io.etcd.client.v3.InvLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchDnB
 
@@ -433,6 +435,71 @@ def etcdAuthEnableSpecV (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
       histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthEnable Q ∗
       (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthEnable Q -∗ Φ ()))
+
+/-! ### #101 item 6: the six further admin entries (the `authAdmin` workload)
+
+Each the member's `v3rpc.etcd<X>SpecW` (`AuthService.lean`) at the view, as `etcdRoleAddSpecV`: at the request's wire
+content `m` (`client/v3/InvAuthAdmin.lean`'s models), any reply content `c`. -/
+
+/-- **The auth-on `Auth/AuthDisable` entry of `Γ`** (#101 item 6; `v3rpc.etcdAuthDisableSpecW` at the view). -/
+def etcdAuthDisableSpecV (Γ : DistView) :
+    GrpcMd → EtcdPb.AuthDisableReqC → (EtcdPb.AuthDisableRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthDisable Q ∗
+      (∀ c : EtcdPb.AuthDisableRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthDisable Q -∗ Φ c))
+
+/-- **The auth-on `Auth/UserDelete` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserDeleteSpecW` at the view). -/
+def etcdUserDeleteSpecV (Γ : DistView) :
+    GrpcMd → EtcdPb.AuthUserDeleteReqC → (EtcdPb.AuthUserDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthUserDeleteReqC) (Φ : EtcdPb.AuthUserDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserDelete m.name) Q ∗
+      (∀ c : EtcdPb.AuthUserDeleteRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserDelete m.name) Q -∗ Φ c))
+
+/-- **The auth-on `Auth/UserRevokeRole` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserRevokeRoleSpecW` at the view). -/
+def etcdUserRevokeRoleSpecV (Γ : DistView) :
+    GrpcMd → EtcdPb.AuthUserRevokeRoleReqC → (EtcdPb.AuthUserRevokeRoleRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthUserRevokeRoleReqC) (Φ : EtcdPb.AuthUserRevokeRoleRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserRevokeRole m.name m.role) Q ∗
+      (∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q -∗ Φ c))
+
+/-- **The auth-on `Auth/RoleRevokePermission` entry of `Γ`** (#101 item 6; `v3rpc.etcdRoleRevokePermissionSpecW` at the view). -/
+def etcdRoleRevokePermissionSpecV (Γ : DistView) :
+    GrpcMd → EtcdPb.AuthRoleRevokePermissionReqC → (EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthRoleRevokePermissionReqC) (Φ : EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q ∗
+      (∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q -∗ Φ c))
+
+/-- **The auth-on `Auth/RoleDelete` entry of `Γ`** (#101 item 6; `v3rpc.etcdRoleDeleteSpecW` at the view). -/
+def etcdRoleDeleteSpecV (Γ : DistView) :
+    GrpcMd → EtcdPb.AuthRoleDeleteReqC → (EtcdPb.AuthRoleDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthRoleDeleteReqC) (Φ : EtcdPb.AuthRoleDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleDelete m.role) Q ∗
+      (∀ c : EtcdPb.AuthRoleDeleteRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleDelete m.role) Q -∗ Φ c))
+
+/-- **What a successful `UserChangePassword` of the wire request `m` tells the caller, at the view** (#101 item 6;
+`v3rpc.changePwReplied`'s). -/
+def changePwRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString)
+    (m : EtcdPb.AuthUserChangePasswordReqC) (Q : List auth.AuthState → IProp GF) : IProp GF :=
+  iprop(∃ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ ∗
+    adminRepliedV γl cl γk tok (irrUserChangePassword cm) Q)
+
+/-- **The auth-on `Auth/UserChangePassword` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserChangePasswordSpecW` at the
+view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one. -/
+def etcdUserChangePasswordSpecV (Γ : DistView) :
+    GrpcMd → EtcdPb.AuthUserChangePasswordReqC → (EtcdPb.AuthUserChangePasswordRespC → IProp GF) →
+      (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthUserChangePasswordReqC) (Φ : EtcdPb.AuthUserChangePasswordRespC → IProp GF)
+      (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      □ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+        histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) ∗
+      (∀ c : EtcdPb.AuthUserChangePasswordRespC,
+        changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q -∗ Φ c))
 
 /-! ### From `AuthOnWatch` -/
 

@@ -25,6 +25,8 @@ back on every answer), the id budget and the index certificate (minted, `idxCert
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
@@ -274,6 +276,215 @@ def etcdAuthEnableSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
 
 end defs
 
+/-! ## #101 item 6: the six further admin methods (the `authAdmin` workload)
+
+As `RoleAdd`'s, at the descriptor-backed models (`client/v3/InvAuthAdmin.lean`): the request's model its wire
+content, the reply's its content, of which the caller is told nothing (any `c`). `UserChangePassword` is
+`UserAdd`'s shape: the update for every request the handler may propose (`changePwProposed`), the reply for one. -/
+
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **etcd's spec of `Auth.AuthDisable`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
+caller's error outcome at every description; its update of the auth history by the request; on success, any reply
+content `c`, told the reply (`adminReplied`). -/
+def etcdAuthDisableSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcMd → EtcdPb.AuthDisableReqC → (EtcdPb.AuthDisableRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      authHistAuT T E ρ (auth.mdTokenOf md) irrAuthDisable Q ∗
+      (∀ c : EtcdPb.AuthDisableRespC, adminReplied T E ρ (auth.mdTokenOf md) irrAuthDisable Q -∗ Φ c))
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`etcdAuthDisableSpecW` at the messages' models** (#101 item 6). -/
+def etcdAuthDisableSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcSpecMd (GF := GF) pbAuthDisableRequest pbAuthDisableResponse :=
+  etcdAuthDisableSpecW T E ρ
+
+end defs
+
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **etcd's spec of `Auth.UserDelete`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
+caller's error outcome at every description; its update of the auth history by the request; on success, any reply
+content `c`, told the reply (`adminReplied`). -/
+def etcdUserDeleteSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcMd → EtcdPb.AuthUserDeleteReqC → (EtcdPb.AuthUserDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthUserDeleteReqC) (Φ : EtcdPb.AuthUserDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      authHistAuT T E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Q ∗
+      (∀ c : EtcdPb.AuthUserDeleteRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Q -∗ Φ c))
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`etcdUserDeleteSpecW` at the messages' models** (#101 item 6). -/
+def etcdUserDeleteSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcSpecMd (GF := GF) pbAuthUserDeleteRequest pbAuthUserDeleteResponse :=
+  etcdUserDeleteSpecW T E ρ
+
+end defs
+
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **etcd's spec of `Auth.UserRevokeRole`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
+caller's error outcome at every description; its update of the auth history by the request; on success, any reply
+content `c`, told the reply (`adminReplied`). -/
+def etcdUserRevokeRoleSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcMd → EtcdPb.AuthUserRevokeRoleReqC → (EtcdPb.AuthUserRevokeRoleRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthUserRevokeRoleReqC) (Φ : EtcdPb.AuthUserRevokeRoleRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      authHistAuT T E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q ∗
+      (∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q -∗ Φ c))
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`etcdUserRevokeRoleSpecW` at the messages' models** (#101 item 6). -/
+def etcdUserRevokeRoleSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcSpecMd (GF := GF) pbAuthUserRevokeRoleRequest pbAuthUserRevokeRoleResponse :=
+  etcdUserRevokeRoleSpecW T E ρ
+
+end defs
+
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **etcd's spec of `Auth.RoleRevokePermission`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
+caller's error outcome at every description; its update of the auth history by the request; on success, any reply
+content `c`, told the reply (`adminReplied`). -/
+def etcdRoleRevokePermissionSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcMd → EtcdPb.AuthRoleRevokePermissionReqC → (EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthRoleRevokePermissionReqC) (Φ : EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      authHistAuT T E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q ∗
+      (∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q -∗ Φ c))
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`etcdRoleRevokePermissionSpecW` at the messages' models** (#101 item 6). -/
+def etcdRoleRevokePermissionSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcSpecMd (GF := GF) pbAuthRoleRevokePermissionRequest pbAuthRoleRevokePermissionResponse :=
+  etcdRoleRevokePermissionSpecW T E ρ
+
+end defs
+
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **etcd's spec of `Auth.RoleDelete`** (#101 item 6; as `etcdRoleAddSpecW`, at the request's wire content `m`): the
+caller's error outcome at every description; its update of the auth history by the request; on success, any reply
+content `c`, told the reply (`adminReplied`). -/
+def etcdRoleDeleteSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcMd → EtcdPb.AuthRoleDeleteReqC → (EtcdPb.AuthRoleDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthRoleDeleteReqC) (Φ : EtcdPb.AuthRoleDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      authHistAuT T E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Q ∗
+      (∀ c : EtcdPb.AuthRoleDeleteRespC, adminReplied T E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Q -∗ Φ c))
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`etcdRoleDeleteSpecW` at the messages' models** (#101 item 6). -/
+def etcdRoleDeleteSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcSpecMd (GF := GF) pbAuthRoleDeleteRequest pbAuthRoleDeleteResponse :=
+  etcdRoleDeleteSpecW T E ρ
+
+end defs
+
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **What a successful `UserChangePassword` of the wire request `m` tells the client** (persistent; #101 item 6, as
+`userAddReplied`): the reply for some request the handler may have proposed (`changePwProposed`). -/
+def changePwReplied (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (m : EtcdPb.AuthUserChangePasswordReqC) (Q : List auth.AuthState → IProp GF) : IProp GF :=
+  iprop(∃ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ ∗
+    adminReplied T E ρ tok (irrUserChangePassword cm) Q)
+
+/-- **etcd's spec of `Auth.UserChangePassword`** (#101 item 6; as `etcdUserAddSpecW`): the caller's error outcome at
+every description; its update of the auth history for every request the handler may propose from `m`
+(`changePwProposed`); on success, any reply content `c`, told the reply (`changePwReplied`). -/
+def etcdUserChangePasswordSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcMd → EtcdPb.AuthUserChangePasswordReqC → (EtcdPb.AuthUserChangePasswordRespC → IProp GF) →
+      (GoString → IProp GF) → IProp GF :=
+  fun md (m : EtcdPb.AuthUserChangePasswordReqC) (Φ : EtcdPb.AuthUserChangePasswordRespC → IProp GF)
+      (Ψe : GoString → IProp GF) =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
+      □ (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+        authHistAuT T E ρ (auth.mdTokenOf md) (irrUserChangePassword cm) Q) ∗
+      (∀ c : EtcdPb.AuthUserChangePasswordRespC, changePwReplied T E ρ (auth.mdTokenOf md) m Q -∗ Φ c))
+
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`etcdUserChangePasswordSpecW` at the messages' models** (#101 item 6). -/
+def etcdUserChangePasswordSpec (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
+    GrpcSpecMd (GF := GF) pbAuthUserChangePasswordRequest pbAuthUserChangePasswordResponse :=
+  etcdUserChangePasswordSpecW T E ρ
+
+end defs
+
+
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -379,6 +590,46 @@ theorem authWrapOut_admin_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok 
     ihave %Hn := adminOutOn_nn s E ρ tok rq F Qh T resp hT $$ H
     ipureintro; intro _; exact Hn
   · ipureintro; intro He; exact absurd He Hr.2
+
+/-- **An admin request's answer without an error is its reply message, frozen** (#101 item 6: `adminOutOn`'s
+`appliedOkM`, `dispatchAnswer_admin_ro`). -/
+theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (F : mvcc.Log)
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
+    (hT : adminRespTy (apply.dispatchKind rq) = some T)
+    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
+    adminOutOn s E ρ tok rq F Qh T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c := by
+  iintro H
+  iunfold adminOutOn at H
+  icases H with ⟨-, -, H⟩
+  icases H with (⟨-, %hm, %rq', %L, %Hw, -, Hap, -⟩ | ⟨%He, -⟩)
+  · iunfold appliedOkM at Hap
+    icases Hap with ⟨%x, %x', %o, %skip, -, Hans, -⟩
+    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw]; exact hT
+    have hI' : adminRespC (GF := GF) (apply.dispatchKind rq') = some I := by rw [Hw]; exact hI
+    iapply (dispatchAnswer_admin_ro rq' x.log skip null o T I l hT' hI') $$ Hans
+  · exact absurd rfl He
+
+/-- **The `AuthServer`'s answer to such an admin request is, without an error, its reply message, frozen**
+(#101 item 6; the answer kept). -/
+theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
+    (F : mvcc.Log) (T : go.GoType) (I : PbTypeC GF) (resp : Loc) (err : GoInterface)
+    (hT : adminRespTy (apply.dispatchKind rq) = some T)
+    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
+    authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ⊢
+      authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ∗
+        iprop(∀ _ : err = GoInterface.nil, ∃ c : I.data.C, I.data.roC resp c) := by
+  apply BI.persistent_entails_left
+  iintro H
+  iunfold authWrapOut at H
+  icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
+  · subst He
+    ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh T I resp hT hI $$ H
+    iintro %_
+    iexact Hro
+  · iintro %He
+    exact absurd He Hr.2
 
 section monoT
 variable [GooseExts] [GooseSemantics] [GooseInterp]

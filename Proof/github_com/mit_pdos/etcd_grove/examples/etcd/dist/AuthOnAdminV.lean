@@ -188,6 +188,151 @@ theorem etcdAuthEnableSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) 
   iapply (adminSpecV_M T E ρ Γ mid hM hk hh hr hc _ _ Q Φ)
   iframe HM H
 
+theorem etcdAuthDisableSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    ∀ md m Φ Ψe, memberAdmV T ρ Γ mid ∗ etcdAuthDisableSpecV Γ md m Φ Ψe ⊢
+      v3rpc.etcdAuthDisableSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+  intro md m Φ Ψe
+  unfold etcdAuthDisableSpecV v3rpc.etcdAuthDisableSpecW
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  isplitr
+  · iexact HΨe
+  iexists Q
+  isplitr
+  · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    isplitl []
+    · iframe HT HR
+    iexact Hau
+  iintro %c Hr
+  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q) $$ [Hr] with #Hr
+  · iframe HT HR Hinv Hr
+  imodintro
+  iapply Hk $$ %c Hr
+
+theorem etcdUserDeleteSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    ∀ md m Φ Ψe, memberAdmV T ρ Γ mid ∗ etcdUserDeleteSpecV Γ md m Φ Ψe ⊢
+      v3rpc.etcdUserDeleteSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+  intro md m Φ Ψe
+  unfold etcdUserDeleteSpecV v3rpc.etcdUserDeleteSpecW
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  isplitr
+  · iexact HΨe
+  iexists Q
+  isplitr
+  · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    isplitl []
+    · iframe HT HR
+    iexact Hau
+  iintro %c Hr
+  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q) $$ [Hr] with #Hr
+  · iframe HT HR Hinv Hr
+  imodintro
+  iapply Hk $$ %c Hr
+
+theorem etcdUserRevokeRoleSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    ∀ md m Φ Ψe, memberAdmV T ρ Γ mid ∗ etcdUserRevokeRoleSpecV Γ md m Φ Ψe ⊢
+      v3rpc.etcdUserRevokeRoleSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+  intro md m Φ Ψe
+  unfold etcdUserRevokeRoleSpecV v3rpc.etcdUserRevokeRoleSpecW
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  isplitr
+  · iexact HΨe
+  iexists Q
+  isplitr
+  · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    isplitl []
+    · iframe HT HR
+    iexact Hau
+  iintro %c Hr
+  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q) $$ [Hr] with #Hr
+  · iframe HT HR Hinv Hr
+  imodintro
+  iapply Hk $$ %c Hr
+
+theorem etcdRoleRevokePermissionSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    ∀ md m Φ Ψe, memberAdmV T ρ Γ mid ∗ etcdRoleRevokePermissionSpecV Γ md m Φ Ψe ⊢
+      v3rpc.etcdRoleRevokePermissionSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+  intro md m Φ Ψe
+  unfold etcdRoleRevokePermissionSpecV v3rpc.etcdRoleRevokePermissionSpecW
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  isplitr
+  · iexact HΨe
+  iexists Q
+  isplitr
+  · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    isplitl []
+    · iframe HT HR
+    iexact Hau
+  iintro %c Hr
+  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q) $$ [Hr] with #Hr
+  · iframe HT HR Hinv Hr
+  imodintro
+  iapply Hk $$ %c Hr
+
+theorem etcdRoleDeleteSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    ∀ md m Φ Ψe, memberAdmV T ρ Γ mid ∗ etcdRoleDeleteSpecV Γ md m Φ Ψe ⊢
+      v3rpc.etcdRoleDeleteSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+  intro md m Φ Ψe
+  unfold etcdRoleDeleteSpecV v3rpc.etcdRoleDeleteSpecW
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  isplitr
+  · iexact HΨe
+  iexists Q
+  isplitr
+  · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    isplitl []
+    · iframe HT HR
+    iexact Hau
+  iintro %c Hr
+  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q) $$ [Hr] with #Hr
+  · iframe HT HR Hinv Hr
+  imodintro
+  iapply Hk $$ %c Hr
+
+theorem etcdUserChangePasswordSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    ∀ md m Φ Ψe, memberAdmV T ρ Γ mid ∗ etcdUserChangePasswordSpecV Γ md m Φ Ψe ⊢
+      v3rpc.etcdUserChangePasswordSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+  intro md m Φ Ψe
+  unfold etcdUserChangePasswordSpecV v3rpc.etcdUserChangePasswordSpecW
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, #Hau, Hk⟩
+  isplitr
+  · iexact HΨe
+  iexists Q
+  isplitr
+  · iintro !> %cm %hcm
+    iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    isplitl []
+    · iframe HT HR
+    iapply Hau; ipureintro; exact hcm
+  iintro %c Hr
+  iunfold v3rpc.changePwReplied at Hr
+  icases Hr with ⟨%cm, %hcm, #Hr⟩
+  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q) $$ [Hr] with #Hr
+  · iframe HT HR Hinv Hr
+  imodintro
+  iapply Hk $$ %c
+  unfold changePwRepliedV
+  iexists cm
+  iframe Hr
+  ipureintro; exact hcm
+
 /-! ## Client side: an `authd` axiom's premises give the entry's precondition, its reply the axiom's post -/
 
 /-- **The `authd` admin post at any member that served the call** (what the client's continuation is told:

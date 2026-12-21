@@ -107,6 +107,42 @@ abbrev roleGrantPermissionReqWire : ProtoWire :=
 /-- An `AuthEnableRequest`'s wire part (`pbAuthEnableRequest.wire`). -/
 abbrev authEnableReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthEnableRequest.ty, Unit, EtcdGrove.authEnableReqTree, inferInstance⟩
+/-- An `AuthDisableRequest`'s wire part (`pbAuthDisableRequest.wire`; #101 item 6). -/
+abbrev authDisableReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthDisableRequest.ty, EtcdPb.AuthDisableReqC, EtcdPb.authDisableReqTree, inferInstance⟩
+/-- An `AuthDisableResponse`'s wire part (`pbAuthDisableResponse.wire`; #101 item 6). -/
+abbrev authDisableRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthDisableResponse.ty, EtcdPb.AuthDisableRespC, EtcdPb.authDisableRespTree, inferInstance⟩
+/-- An `AuthUserDeleteRequest`'s wire part (`pbAuthUserDeleteRequest.wire`; #101 item 6). -/
+abbrev authUserDeleteReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserDeleteRequest.ty, EtcdPb.AuthUserDeleteReqC, EtcdPb.authUserDeleteReqTree, inferInstance⟩
+/-- An `AuthUserDeleteResponse`'s wire part (`pbAuthUserDeleteResponse.wire`; #101 item 6). -/
+abbrev authUserDeleteRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserDeleteResponse.ty, EtcdPb.AuthUserDeleteRespC, EtcdPb.authUserDeleteRespTree, inferInstance⟩
+/-- An `AuthUserRevokeRoleRequest`'s wire part (`pbAuthUserRevokeRoleRequest.wire`; #101 item 6). -/
+abbrev authUserRevokeRoleReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserRevokeRoleRequest.ty, EtcdPb.AuthUserRevokeRoleReqC, EtcdPb.authUserRevokeRoleReqTree, inferInstance⟩
+/-- An `AuthUserRevokeRoleResponse`'s wire part (`pbAuthUserRevokeRoleResponse.wire`; #101 item 6). -/
+abbrev authUserRevokeRoleRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserRevokeRoleResponse.ty, EtcdPb.AuthUserRevokeRoleRespC, EtcdPb.authUserRevokeRoleRespTree, inferInstance⟩
+/-- An `AuthRoleRevokePermissionRequest`'s wire part (`pbAuthRoleRevokePermissionRequest.wire`; #101 item 6). -/
+abbrev authRoleRevokePermissionReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleRevokePermissionRequest.ty, EtcdPb.AuthRoleRevokePermissionReqC, EtcdPb.authRoleRevokePermissionReqTree, inferInstance⟩
+/-- An `AuthRoleRevokePermissionResponse`'s wire part (`pbAuthRoleRevokePermissionResponse.wire`; #101 item 6). -/
+abbrev authRoleRevokePermissionRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleRevokePermissionResponse.ty, EtcdPb.AuthRoleRevokePermissionRespC, EtcdPb.authRoleRevokePermissionRespTree, inferInstance⟩
+/-- An `AuthRoleDeleteRequest`'s wire part (`pbAuthRoleDeleteRequest.wire`; #101 item 6). -/
+abbrev authRoleDeleteReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleDeleteRequest.ty, EtcdPb.AuthRoleDeleteReqC, EtcdPb.authRoleDeleteReqTree, inferInstance⟩
+/-- An `AuthRoleDeleteResponse`'s wire part (`pbAuthRoleDeleteResponse.wire`; #101 item 6). -/
+abbrev authRoleDeleteRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthRoleDeleteResponse.ty, EtcdPb.AuthRoleDeleteRespC, EtcdPb.authRoleDeleteRespTree, inferInstance⟩
+/-- An `AuthUserChangePasswordRequest`'s wire part (`pbAuthUserChangePasswordRequest.wire`; #101 item 6). -/
+abbrev authUserChangePasswordReqWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserChangePasswordRequest.ty, EtcdPb.AuthUserChangePasswordReqC, EtcdPb.authUserChangePasswordReqTree, inferInstance⟩
+/-- An `AuthUserChangePasswordResponse`'s wire part (`pbAuthUserChangePasswordResponse.wire`; #101 item 6). -/
+abbrev authUserChangePasswordRespWire : ProtoWire :=
+  ⟨etcdserverpb.AuthUserChangePasswordResponse.ty, EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespTree, inferInstance⟩
 /-- An empty auth response's wire part (`pbAuthUserAddResponse.wire`, ...: no field the client reads), at its
 message type `ty`. -/
 abbrev authEmptyRespWire (ty : go.GoType) : ProtoWire :=
@@ -465,6 +501,18 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.Auth/AuthEnable" then
     some (.unary ⟨authEnableReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty,
       authon.etcdAuthEnableSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/AuthDisable" then
+    some (.unary ⟨authDisableReqWire, authDisableRespWire, authon.etcdAuthDisableSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserDelete" then
+    some (.unary ⟨authUserDeleteReqWire, authUserDeleteRespWire, authon.etcdUserDeleteSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserRevokeRole" then
+    some (.unary ⟨authUserRevokeRoleReqWire, authUserRevokeRoleRespWire, authon.etcdUserRevokeRoleSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleRevokePermission" then
+    some (.unary ⟨authRoleRevokePermissionReqWire, authRoleRevokePermissionRespWire, authon.etcdRoleRevokePermissionSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/RoleDelete" then
+    some (.unary ⟨authRoleDeleteReqWire, authRoleDeleteRespWire, authon.etcdRoleDeleteSpecV Γ, false⟩)
+  else if name = go!"/etcdserverpb.Auth/UserChangePassword" then
+    some (.unary ⟨authUserChangePasswordReqWire, authUserChangePasswordRespWire, authon.etcdUserChangePasswordSpecV Γ, false⟩)
   else none
 
 /-- **etcd's service table for the member `mid` of the cluster view `Γ`** (heap-free: every machine
