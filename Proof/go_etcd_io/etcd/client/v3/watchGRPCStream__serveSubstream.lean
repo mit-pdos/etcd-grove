@@ -112,7 +112,7 @@ theorem rawRespOk_created (γst : v3rpc.SrvW GF) (o : OpFull) (c c' : w64)
     rawRespOk (GF := GF) γst o c c' v r ⊢ ⌜c' = c⌝ := by
   unfold rawRespOk
   iintro (⟨%H, -⟩ | %H | ⟨%H, -⟩ | ⟨%H, -⟩)
-  · ipureintro; exact H.2
+  · ipureintro; exact H.2.1
   · ipureintro; exact H.2.2.2
   · exfalso; simp [RespModel.isProgressNotify, hc] at H
   · exact absurd he H.2.1
@@ -124,7 +124,7 @@ theorem watchStateRespOk_created (o : OpFull) (σ : KVState) (c c' : w64)
     watchStateRespOk (GF := GF) o σ c c' v r ⊢ ⌜c' = c⌝ := by
   unfold watchStateRespOk
   iintro (⟨%H, -⟩ | %H | %H | ⟨%H, -⟩)
-  · ipureintro; exact H.2
+  · ipureintro; exact H.2.1
   · ipureintro; exact H.2.2.2
   · exfalso; simp [RespModel.isProgressNotify, hc] at H
   · exact absurd he H.2.1
