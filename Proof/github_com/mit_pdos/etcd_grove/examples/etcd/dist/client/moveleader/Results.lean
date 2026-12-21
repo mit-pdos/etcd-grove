@@ -62,6 +62,8 @@ theorem etcdserverpb.wp__Maintenance_MoveLeader_Handler :
 end links
 
 section workload
+open Net
+
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
