@@ -169,7 +169,9 @@ abbrev member_boot_dist.law (sys : KVNames → GSt → IProp GF) (d : Deployment
 every address of the deployment unset, over the members' boot (`member_boot_dist`): the view `Γ`, the
 members' shares, the orchestrator's share at the workload's client machines and operation count, and
 each client machine's part of its share (the members' address facts, its `remoteAddr` at the cluster's
-store; the pure facts of `kvNodePre` and `kvNodePreL`'s level token and thread bound come from the machine's boot). -/
+store; the pure facts of `kvNodePre` and `kvNodePreL`'s level token and thread bound come from the machine's boot).
+The members' boot gives the store at `sys0`, which `hup` turns into `sys` at names `γr` it allocates (#101 item 8:
+the namespaced store's revision counter, `kvSysNs_upInit`). -/
 theorem kv_start_deployment (sys0 : KVNames → GSt → IProp GF) (sys : KVNames → GName → GSt → IProp GF)
     [hT : ∀ γk γr st, Timeless (sys γk γr st)]
     (hup : ∀ γk, (kvRG (GF := GF) kvAll (sys0 γk) kvEop).sysState (kvRG (GF := GF) kvAll (sys0 γk) kvEop).B.init ⊢
