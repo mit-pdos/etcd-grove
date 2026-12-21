@@ -139,7 +139,7 @@ theorem srvRunTxn_km (σ : KVState) (t : TxnModel) (hp : TxnModel.plain t) (hok 
 /-! ## The reply at the adapter's model -/
 
 /-- **A transaction that changed nothing**: its revision the state's, the state the one it read. -/
-theorem km_result_nowrite (γ : KMNames) [KMWritable γ] (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
+theorem km_result_nowrite (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
     (m : TxnRespM) (σ : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
     (hg : ∀ o : OpFull, TxnOp.get o ∈ t.thenOps ++ t.elseOps → o.getExact)
     (hok : kvLogOk σ) (h1 : 1 ≤ σ.rev) (h63 : kvRevFits σ.rev)
@@ -206,7 +206,7 @@ theorem km_result_nowrite (γ : KMNames) [KMWritable γ] (lo : w64) (pfx : GoStr
 /-- **A transaction that wrote**: its revision the next, the state it read etcd's at the one
 before, the state after it (`σ'`, the commit of its changes: `kvLogOk`, the spec's) etcd's at its
 revision, and the revision's token. -/
-theorem km_result_wrote (γ : KMNames) [KMWritable γ] (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
+theorem km_result_wrote (γ : KMNames) (lo : w64) (pfx : GoString) (t : TxnModel) (resp : Loc)
     (m : TxnRespM) (σ σ' : KVState) (hp : TxnModel.plain t) (hu : t.Under pfx)
     (hng : ∀ o : OpFull, TxnOp.get o ∉ t.thenOps ++ t.elseOps)
     (hok : kvLogOk σ) (h63 : kvRevFits σ.rev) (hlo : sint.Z lo ≤ (σ.rev : Int))
@@ -302,11 +302,15 @@ def kmCovered (t : TxnModel) : Prop :=
     (txn.txnReadonly (txnWireOf t) = false ∧ TxnModel.kmFree t)
 
 /-- **`Commit()` on a builder of a client of etcd's KV, at the adapter's model** (a covered
-transaction, `kmCovered`): `txnCommitResultTok` from `etcdReached lo`, its error a client error. -/
-theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) [KMWritable γ] (ci : GoInterfaceOk)
+transaction, `kmCovered`): `txnCommitResultTok` from `etcdReached lo`, its error a client error.
+Only a writing transaction needs to preserve the application's log invariant.
+For a linearizable read, the read update suffices even if other writes are restricted. -/
+theorem kv_txn_commit_km_of_keep [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
     (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : b.model.exactGets)
-    (hk : kmCovered b.model) (hsz : txnSizeOk b.model) :
+    (hk : kmCovered b.model) (hsz : txnSizeOk b.model)
+    (hkeep : txn.txnReadonly (txnWireOf b.model) = false → ∀ σ : KVState,
+      γ.W σ.changes → γ.W (kvOpStep (.txn (txnWireOf b.model)) σ).changes) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
         txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
         etcdReached (EM := etcdModelOfKV γ) lo }}
@@ -377,7 +381,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
       · iright; ipureintro; exact ⟨Herr.1, Hce⟩
   · -- writing, covered: the write's update after the floor
     have hl := kmFree_leaseFree _ hfree
-    ihave Hau := km_write_au γ lf (.txn (txnWireOf b.model)) (KMWritable.keep _) $$ [$Hinv $Hlf]
+    ihave Hau := km_write_au γ lf (.txn (txnWireOf b.model)) (hkeep hro) $$ [$Hinv $Hlf]
     ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
     iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b
       (kmWriteQ γ lf (.txn (txnWireOf b.model)))) $$ [Hlt Hobj Hau]
@@ -431,6 +435,22 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
       isplitl []
       · unfold txnCommitResultTok; ileft; ipureintro; exact Herr.1
       · iright; ipureintro; exact ⟨Herr.1, Hce⟩
+
+/-- **`Commit()` on a builder of a client of etcd's KV, at the adapter's model** (a covered
+transaction, `kmCovered`): `txnCommitResultTok` from `etcdReached lo`, its error a client error. -/
+theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) [KMWritable γ] (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
+    (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : b.model.exactGets)
+    (hk : kmCovered b.model) (hsz : txnSizeOk b.model) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
+        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗ kmReachedAt γ (W64 1) ∗
+        etcdReached (EM := etcdModelOfKV γ) lo }}
+      (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
+        txnCommitResultTok (EM := etcdModelOfKV γ) pfx lo b.model resp err ∗
+        (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil ∧ clientErr err⌝)) }} :=
+  kv_txn_commit_km_of_keep api tp addr γ ci cd b lo pfx hp hu hx hk hsz
+    (fun _ => KMWritable.keep _)
 
 /-- **`Commit()` on a builder of a client of etcd's KV, any result** (`txnAnyResult`): a
 read-only transaction with no update, a covered writing one with a write's update. -/

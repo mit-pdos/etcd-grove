@@ -53,14 +53,14 @@ theorem callPut_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     (wp_putOpts : putOpts.spec (GF := GF) (hG := hG))
     (wp_failOf : failOf.spec (GF := GF) (hG := hG)) :
     callPut_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ key val ign Q hAs hk hign hsz
+  intro cl γ Rf key val ign Q hAs hk hign hsz
   wp_start as ⟨Hlt, #Hkc, Hau⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   iunfold kvCliNs at Hkc
   icases Hkc with ⟨%v, #Hkvf, #Hview⟩
-  iunfold kvViewAt at Hview
-  icases Hview with ⟨-, #HPut, -, -, -⟩
+  iunfold kvOrdAt at Hview
+  icases Hview with ⟨#HPut, -, -, -, -⟩
   iunfold kvViewPut at HPut
   wp_auto
   wp_apply context.wp_Background
