@@ -152,6 +152,7 @@ public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
+public import Proof.google_golang_org.protobuf.proto.MergePb
 public import Proof.math.rand.Float64
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Build
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
@@ -458,6 +459,10 @@ theorem v3.WatchResponse.wp_IsProgressNotify :
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
+
+theorem proto.wp_MergePb :
+    EtcdGrove.proto.MergePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.MergePb.wp_proof
 
 theorem time.Time.wp_IsZero :
     EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
