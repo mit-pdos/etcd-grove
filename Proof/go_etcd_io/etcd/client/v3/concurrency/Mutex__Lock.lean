@@ -174,14 +174,15 @@ theorem Mutex.Lock.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, 
   wp_auto
   ihave #Hopts : optsAt (GF := GF) slice.nil ([] : List (OpFull → OpFull)) $$ []
   · iapply optsAt_nil
-  iunfold isEtcdKV at HKV
+  iunfold isQueueKV at HKV
   ihave #HG := HKV $$ %ctx %cs %key %slice.nil %([] : List (OpFull → OpFull)) %R0
   wp_apply HG $$ [$Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
   · iframe Hctx HctxC Hopts HR0
     ipureintro
-    exact ⟨keyOp_not_panics, (keyOp_t key).1, keyOp_size Hkln⟩
-  iunfold kvGetResult at Hgres
-  icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, #HgRev, -, #HRR, -, %HRle, Hgr⟩)
+    exact ⟨keyOp_not_panics, (keyOp_t key).1, keyOp_exact key,
+      (keyOp_t key).2.2.2.2, keyOp_size Hkln⟩
+  iunfold kvGetResultR at Hgres
+  icases Hgres with (%Hgne | ⟨%Hgnil, %R, #HgRev, #HRR, %HRle, Hgr⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, gerr = GoInterface.ok e := by
       cases gerr with
       | nil => exact absurd rfl Hgne

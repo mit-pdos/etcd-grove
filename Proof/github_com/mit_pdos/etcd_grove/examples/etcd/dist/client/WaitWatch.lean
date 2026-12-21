@@ -2,6 +2,7 @@
 Read event fields and the close error without needing a history of deletions. -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.QueueGet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.waitDelete
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.waitDeletes
@@ -72,7 +73,7 @@ theorem waitWatch_of_kvWatcherW (w : Loc) (γ : KMNames) (key : GoString) (rev :
 /-- Only the final Get has to establish the absence of older contenders. -/
 def queueClient (γ : KMNames) (cl : Loc) (pfx : GoString) : IProp GF :=
   iprop(∃ (kv : GoInterfaceOk) (w : Loc),
-    clientKVAddr cl ↦□ GoInterface.ok kv ∗ isEtcdKV (EM := etcdModelOfKV γ) kv pfx ∗
+    clientKVAddr cl ↦□ GoInterface.ok kv ∗ isQueueKV (EM := etcdModelOfKV γ) kv pfx ∗
     clientWatcherAddr cl ↦□ GoInterface.ok (watcherIfaceOf w) ∗ kvWatcherW w γ.kv ∗ kmInv γ)
 
 instance queueClient_persistent (γ : KMNames) (cl : Loc) (pfx : GoString) :
@@ -81,7 +82,7 @@ instance queueClient_persistent (γ : KMNames) (cl : Loc) (pfx : GoString) :
 
 theorem queueClient_kv (γ : KMNames) (cl : Loc) (pfx : GoString) :
     queueClient (GF := GF) γ cl pfx ⊢ ∃ kv : GoInterfaceOk,
-      clientKVAddr cl ↦□ GoInterface.ok kv ∗ isEtcdKV (EM := etcdModelOfKV γ) kv pfx := by
+      clientKVAddr cl ↦□ GoInterface.ok kv ∗ isQueueKV (EM := etcdModelOfKV γ) kv pfx := by
   unfold queueClient
   iintro ⟨%kv, %w, #Hkv, #Hget, -⟩
   iexists kv
