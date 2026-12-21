@@ -64989,3 +64989,26 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
+
+### 2026-12-21, #101 item 2: the keep-alive channels' content (zeldovich-proving-2, branch `p2-keepalive-lib/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `lessor.KeepAlive.spec` (`Spec/go_etcd_io/etcd/client/v3/lessor__KeepAlive.lean`); the cache package's
+  `isChanAny` (`cache/v3/InvEtcdTxn.lean`), the channel contract `isEtcdLease`'s `KeepAlive` returns.
+- **Defect.** The returned channel promised nothing about its values (`isChanAny`: "some value"): a caller
+  that receives a `*LeaseKeepAliveResponse` cannot even read its `ID`/`TTL` (no points-to), so a check of the
+  responses (the leaseExpiry workload's proposed `r.ID == id`, #101 item 2; the Locks workload of item 9 reads
+  nothing, but a session that did could not) is unprovable. Yet the code guarantees content: `recvKeepAlive`
+  sends a response only to the channels of the keep-alive the map holds at the response's `ID`, after
+  checking `TTL > 0` (it closes them on `TTL ≤ 0`), and the response it sends is a fresh struct it never writes
+  again.
+- **Change.** A channel invariant with a value predicate, `chanAnyInvP γ γc P` / `isChanAnyP γ ch P` (`□ P v` of
+  every value held, buffered, in flight or left to drain); `isChanAny γ ch` becomes `∃ P, isChanAnyP γ ch P`
+  (so `isEtcdLease`'s text and its users are unchanged; the receive lemma `chanAny_recv_au` is now a corollary
+  of `chanAnyP_recv_au`). `lessor.KeepAlive.spec`'s post: `isChanAnyP γ ch (kaRespFor id)`, `kaRespFor id v` =
+  `∃ r, keepAliveRespAt v r ∗ ⌜r.1 = id ∧ 0 < sint.Z r.2⌝` (persistent field points-tos). Internally the lessor's
+  `kaOwn` takes the lease id and its `chanTok id ch` the channel's predicate. A stronger spec; no premise changes.
+- **Imported with it** (cherry-picked from #90's `lease-timing-*` branches, commits `da01f2d`..`3ad8b83`, ledger
+  Sessions 49, 54-58 above, without the leasetiming workload's files): the keep-alive handler, the stream tie in
+  `leaseClient`/`retryLeaseClient.LeaseKeepAlive`, address-list specs, `lessor.keepAliveOnce`/`KeepAliveOnce`'s specs
+  and proofs, `rpctypesInit`'s `ErrLeaseNotFound` conjunct. `KaReqM` stays lean's (`id`, `nb`, `mb`): the #90
+  specs' `oτ0`/`oPg0` are dropped.

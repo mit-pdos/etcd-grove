@@ -36,7 +36,7 @@ theorem lessor.keepAliveOnce.wp_proof
     (wp_GetHeader : LeaseKeepAliveResponse.GetHeader.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     lessor.keepAliveOnce.spec (GF := GF) (hG := hG) := by
-  intro l conn addr Up Spec Φr ctx cd id oτ0 oPg0
+  intro l conn addr Up Spec Φr ctx cd id
   wp_start as ⟨Hlt, #Hrem, #Hreg, #Hup, #HΦr, #Hctxok, #Hce, #Hctx, #Heof⟩
   iunfold lessorRemoteAtC at Hrem
   icases Hrem with ⟨%rlc, %sl, #Hremote, #Hrlc, #Hconn, #Hcopts, #Hco⟩
@@ -72,10 +72,10 @@ theorem lessor.keepAliveOnce.wp_proof
     icases Hcs with ⟨%ci, %Hci, #HSend, #HRecv, #HClose, -⟩
     subst Hci
     (try wp_auto)
-    ihave #HS := HSend $$ %([] : List KaReqM) %«$a0_ptr» %(⟨id, 0, 0, oτ0, oPg0⟩ : KaReqM) %(levelTok 0)
+    ihave #HS := HSend $$ %([] : List KaReqM) %«$a0_ptr» %(⟨id, 0, 0⟩ : KaReqM) %(levelTok 0)
     imod pbLeaseKeepAliveRequest_send_intro (GF := GF) «$a0_ptr»
       { state' := zeroValDef, ID' := id, unknownFields' := slice.nil, sizeCache' := 0 }
-      (⟨id, 0, 0, oτ0, oPg0⟩ : KaReqM) rfl rfl $$ «$a0» with Hsend
+      (⟨id, 0, 0⟩ : KaReqM) rfl rfl $$ «$a0» with Hsend
     wp_apply HS $$ [Hlt HSt Hsend] as %serr ⟨Hlt, -, Hsr⟩
     · isplitr
       · ipureintro; rfl
@@ -122,7 +122,7 @@ theorem lessor.keepAliveOnce.wp_proof
         ipersist ID
         ipersist TTL
         (try wp_auto)
-        ihave #HC := HClose $$ %([] ++ [(⟨id, 0, 0, oτ0, oPg0⟩ : KaReqM)]) %(levelTok 0)
+        ihave #HC := HClose $$ %([] ++ [(⟨id, 0, 0⟩ : KaReqM)]) %(levelTok 0)
         wp_apply HC $$ [Hlt HSt] as %cerr ⟨Hlt, -, Hcr⟩
         · isplitr
           · ipureintro; rfl
@@ -185,7 +185,7 @@ theorem lessor.keepAliveOnce.wp_proof
           | nil => exact absurd rfl Hne'.1
           | ok e' =>
             (try wp_auto)
-            ihave #HC := HClose $$ %([] ++ [(⟨id, 0, 0, oτ0, oPg0⟩ : KaReqM)]) %(levelTok 0)
+            ihave #HC := HClose $$ %([] ++ [(⟨id, 0, 0⟩ : KaReqM)]) %(levelTok 0)
             wp_apply HC $$ [Hlt HSt] as %cerr ⟨Hlt, -, Hcr⟩
             · isplitr
               · ipureintro; rfl

@@ -35,7 +35,7 @@ theorem lessor.KeepAliveOnce.wp_proof
     (wp_isHaltErr : isHaltErr.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     lessor.KeepAliveOnce.spec (GF := GF) (hG := hG) := by
-  intro l conn addr Up Spec Φr ctx cd id oτ0 oPg0
+  intro l conn addr Up Spec Φr ctx cd id
   wp_start as ⟨Hlt, #Hrem, #Hreg, #Hup, #HΦr, #Hctxok, #Hce, #Hctx, #Heof⟩
   ihave #Hrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
   · iPkgInit
@@ -44,7 +44,7 @@ theorem lessor.KeepAliveOnce.wp_proof
   ihave HI : iprop(∃ _u : Unit, "Hlt" ∷ levelTok 0) $$ [Hlt]
   · iexists (); simp only [named]; iexact Hlt
   wp_for HI
-  wp_apply wp_once l conn addr Up Spec Φr ctx cd id oτ0 oPg0 $$ [Hlt] as %resp %err ⟨Hlt, Hres⟩
+  wp_apply wp_once l conn addr Up Spec Φr ctx cd id $$ [Hlt] as %resp %err ⟨Hlt, Hres⟩
   · iframe #
     iframe
   icases Hres with (⟨%Hc, %r, #Hr, HΦ1⟩ | ⟨%Hc, #Hse⟩)

@@ -30,14 +30,13 @@ an error and `nil`. -/
 abbrev lessor.KeepAliveOnce.spec : Prop :=
   ∀ (l conn : Loc) (addr : List GoString) (Up : Nat → KaReqM → IProp GF)
     (Spec : GoString → GrpcMd → StreamSpec (GF := GF) pbLeaseKeepAliveResponse) (Φr : KaReqM → w64 × w64 → IProp GF)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (oτ0 : Option Nat)
-    (oPg0 : Option (List EntryModel)),
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAtC l conn addr ∗
       isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addr
         go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => Up) Spec ∗
-      -- the request it sends, `{ID: id}` at ghost bounds 0, the send time `oτ0` and the grant witness `oPg0`, has the
+      -- the request it sends, `{ID: id}` at ghost bounds 0, has the
       -- client's content at the stream's first position
-      □ Up 0 ⟨id, 0, 0, oτ0, oPg0⟩ ∗
+      □ Up 0 ⟨id, 0, 0⟩ ∗
       -- what the caller makes of a first response's content: it names the request (`upAt`)
       □ (∀ a md γs Dn, Spec a md γs Dn -∗ □ ∀ r, Dn 0 r -∗
         ∃ q, upAt (Req := pbLeaseKeepAliveRequest) γs 0 q ∗ Φr q r) ∗
@@ -48,7 +47,7 @@ abbrev lessor.KeepAliveOnce.spec : Prop :=
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAliveOnce"))
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-      ((⌜resp ≠ null⌝ ∗ ∃ r : w64 × w64, keepAliveRespAt resp r ∗ Φr ⟨id, 0, 0, oτ0, oPg0⟩ r ∗
+      ((⌜resp ≠ null⌝ ∗ ∃ r : w64 × w64, keepAliveRespAt resp r ∗ Φr ⟨id, 0, 0⟩ r ∗
           ⌜(err = GoInterface.nil ∧ 0 < sint.Z r.2) ∨ (err ≠ GoInterface.nil ∧ sint.Z r.2 ≤ 0)⌝) ∨
        ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 

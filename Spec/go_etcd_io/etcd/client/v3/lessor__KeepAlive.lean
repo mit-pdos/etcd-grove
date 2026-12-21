@@ -35,7 +35,7 @@ abbrev lessor.KeepAlive.spec : Prop :=
       metadata.outgoingCtxOkC ctx }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAlive")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ch : Loc) (err : GoInterface), RET (PairV #ch #err);
-      ⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ ∃ γ : ChanNames, isChanAny γ ch) }}
+      ⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ ∃ γ : ChanNames, isChanAnyP γ ch (kaRespFor id)) }}
 
 end spec
 
