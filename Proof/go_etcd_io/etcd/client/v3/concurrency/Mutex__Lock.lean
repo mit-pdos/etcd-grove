@@ -129,7 +129,7 @@ theorem Mutex.Lock.wp_proof
       iframe Hs0
       ipureintro
       exact ⟨Hwf.2, Hmin⟩
-    ipureintro; exact ⟨Hp.1, Hp.2.1⟩
+    ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1⟩
   ihave %Hrevs := etcdState_revs r pfx s0 $$ Hs0
   have Hlt : sint.Z ow.createRev < sint.Z rev := by
     obtain ⟨v, hv, -, hvc⟩ := Hwf.2
@@ -271,7 +271,7 @@ theorem Mutex.Lock.wp_proof
   · rcases Hfin with Hl | Hrc
     · ileft; unfold lockedAt; iexists s'; iframe Hs'; ipureintro; exact Hl
     · iright; unfold keyRecreated; iexists s'; iframe Hs'; ipureintro; exact Hrc
-  ipureintro; exact ⟨Hp.1, HlR⟩
+  ipureintro; exact ⟨Hp.1, HlR, Hp.2.2.1, Int.le_trans Hp.2.2.2.1 (Int.le_trans Hw.1 HRle')⟩
 
 end proof
 

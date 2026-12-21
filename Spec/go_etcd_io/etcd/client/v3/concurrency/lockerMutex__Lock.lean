@@ -40,7 +40,7 @@ abbrev lockerMutex.Lock.spec : Prop :=
       ((⌜r = #()⌝ ∗ ∃ (key : GoString) (rev R : w64) (hdr : Loc),
         mutexState m ⟨key, rev, hdr⟩ ∗ hdrRevAt hdr R ∗ etcdReached R ∗
         (lockedAt pfx key rev R ∨ keyRecreated pfx key rev R) ∗
-        ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z R⌝) ∨
+        ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z R ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z R⌝) ∨
       (∃ err : GoInterface, ⌜err ≠ GoInterface.nil ∧ r = PanicV #err⌝ ∗
         ∃ st' : MutexSt, mutexState m st'))) }}
 
