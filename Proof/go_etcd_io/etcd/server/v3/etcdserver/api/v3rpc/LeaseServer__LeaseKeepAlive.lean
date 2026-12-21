@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
     (hLoop : v3rpc.LeaseServer.leaseKeepAlive.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.LeaseKeepAlive.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd
+  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd Kt
   wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, #Hloan, HE⟩
   ihave #Hst' := Hst
   iunfold srvStreamIs at Hst'
@@ -59,7 +59,7 @@ theorem v3rpc.LeaseServer.LeaseKeepAlive.wp_proof
   imodintro
   isplitl [Hrt Hstt HS HR Hl4 Hback HprodE]
   · wp_auto
-    wp_apply hLoop p s A cid mid E γl S' st γs Up Dn ci tok au cd $$ [$Hrt $Hstt $HS $HR $Hl4] as %lerr
+    wp_apply hLoop p s A cid mid E γl S' st γs Up Dn ci tok au cd Kt $$ [$Hrt $Hstt $HS $HR $Hl4] as %lerr
       ⟨#Hsv, HS, HR, Hl4, -⟩
     · iframe #
     imod Hback $$ [HS HR Hl4] with Htt

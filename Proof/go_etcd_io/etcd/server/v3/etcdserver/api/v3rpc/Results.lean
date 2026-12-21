@@ -2279,7 +2279,7 @@ theorem ka_streamHandlerOk [HasExt reflectExt] (p s : Loc) (A : KVAns GF) (cid m
   ihave #HUp : kaUpOk E γl (kaUp E γl) $$ []
   · unfold kaUpOk; iintro !> %j %q H; iexact H
   iapply (leaseKeepAlive_handler p s A cid mid E γl S' st γs (kaUp E γl) Dn ci (auth.mdTokenOf md)
-    au cd) $$ [HRt HSt Hl4]
+    au cd (fun _ _ => iprop(True))) $$ [HRt HSt Hl4]
   · iframe
     iframe #
   inext

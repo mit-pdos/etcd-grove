@@ -16,6 +16,7 @@ public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCloseLemmas
 
 @[expose] public section
 
@@ -93,20 +94,27 @@ set_option hygiene false in
 /-- `Renew`'s post, split: its error (`leaseRenewErr`, persistent) and its nil arm's mint at the tie's lessor
 `γlT` and the claim (`Hmn`, `renewAsPrimary_mint`'s). -/
 local macro "renew_split" : tactic => `(tactic| (
-  ihave ⟨#Hre, Hmn⟩ : iprop(leaseRenewErr (GF := GF) rerr ∗ (⌜rerr = GoInterface.nil⌝ -∗ ⌜lease.xS3⌝ -∗
+  ihave ⟨#Hre, #HtRn, Hmn⟩ : iprop(leaseRenewErr (GF := GF) rerr ∗
+      (⌜rerr = GoInterface.nil⌝ -∗ lease.ttlRec γlT id (sint.Z ttl)) ∗ (⌜rerr = GoInterface.nil⌝ -∗ ⌜lease.xS3⌝ -∗
       ∃ (ε n k : Nat) (x : lease.XEntry), lease.renewTok γlT id ε n x ∗ lease.lessorWv γlT k [id] ε ∗
         ⌜uint.nat claim ≤ ε ∧ x.t = sint.Z ttl⌝ ∗ lease.ttlRec γlT id (sint.Z ttl) ∗
         (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) $$ [Hre0]
   · iunfold leaseRenewErr
-    icases Hre0 with (⟨%h, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0⟩)
+    icases Hre0 with (⟨%h, #HtR0, Hm⟩ | ⟨%e0, #He0, %he0⟩ | ⟨%e0, #He0, %he0⟩)
     · isplitl []
       · ileft; ipureintro; exact h
+      isplitl []
+      · iintro -; iexact HtR0
       · iintro -; iexact Hm
     · isplitl []
       · iright; ileft; iexists e0; iframe He0; ipureintro; exact he0
+      isplitl []
+      · iintro %h; rw [he0] at h; cases h
       · iintro %h; rw [he0] at h; cases h
     · isplitl []
       · iright; iright; iexists e0; iframe He0; ipureintro; exact he0
+      isplitl []
+      · iintro %h; rw [he0] at h; cases h
       · iintro %h; rw [he0] at h; cases h))
 
 set_option hygiene false in
@@ -125,7 +133,8 @@ local macro "renew_tail" : tactic => `(tactic| (
     · iright; ileft; iexact Hnp
     · iright; iright; iexact Hnf
   ihave Hmn := Hmn $$ %rfl
-  wp_auto_lc 2
+  ihave #HtRn := HtRn $$ %rfl
+  wp_auto_lc 3
   wp_apply (hW s E γr et tm w ctx cd claim oτ0 _) $$ [Hctx] as %werr ⟨Hctx, Hwt⟩
   · iframe #; iframe Hctx
   rcases werr with wei | _
@@ -137,6 +146,9 @@ local macro "renew_tail" : tactic => `(tactic| (
   iapply fupd_wp
   imod (renewAsPrimary_mint γr.raft γr.kv γlT id claim ttl oτ0 Hclaim0) $$ Hkv Hpins Hlc1 Hlc2 Hmn Hwt
     with Hpr
+  -- (the keep-alive TTL step, 2026-12-21) the TTL record through the claim tie's TTL pin
+  ihave ⟨-, #Hpt, -⟩ := Hpins
+  imod (ttlKN_of_ttlRec γr.raft γr.kv γlT id ttl) $$ Hkv Hpt HtRn Hlc3 with #Htn
   imodintro
   (try wp_auto)
   iapply HΦ
@@ -144,6 +156,8 @@ local macro "renew_tail" : tactic => `(tactic| (
   ileft
   isplitl []
   · ipureintro; rfl
+  isplitl []
+  · iexact Htn
   · iexact Hpr))
 
 set_option maxHeartbeats 1600000 in
