@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/anishathalye/porcupine"
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.uber.org/zap"
 
@@ -168,4 +169,75 @@ func oneMemberOps(t *testing.T) int {
 		}
 	}
 	return n
+}
+
+// revKV is a clientv3.KV whose Do answers the next of revs as a get's or a transaction's header
+// revision, and records the keys it was sent (a transaction's: its first comparison's): a stand-in
+// for a cluster whose answers go back in revision, which etcd's linearizable reads never do.
+type revKV struct {
+	clientv3.KV
+	revs []int64
+	keys []string
+}
+
+func (kv *revKV) Do(ctx context.Context, op clientv3.Op) (clientv3.OpResponse, error) {
+	h := &pb.ResponseHeader{Revision: kv.revs[0]}
+	kv.revs = kv.revs[1:]
+	if op.IsTxn() {
+		cmps, _, _ := op.Txn()
+		kv.keys = append(kv.keys, string(cmps[0].KeyBytes()))
+		return (&clientv3.TxnResponse{Header: h}).OpResponse(), nil
+	}
+	kv.keys = append(kv.keys, string(op.KeyBytes()))
+	return (&clientv3.GetResponse{Header: h}).OpResponse(), nil
+}
+
+func (kv *revKV) Txn(ctx context.Context) clientv3.Txn { return &nopTxn{} }
+
+// nopTxn is a transaction builder that records nothing (the ordering wrapper commits through Do).
+type nopTxn struct{ clientv3.Txn }
+
+func (t *nopTxn) If(cs ...clientv3.Cmp) clientv3.Txn   { return t }
+func (t *nopTxn) Then(ops ...clientv3.Op) clientv3.Txn { return t }
+func (t *nopTxn) Else(ops ...clientv3.Op) clientv3.Txn { return t }
+
+// TestOrderedPanics: through each kind of client machine's wrappers (Ordered, c even and odd), gets
+// and transactions at revisions 5, 5, 7 pass, their keys sent under Namespace; then a get, or a
+// transaction, answered at revision 6 panics with OrderViolation's message.
+func TestOrderedPanics(t *testing.T) {
+	ctx := context.Background()
+	cmp := clientv3.Compare(clientv3.Version("k0001"), "=", 0)
+	for c := 0; c < 2; c++ {
+		for _, last := range []string{"get", "txn"} {
+			raw := &revKV{revs: []int64{5, 5, 7, 6}}
+			kv := Ordered(c, raw)
+			if _, err := kv.Get(ctx, "k0000"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := kv.Txn(ctx).If(cmp).Then(clientv3.OpPut("k0001", "v")).Commit(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := kv.Get(ctx, "k0002"); err != nil {
+				t.Fatal(err)
+			}
+			for i, k := range []string{"k0000", "k0001", "k0002"} {
+				if raw.keys[i] != Namespace+k {
+					t.Fatalf("c=%d: sent %q, want %q", c, raw.keys[i], Namespace+k)
+				}
+			}
+			func() {
+				defer func() {
+					r := recover()
+					if r != "dist kv: ordering violation: an answer's revision is below one already seen" {
+						t.Fatalf("c=%d %s at a lower revision: recovered %v", c, last, r)
+					}
+				}()
+				if last == "get" {
+					kv.Get(ctx, "k0003")
+				} else {
+					kv.Txn(ctx).If(cmp).Commit()
+				}
+			}()
+		}
+	}
 }

@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 The proof of `callRange` through the namespace wrapper (`callRange_ns.spec`, etcd-grove#100): `cli.Get` is the
-client's `KV` field's `Get`, the view's (`kvViewGet`) at `rangeOpts(end, o)`'s options; on success the reply,
+client's `KV` field's `Get`, the ordering view's (`kvOrdGet`, #101 item 8: the caller's checked update `getUpdO`;
+the violation function's arm is `False`) at `rangeOpts(end, o)`'s options; on success the reply,
 its keys stripped (owned `Key` fields, persisted: `rangeRespMsgK_persist`), passes `outEqual` against the
 model's at the view of the state it was answered at (`range_ns_out`); on an error an unknown outcome.
 -/
@@ -12,6 +13,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.N
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.rangeOpts
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Proof.go_etcd_io.etcd.client.v3.namespace.KVViewLaws
+public import Proof.go_etcd_io.etcd.client.v3.ordering.Defs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.GenWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
@@ -60,15 +63,15 @@ theorem callRange_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := G
     (wp_rangeOpts : rangeOpts.spec (GF := GF) (hG := hG))
     (wp_kvsFrom : kvsFrom.spec (GF := GF) (hG := hG)) :
     callRange_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ key e o Q hAs hk ho hsz
+  intro cl γ Rf key e o Q hAs hk ho hsz
   wp_start as ⟨Hlt, #Hkc, #Hsn, #Hau⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   iunfold kvCliNs at Hkc
   icases Hkc with ⟨%v, #Hkvf, #Hview⟩
-  iunfold kvViewAt at Hview
-  icases Hview with ⟨#HGet, -, -, -, -⟩
-  iunfold kvViewGet at HGet
+  iunfold kvOrdAt at Hview
+  icases Hview with ⟨-, -, -, #HGet, -⟩
+  iunfold kvOrdGet at HGet
   wp_auto
   wp_apply context.wp_Background
   (try wp_auto)
@@ -94,16 +97,15 @@ theorem callRange_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := G
       · simp only [ite_true]; iexact Hsn
     isplitl []
     · ipureintro
-      exact ⟨rangeOptsM_ok e o, getModel_t key e o, hk, sortValid_rangeOpts key e o ho, hsz⟩
-    · imodintro
-      icases Hau with (%HQ | Hau)
-      · ileft; ipureintro; exact HQ
-      · iright
-        isplitl []
-        · ipureintro
-          rw [rangeWireOf_pfx]
-          exact (rangeW_ok key e o hk ho).serializable
-        · iexact Hau
+      refine ⟨rangeOptsM_ok e o, getModel_t key e o, by rw [(getModel_size key e o hk).1]; exact hk,
+        sortValid_rangeOpts key e o ho, hsz, ?_⟩
+      rw [rangeWireOf_pfx]
+      exact (rangeW_ok key e o hk ho).serializable
+    · iunfold getUpdO at Hau
+      iexact Hau
+  icases Hout with (Hout | ⟨-, #Hf⟩)
+  rotate_left
+  · iexfalso; iexact Hf
   (try wp_auto)
   wp_apply Hccancel
   iunfold getOutV at Hout
