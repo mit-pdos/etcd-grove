@@ -48,10 +48,10 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
     (hUnm : proto.Unmarshal.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     mvcc.storeTxnCommon.rangeKeys.spec (GF := GF) (hG := hG) := by
-  intro txc s trace ti rt dq m R γ kn log rev ctx cd todo key endk k e ro qm qc c lc te dqi Htrnn
+  intro txc s trace ti rt dq m R γ kn log rev κ ctx cd todo key endk k e ro qm qc c lc te dqi Htrnn
   wp_start as ⟨#Hs, HsT, HtxcT, HtraceT, #Hrdr, HRr, %HsubT, #Hlc, %Hlcp, Hkn, %Hklog, %HneT, %Hrv,
     #Hpin0, Hidx0, Hti0,
-    #Hctx, #Hkey, #Hend, Hcmp, Hcu, %Hc0, Hown⟩
+    #Hctx, Htok, #Hkey, #Hend, Hcmp, Hcu, %Hc0, Hown⟩
   iunfold mvcc.isStore at Hs
   iNamed Hs
   -- the transaction's tree index (D22 receiver epochs, S5b: its share's; until then the pin's)
@@ -69,7 +69,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
     iapply HΦ
     isplitl []
     · ipureintro; intro _; exact Hrnn
-    iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+    iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
     iunfold mvcc.rangeOutcomeC
     iright
     isplitl []
@@ -118,7 +118,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
       iapply HΦ
       isplitl []
       · ipureintro; intro _; exact Hrnn
-      iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+      iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
       iunfold mvcc.rangeOutcomeC
       ileft
       isplitl []
@@ -147,7 +147,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
       iapply HΦ
       isplitl []
       · ipureintro; intro _; exact Hrnn
-      iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+      iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
       iunfold mvcc.rangeOutcomeC
       iright
       isplitl []
@@ -197,7 +197,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
           iapply HΦ
           isplitl []
           · ipureintro; intro _; exact Hrnn
-          iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+          iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
           iunfold mvcc.rangeOutcomeC
           iright
           isplitl []
@@ -359,7 +359,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             (try wp_auto)
             (try simp only [named])
             iframe HΦ «$res0» «$res1» tr ro curRev Hend0 key ctx Hrevp Hti0 Hidx0 Hmodcap Hcrecap Hverscap keys modifies
-              creates versions total Hkcap Hzip Hkvscap kvs HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+              creates versions total Hkcap Hzip Hkvscap kvs HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
             iexists (i + 1), (ps ++ [«$r0_ptr»]), (W64 (i : Int))
             (try simp only [named])
             have hsucc : (W64 ((i + 1 : Nat) : Int)) = W64 (i : Int) + W64 1 := by
@@ -402,7 +402,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             iapply HΦ
             isplitl []
             · ipureintro; intro _; exact Hrnn
-            iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+            iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
             iunfold mvcc.rangeOutcomeC
             iright
             isplitl []
@@ -457,7 +457,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
           iapply HΦ
           isplitl []
           · ipureintro; intro _; exact Hrnn
-          iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+          iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
           iunfold mvcc.rangeOutcomeC
           iright
           isplitl []
@@ -501,7 +501,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
           icases Hsi with ⟨-, -, -, ⟨%bK, #HKeyG, -⟩, -⟩
           ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
           · iPkgInit
-          ihave #HD := mvcc.rangeCtx_Done todo ctx cd $$ Hctx
+          ihave #HD := mvcc.reqCtx_Done κ todo ctx cd $$ Hctx
           have hn : taken.length < 2 ^ 63 := by
             have h1 := Hrlen.1; have h2 := Hrlen.2; have h3 := BitVec.toInt_lt (x := revs.len)
             unfold sint.nat at h1; unfold sint.Z at *; omega
@@ -597,9 +597,9 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                     txc.[storeTxnCommon, go!"trace"] ↦{dq} trace ∗
                     R ∗ mvcc.idxKnows γ.idx kn ∗ mvcc.idxReader ti γ.idx ∗ s.[store, go!"kvindex"] ↦{dqi} (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
                     s.[store, go!"compactMainRev"] ↦{DFrac.own qm} (W64 c : w64) ∗
-                    mvcc.crevUB γ.idx qc c ∗ traceutil.ownTrace trace te ∗
-                    mvcc.rangeOutcomeC r err log rev c (decide (endk = slice.nil)) k e ro -∗
-                    Φ (PairV #r #err)) ∗
+                    mvcc.crevUB γ.idx qc c ∗ traceutil.ownTrace trace te ∗ κ.tok ∗
+                    mvcc.rangeOutcomeC r err log rev c (decide (endk = slice.nil)) k e ro κ.errIs -∗
+                    Φ (PairV #r #err)) ∗ κ.tok ∗
                   «$res0_ptr» ↦ zero_val Loc ∗ «$res1_ptr» ↦ GoInterface.nil ∗
                   txc.[storeTxnCommon, go!"s"] ↦{dq} s ∗
                   txc.[storeTxnCommon, go!"tx"] ↦{dq} (GoInterface.ok rt : GoInterface) ∗
@@ -619,39 +619,16 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                   [∗list] pa ∈ ps.zip (taken.take i), ∃ kv : EtcdKv,
                     ⌜mvcc.findKey pa.2.1 (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev ro.Rev'))) =
                       some kv⌝ ∗ mvcc.kvPtrIs true pa.1 kv)
-                $$ [] [HΦ «$res0» «$res1» HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu tr ro curRev Hend0 key ctx Hti0 Hidx0 Hrevscap revpairs total Hkvscap kvs Hi Hgo
+                $$ [] [HΦ Htok «$res0» «$res1» HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu tr ro curRev Hend0 key ctx Hti0 Hidx0 Hrevscap revpairs total Hkvscap kvs Hi Hgo
                   Hrp revBytes Hrb Hrbcap Hkvs Hps] []
-            · cases todo
-              case true =>
-                simp only [mvcc.rangeDone, ↓reduceIte]
-                icases Hdone with (%Hnil | ⟨⟨%γd, #Hdone⟩, #Hnd⟩)
-                · -- `context.TODO()`: `Done()` is `nil`, the case never fires
-                  iright
-                  iapply chan.nilClausePre_recv Unit dch _ Hnil
-                -- a context never canceled: the case never fires (it would give `PDone`)
-                ileft
-                iintro ⟨HΦ, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0,
-                  Hrevscap, revpairs, total, Hkvscap, kvs, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs,
-                  Hps⟩
-                simp only [chan.nonblockingAltClausePre]
-                iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, γd
-                isplitr
-                · ipureintro; rfl
-                isplitr
-                · iapply context.isContextDone_is_chan $$ Hdone
-                iapply context.isContextDone_nonblocking_receive _ _ _ _ _ $$ Hdone
-                isplit
-                · iintro ⟨#Hp, -⟩
-                  iexfalso
-                  iunfold mvcc.neverDone at Hnd
-                  iapply Hnd $$ Hp
-                · iframe
+            · iunfold mvcc.reqDone at Hdone
+              icases Hdone with (%Hnil | ⟨⟨%γd, #Hdone⟩, #Hnd, #HE⟩)
+              · -- `Done()` is `nil` (`context.TODO()`'s): the case never fires
+                iright
+                iapply chan.nilClausePre_recv Unit dch _ Hnil
               ileft
-              simp only [mvcc.rangeDone, mvcc.rangeCtx, Bool.false_eq_true, ↓reduceIte]
-              icases Hdone with ⟨%γd, #Hdone⟩
-              ihave #Hctx2 := Hctx
-              iNamed Hctx2
-              iintro ⟨HΦ, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0, Hrevscap,
+              ihave #HEw := mvcc.ctxErrDone_wp κ ctx cd $$ HE
+              iintro ⟨HΦ, Htok, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0, Hrevscap,
                 revpairs, total, Hkvscap,
                 kvs, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs, Hps⟩
               simp only [chan.nonblockingAltClausePre]
@@ -663,14 +640,16 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               iapply context.isContextDone_nonblocking_receive _ _ _ _ _ $$ Hdone
               isplit
               · -- the context is done: no result, an error
-                iintro ⟨-, #Hclosed⟩
+                iintro ⟨#Hp, #Hclosed⟩
+                cases todo
+                case true =>
+                  -- a context never done: the case never fires (it would give `PDone`)
+                  simp only [↓reduceIte]
+                  iexfalso
+                  iunfold mvcc.neverDone at Hnd
+                  iapply Hnd $$ Hp
                 (try wp_auto)
-                ihave #HE := HErr $$ %Broadcast.Done
-                wp_apply HE $$ [$Hclosed] as %cerr %Hne #Hce0
-                ihave #Hce : context.isCtxErr cerr $$ [Hce0]
-                · iapply (by rw [if_neg Hne] <;> exact .rfl :
-                    (if cerr = GoInterface.nil then (iprop(True) : IProp GF) else context.isCtxErr cerr) ⊢
-                      context.isCtxErr cerr) $$ Hce0
+                wp_apply HEw $$ [$Hclosed $Htok] as %cerr ⟨%Hne, #Hce, #Hcs, Htok⟩
                 obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
                   cases cerr with
                   | nil => exact absurd rfl Hne
@@ -682,15 +661,13 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                 iintro %asl ⟨Hasl, -⟩
                 (try wp_auto)
                 -- `%w` of the context's error: no fact from Perennial's model (errorf-wrap)
-                ihave #Hcs := go_etcd_io.etcd.cache.v3.isCtxErr_fmtErrorOk ci $$ Hce
                 rw [show (go!"rangeKeys: context cancelled: %w" : GoString) = go!"rangeKeys: context cancelled: " ++ go!"%w" from rfl]
                 wp_apply (hWrap go!"rangeKeys: context cancelled: " _ ci (DFrac.own 1) (by decide))
                   $$ [$Hasl $Hcs] as %e0 ⟨-, #Hw⟩
-                ihave #He' : mvcc.rangeKeysErr (GoInterface.ok e0) $$ []
+                ihave #He' : mvcc.rangeKeysErr (GoInterface.ok e0) κ.errIs $$ []
                 · iunfold mvcc.rangeKeysErr
                   isplitl
-                  · iunfold mvcc.ctxErrorf
-                    iapply go_etcd_io.etcd.cache.v3.ctxWrapErr_wrap $$ Hw Hce
+                  · iapply mvcc.wrapErrOf_wrap κ.errIs e0 _ _ $$ Hw Hce
                   isplitr
                   · iexists e0, _
                     isplitr
@@ -717,7 +694,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                 iapply HΦ
                 isplitl []
                 · ipureintro; intro h; cases h
-                iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+                iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
                 iunfold mvcc.rangeOutcomeC
                 iright
                 isplitl []
@@ -733,7 +710,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                 iexact He'
               · iframe
             · iframe
-            · iintro ⟨HΦ, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0, Hrevscap,
+            · iintro ⟨HΦ, Htok, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0, Hrevscap,
                 revpairs, total, Hkvscap,
                 kvs, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs, Hps⟩ -
               (try wp_auto)
@@ -819,7 +796,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               (try wp_auto)
               (try simp only [named])
               iframe HΦ «$res0» «$res1» tr ro curRev Hend0 key ctx Hti0 Hidx0 Hrevscap revpairs total Hkvscap kvs
-                HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+                HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
               iexists (i + 1), (ps ++ [«$r0_ptr»]), (W64 (i : Int)), (mvcc.revVal a.2.1), rb',
                 (mvcc.revBytes a.2.1 false)
               (try simp only [named])
@@ -868,7 +845,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             iapply HΦ
             isplitl []
             · ipureintro; intro _; exact Hrnn
-            iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+            iframe Hti0 Hidx0 HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu Htok
             iunfold mvcc.rangeOutcomeC
             iright
             isplitl []

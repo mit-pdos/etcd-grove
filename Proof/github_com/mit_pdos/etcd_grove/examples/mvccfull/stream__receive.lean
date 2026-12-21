@@ -756,6 +756,7 @@ theorem stream.receive.wp_proof
             icases Hinc' with ⟨#HmInv, #Hkv, -⟩
             ihave %Hsh := (hsh.1 T.ep.kv T.ep.ι.kv) $$ Hkv
             obtain ⟨tyK, vK, hkvE, -, -, -, -, hRange, -⟩ := Hsh
+            have hRange := mvcc.api.KV.Range.contract_ctx _ _ hRange
             wp_apply_core sync.atomic.Int64.wp_Load (mF go!"cmpLo" T.ep.mp) (DFrac.own 1) $$ [] [-]
             · iPkgInit
             imod cmpLo_acc T.ep.ks T.ep.γh T.ep.i T.ep.mp T.ep.m T.ep.ι T.ep.kv q $$ Hlive

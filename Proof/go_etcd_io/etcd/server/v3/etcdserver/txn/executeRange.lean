@@ -54,6 +54,7 @@ theorem txn.executeRange.wp_proof
   wp_start as ⟨Htx, Htrc, #Hctx, #Hnd, #Hct, Hr, %Hpre⟩
   icases txn.mvccTxn_shape hsh tw γ trace kt $$ Htx with ⟨%Hsh, Htx⟩
   obtain ⟨tyX, vX, rfl, -, -, hRangeC, -⟩ := Hsh
+  have hRangeC := mvcc.api.Txn.Range.contract_ctx _ _ hRangeC
   wp_auto
   wp_apply (hGet ctx (some trace)) $$ [$Hct] as %t ⟨%Ht, %Hteq⟩
   subst Hteq

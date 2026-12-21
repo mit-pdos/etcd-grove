@@ -275,6 +275,7 @@ theorem apply.applierV3backend.Compaction.wp_proof (loan : Bool)
   icases Hkv with #Hkv
   icases txn.isMvcc_shape hsh opts.KV' E.γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, Hkveq, -, -, -, -, hRangeC, -, -, hCompactC, -⟩ := Hsh
+  have hRangeC := mvcc.api.KV.Range.contract_ctx _ _ hRangeC
   ihave #Hmi : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
   ihave Hinit : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []

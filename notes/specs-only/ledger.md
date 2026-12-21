@@ -63924,3 +63924,28 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   derived post that the trusted axiom already states: no axiom or trusted statement changes. Consumers that
   destructure the post up to its last conjunct gain a `-`.
 - **Evidence.** go1.27.3 `src/context/context.go:738` (`return &valueCtx{parent, key, val}`); `wp_core`'s post.
+
+### 2026-12-21, #101 item 7 stream context (6): mvcc's range reads take a request context (`mvcc.reqCtx κ`) (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Specs.** `mvcc.storeTxnCommon.rangeKeys.spec`, the five `Range` specs over it (`storeTxnCommon`, `storeTxnWrite`,
+  `metricsTxnWrite`, `txnReadWrite`, `readView`) and their readers' statements (`ReaderSpecs.lean`, but
+  `readView.Range.specR`, frozen at an `isContext`), the API contracts `mvcc.api.KV.Range.contract` and
+  `mvcc.api.Txn.Range.contract`; the vocabulary `mvcc.rangeKeysErr`, `mvcc.rangeOutcome`, `mvcc.rangeOutcomeC`
+  (`InvStore.lean`) and `mvcc.ctxErrDone` (`ReqCtx.lean`, not yet used by any spec).
+- **Defect.** They take the context as `rangeCtx todo` (an `isContext`, or `context.TODO()`'s), whose `Err()` borrows
+  nothing and returns a context error. A stream handler's context (`srvCtxWeak`, the read path of
+  `kvServer.RangeStream`) is neither: its `Err()` borrows `levelTok v3rpc.ctxErrLvl` and may return
+  `rpctypes.ErrGRPCNoLeader`, which `rangeKeys` then wraps with `%w`. `rangeKeys` uses of its context only `Done()`
+  (a `select`) and, once it is closed, `Err()`.
+- **Change.** Each takes `mvcc.reqCtx κ todo ctx cd ∗ κ.tok` (any `κ : mvcc.CtxErrK`, ledger "stream context (1)")
+  in place of `rangeCtx todo ctx cd`, gives `κ.tok` back, and its outcome is `rangeOutcomeC … ro κ.errIs`: the three
+  predicates gain a last parameter `E` (the class of the error wrapped, default `context.isCtxErr`, so every other
+  statement reads as before), `rangeKeysErr`'s first conjunct becomes `wrapErrOf E err` (`%w` chain ending at an
+  error of `E`; at the default it is `ctxErrorf`, `wrapErrOf_ctxErrorf`). `ctxErrDone`'s error is also `fmtErrorOk`
+  (`fmt.Errorf`'s `%w` needs it; `reqCtx_of_isContext` proves it, `reqCtx_of_srvCtxWeak` takes it of the no-leader
+  error as a premise). The old contracts are corollaries at `κ = ctxK` (`mvcc.api.KV.Range.contractCtx`,
+  `Txn.Range.contractCtx`, `contract_ctx`; `reqCtx_of_rangeCtx`), which the unary callers (txn, apply's compaction,
+  the watch stream's `sendLoop`, the mvccfull example) now use. Weaker premise, same post at `ctxK`: no trusted
+  statement changes (no axiom names these specs).
+- **Evidence.** `kvstore_txn.go:115-123` (`select { case <-ctx.Done(): return nil, fmt.Errorf("rangeKeys: context
+  cancelled: %w", ctx.Err()) default: }`); the proofs re-checked.

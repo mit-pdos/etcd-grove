@@ -4,6 +4,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRoTxn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnRange
 
@@ -29,15 +30,15 @@ compaction revision `crev` it observed (`rangeOutcomeC`; 2026-10-13, unit 6a). T
 statement is `specR` (`spec_R`, `ReaderSpecs.lean`). -/
 abbrev mvcc.txnReadWrite.Range.spec : Prop :=
   ∀ (trace : Loc) (trw s : Loc) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice)
+    (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice)
     (k e : GoString) (ro : RangeOptions) (crev : Int) (Z : IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.isRoTxnWrite trw s γ trace log rev crev Z ∗ mvcc.rangeCtx todo ctx cd ∗ key ↦*□ k ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ mvcc.isRoTxnWrite trw s γ trace log rev crev Z ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗
       endk ↦*□ e }}
     (App (App (App (App (Val (trw @!! go.GoType.PointerType txnReadWrite.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜todo = true → r ≠ null⌝ ∗ mvcc.isRoTxnWrite trw s γ trace log rev crev Z ∗
-      mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro }}
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ mvcc.isRoTxnWrite trw s γ trace log rev crev Z ∗
+      mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro κ.errIs }}
 
 end spec
 

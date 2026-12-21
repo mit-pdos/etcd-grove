@@ -11,6 +11,7 @@ compaction revision are the frozen ones, unchanged.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchStore
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Read
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__Write
@@ -177,26 +178,26 @@ theorem mvcc.store.Rev.spec_R (h : mvcc.store.Rev.spec (GF := GF) (hG := hG)) :
 /-- The readers' statement: the general one at the tag `True`. -/
 abbrev mvcc.storeTxnCommon.Range.specR : Prop :=
   ∀ (tr s trace ti : Loc) (rt : GoInterfaceOk) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
+    (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
     (key endk : GoSlice) (k e : GoString) (ro : RangeOptions) (te : Bool) (crev : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isStore s γ ∗ mvcc.storeTxnReadIs tr s rt trace γ log rev crev ∗ mvcc.txReader γ rt log ∗
-      mvcc.idxReader ti γ.idx ∗ mvcc.rangeCtx todo ctx cd ∗ key ↦*□ k ∗ endk ↦*□ e ∗
+      mvcc.idxReader ti γ.idx ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗ endk ↦*□ e ∗
       mvcc.muHeld s γ crev ti ∗ traceutil.ownTrace trace te }}
     (App (App (App (App (Val (mvcc.txCommon tr @!! go.GoType.PointerType storeTxnCommon.ty @!!
       go!"Range")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜todo = true → r ≠ null⌝ ∗
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗
       mvcc.idxReader ti γ.idx ∗ mvcc.muHeld s γ crev ti ∗ mvcc.txReader γ rt log ∗
       traceutil.ownTrace trace te ∗
-      mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro }}
+      mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro κ.errIs }}
 
 /-- **The readers' statement is a corollary** (the general one, `Z := True`). -/
 theorem mvcc.storeTxnCommon.Range.spec_R
     (h : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG)) :
     mvcc.storeTxnCommon.Range.specR (GF := GF) (hG := hG) :=
-  fun tr s trace ti rt γ log rev ctx cd todo key endk k e ro te crev =>
-    h tr s trace ti rt γ log rev ctx cd todo key endk k e ro te crev iprop(True)
+  fun tr s trace ti rt γ log rev κ ctx cd todo key endk k e ro te crev =>
+    h tr s trace ti rt γ log rev κ ctx cd todo key endk k e ro te crev iprop(True)
 
 /-! ### `storeTxnRead__End` -/
 
@@ -229,25 +230,25 @@ theorem mvcc.storeTxnRead.End.spec_R (h : mvcc.storeTxnRead.End.spec (GF := GF) 
 /-- The readers' statement: the general one at the tag `True`. -/
 abbrev mvcc.storeTxnWrite.Range.specR : Prop :=
   ∀ (trace : Loc) (tw s : Loc) (γ : mvcc.StoreNames) (ilog : mvcc.Log) (pend : List mvcc.Change)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
+    (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
     (key endk : GoSlice) (k e : GoString) (ro : RangeOptions) (te : Bool) (crev : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.storeTxnWriteIs tw s γ trace ilog pend crev ∗ mvcc.rangeCtx todo ctx cd ∗ key ↦*□ k ∗
+      mvcc.storeTxnWriteIs tw s γ trace ilog pend crev ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗
       endk ↦*□ e ∗ traceutil.ownTrace trace te }}
     (App (App (App (App (Val (tw @!! go.GoType.PointerType storeTxnWrite.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜todo = true → r ≠ null⌝ ∗
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗
       mvcc.storeTxnWriteIs tw s γ trace ilog pend crev ∗ traceutil.ownTrace trace te ∗
       mvcc.rangeOutcomeC r err (ilog ++ [pend]) (W64 ((mvcc.writeRev ilog pend : Nat) : Int)) crev
-        (decide (endk = slice.nil)) k e ro }}
+        (decide (endk = slice.nil)) k e ro κ.errIs }}
 
 /-- **The readers' statement is a corollary** (the general one, `Z := True`). -/
 theorem mvcc.storeTxnWrite.Range.spec_R
     (h : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     mvcc.storeTxnWrite.Range.specR (GF := GF) (hG := hG) :=
-  fun trace tw s γ ilog pend ctx cd todo key endk k e ro te crev =>
-    h trace tw s γ ilog pend ctx cd todo key endk k e ro te crev iprop(True)
+  fun trace tw s γ ilog pend κ ctx cd todo key endk k e ro te crev =>
+    h trace tw s γ ilog pend κ ctx cd todo key endk k e ro te crev iprop(True)
 
 /-! ### `storeTxnWrite__End` -/
 
@@ -292,22 +293,22 @@ theorem mvcc.storeTxnWrite.End.spec_R (h : mvcc.storeTxnWrite.End.spec (GF := GF
 /-- The readers' statement: the general one at the tag `True`. -/
 abbrev mvcc.metricsTxnWrite.Range.specR : Prop :=
   ∀ (trace : Loc) (mw s : Loc) (γ : mvcc.StoreNames) (kind : mvcc.TxnKind)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
+    (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
     (key endk : GoSlice) (k e : GoString) (ro : RangeOptions) (crev : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.isTxn mw s γ trace kind crev ∗ mvcc.rangeCtx todo ctx cd ∗ key ↦*□ k ∗ endk ↦*□ e }}
+      mvcc.isTxn mw s γ trace kind crev ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗ endk ↦*□ e }}
     (App (App (App (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜todo = true → r ≠ null⌝ ∗ mvcc.isTxn mw s γ trace kind crev ∗
-      mvcc.rangeOutcomeC r err kind.readLog kind.readRev crev (decide (endk = slice.nil)) k e ro }}
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ mvcc.isTxn mw s γ trace kind crev ∗
+      mvcc.rangeOutcomeC r err kind.readLog kind.readRev crev (decide (endk = slice.nil)) k e ro κ.errIs }}
 
 /-- **The readers' statement is a corollary** (the general one, `Z := True`). -/
 theorem mvcc.metricsTxnWrite.Range.spec_R
     (h : mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     mvcc.metricsTxnWrite.Range.specR (GF := GF) (hG := hG) :=
-  fun trace mw s γ kind ctx cd todo key endk k e ro crev =>
-    h trace mw s γ kind ctx cd todo key endk k e ro crev iprop(True)
+  fun trace mw s γ kind κ ctx cd todo key endk k e ro crev =>
+    h trace mw s γ kind κ ctx cd todo key endk k e ro crev iprop(True)
 
 /-! ### `metricsTxnWrite__End` -/
 
@@ -346,23 +347,23 @@ theorem mvcc.metricsTxnWrite.End.spec_R
 /-- The readers' statement: the general one at the tag `True`. -/
 abbrev mvcc.txnReadWrite.Range.specR : Prop :=
   ∀ (trace : Loc) (trw s : Loc) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice)
+    (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice)
     (k e : GoString) (ro : RangeOptions) (crev : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.isRoTxnWrite trw s γ trace log rev crev ∗ mvcc.rangeCtx todo ctx cd ∗ key ↦*□ k ∗
+      mvcc.isRoTxnWrite trw s γ trace log rev crev ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗
       endk ↦*□ e }}
     (App (App (App (App (Val (trw @!! go.GoType.PointerType txnReadWrite.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜todo = true → r ≠ null⌝ ∗ mvcc.isRoTxnWrite trw s γ trace log rev crev ∗
-      mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro }}
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ mvcc.isRoTxnWrite trw s γ trace log rev crev ∗
+      mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro κ.errIs }}
 
 /-- **The readers' statement is a corollary** (the general one, `Z := True`). -/
 theorem mvcc.txnReadWrite.Range.spec_R
     (h : mvcc.txnReadWrite.Range.spec (GF := GF) (hG := hG)) :
     mvcc.txnReadWrite.Range.specR (GF := GF) (hG := hG) :=
-  fun trace trw s γ log rev ctx cd todo key endk k e ro crev =>
-    h trace trw s γ log rev ctx cd todo key endk k e ro crev iprop(True)
+  fun trace trw s γ log rev κ ctx cd todo key endk k e ro crev =>
+    h trace trw s γ log rev κ ctx cd todo key endk k e ro crev iprop(True)
 
 /-! ### `txnReadWrite__End` -/
 
@@ -415,12 +416,14 @@ theorem mvcc.readView.Range.spec_R (h : mvcc.readView.Range.spec (GF := GF) (hG 
   iintro %Φ ⟨#Hpkg, #Hrv, Hrd, #Hctx, #Hkey, #Hend⟩ HΦ
   ihave Hrd := mvcc.storeReader_toC s γ $$ Hrd
   imod mvcc.crevLb_neg γ.idx with #Hlb
-  ihave #Hctx' : mvcc.rangeCtx false ctx cd $$ []
-  · simp only [mvcc.rangeCtx, Bool.false_eq_true, ↓reduceIte]; iexact Hctx
-  iapply (h rv s γ ctx cd false key endk k e ro (-1)) $$ %Φ [Hrd]
+  ihave #Hctx' := mvcc.reqCtx_of_isContext ctx cd $$ Hctx
+  iapply (h rv s γ mvcc.ctxK ctx cd false key endk k e ro (-1)) $$ %Φ [Hrd]
   · iframe Hrd; iframe #
+    simp only [mvcc.ctxK_tok]
+    iempintro
   inext
-  iintro %r %err ⟨-, Hrd, %log, %rev, %crev, #Hc, #Hlb', -, %Hp, Hout⟩
+  simp only [mvcc.ctxK_tok, mvcc.ctxK_errIs]
+  iintro %r %err ⟨-, -, Hrd, %log, %rev, %crev, #Hc, #Hlb', -, %Hp, Hout⟩
   iapply HΦ
   isplitl [Hrd]
   · iapply mvcc.storeReader_of $$ Hrd

@@ -6441,6 +6441,51 @@ theorem ctxErrorfAt_wrap (ii : GoInterfaceOk) (e : GoInterface) (pre : GoString)
   · ileft; iexact Hm
   · iright; iexists e; iframe Hw Hch
 
+/-- **A `%w` chain ending at an error of the class `E`** (persistent): `fmt.Errorf("...%w", inner)` of an
+error of `E`, possibly wrapped again; at `E = isCtxErr` it is `ctxErrorf` (`wrapErrOf_ctxErrorf`). -/
+def wrapErrOf (E : GoInterface → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(∃ (pres : List GoString) (c : GoInterface),
+    ⌜pres ≠ []⌝ ∗ EtcdGrove.fmt.wrapChain pres err c ∗ □ E c)
+
+omit package_sem in
+instance wrapErrOf_persistent (E : GoInterface → IProp GF) (err : GoInterface) :
+    Persistent (wrapErrOf (GF := GF) E err) := by
+  unfold wrapErrOf; infer_instance
+
+omit package_sem in
+theorem wrapErrOf_ctxErrorf (err : GoInterface) :
+    wrapErrOf (GF := GF) context.isCtxErr err ⊣⊢ ctxErrorf err := by
+  unfold wrapErrOf ctxErrorf go_etcd_io.etcd.cache.v3.ctxWrapErr
+  constructor
+  · iintro ⟨%pres, %c, %Hp, #Hch, #Hc⟩
+    iexists pres, c
+    iframe Hch Hc
+    ipureintro; exact Hp
+  · iintro ⟨%pres, %c, %Hp, #Hch, #Hc⟩
+    iexists pres, c
+    iframe Hch Hc
+    ipureintro; exact Hp
+
+omit package_sem in
+/-- **A `%w` of an error of `E` is a `wrapErrOf E`** (`rangeKeys`'). -/
+theorem wrapErrOf_wrap (E : GoInterface → IProp GF) (ii : GoInterfaceOk) (c : GoInterface)
+    (pre : GoString) :
+    EtcdGrove.fmt.errorfWrapIs (GF := GF) ii c pre -∗ □ E c -∗ wrapErrOf E (GoInterface.ok ii) := by
+  iintro #Hw #Hc
+  unfold wrapErrOf
+  iexists [pre], c
+  isplitr
+  · ipureintro; simp
+  iframe Hc
+  rw [EtcdGrove.fmt.wrapChain_cons]
+  iexists ii
+  isplitr
+  · ipureintro; rfl
+  iunfold EtcdGrove.fmt.errorfWrapIs at Hw
+  icases Hw with (#Hm | #Hw)
+  · ileft; iexact Hm
+  · iright; iexists c; iframe Hw; (try rw [EtcdGrove.fmt.wrapChain_nil]); ipureintro; rfl
+
 omit package_sem in
 theorem ctxErrorfAt_ne_nil (pre : GoString) (err : GoInterface) :
     ctxErrorfAt (GF := GF) pre err ⊢ ⌜err ≠ GoInterface.nil⌝ := by
@@ -6462,9 +6507,13 @@ message cell, or Go's `*fmt.wrapError`), whose description (`errorfWrap_descIs`;
 with the format's text
 before `%w`, `"rangeKeys: context cancelled: "` (`kvstore_txn.go:121`), so that it is not one of the
 descriptions the gRPC layer gives mvcc's read errors; and its `Error()` returns a message with that
-text first (S5: what `togRPCError`'s fallback makes a description of). -/
-def rangeKeysErr (err : GoInterface) : IProp GF :=
-  iprop(ctxErrorf err ∗
+text first (S5: what `togRPCError`'s fallback makes a description of). (#101 item 7, 2026-12-21, ledger
+"stream context (6)") The wrapped error is of the class `E` of the errors the request context's `Err()`
+returns once done (`mvcc.CtxErrK.errIs`: by default a context error, `isCtxErr`, and then the first
+conjunct is `ctxErrorf err`, `rangeKeysErr_ctxErrorf`; a stream handler's context also etcd's no-leader
+error): `err` is a `%w` chain ending at such an error (`wrapErrOf E`). -/
+def rangeKeysErr (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
+  iprop(wrapErrOf E err ∗
     (∃ (ii : GoInterfaceOk) (inner : GoInterface), ⌜err = GoInterface.ok ii⌝ ∗
       EtcdGrove.fmt.errorfWrapIs ii inner go!"rangeKeys: context cancelled: ") ∗
     ∃ (ii : GoInterfaceOk) (s : GoString), ⌜err = GoInterface.ok ii⌝ ∗
@@ -6472,7 +6521,8 @@ def rangeKeysErr (err : GoInterface) : IProp GF :=
         WP (App (Val #(methods ii.ty go!"Error" ii.v)) (Val #())) {{ Φ }})
 
 omit package_sem in
-instance rangeKeysErr_persistent (err : GoInterface) : Persistent (rangeKeysErr (GF := GF) err) := by
+instance rangeKeysErr_persistent (err : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (rangeKeysErr (GF := GF) err E) := by
   unfold rangeKeysErr; infer_instance
 
 omit package_sem in
@@ -6480,14 +6530,14 @@ theorem rangeKeysErr_ctxErrorf (err : GoInterface) :
     rangeKeysErr (GF := GF) err ⊢ ctxErrorf err := by
   iunfold rangeKeysErr
   iintro ⟨#H, -⟩
-  iexact H
+  iapply (wrapErrOf_ctxErrorf err).1 $$ H
 
 omit package_sem in
-theorem rangeKeysErr_ne_nil (err : GoInterface) :
-    rangeKeysErr (GF := GF) err ⊢ ⌜err ≠ GoInterface.nil⌝ := by
-  iintro #H
-  ihave #H' := rangeKeysErr_ctxErrorf err $$ H
-  iapply ctxErrorf_ne_nil err $$ H'
+theorem rangeKeysErr_ne_nil (err : GoInterface) {E : GoInterface → IProp GF} :
+    rangeKeysErr (GF := GF) err E ⊢ ⌜err ≠ GoInterface.nil⌝ := by
+  iunfold rangeKeysErr
+  iintro ⟨-, ⟨%ii, %inner, %He, -⟩, -⟩
+  ipureintro; subst He; intro h; cases h
 
 /-- What `rangeKeys(ctx, key, end, rev, ro)` returns (`r`, `err`) of the committed log `log`
 at the transaction's revision `rev`, for `[k, e)` (`endNil`: no end key):
@@ -6498,13 +6548,13 @@ at the transaction's revision `rev`, for `[k, e)` (`endNil`: no end key):
   of the index's answers (at most the limit), keys and revisions only (`FastKeysOnly`) or the
   state's key-values from the bucket, with the index's count. -/
 def rangeOutcome (r : Loc) (err : GoInterface) (log : Log) (rev : w64) (endNil : Bool)
-    (k e : GoString) (ro : RangeOptions) : IProp GF :=
+    (k e : GoString) (ro : RangeOptions) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop(
     (⌜sint.Z rev < sint.Z ro.Rev'⌝ ∗
       (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
       r ↦ ({ KVs' := slice.nil, Rev' := rev, Count' := W64 (-1) } : RangeResult)) ∨
     (⌜sint.Z ro.Rev' ≤ sint.Z rev⌝ ∗ ⌜ro.CountOnly' = false ∧ ro.FastKeysOnly' = false⌝ ∗
-      ⌜r = null⌝ ∗ rangeKeysErr err) ∨
+      ⌜r = null⌝ ∗ rangeKeysErr err E) ∨
     (⌜sint.Z ro.Rev' ≤ sint.Z rev⌝ ∗ ⌜err = GoInterface.nil⌝ ∗
       if ro.CountOnly' then
         r ↦ ({
@@ -6524,18 +6574,18 @@ after the future-revision check) is `ErrCompacted` with the result `{KVs: nil, C
 0}`; otherwise `rangeOutcome`. At `c = -1` (no compaction) it is `rangeOutcome`
 (`rangeOutcomeC_neg`). -/
 def rangeOutcomeC (r : Loc) (err : GoInterface) (log : Log) (rev : w64) (c : Int) (endNil : Bool)
-    (k e : GoString) (ro : RangeOptions) : IProp GF :=
+    (k e : GoString) (ro : RangeOptions) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop(
     (⌜sint.Z ro.Rev' ≤ sint.Z rev ∧ sint.Z (rangeRev rev ro.Rev') < c⌝ ∗
       (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
       r ↦ ({ KVs' := slice.nil, Rev' := W64 0, Count' := W64 (-1) } : RangeResult)) ∨
     (⌜sint.Z ro.Rev' ≤ sint.Z rev → c ≤ sint.Z (rangeRev rev ro.Rev')⌝ ∗
-      rangeOutcome r err log rev endNil k e ro))
+      rangeOutcome r err log rev endNil k e ro E))
 
 /-- With no compaction, the outcome is `rangeOutcome` (the revision read at is not negative). -/
 theorem rangeOutcomeC_neg (r : Loc) (err : GoInterface) (log : Log) (rev : w64) (endNil : Bool)
-    (k e : GoString) (ro : RangeOptions) (hrev : 0 ≤ sint.Z rev) :
-    rangeOutcomeC (GF := GF) r err log rev (-1) endNil k e ro ⊢ rangeOutcome r err log rev endNil k e ro := by
+    (k e : GoString) (ro : RangeOptions) (hrev : 0 ≤ sint.Z rev) {E : GoInterface → IProp GF} :
+    rangeOutcomeC (GF := GF) r err log rev (-1) endNil k e ro E ⊢ rangeOutcome r err log rev endNil k e ro E := by
   iintro H
   iunfold rangeOutcomeC at H
   icases H with (⟨%Hc, -, -⟩ | ⟨-, H⟩)
@@ -6548,8 +6598,10 @@ theorem rangeOutcomeC_neg (r : Loc) (err : GoInterface) (log : Log) (rev : w64) 
 is not below the transaction's compaction revision `crev`, the outcome is `rangeOutcome`. -/
 theorem rangeOutcomeC_live (r : Loc) (err : GoInterface) (log : Log) (rev : w64) (crev : Int)
     (endNil : Bool) (k e : GoString) (ro : RangeOptions)
-    (h : sint.Z ro.Rev' ≤ sint.Z rev → crev ≤ sint.Z (rangeRev rev ro.Rev')) :
-    rangeOutcomeC (GF := GF) r err log rev crev endNil k e ro ⊢ rangeOutcome r err log rev endNil k e ro := by
+    (h : sint.Z ro.Rev' ≤ sint.Z rev → crev ≤ sint.Z (rangeRev rev ro.Rev'))
+    {E : GoInterface → IProp GF} :
+    rangeOutcomeC (GF := GF) r err log rev crev endNil k e ro E ⊢
+      rangeOutcome r err log rev endNil k e ro E := by
   iintro H
   iunfold rangeOutcomeC at H
   icases H with (⟨%Hc, -, -⟩ | ⟨-, H⟩)

@@ -17,7 +17,7 @@ errors it returns once done, `κ.errIs`):
 * `Done()` returns `nil` (a channel never ready), or the descriptor's Done channel
   (`context.isContextDone cd`), never closed if `nd` (`mvcc.neverDone cd`), and then, once that channel
   is closed (`ContextClosed cd.Done_gn`), `Err()`, lent `κ.tok`, returns a non-nil error of `κ.errIs`
-  (`mvcc.ctxErrDone`) and gives the token back.
+  (`mvcc.ctxErrDone`), one `fmt` formats by its `Error()` (`fmtErrorOk`), and gives the token back.
 
 Its two instances: `mvcc.ctxK` (`κ.tok = emp`, `κ.errIs = isCtxErr`), which every `isContext`
 (`mvcc.reqCtx_of_isContext`), `txnCtx` (`mvcc.reqCtx_of_txnCtx`) and `rangeCtx` (`mvcc.reqCtx_of_rangeCtx`)
@@ -75,11 +75,13 @@ theorem mvcc.weakK_errIs : (mvcc.weakK (GF := GF)).errIs =
     fun err => iprop(context.isCtxErr err ∨ noLeaderErr err) := rfl
 
 /-- **`ctx.Err()` once the Done channel of `cd` is closed** (persistent): lent `κ.tok`, a non-nil error
-of `κ.errIs`, the token given back. -/
+of `κ.errIs` that `fmt` formats by its `Error()` (`fmtErrorOk`: what `rangeKeys`' `fmt.Errorf("...%w",
+ctx.Err())` needs of it), the token given back. -/
 def mvcc.ctxErrDone (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     IProp GF :=
   iprop(□ ∀ Φ : val → IProp GF, context.ContextClosed cd.Done_gn -∗ κ.tok -∗
-    ▷ (∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗ □ κ.errIs err -∗ κ.tok -∗ Φ #err) -∗
+    ▷ (∀ err : GoInterface, ⌜err ≠ GoInterface.nil⌝ -∗ □ κ.errIs err -∗ EtcdGrove.fmtErrorOk err -∗
+      κ.tok -∗ Φ #err) -∗
     WP (App (Val #(methods ctx.ty go!"Err" ctx.v)) (Val #())) {{ Φ }})
 
 instance mvcc.ctxErrDone_persistent (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk)
@@ -111,8 +113,28 @@ instance mvcc.reqCtx_persistent (κ : mvcc.CtxErrK GF) (nd : Bool) (ctx : GoInte
     (cd : context.ContextDesc (IProp GF)) : Persistent (mvcc.reqCtx κ nd ctx cd) := by
   unfold mvcc.reqCtx; infer_instance
 
+/-- **`ctxErrDone` as a Hoare triple** (`Err()` once the Done channel is closed). -/
+theorem mvcc.ctxErrDone_wp (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    mvcc.ctxErrDone κ ctx cd ⊢
+      {{ context.ContextClosed cd.Done_gn ∗ κ.tok }}
+        (App (Val #(methods ctx.ty go!"Err" ctx.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil⌝ ∗ □ κ.errIs err ∗
+          EtcdGrove.fmtErrorOk err ∗ κ.tok }} := by
+  iintro #H
+  unfold mvcc.ctxErrDone
+  iintro !> %Φ ⟨#Hcl, Ht⟩ HΦ
+  iapply H $$ Hcl Ht
+  iintro !> %err %Hne #He #Hf Ht
+  iapply HΦ
+  iframe Ht
+  isplitl []
+  · ipureintro; exact Hne
+  iframe #
+
 /-- **A context of Perennial's model's `Err()` once done** (its `"#HErrDone"`). -/
-theorem mvcc.ctxErrDone_of_isContext (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+theorem mvcc.ctxErrDone_of_isContext [_root_.Perennial.fmt.Assumptions] (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
     context.isContext ctx cd ⊢ mvcc.ctxErrDone mvcc.ctxK ctx cd := by
   iintro #H
   unfold context.isContext context.isContextDef
@@ -122,12 +144,16 @@ theorem mvcc.ctxErrDone_of_isContext (ctx : GoInterfaceOk) (cd : context.Context
   iintro !> %Φ #Hcl Ht HΦ
   iapply HErrDone $$ Hcl
   iintro !> %err %Hty #He -
-  iapply HΦ $$ [] [] Ht
-  · ipureintro; exact context.isTypedErr_ne_nil Hty
+  have hne := context.isTypedErr_ne_nil Hty
+  iapply HΦ $$ [] [] [] Ht
+  · ipureintro; exact hne
   · imodintro; iexact He
+  · cases err with
+    | nil => exact absurd rfl hne
+    | ok ii => iapply go_etcd_io.etcd.cache.v3.isCtxErr_fmtErrorOk ii $$ He
 
 /-- **A context of Perennial's model is a request context** (at `ctxK`, never `nil`-Done). -/
-theorem mvcc.reqCtx_of_isContext (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+theorem mvcc.reqCtx_of_isContext [_root_.Perennial.fmt.Assumptions] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     context.isContext ctx cd ⊢ mvcc.reqCtx mvcc.ctxK false ctx cd := by
   iintro #H
   ihave #HE := mvcc.ctxErrDone_of_isContext ctx cd $$ H
@@ -164,7 +190,7 @@ theorem mvcc.reqCtx_of_doneNil (κ : mvcc.CtxErrK GF) (nd : Bool) (ctx : GoInter
   ileft; ipureintro; rfl
 
 /-- **The txn package's context is a request context** (`txnCtx`: `doneNil` or `isContext`). -/
-theorem mvcc.reqCtx_of_txnCtx (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+theorem mvcc.reqCtx_of_txnCtx [_root_.Perennial.fmt.Assumptions] (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     mvcc.txnCtx ctx cd ⊢ mvcc.reqCtx mvcc.ctxK false ctx cd := by
   iunfold mvcc.txnCtx
   iintro (#Hn | #Hc)
@@ -190,7 +216,7 @@ theorem mvcc.reqCtx_never (κ : mvcc.CtxErrK GF) (nd : Bool) (ctx : GoInterfaceO
     iframe Hc HE Hnd
 
 /-- **A range read's context is a request context** (`rangeCtx todo`, at `nd = todo`). -/
-theorem mvcc.reqCtx_of_rangeCtx (todo : Bool) (ctx : GoInterfaceOk)
+theorem mvcc.reqCtx_of_rangeCtx [_root_.Perennial.fmt.Assumptions] (todo : Bool) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) :
     mvcc.rangeCtx todo ctx cd ⊢ mvcc.reqCtx mvcc.ctxK todo ctx cd := by
   cases todo
@@ -205,10 +231,13 @@ theorem mvcc.reqCtx_of_rangeCtx (todo : Bool) (ctx : GoInterfaceOk)
       simp only [↓reduceIte]
       iexact Hnd
 
-/-- **A stream handler's context is a request context** (at `weakK`). -/
-theorem mvcc.reqCtx_of_srvCtxWeak (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
-    srvCtxWeak ctx cd ⊢ mvcc.reqCtx mvcc.weakK false ctx cd := by
-  iintro #H
+/-- **A stream handler's context is a request context** (at `weakK`), given that `fmt` formats etcd's
+no-leader error by its `Error()` (`v3rpc.noLeader_fmtErrorOk`, from `rpctypes`' package facts). -/
+theorem mvcc.reqCtx_of_srvCtxWeak [_root_.Perennial.fmt.Assumptions] (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    srvCtxWeak ctx cd ⊢ (□ ∀ err : GoInterface, noLeaderErr err -∗ EtcdGrove.fmtErrorOk err) -∗
+      mvcc.reqCtx mvcc.weakK false ctx cd := by
+  iintro #H #Hnl
   unfold srvCtxWeak
   icases H with ⟨-, #HDone, -, -, #HErrDone, -⟩
   unfold mvcc.reqCtx
@@ -229,9 +258,14 @@ theorem mvcc.reqCtx_of_srvCtxWeak (ctx : GoInterfaceOk) (cd : context.ContextDes
   iintro !> %Φ' #Hcl Ht HΦ'
   iapply HErrDone $$ Hcl Ht
   iintro !> %err %Hne #He Ht
-  iapply HΦ' $$ [] [] Ht
+  iapply HΦ' $$ [] [] [] Ht
   · ipureintro; exact Hne
   · imodintro; iexact He
+  · icases He with (#Hc | #Hn)
+    · cases err with
+      | nil => exact absurd rfl Hne
+      | ok ii => iapply go_etcd_io.etcd.cache.v3.isCtxErr_fmtErrorOk ii $$ Hc
+    · iapply Hnl $$ Hn
 
 /-- **`reqCtx` depends on the descriptor's `Done_gn` and `PDone` only** (a `WithValue` child's
 descriptor is the parent's with other `Values`). -/
@@ -286,6 +320,18 @@ theorem mvcc.reqCtx_valueCtx (κ : mvcc.CtxErrK GF) (nd : Bool) (q : Loc) (p : G
   iintro !> %Φ' #Hcl Ht HΦ'
   iapply _root_.Perennial.context.wp_valueCtx_Err q p $$ Hf
   iapply HE $$ Hcl Ht HΦ'
+
+/-- **`reqCtx` as a Hoare triple of `Done()`** (what `select` on `ctx.Done()` takes). -/
+theorem mvcc.reqCtx_Done (κ : mvcc.CtxErrK GF) (nd : Bool) (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    mvcc.reqCtx κ nd ctx cd ⊢
+      {{ True }} (App (Val #(methods ctx.ty go!"Done" ctx.v)) (Val #()))
+      {{ (ch : GoChan), RET #ch; mvcc.reqDone κ nd ctx cd ch }} := by
+  iintro #H
+  unfold mvcc.reqCtx
+  iintro !> %Φ - HΦ
+  iapply H
+  iexact HΦ
 
 /-- **A request context's `Done()` is one the auth store may select on** (`auth.ctxDoneAny`). -/
 theorem mvcc.reqCtx_ctxDoneAny (κ : mvcc.CtxErrK GF) (nd : Bool) (ctx : GoInterfaceOk)
