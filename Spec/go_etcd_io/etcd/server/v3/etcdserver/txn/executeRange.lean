@@ -6,6 +6,7 @@ transaction or read-only wrapper). Lean-first; see `InvRange.lean`, `RangeModel.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RequestAt
 
@@ -39,20 +40,23 @@ from its `Txn.Range` call's `stateOk` at the revision read (`srvPre_stateOk`, be
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
 drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. #81 R-W D5', 2026-12-05, ledger of that date: and the
 reply's runtime cells if it answered, `txn.rangeRtIf`.) The request at any fraction `dq`
-of its rewritable fields, given back (`txn.rangeRequestAt`; at `DFrac.discard` it is `rangeRequestIs`). -/
+of its rewritable fields, given back (`txn.rangeRequestAt`; at `DFrac.discard` it is `rangeRequestIs`).
+(#101 item 7, "stream context (7)") At any request context (`mvcc.reqCtx κ nd`: the stream handler's too), its
+token given back; a done context's error is of `κ.errIs`. The statement at a `txnCtx` is `txn.executeRange.specCtx`
+(`RangeCtx.lean`). -/
 abbrev txn.executeRange.spec : Prop :=
-  ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
+  ∀ (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
     (tw : GoInterface) (γ : MvccName) (trace : Loc) (te : Bool) (k : MTxn) (r : Loc) (dq : DFrac) (o : OpFull)
     (withTotal : Bool),
-  {{ pkgInit ∗ mvcc.api.mvccTxn tw γ trace k ∗ traceutil.ownTrace trace te ∗ mvcc.txnCtx ctx cd ∗
-      (if nd then mvcc.neverDone cd else iprop(True)) ∗ traceutil.ctxTraceIs ctx (some trace) ∗
+  {{ pkgInit ∗ mvcc.api.mvccTxn tw γ trace k ∗ traceutil.ownTrace trace te ∗ mvcc.reqCtx κ nd ctx cd ∗
+      κ.tok ∗ traceutil.ctxTraceIs ctx (some trace) ∗
       txn.rangeRequestAt r dq o ∗
       ⌜txn.Reach k.state ∧ txn.validSortTarget o⌝ }}
     (App (App (App (App (App (Val (@! txn.executeRange)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #tw)) (Val #r)) (Val #withTotal))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-      mvcc.api.mvccTxn tw γ trace k ∗ traceutil.ownTrace trace te ∗ txn.rangeRequestAt r dq o ∗
-      txn.rangeResult resp err k.readLog k.readRev k.state.crev o withTotal ∗ txn.rangeHdr resp err ∗
+      mvcc.api.mvccTxn tw γ trace k ∗ traceutil.ownTrace trace te ∗ κ.tok ∗ txn.rangeRequestAt r dq o ∗
+      txn.rangeResult resp err k.readLog k.readRev k.state.crev o withTotal κ.errIs ∗ txn.rangeHdr resp err ∗
       txn.rangeRtIf resp err ∗
       ⌜nd = true → err = GoInterface.nil ∨ sint.Z k.readRev < sint.Z o.base.rev ∨
         sint.Z (mvcc.rangeRev k.readRev o.base.rev) < k.state.crev⌝ }}

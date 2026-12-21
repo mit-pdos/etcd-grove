@@ -132,13 +132,6 @@ theorem read.Read.LinearizableReadLoop.wp_proof
       as %ctx' %t ⟨⟨%Ht, -⟩, Htrc, -⟩
     · iframe #
       isplitl []
-      · iunfold mvcc.txnCtx
-        ileft
-        iunfold mvcc.doneNil
-        iintro !> %Φ' !> - HΦ'
-        iapply context.wp_background_Done $$ [] HΦ'
-        itrivial
-      isplitl []
       · iapply traceutil.ctxTraceIs_background
       isplitl []
       · simp only [traceutil.ownTraceOpt]; itrivial

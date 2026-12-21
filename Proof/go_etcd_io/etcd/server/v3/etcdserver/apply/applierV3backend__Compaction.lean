@@ -258,10 +258,8 @@ theorem apply.applierV3backend.Compaction.wp_proof (loan : Bool)
   · iPkgInit
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
   wp_apply hEnsure todoCtxVal mvcc.neverCd none false opts.Logger' _ _ $$ [Hfl Hflc $HlgN]
-    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Htrc, #Hct2, -, %vs2, #Hctx2t, -⟩
+    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Htrc, #Hct2, -, %vs2, #Hctx2tW, -⟩
   · isplitr
-    · iapply mvcc.txnCtx_todo
-    isplitr
     · iapply traceutil.ctxTraceIs_todo
     isplitr
     · unfold traceutil.ownTraceOpt; itrivial
@@ -270,6 +268,9 @@ theorem apply.applierV3backend.Compaction.wp_proof (loan : Bool)
     iframe Hfl Hflc
     ipureintro
     exact traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _ traceutil.fieldsWf_nil
+  ihave #Hctx0 : mvcc.txnCtx todoCtxVal mvcc.neverCd $$ []
+  · iapply mvcc.txnCtx_todo
+  ihave #Hctx2t := Hctx2tW $$ Hctx0
   -- `a.kv.Compact(trace, rev)`: `KV.Compact.contract` at the KV's type, by the builder's update
   iunfold apply.isApplyKV at Hkv
   icases Hkv with #Hkv

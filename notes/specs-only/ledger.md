@@ -63949,3 +63949,26 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   statement changes (no axiom names these specs).
 - **Evidence.** `kvstore_txn.go:115-123` (`select { case <-ctx.Done(): return nil, fmt.Errorf("rangeKeys: context
   cancelled: %w", ctx.Err()) default: }`); the proofs re-checked.
+
+### 2026-12-21, #101 item 7 stream context (7): the server's txn range reads and `EnsureTrace` take any request context (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Specs.** `txn.executeRange.spec`, `txn.Range.spec`, `txn.Count.spec`; the vocabulary `txn.rangeResult`
+  (`InvRange.lean`); `traceutil.EnsureTrace.spec`.
+- **Defect.** They take the context as `mvcc.txnCtx ctx cd` (an `isContext`, or a `Done()`-`nil` one) and, for
+  `executeRange`/`Range`, `if nd then neverDone cd`. `EtcdServer.rangeStream` calls `txn.Range` and `txn.Count` with
+  the stream handler's context (`srvCtxWeak`), which is neither: its `Err()` borrows `κ.tok` and may return
+  `ErrGRPCNoLeader`. `EnsureTrace` uses nothing of its context's `Done`/`Err` (only `Value`, through
+  `traceutil.Get`, and `WithValue`), yet requires `txnCtx` to hand back one for the new context.
+- **Change.** `executeRange`/`Range`: `∀ κ : mvcc.CtxErrK`, pre `mvcc.reqCtx κ nd ctx cd ∗ κ.tok` in place of `txnCtx
+  ctx cd ∗ (if nd then neverDone cd else True)`, `κ.tok` back, and `rangeResult … κ.errIs` (`rangeResult` gains a last
+  parameter `E`, default `context.isCtxErr`, passed to its `rangeKeysErr`: every other statement reads as before).
+  `Count`: `mvcc.reqCtx κ false ctx cd ∗ κ.tok` in place of `txnCtx ctx cd`, `κ.tok` back (a count-only read never
+  checks `Done()`: its outcomes are unchanged). The old statements are corollaries at `κ = ctxK`
+  (`txn.executeRange.specCtx`/`Range.specCtx`/`Count.specCtx` with `spec_ctx`, through `mvcc.reqCtx_of_txnCtx` and
+  `reqCtx_never`), which the unary callers (`EtcdServer.Range`, `applierV3backend.Range`, `executeTxn`) use.
+  `EnsureTrace`: no `txnCtx` premise; the post's `mvcc.txnCtx ctx' {cd with Values := vs}` becomes `□ (mvcc.txnCtx ctx
+  cd -∗ mvcc.txnCtx ctx' {…})`, and it gains `□ ∀ κ nd, mvcc.reqCtx κ nd ctx cd -∗ mvcc.reqCtx κ nd ctx' {…}` (from
+  `WithValue`'s field facts, "stream context (5)", and `mvcc.reqCtx_valueCtx`). Weaker premises, the same posts at
+  `ctxK`: no axiom or trusted statement names these specs.
+- **Evidence.** `server/etcdserver/v3_server.go:199,223,255` (`txn.Range(ctx, …)`, `txn.Count(ctx, …)` in
+  `rangeStream` with the stream's context); `pkg/traceutil/trace.go` (`EnsureTrace`: `Get(ctx)`, `WithValue`).

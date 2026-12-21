@@ -10,6 +10,7 @@ within the total (`rstream.lpOk`). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeStream
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
@@ -54,6 +55,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     (hAdj : adjustChunkLimit.spec (GF := GF) (hG := hG))
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF)) :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) := by
+  have hRange := txn.Range.spec_ctx hRange
+  have hCount := txn.Count.spec_ctx hCount
   intro s E ρ γr ctx cd t r o rs Ψ Ξ F C
   wp_start as ⟨#Hsrv, #Hrd, Hmr, Hlr, #Hctx, #Hct, Hto, Hr, %Hvst, #HF, #Hsend, HC, #HW⟩
   ihave #Hrd' := Hrd

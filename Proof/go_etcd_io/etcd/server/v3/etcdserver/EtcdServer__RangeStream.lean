@@ -265,7 +265,7 @@ theorem EtcdServer.RangeStream.wp_proof
   iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2⟩
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2W, -, -, -, #Hlibw2⟩
   · iframe #
     isplitr
     · iapply Hctr1 $$ Hct
@@ -276,6 +276,7 @@ theorem EtcdServer.RangeStream.wp_proof
     ipureintro
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
+  ihave #Hctx2 := Hctx2W $$ Hctx1t
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]

@@ -62,14 +62,15 @@ theorem txn.DeleteRange.wp_proof
   · ipureintro; rfl
   iintro %fsl ⟨Hfsl, Hfslc⟩
   (try wp_auto)
-  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg Hfsl Hfslc]
-    as %ctx' %trace ⟨⟨%Ht, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
+  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hct $Hto $Hlg Hfsl Hfslc]
+    as %ctx' %trace ⟨⟨%Ht, %Hteq⟩, Htrc, #Hct', -, %vs, #HctxW, -⟩
   · iunfold traceutil.ownFields
     iexists _
     iframe Hfsl Hfslc
     ipureintro
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
+  ihave #Hctx' := HctxW $$ Hctx
   (try wp_auto)
   -- `kv.Write(trace)`
   iunfold txn.delAUW at Hau

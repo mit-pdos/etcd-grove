@@ -62,14 +62,17 @@ the committed log `log` at revision `rev` whose compaction revision is `crev`, w
   of the state at the revision read (`rangeRev rev o.base.rev`: `srvRangeOk`), its count
   `srvCount`;
 * (M2, `notes/m2-plan.md`, S1) a revision read below `crev`: no response, mvcc's `ErrCompacted`
-  (`rangeOutcomeC`). -/
+  (`rangeOutcomeC`).
+
+`E` (default `context.isCtxErr`) is the class of the context's errors the done case wraps (the request
+context's `κ.errIs`, `mvcc.reqCtx`; #101 item 7, "stream context (7)"). -/
 def rangeResult (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64) (crev : Int)
-    (o : OpFull) (withTotal : Bool) : IProp GF :=
+    (o : OpFull) (withTotal : Bool) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop(
     (⌜sint.Z rev < sint.Z o.base.rev ∧ resp = null⌝ ∗
       ∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∨
     (⌜sint.Z o.base.rev ≤ sint.Z rev ∧ o.base.countOnly = false ∧ fastKeysOnly o = false ∧
-      resp = null ∧ crev ≤ sint.Z (mvcc.rangeRev rev o.base.rev)⌝ ∗ mvcc.rangeKeysErr err) ∨
+      resp = null ∧ crev ≤ sint.Z (mvcc.rangeRev rev o.base.rev)⌝ ∗ mvcc.rangeKeysErr err E) ∨
     (⌜sint.Z o.base.rev ≤ sint.Z rev ∧ err = GoInterface.nil ∧
       crev ≤ sint.Z (mvcc.rangeRev rev o.base.rev)⌝ ∗ ∃ (kvs : List EtcdKv) (more : Bool),
       rangeResponseIs resp rev kvs more
@@ -100,8 +103,8 @@ def checkRangeErr (rev : w64) (crev : Int) (o : OpFull) (err : GoInterface) : IP
       ∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝))
 
 instance rangeResult_persistent (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64)
-    (crev : Int) (o : OpFull) (withTotal : Bool) :
-    Persistent (rangeResult (GF := GF) resp err log rev crev o withTotal) := by
+    (crev : Int) (o : OpFull) (withTotal : Bool) (E : GoInterface → IProp GF) :
+    Persistent (rangeResult (GF := GF) resp err log rev crev o withTotal E) := by
   unfold rangeResult; infer_instance
 
 instance checkRangeErr_persistent (rev : w64) (crev : Int) (o : OpFull) (err : GoInterface) :

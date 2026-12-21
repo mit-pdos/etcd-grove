@@ -325,15 +325,15 @@ theorem EtcdServer.Compact.wp_proof
   (try wp_auto)
   -- the trace: a new one (the context carries none)
   wp_apply hEnsure ctx1 _ none false v.lg _ slice.nil $$ []
-    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct2, -, %vs2, #Hctx2t, Hctx2w, #Hspw2, #Hlibw2⟩
-  · iframe Hctx1t
-    isplitr
+    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct2, -, %vs2, #Hctx2tW, -, Hctx2w, #Hspw2, #Hlibw2⟩
+  · isplitr
     · iexact Htrc1
     isplitr
     · unfold traceutil.ownTraceOpt; itrivial
     isplitr
     · iapply traceutil.ownFields_nil
     iapply zapLoggerOk_orNil; iexact Hlgn
+  ihave #Hctx2t := Hctx2tW $$ Hctx1t
   ihave #Hctx2 := Hctx2w $$ Hctx1
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1

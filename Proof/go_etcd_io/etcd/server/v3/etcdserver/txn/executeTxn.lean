@@ -6,6 +6,7 @@ type; the ranges at the transaction's state, `kindState_append`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.executeTxn
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__StartSubTrace
@@ -196,6 +197,7 @@ theorem txn.executeTxn.wp_proof
     (hDel : txn.deleteRange.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG))
     : txn.executeTxn.spec (GF := GF) (hG := hG) := by
+  have hExec := txn.executeRange.spec_ctx hExec
   intro ctx cd nd lg γ trace te tw kt rt t pl rest tresp skip L wn
   dsimp only
   iloeb as IH generalizing %kt %rt %t %pl %rest %tresp

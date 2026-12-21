@@ -110,9 +110,10 @@ theorem txn.Txn_sole
   ihave #Hmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg]
-    as %ctx' %trace ⟨⟨%Htr, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
+  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hct $Hto $Hlg]
+    as %ctx' %trace ⟨⟨%Htr, %Hteq⟩, Htrc, #Hct', -, %vs, #HctxW, -⟩
   · iapply traceutil.ownFields_nil
+  ihave #Hctx' := HctxW $$ Hctx
   wp_apply (hRO rt t) $$ [$Hrt]
   generalize hw : (!txnReadonly t) = isW
   wp_join iprop(∃ md : w32, mode_ptr ↦ md ∗ txnModeWriteWithSharedBuffer_ptr ↦ shared)
@@ -377,9 +378,10 @@ theorem txn.Txn_read
   ihave #Hmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg]
-    as %ctx' %trace ⟨⟨%Htr, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
+  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hct $Hto $Hlg]
+    as %ctx' %trace ⟨⟨%Htr, %Hteq⟩, Htrc, #Hct', -, %vs, #HctxW, -⟩
   · iapply traceutil.ownFields_nil
+  ihave #Hctx' := HctxW $$ Hctx
   wp_apply (hRO rt t) $$ [$Hrt]
   rw [hro]
   wp_join iprop(∃ md : w32, mode_ptr ↦ md ∗ txnModeWriteWithSharedBuffer_ptr ↦ shared)

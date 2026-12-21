@@ -47,14 +47,13 @@ theorem txn.executeRange.wp_proof
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hAsm : txn.asembleRangeResponse.spec (GF := GF) (hG := hG))
     : txn.executeRange.spec (GF := GF) (hG := hG) := by
-  intro ctx cd nd lg tw γ trace te kt r dq o withTotal
+  intro κ ctx cd nd lg tw γ trace te kt r dq o withTotal
   generalize hlog : kt.readLog = log
   generalize hrev : kt.readRev = rev
   generalize hcrev : kt.state.crev = crev
-  wp_start as ⟨Htx, Htrc, #Hctx, #Hnd, #Hct, Hr, %Hpre⟩
+  wp_start as ⟨Htx, Htrc, #Hctx, Hκ, #Hct, Hr, %Hpre⟩
   icases txn.mvccTxn_shape hsh tw γ trace kt $$ Htx with ⟨%Hsh, Htx⟩
   obtain ⟨tyX, vX, rfl, -, -, hRangeC, -⟩ := Hsh
-  have hRangeC := mvcc.api.Txn.Range.contract_ctx _ _ hRangeC
   wp_auto
   wp_apply (hGet ctx (some trace)) $$ [$Hct] as %t ⟨%Ht, %Hteq⟩
   subst Hteq
@@ -84,9 +83,8 @@ theorem txn.executeRange.wp_proof
     iframe #
     ipureintro; exact ⟨Ho, Hkb0, Hend0⟩
   -- the transaction's `Range`, at the request's context
-  icases mvcc.txnCtx_rangeCtx nd ctx cd $$ Hctx Hnd with ⟨%td, %Htd, #Hctx'⟩
-  wp_apply (hRangeC γ _ te kt ctx cd td ksl esl' k e' _) $$ [$Htx $Htrc $Hctx' $Hks $Hes']
-    as %rr %err ⟨%Hrn, Htx, Htrc, Hout, %HstOk, %Hlwf⟩
+  wp_apply (hRangeC γ _ te kt κ ctx cd nd ksl esl' k e' _) $$ [$Htx $Htrc $Hctx $Hκ $Hks $Hes']
+    as %rr %err ⟨%Hrn, Hκ, Htx, Htrc, Hout, %HstOk, %Hlwf⟩
   have hkok := txn.kindOk_of kt Hpre.1 Hlwf.1 Hlwf.2
   rw [txn.KindOk, hlog, hrev] at hkok
   rw [hlog, hcrev] at HstOk
@@ -105,7 +103,7 @@ theorem txn.executeRange.wp_proof
     subst Herr
     wp_auto
     iapply HΦ
-    iframe Htx Htrc Hr
+    iframe Htx Htrc Hκ Hr
     isplitl []
     · iunfold txn.rangeResult
       iright; iright; iright
@@ -123,7 +121,7 @@ theorem txn.executeRange.wp_proof
     subst Herr
     wp_auto
     iapply HΦ
-    iframe Htx Htrc Hr
+    iframe Htx Htrc Hκ Hr
     isplitl []
     · iunfold txn.rangeResult
       ileft
@@ -143,7 +141,7 @@ theorem txn.executeRange.wp_proof
     | ok ei =>
       wp_auto
       iapply HΦ
-      iframe Htx Htrc Hr
+      iframe Htx Htrc Hκ Hr
       isplitl []
       · iunfold txn.rangeResult
         iright; ileft
@@ -155,7 +153,7 @@ theorem txn.executeRange.wp_proof
       · iunfold txn.rangeHdr; iintro %h; cases h
       isplitl []
       · iunfold txn.rangeRtIf; ileft; ipureintro; intro h; cases h
-      · ipureintro; intro hnd; exact absurd rfl (Hrn (Htd hnd))
+      · ipureintro; intro hnd; exact absurd rfl (Hrn hnd)
   · simp only at Hle
     subst Herr
     wp_auto
@@ -253,7 +251,7 @@ theorem txn.executeRange.wp_proof
     wp_apply (hStep t te _ slice.nil) $$ [Htrc] as Htrc
     · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
     iapply HΦ
-    iframe Htx Htrc Hr
+    iframe Htx Htrc Hκ Hr
     isplitr [Hhdr]
     · iunfold txn.rangeResult
       iright; iright; ileft

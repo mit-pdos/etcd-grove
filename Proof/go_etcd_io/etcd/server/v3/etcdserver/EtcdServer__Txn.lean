@@ -645,9 +645,8 @@ theorem EtcdServer.Txn.wp_proof
   iintro %fsl' ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2, Hctx2w, #Hspw2, #Hlibw2⟩
-  · iframe Hctx1t
-    isplitr
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2W, -, Hctx2w, #Hspw2, #Hlibw2⟩
+  · isplitr
     · iapply Hctr1 $$ Hct
     iframe Hto HlgnO
     iunfold traceutil.ownFields
@@ -655,6 +654,7 @@ theorem EtcdServer.Txn.wp_proof
     iframe Hfl Hflc
     ipureintro
     exact traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil
+  ihave #Hctx2 := Hctx2W $$ Hctx1t
   ihave #Hctx2i := Hctx2w $$ Hctx1
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1
