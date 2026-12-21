@@ -22,5 +22,4 @@ nomention isServerCI
 # #84 7541023855, option (A)): layer C publishes the link into the §13.7 axioms' environment (Finding 9's
 # `unbumpWit`/`bumpWit` in `srvChan`'s ends), so the four §13.7 axioms mention `latePub`; any other new reach fails.
 mention EtcdServer.leaseTimeToLive.implOk latePub
-mention EtcdServer.rangeStream.implOk latePub
 mention etcd_dist.Serve_dist.wp_proof latePub
