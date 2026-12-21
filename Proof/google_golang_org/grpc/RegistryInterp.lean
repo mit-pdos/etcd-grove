@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PerTypeStringValue
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeRangeStream
 
 @[expose] public section
 
@@ -227,7 +228,9 @@ a stream's request (convention G-6; one registration per type, `etc/ModelParamCh
 - `etcdserverpb.WatchRequest` (`api/etcdserverpb/rpc.pb.go:2010`)
   to `v3rpc.pbWatchRequestT` (`PerTypeWatch.lean`, `v3rpc.pbWatchRequestT_reg`);
 - `etcdserverpb.LeaseKeepAliveRequest` (`api/etcdserverpb/rpc.pb.go:2786`)
-  to `pbLeaseKeepAliveRequestT` (`PerTypeLeaseKeepAlive.lean`, `pbLeaseKeepAliveRequestT_reg`).
+  to `pbLeaseKeepAliveRequestT` (`PerTypeLeaseKeepAlive.lean`, `pbLeaseKeepAliveRequestT_reg`);
+- `etcdserverpb.RangeRequest` (`api/etcdserverpb/rpc.pb.go`, its `RangeRequest` type)
+  to `v3rpc.pbRangeRequestST` (`PerTypeRangeStream.lean`, `v3rpc.pbRangeRequestST_reg`).
 Each record's `StreamMsgT.ReqSat` is proved beside it. -/
 def streamReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (StreamMsgT GF) :=
@@ -239,6 +242,8 @@ def streamReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [G
       some (v3rpc.pbWatchRequestT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest.ty then
       some (pbLeaseKeepAliveRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty then
+      some (v3rpc.pbRangeRequestST (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -251,7 +256,9 @@ a stream's reply (convention G-6; one registration per type, `etc/ModelParamChec
 - `etcdserverpb.WatchResponse` (`api/etcdserverpb/rpc.pb.go:2313`)
   to `v3rpc.pbWatchResponseT` (`PerTypeWatch.lean`, `v3rpc.pbWatchResponseT_reg`);
 - `etcdserverpb.LeaseKeepAliveResponse` (`api/etcdserverpb/rpc.pb.go:2831`)
-  to `pbLeaseKeepAliveResponseT` (`PerTypeLeaseKeepAlive.lean`, `pbLeaseKeepAliveResponseT_reg`).
+  to `pbLeaseKeepAliveResponseT` (`PerTypeLeaseKeepAlive.lean`, `pbLeaseKeepAliveResponseT_reg`);
+- `etcdserverpb.RangeStreamResponse` (`api/etcdserverpb/rpc.pb.go`, its `RangeStreamResponse` type)
+  to `v3rpc.pbRangeStreamResponseT` (`PerTypeRangeStream.lean`, `v3rpc.pbRangeStreamResponseT_reg`).
 Each record's `StreamMsgT.RepSat` is proved beside it. -/
 def streamRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (StreamMsgT GF) :=
@@ -263,6 +270,8 @@ def streamRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [G
       some (v3rpc.pbWatchResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty then
       some (pbLeaseKeepAliveResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty then
+      some (v3rpc.pbRangeStreamResponseT (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -759,6 +768,17 @@ theorem pbLeaseKeepAliveRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
+/-- `v3rpc.pbRangeRequestST_reg` with the registry read as `streamReqModelOf.interp`. -/
+theorem v3rpc.pbRangeRequestST_reg_witness :
+    streamReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty =
+      some (v3rpc.pbRangeRequestST (GF := GF)) := by
+  simp (config := { decide := true }) only [streamReqModelOf.interp,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
 /-- `pbStringValueST_repReg` with the registry read as `streamRepModelOf.interp`. -/
 theorem pbStringValueST_repReg_witness :
     streamRepModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
@@ -784,6 +804,17 @@ theorem pbLeaseKeepAliveResponseT_reg_witness :
     google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `v3rpc.pbRangeStreamResponseT_reg` with the registry read as `streamRepModelOf.interp`. -/
+theorem v3rpc.pbRangeStreamResponseT_reg_witness :
+    streamRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty =
+      some (v3rpc.pbRangeStreamResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [streamRepModelOf.interp,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 theorem etcd_dist.pbDefragmentRequestT_reg_witness :

@@ -543,6 +543,26 @@ theorem rangeStreamRecv_inner (l : Loc) (c : RangeStreamRespC) :
 
 end rep
 
+/-! ## The registrations (#101 7906607877: approved by coordinator-E) -/
+
+section reg
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **`RangeRequest`'s registration as a stream's request** (#101 item 7: the one model of the Go type
+`RangeRequest` as the request of a stream, `/etcdserverpb.KV/RangeStream`; I-N). -/
+axiom pbRangeRequestST_reg :
+    streamReqModelOf GF etcdserverpb.RangeRequest.ty = some (pbRangeRequestST (GF := GF))
+
+/-- **`RangeStreamResponse`'s registration** (#101 item 7: the one model of the Go type
+`RangeStreamResponse` as a stream's reply; I-N). -/
+axiom pbRangeStreamResponseT_reg :
+    streamRepModelOf GF etcdserverpb.RangeStreamResponse.ty = some (pbRangeStreamResponseT (GF := GF))
+
+end reg
+
 end v3rpc
 end EtcdGrove
 end Perennial
