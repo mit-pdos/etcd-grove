@@ -141,6 +141,7 @@ def cancelSpec (cancel : GoFunc) : IProp GF :=
 instance cancelSpec_persistent (cancel : GoFunc) : Persistent (cancelSpec (GF := GF) cancel) := by
   unfold cancelSpec; infer_instance
 
+omit EM package_sem in
 /-- **Receiving from an `isChanAnyP` channel** (p2-keepalive, #101 item 2): some value satisfying
 `P`, or the close. -/
 theorem chanAnyP_recv_au (γ : ChanNames) (ch : Loc) (P : Loc → IProp GF) (Φ : Loc → Bool → IProp GF) :

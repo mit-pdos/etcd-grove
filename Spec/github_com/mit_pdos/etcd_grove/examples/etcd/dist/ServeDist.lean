@@ -117,10 +117,10 @@ asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact, `srvPeerC
 server and its handlers, which never call the raft transport (the peer server is `PeerServe_dist`'s); of the peer
 control only the member id is read (`ServeOffLinked.lean`'s `servesOff_law_holds`).
 (etcd-grove#94 interp-reach servedist, 2026-12-19; ledger of that date, "`Serve_dist`: the lease reader side without the
-peers' round tripper") Also with the member's lease part `etcdstart.srvLeaseRdN` in place of `srvLeaseRd`: without the
-peers' round tripper `srvPeerRt` (whose `transport.peerRtOk` reaches net/http's sealed client predicates), which only
-the keep-alive's renewal forwards through (`raftLeaseRenew_of_server`), and the table has no `LeaseKeepAlive` entry;
-`srvLeaseRd` gives it (`srvLeaseRd_N`). -/
+peers' round tripper") Also with the member's lease part `etcdstart.srvLeaseRdN` in place of `srvLeaseRd`: its facts
+(`srvLeaseRd` gives it, `srvLeaseRd_N`); since 2026-12-21 (ledger of that date) with the peers' round tripper `srvPeerRt`
+again, which the keep-alive's renewal forwards through (`raftLeaseRenew_of_server`), now that the table has the
+`LeaseKeepAlive` stream. -/
 abbrev Serve_dist.specN : Prop :=
   Serve_dist.spec (GF := GF) (hG := hG) (PC := fun s γn id => iprop(∃ γd, srvProcOk γn s id γd))
     (LR := fun s E m => etcdstart.srvLeaseRdN s E m)
