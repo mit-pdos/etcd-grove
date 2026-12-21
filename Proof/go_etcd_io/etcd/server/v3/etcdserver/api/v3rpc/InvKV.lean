@@ -252,15 +252,65 @@ instance txnReqWire_persistent (rt : Loc) (ts es : List ReqOp) :
 
 /-! ## The errors -/
 
+/-- **An error that matches no context error, as `errors.Is` sees it** (persistent; #101 item 7, ledger
+2026-12-21 "stream context (2)"). Invariant: at `context.Canceled`'s value and at
+`context.DeadlineExceeded`'s, the error is in an error tree (`errors.noMatchTree`) in which no error is the
+target or answers `Is` with `true`, typed as `errors.Is` needs at that target (`TreeTyped` at `Canceled`'s
+pointer, `deTyped` at `deadlineExceededError{}`). So `errors.Is(err, context.Canceled)` and
+`errors.Is(err, context.DeadlineExceeded)` answer `false`: the two calls `togRPCError` makes, which then
+never passes the error through. `notCtxTree` without its node facts (`ctxFreeNode`):
+`notCtxTree_ctxNoMatch`. A stream context's no-leader error (`rpctypes.ErrGRPCNoLeader`, a `*status.Error`)
+and its `%w` wraps have it, and no exact tree at every target (`applyErrIs`). -/
+def ctxNoMatch (err : GoInterface) : IProp GF :=
+  iprop((□ ∀ c : GoInterface, globalAddr _root_.Perennial.context.Canceled ↦□ c -∗
+      errors.noMatchTree (GF := GF) (fun S => _root_.Perennial.errors.TreeTyped S c)
+        (fun _ => iprop(True)) err c) ∗
+    (□ ∀ d : GoInterface, globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ d -∗
+      errors.noMatchTree (GF := GF) deTyped (fun _ => iprop(True)) err d))
+
+instance ctxNoMatch_persistent (err : GoInterface) : Persistent (ctxNoMatch (GF := GF) err) := by
+  unfold ctxNoMatch; infer_instance
+
+open Iris.ProofMode in
+/-- An error of `notCtxTree` matches no context error. -/
+theorem notCtxTree_ctxNoMatch (err : GoInterface) : notCtxTree (GF := GF) err ⊢ ctxNoMatch err := by
+  iintro #H
+  iunfold notCtxTree at H
+  icases H with ⟨#Hc, #Hd⟩
+  iunfold ctxNoMatch
+  isplitl
+  · iintro !> %c #Hv
+    ihave #Hn := Hc $$ %c Hv
+    iunfold errors.noMatchTree at Hn
+    icases Hn with ⟨%S, %M, #Ht, %HS, -⟩
+    iunfold errors.noMatchTree
+    iexists S, M
+    iframe Ht
+    isplitl
+    · ipureintro; exact HS
+    · iintro !> %ii -; itrivial
+  · iintro !> %d #Hv
+    ihave #Hn := Hd $$ %d Hv
+    iunfold errors.noMatchTree at Hn
+    icases Hn with ⟨%S, %M, #Ht, %HS, -⟩
+    iunfold errors.noMatchTree
+    iexists S, M
+    iframe Ht
+    isplitl
+    · ipureintro; exact HS
+    · iintro !> %ii -; itrivial
+
 /-- **An error `togRPCError` can take** (persistent): not nil, in an error tree for every
-target (`applyErrIs`: what `errors.Is` needs), a key of the error map (`errKeyOk`: a pointer
+target (`applyErrIs`: what `errors.Is` needs; or, #101 item 7, ledger 2026-12-21 "stream context (2)",
+in trees at the two context errors' values only, matching neither, `ctxNoMatch`: what `togRPCError`'s two
+`errors.Is` calls need), a key of the error map (`errKeyOk`: a pointer
 error, `errKeyOk_ptr`, `deadlineExceededError{}` or an `InvalidCostError`, whose `==` with the
 map's keys is equality, `v3rpc.wp_errMap_lookup2_at`; until ctx-leaf-fix, 2026-11-25, a
 `SafeMapKey` at Perennial's interface keys; `applyErrIs` gives all of it,
 `srvErrIs_of_applyErrIs`), and its
 `Error()` returns (the message of `status.Error(codes.Unknown, err.Error())`). -/
 def srvErrIs (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ ⌜errKeyOk err⌝ ∗
+  iprop(⌜err ≠ GoInterface.nil⌝ ∗ (applyErrIs err ∨ ctxNoMatch err) ∗ ⌜errKeyOk err⌝ ∗
     ∃ ei : GoInterfaceOk, ⌜err = GoInterface.ok ei⌝ ∗
       {{ True }} (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #()))
       {{ (msg : GoString), RET #msg; True }})

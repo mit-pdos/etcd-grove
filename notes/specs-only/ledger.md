@@ -63872,3 +63872,23 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the unary callers. SpecPlan: `ctxOk`'s `ErrDone.spec` to be parameterized the same way (decision pending).
 - **Evidence.** Go (pin `a6650bcb13a0`): `read.go` `LinearizableReadNotify` and `kvstore_txn.go` `rangeKeys` use
   only `<-ctx.Done()` and then `ctx.Err()`; `v3rpc/interceptor.go` `cancellableContext.Err` (`RLock`, `cancelReason`).
+
+### 2026-12-21, #101 item 7 stream context (2): `togRPCError` takes an error that matches no context error (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Spec.** `v3rpc.togRPCError.spec`'s input `v3rpc.srvErrIs err` (`InvKV.lean`), through it every handler's.
+- **Defect.** `srvErrIs` asks for `applyErrIs err`, an exact error tree at EVERY target, which a stream context's
+  error does not have: `rpctypes.ErrGRPCNoLeader` (a `*status.Error`) has an `Is` method that panics at a typed-nil
+  `*status.Error` target (grpc `internal/status/status.go:222-228`, `proto.Equal(e.s.s, tse.s.s)`), and whose
+  answer `proto.EqualStatus.spec` does not fix; its `%w` wrap (`rangeKeys`) is neither `srvErrOk` (no leaf, wraps no
+  context error) nor `notCtxTree` (a node with `GRPCStatus`). `togRPCError` itself calls `errors.Is` only at
+  `context.Canceled`'s and `context.DeadlineExceeded`'s values, then looks the error up in its map (`errKeyOk`) or
+  formats it (`Error()`): it needs no more.
+- **Change.** `srvErrIs err`'s tree conjunct becomes `applyErrIs err ∨ v3rpc.ctxNoMatch err`, where
+  `v3rpc.ctxNoMatch err` (new, `InvKV.lean`) is `notCtxTree` without its node facts: at each of the two context
+  errors' values, `errors.noMatchTree` (an error tree in which no error is the target or answers `Is` with `true`,
+  typed as the targets need: `TreeTyped` at `Canceled`'s, `deTyped` at `DeadlineExceeded`'s). `togRPCError` never
+  passes such an error through (both `errors.Is` answer `false`): its post is unchanged. Weakens the input only
+  (`notCtxTree ⊢ ctxNoMatch`); `applyErrIs` and every trusted statement unchanged. `srvErrIs` is a hypothesis in
+  `AuthServer.Authenticate.spec`'s premise (its one caller ignores it) and a premise of `kvServer.RangeStream.spec`
+  (weaker there: easier). SpecPlan: no counterpart of `srvErrIs` (its `togRPCError` is over `errOk`).
+- **Evidence.** Go `v3rpc/util.go` `togRPCError`; `togRPCError`'s proof re-checked over the disjunction.
