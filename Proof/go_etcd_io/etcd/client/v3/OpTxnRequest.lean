@@ -43,8 +43,53 @@ theorem set_append_replicate {α : Type} (ps : List α) (m : Nat) (z p : α) (hm
   obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
   simp [List.set_append_right, List.replicate_succ]
 
-/-- **`toTxnRequest`'s body** over `toRequestOp`'s triple at the subtrees (`hrec`). -/
-theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
+/-- **The `*pb.TxnRequest` literal `l`** (`&pb.TxnRequest{Compare: cmps, Success: thenOps, Failure: elseOps}`, what
+`toTxnRequest` returns): owned, its three slices owned at frozen comparisons `cs` and operations `ts`, `es`, no
+unknown fields. Frozen as a whole (`txnReqLitAt_frozen`: a nested transaction's request), or kept owned with its
+elements frozen (`txnReqLitAt_own`: the request `kv.Do` sends, `pbTxnRequest`'s `send`). -/
+def txnReqLitAt (l : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF :=
+  iprop(∃ (v : etcdserverpb.TxnRequest) (cps sps fps : List Loc), l ↦ v ∗ v.Compare' ↦* cps ∗
+    cmpsFrozenAt cps cs ∗ v.Success' ↦* sps ∗ reqOpsFrozenAt sps ts ∗ v.Failure' ↦* fps ∗
+    reqOpsFrozenAt fps es ∗ ⌜v.unknownFields' = slice.nil⌝)
+
+theorem txnReqLitAt_intro (l : Loc) (v : etcdserverpb.TxnRequest) (cps sps fps : List Loc)
+    (cs : List CmpModel) (ts es : List TxnOp) :
+    l ↦ v ∗ v.Compare' ↦* cps ∗ cmpsFrozenAt (GF := GF) cps cs ∗ v.Success' ↦* sps ∗
+      reqOpsFrozenAt sps ts ∗ v.Failure' ↦* fps ∗ reqOpsFrozenAt fps es ∗ ⌜v.unknownFields' = slice.nil⌝ ⊢
+      txnReqLitAt l cs ts es := by
+  unfold txnReqLitAt
+  iintro H
+  iexists v, cps, sps, fps
+  iexact H
+
+/-- The literal, frozen: `Op.toTxnRequest.spec`'s result. -/
+theorem txnReqLitAt_frozen (l : Loc) (cs : List CmpModel) (ts es : List TxnOp) (E : CoPset) :
+    txnReqLitAt (GF := GF) l cs ts es ⊢ |={E}=> txnReqFrozenFieldsAt l cs ts es := by
+  unfold txnReqLitAt
+  iintro ⟨%v, %cps, %sps, %fps, H⟩
+  iapply (txnReqFrozenFieldsAt_intro l v cps sps fps cs ts es (DFrac.own 1) (DFrac.own 1) (DFrac.own 1) E)
+  iexact H
+
+/-- The literal, owned, its elements frozen: `Op.toTxnRequest.specO`'s result. -/
+theorem txnReqLitAt_own (l : Loc) (cs : List CmpModel) (ts es : List TxnOp) :
+    txnReqLitAt (GF := GF) l cs ts es ⊢ |==> ∃ v : etcdserverpb.TxnRequest, l ↦ v ∗
+      txnReqFrozenAt v ⟨cs, ts, es⟩ ∗ ⌜v.unknownFields' = slice.nil⌝ := by
+  unfold txnReqLitAt
+  iintro ⟨%v, %cps, %sps, %fps, Hl, H1, #Hc, H2, #Hs, H3, #Hf, %Hu⟩
+  imod ownSlice_persist _ _ _ $$ H1 with #H1
+  imod ownSlice_persist _ _ _ $$ H2 with #H2
+  imod ownSlice_persist _ _ _ $$ H3 with #H3
+  imodintro
+  iexists v
+  iframe Hl
+  isplitl []
+  · iapply txnReqFrozenAt_intro
+    iframe #
+  ipureintro; exact Hu
+
+/-- **`toTxnRequest`'s body** over `toRequestOp`'s triple at the subtrees (`hrec`): the literal
+(`txnReqLitAt`). -/
+theorem toTxnRequest_coreL (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     (wp_GetCompare : Cmp.GetCompare.spec (GF := GF) (hG := hG))
     (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (cs : List CmpModel) (ts es : List OpT)
     (hrec : ∀ t ∈ ts ++ es, ∀ v, Op.toRequestOp.specAt (GF := GF) (hG := hG) v t) :
@@ -53,7 +98,7 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       ⌜∀ x ∈ (OpT.txn o cs ts es).leaves, (x.t = W64 1 ∨ x.t = W64 2 ∨ x.t = W64 3) ∧
         (x.t = W64 2 → x.ignoreValue = true → x.val = [])⌝ }}
     (App (Val (opv @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toTxnRequest")) (Val #()))
-  {{ (r : Loc), RET #r; ⌜r ≠ null⌝ ∗ txnReqFrozenFieldsAt r cs (OpT.wireL ts) (OpT.wireL es) }} := by
+  {{ (r : Loc), RET #r; txnReqLitAt r cs (OpT.wireL ts) (OpT.wireL es) }} := by
   wp_start as ⟨#Hat, HlvI⟩
   icases HlvI with %Hlv
   have Hlv' := Hlv
@@ -262,29 +307,78 @@ theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         rw [show sint.nat opv.cmps'.len - rs.length = 0 by have := Hk.2.2; omega, List.replicate_zero,
           List.append_nil]
         irename «$r0» => Hr
-        ihave %Hrn := typedPointsto_not_null _ _ _ $$ Hr
-        imod (txnReqFrozenFieldsAt_intro (GF := GF) _ _ rs ps qs cs (OpT.wireL ts) (OpT.wireL es) _ _ _ ⊤)
-          $$ [Hr Hcsl Htsl Hesl] with #Hfz
-        · isplitl [Hr]
-          · iexact Hr
-          isplitl [Hcsl]
-          · iexact Hcsl
-          isplitl []
-          · iexact Hrs
-          isplitl [Htsl]
-          · iexact Htsl
-          isplitl []
-          · iexact Hps
-          isplitl [Hesl]
-          · iexact Hesl
-          isplitl []
-          · iexact Hes
-          ipureintro; rfl
         imodintro
         iapply HΦ
+        iapply (txnReqLitAt_intro (GF := GF) _ _ rs ps qs cs (OpT.wireL ts) (OpT.wireL es))
+        isplitl [Hr]
+        · iexact Hr
+        isplitl [Hcsl]
+        · iexact Hcsl
         isplitl []
-        · ipureintro; exact Hrn
-        iexact Hfz
+        · iexact Hrs
+        isplitl [Htsl]
+        · iexact Htsl
+        isplitl []
+        · iexact Hps
+        isplitl [Hesl]
+        · iexact Hesl
+        isplitl []
+        · iexact Hes
+        ipureintro; rfl
+
+/-- **`toTxnRequest`'s body**, its result frozen (`Op.toTxnRequest.spec`; `toRequestOp`'s nested case). -/
+theorem toTxnRequest_core (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
+    (wp_GetCompare : Cmp.GetCompare.spec (GF := GF) (hG := hG))
+    (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (cs : List CmpModel) (ts es : List OpT)
+    (hrec : ∀ t ∈ ts ++ es, ∀ v, Op.toRequestOp.specAt (GF := GF) (hG := hG) v t) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      opTAtC false opv (.txn o cs ts es) ∗
+      ⌜∀ x ∈ (OpT.txn o cs ts es).leaves, (x.t = W64 1 ∨ x.t = W64 2 ∨ x.t = W64 3) ∧
+        (x.t = W64 2 → x.ignoreValue = true → x.val = [])⌝ }}
+    (App (Val (opv @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toTxnRequest")) (Val #()))
+  {{ (r : Loc), RET #r; ⌜r ≠ null⌝ ∗ txnReqFrozenFieldsAt r cs (OpT.wireL ts) (OpT.wireL es) }} := by
+  iintro %Φ Hpre HΦ
+  iapply wp_fupd
+  iapply (toTxnRequest_coreL wp_Clone wp_GetCompare opv o cs ts es hrec) $$ Hpre
+  inext
+  iintro %r Hr
+  unfold txnReqLitAt
+  icases Hr with ⟨%v, %cps, %sps, %fps, Hl, Hrest⟩
+  ihave %Hrn := typedPointsto_not_null _ _ _ $$ Hl
+  imod (txnReqLitAt_frozen (GF := GF) r cs (OpT.wireL ts) (OpT.wireL es) ⊤) $$ [Hl Hrest] with #Hfz
+  · unfold txnReqLitAt
+    iexists v, cps, sps, fps
+    isplitl [Hl]
+    · iexact Hl
+    iexact Hrest
+  imodintro
+  iapply HΦ
+  isplitl []
+  · ipureintro; exact Hrn
+  iexact Hfz
+
+/-- **`toTxnRequest`'s body**, its result owned with its elements frozen (`Op.toTxnRequest.specO`: what `kv.Do`
+sends). -/
+theorem toTxnRequest_coreO (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
+    (wp_GetCompare : Cmp.GetCompare.spec (GF := GF) (hG := hG))
+    (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (cs : List CmpModel) (ts es : List OpT)
+    (hrec : ∀ t ∈ ts ++ es, ∀ v, Op.toRequestOp.specAt (GF := GF) (hG := hG) v t) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
+      opTAtC false opv (.txn o cs ts es) ∗
+      ⌜∀ x ∈ (OpT.txn o cs ts es).leaves, (x.t = W64 1 ∨ x.t = W64 2 ∨ x.t = W64 3) ∧
+        (x.t = W64 2 → x.ignoreValue = true → x.val = [])⌝ }}
+    (App (Val (opv @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toTxnRequest")) (Val #()))
+  {{ (r : Loc), RET #r; ∃ v : etcdserverpb.TxnRequest, r ↦ v ∗
+      txnReqFrozenAt v ⟨cs, OpT.wireL ts, OpT.wireL es⟩ ∗ ⌜v.unknownFields' = slice.nil⌝ }} := by
+  iintro %Φ Hpre HΦ
+  iapply wp_fupd
+  iapply (toTxnRequest_coreL wp_Clone wp_GetCompare opv o cs ts es hrec) $$ Hpre
+  inext
+  iintro %r Hr
+  imod (txnReqLitAt_own (GF := GF) r cs (OpT.wireL ts) (OpT.wireL es)) $$ Hr with Hr
+  imodintro
+  iapply HΦ
+  iexact Hr
 
 end proof
 
