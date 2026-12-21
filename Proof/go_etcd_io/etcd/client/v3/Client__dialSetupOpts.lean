@@ -148,20 +148,24 @@ theorem Client.dialSetupOpts.wp_proof
     all_goals (iframe; iexists _; iframe)
   wp_apply wp_rrBackoff c wb jf $$ [$Hc] as %bf #Hbf
   wp_apply wp_withBackoff bf $$ [$Hbf] as %rro #Hrro'
-  ihave #Hrro := optApplyKeep_ok _ _ $$ Hrro'
   wp_apply wp_withMax (W64 0) as %m0 #Hm0'
-  ihave #Hm0 := optApplyKeep_ok _ _ $$ Hm0'
   wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m0, rro]
   isplitr
   · ipureintro; rfl
   iintro %l1 ⟨Hl1, -⟩
   ipersist Hl1
   (try wp_auto)
-  ihave #Hros1 : iprop([∗list] ro ∈ [m0, rro], optApplyOk (GF := GF) ro.applyFunc') $$ []
-  · iapply BigSepL.bigSepL_cons.2; iframe Hm0
-    iapply BigSepL.bigSepL_cons.2; iframe Hrro
-    iapply BigSepL.bigSepL_nil.2; itrivial
-  wp_apply wp_streamIc c _ [m0, rro] $$ [$Hc $Hl1 $Hros1] as %si #Hsi
+  -- (#101 item 7) `withMax(0)` then `withBackoff`: the interceptor's maximum is `0`
+  ihave #Hm0k := optApplyKeep_unkeep _ _ _ $$ Hm0'
+  ihave #Hrrok := optApplyKeep_unkeep _ _ _ $$ Hrro'
+  ihave #Hros1 : iprop([∗list] ro;m ∈ [m0, rro];[some (some (W64 0)), some none],
+      optApplyKeep (GF := GF) ro.applyFunc' false m) $$ []
+  · iapply BigSepL2.bigSepL2_cons.2; iframe Hm0k
+    iapply BigSepL2.bigSepL2_cons.2; iframe Hrrok
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  wp_apply wp_streamIc c _ [m0, rro] [some (some (W64 0)), some none] $$ [$Hc $Hl1 $Hros1]
+    as %si #Hsi
+  · ipureintro; intro x; rfl
   wp_apply wp_WithStreamInterceptor si $$ [$Hgrpc] as %o3 #Ho3
   wp_apply wp_withMax nr as %m1 #Hm1
   wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m1, rro]
@@ -170,9 +174,11 @@ theorem Client.dialSetupOpts.wp_proof
   iintro %l2 ⟨Hl2, -⟩
   ipersist Hl2
   (try wp_auto)
+  ihave #Hm1f := optApplyKeep_forget _ _ _ $$ Hm1
+  ihave #Hrrof := optApplyKeep_forget _ _ _ $$ Hrro'
   ihave #Hros2 : iprop([∗list] ro ∈ [m1, rro], optApplyKeep (GF := GF) ro.applyFunc' true) $$ []
-  · iapply BigSepL.bigSepL_cons.2; iframe Hm1
-    iapply BigSepL.bigSepL_cons.2; iframe Hrro'
+  · iapply BigSepL.bigSepL_cons.2; iframe Hm1f
+    iapply BigSepL.bigSepL_cons.2; iframe Hrrof
     iapply BigSepL.bigSepL_nil.2; itrivial
   wp_apply wp_unaryIc c _ [m1, rro] $$ [$Hc $Hl2 $Hros2] as %ic #Hic
   wp_apply wp_WithUnaryInterceptor ic $$ [$Hgrpc] as %o4 #Ho4

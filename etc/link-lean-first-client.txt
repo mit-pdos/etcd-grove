@@ -46,6 +46,9 @@ grpc_GenericClientStream__CloseSend:
 grpc_GenericClientStream__Context:
 NewWatchClient:
 watchClient__Watch: grpc_StaticMethod grpc_ClientConn__NewStream grpc_GenericClientStream__Send grpc_GenericClientStream__Recv grpc_GenericClientStream__CloseSend grpc_GenericClientStream__Context
+# (#101 item 7) the KV stub's server-streaming RangeStream (NewStream at the interceptor's max = 0
+# path, then SendMsg and CloseSend on the raw stream)
+kVClient__RangeStream: grpc_StaticMethod grpc_ClientConn__NewStream grpc_GenericClientStream__Send grpc_GenericClientStream__Recv grpc_GenericClientStream__CloseSend grpc_GenericClientStream__Context
 # The retry client (client/v3/retry.go, retry_interceptor.go's `withRepeatablePolicy`).
 RetryKVClient: NewKVClient
 retryKVClient__Put: kVClient__Put
@@ -59,6 +62,10 @@ withRepeatablePolicy:
 retryKVClient__Range: withRepeatablePolicy kVClient__Range
 retryKVClient__DeleteRange: kVClient__DeleteRange
 retryKVClient__Txn: kVClient__Txn
+# (#101 item 7) the streamed range: its chunk's getter, and the retrying wrapper's pass-through (stated as
+# its body over the stub's call)
+RangeStreamResponse__Err:
+retryKVClient__RangeStream:
 # (2026-10-26, the auth plan's E2h) the Auth stub (api/etcdserverpb/rpc_grpc.pb.go), the retry
 # client's Auth calls (client/v3/retry.go) and the client's Auth API (client/v3/auth.go) of the
 # admin calls `examples/lib/authwork`'s `SetUp` makes

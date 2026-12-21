@@ -58,6 +58,7 @@ public import Proof.go_etcd_io.etcd.client.v3.Op__isWrite
 public import Proof.go_etcd_io.etcd.client.v3.Op__toRangeRequest
 public import Proof.go_etcd_io.etcd.client.v3.Op__toRequestOp
 public import Proof.go_etcd_io.etcd.client.v3.Op__toTxnRequest
+public import Proof.go_etcd_io.etcd.client.v3.RangeStreamResponse__Err
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__GetRevision
 public import Proof.go_etcd_io.etcd.client.v3.RetryAuthClient
 public import Proof.go_etcd_io.etcd.client.v3.RetryClusterClient
@@ -127,6 +128,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Compact
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__DeleteRange
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Put
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Range
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__RangeStream
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Txn
 public import Proof.go_etcd_io.etcd.client.v3.keepAlive__close
 public import Proof.go_etcd_io.etcd.client.v3.kv__Compact
@@ -169,6 +171,7 @@ public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Compact
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__DeleteRange
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Put
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Range
+public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__RangeStream
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Txn
 public import Proof.go_etcd_io.etcd.client.v3.retryLeaseClient__LeaseGrant
 public import Proof.go_etcd_io.etcd.client.v3.retryLeaseClient__LeaseKeepAlive
@@ -444,6 +447,10 @@ theorem v3.wp_OpWatch :
     EtcdGrove.OpWatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpWatch.wp_proof v3.Op.wp_applyOpts
 
+theorem v3.RangeStreamResponse.wp_Err :
+    EtcdGrove.RangeStreamResponse.Err.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.RangeStreamResponse.Err.wp_proof
+
 theorem ResponseHeader.wp_GetRevision :
     EtcdGrove.ResponseHeader.GetRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ResponseHeader.GetRevision.wp_proof
@@ -463,6 +470,10 @@ theorem context.wp_TODO :
 theorem proto.wp_MergePb :
     EtcdGrove.proto.MergePb.spec (GF := GF) (hG := hG) :=
   EtcdGrove.proto.MergePb.wp_proof
+
+theorem v3.retryKVClient.wp_RangeStream :
+    EtcdGrove.retryKVClient.RangeStream.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryKVClient.RangeStream.wp_proof
 
 theorem time.Time.wp_IsZero :
     EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
@@ -990,6 +1001,10 @@ theorem kVClient.wp_Put :
 theorem kVClient.wp_Range :
     EtcdGrove.kVClient.Range.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kVClient.Range.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
+theorem kVClient.wp_RangeStream :
+    EtcdGrove.kVClient.RangeStream.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.kVClient.RangeStream.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_NewStream grpc.GenericClientStream.wp_Send grpc.GenericClientStream.wp_Recv grpc.GenericClientStream.wp_CloseSend grpc.GenericClientStream.wp_Context
 
 theorem kVClient.wp_Txn :
     EtcdGrove.kVClient.Txn.spec (GF := GF) (hG := hG) :=
