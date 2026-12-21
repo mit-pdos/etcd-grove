@@ -178,6 +178,13 @@ theorem aaSess_lb (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k :
   iintro ⟨-, -, #H, -⟩
   iexact H
 
+theorem aaSess_lb2 (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel) :
+    aaSess (GF := GF) Γ γR γp γf k Lc ⊢ aaSess Γ γR γp γf k Lc ∗ srvReqLogLb γR Lc := by
+  unfold aaSess
+  iintro ⟨#Hi, #Hkv, #H, Hp, Hf, %hf⟩
+  iframe Hi Hkv H Hp Hf
+  ipureintro; exact hf
+
 theorem aaTok_excl (γf : GName) : ⊢ aaTok (GF := GF) γf -∗ aaTok γf -∗ False := by
   unfold aaTok
   iintro H1 H2
@@ -269,12 +276,23 @@ theorem aa_histAu1 (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k 
     iexists _
     iexact Hlb
 
+/-- **The `k`-th request's update, for any of its request models.** -/
+def aaUpd (Γ : DistView) (γR : ServerRaftNames) (k : Nat) (Gb : apply.HeaderModel → IProp GF) : IProp GF :=
+  iprop(∀ rq : apply.IRRModel, ⌜aaRq k rq⌝ → histAu1 γR Γ.kv Gb rq (aaQ Γ))
+
+theorem aaUpd_at (Γ : DistView) (γR : ServerRaftNames) (k : Nat) (Gb : apply.HeaderModel → IProp GF)
+    (rq : apply.IRRModel) (hq : aaRq k rq) :
+    aaUpd (GF := GF) Γ γR k Gb ⊢ histAu1 γR Γ.kv Gb rq (aaQ Γ) := by
+  unfold aaUpd
+  iintro H
+  iapply H
+  ipureintro; exact hq
+
 /-- **The session turned into the `k`-th request's update and the part kept while it is out.** -/
 theorem aaSess_call (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel)
     (Gb : apply.HeaderModel → IProp GF) :
-    aaSess (GF := GF) Γ γR γp γf k Lc ⊢
-      (∀ rq : apply.IRRModel, ⌜aaRq k rq⌝ → histAu1 γR Γ.kv Gb rq (aaQ Γ)) ∗ aaPend Γ γR γp γf k Lc := by
-  unfold aaSess aaPend
+    aaSess (GF := GF) Γ γR γp γf k Lc ⊢ aaUpd Γ γR k Gb ∗ aaPend Γ γR γp γf k Lc := by
+  unfold aaSess aaPend aaUpd
   iintro ⟨#Hi, #Hkv, #HL, Hp, Hf, %hf⟩
   icases (ghostVar_split_half (GF := GF) γp (1 : Qp).half (k, admStates Γ.kv Lc)).1 $$ Hp with ⟨Hp1, Hp2⟩
   iframe Hi Hkv HL Hp2
