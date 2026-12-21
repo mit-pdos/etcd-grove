@@ -27,14 +27,11 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
+theorem waitDelete.wp_proof_onWatch (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     (wp_Err : WatchResponse.Err.spec (GF := GF) (hG := hG)) :
-    waitDelete.spec (GF := GF) (hG := hG) := by
-  intro ctx cs client pfx key rev
-  wp_start as ⟨#Hcl, #Hctx, #HctxC, #Hcc, %Hp⟩
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, -, #Hwf, -, -, -, -, -, -, #HW⟩
+    waitDelete.onWatch (GF := GF) (hG := hG) := by
+  intro ctx cs client wt key rev P
+  wp_start as ⟨#Hwf, #HW, #Hctx, #HctxC, #Hcc⟩
   wp_auto
   wp_apply wp_with_defer
   iintro %defer Hdefer
@@ -62,16 +59,10 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     rcases i with _ | i
     · cases Hf'; cases Hg; iexact Hf
     · simp at Hf'
-  iunfold isEtcdRangeWatcher at HW
-  ihave #HWa := HW $$ %ctx' %({ cs with PDone := iprop(cs.PDone ∨ True), Done_gn := γ' })
-    %key %optsSl %([withRevM rev] : List (OpFull → OpFull)) %rev
+  iunfold waitWatch at HW
+  ihave #HWa := HW $$ %ctx' %({ cs with PDone := iprop(cs.PDone ∨ True), Done_gn := γ' }) %optsSl
   wp_auto
-  obtain ⟨Hw1, Hw2, Hw3, Hw4⟩ := keyWatch_opts key rev
-  wp_apply HWa $$ [] as %wch %γw ⟨#Hwch, Hcons, -⟩
-  · iframe Hctx' HctxC' Hopts
-    ipureintro
-    refine ⟨Hw1, Hw2, Hp.2.1, ?_, watchSizeOk_keyWatch rev Hp.2.2⟩
-    rw [Hw3, Hw4]; exact keyRangeUnder_key pfx key Hp.1
+  wp_apply HWa $$ [$Hctx' $HctxC' $Hopts] as %wch %γw ⟨%elem, #Hwch, Hcons, #Hread⟩
   ihave IH : iprop(∃ (rcv : List go_etcd_io.etcd.client.v3.WatchResponse)
       (v : go_etcd_io.etcd.client.v3.WatchResponse),
       "Hcons" ∷ spscConsumer γw.spsc rcv ∗ "wr" ∷ wr_ptr ↦ v ∗
@@ -84,7 +75,7 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
   (try wp_auto)
   wp_bind (App (Val (chan.receive _)) _)
   wp_apply wp_spsc_receive γw.spsc wch
-    (rangeWatchElem γw pfx (opWatchModel key [withRevM rev]) rev) (fun _ => iprop(True)) rcv
+    elem (fun _ => iprop(True)) rcv
     $$ [$Hwch $Hcons] as %v' %ok H
   cases ok
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -125,8 +116,9 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
         ileft; ipureintro; intro h; cases h
   simp only [↓reduceIte]
   icases H with ⟨HP, Hcons⟩
-  iunfold rangeWatchElem at HP
-  icases HP with ⟨%r, %c, %c', #Hevs, -, -, -, -, #Hok, #Hse', -⟩
+  ihave Helem := Hread $$ %_ %v' HP
+  iunfold waitEvent at Helem
+  icases Helem with ⟨%es, #Hevs, #Hse', #Hok⟩
   iunfold eventsAt at Hevs
   icases Hevs with ⟨%ls, #Hls, %Hlen, #Hev⟩
   wp_auto
@@ -142,7 +134,7 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
   wp_if_destruct
   · have Hlt : sint.nat n < ls.length := by word
     obtain ⟨l, Hl⟩ : ∃ l, ls[sint.nat n]? = some l := ⟨_, List.getElem?_eq_getElem Hlt⟩
-    obtain ⟨e, He⟩ : ∃ e, r.events[sint.nat n]? = some e :=
+    obtain ⟨e, He⟩ : ∃ e, es[sint.nat n]? = some e :=
       ⟨_, List.getElem?_eq_getElem (by rw [← Hlen]; exact Hlt)⟩
     have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z v'.Events'.len := ⟨Hn.1, by word⟩
     rw [ite_eq_left Hbnd]
@@ -153,16 +145,7 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     icases He with ⟨%keySl, #Htyp, -⟩
     wp_auto
     wp_if_destruct
-    · -- a delete event: `key` is absent at its revision
-      iunfold rangeWatchRespOk at Hok
-      icases Hok with ⟨-, #Hok⟩
-      ihave #Hok' := Hok $$ %(sint.nat n) %e %He
-      iunfold rangeWatchEvOk at Hok'
-      icases Hok' with ⟨%Hke, #Hreach, #Habs, -⟩
-      ihave #Habs' := Habs $$ %‹e.typ = W32 1›
-      icases Habs' with ⟨#Habs', -⟩
-      have Hek : e.key = key := by
-        have := Hke.1; rw [Hw3, Hw4] at this; simpa [inRange] using this
+    · ihave HP := Hok $$ %(sint.nat n) %e %He %‹e.typ = W32 1›
       wp_for_post
       wp_for_post
       wp_apply Hcancel'
@@ -172,10 +155,7 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       iright
       isplitr
       · ipureintro; rfl
-      iexists e.rev
-      rw [← Hek]
-      iframe Hreach Habs'
-      ipureintro; exact Hke.2.1
+      iexact HP
     (try wp_auto)
     wp_for_post
     iframe
@@ -190,6 +170,57 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
   simp only [named]
   iframe
   iexact Hse'
+
+/-- Instantiate the same loop with the full range-watch guarantee. -/
+theorem waitWatch_of_range (wt : GoInterfaceOk) (pfx key : GoString) (rev : w64)
+    (hp : pfx <+: key ∧ 0 ≤ sint.Z rev ∧ key.length ≤ 2 ^ 30) :
+    isEtcdRangeWatcher (GF := GF) wt pfx ⊢ waitWatch wt key rev
+      iprop(∃ r : w64, etcdReached r ∗ etcdAbsent pfx key r ∗ ⌜sint.Z rev ≤ sint.Z r⌝) := by
+  unfold isEtcdRangeWatcher waitWatch
+  iintro #HW !> %ctx %cs %sl %Φ !> ⟨#Hctx, #Hmd, #Hopts⟩ HΦ
+  ihave #HWa := HW $$ %ctx %cs %key %sl %([withRevM rev] : List (OpFull → OpFull)) %rev
+  obtain ⟨Hw1, Hw2, Hw3, Hw4⟩ := keyWatch_opts key rev
+  iapply HWa $$ [] [HΦ]
+  · iframe Hctx Hmd Hopts
+    ipureintro
+    refine ⟨Hw1, Hw2, hp.2.1, ?_, watchSizeOk_keyWatch rev hp.2.2⟩
+    rw [Hw3, Hw4]; exact keyRangeUnder_key pfx key hp.1
+  inext
+  iintro %ch %γw ⟨#Hch, Hcons, -⟩
+  iapply HΦ
+  iexists rangeWatchElem γw pfx (opWatchModel key [withRevM rev]) rev
+  iframe Hch Hcons
+  iintro !> %i %v HP
+  iunfold rangeWatchElem at HP
+  icases HP with ⟨%r, %c, %c', #Hevs, -, -, -, -, #Hok, #Hse, -⟩
+  iunfold waitEvent
+  iexists r.events
+  iframe Hevs Hse
+  iintro !> %j %e %He %Hd
+  iunfold rangeWatchRespOk at Hok
+  icases Hok with ⟨-, #Hok⟩
+  ihave #Hok' := Hok $$ %j %e %He
+  iunfold rangeWatchEvOk at Hok'
+  icases Hok' with ⟨%Hke, #Hreach, #Habs, -⟩
+  ihave ⟨#Habs', -⟩ := Habs $$ %Hd
+  have Hek : e.key = key := by
+    have := Hke.1; rw [Hw3, Hw4] at this; simpa [inRange] using this
+  iexists e.rev
+  rw [← Hek]
+  iframe Hreach Habs'
+  ipureintro; exact Hke.2.1
+
+theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
+    (wp_Err : WatchResponse.Err.spec (GF := GF) (hG := hG)) :
+    waitDelete.spec (GF := GF) (hG := hG) := by
+  intro ctx cs client pfx key rev
+  iintro %Φ ⟨#Hpkg, #Hcl, #Hctx, #HctxC, #Hcc, %Hp⟩ HΦ
+  iunfold isEtcdMutexClient at Hcl
+  icases Hcl with ⟨%kv, %wt, %cctx, %ccs, -, #Hwf, -, -, -, -, -, -, #HW⟩
+  ihave #Hww := waitWatch_of_range wt pfx key rev Hp $$ HW
+  iapply (waitDelete.wp_proof_onWatch wp_WithRev wp_Err ctx cs client wt key rev
+    iprop(∃ r : w64, etcdReached r ∗ etcdAbsent pfx key r ∗ ⌜sint.Z rev ≤ sint.Z r⌝)) $$ [] HΦ
+  iframe #
 
 end proof
 
