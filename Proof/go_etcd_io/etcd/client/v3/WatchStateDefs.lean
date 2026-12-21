@@ -53,16 +53,39 @@ to it) or the deleted key with `ModRevision = r` (`mvcc.evsOfRevM`, as
 def KVState.revEvents (σ : KVState) (r : Nat) : List mvcc.EvM :=
   mvcc.evsOfRevM r (σ.at (r - 1)).kvs (σ.changesAt r)
 
+/-- **The event filters of the watch `o` keep the event `ev`** (I-W; #101 item 11, 2026-12-21):
+`WithFilterPut` drops puts, `WithFilterDelete` drops deletes (the server's `filterNoPut`,
+`filterNoDelete`, mvcc's `watcher.send`). -/
+def evKept (o : OpFull) (ev : mvcc.EvM) : Bool :=
+  !(o.base.filterPut && !ev.del) && !(o.base.filterDelete && ev.del)
+
+/-- Without filters every event is kept. -/
+theorem evKept_noFilter (o : OpFull) (h1 : o.base.filterPut = false) (h2 : o.base.filterDelete = false)
+    (ev : mvcc.EvM) : evKept o ev = true := by
+  unfold evKept; rw [h1, h2]; rfl
+
+/-- **The create request's filter types of the watch `o`** (I-W; `watch.go:307-313`): `NOPUT` for
+`WithFilterPut`, then `NODELETE` for `WithFilterDelete`. -/
+def opFilterTypes (o : OpFull) : List w32 :=
+  (if o.base.filterPut then [W32 0] else []) ++ (if o.base.filterDelete then [W32 1] else [])
+
+/-- The request's filter types keep what the watch's filters keep. -/
+theorem fltKeeps_opFilterTypes (o : OpFull) (ev : mvcc.EvM) :
+    v3rpc.fltKeeps (opFilterTypes o) ev = evKept o ev := by
+  unfold v3rpc.fltKeeps opFilterTypes evKept
+  cases o.base.filterPut <;> cases o.base.filterDelete <;> cases ev.del <;> decide
+
 /-- **The events of the revisions `[lo, hi)` in the range of `o`**, in revision order (etcd's
-`rangeEvents` over the key bucket, filtered by the watcher's range). -/
+`rangeEvents` over the key bucket, filtered by the watcher's range), those `o`'s event filters keep
+(`evKept`, I-W: #101 item 11, 2026-12-21). -/
 def KVState.rangeEvents (σ : KVState) (o : OpFull) (lo hi : Nat) : List mvcc.EvM :=
   (((List.range' lo (hi - lo)).map σ.revEvents).flatten).filter
-    fun ev => inRange o.key o.base.rangeEnd ev.kv.key
+    fun ev => inRange o.key o.base.rangeEnd ev.kv.key && evKept o ev
 
 /-- **A log's events of the revisions `[lo, hi)` in the range of `o`** (mvcc's watch events,
-filtered by the range). -/
+filtered by the range), those `o`'s event filters keep (`evKept`, I-W). -/
 def rangeLogEvents (L : mvcc.Log) (o : OpFull) (lo hi : Nat) : List mvcc.EvM :=
-  (mvcc.logEvents L lo hi).filter fun ev => inRange o.key o.base.rangeEnd ev.kv.key
+  (mvcc.logEvents L lo hi).filter fun ev => inRange o.key o.base.rangeEnd ev.kv.key && evKept o ev
 
 /-- At a log's state, a later revision's events are the log's (mvcc's watch events of it). -/
 theorem revEvents_kvStateOf (l : mvcc.Log) {lt : LeaseTable} (r : Nat) (h0 : 0 < r) (hr : r ≤ l.length - 1) :

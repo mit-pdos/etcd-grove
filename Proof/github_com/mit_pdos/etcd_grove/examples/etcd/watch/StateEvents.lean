@@ -116,7 +116,7 @@ theorem revEvents_plan (P : List (GoString × GoString)) (σ : KVState) (r : Nat
 header). -/
 theorem rangeEvents_plan (P : List (GoString × GoString)) (pfx : GoString) (o : OpFull)
     (hrange : ∀ k, inRange o.key o.base.rangeEnd k = true ↔ pfx <+: k)
-    (hpk : ∀ kv ∈ P, pfx <+: kv.1) (σ : KVState) (r : Nat)
+    (hpk : ∀ kv ∈ P, pfx <+: kv.1) (hfp : o.base.filterPut = false) (σ : KVState) (r : Nat)
     (hW : WkLog P σ.log) (hok : kvLogOkTo σ r) (lo hi : Nat) (hlo : 1 ≤ lo) (hhi : hi ≤ r + 1) :
     σ.rangeEvents o lo hi = (List.range' (max lo 2) (hi - max lo 2)).map (planEv σ) := by
   have hc : σ.compacted = 0 := by rw [hok.1]; rfl
@@ -145,12 +145,13 @@ theorem rangeEvents_plan (P : List (GoString × GoString)) (pfx : GoString) (o :
       rw [this]; simp [mvcc.evsOfRevM]
   -- revisions from `2` on: one event each, under the prefix
   have hm : ∀ m, 2 ≤ m → m < hi →
-      σ.revEvents m = [planEv σ m] ∧ inRange o.key o.base.rangeEnd (planEv σ m).kv.key = true := by
+      σ.revEvents m = [planEv σ m] ∧ inRange o.key o.base.rangeEnd (planEv σ m).kv.key = true ∧
+        (planEv σ m).del = false := by
     intro m h2 hmh
     obtain ⟨k, v, nv, hkv, -, hev, hk, -, -⟩ := revEvents_plan P σ r hW hok m h2 (by omega)
     have hp : planEv σ m = ⟨false, nv, none⟩ := by unfold planEv; rw [hev]; rfl
     rw [hp, hev]
-    refine ⟨rfl, (hrange _).2 ?_⟩
+    refine ⟨rfl, (hrange _).2 ?_, rfl⟩
     simp only [hk]; exact hpk (k, v) hkv
   unfold KVState.rangeEvents
   -- split off revision `1`
@@ -188,7 +189,9 @@ theorem rangeEvents_plan (P : List (GoString × GoString)) (pfx : GoString) (o :
   intro ev hev
   obtain ⟨m, hmem, rfl⟩ := List.mem_map.1 hev
   rw [List.mem_range'] at hmem
-  exact (hm m (by omega) (by omega)).2
+  obtain ⟨-, hin, hp⟩ := hm m (by omega) (by omega)
+  rw [hin, Bool.true_and]
+  unfold evKept; rw [hfp, hp]; cases o.base.filterDelete <;> rfl
 
 end pure
 
