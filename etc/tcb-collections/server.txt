@@ -24,15 +24,15 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 7113647691426905084
-axiom EtcdServer.monitorClusterVersions.implOk 14979207781062602510
-axiom EtcdServer.monitorStorageVersion.implOk 6935212854175931203
-axiom EtcdServer.rangeStream.implOk 6088088210107417634
+axiom EtcdServer.leaseTimeToLive.implOk 13963114195359397680
+axiom EtcdServer.monitorClusterVersions.implOk 17409414344090782822
+axiom EtcdServer.monitorStorageVersion.implOk 9535123204303254027
+axiom EtcdServer.rangeStream.implOk 4719309431790199498
 axiom RangeRequest.String.implOk 12902009275946795146
-axiom auth.authStore.AuthInfoFromTLS.implOk 12422417391864949382
-axiom auth.newTokenProviderJWT.implOk 205384609780065661
-axiom auth.redactToken.implOk 7685284755013625311
-axiom auth.tokenSimple.genTokenPrefix.implOk 1811152109188707585
+axiom auth.authStore.AuthInfoFromTLS.implOk 11871263549970835402
+axiom auth.newTokenProviderJWT.implOk 10809982702522121893
+axiom auth.redactToken.implOk 10710493779908792251
+axiom auth.tokenSimple.genTokenPrefix.implOk 10834537574118378949
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
@@ -100,13 +100,13 @@ axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 6900976635084882269
+axiom storage.NewBackendQuota.wp_proof 16377597877287888197
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 14969230062423793495
-axiom txn.WarnOfFailedRequest.implOk 4736051638954038441
+axiom txn.WarnOfExpensiveRequest.implOk 4280985108835419651
+axiom txn.WarnOfFailedRequest.implOk 2388964733554375597
 axiom txnRequestStringer.String.implOk 573102489509397169
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895

@@ -6,6 +6,7 @@ one being rebalanced.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.bbolt.Rebalance.RblXSteps
 public import Spec.go_etcd_io.bbolt.node__size
 public import Spec.go_etcd_io.bbolt.node__numChildren
@@ -31,6 +32,10 @@ public import Proof.go_etcd_io.bbolt.Rebalance.RblLoans
 import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 noncomputable section
 

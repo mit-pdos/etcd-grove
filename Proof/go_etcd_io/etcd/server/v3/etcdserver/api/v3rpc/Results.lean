@@ -2585,7 +2585,7 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iframe #
   iframe HRs
   isplit
-  · iintro %st' %ci' %cd' #Heq #Hraw'
+  · iintro HRW %st' %ci' %cd' #Heq #Hraw'
     ihave HSpec : grpcStreamSpecAt (fun md => watchSpec R W (auth.mdTokenOf md)) ci' γs Dn $$ [HSpec]
     · iunfold grpcStreamSpecAt at HSpec
       icases HSpec with ⟨%md, #Hmd, HSpec⟩
@@ -2609,6 +2609,7 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     isplitr
     · ipureintro; rfl
     iframe Hse
+    iframe HRW
     iintro HRs
     iexists err
     isplitr

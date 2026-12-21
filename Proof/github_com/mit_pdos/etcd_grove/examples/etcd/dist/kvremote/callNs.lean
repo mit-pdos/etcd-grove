@@ -136,7 +136,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     (wp_callDel : callDel_ns.spec (GF := GF) (hG := hG))
     (wp_callTxn : callTxn_ns.spec (GF := GF) (hG := hG)) :
     call_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ x m Q hAs hg
+  intro cl γ R x m Q hAs hg
   wp_start as ⟨Hlt, #Hin, #Hkc, #Hsn, Hupd⟩
   ihave #Hin' := Hin
   iunfold inOwn at Hin'
@@ -153,7 +153,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     simp only [hk, ↓reduceIte]
     icases Hupd with #Hupd
     rw [hkey, hend, hopt]
-    wp_apply wp_callRange cl γ m.key m.end_ m.opt Q hAs hkey0 hopt0 hsz $$ [$Hlt]
+    wp_apply wp_callRange cl γ R m.key m.end_ m.opt Q hAs hkey0 hopt0 hsz $$ [$Hlt]
       as %y ⟨Hlt, Hy⟩
     · iframe #
     iapply HΦ
@@ -179,7 +179,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     obtain ⟨hkey0, hsz⟩ := genIn_put_ns m hg hk
     simp only [hk, ↓reduceIte, _root_.true_or]
     rw [hkey, hval, hign]
-    wp_apply wp_callPut cl γ m.key m.val m.ign Q hAs hkey0 hign0 hsz $$ [$Hlt Hupd]
+    wp_apply wp_callPut cl γ R m.key m.val m.ign Q hAs hkey0 hign0 hsz $$ [$Hlt Hupd]
       as %y ⟨Hlt, Hy⟩
     · iframe #
       iframe
@@ -206,7 +206,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     have hsz := genIn_del_ns m hg hk
     simp only [hk, ↓reduceIte, _root_.or_true]
     rw [hkey, hend]
-    wp_apply wp_callDel cl γ m.key m.end_ Q hAs hkey0 hsz $$ [$Hlt Hupd]
+    wp_apply wp_callDel cl γ R m.key m.end_ Q hAs hkey0 hsz $$ [$Hlt Hupd]
       as %y ⟨Hlt, Hy⟩
     · iframe #
       iframe
@@ -243,7 +243,7 @@ theorem call_ns.wp_proof (wp_callRange : callRange_ns.spec (GF := GF) (hG := hG)
     rintro (h | h)
     · exact hk1 h
     · exact hk2 h
-  wp_apply wp_callTxn cl γ x m Q hAs hg hk $$ [$Hlt Hupd]
+  wp_apply wp_callTxn cl γ R x m Q hAs hg hk $$ [$Hlt Hupd]
     as %y ⟨Hlt, Hy⟩
   · iframe #
     iframe

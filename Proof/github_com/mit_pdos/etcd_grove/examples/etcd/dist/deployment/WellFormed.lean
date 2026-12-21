@@ -5,6 +5,7 @@ in Go's order, each failing one returning a fresh `fmt.Errorf` error (not `nil`)
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.nameOk
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.kindNames
@@ -19,6 +20,10 @@ public import Spec.fmt.ErrorfStrs
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.6s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

@@ -134,9 +134,13 @@ theorem kvPrefix.wp_unprefixPutResponse :
     EtcdGrove.kvPrefix.unprefixPutResponse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kvPrefix.unprefixPutResponse.wp_proof
 
+theorem kvPrefix.wp_unprefixTxnResponse :
+    EtcdGrove.kvPrefix.unprefixTxnResponse.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.kvPrefix.unprefixTxnResponse.wp_proof kvPrefix.wp_unprefixGetResponse kvPrefix.wp_unprefixPutResponse kvPrefix.wp_unprefixDeleteResponse
+
 theorem kvPrefix.wp_Do :
     EtcdGrove.kvPrefix.Do.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kvPrefix.Do.wp_proof v3.Op.wp_KeyBytes kvPrefix.wp_prefixOp v3.OpResponse.wp_Get client.v3.OpResponse.wp_Put client.v3.OpResponse.wp_Del kvPrefix.wp_unprefixGetResponse kvPrefix.wp_unprefixPutResponse kvPrefix.wp_unprefixDeleteResponse
+  EtcdGrove.kvPrefix.Do.wp_proof v3.Op.wp_KeyBytes kvPrefix.wp_prefixOp v3.OpResponse.wp_Get client.v3.OpResponse.wp_Put client.v3.OpResponse.wp_Del kvPrefix.wp_unprefixGetResponse kvPrefix.wp_unprefixPutResponse kvPrefix.wp_unprefixDeleteResponse v3.Op.wp_IsTxn client.v3.OpResponse.wp_Txn kvPrefix.wp_unprefixTxnResponse
 
 theorem kvPrefix.wp_Get :
     EtcdGrove.kvPrefix.Get.spec (GF := GF) (hG := hG) :=
@@ -161,10 +165,6 @@ theorem txnPrefix.wp_Then :
 theorem txnPrefix.wp_Else :
     EtcdGrove.txnPrefix.Else.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txnPrefix.Else.wp_proof kvPrefix.wp_prefixOps
-
-theorem kvPrefix.wp_unprefixTxnResponse :
-    EtcdGrove.kvPrefix.unprefixTxnResponse.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kvPrefix.unprefixTxnResponse.wp_proof kvPrefix.wp_unprefixGetResponse kvPrefix.wp_unprefixPutResponse kvPrefix.wp_unprefixDeleteResponse
 
 theorem txnPrefix.wp_Commit :
     EtcdGrove.txnPrefix.Commit.spec (GF := GF) (hG := hG) :=

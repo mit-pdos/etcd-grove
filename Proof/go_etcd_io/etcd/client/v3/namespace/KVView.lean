@@ -415,16 +415,33 @@ instance kvViewDelete_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNa
     (dup : Bool) : Persistent (kvViewDelete (GF := GF) v pfx γ wl dup) := by
   unfold kvViewDelete; infer_instance
 
-/-- **The view's `Do` (of a range, put or delete)** (a part of `kvViewAt`). -/
+/-- **A transaction `Op` of the view at `pfx`** (#101 item 8, 2026-12-21): `opTxnIs` (the `Op` is the tree of the
+transaction `W`), the tree's prefixed sizes bounded (`OpT.pfxSizeOk`, what `kvPrefix.prefixOp`'s `prefixCmps` and
+`prefixOps` allocate). -/
+def opTxnIsP (pfx : GoString) (op : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (W : TxnModel) : IProp GF :=
+  iprop(∃ (ts es : List OpT), opTAtC false op (.txn o W.cmps ts es) ∗
+    ⌜OpT.txnOps ts = some W.thenOps ∧ OpT.txnOps es = some W.elseOps ∧
+      OpT.pfxSizeOk pfx (.txn o W.cmps ts es)⌝)
+
+instance opTxnIsP_persistent (pfx : GoString) (op : go_etcd_io.etcd.client.v3.Op) (o : OpFull) (W : TxnModel) :
+    Persistent (opTxnIsP (GF := GF) pfx op o W) := by
+  unfold opTxnIsP; infer_instance
+
+/-- **The view's `Do`** (a part of `kvViewAt`): of a range, put or delete, `kv.Do.spec`'s at the prefixed operation
+(`doRunOk`, `doOutV`); of a transaction (`o.t = 4`; #101 item 8, 2026-12-21, ledger), the `Op` the tree of the
+transaction `W` (`opTxnIsP`), `Commit`'s precondition at the prefixed transaction (`commitPreV`) and its result
+(`txnOutV`) in the `txn` field, the other fields nil. -/
 def kvViewDo (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl) (dup : Bool) :
     IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (op : go_etcd_io.etcd.client.v3.Op)
-        (o : OpFull) (Q : KVState → IProp GF),
+        (o : OpFull) (W : TxnModel) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ opFullAt op o ∗
-          doRunOk γ wl dup (o.pfx pfx) Q ∗ ⌜o.key ≠ [] ∧ opSizeOk (o.pfx pfx)⌝ }}
+          (if o.t = W64 4 then opTxnIsP pfx op o W ∗ commitPreV γ wl dup (txnWireOf (W.pfx pfx)) Q
+           else doRunOk γ wl dup (o.pfx pfx) Q ∗ ⌜o.key ≠ [] ∧ opSizeOk (o.pfx pfx)⌝) }}
         (App (App (Val #(methods v.ty go!"Do" v.v)) (Val #(GoInterface.ok ctx))) (Val #op))
       {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗
-          doOutV γ dup pfx o Q r err }})
+          (if o.t = W64 4 then ⌜r.get' = null ∧ r.put' = null ∧ r.del' = null⌝ ∗ txnOutV γ dup pfx W Q r.txn' err
+           else doOutV γ dup pfx o Q r err) }})
 
 instance kvViewDo_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
     (dup : Bool) : Persistent (kvViewDo (GF := GF) v pfx γ wl dup) := by

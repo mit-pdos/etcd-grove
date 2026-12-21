@@ -1,0 +1,22 @@
+# The functions linked in `Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean` (all Lean-first:
+# no Rocq counterpart; #101 item 8), read by `etc/gen-link.py --ordering`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `ordering` (`ordering.wp_NewKV`; `ordering_NewKV`: clientv3 has a `NewKV` too); a clientv3 function's has the prefix `v3.`.
+#
+# clientv3 functions linked in clientv3's Link.
+Cmp__Clone: @
+NewOp: @
+OpResponse__Txn: @
+# clientv3 functions clientv3's Link does not link.
+OpTxn: Cmp__Clone
+OpResponse__Get:
+# The wrapper (client/v3/ordering/kv.go).
+kvOrdering__getPrevRev:
+kvOrdering__setPrevRev:
+kvOrdering__Get: kvOrdering__getPrevRev kvOrdering__setPrevRev NewOp OpResponse__Get
+txnOrdering__If:
+txnOrdering__Then:
+txnOrdering__Else:
+txnOrdering__Commit: kvOrdering__getPrevRev kvOrdering__setPrevRev OpTxn OpResponse__Txn
+kvOrdering__Txn: txnOrdering__If txnOrdering__Then txnOrdering__Else txnOrdering__Commit
+ordering_NewKV: kvOrdering__Get kvOrdering__Txn

@@ -7,7 +7,7 @@ vocabulary of the proofs of `client/v3/lease.go`'s `KeepAlive` and of the gorout
 
 **A keep-alive channel** (`KeepAlive`'s `ch`, a buffered channel of `*LeaseKeepAliveResponse`):
 the caller gets `isChanAny γ ch` (`cache/v3/InvEtcdTxn.lean`: an invariant holding the channel's
-state, and the close token `γc` once it is closed), the lessor the token (`chanTok ch`, exclusive:
+state, and the close token `γc` once it is closed), the lessor the token (`chanTok id ch`, exclusive:
 `ghostVar γc 1 ()`). Holding the token, the lessor rules out the closed state, which its sends
 (`recvKeepAlive`'s non-blocking `ch <- karesp`) and its close (`keepAlive.close`,
 `keepAliveCtxCloser`, `closeRequireLeader`) need; closing puts the token in the
@@ -15,7 +15,7 @@ invariant. A channel is closed once: its token is in the lock invariant while th
 some `ka.chs`, and every close removes the channel from it (`keepAlive.close` is called on a
 keep-alive just removed from the map, or on all of them before the map is replaced).
 
-**A keep-alive** (`kaOwn γr ka`, `*keepAlive`): its `chs` and `ctxs` slices, equally long and
+**A keep-alive** (`kaOwn γr id ka`, `*keepAlive` of the lease `id`): its `chs` and `ctxs` slices, equally long and
 **aligned** (`kaPaired`: for every `i`, `chs[i]` and `ctxs[i]` are a pair `KeepAlive` registered,
 `kaReg`; `keepAliveCtxCloser` finds a context's index in `ctxs` and closes the channel at that
 index in `chs`), each channel's token, each context a context (`kaCtxOk`: `ctxs` holds what
@@ -99,11 +99,31 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- The namespace of a keep-alive channel's invariant (`isChanAny`'s). -/
 abbrev chanAnyN : Namespace := nroot .@ "etcd_anychan"
 
-/-- **The lessor's right to send on and close the keep-alive channel `ch`** (exclusive; see the
-file header). -/
-def chanTok (ch : Loc) : IProp GF :=
-  iprop(∃ (γ : ChanNames) (γc : GName), isChan ch γ Loc ∗ inv chanAnyN (chanAnyInv γ γc) ∗
-    ghostVar γc 1 ())
+/-- **A keep-alive response the client returns** (persistent; `keepAliveOnce`'s and `recvKeepAlive`'s
+`&LeaseKeepAliveResponse{...}`, #90 E3): its `ID` and `TTL` are `r`'s, read-only. -/
+def keepAliveRespAt (resp : Loc) (r : w64 × w64) : IProp GF :=
+  iprop(structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"ID" resp ↦□ r.1 ∗
+    structFieldRef go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse go!"TTL" resp ↦□ r.2)
+
+instance keepAliveRespAt_persistent (resp : Loc) (r : w64 × w64) :
+    Persistent (keepAliveRespAt (GF := GF) resp r) := by
+  unfold keepAliveRespAt; infer_instance
+
+/-- **What a keep-alive channel of the lease `id` carries** (p2-keepalive, #101 item 2, 2026-12-21;
+nothing until then): a response about `id` (`recvKeepAlive` sends a response only to the channels of
+the keep-alive the map holds at its `ID`) with a positive TTL (it closes them on a TTL `≤ 0`), its
+`ID` and `TTL` read-only. -/
+def kaRespFor (id : w64) (v : Loc) : IProp GF :=
+  iprop(∃ r : w64 × w64, keepAliveRespAt v r ∗ ⌜r.1 = id ∧ 0 < sint.Z r.2⌝)
+
+instance kaRespFor_persistent (id : w64) (v : Loc) : Persistent (kaRespFor (GF := GF) id v) := by
+  unfold kaRespFor; infer_instance
+
+/-- **The lessor's right to send on and close the keep-alive channel `ch` of the lease `id`**
+(exclusive; see the file header): the channel's values are responses about `id` (`kaRespFor id`). -/
+def chanTok (id : w64) (ch : Loc) : IProp GF :=
+  iprop(∃ (γ : ChanNames) (γc : GName), isChan ch γ Loc ∗
+    inv chanAnyN (chanAnyInvP γ γc (kaRespFor id)) ∗ ghostVar γc 1 ())
 
 /-! ## The keep-alive stream's messages -/
 
@@ -204,8 +224,8 @@ instance kaPaired_persistent (γr : GName) (chs : List GoChan) (ctxs : List GoIn
     Persistent (kaPaired (GF := GF) γr chs ctxs) := by
   unfold kaPaired; infer_instance
 
-/-- **The keep-alive `ka`** (see the file header). -/
-def kaOwn (γr : GName) (ka : Loc) : IProp GF :=
+/-- **The keep-alive `ka` of the lease `id`** (see the file header). -/
+def kaOwn (γr : GName) (id : w64) (ka : Loc) : IProp GF :=
   iprop(∃ (chsS ctxsS : GoSlice) (chs : List GoChan) (ctxs : List GoInterface)
       (dl nk : time.Time) (kd : GoChan) (γkd : ChanNames),
     kaF go!"chs" ka ↦ chsS ∗ chsS ↦* chs ∗ ownSliceCap GoChan chsS (DFrac.own 1) ∗
@@ -213,7 +233,7 @@ def kaOwn (γr : GName) (ka : Loc) : IProp GF :=
     ⌜chs.length = ctxs.length⌝ ∗
     kaF go!"deadline" ka ↦ dl ∗ kaF go!"nextKeepAlive" ka ↦ nk ∗
     kaDone ka kd γkd ∗ ownBroadcastChan kd γkd (iprop(True) : IProp GF) .Pending ∗
-    ([∗list] ch ∈ chs, chanTok ch) ∗ ([∗list] c ∈ ctxs, kaCtxOk c) ∗ kaPaired γr chs ctxs)
+    ([∗list] ch ∈ chs, chanTok id ch) ∗ ([∗list] c ∈ ctxs, kaCtxOk c) ∗ kaPaired γr chs ctxs)
 
 /-- A cancel function that may be called any number of times (and returns). -/
 def cancelAny (sc : GoFunc) : IProp GF :=
@@ -225,7 +245,7 @@ instance cancelAny_persistent (sc : GoFunc) : Persistent (cancelAny (GF := GF) s
 /-- **The lessor's lock invariant** (see the file header). -/
 def lessorInv (l : Loc) (γr : GName) : IProp GF :=
   iprop(∃ (mref : Loc) (m : GMap w64 Loc) (st : GoInterface) (sc : GoFunc) (e : GoInterface),
-    lsF go!"keepAlives" l ↦ mref ∗ mref ↦$ m ∗ ([∗map] _id ↦ ka ∈ m, kaOwn (GF := GF) γr ka) ∗
+    lsF go!"keepAlives" l ↦ mref ∗ mref ↦$ m ∗ ([∗map] id ↦ ka ∈ m, kaOwn (GF := GF) γr id ka) ∗
     lsF go!"stream" l ↦ st ∗ lsF go!"streamCancel" l ↦ sc ∗
     (⌜sc = func.nil⌝ ∨ cancelAny (GF := GF) sc) ∗
     lsF go!"loopErr" l ↦ e ∗ lessorReg (GF := GF) γr)
@@ -297,6 +317,19 @@ theorem errNoLeader_of_init :
   iexists x
   iexact Hx
 
+/-- **`rpctypes`' fact gives `ErrLeaseNotFound`** (an `EtcdError`, not `nil`; #90 E3, ledger Session 56). -/
+theorem errLeaseNotFound_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrLeaseNotFound ↦□
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x := by
+  iintro #Hp
+  ihave Hi : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx⟩⟩
+  iexists x
+  iexact Hx
+
 /-- **`rpctypes`' fact gives `ErrAuthNotEnabled`** (an `EtcdError`; the auth plan's C1). -/
 theorem errAuthNotEnabled_of_init :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
@@ -335,31 +368,34 @@ theorem wp_kaChan_len {ty : go.GoType} {dir : go.ChanDir}
   iapply HΦ
   itrivial
 
-/-- **A new keep-alive channel**: its invariant (the caller's `isChanAny`) and the lessor's
-token. -/
-theorem chanTok_alloc (ch : Loc) (γ : ChanNames) (buf : List Loc) :
-    ⊢ isChan (GF := GF) ch γ Loc -∗ ownChan γ Loc (.Buffered buf) ={⊤}=∗
-      chanTok ch ∗ isChanAny γ ch := by
+/-- **A new keep-alive channel of the lease `id`** (empty): its invariant (the caller's
+`isChanAnyP … (kaRespFor id)`) and the lessor's token. -/
+theorem chanTok_alloc (id : w64) (ch : Loc) (γ : ChanNames) :
+    ⊢ isChan (GF := GF) ch γ Loc -∗ ownChan γ Loc (.Buffered []) ={⊤}=∗
+      chanTok id ch ∗ isChanAnyP γ ch (kaRespFor id) := by
   iintro #Hch Hoc
   imod ghostVar_alloc (GF := GF) () with ⟨%γc, Htok⟩
-  imod inv_alloc chanAnyN ⊤ (chanAnyInv γ γc) $$ [Hoc] with #Hinv
+  imod inv_alloc chanAnyN ⊤ (chanAnyInvP γ γc (kaRespFor id)) $$ [Hoc] with #Hinv
   · inext
-    unfold chanAnyInv
-    iexists (.Buffered buf)
+    unfold chanAnyInvP
+    iexists (.Buffered [])
     iframe Hoc
+    dsimp only
+    iapply BigSepL.bigSepL_nil.2
+    itrivial
   imodintro
   isplitl [Htok]
   · unfold chanTok
     iexists γ, γc
     iframe #
     iframe
-  · unfold isChanAny
+  · unfold isChanAnyP
     iframe #
     try (iexists γc; iexact Hinv)
 
 /-- **Closing a keep-alive channel with its token**: the token goes into the invariant. -/
-theorem chanTok_close_au (γ : ChanNames) (γc : GName) (Φ : IProp GF) :
-    ⊢ inv chanAnyN (chanAnyInv (GF := GF) γ γc) -∗ ghostVar γc 1 () -∗ ▷ Φ -∗ closeAu γ Loc Φ := by
+theorem chanTok_close_au (γ : ChanNames) (γc : GName) (P : Loc → IProp GF) (Φ : IProp GF) :
+    ⊢ inv chanAnyN (chanAnyInvP (GF := GF) γ γc P) -∗ ghostVar γc 1 () -∗ ▷ Φ -∗ closeAu γ Loc Φ := by
   iintro #Hinv Htok HΦ
   unfold closeAu
   iapply ncfupd_of_fupd
@@ -367,7 +403,7 @@ theorem chanTok_close_au (γ : ChanNames) (γc : GName) (Φ : IProp GF) :
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
   inext
-  unfold chanAnyInv
+  unfold chanAnyInvP
   icases Hi with ⟨%s, Hoc, Ht⟩
   iexists s
   iframe Hoc
@@ -376,18 +412,20 @@ theorem chanTok_close_au (γ : ChanNames) (γc : GName) (Φ : IProp GF) :
   case Buffered =>
     iintro Hoc
     imod Hmask with -
-    imod Hclose $$ [Hoc Htok] with -
-    · inext; iexists (.Closed buf); iframe Hoc; iexact Htok
+    imod Hclose $$ [Hoc Htok Ht] with -
+    · inext; iexists (.Closed buf); iframe Hoc; dsimp only; iframe Htok; iexact Ht
     imodintro
     iexact HΦ
   case Idle =>
     iintro Hoc
     imod Hmask with -
     imod Hclose $$ [Hoc Htok] with -
-    · inext; iexists (.Closed []); iframe Hoc; iexact Htok
+    · inext; iexists (.Closed []); iframe Hoc; dsimp only; iframe Htok
+      iapply BigSepL.bigSepL_nil.2; itrivial
     imodintro
     iexact HΦ
   case Closed =>
+    icases Ht with ⟨Ht, -⟩
     icombine Htok Ht gives %Hv
     exfalso
     revert Hv
@@ -397,8 +435,8 @@ theorem chanTok_close_au (γ : ChanNames) (γc : GName) (Φ : IProp GF) :
 /-- **`close(ch)`** of a keep-alive channel, with its token. -/
 theorem wp_chanTok_close {ty : go.GoType} {dir : go.ChanDir}
     [ty ↓u go.ChannelType dir (go.GoType.PointerType go_etcd_io.etcd.client.v3.LeaseKeepAliveResponse.ty)]
-    (ch : Loc) :
-    {{ chanTok (GF := GF) ch }}
+    (id : w64) (ch : Loc) :
+    {{ chanTok (GF := GF) id ch }}
       (App (Val #(functions go.close [ty])) (Val #ch))
     {{ RET #(); True }} := by
   iintro %Φ Htok HΦ
@@ -406,24 +444,26 @@ theorem wp_chanTok_close {ty : go.GoType} {dir : go.ChanDir}
   icases Htok with ⟨%γ, %γc, #Hch, #Hinv, Htok⟩
   iapply chan.wp_close (ct := ty) (V := Loc) ch γ $$ Hch
   iintro _
-  iapply chanTok_close_au γ γc $$ Hinv Htok
+  iapply chanTok_close_au γ γc _ $$ Hinv Htok
   inext
   iapply HΦ
   itrivial
 
 /-- **A non-blocking send on a keep-alive channel, with its token** (`recvKeepAlive`'s
-`select { case ch <- karesp: default: }`): the token comes back with the send. -/
-theorem chanTok_nonblockingSend (γ : ChanNames) (γc : GName) (v : Loc) (Φ : IProp GF) :
-    ⊢ inv chanAnyN (chanAnyInv (GF := GF) γ γc) -∗ ghostVar γc 1 () -∗
+`select { case ch <- karesp: default: }`), of a value satisfying the channel's `P`: the token comes
+back with the send. -/
+theorem chanTok_nonblockingSend (γ : ChanNames) (γc : GName) (P : Loc → IProp GF) (v : Loc)
+    (Φ : IProp GF) :
+    ⊢ inv chanAnyN (chanAnyInvP (GF := GF) γ γc P) -∗ ghostVar γc 1 () -∗ □ P v -∗
       ▷ (ghostVar γc 1 () -∗ Φ) -∗ nonblockingSendAuInner γ v Φ := by
-  iintro #Hinv Htok HΦ
+  iintro #Hinv Htok #Hv HΦ
   unfold nonblockingSendAuInner
   iapply ncfupd_of_fupd
   iinv Hinv with Hi Hclose
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
   inext
-  unfold chanAnyInv
+  unfold chanAnyInvP
   icases Hi with ⟨%s, Hoc, Ht⟩
   iexists s
   iframe Hoc
@@ -432,18 +472,22 @@ theorem chanTok_nonblockingSend (γ : ChanNames) (γc : GName) (v : Loc) (Φ : I
   case Buffered =>
     iintro Hoc
     imod Hmask with -
-    imod Hclose $$ [Hoc] with -
-    · inext; iexists (.Buffered (buf ++ [v])); iframe Hoc
+    imod Hclose $$ [Hoc Ht] with -
+    · inext; iexists (.Buffered (buf ++ [v])); iframe Hoc; dsimp only
+      iapply BigSepL.bigSepL_snoc.2
+      iframe Ht
+      iexact Hv
     imodintro
     iapply HΦ $$ Htok
   case RcvPending =>
     iintro Hoc
     imod Hmask with -
     imod Hclose $$ [Hoc] with -
-    · inext; iexists (.SndCommit v); iframe Hoc
+    · inext; iexists (.SndCommit v); iframe Hoc; dsimp only; iexact Hv
     imodintro
     iapply HΦ $$ Htok
   case Closed =>
+    icases Ht with ⟨Ht, -⟩
     icombine Htok Ht gives %Hv
     exfalso
     revert Hv
