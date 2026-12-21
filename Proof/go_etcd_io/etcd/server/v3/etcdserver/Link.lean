@@ -96,6 +96,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Term
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UpdateMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserDelete
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGrantRole
@@ -4184,6 +4185,10 @@ theorem EtcdServer.wp_UpdateMember [HasExt reflectExt] :
 theorem EtcdServer.wp_UserAdd :
     EtcdServer.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdServer.UserAdd.wp_proof bcrypt.wp_GenerateFromPassword
+
+theorem EtcdServer.wp_UserChangePassword :
+    EtcdServer.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdServer.UserChangePassword.wp_proof bcrypt.wp_GenerateFromPassword
 
 theorem EtcdServer.wp_UserDelete :
     EtcdServer.UserDelete.spec (GF := GF) (hG := hG) :=
