@@ -8,6 +8,7 @@ at the files not torn (`recoverSnapshot.wp_proof`, over `specFilesR`) and the cr
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.ValidSnapshotEntriesTorn
@@ -26,6 +27,10 @@ public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentIndex
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.8s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

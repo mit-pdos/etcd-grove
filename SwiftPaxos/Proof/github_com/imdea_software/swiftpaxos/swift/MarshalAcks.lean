@@ -7,9 +7,14 @@ of `MOptAcks` and `MAcks`), over the `PutVarint` hypothesis (Proof/swift/Marshal
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalBase
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.3s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

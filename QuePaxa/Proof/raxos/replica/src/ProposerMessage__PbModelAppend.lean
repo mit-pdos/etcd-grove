@@ -8,6 +8,7 @@ normalised to `qpPmB2` (the two first `int64`s') and `qpPmPreB` (all but the ele
 -/
 module
 
+public import Proof.AbstractBullets
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage__PbModelAppend
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_Proposal__PbModelSize
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_Proposal__PbModelAppend
@@ -21,6 +22,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.8s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

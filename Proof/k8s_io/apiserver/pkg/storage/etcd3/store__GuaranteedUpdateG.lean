@@ -19,6 +19,7 @@ either answers (an error, or the write) or, on a conflict, gives the next iterat
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__GuaranteedUpdateG
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__prepareKey
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__getCurrentState
@@ -39,6 +40,10 @@ public import Perennial.Proof.bytes.Link
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.3s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

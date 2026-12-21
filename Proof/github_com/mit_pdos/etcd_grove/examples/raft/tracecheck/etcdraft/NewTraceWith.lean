@@ -3,6 +3,7 @@ Lean-first (no Rocq counterpart). Layer C (2026-11-09): the proof of `NewTraceWi
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.NewTraceWith
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.parseID
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.toSet
@@ -14,6 +15,10 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdr
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.ParseRole
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -13% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.1s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

@@ -55,12 +55,19 @@ theorem lessor.recvKeepAlive.wp_proof
   wp_apply wp_GetHeader resp h DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hnn
   (try wp_auto)
+  icases typedPointsto_split _ _ _ $$ «$r0» with Hr0
+  try simp only [TypedPointsto.typedPointstoDef]
+  icases Hr0 with ⟨ResponseHeader, ID, TTL, -⟩
+  ipersist ResponseHeader
+  ipersist ID
+  ipersist TTL
+  (try wp_auto)
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%mref, %mm, %st, %scf, %e, Hkas, Hm, HM, Hst, Hscf, #Hscok, Herr, Hreg⟩
   (try wp_auto)
-  simp only
+  try simp only
   wp_apply wp_map_lookup2 _ _ mref mm m.1 (DFrac.own 1) $$ [Hm] as Hm
   · iexact Hm
   rcases Hlk : mm !! m.1 with _ | ka
@@ -75,16 +82,16 @@ theorem lessor.recvKeepAlive.wp_proof
     wp_if_destruct
     · (try wp_auto)
       wp_apply wp_mapDelete mref mm m.1 _ _ $$ [$Hm] as Hm
-      icases (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka) (m := mm) Hlk).1 $$ HM
+      icases (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka) (m := mm) Hlk).1 $$ HM
         with ⟨Hka, HM⟩
       (try wp_auto)
-      wp_apply wp_close γr ka $$ [$Hka]
+      wp_apply wp_close γr _ ka $$ [$Hka]
       (try wp_auto)
       wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hkas Hm HM Hst Hscf Herr Hreg]
       · inext; unfold lessorInv; iexists mref, _, st, scf, e; iframe; iframe #
       (try wp_auto)
       iapply HΦ; itrivial
-    · icases (BigSepM.bigSepM_lookup_acc (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka) (m := mm) Hlk).1 $$ HM
+    · icases (BigSepM.bigSepM_lookup_acc (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka) (m := mm) Hlk).1 $$ HM
         with ⟨Hka, HMback⟩
       iunfold kaOwn at Hka
       icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, Hchscap,
@@ -99,7 +106,7 @@ theorem lessor.recvKeepAlive.wp_proof
       ihave %Hsll := ownSlice_len $$ Hchsl
       ihave IH : iprop(∃ (n : w64) (c0 : GoChan) (nk' : time.Time),
           "i" ∷ i_ptr ↦ n ∗ "ch" ∷ ch_ptr ↦ c0 ∗ "Hchsl" ∷ chsS ↦* chs ∗
-          "Htoks" ∷ ([∗list] c ∈ chs, chanTok c) ∗ "Hnk" ∷ kaF go!"nextKeepAlive" ka ↦ nk' ∗
+          "Htoks" ∷ ([∗list] c ∈ chs, chanTok m.1 c) ∗ "Hnk" ∷ kaF go!"nextKeepAlive" ka ↦ nk' ∗
           "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ chs.length⌝) $$ [i ch Hchsl Htoks Hnk]
       · iexists W64 0, _, _
         simp only [named]
@@ -115,7 +122,7 @@ theorem lessor.recvKeepAlive.wp_proof
           $$ [Hchsl] as Hchsl
         · iframe; ipureintro; exact Hc
         (try wp_auto)
-        icases bigSepL_get_acc (fun c => chanTok (GF := GF) c) chs (sint.nat n) Hlt $$ Htoks with ⟨Htok, Htoksback⟩
+        icases bigSepL_get_acc (fun c => chanTok (GF := GF) m.1 c) chs (sint.nat n) Hlt $$ Htoks with ⟨Htok, Htoksback⟩
         iunfold chanTok at Htok
         icases Htok with ⟨%γ, %γc, #Hch, #Hinv, Hgv⟩
         wp_bind (App (Val (GoInstruction SelectStmt)) _)
@@ -132,7 +139,13 @@ theorem lessor.recvKeepAlive.wp_proof
             · iexact Hch
             unfold nonblockingSendAu
             isplit
-            · iapply chanTok_nonblockingSend γ γc «$r0_ptr» $$ Hinv Hgv
+            · ihave #Hv : iprop(kaRespFor (GF := GF) m.1 «$r0_ptr») $$ []
+              · unfold kaRespFor keepAliveRespAt
+                iexists m
+                iframe #
+                ipureintro
+                exact ⟨rfl, by word⟩
+              iapply chanTok_nonblockingSend γ γc _ «$r0_ptr» $$ Hinv Hgv Hv
               inext
               iintro Hgv
               (try wp_auto)
