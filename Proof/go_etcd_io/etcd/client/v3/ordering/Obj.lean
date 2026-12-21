@@ -190,19 +190,35 @@ theorem getOutV_ordQ (pfx : GoString) (o : OpFull) (R : Int → IProp GF) (V : I
     ileft
     ipureintro; exact Herr.1
 
-/-- `txnRevOf` is within one revision of the state's, which fits. -/
-theorem txnRevOf_fits (W : TxnModel) (σ : KVState) (h : kvRevFits σ.rev) :
+/-- At an answered transaction (not refused at `σ`, its taken path's leases live), `txnRevOf` is the committed
+state's revision (`txnOutV`'s header), within one revision of the state's, which fits. -/
+theorem txnRevOf_fits (W : TxnModel) (σ : KVState) (h : kvRevFits σ.rev) (href : ¬ txnRefusedAt W σ)
+    (hl : txn.txnReadonly W = false → txn.PathsLeaseOk σ.kvs σ.leases.ids
+      (W.branch (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).1)) :
     ∃ rv : Nat, txnRevOf W σ = (rv : Int) ∧ rv < 2 ^ 63 ∧
       ((if txn.txnReadonly W then σ.rev else
         (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1).rev : Nat) = rv) := by
-  have hl := h.lt
-  refine ⟨_, rfl, ?_, rfl⟩
-  split
-  · omega
-  · rename_i cs
-    by_cases hc : (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1 = []
-    · rw [hc, KVState.commit_nil]; omega
-    · rw [KVState.commit_rev _ _ hc]; omega
+  have hlt := h.lt
+  refine ⟨_, ?_, ?_, rfl⟩
+  · unfold txnRevOf
+    by_cases hro : txn.txnReadonly W = true
+    · simp only [hro, ↓reduceIte]
+    · have hw : txn.txnReadonly W = false := by simpa using hro
+      simp only [hw, Bool.false_eq_true, ↓reduceIte]
+      have hign : txn.PathsIgnOk σ.kvs (W.branch (txn.txnOk σ.kvs W)) := by
+        unfold txnRefusedAt at href
+        exact Classical.byContradiction fun hc => href ⟨hw, hc⟩
+      have hlease : txn.PathsLeaseOk σ.kvs σ.leases.ids (W.branch (txn.txnOk σ.kvs W)) := hl hw
+      have hst : kvOpStep (.txn W) σ =
+          σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1 := by
+        simp only [kvOpStep]
+        simp only [hign, hlease, and_self, ↓reduceIte]
+      rw [hst]
+  · split
+    · omega
+    · by_cases hc : (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1 = []
+      · rw [hc, KVState.commit_nil]; omega
+      · rw [KVState.commit_rev _ _ hc]; omega
 
 /-- **The pure part of `Commit`'s precondition** the checked answer needs: a transaction not refused is either
 read-only with the trivial update, read-only and linearizable, or writing. -/
@@ -291,7 +307,8 @@ theorem txnOutV_ordQ (γ : KVNames) (dup : Bool) (pfx : GoString) (t : TxnModel)
   unfold txnOutV
   iintro (⟨%Herr, %m, %σ, Hm, HQ, %Hpure, #Hlb⟩ | ⟨%Herr, #Hke, Hd⟩)
   · obtain ⟨Hsucc, Hresps, Hrev, Hfit, Hlog, Hlog2, Href, Hlease, Hrefusal⟩ := Hpure
-    obtain ⟨rv, Hrv, Hrvlt, Hrveq⟩ := txnRevOf_fits (txnWireOf (t.pfx pfx)) σ Hfit
+    obtain ⟨rv, Hrv, Hrvlt, Hrveq⟩ := txnRevOf_fits (txnWireOf (t.pfx pfx)) σ Hfit Href
+      (fun hw => by rw [← Hsucc]; exact Hlease hw)
     -- the update at `σ`: the caller's `Q σ` and `ordQ`'s extras
     ihave HQ' : iprop((if txn.txnReadonly (txnWireOf (t.pfx pfx)) then
           (if txn.txnSerializable (txnWireOf (t.pfx pfx)) then iprop(True) else iprop(□ Q σ))
