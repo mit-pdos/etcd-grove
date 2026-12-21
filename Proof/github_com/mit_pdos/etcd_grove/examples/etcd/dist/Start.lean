@@ -817,8 +817,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           isplitr
           · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
           isplitl []
-          · iapply callerMembersAt_of_members
-            iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
+          · iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
           · rw [show c.view.kv = c.γk from rfl]
             iexact Ha'
         iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
