@@ -4,6 +4,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarmDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMoveLeaderDispatchLinked
 
 @[expose] public section
@@ -43,13 +44,14 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
     (hregs : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
-      □ (|==> idCred ρ.ids 1) ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ maintenanceAt s C pm ∗
+      □ (|==> idCred ρ.ids 1) ∗ □ v3rpc.defragCallee s (defragCall s E) ∗
+      □ statusCalleeAt s E (fun _ => True) ∗ maintenanceAt s C pm ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
     grpcServes (etcdMaintSvc (hashAnswerOk γ γk)) [il, im, iu] sics regs sregs := by
-  iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hscall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
   unfold grpcServes
   iintro !> %name %ent %h
   unfold etcdMaintSvc at h
@@ -81,6 +83,14 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
       subst name
       cases h
       ihave H := moveLeader_served_at ρ s pm C E wl hA hE il im iu sics regs sregs
+        q pw ql pc pa hregs HL $$ []
+      · iframe #
+      iExactEq H; rfl
+  split at h
+  · next hn =>
+      subst name
+      cases h
+      ihave H := status_served_at ρ s pm C E wl (fun _ => True) hA hE il im iu sics regs sregs
         q pw ql pc pa hregs HL $$ []
       · iframe #
       iExactEq H; rfl

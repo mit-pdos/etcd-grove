@@ -34,7 +34,9 @@ def maintenanceAt (s : Loc) (C : v3rpc.GrpcCfg GF) (pm : Loc) : IProp GF :=
     structFieldRef v3rpc.maintenanceServer go!"hasher" ms ↦□ hs ∗
     hashStoreAnswer C.E.γ hs ∗
     v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s C.A cid mid ∗
-    v3rpc.maintFields ms s hn ∗ v3rpc.healthNotifierIs hn)
+    v3rpc.maintFields ms s hn ∗ v3rpc.healthNotifierIs hn ∗
+    -- (d4-status-srv, 2026-12-21) the fields `Status` reads, its version adapter
+    ∃ va : Loc, v3rpc.maintStatusFields ms s va)
 
 instance maintenanceAt_persistent (s : Loc) (C : v3rpc.GrpcCfg GF) (pm : Loc) :
     Persistent (maintenanceAt s C pm) := by
@@ -47,7 +49,7 @@ theorem constructMaintenance_of_hash (hnew : v3rpc.NewMaintenanceServer.hashSpec
   iapply (hnew s C.A C.lg0 C.wsl hn C.E.γ) $$ []
   · iframe #
   inext
-  iintro %v ⟨%p, %ms, %aa, %hs, %cid, %mid, %hv, #Hams, %haa, #Hag, #Hhs, #Hstore, #Hhdr, #Hf⟩
+  iintro %v ⟨%p, %ms, %aa, %hs, %cid, %mid, %hv, #Hams, %haa, #Hag, #Hhs, #Hstore, #Hhdr, #Hf, #Hsf⟩
   iapply HΦ
   iexists p
   iunfold maintenanceAt

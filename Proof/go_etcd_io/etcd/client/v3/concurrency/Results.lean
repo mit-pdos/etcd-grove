@@ -34,6 +34,11 @@ base of each printed in the build log (`#print axioms`). Every function of `mute
   Distinct lease IDs give distinct keys. If either acquisition created its key, their creation
   revisions differ (`acquisition_distinct`). A double success requires two reused keys with
   the same creation revision (`fenceTxn_conflict_requires_reuse`).
+  For keys protected by the KV adapter's `onePutLog` invariant, even reuse is safe
+  (`km_fenceTxn_exclusion`). Each revision puts at most one distinct protected key.
+  `fence_write_au` maintains this invariant for mutex and election transactions, arbitrary
+  transactions whose puts avoid protected keys (`onePutTxn_disjoint`), and all non-transaction
+  operations, including lease revocations.
 * **Only the leader proclaims** (`proclaim_only_leader`, pure): a successful `Proclaim`'s step
   (what its spec returns, `proclaimedAt`) for a positive create revision `rev` happened on a state
   where the key had create revision `rev`, and leaves it so with the proclaimed value.
@@ -57,7 +62,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.Link
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvSTMAtomic
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvFence
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.FenceHistory
 
 @[expose] public section
 
@@ -242,6 +247,13 @@ end Perennial
 #print axioms Perennial.EtcdGrove.concurrency.sessionKey_injective
 #print axioms Perennial.EtcdGrove.concurrency.acquisition_distinct
 #print axioms Perennial.EtcdGrove.concurrency.fenceTxn_conflict_requires_reuse
+#print axioms Perennial.EtcdGrove.concurrency.fenceWrite_onePutTxn
+#print axioms Perennial.EtcdGrove.concurrency.onePutTxn_disjoint
+#print axioms Perennial.EtcdGrove.concurrency.onePutLog_disjoint_txn
+#print axioms Perennial.EtcdGrove.concurrency.onePutLog_same_key
+#print axioms Perennial.EtcdGrove.concurrency.fenceInv_alloc
+#print axioms Perennial.EtcdGrove.concurrency.fence_write_au
+#print axioms Perennial.EtcdGrove.concurrency.km_fenceTxn_exclusion
 #print axioms Perennial.EtcdGrove.concurrency.lock_fence
 #print axioms Perennial.EtcdGrove.concurrency.campaign_fence
 #print axioms Perennial.EtcdGrove.concurrency.fenceTxn_exclusion

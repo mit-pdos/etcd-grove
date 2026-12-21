@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 set_option maxHeartbeats 0 in
 theorem keepAlive.close.wp_proof : keepAlive.close.spec (GF := GF) (hG := hG) := by
-  intro γr ka
+  intro γr id ka
   wp_start as Hka
   iunfold kaOwn at Hka
   icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, -, -, -, -, -,
@@ -43,7 +43,7 @@ theorem keepAlive.close.wp_proof : keepAlive.close.spec (GF := GF) (hG := hG) :=
   (try wp_auto)
   ihave IH : iprop(∃ (n : w64) (c0 : GoChan),
       "i" ∷ i_ptr ↦ n ∗ "ch" ∷ ch_ptr ↦ c0 ∗ "Hchsl" ∷ chsS ↦* chs ∗
-      "Htoks" ∷ ([∗list] c ∈ chs.drop (sint.nat n), chanTok c) ∗
+      "Htoks" ∷ ([∗list] c ∈ chs.drop (sint.nat n), chanTok id c) ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ chs.length⌝) $$ [i ch Hchsl Htoks]
   · iexists W64 0, _
     simp only [named]
@@ -60,7 +60,7 @@ theorem keepAlive.close.wp_proof : keepAlive.close.spec (GF := GF) (hG := hG) :=
     rw [List.drop_eq_getElem_cons Hlt]
     icases BigSepL.bigSepL_cons.1 $$ Htoks with ⟨Htok, Htoks⟩
     (try wp_auto)
-    wp_apply wp_chanTok_close (chs[sint.nat n]'Hlt) $$ [$Htok]
+    wp_apply wp_chanTok_close id (chs[sint.nat n]'Hlt) $$ [$Htok]
     (try wp_auto)
     wp_for_post
     iframe

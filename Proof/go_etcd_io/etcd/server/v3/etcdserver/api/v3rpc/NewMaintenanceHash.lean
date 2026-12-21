@@ -58,6 +58,8 @@ theorem v3rpc.NewMaintenanceServer.wp_hash
   wp_call
   (try wp_auto)
   wp_alloc adp as Hadp
+  iStructNamed Hadp
+  ipersist EtcdServer
   (try wp_auto)
   wp_if_destruct
   all_goals
@@ -77,6 +79,7 @@ theorem v3rpc.NewMaintenanceServer.wp_hash
     ipersist defrag
     ipersist a
     ipersist healthNotifier
+    ipersist rg; ipersist bg; ipersist cs; ipersist cg; ipersist vs
     ipersist rg
     ipersist lt
     iStructNamed hdr
@@ -96,6 +99,10 @@ theorem v3rpc.NewMaintenanceServer.wp_hash
       iframe lg
       iframe #
       try (iapply zapLoggerOrNil_ok _ Hif; iexact Hlog)
+    ihave #Hsf : iprop(∃ va : Loc, v3rpc.maintStatusFields «$r0_ptr» s va) $$ []
+    · iexists adp
+      iunfold v3rpc.maintStatusFields
+      iframe #
     iunfold v3rpc.amsIs
     iunfold v3rpc.hdrIs
     iframe #

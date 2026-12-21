@@ -530,6 +530,7 @@ class maintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Defragment" maintenanceServer.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"HashKV" maintenanceServer.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"MoveLeader" maintenanceServer.MoveLeader.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Status" maintenanceServer.Status.impl
 
 attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.underlying
@@ -567,6 +568,7 @@ attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.ptr_Defragment_unfold
   maintenanceServer.TypeAssumptions.ptr_HashKV_unfold
   maintenanceServer.TypeAssumptions.ptr_MoveLeader_unfold
+  maintenanceServer.TypeAssumptions.ptr_Status_unfold
 
 class authMaintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying authMaintenanceServer.underlying authMaintenanceServer

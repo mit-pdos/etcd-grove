@@ -99,7 +99,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- A channel with its token is not `nil`. -/
-theorem chanTok_not_null (ch : Loc) : chanTok (GF := GF) ch ⊢ chanTok ch ∗ ⌜ch ≠ null⌝ := by
+theorem chanTok_not_null (id : w64) (ch : Loc) : chanTok (GF := GF) id ch ⊢ chanTok id ch ∗ ⌜ch ≠ null⌝ := by
   iintro Htok
   unfold chanTok
   icases Htok with ⟨%γ, %γc, #Hch, #Hinv, Hg⟩
@@ -112,16 +112,16 @@ theorem chanTok_not_null (ch : Loc) : chanTok (GF := GF) ch ⊢ chanTok ch ∗ �
 
 /-- **A channel kept** (not closed): its token moves from the channels not yet scanned to the
 kept ones. -/
-theorem crl_keep (pre chs : List Loc) (n : Nat) (h : n < chs.length) :
-    ⊢ ([∗list] c ∈ pre.filter kaChLive, chanTok (GF := GF) c) -∗
-      ([∗list] c ∈ chs.drop n, chanTok (GF := GF) c) -∗
-    ([∗list] c ∈ (pre ++ [chs[n]'h]).filter kaChLive, chanTok (GF := GF) c) ∗
-      ([∗list] c ∈ chs.drop (n + 1), chanTok (GF := GF) c) ∗
+theorem crl_keep (id : w64) (pre chs : List Loc) (n : Nat) (h : n < chs.length) :
+    ⊢ ([∗list] c ∈ pre.filter kaChLive, chanTok (GF := GF) id c) -∗
+      ([∗list] c ∈ chs.drop n, chanTok (GF := GF) id c) -∗
+    ([∗list] c ∈ (pre ++ [chs[n]'h]).filter kaChLive, chanTok (GF := GF) id c) ∗
+      ([∗list] c ∈ chs.drop (n + 1), chanTok (GF := GF) id c) ∗
       ⌜(pre ++ [chs[n]'h]).filter kaChLive = pre.filter kaChLive ++ [chs[n]'h]⌝ := by
   iintro Htp Htd
   rw [List.drop_eq_getElem_cons h]
   icases BigSepL.bigSepL_cons.1 $$ Htd with ⟨Htok, Htd⟩
-  icases chanTok_not_null _ $$ Htok with ⟨Htok, %Hnn⟩
+  icases chanTok_not_null _ _ $$ Htok with ⟨Htok, %Hnn⟩
   have hf : (pre ++ [chs[n]'h]).filter kaChLive = pre.filter kaChLive ++ [chs[n]'h] := by
     rw [List.filter_append]; simp [kaChLive, Hnn]
   rw [hf]
@@ -132,9 +132,9 @@ theorem crl_keep (pre chs : List Loc) (n : Nat) (h : n < chs.length) :
   · ipureintro; rfl
 
 /-- **A channel closed**: its token, from the channels not yet scanned. -/
-theorem crl_take (chs : List Loc) (n : Nat) (h : n < chs.length) :
-    ([∗list] c ∈ chs.drop n, chanTok (GF := GF) c) ⊢
-    chanTok (GF := GF) (chs[n]'h) ∗ ([∗list] c ∈ chs.drop (n + 1), chanTok (GF := GF) c) := by
+theorem crl_take (id : w64) (chs : List Loc) (n : Nat) (h : n < chs.length) :
+    ([∗list] c ∈ chs.drop n, chanTok (GF := GF) id c) ⊢
+    chanTok (GF := GF) id (chs[n]'h) ∗ ([∗list] c ∈ chs.drop (n + 1), chanTok (GF := GF) id c) := by
   rw [List.drop_eq_getElem_cons h]
   exact BigSepL.bigSepL_cons.1
 
@@ -146,7 +146,7 @@ set_option hygiene false in
 /-- The scan's step past a channel it keeps (`continue`): the loop invariant at `n + 1`. -/
 local macro "crl_keep_tac" : tactic => `(tactic| (
   have Hlt2 : sint.nat n < chs.length := by omega
-  icases crl_keep pre chs (sint.nat n) Hlt2 $$ Htp Htd with ⟨Htp, Htd, %Hf⟩
+  icases crl_keep key pre chs (sint.nat n) Hlt2 $$ Htp Htd with ⟨Htp, Htd, %Hf⟩
   wp_for_post
   iframe
   iexists n + W64 1, _, r, _, pre ++ [chs[sint.nat n]'Hlt2]
@@ -197,7 +197,7 @@ theorem lessor.closeRequireLeader.wp_proof
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
   iapply wp_map_for_range (fun (_ : List w64) (_ : Int) =>
-      iprop(∃ k0 : Loc, "HM" ∷ ([∗map] _id ↦ ka ∈ mm, kaOwn (GF := GF) γr ka) ∗ "ka" ∷ ka_ptr ↦ k0))
+      iprop(∃ k0 : Loc, "HM" ∷ ([∗map] kid ↦ ka ∈ mm, kaOwn (GF := GF) γr kid ka) ∗ "ka" ∷ ka_ptr ↦ k0))
     _ _ _ mref mm (DFrac.own 1) $$ Hm
   iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
   isplitl [HM ka]
@@ -208,7 +208,7 @@ theorem lessor.closeRequireLeader.wp_proof
   · imodintro
     iintro %i %key %v ⟨%Hki, %Hmv⟩ HP
     iNamed HP
-    icases (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+    icases (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
       (m := mm) Hmv).1 $$ HM with ⟨Hka, HM⟩
     iunfold kaOwn at Hka
     icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, Hchscap,
@@ -221,8 +221,8 @@ theorem lessor.closeRequireLeader.wp_proof
     ihave IH : iprop(∃ (n iv r : w64) (c0 : GoInterface) (pre : List Loc),
         "i" ∷ i_ptr ↦ n ∗ "gi" ∷ igo ↦ iv ∗ "c" ∷ ctx_ptr ↦ c0 ∗ "reqIdxs" ∷ reqIdxs_ptr ↦ r ∗
         "Hchsl" ∷ chsS ↦* (pre ++ chs.drop (sint.nat n)) ∗
-        "Htp" ∷ ([∗list] c ∈ pre.filter kaChLive, chanTok (GF := GF) c) ∗
-        "Htd" ∷ ([∗list] c ∈ chs.drop (sint.nat n), chanTok (GF := GF) c) ∗
+        "Htp" ∷ ([∗list] c ∈ pre.filter kaChLive, chanTok (GF := GF) key c) ∗
+        "Htd" ∷ ([∗list] c ∈ chs.drop (sint.nat n), chanTok (GF := GF) key c) ∗
         "%Hpre" ∷ ⌜crlPreOk pre chs⌝ ∗
         "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ ctxs.length ∧ pre.length = sint.nat n ∧
           0 ≤ sint.Z r ∧ sint.nat r + (pre.filter kaChLive).length = sint.nat n⌝)
@@ -294,9 +294,9 @@ theorem lessor.closeRequireLeader.wp_proof
       wp_apply wp_load_slice_index chsS (sint.Z n) _ (DFrac.own 1) (chs[sint.nat n]'Hlt2) Hn.1
         $$ [Hchsl] as Hchsl
       · iframe; ipureintro; exact getElem?_append_drop_self pre chs _ Hlt2 Hpl
-      icases crl_take chs (sint.nat n) Hlt2 $$ Htd with ⟨Htok, Htd⟩
+      icases crl_take key chs (sint.nat n) Hlt2 $$ Htd with ⟨Htok, Htd⟩
       (try wp_auto)
-      wp_apply wp_chanTok_close (chs[sint.nat n]'Hlt2) $$ [$Htok]
+      wp_apply wp_chanTok_close key (chs[sint.nat n]'Hlt2) $$ [$Htok]
       (try wp_auto)
       rw [ite_eq_left ⟨Hn.1, by word⟩]
       wp_apply wp_store_slice_index (V := GoChan) chsS (sint.Z n) _ _ $$ [$Hchsl] as Hchsl
@@ -329,7 +329,7 @@ theorem lessor.closeRequireLeader.wp_proof
       iexists v
       simp only [named]
       iframe
-      iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+      iapply (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
         (m := mm) Hmv).2
       iframe HM
       unfold kaOwn
@@ -479,7 +479,7 @@ theorem lessor.closeRequireLeader.wp_proof
     iexists v
     simp only [named]
     iframe
-    iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+    iapply (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
       (m := mm) Hmv).2
     iframe HM
     unfold kaOwn
