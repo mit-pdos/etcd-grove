@@ -540,7 +540,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       (fun c c' v r => etcdstart.stateOk_closeErr _ _ c c' v r)
       (fun n c c' v r hne hcur => by
         iintro - Hok
-        iapply (resp_state γc (trs.map pairOf) hpk (opWatchModel wkPfx [withPrefixM, withRevM (W64 1), withProgressNotifyM, withCreatedNotifyM]) hkey hend n c c' v r hne
+        iapply (resp_state γc (trs.map pairOf) hpk (opWatchModel wkPfx [withPrefixM, withRevM (W64 1), withProgressNotifyM, withCreatedNotifyM]) hkey hend hfp n c c' v r hne
           hcur) $$ Hok))
     $$ [Hcons] as %esl %ok Hcol
   · iframe; iframe #

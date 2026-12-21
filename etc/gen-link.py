@@ -22,6 +22,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --concurrency > Proof/go_etcd_io/etcd/client/v3/concurrency/Link.lean
        etc/gen-link.py --leasing > Proof/go_etcd_io/etcd/client/v3/leasing/Link.lean
        etc/gen-link.py --namespace > Proof/go_etcd_io/etcd/client/v3/namespace/Link.lean
+       etc/gen-link.py --ordering > Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -107,6 +108,8 @@ their full names below `EtcdGrove`: the cache's Link links some of the same clie
 functions they call that clientv3's Link does not, from etc/link-lean-first-namespace.txt, under the namespace
 package's assumptions; its results are in the namespace `«namespace»`, a clientv3 function's with the prefix
 `v3.`; the clientv3 functions clientv3's Link links are `@` callees.
+`--ordering` links the proofs of `client/v3/ordering` (the revision-ordering wrapper, #101 item 8) from
+etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the namespace `ordering`.
 
 `--leasing` links the proofs of `client/v3/leasing` (the lease cache) and of the clientv3,
 etcdserverpb and standard-library functions they call, from etc/link-lean-first-leasing.txt,
@@ -291,6 +294,12 @@ LEAN_FIRST = {
                     "go_etcd_io.etcd.client.v3.«namespace».Assumptions",
                     "The `client/v3/namespace` package's proofs (the key-prefix wrapper) and the clientv3 "
                     "functions they call", [""]),
+    # (#101 item 8, 2026-12-21) the revision-ordering wrapper `ordering.NewKV`
+    "--ordering": ("link-lean-first-ordering.txt",
+                   "go_etcd_io.etcd.client.v3.ordering go_etcd_io.etcd.api.v3",
+                   "go_etcd_io.etcd.client.v3.ordering.Assumptions",
+                   "The `client/v3/ordering` package's proofs (the revision-ordering wrapper) and the clientv3 "
+                   "functions they call", [""]),
     # the mvcc KV core (etcd's server/v3/storage/mvcc)
     "--mvcc": ("link-lean-first-mvcc.txt", "go_etcd_io.etcd.server.v3.storage.mvcc",
                "go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions",
@@ -684,7 +693,7 @@ for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", 
            "--k8s", "--k8s-etcd3"]:
     EXTS[_m] = " ".join(x for x in ["[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]", EXTS.get(_m)] if x)
 # The mode whose results are put in a namespace of their own (see the docstring).
-NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
+NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--ordering": "ordering", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
@@ -734,7 +743,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  "--v3rpc": ["Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base", "Perennial.Proof.errors.Link",
                              "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceHash",
-                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked"],
+                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked",
+                             # (p3-opvar-frag, 2026-12-21) `proto.Size`'s `=` callee
+                             "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked"],
                  # mvcc's API results the txn proofs take as terms (`=mvcc.api.*` callees: the
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],

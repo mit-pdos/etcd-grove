@@ -1,0 +1,20 @@
+# go.etcd.io/etcd/client/v3/ordering (#101 item 8, 2026-12-21): the ordering KV with bodies (kv.go: `NewKV`,
+# `kvOrdering`'s methods, `txnOrdering`'s; util.go: `OrderViolationFunc`, the initializer of `ErrNoGreaterRev`),
+# which etcd_safe's kv workload wraps its clients' (namespaced) KV in (examples/etcd/dist/kvremote's `Ordered`);
+# `NewOrderViolationSwitchEndpointClosure` names only (no workload reaches it).
+translate = [
+  "!*",
+  "kvOrdering", "NewKV", "kvOrdering.getPrevRev", "kvOrdering.setPrevRev",
+  "kvOrdering.Get", "kvOrdering.GetStream", "kvOrdering.Txn",
+  "txnOrdering", "txnOrdering.If", "txnOrdering.Then", "txnOrdering.Else", "txnOrdering.Commit",
+  "OrderViolationFunc", "ErrNoGreaterRev",
+  # `(*kvOrdering).Put`/`Delete`/`Do`, promoted from the embedded `KV` interface (no body: the filter only
+  # lets the translator emit their `MethodUnfold` rules, the call through the `KV` field; `kvOrdAt`'s
+  # `kvViewPut`/`kvViewDelete`/`kvViewDo`)
+  "kvOrdering.Put", "kvOrdering.Delete", "kvOrdering.Do",
+]
+imports = ["!*", "context", "errors", "sync", "google.golang.org/grpc/codes", "google.golang.org/grpc/status",
+  "go.etcd.io/etcd/client/v3"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

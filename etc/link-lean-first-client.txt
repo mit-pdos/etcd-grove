@@ -94,7 +94,7 @@ rpctypes_Error: rpctypes_ErrorDesc status_FromError rpctypes_EtcdError__Error
 ContextError: rpctypes_Error status_FromError
 Op__IsSortOptionValid:
 Op__toRangeRequest:
-kv__Do: Op__IsSortOptionValid Op__toRangeRequest retryKVClient__Range retryKVClient__Put retryKVClient__DeleteRange ContextError
+kv__Do: Op__IsSortOptionValid Op__toRangeRequest retryKVClient__Range retryKVClient__Put retryKVClient__DeleteRange ContextError Op__toTxnRequest+O retryKVClient__Txn
 kv__Put: OpPut kv__Do ContextError
 kv__Compact: OpCompact CompactOp__toRequest retryKVClient__Compact ContextError
 kv__Get: NewOp kv__Do ContextError
@@ -107,6 +107,8 @@ Op__isWrite:
 Op__toRequestOp: Op__toRangeRequest Cmp__Clone Cmp__GetCompare
 txn__If: Cmp__Clone Cmp__GetCompare
 Op__toTxnRequest: Op__toRequestOp Cmp__Clone Cmp__GetCompare
+# (#101 item 8) its request kept owned, what `kv.Do` sends (`Op.toTxnRequest.specO`)
+Op__toTxnRequest+O: Op__toRequestOp Cmp__Clone Cmp__GetCompare
 txn__Then: Op__isWrite Op__toRequestOp
 txn__Else: Op__isWrite Op__toRequestOp
 txn__Commit: retryKVClient__Txn ContextError
@@ -273,8 +275,15 @@ context_ValueKeepAlive:
 context_WithValue:
 v3_lessor__keepAliveCtxCloser: context_ValueKeepAlive
 v3_lessor__KeepAlive: context_WithValue v3_lessor__keepAliveCtxCloser v3_lessor__recvKeepAliveLoop v3_lessor__deadlineLoop
+# #90 E3 (lease-timing): one keep-alive round trip, and its retry loop
+v3_lessor__keepAliveOnce: retryLeaseClient__LeaseKeepAlive LeaseKeepAliveResponse__GetHeader ContextError
+v3_lessor__KeepAliveOnce: v3_lessor__keepAliveOnce isHaltErr ContextError
 WithRequireLeader: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
+# (#101 item 11, 2026-12-21) the watch options `WithFilterPut`, `WithFilterDelete`, `WithFragment` (op.go)
+WithFilterPut:
+WithFilterDelete:
+WithFragment:
 # Item 5 (client construction, branch `construct`): `clientv3.New` (client.go: `New`, `newClient`,
 # `SetEndpoints`, `credentialsForEndpoint`, `authority`, `dialSetupOpts`, `dial`,
 # `dialWithBalancer`, `autoSync`). Trust boundary: grpc's dial

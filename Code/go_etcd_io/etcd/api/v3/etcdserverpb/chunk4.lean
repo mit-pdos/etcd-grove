@@ -918,6 +918,7 @@ class AlarmMember.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType AlarmMember.ty) go!"PbModelSelf" AlarmMember.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType AlarmMember.ty) go!"PbModelSize" AlarmMember.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType AlarmMember.ty) go!"PbModelUnmarshal" AlarmMember.PbModelUnmarshal.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType AlarmMember.ty) go!"String" AlarmMember.String.impl
 
 attribute [instance] AlarmMember.TypeAssumptions.type_repr
   AlarmMember.TypeAssumptions.underlying
@@ -945,6 +946,7 @@ attribute [instance] AlarmMember.TypeAssumptions.type_repr
   AlarmMember.TypeAssumptions.ptr_PbModelSelf_unfold
   AlarmMember.TypeAssumptions.ptr_PbModelSize_unfold
   AlarmMember.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+  AlarmMember.TypeAssumptions.ptr_String_unfold
 
 class AlarmResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying AlarmResponse.underlying AlarmResponse

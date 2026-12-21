@@ -13,7 +13,9 @@ import (
 
 // The kv workload (txnlinfaultsN's Main minus its start and partitioner; Lean: Workload.kv): one
 // client machine per client (kvremote.NodeNS, each with a clientv3 client of its own, its KV seen
-// through etcd's namespace wrapper with the prefix kvremote.Namespace) and this orchestrator
+// through etcd's namespace wrapper with the prefix kvremote.Namespace, inside etcd's ordering
+// wrapper, kvremote.Ordered, which panics at the client machine if a get or a transaction answers
+// at a revision below one that client machine has already seen) and this orchestrator
 // (kvremote.Orch: remote.Run), each client running ops of txnlin's operations (gets, lists, puts,
 // deletes, transactions and compare-and-sets of the keys k0000 to k1023) at its machine, the history
 // checked by porcupine against txnlin's model, which starts from an empty store at revision 1

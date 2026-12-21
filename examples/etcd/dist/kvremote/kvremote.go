@@ -9,7 +9,9 @@
 //     clientv3 client of the cluster (txnlin's call without prophecies: the orchestrator's Do makes
 //     the prophecy). The kv workload's client machines are NodeNS: Node with the client's KV seen
 //     through etcd's namespace wrapper (client/v3/namespace), so that txnlin's keys land under
-//     Namespace in the cluster (etcd-grove#100).
+//     Namespace in the cluster (etcd-grove#100), and that inside etcd's ordering wrapper
+//     (client/v3/ordering), which panics (OrderViolation) if a get or transaction answers at a
+//     revision below one the client machine has already seen (etcd-grove#101, item 8).
 //
 // An operation whose call fails at the client machine (an etcd error) answers Output{Err: true}
 // too: the far side's unknown outcome, which txnlin's model takes as a pending write (it may take
@@ -28,6 +30,7 @@ import (
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/client/v3/namespace"
+	"go.etcd.io/etcd/client/v3/ordering"
 	"go.uber.org/zap"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/enc"
@@ -350,15 +353,34 @@ func Namespaced(c int, kv clientv3.KV) clientv3.KV {
 	return namespace.NewKV(namespace.NewKV(kv, "ns"), "/")
 }
 
-// NodeNS is the kv workload's client machine c: Node, its client's KV replaced by Namespaced's
-// wrapper of it, as etcd documents the wrapper's use (client/v3/namespace/doc.go: cli.KV =
-// namespace.NewKV(cli.KV, "my-prefix/")) before any call.
+// OrderViolation is the kv workload's ordering check (client/v3/ordering's OrderViolationFunc):
+// the ordering wrapper calls it when a get or a transaction answers at a revision below the
+// highest one its earlier answers had, and it panics. Every read of the workload is linearizable
+// (txnwork sends no WithSerializable), and a client machine runs one operation at a time, so an
+// answer's revision is at least that of every answer the client machine received before sending
+// it: the call never happens.
+func OrderViolation(op clientv3.Op, resp clientv3.OpResponse, prevRev int64) error {
+	panic("dist kv: ordering violation: an answer's revision is below one already seen")
+}
+
+// Ordered is client machine c's view of kv with the ordering check: etcd's ordering wrapper,
+// with OrderViolation, of Namespaced(c, kv). The ordering wrapper is the outer one: it checks Get
+// and Txn's Commit, each made through its inner KV's Do, which the namespace wrapper prefixes (a
+// namespace wrapper over it would call its Do, which it does not check, for gets).
+func Ordered(c int, kv clientv3.KV) clientv3.KV {
+	return ordering.NewKV(Namespaced(c, kv), OrderViolation)
+}
+
+// NodeNS is the kv workload's client machine c: Node, its client's KV replaced by Ordered's
+// wrappers of it, as etcd documents the wrappers' use (client/v3/namespace/doc.go: cli.KV =
+// namespace.NewKV(cli.KV, "my-prefix/"); client/v3/ordering/doc.go: cli.KV =
+// ordering.NewKV(cli.KV, vf)) before any call.
 func NodeNS(c int, addr string, eps []string) {
 	cli, err := etcdstart.NewClients(eps, zap.NewNop())
 	if err != nil {
 		return
 	}
-	cli.KV = Namespaced(c, cli.KV)
+	cli.KV = Ordered(c, cli.KV)
 	newClient := func(int) any { return cli }
 	op := func(sys any, in any) any {
 		return txnwork.Call(sys.(*clientv3.Client), in)

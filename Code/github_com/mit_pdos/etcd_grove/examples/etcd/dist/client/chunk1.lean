@@ -3475,7 +3475,7 @@ noncomputable def RunDurable.impl [GooseExts] [GoGlobalContext] : val :=
     always runs to its verdict, Ok or Illegal. The Unknown branch below is kept (porcupine returns
     Unknown only on a timeout, which a timeout of 0 never sets; the proof does not rely on that).
 
-    go: kv.go:33:6 -/
+    go: kv.go:35:6 -/
 noncomputable def RunKV.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "nodes"
@@ -3559,7 +3559,7 @@ noncomputable def RunKV.impl [GooseExts] [GoGlobalContext] : val :=
 /-- countRange is the number of keys in [key, end) (end "\x00": every key from key on) read through
     cli, with no wrapper (a linearizable read, within the request timeout), and whether it returned.
 
-    go: kv.go:54:6 -/
+    go: kv.go:56:6 -/
 noncomputable def countRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
@@ -3639,7 +3639,7 @@ noncomputable def countRange.impl [GooseExts] [GoGlobalContext] : val :=
     the wrapper, and no other workload beside it writes keys (Lean: Compatible), so the store never
     has one there.
 
-    go: kv.go:69:6 -/
+    go: kv.go:71:6 -/
 noncomputable def outsideNamespace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))

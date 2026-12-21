@@ -54,6 +54,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.c
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callDelNs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.callTxnNs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Namespaced
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Ordered
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.OrderViolation
+public import Proof.go_etcd_io.etcd.client.v3.ordering.Link
 
 @[expose] public section
 
@@ -171,6 +174,12 @@ theorem wp_Node [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt r
 theorem wp_Namespaced : Namespaced.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_dist.Namespaced.wp_proof EtcdGrove.«namespace».wp_NewKV
 
+theorem wp_OrderViolation : OrderViolation.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.OrderViolation.wp_proof
+
+theorem wp_Ordered : Ordered.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_dist.Ordered.wp_proof wp_Namespaced EtcdGrove.ordering.wp_NewKV wp_OrderViolation
+
 theorem wp_callRange_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callRange_ns.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callRange_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
@@ -200,11 +209,12 @@ theorem wp_Call_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasEx
     EtcdGrove.etcd_txnlin.Call_ns.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Call_ns.wp_proof wp_call_ns
 
-/-- The kv workload's client machine through the namespace wrapper, linked (etcd-grove#100), over the raw
-`*kv`'s view law (`client.kvViewRaw_law_holds`) and `namespace`'s linked `wp_NewKV`. -/
+/-- The kv workload's client machine through the ordering and namespace wrappers, linked (etcd-grove#100, #101
+item 8), over the raw `*kv`'s view law (`client.kvViewRaw_law_holds`), `namespace`'s and `ordering`'s linked
+`wp_NewKV`. -/
 theorem wp_NodeNS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     NodeNS.specWith (GF := GF) (hG := hG) (kvNodePreNsL (GF := GF) (ρ := ρ) kvAll) :=
-  NodeNS.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClientsO wp_Namespaced wp_Codec wp_Call_ns
+  NodeNS.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClientsO wp_Ordered wp_Codec wp_Call_ns
     (fun _ => EtcdGrove.remote.wp_ServeClient) EtcdGrove.client.kvViewRaw_law_holds kvAll
 
 end linkedNode
