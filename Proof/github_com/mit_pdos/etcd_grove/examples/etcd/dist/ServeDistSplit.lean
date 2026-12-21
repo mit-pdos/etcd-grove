@@ -2,9 +2,9 @@
 
 **`Serve_dist.spec` from its two halves** (#84 part 2, step C, 2026-12-05): `Serve_dist.specOff` (auth off, with
 `leasePeersOk`) and `Serve_dist.specOn` (auth on) give `Serve_dist.spec` under `leasePeersOk`. Both halves are
-proved since 2026-12-19 (at `specN`'s slots: `specN_of_split`, `Serve_dist.wp_proof` in `ServeOnNCLinked.lean`); the
-callers of `Serve_dist.spec` take `leasePeersOk` from their top level (`EtcdEnv.leasePeers`, putget's and putgetk's
-premise).
+proved since 2026-12-19 (at `specN`'s slots: `specN_of_split`, `Serve_dist.wp_proof` in `ServeOnNCLinked.lean`); since
+narrow R1 (2026-12-21) the auth-off half is `specOffNP`, without `leasePeersOk`, over the TTL contract
+`leaseTimeToLive.specPeer` (`implOk_peerProto`), so `Serve_dist.wp_proof` takes no premise.
 -/
 module
 
@@ -88,6 +88,26 @@ abbrev Serve_dist.specOffN : Prop :=
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
 
+/-- **`Serve_dist.specOffN` without `leasePeersOk`** (narrow R1, 2026-12-21): its text without the deployment premise.
+Proved over a TTL contract `leaseTimeToLive.specPeer`: `Serve_dist.specOffNP_holds` (`ServeDistOffLinked.lean`); it
+gives `specOffN` (`specOffN_of_P`). -/
+abbrev Serve_dist.specOffNP : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (mid : w64) (Γ : DistView) (wl : Option KVWl),
+  Γ.auth = false →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+        kvCongr ρ.rd.kv Γ.kv⌝ ∗
+      etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := iprop(∃ γd, srvProcOk γn s mid γd))
+        (LR := fun s E m => etcdstart.srvLeaseRdN s E m) ∗
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
 /-- **`Serve_dist.specOn` at `Serve_dist.specN`'s slots** (#98 srvd-off, 2026-12-19): its text, the member
 `memberUpOnL` at the process fact (`PC`) and `srvLeaseRdN` (`LR`). The auth-on half `Serve_dist.specN_of_split`
 takes. -/
@@ -125,6 +145,12 @@ theorem Serve_dist.specOff_of_N (h : Serve_dist.specOffN (GF := GF) (hG := hG)) 
     exact Hp
   iexact HΦ
 
+/-- `specOffNP` gives `specOffN` (whose `leasePeersOk` it does not use). -/
+theorem Serve_dist.specOffN_of_P (h : Serve_dist.specOffNP (GF := GF) (hG := hG)) :
+    Serve_dist.specOffN (GF := GF) (hG := hG) := by
+  intro _ _ π s a ρ E₀ lg γn mid Γ wl hA _
+  exact h s a ρ E₀ lg γn mid Γ wl hA
+
 /-- `specN` gives `spec` (`Serve_dist.wp_proof_lit`'s argument, for any proof of `specN`): the default member's parts
 give the narrowed ones. -/
 theorem Serve_dist.spec_of_specN (h : Serve_dist.specN (GF := GF) (hG := hG)) :
@@ -152,9 +178,10 @@ theorem Serve_dist.spec_of_specN (h : Serve_dist.specN (GF := GF) (hG := hG)) :
     exact Hp
   iexact HΦ
 
-/-- **`Serve_dist.specN` from its two halves at its slots** (#98 srvd-off, 2026-12-19): as `spec_of_split`. -/
-theorem Serve_dist.specN_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOnN (GF := GF) (hG := hG))
-    (hOff : Serve_dist.specOffN (GF := GF) (hG := hG)) : Serve_dist.specN (GF := GF) (hG := hG) := by
+/-- **`Serve_dist.specN` from its two halves at its slots** (#98 srvd-off, 2026-12-19): as `spec_of_split`; the
+auth-off half without `leasePeersOk` (`specOffNP`, narrow R1, 2026-12-21). -/
+theorem Serve_dist.specN_of_split (hOn : Serve_dist.specOnN (GF := GF) (hG := hG))
+    (hOff : Serve_dist.specOffNP (GF := GF) (hG := hG)) : Serve_dist.specN (GF := GF) (hG := hG) := by
   intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   cases hA : Γ.auth
   · wp_start_folded as Hpre
@@ -163,7 +190,7 @@ theorem Serve_dist.specN_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOnN
     obtain ⟨h1, h2, h3, h4, h5, -⟩ := Hp
     ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
     · rw [hA]; iexact Hpin
-    iapply (hOff s a ρ E₀ lg γn mid Γ wl hA hlp) $$ [Hz Hm Ha]
+    iapply (hOff s a ρ E₀ lg γn mid Γ wl hA) $$ [Hz Hm Ha]
     · iframe Hpkg Hz Ha Hpin'
       isplitr
       · ipureintro; exact ⟨h1, h2, h3, h4, h5⟩

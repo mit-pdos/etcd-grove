@@ -283,7 +283,10 @@ def hdrOwn (h : Loc) (m : HdrM) : IProp GF :=
 /-- **A decoded `*pb.WatchResponse`** at `l` holding `m`, owned by the receiver (the watch
 slice's unit W-C: the client's `Recv()` decodes into a fresh message): its fields and its
 header's owned, its events' slice and the events read-only (`mvcc.evIs`: protobuf's frozen `Event`s with
-no unknown fields, since D-W). -/
+no unknown fields, since D-W), and (#101 item 11, 2026-12-21, I-W) the slice's spare capacity owned: protobuf-go
+builds a repeated field by `append` into the fresh message's nil slice, so nothing else refers to its backing
+array past `len`; the client's reassembly of fragments appends to a received response's `Events`
+(`watchGRPCStream.run`, `cur.Events = append(cur.Events, pbresp.Events...)`). -/
 def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦ h ∗ hdrOwn h m.hdr ∗
@@ -294,6 +297,7 @@ def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
     structFieldRef etcdserverpb.WatchResponse go!"CancelReason" l ↦ m.cancelReason ∗
     structFieldRef etcdserverpb.WatchResponse go!"Fragment" l ↦ m.fragment ∗
     structFieldRef etcdserverpb.WatchResponse go!"Events" l ↦ sl ∗ sl ↦*□ ps ∗
+    ownSliceCap Loc sl (DFrac.own 1) ∗
     ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2)
 
 /-- **A create request's fields the client sends** at `cr` (`m`; read-only): the fields the

@@ -64492,10 +64492,24 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **`Serve_dist.wp_proof`**: axiom → theorem `Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.specN` (`dist/ServeOnNCLinked.lean`).
   Defect of the axiom: its text lacked `leasePeersOk`, without which it is false of Go (coordinator-E #92 7587499593; a follower's
   `LeaseTimeToLive` forwards to the leader's peer URLs, `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Polarity: claims less.
-  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below.
+  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below. **Superseded by narrow R1 (2026-12-21, below):**
+  `Serve_dist.wp_proof : Serve_dist.specN` takes no premise.
 - **putget's `putget_safe.spec` and putgetk's `putgetK_safe.spec`** (top level): + `(HLeasePeers : leasePeersOk)` after `Hdbo`, the premise
   `etcd_safe_nocrash` carries (`EtcdEnv.leasePeers`). Polarity: claims less. Decision: coordinator (2026-12-19), no new axiom (the
   drafted `leasePeersOk_holds` interim axioms of `notes/p2-serve.md` §8 dropped); sign-off asked of Upamanyu via coordinator-E on #98.
+  **Reverted by narrow R1 (2026-12-21, below), never landed:** both statements are `lean`'s again, without `HLeasePeers`.
+- **Narrow R1 (2026-12-21, branches `d4-srvd-r1chain`, `d4-srvd-r1ax`, `d4-srvd-r1fin` on `d4-servedist-r1`)**: `leasePeersOk` replaced,
+  for `Serve_dist`, by the new trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto : implSpecPeer impl`
+  (`Proof/.../etcdserver/ImplOk.lean`, beside `implOk`, which stays unchanged for `etcd_safe`'s chain): `implOk`'s triple without
+  its leading pure premise `leasePeersOk`, true because the precondition's `isServerReqM` already carries the peer URLs' protocol
+  (`srvPeersOk`'s `srvPeerUrlsOk`: `peerAddrsOk γn`, every peer host registered at `raftProto`, whose `200` at `/leases/internal` is
+  `leaseTTLBodyOk`, `raftProto_ttlProtoOk`; `isServerReqM_peerUrlsOk`); Go evidence in its docstring (fork pin `a6650bcb13a`,
+  `v3_server.go:637-667`, `leasehttp/http.go:211-265`, `rafthttp/transport.go:158-168`). Polarity: claims more than `implOk` on the
+  same programs (no pure premise). The chain from the gRPC lease reads to both halves of `Serve_dist` is generic over
+  `leaseTimeToLive.specPeer` (`…P` lemmas; the `leasePeersOk` ones are their instances, statements unchanged), linked at
+  `EtcdServer.wp_leaseTimeToLivePeer` (`etc/link-lean-first-server.txt`, `leaseTimeToLive+Peer`). `Serve_dist.wp_proof` and
+  `wp_proof_lit` take no hypothesis; `server/AdequacyMember` no longer passes `Henv.leasePeers` (`etcd_safe`'s `EtcdEnv.leasePeers`
+  itself unchanged). Decision: coordinator (route approved for R1, 2026-12-21).
 - **`etcdstart.memberUpOnL`** (P1, P2a): + `tokRegistry ρ.rd.raft γa.tok`, + `cfg.MaxTxnOps' = W64 128`. Evidence: `R1Upd (Γ.au mid) Γ.cl`,
   needed by every auth-on entry, has no other source than the registry (`tokRegistry_R1Upd`), which `NewServer.wp_proofGAtA` allocated
   (`srvTokRights_install`) and dropped; `etcdstart.Serve.specAt` takes `MaxTxnOps' = 128`. Polarity: asks more of `Serve_dist`'s caller;
@@ -65155,6 +65169,13 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
 
+### 2026-12-21, #101 item 10, the auth wrapper's MoveLeader refusal keeps `srvErrOk` (d4-s101-mvl-fn)
+
+- **Spec.** `v3rpc.authMaintenanceServer.MoveLeader.spec`.
+- **Defect.** As Defragment's before 2026-12-19: the auth wrapper's refusal arm loses the safety (`srvErrOk`) of the
+  error it returns (`togRPCError`'s), which grpc's handler contract needs to serve the method.
+- **Change.** Retain `srvErrOk err` beside `adminWhy` in the refusal witness (Defragment's form). The proof already
+  had the fact (`togRPCError_out`); two lines.
 ### 2026-12-21, #101 item 8 (and item 11): `kv.Do.spec` gets its transaction arm (etcd-grove-d4 lead 101-8, branch `d4-s101-ord-fn/2026-12-21`, RECORD before the edit)
 
 - **Spec.** `kv.Do.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Do.lean`), its generic form `kv.Do.specG`
@@ -65237,6 +65258,59 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** The error case also says `r.events = []`. A strengthening of the post; the producers build `events := []`.
   Likewise the error case of `rawRespOk` (the server-level contract `watchStateRespOk` is derived from,
   `WatchFire`), whose producer (`WatchRun`'s compaction response) has no events (`hes0`).
+
+### 2026-12-21, #101 item 11 W5: watch fragments end to end (helper W5 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `v3rpc.watchReqOk` (`WatchMsgModel.lean`), the watch reply protocol `v3rpc.watchDnT`'s mvcc case
+  and `v3rpc.sentEvsOf` (`InvWatch.lean`, `WatchMsgModel.lean`), `v3rpc.swsMu` (`InvWatch.lean`);
+  `OpFull.isRangeWatchP` (`cache/v3/InvEtcdTxn.lean`), `client.createOf`/`wrRO` (`client/v3/InvWatch.lean`), the
+  toPB spec's `fragment` premise; hence `watcher.Watch.spec` and `Watch_dist.spec` (text unchanged, meaning widened).
+- **Defect.** A watch with `WithFragment` (create request `Fragment = true`) is outside every spec: `watchReqOk`
+  forbids it, `isRangeWatchP` forbids the option, and the reply protocol says every mvcc response is sent whole, so
+  `sendLoop`'s `sendFragments` branch (`watch.go:485-489`) and the client's reassembly through `cur`
+  (`watch.go:596-645`) are unverified. etcd_robust's watch workload (#101 item 11) uses it.
+- **Change.** `watchReqOk` no longer restricts `fragment`; `swsMu` no longer says the `fragment` map is empty (any
+  entries: the send loop fragments an id with an entry, and the protocol admits fragments for any id, so no ghost
+  flag is needed: W2's step 2 dropped). The mvcc case of `watchDnT` at `j` holding `m` becomes: some `j0 ≤ j` and
+  response `M` with `mvccOk r j0 M` (UNCHANGED: its facts at the position of `M`'s first message) and the messages
+  sent at `j0 .. j-1` followed by `m` a prefix of a cut of `M` (`fragPrefix`, W1's `sendFragments`); `M` sent whole
+  is `j0 = j`. `sentEvsOf` counts only messages with `fragment = false` (a whole message or a last fragment), so a
+  response's events are counted once. The client creates with the op's `fragment` and delivers the reassembled `M`,
+  so `watcher.Watch`'s responses are described exactly as before; `isRangeWatchP` admits `fragment`.
+  Replaces W2's step 3 (restating `mvccOk` with a run `fs`): same content, `mvccOk` and its producers kept.
+
+### 2026-12-21, #101 item 11 W6: watch fragments, amendment to W5's entry (helper W6 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `v3rpc.mvccOk` (`InvWatch.lean`: its "no earlier response from `n`" conjunct), `v3rpc.fwdIdx`
+  (`WatchMsgModel.lean`), `v3rpc.createdAfter` (`InvWatch.lean`: its `-1` responses sent), the watch reply protocol
+  `v3rpc.watchDnT`/`v3rpc.watchDnB` (both cases); client-internal `progAt`, `regSnap`; server-internal `SrcsOk`.
+- **Defect (of W5's plan).** (1) With `mvccOk` at a response's first message only, the client's dispatch lemmas
+  (stated at the message's position `j`, the received list `Dm` of length `j`) cannot be used at the last fragment:
+  their facts about the messages before `j` (`fwdIdx`, freshness, the `-1` responses sent) are over sources (`src`),
+  which the response's own earlier fragments carry. (2) W5's mvcc case says nothing of what FOLLOWS a fragment with
+  more to come: a whole response of the same watch id, or a control response, right after it would be admitted, and
+  the client's `cur` would merge it into the half-received response (a mis-assembly the proof could not exclude).
+- **Change.** (1) Those facts count a response at the message completing it (`srcDone`, step A's): `mvccOk`'s
+  freshness `m'.srcDone ≠ some (n, _)`, `fwdIdx` over `srcDone`, `createdAfter`'s `-1` responses `m'.srcDone =
+  some (n, x)` (a `-1` response has no events: sent whole, so the same messages); then `mvccOk r j0 M` with `M`'s
+  fragments after `j0` gives `mvccOk r j M` (`mvccOk_ext`), and the client uses its lemmas unchanged at the last
+  fragment, with `M` in place of the wire message. Weaker for the client, as strong as it needs; the send loop
+  proves the stronger `src` forms already. (2) The protocol says the list before a control response, and before a
+  response's first message (`j0`), ends with a complete message (`lastDone`, pure): `watchDnT`'s control case gains
+  `doneAt r j`, its mvcc case is `mvccFragOk r j m := ∃ j0 M L, j0 ≤ j ∧ L.length = j ∧ lastDone (L.take j0) ∧
+  fragPrefix M (L.drop j0 ++ [m]) ∗ lb L ∗ mvccOk r j0 M`. The send loop keeps `lastDone D` in `SrcsOk` (it sends a
+  cut back to back). With it, a fragment with more to come is followed by the next fragment of its response
+  (`runStart_unique`), which is what the client's `cur` merge assumes.
+
+### 2026-12-21, #101 item 11 W7: watch fragments, the switch in two stages (helper W7 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** The watch reply protocol `v3rpc.watchDnT`/`watchDn`/`watchDnB` (both cases); client-internal `runCore`.
+- **Change (stage B3a, interim).** The protocol takes W6's form (control case `∗ doneAt r j`, mvcc case
+  `mvccFragOk r j m`) but the mvcc case keeps `⌜m.fragment = false⌝` beside it: every mvcc message is still a whole
+  response (true: the send loop sends whole until stage C). The client's `runCore` gains `lastDone S.Dm` (the
+  responses received end with a complete one); a complete message after a complete one is then a whole response
+  (`mvccFragOk_whole_at`), so `run` keeps its dispatch path. Stage B3b drops the `fragment = false` conjunct when
+  `run` reassembles (`cur`'s invariant replaces `lastDone S.Dm`); no other change to the entries above.
 ### 2026-12-21, #101 item 2: the keep-alive channels' content (zeldovich-proving-2, branch `p2-keepalive-lib/2026-12-21`, RECORD before the edit)
 
 - **Specs.** `lessor.KeepAlive.spec` (`Spec/go_etcd_io/etcd/client/v3/lessor__KeepAlive.lean`); the cache package's

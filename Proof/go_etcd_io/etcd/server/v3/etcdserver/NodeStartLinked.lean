@@ -7,6 +7,7 @@ tiers").
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeApiLink
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.replayTermsFromStorage
@@ -223,6 +224,7 @@ theorem raftNode_of_StartNode
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
       (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
+      (srvApi_wp_TransferLeadership γw.node)
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'
@@ -545,6 +547,7 @@ theorem raftNode_of_RestartNode
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
       (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
+      (srvApi_wp_TransferLeadership γw.node)
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv' : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'

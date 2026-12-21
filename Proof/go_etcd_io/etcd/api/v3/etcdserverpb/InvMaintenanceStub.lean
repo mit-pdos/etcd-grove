@@ -40,6 +40,12 @@ def hashKVCallOut (Q : HashKVRespC → IProp GF) (resp : Loc) (err : GoInterface
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : HashKVRespC, maintHashRecv resp m ∗ Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err))
 
+/-- MoveLeader's reply carries nothing the caller reads (as Defragment's). -/
+def moveLeaderCallOut (Q : MoveLeaderRespC → IProp GF) (resp : Loc) (err : GoInterface) :
+    IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : MoveLeaderRespC, ⌜resp ≠ null⌝ ∗ Q m) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err))
+
 def alarmCallOut (Q : AlarmRespC → IProp GF) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : AlarmRespC, maintAlarmRecv resp m ∗ Q m) ∨

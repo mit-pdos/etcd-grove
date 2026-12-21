@@ -38,14 +38,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.LeaseTimeToLive.wp_proof
+/-- **`LeaseTimeToLive.specPeer`** (narrow R1, 2026-12-21): the proof, over the contract `leaseTimeToLive.specPeer`.
+`wp_proof` is its instance under `leasePeersOk`. -/
+theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
     (hReq : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
     (hChk : EtcdServer.checkLeaseTimeToLive.spec (GF := GF) (hG := hG))
-    (hTTL : EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG))
+    (hTTL : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG))
     (hKeys : EtcdServer.checkLeaseTimeToLiveKeys.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
-    EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := by
-  intro Hpeers s E ρ γr γl ctx cd tok r dq v n m
+    EtcdServer.LeaseTimeToLive.specPeer (GF := GF) (hG := hG) := by
+  intro s E ρ γr γl ctx cd tok r dq v n m
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, %Hbound, Hreq⟩
   ihave #Hurls := isServerReqM_plainPeerUrls ρ.kv.au s E ρ $$ Hq
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
@@ -123,7 +125,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
       simp only [TypedPointsto.typedPointstoDef, hK]
       iframe
     -- `resp, err := s.leaseTimeToLive(ctx, r)`
-    wp_apply (hTTL Hpeers s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
+    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
         ⟨Htok, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
     icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
@@ -247,7 +249,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
     · iapply typedPointsto_combine _ _ _ Hrn
       simp only [TypedPointsto.typedPointstoDef, hK]
       iframe
-    wp_apply (hTTL Hpeers s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
+    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
         ⟨Htok, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
     icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
@@ -293,6 +295,16 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
         iframe Hout
         (try simp only [hK, Bool.false_eq_true, ↓reduceIte]); iexact Hcf
       · exact absurd rfl Hne
+
+/-- **`LeaseTimeToLive.spec`**: `wp_proofPeer` under `leasePeersOk` (both specs are `leasePeersOk → specPeer`). -/
+theorem EtcdServer.LeaseTimeToLive.wp_proof
+    (hReq : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
+    (hChk : EtcdServer.checkLeaseTimeToLive.spec (GF := GF) (hG := hG))
+    (hTTL : EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG))
+    (hKeys : EtcdServer.checkLeaseTimeToLiveKeys.spec (GF := GF) (hG := hG))
+    (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
+    EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := fun hP =>
+  EtcdServer.LeaseTimeToLive.wp_proofPeer hReq hChk (hTTL hP) hKeys hAS
 
 end proof
 

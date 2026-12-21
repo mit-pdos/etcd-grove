@@ -131,6 +131,37 @@ abbrev Serve_dist.servesOff.law : Prop :=
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
       grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs)
 
+/-- **`servesOff.law` without `leasePeersOk`** (narrow R1, 2026-12-21): its text without the deployment premise, for the
+members whose `leaseTimeToLive` contract is `leaseTimeToLive.specPeer`. Proved over that contract
+(`servesOff_law_holdsP`). -/
+abbrev Serve_dist.servesOff.lawP : Prop :=
+  Serve_dist.kvNR.law (GF := GF) (hG := hG) →
+  v3rpc.ServerMethodSets →
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
+    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
+    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
+  Γ.auth = false → ρ.kv.au = false → (Γ.kv.lm ≠ .none → mvcc.api.mvccLeases E.γ = Γ.ls mid) →
+  kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
+  (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid ∗ kvWlIs ρ.kv wl ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRdN s E Γ.kv.lm ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+      ([∗list] _x ∈ List.replicate etcdstart.memberReadN (), srvReadReader s ρ.rd) ∗
+      (∃ γd, srvProcOk γn s mid γd) ∗
+      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R ={⊤}=∗
+    ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs)
+
+/-- `servesOff.law` under `leasePeersOk` gives `lawP`. -/
+theorem Serve_dist.servesOff.lawP_of_law (h : Serve_dist.servesOff.law (GF := GF) (hG := hG)) (hP : leasePeersOk) :
+    Serve_dist.servesOff.lawP (GF := GF) (hG := hG) := by
+  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hau hls hk HL Hfit
+  exact h h_kvNR Hms s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hau hls hk HL Hfit
+
 end laws
 
 end etcd_dist

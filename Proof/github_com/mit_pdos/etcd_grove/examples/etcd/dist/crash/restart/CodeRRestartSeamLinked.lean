@@ -9,6 +9,7 @@ does at raft's durable state (`raftState_cmtBefore`, `replaySeed_facts`, the all
 handoff, and the received-snapshot row of `isRaftNode` the handoff's. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeApiLink
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartSeamStartDefs
 
@@ -290,6 +291,7 @@ theorem raftNode_of_RestartNodeSeam (γr : SrvRaft) (id : w64) (sdK : w64 → IP
   · iapply isRaftNodeIfc_of_isNode E γw s issued (wp_Ready γw.node) (wp_Advance γw.node)
       (wp_Tick γw.node) (wp_Stop γw.node) (wp_ReadIndex γw.node)
       (wp_ApplyConfChange γw.node) srvMemIds_pend_law_holds
+      (srvApi_wp_TransferLeadership γw.node)
     iframe Hpkg Henv' Hisnode Hcommi Hreg' Hrdi
   ihave #Hlinv' : srvRaftLogInv E.γr.raft $$ []
   · iunfold rnEnvOk at Henv'

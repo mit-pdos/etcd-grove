@@ -1,10 +1,11 @@
 /- Lean-first (no Rocq counterpart).
 
 **`Serve_dist.specOnN`, proved** (#98 srvd-on2, 2026-12-19): the auth-on `Serve` of a member that never crashes,
-at `Serve_dist.specN`'s slots, under `leasePeersOk`. The crash line's proof (`crash/m1/AuthRegistrationLinked.lean`
+at `Serve_dist.specN`'s slots, over the TTL contract `leaseTimeToLive.specPeer` (narrow R1, 2026-12-21; until then
+under `leasePeersOk`). The crash line's proof (`crash/m1/AuthRegistrationLinked.lean`
 `Serve_dist.servesOnAt`, `crash/m1/AuthServerLinked.lean` `Serve_dist.specAtOn_live`) at a member whose auth names
 are the view's (`memberUpOnL … (Γ.au mid)`): the entries' runs by the crash line's lemmas with their bridge
-abstracted (`authKVRuns_of_conv`, `authLeaseRuns_of_conv`, `authAdminRuns_of_conv`, `watchEnt_of_conv`), each
+abstracted (`authKVRuns_of_conv`, `authLeaseRuns_of_convP`, `authAdminRuns_of_conv`, `watchEnt_of_conv`), each
 conversion at the view directly (the `_M` lemmas of `AuthOn*.lean`, at `memberView Γ (Γ.au mid)`, which is `Γ` at
 `mid`); `R1Upd` from the member's token registry (`tokRegistry_R1Upd`, `memberUpOnL`'s P1), the KV names' ties from the
 KV invariant (`kvInvOn_rlog`, `kvInvOn_c0`), the lessor's reader side from `srvLeaseRdN`.
@@ -206,7 +207,8 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
     (hau : ρ.kv.au = true) (hM : E.authMode = .on (Γ.au mid))
     (hk : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
-    (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets) (hlp : leasePeersOk) :
+    (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets)
+    (wp_ttl : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
@@ -285,8 +287,8 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
     iunfold lease.lessorInv at Hinv
     icases Hinv with ⟨-, -, -, #Hri⟩
     iexact Hri
-  ihave #HleaseRuns := authLeaseRuns_of_conv ql pl s C.A lcid lmid E ρ il im iu (Γ.au mid) Γ mid
-      hk hM HL hau (by rw [hA]; rfl) HT Hrb62 hlp
+  ihave #HleaseRuns := authLeaseRuns_of_convP wp_ttl ql pl s C.A lcid lmid E ρ il im iu (Γ.au mid) Γ mid
+      hk hM HL hau (by rw [hA]; rfl) HT Hrb62
       iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl)
       (fun mh srv ics => (Iris.BI.sep_mono_left (by iintro ⟨#H, -⟩; iexact H)).trans
         (leaseGrantRun_NC T E ρ γl Γ mid hM hk hh hr mh srv ics))
@@ -328,8 +330,10 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
 
 /-! ## `Serve` -/
 
-/-- **`Serve_dist.specOnN`, proved** (see the file header), under the deployment's `leasePeersOk`. -/
-theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+/-- **`Serve_dist.specOnN`, proved** (see the file header), over the TTL contract `wp_ttl : leaseTimeToLive.specPeer`
+(narrow R1, 2026-12-21: in place of the deployment's `leasePeersOk`). -/
+theorem Serve_dist.specOnNP_holds [HasExt reflectExt] [_root_.Perennial.net.Assumptions]
+    (wp_ttl : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG)) :
     Serve_dist.specOnN (GF := GF) (hG := hG) := by
   have wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG) :=
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
@@ -385,7 +389,7 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOnNC s a ({ ρ with wait := γw } : ReqNames) E cfg mid Γ γn gs lis cid mid' R hau HEa hk hh hr hc
-        HL Hms hlp $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        HL Hms wp_ttl $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hpc Hup; iframe #
     imodintro
     isplitl [Hnew Hlis Hsv]
@@ -407,20 +411,29 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
   iapply HΦ
   ipureintro; trivial
 
-/-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` under the
-deployment's `leasePeersOk`, from its two halves `specOnN_holds` and `specOffN_holds`. A theorem since 2026-12-19; until
-then the trust-boundary axiom of the same name (`Proof/.../etcd/dist/ServeDist.lean`, deleted; its docstring, in git
-history, says why each entry of the table is true of Go), whose text lacked `leasePeersOk` (coordinator-E #92
+/-- `Serve_dist.specOnNP_holds` at the linked TTL contract under the deployment's `leasePeersOk`. -/
+theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+    Serve_dist.specOnN (GF := GF) (hG := hG) :=
+  Serve_dist.specOnNP_holds (EtcdServer.wp_leaseTimeToLive hlp)
+
+/-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` from its
+two halves `specOnNP_holds` and `specOffNP_holds`, at the linked TTL contract `EtcdServer.wp_leaseTimeToLivePeer`
+(`leaseTimeToLive.specPeer`, from the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto`). A theorem
+since 2026-12-19, under the deployment premise `leasePeersOk` until narrow R1 (2026-12-21), which replaced it by
+`implOk_peerProto` (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
+2026-12-19 the trust-boundary axiom of the same name (`Proof/.../etcd/dist/ServeDist.lean`, deleted; its docstring, in
+git history, says why each entry of the table is true of Go), whose text lacked `leasePeersOk` (coordinator-E #92
 7587499593: false of Go without it, a follower's `LeaseTimeToLive` forwarding to the leader's peer URLs,
 `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). -/
-theorem Serve_dist.wp_proof [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+theorem Serve_dist.wp_proof [HasExt reflectExt] [_root_.Perennial.net.Assumptions] :
     Serve_dist.specN (GF := GF) (hG := hG) :=
-  Serve_dist.wp_proof_of_on hlp (Serve_dist.specOnN_holds hlp)
+  Serve_dist.wp_proof_of_on EtcdServer.wp_leaseTimeToLivePeer
+    (Serve_dist.specOnNP_holds EtcdServer.wp_leaseTimeToLivePeer)
 
 /-- `Serve_dist.spec` (the default slots, what the members' proofs take) from `Serve_dist.wp_proof`
 (`spec_of_specN`). -/
-theorem Serve_dist.wp_proof_lit [HasExt reflectExt] [_root_.Perennial.net.Assumptions] (hlp : leasePeersOk) :
+theorem Serve_dist.wp_proof_lit [HasExt reflectExt] [_root_.Perennial.net.Assumptions] :
     Serve_dist.spec (GF := GF) (hG := hG) :=
-  Serve_dist.spec_of_specN (Serve_dist.wp_proof hlp)
+  Serve_dist.spec_of_specN Serve_dist.wp_proof
 
 end Perennial.EtcdGrove.etcd_dist

@@ -233,11 +233,11 @@ instance rcvAt_persistent (γs : StreamNames) (pre : List mvcc.api.WResp) (y : m
   unfold rcvAt; infer_instance
 
 /-- **The second cursor at a progress notification's revision** (persistent): `c2` is the
-revision of an event-less mvcc response `y` (the `ny`-th the run received), the `i`th of the
-responses `Dm` received, sent while the id `X` was live, at its place in the received list. -/
+revision of an event-less mvcc response `y` (the `ny`-th the run received), completed by the `i`th of the
+responses `Dm` received (`srcDone`), sent while the id `X` was live, at its place in the received list. -/
 def progAt (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X c2 : w64) : IProp GF :=
   iprop(∃ (i : Nat) (my : v3rpc.WatchRespM) (y : mvcc.api.WResp) (prey : List mvcc.api.WResp),
-    ⌜Dm[i]? = some my ∧ my.src = some (prey.length, y) ∧ y.evs = [] ∧ c2 = y.rev ∧
+    ⌜Dm[i]? = some my ∧ my.srcDone = some (prey.length, y) ∧ y.evs = [] ∧ c2 = y.rev ∧
       v3rpc.idLive (Dm.take i) X⌝ ∗
     rcvAt γs prey y)
 
@@ -414,7 +414,7 @@ theorem cmpl_prog (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.
     (hE : evsOf Dm X = v3rpc.selEvents Lc rg lo dd) (hd1 : p + 1 ≤ dd)
     (hd2 : dd ≤ p + 1 ∨ dd ≤ lo) (hd3 : dd ≤ Lc.length) (hlop : lo ≤ p + 1)
     (hlo : lo = (sint.Z rr).toNat) (hrev : 1 ≤ sint.Z rr)
-    (hsnoc : evsOf (Dm ++ [m]) X = evsOf Dm X) (hmx : m.src = some (pre.length, x))
+    (hsnoc : evsOf (Dm ++ [m]) X = evsOf Dm X) (hmx : m.srcDone = some (pre.length, x))
     (hxe : x.evs = [])
     (hlive : v3rpc.idLive Dm X)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) (hv : ¬ watchErr v)

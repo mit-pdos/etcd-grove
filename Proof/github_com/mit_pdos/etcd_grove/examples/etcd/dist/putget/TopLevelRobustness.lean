@@ -3,7 +3,8 @@
 # `etcd/dist/putget`: the proof skeleton of `putget_safe` (`notes/putget-dist-plan.md`, section 5)
 
 **`putget_safe`** (`theorem putget_safe : putget_safe.spec`): `putget_safe_of_boot` proves the statement from
-one named hypothesis, `PutgetBoot`, which `putget_safe` discharges (below). No `sorry`, no hypothesis left. The bridge from one WP per machine to `Robust []` is proved
+one named hypothesis, `PutgetBoot`, which `putget_safe` discharges over the interim cross-machine axioms
+(below). No `sorry`, no hypothesis left. The bridge from one WP per machine to `Robust []` is proved
 (`Net.robust_of_distBootIT`, `Net/Statement/DistBridgeExts.lean`, over any list of extensions with the net
 extension, through Perennial's `goose_dist_adequacy_below`: the statement's thread bound `putgetThreads`
 is each machine's `threadBound`, independent of the receipts), with the interpretations' initial-state conditions from the statement's `FsInit` premises
@@ -14,17 +15,19 @@ from the two addresses unset to a share per machine, each machine's boot program
 its whole start (`DistBootWpST putgetThreads putgetSteps`: its files' and listeners' start resources, its
 main thread's token, the logic's bounds: at most `2 ^ 48` receipts, the member's ceiling, and the thread
 bound `putgetThreads`, which also gives the served member's `srvLevels`; the bridge `robust_of_distBootIT`
-runs an execution of `n` steps at `n + 1` receipts). Over the cross-machine steps
+runs an execution of `n` steps at `n + 1` receipts). Over the interim cross-machine axioms
 (`notes/putget-dist-plan.md` §12; `etcd/dist/S2Interim.lean`'s table `etcdSvc`, defined
-since #84 part 2 TTL, 2026-12-07, and `Serve_dist`, an axiom until 2026-12-19 and since the theorem
-`Serve_dist.wp_proof_lit` at the statement's `leasePeersOk`), `putget_safe` discharges it:
+since #84 part 2 TTL, 2026-12-07, and `Serve_dist`, an axiom until 2026-12-19, since the theorem
+`Serve_dist.wp_proof_lit`; the network model is closed-world, only the deployment's programs listen at its peer
+addresses, which `Serve_dist.wp_proof` rests on through `EtcdServer.leaseTimeToLive.implOk_peerProto`, narrow R1,
+2026-12-21, where it once took the explicit premise `leasePeersOk`), `putget_safe` discharges it:
 * the start (`putget_shares`, proved): the one-member cluster's allocation (`etcdstart.clusterAllocN`), which
   fixes the cluster's view `c.view` (O1 option B, `notes/etcd-dist-plan.md` §18.3), the client's putget
   invariant from its `etcdKV` (`putGetInvK_alloc`), the client address set at the view
   (`etcdAddr_set`), the member's and the client's shares (`Defs.lean`);
 * the member's boot (`member_boot`, `AdequacyMember.lean`, proved): the in-process `Main.wp_proof`'s first
   half from the member's slice (`etcd_dist.wp_StartServer1_slice`), `Serve` on a member machine at the view
-  (`Serve_dist.wp_proof_lit`, at the statement's `leasePeersOk`), from the statement's `EtcdVerifyOff` (`HEnv`) and the machine's own
+  (`Serve_dist`), from the statement's `EtcdVerifyOff` (`HEnv`) and the machine's own
   start (its files' fresh areas; the metric IDs' registration rights allocated by each machine's boot,
   prom-registry);
 * the client's boot (`client_boot`, `AdequacyClient.lean`, proved): the in-process second half, its
@@ -89,7 +92,7 @@ def PutgetBoot : Prop :=
     (peer client : GoString)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (_Hbf : etcdstart.BootFacts id ctxs boot)
     (_Hbuq : apply.backendUnderQuota) (_Hrf : grpcRepliesFit)
-    (_Hdbo : storage.diskOk) (_HLeasePeers : leasePeersOk)
+    (_Hdbo : storage.diskOk)
     (_Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (_Hfips : crypto.fips140.GodebugFips140Off)
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
     (_Hlp : peer.length + 1 < 2 ^ 63) (_Hlc : client.length + 1 < 2 ^ 63)
@@ -107,12 +110,12 @@ def PutgetBoot : Prop :=
 /-- **`putget_safe` from the two machines' boot WPs** (see the file header), by the all-stable bridge
 over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), with each machine's `FsInit` from the statement. -/
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
-  intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo HLeasePeers Hbg Hfips σm σc g
+  intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
     Hm Hc Hlp Hlc HEnv HProxy Hbinlog
   refine etcdNetExts_robust_stall ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
-    (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo HLeasePeers Hbg Hfips σm σc Hm Hc
+    (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
       Hlp Hlc HEnv HProxy Hbinlog hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
   refine etcdNetExts_initP g _ ?_
   intro m hm
@@ -257,13 +260,13 @@ end start
 
 /-- **`putget_safe`** (see the file header): the start is proved (`putget_shares`), the member's boot is
 proved (`member_boot`), the client's boot is proved (`client_boot`), the bridge is proved
-(`putget_safe_of_boot`); the cross-machine steps are those of `notes/putget-dist-plan.md` §12 and
+(`putget_safe_of_boot`); the cross-machine steps are the interim axioms of `notes/putget-dist-plan.md` §12 and
 `notes/etcd-dist-plan.md` §18 (the table `etcd_dist.etcdSvc`, defined, and
-`Serve_dist`, a theorem since 2026-12-19, at the statement's `leasePeersOk`; the start law `etcdAddr_set` proved over grpc's `grpc_addr_set` since the S2 interface switch;
+`Serve_dist`; the start law `etcdAddr_set` proved over grpc's `grpc_addr_set` since the S2 interface switch;
 the client's `Put`/`Get` by the client's specs since stage B′). -/
 theorem putget_safe : putget_safe.spec := by
   refine putget_safe_of_boot ?_
-  intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo HLeasePeers Hbg Hfips σm σc
+  intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc
     Hm Hc Hlp Hlc HEnv HProxy Hbinlog G hb
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
@@ -277,7 +280,7 @@ theorem putget_safe : putget_safe.spec := by
     match i, hm with
     | 0, hm =>
       simp only [system, List.getElem?_cons_zero, Option.some.injEq] at hm; subst hm
-      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Hbuq Hrf Hdbo HLeasePeers Hbg Hfips σm Hm HEnv
+      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm Hm HEnv
         (Hbinlog σm (by simp)) HProxy c
     | 1, hm => simp only [system, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc (Hbinlog σc (by simp)) c.view id
