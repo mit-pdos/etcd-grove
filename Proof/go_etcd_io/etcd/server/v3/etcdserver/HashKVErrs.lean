@@ -118,7 +118,7 @@ theorem rpctypes_hkvErrs [_root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
   iintro #Hp
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit (GF := GF) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
-  icases Hri with ⟨⟨%eF, #HF, -, -, %TF⟩, ⟨%eC, #HC, -, -, -, %TC⟩, -, -, %Hty, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%xM, #HM⟩, -⟩
+  icases Hri with ⟨⟨%eF, #HF, -, -, %TF⟩, ⟨%eC, #HC, -, -, -, %TC⟩, -, -, %Hty, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%xM, #HM⟩⟩
   obtain ⟨xF, hxF⟩ := TF
   obtain ⟨xC, hxC⟩ := TC
   isplitr

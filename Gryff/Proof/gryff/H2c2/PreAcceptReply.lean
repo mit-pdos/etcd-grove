@@ -6,6 +6,7 @@ path's commit, the slow path's start)
 -/
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.H2.Env
 public import Gryff.Proof.gryff.H2c.SlotOpen
 public import Gryff.Proof.gryff.H2c.Propose
@@ -15,6 +16,10 @@ public import Gryff.Proof.gryff.H2a.Merge
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -13% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.7s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").
