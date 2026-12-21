@@ -213,9 +213,8 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
   · (try iframe Hlt)
     ipureintro
     exact ⟨acquireTxn_under pfx key id Hpfx Hpk, acquireTxn_size pfx key id Hpl (by omega)⟩
-  ihave #Hres := txnCommitResultTok_result _ _ _ _ _ $$ Hres
-  iunfold txnCommitResult at Hres
-  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts⟩)
+  iunfold txnCommitResultTok at Hres
+  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Htok⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Hne
@@ -305,6 +304,13 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
       iframe HH HRev Hs HR Hps Hop1
       ipureintro
       exact ⟨Hhdr, ⟨Hwf0, v, hv, hvk, rfl⟩, hp1⟩
+    isplitr
+    · iexists false
+      unfold acquisition
+      iframe HSucc
+      isplitr
+      · ipureintro; exact Hkey'
+      iapply acquisitionState_reuse pfx key v.createRev r s0 ⟨v, hv, hvk, rfl⟩ $$ Hs
     ipureintro
     exact ⟨Hpk, Hlo_r, hc0, Int.le_trans hc1 hc2, Hrmax⟩
   · -- the key was created at `r`
@@ -317,6 +323,15 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
     rw [hok']
     (try wp_auto)
     ihave #Hs := txnStates_after pfx r s0 _ $$ Hts
+    ihave Horigin : acquisition (GF := GF) pfx key id r resp true $$ [Htok]
+    · unfold acquisition
+      iframe HSucc
+      isplitr
+      · ipureintro; exact Hkey'
+      unfold txnStates
+      simp only [↓reduceIte]
+      icases Hts with ⟨#Hpre, -⟩
+      iapply acquisitionState_create pfx key [] id r s0 Hr0 hk' $$ [$Hpre $Hs $Htok]
     obtain ⟨p1, hp1⟩ : ∃ p, ps[1]? = some p :=
       ⟨ps[1]'(by simp at Hlens; omega), List.getElem?_eq_getElem _⟩
     ihave #Hop1 := Hops $$ %1 %p1 %(TxnOp.get (ownerOp pfx)) %(TxnOpResult.range (rangeSel (putKv r key [] id s0) (ownerOp pfx)) (rangeIn (putKv r key [] id s0) (ownerOp pfx)).length) %hp1 %rfl %rfl
@@ -326,6 +341,9 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
     isplitr
     · ipureintro; rfl
     iexists key, r, r, hdr
+    ihave Hcreated : iprop(∃ fresh : Bool, acquisition pfx key id r resp fresh) $$ [Horigin]
+    · iexists true; iexact Horigin
+    iframe Hcreated
     iframe
     iframe Hr
     isplitr
