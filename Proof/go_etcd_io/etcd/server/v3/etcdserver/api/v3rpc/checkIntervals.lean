@@ -12,6 +12,7 @@ deletes of the nested transactions after the current one, `revStep`); the level'
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.checkIntervals
 public import Spec.go_etcd_io.etcd.pkg.v3.adt.NewIntervalTree
 public import Spec.go_etcd_io.etcd.pkg.v3.adt.NewStringAffineInterval
@@ -23,6 +24,10 @@ public import Proof.go_etcd_io.raft.v3.FrameH
 public import Perennial.Std.ListBasics
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.8s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

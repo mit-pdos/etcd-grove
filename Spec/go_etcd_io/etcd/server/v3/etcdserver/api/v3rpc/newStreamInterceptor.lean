@@ -34,7 +34,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 /-- **`newStreamInterceptor(s)`** starts the leader monitor (`monitorLeader`) and returns a stream
 interceptor that weakens the context (`srvStreamInterceptorWOk`; k8s 7f-4 item 7), whose resource is
 a level-0 thread token (prove-ps2-cap, 2026-11-23; until then none: `api.IsCapabilityEnabled`
-borrows `enableMapMu`'s reader slot with it, before the handler's call, and gives it back): it
+borrows `enableMapMu`'s reader slot with it, before the handler's call, and gives it back; since
+ledger Session 49, 2026-12-13, it lends the token to the handler's call and gets it back): it
 answers an error without calling the handler if the v3 RPC capability is off, if the member is a
 learner and the method is not `Maintenance/Snapshot`, if the client's API version is not UTF-8, or
 if the client requires a leader and there is none (`ErrGRPCNoLeader`); otherwise it counts the call
