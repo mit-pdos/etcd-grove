@@ -504,7 +504,7 @@ theorem bootFirstK_openAU [ne : FsNoErrAll] (γ : SrvRaft) (id : w64) (dd : GoSt
   iintro !> ⟨Hph, Hx0, Hc, Hk, Htok, Htq, Hlc, Hw, HKB, Hlaw⟩
   unfold osAUncPre
   iintro Hnc
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr _ (srvKeepN_sub_openMask path)
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) _ (srvKeepN_sub_openMask path)
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   -- the row's file-system instance is the program's (`HasExt`'s `sem_eq`)
   have hamb := (‹HasExt fsExt›).sem_eq
@@ -630,7 +630,7 @@ theorem bootFirstK_peekPre (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
       dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ ghostVar kp.γw (1 : Qp).half st ∗
       ⌜bkImage.bkPreImage Dd⌝ := by
   iintro #Hinv Hnc Hph Hx0 Hc Hw
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) E hE
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   have hamb := (‹HasExt fsExt›).sem_eq
   obtain ⟨⟨ext, semOk, has, Wg, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γh, md, γhh⟩ := h

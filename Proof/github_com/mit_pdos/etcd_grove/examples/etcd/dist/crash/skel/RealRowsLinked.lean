@@ -21,6 +21,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.R
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCrashW33R
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorReg
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -923,6 +924,39 @@ theorem restTransfer (hname : (memberNameD d i).length ≤ 200) :
   · iExactEq Hwr; rfl
   iexact Hd'
 
+omit [π : NetProtoGS] in
+attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable in
+/-- I-W, I-F. WAL existence at an image. (#99 walx, 2026-12-19: moved here from `RestartWalLinked.lean`, unchanged,
+so that `hyps` passes it to `newServer_law_image`'s `hEx`.) -/
+theorem restart_wal_exist (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : (member c d bl i a).cfgOk cfg) :
+    walR.Exist.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) cfg := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro γw γf
+  simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra]
+  let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf
+  letI : ∀ x, Timeless (sd x) := by
+    intro x
+    unfold sd bkImage.srvSnapSd snapSaved
+    infer_instance
+  iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
+  iunfold codeW at Hc
+  icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
+  wp_apply (WalKeepR.walKeepR_exist (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
+      (by intros; exact walfs.wal.wp_Exist walCodec walSrvMr)
+      (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 γw
+      (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %b ⟨%h, Hc⟩
+  · iframe Hc
+  iapply HΦ
+  isplitr
+  · ipureintro; exact h
+  iunfold codeW
+  isimp only [memberClD, memberClOf]
+  iframe Hrest
+  iexists n
+  iexact Hc
+
 /-- I-M. The fully assembled six fields. The walk and canonical Start are consumed
 at the actual member names. No claim about other choices of deployment is needed. -/
 theorem hyps (Hd : d.WellFormed)
@@ -940,6 +974,9 @@ theorem hyps (Hd : d.WellFormed)
         (a.seams L γw γd γf).Sd (a.seams L γw γd γf).Pr
         (a.seams L γw γd γf).Qo)
     (himg : imgRestart.law (member c d bl i a) a.seams c d i)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
@@ -951,9 +988,10 @@ theorem hyps (Hd : d.WellFormed)
   newServer := newServer_law_image (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
     mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg
     (builtR_law_of_E _ a.seams (by intros; rfl)
-      (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)))
+      (fun L => EtcdServer.wp_StartL (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) true (fun _ => (hCK L).2)))
     (by exact ⟨rfl, rfl⟩)
-    (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf
+    (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a))
+    (fun L cfg hc => restart_wal_exist c d bl i a L cfg hc) hCK hf
   start := hst
 end X04
 end member

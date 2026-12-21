@@ -68,7 +68,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
         clusterFactsOf (G := hG.goose_globalGS) c ∗
         memberSliceOf (G := hG.goose_globalGS) c [id] [id] ctxs (LogEntry.toEntries boot 0) id ∗
         peerRegInv (Gg := hG.goose_globalGS) gr ∗
-        peerAddrG (Gg := hG.goose_globalGS) gr (dir1 peer id) { c.γ with reg := c.reg id } peer ∗
+        peerAddrG (Gg := hG.goose_globalGS) gr (dir1 peer id) { c.γ with reg := c.reg id } c.γk peer ∗
         noProxyEnv (hG := hG) }}
       (App (App (App (App
         (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartServer))
@@ -102,7 +102,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
       Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs .none lease.runCfg_none hklg (fun h => nomatch h)
       hpo rfl hns {} hlt) $$ Hmarsh Hcf Hsl Hspr with ⟨%ρ, %Hρ, Hmb⟩
   -- the raft network of the one-member directory, at the start's stream registry `gr` (`memberNet`)
-  let γn : NetNames GF := memberNet gr (dir1 peer id) { c.γ with reg := c.reg id }
+  let γn : NetNames GF := memberNet gr (dir1 peer id) { c.γ with reg := c.reg id } c.γk
   have Hγn : γn.N = srvNet { c.γ with reg := c.reg id } ∧ γn.dir = dir1 peer id := ⟨rfl, rfl⟩
   ihave #Hnet : netHttpOk γn id $$ []
   · iapply netHttpOk_single γn id (fun f hf => dirOne_member id _ f hf)
@@ -122,7 +122,7 @@ theorem wp_StartServer1_slice [π : Net.NetProtoGS] (wp_StartServer : StartServe
     subst hh
     iunfold http.httpProtoAt
     isplitr
-    · iapply (peerAddrG_member gr (dir1 h id) { c.γ with reg := c.reg id } h) $$ Hpg
+    · iapply (peerAddrG_member gr (dir1 h id) { c.γ with reg := c.reg id } c.γk h) $$ Hpg
     iunfold http.proxyOk
     iright
     iapply noProxyEnv_http $$ Hnp

@@ -58,7 +58,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     {prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
     {qo : Option Qp} {T : ApplyNames → RestartSeam GF}
     (wp_Start : ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-      (some ((K.withTickets (T γA)).modeAt s c0)) IL links prs qo)
+      (some ((K.withTickets (T γA)).modeAt s c0)) IL links prs qo true)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
@@ -69,7 +69,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
   iunfold builtRF at Hb
   icases Hb with ⟨%γa, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %HE,
-    -, -, Hstk, #Hwb, Hsb, Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
+    -, -, #Hwb, Hsb, Hserve, Hsv, Hmc, HoffR, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
   obtain ⟨hcl, hagree, hγa, hγl, -, hMem, hau⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
@@ -104,23 +104,17 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   iapply wp_fupd
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
+  -- (#99 walx, 2026-12-19) the row's run configuration with the pool (`srvMonitorsRun … true`: the serving stock and
+  -- the checks' resources), `Start`'s as is
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
-    iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
+    iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv HoffR Hmres
     iunfold srvReadyCloser
     iframe Hrch Hrc
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hsr, -⟩
-  icases srvStartReaders_split srv ρ.rd $$ Hsr with ⟨Hrslots, Hrun⟩
-  -- (#85 S3) the gRPC run pool from the raw stocks and the read loop's slots
-  ihave Hpool := srvRunPool_init srv E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM srv E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   -- the lessor's row at the lease mode `.none`: `srvLeaseRd`'s second arm
   ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
@@ -159,7 +153,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
 mode's facts, at every server and restart commit. -/
 theorem startB_builtRF_of (K : RestartSeam GF)
     (wpL : ∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
-      EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft)
+      EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft (pool := true))
     (hok : ∀ (s : Loc) (c0 : Nat), SrvLent.startOk (hG := hG) (K.modeAt s c0))
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)

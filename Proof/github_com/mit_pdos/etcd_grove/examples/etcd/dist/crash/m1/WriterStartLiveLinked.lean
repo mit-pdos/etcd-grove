@@ -100,7 +100,9 @@ theorem wp_StartFreshPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
     (γw γd γf p γil gBoot : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat)
     (key : GName) (slot : Loc → GName → GName → GoString → Fs.Ino → IProp etcdDistGF)
-    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)),
+    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)) (pool : Bool),
+    -- (#99) with the pool, `CompactHashCheck`'s spec (not linked yet)
+    (pool = true → corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF) (hG := hG)) →
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf none δ p s c0 key slot
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
@@ -113,12 +115,12 @@ theorem wp_StartFreshPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (ciSavedFreshAt gBoot ρ.lw) (hookWithNames δ (crHookAt (freshCITriple ρ.lw) (1 : Qp).half.half))
       (crFreshTMt ρ.lw IrB QB) tag0
       (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (freshBootSeed gBoot ρ.lw))
-      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crFreshTMht ρ.lw IrB QB) ready high := by
+      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crFreshTMht ρ.lw IrB QB) ready high pool := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 key slot ρ tag0 ready high Mpin IrB QB hAS
+  intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 key slot ρ tag0 ready high pool hCHC Mpin IrB QB hAS
   exact EtcdServer.wp_StartL_of_startF
-    (wp_startFreshPinnedLive L cn dep bl i π a γw γd γf p γil gBoot δ s c0 key slot ρ tag0 hAS) ready high
+    (wp_startFreshPinnedLive L cn dep bl i π a γw γd γf p γil gBoot δ s c0 key slot ρ tag0 hAS) ready high pool hCHC
 
 theorem wp_startRestartPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
@@ -166,7 +168,9 @@ theorem wp_StartRestartPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.m
     ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
     (γw γd γf p γil gBoot ρw : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat)
     (key : GName) (slot : Loc → GName → GName → GoString → Fs.Ino → IProp etcdDistGF)
-    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)),
+    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)) (pool : Bool),
+    -- (#99) with the pool, `CompactHashCheck`'s spec (not linked yet)
+    (pool = true → corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF) (hG := hG)) →
     let Mpin := memberPinModeFor cn dep bl i π a L γw γd γf (some ρw) δ p s c0 key slot
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
@@ -179,12 +183,12 @@ theorem wp_StartRestartPinnedLive [mvccSem : go_etcd_io.etcd.server.v3.storage.m
       (ciSavedAt gBoot) (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half))
       (crRestartTMt ρ.lw IrB QB) tag0
       (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot))
-      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crRestartTMht ρ.lw IrB QB) ready high := by
+      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crRestartTMht ρ.lw IrB QB) ready high pool := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 key slot ρ tag0 ready high Mpin IrB QB hAS
+  intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 key slot ρ tag0 ready high pool hCHC Mpin IrB QB hAS
   exact EtcdServer.wp_StartL_of_startF
-    (wp_startRestartPinnedLive L cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 key slot ρ tag0 hAS) ready high
+    (wp_startRestartPinnedLive L cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 key slot ρ tag0 hAS) ready high pool hCHC
 
 end X04
 end memberPin

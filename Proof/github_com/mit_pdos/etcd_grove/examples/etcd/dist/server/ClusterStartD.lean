@@ -222,9 +222,9 @@ theorem clients_cms (d : Deployment) :
 
 /-- **Every member's peer address set to the cluster's raft protocol** (`peerAddrG_set` at the registry `gr`, the
 directory `dir` and `γ`, per member). -/
-theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
+theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames) (ns : List ClusterMember) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.peer) ={⊤}=∗
-      [∗list] m ∈ ns, peerAddrG (Gg := G) gr dir γ m.peer := by
+      [∗list] m ∈ ns, peerAddrG (Gg := G) gr dir γ γk m.peer := by
   induction ns with
   | nil =>
     iintro #_ _
@@ -234,7 +234,7 @@ theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (n
     iintro #Hreg Hs
     ihave Hs := BigSepL.bigSepL_cons.1 $$ Hs
     icases Hs with ⟨Ha, Hs⟩
-    imod (peerAddrG_set ⊤ gr dir γ m.peer) $$ Hreg Ha with #Hp
+    imod (peerAddrG_set ⊤ gr dir γ γk m.peer) $$ Hreg Ha with #Hp
     imod ih $$ Hreg Hs with #Hps
     imodintro
     iapply BigSepL.bigSepL_cons.2
@@ -242,12 +242,12 @@ theorem peersAt_set (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (n
 
 /-- **The cluster's stream registry, and every member's peer address set to the cluster's raft protocol**
 (`peerRegInv_alloc`, `peersAt_set`). -/
-theorem peersAt_start (dir : w64 → List GoString) (γ : SrvRaft) (ns : List ClusterMember) :
+theorem peersAt_start (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames) (ns : List ClusterMember) :
     ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.peer) ={⊤}=∗
-      ∃ gr : GName, peerAddrFactsAt (GF := GF) gr dir γ ns := by
+      ∃ gr : GName, peerAddrFactsAt (GF := GF) gr dir γ γk ns := by
   iintro #Hreg Hs
   imod (peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hr⟩
-  imod (peersAt_set gr dir γ ns) $$ Hreg Hs with #Hps
+  imod (peersAt_set gr dir γ γk ns) $$ Hreg Hs with #Hps
   imodintro
   iexists gr
   iunfold peerAddrFactsAt
@@ -490,7 +490,7 @@ theorem memberShares_of_at (Addr : ClusterNames → GoString → w64 → IProp G
     [∀ c a i, Persistent (Addr c a i)] (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode)
     (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cret d.ids d.cfg.auth)
     (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret) (Hinj : c.NamesInj) :
-    ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ (cmsD d) -∗
+    ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ c.γk (cmsD d) -∗
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
       ([∗list] n ∈ cmsD d, Addr c n.client n.id) -∗
       ([∗list] id ∈ d.ids, memberNamesShare (GF := GF) (c.ls id) (c.au id)) -∗
@@ -544,7 +544,7 @@ theorem memberShares_of_at (Addr : ClusterNames → GoString → w64 → IProp G
 theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode)
     (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cret d.ids d.cfg.auth)
     (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret) (Hinj : c.NamesInj) :
-    ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ (cmsD d) -∗
+    ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ c.γk (cmsD d) -∗
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
       clientSvcFacts (GF := GF) (cmsD d) (c.view d.cfg.auth) -∗
       ([∗list] id ∈ d.ids, memberNamesShare (GF := GF) (c.ls id) (c.au id)) -∗
@@ -637,7 +637,7 @@ theorem clusterStartDCK_at (Addr : ClusterNames → GoString → w64 → IProp G
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (floorRegs_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%fr, Hfr⟩
   imod (tornFlags_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%tf, Htf⟩
-  imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
+  imod (peersAt_start (dirD d) γ γk (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
   imod (hset ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr, fr, tf⟩ (cmsD d))
     $$ Hreg Hc with #Hcs
   imodintro

@@ -86,15 +86,16 @@ theorem startKV_restart (kv : KVNames) (hlog : kv.log0 = [[], []])
   | nil => exact (MemberDir.restartKV_nil kv hlog hch).symm
   | cons _ _ => rfl
 
-theorem srvServed_of (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+theorem srvServed_of (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (dir : w64 → List GoString) :
     srvServeStock srv E ∗ srvWatchBuilt srv E ∗ srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
-        srvMonitorCfg srv cfg ∗ srvReadyCloser srv E ∗
+        srvMonitorCfg srv cfg ∗ srvCorruptRaw srv E dir ∗ srvReadyCloser srv E ∗
         srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
         □ srvAuthStoreOn srv E.authMode E.RD ⊢
-      MemberDir.srvServed srv E cfg := by
+      MemberDir.srvServed srv E cfg dir := by
   unfold MemberDir.srvServed
-  iintro ⟨H1, H2, H3, H4, H5, H6, #H7, #H8⟩
-  iframe H1 H2 H3 H4 H5 H6 H7 H8
+  iintro ⟨H1, H2, H3, H4, H5, HCR, H6, #H7, #H8⟩
+  iframe H1 H2 H3 H4 H5 HCR H6 H7 H8
 
 theorem srvLeaseRun_stopped (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
     (w : DirImage) (D' : backend.Data) :
@@ -176,7 +177,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   isplitl [HR]
   · iexact HR
   icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %k0, %Hq,
-    Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, Hls, #Hcc, #Hao, -, Hsk⟩)
+    Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, HCR, Hrc, Hnm, Htt, Hres, Hls, #Hcc, #Hao, -, Hsk⟩)
   · ileft
     isplitr
     · ipureintro; exact He
@@ -192,9 +193,9 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
     exact ⟨Hq.1, Hq.2.1, Hq.2.2.2, Hq.2.2.1⟩
   isplitl [Hbuilt]
   · iapply srvBuiltR_S γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N Hlog0 Hch0 $$ Hbuilt
-  isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
-  · iapply srvServed_of srv E cfg
-    iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
+  isplitl [Hss Hwb Hsb Hsv Hmc HCR Hrc]
+  · iapply srvServed_of srv E cfg dir
+    iframe Hss Hwb Hsb Hsv Hmc HCR Hrc Hcc Hao
   isplitl [Hnm Htt Hres]
   · iunfold MemberDir.netUp
     iframe Hnm Htt Hres
@@ -346,7 +347,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   isplitl [HR]
   · iexact HR
   icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq, -,
-    Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, -, Hsk⟩)
+    Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, HCR, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, -, Hsk⟩)
   · ileft
     isplitr
     · ipureintro; exact He
@@ -363,9 +364,9 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   isplitl [Hbuilt Hgap]
   · iapply srvBuiltG_S γa srv γA ci TM E ρ E₀ id γn γk γrn b N Hq.2.1 $$ [Hbuilt Hgap]
     iframe Hbuilt Hgap
-  isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
+  isplitl [Hss Hwb Hsb Hsv Hmc HCR Hrc]
   · iunfold MemberDir.srvServed
-    iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
+    iframe Hss Hwb Hsb Hsv Hmc HCR Hrc Hcc Hao
   isplitl [Hnm Htt Hres]
   · iunfold MemberDir.netUp
     iframe Hnm Htt Hres

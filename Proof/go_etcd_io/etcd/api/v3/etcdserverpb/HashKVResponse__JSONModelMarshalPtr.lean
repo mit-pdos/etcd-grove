@@ -41,10 +41,9 @@ theorem etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof
   · ipureintro; word
   try wp_auto
   wp_apply (wp_enc _ _ l q v qh h (W64 0) (by word)) $$ [$Hsl $Hcap $Hl $Hh]
-    as %b' ⟨%s, Hb, Hcap, Hl, Hh⟩
+    as %b' ⟨Hb, Hcap, Hl, Hh⟩
   try wp_auto
   iapply HΦ
-  iexists _
   iframe
 
 end proof

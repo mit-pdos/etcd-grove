@@ -238,6 +238,47 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
   · iexact Hvp
   iexact Hcvo
 
+/-- `memberUpLK_req` with the request names' read names those of the row (`ρ'` is `ρ` up to its wait registry; #99 boot8). -/
+theorem memberUpLK_reqRd (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (lm : lease.Mode) (γl : GName) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
+      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
+  iintro H
+  iunfold memberUpLK at H
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, #Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+    Hright, #Hcca⟩
+  ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
+  icases Hl with ⟨#Hl1, #Hl2⟩
+  isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
+  · iintro Hlg
+    iunfold memberUpLK
+    iexists E, cfg, γw
+    isplitr
+    · ipureintro; exact HE
+    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  isplitl [Hlg]
+  · iexact Hlg
+  iexists ρ.kv.au, E, { ρ with wait := γw }
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · iexact Hreq
+  iapply srvPeerServeOk_intro ρ.kv.au s E { ρ with wait := γw }
+  isplitr
+  · iexact Hreq
+  isplitr
+  · iexact Hrd
+  isplitr
+  · iexact Hl1
+  isplitr
+  · iexact Hl2
+  isplitr
+  · iexact Hpool
+  isplitr
+  · iexact Hvp
+  iexact Hcvo
+
 /-- **`memberBuilt` with the lessor at `γl`** (F7 step 2): `etcdstart.memberBuilt`'s body verbatim, and
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E` (`NewServer.specGAt`'s post); `Start` turns it into
 `memberUpL` (`etcdstart.wp_Start_builtL`). -/

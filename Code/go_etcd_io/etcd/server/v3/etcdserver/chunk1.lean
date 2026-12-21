@@ -60,6 +60,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CommittedIndex"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Compact_unfold : MethodUnfold serverVersionAdapter.ty go!"Compact" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  CorruptionChecker_unfold : MethodUnfold serverVersionAdapter.ty go!"CorruptionChecker" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CorruptionChecker"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   CutPeer_unfold : MethodUnfold serverVersionAdapter.ty go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Defragment_unfold : MethodUnfold serverVersionAdapter.ty go!"Defragment" (LamV "$r"
@@ -232,6 +234,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getLead_unfold : MethodUnfold serverVersionAdapter.ty go!"getLead" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getLead"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  getPeerHashKVs_unfold : MethodUnfold serverVersionAdapter.ty go!"getPeerHashKVs" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getPeerHashKVs"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getTerm_unfold : MethodUnfold serverVersionAdapter.ty go!"getTerm" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getTxPostLockInsideApplyHook_unfold : MethodUnfold serverVersionAdapter.ty go!"getTxPostLockInsideApplyHook" (LamV "$r"
@@ -316,6 +320,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"snapshotIfNeededAndCompactRaftLog"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   start_unfold : MethodUnfold serverVersionAdapter.ty go!"start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"start"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  triggerCorruptAlarm_unfold : MethodUnfold serverVersionAdapter.ty go!"triggerCorruptAlarm" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"triggerCorruptAlarm"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   waitAppliedIndex_unfold : MethodUnfold serverVersionAdapter.ty go!"waitAppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   waitLeader_unfold : MethodUnfold serverVersionAdapter.ty go!"waitLeader" (LamV "$r"
@@ -358,6 +364,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CommittedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Compact" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_CorruptionChecker_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"CorruptionChecker" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CorruptionChecker"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Defragment" (LamV "$r"
@@ -530,6 +538,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getLead_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"getLead" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getLead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_getPeerHashKVs_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"getPeerHashKVs" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getPeerHashKVs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getTerm_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"getTerm" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getTxPostLockInsideApplyHook_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"getTxPostLockInsideApplyHook" (LamV "$r"
@@ -614,6 +624,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"snapshotIfNeededAndCompactRaftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_start_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_triggerCorruptAlarm_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"triggerCorruptAlarm" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"triggerCorruptAlarm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_waitAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"waitAppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_waitLeader_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"waitLeader" (LamV "$r"
@@ -645,6 +657,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ClusterVersion_unfold
   serverVersionAdapter.TypeAssumptions.CommittedIndex_unfold
   serverVersionAdapter.TypeAssumptions.Compact_unfold
+  serverVersionAdapter.TypeAssumptions.CorruptionChecker_unfold
   serverVersionAdapter.TypeAssumptions.CutPeer_unfold
   serverVersionAdapter.TypeAssumptions.Defragment_unfold
   serverVersionAdapter.TypeAssumptions.DeleteRange_unfold
@@ -731,6 +744,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.getAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.getCommittedIndex_unfold
   serverVersionAdapter.TypeAssumptions.getLead_unfold
+  serverVersionAdapter.TypeAssumptions.getPeerHashKVs_unfold
   serverVersionAdapter.TypeAssumptions.getTerm_unfold
   serverVersionAdapter.TypeAssumptions.getTxPostLockInsideApplyHook_unfold
   serverVersionAdapter.TypeAssumptions.isActive_unfold
@@ -773,6 +787,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.snapshot_unfold
   serverVersionAdapter.TypeAssumptions.snapshotIfNeededAndCompactRaftLog_unfold
   serverVersionAdapter.TypeAssumptions.start_unfold
+  serverVersionAdapter.TypeAssumptions.triggerCorruptAlarm_unfold
   serverVersionAdapter.TypeAssumptions.waitAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.waitLeader_unfold
   serverVersionAdapter.TypeAssumptions.waitLeaseAckWindow_unfold
@@ -794,6 +809,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_ClusterVersion_unfold
   serverVersionAdapter.TypeAssumptions.ptr_CommittedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Compact_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_CorruptionChecker_unfold
   serverVersionAdapter.TypeAssumptions.ptr_CutPeer_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Defragment_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DeleteRange_unfold
@@ -880,6 +896,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_getAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getCommittedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getLead_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_getPeerHashKVs_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getTerm_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
   serverVersionAdapter.TypeAssumptions.ptr_isActive_unfold
@@ -922,6 +939,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_snapshot_unfold
   serverVersionAdapter.TypeAssumptions.ptr_snapshotIfNeededAndCompactRaftLog_unfold
   serverVersionAdapter.TypeAssumptions.ptr_start_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_triggerCorruptAlarm_unfold
   serverVersionAdapter.TypeAssumptions.ptr_waitAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_waitLeader_unfold
   serverVersionAdapter.TypeAssumptions.ptr_waitLeaseAckWindow_unfold
@@ -1172,6 +1190,12 @@ class corruptionChecker.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   set_latestRevisionChecked : ∀ (x : corruptionChecker) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet corruptionChecker.underlying go!"latestRevisionChecked") (PairV #x #y) (Val #(({ x with latestRevisionChecked' := y } : corruptionChecker)))
   method_set : go.MethodSetIs corruptionChecker.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType corruptionChecker.ty) [(go!"CompactHashCheck", (some (go.signature.Signature [] false []))), (go!"InitialCheck", (some (go.signature.Signature [] false [go.error]))), (go!"PeriodicCheck", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver.checkPeerHashes", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty, (go.GoType.SliceType (go.GoType.PointerType peerHashKVResp.ty))] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver.handleConsistentHash", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty, go.int, go.int] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver.uncheckedRevisions", (some (go.signature.Signature [] false [(go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.KeyValueHash.ty)])))]
+  ptr_CompactHashCheck_unfold : MethodUnfold (go.GoType.PointerType corruptionChecker.ty) go!"CompactHashCheck" corruptionChecker.CompactHashCheck.impl
+  ptr_InitialCheck_unfold : MethodUnfold (go.GoType.PointerType corruptionChecker.ty) go!"InitialCheck" corruptionChecker.InitialCheck.impl
+  ptr_PeriodicCheck_unfold : MethodUnfold (go.GoType.PointerType corruptionChecker.ty) go!"PeriodicCheck" corruptionChecker.PeriodicCheck.impl
+  ptr_checkPeerHashes_unfold : MethodUnfold (go.GoType.PointerType corruptionChecker.ty) go!"checkPeerHashes" corruptionChecker.checkPeerHashes.impl
+  ptr_handleConsistentHash_unfold : MethodUnfold (go.GoType.PointerType corruptionChecker.ty) go!"handleConsistentHash" corruptionChecker.handleConsistentHash.impl
+  ptr_uncheckedRevisions_unfold : MethodUnfold (go.GoType.PointerType corruptionChecker.ty) go!"uncheckedRevisions" corruptionChecker.uncheckedRevisions.impl
 
 attribute [instance] corruptionChecker.TypeAssumptions.type_repr
   corruptionChecker.TypeAssumptions.underlying
@@ -1185,6 +1209,12 @@ attribute [instance] corruptionChecker.TypeAssumptions.type_repr
   corruptionChecker.TypeAssumptions.set_latestRevisionChecked
   corruptionChecker.TypeAssumptions.method_set
   corruptionChecker.TypeAssumptions.ptr_method_set
+  corruptionChecker.TypeAssumptions.ptr_CompactHashCheck_unfold
+  corruptionChecker.TypeAssumptions.ptr_InitialCheck_unfold
+  corruptionChecker.TypeAssumptions.ptr_PeriodicCheck_unfold
+  corruptionChecker.TypeAssumptions.ptr_checkPeerHashes_unfold
+  corruptionChecker.TypeAssumptions.ptr_handleConsistentHash_unfold
+  corruptionChecker.TypeAssumptions.ptr_uncheckedRevisions_unfold
 
 class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying hasherAdapter.underlying hasherAdapter
@@ -1231,6 +1261,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CommittedIndex"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Compact_unfold : MethodUnfold hasherAdapter.ty go!"Compact" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  CorruptionChecker_unfold : MethodUnfold hasherAdapter.ty go!"CorruptionChecker" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CorruptionChecker"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   CutPeer_unfold : MethodUnfold hasherAdapter.ty go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Defragment_unfold : MethodUnfold hasherAdapter.ty go!"Defragment" (LamV "$r"
@@ -1253,8 +1285,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"GoAttach"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   HardStop_unfold : MethodUnfold hasherAdapter.ty go!"HardStop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HardStop"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  HashByRev_unfold : MethodUnfold hasherAdapter.ty go!"HashByRev" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"HashByRev"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"HashStorage"))) (Var "$r"))))
   HashKVHandler_unfold : MethodUnfold hasherAdapter.ty go!"HashKVHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HashKVHandler"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Hashes_unfold : MethodUnfold hasherAdapter.ty go!"Hashes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"Hashes"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"HashStorage"))) (Var "$r"))))
   IsIDRemoved_unfold : MethodUnfold hasherAdapter.ty go!"IsIDRemoved" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"IsIDRemoved"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   IsLearner_unfold : MethodUnfold hasherAdapter.ty go!"IsLearner" (LamV "$r"
@@ -1297,6 +1333,7 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   NextRequestID_unfold : MethodUnfold hasherAdapter.ty go!"NextRequestID" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NextRequestID"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  PeerHashByRev_unfold : MethodUnfold hasherAdapter.ty go!"PeerHashByRev" hasherAdapter.PeerHashByRev.impl
   Process_unfold : MethodUnfold hasherAdapter.ty go!"Process" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Process"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   PromoteMember_unfold : MethodUnfold hasherAdapter.ty go!"PromoteMember" (LamV "$r"
@@ -1317,6 +1354,7 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ReportSnapshot"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ReportUnreachable_unfold : MethodUnfold hasherAdapter.ty go!"ReportUnreachable" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ReportUnreachable"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  ReqTimeout_unfold : MethodUnfold hasherAdapter.ty go!"ReqTimeout" hasherAdapter.ReqTimeout.impl
   RequestTimeout_unfold : MethodUnfold hasherAdapter.ty go!"RequestTimeout" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"RequestTimeout"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   RoleAdd_unfold : MethodUnfold hasherAdapter.ty go!"RoleAdd" (LamV "$r"
@@ -1341,6 +1379,7 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Term_unfold : MethodUnfold hasherAdapter.ty go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  TriggerCorruptAlarm_unfold : MethodUnfold hasherAdapter.ty go!"TriggerCorruptAlarm" hasherAdapter.TriggerCorruptAlarm.impl
   Txn_unfold : MethodUnfold hasherAdapter.ty go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Txn"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   UpdateMember_unfold : MethodUnfold hasherAdapter.ty go!"UpdateMember" (LamV "$r"
@@ -1403,6 +1442,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getLead_unfold : MethodUnfold hasherAdapter.ty go!"getLead" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getLead"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  getPeerHashKVs_unfold : MethodUnfold hasherAdapter.ty go!"getPeerHashKVs" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getPeerHashKVs"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getTerm_unfold : MethodUnfold hasherAdapter.ty go!"getTerm" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getTxPostLockInsideApplyHook_unfold : MethodUnfold hasherAdapter.ty go!"getTxPostLockInsideApplyHook" (LamV "$r"
@@ -1487,6 +1528,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"snapshotIfNeededAndCompactRaftLog"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   start_unfold : MethodUnfold hasherAdapter.ty go!"start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"start"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  triggerCorruptAlarm_unfold : MethodUnfold hasherAdapter.ty go!"triggerCorruptAlarm" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"triggerCorruptAlarm"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   waitAppliedIndex_unfold : MethodUnfold hasherAdapter.ty go!"waitAppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   waitLeader_unfold : MethodUnfold hasherAdapter.ty go!"waitLeader" (LamV "$r"
@@ -1529,6 +1572,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CommittedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Compact" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Compact"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_CorruptionChecker_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"CorruptionChecker" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CorruptionChecker"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_CutPeer_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"CutPeer" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"CutPeer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Defragment" (LamV "$r"
@@ -1551,8 +1596,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"GoAttach"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_HardStop_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"HardStop" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HardStop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_HashByRev_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"HashByRev" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"HashByRev"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"HashStorage"))) (Var "$r")))))
   ptr_HashKVHandler_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"HashKVHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"HashKVHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Hashes_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Hashes" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty go!"Hashes"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.HashStorage.ty))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"HashStorage"))) (Var "$r")))))
   ptr_IsIDRemoved_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"IsIDRemoved" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"IsIDRemoved"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_IsLearner_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"IsLearner" (LamV "$r"
@@ -1595,6 +1644,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_NextRequestID_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"NextRequestID" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"NextRequestID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_PeerHashByRev_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"PeerHashByRev" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve hasherAdapter.ty go!"PeerHashByRev"))) (App (Val (GoInstruction (GoLoad hasherAdapter.ty))) (Var "$r"))))
   ptr_Process_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Process" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Process"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_PromoteMember_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"PromoteMember" (LamV "$r"
@@ -1615,6 +1666,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ReportSnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ReportUnreachable_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"ReportUnreachable" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ReportUnreachable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_ReqTimeout_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"ReqTimeout" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve hasherAdapter.ty go!"ReqTimeout"))) (App (Val (GoInstruction (GoLoad hasherAdapter.ty))) (Var "$r"))))
   ptr_RequestTimeout_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"RequestTimeout" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"RequestTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_RoleAdd_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"RoleAdd" (LamV "$r"
@@ -1639,6 +1692,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Term_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_TriggerCorruptAlarm_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"TriggerCorruptAlarm" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve hasherAdapter.ty go!"TriggerCorruptAlarm"))) (App (Val (GoInstruction (GoLoad hasherAdapter.ty))) (Var "$r"))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Txn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_UpdateMember_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"UpdateMember" (LamV "$r"
@@ -1701,6 +1756,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getLead_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"getLead" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getLead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_getPeerHashKVs_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"getPeerHashKVs" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getPeerHashKVs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getTerm_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"getTerm" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getTxPostLockInsideApplyHook_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"getTxPostLockInsideApplyHook" (LamV "$r"
@@ -1785,6 +1842,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"snapshotIfNeededAndCompactRaftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_start_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_triggerCorruptAlarm_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"triggerCorruptAlarm" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"triggerCorruptAlarm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_waitAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"waitAppliedIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_waitLeader_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"waitLeader" (LamV "$r"
@@ -1818,6 +1877,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ClusterVersion_unfold
   hasherAdapter.TypeAssumptions.CommittedIndex_unfold
   hasherAdapter.TypeAssumptions.Compact_unfold
+  hasherAdapter.TypeAssumptions.CorruptionChecker_unfold
   hasherAdapter.TypeAssumptions.CutPeer_unfold
   hasherAdapter.TypeAssumptions.Defragment_unfold
   hasherAdapter.TypeAssumptions.DeleteRange_unfold
@@ -1829,7 +1889,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ForceSnapshot_unfold
   hasherAdapter.TypeAssumptions.GoAttach_unfold
   hasherAdapter.TypeAssumptions.HardStop_unfold
+  hasherAdapter.TypeAssumptions.HashByRev_unfold
   hasherAdapter.TypeAssumptions.HashKVHandler_unfold
+  hasherAdapter.TypeAssumptions.Hashes_unfold
   hasherAdapter.TypeAssumptions.IsIDRemoved_unfold
   hasherAdapter.TypeAssumptions.IsLearner_unfold
   hasherAdapter.TypeAssumptions.IsMemberExist_unfold
@@ -1851,6 +1913,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.MendPeer_unfold
   hasherAdapter.TypeAssumptions.NewUberApplier_unfold
   hasherAdapter.TypeAssumptions.NextRequestID_unfold
+  hasherAdapter.TypeAssumptions.PeerHashByRev_unfold
   hasherAdapter.TypeAssumptions.Process_unfold
   hasherAdapter.TypeAssumptions.PromoteMember_unfold
   hasherAdapter.TypeAssumptions.Put_unfold
@@ -1861,6 +1924,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.RemoveMember_unfold
   hasherAdapter.TypeAssumptions.ReportSnapshot_unfold
   hasherAdapter.TypeAssumptions.ReportUnreachable_unfold
+  hasherAdapter.TypeAssumptions.ReqTimeout_unfold
   hasherAdapter.TypeAssumptions.RequestTimeout_unfold
   hasherAdapter.TypeAssumptions.RoleAdd_unfold
   hasherAdapter.TypeAssumptions.RoleDelete_unfold
@@ -1873,6 +1937,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.StoppingNotify_unfold
   hasherAdapter.TypeAssumptions.StorageVersion_unfold
   hasherAdapter.TypeAssumptions.Term_unfold
+  hasherAdapter.TypeAssumptions.TriggerCorruptAlarm_unfold
   hasherAdapter.TypeAssumptions.Txn_unfold
   hasherAdapter.TypeAssumptions.UpdateMember_unfold
   hasherAdapter.TypeAssumptions.UserAdd_unfold
@@ -1904,6 +1969,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.getAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.getCommittedIndex_unfold
   hasherAdapter.TypeAssumptions.getLead_unfold
+  hasherAdapter.TypeAssumptions.getPeerHashKVs_unfold
   hasherAdapter.TypeAssumptions.getTerm_unfold
   hasherAdapter.TypeAssumptions.getTxPostLockInsideApplyHook_unfold
   hasherAdapter.TypeAssumptions.isActive_unfold
@@ -1946,6 +2012,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.snapshot_unfold
   hasherAdapter.TypeAssumptions.snapshotIfNeededAndCompactRaftLog_unfold
   hasherAdapter.TypeAssumptions.start_unfold
+  hasherAdapter.TypeAssumptions.triggerCorruptAlarm_unfold
   hasherAdapter.TypeAssumptions.waitAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.waitLeader_unfold
   hasherAdapter.TypeAssumptions.waitLeaseAckWindow_unfold
@@ -1967,6 +2034,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_ClusterVersion_unfold
   hasherAdapter.TypeAssumptions.ptr_CommittedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_Compact_unfold
+  hasherAdapter.TypeAssumptions.ptr_CorruptionChecker_unfold
   hasherAdapter.TypeAssumptions.ptr_CutPeer_unfold
   hasherAdapter.TypeAssumptions.ptr_Defragment_unfold
   hasherAdapter.TypeAssumptions.ptr_DeleteRange_unfold
@@ -1978,7 +2046,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_ForceSnapshot_unfold
   hasherAdapter.TypeAssumptions.ptr_GoAttach_unfold
   hasherAdapter.TypeAssumptions.ptr_HardStop_unfold
+  hasherAdapter.TypeAssumptions.ptr_HashByRev_unfold
   hasherAdapter.TypeAssumptions.ptr_HashKVHandler_unfold
+  hasherAdapter.TypeAssumptions.ptr_Hashes_unfold
   hasherAdapter.TypeAssumptions.ptr_IsIDRemoved_unfold
   hasherAdapter.TypeAssumptions.ptr_IsLearner_unfold
   hasherAdapter.TypeAssumptions.ptr_IsMemberExist_unfold
@@ -2000,6 +2070,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_MendPeer_unfold
   hasherAdapter.TypeAssumptions.ptr_NewUberApplier_unfold
   hasherAdapter.TypeAssumptions.ptr_NextRequestID_unfold
+  hasherAdapter.TypeAssumptions.ptr_PeerHashByRev_unfold
   hasherAdapter.TypeAssumptions.ptr_Process_unfold
   hasherAdapter.TypeAssumptions.ptr_PromoteMember_unfold
   hasherAdapter.TypeAssumptions.ptr_Put_unfold
@@ -2010,6 +2081,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_RemoveMember_unfold
   hasherAdapter.TypeAssumptions.ptr_ReportSnapshot_unfold
   hasherAdapter.TypeAssumptions.ptr_ReportUnreachable_unfold
+  hasherAdapter.TypeAssumptions.ptr_ReqTimeout_unfold
   hasherAdapter.TypeAssumptions.ptr_RequestTimeout_unfold
   hasherAdapter.TypeAssumptions.ptr_RoleAdd_unfold
   hasherAdapter.TypeAssumptions.ptr_RoleDelete_unfold
@@ -2022,6 +2094,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
   hasherAdapter.TypeAssumptions.ptr_StorageVersion_unfold
   hasherAdapter.TypeAssumptions.ptr_Term_unfold
+  hasherAdapter.TypeAssumptions.ptr_TriggerCorruptAlarm_unfold
   hasherAdapter.TypeAssumptions.ptr_Txn_unfold
   hasherAdapter.TypeAssumptions.ptr_UpdateMember_unfold
   hasherAdapter.TypeAssumptions.ptr_UserAdd_unfold
@@ -2053,6 +2126,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_getAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_getCommittedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_getLead_unfold
+  hasherAdapter.TypeAssumptions.ptr_getPeerHashKVs_unfold
   hasherAdapter.TypeAssumptions.ptr_getTerm_unfold
   hasherAdapter.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
   hasherAdapter.TypeAssumptions.ptr_isActive_unfold
@@ -2095,6 +2169,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_snapshot_unfold
   hasherAdapter.TypeAssumptions.ptr_snapshotIfNeededAndCompactRaftLog_unfold
   hasherAdapter.TypeAssumptions.ptr_start_unfold
+  hasherAdapter.TypeAssumptions.ptr_triggerCorruptAlarm_unfold
   hasherAdapter.TypeAssumptions.ptr_waitAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_waitLeader_unfold
   hasherAdapter.TypeAssumptions.ptr_waitLeaseAckWindow_unfold

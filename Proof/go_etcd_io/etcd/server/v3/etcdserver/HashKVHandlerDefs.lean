@@ -8,8 +8,9 @@ the address's protocol. No trusted text: definitions and proved lemmas.
   body read error, an unmarshal error, a `HashByRev` error), `412` (a cluster-id mismatch), `200`
   (`X-Etcd-Cluster-ID`, `Content-Type`), and that the protocol does not stream a request's body there.
   No `500`: the handler's `500` answers a `json.Marshal` error, and `json.Marshal` of a
-  `*HashKVResponse` returns none (`MarshalHashKVResponsePtr.spec`). `hkvProtoOk_raft`: the raft member's
-  protocol (`raftProto`) admits it.
+  `*HashKVResponse` returns none (`MarshalHashKVResponsePtr.spec`). (#99 mux, 2026-12-20: `hkvProtoOk_raft`, the raft
+  member's protocol admitting it at any body, deleted: under the narrowed mux law raft's protocol bounds the answers'
+  length there, `raftRespOk`; the handler is proved under `hkvProtoOkC`, `hkvProtoOkC_raft`.)
 * `hkvSrvOk s γ`, `hkvHandlerOk s γ h`: the server's fields the handler reads (its cluster and its
   KV, an mvcc store of names `γ`), and the handler `h` of the server `s`.
 -/
@@ -74,45 +75,40 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The raft member's protocol admits the hashKV handler's answers**: at `hkvPath` (neither
-`/raft`, the snapshot path, `/members`, `/leases/internal`, nor under the stream prefix) every status
-but `403`, `410` is admitted, no request is streamed, and the handler's headers carry no
-`X-Server-Version` (`verHdrOk`). -/
-theorem hkvProtoOk_raft (Rh : RaftHttp GF) : hkvProtoOk (raftProto Rh) := by
-  refine ⟨⟨fun R γk st w hp hst => ?_, fun R hs hp hk => ?_⟩, fun R hp hs => ?_⟩
-  · have h403 : st ≠ W64 403 := by
-      intro h; subst h; simp at hst
-    have h410 : st ≠ W64 410 := by
-      intro h; subst h; simp at hst
-    show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-    iintro
-    isplitr
-    · ipureintro
-      refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_⟩
-      · exfalso
-        have h2 := hm.2
-        rw [hp] at h2
-        revert h2; unfold membersPath hkvPath; decide
-      · exfalso
-        have h2 := hm.2.1
-        rw [hp] at h2
-        revert h2; unfold leaseInternalPath hkvPath; decide
-    · iintro %h
-      exfalso
-      have h2 := h.2
+/-- The hashKV handler's path is the raft protocol's (`raftHkvPath`). -/
+theorem hkvPath_eq_raft : hkvPath = raftHkvPath := rfl
+
+/-- **An answer at `hkvPath` of a status other than `403`, `410`** is in the raft member's protocol, given the
+network's `hkv` claim of its body when it is a `200` (#99, helper "http", 2026-12-19): `hkvPath` is neither `/raft`,
+the snapshot path, `/members`, `/leases/internal`, nor under the stream prefix. -/
+theorem raftProto_resp_hkvAt (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (hp : R.path = hkvPath) (h403 : st ≠ W64 403) (h410 : st ≠ W64 410)
+    (hl : w.length < 2 ^ 60) :
+    (⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ (raftProto Rh).resp R γk st w := by
+  show iprop(⌜st = W64 200⌝ → □ Rh.γn.hkv R w) ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w))
+  iintro #Hk
+  isplitr
+  · ipureintro
+    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun _ => hl⟩
+    · exfalso
+      have h2 := hm.2
       rw [hp] at h2
-      revert h2; unfold streamPfx hkvPath; decide
-  · show verHdrOk hs
-    left
-    apply hdrGet_absent
-    intro kv hkv heq
-    have h1 := hk kv hkv
-    rw [heq] at h1
-    revert h1; decide
-  · have h2 := (show snapStreamed R from hs).2.1
+      revert h2; unfold membersPath hkvPath; decide
+    · exfalso
+      have h2 := hm.2.1
+      rw [hp] at h2
+      revert h2; unfold leaseInternalPath hkvPath; decide
+  isplitr
+  · iintro %h
+    exfalso
+    have h2 := h.2
     rw [hp] at h2
-    revert h2; unfold snapPath hkvPath; decide
+    revert h2; unfold streamPfx hkvPath; decide
+  · iintro %h
+    iapply Hk
+    ipureintro; exact h.2
 
 /-- A pair of the headers after `Set` was there before, or is the one set. -/
 theorem hkv_mem_hdrSet (hs : List (GoString × GoString)) (k v : GoString) (kv : GoString × GoString)

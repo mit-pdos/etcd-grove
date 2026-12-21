@@ -308,6 +308,8 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
           -- (audit B4a, D19m) the hash and downgrade monitors' configuration fields and
           -- `monitorDowngrade`'s `lgMu` reader slot
           srvMonitorCfg srv cfg ∗
+          -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+          srvCorruptRaw srv E dir ∗
           -- (2026-10-23) the right to close `readych`, for `publishV3`
           srvReadyCloser srv E ∗
           -- (D21 M5, 2026-10-19) the server is member `id` of the network `γn`, its transport

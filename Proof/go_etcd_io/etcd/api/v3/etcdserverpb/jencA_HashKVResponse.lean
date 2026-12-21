@@ -55,7 +55,7 @@ theorem etcdserverpb.jencA_HashKVResponse.wp_proof
     | wp_apply wp_AppendRaw $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply wp_AppendUint $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
     | wp_apply wp_AppendInt $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap⟩
-    | wp_apply (wp_P _ _ _ qh h _ hd1) $$ [$Hb $Hcap $Hh] as %b' ⟨%s, Hb, Hcap, Hh⟩
+    | wp_apply (wp_P _ _ _ qh h _ hd1) $$ [$Hb $Hcap $Hh] as %b' ⟨Hb, Hcap, Hh⟩
     | (wp_apply wp_slice_literal (V := w8)
        isplitr
        · ipureintro; rfl
@@ -63,8 +63,11 @@ theorem etcdserverpb.jencA_HashKVResponse.wp_proof
        wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlsl] as %b' ⟨Hb, Hcap, -⟩))
   all_goals
     iapply HΦ
-    iexists _
-    iframe Hb Hcap Hh
+    iframe Hcap Hh
+    isplitl [Hb]
+    · iExactEq Hb
+      congr 1
+      simp_all [hkvRespJsonV, hkvJObj_fields, hkvJFields, hkvJMember, hkvOptU32, hkvOptI, decU64_setWidth]
     iapply typedPointsto_combine _ _ _ Hnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe

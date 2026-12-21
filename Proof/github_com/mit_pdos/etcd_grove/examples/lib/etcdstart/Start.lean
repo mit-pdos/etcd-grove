@@ -83,13 +83,12 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   icases Hpok with ⟨%lp, %cp, %stp, %γrp, -, -, #Hmidp, -⟩
   icombine HmidS Hmidp gives %Hideq
   subst Hideq
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
+  -- (#99 boot2) the hash monitors off: `Start`'s run configuration
+  ihave HoffR := srvMonitorsRun_of_off s E ρ.rd $$ Hoff
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  -- (per-type stage B2) the run pool's share of the read loop's slots
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
+  icases srvStartReaders_offM s E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
   iapply HΦ
   iunfold memberUp
   iexists E, cfg, γw
@@ -157,13 +156,12 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   subst Hideq
   -- (#85 S3: an update after `Start` returns, to build the run pool)
   iapply wp_fupd
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
+  -- (#99 boot2) the hash monitors off: `Start`'s run configuration (#99 boot6: without the pool, built below)
+  ihave HoffR := srvMonitorsRun_of_off s E ρ.rd $$ Hoff
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  -- (per-type stage B2) the run pool's share of the read loop's slots
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
+  icases srvStartReaders_offM s E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
   -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
   -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
   ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
@@ -202,13 +200,14 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
       ρ.rd.kv.au = true ∧
       -- (etcd-grove#98 Serve_dist P2a, 2026-12-19) the configuration's `MaxTxnOps` the default (as `memberBuiltL`)
       cfg.MaxTxnOps' = W64 128⌝ ∗
-    srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
       γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
-    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗
+    -- (#99 boot6, 2026-12-19; until then the raw serving stock and `srvMonitorsOff`) the monitors' run configuration with the gRPC run pool's stocks (`Start.spec`'s at `pool = true`)
+    srvMonitorsRun s E ρ.rd true ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
@@ -242,7 +241,7 @@ theorem memberUpOnL_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
 
 /-- `wp_Start_builtL` with auth on (#50 F7 S2 step 4): from `memberBuiltOnL`, `memberUpOnL` (`Start` at the auth
 slot's `on γa`, as `StartMemberAuth`). -/
-theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true))
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48) (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG)) :
@@ -252,7 +251,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
     {{ RET #(); memberUpOnL s ρ E₀ lg γn id γa m γl }} := by
   iintro %Φ ⟨#Psrv, Hmb, #Hrt, #Hcap, Htok⟩ HΦ
   iunfold memberBuiltOnL at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, #Hwb, Hsb, Hserve, Hsv, #Hoff,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, #Hwb, Hsb, Hserve, Hsv, HoffR,
     Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep, #Htls, #HBF, #Hreg⟩
   obtain ⟨hagree, hγa, hcl, hct, hcw, hγl, hau, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
@@ -297,18 +296,10 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   subst Hideq
   -- (#85 S3: an update after `Start` returns, to build the run pool)
   iapply wp_fupd
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
-  -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
-  ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
+  icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   imodintro
   iapply HΦ
   iapply memberUpOnL_intro _ _ _ _ _ _ _ E cfg γw m γl

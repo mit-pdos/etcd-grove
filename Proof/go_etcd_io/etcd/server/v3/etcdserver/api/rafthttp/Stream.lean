@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Net.Proof.models_lab.jsoncodec.Scan.Def
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseWire
+public import Proof.net.http.MuxNarrow
 
 @[expose] public section
 
@@ -392,6 +393,10 @@ def leaseTTLBodyOk (w : List w8) : Prop :=
   ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧ EtcdPb.leaseIntRespUfValid c ∧
     ∃ t h, c.ttlResp = some t ∧ t.header = some h
 
+/-- The path of etcd's peer hashKV handler (`PeerHashKVPath`, `"/members/hashkv"`, etcdserver's `hkvPath`; #99,
+helper "http", 2026-12-19), which the corruption checker asks of its peers (`HashByRev`). -/
+def raftHkvPath : GoString := go!"/members/hashkv"
+
 end leaseInternal
 
 section defs
@@ -622,11 +627,14 @@ abbrev raftLeaseReqOk (R : http.HReq) : Prop :=
 /-- **What a raft member's answer claims, purely** (`raftProto.resp`'s pure part; #89 Q1, 2026-12-04, gathered in
 one definition so that a new clause edits only this file): a `/raft` or snapshot answer is not a `403`, no answer is
 a `410`, a `GET /members` answer of any status is `membersBodyOk` and (P1 of #85) `membersElemsOk`, and a `200`
-to a `POST /leases/internal` is `leaseTTLBodyOk`. -/
+to a `POST /leases/internal` is `leaseTTLBodyOk`; (#99 mux, 2026-12-20) every answer at `/members/hashkv`
+(`raftHkvPath`) is shorter than `2^60` bytes (#99 gate, 2026-12-20: unconditional, the mux axiom `mux_handlerOk_okP`
+itself having the narrowed `307` clause since gate (B3); until then under the narrowed mux law, `raftMuxL`). -/
 abbrev raftRespOk (R : http.HReq) (st : w64) (w : List w8) : Prop :=
   (R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
     (R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) ∧
-    (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w)
+    (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) ∧
+    (R.path = raftHkvPath → w.length < 2 ^ 60)
 
 /-- **A raft member's address's protocol** (stage 4: the pipeline's part; stage 5a: the streams';
 stage 6c: the prober's): a `POST` to `/raft` is a pipeline request, a `GET` of another path than
@@ -656,7 +664,11 @@ whose elements the encoding/json model decodes without getting stuck (`membersEl
 method, not the status, since `getClusterFromRemotePeers` never reads the status (`raftProto_resp_members`, the
 client's law). (#89 Q1, 2026-12-04) A `200` to a `POST` of the lease
 handler's time-to-live path (`leaseInternalPath`) is `leaseTTLBodyOk`, what `leaseTimeToLive` decodes
-(`raftProto_resp_leaseInternal`, the client's law). The pure clauses are `raftRespOk`. -/
+(`raftProto_resp_leaseInternal`, the client's law). The pure clauses are `raftRespOk`. (#99, helper "http",
+2026-12-19) A `200` at `/members/hashkv` (`raftHkvPath`) has a body the network's `hkv` claims of
+(`Rh.γn.hkv`, persistent: the deployment's is the cluster's answer contract, etcdserver's `hkvBodyOk`), what the
+corruption checker's client learns (etcdserver's `hkvClientOk_raft`) and the hashKV handler gives
+(`hkvProtoOkC_raft`). (#99 mux, 2026-12-20) Every answer at `/members/hashkv` is shorter than `2^60` bytes (`raftRespOk`'s last clause; the checker's `io.ReadAll`, `hkvProtoLen`). -/
 def raftProto (Rh : RaftHttp GF) : http.Proto GF where
   req R γk := iprop((⌜R.meth = go!"POST" ∧ R.path = go!"/raft" ∧ clusterHdrOk R.hdr⌝ → pipeReq Rh R γk) ∗
     (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path ∧ clusterHdrOk R.hdr⌝ → streamReq Rh R γk) ∗
@@ -664,7 +676,8 @@ def raftProto (Rh : RaftHttp GF) : http.Proto GF where
     ⌜raftLeaseReqOk R⌝ ∗ ⌜raftNoPromote R⌝)
   req_pers R γk := by infer_instance
   resp R γk st w := iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w))
   resp_pers R γk st w := by infer_instance
   rhdr _ hs := verHdrOk hs
   streamed R := snapStreamed R
@@ -776,6 +789,16 @@ theorem membersElemsOk_redir [GooseExts] (w : List w8) (h : http.muxRedirBody w)
   · exact membersElemsOk_of_head _ (by simp)
   · exact membersElemsOk_of_cons _ _ (by decide) (by decide)
 
+/-- The pipeline's path is not the hashKV handler's (#99). -/
+theorem raft_ne_hkv : go!"/raft" ≠ raftHkvPath := by decide
+
+/-- The snapshot handler's path is not the hashKV handler's (#99). -/
+theorem snapPath_ne_hkv : snapPath ≠ raftHkvPath := by decide
+
+/-- A path under the stream prefix is not the hashKV handler's (#99). -/
+theorem streamPfx_ne_hkv (p : GoString) (h : streamPfx <+: p) : p ≠ raftHkvPath := by
+  intro hp; subst hp; revert h; decide
+
 /-- The prober's path is not the lease handler's time-to-live path. -/
 theorem probingPath_ne_leaseInternal : probingPath ≠ leaseInternalPath := by decide
 
@@ -788,6 +811,35 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+
+/-- **A member's response, from its pure clauses and its stream clause** (#99, helper "http", 2026-12-19): an answer
+that is not a `200` at `/members/hashkv` claims nothing of the network's `hkv`. -/
+theorem raftProto_resp_intro (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (h : raftRespOk R st w) (hk : R.path = raftHkvPath → st ≠ W64 200) :
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ⊢ (raftProto Rh).resp R γk st w := by
+  show iprop(⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ⊢
+    iprop(⌜raftRespOk R st w⌝ ∗
+      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+      (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w))
+  iintro Hs
+  isplitr
+  · ipureintro; exact h
+  isplitl [Hs]
+  · iexact Hs
+  · iintro %hh
+    exact absurd hh.2 (hk hh.1)
+
+/-- `raftProto_resp_intro` with its stream clause as a premise (for `refine`). -/
+theorem raftProto_resp_intro' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64) (w : List w8)
+    (h : raftRespOk R st w) (hk : R.path = raftHkvPath → st ≠ W64 200)
+    (hs : ⊢ iprop(⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) :
+    ⊢ (raftProto Rh).resp R γk st w := by
+  iapply (raftProto_resp_intro Rh R γk st w h hk)
+  iapply hs
+
+/-- (#99 mux, 2026-12-20) The server's own answers' bodies are short. -/
+theorem srvAnswers_len : ∀ p ∈ http.srvAnswers, p.2.length < 2 ^ 60 := by
+  decide
 
 /-- (http-boundary-fix, 2026-11-14; #85 T4, 2026-12-04: over `http.srvAnswers`) **The raft protocol admits the
 server's own answers** (`http.Proto.srvOk`, which `http.reserve` asks): none is `200`, `403` or `410`, and none
@@ -804,15 +856,13 @@ theorem raftProto_srvOk (Rh : RaftHttp GF) : (raftProto Rh).srvOk := by
     intro h; subst h; simp [http.srvStatuses] at hst
   have hm : membersBodyOk w := membersBodyOk_srvAnswers _ hsw
   have he : membersElemsOk w := membersElemsOk_srvAnswers _ hsw
-  show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-  iintro
-  isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200⟩
-  · iintro %_
-    unfold streamResp
-    iintro %h
-    exfalso; exact h200 h
+  have hl : w.length < 2 ^ 60 := srvAnswers_len _ hsw
+  iapply (raftProto_resp_intro Rh R γk st w
+    ⟨fun _ => h403, h410, fun _ => ⟨hm, he⟩, fun h => absurd h.2.2 h200, fun _ => hl⟩ (fun _ => h200))
+  iintro %_
+  unfold streamResp
+  iintro %h
+  exfalso; exact h200 h
 
 /-- A response other than a `200` carries nothing of a stream. -/
 theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
@@ -822,25 +872,24 @@ theorem streamResp_not200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st :
   exact absurd h' h
 
 /-- **A member's response of a status other than `403`, `200` and `410`** is in its protocol, of a body
-`bootstrap` cannot crash on if it answers its `GET /members` (#84 O-2). -/
+`bootstrap` cannot crash on if it answers its `GET /members` (#84 O-2), and (#99 mux) short at `/members/hashkv`. -/
 theorem raftProto_resp_of' (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
-    (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w) :
+    (hm : R.meth = go!"GET" ∧ R.path = membersPath → membersBodyOk w ∧ membersElemsOk w)
+    (hl : R.path = raftHkvPath → w.length < 2 ^ 60) :
     ⊢ (raftProto Rh).resp R γk st w := by
-  show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-  isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200⟩
-  · iintro -; iapply streamResp_not200 Rh R γk st w h200
+  iapply (raftProto_resp_intro Rh R γk st w ⟨fun _ => h403, h410, hm, fun h => absurd h.2.2 h200, hl⟩
+    (fun _ => h200))
+  iintro -; iapply streamResp_not200 Rh R γk st w h200
 
 /-- **A member's response of a status other than `403`, `200` and `410`, to a request of another path than the
-members handler's** (the raft handlers' answers: their paths are routed away from `/members`), is in its
-protocol. -/
+members handler's** (the raft handlers' answers: their paths are routed away from `/members`), (#99 mux) nor
+`/members/hashkv`, is in its protocol. -/
 theorem raftProto_resp_of (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (h403 : st ≠ W64 403) (h200 : st ≠ W64 200) (h410 : st ≠ W64 410)
-    (hp : R.path ≠ membersPath) :
+    (hp : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath) :
     ⊢ (raftProto Rh).resp R γk st w :=
-  raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2 hp)
+  raftProto_resp_of' Rh R γk st w h403 h200 h410 (fun h => absurd h.2 hp.1) (fun h => absurd h hp.2)
 
 /-- **What a client learns of a `GET /members` answer** (#84 O-2; the law `bootstrap`'s client proof uses, #85): a
 response of any status (#85 T4, 2026-12-04: until then of a status the server stack does not make itself) has a body
@@ -850,7 +899,8 @@ theorem raftProto_resp_members (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) 
     (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜membersBodyOk w⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).1
 
@@ -860,7 +910,8 @@ theorem raftProto_resp_membersElems (Rh : RaftHttp GF) (R : http.HReq) (γk : GN
     (hm : R.meth = go!"GET") (hp : R.path = membersPath) :
     (raftProto Rh).resp R γk st w ⊢ ⌜membersElemsOk w⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact (h.2.2.1 ⟨hm, hp⟩).2
 
@@ -870,9 +921,10 @@ theorem raftProto_resp_leaseInternal (Rh : RaftHttp GF) (R : http.HReq) (γk : G
     (hm : R.meth = go!"POST") (hp : R.path = leaseInternalPath) :
     (raftProto Rh).resp R γk (W64 200) w ⊢ ⌜leaseTTLBodyOk w⌝ := by
   show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
+    (⌜R.path = raftHkvPath ∧ W64 200 = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
-  ipureintro; exact h.2.2.2 ⟨hm, hp, rfl⟩
+  ipureintro; exact h.2.2.2.1 ⟨hm, hp, rfl⟩
 
 /-- Nothing sent is a stream's bytes. -/
 theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid : w64) :
@@ -888,14 +940,12 @@ theorem streamSent_nil (C : StreamCodec) (N : NetPayload GF) (γw : GName) (rid 
 protocol, for a request registered as a stream's, of a path other than `/raft` and the
 snapshot's. -/
 theorem raftProto_resp_stream_200 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (c : StreamKey)
-    (hp : R.path ≠ go!"/raft" ∧ R.path ≠ snapPath ∧ R.path ≠ leaseInternalPath) :
+    (hp : R.path ≠ go!"/raft" ∧ R.path ≠ snapPath ∧ R.path ≠ leaseInternalPath ∧ R.path ≠ raftHkvPath) :
     ⊢ streamReg Rh γk c -∗ (raftProto Rh).resp R γk (W64 200) [] := by
   iintro #Hreg
-  simp only [raftProto]
-  isplitr
-  · ipureintro
-    exact ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2.1), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩,
-      fun h => absurd h.2.1 hp.2.2⟩
+  iapply (raftProto_resp_intro Rh R γk (W64 200) []
+    ⟨fun h => h.elim (absurd · hp.1) (absurd · hp.2.1), by decide, fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩,
+      fun h => absurd h.2.1 hp.2.2.1, fun h => absurd h hp.2.2.2⟩ (fun h => absurd h hp.2.2.2))
   iintro -
   unfold streamResp
   iintro -
@@ -926,7 +976,8 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
     (w : List w8) :
     (raftProto Rh).resp R γk st w ⊢ ⌜R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.1
 
@@ -935,7 +986,8 @@ theorem raftProto_resp_403 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st 
 theorem raftProto_resp_410 (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) : (raftProto Rh).resp R γk st w ⊢ ⌜st ≠ W64 410⌝ := by
   show iprop(⌜raftRespOk R st w⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w)) ⊢ _
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
   iintro ⟨%h, -⟩
   ipureintro; exact h.2.1
 
@@ -1085,11 +1137,11 @@ theorem streamPath_ne_probing (t : StreamTy) (rid : w64) : streamPath t rid ≠ 
 theorem raftProto_resp_probing (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
     (w : List w8) (hp : R.path = probingPath) (h410 : st ≠ W64 410) :
     ⊢ (raftProto Rh).resp R γk st w := by
-  simp only [raftProto]
-  isplitr
-  · ipureintro
-    refine ⟨fun h => ?_, h410, fun h => absurd (by rw [← hp]; exact h.2) probingPath_ne_members,
-      fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leaseInternal⟩
+  refine raftProto_resp_intro' Rh R γk st w ?_
+    (fun h => absurd (hp.symm.trans h) (by unfold probingPath raftHkvPath; decide)) ?_
+  · refine ⟨fun h => ?_, h410, fun h => absurd (by rw [← hp]; exact h.2) probingPath_ne_members,
+      fun h => absurd (by rw [← hp]; exact h.2.1) probingPath_ne_leaseInternal,
+      fun h => absurd (hp.symm.trans h) (by unfold probingPath raftHkvPath; decide)⟩
     rw [hp] at h
     exact absurd h (by simp [probingPath, snapPath])
   iintro %h
@@ -1260,6 +1312,29 @@ theorem streamSent_frame (C : StreamCodec) (N : NetPayload GF) (γw : GName) (ri
   ihave Hd := BigSepL.bigSepL_lookup (Φ := fun i f => frameDep N γw rid i f.1) Hi $$ Hfs
   simp only
   iexact Hd
+
+/-- **What a client learns of a `200` at `/members/hashkv`** (#99, helper "http", 2026-12-19): the network's `hkv`
+claim of its body. -/
+theorem raftProto_resp_hkv (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (w : List w8)
+    (hp : R.path = raftHkvPath) :
+    (raftProto Rh).resp R γk (W64 200) w ⊢ □ Rh.γn.hkv R w := by
+  show iprop(⌜raftRespOk R (W64 200) w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk (W64 200) w) ∗
+    (⌜R.path = raftHkvPath ∧ W64 200 = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
+  iintro ⟨-, -, Hk⟩
+  iapply Hk
+  ipureintro; exact ⟨hp, rfl⟩
+
+/-- **What a client learns of any answer at `/members/hashkv`** (#99 mux, 2026-12-20): its body is shorter than `2^60`
+bytes (`raftRespOk`'s last clause). -/
+theorem raftProto_resp_hkvLen (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (st : w64)
+    (w : List w8) (hp : R.path = raftHkvPath) :
+    (raftProto Rh).resp R γk st w ⊢ ⌜w.length < 2 ^ 60⌝ := by
+  show iprop(⌜raftRespOk R st w⌝ ∗
+    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w) ∗
+    (⌜R.path = raftHkvPath ∧ st = W64 200⌝ → □ Rh.γn.hkv R w)) ⊢ _
+  iintro ⟨%h, -⟩
+  ipureintro; exact h.2.2.2.2 hp
 
 end lemmas
 

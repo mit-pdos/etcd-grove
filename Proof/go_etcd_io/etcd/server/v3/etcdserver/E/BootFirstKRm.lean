@@ -253,7 +253,7 @@ theorem bootFirstK_rmAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) 
   iintro !> ⟨Hph, Hx0, Hc⟩
   unfold osAUncPre
   iintro Hnc
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr osAuMask srvKeepN_sub_osAuMask
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) osAuMask srvKeepN_sub_osAuMask
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   -- the row's file-system instance is the program's (`HasExt`'s `sem_eq`)
   have hamb := (‹HasExt fsExt›).sem_eq
@@ -310,7 +310,7 @@ theorem srvKeepFirst_blankOffLend (γ : SrvRaft) (id : w64) (dd : GoString) (γd
       ∃ γl γs, ghostVar kp.γw (1 : Qp).half (WalRowSt.lent γl) ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗
         inv walLentN (walLentI kp.h γl γs) ∗ ghostVar γs (1 : Qp).half (i, o) := by
   iintro #Hinv Hph Hnc Hx0 Hc #Hn' Hw
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) E hE
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   obtain ⟨hha, -⟩ := hh
   have hamb := (‹HasExt fsExt›).sem_eq
@@ -376,7 +376,7 @@ theorem srvKeepFirst_lendF0 (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
       ∃ γl γs, ghostVar kp.γw (1 : Qp).half (WalRowSt.lent γl) ∗ dghostVar γl (DFrac.own (1 : Qp).half) () ∗
         inv walLentN (walLentI kp.h γl γs) ∗ ghostVar γs (1 : Qp).half (i, o) := by
   iintro #Hinv Hph Hnc Hw
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) E hE
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   obtain ⟨hha, -⟩ := hh
   iunfold walNoSaveR at Hrow
@@ -454,7 +454,7 @@ theorem bootFirstK_step5
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkp : ∀ ph, kr ph kp)
     (a : WalA GF) (hka : kp.h.toWalA = a) (hin : WalFs.InArea a.r a.dir go!"wal") (hpath : a.Sio.path a.dir)
     (qp : Qp) (i : Nat) (o : Option WalDur) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
@@ -477,7 +477,7 @@ theorem bootFirstK_step5
       ⟨by have := a.fits.1; omega, a.fits.2⟩⟩
   have hnm : NameOk go!"wal" := by unfold NameOk; decide
   iintro %Φ ⟨#Hpkg, ⟨#Hok, Hp, Hres, Hperm, Hu⟩, #Hinv, Hph, Hw⟩ HΦ
-  ihave Hau := bootFirstK_existAU γ id dd γd Kb Kbc kr γph γt kp hkr a hka i o $$ Hinv Hph Hw
+  ihave Hau := bootFirstK_existAU γ id dd γd Kb Kbc kr γph γt kp hkp a hka i o $$ Hinv Hph Hw
   wp_apply (@hEx a.ext a.semOk a.has a.W a.R a.jr a.r a.dir go!"wal" qp
       (fun o' => iprop(⌜o' = o⌝ ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
         ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o))) i hin hnm)

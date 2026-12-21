@@ -530,6 +530,10 @@ theorem WellFormed.wp_proof
                   | exact absurd ‹d.cfg.retention = W64 0› h
                   | (left; exact ⟨‹_›, by have : sint.Z (W64 1) = 1 := rfl; omega⟩)
                   | (right; exact ⟨‹_›, by have : sint.Z (W64 10) = 10 := rfl; omega⟩)
+              -- (#99 boot2) the corruption checks' periods (`c.CorruptCheckTime < 0 || c.CompactHashCheckTime < 0`)
+              have hcp : 0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime := by
+                have : sint.Z (W64 0) = 0 := rfl
+                constructor <;> first | omega | (simp_all; omega) | simp_all
               wp_apply (hCompat v.Workloads' d.workloads) $$ [] as %bc %hbc
               · iframe #
               cases bc
@@ -611,7 +615,7 @@ theorem WellFormed.wp_proof
                   (Hok.2.2 m.peer (List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm, by simp⟩))).1
                 apply goWellFormed_sound
                 refine ⟨hmem, Hj3, fun m hm => (Hj4 m hm).1, Hk2, hnl', fun a ha => (Hok.2.2 a ha).1,
-                  Hok.2.1, ?_, hbid hpeers rfl, htok0, hsnap, hcatch, hret, hbc rfl,
+                  Hok.2.1, ?_, hbid hpeers rfl, htok0, hsnap, hcatch, hret, hcp, hbc rfl,
                   fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2,
                   hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_⟩
                 · intro j' w ns hw hns

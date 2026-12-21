@@ -786,7 +786,13 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked",
                               # (#24 J2, 2026-11-23) the encoding/json model's `Marshal` and
                               # jsoncodec's encoders, which membership's JSON proofs take (`=` callees)
-                              "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]}
+                              "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked",
+                              # (#99 gate (C), 2026-12-19) `HashByRev`'s `=` callees: the trust-boundary
+                              # axiom `transportErrEtcdTree_okP` with its pin-gate witness (G-6), and
+                              # `rpctypes.EtcdError.Error`'s proof (linked in the client's Links too)
+                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd",
+                              "Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error",
+                              "Proof.net.http.WithContextCancel"]}
 # (R9, the `lean` merge, 2026-11-07) the examples' allocations take mvcc's `names_nonempty.law`
 # (`=mvcc.api.*`: the stand-in apply environment's store name)
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:

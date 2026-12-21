@@ -291,7 +291,9 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := etcdDistGF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := etcdDistGF))
     (h27 : newCorruptionChecker.spec (GF := etcdDistGF) (hG := hG))
-    (h28 : mvcc.api.watchableStore.HashStorage.spec (GF := etcdDistGF) (hG := hG))
+    -- (#99 walx, 2026-12-19) `HashStorage()`'s two contracts (the bridge's `answerH`), at the thread bound the
+    -- hash storage's read pool needs, which `NewServer`'s own `threadBound GF ≤ backend.rdPoolN` premise gives
+    (h28 : ThreadBoundLe etcdDistGF (2 ^ 30) → mvcc.api.watchableStore.HashStorage.answerH (GF := etcdDistGF) (hG := hG))
     (h29 : schema.NewAuthBackend.spec (GF := etcdDistGF) (hG := hG))
     (h31 : v3compactor.New.spec (GF := etcdDistGF) (hG := hG))
     (h32 : EtcdServer.restoreAlarms.specObs (GF := etcdDistGF) (hG := hG))
@@ -521,6 +523,8 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
             srvMonitorCfg srv cfg ∗
+            -- (#99 boot5) what the corruption checks take (`srvCorruptRaw`)
+            srvCorruptRaw srv E dir ∗
             srvReadyCloser srv E ∗
             srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
             srvServeSlots γn τ ∗
@@ -1438,10 +1442,11 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases (hRS γm _ 1).1 $$ Hrds with ⟨Hrds, HrdC⟩
   icases (hRS γm _ srvRevokePoolN).1 $$ Hrds with ⟨HrdKeep, HrdP⟩
   -- `newCorruptionChecker(lg, srv, srv.kv.HashStorage())`
-  wp_apply (h28 ws γm) $$ [] as %hst -
+  wp_apply (h28 ⟨by have := Hbnd; omega⟩ ws γm) $$ [] as %hst ⟨#Hans, #Hhs⟩
   · iframe #
-  wp_apply h27 as %cc -
+  wp_apply h27 as %cc ⟨#Hcc, Hccr⟩
   (try wp_auto)
+  ipersist corruptionChecker
   -- `auth.NewAuthStore(srv.Logger(), schema.NewAuthBackend(srv.Logger(), srv.be), tp, …)`
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨Hlr3, Hlr4, Hlgrs⟩
   wp_apply +noauto h19 $$ [Hlr3] as ⟨-, Hlr3⟩
@@ -2353,7 +2358,9 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmP, Hbmslots⟩
   icases replicate_takeN _ srvRevokePoolN _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmV, Hbmslots⟩
   -- (D19i part 2) the storage version monitor's
-  icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, -⟩
+  icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, Hbmslots⟩
+  -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
+  icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmK, -⟩
   -- the raft node, its transport installed
   ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
   · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) bootKVOn γrn
@@ -2473,6 +2480,12 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgC, Hlgrs⟩
   -- (per-type stage B2, r5 §3.2's row `lgMu`) `Start`'s counted stock of two (`srvServeBuilt`)
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨HlgS1, HlgS2, Hlgrs⟩
+  -- (#99 boot5) the corruption checks' five (`srvCorruptRaw`)
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK1, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK2, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK3, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK4, Hlgrs⟩
+  icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgK5, Hlgrs⟩
   -- (lease timing S5 stage B, 2026-12-07) `leasePrimaryLoop`'s (`srvLeaseLoopRes`)
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨HlgL, -⟩
   ipersist CorruptCheckTimeS
@@ -2639,6 +2652,34 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     · iexact HbmV
   -- (D19i part 2) the storage version monitor's read token, with an open share
   -- (D19i part 2) the storage version monitor's backend access
+  -- (#99 boot5) what the corruption checks take: the checker, its hasher's storage, five `lgMu` slots,
+  -- a `bemu` slot, the compaction check's period
+  ihave HCR : srvCorruptRaw s
+      (Eguard : apply.AEnv etcdDistGF) dir
+      $$ [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr]
+  · iunfold srvCorruptRaw
+    isplitl [HlgK1 HlgK2 HlgK3 HlgK4 HlgK5 HbmK Hccr]
+    · iexists cc, hst
+      iframe Hccr Hans Hhs HlgK1 HlgK2 HlgK3 HlgK4 HlgK5
+      isplitr
+      · iexact corruptionChecker
+      isplitr
+      · imodintro; iapply Hcc; iexact Hzlg
+      isplitl [HbmK]
+      · unfold srvBemuReaderAt; iexact HbmK
+      iexists _; iexact CompactHashCheckTimeS
+    -- (#99 boot5) the server's persistent facts: cluster (directory, id), logger, member id, ticks
+    isplitr
+    · iexists _, _
+      isplitr; · iexact cluster
+      isplitr; · iexact Hrcd
+      iexact Hcid
+    isplitr
+    · iexists _; isplitr; · iexact lg
+      iexact Hzlg
+    isplitr; · iexists _; iexact memberID
+    isplitr; · iexists _; iexact ElectionTicksS
+    iexists _; iexact TickMsS
   ihave HSV : srvSVRes s
       (Eguard : apply.AEnv etcdDistGF)
       $$ [HbmSV HlgSV]
@@ -3017,7 +3058,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   iframe HilInst HQo HQs
   isplitl [HsvStk]
   · iexact HsvStk
-  iframe Hserve HSV HMon Hrc Hnm HtokP HServe
+  iframe Hserve HSV HMon HCR Hrc Hnm HtokP HServe
   iframe HLsrv HmemberTag HBF HtokReg Hroot ClientCertAuthEnabledS HStopK
   isplitr
   · unfold srvWatchBuilt

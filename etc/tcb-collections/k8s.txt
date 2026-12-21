@@ -9,7 +9,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.implOk 12172994973582845166
+axiom Client.Close.implOk 11501758128744990337
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
@@ -217,8 +217,6 @@ opaque grpcSrvPI
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque metrics.latencyTrackerOk
-opaque mvcc.kvEncode
-opaque mvcc.viewFk
 opaque reflectM.reflSliceV
 opaque reflectM.reflZero
 opaque streamRepModelOf

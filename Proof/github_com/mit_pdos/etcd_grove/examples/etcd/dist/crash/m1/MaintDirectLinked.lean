@@ -25,7 +25,7 @@ theorem Deployment.directPlan_wf {d : Deployment} (h : d.WellFormed) :
     d.directPlan.WellFormed := by
   obtain ⟨t, ⟨hm, ht, hcfg, _, _⟩, hw⟩ := h
   refine ⟨{t with cfg := {t.cfg with auth := false}, workloads := [], nodes := [] }, ?_, ?_⟩
-  · exact ⟨hm, ht, ⟨hcfg.1, hcfg.2.1, hcfg.2.2.1, rfl⟩, .nil, rfl⟩
+  · exact ⟨hm, ht, ⟨hcfg.1, hcfg.2.1, hcfg.2.2.1, rfl, hcfg.2.2.2.2⟩, .nil, rfl⟩
   obtain ⟨hne, hnames, hok, ha, hnodup, _, _, hids, hnz, hreserved, _, htoken, hs, _, _, _, _,
     _, hlen, hnlen, halen, htlen⟩ := hw
   have sub : ∀ a ∈ t.members.flatMap (fun m => [m.peer, m.client]), a ∈ t.addrs :=

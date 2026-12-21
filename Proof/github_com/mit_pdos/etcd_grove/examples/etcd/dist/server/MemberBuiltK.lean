@@ -55,10 +55,9 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
-    srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
-    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ρ.rd true ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
@@ -79,6 +78,11 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  -- (#99 boot2) the hash monitors off: a run configuration (#99 boot4: with the pool, from the stocks)
+  ihave Hoff := srvMonitorsRun_of_offPool s E ρ.rd $$ [Hoff Hstk]
+  · isplitl [Hoff]
+    · iexact Hoff
+    iexact Hstk
   imodintro
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,
@@ -86,8 +90,59 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     bootKVOn, γa, ρ.rd.raft.raft.boot.length
   isplitr
   · ipureintro; exact HE
-  isplitl [Hstk]
-  · iexact Hstk
+  isplitl [Hwb]
+  · iexact Hwb
+  isplitl [Hsb]
+  · simp only [rnWalTokLM, Bool.cond_false]
+    iexact Hsb
+  iframe Hcca
+  iframe
+
+/-- **`memberBuiltL` with the hash monitors' run configuration** (#99 boot6, 2026-12-19): `memberBuiltL`'s rows with
+`srvMonitorsRun s E ρ.rd true` (the serving stocks, the checks off or running) in place of the raw serving stock and
+`srvMonitorsOff`: the dist member's, whose checks are as `deployment.ServerCfg` says (`MainLogger`). -/
+def memberBuiltLR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
+  iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+      (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (γk : GName) (τ : SrvTr GF) (γa : auth.AuthNames),
+    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
+      (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
+    srvWatchBuilt s E ∗
+    isServerBuiltM s γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
+    srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsRun s E ρ.rd true ∗ srvMonitorRes s ∗
+    srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
+    memberPeerServeRes γn τ served ∗
+    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
+    -- (#84 part 2, B, 2026-12-05) the TLS fallback off, for `memberUpL`
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
+
+/-- `memberBuiltLR` is `memberBuiltLK false`, as `memberBuiltL_K`. -/
+theorem memberBuiltLR_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (N : Nat) (sv : Bool) (m : lease.Mode) (γl : GName) :
+    memberBuiltLR (GF := GF) s ρ E₀ lg γn id N sv m γl ={⊤}=∗ memberBuiltLK false s ρ E₀ lg γn id N sv m γl := by
+  iintro Hmb
+  iunfold memberBuiltLR at Hmb
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hwb, Hsb, Hserve, Hsv, Hoff,
+    Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
+  have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := HE.2.1)
+  ihave Hsb := hB $$ [Hsb Hkeep]
+  · iframe Hsb
+    iapply (srvStop.slot_intro (γk := γk)
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      (h := by rfl)) $$ Hkeep
+  imodintro
+  iunfold memberBuiltLK
+  iexists γA, ci, TM, E, γrn, b, cfg, τ,
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)), (W64 0), (W64 0),
+    bootKVOn, γa, ρ.rd.raft.raft.boot.length
+  isplitr
+  · ipureintro; exact HE
   isplitl [Hwb]
   · iexact Hwb
   isplitl [Hsb]
@@ -105,19 +160,17 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold memberBuiltLK at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, Hwb, Hsb, Hserve,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hwb, Hsb, Hserve,
     Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
-  isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr]
+  isplitl [Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr]
   · iunfold memberBuiltLK
     iexists γA, ci, TM, E, γrn, b, cfg, τ, Er, at₀, c₀, x₀, γa, k0
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
     isplitl [Hwb]
     · iexact Hwb
     isplitl [Hsb]
@@ -152,7 +205,7 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     iexact Hps
 
 /-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpLK K`. -/
-theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool)
+theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) (K : Bool)
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (m : lease.Mode) (γl : GName)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
@@ -162,8 +215,8 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
     {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, Hstk, #Hwb, Hsb, Hserve,
-    Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, #Hwb, Hsb, Hserve,
+    Hsv, Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hγl, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
@@ -186,12 +239,10 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   subst Hideq
   -- (#85 S3: an update after `Start` returns, to build the run pool)
   iapply wp_fupd
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+  wp_apply h' $$ [Hoff Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
+  icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   ihave Hright : ∃ (dd : GoString) (w : GName),
       bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
       else srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
@@ -207,13 +258,6 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
         all_goals exact .rfl
       iapply hE
       iexact Hright
-  -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
-  -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
-  ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
-  · isplitl [Hstk]
-    · iexact Hstk
-    iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
   imodintro
   iapply HΦ
   iunfold memberUpLK

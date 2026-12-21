@@ -80,7 +80,10 @@ the slice `cl`). -/
 def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
-    CatchUp' := d.cfg.catchUp, Auth' := d.cfg.auth }
+    CatchUp' := d.cfg.catchUp, Auth' := d.cfg.auth,
+    -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
+    CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime,
+    InitialCorruptCheck' := d.cfg.initialCorruptCheck }
 
 /-- **The initial cluster's URLs by name, as `serverConfig` builds them** (from `server.Peer`s): a name to the
 one peer URL `http://Addr` of its first entry, any other name to none. -/
@@ -150,6 +153,10 @@ def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (
       AutoCompactionRetention' := c.Retention'
       Logger' := lg
       ServerFeatureGate' := fg
+      -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
+      InitialCorruptCheck' := c.InitialCorruptCheck'
+      CorruptCheckTime' := c.CorruptCheckTime'
+      CompactHashCheckTime' := c.CompactHashCheckTime'
       AuthToken' := go!"simple"
       TokenTTL' := W64 300 }
 
@@ -168,11 +175,12 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 `gr` (`peerRegInv`) and, for each start member `m`, `m.peer`'s HTTP protocol the raft protocol of the cluster's
 network names at the registry `gr`, the directory `dir` and the raft names `γ` (`peerAddrG`, `S5Interim.lean`).
 (#84 S4, 2026-12-04: until then `httpAddrAt γ m.id m.peer`, the opaque `httpPeerSvc`.) -/
-def peerAddrFactsAt (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (ms : List ClusterMember) : IProp GF :=
-  iprop(peerRegInv gr ∗ [∗list] m ∈ ms, peerAddrG gr dir γ m.peer)
+def peerAddrFactsAt (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames) (ms : List ClusterMember) :
+    IProp GF :=
+  iprop(peerRegInv gr ∗ [∗list] m ∈ ms, peerAddrG gr dir γ γk m.peer)
 
-instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft)
-    (ms : List ClusterMember) : Persistent (peerAddrFactsAt (GF := GF) gr dir γ ms) := by
+instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames)
+    (ms : List ClusterMember) : Persistent (peerAddrFactsAt (GF := GF) gr dir γ γk ms) := by
   unfold peerAddrFactsAt; infer_instance
 
 /-- **Member `i`'s share of the cluster's start** (of the deployment `d`, at the cluster's names `c`): the
@@ -191,7 +199,7 @@ def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : Lis
   iprop(∃ cret : Nat,
     ⌜ClusterOk c ps boot lm cret d.ids d.cfg.auth ∧
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗
-    clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
+    clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ c.γk (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
     Addr ∗
     memberNamesShare (c.ls (d.ids.getD i (W64 0))) (c.au (d.ids.getD i (W64 0))) ∗

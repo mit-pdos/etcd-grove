@@ -409,16 +409,6 @@ def srvStarted (s : Loc) (γr : ReadNames) (ρ : ReqNames) (RQ : w64 → w64 →
     "Hlcs" ∷ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
       ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n))
 
-/-- **`Start`'s reader slots** (its post's; the auth component's stage 2, 2026-11-04, named once so
-that `Start`'s merged spec and its corollaries share one count of the stocks): the read loop's
-lock's `actualMaxReaders` slots and the wait group's lock's but two, less (revoke-open, 2026-11-06)
-the revocation's outer pool's `srvRevokePoolN` of each (`start` carves it; the read loop's count
-`srvStartReadN`, review round 1). -/
-def srvStartReaders (s : Loc) (γr : ReadNames) : IProp GF :=
-  iprop(([∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr) ∗
-    ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) (),
-      srvWgReader s))
-
 end defs
 
 section lemmas

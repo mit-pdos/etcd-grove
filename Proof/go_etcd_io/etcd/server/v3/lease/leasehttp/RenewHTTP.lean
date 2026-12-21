@@ -156,7 +156,7 @@ theorem leasehttp.RenewHTTP.wp_proof
   wp_apply (hNewRequest go!"POST" url
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
       (.fixed (pbEncC (EtcdPb.pbLeaseKeepAliveReqC (GF := GF)) ⟨id, []⟩)) host
-      go!"/leases" (Or.inr ⟨hurl, rfl⟩) hhost (by decide) (Or.inl rfl))
+      go!"/leases" (Or.inr ⟨hurl, Or.inl rfl⟩) hhost (by decide) (Or.inl rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas

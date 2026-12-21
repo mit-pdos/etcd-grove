@@ -61,7 +61,6 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     ⌜cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
       γrn.wal.h = h ∧ K.Mem srv ρ.rd γrn.id γrn.commit0 ∧ ρ.rd.kv.au = false⌝ ∗
     K.Qo γrn ∗ K.Qs i0 h ∗
-    srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
     srvBuiltRCL (some (mode γA srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
@@ -69,7 +68,10 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo ∗
     srvServeBuilt srv E cfg ∗
     srvSVRes srv E ∗
-    srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+    srvMonitorCfg srv cfg ∗
+    -- (#99 walx, 2026-12-19) the monitors' run configuration with the pool (`Start` builds the gRPC run pool from
+    -- the serving stock inside it; until then `srvServeStock srv E` beside `srvMonitorsOff srv`)
+    srvMonitorsRun srv E ρ.rd true ∗
     srvReadyCloser srv E ∗
     srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
     srvServeSlots γn τ ∗
@@ -141,7 +143,7 @@ abbrev builtR.selLinkLaw (KS : RestartSeams GF) (I : SelInstG (GF := GF) := selI
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOkI (I L γw γd γf) ((KS L γw γd γf).modeAt s c0)⌝ ∗
       ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-        (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+        (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links prs qo true⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
 /-- I-L. Construct the member with the startup proof for exactly the
@@ -152,7 +154,7 @@ abbrev builtR.linkLaw (KS : RestartSeams GF) : Prop :=
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
       ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-        (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links⌝ ∗
+        (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links (pool := true)⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-L. The member binds the names and
@@ -171,7 +173,7 @@ def builtRE (KS : RestartSeams GF) (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNa
     ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
       SrvLent.startOkI (I γA) (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
     ⌜∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-      (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+      (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo true⌝ ∗
     builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo
       (fun γA => ((KS L γw γd γf).withTickets (T γA)).modeAt))
 
@@ -188,7 +190,7 @@ theorem builtR_selLinkLawT_of_E (KS : RestartSeams GF)
     ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
         SrvLent.startOkI (I γA) (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
       ⌜∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-        (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+        (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo true⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo
         (fun γA => ((KS L γw γd γf).withTickets (T γA)).modeAt) ⊢
     R.BuiltR L srv ρ E₀ lg γn idm lm γl := by
@@ -226,7 +228,7 @@ theorem builtR_law_of_E (KS : RestartSeams GF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
     (wpL : ∀ L : GooseLocalGS GF, letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
       ∀ ℓ : SrvLent GF, SrvLent.startOk (hG := hG) ℓ →
-        EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft) :
+        EtcdServer.Start.spec (GF := GF) (hG := hG) (some ℓ) srvStopLeft (pool := true)) :
     builtR.law R KS := by
   intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
