@@ -63909,3 +63909,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   conjunct gain a `-`.
 - **Evidence.** grpc v1.84.0 `internal/status/status.go:129` (`return &Error{s: s}`), `status.Error.spec`'s post;
   etcd `api/v3rpc/rpctypes/error.go` (`ErrGRPCNoLeader = status.Error(codes.Unavailable, "etcdserver: no leader")`).
+
+### 2026-12-21, #101 item 7 stream context (5): `context.WithValue.spec` gives the new `*valueCtx`'s fields (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Spec.** `context.WithValue.spec` (`Spec/context/WithValue.lean`, a derived spec proved from the trusted
+  `context.WithValue.wp_core` by `context.WithValue.wp_proof`).
+- **Defect.** Its post drops what `wp_core` gives of the new context `c'`: `c' = &valueCtx{parent, key, v}` with its three
+  fields `↦□`. A predicate stated over `Done`/`Err` alone (`mvcc.reqCtx κ`, the read path's request context) cannot
+  be carried to `c'` by the post's fixed list of context transfers (`txnCtx`, `isContext`); `mvcc.reqCtx_valueCtx`
+  carries any such predicate from the parent field (`*valueCtx`'s `Done`/`Err` are its parent's), which
+  `traceutil.EnsureTrace` (the stream path's `WithValue` at `TraceKey{}`) needs.
+- **Change.** The post's inner `∃ c' vs` gains, as its LAST conjunct, `(∃ q, ⌜c' = interface.mk (*valueCtx) #q⌝ ∗
+  vctxField q ↦□ parent ∗ key field ↦□ key ∗ val field ↦□ v)` (persistent), exactly `wp_core`'s. A strengthening of a
+  derived post that the trusted axiom already states: no axiom or trusted statement changes. Consumers that
+  destructure the post up to its last conjunct gain a `-`.
+- **Evidence.** go1.27.3 `src/context/context.go:738` (`return &valueCtx{parent, key, val}`); `wp_core`'s post.

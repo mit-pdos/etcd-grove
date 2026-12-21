@@ -56,7 +56,10 @@ Lean's equality agrees); nothing is said of a key of `key`'s type at another val
 context.valueCtx.ty`): go1.27.3 `src/context/context.go:738` returns `&valueCtx{parent, key, val}`,
 its only return (`:728-739`; Perennial's `context.WithValue.spec` returns the same type), so the
 methods the post claims (`Deadline`, `Done`, `Err`, `Value`) are `*valueCtx`'s, which
-`context.Assumptions` pins to their translated bodies. -/
+`context.Assumptions` pins to their translated bodies. (#101 item 7, 2026-12-21) Its last conjunct is
+that `*valueCtx`'s fields, as `wp_core` gives them (`c'` is `&valueCtx{parent, key, v}`, its fields never
+written), so a description of the parent stated over its `Done`/`Err` alone carries to `c'`
+(`mvcc.reqCtx_valueCtx`). -/
 abbrev context.WithValue.spec : Prop :=
   ∀ (parent key : GoInterfaceOk) (v : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
@@ -96,7 +99,11 @@ abbrev context.WithValue.spec : Prop :=
             {{ True }} (App (Val #(methods parent.ty go!"Value" parent.v)) (Val #k))
             {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) -∗
           {{ True }} (App (Val #(methods c'.ty go!"Value" c'.v)) (Val #k))
-          {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) }}
+          {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) ∗
+        (∃ q : Loc, ⌜c' = interface.mk (go.GoType.PointerType _root_.Perennial.context.valueCtx.ty) #q⌝ ∗
+          _root_.Perennial.context.vctxField q ↦□ (interface.ok parent : GoInterface) ∗
+          structFieldRef _root_.Perennial.context.valueCtx go!"key" q ↦□ (interface.ok key : GoInterface) ∗
+          structFieldRef _root_.Perennial.context.valueCtx go!"val" q ↦□ v) }}
 
 end spec
 
