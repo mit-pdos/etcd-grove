@@ -207,6 +207,35 @@ theorem v3rpc.srvErrIs_of_noLeader :
   iapply HM
   ipureintro; rfl
 
+/-- **`fmt` formats etcd's no-leader error by its `Error()`** (`fmtErrorOk`): its value is one grpc's `status`
+accepts (`rpctypesInit`), whose type has `Error() string` and no `Format` and whose `Error()` stably returns
+its message (`statusErrOk`). What a stream handler's context needs to be a request context
+(`mvcc.reqCtx_of_srvCtxWeak`: `rangeKeys`' `fmt.Errorf("...%w", ctx.Err())`). -/
+theorem v3rpc.noLeader_fmtErrorOk :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      □ ∀ err : GoInterface, noLeaderErr err -∗ fmtErrorOk err := by
+  iintro #Hpr
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpr
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%e, #He, #Hs, -⟩, -⟩
+  iintro !> %err #Hn
+  iunfold noLeaderErr at Hn
+  icases Hn with ⟨%e', #He', %Heq⟩
+  icombine He He' gives %h
+  subst Heq
+  rw [← h]
+  iunfold go_etcd_io.etcd.cache.v3.statusErrOk at Hs
+  icases Hs $$ %e %rfl with ⟨⟨%m, #HM⟩, -, -, %Hms, -⟩
+  unfold fmtErrorOk
+  isplitr
+  · ipureintro; exact Hms
+  rw [_root_.Perennial.fmt.stringMethodSpec_unfold]
+  iintro !> %Φ HΦ
+  iunfold go_etcd_io.etcd.cache.v3.errorMsgIs at HM
+  iapply HM
+  inext
+  iapply HΦ
+
 end noLeader
 
 section wrap

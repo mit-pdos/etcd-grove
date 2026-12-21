@@ -195,7 +195,12 @@ theorem nrErr_rangeWhyOut_off [_root_.Perennial.context.Assumptions] (s : Loc) (
       rangeWhyOut s E.authMode n tok o err ={⊤}=∗ nrErr err := by
   iintro #Pc #Pm #Pa #Pe #Hr #Hc #Hw
   iunfold rangeWhyOut at Hw
-  icases Hw with (#Hy | #Hrd | ⟨%ef, #Hf, %He⟩ | ⟨%ec, #Hcc, %He⟩ | #Hk)
+  icases Hw with (#Hy | #Hrd | ⟨%ef, #Hf, %He⟩ | ⟨%ec, #Hcc, %He⟩ | #Hk | #Hce)
+  rotate_right
+  · ihave #Hrd : readErrIs (GF := GF) err $$ []
+    · iunfold readErrIs; iright; ileft; iexact Hce
+    imodintro
+    iapply nrErr_readErrIs err hne $$ Pc Pa Pe Hrd
   · imod readOff_rangeWhy s E γr n tok o err $$ Hr Hc Hy with %hF
     exact hF.elim
   · imodintro

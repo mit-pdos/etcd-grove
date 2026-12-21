@@ -14,6 +14,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadWhy
 public import Proof.context.LibKeys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqErr
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 
 @[expose] public section
 
@@ -67,10 +69,17 @@ returned `nil`, the next state. The check is made once, before the first page
 re-check after the last page, which then returns `ErrAuthOldRevision` after the chunks were sent
 (`nonissues/etcd-rangestream-auth-revoked-midstream.md`).
 
-It returns `nil`, an error the gRPC layer can take (`applyErrIs`) with why, if the auth checks refused
-it (`rangeWhyOut`, as `Range`'s: the request side's reasons, the read check's refusal, `doSerialize`'s
-revision re-check, or the read index's or the read's own error), or an error a `Send` returned
-(`Ξ resp err`). -/
+**On the stream handler's context** (#101 item 7, ledger 2026-12-21 "stream context (10)"; until then
+`context.isContext`): `ctx` is the stream's weak context (`srvCtxWeak`), whose `Err()` borrows the
+level-4 token (`levelTok v3rpc.ctxErrLvl`, lent, given back) and returns, once done, a context error or
+etcd's no-leader error: the read index and the read run at that request context (`mvcc.weakK`).
+
+It returns `nil`, an error the request leaves the server with at that context (`reqErrIs mvcc.weakK`: the
+server's and apply package's errors, `applyErrIs`, or the context's own error, as it is or wrapped by
+`rangeKeys`; `togRPCError` takes it, `v3rpc.srvErrIs_of_reqErrIs_weakK`) with why, if the auth checks
+refused it (`rangeWhyOut`, as `Range`'s: the request side's reasons, the read check's refusal,
+`doSerialize`'s revision re-check, or the read index's, the read's own or the context's error), or an
+error a `Send` returned (`Ξ resp err`). -/
 abbrev EtcdServer.RangeStream.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -81,7 +90,7 @@ abbrev EtcdServer.RangeStream.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       auth.authPubLbM E.authMode n ∗ srvRdCall s E γr c ∗
-      rangeStreamCtx rs ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      rangeStreamCtx rs ctx ∗ srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       rangeRequestOwn r o ∗ ⌜txn.validSortTarget o⌝ ∗
@@ -93,8 +102,10 @@ abbrev EtcdServer.RangeStream.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))
   {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗ rangeRequestBack r ∗
+      levelTok v3rpc.ctxErrLvl ∗
       (⌜err = GoInterface.nil⌝ ∨
-       (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ rangeWhyOut s E.authMode n tok o err) ∨
+       (⌜err ≠ GoInterface.nil⌝ ∗ reqErrIs mvcc.weakK err ∗
+         rangeWhyOut s E.authMode n tok o err mvcc.weakK.errIs) ∨
        ∃ resp : Loc, Ξ resp err) }}
 
 end spec

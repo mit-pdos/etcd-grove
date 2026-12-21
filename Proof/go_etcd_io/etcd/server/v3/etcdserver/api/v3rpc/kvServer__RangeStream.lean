@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.checkRangeStre
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.togRPCError
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.headerFillingRangeStream__Send
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.StreamErr
 
 @[expose] public section
 
@@ -37,8 +38,8 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     (hRS : EtcdServer.RangeStream.spec (GF := GF) (hG := hG)) :
     v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid nt E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n C hany
-  wp_start as ⟨#Hsrv, #Hpe, #Hreq, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, #Hlib, #HtokC, #Hct, Hto,
-    Hr, #Hsend, #HΞ, HCur, #HΨ⟩
+  wp_start as ⟨#Hsrv, #Hpe, #Hreq, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, Htk, #Hlib, #HtokC, #Hct,
+    Hto, Hr, #Hsend, #HΞ, HCur, #HΨ⟩
   ihave #Hsrv' := Hsrv
   iunfold v3rpc.kvServerIs at Hsrv'
   icases Hsrv' with ⟨%Hpn, #Hhdr, #Hkv, -, -, -, -⟩
@@ -56,7 +57,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     subst Hee
     wp_auto
     iapply HΦ
-    iframe Hcall Herr
+    iframe Hcall Herr Htk
     iapply rangeRequestBack_of_own $$ Hr
   | none =>
     simp only
@@ -69,10 +70,21 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
       iframe Hcall
       isplitl [Hr]
       · iapply rangeRequestBack_of_own $$ Hr
+      iframe Htk
       ileft
       ipureintro
       exact ⟨fun h => absurd (Herr.2 h) (by intro h; cases h), by intro h; cases h⟩
     have Hok : v3rpc.streamOk o := Herr.1 rfl
+    -- the server's errors at the stream's context are `togRPCError`'s (`reqErrIs mvcc.weakK`)
+    ihave Hinit : (srvInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hpe
+    icases Hinit with ⟨-, ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
+    ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpe
+    ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+    · iPkgInit
+    ihave #Hpc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    ihave #HsRq := v3rpc.srvErrIs_of_reqErrIs_weakK Hleaf $$ [$Hpr $Hpc $HCtxE]
     wp_auto
     -- the wrapped stream
     iunfold v3rpc.streamSendOk at Hsend
@@ -88,9 +100,9 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     wp_auto
     wp_apply (hRS s E ρ γr c ctx cd tok r o
         (interface.mkOk (go.GoType.PointerType v3rpc.headerFillingRangeStream.ty) #wl)
-        (v3rpc.rangeFillPre cid mid Ψ) Ξ ot te n C hany) $$ [Hcall Hto Hr HCur]
-      as %e ⟨Hcall, Hback, Hres⟩
-    · iframe # Hcall Hto Hr
+        (v3rpc.rangeFillPre cid mid Ψ) Ξ ot te n C hany) $$ [Hcall Hto Hr HCur Htk]
+      as %e ⟨Hcall, Hback, Htk, Hres⟩
+    · iframe # Hcall Hto Hr Htk
       isplitr
       · -- the wrapper's promoted `Context`
         iunfold rangeStreamCtx
@@ -136,7 +148,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     · subst He
       wp_auto
       iapply HΦ
-      iframe Hcall Hback
+      iframe Hcall Hback Htk
       iright
       isplitr
       · ipureintro; exact Hok
@@ -145,25 +157,26 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
       | nil => exact absurd rfl He
       | ok ei =>
         wp_auto
-        ihave #HsE := v3rpc.srvErrIs_of_applyErrIs _ He $$ HeE
+        ihave #HsE := HsRq $$ %(GoInterface.ok ei) %He HeE
         ihave #HmE := v3rpc.errMsgP_of_srvErrIs _ $$ HsE
         ihave #HmE := v3rpc.errMsgUnlisted_of_errMsgP _ _ $$ HmE
         wp_apply hTog (fun _ => True) False _ $$ [] as %e' ⟨%He', -, #Hgo⟩
         · iframe #; iintro !> %hF; exact hF.elim
         iapply HΦ
-        iframe Hcall Hback
+        iframe Hcall Hback Htk
         iright
         isplitr
         · ipureintro; exact Hok
         iright; ileft
         iexists (GoInterface.ok ei)
+        try simp only [mvcc.weakK_errIs]
         iframe HeE HeW Hgo
         ipureintro; exact He
     · cases e with
       | nil =>
         wp_auto
         iapply HΦ
-        iframe Hcall Hback
+        iframe Hcall Hback Htk
         iright
         isplitr
         · ipureintro; exact Hok
@@ -179,7 +192,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
         wp_apply hTog (fun _ => True) False _ $$ [] as %e' ⟨%He', -, #Hgo⟩
         · iframe #; iintro !> %hF; exact hF.elim
         iapply HΦ
-        iframe Hcall Hback
+        iframe Hcall Hback Htk
         iright
         isplitr
         · ipureintro; exact Hok

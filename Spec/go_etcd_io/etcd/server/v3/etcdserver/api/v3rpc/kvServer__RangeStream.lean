@@ -48,8 +48,12 @@ any, is filled by the service's header) and, once `Send` returned `nil`, the nex
 
 It returns `checkRangeStreamRequest`'s error (the `rpctypes` variable `rangeCheck` names, or, for a
 sort other than the default or a revision filter, `¬ streamOk`, a non-nil error); or `nil`; or what
-`togRPCError` made of the server's error `e`: one the gRPC layer takes (`applyErrIs`) with why, if the
-auth checks refused it (`rangeWhyOut`), or the error a `Send` returned (`Ξ resp e`). -/
+`togRPCError` made of the server's error `e`: one the request leaves the server with at the stream
+handler's context (`reqErrIs mvcc.weakK`) with why, if the auth checks refused it (`rangeWhyOut`), or the
+error a `Send` returned (`Ξ resp e`). (#101 item 7, ledger 2026-12-21 "stream context (10)"; until then
+`context.isContext` and `applyErrIs`) The stream's context is the handler's weak one (`srvCtxWeak`), with
+the level-4 token its `Err()` borrows (`levelTok v3rpc.ctxErrLvl`, given back), as
+`EtcdServer.RangeStream.spec`'s. -/
 abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
   ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid nt : w64) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -62,7 +66,7 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
       auth.authPubLbM E.authMode n ∗ srvRdCall s E γr c ∗
-      rangeStreamCtx rs ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      rangeStreamCtx rs ctx ∗ srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       rangeRequestOwn r o ∗
@@ -76,14 +80,16 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.kvServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))
   {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗ rangeRequestBack r ∗
+      levelTok v3rpc.ctxErrLvl ∗
       match v3rpc.rangeCheck o with
       | some ce => txn.errVarIs ce.var err
       | none =>
         ⌜¬ v3rpc.streamOk o ∧ err ≠ GoInterface.nil⌝ ∨
         (⌜v3rpc.streamOk o⌝ ∗
           (⌜err = GoInterface.nil⌝ ∨
-           (∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗
-              rangeWhyOut s E.authMode n tok o e ∗ v3rpc.grpcErrOut (fun _ => True) e err) ∨
+           (∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ reqErrIs mvcc.weakK e ∗
+              rangeWhyOut s E.authMode n tok o e mvcc.weakK.errIs ∗
+              v3rpc.grpcErrOut (fun _ => True) e err) ∨
            (∃ (resp : Loc) (e : GoInterface), Ξ resp e ∗
               ((⌜e = GoInterface.nil ∧ err = GoInterface.nil⌝) ∨
                (⌜e ≠ GoInterface.nil⌝ ∗ v3rpc.grpcErrOut (fun _ => True) e err))))) }}

@@ -160,13 +160,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 open Iris.ProofMode in
 /-- **A store read's error is one `rangeWhyOut` allows** (its last three cases). -/
 theorem rangeWhyOut_of_rangeReadErr (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString)
-    (o : OpFull) (err : GoInterface) :
-    rangeReadErr (GF := GF) err ⊢ rangeWhyOut s M n tok o err := by
+    (o : OpFull) (err : GoInterface) {E : GoInterface → IProp GF} :
+    rangeReadErr (GF := GF) err E ⊢ rangeWhyOut s M n tok o err E := by
   iunfold rangeReadErr
   iintro (⟨%ef, #Hef, %He⟩ | ⟨%ec, #Hec, %He⟩ | #Hk)
   · unfold rangeWhyOut; iright; iright; ileft; iexists ef; iframe Hef; ipureintro; exact He
   · unfold rangeWhyOut; iright; iright; iright; ileft; iexists ec; iframe Hec; ipureintro; exact He
-  · unfold rangeWhyOut; iright; iright; iright; iright; iexact Hk
+  · unfold rangeWhyOut; iright; iright; iright; iright; ileft; iexact Hk
 
 end why
 
