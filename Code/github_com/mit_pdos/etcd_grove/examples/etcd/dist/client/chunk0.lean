@@ -211,6 +211,9 @@ noncomputable def aaUse [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def aaRevoked [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaRevoked"
 
+noncomputable def aaOnceClient [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaOnceClient"
+
 noncomputable def RunAuthAdmin [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunAuthAdmin"
 
