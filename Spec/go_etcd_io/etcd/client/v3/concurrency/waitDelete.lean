@@ -51,20 +51,20 @@ abbrev waitDelete.onWatch : Prop :=
     (key : GoString) (rev : w64) (P : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗
       clientWatcherAddr client ↦□ GoInterface.ok wt ∗ waitWatch wt key rev P ∗
-      context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs }}
+      context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.waitDelete))
       (Val #(GoInterface.ok ctx))) (Val #client)) (Val #key)) (Val #rev))
   {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ P) }}
 
 /-- **`waitDelete(ctx, client, key, rev)`**, for a key under the client's prefix (at most
-`2 ^ 30` bytes: its watch request must fit) and a cancelable context (`WithCancel`): `nil` only after a delete event of `key` at a revision `r ≥ rev`, so `key`
+`2 ^ 30` bytes: its watch request must fit) and a context with valid outgoing metadata: `nil` only after a delete event of `key` at a revision `r ≥ rev`, so `key`
 is absent from etcd's state at `r` (`isEtcdRangeWatcher`); otherwise an error (the watch's, the
 context's, or "lost watcher" when the channel closes). -/
 abbrev waitDelete.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (client : Loc) (pfx key : GoString)
     (rev : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ isEtcdMutexClient client pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
-      context.isCancelCtxCtx ctx cs ∗ ⌜pfx <+: key ∧ 0 ≤ sint.Z rev ∧ key.length ≤ 2 ^ 30⌝ }}
+      ⌜pfx <+: key ∧ 0 ≤ sint.Z rev ∧ key.length ≤ 2 ^ 30⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.waitDelete))
       (Val #(GoInterface.ok ctx))) (Val #client)) (Val #key)) (Val #rev))
   {{ (err : GoInterface), RET #err;

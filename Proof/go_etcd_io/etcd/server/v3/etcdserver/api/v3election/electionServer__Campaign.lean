@@ -75,7 +75,7 @@ theorem electionServer.Campaign.wp_proof
   (try wp_auto)
   ihave #Hlo := etcdReached_zero (GF := GF)
   wp_apply hEC e s γ c id (name ++ go!"/") ElectionSt.init ctx cs val (W64 0) $$
-      [$Hcpkg $Hlt $He $Hest $Hctx $HctxC $Hcc $Hlo] as %err ⟨Hlt, Hc⟩
+      [$Hcpkg $Hlt $He $Hest $Hctx $HctxC $Hlo] as %err ⟨Hlt, Hc⟩
   · ipureintro; exact Nat.le_of_lt (Nat.lt_trans (v3rpc.grpcRecvBytesOk.lt Hcfg Hrecv.2) (by decide))
   icases Hc with (⟨%Herr, %key, %rev, %r, %rv, %R, %hdr, Hest, #Hhr, #HR, #Hkv, -, Hout, %Hp⟩ |
     ⟨%Hne, %st', Hest⟩)

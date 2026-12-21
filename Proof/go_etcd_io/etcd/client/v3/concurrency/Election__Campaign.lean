@@ -121,7 +121,7 @@ revision `wr` is reached. Its three uses: the key already held, with the value (
 `CreateRevision`); the key already held, after `Proclaim` (`wr`, `hd` from `Proclaim`); the key
 created by the transaction (`lr = wr`, its revision). -/
 local macro "campaign_wait" lr:term:max wr:term:max hd:term:max Hr:ident : tactic => `(tactic| (
-    wp_apply hWD ctx cs client pfx (($lr) - W64 1) ($wr) $$ [Hlt $(frameH `Hcl) $(frameH `Hctx) $(frameH `HctxC) $(frameH `Hcc) $(frameH Hr.getId)] as %werr ⟨Hlt, Hwd⟩
+    wp_apply hWD ctx cs client pfx (($lr) - W64 1) ($wr) $$ [Hlt $(frameH `Hcl) $(frameH `Hctx) $(frameH `HctxC) $(frameH Hr.getId)] as %werr ⟨Hlt, Hwd⟩
     · iframe Hlt; ipureintro; exact ⟨Hpfx, Hpl, by have := HREV.1; word⟩
     icases Hwd with (%Hwne | ⟨%Hwnil, %R, %sw, #HRR, #Hsw, %Hw⟩)
     · obtain ⟨e', rfl⟩ : ∃ e', werr = GoInterface.ok e' := by
@@ -221,7 +221,7 @@ theorem Election.Campaign.wp_proof_at (C : Loc → GoString → IProp GF) [∀ c
     (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
     Election.Campaign.specAt (GF := GF) (hG := hG) C := by
   intro e s γ client id pfx st ctx cs pv lo
-  wp_start as ⟨Hlt, #He, Hst, #Hctx, #HctxC, #Hcc, #Hlo, %Hvl⟩
+  wp_start as ⟨Hlt, #He, Hst, #Hctx, #HctxC, #Hlo, %Hvl⟩
   ihave #He' := He
   iunfold isElection at He'
   icases He' with ⟨#Hes, #Hepfx, ⟨%Hpfx, %Hpl⟩, #Hsess, #Hcl⟩
