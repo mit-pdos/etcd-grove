@@ -752,6 +752,14 @@ membership_RaftCluster__DowngradeInfo:
 EtcdServer__DowngradeInfo: membership_RaftCluster__DowngradeInfo
 downgradeEnabledHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout EtcdServer__DowngradeInfo strconv_FormatBool fmt_SprintfArgs
 EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler__ServeHTTP
+# (d4-status-srv, 2026-12-21) the maintenance server's Status's delegates: s.Config(), s.Alarms() (the alarm
+# store's Get at AlarmType_NONE), the version adapter's GetStorageVersion (the embedded server's StorageVersion,
+# linked here; until then only inside the dist's NewPeerHandlerDistLinked) and GetDowngradeInfo (the cluster's).
+EtcdServer__Config:
+EtcdServer__Alarms: AlarmStore__Get
+EtcdServer__StorageVersion: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_DetectSchemaVersion zap_Error zap_Logger__Warn
+serverVersionAdapter__GetStorageVersion: EtcdServer__StorageVersion
+serverVersionAdapter__GetDowngradeInfo: membership_RaftCluster__DowngradeInfo
 # (#85, 2026-12-04) the /version handler's pieces: version.Versions' jsongen codec (jenc_Versions,
 # JSONModelMarshalPtr), json.Marshal(&Versions), allowMethod, serveVersion. Not linked: versionHandler
 # (proved over EtcdServer.StorageVersion's spec, unproved: the schema read is another session's).
@@ -1360,7 +1368,7 @@ schema_newPlan: schema_trimToMinor v3_Version__Major v3_Version__Minor v3_Versio
 schema_unsafeValidate: schema_UnsafeDetectSchemaVersion schema_localBinaryVersion schema_newPlan zap_Logger__Warn
 schema_Validate: schema_unsafeValidate
 # (#85, 2026-12-04) `DetectSchemaVersion`, `UnsafeDetectSchemaVersion` under the reader's `RLock` (`EtcdServer.StorageVersion`'s
-# call; StorageVersion itself not proved: the running server has no meta view of its current backend, notes/STATUS.md)
+# call; StorageVersion proved over the live-`bemu` reader loan, /version Stage C; linked above, 2026-12-21)
 schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
 # (fsdir, 2026-12-09, the fork's ffcd2bf) `syncBackendDir` (bootstrap.go:289): the backend file's directory synced
 # on a first boot, `bootstrapBackend`'s `if !beExist`; `storage.syncDir`'s code over `filepath.Dir(cfg.BackendPath())`
