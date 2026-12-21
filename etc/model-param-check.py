@@ -74,7 +74,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 50  # + 6 gRPC Maintenance registrations (Defragment, HashKV, Alarm request and response, #98)
+MIN_REGS = 52  # + 6 gRPC Maintenance registrations (Defragment, HashKV, Alarm request and response, #98); + 2 Status (#101 items 4/10)
 # (#37 S5, 2026-12-03) - pbRecordC_reg, pbSnapC_reg, pbHsC_reg, pbEntryC_reg, pbMessageC_reg,
 # raxos.msg.pbClientBatchC_reg (deleted: the specs take PbCodecOk, proved;
 # rule 7 at pbModelOf goes with its registrations, notes/decisions.md "The protobuf registry retired")
