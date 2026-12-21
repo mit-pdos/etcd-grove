@@ -1,0 +1,17 @@
+# github.com/golang/protobuf v1.5.4's `proto` from its model (models/golang-protobuf/proto; #101 item 7,
+# 2026-12-21, coordinator-E #101 7908995331): `Merge` (v1.5.4's: protoV2.Merge of the two conversions) and
+# `MessageV2` (the model's: nil to nil, a v2 message as it is) with their bodies, and the two types they
+# name; clientv3's GetStreamToGetResponse calls `Merge`. And the package's variables with their
+# initializers (v1.5.4's: six `errors.New` errors, `zeroBytes`, the two default `TextMarshaler`s and five
+# byte slices), so that its initialization is the code's (no opaque initializer). The rest of the package
+# is not translated.
+translate = ["!*", "Message", "GeneratedMessage", "Merge", "MessageV2",
+  "ErrNil", "ErrTooLarge", "ErrInternalBadWireType", "ErrMissingExtension", "errNotExtendable", "errBadUTF8",
+  "zeroBytes", "TextMarshaler",
+  "defaultTextMarshaler", "compactTextMarshaler", "newline", "endBraceNewline", "posInf", "negInf", "nan",
+  "propertiesCache", "fileCache", "enumCache", "numFilesCache", "messageTypeCache", "extensionCache"]
+imports = ["!*", "errors", "sync", "google.golang.org/protobuf/proto", "google.golang.org/protobuf/reflect/protoreflect",
+  "google.golang.org/protobuf/runtime/protoiface"]
+# Trusted (TrustedCode/github_com/golang/protobuf/proto.lean): `stuck`, the model's not-modelled point
+# (models/README.md, "Not modelled: stuck"): `internal.gomodel.Stuck.impl`, as protoadapt's.
+trusted = ["stuck"]

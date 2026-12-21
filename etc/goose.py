@@ -736,8 +736,14 @@ PROJECTS = [
         # (#37 stage S3b, 2026-12-02) and protobuf-go v1.36.12 from its model, models/protobuf-go
         # (assembled: ASSEMBLED_MODULE_MODELS), so that `proto`'s entry points are the model's, which
         # dispatch to the message types' `PbModel*` methods (pbmodel_roots, below)
+        # (#101 item 7, 2026-12-21; coordinator-E, #101 7908995331) and github.com/golang/protobuf
+        # v1.5.4 (the deprecated v1 API clientv3's GetStreamToGetResponse merges with) from its model,
+        # models/golang-protobuf (assembled): v1.5.4 but `proto.MessageV2`, which returns a v2 message
+        # as it is (protobuf-go's internal/impl/api_export.go:127) where v1.5.4 goes through protoimpl's
+        # reflection, so that v1 `proto.Merge` is the protobuf model's of the messages themselves
         module_models={"google.golang.org/grpc": "models/grpc",
-                       "google.golang.org/protobuf": os.path.join("models", "protobuf-go")},
+                       "google.golang.org/protobuf": os.path.join("models", "protobuf-go"),
+                       "github.com/golang/protobuf": os.path.join("models", "golang-protobuf")},
         # (prove-otel-encoderid, 2026-11-25, mit-pdos/etcd-grove#24 7167334725: a fork rewrite) otel
         # v1.47.0 (etcd's go.mod) from the fork zeldovich-agent/opentelemetry-go, branch
         # `goose-lean-encoderid` (8717f503c, on the tag v1.47.0): `attribute`'s `defaultEncoderID =
@@ -776,6 +782,8 @@ PROJECTS = [
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
+                    # (#101 item 7) github.com/golang/protobuf's proto, from its model
+                    "github.com/golang/protobuf=",
                     "models.lab=Net",
                     "go.etcd.io/bbolt=", "go.opentelemetry.io=", "os=", "io/fs=",
                     "github.com/dustin/go-humanize=", "github.com/prometheus/client_golang=",
@@ -1074,6 +1082,9 @@ PROJECTS = [
             # `MessageV1Of`), which grpc's `encoding/proto` codec calls; `protoiface` types only (`MessageV1`)
             "google.golang.org/protobuf/protoadapt",
             "google.golang.org/protobuf/runtime/protoiface",
+            # (#101 item 7, 2026-12-21) from its model (models/golang-protobuf): v1 `proto.Merge` and
+            # `MessageV2` with their bodies, which clientv3's GetStreamToGetResponse calls
+            "github.com/golang/protobuf/proto",
             # types only: the message gRPC's robustness driver (examples/lib/grpcdriver) carries,
             # `StringValue`, and its constructor `String`, with its body
             "google.golang.org/protobuf/types/known/wrapperspb",
@@ -1170,7 +1181,9 @@ PROJECTS = [
                # (grpc-model, 2026-12-02) names only, what the grpc model's call path names
                os.path.join("compress", "gzip"),
                # (env80, 2026-12-02) names only but its initializer
-               "regexp"],
+               "regexp",
+               # (#101 item 7) github.com/golang/protobuf's proto, from its model
+               os.path.join("github_com", "golang", "protobuf")],
         # etcd itself: not its tests, tools or root module
         counted_modules=[
             "go.etcd.io/etcd/api/v3",
@@ -3480,8 +3493,9 @@ def model_files_roots(proj):
 # Module models kept as the packages they change only (Project.module_models' values), assembled into a
 # whole module by their `gomodel.py assemble DIR`: `models/protobuf-go` (protobuf-go v1.36.12 from the
 # module cache with the model's `proto` and `protoadapt` in place: models/README.md, "The protobuf
-# model"). Every other module model (models/grpc, models/gods) is a whole module, used as it is.
-ASSEMBLED_MODULE_MODELS = {os.path.join("models", "protobuf-go")}
+# model"); `models/golang-protobuf` (github.com/golang/protobuf v1.5.4 with the model's `proto`, #101 item 7).
+# Every other module model (models/grpc, models/gods) is a whole module, used as it is.
+ASSEMBLED_MODULE_MODELS = {os.path.join("models", "protobuf-go"), os.path.join("models", "golang-protobuf")}
 
 
 def module_model_dir(d, tmp):

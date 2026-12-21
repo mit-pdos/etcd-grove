@@ -40,11 +40,12 @@ MODULE_MODELS = {
     "gods": ("github.com/emirpasic/gods", "v1.18.1"),
     "concurrent-map": ("github.com/orcaman/concurrent-map", "v1.0.0"),
     "protobuf-go": ("google.golang.org/protobuf", "v1.36.12"),
+    "golang-protobuf": ("github.com/golang/protobuf", "v1.5.4"),
 }
 
 # Module models that keep only their changed packages: the others are the module's, unchanged
 # (protobuf-go/gomodel.py assembles the module), so no package is dropped.
-PARTIAL_MODELS = {"protobuf-go"}
+PARTIAL_MODELS = {"protobuf-go", "golang-protobuf"}
 
 
 def go_files(d):

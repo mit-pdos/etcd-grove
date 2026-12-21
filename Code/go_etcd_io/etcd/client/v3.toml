@@ -352,12 +352,13 @@ translate = [
   # `FromOutgoingContext`, `Pairs`, `MD.Copy`, `MD.Set`, `NewOutgoingContext` and `version.APIVersion`
   "WithRequireLeader", "withVersion",
   # (#101 item 7) the streamed range (kv.go's `kv.GetStream`, the chunk type and its `Err`; retry.go's
-  # `retryKVClient.RangeStream`) and `(*Client).GetStream`, promoted from the embedded `KV`. Not
-  # `GetStreamToGetResponse`: its `proto.Merge` is github.com/golang/protobuf's, which is not translated
+  # `retryKVClient.RangeStream`) and `(*Client).GetStream`, promoted from the embedded `KV`; and
+  # `GetStreamToGetResponse` (2026-12-21), whose `proto.Merge` is github.com/golang/protobuf's, translated
+  # from its model (models/golang-protobuf)
   "kv.GetStream", "RangeStreamResponse", "RangeStreamResponse.Err",
-  "GetStreamChan", "retryKVClient.RangeStream", "Client.GetStream",
+  "GetStreamChan", "retryKVClient.RangeStream", "Client.GetStream", "GetStreamToGetResponse",
 ]
-imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
+imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "github.com/golang/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
