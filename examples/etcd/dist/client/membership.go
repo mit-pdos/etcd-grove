@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"time"
 
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	clientv3 "go.etcd.io/etcd/client/v3"
@@ -42,9 +41,7 @@ func checkChange(cli *clientv3.Client, ms []*pb.Member, peers map[uint64]string,
 }
 
 // RunMembership changes only the last peer, once. Any RPC error ends the
-// sequence: an unacknowledged change may still take effect. The sleeps give
-// strict reconfiguration's health interval and learner catch-up time to pass;
-// neither is a safety assumption.
+// sequence: an unacknowledged change may still take effect.
 func RunMembership(d deployment.Deployment, ready func()) Result {
 	cli, err := newClient(d.Endpoints())
 	if err != nil {
@@ -56,7 +53,6 @@ func RunMembership(d deployment.Deployment, ready func()) Result {
 		peers[id] = "http://" + d.Members[i].Peer
 	}
 	peer := "http://" + d.Members[len(d.Members)-1].Peer
-	time.Sleep(6 * time.Second)
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	add, err := cli.MemberAddAsLearner(ctx, []string{peer})
 	cancel()
@@ -75,7 +71,6 @@ func RunMembership(d deployment.Deployment, ready func()) Result {
 	if !checkChange(cli, add.Members, peers, id) {
 		return ended("list after add")
 	}
-	time.Sleep(3 * time.Second)
 	ctx, cancel = context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	promote, err := cli.MemberPromote(ctx, id)
 	cancel()
@@ -86,7 +81,6 @@ func RunMembership(d deployment.Deployment, ready func()) Result {
 	if !checkChange(cli, promote.Members, peers, 0) {
 		return ended("list after promotion")
 	}
-	time.Sleep(3 * time.Second)
 	ctx, cancel = context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	remove, err := cli.MemberRemove(ctx, id)
 	cancel()
