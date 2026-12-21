@@ -17,6 +17,9 @@ OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 # `proto.Clone` is an axiom (as in the concurrency package's Link); the vertical slice's unit V2
 proto_ClonePb:
 cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
+# (#101 item 7, 2026-12-21) protobuf's `proto.Merge` at a type meeting `PbMergeOk` (the streamed `Get`'s
+# `GetStreamToGetResponse` merges chunks at `RangeResponse`: `pbRangeRespC_mergeOk_linked`)
+proto_MergePb:
 Cmp__ensureCompare:
 Cmp__Clone: cloneCompare
 Cmp__GetCompare: Cmp__ensureCompare
