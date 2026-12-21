@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `checkRangeStreamRequest`'s and `kvServer.RangeStream`'s unsupported-request error says nothing grpc's server can take (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** `v3rpc.checkRangeStreamRequest.spec` (`Spec/.../v3rpc/checkRangeStreamRequest.lean`), its `none` arm, and
+  `v3rpc.kvServer.RangeStream.spec`'s first disjunct `⌜¬ v3rpc.streamOk o ∧ err ≠ nil⌝`.
+- **Defect.** The error returned for a custom sort order or a revision filter is only `≠ nil`: the stream method's
+  contract (`grpcSsMethodOk`) must return an error grpc's server takes (`srvErrOk`), which nothing then gives.
+- **Evidence.** `key.go:169-180` at `a6650bcb13a0`: both refusals are `status.Errorf(codes.Unimplemented, ...)`, whose
+  spec gives `statusErrOk` (`Spec/google_golang_org/grpc/status/Errorf.lean`).
+- **Change.** The `none` arm adds `go_etcd_io.etcd.cache.v3.srvErrOk err` (nil's is `srvErrOk_nil`), and
+  `kvServer.RangeStream`'s disjunct `∗ srvErrOk err`. Both are stronger posts of proved specs; nothing is trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals"): stronger posts only.
+
 ## 2026-12-21: `GetStreamToGetResponse` proved over the channel, a step below SpecPlan's spec (#101 item 7, the streamed `Get`; zeldovich-proving-3 helper, branch `p3-stream-merge/2026-12-21`)
 
 - **Spec.** `GetStreamToGetResponse.spec` (`Spec/go_etcd_io/etcd/client/v3/GetStreamToGetResponse.lean`, vocabulary
