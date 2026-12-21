@@ -63759,35 +63759,5 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   for a transaction the apply runs (`kvOpStep`'s `σ.commit (srvRunTxn …)`), `σ.rev` for one it refuses. Read-only:
   unchanged. `Commit`'s proof (branch `d4-s101-ord-pr`, `txnRevOf_fits`) needs the arm's paths-ok fact to rewrite
   `kvOpStep` to the commit.
-- **Decision.** Open: needs the lead's (and the `ordering` spec's author's) approval; commit `a0c663c73e1` on
-  `d4-s101-ord-pf/2026-12-21`, separate so it can be dropped.
-### 2026-12-21, #101 item 8: `kvOrdGet` takes the `Op`'s key non-empty; `ordering.NewKV.spec` takes `ThreadBoundLe GF (2 ^ 30)` (proving helper ord-pr, branch `d4-s101-ord-pr/2026-12-21`, proposed to lead 101-8)
-
-- **Spec.** `kvOrdGet` (`Proof/go_etcd_io/etcd/client/v3/ordering/Defs.lean`), `ordering.NewKV.spec`
-  (`Spec/go_etcd_io/etcd/client/v3/ordering/NewKV.lean`).
-- **Defect.** (1) `kvOrdGet` took `key ≠ []`, but `(*kvOrdering).Get` sends `OpGet(key, opts...)` through the inner view's
-  `Do` (`kv.go:56-79`), whose premise (`kvViewDo`) is on the `Op`'s key, `(opGetModel key opts).key ≠ []`; an option is any
-  transformer (`optSpecRes`; a caller's `OpOption` may call `op.WithKeyBytes(nil)`), so `key ≠ []` does not give it.
-  (2) `NewKV` builds `revMu`, which `getPrevRev` read-locks; its reader tokens go to a level-0 thread pool
-  (`notes/bounds-plan.md` B2, `sync.init_RWMutex_threadPoolL`), which needs `threadBound GF ≤ 2 ^ 30`.
-- **Change.** (1) `kvOrdGet`'s premise `key ≠ []` becomes `(opGetModel key opts).key ≠ []` (weaker for no caller that
-  passes a key-preserving option set). (2) `NewKV.spec` gets the leading binder `∀ [ThreadBoundLe GF (2 ^ 30)]`
-  (as leasing's `NewKV`, `2 ^ 29`).
-- **Decision.** Pending the lead's approval (separate commits, droppable).
-### 2026-12-21, #101 item 8: `ordering.NewKV.spec`'s `txnRevOf` at a transaction the apply refuses (etcd-grove-d4 ord-pf, branch `d4-s101-ord-pf/2026-12-21`; PROPOSED, needs approval)
-
-- **Spec.** `ordering.NewKV.spec` (`Spec/go_etcd_io/etcd/client/v3/ordering/NewKV.lean`), through `txnRevOf`
-  (`Proof/go_etcd_io/etcd/client/v3/ordering/Defs.lean`, used by `txnOrdSpec`'s `Commit`: `ordQ … (txnRevOf W) Q`).
-- **Defect.** For a writing transaction `txnRevOf W σ` was `(σ.commit (srvRunTxn …)).rev`, whether or not the apply
-  runs it. When the apply refuses it (`PathsIgnOk`/`PathsLeaseOk` false: an `IgnoreValue` put of a missing key, which
-  txnwork generates; `txnRefusedAt`), the state stays `σ` (`kvOpStep`) while that revision is `σ.rev + 1`, and
-  `ordQ` asks the caller's update for `□ R (txnRevOf W σ)`. A floor `R` that bounds every later state's revision (what
-  the caller needs to rule out the violation function at a later `Get` of the same state) cannot give it: the kv
-  workload's proof (`NodeUpdNs.lean`, `lin_opAuO`) could not be written. The answer there is an error, which carries
-  no revision and is never recorded in `prevRev` (`kv.go:142-151`), so the floor at it is never used.
-- **Change.** `txnRevOf W σ` of a writing `W` is the stepped state's revision, `(kvOpStep (.txn W) σ).rev`: the same
-  for a transaction the apply runs (`kvOpStep`'s `σ.commit (srvRunTxn …)`), `σ.rev` for one it refuses. Read-only:
-  unchanged. `Commit`'s proof (branch `d4-s101-ord-pr`, `txnRevOf_fits`) needs the arm's paths-ok fact to rewrite
-  `kvOpStep` to the commit.
 - **Decision.** coordinator, 2026-12-21: accepted; refused writes have no revision (commit `a0c663c73e1`, in
   `d4-s101-ord-fn/2026-12-21` through `d4-s101-ord-pr`).
