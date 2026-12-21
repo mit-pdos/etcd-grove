@@ -6,7 +6,8 @@ of branch `d4-srvd-r1fin/2026-12-21` at `a749cd1f2f6`; Go at the etcd fork's pin
 checks are `examples/axiomcx/leasettlpeerproto` (`go test ./axiomcx/leasettlpeerproto/` in `examples/`; tests A-E
 pass). The full report, with line numbers at `a749cd1f2f6`, is `/shared/tmp/etcd-grove-d4/dec21/axrev-peerproto.md`.
 Its hygiene items (the TCB baselines, the `notes/audit.md` row) are handled on the branch; the baselines are
-updated on landing.
+updated on landing. Pin gate: the witness `EtcdServer.leaseTimeToLive.implOk_peerProto_witness`
+(`ImplOkWitness.lean`, `implOk_witness`'s model and proof) clears its `dyn` rows, as `implOk`'s does.
 
 ## Verdict: SOUND (relative to the existing net/http boundary and the net extension's closed-world model)
 
