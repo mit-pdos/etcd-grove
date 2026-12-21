@@ -31,19 +31,19 @@ const (
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
-	MoveLeader               // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10: kind 15 once kinds 12-14 land before it)
+	MoveLeader   Kind = 14   // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10; 12 is authAdmin's, item 6, and 13 Locks', item 9)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "moveLeader"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", MoveLeader: "moveLeader"}
 }
 
 // String is the kind's name (the Lean constructor's).
 func (k Kind) String() string {
-	if k < 0 || int(k) >= len(kindNames()) {
+	if k < 0 || int(k) >= len(kindNames()) || kindNames()[k] == "" {
 		return "unknown"
 	}
 	return kindNames()[k]
@@ -362,7 +362,7 @@ func WellFormed(d Deployment) error {
 	}
 	// 5 (first): every workload of a kind Lean has (Workload's constructors), within its bounds
 	for _, w := range d.Workloads {
-		if w.Kind < 0 || int(w.Kind) >= len(kindNames()) {
+		if w.Kind < 0 || int(w.Kind) >= len(kindNames()) || kindNames()[w.Kind] == "" {
 			return fmt.Errorf("unknown workload kind %d", int(w.Kind))
 		}
 		if !boundsOk(w) {
