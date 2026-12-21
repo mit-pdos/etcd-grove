@@ -484,6 +484,271 @@ theorem cursorOk_next (o : OpFull) (kc lk : GoString) (hc : cursorOk o kc) (he :
     · exact go.goStringLe_of_lt (go.goStringLt_of_lt_of_le hlt hle)
   exact go.goStringLt_of_le_of_lt h1 (go.goStringLt_append lk [W8 0] (by simp))
 
+/-! ## One page of the stream -/
+
+/-- A response's key-value has the key it was read with. -/
+theorem key_resp (o : OpFull) (b : Bool) (v : EtcdKv) : (txn.respKv o (txn.kvRead b v)).key = v.key := by
+  unfold txn.respKv txn.kvRead; split <;> split <;> rfl
+
+/-- A page of a page is a page. -/
+theorem pageOp_pageOp (o : OpFull) (k k' : GoString) (rev rev' lim lim' : w64) :
+    pageOp (pageOp o k rev lim) k' rev' lim' = pageOp o k' rev' lim' := rfl
+
+/-- The stream's key-values of a page whose range is the rest of `o`'s after `k`. -/
+theorem streamKvs_rest (o : OpFull) (st : List EtcdKv) (kc : GoString) (R lp : w64) (k : Nat)
+    (hpage : rangeIn st (pageOp o kc R lp) = (rangeIn st o).drop k) :
+    streamKvs (pageOp o kc R lp) st = (streamKvs o st).drop k := by
+  rw [streamKvs_page, hpage]; unfold streamKvs; rw [List.map_drop]
+
+/-- (I-R) **The page limit's invariant**: a negative total limit is the first page's own (the whole
+range in one page), else a positive page limit within what the total limit leaves. -/
+def lpOk (o : OpFull) (k : Nat) (lp : w64) : Prop :=
+  (sint.Z o.base.limit < 0 ∧ lp = o.base.limit ∧ k = 0) ∨
+  (0 < sint.Z lp ∧ 0 ≤ sint.Z o.base.limit ∧ (0 < sint.Z o.base.limit → sint.Z lp ≤ sint.Z o.base.limit - k))
+
+theorem streamLen_eq (o : OpFull) (st : List EtcdKv) :
+    (streamLen o st : Int) =
+      if 0 < sint.Z o.base.limit then min ((rangeIn st o).length : Int) (sint.Z o.base.limit)
+      else (rangeIn st o).length := by
+  unfold streamLen limitOf
+  by_cases h : 0 < sint.Z o.base.limit
+  · rw [if_pos h, if_pos h]; simp only [takeLimit, List.length_take]; omega
+  · rw [if_neg h, if_neg h]; rfl
+
+/-- **One page of an exact request** (I-R): its key-values are the stream's after `k`; without `More`
+it is the last, ending at the stream's end, whose `More` is `false`; with `More` it has `lp` key-values,
+the last when they reach the total limit (the stream's `More` then `true`), else ending before the
+stream's end. -/
+theorem page_exact (o : OpFull) (st : List EtcdKv) (hx : exactOrd o) (hco : o.base.countOnly = false)
+    (hn : (rangeIn st o).length < 2 ^ 62) (kc : GoString) (R lp : w64) (k : Nat)
+    (hpage : rangeIn st (pageOp o kc R lp) = (rangeIn st o).drop k)
+    (hk : k < streamLen o st ∨ k = 0) (hlp : lpOk o k lp)
+    (kvs : List EtcdKv) (more : Bool) (h : txn.srvRangeOk (pageOp o kc R lp) st kvs more) :
+    kvs = ((streamKvs o st).drop k).take kvs.length ∧
+    (more = false → k + kvs.length = streamLen o st ∧ txn.srvMore o (rangeIn st o) = false) ∧
+    (more = true → 0 < sint.Z lp ∧ kvs.length = (sint.Z lp).toNat ∧
+      k + kvs.length < (rangeIn st o).length ∧ 0 ≤ sint.Z o.base.limit ∧
+      ((k + kvs.length : Nat) : Int) ≠ 0 ∧
+      (0 < sint.Z o.base.limit → ((k + kvs.length : Nat) : Int) ≤ sint.Z o.base.limit) ∧
+      (((k + kvs.length : Nat) : Int) = sint.Z o.base.limit →
+        k + kvs.length = streamLen o st ∧ txn.srvMore o (rangeIn st o) = true) ∧
+      (((k + kvs.length : Nat) : Int) ≠ sint.Z o.base.limit → k + kvs.length < streamLen o st)) := by
+  have hlen : (rangeIn st (pageOp o kc R lp)).length = (rangeIn st o).length - k := by
+    rw [hpage, List.length_drop]
+  have hkn : k ≤ (rangeIn st o).length := by
+    rcases hk with hk | hk
+    · have := streamLen_eq o st; split at this <;> omega
+    · omega
+  obtain ⟨hkv, hm⟩ := srvRangeOk_exact (pageOp o kc R lp) st kvs more hx hco (by rw [hlen]; omega) h
+  rw [streamKvs_rest o st kc R lp k hpage] at hkv
+  rw [hlen, pageOp_limit] at hm
+  rw [pageOp_limit] at hkv
+  have hSL := streamLen_eq o st
+  have hM : txn.srvMore o (rangeIn st o) =
+      decide (0 < sint.Z o.base.limit ∧ sint.Z o.base.limit < ((rangeIn st o).length : Int)) := rfl
+  generalize hS : streamKvs o st = S at hkv
+  have hSn : S.length = (rangeIn st o).length := by rw [← hS]; unfold streamKvs; simp
+  generalize (rangeIn st o).length = n at *
+  have hdl : (S.drop k).length = n - k := by rw [List.length_drop]; omega
+  refine ⟨?_, ?_, ?_⟩
+  · rw [hkv]; unfold takeLimit; split
+    · rw [List.length_take, ← List.take_take, List.take_length]
+    · rw [List.take_length]
+  · intro hmf
+    rw [hmf] at hm
+    have hmn : ¬ (0 < sint.Z lp ∧ sint.Z lp < ((n - k : Nat) : Int)) := by
+      intro hc; rw [decide_eq_true hc] at hm; cases hm
+    have hall : kvs.length = n - k := by
+      rw [hkv]; unfold limitOf
+      by_cases hp : 0 < sint.Z lp
+      · rw [if_pos hp]; simp only [takeLimit, List.length_take, hdl]; omega
+      · rw [if_neg hp]; exact hdl
+    rcases hlp with ⟨hL, rfl, rfl⟩ | ⟨hp, hL0, hL⟩
+    · refine ⟨by split at hSL <;> omega, ?_⟩
+      rw [hM]; simp only [decide_eq_false_iff_not]; omega
+    · refine ⟨?_, ?_⟩
+      · by_cases h1 : 0 < sint.Z o.base.limit
+        · rw [if_pos h1] at hSL; have := hL h1; omega
+        · rw [if_neg h1] at hSL; omega
+      rw [hM]; simp only [decide_eq_false_iff_not]
+      intro ⟨h1, h2⟩; have := hL h1; omega
+  · intro hmt
+    rw [hmt] at hm
+    have hmy : 0 < sint.Z lp ∧ sint.Z lp < ((n - k : Nat) : Int) := by
+      rcases Decidable.em (0 < sint.Z lp ∧ sint.Z lp < ((n - k : Nat) : Int)) with hc | hc
+      · exact hc
+      · rw [decide_eq_false hc] at hm; cases hm
+    have hl : kvs.length = (sint.Z lp).toNat := by
+      rw [hkv]; unfold takeLimit limitOf; rw [if_pos hmy.1, List.length_take, hdl]; omega
+    rcases hlp with ⟨hL, hlpL, -⟩ | ⟨hp, hL0, hL⟩
+    · subst hlpL; omega
+    refine ⟨hp, hl, by omega, hL0, by omega, fun h1 => by have := hL h1; omega, ?_, ?_⟩
+    · intro he
+      refine ⟨by split at hSL <;> omega, ?_⟩
+      rw [hM]; simp only [decide_eq_true_eq]; omega
+    · intro hne
+      split at hSL
+      · rename_i h1; have := hL h1; omega
+      · omega
+
+/-- **The next page's range** (I-R): after a page with `More`, the range from its last key's successor
+is the rest of `o`'s after the page. -/
+theorem page_next (o : OpFull) (st : List EtcdKv) (hs : st.Pairwise etcdKvLess) (kc : GoString)
+    (R lp : w64) (k : Nat) (hpage : rangeIn st (pageOp o kc R lp) = (rangeIn st o).drop k)
+    (kvs : List EtcdKv) (h : txn.srvRangeOk (pageOp o kc R lp) st kvs true)
+    (hkv : kvs = ((streamKvs o st).drop k).take kvs.length) (hne : kvs ≠ []) (R' lp' : w64) :
+    ∀ v, kvs.getLast? = some v →
+      rangeIn st (pageOp o (v.key ++ [W8 0]) R' lp') = (rangeIn st o).drop (k + kvs.length) := by
+  intro v hv
+  have he := more_rangeEnd _ st hs kvs h
+  have hw := (srvRangeOk_weak _ st kvs true h).2 rfl
+  have hj : kvs.length - 1 < (rangeIn st (pageOp o kc R lp)).length := by
+    have := List.length_pos_iff.2 hne; omega
+  have hpos := List.length_pos_iff.2 hne
+  have hj2 : k + (kvs.length - 1) < (rangeIn st o).length := by
+    have := hj; rw [hpage, List.length_drop] at this; omega
+  have e1 : kvs[kvs.length - 1]? = (streamKvs o st)[k + (kvs.length - 1)]? := by
+    generalize hm : kvs.length = m at hkv ⊢
+    rw [hkv, List.getElem?_take, if_pos (by omega), List.getElem?_drop]
+  have hvk : v.key = ((rangeIn st (pageOp o kc R lp))[kvs.length - 1]'hj).key := by
+    rw [List.getLast?_eq_getElem?, e1] at hv
+    unfold streamKvs at hv
+    rw [List.getElem?_map, List.getElem?_eq_getElem hj2] at hv
+    simp only [Option.map_some, Option.some.injEq] at hv
+    rw [← hv, key_resp]
+    simp only [hpage, List.getElem_drop]
+  rw [hvk, ← pageOp_pageOp o kc _ R R' lp lp',
+    rangeIn_next st hs (pageOp o kc R lp) (kvs.length - 1) hj he R' lp', hpage, List.drop_drop]
+  congr 1; omega
+
+/-- **Any page's key-values are in `o`'s range** (I-R), from a cursor (`cursorOk`); after one with
+`More`, its last key's successor is a cursor, at or after the page's. -/
+theorem page_cursor (o : OpFull) (st : List EtcdKv) (hs : st.Pairwise etcdKvLess) (kc : GoString)
+    (hc : cursorOk o kc) (R lp : w64) (kvs : List EtcdKv) (more : Bool)
+    (h : txn.srvRangeOk (pageOp o kc R lp) st kvs more) :
+    (∀ v ∈ kvs, auth.inRange o.key o.base.rangeEnd v.key) ∧
+    (more = true → kvs ≠ [] ∧ ∀ v ∈ kvs, cursorOk o (v.key ++ [W8 0])) := by
+  have hw := srvRangeOk_weak _ st kvs more h
+  have hin : ∀ v ∈ kvs, inRange kc o.base.rangeEnd v.key = true := by
+    intro v hv
+    obtain ⟨w, hw', he⟩ := hw.1 v hv
+    rw [he]; exact (List.mem_filter.1 hw').2
+  refine ⟨fun v hv => cursorOk_inRange o kc v.key hc (hin v hv), fun hm => ?_⟩
+  obtain ⟨h0, hl, -⟩ := hw.2 hm
+  subst hm
+  have he := more_rangeEnd _ st hs kvs h
+  refine ⟨fun hn => by rw [hn] at hl; simp at hl; omega, fun v hv => ?_⟩
+  exact cursorOk_next o kc v.key hc he (inRange_ge _ _ _ (hin v hv))
+
+/-! ## The loop's values -/
+
+/-- (I-R) `rangeStream`'s `totalLimit`: the request's limit, `MaxInt64` for none. -/
+def totalLim (o : OpFull) : w64 :=
+  if o.base.limit = W64 0 then W64 (2 ^ 63 - 1) else o.base.limit
+
+/-- (I-R) The first page's limit: `initialStreamChunkLimit`, at most `totalLimit`. -/
+def lp0 (o : OpFull) : w64 :=
+  if sint.Z (totalLim o) < 10 then totalLim o else W64 10
+
+/-- (I-R) The revision the pages after the first read at: the first read's header revision for a
+request at revision `0` (`r.Revision = headerRev`), else the request's. -/
+def rpin (o : OpFull) (sv : RangeRead) : w64 :=
+  if o.base.rev = W64 0 then sv.hdr else o.base.rev
+
+theorem lpOk_lp0 (o : OpFull) : lpOk o 0 (lp0 o) := by
+  unfold lpOk lp0 totalLim
+  by_cases h0 : o.base.limit = W64 0
+  · rw [if_pos h0, h0]
+    have : ¬ sint.Z (W64 (2 ^ 63 - 1)) < 10 := by decide
+    rw [if_neg this]; right; exact ⟨by decide, by decide, fun h => absurd h (by decide)⟩
+  · rw [if_neg h0]
+    have hz : sint.Z o.base.limit ≠ 0 := fun h => h0 (by word)
+    by_cases hl : sint.Z o.base.limit < 10
+    · rw [if_pos hl]
+      by_cases hn : sint.Z o.base.limit < 0
+      · left; exact ⟨hn, rfl, rfl⟩
+      · right; exact ⟨by omega, by omega, fun _ => by omega⟩
+    · rw [if_neg hl]
+      have : sint.Z (W64 10) = 10 := by decide
+      right; exact ⟨by omega, by omega, fun _ => by omega⟩
+
+/-- **A pinned page reads the first page's state** (I-R): at a revision `≥ 0`, the pages after the
+first read at `rpin` (the first read's revision) of a log extending the first read's, which is the
+first read's state. -/
+theorem read_pinned (o : OpFull) (sv : RangeRead) (L' : mvcc.Log) (hpre : sv.log <+: L')
+    (hlen : 2 ≤ sv.log.length) (hlen' : L'.length + 3 ≤ 2 ^ 63)
+    (hle : sint.Z o.base.rev ≤ sint.Z sv.hdr)
+    (hrv : sv.rv = sint.nat (mvcc.rangeRev sv.hdr o.base.rev)) (h0 : 0 ≤ sint.Z o.base.rev) :
+    mvcc.stateAt L' (sint.nat (mvcc.rangeRev (W64 ((L'.length : Int) - 1)) (rpin o sv))) = sv.st := by
+  have hsl := hpre.length_le
+  have hh : sint.Z sv.hdr = (sv.log.length : Int) - 1 := by unfold RangeRead.hdr; word
+  have hL' : sint.Z (W64 ((L'.length : Int) - 1)) = (L'.length : Int) - 1 := by word
+  have hR : sint.nat (mvcc.rangeRev (W64 ((L'.length : Int) - 1)) (rpin o sv)) = sv.rv ∧
+      sv.rv < sv.log.length := by
+    by_cases hz : o.base.rev = W64 0
+    · have e1 : rpin o sv = sv.hdr := by unfold rpin; rw [if_pos hz]
+      have e2 : mvcc.rangeRev (W64 ((L'.length : Int) - 1)) sv.hdr = sv.hdr := by
+        unfold mvcc.rangeRev; rw [if_neg (by omega)]
+      have e3 : mvcc.rangeRev sv.hdr o.base.rev = sv.hdr := by
+        unfold mvcc.rangeRev; rw [if_pos (by rw [hz]; decide)]
+      rw [e1, e2, hrv, e3]; exact ⟨rfl, by unfold sint.nat; word⟩
+    · have hp : 0 < sint.Z o.base.rev := by
+        have : sint.Z o.base.rev ≠ 0 := fun h => hz (by word)
+        omega
+      have e1 : rpin o sv = o.base.rev := by unfold rpin; rw [if_neg hz]
+      have e2 : mvcc.rangeRev (W64 ((L'.length : Int) - 1)) o.base.rev = o.base.rev := by
+        unfold mvcc.rangeRev; rw [if_neg (by omega)]
+      have e3 : mvcc.rangeRev sv.hdr o.base.rev = o.base.rev := by
+        unfold mvcc.rangeRev; rw [if_neg (by omega)]
+      rw [e1, e2, hrv, e3]; exact ⟨rfl, by unfold sint.nat; word⟩
+  rw [hR.1]
+  unfold RangeRead.st
+  exact stateAt_prefix hpre hR.2
+
+/-- **The total limit reached** (I-R): for an exact page with `More` after `k` key-values (fewer than
+`2 ^ 62`, a limit `≥ 0`), `count == totalLimit` is `k` reaching the limit. -/
+theorem done_iff (o : OpFull) (k : Nat) (hk : k < 2 ^ 62) (hk0 : (k : Int) ≠ 0)
+    (hL : 0 ≤ sint.Z o.base.limit) :
+    (W64 (k : Int) = totalLim o) ↔ ((k : Int) = sint.Z o.base.limit) := by
+  unfold totalLim
+  by_cases h0 : o.base.limit = W64 0
+  · rw [if_pos h0, h0]
+    constructor
+    · intro h; exfalso; have := congrArg sint.Z h; rw [show sint.Z (W64 (2 ^ 63 - 1)) = 2 ^ 63 - 1 by decide] at this; word
+    · intro h; exfalso; have : sint.Z (W64 0) = 0 := by decide
+      omega
+  · rw [if_neg h0]
+    constructor
+    · intro h; rw [← h]; word
+    · intro h; word
+
+/-- **The next page limit** (I-R): after a page with `More` that did not reach the total limit, the
+next limit `min(adjustChunkLimit(..), totalLimit - count)` is within what the total limit leaves. -/
+theorem lpOk_next (o : OpFull) (k : Nat) (hk : k < 2 ^ 62) (hL : 0 ≤ sint.Z o.base.limit)
+    (hkL : 0 < sint.Z o.base.limit → (k : Int) ≤ sint.Z o.base.limit)
+    (hne : W64 (k : Int) ≠ totalLim o) (adj : w64) (ha : 1 ≤ sint.Z adj) :
+    lpOk o k (if sint.Z adj < sint.Z (totalLim o - W64 (k : Int)) then adj else totalLim o - W64 (k : Int)) := by
+  right
+  unfold totalLim at *
+  by_cases h0 : o.base.limit = W64 0
+  · rw [if_pos h0] at *
+    have h1 : sint.Z (W64 (2 ^ 63 - 1) - W64 (k : Int)) = 2 ^ 63 - 1 - k := by word
+    refine ⟨?_, hL, fun h => by rw [h0] at h; exact absurd h (by decide)⟩
+    split <;> omega
+  · rw [if_neg h0] at *
+    have hkl : (k : Int) < sint.Z o.base.limit := by
+      have hp : 0 < sint.Z o.base.limit := by
+        have : sint.Z o.base.limit ≠ 0 := fun h => h0 (by word)
+        omega
+      have := hkL hp
+      rcases Int.lt_or_eq_of_le this with h | h
+      · exact h
+      · exact absurd (by rw [h]; word) hne
+    have h1 : sint.Z (o.base.limit - W64 (k : Int)) = sint.Z o.base.limit - k := by word
+    refine ⟨?_, hL, fun _ => ?_⟩
+    · split <;> omega
+    · split <;> omega
+
 end rstream
 
 end EtcdGrove
