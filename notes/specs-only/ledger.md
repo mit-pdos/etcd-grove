@@ -63699,3 +63699,26 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   response's events are counted once. The client creates with the op's `fragment` and delivers the reassembled `M`,
   so `watcher.Watch`'s responses are described exactly as before; `isRangeWatchP` admits `fragment`.
   Replaces W2's step 3 (restating `mvccOk` with a run `fs`): same content, `mvccOk` and its producers kept.
+
+### 2026-12-21, #101 item 11 W6: watch fragments, amendment to W5's entry (helper W6 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `v3rpc.mvccOk` (`InvWatch.lean`: its "no earlier response from `n`" conjunct), `v3rpc.fwdIdx`
+  (`WatchMsgModel.lean`), `v3rpc.createdAfter` (`InvWatch.lean`: its `-1` responses sent), the watch reply protocol
+  `v3rpc.watchDnT`/`v3rpc.watchDnB` (both cases); client-internal `progAt`, `regSnap`; server-internal `SrcsOk`.
+- **Defect (of W5's plan).** (1) With `mvccOk` at a response's first message only, the client's dispatch lemmas
+  (stated at the message's position `j`, the received list `Dm` of length `j`) cannot be used at the last fragment:
+  their facts about the messages before `j` (`fwdIdx`, freshness, the `-1` responses sent) are over sources (`src`),
+  which the response's own earlier fragments carry. (2) W5's mvcc case says nothing of what FOLLOWS a fragment with
+  more to come: a whole response of the same watch id, or a control response, right after it would be admitted, and
+  the client's `cur` would merge it into the half-received response (a mis-assembly the proof could not exclude).
+- **Change.** (1) Those facts count a response at the message completing it (`srcDone`, step A's): `mvccOk`'s
+  freshness `m'.srcDone ≠ some (n, _)`, `fwdIdx` over `srcDone`, `createdAfter`'s `-1` responses `m'.srcDone =
+  some (n, x)` (a `-1` response has no events: sent whole, so the same messages); then `mvccOk r j0 M` with `M`'s
+  fragments after `j0` gives `mvccOk r j M` (`mvccOk_ext`), and the client uses its lemmas unchanged at the last
+  fragment, with `M` in place of the wire message. Weaker for the client, as strong as it needs; the send loop
+  proves the stronger `src` forms already. (2) The protocol says the list before a control response, and before a
+  response's first message (`j0`), ends with a complete message (`lastDone`, pure): `watchDnT`'s control case gains
+  `doneAt r j`, its mvcc case is `mvccFragOk r j m := ∃ j0 M L, j0 ≤ j ∧ L.length = j ∧ lastDone (L.take j0) ∧
+  fragPrefix M (L.drop j0 ++ [m]) ∗ lb L ∗ mvccOk r j0 M`. The send loop keeps `lastDone D` in `SrcsOk` (it sends a
+  cut back to back). With it, a fragment with more to come is followed by the next fragment of its response
+  (`runStart_unique`), which is what the client's `cur` merge assumes.
