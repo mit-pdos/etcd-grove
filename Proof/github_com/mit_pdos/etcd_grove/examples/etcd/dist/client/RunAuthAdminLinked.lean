@@ -26,7 +26,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDis
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPutOnDist
 public import Proof.go_etcd_io.etcd.client.v3.WithRange
 public import Proof.go_uber_org.zap.NewNop
-public import Proof.google_golang_org.grpc.WithNoProxy
 public import Proof.strconv.Itoa
 public import Proof.context.WithTimeoutBackgroundMd
 public import Proof.go_etcd_io.etcd.client.v3.Link
@@ -67,7 +66,7 @@ theorem wp_aaReqD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt
 theorem wp_RunAuthAdmin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     RunAuthAdmin.spec (GF := GF) (hG := hG) :=
   RunAuthAdmin.wp_proof
-    (aaOnceClient.wp_proof zap.NewNop.wp_proof grpc.WithNoProxy.wp_proof wp_New_user_distO wp_New_anon_distO)
+    (aaOnceClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy wp_New_user_distO wp_New_anon_distO)
     wp_aaReqD
     (aaGrant.wp_proof wp_aaReqD wp_Auth_RoleAdd_distO wp_Auth_RoleGrantPermission_distO)
     (aaGrantUser.wp_proof wp_aaReqD wp_Auth_UserGrantRole_distO)
