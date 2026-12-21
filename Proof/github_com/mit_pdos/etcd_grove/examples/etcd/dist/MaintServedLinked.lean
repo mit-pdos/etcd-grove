@@ -1,9 +1,10 @@
-/- The three concrete Maintenance methods run through the same registered
+/- The four concrete Maintenance methods run through the same registered
 receiver, interceptor chain and server pools. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarmDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMoveLeaderDispatchLinked
 
 @[expose] public section
 
@@ -72,6 +73,14 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
       subst name
       cases h
       ihave H := alarm_served_at ρ s pm C E wl hprop happly hA hE il im iu sics regs sregs
+        q pw ql pc pa hregs HL $$ []
+      · iframe #
+      iExactEq H; rfl
+  split at h
+  · next hn =>
+      subst name
+      cases h
+      ihave H := moveLeader_served_at ρ s pm C E wl hA hE il im iu sics regs sregs
         q pw ql pc pa hregs HL $$ []
       · iframe #
       iExactEq H; rfl
