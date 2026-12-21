@@ -216,6 +216,11 @@ def adminQhL (γl : GName) (γk : KVNames) (rq : apply.IRRModel) (Q : List auth.
     (L₀ : List EntryModel) (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
   iprop(adminQh γk rq Q hm L ∗ adminLbRes γl γk L₀ L)
 
+instance adminQhL_persistent (γl : GName) (γk : KVNames) (rq : apply.IRRModel)
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (hm : apply.HeaderModel) (L : List EntryModel) :
+    Persistent (adminQhL (GF := GF) γl γk rq Q L₀ hm L) := by
+  unfold adminQhL adminQh adminPropRes; infer_instance
+
 end defsHF
 
 section defs
