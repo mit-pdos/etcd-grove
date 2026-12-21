@@ -63663,3 +63663,17 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   target below 5 and a range end `endOkG`. The refinement to etcd's state (`holdsL_cmpM`) takes ranges as
   `cmpHolds` does; a lease comparison needs every key's lease `0` (`LinkvOk` gains it: only this workload writes
   the store and it attaches no lease).
+
+### 2026-12-21, #101 item 11 (SCW, held): the calls' `prev` and the lease-zero invariant (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `putOpts`/`delOpts` (post), new `prevOpts`; `callPut`/`callDel` (a `prev` argument); `call` (the
+  post's premise); linkvtxn's `wQ`/`readQ` and `LinkvOk` (`Inv.lean`, `ApplySteps.lean`); `linkvInv_alloc`.
+- **Defect.** None in the old specs: `callPut`/`callDel` now take `prev` and send `prevOpts(opts, prev)` (SCW 11),
+  which appends to the options slice: the `optsAt` (read-only) post of `putOpts`/`delOpts` cannot be appended to.
+  A lease comparison (`CLease`) is the server's verdict only on a store whose key-values have lease `0`.
+- **Change.** `putOpts`/`delOpts` return the slice owned (`optsOwn`; `opOf` freezes it); `prevOpts` takes and
+  returns it owned. `callPut`/`callDel` keep their update over the put/delete without `PrevKV` (`PrevKV` changes
+  no step, `kvOpStep_putOpOf_prev`, `kvOpStep_delWP`) and answer `mrunL (putIn … prev)`/`(delIn … prev)`.
+  `call`'s post adds the premise `leaseZ σ.kvs` beside `GoodSt`; `wQ`/`readQ` carry it from `LinkvOk.lz`
+  (`σ.leases = [] ∧ leaseZ σ.kvs`, kept by every KV operation: `lz_step`), which `linkvInv_alloc` starts from a
+  state with no lease (`linkvInv_alloc_boot`: the boot log's, `kvFold_boot`).
