@@ -63705,3 +63705,16 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `te = true`.
 - **Change.** Take `te = false`: the one caller (`EtcdServer.RangeStream`) passes `false` (its trace comes
   from `EnsureTrace`, not empty). A premise the caller already meets; no other change.
+
+### 2026-12-21, #101 item 7 stage 1 (4): `txn.Range` gives the trace back not empty, `txn.Count` gives it back (item-7 helper; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`: the post's `∃ te', traceutil.ownTrace trace te'` becomes
+  `traceutil.ownTrace trace false`. `txn.Count.spec`: the post adds `∃ tr, traceutil.ownTrace tr false ∗
+  ⌜∀ t0, ot = some t0 → te = false → tr = t0⌝` (the trace its `Range` used), which it dropped.
+- **Defect.** Found by `rangeStream`'s proof, which calls `Range` once per page and `Count` before its last
+  chunk with the caller's trace: after the first page the trace's emptiness was unknown (the next `Range`
+  needs `te = false` to give the caller's trace back), and after `Count` the caller's trace was gone, so
+  `rangeStream`'s post (`∃ te', ownTrace t te'`) could not be shown.
+- **Change.** Both strengthen the post only: `Range`'s proof already returns `ownTrace trace false`
+  (`EnsureTrace`'s trace is never empty: a context's is kept only when not empty, a new one is not);
+  `Count` returns what its `Range` returned. Callers are unaffected (they may drop it).
