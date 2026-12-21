@@ -32,7 +32,7 @@ theorem etcdserverpb.authClient.AuthDisable.wp_proof
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     etcdserverpb.authClient.AuthDisable.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q ctx om cd inp m opts vs
-  wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hsend, #Hopts, #Hok⟩
+  wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
   wp_apply wp_slice_literal (V := GoInterface) [sm]
@@ -48,17 +48,17 @@ theorem etcdserverpb.authClient.AuthDisable.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthDisableResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthDisable" pbAuthDisableRequestT pbAuthDisableResponseT pbAuthDisableRequestT_reg pbAuthDisableResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/AuthDisable" pbAuthDisableRequestT pbAuthDisableResponseT pbAuthDisableRequestT_reg pbAuthDisableResponseT_reg Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthDisableRequestT, pbAuthDisableResponseT] at hI
   rw [show (pbAuthDisableRequest (GF := GF)).ty = etcdserverpb.AuthDisableRequest.ty from rfl,
     show (pbAuthDisableResponse (GF := GF)).ty = etcdserverpb.AuthDisableResponse.ty from rfl] at hI
-  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/AuthDisable" addr ([sm] ++ vs) (attemptPre conn om Spec m Q) $$ []
+  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/AuthDisable" addr ([sm] ++ vs) (attemptPre conn om Spec m (fun _ => Q ())) $$ []
   · iapply reqPre_box; iexact Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe
-    ipureintro; exact (pbAuthDisableRequest_wireLen (GF := GF) _) ▸ (by decide : wireSlack < grpcMsgMax)
+    ipureintro; exact Hsz
   iintro %err ⟨Hlt, Hin', Hres⟩
   icases Hres with (⟨%Herr, %m', -, -, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr

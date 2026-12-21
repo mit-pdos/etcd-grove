@@ -39,11 +39,11 @@ theorem authClient.UserRevokeRole.wp_proof
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
-  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» (name, role) sl vs $$ [Hlt Hsend]
+  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨name, role, []⟩ sl vs $$ [Hlt Hsend]
     as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe
-    try (ipureintro; exact strsSizeOk.lt_2 Hsz)
+    try (ipureintro; exact pbAuthUserRevokeRoleRequest_wireLen_lt name role Hsz)
   iunfold authCallOut at Hres
   icases Hres with (⟨%Herr, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

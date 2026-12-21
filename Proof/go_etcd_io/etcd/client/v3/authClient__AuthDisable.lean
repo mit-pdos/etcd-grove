@@ -39,10 +39,11 @@ theorem authClient.AuthDisable.wp_proof
     ipureintro; rfl
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
-  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» () sl vs $$ [Hlt Hsend]
+  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨[]⟩ sl vs $$ [Hlt Hsend]
     as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe
+    try (ipureintro; exact pbAuthDisableRequest_wireLen_lt)
   iunfold authCallOut at Hres
   icases Hres with (⟨%Herr, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

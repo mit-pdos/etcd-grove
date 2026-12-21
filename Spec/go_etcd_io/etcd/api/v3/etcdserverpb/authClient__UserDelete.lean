@@ -37,7 +37,7 @@ abbrev etcdserverpb.authClient.UserDelete.spec : Prop :=
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (authStubAt ac conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserDelete" Spec ∗
-      metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m Φ ∗ ctxOk ctx cd ∗
+      metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m (fun _ => Φ ()) ∗ ctxOk ctx cd ∗
       (pbAuthUserDeleteRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
       ⌜(pbAuthUserDeleteRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (ac @!! go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.authClient.ty @!! go!"UserDelete"))

@@ -34,7 +34,7 @@ abbrev authClient.UserRevokeRole.spec : Prop :=
     (Spec : GrpcSpecMd (GF := GF) pbAuthUserRevokeRoleRequest pbAuthUserRevokeRoleResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserRevokeRole" Spec ∗
-      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (name, role) Q ∗
+      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (⟨name, role, []⟩ : EtcdPb.AuthUserRevokeRoleReqC) (fun _ => Q ()) ∗
       ⌜strsSizeOk [name, role]⌝) }}
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"UserRevokeRole")) (Val #(GoInterface.ok ci))) (Val #name)) (Val #role))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}

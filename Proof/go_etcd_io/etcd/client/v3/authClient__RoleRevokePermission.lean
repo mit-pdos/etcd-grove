@@ -31,10 +31,6 @@ theorem authClient.RoleRevokePermission.wp_proof
     authClient.RoleRevokePermission.spec (GF := GF) (hG := hG) := by
   intro api conn addr ci om cd role key rangeEnd Spec Q
   wp_start as ⟨Hlt, #Hapi, #Hctx, #Hce, #Hrpc, #Hom, #Hpre, %Hsz⟩
-  have Hkl : key.length < 2 ^ 63 - 1 ∧ rangeEnd.length < 2 ^ 63 - 1 := by
-    unfold strsSizeOk at Hsz
-    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at Hsz
-    omega
   iunfold authObjAtC at Hapi
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
@@ -47,14 +43,14 @@ theorem authClient.RoleRevokePermission.wp_proof
   imod pbAuthRoleRevokePermissionRequest_send_intro (GF := GF) «$a1_ptr» _ role key rangeEnd
     $$ [«$a1» Hksl Hrsl] with Hsend
   · iframe «$a1» Hksl Hrsl
-    ipureintro; exact ⟨rfl, rfl, Hkl.1, Hkl.2⟩
+    ipureintro; exact ⟨rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
-  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» (role, key, rangeEnd) sl vs
+  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨role, key, rangeEnd, []⟩ sl vs
     $$ [Hlt Hsend] as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe
-    try (ipureintro; exact strsSizeOk.lt_3 Hsz)
+    try (ipureintro; exact pbAuthRoleRevokePermissionRequest_wireLen_lt role key rangeEnd Hsz)
   iunfold authCallOut at Hres
   icases Hres with (⟨%Herr, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

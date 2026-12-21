@@ -48,12 +48,12 @@ theorem etcdserverpb.authClient.UserDelete.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserDeleteResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/UserDelete" pbAuthUserDeleteRequestT pbAuthUserDeleteResponseT pbAuthUserDeleteRequestT_reg pbAuthUserDeleteResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/UserDelete" pbAuthUserDeleteRequestT pbAuthUserDeleteResponseT pbAuthUserDeleteRequestT_reg pbAuthUserDeleteResponseT_reg Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserDeleteRequestT, pbAuthUserDeleteResponseT] at hI
   rw [show (pbAuthUserDeleteRequest (GF := GF)).ty = etcdserverpb.AuthUserDeleteRequest.ty from rfl,
     show (pbAuthUserDeleteResponse (GF := GF)).ty = etcdserverpb.AuthUserDeleteResponse.ty from rfl] at hI
-  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/UserDelete" addr ([sm] ++ vs) (attemptPre conn om Spec m Q) $$ []
+  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/UserDelete" addr ([sm] ++ vs) (attemptPre conn om Spec m (fun _ => Q ())) $$ []
   · iapply reqPre_box; iexact Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #

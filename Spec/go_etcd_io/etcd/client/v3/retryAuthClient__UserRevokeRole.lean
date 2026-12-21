@@ -31,7 +31,7 @@ abbrev retryAuthClient.UserRevokeRole.spec : Prop :=
     (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthUserRevokeRoleRequest (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
-      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserRevokeRole" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m Φ ∗ ctxOk ctx cd ∗
+      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserRevokeRole" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m (fun _ => Φ ()) ∗ ctxOk ctx cd ∗
       (pbAuthUserRevokeRoleRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
       ⌜(pbAuthUserRevokeRoleRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!

@@ -31,7 +31,7 @@ abbrev authClient.AuthDisable.spec : Prop :=
     (Spec : GrpcSpecMd (GF := GF) pbAuthDisableRequest pbAuthDisableResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthDisable" Spec ∗
-      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec () Q) }}
+      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (⟨[]⟩ : EtcdPb.AuthDisableReqC) (fun _ => Q ())) }}
     (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"AuthDisable")) (Val #(GoInterface.ok ci)))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}
 
