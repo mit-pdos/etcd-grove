@@ -153,8 +153,6 @@ opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
-opaque mvcc.kvEncode
-opaque mvcc.viewFk
 opaque promSrvMetricsRaw
 opaque streamRepModelOf
 opaque streamReqModelOf

@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.implOk 11501758128744990337
 axiom DescribeConfChange.wp_proof 9458903389260638110
-axiom EtcdServer.leaseTimeToLive.implOk 207482038442570003
-axiom EtcdServer.monitorClusterVersions.implOk 12705252959789167685
-axiom EtcdServer.monitorStorageVersion.implOk 12652011516848793372
-axiom EtcdServer.rangeStream.implOk 14077713468181607093
+axiom EtcdServer.leaseTimeToLive.implOk 9432513191754119563
+axiom EtcdServer.monitorClusterVersions.implOk 14664916556208984481
+axiom EtcdServer.monitorStorageVersion.implOk 7811368529606108236
+axiom EtcdServer.rangeStream.implOk 11203040174071274617
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057
@@ -115,10 +115,7 @@ axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.RequestProgress_dist.wp_proof 17387315845165678418
-axiom etcd_dist.Serve_dist.wp_proof 2172994142382676889
-axiom etcd_dist.Watch_dist.wp_proof 11255848209180304950
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 1522560456783169538
+axiom etcd_dist.Serve_dist.wp_proof 4443442405101461786
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
