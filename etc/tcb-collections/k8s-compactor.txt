@@ -14,11 +14,11 @@ axiom klog.Verbose.Infof.implOk 11012820727328690850
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
-axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbDeleteRangeResponseT_reg 2004274910226198410
 axiom pbPutRequestT_reg 3317330525982002370
-axiom pbPutResponseT_reg 6176237473032052259
+axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 12064044941462686315
+axiom pbRangeResponseT_reg 15206138476292230879
 axiom proto.EqualStatus.implOk 8659041911876047228
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

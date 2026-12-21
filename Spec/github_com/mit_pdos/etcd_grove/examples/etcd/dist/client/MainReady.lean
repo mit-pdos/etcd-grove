@@ -8,7 +8,8 @@ endpoints `eps` and its client machines `nodes` (Lean-first, no Rocq counterpart
   plain endpoints; a watch environment; the thread and receipt bounds (`RunWatch`, `RunCache`: `GenAll`'s receipts); `EtcdError` an `errors.As` target),
   `MainReady` does not panic. The `auth` and `authLease` arms are reached with a `False` share (D2).
 - `MainReady.specKv` (N7-kv, M1, `notes/etcd-dist-n7kv.md`): **the kv arm only**, for any precondition `OP` of
-  `Orch`: of a `kv` workload (kind 0) the switch reaches `RunKV` alone. M1's `etcd_kv_safe_nocrash` uses it.
+  `RunKV` (`Orch`'s and, etcd-grove#100, the raw read's at the endpoints): of a `kv` workload (kind 0) the switch
+  reaches `RunKV` alone. M1's `etcd_kv_safe_nocrash` uses it.
 -/
 module
 
@@ -35,11 +36,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-/-- Of a `kv` workload, from `Orch`'s precondition at `nodes` and `w.ops`, `MainReady` does not panic. -/
-abbrev MainReady.specKv (OP : List GoString → w64 → IProp GF) : Prop :=
-  ∀ (w : Workload) (eps nodes : GoSlice) (ns : List GoString) (ready : GoFunc),
+/-- Of a `kv` workload, from `RunKV`'s precondition at `epsL`, `nodes` and `w.ops`, `MainReady` does not
+panic. -/
+abbrev MainReady.specKv (OP : List GoString → List GoString → w64 → IProp GF) : Prop :=
+  ∀ (w : Workload) (eps nodes : GoSlice) (epsL ns : List GoString) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      ⌜w.kind = W64 0⌝ ∗ nodes ↦*□ ns ∗ readySpec ready ∗ OP ns w.ops }}
+      ⌜w.kind = W64 0⌝ ∗ eps ↦*□ epsL ∗ nodes ↦*□ ns ∗ readySpec ready ∗ OP epsL ns w.ops }}
     (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #ready))
   {{ (r : client.Result), RET #r; True }}
 

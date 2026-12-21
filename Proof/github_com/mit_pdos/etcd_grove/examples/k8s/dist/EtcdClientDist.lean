@@ -197,7 +197,8 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hctx, #Hce, #Hopts, #Hra⟩ HΦ
     ihave #Hopts' := optsAt_res osl gs iprop(True) $$ Hopts
     ihave #Hra1 := (BigSepL.bigSepL_singleton).1 $$ Hra
-    wp_apply (wp_GetO api Γ.kv false ctx cdw pk osl gs iprop(True) Qr) $$ [$Hlt]
+    ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+    wp_apply (wp_GetO api Γ.kv none false ctx cdw pk osl gs iprop(True) Qr) $$ [$Hlt]
       as %resp %err ⟨Hlt, -, Hout⟩
     · iframe #
       isplitr

@@ -54,10 +54,7 @@ theorem kv.Get.wp_generic
     ipureintro; exact Ht
   ihave Hout' : rangeCallOut Qr r.get' err
       $$ [Hout]
-  · have Heq : doOut (opGetModel key gs) (fun _ => iprop(True)) Qr (fun _ => iprop(True)) r err =
-        rangeCallOut Qr r.get' err := by
-      unfold doOut; rw [Ht]; simp only [↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_get Ht); iexact Hout
   iunfold rangeCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -208,14 +205,13 @@ theorem kv.Get.wp_proofO
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Get.specO (GF := GF) (hG := hG) := by
-  intro api γ dup ci cd key sl gs R Q
-  wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrun, %Hsz⟩
+  intro api γ wl dup ci cd key sl gs R Q
+  wp_start as ⟨Hlt, #HkvW, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
   wp_auto
   wp_apply (opGet_res wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
-  ihave #HkvW := isKv_W api γ none dup $$ Hkv
-  wp_apply wp_Do api γ none dup ci cd opv (opGetModel key gs) Q $$ [Hlt]
+  wp_apply wp_Do api γ wl dup ci cd opv (opGetModel key gs) Q $$ [Hlt]
     as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt
@@ -227,12 +223,7 @@ theorem kv.Get.wp_proofO
     ipureintro; exact Ht
   ihave Hout' : rangeCallOut (rangeStOk (rangeWireOf (opGetModel key gs)) Q) r.get' err
       $$ [Hout]
-  · have Heq : doOut (opGetModel key gs) (putStOk γ (putWireOf (opGetModel key gs)) Q)
-        (rangeStOk (rangeWireOf (opGetModel key gs)) Q)
-        (delStOk (deleteWireOf (opGetModel key gs)) Q) r err =
-        rangeCallOut (rangeStOk (rangeWireOf (opGetModel key gs)) Q) r.get' err := by
-      unfold doOut; rw [Ht]; simp only [↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_get Ht); iexact Hout
   iunfold rangeCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

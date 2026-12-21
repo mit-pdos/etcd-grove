@@ -9,7 +9,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
-axiom RangeRequest.String.implOk 7884157967817881001
+axiom RangeRequest.String.implOk 5119270149032636558
 axiom addrClaim 2856782305012976628
 axiom context.WithCancelValCtx.wp_core 10503509035307493548
 axiom context.WithValue.wp_core 8582682164233571869
@@ -19,13 +19,13 @@ axiom grpc.ClientConn.NewStream.wp_proof 3118332868834822182
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
-axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbDeleteRangeResponseT_reg 2004274910226198410
 axiom pbPutRequestT_reg 3317330525982002370
-axiom pbPutResponseT_reg 6176237473032052259
+axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 266008292799614940
-axiom pbTxnResponseT_reg 1487370586471572487
+axiom pbRangeResponseT_reg 15206138476292230879
+axiom pbTxnRequestT_reg 6289552157488213474
+axiom pbTxnResponseT_reg 12214991090250585579
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
@@ -36,11 +36,11 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 548947399390421318
-axiom streamKeyFromCtx.implOk 3915552505745158004
+axiom storage.NewBackendQuota.wp_proof 12053616724318896644
+axiom streamKeyFromCtx.implOk 10051356121388099154
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 17411610210585089414
+axiom txnRequestStringer.String.implOk 13886428127285258349
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom zap.Stack.implOk 16776291321163203101
