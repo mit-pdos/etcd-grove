@@ -11,7 +11,7 @@
 roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
 axiom RangeRequest.String.implOk 5119270149032636558
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 14770393203661266860
+axiom context.WithCancelValCtx.wp_core 10503509035307493548
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
@@ -24,7 +24,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 15206138476292230879
-axiom pbTxnRequestT_reg 6289552157488213474
+axiom pbTxnRequestT_reg 6620772102912753894
 axiom pbTxnResponseT_reg 12214991090250585579
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
@@ -36,8 +36,8 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 15015032121620154880
-axiom streamKeyFromCtx.implOk 10051356121388099154
+axiom storage.NewBackendQuota.wp_proof 16132668247285770216
+axiom streamKeyFromCtx.implOk 3061565889314921018
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom txnRequestStringer.String.implOk 13886428127285258349

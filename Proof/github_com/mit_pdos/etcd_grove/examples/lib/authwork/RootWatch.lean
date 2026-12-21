@@ -187,6 +187,8 @@ theorem u_resp (o : OpFull) (ho : o.key = lo ∧ o.base.rangeEnd = hi) (Q : KVSt
     iframe Hkv
     ipureintro
     have hin := (List.mem_filter.1 (List.mem_of_getElem? hev)).2
+    simp only [Bool.and_eq_true] at hin
+    replace hin := hin.1
     rw [ho.1, ho.2] at hin
     unfold etcdstart.evWev
     simp only

@@ -187,7 +187,7 @@ theorem isEtcdWatcher_of_kmR (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx
     iframe Hs
     iintro !> %i %v H
     imodintro
-    iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr _ γw _ i v
+    iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr ⟨hfp, hfd⟩ _ γw _ i v
       $$ [Hreach H]
     iframe Hreach H
   unfold etcdWatchConsumer
