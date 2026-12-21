@@ -544,6 +544,14 @@ axiom pbHashKVResponseT_reg :
 axiom pbAlarmResponseT_reg :
     grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF))
 
+/-! MoveLeader's registrations (#101 item 10), in the same form. -/
+
+axiom pbMoveLeaderRequestT_reg :
+    grpcReqModelOf GF etcdserverpb.MoveLeaderRequest.ty = some (pbMoveLeaderRequestT (GF := GF))
+
+axiom pbMoveLeaderResponseT_reg :
+    grpcRepModelOf GF etcdserverpb.MoveLeaderResponse.ty = some (pbMoveLeaderResponseT (GF := GF))
+
 end etcd_dist
 end EtcdGrove
 end Perennial
