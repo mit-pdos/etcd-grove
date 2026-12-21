@@ -105,7 +105,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   iunfold isRNTicker at Htki
   icases Htki with ⟨%tc, #Htc, #Htcb, #HtkStop⟩
   iunfold isRaftNodeIfc at Hni
-  icases Hni with ⟨%ni, %Hnieq, -, #HReady, #HAdv, #HAdvS, #HTick, #HStop, #HRI, #Hisn⟩
+  icases Hni with ⟨%ni, %Hnieq, -, #HReady, #HAdv, #HAdvS, #HTick, #HStop, #HRI, -, #Hisn⟩
   subst Hnieq
   iunfold isRNTransport at Htri
   icases Htri with ⟨%ti, %Htieq, #HSend, #HTrStop⟩

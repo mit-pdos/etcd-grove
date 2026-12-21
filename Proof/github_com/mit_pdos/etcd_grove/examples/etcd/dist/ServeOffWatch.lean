@@ -97,9 +97,9 @@ theorem watchDnT_true (T : Loc → IProp GF) (γs : StreamNames) (R : v3rpc.WSrv
   isplitr
   · ipureintro; exact ⟨rfl, hW, hγ⟩
   iframe Haux Hids
-  icases Hcase with (⟨Hsrc, Hok, Hca⟩ | Hm)
+  icases Hcase with (⟨Hsrc, Hok, Hca, Hdn⟩ | Hm)
   · ileft
-    iframe Hsrc Hca
+    iframe Hsrc Hca Hdn
     iapply (ctrlOkT_true T r tok m) $$ Hok
   · iright
     iexact Hm

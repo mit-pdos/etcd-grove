@@ -95,9 +95,12 @@ theorem watcher.Watch.wp_core
   have Hrw' := Hrw
   unfold OpFull.isRangeWatchP at Hrw'
   simp only [decide_eq_true_eq] at Hrw'
-  obtain ⟨Ht1, Hrv, Hfr⟩ := Hrw'
+  obtain ⟨Ht1, Hrv⟩ := Hrw'
   have Hpk : (opWatchModel key gs).base.prevKV = (opWatchModel key gs).watchNorm.base.prevKV :=
     (watchNorm_prevKV _).symm
+  -- (I-W, #101 item 11) the request's `fragment`, the op's (`WithFragment`)
+  have Hfrn : (opWatchModel key gs).base.fragment = (opWatchModel key gs).watchNorm.base.fragment := by
+    rw [OpFull.watchNorm_base]
   obtain ⟨-, Hfpk, -, -, -, -, -, -, Hffr, Hfcn, Hffp, Hffd, Hfrev, -, Hfpn⟩ := Hfields
   -- the request's filter types (I-W, `watch.go:307-313`): `NOPUT` for `filterPut`, then `NODELETE`
   -- for `filterDelete` (`opFilterTypes`)
@@ -202,7 +205,7 @@ theorem watcher.Watch.wp_core
   ipersist retc
   have HrevEq : op.rev' = rev := Hfrev.trans Hrv
   rw [HrevEq] at *
-  rw [Hffr, Hfr] at *
+  rw [Hffr, Hfrn] at *
   rw [Hfpk, Hpk] at *
   ihave #HreqP : reqP V (streamKeyOf om)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.watchRequest.ty)
