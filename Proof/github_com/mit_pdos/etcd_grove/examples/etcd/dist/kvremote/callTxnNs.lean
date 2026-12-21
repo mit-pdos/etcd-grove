@@ -1,8 +1,9 @@
 /- Lean-first (no Rocq counterpart).
 
 The proof of `callTxn` through the namespace wrapper (`callTxn_ns.spec`, etcd-grove#100): txnwork's
-`callTxn.wp_proof` with `cli.Txn` the client's `KV` field's, the view's (`kvViewTxn`), whose builder
-(`txnViewSpec`) takes the comparisons and operation trees with their prefixed sizes bounded (`genIn_txn_ns`) and
+`callTxn.wp_proof` with `cli.Txn` the client's `KV` field's, the ordering view's (`kvOrdTxn`, #101 item 8: its
+`Commit` takes the caller's checked update `txnUpdO`, its violation arm `False`), whose builder (`txnOrdSpec`)
+takes the comparisons and operation trees with their prefixed sizes bounded (`genIn_txn_ns`) and
 whose `Commit` sends the prefixed wire transaction `(txW m).pfx nsPfx` (`txnWireOf_pfx`). The reply, keys
 stripped, has `txnRes`'s kinds whatever the store (`respsOk_pfx`), and under `NsKeys` is the reply of `txW m` at
 the view (`txnOkAtW_view`); the handler refuses the prefixed transaction as the caller's (`txnRefusal_pfx`), and
@@ -20,6 +21,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.N
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsTxnGen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsTxnResp
 public import Proof.go_etcd_io.etcd.client.v3.namespace.KVViewLaws
+public import Proof.go_etcd_io.etcd.client.v3.ordering.Defs
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
 public import Perennial.Proof.context.Link
@@ -64,7 +66,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     (wp_txnRes : txnRes.spec (GF := GF) (hG := hG))
     (wp_failOf : failOf.spec (GF := GF) (hG := hG)) :
     callTxn_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ x m Q hAs hg hk
+  intro cl γ Rf x m Q hAs hg hk
   obtain ⟨hchk, -, -, -, -, -⟩ := genIn_txn m hg hk
   obtain ⟨hkeys, hdepth, hsz, hnest, hcsz, htsz, hesz⟩ := genIn_txn_ns m hg hk
   have hW : txnWireOf ((txnOfIn m).pfx nsPfx) = (txW m).pfx nsPfx := txnWireOf_pfx nsPfx (txnOfIn m)
@@ -75,9 +77,9 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   · iPkgInit
   iunfold kvCliNs at Hkc
   icases Hkc with ⟨%v, #Hkvf, #Hview⟩
-  iunfold kvViewAt at Hview
+  iunfold kvOrdAt at Hview
   icases Hview with ⟨-, -, -, -, #HTxn⟩
-  iunfold kvViewTxn at HTxn
+  iunfold kvOrdTxn at HTxn
   wp_auto
   wp_apply wp_topTx x m as %t #Ht
   · iframe #
@@ -113,7 +115,7 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   wp_auto
   wp_apply HTxn $$ %cctx %ccd [] as %tv ⟨%B, HB, #Hts⟩
   · iframe #
-  iunfold txnViewSpec at Hts
+  iunfold txnOrdSpec at Hts
   icases Hts with ⟨#HIf, #HThen, #HElse, #HCommit⟩
   (try wp_auto)
   wp_apply HIf $$ %TxnBuild.empty %csl %(m.cmps.map cmpM) [HB] as HB
@@ -140,6 +142,9 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   wp_apply HCommit $$ %(⟨txnOfIn m, true, true, true⟩ : TxnBuild) %Q [Hlt HB Hupd]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt HB
+    iintro %prev #Hprev
+    iunfold txnUpdO at Hupd
+    ispecialize Hupd $$ %prev Hprev
     iunfold commitPreV
     isplitl []
     · ipureintro
@@ -152,6 +157,9 @@ theorem callTxn_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
       simp only [intuitionisticallyIf]
       iexact Hupd
     ipureintro; rw [hW]; exact hsz
+  icases Hout with (Hout | ⟨-, #Hf⟩)
+  rotate_left
+  · iexfalso; iexact Hf
   (try wp_auto)
   wp_apply Hccancel
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []

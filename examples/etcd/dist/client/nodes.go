@@ -19,7 +19,7 @@ import (
 // clientv3 client of its own and never returns:
 //
 //   - kv: client machine c is kvremote.NodeNS (each call one of txnwork's operations, txnwork.Call,
-//     through etcd's namespace wrapper);
+//     through etcd's namespace wrapper, inside its ordering wrapper: kvremote.Ordered);
 //     the orchestrator is kvremote.Orch (remote.Run: generation, call and return stamps, the
 //     history, porcupine);
 //   - cache: client machine c is writer c, kvremote.Node as kv's (each call one Put, txnwork.Call);
