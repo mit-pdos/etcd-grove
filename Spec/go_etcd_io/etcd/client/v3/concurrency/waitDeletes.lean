@@ -31,7 +31,7 @@ abbrev waitDelete.retry (C : Loc → GoString → IProp GF) : Prop :=
     (rev : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗
       C client pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
-      context.isCancelCtxCtx ctx cs ∗ ⌜pfx <+: key ∧ 1 ≤ sint.Z rev ∧ key.length ≤ 2 ^ 30⌝ }}
+      ⌜pfx <+: key ∧ 1 ≤ sint.Z rev ∧ key.length ≤ 2 ^ 30⌝ }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.waitDelete))
       (Val #(GoInterface.ok ctx))) (Val #client)) (Val #key)) (Val #rev))
   {{ (err : GoInterface), RET #err; True }}
@@ -40,7 +40,7 @@ abbrev waitDeletes.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (client : Loc) (pfx : GoString)
     (maxCreateRev lo : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (C client pfx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗
-      context.isCancelCtxCtx ctx cs ∗ etcdReached lo ∗ ⌜pfx ≠ [] ∧ pfx.length ≤ concPfxMax ∧ 0 ≤ sint.Z maxCreateRev⌝) }}
+      etcdReached lo ∗ ⌜pfx ≠ [] ∧ pfx.length ≤ concPfxMax ∧ 0 ≤ sint.Z maxCreateRev⌝) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.waitDeletes))
       (Val #(GoInterface.ok ctx))) (Val #client)) (Val #pfx)) (Val #maxCreateRev))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ (⌜err ≠ GoInterface.nil⌝ ∨
@@ -50,7 +50,7 @@ abbrev waitDeletes.specAt (C : Loc → GoString → IProp GF) : Prop :=
 
 /-- **`waitDeletes(ctx, client, pfx, maxCreateRev)`**, on the client's prefix (at most `2 ^ 27`
 bytes: its get must fit), for a non-negative
-`maxCreateRev` (`0` is no filter: `WithMaxCreateRev(0)`) and a cancelable context, knowing etcd has reached `lo`: `nil` only when, at some
+`maxCreateRev` (`0` is no filter: `WithMaxCreateRev(0)`) and a context with valid outgoing metadata, knowing etcd has reached `lo`: `nil` only when, at some
 revision `R ≥ lo` (its last `Get`'s, which found nothing), no key under the prefix has a create
 revision at most `maxCreateRev`; otherwise an error. -/
 abbrev waitDeletes.spec : Prop :=

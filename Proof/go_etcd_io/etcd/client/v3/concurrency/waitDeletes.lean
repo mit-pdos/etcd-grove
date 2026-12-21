@@ -38,7 +38,7 @@ theorem waitDeletes.wp_proof_at (C : Loc → GoString → IProp GF)
     (wp_waitDelete : waitDelete.retry (GF := GF) (hG := hG) C) :
     waitDeletes.specAt (GF := GF) (hG := hG) C := by
   intro ctx cs client pfx maxCreateRev lo
-  wp_start as ⟨Hlt, #Hcl, #Hctx, #HctxC, #Hcc, #Hlo, %Hp⟩
+  wp_start as ⟨Hlt, #Hcl, #Hctx, #HctxC, #Hlo, %Hp⟩
   ihave ⟨%kv, #Hkvf, #HKV⟩ := getKV client pfx $$ Hcl
   wp_auto
   wp_apply wp_WithLastCreate as %sl1 ⟨#Hsl1, Hcap1⟩
@@ -171,7 +171,7 @@ theorem waitDeletes.wp_proof_at (C : Loc → GoString → IProp GF)
   have HR0 : 1 ≤ sint.Z R := by
     have := Hrevs w Hws
     omega
-  wp_apply wp_waitDelete ctx cs client pfx w.key R $$ [$Hcl $Hctx $HctxC $Hcc] as %werr -
+  wp_apply wp_waitDelete ctx cs client pfx w.key R $$ [$Hcl $Hctx $HctxC] as %werr -
   · ipureintro
     exact ⟨Hwf'.2 w Hws, HR0, by have hk := Hkeys w Hws; unfold etcdKeyMax at hk; omega⟩
   cases werr
@@ -195,7 +195,7 @@ theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF)
     waitDeletes.spec (GF := GF) (hG := hG) := by
   apply waitDeletes.wp_proof_at isEtcdMutexClient _ wp_WithLastCreate wp_WithMaxCreateRev
   · intro ctx cs client pfx key rev
-    iintro %Φ ⟨#Hp, #Hcl, #Hctx, #Hmd, #Hcc, %Hreq⟩ HΦ
+    iintro %Φ ⟨#Hp, #Hcl, #Hctx, #Hmd, %Hreq⟩ HΦ
     iapply (wp_waitDelete ctx cs client pfx key rev) $$ [] [HΦ]
     · iframe #
       ipureintro; exact ⟨Hreq.1, by have := Hreq.2.1; omega, Hreq.2.2⟩

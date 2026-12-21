@@ -31,14 +31,15 @@ theorem waitDelete.wp_proof_onWatch (wp_WithRev : WithRev.spec (GF := GF) (hG :=
     (wp_Err : WatchResponse.Err.spec (GF := GF) (hG := hG)) :
     waitDelete.onWatch (GF := GF) (hG := hG) := by
   intro ctx cs client wt key rev P
-  wp_start as ⟨#Hwf, #HW, #Hctx, #HctxC, #Hcc⟩
+  wp_start as ⟨#Hwf, #HW, #Hctx, #HctxC⟩
   wp_auto
   wp_apply wp_with_defer
   iintro %defer Hdefer
   (try wp_auto)
-  wp_apply context.wp_WithCancel iprop(True) ctx cs $$ [$Hctx $Hcc]
+  wp_apply (context.wp_WithCancel_ctx ctx cs iprop(True)) $$ [$Hctx]
       as %ctx' %γ' %cancel ⟨#Hcancel, #Hctx', #Hcc', #Hfrom'⟩
   ihave #HctxC' := metadata.outgoingCtxOkC_from ctx ctx' $$ [$Hfrom' $HctxC]
+  iunfold context.cancelSpec at Hcancel
   ihave #Hcancel' := context.cancel_spec_forget _ _ _ $$ Hcancel
   (try wp_auto)
   wp_apply wp_WithRev rev as %f #Hf
@@ -214,7 +215,7 @@ theorem waitDelete.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     (wp_Err : WatchResponse.Err.spec (GF := GF) (hG := hG)) :
     waitDelete.spec (GF := GF) (hG := hG) := by
   intro ctx cs client pfx key rev
-  iintro %Φ ⟨#Hpkg, #Hcl, #Hctx, #HctxC, #Hcc, %Hp⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hcl, #Hctx, #HctxC, %Hp⟩ HΦ
   iunfold isEtcdMutexClient at Hcl
   icases Hcl with ⟨%kv, %wt, %cctx, %ccs, -, #Hwf, -, -, -, -, -, -, #HW⟩
   ihave #Hww := waitWatch_of_range wt pfx key rev Hp $$ HW
