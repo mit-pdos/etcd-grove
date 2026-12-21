@@ -5,7 +5,7 @@ adapter can restrict writes to the protected keys.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.FenceHistory
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.FenceBuilder
 public import Proof.go_etcd_io.etcd.client.v3.KMTxn
 public import Proof.fmt.SprintfPure
 
@@ -18,13 +18,6 @@ namespace EtcdGrove
 namespace concurrency
 
 open Iris Iris.BI Iris.ProofMode client go_etcd_io.etcd.api.v3
-
-def fenceIf (k₁ k₂ : GoString) (c₁ c₂ : w64) : TxnBuild :=
-  { TxnBuild.empty with
-    model := { TxnModel.empty with cmps := [createGuard k₁ c₁, createGuard k₂ c₂] }, cif := true }
-
-def fenceBuild (k₁ k₂ : GoString) (c₁ c₂ : w64) : TxnBuild :=
-  { model := fenceTxn k₁ k₂ c₁ c₂, cif := true, cthen := true, celse := false }
 
 theorem fenceTxn_plain (k₁ k₂ : GoString) (c₁ c₂ : w64) :
     client.TxnModel.plain (fenceTxn k₁ k₂ c₁ c₂) := by
@@ -52,14 +45,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- Both Mutex.IsOwner and the election's explicit Compare give a createGuard. -/
-theorem wp_fence_If (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (sl : GoSlice)
-    (a b : go_etcd_io.etcd.client.v3.Cmp) (k₁ k₂ : GoString) (c₁ c₂ : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-        txnObjAt tp addr ci cd TxnBuild.empty ∗ sl ↦*□ [a, b] ∗
-        cmpAt a (createGuard k₁ c₁) ∗ cmpAt b (createGuard k₂ c₂) }}
-      (App (Val #(methods (txnIfaceOf tp).ty go!"If" (txnIfaceOf tp).v)) (Val #sl))
-    {{ RET #(GoInterface.ok (txnIfaceOf tp)); txnObjAt tp addr ci cd (fenceIf k₁ k₂ c₁ c₂) }} := by
+theorem wp_fence_If : fenceIfLaw (GF := GF) (hG := hG) := by
+  intro tp addr ci cd sl a b k₁ k₂ c₁ c₂
   iintro %Φ ⟨#Pc, Hobj, #Hsl, #Ha, #Hb⟩ HΦ
   iapply (v3.txn.wp_If tp addr ci cd TxnBuild.empty sl [createGuard k₁ c₁, createGuard k₂ c₂])
     $$ [Hobj]
@@ -83,13 +70,8 @@ theorem wp_fence_If (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk)
   iapply (txnBuild_conv (txnObjAt tp addr ci cd) _ _ (by rfl)) $$ Hobj
 
 /-- The default Get on the second key makes this a linearizable transaction. -/
-theorem wp_fence_Then (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (sl : GoSlice)
-    (o : go_etcd_io.etcd.client.v3.Op) (k₁ k₂ : GoString) (c₁ c₂ : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-        txnObjAt tp addr ci cd (fenceIf k₁ k₂ c₁ c₂) ∗ sl ↦*□ [o] ∗ opFullAt o (keyOp k₂) }}
-      (App (Val #(methods (txnIfaceOf tp).ty go!"Then" (txnIfaceOf tp).v)) (Val #sl))
-    {{ RET #(GoInterface.ok (txnIfaceOf tp)); txnObjAt tp addr ci cd (fenceBuild k₁ k₂ c₁ c₂) }} := by
+theorem wp_fence_Then : fenceThenLaw (GF := GF) (hG := hG) := by
+  intro tp addr ci cd sl o k₁ k₂ c₁ c₂
   iintro %Φ ⟨#Pc, Hobj, #Hsl, #Ho⟩ HΦ
   iapply (v3.txn.wp_Then_plain tp addr ci cd (fenceIf k₁ k₂ c₁ c₂) sl
     [keyOp k₂] [.get (keyOp k₂)]) $$ [Hobj]
@@ -159,23 +141,8 @@ private theorem fence_key (γ : KMNames) (pfx k : GoString) (id c : w64) (t : Lo
 /-- Once both waits have returned, a Commit of the concrete builder cannot
 report both guards true. The first key may have expired or been released.
 The caller may protect any union of prefixes containing this one. -/
-theorem wp_fence_Commit [HasExt reflectExt] (api tp : Loc) (addr : List GoString)
-    (γ : KMNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
-    (P : GoString → Prop) (hW : γ.W = onePutLog P)
-    (pfx k₁ k₂ : GoString) (id₁ id₂ c₁ c₂ R₁ R₂ : w64)
-    (t₁ t₂ : Loc) (b₁ b₂ : Bool) (hid : id₁ ≠ id₂)
-    (hp : ∀ k, pfx <+: k → P k) (hlen : pfx.length + 17 ≤ 2 ^ 28) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        txnObjAt tp addr ci cd (fenceBuild k₁ k₂ c₁ c₂) ∗
-        txnKvIs tp api ∗ isKv api γ.kv false ∗ kmInv γ ∗
-        (fenceAt (EM := etcdModelOfKV γ) pfx c₁ R₁ ∗
-          acquisition (EM := etcdModelOfKV γ) pfx k₁ id₁ c₁ t₁ b₁) ∗
-        (fenceAt (EM := etcdModelOfKV γ) pfx c₂ R₂ ∗
-          acquisition (EM := etcdModelOfKV γ) pfx k₂ id₂ c₂ t₂ b₂) }}
-      (App (Val #(methods (txnIfaceOf tp).ty go!"Commit" (txnIfaceOf tp).v)) (Val #()))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗
-          structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦□ false)) }} := by
+theorem wp_fence_Commit [HasExt reflectExt] : fenceCommitLaw (GF := GF) (hG := hG) := by
+  intro api tp addr γ ci cd P hW pfx k₁ k₂ id₁ id₂ c₁ c₂ R₁ R₂ t₁ t₂ b₁ b₂ hid hp hlen
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Htk, #Hkv, #Hinv, ⟨#F₁, A₁⟩, ⟨#F₂, A₂⟩⟩ HΦ
   ihave ⟨#H1, #Hr₁⟩ := km_fence_reached γ pfx c₁ R₁ $$ F₁
   ihave ⟨-, #Hr₂⟩ := km_fence_reached γ pfx c₂ R₂ $$ F₂
