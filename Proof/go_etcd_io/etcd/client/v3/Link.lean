@@ -128,6 +128,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Compact
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__DeleteRange
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Put
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Range
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__RangeStream
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Txn
 public import Proof.go_etcd_io.etcd.client.v3.keepAlive__close
 public import Proof.go_etcd_io.etcd.client.v3.kv__Compact
@@ -995,6 +996,10 @@ theorem kVClient.wp_Put :
 theorem kVClient.wp_Range :
     EtcdGrove.kVClient.Range.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kVClient.Range.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
+theorem kVClient.wp_RangeStream :
+    EtcdGrove.kVClient.RangeStream.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.kVClient.RangeStream.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_NewStream grpc.GenericClientStream.wp_Send grpc.GenericClientStream.wp_Recv grpc.GenericClientStream.wp_CloseSend grpc.GenericClientStream.wp_Context
 
 theorem kVClient.wp_Txn :
     EtcdGrove.kVClient.Txn.spec (GF := GF) (hG := hG) :=
