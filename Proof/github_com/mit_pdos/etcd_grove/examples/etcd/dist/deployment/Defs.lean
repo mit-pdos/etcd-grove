@@ -34,10 +34,11 @@ theorem nameByteOk_iff (b : w8) : nameByteOk b = true ↔
 /-- `kindNames()`: the kinds' names, in the kinds' order. -/
 def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
-    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint"]
+    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint", go!"", go!"locks"]
 
-/-- A known kind: `0 <= k < len(kindNames())` (signed). -/
-def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 12
+/-- A known kind has a nonempty name in the table. Index 12 is reserved. -/
+def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 14 ∧
+  kindNameList.getD (sint.nat k) [] ≠ go!""
 
 instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
 
@@ -56,7 +57,7 @@ def kindNeedsSoleWriter (k : w64) : Bool :=
 def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6)
 
 /-- `grantsLeases(k)`. -/
-def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9)
+def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 13)
 
 /-- `NodeCount(w)`. -/
 def Workload.goNodeCount (w : Workload) : w64 :=
