@@ -49,14 +49,14 @@ theorem v3rpc.authMaintenanceServer.MoveLeader.wp_proof
   (try wp_auto)
   rcases err with ei | _
   · (try wp_auto)
-    wp_apply (v3rpc.togRPCError_out hTog) $$ [] as %e ⟨%He, -, #Hgo⟩
+    wp_apply (v3rpc.togRPCError_out hTog) $$ [] as %e ⟨%He, #Hsafe, #Hgo⟩
     · iframe #
       iapply (v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by intro h; cases h)) $$ Herr
     (try wp_auto)
     iapply HΦ
     iframe HRD
     iapply (v3rpc.guardOutC_guard Pin Q _ (GoInterface.ok ei) e (fun h => by cases h) He)
-    iframe HPin Hgo
+    iframe HPin Hgo Hsafe
     iunfold adminOutC at HoutC
     icases HoutC with ⟨-, #Hw⟩
     iapply Hw; intro h; cases h

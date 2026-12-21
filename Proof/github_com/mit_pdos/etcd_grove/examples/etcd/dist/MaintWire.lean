@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
 
 @[expose] public section
 
@@ -146,7 +147,7 @@ abbrev maintSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
     GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
 
-/-- The three unary entries with auth off. All allow refusal. -/
+/-- The four unary entries with auth off (MoveLeader since #101 item 10). All allow refusal. -/
 def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
     if name = go!"/etcdserverpb.Maintenance/Defragment" then
@@ -155,6 +156,8 @@ def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IPro
       some (.unary ⟨hashKVReqWire, hashKVRespWire, maintSpecMd (etcdHashKVSpecV H), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/Alarm" then
       some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd etcdAlarmSpecV, false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/MoveLeader" then
+      some (.unary ⟨moveLeaderReqWire, moveLeaderRespWire, maintSpecMd etcdMoveLeaderSpecV, false⟩)
     else none
 
 end etcd_dist

@@ -77,6 +77,8 @@ theorem v3rpc.NewMaintenanceServer.wp_hash
     ipersist defrag
     ipersist a
     ipersist healthNotifier
+    ipersist rg
+    ipersist lt
     iStructNamed hdr
     ipersist clusterID
     ipersist memberID
