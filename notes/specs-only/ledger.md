@@ -63648,3 +63648,22 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
+
+### 2026-12-21, #101 item 11 W2: watch event filters end to end (helper W2 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `v3rpc.FiltersFromRequest.spec`; `v3rpc.watchReqOk` (`WatchMsgModel.lean`); the client's
+  `KVState.rangeEvents`, `client.rangeLogEvents` (`WatchStateDefs.lean`), `OpFull.isRangeWatchP`
+  (`cache/v3/InvEtcdTxn.lean`), `client.createOf`/`wrRO` (`client/v3/InvWatch.lean`); hence the statements of
+  `watcher.Watch.spec` and `Watch_dist.spec` (their text unchanged, their meaning widened).
+- **Defect.** A watch with `WithFilterPut`/`WithFilterDelete` (create request `Filters` = `NOPUT`/`NODELETE`)
+  is outside every spec: `watchReqOk` forbids filters, `isRangeWatchP` forbids the options, and
+  `FiltersFromRequest.spec` gives only a length bound, so `recvLoop` cannot give mvcc's `Watch` the filters'
+  contracts (it registered every watcher with `fs = []`). etcd_robust's watch workload (#101 item 11) uses both.
+- **Change.** `FiltersFromRequest.spec` returns `sl ↦* filterFuncs fl` (SpecPlan's statement: `filterNoPut` for
+  `0`, `filterNoDelete` for `1`, nothing for another value, which the code ignores); `watchReqOk` no longer
+  restricts `filters`; the server's registry entry (`RegInfo`) records the request's filter types and the run's
+  invariant says each watcher's mvcc filters are theirs (`filterPreds`), in place of "every watcher unfiltered";
+  the client builds `filters` from `filterPut`/`filterDelete` (`toPB`, `watch.go:307-313`); `rangeEvents` and
+  `rangeLogEvents` keep only the events the op's filters pass (a put filter drops PUT events, a delete filter
+  drops DELETE events: `evKept`), so that a filtered watch's responses are described exactly; with no filter
+  `evKept` is `true` and both are what they were; `isRangeWatchP` admits the two filters.
