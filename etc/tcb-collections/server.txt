@@ -25,6 +25,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
 axiom EtcdServer.leaseTimeToLive.implOk 8466574447900173797
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 6116709615942659261
 axiom EtcdServer.monitorClusterVersions.implOk 11034177212762214762
 axiom EtcdServer.monitorStorageVersion.implOk 11586560250331429619
 axiom EtcdServer.rangeStream.implOk 6590136842284049911

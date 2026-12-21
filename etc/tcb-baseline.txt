@@ -2,6 +2,7 @@
 axiom Client.Close.implOk 17298087035052966823
 axiom DescribeConfChange.wp_proof 9458903389260638110
 axiom EtcdServer.leaseTimeToLive.implOk 8466574447900173797
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 6116709615942659261
 axiom EtcdServer.monitorClusterVersions.implOk 11034177212762214762
 axiom EtcdServer.monitorStorageVersion.implOk 11586560250331429619
 axiom EtcdServer.rangeStream.implOk 6590136842284049911
@@ -115,7 +116,6 @@ axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Serve_dist.wp_proof 5542880288437829319
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
