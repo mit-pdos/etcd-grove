@@ -131,13 +131,17 @@ newUnaryInterceptor: api_IsCapabilityEnabled EtcdServer__MemberID EtcdServer__Is
 # `isClientCtxErr` (grpc's `status.FromError`), `math/rand.Int63n`, `(*time.Duration).Seconds`
 # (the pointer wrapper of the untranslated `Duration.Seconds`); zap's, time's, otel's, verify's
 # and prometheus's names-only functions as elsewhere. `mvcc.ReportEventReceived` is mvcc's
-# (D19j, 2026-10-18: until then the package fact `reportEventOk`, for every count). Not linked: `sendFragments` and the prevKV branch of
+# (D19j, 2026-10-18: until then the package fact `reportEventOk`, for every count). Not linked: the prevKV branch of
 # `sendLoop` (unreachable: the requests are restricted, `watchReqOk`), `_Watch_Watch_Handler`.
 mvcc_ReportEventReceived: @
 EtcdServer__AuthInfoFromCtx: @
 EtcdServer__AuthStore: @
 EtcdServer__Watchable: @
 config_ServerConfig__MaxRequestBytesWithOverhead:
+# (p3-opvar-frag, 2026-12-21) `sendFragments` (sendLoop's fragmenting send), over `proto.Size` of an owned
+# `*WatchResponse` (the codec model's `PbModelSize`, `specOwnedV`: etcdserverpb's linked result).
+proto_SizeWatchRespOwned: =_root_.Perennial.EtcdGrove.WatchResponse.wp_PbModelSizeOwnedV
+sendFragments: proto_SizeWatchRespOwned
 # `errors.Is` of a context's error against `Canceled`/`DeadlineExceeded`: over Perennial's `errors.Is`
 # at comparable targets (errors-is-axioms, 2026-11-22; a trust-boundary axiom until then).
 errors_IsCtxErr: =_root_.Perennial.errors.wp_Is

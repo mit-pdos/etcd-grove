@@ -154,6 +154,19 @@ theorem watchRespLit_send (l : Loc) (m : WatchRespM) :
   iapply (pbWatchResponse_send_intro l v hc ps ds m hu hh hhu h1 h2 h3 h4 h5 h6 hlen)
   iframe Hl Hh Hs Hevs
 
+open Iris.ProofMode in
+/-- A run of a reply's events (`sendFragments`' fragments share `wr`'s event pointers). -/
+theorem evIs_zip_sub (ps : List Loc) (evs : List mvcc.EvM) (k j : Nat) :
+    ([∗list] x ∈ ps.zip evs, mvcc.evIs (GF := GF) x.1 x.2) ⊢
+      [∗list] x ∈ ((ps.drop k).take j).zip ((evs.drop k).take j), mvcc.evIs x.1 x.2 := by
+  have he : ((ps.drop k).take j).zip ((evs.drop k).take j) = ((ps.zip evs).drop k).take j := by
+    simp only [List.zip, List.take_zipWith, List.drop_zipWith]
+  rw [he]
+  iintro H
+  icases (BigSepL.bigSepL_take_drop (n := k)).1 $$ H with ⟨-, H⟩
+  icases (BigSepL.bigSepL_take_drop (n := j)).1 $$ H with ⟨H, -⟩
+  iexact H
+
 /-- The protobuf content of a literal holding `m` with the header `hc` (no unknown fields). -/
 def watchRespCOfLit (m : WatchRespM) (hc : EtcdPb.HdrC) : EtcdPb.WatchRespC :=
   ⟨some hc, m.watchId, m.created, m.canceled, m.compactRev, m.cancelReason, m.fragment,
