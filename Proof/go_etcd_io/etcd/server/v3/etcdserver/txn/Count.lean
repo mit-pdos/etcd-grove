@@ -47,9 +47,10 @@ theorem txn.Count.wp_proof
     ipureintro; exact ⟨rfl, Hklen, Hend⟩
   have heff : (txn.countOp k (txn.rangeEndOf rangeEnd e) revision).effSortOrder = W64 0 := by
     simp [txn.countOp, txn.rangeOpOf, OpFull.effSortOrder]
-  wp_apply (hRange ctx cd false lg kv γ «$a3_ptr» _ false ot te Q)
-      $$ [$Hkv $Hrd $Hreq $Hctx $Hct $Hto $Hau]
-    as %resp %tr %err ⟨Hrd, %Htr, -, -, %σ, HQ, %Hreachσ, #Hres, -, -, -⟩
+  ihave #HreqAt := (txn.rangeRequestIs_at «$a3_ptr» _).mp $$ Hreq
+  wp_apply (hRange ctx cd false lg kv γ «$a3_ptr» DFrac.discard _ false ot te Q)
+      $$ [$Hkv $Hrd $HreqAt $Hctx $Hct $Hto $Hau]
+    as %resp %tr %err ⟨Hrd, -, %Htr, Htrc, %Hteq, %σ, HQ, %Hreachσ, #Hres, -, -, -⟩
   · isplitr
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
     isplitr
@@ -65,6 +66,8 @@ theorem txn.Count.wp_proof
     wp_auto
     iapply HΦ
     iframe Hrd
+    isplitl [Htrc]
+    · iexists tr; iframe Htrc; ipureintro; exact Hteq
     iexists σ
     iframe HQ
     isplitr
@@ -84,6 +87,8 @@ theorem txn.Count.wp_proof
     wp_auto
     iapply HΦ
     iframe Hrd
+    isplitl [Htrc]
+    · iexists tr; iframe Htrc; ipureintro; exact Hteq
     iexists σ
     iframe HQ
     isplitr
@@ -97,6 +102,8 @@ theorem txn.Count.wp_proof
     wp_auto
     iapply HΦ
     iframe Hrd
+    isplitl [Htrc]
+    · iexists tr; iframe Htrc; ipureintro; exact Hteq
     iexists σ
     iframe HQ
     isplitr

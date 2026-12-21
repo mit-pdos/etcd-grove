@@ -520,6 +520,10 @@ def EtcdPb.irrSchema : FieldSchema :=
    (1107, [2]), (1200, [2]), (1201, [2]), (1202, [2]), (1203, [2]), (1204, [2]), (1300, [2]),
    (1301, [2]), (1302, [2]), (9900, [2])]
 
+/-- `etcdserverpb.RangeStreamResponse` (`rpc.proto`, proto3): 1 `range_response` (optional
+etcdserverpb.RangeResponse). -/
+def EtcdPb.rangeStreamRespSchema : FieldSchema := [(1, [2])]
+
 -- END etc/gen-pbschema.py
 
 end EtcdGrove

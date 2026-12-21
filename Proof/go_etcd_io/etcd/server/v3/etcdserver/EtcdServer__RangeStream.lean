@@ -24,6 +24,7 @@ public import Spec.go_opentelemetry_io.otel.«attribute».Int64
 public import Spec.go_opentelemetry_io.otel.«attribute».Bool
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamChunk
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 
@@ -52,7 +53,11 @@ set_option hygiene false in
 caller's chunks carry (`rangeStreamPassed`, persistent). -/
 local macro "rs_get" : tactic => `(tactic| (
   wp_auto
-  wp_apply (hRS ctx2 _ trc false r o _ Ψ Ξ) $$ [Hmr Hlr Hown0 HK Hlim Hrev]
+  ihave #HrdF := Hrd
+  iunfold isServerReadM at HrdF
+  iunfold srvReadFieldsAtM at HrdF
+  icases HrdF with ⟨%vR, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%F0, #HF0, -⟩, -⟩⟩
+  wp_apply (hRS ctx2 _ trc r o _ Ψ Ξ F0 (fun _ _ _ => iprop(True))) $$ [Hmr Hlr Hown0 HK Hlim Hrev]
     as %errv ⟨Hmr, Hlr, -, Hback, Hres⟩
   · iframe # Hmr Hlr Hown0
     isplitl [HK Hlim Hrev]
@@ -65,13 +70,22 @@ local macro "rs_get" : tactic => `(tactic| (
       ipureintro; exact ⟨Ho, Hkb, Hend⟩
     isplitr
     · ipureintro; exact Hvst
-    iintro !> %resp Hch
-    iapply HΨ $$ Hch HC
+    isplitr
+    · ipureintro; trivial
+    iintro !> %osv %k %sv %c %resp - Hch
+    isplitl [Hch]
+    · ihave Hci := rangeChunkIs_of_ok E F0 o osv k sv c resp $$ Hch
+      iapply HΨ $$ Hci HC
+    iintro -
+    ipureintro; trivial
   (try wp_auto)
   iapply HΦ'
   iexists errv
   iframe err Hmr Hlr Hback
-  iexact Hres))
+  icases Hres with (⟨%He, -⟩ | ⟨%He, #HeE, #HeR, -⟩ | HΞ)
+  · ileft; ipureintro; exact He
+  · iright; ileft; iframe HeE HeR; ipureintro; exact He
+  · iright; iright; iexact HΞ))
 
 set_option hygiene false in
 /-- `doSerialize`'s reason (`HsW0`) as `rangeWhyOut` (`HsW`): the check's refusal at `n` or the

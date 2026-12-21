@@ -379,9 +379,10 @@ theorem txn.executeTxn.wp_proof
         ihave %Hset := rangeRequestIs_sortSet rr o $$ Hrr
         have Hcr := txn.crev_le_readRev _ hreach'
         have h0r := txn.readRev_nonneg _ hreach'
+        ihave #HrrAt := (txn.rangeRequestIs_at rr o).mp $$ Hrr
         wp_apply (hExec ctx cd nd lg (interface.mkOk tyX vX) γ trace te
-            (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr o true)
-          $$ [$Htw $Htrc $Hctx $Hct $Hnd $Hrr] as %resp %err ⟨Htw, Htrc, #Hres, Hrh, #Hrti, %Hnd'⟩
+            (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) rr DFrac.discard o true)
+          $$ [$Htw $Htrc $Hctx $Hct $Hnd $HrrAt] as %resp %err ⟨Htw, Htrc, -, #Hres, Hrh, #Hrti, %Hnd'⟩
         · ipureintro
           exact ⟨hreach', hget.2.1⟩
         icases txn.rangeResult_txn_or_err_et resp err _ _ _ o hget.1 h0r Hcr Hset hget.2.2 $$ Hres

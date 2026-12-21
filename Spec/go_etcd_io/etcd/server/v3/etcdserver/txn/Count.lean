@@ -48,7 +48,9 @@ abbrev txn.Count.spec : Prop :=
     (App (App (App (App (App (App (Val (@! txn.Count)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #kv)) (Val #key)) (Val #rangeEnd)) (Val #revision))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      mvcc.api.mvccReaders γ 1 ∗ ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
+      mvcc.api.mvccReaders γ 1 ∗
+      (∃ tr : Loc, traceutil.ownTrace tr false ∗ ⌜∀ t0, ot = some t0 → te = false → tr = t0⌝) ∗
+      ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
         ((⌜err = GoInterface.nil ∧ sint.Z revision ≤ (σ.rev : Int) ∧
             n = W64 ((rangeIn (mvcc.stateAt σ.log (sint.nat (mvcc.rangeRev (W64 (σ.rev : Int)) revision)))
               (txn.countOp k (txn.rangeEndOf rangeEnd e) revision)).length : Int)⌝) ∨
