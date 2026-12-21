@@ -35,7 +35,7 @@ theorem Mutex.TryLock.wp_proof (hTA : Mutex.tryAcquire.spec (GF := GF) (hG := hG
   wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hlo⟩
   wp_auto
   wp_apply hTA m s γ client id pfx st ctx cs lo $$ [$Hlt $Hm $Hst $Hctx $HctxC $Hlo] as %resp %err ⟨Hlt, Hr⟩
-  icases Hr with (⟨%Hne, %key, Hst⟩ | ⟨%Heq, %key, %rev, %r, %hdr, Hst, #Hr, #Hacq, %Hp⟩)
+  icases Hr with (⟨%Hne, %key, Hst⟩ | ⟨%Heq, %key, %rev, %r, %hdr, Hst, #Hr, #Hacq, -, %Hp⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
       cases err with
       | nil => exact absurd rfl Hne
