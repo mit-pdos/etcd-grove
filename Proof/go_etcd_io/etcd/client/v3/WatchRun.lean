@@ -528,14 +528,148 @@ def runExit (V : WEnv GF) (G : WgsPrm GF) (cep clm : Loc) : IProp GF :=
     wgAdder G.wgs ∗ threadTok ∗ ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Pending ∗
     monoNatAuthOwn G.γend 1 n)
 
-/-- **`run`'s state at the head of its loop** (but its local variables): the maps, the gRPC
+/-! ### `run`'s `cur` (I-W; #101 item 11, fragments: `watch.go`'s reassembly of a response's fragments) -/
+
+/-- **A received response's fields `run` reads but never writes**, read-only: the ones the switch and the merge
+read off `pbresp` (I-W). -/
+def respRoF (p : Loc) (m : v3rpc.WatchRespM) : IProp GF :=
+  iprop(structFieldRef etcdserverpb.WatchResponse go!"WatchId" p ↦□ m.watchId ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Created" p ↦□ m.created ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Canceled" p ↦□ m.canceled ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" p ↦□ m.compactRev)
+
+instance respRoF_persistent (p : Loc) (m : v3rpc.WatchRespM) : Persistent (respRoF (GF := GF) p m) := by
+  unfold respRoF; infer_instance
+
+/-- `respRoF` reads no events and no `Fragment`. -/
+theorem respRoF_with (p : Loc) (m : v3rpc.WatchRespM) (evs : List mvcc.EvM) (b : Bool) :
+    respRoF (GF := GF) p { m with evs := evs, fragment := b } = respRoF p m := rfl
+
+/-- `respRoF_with` as an entailment, for a merge's `cur` (I-W). -/
+theorem respRoF_upd (p : Loc) (m : v3rpc.WatchRespM) (evs : List mvcc.EvM) (b : Bool) :
+    respRoF (GF := GF) p m ⊢ respRoF p { m with evs := evs, fragment := b } := by
+  show respRoF p m ⊢ respRoF p m
+  iintro H; iexact H
+
+/-- **A received response `run` holds as `cur`** (I-W): `v3rpc.watchRespRecv` but for the fields `run` never writes,
+read-only (`respRoF`, the header pointer, `CancelReason`); `Fragment` and `Events` owned, with the events' spare
+capacity (the merge, `cur.Events = append(cur.Events, pbresp.Events...)`, `cur.Fragment = pbresp.Fragment`). -/
+def curRes (c : Loc) (M : v3rpc.WatchRespM) : IProp GF :=
+  iprop(⌜c ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.WatchResponse go!"Header" c ↦□ h ∗ v3rpc.hdrOwn h M.hdr ∗
+    respRoF c M ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CancelReason" c ↦□ M.cancelReason ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Fragment" c ↦ M.fragment ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Events" c ↦ sl ∗ sl ↦*□ ps ∗
+    ownSliceCap Loc sl (DFrac.own 1) ∗
+    ⌜ps.length = M.evs.length⌝ ∗ [∗list] x ∈ ps.zip M.evs, mvcc.evIs x.1 x.2)
+
+/-- A received response, its fields `run` never writes made read-only. -/
+theorem recv_cur (p : Loc) (m : v3rpc.WatchRespM) :
+    v3rpc.watchRespRecv (GF := GF) p m ⊢ |={⊤}=> curRes p m := by
+  unfold v3rpc.watchRespRecv curRes respRoF
+  iintro ⟨%Hn, %h, %sl, %ps, H0, Hho, H1, H2, H3, H4, H5, H6, H7, #Hps, Hcap, %Hlen, #Hevs⟩
+  ipersist H0; ipersist H1; ipersist H2; ipersist H3; ipersist H4; ipersist H5
+  imodintro
+  isplitr
+  · ipureintro; exact Hn
+  iexists h, sl, ps
+  iframe Hho H6 H7 Hcap
+  iframe #
+  ipureintro; exact Hlen
+
+/-- `cur`'s read-only fields, `curRes` kept. -/
+theorem curRes_roF (c : Loc) (M : v3rpc.WatchRespM) :
+    curRes (GF := GF) c M ⊢ respRoF c M ∗ curRes c M := by
+  unfold curRes
+  iintro ⟨%Hn, %h, %sl, %ps, #H0, Hho, #Hro, #H5, H6, H7, #Hps, Hcap, %Hlen, #Hevs⟩
+  iframe Hro
+  isplitr
+  · ipureintro; exact Hn
+  iexists h, sl, ps
+  iframe Hho H6 H7 Hcap
+  iframe #
+  ipureintro; exact Hlen
+
+/-- `cur`'s `Fragment` field, and `curRes` back with it. -/
+theorem curRes_frag (c : Loc) (M : v3rpc.WatchRespM) :
+    curRes (GF := GF) c M ⊢ structFieldRef etcdserverpb.WatchResponse go!"Fragment" c ↦ M.fragment ∗
+      (structFieldRef etcdserverpb.WatchResponse go!"Fragment" c ↦ M.fragment -∗ curRes c M) := by
+  unfold curRes
+  iintro ⟨%Hn, %h, %sl, %ps, #H0, Hho, #Hro, #H5, H6, H7, #Hps, Hcap, %Hlen, #Hevs⟩
+  iframe H6
+  iintro H6
+  isplitr
+  · ipureintro; exact Hn
+  iexists h, sl, ps
+  iframe Hho H6 H7 Hcap
+  iframe #
+  ipureintro; exact Hlen
+
+/-- **`cur` dispatched**: read-only from here on (`v3rpc.watchRespRd`, what the switch and the dispatch read). -/
+theorem curRes_rd (c : Loc) (M : v3rpc.WatchRespM) :
+    curRes (GF := GF) c M ⊢ |={⊤}=> v3rpc.watchRespRd c M := by
+  unfold curRes respRoF v3rpc.watchRespRd
+  iintro ⟨%Hn, %h, %sl, %ps, #H0, Hho, ⟨#H1, #H2, #H3, #H4⟩, #H5, H6, H7, #Hps, -, %Hlen, #Hevs⟩
+  ipersist H6; ipersist H7
+  imodintro
+  isplitr
+  · ipureintro; exact Hn
+  iexists h, sl, ps
+  iframe Hho
+  iframe #
+  isplitr
+  · ipureintro; exact Hlen
+  iapply (BigSepL.bigSepL_mono (fun _ => v3rpc.evIs_watchEvRd_old _ _)) $$ Hevs
+
+/-- **What `cur` holds, purely** (I-W), over the responses received `Dm`: the response being reassembled, the
+first fragment `f` (at `j0`, after a complete message) of the run of fragments with more to come that ends `Dm`, with
+their events; or a stale one a reconnection left, never merged: until the new stream's first created or canceled
+response replaces it, every message is an mvcc one of id `-1` (no id is live), whole. -/
+def curPure (Dm : List v3rpc.WatchRespM) (Mc : v3rpc.WatchRespM) : Prop :=
+  (∃ (j0 : Nat) (f : v3rpc.WatchRespM), Dm[j0]? = some f ∧ v3rpc.lastDone (Dm.take j0) ∧
+    (∀ g ∈ Dm.drop j0, g.fragment = true) ∧ f.watchId ≠ W64 (-1) ∧
+    Mc = { f with evs := ((Dm.drop j0).map (·.evs)).flatten }) ∨
+  (Mc.fragment = true ∧ Mc.watchId ≠ W64 (-1) ∧ ∀ g ∈ Dm, g.src ≠ none)
+
+theorem curPure_frag {Dm : List v3rpc.WatchRespM} {Mc : v3rpc.WatchRespM} (h : curPure Dm Mc) :
+    Mc.fragment = true ∧ Mc.watchId ≠ W64 (-1) := by
+  rcases h with ⟨j0, f, hf, -, hfr, hid, he⟩ | ⟨h1, h2, -⟩
+  · subst he
+    refine ⟨hfr f ?_, hid⟩
+    rw [List.mem_iff_getElem?]
+    exact ⟨0, by rw [List.getElem?_drop, Nat.add_zero]; exact hf⟩
+  · exact ⟨h1, h2⟩
+
+/-- A reconnection: `cur` stale. -/
+theorem curPure_recon {Dm : List v3rpc.WatchRespM} {Mc : v3rpc.WatchRespM} (h : curPure Dm Mc) :
+    curPure [] Mc :=
+  Or.inr ⟨(curPure_frag h).1, (curPure_frag h).2, fun _ hg => by cases hg⟩
+
+/-- **`run`'s `cur`** (I-W; #101 item 11): `nil` after a complete message (`lastDone`), or a received response
+(`curRes`) as `curPure` says. -/
+def curOk (c : Loc) (Dm : List v3rpc.WatchRespM) : IProp GF :=
+  iprop(⌜c = null ∧ v3rpc.lastDone Dm⌝ ∨ ∃ Mc : v3rpc.WatchRespM, ⌜curPure Dm Mc⌝ ∗ curRes c Mc)
+
+theorem curOk_null {Dm : List v3rpc.WatchRespM} (h : v3rpc.lastDone Dm) : ⊢ curOk (GF := GF) null Dm := by
+  unfold curOk
+  ileft; ipureintro; exact ⟨rfl, h⟩
+
+/-- **`cur` across a reconnection** (`run` does not reset it): `nil`, or stale. -/
+theorem curOk_recon (c : Loc) (Dm : List v3rpc.WatchRespM) : curOk (GF := GF) c Dm ⊢ curOk c [] := by
+  unfold curOk
+  iintro (⟨%Hc, -⟩ | ⟨%Mc, %Hp, Hc⟩)
+  · ileft; ipureintro; exact ⟨Hc, v3rpc.lastDone_nil⟩
+  · iright; iexists Mc; iframe Hc; ipureintro; exact curPure_recon Hp
+
+/-- **`run`'s state at the head of its loop** (but its local variables, `cur` at `cp` apart, `curOk`): the maps, the gRPC
 stream's sender token and `respc`'s consumer side, what it knows (`S`, `gOk`), the server's tokens
 it holds, the substreams it made (`U`), the wait group's adder, its thread token, `donec`. -/
-def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm csm : Loc) :
+def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm csm cp : Loc) :
     IProp GF :=
   iprop(∃ (S : RunSt) (U : GMap Loc Unit) (rcv : List Loc) (mref : Loc) (s : GoSlice)
       (e : GoInterface),
-    ⌜v3rpc.lastDone S.Dm⌝ ∗
+    (∃ c : Loc, cp ↦ c ∗ curOk c S.Dm) ∗
     ownMap clm (DFrac.own 1) S.CL ∗ ownMap csm (DFrac.own 1) S.CS ∗
     wgsF G.wgs go!"substreams" ↦ mref ∗ ownMap mref (DFrac.own 1) S.M ∗
     wgsF G.wgs go!"resuming" ↦ s ∗ sliceOwn s S.l ∗
@@ -551,8 +685,8 @@ def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm c
     monoNatAuthOwn G.γend 1 n)
 
 theorem runExit_of_core (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat)
-    (clm csm cep : Loc) (ce : GoInterface) :
-    runCore V G γs b n clm csm ∗ cep ↦ ce ∗ closeErrOk ce ⊢ runExit V G cep clm := by
+    (clm csm cep : Loc) (ce : GoInterface) {cp : Loc} :
+    runCore V G γs b n clm csm cp ∗ cep ↦ ce ∗ closeErrOk ce ⊢ runExit V G cep clm := by
   iintro ⟨Hc, Hcep, #Hce⟩
   unfold runCore
   icases Hc with ⟨%S, %U, %rcv, %mref, %s, %e, -, Hclm, -, Hsub, Hm, Hres, Hs, HcF, #He, -, -, -,
@@ -1123,6 +1257,256 @@ theorem wsElem_swap (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) 
   iexact Hn
 
 end swap
+
+/-! ### Fragments with more to come, and the swap of a response for its last fragment (I-W; #101 item 11) -/
+
+theorem evsSoFar_snoc_frag (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (X : w64)
+    (h : m.srcDone = none) : evsSoFar (Dm ++ [m]) X = evsSoFar Dm X := by
+  unfold evsSoFar evsOf
+  rw [sentEvsOf_snoc, h]; simp
+
+theorem wsRest_snoc_frag (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
+    (m : v3rpc.WatchRespM) (P : WsPrm GF) (ph : WPh) (h : m.srcDone = none) :
+    wsRest V γs Dm P ph ⊢ wsRest V γs (Dm ++ [m]) P ph := by
+  cases ph with
+  | reg X =>
+    simp only [wsRest]
+    iintro ⟨%B, %rg, %lo, %sent, %C, %HB, #HsoB, #Hrf, Hprod, Hauth, Hst, Hc2⟩
+    ihave #Hrf' := regFacts_mono V γs P B X rg lo (List.prefix_append Dm [m]) $$ Hrf
+    iexists B, rg, lo, sent, C
+    isplitr
+    · ipureintro; exact HB
+    iframe HsoB
+    iframe Hrf' Hprod Hauth
+    isplitl [Hst]
+    · unfold cursorOk
+      rw [evsSoFar_snoc_frag Dm m X h]
+      iexact Hst
+    iapply cur2St_mono V γs P B X rg lo sent (evsSoFar_snoc_frag Dm m X h)
+      (List.prefix_append Dm [m]) $$ Hc2
+  | queued si => simp only [wsRest]; iintro H; iexact H
+  | closedRun X => simp only [wsRest]; iintro H; iexact H
+  | orphan => simp only [wsRest]; iintro H; iexact H
+  | closed => simp only [wsRest]; iintro H; iexact H
+
+
+/-- **The facts across the maps and the stream, with a response's last fragment in place of the response** (its
+source the response's). -/
+theorem gOk_swap {S : RunSt} {U : GMap Loc Unit} {Dm : List v3rpc.WatchRespM} {M mw : v3rpc.WatchRespM}
+    (hD : S.Dm = Dm ++ [M]) (hs : mw.src = M.src) (hM : M.src ≠ none) (hg : gOk S U) :
+    gOk { S with Dm := Dm ++ [mw] } U := by
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, g12, g13⟩ := hg
+  refine ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11, ?_, ?_⟩
+  · intro j m' ρ' hj hsr
+    show ρ'.2.id ≠ W64 (-1) → v3rpc.idLive ((Dm ++ [mw]).take j) ρ'.2.id
+    rcases Perennial.getElem?_snoc_cases hj with ⟨hjl, hj'⟩ | ⟨hj2, hm'⟩
+    · have := g12 j m' ρ' (by rw [hD, List.getElem?_append_left hjl]; exact hj') hsr
+      rw [hD, List.take_append_of_le_length (by omega)] at this
+      rw [List.take_append_of_le_length (by omega)]; exact this
+    · subst hm'
+      have := g12 j M ρ' (by rw [hD, hj2]; simp) (by rw [← hs]; exact hsr)
+      rw [hD, hj2, List.take_left] at this
+      rw [hj2, List.take_left]; exact this
+  · intro m' hm hsr hc hca
+    rcases List.mem_append.1 hm with h | h
+    · exact g13 m' (by rw [hD]; exact List.mem_append_left _ h) hsr hc hca
+    · simp only [List.mem_singleton] at h; subst h; rw [hs] at hsr; exact absurd hsr hM
+
+/-- **The substreams `run` made, with a response's last fragment in place of the response** (`wsElem_swap`). -/
+theorem wsElems_swap (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (U : GMap Loc Unit)
+    {S S' : RunSt} {Dm : List v3rpc.WatchRespM} {M mw : v3rpc.WatchRespM}
+    (hD : S.Dm = Dm ++ [M]) (hS' : S' = { S with Dm := Dm ++ [mw] }) (hd : M.srcDone = mw.srcDone)
+    (hs : M.src ≠ none) (hs' : mw.src ≠ none) :
+    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs S ws) ⊢ [∗map] ws ↦ _u ∈ U, wsElem V G n γs S' ws := by
+  subst hS'
+  iintro H
+  iapply (BigSepM.bigSepM_mono (fun {_ _} _ => wsElem_swap V G n γs S _ hD hd hs hs')) $$ H
+
+/-- No id is live on a list with no control response. -/
+theorem idLive_none {L : List v3rpc.WatchRespM} (h : ∀ g ∈ L, g.src ≠ none) (X : w64) : ¬ v3rpc.idLive L X := by
+  intro hl
+  unfold v3rpc.idLive at hl
+  have : L.filter (fun m => decide (m.src = none ∧ m.watchId = X)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro g hg
+    simp only [decide_eq_true_eq, not_and]
+    intro e; exact absurd e (h g hg)
+  rw [this] at hl
+  simp at hl
+
+/-- After a complete message, nothing is a fragment with more to come. -/
+theorem drop_nil_of_lastDone {Dm : List v3rpc.WatchRespM} {j0 : Nat} (hd : v3rpc.lastDone Dm)
+    (hf : ∀ g ∈ Dm.drop j0, g.fragment = true) : Dm.drop j0 = [] := by
+  refine Classical.byContradiction fun hne => ?_
+  have hl0 := List.getLast?_eq_getLast hne
+  have hfm := List.getLast_mem hne
+  generalize (Dm.drop j0).getLast hne = f at hl0 hfm
+  have hl' : Dm.getLast? = some f := by
+    have h2 := List.getLast?_append (l := Dm.take j0) (l' := Dm.drop j0)
+    rw [List.take_append_drop, hl0] at h2
+    simpa using h2
+  have hf1 := hf f hfm
+  rw [hd f hl'] at hf1; cases hf1
+
+open Iris.ProofMode in
+/-- **The response a message of an mvcc reply is a fragment of** (I-W; #101 item 11): the run of fragments it
+continues (from `j0`, after a complete message), and the response's `mvccOk` at the message's position (the lists
+read at `Dm`, of the message's position). -/
+theorem mvccFragOk_cur (r : v3rpc.WRun GF) (m : v3rpc.WatchRespM) (Dm : List v3rpc.WatchRespM) :
+    monoListLbOwn r.γs.down Dm ∗ v3rpc.mvccFragOk r Dm.length m ⊢ ∃ (j0 : Nat) (M : v3rpc.WatchRespM),
+      ⌜j0 ≤ Dm.length ∧ v3rpc.lastDone (Dm.take j0) ∧ v3rpc.fragPrefix M (Dm.drop j0 ++ [m]) ∧
+        M.fragment = false ∧ M.src ≠ none⌝ ∗ v3rpc.mvccOk r Dm.length M := by
+  iintro ⟨#HD, Hm⟩
+  ihave ⟨%j0, %M, %Hp, Hm⟩ := v3rpc.mvccFragOk_at r Dm.length m Dm rfl $$ [HD Hm]
+  · iframe HD Hm
+  obtain ⟨hj0, hd, hfp⟩ := Hp
+  ihave ⟨%HMp, Hm⟩ := v3rpc.mvccOk_pure r j0 M $$ Hm
+  obtain ⟨HMfr, HMs⟩ := HMp
+  have hf : ∀ f ∈ Dm.drop j0, f.src = M.src ∧ f.fragment = true := by
+    intro f hf'
+    refine ⟨?_, v3rpc.fragPrefix_init hfp f hf'⟩
+    have := v3rpc.fragPrefix_mem hfp f (List.mem_append_left _ hf')
+    rw [this]
+  ihave Hm' := v3rpc.mvccOk_ext r j0 M Dm hj0 HMs hf $$ [HD Hm]
+  · iframe HD Hm
+  iexists j0, M
+  iframe Hm'
+  ipureintro; exact ⟨hj0, hd, hfp, HMfr, HMs⟩
+
+/-- **A complete message after a complete one is the whole response** (I-W). -/
+theorem frag_whole {Dm : List v3rpc.WatchRespM} {j0 : Nat} {M mw : v3rpc.WatchRespM} (hd : v3rpc.lastDone Dm)
+    (hfp : v3rpc.fragPrefix M (Dm.drop j0 ++ [mw])) (hMfr : M.fragment = false) (hf : mw.fragment = false) :
+    M = mw := by
+  have hdrop := drop_nil_of_lastDone hd (v3rpc.fragPrefix_init hfp)
+  rw [hdrop] at hfp
+  have hcut := v3rpc.fragPrefix_last hfp hf
+  have hM := v3rpc.fragmentsOf_last hcut hMfr
+  have he := v3rpc.fragmentsOf_evs hcut
+  simp only [List.nil_append, List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
+    List.append_nil] at he
+  rw [hM, ← he]
+
+/-- **A fragment with more to come after a complete message starts a response in `cur`** (I-W). -/
+theorem curPure_start {Dm : List v3rpc.WatchRespM} {mw : v3rpc.WatchRespM} (hd : v3rpc.lastDone Dm)
+    (hf : mw.fragment = true) (hid : mw.watchId ≠ W64 (-1)) : curPure (Dm ++ [mw]) mw := by
+  refine Or.inl ⟨Dm.length, mw, by simp, by rw [List.take_left]; exact hd, ?_, hid, ?_⟩
+  · intro g hg
+    rw [List.drop_left] at hg
+    simp only [List.mem_singleton] at hg; subst hg; exact hf
+  · rw [List.drop_left]; simp
+
+/-- **A message merged into the response `cur` reassembles** (I-W; `cur.Events = append(cur.Events,
+pbresp.Events...)`, `cur.Fragment = pbresp.Fragment`): the message continues `cur`'s run of fragments (`j0`, by
+`runStart_unique`), so it has `cur`'s id (the merge is taken), the response has events, and `cur` is the response
+reassembled further, or, at its last fragment, the response. -/
+theorem merge_partial {Dm : List v3rpc.WatchRespM} {Mc M mw f : v3rpc.WatchRespM} {j0 j1 : Nat}
+    (hf1 : Dm[j1]? = some f) (hd1 : v3rpc.lastDone (Dm.take j1)) (hfr1 : ∀ g ∈ Dm.drop j1, g.fragment = true)
+    (hid1 : f.watchId ≠ W64 (-1)) (hMc : Mc = { f with evs := ((Dm.drop j1).map (·.evs)).flatten })
+    (hj0 : j0 ≤ Dm.length) (hd0 : v3rpc.lastDone (Dm.take j0)) (hfp : v3rpc.fragPrefix M (Dm.drop j0 ++ [mw]))
+    (hMfr : M.fragment = false) :
+    Mc.watchId = mw.watchId ∧ M.evs ≠ [] ∧
+    (mw.fragment = true → curPure (Dm ++ [mw]) { Mc with evs := Mc.evs ++ mw.evs, fragment := mw.fragment }) ∧
+    (mw.fragment = false → { Mc with evs := Mc.evs ++ mw.evs, fragment := mw.fragment } = M) := by
+  have hj1 : j1 < Dm.length := (List.getElem?_eq_some_iff.1 hf1).1
+  have he : j0 = j1 := v3rpc.runStart_unique hj0 (by omega) hd0 hd1 (v3rpc.fragPrefix_init hfp) hfr1
+  subst he
+  have hfm : f ∈ Dm.drop j0 := by
+    rw [List.mem_iff_getElem?]; exact ⟨0, by rw [List.getElem?_drop, Nat.add_zero]; exact hf1⟩
+  have hfM := v3rpc.fragPrefix_mem hfp f (List.mem_append_left _ hfm)
+  have hmM := v3rpc.fragPrefix_mem hfp mw (by simp)
+  have hne : Dm.drop j0 ≠ [] := List.ne_nil_of_mem hfm
+  have hMe : M.evs ≠ [] := fun h => hne (v3rpc.fragPrefix_evs_nil hfp h).1
+  have hff : f.fragment = true := hfr1 f hfm
+  refine ⟨?_, hMe, ?_, ?_⟩
+  · rw [hMc]; show f.watchId = mw.watchId; rw [hfM, hmM]
+  · intro hmf
+    refine Or.inl ⟨j0, f, ?_, ?_, ?_, hid1, ?_⟩
+    · rw [List.getElem?_append_left hj1]; exact hf1
+    · rw [List.take_append_of_le_length (by omega)]; exact hd1
+    · intro g hg
+      rw [List.drop_append_of_le_length (by omega)] at hg
+      rcases List.mem_append.1 hg with h | h
+      · exact hfr1 g h
+      · simp only [List.mem_singleton] at h; subst h; exact hmf
+    · rw [hMc, List.drop_append_of_le_length (by omega), hmf]
+      cases f
+      simp only at hff ⊢
+      subst hff
+      simp
+  · intro hmf
+    have hcut := v3rpc.fragPrefix_last hfp hmf
+    have hevs := v3rpc.fragmentsOf_evs hcut
+    have hX : ((Dm.drop j0).map (·.evs)).flatten ++ mw.evs = M.evs := by rw [← hevs]; simp
+    rw [hMc, hmf, hfM]
+    cases M
+    simp only at hMfr hX ⊢
+    subst hMfr
+    rw [hX]
+
+open Iris.ProofMode in
+/-- **What an mvcc response says of itself** (I-W; `mvccOk`'s `mvccResp`): not created; with events, not canceled
+and of a watcher's id; of id `-1`, no events and not canceled; its source. -/
+theorem mvccOk_facts (r : v3rpc.WRun GF) (j : Nat) (M : v3rpc.WatchRespM) :
+    □ v3rpc.mvccOk r j M ⊢ ⌜M.created = false ∧
+      (M.evs ≠ [] → M.canceled = false ∧ M.watchId ≠ W64 (-1)) ∧
+      (M.watchId = W64 (-1) → M.evs = [] ∧ M.canceled = false) ∧
+      ∃ n x, M.src = some (n, x) ∧ M.watchId = x.id⌝ := by
+  iintro #Hm
+  ihave #Hm' := Hm
+  iunfold v3rpc.mvccOk at Hm'
+  icases Hm' with ⟨%n, %x, %pre, %L, %σ, %S, %Hp, -⟩
+  have hsrc : M.src = some (n, x) := by rw [Hp.1]; rfl
+  have hM := Hp.1
+  have hwid : M.watchId = x.id := by rw [hM]; rfl
+  have hca : M.canceled = decide (x.compactRev ≠ W64 0) := by rw [hM]; rfl
+  ihave #Hes := mvccOk_evsSent r j M n x hsrc $$ Hm
+  ihave ⟨%hlen, -⟩ := v3rpc.evsSentOk_rd r x M.evs $$ Hes
+  ihave %Hne : ⌜M.evs ≠ [] → M.canceled = false ∧ M.watchId ≠ W64 (-1)⌝ $$ []
+  · by_cases hne : M.evs = []
+    · ipureintro; intro h; exact absurd hne h
+    have hxne : x.evs ≠ [] := by
+      intro h; apply hne; rw [← List.length_eq_zero_iff, hlen, h]; rfl
+    ihave %Hc : ⌜x.compactRev = W64 0⌝ $$ []
+    · by_cases hc : x.compactRev = W64 0
+      · ipureintro; exact hc
+      · ihave ⟨%c, -, %Hc⟩ := compactResp r j M n x hsrc hc $$ Hm
+        exact absurd Hc.1 hxne
+    ihave %Hi : ⌜x.id ≠ W64 (-1)⌝ $$ []
+    · by_cases hi : x.id = W64 (-1)
+      · ihave %Hb := mvccOk_bcast r j M n x hsrc hi $$ Hm
+        exact absurd Hb.1 hxne
+      · ipureintro; exact hi
+    ipureintro; intro _
+    refine ⟨by rw [hca, Hc]; rfl, by rw [hwid]; exact Hi⟩
+  ihave %Hbc : ⌜M.watchId = W64 (-1) → M.evs = [] ∧ M.canceled = false⌝ $$ []
+  · by_cases hi : x.id = W64 (-1)
+    · ihave %Hb := mvccOk_bcast r j M n x hsrc hi $$ Hm
+      ipureintro; intro _
+      refine ⟨?_, by rw [hca, Hb.2.1]; rfl⟩
+      rw [← List.length_eq_zero_iff, hlen, Hb.1]; rfl
+    · ipureintro; intro h; rw [hwid] at h; exact absurd h hi
+  ipureintro
+  exact ⟨by rw [hM]; rfl, Hne, Hbc, n, x, hsrc, hwid⟩
+
+open Iris.ProofMode in
+/-- **An mvcc response's id is live** at its position (`mvccOk`'s, the list read at `Dm`). -/
+theorem mvccOk_live (r : v3rpc.WRun GF) (M : v3rpc.WatchRespM) (Dm : List v3rpc.WatchRespM) :
+    monoListLbOwn r.γs.down Dm ∗ □ v3rpc.mvccOk r Dm.length M ⊢
+      ⌜∀ n x, M.src = some (n, x) → x.id ≠ W64 (-1) → v3rpc.idLive Dm x.id⌝ := by
+  iintro ⟨#HD, #Hm⟩
+  iunfold v3rpc.mvccOk at Hm
+  icases Hm with ⟨%n, %x, %pre, %L, %σ, %S, %Hp, #HL, -⟩
+  ihave %Hc := mono_list_lb_valid r.γs.down L Dm $$ HL HD
+  have hLD : L = Dm := by
+    have := v3rpc.take_of_comparable Hc (Nat.le_of_eq Hp.2.2.1)
+    rw [this, Hp.2.2.1, List.take_length]
+  subst hLD
+  ipureintro
+  intro n' x' hs hx
+  have hsrc : M.src = some (n, x) := by rw [Hp.1]; rfl
+  rw [hsrc] at hs
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj hs)
+  exact Hp.2.2.2.2.1 hx
 
 /-- **A dispatch's step of the second cursor** (K2e-7d): from a step of the cursor over the
 response (`hstep`, with the persistent facts `Q`, when the watch promises completeness), the

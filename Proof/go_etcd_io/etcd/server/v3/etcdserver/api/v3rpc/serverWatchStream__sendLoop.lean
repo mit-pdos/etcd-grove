@@ -1207,8 +1207,6 @@ local macro "watch_resp" : tactic => `(tactic| (
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
         iright
-        isplitr
-        · ipureintro; rfl
         iapply v3rpc.mvccFragOk_whole r D _ hD.2.2
         isplitr
         · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
@@ -1569,8 +1567,6 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
       isplitr
       · ipureintro; exact ⟨hxpF.1, hxpF.2.1⟩
       iright
-      isplitr
-      · ipureintro; rfl
       iapply v3rpc.mvccFragOk_whole r D' _ hDk.2.2
       isplitr
       · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb

@@ -350,7 +350,7 @@ theorem watchDnT_conv (tls : Loc → IProp GF) (γs : StreamNames) (R : v3rpc.WS
   · rw [ha]; iexact Haux
   isplitr
   · ipureintro; exact Hhdr
-  icases Hb with (⟨%Hs, Hc0, Hca, Hdn⟩ | ⟨%Hfr, Hm⟩)
+  icases Hb with (⟨%Hs, Hc0, Hca, Hdn⟩ | Hm)
   · ileft
     ihave Hc0' := (ctrlOkT_conv tls r W' tok m) $$ Hh Hc0
     isplitr
@@ -360,8 +360,6 @@ theorem watchDnT_conv (tls : Loc → IProp GF) (γs : StreamNames) (R : v3rpc.WS
     rw [createdAfter_with r W' j m, doneAt_with r W' j]
     iframe Hca Hdn
   iright
-  isplitr
-  · ipureintro; exact Hfr
   iapply (mvccFragOk_conv r W' j m) $$ Hh Hc Hm
 
 /-- **A response's content at the canonical facts of its stream's list** (design §2): `W` meets the laws and is of
@@ -477,7 +475,7 @@ theorem watchDnB_conv (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF)
   · rw [ha]; iexact Haux
   isplitr
   · ipureintro; exact Hhdr
-  icases Hb with (⟨%Hs, Hc0, Hca, Hdn⟩ | ⟨%Hfr, Hm⟩)
+  icases Hb with (⟨%Hs, Hc0, Hca, Hdn⟩ | Hm)
   · ileft
     ihave Hc0' := (ctrlOkB_conv B r W' m) $$ Hh Hc0
     isplitr
@@ -487,8 +485,6 @@ theorem watchDnB_conv (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF)
     rw [createdAfter_with r W' j m, doneAt_with r W' j]
     iframe Hca Hdn
   iright
-  isplitr
-  · ipureintro; exact Hfr
   iapply (mvccFragOk_conv r W' j m) $$ Hh Hc Hm
 
 /-- `watchDnT_canon` at a principal binding. -/
