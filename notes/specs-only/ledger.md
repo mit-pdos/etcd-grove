@@ -63738,4 +63738,7 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   in the `OpResponse`'s `txn` field, owned (`txnRespMsgK`), the other fields nil (`doTxnOut`). The range, put and delete
   arms are unchanged (the spec quantifies one more `W`, unused by them). Proved over `Op.toTxnRequest` (already proved) and
   `retryKVClient.Txn`, as `txn.Commit`. Shared with #101 item 11 (proving-3, op variants).
+  The same arm in #100's view: `kvViewDo` (`Proof/go_etcd_io/etcd/client/v3/namespace/KVView.lean`) quantifies `W` and, for
+  `o.t = 4`, takes `opTxnIsP pfx` (with the tree's prefixed sizes, `OpT.pfxSizeOk`) and `commitPreV` at `txnWireOf (W.pfx pfx)`,
+  and returns `txnOutV` in the `txn` field; `kvPrefix.Do.spec` and `kvViewRaw.law` keep their text and cover it.
 - **Decision.** Proposed with #101 item 8's proofs (lead 101-8, 2026-12-21); a spec that claims more, for review at landing.
