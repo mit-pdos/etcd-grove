@@ -250,13 +250,13 @@ instance upOk_persistent (M : auth.AuthMode) (Up : Nat → WatchReqM → IProp G
     Persistent (upOk M Up) := by
   unfold upOk; infer_instance
 
-/-- **What `sws.mu` guards** at the fraction `q`: the three maps, `fragment` empty (the client
-asks for none: `watchReqOk`), and (k8s 7f-3b) each entry of `prevKV` `true`, for a watcher that
+/-- **What `sws.mu` guards** at the fraction `q`: the three maps (`fragment` any: the send loop
+sends a fragmenting watch's responses through `sendFragments`, #101 item 11), and (k8s 7f-3b) each
+entry of `prevKV` `true`, for a watcher that
 asked for previous key-values (`pkIs`: `recvLoop` records `creq.PrevKv`). -/
 def swsMu (pm vm fm : Loc) (γpk : GName) (q : Qp) : IProp GF :=
   iprop(∃ (PM VM FM : GMap w64 Bool),
     ownMap pm (DFrac.own q) PM ∗ ownMap vm (DFrac.own q) VM ∗ ownMap fm (DFrac.own q) FM ∗
-    ⌜∀ id, FM !! id = none⌝ ∗
     □ (∀ (id : w64) (b : Bool), ⌜VM !! id = some b⌝ -∗ ⌜b = true⌝ ∗ pkIs γpk id true))
 
 instance swsMu_fractional (pm vm fm : Loc) (γpk : GName) :
@@ -264,14 +264,14 @@ instance swsMu_fractional (pm vm fm : Loc) (γpk : GName) :
   fractional q1 q2 := by
     unfold swsMu
     constructor
-    · iintro ⟨%PM, %VM, %FM, HP, HV, HF, %Hn, #Hvm⟩
+    · iintro ⟨%PM, %VM, %FM, HP, HV, HF, #Hvm⟩
       icases ((ownMap_fractional (GF := GF) pm PM).fractional q1 q2).1 $$ HP with ⟨HP1, HP2⟩
       icases ((ownMap_fractional (GF := GF) vm VM).fractional q1 q2).1 $$ HV with ⟨HV1, HV2⟩
       icases ((ownMap_fractional (GF := GF) fm FM).fractional q1 q2).1 $$ HF with ⟨HF1, HF2⟩
       isplitl [HP1 HV1 HF1]
-      · iexists PM, VM, FM; iframe; iframe #; ipureintro; exact Hn
-      · iexists PM, VM, FM; iframe; iframe #; ipureintro; exact Hn
-    · iintro ⟨⟨%PM, %VM, %FM, HP, HV, HF, %Hn, #Hvm⟩, ⟨%PM', %VM', %FM', HP', HV', HF', -, -⟩⟩
+      · iexists PM, VM, FM; iframe; iframe #
+      · iexists PM, VM, FM; iframe; iframe #
+    · iintro ⟨⟨%PM, %VM, %FM, HP, HV, HF, #Hvm⟩, ⟨%PM', %VM', %FM', HP', HV', HF', -⟩⟩
       ihave %Ha := ownMap_agree pm _ _ PM PM' $$ [$HP $HP']
       ihave %Hb := ownMap_agree vm _ _ VM VM' $$ [$HV $HV']
       ihave %Hc := ownMap_agree fm _ _ FM FM' $$ [$HF $HF']
@@ -283,7 +283,7 @@ instance swsMu_fractional (pm vm fm : Loc) (γpk : GName) :
       · iapply ((ownMap_fractional (GF := GF) vm VM).fractional q1 q2).2; iframe
       isplitl [HF HF']
       · iapply ((ownMap_fractional (GF := GF) fm FM).fractional q1 q2).2; iframe
-      iframe #; ipureintro; exact Hn
+      iframe #
 
 section api
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
