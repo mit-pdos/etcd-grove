@@ -6,9 +6,14 @@ Unit A2: the model's ghost fields (hub request R-I-1, unit I): only client reque
 -/
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.PureT.Total
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

@@ -46,8 +46,9 @@ sweep's fixes, 2026-11-13, `notes/ctx-sweep-fixes.md`) `Value(&cancelCtxKey)` as
 `WithCancel(&valCtx{ctx})` on the caller's goroutine, whose `parentCancelCtx` calls it.
 
 **`WithPrevKV`** (k8s 7f-3c, `notes/k8s-7f3a-draft.md` S1, S6): the watch may ask for previous
-key-values (`isRangeWatchP`; the other options that change which events are sent, fragments and the
-filters, stay excluded), and each delivered event's `PrevKv` field is readable (`respAtP`) and its
+key-values (`isRangeWatchP`; since #101 item 11 (I-W) also the event filters `WithFilterPut`,
+`WithFilterDelete`, the range's events then those the filters keep, `evKept`; fragments stay
+excluded), and each delivered event's `PrevKv` field is readable (`respAtP`) and its
 pointer `prevKvOk` of the state's event it is (`watchStateRespOkP`): `nil` without `WithPrevKV`;
 with it, `nil` (always admitted: `issues/etcd-watch-prevkv-before-created.md`), or, for an event
 that is not a create, a `*KeyValue` holding the key's record at the revision before the event's.

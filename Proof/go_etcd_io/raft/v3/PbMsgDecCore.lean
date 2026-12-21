@@ -15,6 +15,7 @@ from the field table, as `SnapshotMetadata`'s.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecodeField
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__PbModelDecode
 public import Net.Spec.models_lab.pbcodec.ConsumeVarint
@@ -26,6 +27,10 @@ public import Net.Spec.models_lab.pbcodec.SkipField
 public import Net.Spec.models_lab.pbcodec.AppendTag
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.2s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

@@ -186,7 +186,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               wp_func_lits
               wp_bind (App (App (Val (map.forRange _ _)) _) _)
               iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
                   "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
               iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
               isplitl [HM ka]
@@ -202,11 +202,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iNamed HP
                 (try wp_auto)
                 icases (BigSepM.bigSepM_delete
-                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                   (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
                 icases Hka with (%Hin | Hka)
                 · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-                wp_apply wp_close γr v $$ [$Hka]
+                wp_apply wp_close γr _ v $$ [$Hka]
                 (try wp_auto)
                 unfold forMapPostcondition
                 iright; ileft
@@ -217,7 +217,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iframe
                 isplitl
                 · iapply (BigSepM.bigSepM_delete
-                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                     (m := mm) Hmv).2
                   isplitl []
                   · ileft; ipureintro
@@ -299,7 +299,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               wp_func_lits
               wp_bind (App (App (Val (map.forRange _ _)) _) _)
               iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
                   "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
               iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
               isplitl [HM ka]
@@ -315,11 +315,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iNamed HP
                 (try wp_auto)
                 icases (BigSepM.bigSepM_delete
-                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                   (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
                 icases Hka with (%Hin | Hka)
                 · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-                wp_apply wp_close γr v $$ [$Hka]
+                wp_apply wp_close γr _ v $$ [$Hka]
                 (try wp_auto)
                 unfold forMapPostcondition
                 iright; ileft
@@ -330,7 +330,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iframe
                 isplitl
                 · iapply (BigSepM.bigSepM_delete
-                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                     (m := mm) Hmv).2
                   isplitl []
                   · ileft; ipureintro
@@ -372,7 +372,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           wp_func_lits
           wp_bind (App (App (Val (map.forRange _ _)) _) _)
           iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-              "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+              "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
               "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
           iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
           isplitl [HM ka]
@@ -388,11 +388,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
             iNamed HP
             (try wp_auto)
             icases (BigSepM.bigSepM_delete
-              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
               (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
             icases Hka with (%Hin | Hka)
             · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-            wp_apply wp_close γr v $$ [$Hka]
+            wp_apply wp_close γr _ v $$ [$Hka]
             (try wp_auto)
             unfold forMapPostcondition
             iright; ileft
@@ -403,7 +403,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
             iframe
             isplitl
             · iapply (BigSepM.bigSepM_delete
-                (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                 (m := mm) Hmv).2
               isplitl []
               · ileft; ipureintro
@@ -505,7 +505,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               wp_func_lits
               wp_bind (App (App (Val (map.forRange _ _)) _) _)
               iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
                   "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
               iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
               isplitl [HM ka]
@@ -521,11 +521,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iNamed HP
                 (try wp_auto)
                 icases (BigSepM.bigSepM_delete
-                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                   (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
                 icases Hka with (%Hin | Hka)
                 · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-                wp_apply wp_close γr v $$ [$Hka]
+                wp_apply wp_close γr _ v $$ [$Hka]
                 (try wp_auto)
                 unfold forMapPostcondition
                 iright; ileft
@@ -536,7 +536,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iframe
                 isplitl
                 · iapply (BigSepM.bigSepM_delete
-                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                     (m := mm) Hmv).2
                   isplitl []
                   · ileft; ipureintro
@@ -618,7 +618,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               wp_func_lits
               wp_bind (App (App (Val (map.forRange _ _)) _) _)
               iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+                  "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
                   "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
               iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
               isplitl [HM ka]
@@ -634,11 +634,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iNamed HP
                 (try wp_auto)
                 icases (BigSepM.bigSepM_delete
-                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                  (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                   (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
                 icases Hka with (%Hin | Hka)
                 · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-                wp_apply wp_close γr v $$ [$Hka]
+                wp_apply wp_close γr _ v $$ [$Hka]
                 (try wp_auto)
                 unfold forMapPostcondition
                 iright; ileft
@@ -649,7 +649,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
                 iframe
                 isplitl
                 · iapply (BigSepM.bigSepM_delete
-                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                    (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                     (m := mm) Hmv).2
                   isplitl []
                   · ileft; ipureintro
@@ -691,7 +691,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           wp_func_lits
           wp_bind (App (App (Val (map.forRange _ _)) _) _)
           iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-              "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+              "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
               "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
           iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
           isplitl [HM ka]
@@ -707,11 +707,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
             iNamed HP
             (try wp_auto)
             icases (BigSepM.bigSepM_delete
-              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
               (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
             icases Hka with (%Hin | Hka)
             · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-            wp_apply wp_close γr v $$ [$Hka]
+            wp_apply wp_close γr _ v $$ [$Hka]
             (try wp_auto)
             unfold forMapPostcondition
             iright; ileft
@@ -722,7 +722,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
             iframe
             isplitl
             · iapply (BigSepM.bigSepM_delete
-                (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                 (m := mm) Hmv).2
               isplitl []
               · ileft; ipureintro
@@ -819,7 +819,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           wp_func_lits
           wp_bind (App (App (Val (map.forRange _ _)) _) _)
           iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-              "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+              "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
               "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
           iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
           isplitl [HM ka]
@@ -835,11 +835,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
             iNamed HP
             (try wp_auto)
             icases (BigSepM.bigSepM_delete
-              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
               (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
             icases Hka with (%Hin | Hka)
             · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-            wp_apply wp_close γr v $$ [$Hka]
+            wp_apply wp_close γr _ v $$ [$Hka]
             (try wp_auto)
             unfold forMapPostcondition
             iright; ileft
@@ -850,7 +850,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
             iframe
             isplitl
             · iapply (BigSepM.bigSepM_delete
-                (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+                (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
                 (m := mm) Hmv).2
               isplitl []
               · ileft; ipureintro
@@ -891,7 +891,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
         wp_func_lits
         wp_bind (App (App (Val (map.forRange _ _)) _) _)
         iapply wp_map_for_range (fun (keys : List w64) (i : Int) => iprop(∃ k0 : Loc,
-            "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka) ∗
+            "HM" ∷ ([∗map] k ↦ ka ∈ mm, ⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka) ∗
             "ka" ∷ ka_ptr ↦ k0 ∗ "%Hi0" ∷ ⌜0 ≤ i⌝)) _ _ _ mref mm (DFrac.own 1) $$ Hm
         iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
         isplitl [HM ka]
@@ -907,11 +907,11 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           iNamed HP
           (try wp_auto)
           icases (BigSepM.bigSepM_delete
-            (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+            (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take i.toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
             (m := mm) Hmv).1 $$ HM with ⟨Hka, HMr⟩
           icases Hka with (%Hin | Hka)
           · exfalso; exact not_mem_take_of_nodup Hknodup Hki Hin
-          wp_apply wp_close γr v $$ [$Hka]
+          wp_apply wp_close γr _ v $$ [$Hka]
           (try wp_auto)
           unfold forMapPostcondition
           iright; ileft
@@ -922,7 +922,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           iframe
           isplitl
           · iapply (BigSepM.bigSepM_delete
-              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr ka))
+              (Φ := fun (k : w64) (ka : Loc) => iprop(⌜k ∈ keys.take (i + 1).toNat⌝ ∨ kaOwn (GF := GF) γr k ka))
               (m := mm) Hmv).2
             isplitl []
             · ileft; ipureintro

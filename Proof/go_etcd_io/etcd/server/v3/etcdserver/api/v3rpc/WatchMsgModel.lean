@@ -100,8 +100,10 @@ instance WatchRespM.countable : Pos.Countable WatchRespM :=
       simp_all)
 
 /-- **The restrictions of the watch server's proof** (`upRestricted`): a create request asks
-neither for fragments nor filters (k8s 7f-3b: previous key-values, `prev_kv`, are allowed: the send
-loop's `PrevKv` write and the store read behind it are proved, `evsSentOk`); and no request is
+for no fragments (k8s 7f-3b: previous key-values, `prev_kv`, are allowed: the send
+loop's `PrevKv` write and the store read behind it are proved, `evsSentOk`; #101 item 11,
+2026-12-21: filters too, any filter types, the registered watcher's filters `filterPreds` of
+them, I-W); and no request is
 `other` (an empty oneof or a `nil` inner request: the translation
 of `recvLoop`'s `default:` branch reads the type switch's variable `uv`, which Goose leaves
 unbound there, a translator bug, `notes/STATUS.md`; etcd's client never sends one). And (the
@@ -111,7 +113,7 @@ does (`watch.go`'s `toPB` leaves it `0`); it is what makes the server's ids uniq
 the premise `srvEventIdsAssigned` of the client's watch true of the server
 (`client/v3/InvWatch.lean`). -/
 def watchReqOk : WatchReqM → Prop
-  | .create c => c.fragment = false ∧ c.filters = [] ∧ c.watchId = W64 0
+  | .create c => c.fragment = false ∧ c.watchId = W64 0
   | .other => False
   | _ => True
 
@@ -135,11 +137,22 @@ def ctrlAnswers (req : WatchReqM) (m : WatchRespM) : Prop :=
 normalization): an empty key is `"\x00"` (the smallest key); an empty range end is a single key
 (`RangeEnd = nil`); the range end `"\x00"` is "from the key on" (`RangeEnd = []byte{}`, not
 `nil`: the end `some []`); any other range end is kept. -/
-def createRangeOk (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) : Prop :=
+def createRgOk (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) : Prop :=
   r.key = (if c.key = [] then [W8 0] else c.key) ∧ r.startRev = c.startRev ∧ r.id = id ∧
   (if c.rangeEnd = [] then r.end? = none
    else if c.rangeEnd = [W8 0] then r.end? = some []
    else r.end? = some c.rangeEnd)
+
+/-- **The selection `s` a create request `c` registers** with the watch id `id` (I-W): its range
+(`createRgOk`), and filters those of the request's filter types (`FiltersFromRequest`, #101 item
+11, 2026-12-21). -/
+def createRangeOk (c : CreateReqM) (id : w64) (s : WSel) : Prop :=
+  createRgOk c id s.rg ∧ filterPreds s.flt = filterPreds c.filters
+
+/-- The registered selection's filters keep what the request's filter types keep. -/
+theorem fltKeeps_of_createRangeOk {c : CreateReqM} {id : w64} {s : WSel} (h : createRangeOk c id s)
+    (ev : mvcc.EvM) : fltKeeps s.flt ev = fltKeeps c.filters ev := by
+  rw [← filterPreds_all, h.2, filterPreds_all]
 
 /-- **The response the send loop makes of the `n`-th received response `x`** with the header `h`
 (its revision `x.rev`) and the events `evs` (`x`'s, each with the previous key-value the send loop

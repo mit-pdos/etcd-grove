@@ -34,12 +34,14 @@ theorem v3rpc.FiltersFromRequest.wp_proof : v3rpc.FiltersFromRequest.spec (GF :=
   (try wp_auto)
   wp_apply wp_slice_make3 (V := GoFunc) (W64 0) fs.len (by word) as %sl0 ⟨Hsl0, Hcap0, -⟩
   (try wp_auto)
-  ihave IH : iprop(∃ (n : w64) (sl : GoSlice) (fl : List GoFunc) (fv : w32),
-      "i" ∷ i_ptr ↦ n ∗ "filters" ∷ filters_ptr ↦ sl ∗ "Hsl" ∷ sl ↦* fl ∗
+  ihave IH : iprop(∃ (n : w64) (sl : GoSlice) (fv : w32),
+      "i" ∷ i_ptr ↦ n ∗ "filters" ∷ filters_ptr ↦ sl ∗
+      "Hsl" ∷ sl ↦* v3rpc.filterFuncs (filters.take (sint.nat n)) ∗
       "Hcap" ∷ ownSliceCap GoFunc sl (DFrac.own 1) ∗ "ft" ∷ ft_ptr ↦ fv ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ filters.length ∧ fl.length ≤ sint.nat n⌝)
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ filters.length⌝)
     $$ [i filters Hsl0 Hcap0 ft]
-  · iexists W64 0, sl0, _, _
+  · iexists W64 0, sl0, _
+    rw [show sint.nat (W64 0) = 0 by word, List.take_zero]
     iframe
     ipureintro; simp
   wp_for IH
@@ -61,11 +63,13 @@ theorem v3rpc.FiltersFromRequest.wp_proof : v3rpc.FiltersFromRequest.spec (GF :=
       (try wp_auto)
       wp_for_post
       iframe
-      iexists n + W64 1, sl1, fl ++ [functions v3rpc.filterNoPut []], _
+      iexists n + W64 1, sl1, _
+      rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_succ, Hf']
+      simp only [v3rpc.filterFuncs, List.filterMap_append, Option.toList_some, List.filterMap_cons,
+        List.filterMap_nil, *]
       iframe
       ipureintro
-      simp only [List.length_append, List.length_singleton]
-      refine ⟨by word, by word, by word⟩
+      exact ⟨by word, by word⟩
     · wp_if_destruct
       · (try wp_auto)
         wp_apply wp_slice_literal (V := GoFunc) (l := [functions v3rpc.filterNoDelete []])
@@ -77,30 +81,29 @@ theorem v3rpc.FiltersFromRequest.wp_proof : v3rpc.FiltersFromRequest.spec (GF :=
         (try wp_auto)
         wp_for_post
         iframe
-        iexists n + W64 1, sl1, fl ++ [functions v3rpc.filterNoDelete []], _
+        iexists n + W64 1, sl1, _
+        rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_succ, Hf']
+        simp only [v3rpc.filterFuncs, List.filterMap_append, Option.toList_some, List.filterMap_cons,
+          List.filterMap_nil, ↓reduceIte, List.append_nil, *]
         iframe
         ipureintro
-        simp only [List.length_append, List.length_singleton]
-        refine ⟨by word, by word, by word⟩
+        exact ⟨by word, by word⟩
       · (try wp_auto)
         wp_for_post
         iframe
-        iexists n + W64 1, sl, fl, _
+        iexists n + W64 1, sl, _
+        rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_succ, Hf']
+        simp only [v3rpc.filterFuncs, List.filterMap_append, Option.toList_some, List.filterMap_cons,
+          List.filterMap_nil, ↓reduceIte, List.append_nil, *]
         iframe
         ipureintro
-        refine ⟨by word, by word, by word⟩
+        exact ⟨by word, by word⟩
   · iapply HΦ
     iframe Hf
-    iexists fl
-    iframe Hsl
-    ipureintro
     have hge : filters.length ≤ sint.nat n := by rw [Hfl.1]; word
-    refine ⟨by omega, fun h => ?_⟩
-    subst h
-    have h1 := Hn.2.1
-    have h2 := Hn.2.2
-    simp only [List.length_nil] at h1
-    exact List.eq_nil_of_length_eq_zero (by omega)
+    rw [show v3rpc.filterFuncs filters = v3rpc.filterFuncs (filters.take (sint.nat n)) by
+      rw [List.take_of_length_le hge]]
+    iexact Hsl
 
 end proof
 

@@ -104,7 +104,7 @@ theorem isEtcdWatcher_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     iintro !> %i %v H
     ihave H := watchStateElemP_D _ γw (opWatchModel key gs) (kmSeenQ γ l0) _ i v $$ H
     imodintro
-    iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr _ γw _ i v
+    iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr ⟨hfp, hfd⟩ _ γw _ i v
       $$ [Hreach H]
     iframe Hreach H
   unfold etcdWatchConsumer
