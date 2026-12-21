@@ -96,10 +96,62 @@ attribute [instance] hashAnswer.TypeAssumptions.type_repr
   hashAnswer.TypeAssumptions.method_set
   hashAnswer.TypeAssumptions.ptr_method_set
 
+class moveCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying moveCount.underlying moveCount
+  underlying : go.UnderlyingDirectedEq moveCount.ty moveCount.underlying
+  get_mu : ∀ (x : moveCount), go.IsGoStepPureDetTagged under (StructFieldGet moveCount.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : moveCount) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet moveCount.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : moveCount)))
+  get_tried : ∀ (x : moveCount), go.IsGoStepPureDetTagged under (StructFieldGet moveCount.underlying go!"tried") #x (Val #(x.tried'))
+  set_tried : ∀ (x : moveCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet moveCount.underlying go!"tried") (PairV #x #y) (Val #(({ x with tried' := y } : moveCount)))
+  get_moved : ∀ (x : moveCount), go.IsGoStepPureDetTagged under (StructFieldGet moveCount.underlying go!"moved") #x (Val #(x.moved'))
+  set_moved : ∀ (x : moveCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet moveCount.underlying go!"moved") (PairV #x #y) (Val #(({ x with moved' := y } : moveCount)))
+  method_set : go.MethodSetIs moveCount.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType moveCount.ty) []
+
+attribute [instance] moveCount.TypeAssumptions.type_repr
+  moveCount.TypeAssumptions.underlying
+  moveCount.TypeAssumptions.get_mu
+  moveCount.TypeAssumptions.set_mu
+  moveCount.TypeAssumptions.get_tried
+  moveCount.TypeAssumptions.set_tried
+  moveCount.TypeAssumptions.get_moved
+  moveCount.TypeAssumptions.set_moved
+  moveCount.TypeAssumptions.method_set
+  moveCount.TypeAssumptions.ptr_method_set
+
+class statusAnswer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying statusAnswer.underlying statusAnswer
+  underlying : go.UnderlyingDirectedEq statusAnswer.ty statusAnswer.underlying
+  get_i : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"i") #x (Val #(x.i'))
+  set_i : ∀ (x : statusAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"i") (PairV #x #y) (Val #(({ x with i' := y } : statusAnswer)))
+  get_id : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"id") #x (Val #(x.id'))
+  set_id : ∀ (x : statusAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : statusAnswer)))
+  get_lead : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"lead") #x (Val #(x.lead'))
+  set_lead : ∀ (x : statusAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"lead") (PairV #x #y) (Val #(({ x with lead' := y } : statusAnswer)))
+  get_isLearner : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"isLearner") #x (Val #(x.isLearner'))
+  set_isLearner : ∀ (x : statusAnswer) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"isLearner") (PairV #x #y) (Val #(({ x with isLearner' := y } : statusAnswer)))
+  method_set : go.MethodSetIs statusAnswer.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType statusAnswer.ty) []
+
+attribute [instance] statusAnswer.TypeAssumptions.type_repr
+  statusAnswer.TypeAssumptions.underlying
+  statusAnswer.TypeAssumptions.get_i
+  statusAnswer.TypeAssumptions.set_i
+  statusAnswer.TypeAssumptions.get_id
+  statusAnswer.TypeAssumptions.set_id
+  statusAnswer.TypeAssumptions.get_lead
+  statusAnswer.TypeAssumptions.set_lead
+  statusAnswer.TypeAssumptions.get_isLearner
+  statusAnswer.TypeAssumptions.set_isLearner
+  statusAnswer.TypeAssumptions.method_set
+  statusAnswer.TypeAssumptions.ptr_method_set
+
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Result_instance : Result.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
   hashAnswer_instance : hashAnswer.TypeAssumptions
+  moveCount_instance : moveCount.TypeAssumptions
+  statusAnswer_instance : statusAnswer.TypeAssumptions
   newUserClient_unfold : FuncUnfold newUserClient [] newUserClient.impl
   barrier_unfold : FuncUnfold barrier [] barrier.impl
   barriers_unfold : FuncUnfold barriers [] barriers.impl
@@ -149,6 +201,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   defragOne_unfold : FuncUnfold defragOne [] defragOne.impl
   hashCheck_unfold : FuncUnfold hashCheck [] hashCheck.impl
   alarmCheck_unfold : FuncUnfold alarmCheck [] alarmCheck.impl
+  RunMoveLeader_unfold : FuncUnfold RunMoveLeader [] RunMoveLeader.impl
+  moveRound_unfold : FuncUnfold moveRound [] moveRound.impl
   writerAttempt_unfold : FuncUnfold writerAttempt [] writerAttempt.impl
   writerCodec_unfold : FuncUnfold writerCodec [] writerCodec.impl
   writerOp_unfold : FuncUnfold writerOp [] writerOp.impl
@@ -204,6 +258,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.Result_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
+  Assumptions.moveCount_instance
+  Assumptions.statusAnswer_instance
   Assumptions.newUserClient_unfold
   Assumptions.barrier_unfold
   Assumptions.barriers_unfold
@@ -253,6 +309,8 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.defragOne_unfold
   Assumptions.hashCheck_unfold
   Assumptions.alarmCheck_unfold
+  Assumptions.RunMoveLeader_unfold
+  Assumptions.moveRound_unfold
   Assumptions.writerAttempt_unfold
   Assumptions.writerCodec_unfold
   Assumptions.writerOp_unfold
