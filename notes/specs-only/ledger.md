@@ -63677,3 +63677,5 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   error response the client builds has none (`sendCloseSubstream`'s and the compaction/cancel responses of
   `WatchApiLemmas`; `WatchResume.respKind_err` proves it of the closeErr-free ones).
 - **Change.** The error case also says `r.events = []`. A strengthening of the post; the producers build `events := []`.
+  Likewise the error case of `rawRespOk` (the server-level contract `watchStateRespOk` is derived from,
+  `WatchFire`), whose producer (`WatchRun`'s compaction response) has no events (`hes0`).
