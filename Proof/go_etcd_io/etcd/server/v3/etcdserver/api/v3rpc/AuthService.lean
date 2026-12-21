@@ -294,7 +294,7 @@ caller's error outcome at every description; its update of the auth history by t
 content `c`, told the reply (`adminReplied`). -/
 def etcdAuthDisableSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → EtcdPb.AuthDisableReqC → (EtcdPb.AuthDisableRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+  fun md (_m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
       authHistAuT T E ρ (auth.mdTokenOf md) irrAuthDisable Q ∗
       (∀ c : EtcdPb.AuthDisableRespC, adminReplied T E ρ (auth.mdTokenOf md) irrAuthDisable Q -∗ Φ c))

@@ -444,7 +444,7 @@ content `m` (`client/v3/InvAuthAdmin.lean`'s models), any reply content `c`. -/
 /-- **The auth-on `Auth/AuthDisable` entry of `Γ`** (#101 item 6; `v3rpc.etcdAuthDisableSpecW` at the view). -/
 def etcdAuthDisableSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthDisableReqC → (EtcdPb.AuthDisableRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md (m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
+  fun md (_m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
       histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthDisable Q ∗
       (∀ c : EtcdPb.AuthDisableRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthDisable Q -∗ Φ c))
