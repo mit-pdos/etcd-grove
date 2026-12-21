@@ -43,7 +43,8 @@ What it matches (sources only, `git ls-files`, without `old/`; comments skipped;
    `DFrac.discard` and a literal fraction below 1 are read-only) must come with the rest of its struct,
    as in 2 (an axiom could state a write of it alone).
 4. **`inst`**: every instance of the generic predicates the generic specs take as the destination
-   (`blank l := …` of a `PbModelC`, `anyC := …` of a `PbOwned`) must be a whole struct: so the generic
+   (`blank l := …` of a `PbModelC`, `anyC := …` of a `PbOwned`, `dst := …` of a `PbMergeC`, the merge
+   destination of `proto.Merge`'s generic spec) must be a whole struct: so the generic
    specs' allow entries rest on a checked fact.
 
 `SENTINELS` are real specs the check must keep seeing with a given verdict (the walk's F1 named them:
@@ -529,9 +530,12 @@ def spec_scan(sources, meth, libm, funcs, fields):
                         ctx = ctx_cells(expand(part, tree=tree_of(p)))
                         for v, d in uf_cells(own, ctx, fields):
                             results.append(('cell', p, name, v, d))
-        # 4. the instances of the generic predicates a writer's spec takes (`PbType.blank`, `PbOwned.anyC`):
-        # each a whole struct, so that the generic specs over them (allowed by name) own the whole struct
-        for m in re.finditer(r'^\s+(blank|anyC)\b[^:\n]*:=\s*(.+)$', body, re.M):
+        # 4. the instances of the generic predicates a writer's spec takes (`PbType.blank`, `PbOwned.anyC`,
+        # `PbMergeC.dst`, #101 item 7): each a whole struct, so that the generic specs over them (allowed by
+        # name) own the whole struct
+        for m in re.finditer(r'^\s+(blank|anyC|dst)\b[^:\n]*:=\s*(.+)$', body, re.M):
+            if m.group(1) == 'dst' and 'PbMergeC' not in body:
+                continue  # a `dst` field of another structure
             parts = expand(m.group(2), tree=tree_of(p))
             w = next((x.group(0).strip() for _, t in parts for x in
                       list(WHOLE.finditer(blank_cells(t))) + list(WHOLE_TPT.finditer(blank_cells(t)))), None)
@@ -694,6 +698,14 @@ theorem mFields_split (l : Loc) (dq : DFrac) : mFields l dq ⊢ mFields l dq := 
 def pbMM : PbModelC GF where
   blank l := iprop(l ↦ (zero_val pkg.M))
 ''', {('inst', 'whole')}),
+    ('a merge instance whose dst owns the whole struct', '''
+def pbMMerge : PbMergeC pbMC where
+  dst l c := iprop(∃ v, l ↦ v)
+''', {('inst', 'whole')}),
+    ('VIOLATION: a merge instance whose dst owns the unknown fields alone', '''
+def pbMMerge : PbMergeC pbMC where
+  dst := mUfRo
+''', {('inst', 'need')}),
     ('VIOLATION: an instance whose anyC owns the unknown fields alone', '''
 def pbMO : PbOwned pbMC where
   anyC := mUfRo
