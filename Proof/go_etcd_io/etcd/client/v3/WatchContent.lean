@@ -781,7 +781,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
     (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
     (pre : List mvcc.api.WResp) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (hi : w64)
     (sl : GoSlice) (ps : List Loc) (hdr : w64) (L : mvcc.Log) (d : Nat)
-    (hsrc : m.src = some (n, x)) (hxX : x.evs ≠ [] → x.id = X)
+    (hsrc : m.src = some (n, x)) (hfr : m.fragment = false) (hxX : x.evs ≠ [] → x.id = X)
     (hfilt : x.evs ≠ [] → v3rpc.sentEvsOf Dm X ++ [x] =
       ((pre ++ [x]).filter (fun y => decide (y.id = X))).filter (fun y => decide (y.evs ≠ [])))
     (hrecv : x.evs ≠ [] → mvcc.api.recvEvs (pre ++ [x]) X = v3rpc.selEvents L rg lo d ∧
@@ -856,7 +856,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
     exact (List.pairwise_map (f := EvModel.rev) (R := fun a b => sint.Z a ≤ sint.Z b)).1 h'
   have hsnoc : evsOf (Dm ++ [m]) X = evsOf Dm X ++ (if x.evs ≠ [] then x.evs else []) := by
     unfold evsOf
-    rw [sentEvsOf_snoc, hsrc]
+    rw [sentEvsOf_snoc, v3rpc.WatchRespM.srcDone_whole hfr, hsrc]
     by_cases hne : x.evs ≠ []
     · simp [hxX hne, hne]
     · simp only [ne_eq, Decidable.not_not] at hne

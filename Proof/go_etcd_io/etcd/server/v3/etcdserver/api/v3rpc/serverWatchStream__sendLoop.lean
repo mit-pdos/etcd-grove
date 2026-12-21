@@ -214,7 +214,7 @@ def v3rpc.sendSt (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WRe
   iprop(∃ (S : List Nat) (pend : w64 → List Nat) (IM : GMap w64 Unit) (PM : GMap w64 GoSlice)
       (M : GMap w64 v3rpc.RegInfo),
     ⌜v3rpc.SendInv rcv S pend (fun X => (IM !! X).isSome) none ∧
-      D.filterMap v3rpc.WatchRespM.src = v3rpc.srcOf rcv S ∧
+      v3rpc.SrcsOk rcv S D ∧
       (∀ X, PM !! X = none → pend X = []) ∧
       (∀ X, X ≠ W64 (-1) → ((IM !! X).isSome = true ↔ v3rpc.idLive D X)) ∧
       v3rpc.SendHist rcv D S ∧
@@ -1208,7 +1208,7 @@ local macro "watch_resp" : tactic => `(tactic| (
             have hc := v3rpc.send_claim_direct hI hd hev (fun _ _ _ _ _ _ h _ _ => h)
             rw [v3rpc.filterMap_snoc_bound _ _ _ hI.bound] at hc
             unfold v3rpc.sentEvsOf
-            rw [hD, v3rpc.srcOf_snd]
+            rw [hD.1, v3rpc.srcOf_snd]
             exact hc
         isplitr
         · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
@@ -1280,8 +1280,8 @@ local macro "watch_resp" : tactic => `(tactic| (
               (fun X k hX hl hk hkS => absurd
                 (v3rpc.live_sent (v3rpc.sendInv_recv_direct hI hd) hL X hX hl hk) hkS)
               (v3rpc.sendHist_recv x (v3rpc.sent_idx hD hI.bound) hH), hMI⟩
-        exact v3rpc.srcOf_send (rcv ++ [x]) S rcv.length x (by simp) D _ rfl
-          (by rw [v3rpc.srcOf_snoc _ _ _ hI.bound]; exact hD)
+        exact v3rpc.srcOf_send (rcv ++ [x]) S rcv.length x (by simp) D _ rfl rfl
+          (v3rpc.SrcsOk.recv x hI.bound hD)
       by_cases hl : sint.Z (W64 0) < sint.Z wv.Events'.len
       · simp only [hl, _root_.decide_true, ↓reduceIte]
         (try wp_auto)
@@ -1405,7 +1405,7 @@ local macro "watch_resp" : tactic => `(tactic| (
     ipureintro
     refine ⟨v3rpc.sendInv_recv_pend hI (by simpa using hd), ?_, ?_, hL,
       v3rpc.sendHist_recv x (v3rpc.sent_idx hD hI.bound) hH, hMI⟩
-    · rw [v3rpc.srcOf_snoc _ _ _ hI.bound]; exact hD
+    · exact v3rpc.SrcsOk.recv x hI.bound hD
     · intro Y hY
       by_cases h : Y = x.id
       · subst h; rw [GMap.lookup_insert] at hY; cases hY
@@ -1469,7 +1469,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         v3rpc.SendInv rcv (S ++ (pend $X).take (sint.Z j).toNat)
           (v3rpc.upd pend $X ((pend $X).drop (sint.Z j).toNat))
           (fun Y => ((<[$X := ()]> IM) !! Y).isSome) (some $X) ∧
-        D'.filterMap v3rpc.WatchRespM.src = v3rpc.srcOf rcv (S ++ (pend $X).take (sint.Z j).toNat) ∧
+        v3rpc.SrcsOk rcv (S ++ (pend $X).take (sint.Z j).toNat) D' ∧
         (∀ Y, Y ≠ W64 (-1) → (((<[$X := ()]> IM) !! Y).isSome = true ↔ v3rpc.idLive D' Y)) ∧
         v3rpc.SendHist rcv D' (S ++ (pend $X).take (sint.Z j).toNat)⌝)
         $$ [i v Hst]
@@ -1562,7 +1562,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         obtain ⟨-, hc⟩ := v3rpc.send_claim_flush hIk hpk hrn hev (fun _ _ _ _ _ _ h _ _ => h)
         rw [htk] at hc
         unfold v3rpc.sentEvsOf
-        rw [hDk, v3rpc.srcOf_snd]
+        rw [hDk.1, v3rpc.srcOf_snd]
         exact hc
       isplitr
       · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
@@ -1597,7 +1597,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
       rw [← List.append_assoc]
       exact this
     · rw [← List.append_assoc]
-      exact v3rpc.srcOf_send rcv _ n xp.1 hrn D' _ rfl hDk
+      exact v3rpc.srcOf_send rcv _ n xp.1 hrn D' _ rfl rfl hDk
     · rw [← List.append_assoc]
       exact v3rpc.sendHist_send _ xp.1 n rfl (v3rpc.hnew_flush hIk hpk hLk) hHk
   · have hnl : ¬ sint.Z j < sint.Z ((PM !! $X).getD (zero_val GoSlice)).len := by
@@ -1801,7 +1801,7 @@ local macro "ctrl_rest" : tactic => `(tactic| (
         iunfold v3rpc.sendSt at HS
         icases HS with ⟨%S, %pend, %IM, %PM, %M, %HSI, HIM, HPM, Hcaps, #Hpsl, #HM, #Hrok⟩
         obtain ⟨hI, hD, hPM, hL, hH, hMI⟩ := HSI
-        have hD' : (D ++ [m]).filterMap v3rpc.WatchRespM.src = v3rpc.srcOf rcv S :=
+        have hD' : v3rpc.SrcsOk rcv S (D ++ [m]) :=
           v3rpc.srcOf_ctrl rcv S D m Hm.2.2 hD
         by_cases hw : m.watchId = W64 (-1)
         · simp only [hw, _root_.decide_true, Bool.not_true, ↓reduceIte]
@@ -2045,7 +2045,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     iframe Hids Hpend
     isplitr
     · ipureintro
-      refine ⟨v3rpc.sendInv_nil _, rfl, fun _ _ => rfl, fun X _ => by simp [v3rpc.idLive, GMap.lookup_empty],
+      refine ⟨v3rpc.sendInv_nil _, v3rpc.srcsOk_nil _, fun _ _ => rfl, fun X _ => by simp [v3rpc.idLive, GMap.lookup_empty],
         v3rpc.sendHist_nil _ _, fun X _ h => by simp [GMap.lookup_empty] at h⟩
     isplitr
     · iapply BigSepM.bigSepM_empty.2; itrivial

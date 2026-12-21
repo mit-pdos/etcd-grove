@@ -179,10 +179,35 @@ def idLive (L : List WatchRespM) (X : w64) : Prop :=
   ((L.filter (fun m => decide (m.src = none ∧ m.watchId = X))).getLast?.map
     (fun m => m.created && !m.canceled)) = some true
 
+/-- **The source of a message that completes its response** (I-W; #101 item 11, fragments): a whole
+message's or a last fragment's (`fragment = false`) ghost source; none for a fragment with more to come, whose
+response the next messages complete (`sendFragments`), or for a control response. -/
+def WatchRespM.srcDone (m : WatchRespM) : Option (Nat × mvcc.api.WResp) :=
+  if m.fragment then none else m.src
+
+theorem WatchRespM.srcDone_whole {m : WatchRespM} (h : m.fragment = false) : m.srcDone = m.src := by
+  simp [WatchRespM.srcDone, h]
+
+theorem WatchRespM.srcDone_none {m : WatchRespM} (h : m.src = none) : m.srcDone = none := by
+  simp [WatchRespM.srcDone, h]
+
+theorem WatchRespM.srcDone_cases {m : WatchRespM} {p : Nat × mvcc.api.WResp} (h : m.src = some p) :
+    m.srcDone = some p ∨ m.srcDone = none := by
+  unfold WatchRespM.srcDone; split
+  · exact Or.inr rfl
+  · exact Or.inl h
+
+theorem WatchRespM.srcDone_src {m : WatchRespM} {p : Nat × mvcc.api.WResp} (h : m.srcDone = some p) :
+    m.src = some p := by
+  unfold WatchRespM.srcDone at h; split at h
+  · cases h
+  · exact h
+
 /-- The mvcc responses with events of the id `X` among the responses `L` sent down (by id: ids are
-never reused on a stream, `StreamState.cancel` keeps the entry). -/
+never reused on a stream, `StreamState.cancel` keeps the entry), each counted once, at the message that
+completes it (`srcDone`: #101 item 11, fragments). -/
 def sentEvsOf (L : List WatchRespM) (X : w64) : List mvcc.api.WResp :=
-  ((L.filterMap WatchRespM.src).map Prod.snd).filter fun x => decide (x.id = X ∧ x.evs ≠ [])
+  ((L.filterMap WatchRespM.srcDone).map Prod.snd).filter fun x => decide (x.id = X ∧ x.evs ≠ [])
 
 /-- **What was forwarded of the id `X` before the response `x` received after `pre`** (pure;
 K2e-7d, by id): for `X` live after the responses `L` sent before `x`, `x`'s own or any for `x` of

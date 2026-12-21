@@ -621,7 +621,7 @@ theorem wsElems_fresh (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames
 theorem evsSoFar_snoc_ctrl (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (X : w64)
     (h : m.src = none) : evsSoFar (Dm ++ [m]) X = evsSoFar Dm X := by
   unfold evsSoFar evsOf
-  rw [sentEvsOf_snoc, h]; simp
+  rw [sentEvsOf_snoc, v3rpc.WatchRespM.srcDone_none h]; simp
 
 theorem wsRest_snoc_ctrl (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
     (m : v3rpc.WatchRespM) (P : WsPrm GF) (ph : WPh) (h : m.src = none) :
@@ -726,8 +726,8 @@ theorem wsRest_snoc_other (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.Wat
   icases H with ⟨%B, %rg, %lo, %sent, %C, %HB, #HsoB, #Hrf, Hprod, Hauth, Hrest, Hc2⟩
   have hev : evsSoFar (Dm ++ [m]) X = evsSoFar Dm X := by
     unfold evsSoFar evsOf
-    rw [sentEvsOf_snoc, hsrc]
-    simp [hX]
+    rw [sentEvsOf_snoc]
+    rcases v3rpc.WatchRespM.srcDone_cases hsrc with h | h <;> rw [h] <;> simp [hX]
   ihave #Hrf' := regFacts_mono V γs P B X rg lo (List.prefix_append Dm [m]) $$ Hrf
   iexists B, rg, lo, sent, C
   isplitr
@@ -886,6 +886,7 @@ theorem prog_cmpl (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
       |={⊤}=> ∃ c2' : w64, rawRespOk V.W P.o c2 c2' v r' ∗
         cur2Ok V γs B.rr (Dm ++ [m]) X rg lo c2' := by
   iintro ⟨#Hc, #Hax, #Hmv, #Hdn, #Hrf, #Hcov, #Hl⟩
+  ihave %hfrW := v3rpc.mvccOk_whole r j m $$ Hmv
   ihave ⟨%pre0, %Ls, %σ, %S, %Hm, #HLs, -, -, -, -⟩ := mvccOk_at r j m n x hsrc $$ Hmv
   ihave %HLD : ⌜Ls = Dm⌝ $$ []
   · irevert HLs; rw [hrs]; iintro #HLs
@@ -920,7 +921,7 @@ theorem prog_cmpl (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
     iframe Hax Hr
   have hsnoc : evsOf (Ls ++ [m]) X = evsOf Ls X := by
     unfold evsOf
-    rw [sentEvsOf_snoc, hsrc]
+    rw [sentEvsOf_snoc, v3rpc.WatchRespM.srcDone_whole hfrW, hsrc]
     simp [hxe]
   ihave #HL' : □ V.W.histLb L $$ []
   · rw [← hrW]; iexact HL
@@ -1116,6 +1117,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
       cur2Pend V γs (Dm ++ [m]) P B x.id rg lo sent C2 := by
   iintro ⟨#Hkf, #Hwa, #Hl, #Ho, #Hso, #Hdn, Hc2, #Hax, #Hmv, #Hrf, #Hsl, #Hevs, #Hea, #Hpq, #Hpks,
     Hauth, Hst, Hrev⟩
+  ihave %hfrW := v3rpc.mvccOk_whole r j m $$ Hmv
   ihave Hhdr : iprop(|==> ((⌜m.evs = []⌝ ∗ hdrAt h m.hdr.revision) ∨
       (⌜m.evs ≠ []⌝ ∗ structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ m.hdr.revision)))
       $$ [Hrev]
@@ -1183,7 +1185,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
       ipureintro; intro hne'; exact ⟨HLd.1 hne', HLd.2.1, HLd.2.2⟩
   imod Hevd with ⟨%pre, %L, %d, #HLw, %HLd⟩
   ihave Hdc := dispatch_content V P B.rr B.srr B.hb Dm m n x pre x.id rg lo hi sl ps
-      m.hdr.revision L d hsrc (fun _ => rfl) (fun hne => (HLd hne).1)
+      m.hdr.revision L d hsrc hfrW (fun _ => rfl) (fun hne => (HLd hne).1)
       (fun hne => ⟨(HLd hne).2.1, (HLd hne).2.2⟩) hps hok hpfx hcr hB.1 hlor hB.2.1 Hhi r qs hqs $$ []
   · iframe Hl HLw Hcut Hsl Hevs Hpq Hpks
   imod Hdc with ⟨%es, #Hes, %Hesl, #Hrok, %Hhi', #Hcut', ⟨%kvs', %Hkvs, #Hkv⟩, #Hpka, #Hpke⟩
@@ -1226,7 +1228,7 @@ theorem reg_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB 
       rw [evs_after Dm x.id pre x hfilt] at h2
       have hsnoc : evsOf (Dm ++ [m]) x.id = evsOf Dm x.id ++ x.evs := by
         unfold evsOf
-        rw [sentEvsOf_snoc, hsrc]
+        rw [sentEvsOf_snoc, v3rpc.WatchRespM.srcDone_whole hfrW, hsrc]
         simp [hne]
       ihave #HL : □ V.W.histLb L $$ []
       · iapply HLw; ipureintro; exact hne
@@ -1361,6 +1363,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
       cur2Pend V γs (Dm ++ [m]) P B x.id rg lo sent C2 := by
   iintro ⟨#Hkf, #Hwa, #Hl, #Ho, #Hso, #Hdn, Hc2, #Hax, #Hmv, #Hrf, #Hsl, #Hevs, #Hea, #Hpq, #Hpks, Hauth,
     Hst, Hrev⟩
+  ihave %hfrW := v3rpc.mvccOk_whole r j m $$ Hmv
   -- (C3's watch side) the response's compaction revision is the cluster's permit
   ihave #HcmpOk := cmpOkOf_of_mvccOk V r hrW j m n x hsrc $$ [Hkf Hmv]
   · iframe #
@@ -1411,7 +1414,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
   have hρe : x.evs = [] := by
     rw [← List.length_eq_zero_iff, ← hev, List.length_eq_zero_iff]; exact hfl.2.2.2.1
   ihave Hdc := dispatch_content V P B.rr B.srr B.hb Dm m n x [] x.id rg lo hi sl ps
-      m.hdr.revision [] 0 hsrc (fun _ => rfl) (fun hne => absurd hρe hne)
+      m.hdr.revision [] 0 hsrc hfrW (fun _ => rfl) (fun hne => absurd hρe hne)
       (fun hne => absurd hρe hne) hps hok hpfx hcr hB.1 hlor hB.2.1 Hhi r qs hqs $$ []
   · iframe Hl Hcut Hsl Hevs Hpq Hpks
     iintro %hne; exact absurd hρe hne
@@ -1424,7 +1427,7 @@ theorem reg_pre_cmp (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
     unfold watchErr wrOf; right; left; exact hfl.1
   have hevs : evsOf (Dm ++ [m]) x.id = evsOf Dm x.id := by
     unfold evsOf
-    rw [sentEvsOf_snoc, hsrc]
+    rw [sentEvsOf_snoc, v3rpc.WatchRespM.srcDone_whole hfrW, hsrc]
     simp [hρe]
   ihave Hcmp : iprop(|={⊤}=> ∃ C2 : List w64, cur2Pend V γs (Dm ++ [m]) P B x.id rg lo sent C2 ∗
       (dghostVar P.γx DFrac.discard true ∨ recvCmpl V P (sent.length : Int) (wrOf m h sl)
@@ -1649,6 +1652,7 @@ theorem bcast_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
           cursorOk V P B (Dm ++ [m]) X rg lo hi) ∗ psAt P (sent.length + 1)) ∗
       cur2Pend V γs (Dm ++ [m]) P B X rg lo sent C2 := by
   iintro ⟨#Hkf, #Hwa, #Hha, #Hea, Hauth, Hst, Hc2, #Hmem, #Hax, #Hmv, #Hdn, #Hrf, #Hso, #Hl⟩
+  ihave %hfrW := v3rpc.mvccOk_whole r j m $$ Hmv
   icases Hst with (#Hx | ⟨⟨%Hlen, %Hsne⟩, ⟨%hi, %Hlast, #Hcur⟩, Hps⟩)
   · unfold cur2St
     icases Hc2 with ⟨%C2, Ha2, -⟩
@@ -1703,7 +1707,7 @@ theorem bcast_pre (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (h
   ihave #Hi1 := monoListIdxOwn_get (γ := P.γhi) (sent.length + 1) hi hC1 $$ Hlb
   have hevs : evsSoFar (Dm ++ [m]) X = evsSoFar Dm X := by
     unfold evsSoFar evsOf
-    rw [sentEvsOf_snoc, hsrc]
+    rw [sentEvsOf_snoc, v3rpc.WatchRespM.srcDone_whole hfrW, hsrc]
     simp [hev]
   imodintro
   iexists C ++ [hi], C2
@@ -2050,6 +2054,7 @@ theorem evsSoFar_fresh {S : RunSt} {U : GMap Loc Unit} (X : w64) (hg : gOk S U) 
   obtain ⟨hym, hyX, -⟩ := hy
   obtain ⟨ρ, hρm, hρy⟩ := List.mem_map.1 hym
   obtain ⟨m', hm', hsrc'⟩ := List.mem_filterMap.1 hρm
+  replace hsrc' := v3rpc.WatchRespM.srcDone_src hsrc'
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hm'
   have hl := hg.2.2.2.2.2.2.2.2.2.2.2.1 j m' ρ hj hsrc' (by rw [hρy, hyX]; exact hX1)
   rw [hρy, hyX] at hl

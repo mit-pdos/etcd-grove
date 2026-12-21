@@ -429,6 +429,14 @@ def mvccOk (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
     monoListLbOwn r.γs.down L ∗ rcvLb r.γr (pre ++ [x]) ∗
     rcvSnap r (pre ++ [x]) σ S ∗ evsSentOk r x m.evs)
 
+open Iris.ProofMode in
+/-- An mvcc response is sent whole (`fragment = false`). -/
+theorem mvccOk_whole (r : WRun GF) (j : Nat) (m : WatchRespM) : mvccOk r j m ⊢ ⌜m.fragment = false⌝ := by
+  iintro H
+  unfold mvccOk
+  icases H with ⟨%n, %x, %pre, %L, %σ, %S, %Hp, -⟩
+  ipureintro; rw [Hp.1]; rfl
+
 /-- **The watcher a created response names**: for a create request `c` answered by a registered
 response `m`, its registry entry (the range of the request and the response's id; its first
 revision the start revision, or for `0` the length of a certified notified log, `σ.log` at the

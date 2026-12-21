@@ -95,11 +95,10 @@ theorem pend_id {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List 
 
 /-- **No response sent so far came from a received index not yet sent** (K1b). -/
 theorem src_fresh {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM}
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) (n : Nat) (hn : n ∉ S) :
+    (hD : SrcsOk rcv S D) (n : Nat) (hn : n ∉ S) :
     ∀ m' ∈ D, ∀ y, m'.src ≠ some (n, y) := by
   intro m' hm' y hs
-  have h1 : (n, y) ∈ D.filterMap WatchRespM.src := List.mem_filterMap.2 ⟨m', hm', hs⟩
-  rw [hD] at h1
+  have h1 := hD.mem (List.mem_filterMap.2 ⟨m', hm', hs⟩)
   obtain ⟨i, hi, hix⟩ := List.mem_filterMap.1 h1
   cases h : rcv[i]? with
   | none => rw [h] at hix; cases hix
@@ -112,7 +111,7 @@ theorem src_fresh {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchResp
 (`SendInv.noPend` at `-1`), so it is among the sent ones (`hD`), with its index. -/
 theorem neg1_sent {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List Nat}
     {ids : w64 → Bool} {D : List WatchRespM} (hI : SendInv rcv S pend ids none)
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) :
+    (hD : SrcsOk rcv S D) :
     ∀ (n : Nat) (x : mvcc.api.WResp), rcv[n]? = some x → x.id = W64 (-1) →
       ∃ m' ∈ D, m'.src = some (n, x) := by
   intro n x hnx hid
@@ -126,24 +125,38 @@ theorem neg1_sent {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → Lis
   have hmem : (n, x) ∈ srcOf rcv S := by
     unfold srcOf
     exact List.mem_filterMap.2 ⟨n, hin.1, by simp [hnx]⟩
-  rw [← hD] at hmem
+  rw [← hD.1] at hmem
   obtain ⟨m', hm', hsrc⟩ := List.mem_filterMap.1 hmem
-  exact ⟨m', hm', hsrc⟩
+  exact ⟨m', hm', WatchRespM.srcDone_src hsrc⟩
 
-/-- The responses sent after a receipt at its index (`n = rcv.length`), or a flushed one. -/
+/-- The responses sent after a receipt at its index (`n = rcv.length`), or a flushed one: a whole message. -/
 theorem srcOf_send (rcv : List mvcc.api.WResp) (S : List Nat) (n : Nat) (x : mvcc.api.WResp)
     (hx : rcv[n]? = some x) (D : List WatchRespM) (m : WatchRespM) (hm : m.src = some (n, x))
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) :
-    (D ++ [m]).filterMap WatchRespM.src = srcOf rcv (S ++ [n]) := by
-  rw [List.filterMap_append, hD, srcOf_append rcv S n x hx]
-  simp [hm]
+    (hfr : m.fragment = false) (hD : SrcsOk rcv S D) :
+    SrcsOk rcv (S ++ [n]) (D ++ [m]) := by
+  have hd : m.srcDone = some (n, x) := by rw [WatchRespM.srcDone_whole hfr, hm]
+  have e : (D ++ [m]).filterMap WatchRespM.srcDone = srcOf rcv (S ++ [n]) := by
+    rw [List.filterMap_append, hD.1, srcOf_append rcv S n x hx]
+    simp [hd]
+  refine ⟨e, fun m' hm' p hp => ?_⟩
+  rw [List.filterMap_append]
+  rcases List.mem_append.1 hm' with h | h
+  · exact List.mem_append_left _ (hD.2 m' h p hp)
+  · rw [List.mem_singleton] at h; subst h
+    rw [hm] at hp; cases hp
+    simp [hd]
 
 /-- A control response sent leaves the sources as they were. -/
 theorem srcOf_ctrl (rcv : List mvcc.api.WResp) (S : List Nat) (D : List WatchRespM)
-    (m : WatchRespM) (hm : m.src = none) (hD : D.filterMap WatchRespM.src = srcOf rcv S) :
-    (D ++ [m]).filterMap WatchRespM.src = srcOf rcv S := by
-  rw [List.filterMap_append, hD]
-  simp [hm]
+    (m : WatchRespM) (hm : m.src = none) (hD : SrcsOk rcv S D) :
+    SrcsOk rcv S (D ++ [m]) := by
+  have e : (D ++ [m]).filterMap WatchRespM.srcDone = D.filterMap WatchRespM.srcDone := by
+    rw [List.filterMap_append]; simp [WatchRespM.srcDone_none hm]
+  refine ⟨e.trans hD.1, fun m' hm' p hp => ?_⟩
+  rw [e]
+  rcases List.mem_append.1 hm' with h | h
+  · exact hD.2 m' h p hp
+  · rw [List.mem_singleton] at h; subst h; rw [hm] at hp; cases hp
 
 end v3rpc
 end EtcdGrove
