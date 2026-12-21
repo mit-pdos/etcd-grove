@@ -60,7 +60,7 @@ theorem server.Fail.wp_proof (wp_HasPrefix : strings.HasPrefix.spec (GF := GF) (
       · iapply svc.errStr_descIs $$ Hx
       · iintro %_
         iexact HΨ
-    · iapply svc.errStr_srvErrOk $$ Hx
+    · iapply EtcdGrove.errStr_srvErrOk $$ Hx
   · rw [decide_eq_false hp]
     try wp_auto
     wp_apply wp_status_Error (W32 5) v as %err ⟨%Hne, #Hse, #Hd, -, -⟩
