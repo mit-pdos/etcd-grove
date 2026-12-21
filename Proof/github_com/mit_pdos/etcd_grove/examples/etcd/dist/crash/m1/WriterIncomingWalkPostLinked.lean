@@ -32,7 +32,9 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     (memI : GMap w64 apply.MemberM) (quota : w64) (wad : time.Duration) (Lr : List w64)
     (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
     (fresh : Bool) (k0 : Nat) (γil gCI p : GName)
-    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) : IProp GF :=
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (pathAt : BNames → Fs.Ino → IProp GF := fun B J =>
+      backend.bPathQ B.db (config.backendPathOf dd) srvRowShare J) : IProp GF :=
   let q := (1 : Qp).half.half
   let cls := γr.raft.raft.cl
   let tag := some (uint.nat sv.Metadata'.Index')
@@ -99,8 +101,8 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
-    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗
-    backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmBeOn al d'.be ∗ E.RD ∗
+    pathAt d'.γB J' ∗
+    backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmEmpty al d'.be ∗ E.RD ∗
     (∀ (E1 : apply.AEnv GF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
       apply.backendOptsOk E1 (C (snapγ γ π0 d'.γB)) opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 (C (snapγ γ π0 d'.γB)) up' opts' ∗

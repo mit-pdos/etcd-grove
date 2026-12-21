@@ -692,7 +692,8 @@ theorem srvKVCoreM_keysA (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
   rw [srvKVCoreM_true]
   iintro #Hinvs #HA
   icases Hinvs with ⟨#HkI, -, #HrI, -⟩
-  iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
+  imod (kvInvOn_keysA γr A) $$ HkI HrI HA with %h
+  imodintro; ipureintro; exact h.1
 
 /-- **A log with the store's witness has short keys** (2026-10-30, `notes/keylen.md`): with the KV
 core, a log `l` with the witness `E.Nx l` is the model of a committed raft prefix (the KV core's
@@ -706,7 +707,7 @@ theorem srvKVCoreM_keys (E : apply.AEnv GF) (γr : ReadNames) (l : mvcc.Log) :
   rw [HNx]
   iunfold kvNxOn at Hc
   icases Hc with ⟨%A, -, %hA⟩
-  imodintro; ipureintro; exact hA.2
+  imodintro; ipureintro; exact hA.2.1
 
 /-- **A log the server certified has short keys** (2026-10-30, `notes/keylen.md`): what a request
 handler holds of the log it read or wrote (the store's witness `E.Nx l`; strict M1: mvcc's
@@ -991,7 +992,7 @@ theorem authFloor_of_pubFrom (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
   iunfold appliedPubFrom at HpF
   icases HpF with ⟨%i0, %hci, #Hpi⟩
   iunfold appliedPubM at Hpi
-  icases Hpi with ⟨%A, #HA, %hA, #Hpa⟩
+  icases Hpi with ⟨%A, #HA, %hA, -, #Hpa⟩
   ihave #Hpa' : authPubAt (GF := GF) (.on γa)
       (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1 $$ []
   · rw [← hM]; iexact Hpa

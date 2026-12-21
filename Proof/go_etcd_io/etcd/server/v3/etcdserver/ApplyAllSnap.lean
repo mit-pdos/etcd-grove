@@ -212,7 +212,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iapply snapAuthResM_on s ast E γr A' γa hM; iframe Hauf HauSK
   -- the backend's own resources
   iunfold srvSnapRes at Hsres
-  icases Hsres with ⟨%d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, -⟩
+  icases Hsres with ⟨%d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #HdfOff, -⟩
   obtain rfl := srvBkTie_inj d d0 (hkb.symm.trans Hkb0)
   icombine Half Hal0 gives %Hale
   subst Hale
@@ -384,7 +384,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     isplitl
     · rw [hxm]; iexact HkaL
     ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
-  imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
+  imod srvApplyKVOn_appliedPub hPers s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ Hkvi1 HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   -- (#90 S7b, pg35) T3′'s floor at the image's index: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
   icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
@@ -451,6 +451,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   ihave #Hro1 := srvSnapRO_succ s ci γr γt d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [HnewReg Hro Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro Half Hauf Hlpf Hclf
+  ihave #HdfOff' : srvDfOff (GF := GF) E'.γbe $$ []
+  · rw [beSucc_γbe hbs]; iexact HdfOff
   ihave Hso' : srvSnapOwn s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
       $$ [Hγt Hstopc Hbo Hpath]
   · iunfold srvSnapOwn
@@ -460,7 +462,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     · ipureintro; exact Nat.le_refl _
     iunfold srvSnapRes
     iexists d', al, cfg.DataDir'
-    iframe Hstopc Hbo Half Hcfdd Hpath
+    iframe Hstopc Hbo Half Hcfdd Hpath HdfOff'
     isplitr
     · ipureintro; exact hkb'
     iexact Hbf'

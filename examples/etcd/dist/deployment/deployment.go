@@ -30,13 +30,14 @@ const (
 	LeaseCatchup             // leasecatchup's grant, fillers and listing (no cut: the network's)
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
+	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -51,8 +52,8 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable)
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer
+	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint: concurrent loops
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint: rounds per loop
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -182,7 +183,7 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
 // grantsLeases).
 func writesKeys(k Kind) bool {
-	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry
+	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint
 }
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease
@@ -235,6 +236,8 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:
 		return 0 <= c && c <= MaxDurable
+	case Maint:
+		return 0 <= c && c < 1<<31 && 0 <= o
 	}
 	return true
 }
@@ -411,6 +414,11 @@ func WellFormed(d Deployment) error {
 	if c.Retention != 0 && !(c.CompactorMode == CompactorRevision && c.Retention >= 1 ||
 		c.CompactorMode == CompactorPeriodic && c.Retention >= 10) {
 		return fmt.Errorf("compactor")
+	}
+	// the corruption checks' periods: 0 (off) or positive (time.NewTicker panics on a negative
+	// period, and etcd refuses a compact hash check period that is not positive)
+	if c.CorruptCheckTime < 0 || c.CompactHashCheckTime < 0 {
+		return fmt.Errorf("corruption check periods")
 	}
 	// 5. compatible; the token provider exactly where a workload needs it; no compact under the
 	// periodic compactor

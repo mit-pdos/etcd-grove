@@ -6,7 +6,7 @@ Proof of `RunAuth.specWith PS` (the dist auth workload; authkv's `Run.wp_proof`,
 state, no event); the set-up's puts under it (`akHist_writeAu`, `opHistOk_setupPut`); barrier 1's floors; root's
 and u's clients; the principals at their machines, handed `akDistEnv`; root's Put of `z/end` (`opHistOk_endPut`);
 root's watch of everything (`WatchOn_dist` with the history's read update, `akHist_readAu`; each event admitted,
-`root_resp`), checked by `CheckHistory`; u's watch of `[a, b)` (`u_resp`: the range is u's). The watches' auth
+`root_respD`), checked by `CheckHistory`; u's watch of `[a, b)` (`u_respD`: the range is u's). The watches' auth
 rows are not used. Lean-first (no Rocq counterpart); F7 stage S6.
 -/
 module
@@ -65,14 +65,18 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- Barrier 1's floor at one endpoint is `WatchOn_dist`'s floors there. -/
-theorem watchFloorsD_one [π : NetProtoGS] (Γ : DistView) (γR : ServerRaftNames) (L₀ : List EntryModel)
-    (a : GoString) :
-    barrierFloor (GF := GF) Γ γR L₀ a ⊢ watchFloorsD [a] Γ γR L₀ := by
-  unfold watchFloorsD barrierFloor
-  exact (BigSepL.bigSepL_singleton (PROP := IProp GF)
-    (Φ := fun _ a => iprop(∃ (mid : w64) (m : Nat),
+/-- Barrier 1's floor at one endpoint, at its index `m`, is `WatchOn_dist`'s floor there (#98 W4 (b)). -/
+theorem watchFloorsDm_one [π : NetProtoGS] (Γ : DistView) (γR : ServerRaftNames) (L₀ : List EntryModel)
+    (a : GoString) (mid : w64) (m : Nat) :
+    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ authFloorD (GF := GF) Γ γR mid L₀ m ⊢
+      watchFloorsDm [a] Γ γR L₀ m := by
+  iintro H
+  unfold watchFloorsDm
+  iapply (BigSepL.bigSepL_singleton (PROP := IProp GF)
+    (Φ := fun _ a => iprop(∃ mid : w64,
       etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ authFloorD Γ γR mid L₀ m))).2
+  iexists mid
+  iexact H
 
 end lemmas
 
@@ -118,7 +122,7 @@ theorem RunAuth.wp_proof
   ihave %Hlen := ownSlice_len $$ Heps
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
   ihave %Hok := addrOk_of_leaseMembers Γ addrs $$ Hms
-  ihave #Hmem := membersAt_of_leaseMembers Γ addrs $$ Hms
+  ihave #Hmem := membersAt_of_leaseMembers Γ addrs hauth $$ Hms
   -- the history invariant, over the boot state (no event)
   imod (akHist_alloc Γ.kv σ0 (stateHistOk_of_changes_nil σ0 hσ0) (changesOnce_of_nil _ hσ0)) $$ HkV
     with #Hhist
@@ -152,7 +156,7 @@ theorem RunAuth.wp_proof
   have hx0m : a0 ∈ addrs := List.mem_of_getElem? hx0
   have hxum : au ∈ addrs := List.mem_of_getElem? hxu
   ihave #Hlm0 := BigSepL.bigSepL_lookup hx0 $$ Hms
-  ihave ⟨%mid0', #Hat0'⟩ := leaseMember_member Γ a0 $$ Hlm0
+  ihave ⟨%mid0', #Hat0'⟩ := leaseMember_member Γ a0 hauth $$ Hlm0
   ihave #Hm0' := membersAt_one (Gg := hG.goose_globalGS) a0 Γ mid0' $$ Hat0'
   let V : WEnv GF := Classical.choice hV
   -- `cli, err := newClient([]string{a0})`: the anonymous client, at `a0`
@@ -213,15 +217,19 @@ theorem RunAuth.wp_proof
   (try wp_auto)
   ihave #Hf0 := BigSepL.bigSepL_lookup hx0 $$ Hfl
   ihave #Hfu := BigSepL.bigSepL_lookup hxu $$ Hfl
-  ihave #Hwf0 := watchFloorsD_one Γ γR Lset a0 $$ Hf0
-  ihave #Hwfu := watchFloorsD_one Γ γR Lset au $$ Hfu
   iunfold barrierFloor at Hf0 Hfu
-  icases Hf0 with ⟨%mid0, %m0, #Hat0, -⟩
-  icases Hfu with ⟨%midu, %mu, #Hatu, -⟩
+  icases Hf0 with ⟨%mid0, %m0, #Hat0, #Hfl0⟩
+  icases Hfu with ⟨%midu, %mu, #Hatu, #Hflu⟩
+  -- (#98 WatchOn W2/W4 (b)) the watches' floors, and the clients' environments: the auth-on table's at them
+  ihave #Hwf0 := watchFloorsDm_one Γ γR Lset a0 mid0 m0 $$ [Hat0 Hfl0]
+  · iframe #
+  ihave #Hwfu := watchFloorsDm_one Γ γR Lset au midu mu $$ [Hatu Hflu]
+  · iframe #
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
   ihave #Hm0 := membersAt_one (Gg := hG.goose_globalGS) a0 Γ mid0 $$ Hat0
   ihave #Hmu := membersAt_one (Gg := hG.goose_globalGS) au Γ midu $$ Hatu
   -- the clients: root at `a0`, u at `au`
-  wp_apply (wp_newUserClient a0 go!"root" go!"root-pw" V Γ Htb (hpe a0 hx0m) (by decide) (by decide)
+  wp_apply (wp_newUserClient a0 go!"root" go!"root-pw" { tableWEnv Γ [a0] tg V with T := tblOn Γ γR Lset m0 } Γ Htb (hpe a0 hx0m) (by decide) (by decide)
       (by decide) hau hauth) $$ [$Hlt] as %rcl %rerr ⟨Hlt, Hr⟩
   · iframe #
   icases Hr with (⟨%Hrerr, %rcfg, #Hru, %hPr⟩ | %Hrfail)
@@ -236,7 +244,7 @@ theorem RunAuth.wp_proof
     iapply HΦ; iframe Hlt
   subst Hrerr
   (try wp_auto)
-  wp_apply (wp_newUserClient au go!"u" go!"u-pw" V Γ Htb (hpe au hxum) (by decide) (by decide)
+  wp_apply (wp_newUserClient au go!"u" go!"u-pw" { tableWEnv Γ [au] tg V with T := tblOn Γ γR Lset mu } Γ Htb (hpe au hxum) (by decide) (by decide)
       (by decide) hau hauth) $$ [$Hlt] as %ucl %uerr ⟨Hlt, Hu⟩
   · iframe #
   icases Hu with (⟨%Huerr, %ucfg, #Huu, %hPu⟩ | %Hufail)
@@ -282,7 +290,7 @@ theorem RunAuth.wp_proof
   ihave #Hcci : _root_.Perennial.context.isClosedchanInit (GF := GF) $$ []
   · iapply _root_.Perennial.context.isClosedchanInit_of_init
     iPkgInit
-  ihave ⟨%rapi, #Hrcu⟩ := userClientAt_of_userCli rcl a0 V rcfg Γ $$ [Hru Hm0]
+  ihave ⟨%rapi, #Hrcu⟩ := userClientAt_of_userCli rcl a0 { tableWEnv Γ [a0] tg V with T := tblOn Γ γR Lset m0 } rcfg Γ $$ [Hru Hm0]
   · iframe #
   ihave #Hrcu' := Hrcu
   iunfold etcd_dist.authd.userClientAt at Hrcu'
@@ -300,7 +308,7 @@ theorem RunAuth.wp_proof
   ihave #Hopts0 := optsAt_nil (GF := GF)
   ihave #Hwend := akHist_writeAuD Γ.kv (principalOf rcfg) (.put (client.putKeyOp endKey go!"end")) Lset
     (opHistOk_endPut _) $$ Hhist
-  wp_apply (wp_Put rcl rapi [a0] V Γ rcfg γR Lset ectx ecd none endKey go!"end" slice.nil []
+  wp_apply (wp_Put rcl rapi [a0] { tableWEnv Γ [a0] tg V with T := tblOn Γ γR Lset m0 } Γ rcfg γR Lset ectx ecd none endKey go!"end" slice.nil []
       (fun _ => iprop(True)) hauth hγR (outTokOk_none _)) $$ [$Hlt] as %eresp %eerr ⟨Hlt, Hend'⟩
   · iframe #
     isplitl []
@@ -355,12 +363,12 @@ theorem RunAuth.wp_proof
   ihave #Hru' := Hru
   iunfold userCli at Hru'
   icases Hru' with ⟨-, -, #Hrcfg, %Hrtok, #Hrut⟩
-  ihave ⟨%rw, #Hrwc⟩ := watchClient_of_userCli rcl a0 V rcfg Γ $$ [Hru Hm0]
+  ihave ⟨%rw, #Hrwc⟩ := watchClient_of_userCli rcl a0 { tableWEnv Γ [a0] tg V with T := tblOn Γ γR Lset m0 } rcfg Γ $$ [Hru Hm0]
   · iframe #
   ihave #Hrwc' := Hrwc
   iunfold watchClientAt at Hrwc'
   icases Hrwc' with ⟨-, -, #Hrwf, -⟩
-  ihave #HrWU : watchUserAt rcl rw [a0] V Γ rcfg $$ []
+  ihave #HrWU : watchUserAt rcl rw [a0] { tableWEnv Γ [a0] tg V with T := tblOn Γ γR Lset m0 } Γ rcfg $$ []
   · iunfold watchUserAt
     iframe #
     ipureintro; exact Hrtok
@@ -368,7 +376,7 @@ theorem RunAuth.wp_proof
   iunfold kvReadAu at Hrau
   iunfold kvAu at Hrau
   (try wp_auto)
-  wp_apply (wp_Watch rcl rw [a0] V Γ rcfg γR Lset hctx
+  wp_apply (wp_Watch rcl rw [a0] tg V Γ rcfg γR Lset m0 hctx
       ({ Values := ∅, Deadline := none, Done_gn := γhctx, PDone := iprop(True) } :
         _root_.Perennial.context.ContextDesc (IProp GF)) none
       _ _ [withPrefixM, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR
@@ -376,11 +384,13 @@ theorem RunAuth.wp_proof
     as %hch %γh ⟨#Hhsp, Hhcons, Hhcur⟩
   · unfold callerSupplied; iframe #
     isplitr
+    · ipureintro; exact List.cons_ne_nil _ _
+    isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_all_okD
-  ihave #Hhch := etcdstart.isRespChan_of_state hch _ γh _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Hhsp
+  ihave #Hhch := etcdstart.isRespChan_of_stateD hch _ γh _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Hhsp
   (try wp_auto)
-  -- `evs, ok := collectFor(hch, hcancel, end.Header.Revision)`: every event admitted (`root_resp`)
+  -- `evs, ok := collectFor(hch, hcancel, end.Header.Revision)`: every event admitted (`root_respD`)
   iunfold putRespMsg at Hemsg
   icases Hemsg with ⟨%Hnn, %eh, %epk, #Hehd, #Hehf, -⟩
   iunfold hdrFull at Hehf
@@ -393,11 +403,11 @@ theorem RunAuth.wp_proof
     rw [← h10]
     iframe Hhcons Hhcur
     ipureintro; rfl
-  wp_apply (wp_collectFor (etcdstart.stateOk _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
+  wp_apply (wp_collectFor (etcdstart.stateOkD _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
       (fun _ e => iprop(⌜rootEvOk e⌝)) iprop(True) hch γh hcancel _ (W64 0) trivial
       (fun _ _ _ _ => inferInstance)
-      (fun c c' v r => etcdstart.stateOk_closeErr _ _ c c' v r)
-      (fun n c c' v r hne hI => root_resp _ n c c' v r hne hI))
+      (fun c c' v r => etcdstart.stateOkD_closeErr _ _ c c' v r)
+      (fun n c c' v r hne hI => root_respD _ n c c' v r hne hI))
     $$ [Hhcons] as %esl %eok Hcol
   · iframe; iframe #
     iintro !>; itrivial
@@ -416,7 +426,7 @@ theorem RunAuth.wp_proof
   · iframe; try iframe #
   (try wp_auto)
   -- u's watch of `[a, b)` from revision 1 at `au` (`uctx, ucancel := context.WithCancel(...)`;
-  -- `ucli.Watcher.Watch(uctx, "a", WithRange("b"), WithRev(1))`): its events are of `[a, b)` (`u_resp`)
+  -- `ucli.Watcher.Watch(uctx, "a", WithRange("b"), WithRev(1))`): its events are of `[a, b)` (`u_respD`)
   wp_apply context.wp_Background
   wp_apply context.wp_WithCancel_Background iprop(True) $$ [$Pctx $Hcci]
     as %uctx %γuctx %ucancel ⟨#Hucancel, #Huctx, -, #uctxFrom⟩
@@ -442,17 +452,17 @@ theorem RunAuth.wp_proof
   ihave #Huu' := Huu
   iunfold userCli at Huu'
   icases Huu' with ⟨-, -, #Hucfg, %Hutok, #Huut⟩
-  ihave ⟨%uw, #Huwc⟩ := watchClient_of_userCli ucl au V ucfg Γ $$ [Huu Hmu]
+  ihave ⟨%uw, #Huwc⟩ := watchClient_of_userCli ucl au { tableWEnv Γ [au] tg V with T := tblOn Γ γR Lset mu } ucfg Γ $$ [Huu Hmu]
   · iframe #
   ihave #Huwc' := Huwc
   iunfold watchClientAt at Huwc'
   icases Huwc' with ⟨-, -, #Huwf, -⟩
-  ihave #HuWU : watchUserAt ucl uw [au] V Γ ucfg $$ []
+  ihave #HuWU : watchUserAt ucl uw [au] { tableWEnv Γ [au] tg V with T := tblOn Γ γR Lset mu } Γ ucfg $$ []
   · iunfold watchUserAt
     iframe #
     ipureintro; exact Hutok
   (try wp_auto)
-  wp_apply (wp_Watch ucl uw [au] V Γ ucfg γR Lset uctx
+  wp_apply (wp_Watch ucl uw [au] tg V Γ ucfg γR Lset mu uctx
       ({ Values := ∅, Deadline := none, Done_gn := γuctx, PDone := iprop(True) } :
         _root_.Perennial.context.ContextDesc (IProp GF)) none
       _ _ [withRangeM hi, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR
@@ -460,11 +470,13 @@ theorem RunAuth.wp_proof
     as %uch %γu ⟨#Husp, Hucons, Hucur⟩
   · unfold callerSupplied; iframe #
     isplitr
+    · ipureintro; exact List.cons_ne_nil _ _
+    isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_ab_okD
   rw [OpFull.watchNorm_of_ne (opWatchModel lo [withRangeM hi, withRevM (W64 1)])
     (by rw [watch_ab_ok.2.1]; decide)]
-  ihave #Huch := etcdstart.isRespChan_of_state uch _ γu _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Husp
+  ihave #Huch := etcdstart.isRespChan_of_stateD uch _ γu _ (fun σ => iprop(⌜stateHistOk σ⌝)) _ $$ Husp
   (try wp_auto)
   -- `uevs, ok := collectFor(uch, ucancel, auth.LastIn(evs))`
   wp_apply (wp_LastIn esl evs (DFrac.own 1)) $$ [Hes] as Hes
@@ -475,11 +487,11 @@ theorem RunAuth.wp_proof
     rw [← h10]
     iframe Hucons Hucur
     ipureintro; rfl
-  wp_apply (wp_collectFor (etcdstart.stateOk _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
+  wp_apply (wp_collectFor (etcdstart.stateOkD _ (fun σ => iprop(⌜stateHistOk σ⌝))) (fun _ _ => True)
       (fun _ e => iprop(⌜permittedK go!"u" e.Key'⌝)) iprop(True) uch γu ucancel _ (W64 0) trivial
       (fun _ _ _ _ => inferInstance)
-      (fun c c' v r => etcdstart.stateOk_closeErr _ _ c c' v r)
-      (fun n c c' v r hne hI => u_resp _ ⟨watch_ab_ok.2.1, watch_ab_ok.2.2⟩ _ n c c' v r hne hI))
+      (fun c c' v r => etcdstart.stateOkD_closeErr _ _ c c' v r)
+      (fun n c c' v r hne hI => u_respD _ ⟨watch_ab_ok.2.1, watch_ab_ok.2.2⟩ _ n c c' v r hne hI))
     $$ [Hucons] as %usl %uok Hucol
   · iframe; iframe #
     iintro !>; itrivial

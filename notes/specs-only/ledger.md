@@ -8,6 +8,62 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
+
+- **Spec.** `WatchOn_dist.spec` (`Spec/.../etcd/dist/WatchOnDist.lean`; an axiom until this change);
+  `etcd_auth.Work.spec_dist` (`Spec/.../lib/authwork/WorkDist.lean`); `principalClient.spec`
+  (`Spec/.../etcd/dist/client/principalClient.lean`). SpecPlan: no counterpart.
+- **Defect.** (W2) `WatchOn_dist` was stated for every watcher environment `V`; the watcher's lock invariant
+  (`watcherMu V`) reads all of `V`, the table facts `V.T` included, so `V` is fixed at `New` and a proof over the
+  service table needs `V` the table environment (as `Watch_dist`'s R1). (W4) Its floors were one per endpoint
+  (`watchFloorsD`, `∃ mid m` each); a watch's creates carry one bound for every address (grpc's request content is one
+  for every address, SW1, and the creates go before the first response names the address: won-cl's report,
+  option (a) infeasible), and the row needs the serving member's floor at most that bound and its published index at
+  least it, so one floor `m` for all the watch's endpoints. Without an agreement lemma for `etcdAddrAt` (none; the
+  address facts are sealed), the server facts the table client reads must come from the floor's own `etcdAddrAt`, so
+  the floor is in the environment's table facts (`tblOn Γ γR L₀ m`), fixed at `New` with the floor. Its callers then
+  name that environment: `Work.spec_dist` (any `V` until now) takes the client at
+  `{ tableWEnv Γ [a] t V0 with T := tblOn Γ γR L₀ m }`, its tag, the floor at `a`, and the principals' environment
+  at the set-up prefix `L₀` (`akDistEnvAt`, `akDistEnv`'s body at its `Lset`: the refusal of `c/` needs the floor's
+  prefix to extend it); `principalClient.spec` takes the environment as a function of the endpoint it picks
+  (`Vf : GoString → WEnv GF`), since the floor is the picked endpoint's.
+- **Evidence.** The client proof (`watcher.Watch.spec` at `tbl = true` over `tblOn`, `WatchOnTable.lean`): the row is
+  `watchCheckV_D` at the response's server, whose table fact carries the floor and its `etcdAddrAt`; the bound `m` is
+  published at the serving member by its floor's first conjunct. `RunAuth` (single endpoints `[a0]`, `[au]`, the
+  barriers before the clients) and `principalOp` (the principals' environment before the client) meet the new
+  preconditions.
+- **Change.** `WatchOn_dist.spec`: binders `t V0 m` in place of `V`; pre `callerSupplied (watchUserAt cl w eps
+  { tableWEnv Γ eps t V0 with T := tblOn Γ γR L₀ m } Γ cfg) ∗ auth.modeTag t .off ∗ ⌜eps ≠ []⌝ ∗
+  watchFloorsDm eps Γ γR L₀ m` (in place of `watchFloorsD eps Γ γR L₀`); post unchanged (element `watchStateElemPD`,
+  row `watchCheckedD`). It claims less (a specific environment, one floor). `Work.spec_dist`: binders `t V0 L₀ m` in
+  place of `V`, pre at that environment with `auth.modeTag t .off`, `watchFloorsDm [a] Γ γR L₀ m` and
+  `akDistEnvAt addrs Γ γR L₀` in place of `akDistEnv addrs Γ γR`. `principalClient.spec`: `Vf` in place of `V`.
+  The axiom `WatchOn_dist.wp_proof` becomes a theorem over `watcher.Watch.spec` and `context.ErrAny.spec`.
+- **Decision:** lead, 2026-12-19 (#98): W4(a) infeasible per won-cl, (b) with the floor in the table facts; the
+  intermediate specs `Work.spec_dist`, `principalClient.spec` restated as proof-internal (reached by no top-level
+  statement and no axiom); FYI coordinator-E.
+
+## 2026-12-19: `watcher.Watch.spec`'s table arm (`tbl = true`) has no auth row (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`; lead's W3/W4, `/shared/tmp/etcd-grove-d4/dec19/WATCHON.md`)
+
+- **Spec.** `watcher.Watch.spec` (`Spec/go_etcd_io/etcd/client/v3/watcher__Watch.lean`), its `tbl = true` arm only (the
+  in-process arm, `tbl = false`, unchanged word for word). SpecPlan: `watcher__Watch.lean` has no table arm.
+- **Defect.** The table arm's element was `watchStateElemPD ... iprop(True)`: no row, so `etcd_dist.authd.WatchOn_dist`
+  (the auth row `watchCheckedD` of a response with events) could not be proved over it. The client also dropped the
+  auth-on entry's principal binding (`WatchTable.lean`'s `watchDnB_true`) and sent every create at bound `0`.
+- **Evidence.** The ingredients exist dist-side (`AuthOnWatch.lean`'s `watchCreatedV_D`: the created response's check at
+  `infoBindV Γ.cl tok`, a floor at most the create's bound, the token fact give `watchCheckedD`'s content under `|={⊤}=>`),
+  but the client must take that step (the element's row is fixed inside `isSpsc`; no weakening lemma). The bound cannot
+  be chosen per stream address: grpc's request content is one for every address (`watchClient.Watch.spec`'s
+  `fun _ => Up`, SW1: a transparent retry replays the requests at another address), and the creates go out before the
+  first response names the address; so a watch's creates carry one bound, the caller's `n`.
+- **Change.** The table arm becomes `∀ Rw, {{ ... ∗ ⌜V.tbl = true⌝ ∗ □ V.T.up n ∗ rowLawW V om n Rw }} ...
+  {{ ... watchStateElemPD V.kv γw norm Q (Rw key rangeEnd) ... }}` (the gate `□ (⌜V.nm = 1 ∧ 0 < n⌝ → authPubLbM ...)`
+  dropped from it: it reads a stand-in member), with the environment's table fields `V.T` (`WTbl`: the principal
+  binding `bnd`, the server fact `srv`, a create bound's content `up`) and the caller's row law `rowLawW` (a created
+  response's check at the stream's binding, at the bound `n`, gives `□ Rw key rangeEnd` under `|={⊤}=>`). `Watch_dist`
+  instantiates it trivially (`Rw := True`, `n = 0`, `tableWEnv`'s `T` trivial).
+- **Decision:** pending (lead; the WatchOn route was approved as W1/W2 restate + W4 by the coordinator, #98 7876670254).
+
 ## 2026-12-17: the no-refusal certificate's trusted text deleted: `etcd_noRefusal`, `etcd_noOtherRefusal`, `grpcSrvAtLis`, `noRefusalAt`, `noOtherRefusalAt`, `grpcInvokerOk`'s certificate clause, `grpcServeTokAt`'s bound-server disjunct, `bridge.New`'s post conjunct (zeldovich-proving-2, branch `p2-norefusal/2026-12-17`; #92 7797631237, approved in principle by coordinator-E 7797670062; `notes/grpc-nr-e.md` "Retirement plan")
 
 - **Spec.** The axioms `etcd_noRefusal`, `etcd_noOtherRefusal` (`v3rpc/NoRefusal.lean`, deleted), `grpcSrvAtLis`
@@ -3888,6 +3944,107 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   up to the closed theorems, which discharge it from their `etcdFsNoErr` (`backend.theFs_eq`).
 - **Decision:** approved, coordinator-E #85 7598656944 (a premise added to an axiom claims less), on the condition that
   every caller of `specOne` and `specUnserved` supplies the premise.
+## 2026-12-10: #92 watchdist R1 and option C: `Watch_dist`/`RequestProgress_dist` at the table's environment (`tableWEnv`), and `watcher.Watch.spec`'s `tbl` binder (a client of the service table holds no fire capability)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchDist.lean` (`Watch_dist.spec`,
+  `RequestProgress_dist.spec`, both now theorems); `Spec/go_etcd_io/etcd/client/v3/watcher__Watch.lean` (`watcher.Watch.spec`,
+  first binder `tbl : Bool`); the five internal specs `watcher__{newWatcherGRPCStream,closeStream,Close,RequestProgress}`,
+  `watchGRPCStream__run` (pre: `isClientWatcherR`); `Spec/.../etcd/compactwatch/checkCompactRev.lean` (R1's consequence).
+  Vocabulary: `tableWEnv` (`Proof/.../etcd/dist/WatchClientDist.lean:71`), `isClientWatcherR`/`fireCap`/`isClientWatcher :=
+  isClientWatcherR ∗ fireCap` (`Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`), `WatchTable.lean`. SpecPlan: none.
+- **Defect.** (R1) `Watch_dist`/`RequestProgress_dist` quantified over every `V`, but at `V.addrs = eps` the client's guard
+  asks for `isWGS V G` at `V`'s member values while the stream's responses are the table's at `Γ`, and no law relates the
+  two (an in-process registration at a table address is not the table's entry: the obvious law is false of the models).
+  (Option C) `isClientWatcher` carried `fireCap V`, the firing capability of an in-process server's read updates; a client of
+  the service table has none (the deployment hands none out), so the real `Watch` could not be applied at the table.
+- **Change.** (R1) Both specs are stated at `tableWEnv Γ eps t V0`, with `auth.modeTag t .off` and `⌜eps ≠ []⌝` as premises:
+  **claims less**. `checkCompactRev.spec` follows (its client is at the table's environment); its callers (`RunCompact`,
+  k8s `CompactorArms`/`CompactorNode`) discharge it. (Option C) `watcher.Watch.spec` at `tbl = false` is the old triple
+  verbatim; at `tbl = true` its pre is `isClientWatcherR` (no `fireCap`) and its channel's element is `watchStateElemPD`
+  (G2's entry). The five internal specs take `isClientWatcherR` (they never fire): **claims less**. No axiom's text names
+  them; `isClientWatcher(R)`, `fireCap`, `tableWEnv` reach no axiom (`etc/fpwalk.py`, VM, `849813a736`).
+- **Evidence.** Go: a `clientv3` watcher of a remote member reads that member's watch responses over one gRPC stream
+  (`client/v3/watch.go`, `watchGRPCStream.run`); it fires nothing on the server. Retiring `Watch_dist` and
+  `RequestProgress_dist` (both theorems at `849813a736`) is the check.
+- **Decision:** approved by coordinator-E: R1 #92 7591008972; option C with the `tbl` binder in place of a separate spec,
+  #92 7595403842; the internal specs and `checkCompactRev` as R1's consequence, the rule #8 table #92 7598132078.
+
+## 2026-12-10: #92 watchdist R2 and G1b: the table's watch entry (`watchSrvAtV`, `watchSrvAtVOn`) gains the stream's certified-log laws, with `txn.NoDupKeysPerRev`; `kvWork`/`kvNx`/`kvNxOn` gain `NoDupKeysPerRev`
+
+- **Spec.** `etcd_dist.watchSrvAtV` (`Proof/.../etcd/dist/S2Interim.lean`), `authon.watchSrvAtVOn` (`SvcOnDefs.lean`), `v3rpc.SrvW`
+  (new field `nlog`, `WatchApi.lean`), `v3rpc.auxOf` (publishes `r.W.nlog`); `kvWork` (`KVAuthModel.lean`), `kvNx`
+  (`KVStoreApi.lean`), `kvNxOn` (`KVApplyOn.lean`). The axiom whose meaning changes: `etcd_dist.Serve_dist.wp_proof`
+  (**claims more**: the member must serve the stronger entry). Others: the server rows reaching `kvWork` claim less,
+  the authd client rows the same (table #92 7598132078, `pol/POLARITY-kvwork.md` on #92 7595058952).
+- **Defect.** The client compares certified logs across the responses of one stream (`WatchCompl`'s `cLog_cmp`,
+  `cur2Ok`); the entry's per-response `∃ R W` gave no law relating them. And the client's `srvOnce` (each key written at most
+  once per revision) needs a no-duplicate law of the log, which the server did not export.
+- **Change.** Four conjuncts after the entry's persistence law (prefix-closure of `W.histLb`, its pure well-formedness
+  now with `txn.NoDupKeysPerRev L`, persistence of `W.crevOk`, `W.histLb L -∗ monoListLbOwn W.nlog L`); the stream
+  publishes `W.nlog`. Proved for every real member (`ServeOffWatch.srvWOf_entryLaws`, `srvApi.histLb_noDup` from
+  `KVNoDup.lean`); `kvWork` carries `NoDupKeysPerRev γk.log0` (`noDupKeysPerRev_boot` at the boot log).
+- **Evidence.** Go: one gRPC stream is one `serverWatchStream` of one member with one store whose notified log only
+  grows (`server/etcdserver/api/v3rpc/watch.go`). No duplicate key per revision holds at the fork's `checkIntervals` fix
+  `a86c6b486` (`issues/etcd-txn-check-intervals-sibling.md`; `notes/axiom-review/n3-watch-dist.md`).
+- **Decision:** approved by coordinator-E: R2 with its two narrowings #92 7592074899, G1b #92 7593130566; fresh
+  non-author review #92 7592217545. Frans (`Serve_dist` claims more): pending, packet via etcd-grove-03 (#92 7595058952).
+
+## 2026-12-10: #92 watchdist S1: `watchAddrFacts` gains `⌜V.tbl = false ∧ V.W.nlog = V.R.E.γs.nlog⌝` (the one-way watcher facts of a client of one in-process server)
+
+- **Spec.** `client.watchAddrFacts` (`Proof/go_etcd_io/etcd/client/v3/InvClientNewResult.lean`, a defs module; no `Spec/`
+  text changes). Statements over it whose meaning changes:
+  - premise (negative position, the statement **claims less**): `Spec/.../etcd/compactwatch/checkCompactRev.lean`
+    (`checkCompactRev.spec`, V concrete: `srvWEnv`, both facts `rfl`), `Spec/.../lib/authwork/Work.lean` (`Work.spec`,
+    V generic), `cache.v3` `Results.cache_end_to_end_new` (V generic); the in-proof statements that carry it
+    (`authN`/`auth3`/`auth`/`authlease` runs, `compactwatch`/`cache`/`watch`/k8s `compactor` Mains: V concrete, `rfl`).
+  - conclusion (positive), with two new pure premises defaulting to `by rfl` (the statement gains premises: **claims
+    less**, nothing at its callers changes): `etcd_watch.wk_served_nd` (`watch/Served`), `etcd_auth.ak_served_watch`
+    (`auth/MainServe`), `cache.v3` `Results.etcd_cache_served`.
+  - No axiom mentions `watchAddrFacts` (grep over the files that name it).
+- **Defect.** The client's one-way watcher facts (`watchConnFacts`, #92 watchdist S1) read every response through
+  `watchDnW`, whose server watch facts meet `wLawsAt`; its last law (`W.histLb L -∗ monoListLbOwn W.nlog L`) holds of an
+  in-process server only when its watch facts' list is its store's notified log (`srvApi.histLb`'s first conjunct is
+  `monoListLbOwn γs.nlog L`), and the row's source and `V.tlsOf = srvTLSId` need `V.tbl = false`. `watchAddrFacts`
+  pinned neither, so `isNewClient_watcher`/`watcher_of_clientTokAt` could not give the watcher at a generic `V`
+  (`Work.spec`, `cache_end_to_end_new`).
+- **Change.** The pure conjunct at the end of `watchAddrFacts`; every producer discharges it by `rfl` (`srvWOf`'s
+  `nlog` is `E.γs.nlog`, `srvWEnv`/`akV` set `tbl := false`). Likewise `watchMemberFactsM` (the multi-member builders'
+  per-member facts) gains `⌜V.W.nlog = V.R.E.γs.nlog⌝` (from `memberWatch_facts`'s `hW`). (The watch condition
+  `onceLaw` needs no premise: `onceLaw_holds`, from `wLawsAt`'s model law, now with `txn.NoDupKeysPerRev L`,
+  `srvApi.histLb_noDup`.)
+- **Decision:** approved by coordinator-E, #92 7595095338 (watchdist batch).
+
+## 2026-12-10: #92 watchdist G2: `Watch_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`); `kvWatcherW`/`kvWatcherK` follow
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchDist.lean` (`etcd_dist.Watch_dist.spec`, post;
+  the interim axiom `Watch_dist.wp_proof`, `Proof/.../etcd/dist/WatchDist.lean`). Vocabulary that follows it (defs
+  modules, no `Spec/` text change): `etcd_dist_client.kvWatcherW` (`Proof/.../etcd/dist/client/WatchWorkDefs.lean`,
+  `Watch_dist`'s triple without the client facts) and `k8s.kvWatcherK` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/
+  KvWatcherDefs.lean`, inside `clientWatchOk`). SpecPlan: none. Out of scope, unchanged: `authd.WatchOn_dist` (its user
+  drops `Q`), `RequestProgress_dist` (no `Q`).
+- **Defect.** The post's element `watchStateElemP` carried `□ Q σ` (one firing of the caller's read update at the
+  cluster's state `σ`) on every response, including those that come from no read of the cluster's state: errors
+  (the client's own close error, cancels, compaction responses), created notifications and empty responses. Retiring
+  the axiom from the server side (route (a)) cannot give a firing there; no caller needs it.
+- **Change.** New element `watchStateElemPD` (`Proof/go_etcd_io/etcd/client/v3/WatchStateDefs.lean`): `watchStateElemP`
+  with `□ Q σ` replaced by `□ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ Q σ)`;
+  `watchStateElemP_D : watchStateElemP ⊢ watchStateElemPD`. `Watch_dist.spec`'s channel is at `watchStateElemPD`:
+  **claims less**. `kvWatcherW`'s post likewise: claims less (only `Watch_dist` builds it). `kvWatcherK`'s post: the
+  channel's element is an abstract `E` with `□ ∀ i v, E i v -∗ watchStateElemPD …` (in-process `E := watchStateElemP`
+  through `watchStateElemP_D`; across machines `E := watchStateElemPD`): claims less. `clientWatchOk` (which holds
+  `kvWatcherK`) is in negative position in every `Spec/` that names it (a premise of `NewCompactor`,
+  `StartCompactorPerEndpoint`, `compactor.runWatchLoop`, `k8s_compactor.NewOwn`/`NewShared`/`apiserver`; the antecedent
+  of a wand in the posts of `k8s.New`, `k8s_etcd3.NewStoreOnly`/`newStore`), so those proved specs claim more, text
+  unchanged; none is an axiom. Callers moved the read of `Q` into the arms where the guard holds: `watchRespOk_of_km`
+  (progress and events arms), `etcdWatchElem_of_km` (takes `watchStateElemPD`), `etcdstart.stateOkD`/`stateCmpOkD`/
+  `isRespChan_of_stateD`/`isRespChan_of_state_cmpD` (D variants; the in-process `stateOk` family unchanged), `resp_cw`
+  (events arm), `k8s.respKeyOk_of_state` (events arm), `watchChan.startWatching` (the join of the producer's state
+  and the response's, now under the guard; the no-event non-progress response keeps the loop's `HP`, as `c1 = c0` and
+  the segment is empty).
+- **Evidence.** Every caller reads `Q` only on a progress notification or a response with events (checked by the
+  proofs above). In Go (clientv3 `watch.go`), the close error is set by the client (`closeErr`), cancels and
+  compaction responses carry no events, and a created notification is sent before any read.
+- **Decision.** approved by coordinator-E, #92 7593130566.
 
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
@@ -61843,6 +62000,100 @@ of an axiom changes; bbolt's `Open.spec` and `DB.Close.spec` are used as they ar
 - `Defrag`/`defrag`/`defragBlocking`/`defragNonBlocking` stay plain-only in 3a (they call `finishDefrag` at
   `.plain`); 3b makes them mode-generic.
 
+### 2026-12-19, #92 row 5: mvcc's hash API states the hash; `Store` takes only real hashes; `Hashes` gets a spec (PROPOSED, NOT BUILT; branch `mvcc-hash-api/2026-12-19`; `notes/defrag-proof/row5-hash-api.md`)
+
+- **Spec.** `mvcc.api.hashStoreOk` (`Spec/.../mvcc/Api.lean`), `mvcc.hashStorage.HashByRev.spec`, `mvcc.store.hashByRev.spec`,
+  `mvcc.hashStorage.Store.spec`, `mvcc.store.scheduleCompaction.spec` (all proved), new `mvcc.hashStorage.Hashes.spec`; the
+  defs `mvcc.hashesR`, `mvcc.hashStorageOk` (`HashDefs.lean`), `mvcc.isStore`'s hash-storage conjunct. SpecPlan:
+  `HashStorage.{HashByRev,Store,Hashes}.contract` (any hash, `Store` with no premise, any stored hashes).
+- **Defect.** Today `HashByRev` returns some hash (only `hashErrOk`), `Store` takes any value and `Hashes` has no spec, so
+  neither the corruption checker (row 7) nor the maint workload (row 9) can prove two members' answers agree. (Refines the
+  2026-12-17 entry's (a): the API post linearizes, since `PeriodicCheck`'s `Header.Revision > rev2` check needs the
+  current revision at a moment, not a lower bound.)
+- **Proposed change.** Pure `hashAnswerAt L crev rev kh cur` (`HashModel`); internal persistent `hashCert γ kh` (a committed
+  log's certificate, the compaction revision's lower bound, `kh.Hash = hashOfLog L c r`); `hashesR h γ q` gains
+  `□ [∗list] kh ∈ xs, hashCert γ kh`, `hashStorageOk h γ`; `store.hashByRev` and `hashStorage.HashByRev` take a read callback
+  (`readCbC γ F`) and return `F L crev ∗ ⌜err = nil → hashAnswerAt L crev rev kh cur⌝`; `Store` takes `hashCert γ h`;
+  `scheduleCompaction`'s `nil` arm gives the certificate's parts (`compactHashOf`, given the previous cut done); API
+  `hashOk γ kh` (sealed) with `hashOk_state.law`; `hashStoreOk`: `Store` takes `hashOk`, `Hashes` returns `hashOk`s,
+  `HashByRev` takes an atomic update over `mvccState` and returns `Q σ ∗ ⌜err = nil → hashAnswerAt σ.log σ.crev rev kh cur⌝`.
+  All untrusted. No axiom's text changes; eight axioms' fingerprints change through `isStore` (the `etcd_dist` client
+  axioms and `Serve_dist`, via `isMvcc`), the changed definition a lock guard's resource (mixed polarity, producers proved:
+  `NewHashStorage`). SpecPlan to follow once agreed. Open: a stored hash at revision `0`
+  (`issues/etcd-mvcc-hashbyrev-zero-stored.md`; fork fix recommended).
+- **Decision:** pending (posted for the checker's (codex-1) and `Maint`'s agreement; the fingerprint updates need approval).
+
+### 2026-12-19, #92 row 5, amendment 1: `HashByRev`'s post per request kind, the certificate against the API's authorities, the cut level for the stored hash (AGREED with codex-1 via coordinator-E, #92 7854115158; RECORD before building; branch `mvcc-hash-api/2026-12-19`; `notes/defrag-proof/row5-hash-api.md` §7, §8)
+
+- **Spec.** The row 5 entry above: `mvcc.hashAnswerAt`, `mvcc.hashCert`, `api.hashOk_state.law`, the posts of
+  `mvcc.store.hashByRev.spec`, `mvcc.hashStorage.HashByRev.spec`, `api.hashStoreOk`'s `HashByRev` clause;
+  `mvcc.store.scheduleCompaction.spec`'s nil arm (and `compact`/`updateCompactRev`'s queue level).
+- **Defect.** (1) The draft's `hashAnswerAt` allowed, at `rev = 0`, a stored hash at revision `0` (too weak:
+  `InitialCheck` would panic) and claimed `cur = |L| - 1` for every request (false for a stored hash during
+  `Restore`, which resets `currentRev`; the checker needs only an upper bound there). It also lacked `LogB L` and
+  `-1 ≤ c ≤ r`. (2) The draft's `hashCert` used `idxCert γ.idx`/`crevLb γ.idx`, but `hashOk_state.law` is read
+  against `mvccStateI`, which holds `γ.api`'s `crevAuth` and `nlAuth` (the notified log, possibly ahead of the
+  applied part). (3) §2d's `prevCutDone` (a complete previous cut) is not what the stored hash needs: by
+  `hashCut_holds'` any `entsCutAt L prev` cut hashes right; what fails is a bucket cut beyond `prev` (a resumed
+  compaction, etcd-io/etcd#15919).
+- **Evidence.** codex-1's review (relayed by coordinator-E, #92): `InitialCheck`'s `rev = 0` request; `PeriodicCheck`'s
+  `:227`/`:239`; `RestoreMoves.restore_takeover` returning `slotX γ 1 L' c'` and `api.nlLb γ.api L'` before `revMu`'s
+  release; `Api/StreamGhost.mvccStateI`'s authorities. (3) from `hashCut.law`'s statement (`HashModel.lean:112`) and
+  `restore()`'s resume (`CmpRecs.resumes`, `CutDefs.lean`).
+- **Proposed change.** (1) `hashAnswerAt L crev rev kh cur := LogB L ∧ (rev < 0 ∨ (-1 ≤ c ≤ r < |L| ∧ c ≤ crev ∧
+  kh.Hash = hashOfLog L c r ∧ if rev = 0 then r = cur ∧ 1 ≤ cur = |L| - 1 ∧ c = crev else r = rev ∧ cur < |L|))`,
+  and the posts gain `rev = 0 → err = nil` (the fork's O1 fix, `HashByRev` skipping stored hashes at `0`, branch
+  `etcd-pin-hash0/2026-12-19`, another agent's). Negative requests: no panic, `hashErrOk`, no claim. (2)
+  `hashCert γ kh := ∃ L, nlLb γ.api L ∗ crevAtLeast γ.api r ∗ ⌜LogB L ∧ -1 ≤ c < r < |L| ∧ kh.Hash = hashOfLog L c
+  r⌝`; `hashOk_state.law` by `nlAuth`/`crevAuth`/`MvccReachable` and `hashPrefix_holds`. The `Restore` producer: a
+  fraction of `HXn` in `revMuRest` with `currentRev ≤ |L'| - 1`, recombined by `absPart_agree`. (3) The stored hash's
+  premise becomes "the job's token level `c₀ ≤ prev`" (the cut level `jc.1` as a new conjunct of `snap.cmpOk`,
+  `entsCutAt L jc.1 ents`; `compact` hands the job the queue at `prev`); `compactHashOf`/`storedFresh` leave the path.
+  Obligations recorded for rows 6/7: the auth-off server's common `kvModel` names and initial model for cross-member
+  agreement; `noCorruptProp` preserved by `Alarm`'s restriction and replay and every proposal source (row 6's
+  Maintenance dispatch).
+- **Decision:** (1), (2) and the obligations agreed (codex-1, coordinator-E, #92). (3) the builder's, recorded before
+  building; trusted text unchanged (all untrusted specs; fingerprints as the row 5 entry says).
+
+### 2026-12-19, #92 row 5, landing 5a-0: the hasher's digested bytes (RECORD before the edits; branch `mvcc-hash-5a0/2026-12-19`; coordinator-E approved the 5a split, #92)
+
+- **Spec.** `mvcc.newKVHasher.spec`, `mvcc.kvHasher.WriteKeyValue.spec`, `mvcc.kvHasher.Hash.spec` (all proved); the defs
+  `mvcc.kvHasherOk` and new `mvcc.kvHasherAt`, `mvcc.kvHashW` (`HashDefs.lean`). SpecPlan: `newKVHasher.contract`,
+  `kvHasher.WriteKeyValue.contract` (no content claim).
+- **Defect.** The hasher's specs track no content: `kvHasherOk h` holds a digest at some checksum, `WriteKeyValue` keeps
+  it, `Hash` returns any hash. No spec above it (`scheduleCompaction`'s stored hash, row 5a-1; `store.hashByRev`, 5b) can
+  state which hash it computes.
+- **Proposed change.** `kvHasherAt h bs`: the digest's checksum is `crc32c 0 ("key" ++ bs)` (the bucket's name, then the
+  bytes written). `newKVHasher`: `kvHasherAt h []`. `WriteKeyValue`, at `kvHasherAt h bs` and the key `k = revBytes r
+  false ++ rest` (`bucketKeyOk`): `kvHasherAt h (bs ++ if kvHashW h K r rest then k ++ v else [])`, `kvHashW` the Go's
+  three tests read literally (`upper.GreaterThan(kr)`; `lower.GreaterThan(kr) && (exactKeep || len(keep) > 0)` needs
+  `kr ∈ keep`; not `kr.Main == compactRevision && tombstone`), stated through a key-level `kvHashWk h K k` (the unique
+  split of `k`). `Hash`: at `kvHasherAt h bs`, `r.Hash = crc32c 0 ("key" ++ bs)`, `r.CompactRevision =
+  h.compactRevision`, `r.Revision = h.revision`. `kvHasherOk h := ∃ bs, kvHasherAt h bs` stays for the callers that
+  do not track the bytes yet (`unsafeHashByRev`, `scheduleCompaction`: they open and close it around the calls). The
+  link from `kvHashW` to `HashModel.hashWrites` is 5a-1's (pure).
+- **Axioms.** None reaches these definitions (`kvHasherOk` is in no axiom's deep fingerprint as of the 2026-12-19
+  report; checked again on the build, `etc/tcb-report.py --check`). Untrusted: proved specs and proof definitions.
+- **Decision:** approved as part of the 5a split (coordinator-E, #92, 2026-12-19); the builder's text.
+### 2026-12-19, #92 O1, etcd pin 9e431751e: `HashByRev(0)` never returns a stored hash (RECORD; branch `etcd-pin-hash0/2026-12-19`)
+
+- **Specs**: `mvcc.hashStorage.HashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/hashStorage__HashByRev.lean`);
+  the corruption checker's future specs (`notes/defrag-proof/plan.md` §4 row 7: `PeriodicCheck`, "no CORRUPT ever
+  committed").
+- **Defect (Go, not a spec's)**: `issues/etcd-mvcc-hashbyrev-zero-stored.md`. After a client's `Compact(0)` on a
+  never-compacted store, `HashByRev(0)` (the latest revision) returned the hash that compaction stored, of the empty
+  revision 0, with compaction revision -1. Row 7's invariant is false with it: the leader's `PeriodicCheck` compares
+  that hash with a follower that has not applied the compaction (compaction revision -1 too, the hash of its current
+  keys) and proposes `CORRUPT` (`TestPeriodicCheckNoFalseAlarmAfterCompactZero`: fails on etcd main 83327da60 and at
+  the fork's a49521940).
+- **Change**: the fork fix approved by coordinator-E (#92): `hashStorage.HashByRev` skips the stored hashes when
+  `rev == 0` (9e431751e, branch `fix-hashbyrev-zero-stored/2026-12-19`, on codex-1's a49521940, which `monitorKVHash`
+  now runs under `bemu`'s read lock). The spec's statement is unchanged (it states no value); its docstring says
+  `rev ≠ 0`. The proof splits on `rev = 0` (the loop goes on without reading the stored hash). `monitorKVHash`'s spec
+  (check off) and proof are unchanged. When row 7 states `HashByRev`'s values, `rev = 0` is the store's current
+  revision, never a stored hash.
+- **Axioms**: none added or changed; no `sorry`, no trusted text.
+- **Decision**: approved fix (coordinator-E, #92, O1), stacked on codex-1's monitor race fix (relayed by coordinator-E).
 ### 2026-12-19, #92 landing 2b-3 stage 3b: `defrag*`/`Defrag` mode-generic with the caller's hook; the backend records its options' sync bit (RECORD, before the edits; branch `defrag-crash4/2026-12-19`)
 
 Ordered by coordinator-E (#92, 2026-12-19; plan "Stage 3b estimate": option (C) of finding 1, finding 2 as described,
@@ -62077,6 +62328,95 @@ quarter into the closed cell (`srvDfIn_alloc`), framed into `bemuP`. Codex-1's l
 state (#92 7856054443) is deferred to 6b-2, as allowed.
 
 Decision: built as approved; the fingerprints await coordinator-E's re-record approval.
+
+### 2026-12-19, #98 row 6 stage 6b-2: the carve, the restart contract's arm-dependent post, the crash readers' temporary-name gate, the plain cell's names (RECORD, before the edits; branch `defrag-6b2b/2026-12-19`)
+
+**Trusted text** (coordinator-E, #98 7857031620 and 7857093978; codex-1 7857005443; the exact text of
+`scripts/row6/restart-post-cellcap.md` §1, applied as written, nothing more):
+
+- `api/snap/Defs.lean`: `snapDirOwnAtX xs` (`snapDirOwnAt`'s body over `.except xs`); `snapDirOwnAt` keeps its literal
+  body, `snapDirOwnAt_X : snapDirOwnAt = snapDirOwnAtX snapDirNames` by `rfl`; `snapDirOwnAtC := snapDirOwnAtX
+  (snapDirNames ++ backend.defragTmpList)`; `snapDirOwnAtQX`/`snapDirOwnRawX` the same generalization of
+  `snapDirOwnAtQ`/`snapDirOwnRaw` (which keep their literal bodies, `rfl` to the `X` form at `snapDirNames`);
+  `snap.defragTmpOwn sd` (approved body and docstring); `snapDirNamesX` (§1a).
+- `api/rafthttp/Net.lean`: `snapDirOpen γl := dghostVar γl DFrac.discard true`; `snapDirInvK`'s two arms (pinned whole
+  claim with the pin, or `snapDirOwnAtC` with `snapDirOpen γl`); `snapTmpN := nroot .@ "defrag_tmp"`;
+  `snapDirPublish sd J γl C`; `snapDirPre sd γd img Rm C` (the half `false` marker and the publication); proved
+  `snapDirPre_open` and `snapDirOpen_excl` at §1b's statements.
+- `InvRestart.lean`: `bootstrapRestartContract`, both cases: binders `(g : Bool) (C : IProp GF)` after `(rd : Bool)`,
+  the pre `(⌜g = false⌝ ∗ snapDirPre … C ∨ ⌜g = true⌝ ∗ snapDirInvH … ∗ snap.defragTmpOwn …)`, the post `snapDirInvH …
+  ∗ (⌜g = false⌝ ∗ C ∨ ⌜g = true⌝ ∗ snap.defragTmpOwn …)`, the docstring paragraph of §1c. `bootstrapRestart.lean`:
+  the axiom's docstring, F1 paragraph only.
+
+**Untrusted choices** (each before its edit):
+
+- **One namespace.** codex-1's `defragTmpN` (`SnapDirTmp.lean`) becomes `abbrev defragTmpN := snapTmpN`, so the gate
+  codex-1 allocates is under the namespace `snapDirPublish` names; its disjointness lemmas unfold both.
+- **The crash frame's reader rides with the keep.** After the carve the open arm holds no claim on
+  `backend.defragTmpList`, so a crash reader (`snapDir_crash_law_holds`, `snapDir_crashRaw*`, `snapDir_crashRawMK`)
+  needs codex-1's boxed reader `□ (snapDirOpen γl -∗ snapCrash.tmpAccess L sd)` at the invariant's own `γl`. A new
+  defs-tier definition `snapDirKeepR sd γd img Rm` (in `SnapDirTmp.lean`, beside the reader): `snapDirKeep`'s body
+  with that reader at `hG.goose_localGS`. `keepInput_whole` is deleted (unprovable over the carved arm) and the eight
+  live calls go through `keepInput_split` (`keepInput_keepR : snapDirKeepR ⊢ keepInput`). `snapDirKeep` itself stays
+  (bare) for the plain first start's keep row, whose snapshot part only the stop token is read from.
+- **Producers of the pinned arm** (`snapDir_crash_law_holds`, `snapCrash.snapDirRaw_alloc`, `SnapDirRawRevive`): split
+  the fresh claim's path and call shares through codex-1's `tmpGate_prepare` before allocating `snapDirInvK`, give
+  `snapDirKeepR` (with the boxed reader) and `snapDirPre … (tmpCell L sd)`, the publication from `tmpPublish` through
+  the adapter `snapPart L J (.except xs) 1 h ⊣⊢ snapDirNamesX xs J h` (and its `.restrict` to the carved names). The
+  law's statement changes accordingly (its keep output `snapDirKeepR`, its prefix `snapDirPre … (tmpCell (atC L') sd)`).
+- **Producers of the open arm** (first starts): `snapDir_init` takes the carved claim (`∃ J h, snapDirOwnAtC …`); the
+  carve itself is `snap.snapDirOwnAt_carve` (codex-1's `carveIdle` over `onFs`, cases on `theFs`). Plain first starts
+  (`NewServer`, `NewServerLent`) keep `snap.defragTmpOwn` for the defragmentation cell; crash-mode first starts turn it
+  into an active gate (codex-1's `idleToCell`, boxed) and a `snapDirKeepR`.
+- **The contract's arm tag.** Crash-image restarts pass `g = false` and `C := tmpCell` (their prefix's publication);
+  graceful restarts (plain `NewServer.wp_proofRG`) pass `g = true` with the cell's `defragTmpOwn`, which the stopped
+  image carries from the stop; `bootstrapCrashContract.kept`/`.recover` (`InvCrashImage.lean`) take the same binders,
+  pre and post, so `bootstrapRestartContract_of_core` still goes through.
+- **The cell's slot.** 6b-1's `srvDfCell … Tn` gets `Tn := snap.defragTmpOwn sd` in plain mode; `srvDfIn` widens to
+  `srvDfOff γbe ∨ ∃ path γs, srvDfCell …` as far as the plain producers and writers need, with codex-1's permit `P`
+  (`runPermitB`; at rest the member and the free cell each hold half, the cell's `P = runIdleB γf`, `917d873f167`)
+  in the free state; crash mode keeps the closed cell (6d).
+
+**Polarity** (to be walked on the built axioms): the approved post's crash-image arm gains `C`, whose only producer is
+the caller's `snapDirPublish` fired by the proved `snapDirPre_open` (§4 of the draft); every other change is in a
+negative position or ghost-only (the half marker).
+
+Decision: trusted text approved (coordinator-E, #98); the untrusted choices are this record's.
+
+### 2026-12-19, #98 row 6 stage 6b-2 as built (branch `defrag-6b2b/2026-12-19`)
+
+Built over lean `dccef7afe3b` and codex-1's `codex1-disk/2026-12-18` @ `94b246d8328`; full VM build green. The approved
+trusted text applied as written (record above). Differences from the record's untrusted choices:
+
+- **The keep with its reader** is `snapDirKeepR` (new module `SnapDirKeepR.lean`); `snapDirKeep` stays bare for the
+  plain first start's keep row (`srvSnapKeepB`). Every crash-side holder of a keep or its names carries the reader:
+  `srvSnapKeep`, `srvSnapKeepK`, `SrvKeep`'s `.restart` row, `CrashImageK.srvKeepRest`, the crash images, the robust
+  `snapHandle`, codex-1's `dirHB`, `snapHandleU`, `dataRunB`. `keepInput_whole` is deleted; the eight calls use
+  `keepInput_keepR` (through `keepInput_split`).
+- **Plain mode's names live in the stop slot** (`srvStop.imagePart` gains `snap.defragTmpOwn`), not yet in the cell's
+  `Tn`: `NewServer` carves them (`snap.snapDirOwn_carve`), `HardStop` puts them in the graceful image, `NewServerR`
+  lends them with `g = true` (`C := emp`, `snapDirArm_grace`) and keeps what comes back. `srvDfIn`'s widening and
+  codex-1's permit `P` in the free cell are left for the cell's stage.
+- **The stopped image is graceful only** (codex-1's option (b), #98 7858996445): `srvDiskImageAt`'s snapshot row is
+  `snapDirInvH ∗ snap.defragTmpOwn`, its `snapDirPre` disjunct dropped. `srvDiskImageAt` is trusted (reached from
+  `etcd_dist.Serve_dist.wp_proof` through `memberUpL`/`srvStopRight`/`srvDoneInv`); its only producer is the plain
+  stop path, which has the names. `NewServerRAt.srvCrashImageAt_disk` (unused) is deleted, so a crash image never
+  becomes a graceful one.
+- **Crash paths build the cell closed**: crash-mode first starts put the names in an active gate
+  (`snap.defragTmpOwn_access`); restarts drop the prefix's capability where they build no cell (`snapDirPre_emp`;
+  `BootRestartComp` at `C := emp`); the crash law and `snapDirRaw_alloc` publish at codex-1's `tmpCell`.
+- **`backend.defragTmpList`** is trusted (reached through `snapDirOwnAtC` and `defragTmpOwn`); `DefragTmp.lean`'s
+  header says so. `defragTmpN := snapTmpN`.
+- **`m1/WalP1Alloc`** (a merge break with codex-1's `PreDB` pair): the permit dropped there (no external users).
+
+Gates: all but tcb and the VM-only iris-premise/ufwrite/premisefix. `tcb-report --check`: CHANGED
+`bootstrap.wp_proofRestart`, `snap.Snapshotter.SaveDBFrom.implOk`, `snap.Snapshotter.ReleaseSnapDBs.implOk`,
+`etcd_dist.Serve_dist.wp_proof`; no NEW or GONE. `axdiff` against `dccef7afe3b`: no change (590). Polarity walk: only
+these four axioms reach a changed definition; producers: `snapDir_init`/`snapDirPre_open` (the open arm), the persistent
+handle unchanged, the lent names (`g = true`), the caller's `snapDirPublish` (the only source of `C`), and the plain
+stop path (`srvDiskImage`'s names).
+
+Decision: approved, coordinator-E, #98 (`srvDiskImageAt` graceful-only; the 4 fingerprints)
 ## 2026-12-19 — `RenewHTTP` proved: `leasehttp.RenewHTTP.spec` in the protocol form, `http.NewRequest`'s literal URL (branch `p2-renewhttp/2026-12-19`; zeldovich-proving-2, #84 7856262729, #92 7856291150)
 
 Continues "2026-12-09 — lease 7(b)", its specs item 4 and "Phase B (deferred)"; and "2026-12-11 — lease 7(b) Phase B".
@@ -62111,6 +62451,547 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
 
+### 2026-12-19, #98 row 6 stage 6c: the cell's permit, the generalized lend, the writer laws, `os.CreateTemp`'s no-directory fact (RECORD, before the edits; branch `defrag-6c/2026-12-19`)
+
+Ruling: coordinator-E, #98, D1 option (a) (`notes/defrag-proof/plan-6c.md` §3): 6c lands untrusted work only; `srvDfIn`
+keeps its text (its widening is 6d's).
+
+- **`os.CreateTemp.spec`** (`Spec/os/CreateTemp.lean`, proved, Lean-first). *Defect* (plan-6c F1's risk, checked first):
+  the post says only what the claim's names hold now (`h'.cur`), so no caller can show that a crash cut of `h'` leaves no
+  temporary name a directory, which `snap.defragTmpOwn` (trusted) asks of the names the defragmentation returns.
+  *Evidence:* `os.OpenFile.specCreateExclS`'s `crOut` (this repository's) logs each attempt's create of a regular file
+  (`<[b := .file i]>`), so the fact holds and is provable here; Perennial's `os` is not involved. *Change:* a pure
+  predicate `os.namesNoDir j N h n` (no name of `N` is a directory after any crash keeping the entries below `n`), and
+  the post gains `⌜∀ n, os.namesNoDir j N h n → os.namesNoDir j N h' n⌝`; `os.wp_openExclIn` (one attempt) the same.
+- **`backend.createDefragTmpDB.spec`**: the post gains the same transfer, from the claim given to the two returned
+  (`bn`'s and the other free names'), or to the claim given back on an error.
+- **`srvDfCell`/`srvDfBody`** (`etcdserver/SrvDfCell.lean`, reached by no axiom): the free state adds a permit `P`
+  (`srvDfCell s γbe γlv γs path Tn P`), which the server never names (codex-1's `runIdleB` in crash mode, `emp` in plain
+  mode, 6d). `srvDfCell_lend` takes one caller-chosen conversion pair over the free state's movable pieces (`Tn`, `P`,
+  the path claim) to `dfPathC`/`dfgDir` and back (plan-6c §2.4); 6b-1's two `Tn` laws become its instance. New writer laws
+  `srvDfCell_writeBegin`/`_writeEnd` (§2.5). The definitions stay in `SrvDfCell.lean` (F2's move is needed only by the
+  widening).
+- **`dfgDir`** (plan-6c §2.6, F1's fix): carrying `osCommitLb n ∗ ⌜namesNoDir …⌝` needs every producer of a returned
+  `dfgDir` to keep the fact, including `defragBlocking`/`defragNonBlocking`'s success path, where the temporary name
+  comes back through `finishDefrag` (`os.Rename`'s `fileFreeQ src`) or `cleanupTmpDB` (`os.RemoveAll`), whose
+  predicates (`nameAtFQ`, `fileFreeQ`) hide the name's history. If that ripple is not small, `dfgDir` keeps its text in
+  6c and the rest of F1 is handed to 6d (the record "as built" says which).
+- **Trust base.** Expected: no axiom, no fingerprint moves (the polarity walk with seeds `srvDfIn`, `srvDfCell`,
+  `srvDfBody`, `srvBeDf`, `srvDfOff`, `dfgDir`, `tmpNames`, `dfLend`, `os.CreateTemp.spec`, `os.namesNoDir`,
+  `createDefragTmpDB.spec` confirms it on the built text).
+
+Decision: D1(a), coordinator-E, #98; the edits are untrusted (stop and report if the walk finds otherwise).
+
+### 2026-12-19, #98 row 6 stage 6c as built (branch `defrag-6c/2026-12-19`)
+
+Built over lean `1a43052d5dd` (already merged in the branch); full VM build green. As the record, with these choices:
+
+- `os.namesNoDir` is stated over every kept set holding the entries below `n` (`∀ x < n, K x`), not over the claim's
+  own entries; `snap.defragTmpOwn`'s form follows from it (6d, with `valAfter_congr_ents`).
+- The writer's laws: `writeBegin` deposits `s.be` whole into the writing state and returns the free pieces at the cell's
+  backend `d1` (`bkKey d1 = bkKey d`); `writeEnd` moves `γbe` to the new backend with the writer's `q` (`q + ¼ = 1`)
+  and returns `s.be` for the store; `writeClose` flips the live flag (whole at `false`) for `Cleanup`. Plan §2.5's
+  deposit wand is not needed.
+- **`dfgDir` keeps its text** (the record's contingency): the fact cannot be carried across `finishDefrag`
+  (`os.Rename`'s `fileFreeQ src`) or `cleanupTmpDB` (`os.RemoveAll.specFileS`), whose predicates hide the temporary
+  name's history; options for 6d in `notes/defrag-proof/plan-6c.md` §7.
+- F2's move not done (only the widening needs it).
+
+Polarity walk (seeds as the record, `scripts/c6/walk6c` on the built text): only `srvDfIn` (unchanged) is reached,
+by `Serve_dist.wp_proof` and `monitorStorageVersion.implOk`, as before; none of the changed definitions. `axdiff`
+against `b93371020f8`: no change (589).
+
+Decision: D1(a), coordinator-E, #98 (untrusted).
+
+### 2026-12-19, #92 row 6d, settle the rename before reopening (zeldovich-codex-1)
+
+- **Specs.** The backend defragmentation hook and path, the internal
+  finish and blocking/nonblocking calls, and the server's defrag cell.
+- **Defect.** The member's rename window needs the open flag and current
+  generation shares along with the swap data. Its sync step needs the
+  receipt for this particular rename and the durable name at the same
+  history. The old hook retained no receipt and had no way to return
+  the idle permit. The cell required the whole path claim in crash
+  mode, although the member owns half.
+- **Change.** Lend all three shares at the move, return a client-indexed
+  receipt, and settle it with the durable path claim at directory sync.
+  The reopen returns the permit to the cell. Early returns preserve it.
+  Parameterize the cell's path fraction, defaulting to the plain whole
+  claim. Keep the public defrag caller's lend and return unchanged.
+
+### 2026-12-19, #92 row 6d, exclude a crashed member at rename commit (zeldovich-codex-1)
+
+- **Specs.** dfMoveLaw and swap_renameK.
+- **Defect.** osAUncPre returns notCrashed to the primitive before
+  exposing the commit continuation, so that continuation cannot lend
+  it to the swap. The member still has the open backend's token.
+- **Change.** Use the token at the same name as the commit invariant's
+  crashed arm to exclude that arm and return it in the same update.
+
+### 2026-12-19, #98 row 6d, lend the idle temporary-name ticket (zeldovich-codex-1)
+
+- **Specs.** dfLend, both internal defrag calls and the cell's lend.
+- **Defect.** The crash server's tmpCell contains the idle half ticket.
+  The crash invariant owns all of the temporary names while idle.
+  Lending a full name claim across Go steps would leave nothing for
+  crash recovery. The current dfgDir demands exactly that full claim.
+- **Change.** Pass a mode-indexed directory resource. In crash mode
+  retain the invariant, lend the ticket and directory access, and
+  recover the same ticket on return. Plain mode uses dfgDir as before.
+  Use the same temporary row at the server and backend abstraction.
+
+### 2026-12-19, #98 row 6d, construct the crash cell and its lend (zeldovich-codex-1)
+
+- **Specs.** The server's defrag cell allocation and crash lend.
+- **Defect.** A backend's crash hook uses persistent evidence from the
+  running member. The cell's old conversion law takes only linear
+  directory pieces. Those pieces survive a replacement, whereas the
+  current backend and its hook change.
+- **Change.** Let the caller present persistent hook evidence when
+  requesting a lend. Convert the idle ticket both ways, register the
+  live cell from the initial path and permit, and keep the plain law.
+
+### 2026-12-19, #98 row 6d, identify the current writer at lend (zeldovich-codex-1)
+
+- **Specs.** Server defrag cell, lend and writer interfaces.
+- **Defect.** A fixed running-member permit names the first writer.
+  A snapshot changes the writer. An unconstrained existential cannot
+  relate its witness to the backend whose path the cell lends.
+- **Change.** Index the permit by backend names in the free state and
+  at replacement. Let the conversion choose the hook's permit at lend
+  and save a continuation that restores the cell's permit on return.
+  Keep the constant-permit specialization for plain mode.
+
+### 2026-12-19, #98 row 6d, select the move token in the hook (zeldovich-codex-1)
+
+- **Specs.** The backend's defrag move law and the running member's permit.
+- **Defect.** The reader knows the backend's names and mode, but those
+  names alone do not identify the token in the current writer's crash
+  invariant. The writer owns that token at rename.
+- **Change.** Supply the move law for any such invariant of this backend.
+  The hook presents the invariant, inode, and token of its running writer.
+  Carry this evidence in the cell permit for the current backend.
+
+### 2026-12-19, #98, compose the rename with the temporary row (zeldovich-codex-1)
+
+- **Specs.** The internal renStep mask and dfHookK. Export the temporary
+  row definitions in the backend API alongside DefragOk.
+- **Defect.** An update that can open every non-filesystem invariant
+  can open the very row that must supply the source name for rename.
+- **Change.** Reserve tmpN for the backend in the live defrag hook.
+  The member supplies the destination update under the remaining mask.
+  Other rename clients retain the original osAuMask by default.
+
+### 2026-12-19, #98 row 6d, separate the reader lock and writer cell (zeldovich-codex-1, isolated test)
+
+- **Specs.** Server backend lock, defrag slot and snapshot installer.
+- **Defect.** The lock always carries the disabled slot. Its quarter
+  of the backend identity is also required by the live defrag cell.
+  A bare disjunction in the lock would let a legacy writer try to
+  replace a live cell without the new permit or temporary ticket.
+- **Change.** Remove the disabled slot from the lock. Keep it with
+  the legacy snapshot writer, who uses it to update the backend
+  identity. Live readers take a separately published persistent cell.
+  The backend pointer, live flag, read-open share and identity fraction
+  in the lock are unchanged.
+- **Review.** This affects trusted definitions. Test on an isolated
+  branch and submit for review before changing trust records.
+### 2026-12-19, #98, CreateTemp with a crash-protected claim (zeldovich-codex-1)
+- **Specs.** Add a loop rule for os.CreateTemp parameterized by the
+  exclusive-create attempt. Use it for createDefragTmpDB in crash mode.
+- **Defect.** The existing caller owns every candidate name at full
+  fraction. The crash invariant needs to retain the other half of the
+  active name and all unused names during the copy.
+- **Change.** Thread a caller resource through retries. Each failed
+  attempt restores it, including the terminal error. A success gives
+  the caller the chosen name's state. Plain mode keeps its previous
+  specification. The crash caller instantiates the rule with the idle
+  ticket and the active name's half plus the matching ticket.
+
+### 2026-12-19, #98, thread the selected temporary name through the copy (zeldovich-codex-1)
+- **Specs.** Internal backend createDefragTmpDB, cleanupTmpDB and
+  finishDefrag, with the corresponding os.RemoveAll and rename rules.
+- **Defect.** Creation now leaves half the name in the crash row. A
+  caller cannot turn its half into the full claim required by cleanup
+  or rename while the invariant is closed.
+- **Change.** Carry the active ticket and half claim until the OS update
+  that removes the name. Restore the idle ticket on return. In plain
+  mode the caller still holds the whole temporary claim and proves the
+  same history guarantees as before.
+
+
+### 2026-12-19, #98 row 6d, preserve the defrag reader pool (zeldovich-codex-1)
+
+- **Specs.** Server defrag handle and opening metadata.
+- **Defect.** Backend key agreement identifies a pointer and ghost names
+  but not the MVCC parameters of the reader pool.
+- **Change.** Save the persistent reader pool alongside the commit
+  invariant at the cell's own parameters. Extract the pool from the same
+  opening image that supplies the key bounds.
+
+### 2026-12-19, #98 row 6d, keep s.be parked during restore (zeldovich-codex-1, isolated test)
+
+- **Specs.** Incoming snapshot SetBackend and Restore proof rules.
+- **Defect.** The defrag cell's writing state needs the whole s.be
+  pointer. The old incoming proof passes a half through the intervening
+  writer install, although the install only needs the old observer,
+  its pin, and the two flag shares.
+- **Change.** Permit a caller-selected frame for retiring the old
+  observer. Supply a concrete rule for the live writer using the flags,
+  timer, and pin while the cell retains the pointer. Keep the original
+  retirement rule for a caller with the whole server owner.
+
+### 2026-12-19, #98, execute the defrag reader with the active backend (zeldovich-codex-1)
+- **Specs.** EtcdServer.Defragment and maintenanceServer.Defragment,
+  the notifier and registered RPC handler.
+- **Defect.** Selecting the backend before taking the read lock can
+  mismatch the snapshot writer's replacement. The permission to lend
+  the path belongs to the backend selected under the lock.
+- **Change.** Take the read lock, use the current backend and a matching
+  lend from the server cell and take the three write tokens from the
+  existing write pool. Return the live flag, lock reader and level token.
+  Retain the notifier and header for the enclosing RPC.
+## 2026-12-19. Preserve the defrag key in the pinned tickets (#98, zeldovich-codex-1, codex1-m1-hook/2026-12-19)
+
+- **Spec.** The selected and first restart member tickets and their
+  pinned store adapters at snapshot take and install.
+- **Defect.** The generic member proof can already take during a loan.
+  Its callers specialized it to the boot phase, losing the key after
+  publication.
+- **Proposed change.** Preserve the same key from the running ticket
+  to the taken ticket and across writer substitution under bemu.
+- **Decision.** Untrusted proof structure only.
+
+## 2026-12-19. Enable defrag when publishing a running member (#98, zeldovich-codex-1, codex1-m1-hook/2026-12-19)
+
+- **Spec.** The born member invariant, boot view and server handoff.
+- **Defect.** The store is already allocated when the server learns the
+  selected writer. Updating the current representation alone cannot
+  change the persistent invariant's shape.
+- **Proposed change.** Allocate a one-shot at open. Use a separate
+  active running phase for the defrag window. At publication exchange
+  the two running views and the free permission, then freeze the
+  one-shot at that writer key. The crash reader can still open the
+  original invariant, while the server sees only the active branch.
+- **Decision.** Untrusted representation. No additional assumption,
+  deployment restriction or change to the server theorem.
+
+## 2026-12-19. Replace a writer while defrag is enabled (#98, zeldovich-codex-1, codex1-m1-hook/2026-12-19)
+
+- **Spec.** m1 snapshot take, rename, OpenSnapshotBackend, SetBackend,
+  and the writer's access to the free server cell.
+- **Defect.** Take can coincide with a defrag loan. The later rename
+  and open need the permission from the free cell under bemu. They
+  change the writer tracked by the cell even if take already finished.
+- **Proposed change.** Leave take independent of the free permission.
+  Carry that permission through rename, open and publication. Restore
+  both halves of the writer identity at each operation, including
+  retries. Reuse the settled transitions by temporarily focusing the
+  representation while the permission excludes a loan.
+- **Decision.** Internal untrusted adapters. Keep the original mode for
+  callers without the defrag thread. No trusted changes.
+
+
+## 2026-12-19. Publish the server cell from the pinned member ticket (#98, zeldovich-codex-1)
+
+- **Spec.** Fresh and restart pinned member handovers.
+- **Defect.** The backend opens with an unkeyed writer, while a running defrag
+  reader needs the server cell and a matching keyed writer in the member.
+- **Change.** At handover, consume the one-shot permission, the temporary
+  directory ticket, the code half of the path and a backend quarter.
+  Preserve a directory pin for snapshots. Return the same writer ticket
+  at the published key, the cell and the persistent reader loan.
+
+## 2026-12-19. Preserve the selected service at both NewServer returns (#98, zeldovich-codex-1)
+
+- **Spec.** The internal newServerFresh.law and guarded member assembly.
+- **Defect.** Their fixed address and KV-only postcondition drop the
+  selected Maintenance address and the link to the cluster's Raft log.
+- **Change.** Use the address supplied by memberDistFacts. Return the
+  Raft agreement already established by both boot proofs when enabling
+  the defrag service. Preserve defaults for legacy callers.
+- **Decision.** Internal proof changes only. No trusted edits.
+
+## 2026-12-19. Publish the guarded member's backend under its real environment (#98, zeldovich-codex-1)
+
+- **Spec.** NewServer guarded fresh and restart proofs, their built
+  predicates and Start, including the optional result in memberUpAt.
+- **Defect.** The disabled snapshot row keeps a path half and freezes
+  the other backend quarter. This prevents defragmentation. The name
+  of the live backend must agree with the Maintenance dispatch pool.
+- **Change.** Publish under the last crash exclusion before NewServer
+  returns. Use the open image and backend to register the live cell,
+  retain its key in the snapshot ticket and return its ready witness
+  and WT pool with the same E used for dispatch. Add an optional
+  parameter for this result in memberUpAt, startBAt, and the member
+  start law. Their defaults keep all existing callers.
+- **Decision.** Internal proof composition only. No trusted changes.
+
+## 2026-12-19. Start the member with its published snapshot mode (#98, zeldovich-codex-1)
+
+- **Spec.** The fresh and restart Start wrappers.
+- **Defect.** The existing wrappers instantiate Start only at a mode
+  that owns the path. Its caller now needs the live mode at the same
+  publication key as the defrag cell.
+- **Change.** Discharge primary, removal and monotonicity from the
+  live mode. Use the existing Start proof with the incoming snapshot
+  rule at that mode, for every tag.
+- **Decision.** Internal proof composition only.
+
+## 2026-12-19. Pin a published writer in the running snapshot mode (#98, zeldovich-codex-1)
+
+- **Spec.** Member mode construction for fresh and restored pinned writers.
+- **Defect.** The boot modes select an unkeyed ticket and own the path.
+  An enabled member instead keeps both halves of the publication key
+  at the store and cell. Its snapshot resources retain the directory
+  pin and a persistent link to that cell.
+- **Change.** Instantiate the mode at the same key as the active ticket.
+  Preserve this mode across index changes and snapshot floor advances,
+  and supply its pinned store and directory take rule to the installer.
+- **Decision.** No change to the theorem or trusted assumptions.
+
+## 2026-12-19. Carry the live defrag cell through snapshots (#98, zeldovich-codex-1)
+
+- **Spec.** SrvLent and the snapshot resources indexed by the mode.
+- **Defect.** The live cell owns the server's path half and quarter
+  of the backend name. The snapshot row cannot duplicate either one.
+- **Change.** Select a slot at mode construction. A live mode carries
+  the cell and the directory pin. Legacy modes retain the path and
+  disabled quarter. Require the legacy choice for callers that use the
+  old snapshot rule. No additional premise at the public theorem.
+
+### 2026-12-19, #98, retain the temporary directory cell across startup (zeldovich-codex-1)
+
+- **Specs.** The fresh bootstrap writer rows and handover, and the
+  selected restart bootstrap post.
+- **Defect.** The running member needs the temporary name cell and
+  the unique permission tied to its WAL floor. The startup proofs
+  currently discard them as soon as the backend opens or the floor is pinned.
+- **Change.** Keep the cell through finalization. Return the corresponding
+  permit at handover so the running server can publish its backend.
+  Keep both resources linear and the existing failure posts unchanged.
+
+### 2026-12-19, #98, carry the restart permit from the actual open (zeldovich-codex-1)
+
+- **Specs.** CodeDBc, restart_data_prefix and the selected restart
+  bootstrap result.
+- **Defect.** The WAL floor allocates its running permit at dataOpenB_boot_pinN.
+  The restart code discarded it before even touching the member directory.
+- **Change.** Keep it in the closed data handle. Its split lends the
+  original CodeDB and holds the permit for return. The live restart path
+  takes it past the snapshotter and pairs it with the directory cell
+  whether or not startup installs a newer snapshot.
+
+### 2026-12-19, #98, keep the live server capability until Serve (zeldovich-codex-1)
+
+- **Specs.** MainLogger.serveAt, wp_runB, memberUpAt_req, readyForServe,
+  memberUpAt_ready and the crash boot composition.
+- **Defect.** Even a successful Start carrying the live backend capability
+  loses it at peer registration and the readiness wait. Also the old address
+  assertion fixes the service table before the actual Serve proof can choose it.
+- **Change.** Parameterize the proof by the same optional per-environment
+  resource at Start, readiness and Serve. Keep it linear, including when
+  borrowing the logger. Pass the actual address assertion to Serve unchanged.
+  The original consumers keep their original capabilities and table.
+### 2026-12-19, #98 row 5, hash evidence at an MVCC sample (record before the edits)
+
+- **Spec.** `hashAnswerAt`, `hashCert`, `api.hashOk`, and the API's compaction bound, per
+  `notes/defrag-proof/row5-hash-api.md` §§1 and 7. The handler and checker use the same hash model.
+- **Defect.** A digest alone cannot establish agreement after a restore or a compaction. A lower
+  bound on the notified history may include a pending revision. Also the applied log length
+  alone does not determine the current compaction revision.
+- **Evidence.** The fork bypasses stored hashes for revision zero. The fresh sample uses the
+  actual current and compaction revisions. A stored hash is at a revision already compacted.
+  The API's notified log and compaction authorities survive restore. The compaction authority
+  bounds the stored revision by the committed revision even while a notification is pending.
+- **Decision.** Record the notified prefix and a compaction lower bound for stored hashes.
+  Publish and validate compaction bounds from the existing state. Use the store handle in the
+  proof of the current log's size bound (its receipt limit), or a supplied LogB. Expose
+  nonnegative answer bounds and the zero-request equalities separately. No new trusted premise.
+
+### 2026-12-19, #98 row 5, unsafeHashByRev (record before the edit)
+
+- **Spec.** `unsafeHashByRev.spec` in MVCC.
+- **Defect.** The old post returns only a nil error and resources. Its caller needs the revisions
+  and digest of exactly the visited pairs in bucket order.
+- **Evidence.** The visitor writes every pair through `kvHasher.WriteKeyValue`. A successful
+  `UnsafeForEach` has visited exactly the supplied list. `Hash` returns both revisions and CRC32C.
+- **Decision.** Accumulate the bytes of the visited prefix and expose the resulting digest and
+  revisions with the old post. The existing caller may discard these facts until it supplies the
+  cut and keep-set evidence. No new axiom or precondition.
+
+### 2026-12-19, #98 row 5, the resume read at checkPrevCompactionCompleted (zeldovich-codex-1)
+
+- **Spec.** `mvcc.store.checkPrevCompactionCompleted.spec` and the reader used by restore.
+- **Defect.** The ordinary call reads records of unknown value. A resumed job starts with a cut above the
+  finished revision and must prove the check returned false before it can skip publishing a stored hash.
+- **Change.** Keep the ordinary clause. Add a clause taking the backend field and a read capability for
+  the two known records of a resuming image. The shared read lock protects both reads. Its release returns
+  the original resources. The real backend derives this capability from the open flag and reader token.
+  The check compares both revisions and both found bits, so the scheduled record being present and ahead
+  rules out true. No new trusted declaration or change to Go.
+
+### 2026-12-19, #98 row 5, restore hands off the records after checking them (zeldovich-codex-1)
+
+- **Spec.** `store.compactLockfree.spec`, its fractional form `specQ`, and `specAt`.
+- **Defect.** The previous precondition requires the writer invariant before the first call
+  to `checkPrevCompactionCompleted`. Installing that invariant consumes the records needed
+  to justify why a resumed compaction skips storing its partial hash.
+- **Change.** Give the first read the restore resources and defer assembling the existing
+  compaction precondition until the read returns them. The caller retains a continuation
+  from the same compaction postcondition to its restore result. The check proves false
+  from the resuming image, including when there is no finished record. The ordinary
+  compaction contract and the Go code stay unchanged.
+
+### 2026-12-19, #98 row 5, retain the physical cut at the job revision (zeldovich-codex-1)
+
+- **Spec.** Internal `snap.cmpOk` in `CutDefs` as described in row5-hash-api §8.
+- **Defect.** A later scheduled compaction may raise the metadata revision ahead of the
+  running job. The cut at the scheduled revision is then too weak to justify the job's hash.
+- **Change.** Retain a second `entsCutAt` on the same entries at the actual job cursor's
+  revision. Initialize from the restored cut, advance only on job start and preserve on
+  each write and compaction step. Keep the original cut for the snapshot consumers.
+
+### 2026-12-19, #98 row 5, keep the incoming compaction queue bound (zeldovich-codex-1)
+
+- **Specs.** Internal MVCC updateCompactRev, compact and scheduleCompaction, plus sess_open.
+- **Defect.** Updating the metadata widened the FIFO token to the target before enqueue.
+  This loses the bound at the previous revision needed to justify a cached hash.
+- **Change.** Lend the incoming queue until the new job is enqueued. Carry its bound to
+  the first batch, where a cacheable job uses the previous revision as its physical cut.
+  A resumed job can use the restored cut because it skips cache publication. Return the
+  queue at the target on all paths, including cancellation. Leave the public API unchanged.
+
+### 2026-12-19, #98 row 5, return the compaction walk digest (zeldovich-codex-1)
+
+- **Spec.** Internal MVCC scheduleCompaction success result.
+- **Defect.** The old success result discarded both revisions, the keep filter and the
+  entire digest. Its caller could not use even a verified byte walk.
+- **Change.** Expose both revisions and the digest over visited pairs drawn from the
+  job's certified log. Only a cacheable job promises the logical keep filter. Coverage
+  of every required entry and the cache publication step are separate obligations.
+
+### 2026-12-19, #98 row 5, preserve unread keys across compaction batches (zeldovich-codex-1)
+
+- **Specs.** Internal job cursor and tracked compaction in InvStore, batch session in Api/CmpJob,
+  and the successful compaction digest in store__scheduleCompaction.
+- **Defect.** A cut at the job revision allows deletion of keys needed by its hash at
+  the previous revision. Membership of visited entries alone permits skipping keys.
+- **Change.** Pair the existing cursor with a list of physical keys saved on unlock.
+  The batch lock guarantees their presence. Metadata changes and appending writes preserve
+  that lower bound. On reopen the job gets the bound by agreement. Track required keys
+  through the scan and prove the digest for a cacheable real compaction job. Keep the
+  restored cursor's list empty and derive the initial coverage from the incoming cut.
+
+### 2026-12-19, #98 row 5, carry API evidence to the scheduled hash (zeldovich-codex-1)
+
+- **Specs.** MVCC compaction callbacks and job precondition in LockArm and InvCompact,
+  updateCompactRev, compact, scheduleCompaction and the internal storedHash predicate.
+- **Defect.** The canonical digest proof uses the job's certified log. A later reader
+  needs a notified prefix and a lower bound on the API compaction revision. The callback
+  and unlock discarded both facts. Resume may have no API update at this point.
+- **Change.** Obtain the notified prefix on a strict advance inside the API callback.
+  Obtain the compaction bound from the revision slot before unlock. Carry both with
+  the same job log. Use the strict advance proved by the ordinary caller to supply
+  the existing storedHash predicate for a cacheable result on a real backend. Keep
+  the identity callback for resume and preserve its false publication flag.
+
+### 2026-12-19, #98 row 5b, cache certificate retention (zeldovich-codex-1)
+
+- **Specs.** Internal MVCC hash cache predicate and the proofs supporting
+  hashStorage.Store and hashStorage.HashByRev.
+- **Defect.** The existing length bound survives sorting and trimming but
+  a reader cannot use it to justify a hash retrieved from the slice.
+- **Change.** Express the persistent certificate for every member of the
+  cached slice. Prove that an empty cache satisfies this, that adding a
+  certified hash and permuting the entries preserves it, and that slicing
+  and a successful index lookup retain the relevant certificates. Factor
+  the canonical hash definitions below the store invariant so that its
+  guard can use the existing storedHash predicate without a cycle.
+
+### 2026-12-19, #98 row 5b, integrate the cache guard on the working branch (zeldovich-codex-1)
+
+- **Specs.** HashDefs, InvStore, NewHashStorage, hashStorage.Store,
+  hashStorage.HashByRev, the public Store clause in Api and the internal
+  store.Compact core and store.compact preconditions.
+- **Defect.** The hash guard drops the certificate and the public insertion
+  contract admits any value. Indexing the guard by a physical backend would
+  break isStore_withPhys when restore changes that backend.
+- **Change.** Index the guard only by stable API names. Instantiate its
+  one-use initializer after the names are allocated. Both insertion paths
+  supply storedHash. The ordinary Compact client proves that its backend
+  is tracked from the open token. The resumed job never inserts. Preserve
+  the evidence at read unlock. No new public Compact premise. Check the
+  effects on trust fingerprints before landing. No baseline update here.
+
+### 2026-12-19, #98 row 5b A5, sample the header during restore (zeldovich-codex-1)
+
+- **Specs.** revMuRest, restoreOnK and the internal currentRev accessor.
+- **Defect.** A cache hit samples currentRev under revMu alone. The restore
+  case of that lock provides the counter but no log to justify the header.
+- **Change.** Move half of the restored log slot into the revision lock on
+  reset. The reset value 1 is below the length of the restored log, which
+  starts with two entries. Preserve the slot through the intermediate lock
+  round. Recombine it before the final switch. Offer a read callback under
+  either lock state and a strict upper bound on the sampled header.
+  This changes a lock definition reached by isStore on the working branch.
+  No change to the trust baseline or public premises.
+
+### 2026-12-19, #98 row 5b, cache hit and miss evidence (zeldovich-codex-1)
+
+- **Specs.** Internal hashStorage.HashByRev proof, parameterized by the
+  store.hashByRev fallback and its result.
+- **Defect.** Returning hashErrOk alone discards the cache hit's certificate,
+  requested revision, and bound on the separately sampled header.
+- **Change.** Run the read callback under revMu on a hit and pass it to
+  the real fallback on a miss. Keep either the certified nonzero hit
+  with the sampled log bound or the fallback postcondition. Derive the
+  existing safety contract by dropping the evidence at the API boundary.
+
+### 2026-12-19, #98 row 5b, identify the held read transaction's hash input (zeldovich-codex-1)
+
+- **Specs.** Internal BackendBridge.rt_keyWalk and its key view lemmas.
+- **Defect.** The walk existentially hides which revision keys it visits.
+  Checking well-formed revision bytes does not justify the digest.
+- **Change.** Retain the exact rtForEach sequence. Use the backend's safe
+  bucket order to show that the bbolt entries precede all buffered keys,
+  so the filter removes nothing. For a held reader and matching logical
+  view, recover the sorted walk and exact membership in a physical bucket
+  thinned only by registered deletions. Keep the existing safety projection.
+
+### 2026-12-19, #98 row 5b, expose the read transaction's key walk to MVCC (zeldovich-codex-1)
+
+- **Specs.** Internal keyWalkTx in isKeyBackendG and its restore variant.
+- **Defect.** The abstract ReadTx contract drops the link between the
+  visitor's exact sequence and the bucket even when the reader holds a
+  matching view.
+- **Change.** While the read token and a view coexist, return both plus
+  evidence of an ordered walk of exactly the physical bucket. Allow
+  deletions via snapThin up to except-0, so the existing changes of
+  deletion predicate preserve the law. This does not assume the view
+  sampled earlier under revMu remains current.
+
+### 2026-12-19, #98 row 5b, share the coverage argument with fresh hash reads (zeldovich-codex-1)
+
+- **Specs.** Internal hash walk and fresh answer lemmas. Preserve
+  compactionReads_hash for the existing compaction caller.
+- **Defect.** A fresh physical walk can include revisions beyond the
+  requested one. The compaction job's upper bound on every visited key
+  cannot be required of the fresh read.
+- **Change.** Factor out the ordered membership and coverage argument.
+  Use a certified extension of the sampled history and the compaction
+  revision bound to justify omissions, then project the digest back
+  to the sample.
+
+### 2026-12-19, #98 row 5b, sample the fresh hash call under revMu (zeldovich-codex-1)
+
+- **Specs.** Internal store.hashByRev.wp_sample, preserving wp_proof.
+- **Defect.** The safety proof discards the relation between the return
+  values and the sampled revisions, including on a zero request.
+- **Change.** Run the read callback on the same slot as the revision
+  loads. Return the sample, the two revisions and the actual digest
+  inputs on success. Prove the error paths require a positive request.
+  Keep the later read lock's publication obligation separate.
 ### 2026-12-19, #98 Maintenance client and hash API agreement (before the revision guard edit)
 
 - **Spec.** `etcdHashKVSpecV` in `dist/MaintWire` and `hashKVCall` in `dist/client/MaintCalls`.
@@ -62204,3 +63085,639 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
   dup`. A weaker precondition of a proved spec (no premise, no axiom, no trust); `kv.Get.spec` (over `isKv`)
   stays its corollary through `isKv_W` (`kv.Get.spec_of_specO`), and its callers pass `isKv_W`.
 - **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
+### 2026-12-19, #98 WatchOn W1: `WatchOn_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`), as `Watch_dist`'s G2
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchOnDist.lean` (`etcd_dist.authd.WatchOn_dist.spec`,
+  post; the interim axiom `WatchOn_dist.wp_proof`, `Proof/.../etcd/dist/WatchOnDist.lean`). SpecPlan: none. The row
+  `watchCheckedD` and the rest of the statement unchanged (the environment's restatement, W2, comes later).
+- **Defect.** The channel's element `watchStateElemP Γ.kv γw norm Q (watchCheckedD …)` carried `□ Q σ` (one firing of the
+  caller's read update at the cluster's state) on every response, including errors (the client's close error, cancels,
+  compactions), created notifications and empty responses, which come from no read of the cluster's state. A client of
+  the service table holds no firing capability (option C, 2026-12-10), so retiring the axiom from the server side cannot
+  give a firing there: the same defect as `Watch_dist`'s, fixed by G2 (2026-12-10, entry above).
+- **Change.** The element is `watchStateElemPD Γ.kv γw norm Q (watchCheckedD …)`: `□ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨
+  r.isProgressNotify = true)⌝ → □ Q σ)` in place of `□ Q σ`. **Claims less** (`watchStateElemP_D`). Callers: `RunAuth`'s
+  root and u watches read the channel at `etcdstart.stateOkD` (`isRespChan_of_stateD`, `stateOkD_closeErr`) with the
+  new `etcd_auth.root_respD`/`u_respD` (`RootWatch.lean`, from `stateOkD_events`: a non-error response with events gives
+  `stateOk`); `WorkDist`'s watch of `c/` unfolds `watchStateElemPD` (it reads only the row). No `Spec/` text of a caller
+  changes.
+- **Evidence.** Every caller reads `Q` only on a response with events (the proofs above). Go: as G2 (clientv3 `watch.go`:
+  the close error is the client's own, cancels and compaction responses carry no events, the created notification is
+  sent before any read).
+- **Decision.** coordinator decision 2026-12-19, FYI coordinator-E #98 7876670254.
+### 2026-12-19, #98 and #99, live backend reader pool (zeldovich-codex-1)
+
+- **Specs.** `srvVerPool` and `etcdhttp.peerLend_verLive`.
+- **Defect.** The version reader and gRPC's run pool both occupied level
+  three. Defragment needs both to keep the backend live and fill its header.
+- **Change.** Move the named reader to level four. The peer route borrows
+  and returns level four while keeping level three, within `srvLevels`.
+  The server's existing Serve_dist axiom reaches this definition. Review
+  of its changed fingerprint is pending. No trust baseline changes here.
+### 2026-12-19, #99, committed samples for peer hash replies (zeldovich-codex-1)
+
+- **Spec.** `hkvAnsSrc` connects the server's atomic store read to
+  `hkvMemberAns` in the peer handler. The answer need only be justified
+  for nonnegative request revisions. The response header of a cached
+  hash may be newer than the hash revision.
+- **Source.** The same read update as Maintenance gives both a log
+  prefix and the committed compaction lower bound. The reply uses these
+  facts at the sample, without opening the server state again. A nonzero
+  nonnegative request fixes the returned hash revision. A zero request
+  uses the current revision. No new trust.
+### 2026-12-19, #98 row 5b, connect hash samples to Maintenance and peer certificates (zeldovich-codex-1)
+
+
+### 2026-12-19, #98 row 5b, publish the key bucket at read-buffer writeback (zeldovich-codex-1)
+
+- **Specs.** Internal lemmas about sessPuts and the read transaction's
+  visible entries, including an Unlock that commits immediately.
+- **Defect.** The previous proof requested a live client view share,
+  which can be unavailable between writeback and commit.
+- **Change.** Prove that a put session publishes the writer's full
+  non-hook data at writeback. A final hook-bucket deletion preserves
+  that equality. Derive the physical walk from the published thin
+  view without borrowing a client share, so the same coverage proof
+  applies during that interval.
+
+### 2026-12-19, #98 row 5b, register publication under the read lock (zeldovich-codex-1)
+
+- **Specs.** revMuBody and revMuBodyL, internal batchTxSpecG and
+  unlockAt put clause, fresh hash proof and their introduction sites.
+- **Defect.** The lookup releases revMu before acquiring readTx.mu.
+  A prior certified log and a later one may be comparable without
+  establishing the direction required for the hash.
+- **Change.** Reserve a quarter of the logical bucket in an invariant
+  with a certified log and a separate monotone publication history.
+  The revision sample keeps its lower bound. NewStore and Restore
+  initialize a fresh history for the new physical store. The writer
+  borrows the reserved view only around the backend's view update,
+  returns the new quarter and advances the publication history there.
+  The reader opens the invariant under the read lock while still
+  holding the compaction bound. Reuse the existing index authority to
+  prove that updating this history extends its prior value. The reader
+  and writer close the invariant before continuing any Go execution.
+### 2026-12-19, #98 row 5b, publish the key bucket at writeback (zeldovich-codex-1)
+
+- **Specs.** batchTxBuffered.Unlock and backend read-side proof helpers.
+- **Defect.** When a put forces a commit, the caller sees the new logical
+  view only after commit. A reader taking readTx.mu between writeback and
+  commit can already see the new keys.
+- **Change.** Permit a caller with a fraction of the view to borrow the
+  remainder from an invariant for the ghost update at writeback when the
+  visible contents after writeback equal the writer's contents outside
+  hook buckets. Return the view to the caller's invariant before readTx.mu
+  unlocks. Retain the old direct handoff and the existing commit window
+  for other sessions.
+- **Specs.** Internal producer and agreement lemmas in MaintHashSample.
+- **Defect.** The existing maintHashAgree law accepts committed witnesses.
+  Callers still need to supply such a witness from the HashByRev sample.
+- **Change.** Derive hashAnswerOk and peer bounds from a sample at kvApplied
+  under memberOf. Carry the fresh zero sample and compaction bound through
+  the read barrier. Instantiate the client law for the common history.
+
+### 2026-12-19, #98 row 5b, export the hash sample and compaction floor (zeldovich-codex-1)
+
+- **Specs.** HashAnswer and Api.HashSample in the MVCC package API.
+- **Defect.** The server needs the returned sample and the compaction floor
+  to check peer responses. Api.HashEvidence also exposes the store's private
+  names and lock callbacks.
+- **Change.** Split the existing compactFloor laws and hashSamplePost into a
+  public module. Keep the floor sealed and re-export it to the existing
+  cache proof. Expose the pure HashAnswer vocabulary to server clients.
+
+### 2026-12-19, #98 row 5b, publish and consume both peer bounds (zeldovich-codex-1)
+
+- **Specs.** Internal compaction witness, read update and client
+  specialization in MaintHashSample and MaintHashSampleLinked.
+- **Defect.** kvReadAt's retention permit does not certify a committed
+  compaction. The applied log length can stay fixed while compaction
+  advances. Neither fact by itself is a sufficient bound for the checker.
+- **Change.** Publish the upper witness from kvApplied and the lower
+  bound from the writer's agreement with kvStoreInv. Use a separate
+  committed witness for the log. Check the lower bound at a fresh read
+  after the barrier. Give RunMaint the agreement law internally.
+
+### 2026-12-19, #98 row 5b, bind the compact floor to the applied index (zeldovich-codex-1)
+
+- **Specs.** Internal appliedCompactFloor and its publication and read
+  rules in MaintHashSample.
+- **Defect.** An appliedLogAt entry can be deposited before its compaction
+  takes effect. The barrier must use the ghost applied index itself.
+- **Change.** Pair a committed prefix through the index with its published
+  MVCC floor. Derive both compaction bounds from the writer, and compare
+  the lower bound against appliedPrefixLb using the index authority.
+- **Supporting rule.** Add compactFloor_mono in Api.HashSample so a reader
+  can weaken a later index's floor to the requested prefix, keeping the
+  monotone counter private to MVCC.
+
+### 2026-12-19, #98 row 5b, obtain hash log bounds at the writer (zeldovich-codex-1)
+
+- **Specs.** Internal writer_compactFloor and publish_hash_bounds.
+- **Defect.** The caller had to supply LogB for the current applied log.
+- **Change.** Get the log length and change count in the same store opening
+  as the floor. Use the usual MVCC reachability law and server receipt
+  bound, discharging the per-log obligation inside the proof.
+
+### 2026-12-19, #98 row 5b, instantiate the HashKV server read update (zeldovich-codex-1)
+
+- **Specs.** Internal read rule and invocation of HashStorage and HashByRev
+  in dist/MaintHashKVRead, using the published hashStoreAnswer.
+- **Defect.** The reply lemma consumes a sample. The caller still has to
+  supply the data at the operation's read point and handle refusals.
+- **Change.** Request a read update from kvStoreInvG with the compact
+  witness paired with the retention permit. Project the committed log and
+  compact witness at one sample. Give HashKV its success continuation
+  from the returned fields, preserving the caller's refusal continuation.
+
+### 2026-12-19, #98 row 5b, carry the sampled hash through HashStorage (zeldovich-codex-1)
+
+- **Specs.** MVCC's plain and watchable KV.HashStorage accessors.
+- **Defect.** The existing hashStoreOk clause returns a hash and a header
+  with only an error classification. The server cannot connect either
+  value to the MVCC state it samples during the call.
+- **Change.** Give both receivers an additional accessor for HashByRev
+  that takes the client's atomic read update and returns hashSamplePost
+  with the reader and level tokens. Use the real cache and fresh paths.
+  Preserve the existing KV facade and its callers.
+
+### 2026-12-19, #98 row 5b, publish MVCC compact floors at the applied index (zeldovich-codex-1)
+
+- **Specs.** Internal appliedPubM and its constructors in ServerOnDefs,
+  ApplyNormalOn, NewServerRFacts and robust/AuthRecovery. The consumer
+  is the maintenance checker's post-barrier read.
+- **Defect.** The published index covered auth and the KV log. A
+  compaction advances neither, and an applied log map entry can precede
+  its actual application. Neither gives the checker a revision floor.
+- **Change.** Add the persistent sealed MVCC floor of the same committed
+  prefix to appliedPubM. Read it against the store using the apply
+  thread's existing share of the revision, including the shared-writer
+  path. Publish at boot, restart, setAppliedIndex and snapshot install.
+  Preserve the existing distinction between predeposit and publication.
+
+### 2026-12-19, #98 row 5b, consume one barrier for the peer loop (zeldovich-codex-1)
+
+- **Specs.** Internal server read lemmas in MaintHashBarrier.
+- **Defect.** The sample rules consumed a lower bound for one peer.
+  PeriodicCheck performs a single read after observing all peers.
+- **Change.** Use the active applied index invariant and its published
+  compact floor once. Carry both bounds for the entire peer list through
+  the actual store read update, including an empty list or unchanged log.
+- **Active callers.** The independent fresh and restart constructor
+  proofs and the shared-writer incoming snapshot proof under dist/crash
+  also publish appliedPubM. Pass the existing revision share there too.
+
+### 2026-12-19, #98 row 5b, retain a committed compact witness at the store (zeldovich-codex-1)
+
+- **Specs.** Internal store permit kvCpAt and srvApi.crevOk, the server
+  compaction-entry and restore builders, restartStore_holds and its
+  masked counterpart, and the dist hash agreement and read lemmas.
+- **Defect.** A retention permit proves that the cluster once reached a
+  revision. It cannot prove that a compaction was committed. Reading
+  kvApplied after returning from Compact is too late for another reader.
+- **Change.** Build the additional witness from the committed entry and
+  publish it through the same store update that changes the compact
+  revision. Restart and restore use the committed image prefix. Keep the
+  retention permit available to watch clients. The extra witness is
+  required on chains which actually dispatch Compaction, including the
+  crash theorem's chain. A corrupt applier rejects without dispatching.
+  Digest and compact bounds may have separate committed witnesses. The
+  hash rule needs a bounded log only for the digest, and the peer
+  barrier joins the two prefixes. No change to MVCC or the RPC wire spec.
+### 2026-12-19, #98, retain the Maintenance receiver and prove HashKV (zeldovich-codex-1)
+
+- **Specs.** Add a stronger result alongside v3rpc.NewMaintenanceServer
+  and the contract for the inner maintenanceServer.HashKV.
+- **Defect.** A non-nil interface alone gives no way to call the hasher
+  or fill the response header. The wrapper assumes an inner method
+  which is currently translated by name alone.
+- **Change.** Translate the pinned inner HashKV method. Preserve the
+  link from the auth wrapper to its inner receiver, the header fields,
+  and the sampled HashStorage contract. On a successful read return
+  exactly the sampled hash, compact revision and hash revision. Keep
+  the existing weak constructor proof available to other callers.
+
+### 2026-12-19, #98 row 5b, registered Maintenance HashKV (zeldovich-codex-1)
+
+- **Specs.** `v3rpc.authMaintenanceServer.HashKV.spec`, `etcdserverpb._Maintenance_HashKV_Handler.spec`, the distributed Maintenance wire and handler contracts.
+- **Defect.** The guard discarded the proof that its error can safely pass through the gRPC interceptors. The registered protobuf handler had a name but no translated body. The sampled-read proof stopped at the embedded hasher, before the guarded RPC.
+- **Change.** Keep `srvErrOk` from `togRPCError` in the guard refusal. Translate the generated unary HashKV handler from the pinned etcd source and check the standard unary handler proof for it. Consume the concrete hash method in the guarded call, using the constructor's header, auth and hasher fields, and return the registered method's wire continuations and reader resources. No new axiom or trusted model.
+
+### 2026-12-19, #98 row 5b, carry the Maintenance method through v3rpc.Server (zeldovich-codex-1)
+
+- **Specs.** `v3rpc.Server.spec`, `v3rpc.NewMaintenanceServer.spec`, the distributed HashKV dispatch.
+- **Defect.** The constructor now yields a verified hash method, but its caller retains only the registered address. Re-establishing the constructor facts later from a method-set assertion is impossible.
+- **Change.** Prove a version of the Server contract which passes an additional resource into NewMaintenanceServer and preserves the constructor's evidence on the very same receiver pm in the registration table. Keep the original contract and link by specialization. The extra evidence is independent of the particular Maintenance method. Instantiate it for HashKV with the concrete store, common log, and auth fields.
+
+### 2026-12-19, #98, retain Maintenance constructor fields and the registered receiver through ServeAt (zeldovich-codex-1)
+
+- **Specs.** `v3rpc.newHealthNotifier.spec`, `v3rpc.NewMaintenanceServer.hashSpec`, `v3rpc.Server.constructMaintenance`, `etcdstart.Serve.specAt` and `grpcUpMAt`.
+- **Defect.** The notifier's frozen fields and logger, the inner server's logger and interfaces, and the exact pm registration are discarded before the distributed service is built. The guard and defragmentation methods need them. The logger supplied by the configuration has to be valid when non-null.
+- **Change.** Preserve the health server, logger, and actual feature flag in the notifier, preserve both notifier and logger along with the Defragment, Alarm, hash, and header fields on the inner server, and thread those facts through the generic constructor result. The notifying code still branches on the actual flag. Give ServeAt an additional contract retaining evidence on the exact registered receiver, without changing callers of its original contract.
+
+### 2026-12-19, #98, register and dispatch AlarmList (zeldovich-codex-1)
+
+- **Specs.** `etcdserverpb._Maintenance_Alarm_Handler.spec`, `v3rpc.maintenanceServer.Alarm.spec`, `v3rpc.authMaintenanceServer.Alarm.spec`, `etcdAlarmSpecV`, and the member's Alarm GET path.
+- **Defect.** The existing client accepts a successful GET only when the returned list has no CORRUPT alarm. Its server method and protobuf handler were names only. The auth guard discarded the safety proof for its refusal.
+- **Change.** Translate the pinned Maintenance Alarm method and generated handler, retain the safety of the guard's refused error, and consume the registered receiver and a read-only GET request. Track the concrete obligations for proving a successful GET and the absence of CORRUPT alarms without adding trusted assumptions.
+
+### 2026-12-19, #98, use the applied AlarmResponse's protobuf ownership (zeldovich-codex-1)
+
+- **Specs.** `v3rpc.alarmGetReply` in `Spec/.../api/v3rpc/maintenanceServer__Alarm.lean`.
+- **Defect.** The response is sized by the applier before it reaches the proposer. The fresh whole-struct ownership specified in 4576aa76ba0 does not survive this sizing operation.
+- **Change.** Keep the writable null Header, frozen empty Alarms and the protobuf invariant on that response. The maintenance RPC can fill the header and freeze the response without reinitializing its hidden fields.
+
+### 2026-12-19, #98, lend the live backend to Maintenance.Defragment (zeldovich-codex-1)
+
+- **Specs.** `srvVerPool`, `etcdhttp.peerLend_verLive`, `v3rpc.authMaintenanceServer.Defragment.spec` and `etcdserverpb._Maintenance_Defragment_Handler.spec`.
+- **Defect.** Unnamed `srvBemuReader` in the gRPC run pool cannot establish that the backend is live. The version handler already has a pool of named readers with the live flag, but both pools require level 3 and the RPC needs an MVCC reader from the run pool to fill the header. The auth wrapper loses the safety proof of its refused error.
+- **Change.** Move the version pool to level 4, available to a unary call and the HTTP route within the current `srvLevels` bound. The unary handler returns both loans on both outcomes. Retain the guard's refusal witness and prove the generated unary entry point for the registered Defragment method. No change to the model of backend errors.
+
+### 2026-12-19, #98, opt in to the registered Maintenance service (zeldovich-codex-1)
+
+- **Specs.** New `etcdSvcMaintW` and `etcdAddrAtMaintW` beside `etcdSvcW` and `etcdAddrAtW`. Generalize the untrusted registration proof behind `Serve_dist.servesOff_with` to retain constructor evidence on the registration it served.
+- **Defect.** A Maintenance-enabled workload must name one common table for the address protocol, existing KV, lease and Watch handlers, and all three Maintenance handlers. The existing distributed Serve axiom's statement reaches the legacy table and lacks the Maintenance inputs, including the tie to a common committed history.
+- **Change.** Define an opt-in extension for the auth-off deployment only. Existing methods keep their entries and refusal flags. Reuse the actual interceptor and receiver information to prove the combined service and extract the client's Maintenance RPC facts. Leave the existing table definitions, axiom statements and trust records intact.
+
+### 2026-12-19, #98, serve and consume one Maintenance-enabled table (zeldovich-codex-1)
+
+- **Specs.** The direct startup and workload instantiations of the combined protocol in `MaintServiceCalls.lean`.
+- **Defect.** Having a registration derivation and client methods in isolation does not establish that the real Serve call can produce the registration at the same address protocol consumed by RunMaint.
+- **Change.** Instantiate Serve and RunMaint at the same opt-in table. Keep the registration proof's exact cluster tie, alarm and backend conditions explicit. Use the original address and service definitions unchanged for other deployments.
+
+### 2026-12-19, #98, project the common service table for existing clients (zeldovich-codex-1)
+
+- **Specs.** New caller-only view and registration lemmas in `MaintClientView.lean`.
+- **Defect.** `grpcAddrAt` pins the complete wire service. An address serving Maintenance plus the existing calls cannot also be assumed to serve the old exact table in a mixed workload.
+- **Change.** Require the actual table to include each old entry with its original refusal flag and to equal the old table when auth is on. Prove the projection from both tables and derive unary and Watch registrations. Leave `membersAt`, `etcdAddrAt` and the trusted statements unchanged pending review.
+
+### 2026-12-19, #98, install the common table before boot (zeldovich-codex-1)
+
+- **Specs.** `hashAnswerOk` in `MaintHashAgree.lean` and new address-setting proofs in `MaintStart.lean`.
+- **Defect.** The protocol has to be fixed by the cluster start before a machine heap exists. The initial statement of the hash relation unnecessarily required a heap to obtain the global ghost state.
+- **Change.** Use the global ghost instance directly for the same committed-prefix facts. Set every member's client address at the common history and project the resulting registrations to the indexed member and the list of client endpoints. Leave the legacy start untouched.
+
+### 2026-12-19, #98, carry a selected service through cluster start and member shares (zeldovich-codex-1)
+
+- **Specs.** `memberShareD`, `memberDistFacts`, the untrusted cluster installation and member distribution rules in `server/ClusterStartD.lean`.
+- **Defect.** The current start fixes an exact legacy address when allocating a member's share. A Maintenance address cannot be converted to that service during boot.
+- **Change.** Parameterize the address evidence with the existing exact address as default. Allocate one selected service for the entire start, delivering the same address facts to the member and the clients. Retain the old entry points as direct specializations. Keep the server-side and network contracts unchanged.
+
+### 2026-12-19, #98, preserve the selected service across the fresh image proof (zeldovich-codex-1)
+
+- **Specs.** `FreshSpecs.first`, first-start proofs at both realizations, `ImgR.Hyps` and `laws_imgR`.
+- **Defect.** The image proof fixes the old service at first start and forgets which backend capability the running server will retain.
+- **Change.** Pass the selected address through the first-start proof unchanged, without duplicating even a linear assertion. Index image hypotheses and the derived disk laws by the address and optional running-server capability. Use the existing defaults for legacy callers.
+
+### 2026-12-19, #98, use the selected service at the clock-aware start (zeldovich-codex-1)
+
+- **Specs.** `leasetiming.clusterStartDC_tie_at` and its Maintenance instantiation.
+- **Defect.** The actual cluster proof allocates a clock mirror before setting the service. A direct specialization of `clusterStartDCK_at` does not yet provide that mirror.
+- **Change.** Parameterize the clock-aware start by the same address selection and initialization law. Reuse the original lease timing proof and keep the legacy specialization.
+### 2026-12-19, #98, preserve the member identity at Serve (zeldovich-codex-1)
+
+- **Specs.** MainLogger.nsStepB and serveAt, the disk NewServer law and
+  the guarded fresh and restart producers.
+- **Defect.** With auth off, kvServeCongr retains the common KV names but
+  drops the Raft identity required to answer a hash query for this cluster.
+- **Change.** For the live branch, pass through the identity known at
+  both NewServer returns, allowing the generation-local registry to differ.
+  Require the same fact at Serve. Legacy callers retain kvServeCongr.
+
+### 2026-12-19, #98, use Maintenance in the crash member's Serve step (zeldovich-codex-1)
+
+- **Specs.** `Serve_dist.specAtMember` instantiation for the combined protocol.
+- **Defect.** The registered calls need the running generation's backend, the exact Raft history modulo its storage registry, the applied initial chain and the applicable lease mode.
+- **Change.** Instantiate the member's actual Serve contract from its resources and cluster facts in each lease mode. Consume the selected generation's capability and retain the alarm GET and backend call proofs as explicit obligations.
+
+### 2026-12-19, #98, convert Alarm GET's owned reply for header filling (zeldovich-codex-1)
+
+- **Specs.** `alarmListApplied` and the proof connecting proposal and dispatch to it.
+- **Defect.** The applier returns a sized, owned protobuf. Its hidden fields become a protobuf invariant and its Alarms slice becomes read-only at the RPC. That conversion needs a fancy update.
+- **Change.** Allow that update on receipt of a successful apply. Prove the field conversion, keeping the response header writable. Reduce the proposer and apply conditions to the auth-off `reqPropOk` and the Alarm GET branch of `dispatchAnswer`.
+
+### 2026-12-19, #98, retain the cause of storage errors (zeldovich-codex-1)
+
+- **Specs.** The error witness used on the maintenance path and its
+  conversion through v3rpc.togRPCError.
+- **Defect.** A method specification for Error() leaves open both
+  errors.Is calls and comparison with a map key. In particular a
+  PathError unwraps to a different Go error.
+- **Change.** Keep the dynamic type and causal evidence from the
+  producer alongside the existing method witness. Distinguish
+  errorString, errno, PathError wrapping errno and exhaustion of
+  CreateTemp retries. Prove the two context comparisons and map
+  lookup directly for the returned errors.
+- **Decision.** Additional proof rules only. No trust changes.
+
+### 2026-12-19, #98, carry the storage error through the bbolt write path (zeldovich-codex-1)
+
+- **Specs.** File.WriteAt and WriteAtExt proof variants, bbolt fileSize,
+  grow, write_ext, writeMeta and fdatasync.
+- **Defect.** The write proofs keep the Error method but lose whether the
+  actual result is a PathError, raw errno or an errors.New leaf. The
+  Maintenance RPC must compare the error with context errors and look
+  it up in a Go map.
+- **Change.** Retain the concrete cause when wrapping errno and when
+  formatting errors. Reuse the existing no-wrap formatting rule. Give
+  clients that need only the original result its projection.
+### 2026-12-19, #98, retain the cause returned by CreateTemp (zeldovich-codex-1)
+
+- **Specs.** os.CreateTemp.spec, specWith and backend.createDefragTmpDB.
+- **Defect.** The output of the retry loop discarded the error fields
+  needed for the later context checks.
+- **Change.** Return storageErr in both failure arms, including the
+  final retry PathError whose Err points at ErrExist. Keep the existing
+  claims on temporary names and all success conditions.
+
+### 2026-12-19, #98, keep bbolt errorString values at Begin and Put (zeldovich-codex-1)
+
+- **Specs.** Add DB.Begin_storage and Bucket.Put_storage, preserving the
+  existing public Begin and Put contracts and the logging variant.
+- **Defect.** The error value is read from an errors.New variable at
+  every failure, yet the result discarded the pointer type.
+- **Change.** Retain the errorString facts already held by bboltErrVar.
+  Project the logging evidence where needed and discard the cause in
+  the legacy rules. Leave the transaction and the borrow unchanged.
+
+### 2026-12-19, #98, retain wrapped bbolt allocation errors through Commit (zeldovich-codex-1)
+
+- **Specs.** storageCause, DB.mmapSize, DB.allocate, spill and Commit
+  internal results, and a new Tx.Commit_storage projection.
+- **Defect.** The logging contract discards the dynamic error and its
+  Unwrap child, so the RPC cannot test the error against context values.
+- **Change.** Record the cell of the mmap-size error and the actual
+  wrapped cause of a formatting call with one %w, including a failed
+  file stat. Keep cause evidence on failure through spill and Commit.
+  Derive the existing public contracts by discarding the extra evidence.
+
+### 2026-12-19, #98, carry the storage error through the bbolt write path (zeldovich-codex-1)
+
+- **Specs.** File.WriteAt and WriteAtExt proof variants, bbolt fileSize,
+  grow, write_ext, writeMeta and fdatasync.
+- **Defect.** The write proofs keep the Error method but lose whether the
+  actual result is a PathError, raw errno or an errors.New leaf. The
+  Maintenance RPC must compare the error with context errors and look
+  it up in a Go map.
+- **Change.** Retain the concrete cause when wrapping errno and when
+  formatting errors. Reuse the existing no-wrap formatting rule. Give
+  clients that need only the original result its projection.
+
+### 2026-12-19, #98, report the cause of DB.Sync errors (zeldovich-codex-1)
+
+- **Specs.** DB.Sync_storage and its existing DB.Sync projection.
+- **Defect.** A temporary copy in defragdbAndTrackLastKeys can fail at
+  Sync. Its failure propagates through the nonblocking backend path.
+- **Change.** Retain the concrete fdatasync errno in the new rule.
+  Keep the old rule by projecting its formatting evidence.
+
+### 2026-12-19, #98, keep the original cause in defrag copy failures (zeldovich-codex-1)
+
+- **Specs.** defragdb, defragdbAndTrackLastKeys, catchUpDefrag.
+- **Defect.** Mere formatting evidence cannot justify the comparison
+  with context errors in the Maintenance handler.
+- **Change.** Carry storageErr on failures using the stronger bbolt
+  Begin, Commit, Put and Sync specs, preserving the copy and cleanup
+  resources and both successful postconditions.
+### 2026-12-19, #98, pass storage errors through both defragmentation modes (zeldovich-codex-1)
+
+- **Specs.** DefragMark helpers, backend.defragBlocking, defragNonBlocking,
+  defrag, Defrag and EtcdServer.Defragment.
+- **Defect.** Returning only the error method loses the cause before
+  the Maintenance server runs the context checks.
+- **Change.** Pass the checked cause through the reader transaction and
+  cleanup to the server. Preserve all loan and writer postconditions.
+### 2026-12-19, #98, use the checked storage error at Maintenance.Defragment (zeldovich-codex-1)
+
+- **Specs.** The result of defragCallee and the conversion it calls.
+- **Defect.** srvErrIs makes assumptions about every target of errors.Is
+  and every dynamic type used as a map key that storage need not meet.
+- **Change.** Take storageErrOrNil directly. Use the conversion rule
+  proved for the two targets tested by togRPCError and the concrete map.
+### 2026-12-19, #98, PutGet and Durable on a shared service (zeldovich-codex-1)
+
+- **Specs.** New internal call and workload rules for the promoted KV calls and
+  `RunPutGet` and `RunDurable`. Keep the old workload contracts and `membersAt` exact.
+- **Defect.** `membersAt` pins the entire pre-Maintenance table. A member
+  serving one larger table cannot supply this fact. These workloads use only
+  the KV registrations and their refusal flags at each target.
+- **Change.** Factor the proofs through `kvViewAt` at all endpoints. Derive it
+  from the legacy table or the selected one and keep each writer's separate prefix
+  ownership. Instantiate the Maintenance and KV clients at one service. No changes
+  to trusted Watch signatures, generated drivers or deployment predicates.
+
+### 2026-12-19, #98, mixed client machine boots (zeldovich-codex-1)
+
+- **Specs.** Standalone machine programs for the three linked clients and
+  their boot shares, to compose with the Maintenance server crash proof.
+- **Defect.** The generated workload dispatcher lacks `RunMaint`. The client
+  call proofs alone do not establish package initialization or thread and
+  endpoint bounds on the machines that run these calls.
+- **Change.** Instantiate `DistBootWpSLT` with initialization and the real
+  client functions called on the member address slice, including a final
+  result for all three machines at distinct list indices. Keep the ordinary
+  dispatcher and the existing deployment theorem unchanged.
+
+### 2026-12-19, #98, direct crash adequacy for the mixed runner (zeldovich-codex-1)
+
+- **Proof target.** A new result for well-formed auth-off deployments with
+  ordinary member boot programs and three stable machines running the
+  generated RunMaint, RunPutGet and RunDurable functions directly.
+- **Scope.** No change to the deployment dispatcher, trusted contracts,
+  or existing robust theorem. The mixed lemma makes Alarm GET explicit
+  until the checked proposal and application results are available.
+
+### 2026-12-19, #98, indexed direct Maintenance clients (zeldovich-codex-1)
+
+- **Proof target.** Generalize the direct three-client boot rule to a
+  list of generated calls and client states. The two writing programs
+  have disjoint prefixes and can appear at most once each. Maintenance
+  owns no key prefix and can appear any number of times in any order.
+  No change to the typed deployment or existing robustness statement.
+### 2026-12-19, #98 Alarm GET, the apply side and its proposal (zeldovich-proving-2, claim 7872808641)
+
+- **Specs.** `apply.rqOk` (alarm arm); `apply.isAlarmStore` (a `Get` clause under `RO`); `apply.applierTriples` (new
+  last clause `alarmGetTriple`); `apply.dispatchAnswer` (`.alarm` arm); `apply.applierV3backend.Alarm.spec`,
+  `apply.uberApplier.Alarm.spec` (a selector `g`); `apply.warnLend.law` (+ `AlarmResponse.PbModelSize.specOwned`);
+  `primaryPropOk` (the KV no-op forms of `reqPropOk`/`plainEntryM`); `srvObjsOn` (the alarm store's half at no alarm).
+- **Defect.** `EtcdServer.Alarm` needs `authRaftOk` for `irrAlarm` GET, but no proposal form, `rqOk` arm or answer
+  admitted an alarm request (D22: its writers take `AEnv.RW`), so codex-1's Maintenance client could not get the
+  GET's reply.
+- **Evidence.** `backend.go:109-136`: a GET only reads `AlarmStore.Get(ar.Alarm)` into a fresh `&pb.AlarmResponse{}`;
+  `uber_applier.go:214-221`: no `restoreAlarms` for a GET. No `ACTIVATE`/`DEACTIVATE` is admitted (the store's
+  writers need `RW`, `False` at the server), so the server's store holds no alarm: Recover and boot already give
+  `alarmEmpty`.
+- **Change.** GET only: `rqOk`'s alarm arm `alarmGetKindOk`; the `Get` clause under `E.RO` (default `False`:
+  vacuous for every other producer); the reply `alarmGetResp` (owned, empty); `primaryPropOk` widened to an alarm
+  read (no write, no claim). The RW form of the two Alarm specs is kept as `g = false`.
+- **Decision.** Taken under the claim on #98 (coordinator's assignment); nothing trusted changes (no axiom, no
+  TrustedCode; the new law conjunct is discharged by a proved theorem).
+
+### 2026-12-19, #98, retaining the alarm store through apply and snapshot (zeldovich-codex-1)
+
+- **Specs.** `srvObjsOn`, the snapshot walk and rest handoffs, and
+  `alarmApplyOk` in the server proof.
+- **Defect.** `NewAlarmStore` and `Recover` produce `alarmEmpty`. The server
+  immediately erased that fact via `alarmEmpty_beOn`. The GET arm's
+  `apply.isAlarmStore` needs an owned empty result under the actual `E.RO`,
+  including in a replacement generation.
+- **Change.** Keep the exact empty user half in `srvObjsOn`. Lend it under
+  `E.RO` at any rest state and return it at the same state via the store's
+  proved `Get`. The server never issues a writer for Activate or Deactivate.
+  Keep the general writable store contract at its own lens. No trusted
+  signature or baseline edits.
+
+### 2026-12-19, #98, admit GET separately and close the Maintenance theorem (zeldovich-codex-1)
+
+- **Correction to the Alarm GET proposal entry.** In proving-2's implementation
+  `alarmGetPropOk` is a separate case of `reqPropOk`, `plainEntryM` and its
+  auth-on analogue, and `plainOrCmpG`. This keeps the lease primary and
+  ordinary KV cases unchanged. A GET keeps both the log and the chain,
+  uses the read hook and has no lease claim.
+- **Closure.** Use the zero-valued GET proposal and the empty owned response
+  at the AlarmList boundary to remove the two Alarm hypotheses from the
+  mixed and list crash theorems. Keep the original deployment and environment
+  assumptions unchanged. Transitive fingerprint changes require review
+  before landing. No baseline or axiom edits here.
+
+### 2026-12-19, #98 direct Maintenance clients and the deployment flag (zeldovich-codex-1)
+
+The direct machines invoke RunMaint, RunPutGet and RunDurable on the
+members' addresses. None dispatches the workloads named in the deployment or
+enables auth. The server checks the entire deployment. ConfigOf copies Auth,
+but serverConfig installs the same simple provider in either case, as witnessed
+by memberCfg. Separate the input's client fields from the protocol chosen for
+the disk laws at member_crash_boot_R_any_at and clusterStartDCC_R_lx_at.
+Keep their old signatures as specializations. Carry the actual input to
+deploymentLit, MainDeploymentLogger and MainLogger. Use a proof-only index
+with empty workloads and auth disabled for the direct clients, keeping members,
+token and all physical configuration fields. Prove the same direct-client
+safety claim for either value of the deployment flag. No change to Go,
+TopLevelRobustness, trusted definitions, assumptions, or trust records.
+
+### 2026-12-19, #98, typed opt-in Maintenance workload (zeldovich-codex-1)
+
+- **Scope.** Rebase the workload part of b7661e97534 approved in #92
+  7754198853. Keep the server settings and the lease compatibility logic
+  separate. The request is to exercise Maintenance via MainReady.
+- **Mirror.** Maint has kind 11. Clients counts concurrent loops, below
+  2^31. Ops counts rounds. Both fields must be nonnegative. It creates
+  no node machines, writes no user keys, and needs no setup. Auth
+  workloads remain exclusive. The existing rule permits one of each kind.
+- **Proof.** RunMaint consumes hash agreement and the three Maintenance
+  registrations on the actual member tables. Other callers must retain
+  their own entries on those same tables. Any trusted statement or
+  fingerprint changes are for review before landing.
+
+### 2026-12-19, #98, distribute read-only client shares at original indices (zeldovich-codex-1)
+
+- **Spec.** Factor `etcd_start_stable` over the address facts used by the
+  clients. Maintenance shares are supplied only if kind 11 occurs. The
+  stable machines keep the original workload and node indices in all
+  deployment classes. A boot with only the old exact registration can
+  discharge this part when there are no Maintenance clients.
+- **Reason.** Removing the Maintenance workload from the list moves
+  unrelated client indices. The read-only workload can use persistent
+  address facts wherever a lease read can. It takes no part of the
+  writers' key prefixes, lease grants or revision histories.
+
+### 2026-12-19, #98 all-stable execution and lease callers (zeldovich-codex-1)
+
+Use the unchanged etcd_robust.spec to prove etcd_robust_nocrash.spec by
+embedding any all-stable run. Only the auxiliary boot with the old service
+table needs a no-Maintenance premise. Preserve the members-only boot for
+Kubernetes. The proof uses the crash theorem's trust base, dropping the
+separate bootstrap and Serve_dist assumptions. Review the collection diff
+before landing. For lease calls use callerAddrAt over the actual registration
+and select the existing unary entry. The member id, lessor slot, method,
+request and response types and refusal flag are unchanged. Authenticated
+callers still require exact registration. No changes to trust records.
+
+### 2026-12-19, #98, Maintenance callers at the existing deployment view (zeldovich-codex-1)
+
+- **Scope.** New derived caller lemmas in `MaintCallerBridgeLinked`. No existing
+  service, workload, axiom, or program changes.
+- **Problem.** The auth-off client table includes three Maintenance entries.
+  This table preserves the ordinary methods, but it cannot be substituted
+  for the exact ordinary table in `membersAt` or `leaseMember`.
+- **Evidence.** The same member and slot occur in the two deployment lists.
+  `srvRLogLb` at the start's empty prefix and zero initial index depends only
+  on the view's cluster. The original method entries include refusal flags.
+- **Decision.** Project the Maintenance hash from the view. Expose the
+  original caller facts at the exact member, with its lease slot, for the
+  deployment endpoints and every rotated subset. Keep the real registration
+  at each endpoint. Use only proved method projections at the client heap.
+
+### 2026-12-19, #98, ordinary KV nodes over a shared registration (zeldovich-codex-1)
+
+- **Specs.** The endpoint component of `kvNodePreT` and `kvClientAt`,
+  and the auth-on premise of the internal `userClientAt_conn` projection.
+- **Defect.** Requiring equality of the entire registration at each
+  endpoint prevents clients from using preserved KV entries on a member
+  serving the three Maintenance methods.
+- **Evidence.** Reads, writes and leased transactions use the original
+  method entries, including all refusal flags. The auth-on path uses an
+  exact table. The four callers of `userClientAt_conn` have the auth flag.
+- **Decision.** Use `callerMembersAt` for the endpoint component. Move the
+  caller projection below the client definitions to avoid a dependency
+  cycle. Keep the ordinary constructor as a proved specialization.
+  `membersAt`, `watchClientAt` and the exact service remain unchanged.
+  A reverse dependency check of 197 loaded Proof/Spec axioms found none
+  reaching `kvNodePreT` or `kvClientAt`.
+
+### 2026-12-19, #98 agreement at the invoking machine (zeldovich-codex-1)
+
+The cluster allocates stable shares with only global names. The hash
+agreement theorem also takes local names. Quantify the agreement proof
+over the local names of the calling machine in maintShare and instantiate
+it at MainReady. The hash relation and the endpoint witnesses remain the
+same for every machine. No local names are assumed to exist at allocation.
+
+### 2026-12-19, #98 distinguish the old server registration at auxiliary boots (zeldovich-codex-1)
+
+The intermediate boot proofs that start only the original service table
+cannot issue a Maintenance share. Give those proofs an explicit condition
+excluding kind 11. Keep EtcdBootCAt, both top-level statements, deployment
+validation, hardware and environment assumptions unchanged. Use the full
+registration at the boot for deployments containing Maintenance, with
+the same client and member indices. Reuse the common machine boot proof.
+
+### 2026-12-20, #98 client address contracts (zeldovich-codex-1)
+
+The exact table in membersAt excludes an auth-off server registering the
+three Maintenance handlers even when every pre-existing entry is preserved.
+Use callerAddrAt at each endpoint, retaining the actual slot, member, old
+entries including refusal flags, and whole-table equality for auth on.
+Leave server and restart registration exact. Watch_dist, RequestProgress_dist
+and authd.WatchOn_dist reach this definition on the pre-retirement tree.
+Coordinator-E approved this change in #98 comment 7895766920. Check for
+remaining axiom dependencies after integrating the Watch proofs.
+### 2026-12-19, #99 local HashByRev at the checker (zeldovich-codex-1)
+
+Prove the first method of storageHashOk in CorruptionCheckerAdapter at
+levelTok 0 ∗ mvccReaders E.γ 1. Use the existing goAttach_lend0 and
+goAttach_return0 exchange around the call. Recover the applied lower bounds
+from srvAppliedInvM and use one hashStoreAnswer read update for the sample,
+the bounds and the committed witness. Preserve the actual storage receiver.
+No change to GoAttach, pools, trusted definitions, or the trust records.
+### 2026-12-19, #99 http: `HashByRev.spec` without `isContext` (sub-helper http-gph, branch `d4-c99-http-gph/2026-12-19`, RECORD before the edit)
+
+- **Spec.** `HashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/HashByRev.lean`).
+- **Defect.** Its premise asked `context.isContext ctx cd` besides `ctxDoneErr`, `netCtxOk`, `ctxCauseOk`. Its proof
+  never uses it (`HashByRev.wp_proof` binds it and drops it: `ClientDo` takes `ctxDoneErr`), and its caller
+  `getPeerHashKVs` cannot give it together with `ctxCauseOk`: `ctxCauseOk` is opaque, produced only by trusted
+  producers, of which the one for `context.WithTimeout(context.Background(), d)` is `v3rpc.wp_WithTimeout_weak`
+  (`bg = true`), whose child is a `ctxChildErr` (its `Err` may also be the no-leader error), not an `isContext`;
+  Perennial's `WithTimeoutBackground` gives `isContext` but no `ctxCauseOk`, and one call takes one spec.
+- **Change.** Drop `isContext ctx cd` from the premise (a stronger spec; the proof unchanged but its intro pattern).
+  `getPeerHashKVs.wp_proof` then gets every context fact from `wp_WithTimeout_weak`'s `bg = true` arm (already in the
+  trust base); `ctxCauseOkBackground.law` is then not needed by it.
+
+### 2026-12-20, #98 per-member defrag mode (zeldovich-codex-1)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/{featureGate,serverConfig}.lean`.
+- **Defect.** The deployment includes a blocking mode per member, but ConfigOf drops it and the
+  server gate retains the default. Neither postcondition records the member's selection.
+- **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
+  the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
+  Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.

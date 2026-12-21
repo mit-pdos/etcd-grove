@@ -55,6 +55,7 @@ theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG 
     iframe Hf Hsl Hfd
     iexists j, data.length, (if j = data.length then data.length else 0), ys
     rw [pwPostE_one m off.toNat data.length j hj]
+    ihave Hok := storageErrOrNil_fmt err $$ Hok
     iframe Hm Hbs Hmc Hok
     ipureintro
     refine ⟨hj, Nat.le_refl _, fun _ => rfl, by split <;> omega, fun h => by rw [if_pos h],

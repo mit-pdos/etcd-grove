@@ -37,8 +37,8 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
     KV_DeleteOn_dist.spec (GF := GF) (hG := hG) := by
   intro π cl api eps V Γ cfg γR L₀ ctx cd om key sl gs Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Hctx, Hce, Hopts, %Hp, #Hau, %Hsz⟩ HΦ
-  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
-  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg hauth $$ Huc
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
   wp_apply (wp_DeleteG api conn (ms.map Prod.fst) ctx om cd key sl gs

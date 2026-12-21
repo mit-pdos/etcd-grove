@@ -323,7 +323,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   · rw [← hk, ← hcr]; iexact Him0
   -- the compaction revision's permit (`crevOf_cpOk_on`)
   rw [Hw.2]
-  iexact HCp
+  iapply kvCpAt_of_log γr A' _ (fun _ => Int.le_refl _) $$ [$HCp $HA']
 
 end recvR
 

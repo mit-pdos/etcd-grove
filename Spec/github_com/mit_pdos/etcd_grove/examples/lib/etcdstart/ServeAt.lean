@@ -30,7 +30,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 
 /-- See the file header. -/
-abbrev Serve.specAt : Prop :=
+abbrev Serve.specAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) : Prop :=
   ∀ [HasExt netExt] [NetProtoGS] (s : Loc) (addr : GoString) (P P' : Proto GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Q : w64 → w64 → v3rpc.WSrv GF → IProp GF),
@@ -47,13 +47,17 @@ abbrev Serve.specAt : Prop :=
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
-        grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
+        grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R extra ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #addr))
   {{ (err : GoInterface), RET #err;
       ⌜err ≠ GoInterface.nil⌝ ∨
       (⌜err = GoInterface.nil⌝ ∗ ∃ (cid mid : w64) (R : v3rpc.WSrv GF), Q cid mid R) }}
+
+/-- The ordinary server startup requires no additional Maintenance result. -/
+abbrev Serve.specAt : Prop :=
+  Serve.specAtWith (GF := GF) (fun _ _ _ => iprop(True))
 
 end spec
 

@@ -38,12 +38,12 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
     · exfalso; word
     · wp_apply hNames as %sl Hsl
       ihave %Hl := ownSlice_len _ _ _ $$ Hsl
-      have h11 : kindNameList.length = 11 := rfl
+      have h12 : kindNameList.length = 12 := rfl
       wp_if_destruct
       · exfalso; word
       · wp_apply hNames as %sl2 Hsl2
         ihave %Hl2 := ownSlice_len _ _ _ $$ Hsl2
-        have hlt : sint.nat k < kindNameList.length := by rw [h11]; word
+        have hlt : sint.nat k < kindNameList.length := by rw [h12]; word
         obtain ⟨x, hx⟩ : ∃ x, kindNameList[sint.nat k]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
         have hb : 0 ≤ sint.Z k ∧ sint.Z k < sint.Z sl2.len := ⟨hk0, by word⟩
         simp only [hb, and_self, ↓reduceIte]
@@ -59,7 +59,7 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
     · wp_end
     · wp_apply hNames as %sl Hsl
       ihave %Hl := ownSlice_len _ _ _ $$ Hsl
-      have h11 : kindNameList.length = 11 := rfl
+      have h12 : kindNameList.length = 12 := rfl
       wp_if_destruct
       · wp_end
       · exfalso; apply hk; constructor <;> word

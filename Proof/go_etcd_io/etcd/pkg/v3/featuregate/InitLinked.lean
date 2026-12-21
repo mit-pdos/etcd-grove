@@ -84,6 +84,7 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist HdefaultFeatures
   ipersist HspecialFeatures
   ipersist Hdf
+  ipersist Hsf
   iframe Hown
   is_pkg_init_finish
   isplitr
@@ -92,10 +93,15 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imodintro
   imodintro
   unfold EtcdGrove.featuregate.featuregateInit
-  iexists mHdf, mHsf
+  iexists mHdf, mHsf, _
   iframe HdefaultFeatures HspecialFeatures
-  unfold EtcdGrove.featuregate.defaultKnown EtcdGrove.featuregate.spec
-  iexact Hdf
+  isplitl []
+  · unfold EtcdGrove.featuregate.defaultKnown EtcdGrove.featuregate.spec
+    iexact Hdf
+  isplitl []
+  · iexact Hsf
+  ipureintro
+  exact EtcdGrove.featuregate.specialKeys_lit _ _
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

@@ -3,7 +3,7 @@
 # What the clientv3 KV contracts across machines take of the client (`notes/etcd-dist-plan.md` §18.4)
 
 `kvClientAt cl api eps V Γ`: `New`'s client `cl` of the endpoints `eps` (no proxy dial path), its `KV`
-field the `*kv` `api`, every endpoint serving a member of the cluster view `Γ` (`membersAt`);
+field the `*kv` `api`, every endpoint serving a member of the cluster view `Γ` (`callerMembersAt`);
 `kvClient_of_new` builds it from `New`'s result. With auth off it is a client of the cluster's KV that
 sends a write at most once (`isKv_of_kvClientAt`, stage B′): each endpoint's table (`etcdSvc`) registers
 etcd's KV methods at the view specs, flagged as never refusing, so the client's specs (`kv.Put.spec`, ...)
@@ -17,7 +17,7 @@ the start of a deployment whose configuration the programs refuse has no read na
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CallerView
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.PutThenGet
@@ -48,7 +48,7 @@ def kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv 
     IProp GF :=
   iprop(isNewClient cl eps V ∗ clientNoProxy cl ∗
     clientF cl go!"KV" ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
-    membersAt (Gg := hG.goose_globalGS) eps Γ)
+    callerMembersAt (Gg := hG.goose_globalGS) eps Γ)
 
 instance kvClientAt_persistent [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
     (Γ : DistView) : Persistent (kvClientAt cl api eps V Γ) := by
@@ -56,9 +56,9 @@ instance kvClientAt_persistent [π : NetProtoGS] (cl api : Loc) (eps : List GoSt
 
 /-- **`New`'s client of endpoints serving the view, with no proxy dial path, is a KV client of it**:
 `isNewClient` names its `KV` field's `*kv`. -/
-theorem kvClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : WEnv GF)
+theorem kvClient_of_callers [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : WEnv GF)
     (Γ : DistView) :
-    isNewClient cl eps V ∗ clientNoProxy cl ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
+    isNewClient cl eps V ∗ clientNoProxy cl ∗ callerMembersAt (Gg := hG.goose_globalGS) eps Γ ⊢
       ∃ api : Loc, kvClientAt cl api eps V Γ := by
   iintro ⟨#Hcl, #Hnp, #Hms⟩
   ihave #Hcl' := Hcl
@@ -67,6 +67,14 @@ theorem kvClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : 
   iexists api
   iunfold kvClientAt
   iframe #
+
+theorem kvClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : WEnv GF)
+    (Γ : DistView) :
+    isNewClient cl eps V ∗ clientNoProxy cl ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
+      ∃ api : Loc, kvClientAt cl api eps V Γ := by
+  iintro ⟨Hcl, Hnp, Hms⟩
+  ihave Hms := callerMembersAt_of_members eps Γ $$ Hms
+  iapply kvClient_of_callers cl eps V Γ $$ [$Hcl $Hnp $Hms]
 
 /-- **Each endpoint's flagged entries are the endpoints'**: a no-refusal registration at each endpoint
 of `addrs` is one at `addrs` (`isGrpcRpcsNR`). -/
@@ -116,74 +124,132 @@ theorem kvViewAt_range (a : GoString) (γk : KVNames) :
     kvViewAt (GF := GF) a γk ⊢ isGrpcRpcNR a go!"/etcdserverpb.KV/Range" := by
   unfold kvViewAt; iintro ⟨-, -, -, -, H⟩; iexact H
 
-theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
+theorem kvRegsV_of_callerAddr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
     (hauth : Γ.auth = false) :
-    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢ client.kvRegsV a Γ.kv := by
+    callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢ client.kvRegsV a Γ.kv := by
   iintro #Ha
-  iunfold etcdAddrAt at Ha
-  icases Ha with ⟨%σ, #Ha⟩
+  iunfold callerAddrAt at Ha
+  icases Ha with ⟨%σ, %Svc, #Ha, %hSvc, -⟩
   unfold client.kvRegsV
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _ _
       (client.etcdPutSpecVW_none Γ.kv))
     iapply (isGrpcRpcMd_of_addr (Req := pbPutRequest) (Rep := pbPutResponse) (σ := σ) a
-      go!"/etcdserverpb.KV/Put" (etcdSvc (GF := GF) Γ mid) (client.etcdPutSpecVW Γ.kv none) true
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv))) $$ Ha
+      go!"/etcdserverpb.KV/Put" Svc (client.etcdPutSpecVW Γ.kv none) true
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv)))) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
-      go!"/etcdserverpb.KV/Range" (etcdSvc (GF := GF) Γ mid) (client.etcdRangeSpecV Γ.kv) true
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv))) $$ Ha
+      go!"/etcdserverpb.KV/Range" Svc (client.etcdRangeSpecV Γ.kv) true
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv)))) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _ _
       (client.etcdDeleteSpecVW_none Γ.kv))
     iapply (isGrpcRpcMd_of_addr (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
-      (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" (etcdSvc (GF := GF) Γ mid) (client.etcdDeleteSpecVW Γ.kv none)
-      true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv))) $$ Ha
+      (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" Svc (client.etcdDeleteSpecVW Γ.kv none)
+      true (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv)))) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _
       (client.etcdTxnSpecVLW_none Γ.kv))
     iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
-      go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVLW Γ.kv none) true
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) $$ Ha
+      go!"/etcdserverpb.KV/Txn" Svc (client.etcdTxnSpecVLW Γ.kv none) true
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv)))) $$ Ha
   · iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
-      (σ := σ) a go!"/etcdserverpb.KV/Compact" (etcdSvc (GF := GF) Γ mid) (client.etcdCompactSpecV Γ.kv)
-      true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_compact Γ.kv))) $$ Ha
+      (σ := σ) a go!"/etcdserverpb.KV/Compact" Svc (client.etcdCompactSpecV Γ.kv)
+      true (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_compact Γ.kv)))) $$ Ha
 
-theorem kvViewAt_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
+theorem kvViewAt_of_callerAddr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
     (hauth : Γ.auth = false) :
-    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢ kvViewAt a Γ.kv := by
+    callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢ kvViewAt a Γ.kv := by
   iintro #Ha
-  ihave #Hr := kvRegsV_of_addr a Γ mid hauth $$ Ha
-  iunfold etcdAddrAt at Ha
-  icases Ha with ⟨%σ, #Ha⟩
+  ihave #Hr := kvRegsV_of_callerAddr a Γ mid hauth $$ Ha
+  iunfold callerAddrAt at Ha
+  icases Ha with ⟨%σ, %Svc, #Ha, %hSvc, -⟩
   unfold kvViewAt
   isplitl []
   · iexact Hr
   isplitl []
-  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Put" (etcdSvc (GF := GF) Γ mid) _
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv)) rfl) $$ Ha
+  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Put" Svc _
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv))) rfl) $$ Ha
   isplitl []
-  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" (etcdSvc (GF := GF) Γ mid) _
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv)) rfl) $$ Ha
+  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" Svc _
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv))) rfl) $$ Ha
   isplitl []
-  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) _
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv)) rfl) $$ Ha
-  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Range" (etcdSvc (GF := GF) Γ mid) _
-      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv)) rfl) $$ Ha
+  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Txn" Svc _
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) rfl) $$ Ha
+  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Range" Svc _
+      (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv))) rfl) $$ Ha
+
+theorem kvViewAt_of_callers [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) (eps : List GoString) :
+    callerMembersAt (Gg := hG.goose_globalGS) eps Γ ⊢ [∗list] a ∈ eps, kvViewAt a Γ.kv := by
+  unfold callerMembersAt
+  iintro H
+  iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ H
+  iintro ⟨%mid, Ha⟩
+  iapply kvViewAt_of_callerAddr _ Γ mid hauth $$ Ha
+
+theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
+    (hauth : Γ.auth = false) :
+    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢ client.kvRegsV a Γ.kv := by
+  iintro Ha
+  iapply kvRegsV_of_callerAddr a Γ mid hauth
+  iapply callerAddrAt_of_addr $$ Ha
+
+theorem kvViewAt_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
+    (hauth : Γ.auth = false) :
+    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢ kvViewAt a Γ.kv := by
+  iintro Ha
+  iapply kvViewAt_of_callerAddr a Γ mid hauth
+  iapply callerAddrAt_of_addr $$ Ha
 
 theorem kvViewAt_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
-    ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ [∗list] a ∈ eps, kvViewAt a Γ.kv
-  | [] => by iintro -; iapply BigSepL.bigSepL_nil.2; itrivial
-  | a :: eps => by
-    iintro H
-    iunfold membersAt at H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%mid, Ha⟩, Hr⟩
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [Ha]
-    · iapply (kvViewAt_of_addr a Γ mid hauth) $$ Ha
-    · iapply (kvViewAt_of_members Γ hauth eps)
-      iunfold membersAt
-      iexact Hr
+    ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ [∗list] a ∈ eps, kvViewAt a Γ.kv := by
+  intro eps
+  iintro Hms
+  iapply kvViewAt_of_callers Γ hauth eps
+  iapply callerMembersAt_of_members $$ Hms
+
+/-- The registrations at the client's actual targets suffice even when
+each member also serves unrelated methods. -/
+theorem isKv_of_views (api : Loc) (eps : List GoString) (γk : KVNames) :
+    kvObjAt (GF := GF) api eps ∗ ([∗list] a ∈ eps, kvViewAt a γk) ⊢ client.isKv api γk false := by
+  iintro ⟨#Hobj, #Hv⟩
+  unfold client.isKv
+  iexists eps
+  iframe Hobj
+  isplitl []
+  · iapply (BigSepL.bigSepL_mono (PROP := IProp GF) (Φ := fun _ a => kvViewAt a γk)
+      (Ψ := fun _ a => client.kvRegsV a γk) (l := eps) (fun _ => kvViewAt_regs _ _)) $$ Hv
+  unfold client.kvDupNR kvWriteNR
+  iright
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_put a γk) eps) $$ Hv
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_del a γk) eps) $$ Hv
+  isplitl []
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_txn a γk) eps) $$ Hv
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a γk)
+      (fun a => kvViewAt_range a γk) eps) $$ Hv
+
+/-- Exactly what the promoted Put and Get calls use. -/
+def kvCallsAt (cl api : Loc) (Γ : DistView) : IProp GF :=
+  iprop(clientF cl go!"KV" ↦□ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
+    client.isKv api Γ.kv false)
+
+instance kvCallsAt_persistent (cl api : Loc) (Γ : DistView) :
+    Persistent (kvCallsAt (GF := GF) cl api Γ) := by unfold kvCallsAt; infer_instance
+
+theorem kvCallsAt_of_new (cl : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) :
+    isNewClient cl eps V ∗ clientNoProxy cl ∗ ([∗list] a ∈ eps, kvViewAt a Γ.kv) ⊢
+      ∃ api : Loc, kvCallsAt cl api Γ := by
+  iintro ⟨#Hcl, -, #Hv⟩
+  iunfold isNewClient at Hcl
+  icases Hcl with ⟨-, -, ⟨%api, #Hkf, #Hobj⟩, -⟩
+  iexists api
+  iunfold kvCallsAt; iframe Hkf
+  iapply isKv_of_views api eps Γ.kv $$ [$Hobj $Hv]
 
 /-- **A KV client of an auth-off view's members is a client of the cluster's KV that sends a write at
 most once** (stage B′, 2026-11-28): `kvClientAt`'s `*kv` over the endpoints, each endpoint registering
@@ -201,54 +267,62 @@ theorem isKv_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString
     have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
     exact (go.intoVal_inj h).symm
   subst hapi
-  ihave #Hv := kvViewAt_of_members Γ hauth eps $$ Hms
-  unfold client.isKv
-  iexists eps
-  iframe Hobj
-  isplitl []
-  · iapply (BigSepL.bigSepL_mono (PROP := IProp GF) (Φ := fun _ a => kvViewAt a Γ.kv)
-      (Ψ := fun _ a => client.kvRegsV a Γ.kv) (l := eps) (fun _ => kvViewAt_regs _ _)) $$ Hv
-  unfold client.kvDupNR kvWriteNR
-  iright
-  isplitl []
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_put a Γ.kv) eps) $$ Hv
-  isplitl []
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_del a Γ.kv) eps) $$ Hv
-  isplitl []
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_txn a Γ.kv) eps) $$ Hv
-  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
-      (fun a => kvViewAt_range a Γ.kv) eps) $$ Hv
+  ihave #Hv := kvViewAt_of_callers Γ hauth eps $$ Hms
+  iapply isKv_of_views _ eps Γ.kv $$ [$Hobj $Hv]
+
+theorem kvCallsAt_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
+    (Γ : DistView) (hauth : Γ.auth = false) :
+    kvClientAt cl api eps V Γ ⊢ kvCallsAt cl api Γ := by
+  iintro #Hkc
+  ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
+  iunfold kvClientAt at Hkc
+  icases Hkc with ⟨-, -, #Hkf, -⟩
+  iunfold kvCallsAt; iframe Hkf Hkv
 
 /-- An auth-off member's address registers `Txn` at the wide view spec (its table's entry, `etcdKvSvc_txn`). -/
-theorem txnRegL_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
-    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
+theorem txnRegL_of_caller [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
+    callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
       isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
         (client.etcdTxnSpecVLW Γ.kv none) := by
   iintro #Ha
-  iunfold etcdAddrAt at Ha
-  icases Ha with ⟨%σ, #Ha⟩
+  iunfold callerAddrAt at Ha
+  icases Ha with ⟨%σ, %Svc, #Ha, %hSvc, -⟩
   iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
-    go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVLW Γ.kv none) true
-    (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) $$ Ha
+    go!"/etcdserverpb.KV/Txn" Svc (client.etcdTxnSpecVLW Γ.kv none) true
+    (hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv)))) $$ Ha
 
-theorem txnRegsL_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
-    ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
+theorem txnRegsL_of_callers [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
+    ∀ eps : List GoString, callerMembersAt (Gg := hG.goose_globalGS) eps Γ ⊢
       [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
         go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecVLW Γ.kv none)
   | [] => by iintro -; iapply BigSepL.bigSepL_nil.2; itrivial
   | a :: eps => by
     iintro H
-    iunfold membersAt at H
+    iunfold callerMembersAt at H
     icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%mid, Ha⟩, Hr⟩
     iapply BigSepL.bigSepL_cons.2
     isplitl [Ha]
-    · iapply (txnRegL_of_addr a Γ mid hauth) $$ Ha
-    · iapply (txnRegsL_of_members Γ hauth eps)
-      iunfold membersAt
+    · iapply (txnRegL_of_caller a Γ mid hauth) $$ Ha
+    · iapply (txnRegsL_of_callers Γ hauth eps)
+      iunfold callerMembersAt
       iexact Hr
+
+theorem txnRegL_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) :
+    etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
+      isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
+        (client.etcdTxnSpecVLW Γ.kv none) := by
+  iintro Ha
+  iapply txnRegL_of_caller a Γ mid hauth
+  iapply callerAddrAt_of_addr $$ Ha
+
+theorem txnRegsL_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
+    ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
+      [∗list] a ∈ eps, isGrpcRpcMd (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse) a
+        go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecVLW Γ.kv none) := by
+  intro eps
+  iintro Hms
+  iapply txnRegsL_of_callers Γ hauth eps
+  iapply callerMembersAt_of_members $$ Hms
 
 /-- **A KV client of an auth-off view's members may send a leased transaction** (#90, 2026-12-08): `kvClientAt`'s
 `*kv` over endpoints registering `Txn` at the wide view spec (`client.isKvL`, what `txn.Commit.spec`'s leased arm
@@ -266,12 +340,12 @@ theorem isKvL_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoStrin
     have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
     exact (go.intoVal_inj h).symm
   subst hapi
-  ihave #Hv := kvViewAt_of_members Γ hauth eps $$ Hms
+  ihave #Hv := kvViewAt_of_callers Γ hauth eps $$ Hms
   unfold client.isKvL
   iexists eps
   iframe Hobj
   isplitl []
-  · iapply (txnRegsL_of_members Γ hauth eps) $$ Hms
+  · iapply (txnRegsL_of_callers Γ hauth eps) $$ Hms
   unfold client.kvDupNR kvWriteNR
   iright
   isplitl []

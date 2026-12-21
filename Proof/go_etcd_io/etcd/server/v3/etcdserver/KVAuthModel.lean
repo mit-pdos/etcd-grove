@@ -122,10 +122,11 @@ field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a 
 (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
 needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
 removal's Stage B, 2026-12-06, and with no mode since Stage B′); (lease timing S5 stage B, ledger 2026-12-07)
-or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s). -/
+or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s); (#98 Alarm GET, ledger 2026-12-19) or an alarm read
+(`alarmGetPropOk`, `plainEntryM`'s). -/
 def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq) ∨
+    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq ∨ alarmGetPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
 /-- Every entry of the mode-`on` log at the lease mode `lm`. -/
@@ -466,14 +467,17 @@ theorem kvModel_liveSt (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLea
 /-- At the lease mode `none`, a request of `plainEntryOn`'s disjuncts other than a compaction is what it
 was (no lease request). -/
 theorem plainEntryOn_none (rq : apply.IRRModel)
-    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq ∨ primaryPropOk rq) ∨
+    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq ∨ primaryPropOk rq ∨
+        alarmGetPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) :
-    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ primaryPropOk rq := by
-  rcases h with ((h1 | h | h | h) | h)
+    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ primaryPropOk rq ∨
+      alarmGetPropOk rq := by
+  rcases h with ((h1 | h | h | h | h) | h)
   · exact Or.inl ((plainReqL_none rq).1 h1)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
-  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr h))
   · exact Or.inr (Or.inl h)
 
 /-- An admitted admin request is not of a kind the auth layer's KV checks see (`authKVKind`). -/
@@ -522,7 +526,9 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
         split
         · rfl
         · rcases hp ht hd rq hdec with h | hc
-          · rcases plainEntryOn_none rq h with h | h | h
+          · rcases plainEntryOn_none rq h with h | h | h | h
+            rotate_right
+            · exact chainTable_nonwrite rq lt (alarmGetPropOk_nonwrite rq h) ch
             · exact chainTable_plain rq lt h.1 ch
             · have hw : ¬ writeKind (apply.dispatchKind rq) := by
                 have hk := h.1
@@ -732,10 +738,12 @@ theorem entryLead_conf (cl : Cluster) (L : List EntryModel) (h : ∀ m ∈ L, m.
 /-- **The workload facts of the committed log** (no-mode N3 m5a: the auth-on body, `logShapeOn`, with
 FIT (A)'s workload pin): every entry of a good shape, its id claimed; and (FIT (A) step 2, #81) the
 cluster's workload pin `kvWlIs γk wl`, the start log and every entry within it (`kvWlOk`), `none`
-in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unrestricted writes). -/
+in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unrestricted writes). (#92
+watchdist G1, 2026-12-10) The start log writes each key at most once a revision (`[[], []]` at every
+start), so the model does (`kvRaftOfOn_noDup_shape`). -/
 def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
-  iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
-      attrLogOk cfg.cfg L⌝ ∗
+  iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧
+      (mvcc.LogPutsLe etcdKeyMax γk.log0 ∧ txn.NoDupKeysPerRev γk.log0) ∧ attrLogOk cfg.cfg L⌝ ∗
     (([∗list] m ∈ L, entryClaim γk.ids m) ∗ ([∗list] m ∈ L, entryLead cfg.cl m)) ∗
     ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L ∧ (γk.au = true → wl = none)⌝)
 
@@ -1015,7 +1023,7 @@ the history's half at the start's state. So
 theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hch : γk.ch0 = apply.alarmChain true false false) (hlog : γk.log0 ≠ [])
     (hln : mvcc.LogNoLease γk.log0)
-    (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
+    (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0) (hnd : txn.NoDupKeysPerRev γk.log0)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
@@ -1049,7 +1057,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   · iunfold kvWork
     isplitr
     · ipureintro
-      exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, hlk,
+      exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, ⟨hlk, hnd⟩,
         fun m hm => by simp at hm⟩
     isplitr
     · isplitr

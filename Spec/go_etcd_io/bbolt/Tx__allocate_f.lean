@@ -7,6 +7,7 @@ page's free (`fr = true`). `Tx.allocate.spec` is its `fr = false` case. Proof:
 -/
 module
 
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Inv.WdbFlag
 public import Spec.fmt.ErrorOk
 
@@ -36,7 +37,7 @@ mapping grown first if need be (a remap: `dereference`, `munmap`, `mmap`, the vi
 `wdbRemap`; `derefPre`, `liveFresh`, `liveReach` are `dereference`'s premises, batch 12, kept
 by a success: `allocRes_derefPre`; batch 29, U4c's corrected statement: the writer's txid is the
 transaction's meta copy's, and the high-water mark's pages lie inside the mapping, before and
-after; the writer side changes only by its freelist or a remap). On an error (`fmtErrorOk`): before any unmap, nothing changed; or the mapping lost
+after; the writer side changes only by its freelist or a remap). On an error (`storageErr`): before any unmap, nothing changed; or the mapping lost
 (the records dereferenced and re-based, `wtxLost`, `wdbLost`). Batch 44.1: over the flagged writer
 side `wdbW' fr` (`wdbLost' fr`). U11i: the caller lends the page pool's `New` its `poolR P` (from
 `Commit`'s update) and gets it back. -/
@@ -53,7 +54,7 @@ abbrev Tx.allocate_f.spec : Prop :=
         ⌜allocRes X X' w.fl w'.fl w.wtxid (sint.nat count) p id ∧
           w'.C = w.C ∧ X'.t.mv.pgid'.toNat * 4096 ≤ mapLen w'.ms ∧
           (w' = w.withFl w'.fl ∨ wdbRemap w w')⌝) ∨
-      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗
+      (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗
         ((wtxW K tx r m X ∗ wdbW' fr K tx X.v w) ∨
          (∃ (X' : WX) (w' : WDb), wtxLost K tx r m X' ∗ wdbLost' fr K tx X'.v w' ∗
            ⌜(∃ Xd b, derefRel X Xd ∧ X' = Xd.rebase b) ∧ w'.C = w.C ∧ w'.fl = w.fl⌝)))) }}

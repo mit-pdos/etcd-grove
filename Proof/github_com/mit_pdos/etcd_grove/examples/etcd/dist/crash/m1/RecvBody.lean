@@ -20,10 +20,10 @@ Every earlier view has the full saved-index map authority, including when
 the directory does not exist. -/
 theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA) (ph : BornPh)
-    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (defrag : Bool) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ snapDirInvB (config.snapDirOf c.dd) c.γsd img Rm -∗ dataBodyB c eqD L γf g WLb n d ph -∗
-      |NC={⊤ \ ↑dataBN}=> (dataBodyB c eqD L γf g WLb n d ph ∗
+    ⊢ snapDirInvB (config.snapDirOf c.dd) c.γsd img Rm -∗ dataBodyB c eqD L γf g WLb n d ph defrag -∗
+      |NC={⊤ \ ↑dataBN}=> (dataBodyB c eqD L γf g WLb n d ph defrag ∗
         ⌜match ph with | .running .. => True | _ => False⌝) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hdir Hb Hnc
@@ -69,9 +69,9 @@ theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → 
 /-- I-S. A concurrent install keeps a registry pin for its file. -/
 theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA) (ph : BornPh)
-    (j : w64) (hx : ph.inst = some j) (hmiss : d.snaps !! uint.nat j = none) :
+    (j : w64) (hx : ph.inst = some j) (hmiss : d.snaps !! uint.nat j = none) (defrag : Bool) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataBodyB c eqD L γf g WLb n d ph ⊢ dataBodyB c eqD L γf g WLb n d ph ∗
+    dataBodyB c eqD L γf g WLb n d ph defrag ⊢ dataBodyB c eqD L γf g WLb n d ph defrag ∗
       ∃ V : backend.Data, imgPinB g j V := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   cases ph <;> simp only [BornPh.inst] at hx
@@ -87,30 +87,48 @@ theorem recv_body_lent (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     obtain ⟨he, hi⟩ := hok.resolve_left hren
     rw [he] at hi
     exact (hi hmiss).elim
-  simp only [dataBodyB, hren, runLendB, lendBB]
-  iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
-    HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
-    ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin, #HtkImage⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
-  isplitr []
-  · iframe Hsn Hfl
-    isplitr; · ipureintro; exact hf
-    iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
-    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
-    isplitr; · ipureintro; exact hr
-    iexists V, js', i, h
-    iframe Hp Hn Hcr Hf Hpin HtkImage
-    ipureintro; exact hcur
-  · iexists V; iexact Hpin
+  cases defrag
+  case false =>
+    simp only [dataBodyB, hren, runLendB, lendBB]
+    iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
+      HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hpk, Hps, Htok, Htk, Hc1, Hc2, Hc3,
+      ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin, #HtkImage⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
+    isplitr []
+    · iframe Hsn Hfl
+      isplitr; · ipureintro; exact hf
+      iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+      iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hfr Hroot
+      isplitr; · ipureintro; exact hr
+      iexists V, js', i, h
+      iframe Hp Hn Hcr Hf Hpin HtkImage
+      ipureintro; exact hcur
+    · iexists V; iexact Hpin
+
+  case true =>
+    simp only [dataBodyB, hren, runLendB, lendBB]
+    iintro ⟨%hf, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hr,
+      HpR, Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, Hnl, Hps, Htk, Hc1, Hc2, Hc3,
+      ⟨%V, %js', %i, %h, %hcur, Hp, Hn, Hcr, Hf, #Hpin, #HtkImage⟩, Hfr, Hroot⟩, Hsn, Hfl⟩
+    isplitr []
+    · iframe Hsn Hfl
+      isplitr; · ipureintro; exact hf
+      iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
+      iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hmr Hsc Hdbn Hnl Hps Htk Hc1 Hc2 Hc3 Hfr Hroot
+      isplitr; · ipureintro; exact hr
+      iexists V, js', i, h
+      iframe Hp Hn Hcr Hf Hpin HtkImage
+      ipureintro; exact hcur
+    · iexists V; iexact Hpin
 
 /-- I-S. Inserting a received image preserves every running resource.
 Only a missing index needs a new image. -/
 theorem recv_body_insert (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA) (ph : BornPh)
     (hr : match ph with | .running .. => True | _ => False) (j : w64) (V : backend.Data)
-    (hj : d.snaps !! uint.nat j = none) :
+    (hj : d.snaps !! uint.nat j = none) (defrag : Bool) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ dataBodyB c eqD L γf g WLb n d ph -∗ snapSaved c.γsd j -∗ imgPinB g j V -∗
-      dataBodyB c eqD L γf g WLb n (daRecv (uint.nat j) V d) ph := by
+    ⊢ dataBodyB c eqD L γf g WLb n d ph defrag -∗ snapSaved c.γsd j -∗ imgPinB g j V -∗
+      dataBodyB c eqD L γf g WLb n (daRecv (uint.nat j) V d) ph defrag := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   cases ph <;> try contradiction
   simp only [dataBodyB, daRecv]

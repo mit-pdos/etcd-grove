@@ -1,20 +1,10 @@
-/- Lean-first (no Rocq counterpart).
-
-# `etcd/dist`: `etcd_safe_nocrash` (`notes/etcd-dist-plan.md` §27, §30)
-
-The full no-crash theorem over every workload kind, from the skeleton (`BootSkel.lean`:
-`etcd_safe_nocrash_of_boot`; `BootBad.lean`: the malformed case) and the well-formed deployments' boot
-`EtcdBootNC`, split by the token provider (`auth_class`, Q1 of §27.7: auth is on exactly when the one
-workload is `auth` or `authLease`):
-- auth off (`EtcdBootNCAt (·.cfg.auth = false)`): every class but A and AL, by the general start
-  (`Start.lean`) and the machines' boots (`server.member_boot_dist` at `lmOf d`, `AdequacyClient.lean`'s
-  `orchBoot`/`nodeBoot` over the full dispatch);
-- `[auth]` (F7 S14): `etcdAuthBootNC_holds`, by the auth class's start `etcd_startAuth` and the same machines' boots
-  (the orchestrator's arm `MainReadyAuth`, the principal machines' `NodeMainAuth`);
-- `[authLease]` (F7, option "(fork)"): `etcdAuthLeaseBootNC_holds`, by its start `etcd_startAuthLease` (auth on at
-  the revocable lease mode). Each member gets the shared expiry updates from the client invariant.
--/
+/- The all-stable result follows from the crash result on the same machines.
+Keep the old boot helpers for deployments using the original service table
+and the members-only boot used by Kubernetes. -/
 module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NoCrashTransfer
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.Results
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
@@ -23,6 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.StartAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AdequacyClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLawsLinked
 
 @[expose] public section
 
@@ -43,6 +34,7 @@ section clockGen
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
+  etcdNetExtsC_hasReflect  -- (#99 gate (C)) the corruption checker's linked laws (`corruptLinks_law_holds`)
 
 /-- **`EtcdBootNC` at the well-formed deployments of a class `P`**: the same start update and boot WPs,
 with `P d` one more hypothesis. -/
@@ -80,15 +72,15 @@ theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
     · exact Ha d Hd h5 σs σc σn Hp Hfips Hmux hb
     · exact Hal d Hd h6 σs σc σn Hp Hfips Hmux hb
 
-/-- **The well-formed deployments boot**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
-then the full start (`etcd_start` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
+/-- **The original service table boots**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
+then the full start (`etcd_start_legacy` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
 `[authLease]`, F7 fork: the remote names `ρ` and every machine's share `startShares`), then each machine's boot WP
 from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf d` (using `lmOf_ne_mono` and
 the shared expiry updates), an orchestrator's by `orchBoot` and a client machine's by
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
 theorem etcdBootNCOffAuth_holds :
-    EtcdBootNCAt (fun d => d.cfg.auth = false ∨ d.workloads.map (·.kind) = [W64 5] ∨
+    EtcdBootNCAt (fun d => (d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11) ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
@@ -102,7 +94,7 @@ theorem etcdBootNCOffAuth_holds :
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod (Or.elim HP
-      (fun ha => etcd_start (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget)
+      (fun ha => etcd_start_legacy (GF := etcdDistGF) d ha.2 Hd ha.1 boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget)
       (fun h56 => Or.elim h56 (fun h5 => etcd_startAuth (GF := etcdDistGF) d Hd h5 boot Hbf hrb)
         (fun h6 => etcd_startAuthLease (GF := etcdDistGF) d Hd h6 boot Hbf hrb))) $$ Hreg Hs
     with ⟨%ρ, HM, HO, HN⟩
@@ -126,6 +118,8 @@ theorem etcdBootNCOffAuth_holds :
       exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux (lmOf d) (lmOf_ne_mono d)
         i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
+        -- (#99 gate (C)) the #99 premises, proved
+        (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = d.members.length + j := ⟨i - d.members.length, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append]; omega),
@@ -168,9 +162,9 @@ theorem etcdBootNCOffAuth_holds :
         (Φ := fun n _ => startShares (GF := etcdDistGF) (ρ := ρ) d boot (d.members.length + d.workloads.length + n))
         (fun {n x} _ => by rw [Nat.add_comm])) $$ HN
 
-/-- **The well-formed auth-off deployments boot** (every class but A and AL): `etcdBootNCOffAuth_holds`'s left
+/-- **Auth-off deployments without Maintenance boot** (every class but A and AL): `etcdBootNCOffAuth_holds`'s left
 case. -/
-theorem etcdBootNCOff_holds : EtcdBootNCAt (fun d => d.cfg.auth = false) := by
+theorem etcdBootNCOff_legacy : EtcdBootNCAt (fun d => d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11) := by
   intro gctx lctx sem srvA clA d Hd ha σs σc σn Hp Hfips Hmux G hb
   exact etcdBootNCOffAuth_holds d Hd (Or.inl ha) σs σc σn Hp Hfips Hmux hb
 
@@ -230,7 +224,7 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
     exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux
       i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ))
-      (Hbinlog σs[i] (List.getElem_mem hiσ))
+      (Hbinlog σs[i] (List.getElem_mem hiσ)) (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
   · iapply (cls_bigSepL_idx (fun i => iprop(∃ c : ClusterNames,
       memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))
       d.members (servers d σs) hsl.symm)
@@ -250,14 +244,9 @@ theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = f
     (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : etcd_robust_nocrash.spec :=
   etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal)
 
-/-- **`etcd_safe_nocrash`** (`notes/etcd-dist-plan.md` §27, §30): every workload kind of the single-process
-`etcd_restart_robust_single_process` (but its restarts, `etcd_safe`'s), plus `leaseExpiry` and partitions, on any
-deployment, from the boot of every class (`etcdBootNCOff_holds`, `etcdAuthBootNC_holds`,
-`etcdAuthLeaseBootNC_holds`). No hypothesis: `etcd_kv_safe_nocrash` can now be `etcd_kv_safe_nocrash_of_full
-etcd_safe_nocrash` (§27.4 Q4). -/
-theorem etcd_safe_nocrash :
-    etcd_robust_nocrash.spec :=
-  etcd_safe_nocrash_of_split etcdBootNCOff_holds etcdAuthBootNC_holds etcdAuthLeaseBootNC_holds
+/-- The same deployment and environment as etcd_safe with every machine stable. -/
+theorem etcd_safe_nocrash : etcd_robust_nocrash.spec :=
+  etcd_safe_nocrash_of_crash etcd_safe
 
 #print axioms etcd_safe_nocrash
 

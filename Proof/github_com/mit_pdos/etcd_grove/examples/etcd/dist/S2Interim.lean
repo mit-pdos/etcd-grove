@@ -283,7 +283,19 @@ state of `γk`'s KV that any read update at `γk` fires at (`client.srvKVFacts_f
 fire law bind: it takes `□ W.histLb L`, while a response (`watchDnT` → `mvccOk` → `rcvSnapG`, `ctrlWatcherT`'s
 `startRev = 0` arm) carries only `W.histLb L`; without it a `W` whose `histLb` is exclusive (`□ W.histLb L ⊢ False`)
 meets the fire law vacuously and its server sends invented events (axiom review of 2026-12-05, refuted on paper:
-`notes/axiom-review/p2-watch-c.md`). What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
+`notes/axiom-review/p2-watch-c.md`). (#92 watchdist, 2026-12-10) And `W`'s laws the client's watch proof reads
+(`client.srvWLaws` but its comparability law): certified logs prefix-closed, each well formed, of fewer than `2 ^ 63`
+revisions, small, its keys short, and (#92 watchdist G1, 2026-12-10) writing each key at most once a revision
+(`txn.NoDupKeysPerRev`, what `Watch_dist`'s exact event ranges rest on: true of the verified code by the fork's
+`checkIntervals` fix `a86c6b486`, which refuses a transaction writing a key twice, so that the KV invariant's entries
+carry `txn.txnKeysNodup` in their shape, `logShapeOn`; upstream etcd lets a nested transaction's put and a sibling's
+delete of one key through, `issues/etcd-txn-check-intervals-sibling.md`); `crevOk` persistent; and every certified log a lower bound of the mono list
+`W.nlog`, which the stream publishes (`v3rpc.auxOf`). The entry names its `R W` per response, but a stream has one
+server (Go: one gRPC stream is one server's handler run): through the stream's published name, two responses' certified
+logs are of one list, hence prefix-comparable (`monoListLbOwn`'s agreement), which the client's cursor needs across a
+stream (`WatchCompl.cLog_cmp`). A real member's facts (`etcdstart.srvWOf`) have all of them (`ServeOffWatch.srvWOf_entryLaws`:
+`srvApi.histLb`'s definition, `histLb_pure` and `histLb_noDup`). The list binds only within one stream: across a resume (which may
+reach another member, with another list) a client keeps only what the fire law gives, a prefix of a state of `γk`. What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
 trigger (2): "the entry must bind the handler to `Γ`'s members"); a member at KV names `kvSame` to
 `γk` has it from `srvKVFacts`. -/
 def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
@@ -293,7 +305,12 @@ def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW 
         <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
       |={⊤}=> ∃ (C : mvcc.Log) (lt : LeaseTable), □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝) ∗
     (□ ∀ c : Int, W.crevOk c -∗ ⌜c = -1⌝ ∨ kvCmpPermit γk c) ∗
-    (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L))
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L) ∗
+    (□ ∀ (L L' : mvcc.Log), ⌜L' <+: L⌝ -∗ W.histLb L -∗ W.histLb L') ∗
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧ txn.LogSmall L ∧
+      mvcc.LogPutsLe etcdKeyMax L ∧ txn.NoDupKeysPerRev L⌝) ∗
+    (□ ∀ c : Int, W.crevOk c -∗ □ W.crevOk c) ∗
+    (□ ∀ L : mvcc.Log, W.histLb L -∗ monoListLbOwn W.nlog L))
 
 instance watchSrvAtV_persistent (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) :
     Persistent (watchSrvAtV γk mid R W) := by
@@ -572,23 +589,58 @@ instance etcdAddrAtW_persistent (a : GoString) (Γ : DistView) (wl : Option KVWl
 theorem etcdAddrAt_eq_W (a : GoString) (Γ : DistView) (mid : w64) :
     etcdAddrAt (GF := GF) a Γ mid = etcdAddrAtW a Γ none mid := rfl
 
-/-- **Every endpoint serves a member of the view `Γ`** (persistent): what a client of several
+/-- A single real service at `a`, preserving every member method with
+its original specification and refusal flag. Auth-on stays exact. -/
+def callerAddrAt (a : GoString) (Γ : DistView) (mid : w64) : IProp GF :=
+  iprop(∃ (σ : NetSlotGS) (Svc : GrpcSvc GF),
+    grpcAddrAt (Gg := Gg) (π := π) (σ := σ) a Svc ∗
+    ⌜∀ name e, etcdSvc (GF := GF) Γ mid name = some e → Svc name = some e⌝ ∗
+    ⌜Γ.auth = true → Svc = etcdSvc Γ mid⌝)
+
+instance callerAddrAt_persistent (a : GoString) (Γ : DistView) (mid : w64) :
+    Persistent (callerAddrAt (GF := GF) a Γ mid) := by
+  unfold callerAddrAt; infer_instance
+
+theorem callerAddrAt_of_addr (a : GoString) (Γ : DistView) (mid : w64) :
+    etcdAddrAt (GF := GF) a Γ mid ⊢ callerAddrAt a Γ mid := by
+  unfold callerAddrAt etcdAddrAt
+  iintro ⟨%σ, #Ha⟩
+  iexists σ, (etcdSvc (GF := GF) Γ mid)
+  iframe Ha
+  isplitl []
+  · ipureintro; exact fun _ _ h => h
+  ipureintro; exact fun _ => rfl
+
+theorem callerAddrAt_authOn (a : GoString) (Γ : DistView) (mid : w64) (ha : Γ.auth = true) :
+    callerAddrAt (GF := GF) a Γ mid ⊢ etcdAddrAt a Γ mid := by
+  unfold callerAddrAt etcdAddrAt
+  iintro ⟨%σ, %Svc, #Ha, -, %h⟩
+  have heq := h ha
+  subst Svc
+  iexists σ
+  iexact Ha
+
+/-- **Every endpoint serves the methods of a member of the view `Γ`** (persistent): what a client of several
 endpoints (`etcdstart.NewClients eps`) takes. -/
 def membersAt (eps : List GoString) (Γ : DistView) : IProp GF :=
-  iprop([∗list] a ∈ eps, ∃ mid : w64, etcdAddrAt (GF := GF) a Γ mid)
+  iprop([∗list] a ∈ eps, ∃ mid : w64, callerAddrAt (GF := GF) a Γ mid)
 
 instance membersAt_persistent (eps : List GoString) (Γ : DistView) :
     Persistent (membersAt (GF := GF) eps Γ) := by
   unfold membersAt; infer_instance
 
 /-- One endpoint's address fact is the endpoints' fact of the one-element list. -/
-theorem membersAt_one (a : GoString) (Γ : DistView) (mid : w64) :
-    etcdAddrAt (GF := GF) a Γ mid ⊢ membersAt [a] Γ := by
+theorem membersAt_one_of_caller (a : GoString) (Γ : DistView) (mid : w64) :
+    callerAddrAt (GF := GF) a Γ mid ⊢ membersAt [a] Γ := by
   iintro #H
   iunfold membersAt
   iapply BigSepL.bigSepL_singleton.2
   iexists mid
   iexact H
+
+theorem membersAt_one (a : GoString) (Γ : DistView) (mid : w64) :
+    etcdAddrAt (GF := GF) a Γ mid ⊢ membersAt [a] Γ :=
+  (callerAddrAt_of_addr a Γ mid).trans (membersAt_one_of_caller a Γ mid)
 
 /-- **The start law** (`notes/putget-dist-plan.md` §12; proved since the S2 interface switch, 2026-11-24,
 where it was an axiom): the deployment's start sets the unset address `a` to serve etcd's table for

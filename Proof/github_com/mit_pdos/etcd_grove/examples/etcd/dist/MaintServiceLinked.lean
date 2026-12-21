@@ -1,0 +1,129 @@
+/- Serving one address for KV, Lease, Watch and Maintenance, and
+extracting the three Maintenance calls from this same address. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintEndpoint
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 4096
+
+noncomputable section
+
+namespace Perennial.EtcdGrove.etcd_dist
+
+open Iris Iris.BI Iris.ProofMode Net CorruptionCheck
+open go_etcd_io.etcd.server.v3.etcdserver.api go_etcd_io.etcd.server.v3.etcdserver
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [clientSem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- The decoded endpoint at the combined protocol satisfies the exact
+client predicate required by RunMaint. No second socket is assumed. -/
+theorem maintService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+    (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H ⊢
+      etcd_dist_client.maintService H a := by
+  iintro #Haddr
+  iunfold etcdAddrAtMaintW at Haddr
+  icases Haddr with ⟨%σ, #Ha⟩
+  iunfold etcd_dist_client.maintService
+  simp only [isGrpcRpcsMd]
+  isplitr
+  · iapply (isGrpcRpcMd_of_addr (Req := pbDefragmentRequest) (Rep := pbDefragmentResponse)
+      a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd etcdDefragSpecV) false
+      (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/Defragment" _ rfl)) $$ Ha
+  isplitr
+  · iapply (isGrpcRpcMd_of_addr (Req := pbHashKVRequest) (Rep := pbHashKVResponse)
+      a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd (etcdHashKVSpecV H)) false
+      (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/HashKV" _ rfl)) $$ Ha
+  iapply (isGrpcRpcMd_of_addr (Req := pbAlarmRequest) (Rep := pbAlarmResponse)
+    a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd etcdAlarmSpecV) false
+    (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/Alarm" _ rfl)) $$ Ha
+
+theorem serves_maint_of_both (Γ : DistView) (wl : Option KVWl) (mid : w64)
+    (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) (c : GrpcSrvCfg GF) :
+    grpcServes (etcdSvcW Γ wl mid) c.ics c.sics c.regs c.sregs ∗
+      grpcServes (etcdMaintSvc H) c.ics c.sics c.regs c.sregs ⊢
+      grpcServes (etcdSvcMaintW Γ wl mid H) c.ics c.sics c.regs c.sregs := by
+  unfold grpcServes
+  iintro ⟨#Hold, #Hnew⟩ !> %name %ent %he
+  unfold etcdSvcMaintW at he
+  rw [if_pos ha] at he
+  cases h : etcdSvcW (GF := GF) Γ wl mid name with
+  | some e =>
+    rw [h] at he
+    have he' : e = ent := Option.some.inj he
+    subst e
+    iapply Hold
+    ipureintro; exact h
+  | none =>
+    rw [h] at he
+    iapply Hnew
+    ipureintro; exact he
+
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+/-- Use the constructor and interceptor evidence from the very registration
+that supplied the ordinary entries. The client and server use one protocol
+indexed by the cluster's committed history. -/
+theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+    [ErrorStringLeaf]
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG)) (Hms : v3rpc.ServerMethodSets)
+    [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64)
+    (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
+    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF)
+    (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
+    (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
+    (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
+    (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
+    (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
+    (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) :
+  (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ kvWlIs ρ.kv wl ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+      etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
+      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R maintenanceAt ∗
+      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ={⊤}=∗
+    ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv)) c.ics c.sics c.regs c.sregs) := by
+  iintro ⟨#Pv3, #Psrv, #Hpin, #Hreq, #Hread, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc,
+    Hup, #Hv, #Hdef⟩
+  imod Serve_dist.servesOff_registered h_kvNR Hms maintenanceAt s a ρ E cfg mid Γ wl γn
+      gs lis cid mid' R hauth hau hk HL L leaseEntries $$ [Hrr Hpc Hup] with
+      ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hreg, #Hold⟩
+  · iframe Hrr Hpc Hup; iframe #
+  iunfold registrationAt at Hreg
+  icases Hreg with ⟨%C, %q, %pw, %ql, %pc, %pa, %pm, %il, %im, %iu,
+    ⟨%hA, %hE, %hregs, %hics⟩, #Hil, #Him, #Hiu, #Hm⟩
+  imodintro
+  iexists c, svcs
+  iframe Hnew Hlis
+  isplitr
+  · ipureintro; exact Hnd
+  iapply serves_maint_of_both Γ wl mid (hashAnswerOk γ Γ.kv) hauth c $$ [$Hold]
+  rw [hics]
+  iapply maintenance_served_at γ Γ.kv ρ hm hc s pm C E wl hprop happly hA hE il im iu
+    c.sics c.regs c.sregs q pw ql pc pa hregs HL
+  iframe #
+  iapply idCred_supply ρ.ids (ReceiptBoundLe.le (GF := GF) (2 ^ 48))
+
+end Perennial.EtcdGrove.etcd_dist
+end

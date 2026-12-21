@@ -204,7 +204,7 @@ def srvSnapResM (t : Option Fs.Ino) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNa
     srvStopChansM t cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
     srvAlarmStoreAddr s ↦□ al ∗
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ srvBkPathM t d.γB.db (config.backendPathOf dd) ∗
-    backend.bFile d.γB (config.backendPathOf dd))
+    srvDfOff E.γbe ∗ backend.bFile d.γB (config.backendPathOf dd))
 
 /-- (D5) **`srvSnapBoot` at the mode tag `t`**. -/
 def srvSnapBootM (t : Option Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
@@ -322,7 +322,9 @@ def srvStop.keepL (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 
 theorem srvStop.keepL_plain (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
-    srvStop.keepL (GF := GF) s cfg E γrn γk (srvRestartDirs cfg.DataDir') ⊢ srvStop.keep s cfg E γrn γk := by
+    srvStop.keepL (GF := GF) s cfg E γrn γk
+      iprop(srvRestartDirs cfg.DataDir' ∗ snap.defragTmpOwn (config.snapDirOf cfg.DataDir')) ⊢
+      srvStop.keep s cfg E γrn γk := by
   unfold srvStop.keepL
   exact srvStop.keep_intro s cfg E γrn γk
 

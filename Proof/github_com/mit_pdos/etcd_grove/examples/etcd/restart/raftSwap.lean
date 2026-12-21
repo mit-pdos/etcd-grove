@@ -78,7 +78,8 @@ theorem raftSwap.ServeHTTP.wp_proof
     · simp only [raftHttpNet]
       isplitr
       · imodintro
-        iapply raftProto_resp_of' <;> first | decide | exact fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩
+        iapply raftProto_resp_of' <;> first | decide |
+          exact fun _ => ⟨membersBodyOk_nil, membersElemsOk_of_head _ (by simp)⟩ | exact fun _ => by simp
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]

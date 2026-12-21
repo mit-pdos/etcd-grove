@@ -62,7 +62,7 @@ theorem cmpOk_append {L : Log} {pend : List Change} (hb : LogB (L ++ [pend])) (h
     (h : cmpOk L m X rc jc) :
     cmpOk (L ++ [pend]) ((pendPuts L pend).foldl (fun m p => GMap.insert p.1 p.2 m) m) X rc jc := by
   obtain ⟨hc0, hc1⟩ := cmpOk_crev h (List.length_pos_iff.2 hne)
-  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf⟩ := h
+  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf, hjcut⟩ := h
   have hL63 : L.length + 1 < 2 ^ 63 := by have := hb.1; simp at this; omega
   have hXp : ∀ p ∈ pendPuts L pend, X.lookup (keyName, p.1) = none := by
     intro p hp
@@ -84,7 +84,7 @@ theorem cmpOk_append {L : Log} {pend : List Change} (hb : LogB (L ++ [pend])) (h
   obtain ⟨hcut', hB'⟩ := cutAt_append hb hne hc0 hc1 hcut hB hXp
   have hpre : L <+: L ++ [pend] := List.prefix_append _ _
   refine ⟨_, hcut', hB', ⟨fun x hx => ?_, fun x hx => ?_⟩, hpos, fun k hk => ?_,
-    jobPast_append hb hne hj0 (by omega) hjp, hj0, hj1, hjf⟩
+    jobPast_append hb hne hj0 (by omega) hjp, hj0, hj1, hjf, (cutAt_append hb hne hj0 (by omega) hjcut hB hXp).1⟩
   · have := hrec.1 x hx; simp; omega
   · have := hrec.2 x hx; simp; omega
   · exact (KeyDel_prefix L (L ++ [pend]) hpre hb rc.crev hc0 hc1 k).2 (hX k hk)
@@ -107,9 +107,9 @@ theorem cmpOk_sched {L : Log} (hb : LogB L) {m : Bucket} {X : backend.VData}
     · rfl
     · rename_i hn; simp only [decide_eq_true_eq, not_and, Int.not_lt] at hn
       have := hn (by omega); omega
-  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf⟩ := h
+  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf, hjcut⟩ := h
   refine ⟨⟨ents, ?_, hB, ⟨hrec.1, fun x hx => ?_⟩, ⟨hpos.1, fun x hx => ?_⟩, fun k hk => ?_, hjp,
-    hj0, ?_, hjf⟩, hcr'⟩
+    hj0, ?_, hjf, hjcut⟩, hcr'⟩
   · rw [hcr']; exact entsCutAt_mono hb hc0 hcr hrl hcut
   · simp only [Option.some.injEq] at hx; subst hx; rw [hz]; omega
   · simp only [Option.some.injEq] at hx; subst hx; rw [hz]; exact h1
@@ -124,7 +124,7 @@ theorem cmpOk_fin {L : Log} (hb : LogB L) (hL : 0 < L.length) {m : Bucket} {X : 
       CmpRecs.crev ⟨some (W64 c₁), rc.sched⟩ = rc.crev := by
   obtain ⟨-, hc1⟩ := cmpOk_crev h hL
   have hL63 : L.length < 2 ^ 63 := by have := hb.1; omega
-  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf⟩ := h
+  obtain ⟨ents, hcut, hB, hrec, hpos, hX, hjp, hj0, hj1, hjf, hjcut⟩ := h
   simp only at hj0 hj1 hjf
   have hz : sint.Z (W64 c₁) = c₁ := by word
   have hcr' : CmpRecs.crev ⟨some (W64 c₁), rc.sched⟩ = rc.crev := by
@@ -147,7 +147,7 @@ theorem cmpOk_fin {L : Log} (hb : LogB L) (hL : 0 < L.length) {m : Bucket} {X : 
       simp only [this, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact hc
   refine ⟨⟨ents, ?_, hB, ⟨fun x hx => ?_, hrec.2⟩, ⟨fun x hx => ?_, hpos.2⟩, ?_, hjp, hj0, ?_,
-    ?_⟩, hcr'⟩
+    ?_, hjcut⟩, hcr'⟩
   · rw [hcr']; exact hcut
   · simp only [Option.some.injEq] at hx; subst hx; rw [hz]; omega
   · simp only [Option.some.injEq] at hx; subst hx; rw [hz]; exact h1

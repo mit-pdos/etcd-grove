@@ -1727,10 +1727,12 @@ Go sends `""` as `/` and `"a"` as `/a`, where `reqAt` gives the server the clien
 the one caller needing it: `leasehttp.RenewHTTP`); the narrowest form, E's choice (a general plain path was false:
 `url.Parse` refuses a control byte, codex-1 #92 7856345528). `url.Parse` of it keeps `Host = host` and `Path = "/leases"`
 (`examples/premisefix/httphost`'s `keeps`, every grammar host, `GET` and `POST`; `TestLiteralPathBytes` for printable
-bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). -/
+bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). (#99 gate, 2026-12-19,
+#99 7874298880) Also the literal `"http://" ++ host ++ "/members/hashkv"`, as `corrupt.go`'s `HashByRev` builds it
+(`url + PeerHashKVPath`), the only other caller; the same evidence (`/members/hashkv` is in `httphost`'s `paths`). -/
 def NewRequest_spec : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ path = go!"/leases")) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}
@@ -2007,6 +2009,11 @@ def muxRoute (pats : List GoString) (R : HReq) : Option GoString :=
   if slashRedir pats R.path || (R.meth != go!"CONNECT" && !cleanPath R.path) then none
   else route pats R.path
 
+/-- **Go's `ServeMux` redirects `R`** (`findHandler`; #99 gate, 2026-12-19, #99 7876579717): the trailing-slash
+redirect, or an unclean path, not CONNECT. -/
+def muxRedirects (pats : List GoString) (R : HReq) : Bool :=
+  slashRedir pats R.path || (R.meth != go!"CONNECT" && !cleanPath R.path)
+
 /-- `muxRoute` routes as `route` when it routes. -/
 theorem route_of_muxRoute {pats : List GoString} {R : HReq} {pat : GoString}
     (h : muxRoute pats R = some pat) : route pats R.path = some pat := by
@@ -2036,12 +2043,16 @@ def NewServeMux_spec : Prop :=
 
 /-- **A literal path pattern** of `ServeMux` (sweep repairs 1, B3): non-empty, starting with `/`,
 without a space or tab (no method), `{` (no wildcard) or `%` (no escape: `parsePattern` unescapes
-literal segments, so `/%61` and `/a` conflict). Go's `parsePattern` accepts it as a pattern of
-literal segments, which the string determines; so two distinct ones never conflict (a literal
+literal segments, so `/%61` and `/a` conflict) or `//` (no empty segment). Go's `parsePattern` accepts it
+as a pattern of literal segments, which the string determines; so two distinct ones never conflict (a literal
 pattern is either disjoint from another or more specific), under the 1.22 mux and under
-`GODEBUG=httpmuxgo121=1` (exact map keys). -/
+`GODEBUG=httpmuxgo121=1` (exact map keys). (2026-12-20, coordinator-E, #99 7895916823: until then an
+empty segment was admitted, which Go's 1.22 mux matches as a wildcard segment, so `route`/`muxRoute` were
+wrong of it: with `["//"]` Go routes `GET /a/` to it where `muxRoute` routes nothing, with `["//", "/"]`
+`GET /a` gets a `307` where `muxRoute` says `"/"`; `notes/axiom-review/http-handle.md`, "Empty segments".) -/
 def litPathPat (pat : GoString) : Prop :=
-  pat.head? = some (W8 47) ∧ ∀ c ∈ pat, c ≠ W8 32 ∧ c ≠ W8 9 ∧ c ≠ W8 123 ∧ c ≠ W8 37
+  pat.head? = some (W8 47) ∧ (∀ c ∈ pat, c ≠ W8 32 ∧ c ≠ W8 9 ∧ c ≠ W8 123 ∧ c ≠ W8 37) ∧
+    ¬ ([W8 47, W8 47] : List w8) <:+: pat
 
 /-- **A handler `Handle` accepts** (sweep repairs 1, B3): not `nil`, and not a `HandlerFunc` (whose
 `nil` value `register` refuses; the callers' handlers are pointers). -/
@@ -2134,7 +2145,11 @@ constraining a path's bodies, raft's `/members` clause, cannot meet.) (#85, appr
 `godebugHttpmuxgo121`. Under `GODEBUG=httpmuxgo121=1` Go's mux routes by Go 1.21's rules and
 redirects with `301`, a status this spec does not put in the protocol, so the axiom was false of
 such a run (`notes/axiom-review/http-handlefunc.md`, "Pre-existing finding"); the gap is closed by
-the hypothesis.) -/
+the hypothesis.) (#99 gate, 2026-12-19, #99 7875562633, 7876579717: the `307` only for a request Go redirects,
+`muxRedirects`; until then for every request the mux does not route, which asked a protocol to admit an unbounded
+`307` body at a path no pattern's prefix, `/members/hashkv` at the raft transport's mux. Go's `ServeMux.findHandler`
+answers `307` only to a clean path's trailing-slash redirect or, but for `CONNECT`, an unclean path; evidence
+`examples/premisefix/httpmux`'s `TestHashKVNoRedirect`.) -/
 def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
   _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (m : Loc) (regs : List (GoString × GoInterface)) (a : GoString) (Rs : IProp GF),
@@ -2143,7 +2158,7 @@ def mux_handlerOk_spec (H : HttpNet GF) : Prop :=
       (□ ∀ (R : HReq) (γk : GName) (w : List w8),
         ⌜muxRoute (regs.map Prod.fst) R = none⌝ → (H.proto a).req R γk -∗
           (⌜w = notFoundBody⌝ → (H.proto a).resp R γk (W64 404) w) ∗
-          (⌜muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
+          (⌜muxRedirects (regs.map Prod.fst) R = true ∧ muxRedirBody w⌝ → (H.proto a).resp R γk (W64 307) w)) -∗
       ⌜∀ (R : HReq) (loc : GoString), muxRoute (regs.map Prod.fst) R = none →
         (H.proto a).rhdr R [] ∧ (H.proto a).rhdr R (hdrSet [] go!"Location" loc)⌝ -∗
       handlerOk H a Rs (interface.mkOk (go.GoType.PointerType

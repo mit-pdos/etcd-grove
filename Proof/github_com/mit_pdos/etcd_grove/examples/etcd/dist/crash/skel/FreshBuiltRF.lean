@@ -51,13 +51,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (I-B, I-S) **A first start's snapshot boot rows at the mode**: the rows of `srvSnapBootF (some i0) L.Rm` (the
 release evidence at the mode's removal facts, P0) and the install ticket at the applied index `0` from the backend designated by E.BkTie. -/
 theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) (γA : ApplyNames) (hlm : γr.kv.lm ≠ .revocable) :
+    (γr : ReadNames) (γA : ApplyNames) (hlm : γr.kv.lm ≠ .revocable) (hdf : L.dfSlot = none) :
     srvSnapBootF (GF := GF) (some i0) L.Rm s ci E γr γA ∗
         (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, L.Tk D.γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
+  simp only [SrvLent.pathAt, SrvLent.offAt, hdf]
   unfold srvSnapBootF srvSnapResM srvBkPathM
-  iintro ⟨⟨#Hro, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, Htk⟩
+  iintro ⟨⟨#Hro, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, HdfOff, Hbf⟩⟩, Htk⟩
   icases Htk with ⟨%D, %hD, Htk⟩
   have hDeq : D = d := srvBkTie_inj (GF := GF) D d (hD.symm.trans Htie)
   subst D
@@ -67,7 +68,7 @@ theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
   isplitr
   · ipureintro; exact fun h => absurd h hlm
   iexists i0, J, d, al, dd
-  iframe Hsc Hbo Hal Hdd Hp Hbf Htk
+  iframe Hsc Hbo Hal Hdd Hp HdfOff Hbf Htk
   ipureintro; exact Htie
 
 /-- (I-R, I-W, I-B, I-S, I-CU) **A first start's built part as the restart's, at the mode** (`isServerBuiltC_of_gapL`
@@ -78,7 +79,7 @@ the empty applied log (`γn.a0 = []`, `γn.t0 = 0`, the first start's) with the 
 theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (hC : E.authMode = (AuthC.on γa).mode) (hlm : γr.kv.lm ≠ .revocable) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (hC : E.authMode = (AuthC.on γa).mode) (hlm : γr.kv.lm ≠ .revocable) (hdf : L.dfSlot = none) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (qo : Option Qp := none) :
     srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb L.Hn Lk PrW qo ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
@@ -100,7 +101,7 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
   · iframe Hloop Hview
   -- the snapshot path's rows at the mode, with the ticket
-  ihave Hsnapb := srvSnapBootL_of_F L i0 s ci E γr γ hlm $$ [Hsnapb Htk]
+  ihave Hsnapb := srvSnapBootL_of_F L i0 s ci E γr γ hlm hdf $$ [Hsnapb Htk]
   · iframe Hsnapb Htk
   -- the apply thread's resources directly at `applyBuiltR ... qo`
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
@@ -212,7 +213,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (qo : Option Qp := none) :
     K.Qo γrn ∗ K.Qs i0 h ∗
-      srvServeStock srv E ∗ srvWatchBuilt srv E ∗
+      srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) K.Rm srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
         (2 ^ 48 - 1) K.Sd K.Cb K.Hn (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) (prs ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) qo ∗
@@ -220,7 +221,9 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
       rnWalViewKF γrn.walK rnViewK0 f ∗
       (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, K.TkS srv γrn.commit0 D.γB i0 J (W64 0)) ∗
       srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
-      srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+      -- (#99 boot6, 2026-12-19; until then the raw serving stock and `srvMonitorsOff`) the monitors' run configuration
+      -- with the gRPC run pool's stocks, the checks as the deployment says (the fresh producer's)
+      srvMonitorCfg srv cfg ∗ srvMonitorsRun srv E ρ.rd true ∗
       srvReadyCloser srv E ∗
       srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗ srvServeSlots γn τ ∗
       lease.srvInv srv E lm ∗
@@ -230,10 +233,10 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     builtRF K cfg srv ρ E₀ lg γn idm lm γl links prs qo := by
   obtain ⟨hlg, hag, hγa, hγl, hh⟩ := hE
   have hkv : restartKV ρ.rd.kv [] = bootKVOn := MemberDir.restartKV_nil ρ.rd.kv hlog hch
-  iintro ⟨Hqo, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
+  iintro ⟨Hqo, Hqs, Hwb, Hsb, Hgap, Hview, Htk, Hserve, Hsv, Hmc, HmonR, Hrc, Hnm, Htr, Hslots,
     #Hls, #Hcca, #Hau, Hkeep⟩
   ihave Hsb := srvBuiltRCL_of_gapF (K.modeAt srv γrn.commit0) i0 f γa srv γA ci TM E ρ ρ.rd _ γrn b
-    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) hlm
+    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) hlm rfl
     (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) (prs ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) qo $$ [Hsb Hgap Hview Htk]
   · have hRm : (K.modeAt srv γrn.commit0).Rm = K.Rm := rfl
     have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl
@@ -247,7 +250,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
   iexists γa, γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data), i0, h,
     ρ.rd.raft.raft.boot.length
   rw [hkv]
-  iframe Hqo Hqs Hstk Hwb Hsb Hserve Hsv Hmc Hoff Hrc Hnm Htr Hslots Hcca Hau Hkeep
+  iframe Hqo Hqs Hwb Hsb Hserve Hsv Hmc HmonR Hrc Hnm Htr Hslots Hcca Hau Hkeep
   isplitr
   · ipureintro; exact ⟨hlg, hag, hγa, hγl, hh, hMem, hau⟩
   iexists [], [], (W64 0)

@@ -38,8 +38,8 @@ keeps the writer's invariant out of its frozen and restoring states (`hS1`, `hS2
 success's step fires inside `SetScheduledCompact`'s loan:
 * `cp < rev ≤ currentRev`: under `s.revMu`, `compactMainRev = rev` (both locks' halves, the
   authority with the right's), `scheduledCompactRev = rev` written, `nil`, the previous compaction
-  revision, `cmpCb`'s `Fok`; the right at `rev` (its queue unchanged, good at `rev`:
-  `compactQueue_mono`); the job's premises (`compactJobPre`: `crevLb γ rev`, the committed log
+  revision, `cmpCb`'s `Fok`; the queue still at `c` and the fields to enqueue the job,
+  with the right at `rev` recoverable once the job is queued; the job's premises (`compactJobPre`: `crevLb γ rev`, the committed log
   with revision `rev`) and the caller's `Post`; `s.mu`'s resource records the revision's
   certificate (`crevSafe`, the committed log's);
 * `rev ≤ cp`: `ErrCompacted`, and a barrier job scheduled that closes the channel returned (a
@@ -80,8 +80,10 @@ abbrev mvcc.store.updateCompactRev.plain : Prop :=
   {{ (ch : GoChan) (prev : w64) (err : GoInterface), RET (PairV (PairV #ch #prev) #err);
       mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗
       ((⌜err = GoInterface.nil ∧ ch = chan.nil ∧ prev = W64 cp ∧ cp < sint.Z rev ∧ c ≤ sint.Z rev⌝ ∗
-        mvcc.muInvAt s γ 1 (sint.Z rev) ∗ mvcc.compactRightR s γ (sint.Z rev) ∗ Post ∗
-        mvcc.compactJobPre s γ rev ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
+        mvcc.muInvAt s γ 1 (sint.Z rev) ∗ (∃ o : mvcc.StoreObjs, mvcc.fieldShareAt s γ mvcc.q8 o ∗
+          mvcc.compactQueue γ c ∗ (mvcc.fieldShareAt s γ mvcc.q8 o -∗
+            mvcc.compactQueue γ (sint.Z rev) -∗ mvcc.compactRightR s γ (sint.Z rev))) ∗ Post ∗
+        mvcc.compactJobPre s γ rev c ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
       (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 0⌝ ∗
         (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
         mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗
@@ -106,8 +108,10 @@ abbrev mvcc.store.updateCompactRev.loan : Prop :=
   {{ (ch : GoChan) (prev : w64) (err : GoInterface), RET (PairV (PairV #ch #prev) #err);
       mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗
       ((⌜err = GoInterface.nil ∧ ch = chan.nil ∧ prev = W64 cp ∧ cp < sint.Z rev ∧ c ≤ sint.Z rev⌝ ∗
-        mvcc.muInvAt s γ 1 (sint.Z rev) ∗ mvcc.compactRightR s γ (sint.Z rev) ∗ Post ∗
-        mvcc.compactJobPre s γ rev ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
+        mvcc.muInvAt s γ 1 (sint.Z rev) ∗ (∃ o : mvcc.StoreObjs, mvcc.fieldShareAt s γ mvcc.q8 o ∗
+          mvcc.compactQueue γ c ∗ (mvcc.fieldShareAt s γ mvcc.q8 o -∗
+            mvcc.compactQueue γ (sint.Z rev) -∗ mvcc.compactRightR s γ (sint.Z rev))) ∗ Post ∗
+        mvcc.compactJobPre s γ rev c ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
       (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 0⌝ ∗
         (∃ ec : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
         mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗

@@ -86,13 +86,15 @@ theorem isEtcdProgressNotifier_of_watcher
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isClientWatcher V w ⊢
     isEtcdProgressNotifier (watcherIfaceOf w) := by
   iintro ⟨#P1, #P2, #P3, #Hw⟩
+  ihave #HwR := isClientWatcher_R V w $$ Hw
   unfold isEtcdProgressNotifier
   iintro !> %ctx %cs %Φ !> ⟨#Hctx, #HctxO⟩ HΦ
   iapply (wp_RP V w ctx cs) $$ [] [HΦ]
   · iframe #
   inext
-  iintro %err #Hse
+  iintro %err #Hce
   iapply HΦ
+  ihave #Hse := clientErrTyOk_status err $$ Hce
   ihave #Hs := errStrOk_of_statusErrOk err $$ Hse
   iunfold errStrOk at Hs
   iexact Hs

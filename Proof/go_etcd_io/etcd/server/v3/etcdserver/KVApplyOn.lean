@@ -19,6 +19,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVNoDup
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 
@@ -179,10 +180,11 @@ other disjuncts of `plainEntryOn` compact nothing. -/
 theorem plainEntryOn_cmpOk {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
-  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc
+  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc
   · exact absurd hk (plainReqL_nonCmp _ rq hp)
   · rw [hg] at hk; cases hk
   · rw [hr] at hk; cases hk
+  · rw [hl] at hk; cases hk
   · rw [hl] at hk; cases hk
   · exfalso
     unfold apply.adminKindOk at ha
@@ -544,9 +546,11 @@ instance authHistTie_persistent (E : apply.AEnv GF) (γr : ReadNames) :
   unfold authHistTie; split <;> infer_instance
 
 /-- **The log `l` is the mode-`on` model, from `st₀`, of a committed raft log** (persistent; strict
-M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr` at `st₀ = srvAuthSt0`, by `rfl`). -/
+M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr` at `st₀ = srvAuthSt0`, by `rfl`). (#92 watchdist
+G1, 2026-12-10) With `kvNx`'s `NoDupKeysPerRev` clause. -/
 def kvNxOn (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l⌝)
+  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l ∧
+    txn.NoDupKeysPerRev l⌝)
 
 instance kvNxOn_persistent (γ : ServerRaftNames) (γk : KVNames)
     (l : mvcc.Log) : Persistent (kvNxOn (GF := GF) γ γk l) := by
@@ -571,7 +575,7 @@ The legacy admin gate requires the KV names to permit admin entries (I-L). -/
 def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     authHistTie E γr ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
+    ⌜envWitOk E ∧ E.Cp = kvCpAt γr⌝ ∗
     ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ ∗
     ⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
@@ -784,7 +788,8 @@ theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
 /-- `kvInv_keysA` in the mode `on`, at the start's auth state `st₀`. -/
 theorem kvInvOn_keysA (γr : ReadNames) (A : List EntryModel) :
     ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
-      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
+      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+        txn.NoDupKeysPerRev (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #HA
   iunfold kvInv at HkI
   icases HkI with ⟨#HkI, -⟩
@@ -804,8 +809,11 @@ theorem kvInvOn_keysA (γr : ReadNames) (A : List EntryModel) :
   obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
   rw [(kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.2.1).1]
   unfold kvModel kvFold claimMask
-  exact kvRaftOfOn_keys _ _ _ _ (claimMaskFrom_forall (fun m hm => Hws.2.2.1 m (hA'L.subset hm))
-    (fun _ _ _ hd => absurd rfl hd)) Hws.2.2.2.1
+  exact ⟨kvRaftOfOn_keys _ _ _ _ (claimMaskFrom_forall (fun m hm => Hws.2.2.1 m (hA'L.subset hm))
+      (fun _ _ _ hd => absurd rfl hd)) Hws.2.2.2.1.1,
+    kvRaftOfOn_noDup _ _ _ _ (claimMaskFrom_forall
+      (fun m hm => entryTxnNodup_of γr.kv.lm m (Hws.1 m (hA'L.subset hm)) (Hws.2.2.1 m (hA'L.subset hm)))
+      (fun _ _ _ hd => absurd rfl hd)) Hws.2.2.2.1.2⟩
 
 end lemmas
 

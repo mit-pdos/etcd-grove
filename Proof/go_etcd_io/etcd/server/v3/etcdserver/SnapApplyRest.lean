@@ -62,7 +62,7 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     (secured : Bool := false) :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
       srvRestPart secured E.authMode d'.γB bk ∗ membership.clusterMem cl memI ∗
-      alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗ lease.lessorBeOn lp d'.be ∗
+      alarmEmpty al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
     srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) γr k0 A' := by

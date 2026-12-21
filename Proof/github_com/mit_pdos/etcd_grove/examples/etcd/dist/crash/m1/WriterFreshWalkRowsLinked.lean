@@ -44,6 +44,7 @@ def freshWalkRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
     ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i0, r, γc) false (some ρ)) ∗
     bkCloseBG (G := G) L (openingGate 2 g.γb γA) bkl d.γB ∗
     runMoveCellB L γo i0 d.γB ∗
+    tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
     lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ bootSeal gBoot (W64 0) ∗
     bkl ↦□ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRowsQGTM cfg bk γA (1 : Qp).half.half cil d p.cl (monoNatLbOwn g.γb 2)

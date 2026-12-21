@@ -348,7 +348,7 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   subst hph
   icases ghostVar_agree g.γpv _ _ _ _ $$ Hpc Hpv with %hpv
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpv
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
   have hz : d.db = none → n = 0 := fun h => (hn.2.1 h).1
   have hn1 : n = 1 → ¬ bkPreImageU D := by
@@ -414,7 +414,7 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       iframe Hn Hpf
       iexists (BornPh.rest (some (js, hs, hs)) none)
       iframe Hv' Htr
-      isimp only [dataBodyB]
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
       iframe Hc Hf Hst
       iexists w0; iframe HB0; ipureintro; exact hn
     imodintro
@@ -451,6 +451,7 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       iexists n
       iframe Hn Hpf
       iexists (BornPh.ropen js γo γc d.db (some ρ0))
+      isimp only [bornModeB, BornPh.mode]
       iframe Hv' Hb
       iExactEq Htr; rfl
     imodintro
@@ -502,7 +503,7 @@ theorem bornROpen_swap0_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backe
   icases Hrep with ⟨%d, Hd, #Hl1, #Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨%hpr, %R0, %jd, %jm, %js0, %i0, %hd, %hm, %hs, %D, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, Hpo, Htok,
     Hc1, Hc2, Hc3, #Hfl, #Hfl3, Hraw, Hfr, Hroot⟩
@@ -538,7 +539,7 @@ theorem bornROpen_swap0_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backe
     iframe Hn Hpf
     iexists (BornPh.ropen js γo γc odb (some ρ0))
     iframe Hv' Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     isplitr; · ipureintro; exact hpr
     iexists R0, jd, jm, js, i0, hd, hm, hs, D, M, E, γo, γc, nl
     isplitr; · ipureintro; exact ⟨hR, hown, hpend, hdb, hi0, hmap, rfl, rfl, rfl, hn0, hn1⟩
@@ -594,7 +595,7 @@ theorem bornROpen_swap0_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → back
   icases Hrep with ⟨%d, Hd, #Hl1, #Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨%hpr, %R0, %jd, %jm, %js0, %i0, %hd, %hm, %hs, %D, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, Hpo, Htok,
     Hc1, Hc2, Hc3, #Hfl, #Hfl3, Hraw, Hfr, Hroot⟩
@@ -630,7 +631,7 @@ theorem bornROpen_swap0_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → back
     iframe Hn Hpf
     iexists (BornPh.ropen js γo γc odb (some ρ0))
     iframe Hv' Htr
-    isimp only [dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     isplitr; · ipureintro; exact hpr
     iexists R0, jd, jm, js, i0, hd, hm, hs, D, M, E, γo, γc, nl
     isplitr; · ipureintro; exact ⟨hR, hown, hpend, hdb, hi0, hmap, rfl, rfl, rfl, hn0, hn1⟩
@@ -807,8 +808,9 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
   icases Hrep with ⟨%d, Hd, #Hl1d, #Hl2d, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
+  icases Htr with ⟨Htr, Hmark⟩
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R2, %jd, %jm, %js2, %i02, %hd2, %hm2, %hs2, %γt2, %γk, %γl, %γh, %γc2, %nl2,
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok0, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
@@ -846,7 +848,7 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
     imod Hab $$ Hnames Hfile [HK1] with
       ⟨⟨Hd, Hpv, Hpv2⟩, Hdbn, HnqB, Htok0, ⟨Hl0, Hfr, Hl1, Hcap', HG1⟩, Htr, Hrow⟩
     · iExactEq HK1; rfl
-    imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hcd Htd Hcm Hmr Hsc Hdbn Hl0 Hslot0 Htok0 Htk
+    imod Hclose $$ [Hd Hpv Hrow Hn Hpf Hv' Htr Hmark Hcd Htd Hcm Hmr Hsc Hdbn Hl0 Hslot0 Htok0 Htk
         Hc1 Hc2 Hc3 Hlend Hfr Hroot Hpv2] with -
     · inext; ileft
       iunfold dataRepB
@@ -856,8 +858,8 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
       iframe Hn Hpf
       iexists (BornPh.running (some j) none u (γo, i0, d.prov, γc) true (some ρ0))
       iframe Hv'
-      isimp only [BornPh.inst, dataBodyB]
-      iframe Htr Hsn Hfl0
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB]
+      iframe Htr Hmark Hsn Hfl0
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, J, i02, hd2, hm2, hs2, γo, γk, γl, γh, γc, nl2
       isimp only [runTokenB]
@@ -886,7 +888,7 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
       $$ Hv Hv' with ⟨Hv, Hv'⟩
     iunfold nameCrash at Hdur
     icases Hdur with ⟨%nl1, #Hcl1, %hcl1⟩
-    imod Hclose $$ [Hd Hpv Hrow' Hn Hpf Hv' Htr' Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk
+    imod Hclose $$ [Hd Hpv Hrow' Hn Hpf Hv' Htr' Hmark Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk
         Hc1 Hc2 Hc3 Hfr' Hroot Hpv2] with -
     · inext; ileft
       iunfold dataRepB
@@ -900,8 +902,8 @@ theorem bornInstall_open_selRt [HasExt idIssueExt]
       iframe Hn Hpf
       iexists (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1))
       iframe Hv'
-      isimp only [BornPh.inst, dataBodyB]
-      iframe Htr'
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB]
+      iframe Htr' Hmark
       isplitr; · ipureintro; exact ⟨rfl, rfl, (fun _ h => by cases h), rfl⟩
       isplitl [Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk Hc1 Hc2 Hc3 Hfr' Hroot Hpv2]
       · iexists R0, jd, jm, J, y.2, hd2, hm2, h, γo', γk, γl, γh, γc', nl1
@@ -1125,7 +1127,7 @@ theorem bornRun_swap_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
   icases Hrep with ⟨%d, Hd, #Hl1d, #Hl2d, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.inst, dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R2, %jd, %jm, %js2, %i02, %hd2, %hm2, %hs2, %γt2, %γk, %γl, %γh, %γc2, %nl2,
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok1, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
@@ -1161,7 +1163,7 @@ theorem bornRun_swap_rt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
     iframe Hn Hpf
     iexists (BornPh.running none none u (γo', i1, d.prov, γc') false (some ρ1))
     iframe Hv' Htr
-    isimp only [BornPh.inst, dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB]
     iframe Hsn Hfl0
     isplitr; · ipureintro; exact hpr
     iexists R2, jd, jm, js2, i02, hd2, hm2, hs2, γo', γk, γl, γh, γc', nl2
@@ -1257,7 +1259,7 @@ theorem bornRun_swap_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   icases Hrep with ⟨%d, Hd, #Hl1d, #Hl2d, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.inst, dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R2, %jd, %jm, %js2, %i02, %hd2, %hm2, %hs2, %γt2, %γk, %γl, %γh, %γc2, %nl2,
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok1, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
@@ -1293,7 +1295,7 @@ theorem bornRun_swap_rtH (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     iframe Hn Hpf
     iexists (BornPh.running none none u (γo', i1, d.prov, γc') false (some ρ1))
     iframe Hv' Htr
-    isimp only [BornPh.inst, dataBodyB]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB]
     iframe Hsn Hfl0
     isplitr; · ipureintro; exact hpr
     iexists R2, jd, jm, js2, i02, hd2, hm2, hs2, γo', γk, γl, γh, γc', nl2

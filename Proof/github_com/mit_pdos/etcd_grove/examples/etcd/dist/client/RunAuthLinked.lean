@@ -69,11 +69,11 @@ theorem wp_barriersA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   barriers.wp_proof (barrier.wp_proof wp_newUserClient context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG) client.v3.Client.wp_Close)
 
-/-- **The auth workload's orchestrator, linked** at `principalsShare` (`WatchOn_dist` the interim axiom). -/
+/-- **The auth workload's orchestrator, linked** at `principalsShare` (`WatchOn_dist` over the client's `watcher.Watch.spec`). -/
 theorem wp_RunAuth [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunAuth.spec (GF := GF) (hG := hG) :=
   RunAuth.wp_proof _ wp_newClientA wp_SetUpDist wp_barriersA wp_newUserClient wp_remotePrincipals
     ended.wp_proof checked.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
-    (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) etcd_dist.authd.WatchOn_dist.wp_proof
+    (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) (etcd_dist.authd.WatchOn_dist.wp_proof Perennial.EtcdGrove.client.v3.watcher.wp_Watch context.wp_ErrAny)
     (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof WithRange.wp_proof
     (collectFor.wp_proof _root_.Perennial.time.wp_AfterFunc _root_.Perennial.time.Timer.wp_Stop etcdstart.wp_Collect)
     etcd_auth.wp_CheckHistory etcd_auth.wp_LastIn etcd_auth.wp_Permitted

@@ -72,7 +72,10 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
     (hKS : a.seams = seams G π bl c d i) (hcore : crashCoreF.law (GF := etcdDistGF))
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
+    -- (#99 boot6) the #99 premises (`CorruptLaws.lean`; the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.toHandover (member c d bl i a)
       (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i
@@ -146,7 +149,7 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
     (fun L => by
       simp only [member, ImgR.ofParts, parts]
       exact memberRowsD_persistent c d bl i)
-    (freshRecv c d bl i a hsd)
+    (freshRecv c d bl i a hsd) (fresh_existProbe c d bl i a) hCL
 
 
 /-- I-F, I-M, I-B, I-S. **Law (4) at a first start, at the selected owner**: `newServerFresh_law_of_handover` at
@@ -174,12 +177,15 @@ theorem fresh_law_sel [π : NetProtoGS]
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
     -- (codex-1's) the crash arm of `applySnapshot` at the selected modes, at the selected store's identity
     (hSnapSel : snapSel.law a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA)
-      (memberSelInst c d bl i)) :
+      (memberSelInst c d bl i))
+    -- (#99 boot6) the #99 premises (`CorruptLaws.lean`; the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i := by
   have hW := freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw
   refine newServerFresh_law_of_handover _ (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) _
     c d bl i _
-    (fresh_of_bootstrap_sel c d bl i a Hd Hcls hb he hfips hs hCertSel hCreate hWh hlb hKS hcore hsd)
+    (fresh_of_bootstrap_sel c d bl i a Hd Hcls hb he hfips hs hCertSel hCreate hWh hlb hKS hcore hsd hCL)
     (fun γA _ => ?_) (fun γA _ => ?_) (fun γA _ L _ γw γd γf s c0 => memberSelected_memOkSI c d bl i π a L γw γd γf γA s c0) ?_
   · -- the WAL rows: the selected seam's `Qo`, `Qs` are the base seam's
     intro L hL γw γd γf wh γrn i0
@@ -200,7 +206,8 @@ theorem fresh_law_sel [π : NetProtoGS]
       ipureintro; trivial
   · -- `Start` at `some ¼` at the selected modes, from codex-1's `snapSel.law`
     intro γA L γw γd γf γil s c0 _ hok
-    have h := startSel_of_snapSel a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) hSnapSel L γw γd γf γil γA s c0
+    have h := startSel_of_snapSelPool a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) hSnapSel
+      (fun L => (hCL L).2) L γw γd γf γil γA s c0
     rw [hKS] at h
     -- `(seams …).withTickets (memberSelectedSeam … γA)` is `memberSelectedSeam … γA` (`seams_withTickets_sel`, `rfl`)
     exact h hok

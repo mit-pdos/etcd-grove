@@ -99,6 +99,7 @@ class hashStorage.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   method_set : go.MethodSetIs hashStorage.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType hashStorage.ty) [(go!"Hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"HashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"Hashes", (some (go.signature.Signature [] false [(go.GoType.SliceType KeyValueHash.ty)]))), (go!"Store", (some (go.signature.Signature [KeyValueHash.ty] false [])))]
   ptr_HashByRev_unfold : MethodUnfold (go.GoType.PointerType hashStorage.ty) go!"HashByRev" hashStorage.HashByRev.impl
+  ptr_Hashes_unfold : MethodUnfold (go.GoType.PointerType hashStorage.ty) go!"Hashes" hashStorage.Hashes.impl
   ptr_Store_unfold : MethodUnfold (go.GoType.PointerType hashStorage.ty) go!"Store" hashStorage.Store.impl
 
 attribute [instance] hashStorage.TypeAssumptions.type_repr
@@ -114,6 +115,7 @@ attribute [instance] hashStorage.TypeAssumptions.type_repr
   hashStorage.TypeAssumptions.method_set
   hashStorage.TypeAssumptions.ptr_method_set
   hashStorage.TypeAssumptions.ptr_HashByRev_unfold
+  hashStorage.TypeAssumptions.ptr_Hashes_unfold
   hashStorage.TypeAssumptions.ptr_Store_unfold
 
 class index.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

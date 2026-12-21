@@ -1,4 +1,6 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingCellLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornDefragBootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedInstallLinked
@@ -121,7 +123,9 @@ directory and the WAL floor. The choice of writer is made by the caller. -/
 abbrev walkPinnedGoal (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
-    (γf p γil gBoot : GName) (δ : ApplyNames) (S : SrvStore etcdDistGF) : Prop :=
+    (γf p γil gBoot : GName) (δ : ApplyNames) (S : SrvStore etcdDistGF)
+    (key : Option GName := none) (Tn : IProp etcdDistGF := iprop(True))
+    (Permit : BNames → IProp etcdDistGF := fun _ => iprop(True)) : Prop :=
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (k0 : Nat)
@@ -309,7 +313,7 @@ abbrev walkPinnedGoal (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storag
        (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
          (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
        □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
-       backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
+       incomingPath Tn Permit s E.γbe E.γlv cfg.DataDir' J key d.γB ∗ incomingOff E.γbe key ∗
        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
        -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
        ⌜EtcdVerifyOff (GF := etcdDistGF)⌝ ∗
@@ -370,7 +374,8 @@ abbrev walkPinnedGoal (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storag
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
-        quota wad Lr recs U reqOf fresh k0 γil gBoot p IrIn QIn ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
+        quota wad Lr recs U reqOf fresh k0 γil gBoot p IrIn QIn
+        (fun B J => incomingPath Tn Permit s E.γbe E.γlv cfg.DataDir' J key B) ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }}
 
 /-- While the caller builds the restart and live ticket proofs, the walk
@@ -381,6 +386,11 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
     (γf p γil gBoot : GName) (δ : ApplyNames) (S : SrvStore etcdDistGF)
+    (key : Option GName) (Tn : IProp etcdDistGF) (Permit : BNames → IProp etcdDistGF)
+    (hdrop : ∀ B k, key = some k → Permit B ⊢ bornWriteB γf (some k))
+    (hget : ∀ (B : BNames) (I J : Ino) (a : w64) (k : GName), key = some k →
+      B.db.ns = dbNs (config.backendPathOf (memberDataNU cn dep bl i).dd) →
+      ⊢ S.Tk B I J a ∗ bornWriteB γf (some k) -∗ |NC={⊤}=> S.Tk B I J a ∗ Permit B)
     (hRead : ∀ (old J : Ino) (j : w64) (D : Data),
       S.Tkn old J j D ⊢ ⌜δ.rd = true⌝ ∗ S.Tkn old J j D)
     (hImage : ∀ (old J : Ino) (j : w64) (D : Data),
@@ -394,7 +404,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     ⊢ dghostVar π.wr (DFrac.own 1) false -∗
       □ Wlb (uint.nat j) -∗ □ floorNz γf -∗
       (∃ m : Membership, confAt C.γ.cl (uint.nat j) m ∗ confRowW C.γ.cl j D m) -∗
-      S.Tkn old J j D -∗
+      withBornWriteB γf key (S.Tkn old J j D) -∗
       |==> ∃ (g : DataGB) (ρ0 γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp etcdDistGF),
         ⌜gnAtB g γf⌝ ∗ bootClosed g.γb ∗
@@ -414,13 +424,13 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
           applyThreadQ (δ.withPh ψ) (1 : Qp).half.half s -∗
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (δ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar δ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
-              ((applyRegd (δ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ S.Tk γB i J j) ∗
+              ((applyRegd (δ.withPh (futPhys π γB)) ∗ ghostVar p (1 : Qp).half ρ) -∗ withBornWriteB γf key (S.Tk γB i J j)) ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k)))),
-    walkPinnedGoal L fresh cn dep bl i γf p γil gBoot δ S := by
+    walkPinnedGoal L fresh cn dep bl i γf p γil gBoot δ S key Tn Permit := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i γf p γil gBoot δ S hRead hImage hInstall
+  intro cn dep bl i γf p γil gBoot δ S key Tn Permit hdrop hget hRead hImage hInstall
   unfold walkPinnedGoal
   intro k0 hSnap Hr hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR
     hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hj s ep ap sn sv γ ci TM E ρ γr ai
@@ -431,7 +441,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt cw hcl hcwA
     PrOld TMo TMoh hc0 hch hlog0 hgate reg hr hγ hCb hHn Lk CIP HkS IrIn QIn TMn
   subst Hn
-  wp_start as ⟨⟨Hclh, Hle⟩, Htag, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA'⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Htag, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #HdfOff, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA'⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -508,7 +518,13 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   ihave #Hsync : isPkgInit (PROP := IProp etcdDistGF) pkg_id.sync $$ []
   · iPkgInit
   iunfold srvBemuReaderAt at Hbr
-  wp_apply (lc := 3) sync.RWMutex.wp_Lock $$ [$Hbr] as ⟨Hbl, Hbm⟩
+  wp_apply (lc := 5) sync.RWMutex.wp_Lock $$ [$Hbr] as ⟨Hbl, Hbm⟩
+  ihave HKV := (srvApplyKVM_open s E ρ.wait x (kvAuth γr.kv A) ((SnapshotRow.guarded p hSnap).be s E ρ.lw)
+    { srvApi.srvChan γ ρ.lw with loan := true } (γA := γ) (lw := ρ.lw)).1 $$ HKV
+  icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
+  imod (lc_fupd_elim_later (E := ⊤) (P := bemuP s E.γbe E.γlv 1)) $$ Hlc4 Hbm with Hbm
+  imod incomingBegin Tn Permit s cfg.DataDir' J E ρ.lw d key γf p hSnap hkb (hdrop d.γB)
+    $$ [$Hpath $HdfOff $Hbm $Hbo $Hlc5] with ⟨Hpath, Hwrite, Hbo, HheldDf⟩
   (try wp_auto)
   -- The incoming lock has separate held and released resources. The new backend
   -- and its timer use the same pin as the ticket taken by applyAll.
@@ -624,6 +640,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     d.γB.db (fun i' => iprop(⌜i' = isrc⌝)) hDl
   dsimp only at hI
   rw [hddC] at hI
+  ihave HLT := (withBornWriteB_sep γf key (S.Tkn i0 J sv.Metadata'.Index' D)).2 $$ [$HLT $Hwrite]
   imod hI $$ Hwr0 HCbS Hfloor Hrows HLT with
     ⟨%gD, %ρ0, %γtIn, %γcIn, %ρIn, %gic, %gout, %Qr, %Qu, %Qo,
       %hgnIn, #HbootIn, Hpin0, %hret, Hren, Hnf, Hout⟩
@@ -707,9 +724,6 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   · iPkgInit
   ihave Hls' : lsOwn (GF := etcdDistGF) π' $$ [Hls0]
   · iunfold lsOwn; iexact Hls0
-  ihave HKV := (srvApplyKVM_open s E ρ.wait x (kvAuth γr.kv A) ((SnapshotRow.guarded p hSnap).be s E ρ.lw)
-    { srvApi.srvChan γ ρ.lw with loan := true } (γA := γ) (lw := ρ.lw)).1 $$ HKV
-  icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   let RIn : IProp etcdDistGF := iprop(backend.onFs (backend.nameAtFQJ (config.backendPathOf cfg.DataDir') srvRowShare iN J) ∗
     backend.inoCur γB.db (1 : Qp).half.half iN ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat sv.Metadata'.Index'⌝ -∗ S.Rm k))
   ispecialize Hout $$ %iN %γB %d.P %WIn %PkIn %PkhIn %PrIn %HkIn %γ.ph %Lk %st
@@ -719,8 +733,9 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   wp_apply (wp_ci_installOpened hSnap (CIP γ.reg γ.dn) γ ci st s' π0 b rt s E d hkb
       γr ρ.lw k0 γil d' D hmeta rfl rfl
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
-      hstart rfl rfl p ρ0 ρIn (S.Tk γB iN J sv.Metadata'.Index') RIn (config.backendPathOf cfg.DataDir')
-      TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm')
+      hstart rfl rfl p ρ0 ρIn (withBornWriteB γf key (S.Tk γB iN J sv.Metadata'.Index')) RIn (config.backendPathOf cfg.DataDir')
+      TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm'
+      _ _ (incomingRetire_parked p ρ0 ρIn E ρ.lw d))
     $$ [Hown Hrtm Hnew Hls' Hlast Hbo Hpin0 HwReg Hoo Hst Hout] as
       ⟨Hcur, #Hreg', Hown, Hrtm, HTk, ⟨Hnm, HinoN, #HRmF⟩, Hpin, #HshO, HrQ, Hback, Hswap, HnCk, HmB',
        #HnBS, #HnSC, HnTok, HnOk, #Hhv0, HnH, HnRB, HnRA, HnPl, HnOh, HnOB, HrtA, HrtM, #HnS, Hnwb,
@@ -999,6 +1014,8 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     (by simp [mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
     $$ HnRB with ⟨#Hprot, Hlease, HnRB⟩
   imod HsF $$ [$Hprot $HrtA $HrtM] with ⟨#Hstamp, HsF, HrtA, HrtM⟩
+  ihave ⟨HsF, #HdfKeys, -⟩ := srvDf_openKeys d' (PkIn d'.γB) (kvModel γr.kv A') (crevOf γr.kv A') uIn D $$ [HsF]
+  · iExactEq HsF; rfl
   ihave HEv : apply.everOwn E (U ++ recs.map (·.1)) $$ [HEvP HEvK]
   · by_cases hrn : recs = []
     · irevert HEvK
@@ -1071,7 +1088,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     | none => rw [hf] at h'; cases h'
     | some kv =>
       have hk : kv.key = it.Key' := by unfold mvcc.findKey at hf; simpa using List.find?_some hf
-      have hl := mvcc.stateAfter_keys Hkey kv (List.mem_of_find?_eq_some hf)
+      have hl := mvcc.stateAfter_keys Hkey.1 kv (List.mem_of_find?_eq_some hf)
       rw [hk] at hl
       unfold etcdKeyMax at hl
       omega
@@ -1095,7 +1112,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   · rw [← Hkveq]; iExactEq HkS; rfl
   wp_apply wp_incomingRestoreGuarded Hp gIn γ π0 d' D E γr A' ρ.lw s' s ρIn kty kvv
       (clusterNoSnap γr.raft.raft.cl → E.lg = false) γtw x.log x.crev st p k0 γil
-      hnIn rfl hiA himgIn.2.2 hlA hcA d (E.Pk d) (PkIn d'.γB) uIn Lr hst.1 hit
+      hnIn rfl hiA himgIn.2.2 hlA hcA d (E.Pk d) (PkIn d'.γB) uIn Lr hst.1 hit iprop(lendRead ρ.lw false ∗ unbumpWit ρ.lw)
     $$ [HkInKV Hphase Hswap Hback Hpin Hcur HwSt HcrO HlWt HCp HmO HmB HsF HnH HlOwn]
     as ⟨HmO, HmB, HoRest, HnH, HlOwn, HwSt, HlWt, Hst, HcrO, Hbo, HlendReturn, HtimerOwn, #Htimer⟩
   · iunfold incomingState
@@ -1151,7 +1168,6 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   (try wp_auto)
   wp_apply (lc := 2) hInfo $$ []
   · iexact Hlgz
-  imod (lc_fupd_elim_later (E := ⊤) (P := bemuP s E.γbe E.γlv 1)) $$ Hlc1 Hbm with Hbm
   isimp only [hP'] at HnTok
   ihave HnTok := (backend.rbClaimToks_set d'.γB d.P (fun _ => True)
     (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
@@ -1167,8 +1183,34 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     isplitr; · iExactEq HnNC; rfl
     isplitr; · ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
     ipureintro; exact hciC
-  imod (srv_be_swapRead (lw := ρ.lw) s E γp d') $$ HWP Hbm Hbo HnRO HnS HrtM HnOB Hlc2
-    with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hlh, Hub, Hbeback⟩
+  ihave HnBP : backend.bPathQ (GF := etcdDistGF) d'.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J $$ [Hnm HinoN]
+  · iapply Robust.dataBPathQ
+    iframe Hnm HinoN
+  ihave ⟨%mdNew, %hmdNew, #HmetaDf⟩ := srvDf_openMode d' (config.backendPathOf cfg.DataDir') iN
+    d'.gx (PkIn d'.γB) (PkhIn d'.γB) iprop(True) PrNew (HkIn d'.γB)
+    $$ [HnBS HnSC HdfKeys HnFile HnPool]
+  · isplitr; · iExactEq HnBS; rfl
+    isplitr; · iExactEq HnSC; rfl
+    isplitr; · iExactEq HdfKeys; rfl
+    isplitr; · iExactEq HnFile; rfl
+    iExactEq HnPool; rfl
+  ihave #HdfNew : srvBeDf (GF := etcdDistGF) d' (config.backendPathOf cfg.DataDir') true $$ []
+  · simp only [srvBeDf, ↓reduceIte]
+    iexists mdNew; iframe HmetaDf; ipureintro; rw [hmdNew]; rfl
+  ihave #HnsDf := HnFile
+  iunfold backend.bFile at HnsDf
+  icases HnsDf with ⟨-, %hnsDf⟩
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro HncDf
+  imod incomingEnd Tn Permit s cfg.DataDir' J E ρ.lw d key γf γp d'
+    (S.Tk d'.γB iN J sv.Metadata'.Index') hkb
+    (fun k hk => hget d'.γB iN J sv.Metadata'.Index' k hk (by rw [hSdd]; exact hnsDf.1))
+    $$ [HheldDf Hbo HTk HnBP HrtM HnOB Hlc1 Hlc2] HncDf
+    with ⟨HncDf, HTk, HnBP, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hlh, Hub, Hbeback⟩
+  · icases Hbo with ⟨Hl, Hu⟩
+    iframe HheldDf Hl Hu HnBP HdfNew HWP HnRO HnS HrtM HnOB Hlc1 Hlc2
+    iExactEq HTk; rfl
+  imodintro; isplitl [HncDf]; · iexact HncDf
   (try wp_auto)
   icases Hbeback $$ Hbefull with ⟨Hbm, HbeA, HγbeA⟩
   wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbm] as Hbr
@@ -1235,6 +1277,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     ρ.lw (fun _ => iprop(True)) (fun _ _ => iprop(True))
   let PkClose := incomingPk γ π0 d.P TMclose d'.γB
   isimp only [hP'] at HnPl
+  ihave HoAl := alarmEmpty_beOn al d.be $$ HoAl
   wp_apply v3alarm.AlarmStore.wp_RecoverPr al d.be abl sfv.lg d'.be d'.γB d.P
       (mvcc.api.mvccW d'.gx) PkClose (1 : Qp).half
       (fun n => n ≠ mvcc.leaseName) ((backend.rbData d.P D).insert go!"lease" lb) [] PrClose (by decide)
@@ -1332,8 +1375,6 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   -- `go func() { … oldbe.Close() … }()`: the old backend closed, every share of its open token back
   imod ((typedPointsto_dfractional (GF := etcdDistGF) lg_ptr sfv.lg).dfractional_persist (DFrac.own 1))
     $$ lg with #Hlgp
-  have hdd : dold = d := (srvBkTie_inj d dold (hkb.symm.trans Hdold)).symm
-  subst dold
   iunfold apply.bkRT at HoAT
   icases HoAT with ⟨-, HoS1⟩
   iunfold apply.bkRT at HoMon
@@ -1531,7 +1572,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
           (fun x hx => List.mem_append_left _ hx) (fun _ => List.mem_append_right _ (by simp))
     · first
       | wp_join_done
-      | simp only [decide_eq_false Hif, decide_true, ↓reduceIte]
+      | simp only [decide_eq_false Hif, _root_.decide_true, ↓reduceIte]
         isplitl []; · itrivial
       iexists L
       iframe
@@ -1565,7 +1606,6 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
       (alarmEmpty al d'.be) true hbuq
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
-  ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
   let ChClose := {srvApi.srvChan (GF := etcdDistGF) (snapγ γ π0 d'.γB) ρ.lw with loan := true}
   ihave Hube : iprop(∀ (E1 : apply.AEnv etcdDistGF) (γk1 : KVNames) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster),
       apply.backendOptsOk E1 ChClose opts' -∗ srvLpCtx s γk1 γ1 ci1 cl1 E1 -∗
@@ -1613,9 +1653,6 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   ihave #HnSCE : backend.isStopChansM (GF := etcdDistGF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
       PkClose d'.be (some iN) PrClose $$ []
   · first | iexact HnSC | rw [hP']; iexact HnSC
-  ihave HnBP : backend.bPathQ (GF := etcdDistGF) d'.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J $$ [Hnm HinoN]
-  · iapply Robust.dataBPathQ
-    iframe Hnm HinoN
   iunfold incomingWalkPost
   rw [hlb]
   isplitr [HwT]

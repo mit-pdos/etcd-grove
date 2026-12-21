@@ -92,14 +92,16 @@ theorem mvcc.store.Read.wp_proof (hNew : mvcc.newMetricsTxnRead.spec (GF := GF) 
   -- the snapshot: `b.ConcurrentReadTx()` or `b.ReadTx()`
   rw [Hbi]
   -- the view's bucket `m0`, thin of `log`'s (M2's item 15)
+  iunfold mvcc.revBucket at Hbucket
+  icases Hbucket with ⟨Hbucket, #Hpub⟩
   iunfold mvcc.bucketViewL at Hbucket
   icases Hbucket with ⟨%m0, Hbucket, #Hbl⟩
   wp_if_destruct <;> (try wp_auto)
   all_goals
     first
-      | (ihave HCq := HC $$ %sync.rfrac.half %m0
+      | (ihave HCq := HC $$ %sync.rfrac.half.half %m0
          wp_apply HCq $$ [$Hbucket $HrtR] as %rt ⟨Hbucket, Hsnap⟩)
-      | (ihave HRq := HR $$ %sync.rfrac.half %m0
+      | (ihave HRq := HR $$ %sync.rfrac.half.half %m0
          wp_apply HRq $$ [$Hbucket $HrtR] as %rt ⟨Hbucket, Hsnap⟩)
   all_goals
     (try wp_auto)
@@ -107,7 +109,7 @@ theorem mvcc.store.Read.wp_proof (hNew : mvcc.newMetricsTxnRead.spec (GF := GF) 
     iunfold mvcc.keyReadSnap at Hsnap
     -- `tx.RLock()`, with the view (`s.revMu`'s, held)
     wp_bind (App (Val #(methods rt.ty go!"RLock" rt.v)) _)
-    iapply Hsnap $$ %sync.rfrac.half [HL Hbucket]
+    iapply Hsnap $$ %sync.rfrac.half.half [HL Hbucket]
     · iframe HL Hbucket
     inext
     iintro ⟨Hbucket, %m', %Rd, %Tok, Htok, #Hsnap0, #Hthin0⟩
@@ -117,8 +119,9 @@ theorem mvcc.store.Read.wp_proof (hNew : mvcc.newMetricsTxnRead.spec (GF := GF) 
       · rw [← mvcc.delKey_withPhys γ p]
         iapply mvcc.bucketLog_thin; iexact Hbl
       · iexact Hthin0
-    ihave Hbucket : mvcc.bucketViewL (γ.withPhys p) sync.rfrac.half log $$ [Hbucket]
-    · iunfold mvcc.bucketViewL; iexists m0; iframe Hbucket; iexact Hbl
+    ihave Hbucket : mvcc.revBucket (γ.withPhys p) sync.rfrac.half log $$ [Hbucket]
+    · iunfold mvcc.revBucket; iframe Hpub
+      iunfold mvcc.bucketViewL; iexists m0; iframe Hbucket; iexact Hbl
     (try wp_auto)
     -- `s.revMu.RUnlock()`
     wp_apply +noauto sync.RWMutex.wp_RUnlock $$ [$Hrevl Hrev Hbucket Hclog Hcert Htoks Hlog Hcmp Hcrev HX HrstR]

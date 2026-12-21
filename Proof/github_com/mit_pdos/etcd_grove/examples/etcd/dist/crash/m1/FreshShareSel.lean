@@ -96,6 +96,7 @@ private theorem fresh_sel_sync_register [FsNoErrAll] (c : DataNU) (img : GooseLo
       £ 1 -∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True)) (rmLiveB γf WLb) M E
         ={⊤ \ ↑dataBN}=∗
+      tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
       ∃ γk γl γh : GName, Robust.dataPinK g.γS (γk, γl, γh) ∗ token γk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -128,15 +129,18 @@ private theorem fresh_sel_sync_register [FsNoErrAll] (c : DataNU) (img : GooseLo
   · iexists M, E; iexact Hraw
   imod snapCrash.snapDirRaw_alloc (atCtxD L) R (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) _
     $$ Hraw Hos Hsh with ⟨Hkeep, Hpre⟩
-  iunfold snapDirKeep at Hkeep
-  icases Hkeep with ⟨%γk, %γl, %γh, #Hsi, Htk⟩
+  iunfold snapDirKeepR at Hkeep
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hsi, Htk, #Hacc⟩
   imod Robust.dataReg_add g.γS (dirHB c img L γf WLb) (γk, γl, γh) $$ [HrS] with ⟨HrS, #Hps⟩
-  · iframe HrS; iunfold dirHB; iexact Hsi
+  · iframe HrS; iunfold dirHB; iframe Hsi Hacc
   imod Hclose $$ [HrI HrO HrK HrS] with -
   · inext; iunfold dataHBB; iframe HrI HrO HrK HrS
-  imod snapDirPre_open _ _ _ _ _ fresh_sel_dir_mask $$ Hpre with #Hdir
+  imod snapDirPre_open _ _ _ _ _ _ fresh_sel_dir_mask
+    (by unfold snapTmpN dataBN snapDirN; exact ndot_sub_diff2 _ _ _ (by decide) (by decide))
+    (by unfold Fs.osShN dataBN snapDirN; exact ndot_sub_diff2 _ _ _ (by decide) (by decide)) $$ Hpre
+    with ⟨#Hdir, Htmp⟩
   imodintro
-  iframe Hdir
+  iframe Htmp Hdir
   iexists γk, γl, γh
   iframe Hps Htk
 
@@ -203,6 +207,7 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ £ 1 -∗ £ 1 -∗
       osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs -∗
       (nameCrash (hG := ⟨G, atCtxD L⟩) hs js go!"db" (durNamed i) ∨ ⌜odb ≠ none⌝) -∗ |NC={⊤}=>
+      tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       (osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
        monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i, p, γc) false (some ρ))) := by
@@ -224,8 +229,8 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
   subst hph
   icases ghostVar_agree g.γpv _ _ _ _ $$ Hpv Hpv' with %hpv
   obtain ⟨rfl, hD⟩ := Prod.mk.inj hpv
-  isimp only [BornPh.inst] at Htr
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨%hpr, %R, %jd, %jm, %js0, %i0, %hd, %hm, %hs0, %D0, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, Hpo, Htok, Hc1, Hc2, Hc3,
     -, -, Hraw, Hfr, Hroot⟩
@@ -247,7 +252,7 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
     (rmLiveB γf WLb) M E $$ Hraw with ⟨Hraw, #Hsaved⟩
   ihave #Hsn := fresh_sel_sync_saved c L g d eqD M E htrans hmap $$ Hpins Hsaved
   imod fresh_sel_sync_register (G := G) c img L g γf WLb R M E
-    $$ Hhand HpR Hpins Hlc Hraw with ⟨#Hdir, %γk, %γl, %γh, #Hps, Htk⟩
+    $$ Hhand HpR Hpins Hlc Hraw with ⟨Htmp, #Hdir, %γk, %γl, %γh, #Hps, Htk⟩
   icases (osNames_halvesB L jm (.except [go!"snap"]) hm).1 $$ Hcm with ⟨Hcm, Hcm'⟩
   imod ghostVar_update_halves (BornPh.running none none 0 (γo, i, d.prov, γc) false (some ρ)) g.γv _ _
     $$ Hv Hv' with ⟨Hv, Hv'⟩
@@ -260,9 +265,9 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
     iframe Hn Hpf
     iexists (BornPh.running none none 0 (γo, i, d.prov, γc) false (some ρ))
     iframe Hv'
-    isimp only [BornPh.inst]
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst]
     iframe Htr
-    isimp only [dataBodyB]
+    isimp only [bornModeB, BornPh.mode, dataBodyB]
     iframe Hsn Hfl'
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, (fun _ h => by cases h), by simp [hpr.2]⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
@@ -281,11 +286,11 @@ theorem bornROpen_run_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
     · rw [← hD0]; iexact Hfr
     iexists (d.prov, some D); iexact Hpv
   imodintro
-  iframe Hnc Hcode H0 Hdir
+  iframe Htmp Hnc Hcode H0 Hdir
   iexact Hv
 
 /-- I-F, I-S, I-B, I-L. Name-claim wrapper for `bornROpen_run_fresh_sel`. -/
-theorem bornROpen_runName_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+theorem bornROpen_runName_fresh_sel_ticket (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc ρ : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (sd : GoString)
@@ -296,6 +301,7 @@ theorem bornROpen_runName_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ £ 1 -∗ £ 1 -∗
       (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
+      tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
       (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
        monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i, p, γc) false (some ρ))) := by
@@ -311,10 +317,32 @@ theorem bornROpen_runName_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   icases fresh_sel_sync_name sd L js i odb $$ Hname with ⟨%hs, %hi, Hn, Hdur, Hback⟩
   imod bornROpen_run_fresh_sel c img eqD L g γd γf WLb js i γo γc ρ p odb D hs htrans hi hpre
-    $$ Hs Hv Hpv Hlc HpinLc Hn Hdur Hnc with ⟨Hnc, Hn, Hrest⟩
+    $$ Hs Hv Hpv Hlc HpinLc Hn Hdur Hnc with ⟨Hnc, Htmp, Hn, Hrest⟩
+  imodintro
+  iframe Htmp Hnc Hrest
+  iapply Hback $$ Hn
+
+/-- Projection for callers without a defragmentation cell. -/
+theorem bornROpen_runName_fresh_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc ρ : GName) (p : Option Nat)
+    (odb : Option backend.Data) (D : backend.Data) (sd : GoString)
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hpre : bkPreImageU D) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ)) -∗
+      ghostVar g.γpv (1 : Qp).half (p, some D) -∗ £ 1 -∗ £ 1 -∗
+      (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
+        (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>
+      (onFs (nameAtFQJ (child sd go!"db") srvRowShare i js) ∗
+       monoNatLbOwn γf 0 ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+       ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i, p, γc) false (some ρ))) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro Hs Hv Hpv Hlc HpinLc Hname Hnc
+  imod bornROpen_runName_fresh_sel_ticket c img eqD L g γd γf WLb js i γo γc ρ p odb D sd htrans hpre
+    $$ Hs Hv Hpv Hlc HpinLc Hname Hnc with ⟨Hnc, -, Hrest⟩
   imodintro
   iframe Hnc Hrest
-  iapply Hback $$ Hn
 
 end freshRunSel
 
@@ -364,7 +392,7 @@ theorem dataBorn_finalize_stage_sel (c : DataNU) (img : GooseLocalGS GF → w64 
   obtain ⟨-, rfl⟩ := hph
   ihave %hlt := preFinB_lt g.γpf g.γb _ n $$ Hpf0 Hpf [Hbit]
   · iexact Hbit
-  isimp only [dataBodyB] at Hbody
+  isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
   icases Hbody with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
     #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
     Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
@@ -402,7 +430,7 @@ theorem dataBorn_finalize_stage_sel (c : DataNU) (img : GooseLocalGS GF → w64 
     iexists 2
     iframe Hbit Hpf2
     iexists (BornPh.running none none u (γt, i0, r, γc) false (some ρ))
-    isimp only [dataBodyB]
+    isimp only [bornModeB, BornPh.mode, dataBodyB]
     iframe Hv2 Htr Hsn Hfl
     isplitr; · ipureintro; exact hpr
     iexists R, jd, jm, js, i0', hd, hm, hs, γt, γk, γl, γh, γc, nl
@@ -457,7 +485,7 @@ theorem dataBorn_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
   ihave %hge := monoNatLbOwn_valid g.γb _ n 2 $$ Hbit Hlb2
   rcases Nat.lt_or_ge n 3 with hlt | hge3
   · obtain rfl : n = 2 := by omega
-    isimp only [dataBodyB] at Hbody
+    isimp only [bornModeB, BornPh.mode, dataBodyB] at Hbody
     icases Hbody with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0', %hd, %hm, %hs, %γt', %γk, %γl, %γh, %γc', %nl, %hf,
       #HpR, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpin, #Hps, Htok, Htk, Hc1, Hc2, Hc3,
       Hlend, Hfr, Hroot, Hpv2⟩, Hsn, Hfl⟩
@@ -499,7 +527,7 @@ theorem dataBorn_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 → back
       iexists 3
       iframe Hbit Hpf3
       iexists (BornPh.running none none u (γt, i0, r, γc) false (some ρ))
-      isimp only [dataBodyB]
+      isimp only [bornModeB, BornPh.mode, dataBodyB]
       iframe Hv2 Htr Hsn Hfl
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, js, i0', hd, hm, hs, γt, γk, γl, γh, γc, nl

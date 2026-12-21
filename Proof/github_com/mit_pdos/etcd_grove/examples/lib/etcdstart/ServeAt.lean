@@ -34,14 +34,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 
-theorem Serve.wp_proofAt
+theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (wp_KEP : grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG))
-    (wp_Server : v3rpc.Server.spec (GF := GF) (hG := hG))
+    (wp_Server : ∀ [ThreadBoundLe GF (2 ^ 30)],
+      v3rpc.Server.withMaintenance (fun _ _ => iprop(True)) extra)
     (wp_ListenP : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_Serve : grpc.Server.Serve.spec (GF := GF) (hG := hG))
     (h_grpcCfgOk_of_startedM : client.grpcCfgOk_of_startedM.law (GF := GF) (hG := hG))
     (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
-    Serve.specAt (GF := GF) (hG := hG) := by
+    Serve.specAtWith extra := by
   intro hX π s addr P P' E ρ γr wl cfg Q
   wp_start as ⟨#Hzlg, %Hpure, #Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
   obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩ := Hpure
@@ -80,11 +81,12 @@ theorem Serve.wp_proofAt
   wp_apply (wp_Server Hms s C _ _ [kv] Hbuq (by omega)) $$ [Hlg3 Hbemu Hgo]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
-      Hgsn, %Hregs, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
+      Hextra, Hgsn, %HregsAll, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
       Hbemu2, Hgo2, #Hics⟩
-  · iframe; iframe #
-    ipureintro; rw [Hwpi]; simp
-  replace Hregs := v3rpc.serverRegsOk_sub Hregs
+  · dsimp only
+    iframe; iframe #
+    ipureintro; simp [Hwpi]
+  have Hregs := v3rpc.serverRegsOk_sub HregsAll
   -- `net.Listen("tcp", addr)` at the set address
   wp_apply (wp_ListenP go!"tcp" addr P P') $$ [] as %lis %lerr Hlis
   · iframe #; ipureintro; rfl
@@ -103,10 +105,13 @@ theorem Serve.wp_proofAt
     iexists ql, pl, lcid, lmid
     iframe #
     ipureintro; exact Hregs.2.2.2.1
-  ihave Hup : grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis]
+  ihave Hup : grpcUpMAt ρ.kv.au s E ρ γr wl gs lis addr cid mid R extra $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hlis Hextra]
   · iunfold grpcUpMAt
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
-    iframe; iframe #
+    ihave Hregistered : iprop(∃ (ql pc pm : Loc),
+        ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗ extra s C pm) $$ [Hextra]
+    · iexists ql, pc, pm; iframe Hextra; ipureintro; exact HregsAll
+    iframe Hregistered; iframe; iframe #
     ipureintro
     exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, hRm, Hregs.2.2.2.2.2, by rw [HC.2.2]; exact Hmto⟩
   imod HG $$ %gs %lis %cid %mid %R Hup with ⟨⟨%Svc, Hserv⟩, HQ⟩
@@ -119,6 +124,27 @@ theorem Serve.wp_proofAt
   isplitr; · ipureintro; rfl
   iexists cid, mid, R
   iexact HQ
+
+theorem Serve.wp_proofAt
+    (wp_KEP : grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG))
+    (wp_Server : v3rpc.Server.spec (GF := GF) (hG := hG))
+    (wp_ListenP : net.Listen.specProto (GF := GF) (hG := hG))
+    (wp_Serve : grpc.Server.Serve.spec (GF := GF) (hG := hG))
+    (h_grpcCfgOk_of_startedM : client.grpcCfgOk_of_startedM.law (GF := GF) (hG := hG))
+    (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
+    Serve.specAt (GF := GF) (hG := hG) := by
+  refine Serve.wp_proofAtWith _ wp_KEP ?_ wp_ListenP wp_Serve h_grpcCfgOk_of_startedM h_raftKV_serverM
+  intro _ hms s C d gsl gvs hq hb
+  iintro %Φ ⟨#Hp, ⟨-, #Hcfg⟩, Hpre⟩ HΦ
+  iapply (wp_Server hms s C d gsl gvs hq hb) $$ [$Hp $Hcfg $Hpre]
+  inext
+  iintro %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is,
+    %svcs, %regs, %sregs, %cid, %mid, %lcid, %lmid, %ws, Hpost⟩
+  iapply HΦ
+  iexists q, p, pw, pa, ql, pl, pc, pm, il, im, iu, ims, is, svcs, regs, sregs, cid, mid, lcid, lmid, ws
+  isplitr
+  · itrivial
+  iexact Hpost
 
 end proof
 

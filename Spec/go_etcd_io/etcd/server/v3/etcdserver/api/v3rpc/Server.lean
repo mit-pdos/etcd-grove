@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.UnaryChain
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newHealthNotifier
 
 @[expose] public section
 
@@ -51,7 +52,9 @@ health service's, nothing else; given the service values' method sets (`ServerMe
 type checker's facts). The server's resources come back (J8a-3: the progress interval read-only,
 `NewWatchServer` no longer writes it). (2026-11-24) The unary chain is etcd's by identity
 (`etcdUnaryIcs`: the three constructors' closures). -/
-abbrev v3rpc.Server.spec : Prop :=
+abbrev v3rpc.Server.specCore
+    (pre : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (post : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF → IProp GF) : Prop :=
   v3rpc.ServerMethodSets → ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface),
   -- the backend stays under its quota (audit phase B3, D19h)
   apply.backendUnderQuota →
@@ -59,14 +62,14 @@ abbrev v3rpc.Server.spec : Prop :=
   -- the interceptors' `IsCapabilityEnabled` (prove-ps2-cap, 2026-11-23)
   threadBound GF ≤ 2 ^ 30 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.grpcCfgOk s C ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+      pre s C ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗
       gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, grpcSrvOpt v .neutral) }}
     (App (App (App (App (Val (@! v3rpc.Server)) (Val #s)) (Val #(null : Loc)))
       (Val #(func.nil : GoFunc))) (Val #gsl))
   {{ (gs : Loc), RET #gs; ∃ (q p pw pa ql pl pc pm : Loc) (il im iu ims is : GoFunc) (svcs : List GoString)
       (regs sregs : List (GoString × GoFunc × GoInterface)) (cid mid lcid lmid : w64) (R : v3rpc.WSrv GF),
-      grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
+      post s C pm iprop(grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
       ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗
       v3rpc.authServerIs pa s ∗
       v3rpc.quotaLeaseServerAt ql ⟨go.GoType.PointerType v3rpc.LeaseServer.ty, #pl⟩ s ∗
@@ -85,7 +88,32 @@ abbrev v3rpc.Server.spec : Prop :=
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR im iprop(True) Q) ∗
       srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      v3rpc.etcdUnaryIcs s [il, im, iu] }}
+      v3rpc.etcdUnaryIcs s [il, im, iu]) }}
+
+/-- The usual server contract. -/
+abbrev v3rpc.Server.spec : Prop :=
+  v3rpc.Server.specCore (GF := GF) v3rpc.grpcCfgOk (fun _ _ _ H => H)
+
+/-- The Maintenance constructor may consume P and retain R on its
+receiver. Both predicates can depend on the configuration in use. -/
+abbrev v3rpc.Server.constructMaintenance
+    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) : Prop :=
+  ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (hn : GoInterface),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        v3rpc.raftKV s C.A ∗ srvCfgFieldAddr s go!"Logger" ↦□ C.lg0 ∗
+        srvKVAddr s ↦□ v3rpc.wsIface C.wsl ∗ □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ ∗
+        zapLoggerOrNil C.lg0 ∗ v3rpc.healthNotifierIs hn ∗ P s C }}
+      (App (App (Val (@! v3rpc.NewMaintenanceServer)) (Val #s)) (Val #hn))
+    {{ (v : GoInterface), RET #v; ∃ pm : Loc,
+        ⌜v = interface.mkOk (go.GoType.PointerType v3rpc.authMaintenanceServer.ty) #pm⌝ ∗ R s C pm }}
+
+/-- The constructor's R is returned for the very same pm registered
+under the Maintenance methods by Server. -/
+abbrev v3rpc.Server.withMaintenance
+    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)
+    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF) : Prop :=
+  v3rpc.Server.specCore (fun s C => iprop(P s C ∗ v3rpc.grpcCfgOk s C)) (fun s C pm H => iprop(R s C pm ∗ H))
 
 end spec
 

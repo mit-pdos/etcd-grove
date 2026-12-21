@@ -43,7 +43,7 @@ theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     ∀ ρ γA, dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
       { (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L)
-        with Qd := memberSelectedRestartQd c d bl i a L ρ γA } cfg := by
+        with Qd := memberSelectedRestartQdDf c d bl i a L ρ γA } cfg := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : ∀ γf j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L
@@ -52,8 +52,8 @@ theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   have hdd : cD.dd = cfg.DataDir' := hc.1.symm
   have hWrite := walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := hG)
   intro ρ γA γd γf γB i0 D
-  simp only [memberSelectedRestartQd, selectedRestartQd, selectedRestartActiveAt]
-  iintro %Φ ⟨#Hpkg, ⟨⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩, Hmem⟩, Hrd, Hnz, HclB, Hlb, Hsn⟩ HΦ
+  simp only [memberSelectedRestartQdDf, selectedRestartQdDf, selectedRestartQd, selectedRestartActiveAt]
+  iintro %Φ ⟨#Hpkg, Hdf, ⟨⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩, Hmem⟩, Hrd, Hnz, HclB, Hlb, Hsn⟩ HΦ
   let owner := some ρ
   ihave #Hh := dataStoreB_hand cD (image c d bl) sameImage L g γd γf (lb L γf) $$ Hs
   iunfold dataHandB at Hh
@@ -109,7 +109,7 @@ theorem restartPreH_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   imodintro
   iframe Hnc
   iapply HΦ
-  iframe He Hmem Hrd Hnz HclB Hlb Hsn
+  iframe Hdf He Hmem Hrd Hnz HclB Hlb Hsn
   iexists g, u, r
   iframe Hs Hv Hrh
   ipureintro; exact hx
@@ -123,19 +123,19 @@ theorem restartPreH_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let DM := restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
     ∀ (ρ : GName) (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
-      memberSelectedRestartQd c d bl i a L ρ γA γd γf γB j D ⊢
-        memberSelectedRestartQd c d bl i a L ρ γA γd γf γB j D ∗
+      memberSelectedRestartQdDf c d bl i a L ρ γA γd γf γB j D ⊢
+        memberSelectedRestartQdDf c d bl i a L ρ γA γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro DM ρ γA γd γf γB j D
-  simp only [memberSelectedRestartQd, selectedRestartQd, DM, restartDMBSel]
+  simp only [memberSelectedRestartQdDf, selectedRestartQdDf, selectedRestartQd, DM, restartDMBSel]
   have hsd : config.snapDirOf (memberDataNU c d bl i).dd = config.snapDirOf cfg.DataDir' :=
     congrArg config.snapDirOf hc.1.symm
   rw [← hsd]
-  iintro ⟨Hc, Hrd, Hnz, HclB, #Hlb, #Hsd⟩
-  iframe Hc Hrd Hnz HclB Hlb Hsd
+  iintro ⟨Hdf, Hc, Hrd, Hnz, HclB, #Hlb, #Hsd⟩
+  iframe Hdf Hc Hrd Hnz HclB Hlb Hsd
   iexists (memberDataNU c d bl i).γsd
   isplitr; · ipureintro; exact hloc
   iExactEq Hsd; rfl
@@ -160,15 +160,15 @@ theorem restartHypsPreH_member (a : Inputs) (L : GooseLocalGS etcdDistGF)
     let Cw := catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)
     let WOc := catchUpRecord Cw
     let CU := fun (w : WalAbs) (j : w64) => catchUpCommitGe w (uint.nat j) ∧ γ.cl.bootLen ≤ (walLastRead w).commit
-    RestartHypsPreH R W (DMs L) WOc CU cfg γ (memberIdD d i) (memberSelectedRestartQd c d bl i a L) := by
+    RestartHypsPreH R W (DMs L) WOc CU cfg γ (memberIdD d i) (memberSelectedRestartQdDf c d bl i a L) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro R W C DMs γ Cw WOc CU
-  obtain ⟨M, hTouchM, hSnap⟩ := restart_data_prefix c d bl i a L cfg hc
+  obtain ⟨M, hTouchM, hSnap⟩ := restart_data_prefix c d bl i a L cfg hc true
   let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
     dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ runPermitB γf ∗ snapHB C L g ss)
   have hBoot := restart_backend_RtWired c d bl i a L cfg r ht hb hc hso
   exact
     ⟨restart_wal_exist c d bl i (pinInputs a) L cfg hc,

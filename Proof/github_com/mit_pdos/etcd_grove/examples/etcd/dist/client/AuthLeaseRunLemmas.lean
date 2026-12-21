@@ -213,7 +213,7 @@ theorem membersAt_of_mem [π : NetProtoGS] (addrs : List GoString) (Γ : DistVie
   iintro #H
   iunfold membersAt at H
   ihave ⟨%mid, #Ha⟩ := BigSepL.bigSepL_lookup hi $$ H
-  iapply membersAt_one (Gg := hG.goose_globalGS) a Γ mid
+  iapply membersAt_one_of_caller (Gg := hG.goose_globalGS) a Γ mid
   iexact Ha
 
 /-- **The anonymous client** (`newClient`'s result at one endpoint) is a user client with no principal: it sends

@@ -37,9 +37,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (hNS H7, steps 5-9) **The slot opened before the backend's move** (`.first false false false`, code's phase half
 agreeing): the row's WAL `h` (over `kp`'s area, in the data directory's WAL directory), its WAL row and data row at the
-key's names (`kp`'s, by `hkr`), later; the wand closes the slot with both rows at any `blank`. -/
+key's names (`kp`'s, by `hkp`), later; the wand closes the slot with both rows at any `blank`. -/
 theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkp : ∀ ph, kr ph kp)
     (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
     ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
         hG.goose_localGS -∗
@@ -63,7 +63,6 @@ theorem srvKeepFirst_accF (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName
   icases Hat with ⟨-, Hat⟩
   imod later_exists_except0 $$ Hat with ⟨%h, Hat⟩
   imod later_exists_except0 $$ Hat with ⟨%blank, >%Hp, Hwk, Hrow, >%Hties, Hdk, Hrs, Hrest⟩
-  have hkp : ∀ ph, kr ph kp := hkr kp (srvKPayEq_refl kp)
   have hha : kp.h.toWalA = h.toWalA := Hp.2.2.2.2.2 kp _ (hkp (.first false false false))
   imod later_exists_except0 $$ Hrow with ⟨%γw', Hrow⟩
   icases Hrow with ⟨>%Hγw', Hrow⟩
@@ -129,7 +128,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 arm at code's `(i, o)` (code's half of `γw`), committed unchanged; the commit gives back code's halves and `o`. At the
 row's WAL area `a` (`kp`'s). -/
 theorem bootFirstK_existAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkr : ∀ k, srvKPayEq k kp → ∀ ph, kr ph k)
+    (kr : SrvKeepKey GF) (γph γt : GName) (kp : SrvKN GF) (hkp : ∀ ph, kr ph kp)
     (a : WalA GF) (hka : kp.h.toWalA = a) (i : Nat) (o : Option WalDur) :
     ⊢ srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
         hG.goose_localGS -∗
@@ -144,7 +143,7 @@ theorem bootFirstK_existAU (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNam
   iintro #Hinv Hph Hw Hnc
   iauintro
   unfold atomic_acc
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr WalFs.walAuMask srvKeepN_sub_walAuMask
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkp WalFs.walAuMask srvKeepN_sub_walAuMask
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   obtain ⟨hha, -⟩ := hh
   have hha' : h.toWalA = a := hha.trans hka
@@ -226,7 +225,7 @@ theorem bootFirstK_cleanCopy (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GN
       ghostVar kp.γw (1 : Qp).half (WalRowSt.own i (some d)) ∗ ⌜walNoSaveD d⌝ ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walCleanI a.dir i) := by
   iintro #Hinv Hph Hw Hnc
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) E hE
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   obtain ⟨hha, -⟩ := hh
   have hha' : h.toWalA = a := hha.trans hka
@@ -297,7 +296,7 @@ theorem srvKeepFirst_unlend (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ srvKeepPh γph (1 : Qp).half (.first false false false) ∗
       ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o) := by
   iintro #Hinv Hph Hw Ht Hs #Hlinv Hnc
-  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp hkr E hE
+  imod srvKeepFirst_accF γ id dd γd Kb Kbc kr γph γt kp (hkr kp (srvKPayEq_refl kp)) E hE
     $$ Hinv Hph Hnc with ⟨Hnc, Hph, %h, %blank, %hh, Hrow, Hdk, Hcl⟩
   obtain ⟨hha, -⟩ := hh
   rw [walLentI_toWalA (hLa.trans hha.symm)]

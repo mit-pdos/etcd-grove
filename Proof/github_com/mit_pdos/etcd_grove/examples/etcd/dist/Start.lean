@@ -348,7 +348,7 @@ theorem leaseMembers_of (d : Deployment) (Hd : d.WellFormed) (c : ClusterNames) 
   iexists memberId (go!"http://" ++ m.peer) d.token
   rw [show (c.view on).ls = c.ls from rfl]
   isplitl []
-  · iexact Ha
+  · iapply callerAddrAt_of_addr $$ Ha
   · iexact Hs
 
 /-- **A lease workload's share** (kinds 7-9), from every member's `leaseMember` at a view with the lease mode its
@@ -617,6 +617,13 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
   iexists c
   iframe Hcap Hm
 
+/-- The Maintenance workload uses the same endpoints in each round. -/
+def maintCalls (d : Deployment) : IProp GF :=
+  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11⌝ → maintShare (Gg := Gg) (d.members.map Member.client)))
+
+instance maintCalls_persistent (d : Deployment) : Persistent (maintCalls (Gg := Gg) d) := by
+  unfold maintCalls; infer_instance
+
 /-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
 also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
 `boot`, from the registry, the cluster's names `c` with `clusterStartDC`'s facts at lease mode `lmOf d` and the
@@ -628,8 +635,9 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
     ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
-      clientSvcFacts (cmsD d) (c.view false) -∗
-      ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
+      membersAt (Gg := Gg) (d.members.map Member.client) c.view -∗
+      ([∗list] ep ∈ d.members.map Member.client, leaseMember (Gg := Gg) c.view ep) -∗
+      maintCalls (Gg := Gg) d -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS,
         ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
@@ -643,17 +651,9 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   have hfnd : d.nodes.flatten.Nodup := (List.nodup_append.1 hnd).2.1
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  iintro #Hreg #Hcf Hetcd #Hcs #Hsl Hn
+  iintro #Hreg #Hcf Hetcd #Hmem #Hlm #Hmaint Hn
   obtain ⟨hlog, hlm, hcret, hinj⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
-  ihave #Hmem : membersAt (Gg := Gg) eps c.view $$ []
-  · iapply membersAt_of_members
-    rw [clusterMembersOf_eq]
-    iexact Hcs
-  ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c $$ [Hcs Hsl]
-  · isplitl []
-    · iexact Hcs
-    · iexact Hsl
   ihave #Hkvi := kvInv_of_clusterFacts (G := Gg) c $$ Hcf
   -- the lease workloads' arm, in every class
   have hlease : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
@@ -680,6 +680,28 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     · imodintro
       iintro %h
       rcases h with h | h <;> (rw [hk] at h; exact absurd h (by decide))
+  let reads := iprop(maintCalls (Gg := Gg) d ∗
+    [∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)
+  ihave #Hreads : reads $$ []
+  · unfold reads; iframe Hmaint Hlm
+  have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 11 →
+      reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
+    intro ρ j w hj hk
+    obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
+    rw [he, wlShare_maint hk]
+    unfold reads maintCalls
+    iintro ⟨#Hm, -⟩
+    iapply Hm
+    ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
+  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
+      (w.kind = W64 7 ∨ w.kind = W64 11) →
+      reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
+    intro ρ j w hj hk
+    rcases hk with hk | hk
+    · unfold reads
+      iintro ⟨-, H⟩
+      iapply hlease7 j w hj hk $$ H
+    · exact hmaint j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
   · -- E: the members only
@@ -698,11 +720,16 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     · rw [show c.view.kv = c.γk from rfl]
       iapply kvLeaseRight_of_inv; iexact Hci
     have hleaseR : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x →
-        iprop(([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ∗ kvLeaseRight c.view.kv) ⊢
+        iprop(reads ∗ kvLeaseRight c.view.kv) ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx
-      refine .trans ?_ (hlease (ρ := ρ0) k x hx (hls x (List.mem_of_getElem? hx)))
-      iintro ⟨#H, #HR⟩
+      by_cases hm : x.kind = W64 11
+      · iintro ⟨H, -⟩
+        iapply hmaint (ρ := ρ0) k x hx hm $$ H
+      have hk := hls x (List.mem_of_getElem? hx)
+      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd h hm))
+      unfold reads
+      iintro ⟨⟨-, #H⟩, #HR⟩
       isplitl []
       · iexact H
       · imodintro
@@ -713,17 +740,17 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     rw [hnl]
     isplitl []
     · iapply (distribute (·.kind) (fun _ => iprop(True))
-        (iprop(([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ∗ kvLeaseRight c.view.kv)) d.workloads [] _
+        (iprop(reads ∗ kvLeaseRight c.view.kv)) d.workloads [] _
         List.nodup_nil hknd
         (fun k x _ hx => absurd hx (by simp))
         (fun k x hx _ => hleaseR k x hx))
       isplitl []
       · isplitl []
-        · iexact Hlm
+        · iexact Hreads
         · iexact HKR
       · iapply BigSepL.bigSepL_nil.2; iempintro
     · iapply BigSepL.bigSepL_nil.2; iempintro
-  · -- S: the sole writer `s` at `j`, the others `leaseRead`s
+  · -- S: the sole writer `s` at `j`, the others read leases or run Maintenance
     have hflat : d.nodes.flatten = ns := cls_flatten_single d.nodes j ns hns hnoth
     have hnsnd : ns.Nodup := hflat ▸ hfnd
     rw [hflat]
@@ -734,9 +761,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [hj] at hx
         exact ⟨rfl, (Option.some.inj hx).symm⟩
       · have h7 := hoth k x hx hkj
-        rw [h7] at hk
-        exfalso
-        rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
+        rcases h7 with h7 | h7 <;> rw [h7] at hk <;>
+          rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
     -- the orchestrators: the sole writer's share to `j`, the lease shares to the others
     have hS1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [s.kind] →
         wlShare (Gg := Gg) s eps ns ⊢ startShares (Gg := Gg) d boot (d.members.length + k) := by
@@ -747,7 +773,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       cases hns'
       rw [he]
     have hS2 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [s.kind] →
-        ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
+        reads ⊢
           startShares (Gg := Gg) d boot (d.members.length + k) := by
       intro ρ k x hx hk
       have hkj : k ≠ j := by
@@ -755,7 +781,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [hj] at hx
         cases hx
         exact hk (List.mem_singleton.2 rfl)
-      exact hlease7 k x hx (hoth k x hx hkj)
+      exact hread k x hx (hoth k x hx hkj)
     rcases hsk with hk0 | hk12
     · -- kv: M1's start of the store
       ihave Hsys := kvSysNs_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd
@@ -766,10 +792,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       iexists ρ
       isplitl [Ho]
       · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
-          (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [s.kind] _
+          (reads) d.workloads [s.kind] _
           (by simp) hknd (hS1 (ρ := ρ)) (hS2 (ρ := ρ)))
         isplitl []
-        · iexact Hlm
+        · iexact Hreads
         iapply BigSepL.bigSepL_singleton.2
         rw [wlShare_kv hk0]
         iunfold kvOrchPreNs
@@ -791,7 +817,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           isplitr
           · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
           isplitl []
-          · iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
+          · iapply callerMembersAt_of_members
+            iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
           · rw [show c.view.kv = c.γk from rfl]
             iexact Ha'
         iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
@@ -809,10 +836,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iexists ρ
         isplitl [Hw]
         · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
-            (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [s.kind] _
+            (reads) d.workloads [s.kind] _
             (by simp) hknd (hS1 (ρ := ρ)) (hS2 (ρ := ρ)))
           isplitl []
-          · iexact Hlm
+          · iexact Hreads
           iapply BigSepL.bigSepL_singleton.2
           rw [wlShare_watch hk1]
           iexact Hw
@@ -844,10 +871,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iexists ρ
         isplitl [Ho]
         · iapply (distribute (·.kind) (fun _ => wlShare (Gg := Gg) (ρ := ρ) s eps ns)
-            (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [s.kind] _
+            (reads) d.workloads [s.kind] _
             (by simp) hknd (hS1 (ρ := ρ)) (hS2 (ρ := ρ)))
           isplitl []
-          · iexact Hlm
+          · iexact Hreads
           iapply BigSepL.bigSepL_singleton.2
           rw [wlShare_cache hk2]
           iexact Ho
@@ -864,7 +891,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
             isplitr
             · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
             isplitl []
-            · iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
+            · iapply callerMembersAt_of_members
+              iapply (membersAt_sub c.view (fun a h => mem_rotateL h)) $$ Hm'
             · rw [show c.view.kv = c.γk from rfl]
               iexact Ha'
           iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
@@ -895,25 +923,57 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         show c.γk.cret = 1
         rw [hcret, cretOf_compact ⟨x, List.mem_of_getElem? hx, h⟩]
     have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3] →
-        ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
+        reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
-      · exact hlease7 (ρ := ρ0) k x hx h
+      · exact hread (ρ := ρ0) k x hx (Or.inl h)
       · exact absurd (by rw [h]; decide) hk
+      · exact hmaint (ρ := ρ0) k x hx h
     imodintro
     iexists ρ0
     rw [nodeList_nil hn0]
     isplitl [HP]
     · iapply (distribute (·.kind) (pRes (Gg := Gg) (ρ := ρ0) eps c.view)
-        (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [W64 4, W64 10, W64 3] _
+        (reads) d.workloads [W64 4, W64 10, W64 3] _
         (by decide) hknd hP1 hP2)
       isplitl []
-      · iexact Hlm
+      · iexact Hreads
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
+
+/-- The original service table suffices when no orchestrator invokes Maintenance. -/
+def Deployment.NoMaint (d : Deployment) : Prop := ¬ ∃ w ∈ d.workloads, w.kind = W64 11
+
+theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+    (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
+    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
+      etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
+      clientSvcFacts (cmsD d) c.view -∗
+      ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
+      ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
+      ∃ ρ : RemoteGS,
+        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
+        [∗list] n ↦ _x ∈ d.nodeList,
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) := by
+  iintro #Hreg #Hcf Hetcd #Hcs #Hsl Hn
+  ihave #Hmem : membersAt (Gg := Gg) (d.members.map Member.client) c.view $$ []
+  · iapply membersAt_of_members
+    rw [clusterMembersOf_eq]
+    iexact Hcs
+  ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c $$ [Hcs Hsl]
+  · isplitl []
+    · iexact Hcs
+    · iexact Hsl
+  ihave #Hm0 : maintCalls (Gg := Gg) d $$ []
+  · iunfold maintCalls
+    iintro !> %hw
+    exact absurd hw hlegacy
+  iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hn
 
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
@@ -922,7 +982,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 unset, the remote library's names `ρ` and every machine's share: the members', the orchestrators' and the client
 machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_node`). `clusterStartDC_tie` (its tie dropped), then
 `etcd_start_stable`. -/
-theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
+theorem etcd_start_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
@@ -937,16 +997,19 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   imod (EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
       (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
     with ⟨%c, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
-  simp only [ha, Bool.false_eq_true, ↓reduceIte]
-  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
+  isimp only [ha] at Hcs
+  isimp only [ha] at Hcf
+  isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
+  imod (etcd_start_stable_legacy d hlegacy Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
   imodintro
   iexists ρ
   iframe HO HN
   iapply (members_shares (ρ := ρ) d boot c) $$ [Hms]
   iframe Hms
+  simp only [ha]
   iunfold authExpiryCap
   iintro !> %hf
-  exact absurd (ha.symm.trans hf) Bool.false_ne_true
+  exact absurd hf Bool.false_ne_true
 
 end start
 

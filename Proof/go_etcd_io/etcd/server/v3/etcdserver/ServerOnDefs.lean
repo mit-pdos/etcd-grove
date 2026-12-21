@@ -11,6 +11,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTags
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelM
@@ -65,7 +66,30 @@ instance kvLogsOkM_timeless (γr : ReadNames) (M : GMap w64 mvcc.Log) :
     Timeless (kvLogsOkM (GF := GF) γr M) := by
   unfold kvLogsOkM; infer_instance
 
-/-- **The auth state at the log applied through `i` is published** (persistent; the auth plan's
+/-- The store and any nonzero share of the apply thread's compaction
+right agree. This includes the eighth retained by a shared writer. -/
+theorem srvApi.compactFloor_of_share
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hp : mvcc.api.persistent.law (GF := GF))
+    (kv : GoInterface) (γ : mvcc.api.MvccName) (Nx : mvcc.Log → IProp GF) (Cp : Int → IProp GF)
+    (γs : srvApi.KVSNames) (q : Qp) (c : Int) :
+    srvApi.kvStoreInvG kv γ Nx Cp γs ⊢ ghostVar γs.cr q c ={⊤}=∗
+      ghostVar γs.cr q c ∗ mvcc.api.compactFloor γ c := by
+  haveI := fun σ => hp.2.2.2.2.2.1 γ σ
+  iintro Hk Hw
+  iunfold srvApi.kvStoreInvG at Hk
+  icases Hk with ⟨-, #Hi⟩
+  iinv Hi with ⟨%σ, >Hs, Hst, >Hcr, Hsl, Hnl, Hnx, Hnx', Hrc, Hco⟩ Hclose
+  icombine Hcr Hw gives %Heq
+  icases mvcc.api.compactFloor_publish γ σ $$ Hs with ⟨Hs, #Hfl⟩
+  imod Hclose $$ [Hs Hst Hcr Hsl Hnl Hnx Hnx' Hrc Hco] with -
+  · inext; iexists σ; iframe
+  imodintro
+  iframe Hw
+  rw [← Heq.2]
+  iexact Hfl
+
+/-- **The auth state and compact revision at the log applied through `i` is published** (persistent; the auth plan's
 E3u, 2026-10-27): in the mode `on`, a committed raft log `A` through `i` whose model's auth state is
 published (`authPubAt`); `True` at `false`. The applied index's invariant holds it of the current
 applied index, so a linearizable reader, which waits for the applied index to reach its read index
@@ -73,6 +97,7 @@ before its auth check, gets a lower bound of the published index without a write
 def appliedPubM (E : apply.AEnv GF) (γr : ReadNames) (i : w64) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗
       ⌜uint.Z i = uint.Z γr.raft.ai0 + A.length⌝ ∗
+      mvcc.api.compactFloor E.γ (crevOf γr.kv A) ∗
       authPubAt E.authMode (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1)
 
 instance appliedPubM_persistent (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
@@ -117,13 +142,16 @@ theorem kvLogsPubM_move (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc
 empty). -/
 theorem appliedPubM_zero (E : apply.AEnv GF) (γr : ReadNames)
     (hai : γr.raft.ai0 = W64 0) :
-    srvRLogLb (GF := GF) γr.raft [] ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr (W64 0) := by
-  iintro #HL #Hp
+    srvRLogLb (GF := GF) γr.raft [] ⊢ mvcc.api.compactFloor E.γ (-1) -∗
+      authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr (W64 0) := by
+  iintro #HL #Hf #Hp
   unfold appliedPubM
   iexists []
   iframe HL
   isplitr
   · ipureintro; rw [hai]; simp
+  isplitr
+  · iExactEq Hf; rfl
   simp only [kvRaftOfOn_nil]
   iexact Hp
 
@@ -271,11 +299,13 @@ instance srvKVInvsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 
 /-- **A committed raft prefix's model has short keys, at the server's KV invariants in either auth
-mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs). -/
+mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs), and (#92
+watchdist G1, 2026-12-10) writes each key at most once a revision. -/
 theorem srvKVInvsM_keysA (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (A : List EntryModel) :
     ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
-      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
+      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+        txn.NoDupKeysPerRev (kvModel γr.kv A)⌝ := by
   iintro #Hk #HA
   iunfold srvKVInvsU at Hk
   icases Hk with ⟨#Hk, -⟩

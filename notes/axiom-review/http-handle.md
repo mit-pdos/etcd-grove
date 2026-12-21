@@ -85,3 +85,19 @@ form the callers use (a non-empty literal path starting with `/`, no `{`, `}`, s
 prefix, which `parsePattern` accepts), and, for such literal patterns, distinct strings never
 conflict, so `pat ∉ regs.map Prod.fst` then suffices. rafthttp's four patterns (`/raft`,
 `/raft/stream/`, `/raft/snapshot`, `/raft/probing`) and its non-nil handlers meet it.
+
+## Empty segments: `litPathPat` admitted `//` (bug in our spec, fixed 2026-12-20)
+
+Found by coordinator-E in passing (#99 review, comment 7895916823). `litPathPat` (`Proof/net/http/Boundary.lean`),
+the premise of `Handle_spec`/`HandleFunc_spec` that makes a pattern "literal", admitted a pattern with an empty
+segment such as `"//"`. Go's 1.22 `ServeMux` does not match an empty segment literally, so `route`/`muxRoute`
+(and the axioms over them, `mux_handlerOk_okP`) were wrong of such a pattern. Go (go1.27.3, rechecked by trust2 with
+`httptest`):
+
+- patterns `["//"]`: `GET /a/` -> `200` from `"//"`, where `muxRoute` says nothing routes;
+- patterns `["//", "/"]`: `GET /a` -> `307` to `/a/`, where `muxRoute` says `"/"` routes it.
+
+No result was affected: etcd registers no such pattern (rafthttp's `/raft`, `/raft/stream/`, `/raft/snapshot`,
+`/raft/probing`; etcdhttp's peer handler's literals). Fix: `litPathPat` adds `¬ [W8 47, W8 47] <:+: pat` (no `//`
+anywhere, so no empty segment but the trailing slash's); every discharge is still `decide`. It is a premise of
+the `Handle` axioms, so their fingerprints change with it (#99 gate, trust2).

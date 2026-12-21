@@ -52,7 +52,7 @@ def v3rpc.WSrv.none (γ : mvcc.api.MvccName) : v3rpc.WSrv GF := ⟨null, apply.A
 
 /-- **Watch facts with nothing in them.** -/
 def v3rpc.SrvW.none (γ : mvcc.api.MvccName) : v3rpc.SrvW GF :=
-  ⟨GoInterface.nil, γ, nroot, fun _ => iprop(False), fun _ => iprop(False)⟩
+  ⟨GoInterface.nil, γ, nroot, fun _ => iprop(False), fun _ => iprop(False), 0⟩
 
 /-- **A model of etcd with every predicate `False`** (its laws hold vacuously). -/
 def EtcdModel.none : EtcdModel GF where
@@ -85,7 +85,7 @@ def EtcdModel.none : EtcdModel GF where
 member's, from the deployment's start; nothing reads it). -/
 def client.WEnv.none (γ : mvcc.api.MvccName) : client.WEnv GF :=
   ⟨v3rpc.WSrv.none γ, [], [], null, null, [], null, EtcdModel.none, fun _ => iprop(False),
-    fun _ => ([], v3rpc.WSrv.none γ), 0, default, v3rpc.SrvW.none γ, fun _ => v3rpc.SrvW.none γ⟩
+    fun _ => ([], v3rpc.WSrv.none γ), 0, default, v3rpc.SrvW.none γ, fun _ => v3rpc.SrvW.none γ, false, default⟩
 
 end defs
 

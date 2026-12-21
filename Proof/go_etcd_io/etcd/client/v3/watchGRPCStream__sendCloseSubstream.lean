@@ -66,8 +66,9 @@ theorem watchGRPCStream.sendCloseSubstream.wp_proof [ExtSemantics clockExt] [Clo
     · ipureintro; rfl
     iintro !> %i %ev %e %h
     simp at h
-  ihave Hel : outcElem (GF := GF) V.kv P.γ P.o P.Q (wsRow V P) (sent.length : Int) v $$ [HRevision]
-  · unfold outcElem watchStateElemP
+  ihave Hel : outcElem (GF := GF) P.dist V.kv P.γ P.o P.Q (wsRow V P) (sent.length : Int) v $$ [HRevision]
+  · iapply outcElem_of_P
+    unfold watchStateElemP
     iexists (RespModel.mk [] (W64 0) true false (W64 0)), σ0, c2, c2
     simp only [Int.toNat_natCast]
     iframe Hj1 Hj2 HQ0

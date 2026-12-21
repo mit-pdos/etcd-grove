@@ -57,7 +57,7 @@ private theorem fresh_floor_zero (c : DataNU) (eqD : backend.Data → backend.Da
   icases Hrep with ⟨%d, -, -, -, -, -, %n, -, -, %ph, Hv', -, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨-, HK, -, %w', #Hw', %hn⟩
   icases walBootPin_agree γf w w' $$ Hw Hw' with %ew
   have hn0 : n = 0 := by

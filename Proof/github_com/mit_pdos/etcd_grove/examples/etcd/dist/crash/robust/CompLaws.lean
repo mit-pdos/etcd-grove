@@ -426,9 +426,10 @@ geometry `compGeo N.c a` (G1-G5; the slot's `hrne`, `hrR`, `hdir`'s `InArea`, `h
 with auth off and a receipt bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1`, `Hrb`), over `compWalA_first.law`. -/
 theorem I_comp_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hWAF : compWalA_first.law (memberCfgD d i) P) :
-    MemberDiskI.first.law (I_compD c d boot i P) c d boot i :=
-  I_comp_first_X c d boot i P Hd Hauth Hrb hWAF
+    (hWAF : compWalA_first.law (memberCfgD d i) P)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    MemberDiskI.first.law (I_compD c d boot i P) c d boot i .none Addr :=
+  I_comp_first_X c d boot i P Hd Hauth Hrb hWAF Addr
 
 /-! ### (2) boot's `.fresh` arm: the pieces (#92 item 4) -/
 
@@ -1423,7 +1424,8 @@ theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List 
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L .fresh -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)) :=
   hNSF L γm cv lg hL hT
 
 /-- (4) newServer's `.image w` arm: `RestartComp.lean`'s `I_comp_newServer_image_X` at `compRP`, over
@@ -1445,7 +1447,8 @@ theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GNa
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L (.image w) -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd)) :=
   I_comp_newServer_image_X (compRP Wc Dc) c d boot i P hNS w L γm cv lg hL hT
 
 /-- **(4) newServer**, by the abstract state's case (the two arms above). -/

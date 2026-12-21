@@ -264,9 +264,10 @@ mark. Link the current store to the stable publication authority before Serve. -
 theorem memberUpAt_ready [HasExt idIssueExt]
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (lm : lease.Mode) (γl : GName) (Γ : DistView) (high : List EntryModel)
-    (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm) :
-    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high ∗ startBoth au Γ mid high ∗ notCrashed ⊢
-      |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au Γ mid) := by
+    (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm)
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
+    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) ∗ startBoth au Γ mid high ∗ notCrashed ⊢
+      |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au Γ mid) df := by
   cases au
   · by_cases hm : lm = .none
     · iintro ⟨Hup, -, Hnc⟩; imodintro; iframe Hnc
@@ -276,7 +277,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     icases Hstart with ⟨%A, %L, %hp, -, Hl⟩
     iunfold server.memberUpAt at Hup
     icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
-      Hright, #Hcca⟩
+      Hright, Hcca⟩
     simp only [Bool.cond_false, Bool.cond_true, hm, ↓reduceIte]
     icases Hauth with ⟨#Hlb, #Hpub⟩
     ihave #Hp := readyPublished_weaken E ρ hp.2 $$ Hpub
@@ -298,7 +299,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   iunfold startAuthLink at Hstart
   iunfold server.memberUpAt at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
-    Hright, #Hcca⟩
+    Hright, Hcca⟩
   simp only [Bool.cond_true]
   icases Hstart with ⟨#Hstable, Hstart⟩
   icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hpub⟩

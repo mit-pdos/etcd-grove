@@ -42,21 +42,6 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-! ## The server's write right and rest resource lend each object's backend part -/
 
-theorem srvRestRWH_lens_alarm (γB : backend.BNames) (al ast lp cl be : Loc) {U : w64 → Option (List GoString)} :
-    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be U))
-      iprop(srvRestRW γB ∗ alarmBeOn al be) := by
-  iunfold rwLens
-  iintro !> Hrw
-  iunfold srvRestRWH at Hrw
-  iunfold srvObjsOn at Hrw
-  icases Hrw with ⟨Hrw, Hal, Hau, Hle, Hcb⟩
-  isplitl [Hrw Hal]
-  · iframe Hrw Hal
-  iintro ⟨Hrw, Hal⟩
-  iunfold srvRestRWH
-  iunfold srvObjsOn
-  iframe Hrw Hal Hau Hle Hcb
-
 theorem srvRestRWH_lens_auth (γB : backend.BNames) (al ast lp cl be : Loc) {U : w64 → Option (List GoString)} :
     ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be U))
       iprop(srvRestRW γB ∗ authBeOn ast be) := by
@@ -156,31 +141,17 @@ theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp
 
 /-! ## The stores' contracts at the new backend -/
 
-/-- (Strict M1, 2026-11-06) the restated contracts at the new backend `d'`, its write invariant
-`W` (the store's `mvccW d'.gx`) and batch lock's `Pk`, its frozen hook `g`: the epoch's
-`fun _ => Pk`, `g`, `srvBkTie d'` (`snapE`'s). (The mvcc merge, 2026-11-06: the auth store's and the
-cluster's at any auth mode `M`, as `lean`'s P5/P6.2.) -/
-theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF) (g : GoFunc) {U : w64 → Option (List GoString)}
-    (hgnn : g ≠ func.nil) (halb : d'.P.has mvcc.alarmBI) :
-    alarmApplyOk al ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
-    apply.isAlarmStore al (fun _ => Pk) g (srvBkTie d')
-      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
-  iintro ⟨#HalA, #HB, #Hhook⟩
-  iunfold alarmApplyOk at HalA
-  icases HalA with ⟨-, #HalA⟩
-  iapply HalA $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) HB Hhook [] [] []
-  · ipureintro; exact hgnn
-  · ipureintro; exact halb
-  · iapply srvRestRWH_lens_alarm
-
 /-- (I-R; G1, D67 lead 21, codex-1 #92 7682774174) **The alarm store at the unissued write right** (`RW := False`, the
 server's `srvEnvOk`): its writes vacuous, so at any batch lock, hook, tie and backend `Pr`, from the proved `Get` alone
 (the alarm reads kept). -/
 theorem snap_isAlarmStoreNoRW
+    {secured : Bool} {M : auth.AuthMode} {γB : backend.BNames}
+    {ast lp cl be : Loc} {U : w64 → Option (List GoString)}
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null)
     (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      EtcdGrove.isAlarmStore a ⊢ apply.isAlarmStore a Pk f BT iprop(False) := by
+      EtcdGrove.isAlarmStore a ⊢ apply.isAlarmStore a Pk f BT iprop(False)
+        (srvRestOwnAtH secured M γB cl (srvObjsOn a ast lp cl be U)) := by
   iintro ⟨#Hpkg, #Hst⟩
   iunfold apply.isAlarmStore
   isplitr
@@ -197,8 +168,42 @@ theorem snap_isAlarmStoreNoRW
   isplitr
   · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨%Hat, Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
     iexfalso; iexact HRW
+  isplitr
   · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
     iexfalso; iexact HRW
+  · iintro !> %at' %rs %Φ !> Hro HΦ
+    iunfold srvRestOwnAtH at Hro
+    iunfold srvObjsOn at Hro
+    icases Hro with ⟨Hrs, Hem, Hrest⟩
+    iapply hGet a at' (some (be, [])) $$ [Hem] [Hrs Hrest HΦ]
+    · iframe #; iunfold alarmEmpty at Hem; iexact Hem
+    inext
+    iintro %sl ⟨Hem, %ps, %l, Hsl, Hps, %Hl⟩
+    have hl : l = [] := by
+      have := Hl.length_eq
+      unfold alarmGetOf at this
+      split at this <;> simp_all
+    subst hl
+    icases BigSepL2.bigSepL2_nil_inv_right $$ Hps with %Hps0
+    subst Hps0
+    iapply HΦ
+    iframe Hsl
+    iunfold srvRestOwnAtH
+    iunfold srvObjsOn
+    iframe Hrs Hrest
+    iunfold alarmEmpty; iexact Hem
+
+/-- Ordinary startup names its rest predicate directly, without a protected lease bucket. -/
+theorem snap_isAlarmStoreRaw
+    {M : auth.AuthMode} {γB : backend.BNames}
+    {ast lp cl be : Loc} {U : w64 → Option (List GoString)}
+    (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null)
+    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
+      EtcdGrove.isAlarmStore a ⊢ apply.isAlarmStore a Pk f BT iprop(False)
+        (srvRestOwnH M γB cl (srvObjsOn a ast lp cl be U)) := by
+  rw [← srvRestOwnAtH_false]
+  exact snap_isAlarmStoreNoRW hGet a hann Pk f BT
 
 theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF) (d' : mvcc.KBReal)
     {U : w64 → Option (List GoString)}
@@ -585,21 +590,6 @@ theorem isApplyLessor_noRW (le : GoInterface) (γ : mvcc.api.MvccName) (mt : w64
   · ipureintro; exact Hli
   iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hf, %_⟩ HΦ
   iexfalso; iexact Hf
-
-theorem isAlarmStore_noRW (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RW : IProp GF) : apply.isAlarmStore (GF := GF) st Pk f BT RW ⊢ apply.isAlarmStore st Pk f BT iprop(False) := by
-  iintro #H
-  iunfold apply.isAlarmStore at H
-  icases H with ⟨%Hn, #Hget, -, -⟩
-  iunfold apply.isAlarmStore
-  iframe Hget
-  isplitr
-  · ipureintro; exact Hn
-  isplitr
-  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨%Hat, Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
-    iexfalso; iexact HRW
-  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
-    iexfalso; iexact HRW
 
 theorem isCluster_noRW (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
     (RO : apply.RestM → IProp GF) (RW : IProp GF)

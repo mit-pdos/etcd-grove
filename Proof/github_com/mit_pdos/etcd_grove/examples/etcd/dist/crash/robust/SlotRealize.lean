@@ -33,6 +33,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotNewServerF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotNewServerC
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotNewServer0
 
 @[expose] public section
 
@@ -91,10 +92,10 @@ def slotImgRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : R
     (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ)
+      snapDirKeepR (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-      snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      (∃ C : IProp GF, snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) C) ∗
       monoNatAuthOwn γm 1 c))
 
 /-- **An image's disk** (`memberRestart` less proto's rows), at the registry name `γm` of the image's writer and the
@@ -707,14 +708,17 @@ theorem I_slot_newServer [HasExt reflectExt] (c : ClusterNames) (d : Deployment)
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.fresh ctxs))
     (hNSC : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
-      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.crashed w))
     (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
-      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
+      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     MemberDiskI.newServer.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
   -- (batch 3, L8) (4) at the default row is its plain-row form
   refine MemberDiskI.newServer.law_of_none _ c d boot i rfl ?_
@@ -728,15 +732,97 @@ theorem I_slot_newServer [HasExt reflectExt] (c : ClusterNames) (d : Deployment)
   · -- a first start: `code` at the cluster's contexts (`memberClD`'s, `distCtxs d`: `memberClOf` is not reducible)
     rw [show (memberClD c d boot).ctxs = distCtxs d from rfl] at Hdsd
     subst Hdsd
-    iapply (slotNS_fresh c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSF hBK L cv lg r γph γt kr ρ E₀
+    iapply (slotNS_fresh c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSF hBK hCL L cv lg r γph γt kr ρ E₀
       hL h3 HEnvOff Hnm hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
   · -- a crash image
-    iapply (slotNS_crashed c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSC hCrashC L cv lg r γph γt kr ρ
+    iapply (slotNS_crashed c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSC hCrashC hCL L cv lg r γph γt kr ρ
+      E₀ _ hL h3 HEnvOff Hnm Hmode hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
+
+/-- **(4) without `wal.Exist`, proved** (#99 boot9, for the boot-only program): `I_slot_newServer`'s twin over
+`slotNS_fresh0`/`slotNS_crashed0` (`NewServer.arm.law` at the crashed case). -/
+theorem I_slot_newServer0 [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
+    (Hcok : memberClOk (memberClD c d boot))
+    (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hNSF : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ctxs : List (List w8)),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        (.fresh ctxs))
+    (hNSC : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        (.crashed w))
+    (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+    MemberDiskI.newServer0.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
+  -- (batch 3, L8) (4) at the default row is its plain-row form
+  refine MemberDiskI.newServer0.law_of_none _ c d boot i rfl ?_
+  intro L γm ds cv lg hL h3 HEnvOff
+  iintro #Hpk #Hzlg #Hcfg #Hdf #Hcfe Hcode
+  simp only [I_slotD, I_slot]
+  iunfold slotCode at Hcode
+  icases Hcode with ⟨%r, %γph, %γt, %kr, %dsd, %ρ, %E₀, %Hp, Hmd, #Hsrl, Hids, Hkvm⟩
+  obtain ⟨Hdsd, Hnm, Hmode, hraft, hau⟩ := Hp
+  cases ds <;> cases dsd <;> simp only [slotDirOf] at Hdsd
+  · -- a first start: `code` at the cluster's contexts (`memberClD`'s, `distCtxs d`: `memberClOf` is not reducible)
+    rw [show (memberClD c d boot).ctxs = distCtxs d from rfl] at Hdsd
+    subst Hdsd
+    iapply (slotNS_fresh0 c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSF hBK hCL L cv lg r γph γt kr ρ E₀
+      hL h3 HEnvOff Hnm hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
+  · -- a crash image
+    iapply (slotNS_crashed0 c d boot i KeepB KeepBc Hcok Hγb Hd Hcls Hbf Henv Hfips hb hNSC hCrashC hCL L cv lg r γph γt kr ρ
       E₀ _ hL h3 HEnvOff Hnm Hmode hraft hau) $$ Hpk Hzlg Hcfg Hdf Hmd Hsrl Hids Hkvm
 
 /-- **`I_slot`'s laws** from today's: (1), (3), (5) over `memberFirst_of_share.law` and the crash law; (2) over
 `wp_MarshalBoot` and the bootstrap log's facts; (4) over `hNSF`, `hNSC`, `hBK`, `hCrashC` and A's deployment facts. -/
 theorem I_slot_laws [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
+    (hok : MemberDiskI.StartOk c d boot)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hFirst : memberFirst_of_share.law c d boot i)
+    (hcrash : slotCrashLaw c d boot i KeepB KeepBc)
+    (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
+      proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hNSF : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ctxs : List (List w8)),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        (.fresh ctxs))
+    (hNSC : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
+      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        (.crashed w))
+    (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
+      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    -- (#99 boot9, as `member_crash_boot`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+    MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i where
+  first := I_slot_first c d boot i KeepB KeepBc hFirst
+  boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 wp_MarshalBoot
+  crash := I_slot_crash c d boot i KeepB KeepBc hcrash
+  restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
+  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
+    hCrashC hCL
+
+/-- **`I_slot`'s boot-only laws** (#99 boot9): `I_slot_laws`'s (1), (2), (3), (5), and (4) without `wal.Exist`
+(`I_slot_newServer0`, over `NewServer.arm.law` at both cases). -/
+theorem I_slot_lawsB0 [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hok : MemberDiskI.StartOk c d boot)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -759,14 +845,16 @@ theorem I_slot_laws [HasExt reflectExt] (c : ClusterNames) (d : Deployment) (boo
     (hBK : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
-      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    MemberDiskI.Laws (I_slotD c d boot i KeepB KeepBc) c d boot i where
+      bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
+    MemberDiskI.LawsB0 (I_slotD c d boot i KeepB KeepBc) c d boot i where
   first := I_slot_first c d boot i KeepB KeepBc hFirst
   boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
-  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
-    hCrashC
+  newServer0 := I_slot_newServer0 c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
+    hCrashC hCL
 
 end laws
 
@@ -792,7 +880,7 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
     letI := etcdNetExtsCrashInterpD4b
@@ -812,7 +900,7 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
         (.fresh ctxs)) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
         (w : DirImage),
-      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
           (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
@@ -823,6 +911,9 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
       bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+    -- (#99 boot9, as `etcdBootCOff_holds`) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds`
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -836,7 +927,7 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK
+  intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK hCL
   have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
   have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
@@ -855,13 +946,13 @@ theorem etcdBootCOff_viaSlot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
           bkImage.memberBackendF_law_KeepB)) (hR boot c i)
     memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) hS.1 hS.2
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
-  exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
+  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb
     (fun _ boot c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
     (fun boot c i hok => I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
-      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC)
-    hServe
+      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC hCL)
+    hServe hCL
 
 end bridge
 

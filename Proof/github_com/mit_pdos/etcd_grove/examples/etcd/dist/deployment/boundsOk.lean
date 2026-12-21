@@ -201,12 +201,32 @@ theorem boundsOk.wp_proof :
       | (obtain rfl : d = false := by
           rw [← hd]; simp only [decide_eq_false_iff_not]; rintro ⟨h1, h2⟩; word
          wp_end)
+  by_cases h11 : kd = W64 11
+  · subst h11
+    have hiff : Workload.goBoundsOk ⟨W64 11, cl, op⟩ ↔ (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) := by
+      unfold Workload.goBoundsOk; dsimp only
+      rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+    rw [show decide (Workload.goBoundsOk ⟨W64 11, cl, op⟩) = decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) from
+        decide_eq_decide.2 hiff]
+    generalize hd : decide (0 ≤ sint.Z cl ∧ sint.Z cl < 2 ^ 31 ∧ 0 ≤ sint.Z op) = d
+    clear hiff
+    wp_start
+    wp_auto
+    repeat (simp only [decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+    repeat' wp_if_destruct
+    all_goals first
+      | (obtain rfl : d = true := by
+          rw [← hd]; simp only [decide_eq_true_eq]; exact ⟨by word, by word, by word⟩
+         wp_end)
+      | (obtain rfl : d = false := by
+          rw [← hd]; simp only [decide_eq_false_iff_not]; rintro ⟨h1, h2, h3⟩; word
+         wp_end)
   rw [show decide (Workload.goBoundsOk ⟨kd, cl, op⟩) = true from decide_eq_true (by
     unfold Workload.goBoundsOk; dsimp only
-    rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10]; trivial)]
+    rw [if_neg h0, if_neg (by rintro (h | h) <;> contradiction), if_neg h10, if_neg h11]; trivial)]
   wp_start
   wp_auto
-  repeat (simp only [h0, h1, h2, h10, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h0, h1, h2, h10, h11, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 end proof
 

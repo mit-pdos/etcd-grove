@@ -74,7 +74,10 @@ theorem newServerMode.wp_proof
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG $$ [] as %fgp ⟨%Hfgp, Hfgo⟩
+  · (try isplitl []); (try iPkgInit); iright; iexact Hzlg
+  -- (#99 boot) the default gate, given up read-only
+  imod (ownFeatureGate_default _) $$ Hfgo with ⟨#Hfg, #Hfgc, #Hflc⟩
   (try wp_auto)
   -- (2026-10-27, the server port) the member's storage registry (D19r (B)), its `bootstrap`'s to
   -- join, is the member's names' (`memberBoot`; until then allocated here)
@@ -133,7 +136,7 @@ theorem newServerMode.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -210,7 +213,10 @@ theorem newServerMode.wp_proofAt
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG $$ [] as %fgp ⟨%Hfgp, Hfgo⟩
+  · (try isplitl []); (try iPkgInit); iright; iexact Hzlg
+  -- (#99 boot) the default gate, given up read-only
+  imod (ownFeatureGate_default _) $$ Hfgo with ⟨#Hfg, #Hfgc, #Hflc⟩
   (try wp_auto)
   -- (2026-10-27, the server port) the member's storage registry (D19r (B)), its `bootstrap`'s to
   -- join, is the member's names' (`memberBoot`; until then allocated here)
@@ -270,7 +276,7 @@ theorem newServerMode.wp_proofAt
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -351,7 +357,10 @@ theorem newServerMode.wp_proofF
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG $$ [] as %fgp ⟨%Hfgp, Hfgo⟩
+  · (try isplitl []); (try iPkgInit); iright; iexact Hzlg
+  -- (#99 boot) the default gate, given up read-only
+  imod (ownFeatureGate_default _) $$ Hfgo with ⟨#Hfg, #Hfgc, #Hflc⟩
   (try wp_auto)
   -- (2026-10-27, the server port) the member's storage registry (D19r (B)), its `bootstrap`'s to
   -- join, is the member's names' (`memberBoot`; until then allocated here)
@@ -423,7 +432,7 @@ theorem newServerMode.wp_proofF
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; isplitl [HR]; · iexact HR
     ileft; iframe Htok; ipureintro; exact Herr
@@ -513,7 +522,10 @@ theorem newServerMode.wp_proofRestart
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG $$ [] as %fgp ⟨%Hfgp, Hfgo⟩
+  · (try isplitl []); (try iPkgInit); iright; iexact Hzlg
+  -- (#99 boot) the default gate, given up read-only
+  imod (ownFeatureGate_default _) $$ Hfgo with ⟨#Hfg, #Hfgc, #Hflc⟩
   (try wp_auto)
   letI : MemStorReg GF := ⟨γ.reg⟩
   imod ownSlice_persist _ _ _ $$ Hcurls with #Hcurls

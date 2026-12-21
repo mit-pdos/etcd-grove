@@ -665,9 +665,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `KVStoreApi.lean`'s raft witness `kvNx γr`, by `rfl` (`kvNx_off`), stated here below the
 model's other mode; the chain's `E.Nx` in the mode off (`srvKVInvsOff`' tie). Here, beside the model, since 2026-11-06
 (the tie needs it below `InvApplier`). Replaces mvcc's certificate `certOk`, which
-the KV certificate `kvCert` gave (`kvCert_certOk`). -/
+the KV certificate `kvCert` gave (`kvCert_certOk`). (#92 watchdist G1, 2026-12-10) With `kvNx`'s
+`NoDupKeysPerRev` clause. -/
 def kvNxOff (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l⌝)
+  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l ∧
+    txn.NoDupKeysPerRev l⌝)
 
 instance kvNxOff_persistent (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) :
     Persistent (kvNxOff (GF := GF) γ γk l) := by
@@ -2370,7 +2372,8 @@ revocation; until then their results trivial and no client's update). At `γk.lg
 generated id's claim right in the revocable mode (`grantIdOwn`), which the commit deposits in the
 KV invariant (`kvGrantIds`). (Lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
 predicates admit a `LeasePrimary` request":) or, at every lease mode, a lease-primary claim
-(`primaryPropOk`), its result trivial: no write, the KV state unchanged. -/
+(`primaryPropOk`), its result trivial: no write, the KV state unchanged. (#98 Alarm GET, ledger 2026-12-19) Or, at
+every lease mode, an alarm read (`alarmGetPropOk`), its result trivial: no write, no claim, the KV state unchanged. -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
@@ -2378,7 +2381,8 @@ def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IP
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
     reqPropOkL γk rq Qr ∨
-    ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
+    ⌜primaryPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∨
+    ⌜alarmGetPropOk rq ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝)
 
 /-- The write forms are proposals. -/
 theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :

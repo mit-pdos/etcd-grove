@@ -12,6 +12,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__createDefragTmpDB
 public import Spec.go_etcd_io.bbolt.Open
 public import Spec.os.CreateTemp
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DefragTmpAttempt
 public import Spec.os.File__Name
 public import Spec.path.filepath.Dir
 public import Proof.path.filepath.PkgInit
@@ -30,6 +31,19 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Fs go_etcd_io.etcd.server.v3.storage.backend backend
+
+section pure
+variable [GooseExts]
+
+/-- `os.namesNoDir` of a claim restricted to some of its names. -/
+private theorem cdt_namesNoDir_restrict {j : Ino} {N M M' : NameSet} {h : NamesH} {n : Nat}
+    (hs : os.namesNoDir j N h n) (hM : ∀ b, M.Mem b → N.Mem b) (hM' : ∀ b, M.Mem b → M'.Mem b) :
+    os.namesNoDir j M (h.restrict j M') n := by
+  intro b hb K hK i
+  rw [NamesH.valAfter_restrict h j M' K b (hM' b hb)]
+  exact hs b (hM b hb) K hK i
+
+end pure
 
 /-- `filepath.Dir(d/b)` of a clean absolute `d` and a name `b`: `d`. -/
 private theorem cdt_dir_child {d b : GoString} (hd : filepath.CleanAbs d) (hb : NameOk b) :
@@ -96,14 +110,136 @@ private theorem cdt_osPathS_cleanAbs [ExtSemantics fsExt] [FsSemOk] [HasExt fsEx
   · iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hr, hcs, rfl⟩
   · ipureintro; exact WalFs.cleanAbs_joinPath hR hr hcs
 
+private theorem cdt_attempt [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+    (hX : os.OpenFile.specCreateExclSnc (GF := GF) (hG := hG))
+    (d : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (γ : GName) (h : NamesH) :
+    os.CreateTemp.attempt (GF := GF) (hG := hG) d go!"db.tmp.*" R j dq qc (tmpIdle (some γ) j h) (tmpPicked (some γ) j h) := by
+  intro k hk
+  iintro %Φ ⟨#Hpkg, #Hos, #Hsh, Hp, Hc, Hn⟩ HΦ
+  isimp only [tmpIdle] at Hn
+  icases Hn with ⟨#Hi, Hg⟩
+  iapply (wp_defragTmp_attempt hX R d _ j dq qc γ tmpN tmpN_au
+    ((mem_defragTmpList _).2 (cdt_tmpName k hk)) (W64 2 ||| W64 64 ||| W64 128) (W32 384)
+    (by unfold Fs.OpenExclOk Fs.O_CREAT Fs.O_EXCL Fs.O_CLOEXEC; decide) (by decide)
+    (os.tmpName_nameOk _ _ (by decide) (by decide))) $$ [$Hpkg $Hos $Hsh $Hp $Hc $Hi $Hg]
+  iintro !> %f %err ⟨Hp, Hc, Hres⟩
+  iapply HΦ
+  iframe Hp Hc
+  icases Hres with (⟨%fd, %x, %s, %i, %hb, ⟨%he, %hf, %hi, %hfit⟩, Hn, Hg, Hfile⟩ | ⟨Hg, Herr⟩)
+  · ileft; iexists fd, x, s, i; iframe Hfile
+    isplitr
+    · ipureintro; exact ⟨he, hf, hfit⟩
+    iunfold tmpPicked; iexists hb, h
+    simp only [tmpQ, tmpRest]
+    iframe Hn Hi Hg
+    ipureintro; exact ⟨hi, by simp⟩
+  · iright; iframe Herr
+    simp only [tmpIdle]; iframe Hi Hg
+
+private theorem cdt_temp [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+    (hCT : os.CreateTemp.spec (GF := GF) (hG := hG))
+    (hWith : os.CreateTemp.specWith (GF := GF) (hG := hG))
+    (hX : os.OpenFile.specCreateExclSnc (GF := GF) (hG := hG))
+    (d : GoString) (R : Roots) (j : Ino) (qd qc : Qp) (h : NamesH) (m : Option GName)
+    (hdne : d ≠ []) (hdl : d.getLast? ≠ some slashB) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv ∗ osSharedInv R ∗ osPathS R d (.own qd) j ∗
+        osCallPerm (callKey R d) qc ∗ tmpIdle m j h }}
+      (App (App (Val (@! os.CreateTemp)) (Val #d)) (Val #(go!"db.tmp.*" : GoString)))
+    {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d (.own qd) j ∗ osCallPerm (callKey R d) qc ∗
+      ((∃ (k fd : w64) (i : Ino), ⌜err = interface.nil ∧ k.toNat < 2 ^ 32 ∧ 0 ≤ fd.toInt ∧
+              PathFits (child d (os.tmpName go!"db.tmp.*" k))⌝ ∗
+          tmpPicked m j h (os.tmpName go!"db.tmp.*" k) i ∗ osMeta i (.own 1) newMeta ∗
+          os.ownFile f fd (child d (os.tmpName go!"db.tmp.*" k)) (.own 1) ∗
+          osFd fd (.own 1) (openFd i (W64 2 ||| W64 64 ||| W64 128 ||| W64 0x80000))) ∨
+       (⌜err ≠ interface.nil ∧ f = null⌝ ∗ storageErr err ∗ ∃ h' : NamesH, tmpIdle m j h' ∗
+          ⌜m = none → ∀ n, os.namesNoDir j ((NameSet.only defragTmpList).diff []) h n →
+            os.namesNoDir j ((NameSet.only defragTmpList).diff []) h' n⌝)) }} := by
+  iintro %Φ ⟨#Hospkg, #Hos, #Hsi, Hp, Hperm, Hn⟩ HΦ
+  cases m with
+  | some γ =>
+    iapply (hWith d go!"db.tmp.*" R j (.own qd) qc _ _ hdne hdl (by decide) (by decide)
+      (cdt_attempt hX d R j _ qc γ h)) $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn]
+    iintro !> %tf %err ⟨Hp, Hperm, Hres⟩
+    iapply HΦ; iframe Hp Hperm
+    icases Hres with (⟨%k, %fd, %x, %s, %i, %hr, Hpick, -, Hm, Hf, -, Hfd⟩ | ⟨Hn, %he, #Hfmt⟩)
+    · ileft; iexists k, fd, i; iframe Hpick Hm Hf Hfd; ipureintro; exact hr
+    · iright; isplitr
+      · ipureintro; exact he
+      iframe Hfmt
+      iexists h; iframe Hn; ipureintro; simp
+  | none =>
+    isimp only [tmpIdle, tmpNames] at Hn
+    iapply wp_fupd
+    wp_apply (hCT d go!"db.tmp.*" R j (DFrac.own qd) qc ((NameSet.only defragTmpList).diff []) h hdne hdl
+        (by decide) (by decide)
+        (fun k hk => ((NameSet.only defragTmpList).mem_diff [] _).2
+          ⟨(mem_defragTmpList _).2 (cdt_tmpName k hk), by simp⟩))
+      $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, %h', Hn, %hother, %hnd, Hres⟩
+    icases Hres with (⟨%k, %fd, %x, %s, %i, %hres, -, Hm, Hf, -, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hfmt⟩)
+    rotate_left
+    · imodintro; iapply HΦ; iframe Hp Hperm; iright
+      isplitr
+      · ipureintro; exact ⟨herr, hf⟩
+      iframe Hfmt
+      iexists h'
+      simp only [tmpIdle, tmpNames]
+      iframe Hn; ipureintro; exact fun _ => hnd
+    obtain ⟨rfl, hk, hfd, hcur, hfit⟩ := hres
+    -- the claim on the file's name split off the others'
+    have hbnN : ((NameSet.only defragTmpList).diff []).Mem (os.tmpName go!"db.tmp.*" k) :=
+      ((NameSet.only defragTmpList).mem_diff [] _).2 ⟨(mem_defragTmpList _).2 (cdt_tmpName k hk), by simp⟩
+    imod osNames_split R j _ [os.tmpName go!"db.tmp.*" k] h' CoPset.subseteq_top $$ Hsi Hn with ⟨Hb, Hr⟩
+    imod osNames_rekey R j _ (.only [os.tmpName go!"db.tmp.*" k]) _
+      (fun c => by
+        rw [NameSet.mem_inter]
+        show _ ↔ c ∈ [_]
+        constructor
+        · exact fun h => h.2
+        · intro h; rw [List.mem_singleton] at h; subst h; exact ⟨hbnN, List.mem_singleton_self _⟩)
+      CoPset.subseteq_top $$ Hsi Hb with Hb
+    imod osNames_rekey R j _ ((NameSet.only defragTmpList).diff [os.tmpName go!"db.tmp.*" k]) _
+      (fun c => by simp only [NameSet.mem_diff, List.not_mem_nil, not_false_eq_true, _root_.and_true])
+      CoPset.subseteq_top $$ Hsi Hr with Hr
+    have hbcur : (h'.restrict j (((NameSet.only defragTmpList).diff []).inter [os.tmpName go!"db.tmp.*" k])).cur !!
+        os.tmpName go!"db.tmp.*" k = some (.file i) := by
+      show restrictN _ h'.cur !! _ = _
+      rw [restrictN_lookup _ _ _ ((NameSet.mem_inter _ _ _).2 ⟨hbnN, List.mem_singleton_self _⟩)]
+      exact hcur
+    imodintro
+    iapply HΦ; iframe Hp Hperm; ileft
+    iexists k, fd, i; iframe Hm Hf Hfd
+    isplitr
+    · ipureintro; exact ⟨rfl, hk, hfd, hfit⟩
+    iunfold tmpPicked
+    iexists h'.restrict j (((NameSet.only defragTmpList).diff []).inter [os.tmpName go!"db.tmp.*" k]),
+      h'.restrict j (((NameSet.only defragTmpList).diff []).diff [os.tmpName go!"db.tmp.*" k])
+    simp only [tmpQ, tmpRest, tmpNames]
+    iframe Hb Hr
+    ipureintro
+    refine ⟨hbcur, ?_⟩
+    intro _ n hs
+    have hs' := hnd n hs
+    refine ⟨cdt_namesNoDir_restrict hs' (fun c hc => ?_) (fun c hc => ?_),
+      cdt_namesNoDir_restrict hs'
+        (fun c hc => (NameSet.mem_diff _ _ c).2 ⟨((NameSet.mem_diff _ _ c).1 hc).1, by simp⟩)
+        (fun c hc => (NameSet.mem_diff _ _ c).2
+          ⟨(NameSet.mem_diff _ _ c).2 ⟨((NameSet.mem_diff _ _ c).1 hc).1, by simp⟩, ((NameSet.mem_diff _ _ c).1 hc).2⟩)⟩
+    · have hc' : c = os.tmpName go!"db.tmp.*" k := by simpa [NameSet.Mem] using hc
+      subst hc'; exact hbnN
+    · have hc' : c = os.tmpName go!"db.tmp.*" k := by simpa [NameSet.Mem] using hc
+      subst hc'; exact (NameSet.mem_inter _ _ _).2 ⟨hbnN, List.mem_singleton_self _⟩
+
+
 /-- `b.createDefragTmpDB()`: see the file header. -/
 theorem backend.backend.createDefragTmpDB.wp_proof
     (hDir : filepath.Dir.spec (GF := GF) (hG := hG))
     (hCT : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.CreateTemp.spec (GF := GF) (hG := hG))
+    (hWith : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.CreateTemp.specWith (GF := GF) (hG := hG))
+    (hX : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], os.OpenFile.specCreateExclSnc (GF := GF) (hG := hG))
     (hName : os.File.Name.spec (GF := GF) (hG := hG))
     (hOpen : bbolt.Open.spec (GF := GF) (hG := hG)) :
     backend.backend.createDefragTmpDB.spec (GF := GF) (hG := hG) := by
-  intro S ok has ne hT hR b db lg bo q Rp dqo o d bn0 j R qd qc h Nt lt hbn0 hok hNt
+  intro S ok has ne hT hR b db lg bo q Rp dqo o d bn0 j R qd qc h m Nt lt hbn0 hok hNt
   wp_start as ⟨Hdb, HRp, #HPath, #Hbo, Hopts, #Hlgr, #Hlg, #Hzl, #Hos, #Hsi, Hp, Hperm, Hn⟩
   obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := ne.ok
   have hfne : FsNoErr := fsNoErr_of Sio hino hpS
@@ -125,14 +261,9 @@ theorem backend.backend.createDefragTmpDB.wp_proof
   rw [cdt_dir_child hd hbn0] at hpd
   subst pd
   try wp_auto
-  -- `os.CreateTemp(d, "db.tmp.*")`, over the claim on every temporary name
-  unfold tmpNames
-  wp_apply (hCT d go!"db.tmp.*" R j (DFrac.own qd) qc ((NameSet.only defragTmpList).diff []) h hdne hdl
-      (by decide) (by decide)
-      (fun k hk => ((NameSet.only defragTmpList).mem_diff [] _).2
-        ⟨(mem_defragTmpList _).2 (cdt_tmpName k hk), by simp⟩))
-    $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, %h', Hn, %hother, Hres⟩
-  icases Hres with (⟨%k, %fd, %x, %s, %i, %hres, -, Hm, Hf, -, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hok⟩)
+  wp_apply (cdt_temp hCT hWith hX d R j qd qc h m hdne hdl)
+    $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn] as %tf %err ⟨Hp, Hperm, Hres⟩
+  icases Hres with (⟨%k, %fd, %i, %hres, Hpick, Hm, Hf, Hfd⟩ | ⟨⟨%herr, %hf⟩, #Hfmt, Hn⟩)
   rotate_left
   · -- `CreateTemp` failed: `nil, "", err`
     subst hf
@@ -145,10 +276,10 @@ theorem backend.backend.createDefragTmpDB.wp_proof
     iright
     isplitr
     · ipureintro; exact herr
-    iexists h'
-    try unfold tmpNames
-    iexact Hn
-  obtain ⟨rfl, hk, hfd, hcur, hfit⟩ := hres
+    iframe Hfmt Hn
+  obtain ⟨rfl, hk, hfd, hfit⟩ := hres
+  iunfold tmpPicked at Hpick
+  icases Hpick with ⟨%h', %h2, %hcur, Hb, Hr, %hnd⟩
   ipersist temp
   iunfold bbolt.optsAtNoErr at Hopts
   icases Hopts with ⟨%v0, Hv0, %hv0⟩
@@ -193,26 +324,6 @@ theorem backend.backend.createDefragTmpDB.wp_proof
     have h1 : h'.cur !! os.tmpName go!"db.tmp.*" k = some (.file i') := hci
     exact (Node.file.inj (Option.some.inj (h1.symm.trans hcur))).symm
   subst hii
-  -- the claim on the file's name split off the others'
-  have hbnN : ((NameSet.only defragTmpList).diff []).Mem (os.tmpName go!"db.tmp.*" k) :=
-    ((NameSet.only defragTmpList).mem_diff [] _).2 ⟨(mem_defragTmpList _).2 (cdt_tmpName k hk), by simp⟩
-  imod osNames_split R j _ [os.tmpName go!"db.tmp.*" k] h' CoPset.subseteq_top $$ Hsi Hn with ⟨Hb, Hr⟩
-  imod osNames_rekey R j _ (.only [os.tmpName go!"db.tmp.*" k]) _
-    (fun c => by
-      rw [NameSet.mem_inter]
-      show _ ↔ c ∈ [_]
-      constructor
-      · exact fun h => h.2
-      · intro h; rw [List.mem_singleton] at h; subst h; exact ⟨hbnN, List.mem_singleton_self _⟩)
-    CoPset.subseteq_top $$ Hsi Hb with Hb
-  imod osNames_rekey R j _ ((NameSet.only defragTmpList).diff [os.tmpName go!"db.tmp.*" k]) _
-    (fun c => by simp only [NameSet.mem_diff, List.not_mem_nil, not_false_eq_true, and_true])
-    CoPset.subseteq_top $$ Hsi Hr with Hr
-  have hbcur : (h'.restrict j (((NameSet.only defragTmpList).diff []).inter [os.tmpName go!"db.tmp.*" k])).cur !!
-      os.tmpName go!"db.tmp.*" k = some (.file i) := by
-    show restrictN _ h'.cur !! _ = _
-    rw [restrictN_lookup _ _ _ ((NameSet.mem_inter _ _ _).2 ⟨hbnN, List.mem_singleton_self _⟩)]
-    exact hcur
   icases (bbolt.boltState_eq_V γt 1 ∅).1 $$ Hst with ⟨%ν, Hst⟩
   try wp_auto
   iapply HΦ
@@ -222,16 +333,10 @@ theorem backend.backend.createDefragTmpDB.wp_proof
   ileft
   isplitr
   · ipureintro; rfl
-  iexists os.tmpName go!"db.tmp.*" k, γt, i, ν,
-    h'.restrict j (((NameSet.only defragTmpList).diff []).inter [os.tmpName go!"db.tmp.*" k]),
-    h'.restrict j (((NameSet.only defragTmpList).diff []).diff [os.tmpName go!"db.tmp.*" k])
-  iframe Hdbt Hino Hcl Hwr Hst Hb
-  isplitr
-  · ipureintro; exact ⟨rfl, cdt_tmpName k hk, hbn, hfit, hbcur, hns, hlv⟩
-  try unfold tmpNames
-  iexact Hr
+  iexists os.tmpName go!"db.tmp.*" k, γt, i, ν, h', h2
+  iframe Hdbt Hino Hcl Hwr Hst Hb Hr
+  ipureintro; exact ⟨⟨rfl, cdt_tmpName k hk, hbn, hfit, hcur, hns, hlv⟩, hnd⟩
 
 end proof
-
 end EtcdGrove
 end Perennial

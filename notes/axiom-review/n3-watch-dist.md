@@ -324,3 +324,25 @@ only) and `Spec/.../dist/WatchDist.lean` (one docstring line). **No statement ch
 
 Open: F4 only, deferred. The F3 rule stands as a standing review trigger for future specs: record it in both
 audit rows.
+
+## A dependence on the fork's `checkIntervals` fix (#92 watchdist, 2026-12-10)
+
+`Watch_dist`'s guarantee (each event range exact, `watchStateRespOkP`) rests on every committed revision
+changing each key at most once (`NoDupKeysPerRev`; in-process `v3rpc.srvOnce`, which `WatchBridges.recvEvents`
+and `progressCov` take). The axiom's justification above never states this condition.
+
+**Upstream etcd breaks it.** Without the fork's fix, one revision can write a key twice: a txn
+`Then(OpTxn(nil, [Put(k)], nil), OpTxn(nil, [Delete(k)], nil))` passes `checkIntervals`, which checks a nested
+txn's puts only against the deletes of earlier siblings. The filed issue's test shows a watch losing the put:
+`issues/etcd-txn-check-intervals-sibling.md`, `TestWatchFromCompactRevAfterSiblingPutDelete` (a watch from that
+revision sees `[DELETE]` after compacting, `[PUT DELETE]` before). See also
+`nonissues/etcd-mvcc-watch-compact-rev-subrev-lost.md`.
+
+**The verified code does not.** The etcd pin carries the fork's fix `a86c6b486` (`etc/goose.py`, the
+`goose-lean-kvfixes/2026-12-05` entry), a reverse pass of `checkIntervals`. With it, every request writing one key
+twice in a revision is refused: a txn's then- and else-branches are exempt, but only one runs, and a lease revoke
+only deletes, each key once. The server's request path already carries the per-txn fact (`txn.txnKeysNodup` in
+`apply.rqOk`, from `v3rpc.txnKeysNodup_of_check`).
+
+So the axiom's guarantee depends on the fork's `checkIntervals` fix. Its retiring proof takes the condition
+explicitly (a workload plan, G1a, or the deployment's theorem, G1b: `#92` 7592626628, 7592686265, 7592724923).

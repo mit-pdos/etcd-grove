@@ -40,8 +40,8 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
     KV_GetOn_dist.spec (GF := GF) (hG := hG) := by
   intro π cl api eps V Γ cfg γR L₀ ctx cd om key sl gs R Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Huc, Hom, #HL0, Hctx, Hce, Hopts, HR, Hsort, %Hp, #Hau, %Hsz⟩ HΦ
-  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg $$ Huc
-  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := userClientAt_conn cl api eps V Γ cfg hauth $$ Huc
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   ihave #Hu := getOnAu_readAu Γ.kv Q $$ Hau
   iapply wp_fupd

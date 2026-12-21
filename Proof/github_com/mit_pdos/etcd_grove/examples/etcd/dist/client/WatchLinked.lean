@@ -91,7 +91,7 @@ theorem wp_remoteWriters [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 writers' calls. -/
 theorem wp_RunWatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunWatch.spec (GF := GF) (hG := hG) :=
   RunWatch.wp_proof (GenAll_receipts.wp_proof EtcdGrove.etcdstart.wp_Gen) wp_newClient ended.wp_proof checked.wp_proof
-    Watch_dist.wp_proof (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
+    (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny) (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
     WithProgressNotify.wp_proof WithCreatedNotify.wp_proof
     wp_remoteWriters time.wp_AfterFunc time.Timer.wp_Stop EtcdGrove.etcdstart.wp_MaxRev
     EtcdGrove.etcdstart.wp_Collect EtcdGrove.etcdstart.wp_Check

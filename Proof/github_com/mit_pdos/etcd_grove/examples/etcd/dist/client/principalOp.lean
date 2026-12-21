@@ -58,10 +58,20 @@ theorem principalOp.wp_proof
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   let V : WEnv GF := Classical.choice hV
+  -- (#98 WatchOn W2/W4 (b)) the principals' environment at its set-up prefix, each endpoint's floor chosen, and a
+  -- stand-in tag: the client's watcher environment at the endpoint it picks
+  ihave ⟨%Lset, #HenvA⟩ := (akDistEnv_iff_at (GF := GF) addrs Γ γR).1 $$ Henv
+  ihave #HenvA' := HenvA
+  iunfold akDistEnvAt at HenvA'
+  icases HenvA' with ⟨%γz, %hs, %r, -, -, -, -, #Hfls, -⟩
+  ihave ⟨%mOf, #HmOf⟩ := watchFloorsD_choose Γ γR Lset addrs $$ Hfls
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (wp_principalClient sl addrs w V Γ Htb Hpe hne hau hauth) $$ [$Hlt] as %cl %err ⟨Hlt, Hc⟩
+  wp_apply (wp_principalClient sl addrs w
+      (fun a => { tableWEnv Γ [a] tg V with T := tblOn Γ γR Lset (mOf a) }) Γ Htb Hpe hne hau hauth)
+    $$ [$Hlt] as %cl %err ⟨Hlt, Hc⟩
   · iframe #
   icases Hc with (⟨%Herr, %a, %cfg, %ha, #Hu, %hP⟩ | %Hfail)
   rotate_left
@@ -80,18 +90,22 @@ theorem principalOp.wp_proof
   (try wp_auto)
   -- `auth.Work(cli, who)`: the client at `a`, the principals' environment
   ihave #Hma := membersAt_of_mem addrs Γ a ha $$ Hms
-  ihave ⟨%api, #Huc⟩ := userClientAt_of_userCli cl a V cfg Γ $$ [Hu Hma]
+  ihave ⟨%api, #Huc⟩ := userClientAt_of_userCli cl a
+    { tableWEnv Γ [a] tg V with T := tblOn Γ γR Lset (mOf a) } cfg Γ $$ [Hu Hma]
   · iframe #
-  ihave ⟨%wc, #Hwc⟩ := watchClient_of_userCli cl a V cfg Γ $$ [Hu Hma]
+  ihave ⟨%wc, #Hwc⟩ := watchClient_of_userCli cl a
+    { tableWEnv Γ [a] tg V with T := tblOn Γ γR Lset (mOf a) } cfg Γ $$ [Hu Hma]
   · iframe #
-  wp_apply (wp_Work cl api wc w a addrs V Γ cfg γR Hw ha hauth hau hP hAs) $$ [$Hlt] as Hlt
+  ihave #Hfla := HmOf $$ %a %ha
+  wp_apply (wp_Work cl api wc w a addrs tg V Γ cfg γR Lset (mOf a) Hw ha hauth hau hP hAs) $$ [$Hlt] as Hlt
   · iframe #
   (try wp_auto)
   -- the deferred `cli.Close()`
   ihave #Hu' := Hu
   iunfold userCli at Hu'
   icases Hu' with ⟨#Hnc, #Hnp, -, -, -⟩
-  ihave #Hcore := clientCoreAt_of_new cl [a] V $$ [Hnc Hnp]
+  ihave #Hcore := clientCoreAt_of_new cl [a] { tableWEnv Γ [a] tg V with T := tblOn Γ γR Lset (mOf a) }
+    $$ [Hnc Hnp]
   · iframe #
   wp_apply wp_Close as %ce -
   · iframe #

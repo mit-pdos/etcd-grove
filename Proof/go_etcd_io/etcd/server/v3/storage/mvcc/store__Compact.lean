@@ -36,7 +36,7 @@ theorem mvcc.store.Compact.loanCore_proof
     (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
     mvcc.store.Compact.loanCore (GF := GF) (hG := hG) := by
-  intro s γ trace rev c P hk dq Pre Q Post S U Fok Fce Ffr XB YB te htr hcmp hc hpos1 hS1 hS2
+  intro s γ trace rev c P hk dq Pre Q Post S U Fok Fce Ffr XB YB te htr hcmp hreal hc hpos1 hS1 hS2
   wp_start as ⟨#Hs, Hright, #HpermR, Hctx, Htrc, HRTok, #HsupM, HS, Hcb, HXB, #HreqB⟩
   ihave #Hs' := Hs
   iunfold mvcc.isStore at Hs'
@@ -61,7 +61,7 @@ theorem mvcc.store.Compact.loanCore_proof
   ihave Hright := Hrclose $$ Hcr
   -- `s.b`, read through the right's closer's eighth (M2, the storage side, item 17)
   icases mvcc.compactRightR_take s γ c' $$ Hright with ⟨%o, Hfs, Hq, Hrclose⟩
-  wp_apply (h0 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
+  wp_apply (h0.1 s γ mvcc.q8 o hcmp) $$ [$HRTok $Hfs] as %pcc ⟨Hfs, HRTok⟩
   · iframe #
   ihave Hright := Hrclose $$ Hfs Hq
   (try wp_auto)
@@ -81,8 +81,9 @@ theorem mvcc.store.Compact.loanCore_proof
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
     · inext; iunfold mvcc.muInv; iexists (sint.Z rev); iframe Hwr; iexact Hmu
     (try wp_auto)
-    icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o', Hfs, Hq, Hrclose⟩
-    wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' htr) $$ [$Hjob $Hq $Htrc $Hfs]
+    icases Hright with ⟨%o', Hfs, Hq, Hrclose⟩
+    have hprev : c' = sint.Z prev := by rw [Hprev]; word
+    wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' c' htr Hle0 (fun _ => ⟨hprev, Hlt, hreal⟩)) $$ [$Hjob $Hq $Htrc $Hfs]
       as %ch' ⟨#Hch', Hq, Htrc, Hfs⟩
     ihave Hright := Hrclose $$ Hfs Hq
     (try wp_auto)
@@ -127,10 +128,10 @@ theorem mvcc.store.Compact.loanCore_proof
 
 theorem mvcc.store.Compact.core_of_loan (loan : mvcc.store.Compact.loanCore (GF := GF) (hG := hG)) :
     mvcc.store.Compact.core (GF := GF) (hG := hG) := by
-  intro s γ trace rev c P hk dq Pre Q Post S Fok Fce Ffr X Y te htr hcmp hc hpos hS1 hS2
+  intro s γ trace rev c P hk dq Pre Q Post S Fok Fce Ffr X Y te htr hcmp hreal hc hpos hS1 hS2
   iintro %Φ ⟨#Hpkg,#Hs,Hright,#Hperm,Hctx,Htrc,Hrt,#Hsup,HS,Hcb,HX,#Hreq⟩ HΦ
   iapply (loan s γ trace rev c P hk dq Pre (mvcc.hookResult hk Q) Post S
-    iprop(mvcc.hookResult hk Q ∗ Fok) Fok Fce Ffr X Y te htr hcmp hc hpos hS1 hS2)
+    iprop(mvcc.hookResult hk Q ∗ Fok) Fok Fce Ffr X Y te htr hcmp hreal hc hpos hS1 hS2)
     $$ [Hright Hctx Htrc Hrt HS Hcb HX] HΦ
   iframe Hpkg Hs Hright Hperm Htrc Hrt Hsup HS HX Hreq
   isplitl [Hctx]

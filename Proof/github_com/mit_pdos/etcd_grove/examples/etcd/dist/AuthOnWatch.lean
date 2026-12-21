@@ -7,7 +7,8 @@ entry's (`etcdWatchSvc`, `S2Interim.lean`) with the auth-on binding.
 - **The server's binding, `watchSrvAtVOn`**: `watchSrvAtV`'s at `Γ.kv`, its mode conjuncts at `.on (Γ.au mid)`. The
   fire law, the compaction law and **the persistence law** (`□ ∀ L, W.histLb L -∗ □ W.histLb L`, the standing
   caution: without it an exclusive `histLb` makes the fire law vacuous, `notes/axiom-review/p2-watch-c.md` §2a) are
-  unchanged.
+  unchanged; (#92 watchdist, 2026-12-10) so are the certified-log laws and the stream's list `W.nlog` it gains with
+  `watchSrvAtV`.
 - **Requests, `watchUpVOn`**: a create carries `□ authPubLbM (.on (Γ.au mid)) c.bound`, what the member's
   `v3rpc.watchUp` asks at an auth-on server (a client has it from its floor, `authFloorD`'s first conjunct, or at
   bound `0`, `authPubLbM_zero`).
@@ -119,7 +120,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `on = true`: the facts `etcdstart.srvWOf E γr true`, what `srvWOk_of_readOn` certifies). -/
 theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (R : v3rpc.WSrv GF) (hmid : R.mid = mid) (hRE : R.E = E)
-    (hon : E.authMode = .on (Γ.au mid)) (hk : kvCongr γr.kv Γ.kv) :
+    (hon : E.authMode = .on (Γ.au mid)) (hk : kvCongr γr.kv Γ.kv) (hrb : receiptBound GF ≤ 2 ^ 62) :
     isServerReadM true s E γr ∗ v3rpc.isWatchServer pw R ⊢
       watchSrvAtVOn Γ mid R (etcdstart.srvWOf E γr true) := by
   iintro ⟨#Hrd, #Hw⟩
@@ -154,12 +155,17 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
   · simp only [etcdstart.srvWOf]
     iintro !> %c Hc'
     iunfold srvApi.crevOk at Hc'
+    iunfold kvCpAt at Hc'
+    icases Hc' with ⟨Hc', -⟩
+    iunfold kvCpOk at Hc'
     rw [← kvCmpPermit_same γr.kv Γ.kv hks]
     iexact Hc'
-  simp only [etcdstart.srvWOf]
-  iintro !> %L #H
-  iintro !>
-  iexact H
+  isplitr
+  · simp only [etcdstart.srvWOf]
+    iintro !> %L #H
+    iintro !>
+    iexact H
+  iapply (srvWOf_entryLaws hrb E γr true)
 
 end member
 

@@ -681,7 +681,8 @@ theorem restartWireInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law 
     (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (lw : GName)
     (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0)) :
     restartWireInv (GF := GF) γr π bk ρ γst γs D A0 lw ∗
       £ 1 ∗
       dghostVar γst (DFrac.own (1 : Qp).half) (some (some (γm, r_t)) : PrePubPhase) ∗
@@ -721,7 +722,7 @@ theorem restartWireInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.law 
     have heq : γm = γm' ∧ r_t = r_t' := by cases h; exact ⟨rfl, rfl⟩
     obtain ⟨rfl, rfl⟩ := heq
     imod restartPending_to_snapshotRow Hp (⊤ \ ↑restartPrePubN) kv γm γr γs bk Pk ρ r_t g_t A0
-      (crevOf γr.kv A0) h0 hk $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
+      (crevOf γr.kv A0) h0 hk rfl $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
       with ⟨#HkvS, #Htm, Hw, Hcr, HretOut⟩
     imod dghostVar_update_halves (some none : PrePubPhase) γst _ _ $$ Hst Hst' with ⟨Hst, Hst'⟩
     iunfold wSt at Hw; iunfold wStQ at Hw
@@ -2603,7 +2604,8 @@ theorem restartOpenGateInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.
     (ρ γpre γcl γst γret lw : GName) (γs : KVSNames) (D : Data) (A0 : List EntryModel)
     (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0)) :
     restartOpenGateInv (GF := GF) γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
       £ 1 ∗
       dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
@@ -2647,7 +2649,7 @@ theorem restartOpenGateInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.
         have heq2 : γm = γm' ∧ r_t = r_t' := by cases h; exact ⟨rfl, rfl⟩
         obtain ⟨rfl, rfl⟩ := heq2
         imod restartPending_to_snapshotRow Hp (⊤ \ ↑restartPrePubN) kv γm γr γs bk Pk ρ r_t g_t A0
-          (crevOf γr.kv A0) h0 hk $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
+          (crevOf γr.kv A0) h0 hk rfl $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
           with ⟨#HkvS, #Htm, Hw, Hcr, HretOut⟩
         imod dghostVar_update_halves (some none : PrePubPhase) γst _ _ $$ Hst Hst' with ⟨Hst, Hst'⟩
         iunfold wSt at Hw; iunfold wStQ at Hw

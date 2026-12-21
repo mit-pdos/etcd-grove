@@ -23,6 +23,8 @@ The deployment excludes monotone leases.
 Go URL values follow from the well-formed deployment and pinned boot facts (`BootGoD.of_wf`).
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment
@@ -47,6 +49,10 @@ public import Proof.os.GetenvLinked
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExistBeforeLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__CorruptionChecker
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -82,7 +88,11 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (lm : lease.Mode) (Hlm : lm ≠ .mono)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    -- (#99 boot6, 2026-12-19; the lead's ruling) the #99 premises, bundled (`CorruptLaws.lean`): a hypothesis on the
+    -- #99 branches until `corruptLinks_law_holds` discharges it (the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
@@ -142,14 +152,15 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   wp_apply (MainDeployment.wp_proof zap.NewNop.wp_proof
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proof srvWithRoot_linked (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
-          (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) EtcdServer.wp_Start
+          (serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof))
+          (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) (EtcdServer.wp_StartPool (hCL hG.goose_localGS).2)
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
-          mvcc.api.mvccApi_names_nonempty_law_holds))
+          mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir
+          EtcdServer.CorruptionChecker.wp_proof existBefore.fresh_law_holds (hCL hG.goose_localGS)))
       v d i m (distPs d) (distCtxs d) boot lm hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.underQuota Henv.repliesFit Henv.disk inferInstance)
     $$ [Htok Hwa Hshare]
@@ -169,12 +180,14 @@ theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
       (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
   refine .trans ?_ (member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (by decide)
-    i m hm σ Hσ HEnv Hbl hG hGG hL hlo hrb hT)
+    i m hm σ Hσ HEnv Hbl hCL hG hGG hL hlo hrb hT)
   iintro ⟨%c, Hshare⟩
   iunfold memberShareD at Hshare
   icases Hshare with ⟨%cret, %hs, Hrest⟩

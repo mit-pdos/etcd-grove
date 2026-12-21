@@ -68,7 +68,7 @@ def spillPost (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (w : WDb) (err
           markCov X' w.C.hwm ∧
           (∀ s ∈ bufSlots X'.t.bufs, W64 s ∈ w.fl.free ∨ w.C.hwm ≤ s) ∧
           ∀ s ∈ w.W, s ∉ pendSlots w'.fl → w'.wb s = w.wb s⌝) ∨
-      (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
+      (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
         ⌜w'.C = w.C ∧ w'.fl = w.fl.applySteps w.wtxid st ∧
           X'.v.pages = X.v.pages ∧ X'.t.t = X.t.t ∧ X'.rl = X.rl ∧ (X'.t.bs !! X'.rl).isSome ∧
           X'.t.mv = { X.t.mv with pgid' := X'.t.mv.pgid' }⌝ ∗

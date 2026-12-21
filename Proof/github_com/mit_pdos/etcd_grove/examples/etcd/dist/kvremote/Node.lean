@@ -2,7 +2,7 @@
 
 The proof of `Node.specT` (and `Node.spec`, its instance at no extension): `zap.NewNop()`;
 `etcdstart.NewClients(eps, lg)` (at a watch environment `kvNodePreT` says exists: `Call` reads none of
-it); on its error `Node` returns; otherwise the client is a client of the view (`kvClient_of_new`); then
+it); on its error `Node` returns; otherwise the client is a client of the view (`kvClient_of_callers`); then
 `remote.ServeClient` at the store `kvR G (kvSysT Γ.kv T) kvEop`'s service with `Codec()`
 (`codecOk_wireOk`), the system `tok sys := ⌜sys = cli⌝ ∗ levelTok 0` (`newClient` returns the client), and
 the operation `opMaybe` (`opMaybe_svcOp`): `op(sys, in)` is `txnwork.Call(cli, in)` across machines
@@ -113,7 +113,7 @@ theorem Node.wp_proofT (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     wp_auto
     iapply HΦ; itrivial
   subst Hcerr
-  ihave Hkv := kvClient_of_new cl epsL (Classical.choice hV) Γ $$ [Hnc Hnp Hm]
+  ihave Hkv := kvClient_of_callers cl epsL (Classical.choice hV) Γ $$ [Hnc Hnp Hm]
   · iframe #
   icases Hkv with ⟨%api, #Hkv⟩
   wp_auto

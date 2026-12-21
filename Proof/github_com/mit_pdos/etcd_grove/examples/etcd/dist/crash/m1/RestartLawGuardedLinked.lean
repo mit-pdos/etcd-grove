@@ -2,9 +2,13 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseFreshLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCoreGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartImagePreLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRestartPublishLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStartBuiltLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshStartBuiltLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -67,23 +71,30 @@ theorem memberGuarded_built (π : NetProtoGS) (a : Inputs) :
 variable [π : NetProtoGS]
 
 /-- Law (6) for both constructors at the same member. -/
-theorem start_guarded (a : Inputs) (lm : lease.Mode) :
-    Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm := by
+theorem start_guarded (a : Inputs) (lm : lease.Mode)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`Start` with the pool takes `CompactHashCheck`'s spec)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (enabled : Bool := false) :
+    Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm
+      (df := if enabled then some etcd_dist.server.liveDfAt else none) := by
   intro L γm ds lg _ _ _ hrb high
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  have hmode : (if enabled then some etcd_dist.server.liveDfAt else none).map (fun f => f L) =
+      (if enabled then some etcd_dist.server.srvLiveDf else none) := by cases enabled <;> rfl
+  rw [hmode]
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   simp only [Robust.MemberDiskI.built, ImgR.IB, builtI, memberGuarded_built]
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
-  · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-      (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
+  · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
+      (memberIdD d i) lm ((hCK L).2) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
     iframe Hhigh Hcap
-  iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-    (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
+  iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
+    (memberIdD d i) lm ((hCK L).2) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
   iframe Hhigh Hcap
@@ -107,8 +118,13 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
-    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (withRaft : Bool := false)
+    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr withRaft) :
+    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr withRaft := by
   let KS := seams G π bl c d i
   have hImgSelRt : imgRestartPreH.law (memberGuarded c d bl i π a) KS c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw)
@@ -128,7 +144,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   intro HEnvOff
   obtain ⟨Hcok, Hγb, Hbf⟩ := hSO
-  iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
+  iintro #Hpkg #Hzlg #Hcfg Hdf #Hcf
   simp only [memberClOk, memberClD, memberClOf] at Hcok
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   simp only [ImgR.IB, ImgR.I, codeI]
@@ -136,7 +152,7 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   ihave ⟨Hcode, Hsp⟩ := spenderRun_split _ ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))
     lm hklg $$ Hcode
   iunfold memberDistFacts at Hdf
-  icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
+  icases Hdf with ⟨#Hpaf, -, #Hnbg⟩
   simp only [memberClD, memberClOf]
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m, %Hm', -⟩
@@ -157,15 +173,31 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   generalize hcl' : cv.Cluster' = cl at Hcv
   subst Hcv
   iunfold server.MainLogger.nsStepB
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   have hCfgOk := hCfg m cl lg cluster pu cu
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) hm
   rw [← Hcfgeq] at hCfgOk
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
+  -- (#99 walx, 2026-12-19) `restart := wal.Exist(cfg.WALDir())` before `NewServer` (`server.go` `MainLogger`): the
+  -- image's WAL keep, code's handle (`R.CodeW`), read by `restart_wal_exist` (the same step `bootstrap.go:77` makes,
+  -- `walR.Exist.spec`), answers `true` and is given back; then the old `NewServer` proof
+  simp only [codeImg]
+  icases Hcode with ⟨%γw0, %γd0, %γf0, HW0, HD0, HR0, Hrc0⟩
+  wp_apply (restart_wal_exist c d bl i (pinInputs a) ⟨fl, lctx, nh, gs, th, cr⟩ _ hCfgOk γw0 γf0) $$ [HW0]
+    as %rb ⟨%hrb, HW0⟩
+  · iExactEq HW0; rfl
+  subst hrb
+  iapply HΦe
+  iintro %Φ' HΦ'
+  ihave Hcode : codeImg (memberGuarded c d bl i π a) ⟨fl, lctx, nh, gs, th, cr⟩ (.image x) $$ [HW0 HD0 HR0 Hrc0]
+  · simp only [codeImg]
+    iexists γw0, γd0, γf0
+    iframe HD0 HR0 Hrc0
+    iExactEq HW0; rfl
   have Hurls : urlsN (gmsD d) (gmOf m) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ :=
     ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
   obtain ⟨Hidr, HU⟩ := (BootGoD.of_wf Hd).go (gmOf m) (memberIdD d i)
@@ -246,13 +278,13 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
   · iapply context.isClosedchanInit_of_init
     iPkgInit
-  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) $$ []
-  · iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) $$ []
+  · iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
-  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ) $$ []
-  · iapply peerAddrsOk_of_facts c.net c.γ d
+  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) $$ []
+  · iapply peerAddrsOk_of_facts c.net c.γ c.γk d
     isplitr
     · iexact Hpaf
     iexact Hnp
@@ -278,14 +310,17 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
       (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := r } (memberIdD d i)
-      ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) lm γl γa Rf
+      ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) lm γl γa Rf
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       (fun γA ρw => memberRestartSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γA ρw)
-      (memberRestartPinnedSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+      (fun γA ρw p key => memberPinSeamFor c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩
+        γw γd γf (some ρw) γA p (some key))
       (memberDataNU c d bl i).γr
-      (memberRestartPinned_seed c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+      (bootDf ⟨fl, lctx, nh, gs, th, cr⟩ γf (memberDataNU c d bl i).dd)
+      (pinSlot ⟨fl, lctx, nh, gs, th, cr⟩ c d bl i γd γf)
+      (memberRestart_publishMode c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf _ hCfgOk.1)
       (memberRestart_spender_at c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf ρ.rd.raft ρ.rd.kv (memberIdD d i))
-      (fun _ _ _ => ⟨rfl, rfl⟩) (floorNz_persistent γf)
+      (fun _ _ _ _ => ⟨rfl, rfl⟩) (floorNz_persistent γf)
       (memberRestart_floorNz c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       hidnz hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch'
       hlog'
@@ -331,11 +366,36 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
+    %k0, %γil, %ρw, %p, %key, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, #Hlive, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, #Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
     ipureintro; exact Hse.2
+  -- (#99 walx, 2026-12-19) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (`srvCorruptRes_initCheck`): the running monitors' for the row, and the initial check, which borrows a store
+  -- token from the stock and gives it back before the row is built
+  have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd := by
+    refine ⟨?_, hcg.2.1, hcg.2.2.1, hcg.2.2.2.1⟩
+    rw [hraft]
+  ihave #Hprt : srvPeerRt srv $$ []
+  · icases Hli with ⟨%recs, %ls, %mt, -, #Hinv⟩
+    iapply lease.srvInvAt_peerRt $$ Hinv
+  icases CorruptionCheck.srvBuiltRCL_storage (by rw [hch']; rfl) $$ Hbg with ⟨Hbg, #Hai, #Hsi⟩
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+  · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+    iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
+        (CorruptionCheck.hkvProtoLen_net _) srv E (dirD d) _ _ ρ.rd
+        (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
+    iframe Hcci Hprt Hai Hsi
+    isplitr
+    · iPkgInit
+    iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
+    iexact Hpao
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCK ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw Hstk
+  have hLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
   iapply HΦ'
   iright
   isplitr
@@ -343,38 +403,49 @@ theorem newServer_law_imageGuarded_lx (a : Inputs)
   iframe Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
+  · ipureintro
+    refine ⟨⟨Robust.serveCongrAt.of_reg c d.cfg.auth withRaft ρ ?_ (by rw [hraft]), hmemOf⟩, trivial⟩
+    exact server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
       (by rw [hraft]; rfl) (hcg.2.2.2.2.2.2.1.symm.trans hrlog) (by rw [hraft, hc0']; exact Int.le_refl _)
-      (by rw [hraft]; rfl), trivial⟩
+      (by rw [hraft]; rfl)
+  -- (#99) the initial check's checker at a restart (`rb = true`), with the row given back (`srvInitCheckOk srv ROW`):
+  -- from `NewServer`'s post once the restart's spec posts `srvCorruptRaw` (WIP marker, never lands)
+  iright
+  iapply Hic
+  iintro Hstk
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   iright
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+      (memberCfg (configOf d m cl) lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+      rfl rfl (by exact Hct) rfl hLv)
+    iframe Hcres Hstk
     isplitr
     · iExactEq Hmc; rfl
     isplitr
     · iExactEq Hmd; rfl
     isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
     iExactEq Hmw; rfl
   iunfold builtRFRestartPinned
   iexists γw, γd, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
-    γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0, γil, ρw, p
+    γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0, γil, ρw, p, key
   isplitr
   · ipureintro
     refine ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hil Hauth HtokReg Hroot Hoff
+  iframe Hil Hauth HtokReg Hroot HmonR
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
-  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
+  iframe Hwb Hlive Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
   isplitl [HQs]
@@ -395,9 +466,12 @@ theorem newServer_law_imageGuarded (a : Inputs)
     {lm : lease.Mode} (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
-  newServer_law_imageGuarded_lx c d bl i a Hd hcret hb Henv (Or.inr hlm) hprefix hSO hFresh
+  newServer_law_imageGuarded_lx c d bl i a Hd hcret hb Henv (Or.inr hlm) hprefix hSO hCK (hFresh := hFresh)
 
 end X04
 end member

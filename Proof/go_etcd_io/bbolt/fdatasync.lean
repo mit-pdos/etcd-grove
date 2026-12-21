@@ -69,7 +69,8 @@ theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
       · ipureintro
         refine ⟨?_, he.2⟩
         simp only [errnoErr, he.1, ↓reduceIte]; exact fun h => nomatch h
-      · iapply hErr e he.1 $$ Hsys
+      · iapply storageErr_errno e he.1
+        iapply hErr e he.1 $$ Hsys
   | some c =>
     obtain ⟨rfl, rfl⟩ := hcm (by rw [hc]; exact fun h => nomatch h)
     imod Hacc $$ HP with ⟨%R, %hRp, HR, Hcl⟩

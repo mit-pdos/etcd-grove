@@ -19,6 +19,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 7 `leaseRead` | `∃ Γ, [∗list] a ∈ eps, leaseMember Γ a` |
   | 8 `leaseCatchup` | the same with `Γ.kv.lm = .revocable` and `Γ.ls` injective |
   | 9 `leaseExpiry` | the same at `.revocable` |
+  | 11 `maint` | `maintShare eps` (the three registered calls with one hash relation) |
   | 10 `durable` | `durableShare eps` (N9a) |
   | other | `True` |
 
@@ -39,6 +40,7 @@ deployment-level ones from `d.WellFormed` (`wellFormed_wlPure`: the workload's b
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
@@ -112,6 +114,12 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     have hn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk]
     refine ⟨by rw [hn]; omega, by rw [hn]; omega, fun _ => ⟨by omega, ?_⟩, fun h => ?_⟩
     · rw [hc, ho]; exact_mod_cast hbw.2
+    · rw [hk] at h; exact absurd h (by decide)
+  | maint c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
   | durable c =>
     obtain ⟨hk, hc⟩ := henc
@@ -199,6 +207,13 @@ def writerNodePre (addr : GoString) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜Γ.auth = false⌝ ∗ membersAt (Gg := Gg) eps Γ ∗
     svcAddr (Gg := Gg) (writerSvcG (Gg := Gg) Γ) addr)
 
+/-- One cluster-wide hash relation and the actual Maintenance table at
+each endpoint. Each concurrent loop can borrow the same registrations. -/
+def maintShare (eps : List GoString) : IProp GF :=
+  iprop(∃ (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
+    ⌜Γ.auth = false ∧ eps ≠ [] ∧ ∀ ep ∈ eps, addrOk ep = true⌝ ∗
+    (∀ _ : GooseLocalGS GF, maintHashAgree H) ∗ [∗list] ep ∈ eps, ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)
+
 /-- **Workload `w`'s orchestrator share** (see the file header). -/
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvOrchPreNs (Gg := Gg) eps ns w.ops
@@ -214,6 +229,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 9 then
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
+  else if w.kind = W64 11 then maintShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -273,9 +289,13 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
+theorem wlShare_maint (h : w.kind = W64 11) :
+    wlShare (Gg := Gg) w eps ns = maintShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

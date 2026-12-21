@@ -87,7 +87,9 @@ theorem wp_StartFreshPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
     (γw γd γf p γil gBoot : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat)
-    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)),
+    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)) (pool : Bool),
+    -- (#99 boot6) with the pool, `CompactHashCheck`'s spec (not linked yet)
+    (pool = true → corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF) (hG := hG)) →
     let Mpin := (memberPinnedSeam cn dep bl i π a L γw γd γf δ p).modeAt s c0
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
@@ -96,12 +98,12 @@ theorem wp_StartFreshPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
       (ciSavedFreshAt gBoot ρ.lw) (hookWithNames δ (crHookAt (freshCITriple ρ.lw) (1 : Qp).half.half))
       (crFreshTMt ρ.lw IrB QB) tag0
       (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (freshBootSeed gBoot ρ.lw))
-      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crFreshTMht ρ.lw IrB QB) ready high := by
+      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crFreshTMht ρ.lw IrB QB) ready high pool := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 ρ tag0 ready high Mpin IrB QB
+  intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 ρ tag0 ready high pool hCHC Mpin IrB QB
   exact EtcdServer.wp_StartL_of_startF
-    (wp_startFreshPinned L cn dep bl i π a γw γd γf p γil gBoot δ s c0 ρ tag0) ready high
+    (wp_startFreshPinned L cn dep bl i π a γw γd γf p γil gBoot δ s c0 ρ tag0) ready high pool hCHC
 
 end X04
 end memberPin

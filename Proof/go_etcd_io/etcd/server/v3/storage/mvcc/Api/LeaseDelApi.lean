@@ -352,8 +352,8 @@ private theorem unlockAt_of_hook (bt : GoInterfaceOk) (V : Qp → Bucket → IPr
     ihave HP := Hpw $$ HPw
     iframe HU HW HP
     ipureintro; exact Hl
-  iintro !> %m %Q %Φ !> ⟨HU, Hv, Hback, HPw⟩ HΦ
-  iapply H1 $$ %m %Q [HU Hv Hback HPw] HΦ
+  iintro !> %q %m %Q %E %Φ !> ⟨HU, Hv, Hback, HPw⟩ HΦ
+  iapply H1 $$ %q %m %Q %E [HU Hv Hback HPw] HΦ
   ihave HP := Hpw $$ HPw
   iframe HU Hv Hback HP
 

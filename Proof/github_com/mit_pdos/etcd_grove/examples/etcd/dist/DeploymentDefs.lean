@@ -97,18 +97,21 @@ inductive Workload where
   /-- restartN's durability check over `puts ≤ 256` Puts: acknowledged keys present at version
   1, other keys only from attempted Puts (no revision check) -/
   | durable (puts : Nat)
+  /-- Concurrent Maintenance loops, each running this many rounds. -/
+  | maint (loops rounds : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
+  | .maint .. => 11
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -139,6 +142,7 @@ def Workload.BoundsOk : Workload → Prop
   | .watch w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
+  | .maint c _ => c < 2 ^ 31
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
@@ -268,7 +272,10 @@ def ServerCfg.Encodes (t : ServerCfg) (c : etcd_dist.ServerCfg) : Prop :=
     | .off => sint.Z c.retention = 0
     | .revision r => c.compactorMode = go!"revision" ∧ sint.Z c.retention = r ∧ r ≠ 0
     | .periodic p => c.compactorMode = go!"periodic" ∧ sint.Z c.retention = p ∧ p ≠ 0) ∧
-  uint.Z c.snapCount = t.snapCount ∧ uint.Z c.catchUp = t.catchUp ∧ c.auth = t.auth
+  uint.Z c.snapCount = t.snapCount ∧ uint.Z c.catchUp = t.catchUp ∧ c.auth = t.auth ∧
+  -- (#99 boot2, 2026-12-19) the corruption checks' periods not negative (Go's `deployment.WellFormed`,
+  -- `deployment.go:417`, f8b106da6e0: `time.NewTicker` panics on a negative period)
+  0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime
 
 /-- A workload's Go value: its kind's number, and the parameters the kind has (the others any: Go
 ignores them). -/
@@ -284,6 +291,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseCatchup, w => w.kind = W64 8
   | .leaseExpiry, w => w.kind = W64 9
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
+  | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/
@@ -315,6 +323,12 @@ theorem Deployment.WellFormed.addrs {d : Deployment} (h : d.WellFormed) :
   have e := typed.Deployment.addrs_encodes he
   rw [← e]
   exact ⟨hw.2.2.2.2.1, hw.2.2.2.1⟩
+
+/-- **A well-formed deployment's corruption check periods are not negative** (#99 boot2; `ServerCfg.Encodes`'s). -/
+theorem Deployment.WellFormed.checkPeriods {d : Deployment} (h : d.WellFormed) :
+    0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime := by
+  obtain ⟨t, he, -⟩ := h
+  exact he.2.2.1.2.2.2.2
 
 /-- **A well-formed deployment's members** (N5): at least one and at most `maxMembers`, their names distinct,
 valid (`nameOk`) and of at most `maxNameLen` bytes. -/

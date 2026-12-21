@@ -35,23 +35,23 @@ open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
 def memberPinnedTk (L : GooseLocalGS etcdDistGF) (γd γf : GName) (δ : ApplyNames) (p : GName)
-    (γB : BNames) (I J : Ino) (idx : w64) : IProp etcdDistGF :=
+    (γB : BNames) (I J : Ino) (idx : w64) (key : Option GName := none) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(∃ (φ : ApplyPhys) (ρ : GName), ghostVar p (1 : Qp).half ρ ∗ applyRegd (δ.withPh φ) ∗
-    (memberSelectedStoreAt c d bl i L γd γf (δ.withPh φ) (fun _ => True) ρ).Tk γB I J idx)
+    (memberSelectedStoreAt c d bl i L γd γf (δ.withPh φ) (fun _ => True) ρ key).Tk γB I J idx)
 
 def memberPinnedStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (δ : ApplyNames)
-    (ic : Cluster → Prop) (p : GName) : SrvStore etcdDistGF :=
+    (ic : Cluster → Prop) (p : GName) (key : Option GName := none) : SrvStore etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   { memberSelectedStore c d bl i L γd γf δ ic with
-    Tk := memberPinnedTk c d bl i L γd γf δ p
+    Tk := fun B I J a => memberPinnedTk c d bl i L γd γf δ p B I J a key
     Tkn := fun I J j D => iprop(∃ (φ : ApplyPhys) (ρ : GName), ghostVar p (1 : Qp).half ρ ∗ applyRegd (δ.withPh φ) ∗
-      (memberSelectedStoreAt c d bl i L γd γf (δ.withPh φ) ic ρ).Tkn I J j D) }
+      (memberSelectedStoreAt c d bl i L γd γf (δ.withPh φ) ic ρ key).Tkn I J j D) }
 
 def memberPinnedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (p : GName) : RestartSeam etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  let tk := memberPinnedTk c d bl i L γd γf δ p
+  let tk := fun B I J a => memberPinnedTk c d bl i L γd γf δ p B I J a none
   { memberSelectedSeam c d bl i π a L γw γd γf δ with
     rowOk := spenderRowOk (memberDataNU c d bl i).γr
     leaseWal := true
@@ -60,26 +60,26 @@ def memberPinnedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF
       iprop(tk γB i0 J idx ∗ srvCfgFieldAddr s go!"DataDir" ↦□ (memberDataNU c d bl i).dd) }
 
 theorem memberPinned_mono_ticket (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (δ : ApplyNames) (p : GName) (γB : BNames) (I J : Ino) (a a' : w64) (hle : uint.Z a ≤ uint.Z a') :
+    (δ : ApplyNames) (p : GName) (γB : BNames) (I J : Ino) (a a' : w64) (hle : uint.Z a ≤ uint.Z a') (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    memberPinnedTk c d bl i L γd γf δ p γB I J a ⊢ memberPinnedTk c d bl i L γd γf δ p γB I J a' := by
+    memberPinnedTk c d bl i L γd γf δ p γB I J a key ⊢ memberPinnedTk c d bl i L γd γf δ p γB I J a' key := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold memberPinnedTk
   iintro ⟨%φ, %ρ, Hp, #Hreg, Ht⟩
   iexists φ, ρ
   iframe Hp Hreg
-  iapply memberSelected_mono_at c d bl i L γd γf (δ.withPh φ) (fun _ => True) ρ γB I J a a' hle $$ Ht
+  iapply memberSelected_mono_at c d bl i L γd γf (δ.withPh φ) (fun _ => True) ρ γB I J a a' hle key $$ Ht
 
 /-- I-S. The take carries both the pin and the selected writer unchanged. -/
 theorem memberPinned_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (δ : ApplyNames) (ic : Cluster → Prop) (p : GName) (c0 : Nat) :
+    (δ : ApplyNames) (ic : Cluster → Prop) (p : GName) (c0 : Nat) (key : Option GName := none) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    takePinned L (memberPinnedStore c d bl i L γd γf δ ic p) c0 := by
+    takePinned L (memberPinnedStore c d bl i L γd γf δ ic p key) c0 := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γB I J ai j hij hj
   simp only [memberPinnedStore, memberPinnedTk, memberSelectedStoreAt, memberSelectedStore, selectedStore, bornSrvStore]
   iintro H1 H2 ⟨%φ, %ρ, Hpin, #Hreg, Htk⟩ Hsv Hp Hnc
-  have h := memberSelected_take_at c d bl i L γd γf (δ.withPh φ) ic ρ c0 γB I J ai j hij hj
+  have h := memberSelected_take_at c d bl i L γd γf (δ.withPh φ) ic ρ c0 key γB I J ai j hij hj
   simp only [memberSelectedStoreAt, memberSelectedStore, selectedStore, bornSrvStore] at h
   imod h $$ H1 H2 Htk Hsv Hp Hnc with ⟨Hnc, %D, %js, %src, Hout, Himg, Hheld⟩
   imodintro

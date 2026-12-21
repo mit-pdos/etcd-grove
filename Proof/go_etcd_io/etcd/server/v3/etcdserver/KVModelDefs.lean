@@ -216,6 +216,16 @@ theorem primaryPropOk_nonCmp (rq : apply.IRRModel) (h : primaryPropOk rq) :
     apply.dispatchKind rq ≠ .compaction := by
   rw [h.1]; decide
 
+/-- **An alarm read admitted** (#98 Alarm GET, 2026-12-19; ledger of that date): a request the apply thread admits as
+an alarm `GET` (`apply.alarmGetKindOk`: `EtcdServer.Alarm`'s, any alarm type), at every lease mode. It is no write
+(`alarmGetPropOk_nonwrite`) and no claim: the entry changes no KV state, lease table or auth state, and
+`uberApplier.Alarm` keeps the chain. -/
+def alarmGetPropOk (rq : apply.IRRModel) : Prop := apply.alarmGetKindOk rq
+
+theorem alarmGetPropOk_nonCmp (rq : apply.IRRModel) (h : alarmGetPropOk rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  rw [h.1]; decide
+
 /-- **A leased transaction in the auth-on log** (auth-lease S3a): plain but for its puts' leases (its gets
 at revision `0`, no `IgnoreLease`, `IgnoreValue` as a plain one's, a put's lease free): `txn.txnLeased`
 keeping no lease (`txn.txnNoKeep`; kvscw P5, 2026-12-06: `txn.txnLeased` alone until P5 widened it to
@@ -303,10 +313,12 @@ plan's X7) or, in the revocable mode, a revocation (`revokePropOk`). At `lg = fa
 meant (`plainEntryM_lg_false`) but for a lease-primary claim (`primaryPropOk`, at every mode: lease timing
 S5 stage B, ledger 2026-12-07). (#90 step 2, ledger 2026-12-08, "real auth-off leased transactions") Its
 first disjunct a request of the auth-on log at the mode (`plainReqL lm`, in place of `plainReq`): at the
-revocable mode a put with any lease or a leased transaction too. -/
+revocable mode a put with any lease or a leased transaction too. (#98 Alarm GET, ledger 2026-12-19) Or an alarm
+read (`alarmGetPropOk`, at every mode). -/
 def plainEntryM (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    plainReqL lm rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq
+    plainReqL lm rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq ∨
+      alarmGetPropOk rq
 
 /-- **A plain log in the lease mode**: every entry plain in the mode. -/
 def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, plainEntryM lm m
@@ -314,14 +326,15 @@ def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, pla
 /-- **In a cluster that grants none, the old reading** (no grant disjunct). -/
 theorem plainEntryM_lg_false (m : EntryModel) (h : plainEntryM .none m) :
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      plainReq rq ∨ compactPropOk rq ∨ primaryPropOk rq := by
+      plainReq rq ∨ compactPropOk rq ∨ primaryPropOk rq ∨ alarmGetPropOk rq := by
   intro ht hd rq hrq
-  rcases h ht hd rq hrq with h | h | h | h | h
+  rcases h ht hd rq hrq with h | h | h | h | h | h
   · exact Or.inl ((plainReqL_none rq).1 h)
   · exact Or.inr (Or.inl h)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
-  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr h))
 
 theorem plainEntryM_of (lm : lease.Mode) (m : EntryModel) (h : plainEntry m) : plainEntryM lm m :=
   fun ht hd rq hrq => Or.inl (Or.inl (h ht hd rq hrq))
@@ -954,6 +967,14 @@ theorem compactPropOk_nonwrite (rq : apply.IRRModel) (h : compactPropOk rq) :
   unfold writeKind
   simp
 
+/-- An alarm read is no write. -/
+theorem alarmGetPropOk_nonwrite (rq : apply.IRRModel) (h : alarmGetPropOk rq) :
+    ¬ writeKind (apply.dispatchKind rq) := by
+  rw [h.1]
+  unfold writeKind
+  intro h'
+  rcases h' with h' | h' | h' | h' | h' <;> cases h'
+
 /-- A lease-primary claim is no write. -/
 theorem primaryPropOk_nonwrite (rq : apply.IRRModel) (h : primaryPropOk rq) :
     ¬ writeKind (apply.dispatchKind rq) := by
@@ -976,10 +997,11 @@ theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
         unfold dispatchTable
         split
         · rfl
-        · rcases plainEntryM_lg_false m hp ht hd rq hdec with h | h | h
+        · rcases plainEntryM_lg_false m hp ht hd rq hdec with h | h | h | h
           · exact chainTable_plain rq lt h.1 ch
           · exact chainTable_nonwrite rq lt (compactPropOk_nonwrite rq h) ch
           · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
+          · exact chainTable_nonwrite rq lt (alarmGetPropOk_nonwrite rq h) ch
       · rfl
   · rfl
 
@@ -1423,7 +1445,9 @@ theorem kvCrevEntry_pos (c₀ : w64) (ch : apply.Chain) (crev : Int) (m : EntryM
     · rename_i ht hd
       split
       · rename_i rq hrq
-        rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩ | hp
+        rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩ | hp | hp
+        rotate_right
+        · rw [apply.dispatchCrev_nonCmp _ _ _ _ (alarmGetPropOk_nonCmp rq hp)]; exact hc
         rotate_right
         · rw [apply.dispatchCrev_nonCmp _ _ _ _ (primaryPropOk_nonCmp rq hp)]; exact hc
         · rw [apply.dispatchCrev_nonCmp _ _ _ _ (plainReq_nonCmp rq hp)]; exact hc

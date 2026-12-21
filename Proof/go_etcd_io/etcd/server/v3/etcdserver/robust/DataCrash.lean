@@ -1099,16 +1099,17 @@ theorem dataSnap_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   isimp only [dataSnapsB, ↓reduceIte] at Hsnaps
   icases Hsnaps with ⟨%γk, #Hpin, Htok⟩
   imod dataHB_snap (hG := ⟨G, atCtxD L⟩) c cl g γk $$ Hc1 HH Hpin with #Hsh
-  ihave Hkeep : iprop(snapDirKeep (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γd
+  ihave Hkeep : iprop(snapDirKeepR (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γd
       (dataImgG c cl g) (dataRmG (hG := ⟨G, atCtxD L⟩) c g)) $$ [Htok]
   · iunfold snapHandle at Hsh
-    icases Hsh with ⟨%γl, %γh, #Hinv⟩
-    iunfold snapDirKeep
+    icases Hsh with ⟨%γl, %γh, #Hinv, #Hacc⟩
+    iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hinv Htok
+    iframe Hinv Htok Hacc
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   iunfold dataKeptW at Hkept
   iunfold dataRmW at HW
+  ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 c.R js
       (config.snapDirOf c.dd) c.γd (dataImgG c cl g) cl.imgC
       (dataRmG (hG := ⟨G, atCtxD L⟩) c g) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) ko hlkJ hDs hDt
@@ -1162,15 +1163,16 @@ theorem dataSnap_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   isimp only [dataSnapsB, ↓reduceIte] at Hsnaps
   icases Hsnaps with ⟨%γk, #Hpin, Htok⟩
   imod dataHB_snap (hG := ⟨G, atCtxD L⟩) c cl g γk $$ Hc1 HH Hpin with #Hsh
-  ihave Hkeep : iprop(snapDirKeep (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γd
+  ihave Hkeep : iprop(snapDirKeepR (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γd
       (dataImgG c cl g) (dataRmG (hG := ⟨G, atCtxD L⟩) c g)) $$ [Htok]
   · iunfold snapHandle at Hsh
-    icases Hsh with ⟨%γl, %γh, #Hinv⟩
-    iunfold snapDirKeep
+    icases Hsh with ⟨%γl, %γh, #Hinv, #Hacc⟩
+    iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hinv Htok
+    iframe Hinv Htok Hacc
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   iunfold dataKeptW at Hkept
+  ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 c.R js
       (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataImgG c cl g)
       (dataRmG (hG := ⟨G, atCtxD L⟩) c g) (dataRmG (hG := ⟨G, atCtxD L'⟩) c g) none hlkJ hDs hDt
@@ -2172,18 +2174,19 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     rcases List.mem_append.1 h with h | h
     · exact file_ne_of_ne hw (hD1 x h) (.inl hjsd.symm)
     · exact hD jd hrd x h js _ tDs
-  ihave Hkeep : iprop(snapDirKeep (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γd
+  ihave Hkeep : iprop(snapDirKeepR (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γd
       (dataImgG c cl g) (dataRmG (hG := ⟨G, atCtxD L⟩) c g)) $$ [Htok]
   · iunfold snapHandle at Hsh
-    icases Hsh with ⟨%γl, %γh, #Hinv⟩
-    iunfold snapDirKeep
+    icases Hsh with ⟨%γl, %γh, #Hinv, #Hacc⟩
+    iunfold snapDirKeepR
     iexists γk, γl, γh
-    iframe Hinv Htok
+    iframe Hinv Htok Hacc
   -- (D11) the one-shot keep from the body's claims (no durable spine before the backend's move)
   ihave Hk := dataKeptOnce L c V' jd jm js cd cm (dataClA jd cd (some (jm, cm, some (js, hs))))
     (fun x hx => by simp only [dataClA]; exact List.mem_append_left _ hx) hrd hsd (dataLeftHA_all hH) hlkJ
     $$ Hsi Hcl
   iunfold dataKeptW at Hk
+  ihave Hkeep := snapCrash.keepInput_keepR (atCtxD L) _ _ _ _ $$ Hkeep
   imod snapCrash.snapDir_crashRaw_at (nec := nec) Q (atCtxD L) (atCtxD L')
       (D3 ++ (D2 ++ (D1 ++ D))) tt V' hV2 c.R js
       (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataImgG c cl g)

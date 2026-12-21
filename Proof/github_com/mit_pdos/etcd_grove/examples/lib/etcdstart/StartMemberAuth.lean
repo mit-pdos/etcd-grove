@@ -69,7 +69,10 @@ theorem StartMemberAuth.wp_proof
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG $$ [] as %fgp ⟨%Hfgp, Hfgo⟩
+  · (try isplitl []); (try iPkgInit); iright; iexact Hzlg
+  -- (#99 boot) the default gate, given up read-only
+  imod (ownFeatureGate_default _) $$ Hfgo with ⟨#Hfg, #Hfgc, #Hflc⟩
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hcurls with #Hcurls
   letI : MemStorReg GF := ⟨γ.reg⟩
@@ -127,7 +130,7 @@ theorem StartMemberAuth.wp_proof
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, #Hroot, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, -, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, #HBF, #Hroot, Hkeep⟩)
   · -- `NewServer` failed: the error returned, with the thread token
     cases err with
     | nil => exact absurd rfl Herr
@@ -209,14 +212,13 @@ theorem StartMemberAuth.wp_proof
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- (no-mode N3 m5a) the views at the deployment's auth setting, on (`memberBootOn`'s)
   simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
+  -- (#99 boot2) the hash monitors off: `Start`'s run configuration
+  ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
+  wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩
   · iframe; iframe #
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   subst hEr hx₀
-  iunfold srvStartReaders at Hsr
-  icases Hsr with ⟨Hrslots, -⟩
-  -- (per-type stage B2) the run pool's share of the read loop's slots
-  icases srvStartReaders_split srv ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
+  icases srvStartReaders_offM srv E ρ.rd $$ Hsr with ⟨Hrslots, Hrun, -⟩
   (try wp_auto)
   iapply HΦ
   iright

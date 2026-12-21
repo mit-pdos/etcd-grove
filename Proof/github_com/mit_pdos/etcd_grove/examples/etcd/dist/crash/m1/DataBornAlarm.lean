@@ -319,7 +319,8 @@ theorem dataBorn_narrow_synced (c : DataNU) (img : GooseLocalGS GF → w64 → b
           dataBodyB c eqD L γf g WLb 3 d (BornPh.run u rp) := by
         simp only [dataBodyB]
         rw [show ((2 : Nat) ≠ 1) = ((3 : Nat) ≠ 1) from propext (by decide)]
-      isimp only [hrun] at Hbody
+      isimp only [bornModeB, BornPh.mode, hrun] at Hbody
+      isimp only [bornModeB, BornPh.mode]
       iframe Hv2 Htr Hbody
     imodintro
     iframe Hv Ho Hnc Hdb Htx Hcl

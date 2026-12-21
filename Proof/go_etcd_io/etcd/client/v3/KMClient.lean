@@ -45,7 +45,8 @@ theorem ctxErrClientAll_of_kvWatcher (w : Loc) (γk : KVNames) :
   iunfold isKvWatcher at Hkw
   icases Hkw with ⟨%V, #Hw, -⟩
   iunfold isClientWatcher at Hw
-  icases Hw with ⟨%cs, %vs, -, -, -, -, -, -, -, Hsf, -⟩
+  iunfold isClientWatcherR at Hw
+  icases Hw with ⟨⟨%cs, %vs, -, -, -, -, -, -, -, Hsf, -⟩, -⟩
   iunfold watchSrvFacts at Hsf
   icases Hsf with ⟨-, Hcf⟩
   iunfold watchConnFacts at Hcf

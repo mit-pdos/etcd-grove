@@ -197,7 +197,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   have Hrh : ∀ hs, (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"]) →
       (H.proto a).rhdr R hs := fun hs h => Hproto.2.2.1 R hs h
   -- `if !allowMethod(w, r, "GET") { return }`
-  wp_apply (hAllow H a wi r R γk rd [] go!"GET" (fun hm => ⟨Hproto.1 R γk _ hm,
+  wp_apply (hAllow H a wi r R γk rd [] go!"GET" (fun hm => ⟨Hproto.1 R γk _ hm (by decide),
       Hrh _ (by intro kv hkv; simp [http.hdrSet] at hkv; subst hkv; decide),
       http.respHdrsOk_hdrSet _ _ _ http.respHdrsOk_nil (by decide) (by decide)⟩))
     $$ [$HR $Hw $Hhd] as %ok Hok
@@ -342,7 +342,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   · -- not `/members`: `400`, returned
     wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
     · isplitr
-      · imodintro; iapply (Hproto.2.1 R γk _ (by assumption))
+      · imodintro; iapply (Hproto.2.1 R γk (go!"bad path" ++ [W8 10]) (by assumption) (by decide))
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]

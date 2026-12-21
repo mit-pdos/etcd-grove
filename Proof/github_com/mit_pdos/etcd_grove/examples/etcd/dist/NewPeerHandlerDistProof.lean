@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.RouteAxChe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.MembersRoute
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.MembersDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVProtoRaft
 
 @[expose] public section
 
@@ -142,13 +143,13 @@ theorem NewPeerHandler_dist.wp_proofG
     (hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk)
     (hVerH : etcdhttp.versionHandler.spec (GF := GF) (hG := hG)) :
     NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
-  intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo
+  intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo Hk Htie
   have hown : (netRh γn).owner pa = id := by
     rw [netRh_owner]; exact netOwner_of_mem γn.dir hDd id pa hdir
   have hMR : ∀ γ n, Timeless (mvcc.api.mvccReaders (GF := GF) γ n) := hMvccP.2.2.2.2.2.2.2.1
   have HT : 4 ≤ threadBound GF := by
     have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega
-  wp_start as ⟨#Hzl, #Hm, #Hrq, #Hpso, Hlgr⟩
+  wp_start as ⟨#Hzl, #Hm, #Hrq, #Hpso, Hlgr, #Hsrc⟩
   ihave #Hpkgs : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   -- the server's footprint
@@ -195,7 +196,7 @@ theorem NewPeerHandler_dist.wp_proofG
   wp_apply (hLease s E ρ ρ.rd (mvcc.api.mvccLeases E.γ)) $$ [] as %hl ⟨%Hlreg, #Hlh⟩
   · iframe #
   (try wp_auto)
-  wp_apply (hHKV s rv.lg E.γ) $$ [Hlgr] as %hh ⟨Hlgr, %Hhreg, #Hhh⟩
+  wp_apply (hHKV s rv.lg E.γ Hk) $$ [Hlgr] as %hh ⟨Hlgr, %Hhreg, #Hhh⟩
   · iframe Hlgr; iframe #
   (try wp_auto)
   wp_apply (hDg s rv.lg ρ.rd F) $$ [Hlgr] as %hd ⟨Hlgr, %Hdreg, #Hdh⟩
@@ -206,7 +207,7 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #HLlease := etcdhttp.peerLend_leaseL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLhkv := etcdhttp.peerLend_hkv hMR HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
   ihave #HLdg := etcdhttp.peerLend_dgL HT (peerReqRes γn τ) s E ρ.rd $$ Hpool
-  ihave #HLver := etcdhttp.peerLend_verLive HT (peerReqRes γn τ) s E $$ Hvpool
+  ihave #HLver := etcdhttp.peerLend_verLive (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega) (peerReqRes γn τ) s E $$ Hvpool
   ihave #Hmemr := etcdhttp.membersRouteOk_of_spec hMem (raftHttpNet (netRh γn)) pa
     iprop(peerReqRes γn τ ∗ threadTok) lg v.cluster (etcdhttp.peerMembersProtoOk_raft (netRh γn))
     $$ [Hpkg Hzl Hrco]
@@ -234,7 +235,7 @@ theorem NewPeerHandler_dist.wp_proofG
     isplitr
     · ipureintro; exact Hhreg
     iintro !> %pats
-    iapply Hhh $$ %(raftHttpNet (netRh γn)) %pa %pats %(hkvProtoOk_raft (netRh γn))
+    iapply Hhh $$ %(raftHttpNet (netRh γn)) %pa %pats %(hkvProtoOkC_raft (netRh γn) Hk Htie)
   ihave #Hdgr := etcdhttp.routeOk_one (raftHttpNet (netRh γn)) pa iprop(peerReqRes γn τ ∗ threadTok)
     iprop(▷ srvReadReader s ρ.rd) dgPath hd $$ [HLdg Hdh]
   · iframe HLdg

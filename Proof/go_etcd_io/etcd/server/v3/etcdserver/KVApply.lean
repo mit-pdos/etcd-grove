@@ -242,7 +242,8 @@ theorem kv_log0_noLease (γ : ServerRaftNames) (γk : KVNames) :
 
 /-- The apply thread's KV ghost state gives its log's raft witness. -/
 theorem kvAppliedL_nx (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) (l : mvcc.Log)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B) ∧
+      txn.NoDupKeysPerRev (kvModel γk B)) :
     kvAppliedL (GF := GF) γ γk B l ⊢ kvNxOff γ γk l := by
   iintro H
   iunfold kvAppliedL at H
@@ -250,7 +251,7 @@ theorem kvAppliedL_nx (γ : ServerRaftNames) (γk : KVNames) (B : List EntryMode
   iunfold kvNxOff
   iexists B
   iframe HB
-  ipureintro; exact ⟨Hl.symm, Hl ▸ hk⟩
+  ipureintro; subst Hl; exact ⟨rfl, hk⟩
 
 /-- **The certificates `apply.Apply` asks of a plain entry's request** (`certPreV`): with `v3`,
 every outcome's log is the entry's model log (auth disabled), which is certified (strict M1: the
@@ -297,12 +298,13 @@ theorem batchStep_crev (c₀ : w64) {cl : w64} (lm : lease.Mode) (m : EntryModel
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | hc | hg | hr | hl
+        rcases hm ht hd rq hdec with hp | hc | hg | hr | hl | ha
         · exact absurd hk (plainReqL_nonCmp _ rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk
         · rw [hr.2.1] at hk; cases hk
         · exact absurd hk (primaryPropOk_nonCmp rq hl)
+        · exact absurd hk (alarmGetPropOk_nonCmp rq ha)
       -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
       by_cases hsk : apply.claimSkips cl rq (decide (uint.Z c₀ < uint.Z m.index))
       · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide

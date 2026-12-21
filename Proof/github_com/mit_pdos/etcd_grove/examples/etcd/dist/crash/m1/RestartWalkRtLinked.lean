@@ -25,6 +25,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.R
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.NewServerRestartCoreSelRt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartWalkSelLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartNodeSelLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashesLinked
 
 @[expose] public section
 
@@ -108,7 +110,7 @@ theorem coreSelRt [HasExt reflectExt] (L : GooseLocalGS etcdDistGF) :
     mvcc.api.mvccApi_backendRestM_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds
     mvcc.api.mvccApi_mvccRevTok_of_law_holds mvcc.api.mvccApi_mvccRevTok_persistent_law_holds
     mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
-    mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
+    (fun _ => mvcc.api.watchableStore.HashStorage.wp_linked_answerH) schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
     (fun gBoot => wp_postlock_savedQ_ci gBoot (1 : Qp).half.half
       consistentIndex.wp_ConsistentApplyingIndex consistentIndex.wp_UnsafeConsistentIndex
@@ -288,6 +290,9 @@ theorem newServer_law_imageSelRt_linked [HasExt reflectExt] (a : Inputs) (Hd : d
       ⊢ openCertBRRt (memberDataNU c d bl i) L)
     (hBuiltSelRt : builtR.selLawRt (member c d bl i (pinInputs a)) (seams G π bl c d i)
       (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberSelInst c d bl i))
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hFresh : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i :=
   newServer_law_imageSelRt (member c d bl i (pinInputs a)) (seams G π bl c d i) c d bl i
@@ -299,7 +304,8 @@ theorem newServer_law_imageSelRt_linked [HasExt reflectExt] (a : Inputs) (Hd : d
     hBuiltSelRt
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i (pinInputs a)))
-    hFresh
+    (fun L cfg hc => restart_wal_exist c d bl i (pinInputs a) L cfg hc)
+    hCK hFresh
 
 /-- I-M. **`ImgR.Hyps` at the saved-CI selected restart path** (twin of `RestartWalkSelLinked.hypsSelW`
 consuming ONLY `openCertBRRt` instead of `openCertBRSel`, exposing `hBuiltSelRt : builtR.selLawRt`
@@ -318,6 +324,9 @@ theorem hypsSelRtW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π 
       ⊢ openCertBRRt (memberDataNU c d bl i) L)
     (hBuiltSelRt : builtR.selLawRt (member c d bl i (pinInputs a)) (seams G π bl c d i)
       (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberSelInst c d bl i))
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
@@ -333,7 +342,7 @@ theorem hypsSelRtW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π 
       change NodeStartSpecRK { c.γ with reg := r } (memberIdD d i)
         (a.seams L γw γd γf).Sd (a.seams L γw γd γf).Pr (a.seams L γw γd γf).Qo at h'
       rwa [hKS] at h')
-    hOpenCertRt hBuiltSelRt hf
+    hOpenCertRt hBuiltSelRt hCK hf
   start := hst
 
 end X04

@@ -154,7 +154,7 @@ instance authClientAt_persistent [π : NetProtoGS] (cl ap : Loc) (eps : List GoS
 
 /-- **An auth-on KV client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
 theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
-    (cfg : go_etcd_io.etcd.client.v3.Config) :
+    (cfg : go_etcd_io.etcd.client.v3.Config) (hauth : Γ.auth = true) :
     userClientAt cl api eps V Γ cfg ⊢
       ∃ conn : Loc, kvObjAtC api conn eps ∗ attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) ∗
         membersAt (Gg := hG.goose_globalGS) eps Γ := by
@@ -179,7 +179,7 @@ theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString)
         attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)) := rfl
     rw [he]
     iexact Hat
-  iexact Hms
+  iExactEq Hms; rfl
 
 /-- **An auth-on admin client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
 theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
@@ -236,12 +236,13 @@ theorem isGrpcRpcsMd_on_of_members [π : NetProtoGS] {Req Rep : ProtoMsg GF} (na
     (eps : List GoString) : membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ isGrpcRpcsMd eps name Spec := by
   unfold membersAt
   refine isGrpcRpcsMd_of_each name Spec
-    (fun a => iprop(∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid)) (fun a => ?_) eps
+    (fun a => iprop(∃ mid : w64, callerAddrAt (Gg := hG.goose_globalGS) a Γ mid)) (fun a => ?_) eps
   iintro ⟨%mid, #Ha⟩
+  ihave #Ha := callerAddrAt_authOn a Γ mid hauth $$ Ha
   iapply (isGrpcRpcMd_on_of_addr a name Γ mid hauth Spec nr (h mid)) $$ Ha
 
 /-- **The endpoints' members** (persistent): each endpoint of `membersAt` names its member. -/
-theorem membersAt_mids [π : NetProtoGS] (Γ : DistView) :
+theorem membersAt_mids [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = true) :
     ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
       ∃ ms : List (GoString × w64), ⌜ms.map Prod.fst = eps⌝ ∗
         [∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2
@@ -255,7 +256,8 @@ theorem membersAt_mids [π : NetProtoGS] (Γ : DistView) :
     iintro #H
     iunfold membersAt at H
     icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%mid, #Ha⟩, #Hr⟩
-    ihave ⟨%ms, %hms, #Hms⟩ := membersAt_mids Γ rest $$ [Hr]
+    ihave #Ha := callerAddrAt_authOn a Γ mid hauth $$ Ha
+    ihave ⟨%ms, %hms, #Hms⟩ := membersAt_mids Γ hauth rest $$ [Hr]
     · iunfold membersAt; iexact Hr
     iexists (a, mid) :: ms
     isplitl []

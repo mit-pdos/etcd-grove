@@ -13,6 +13,7 @@ take an owned slot, the tree's slots are kept or pending, and the pieces' are th
 -/
 module
 
+public import Proof.errors.StorageError
 public import Proof.go_etcd_io.bbolt.Spill.UTree
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Spec.fmt.ErrorOk
@@ -236,7 +237,7 @@ def spPost (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (X : WX) (w : WDb) (bl n :
     (N : List Loc) (E : List El) (cs : SpCase) (err : GoInterface) : IProp GF :=
   iprop((⌜err = interface.nil⌝ ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
       wtxW K tx r m X' ∗ wdbW K tx X'.v w' ∗ ⌜spDone X X' w w' bl n rn O lo hi h D N E cs st⌝) ∨
-    (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
+    (⌜err ≠ interface.nil⌝ ∗ storageErr err ∗ ∃ (X' : WX) (w' : WDb) (st : List FLStep),
       ⌜spErr X X' w w' st⌝ ∗
       ((wtxW K tx r m X' ∗ wdbW K tx X'.v w') ∨ (wtxLost K tx r m X' ∗ wdbLost K tx X'.v w'))))
 

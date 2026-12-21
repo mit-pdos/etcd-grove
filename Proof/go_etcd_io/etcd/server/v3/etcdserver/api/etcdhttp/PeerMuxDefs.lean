@@ -47,10 +47,15 @@ A `200` is admitted only at `/members` and at a body `raftProto`'s `/members` cl
 (`membersBodyOk`, `membersElemsOk`: D2, #85 7425551366; was: at any body), which the handler's
 encoding of its members meets. A `405` is admitted only at a request that is not a `GET` (`allowMethod`'s)
 and a `400` only off `/members` (2026-12-05, #85 7429462919: was at every request, which `raftProto`'s `/members`
-clause refutes at `GET /members`), each at any body; a `200` only at a `GET` (the lead's review, #85 7429753828). -/
+clause refutes at `GET /members`), each at any body; a `200` only at a `GET` (the lead's review, #85 7429753828).
+(#99 mux, 2026-12-20) The `405` and `400` at a body shorter than `2^60` bytes (the handler's are `http.Error`'s of
+constant messages), since the handler's spec is of any request, `/members/hashkv` included, where raft's protocol bounds
+the answers' length under the narrowed mux law (`raftRespOk`). -/
 def peerMembersProtoOk (P : http.Proto GF) : Prop :=
-  (∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth ≠ go!"GET" → ⊢ P.resp R γk (W64 405) w) ∧
-  (∀ (R : http.HReq) (γk : GName) (w : List w8), R.path ≠ membersPath → ⊢ P.resp R γk (W64 400) w) ∧
+  (∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth ≠ go!"GET" → w.length < 2 ^ 60 →
+    ⊢ P.resp R γk (W64 405) w) ∧
+  (∀ (R : http.HReq) (γk : GName) (w : List w8), R.path ≠ membersPath → w.length < 2 ^ 60 →
+    ⊢ P.resp R γk (W64 400) w) ∧
   (∀ (R : http.HReq) (hs : List (GoString × GoString)),
     (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"X-Etcd-Cluster-Id", go!"Content-Type"]) → P.rhdr R hs) ∧
   ∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth = go!"GET" → R.path = membersPath →

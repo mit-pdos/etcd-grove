@@ -732,7 +732,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (the `origin/lean` merge, 2026-11-07) mvcc's API laws the watch proofs take
                  # as terms (`=mvcc.api.*` callees)
                  "--v3rpc": ["Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base", "Perennial.Proof.errors.Link",
-                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
+                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
+                             "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceHash",
+                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashByRevLinked"],
                  # mvcc's API results the txn proofs take as terms (`=mvcc.api.*` callees: the
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
@@ -796,7 +798,13 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked",
                               # (#24 J2, 2026-11-23) the encoding/json model's `Marshal` and
                               # jsoncodec's encoders, which membership's JSON proofs take (`=` callees)
-                              "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked"]}
+                              "Proof.encoding.json.Results", "Net.Proof.models_lab.jsoncodec.Linked",
+                              # (#99 gate (C), 2026-12-19) `HashByRev`'s `=` callees: the trust-boundary
+                              # axiom `transportErrEtcdTree_okP` with its pin-gate witness (G-6), and
+                              # `rpctypes.EtcdError.Error`'s proof (linked in the client's Links too)
+                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.TransportErrEtcd",
+                              "Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error",
+                              "Proof.net.http.WithContextCancel"]}
 # (R9, the `lean` merge, 2026-11-07) the examples' allocations take mvcc's `names_nonempty.law`
 # (`=mvcc.api.*`: the stand-in apply environment's store name)
 for _m in ["--cachekv", "--watchkv", "--linkvtxn", "--linkvtxn-main", "--k8setcd3", "--cluster3", "--authkv", "--authkv-main"]:
@@ -1646,6 +1654,25 @@ variable [sem : go.Semantics]
         allg += "".join(" " + premise_binder(p) for p in SEM_PREMISES
                         if p in premises[fn] and premise_binder(p) not in em)
         extra = ""
+        if sys.argv[1] == "--v3rpc" and fn == "NewMaintenanceServer":
+            # Keep the sampled HashStorage contract as well as the ordinary constructor.
+            args = " ".join("mvcc.api.watchableStore.HashStorage.wp_linked_answer"
+                            if c == "=mvcc.api.mvccApi_watchableStore_HashStorage_wp_api"
+                            else arg(fn, c) for c in callees[fn])
+            extra = (f"theorem wp_NewMaintenanceServer_hash {link_exts.BINDERS['clockExt']}\n"
+                     f"    [ThreadBoundLe GF (2 ^ 30)] :\n"
+                     f"    {specref(fn)}.hashSpec (GF := GF) :=\n"
+                     f"  {specref(fn)}.wp_hash {args}\n\n")
+        if sys.argv[1] == "--v3rpc" and fn == "Server":
+            # Register the constructor's receiver with arbitrary extra evidence.
+            args = " ".join("hNewM" if c == "NewMaintenanceServer" else arg(fn, c) for c in callees[fn])
+            extra = (f"theorem wp_Server_withMaintenance {link_exts.BINDERS['clockExt']}{allg}\n"
+                     f"    (P : Loc → v3rpc.GrpcCfg GF → IProp GF)\n"
+                     f"    (R : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)\n"
+                     f"    (hNewM : v3rpc.Server.constructMaintenance P R) :\n"
+                     f"    v3rpc.Server.withMaintenance P R :=\n"
+                     f"  {specref(fn)}.wp_proof P R {args}\n\n")
+            body = f"{specref(fn)}.plain wp_NewMaintenanceServer (wp_Server_withMaintenance _ _)"
         if fn == "EtcdServer__ApplyLeasePrimary+At":
             # The linked callback is polymorphic in the installed lease row.
             return (f"theorem {result(fn)}{allg}\n"

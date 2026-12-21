@@ -23,6 +23,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a keep-alive acknowledged by a deposed leader is lost, and the lease expires before its TTL](etcd-lease-renew-stale-leader.md) | yes | etcd-io/etcd#15247 issue closed; etcd-io/etcd#16822 pr merged; etcd-io/etcd#18428 pr merged; etcd-io/etcd#14094 issue closed |
 | [etcdserver: a deposed leader reports a just-granted lease as not found](etcd-lease-timetolive-stale-leader-not-found.md) | yes | etcd-io/etcd#15247 issue closed |
 | [etcdserver: a leader that steps down while saving a Ready can send a follower a snapshot of a term above the follower's term](etcd-merged-snapshot-stale-term.md) | yes | etcd-io/etcd#7470 issue closed; etcd-io/etcd#7513 pr merged; etcd-io/raft#47 pr open; etcd-io/raft#108 issue open |
+| [mvcc: after a compaction at revision 0, HashKV of the latest revision returns the hash of revision 0, and the corruption check raises a false CORRUPT alarm](etcd-mvcc-hashbyrev-zero-stored.md) | yes |  |
 | [etcdserver: a member that catches up by a snapshot rejects writes with "database space exceeded" while its db is under its quota](etcd-quota-stale-backend-after-snapshot.md) | yes | etcd-io/etcd#20553 pr merged |
 | [rafthttp: a raft message the member rejects makes the peer handler panic and answer 500 instead of 403](etcd-rafthttp-pipeline-process-error-panic.md) | yes | etcd-io/etcd#10569 issue closed; etcd-io/etcd#17078 pr merged; etcd-io/etcd#3579 pr merged |
 | [mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1; its data can then diverge, and the corruption check alarms](etcd-restore-scheduled-compact-zero.md) | yes | etcd-io/etcd#17780 issue closed |
@@ -90,7 +91,6 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [The etcd fork reports a current-term snapshot as failed during restart replay](etcd-merged-snapshot-replay-failure.md) | no |  |
 | [mvcc: when every key has been deleted, a follower that has not yet applied a compaction reports a different hash than the leader's compaction hash](etcd-mvcc-compact-hash-empty-keyspace.md) | no | etcd-io/etcd#22517 issue open; etcd-io/etcd#22515 pr open |
 | [mvcc: HashKV of a compacted revision during a snapshot restore reports current revision 1](etcd-mvcc-hashbyrev-restore-rev1.md) | no | etcd-io/etcd#22608 issue closed; etcd-io/etcd#22609 pr merged |
-| [mvcc: after a compaction at revision 0, HashKV of the latest revision returns the hash of revision 0](etcd-mvcc-hashbyrev-zero-stored.md) | no |  |
 | [watch: after a follower restores a snapshot, a watch told by a progress notification that it is current at revision P is cancelled as compacted at P](etcd-mvcc-watch-compacted-after-progress-restore.md) | no | etcd-io/etcd#20262 issue closed |
 | [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |

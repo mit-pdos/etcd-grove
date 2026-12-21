@@ -200,7 +200,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
         -- the snapshot directory at the data store's images and removal facts (`snapHandle`'s), the generation's take
         -- token at its boot floor `cn` ((β′), applied by H7: was the member's removal counter `γm` at `cn`)
         (⌜γ.snapLoc id = some γd ∧ cn ≤ cl.idx D⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) ∗
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) iprop(emp) ∗
           dataTakeFree g cn) ∗
         -- the revival's take's inputs (`dataRevTake`): the generation's birth mark, the client's payload move
         walBornG g.γbn ∗ dataKBRev cl D i σ.base.index' ∗
@@ -283,7 +283,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
           (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 g.o.γq rfl cl.hKBt)) ∗
         srvRestartDirs cfg.DataDir' ∗
         (⌜γ.snapLoc id = some γd ∧ cn ≤ cl.idx D⌝ ∗
-          snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) ∗
+          snapDirPre (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) iprop(emp) ∗
           dataTakeFree g cn) ∗
         -- the revival's take's inputs (`dataRevTake`): the generation's birth mark, the client's payload move
         walBornG g.γbn ∗ dataKBRev cl D i σ.base.index' ∗
@@ -511,7 +511,7 @@ theorem bootRestartS.kept_holds
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr
     hσ hc Hrf hdir'
-  have hcore := bootstrap.wp_restartKeptG (GF := GF) (hG := hG) hC false (X := Unit)
+  have hcore := bootstrap.wp_restartKeptG (GF := GF) (hG := hG) (C := iprop(emp)) hC false (X := Unit)
     (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (dataImgG dc cl g) (dataRmG dc g))
     (fun _ => snapSaved γd) walStoreN (walRWQ γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
@@ -592,7 +592,7 @@ theorem bootRestartS.kept_holds
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, -, HQk, -, Hγm, #Hsdo⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, -, HQk, -, Hγm, #Hsdo, -⟩)
   · ileft; ipureintro; exact Herr
   iright
   iframe Hok HQk Hγm Hsdo
@@ -631,7 +631,7 @@ theorem bootRestartS.recover_holds
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr
     hσ hc Hrf hdir'
-  have hcore := bootstrap.wp_restartRecoverG (GF := GF) (hG := hG) hC false (X := Unit)
+  have hcore := bootstrap.wp_restartRecoverG (GF := GF) (hG := hG) (C := iprop(emp)) hC false (X := Unit)
     (fun _ dd => snapDirInvB (config.snapDirOf dd) γd (dataImgG dc cl g) (dataRmG dc g))
     (fun _ => snapSaved γd) walStoreN (walRWQ γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
@@ -724,7 +724,7 @@ theorem bootRestartS.recover_holds
   iintro %b %err ⟨Htt, Hb⟩
   iapply HΦ
   iframe Htt
-  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HQk, -, Hγm, #Hsdo⟩)
+  icases Hb with (%Herr | ⟨%Herr, Hok, HR', HQk, -, Hγm, #Hsdo, -⟩)
   · ileft; ipureintro; exact Herr
   iright
   iframe Hok HR' HQk Hγm Hsdo

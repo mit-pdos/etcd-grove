@@ -372,7 +372,7 @@ theorem bornRestartEntry [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumpt
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hpv
   iunfold bootClosed at Hcl
   icases monoNatLbOwn_valid g.γb (1 : Qp).half n 3 $$ Hn Hcl with %h3
-  isimp only [dataBodyB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB] at Hb
   icases Hb with ⟨Hc, HK, Hst, %w0, #HB0, %hn⟩
   have hdb_ne : d.db ≠ none := fun h => by have := hn.2.1 h; omega
   obtain ⟨D0, hdb⟩ : ∃ D0, d.db = some D0 := Option.ne_none_iff_exists'.1 hdb_ne
@@ -393,8 +393,8 @@ theorem bornRestartEntry [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumpt
     iframe Hn Hpf
     iexists (BornPh.rest (some (js, hs, hs)) none)
     iframe Hv'
-    isplitl [Htr]; · simp only [BornPh.inst]; iexact Htr
-    isimp only [dataBodyB]
+    isplitl [Htr]; · simp only [bornTakeRowB, BornPh.mode, BornPh.inst]; iexact Htr
+    isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB]
     iframe Hc HK Hst
     iexists w0
     iframe HB0
@@ -443,7 +443,7 @@ theorem bornRun_tkSaved (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
       icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
       subst hph
-      isimp only [BornPh.run, dataBodyB] at Hb
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, dataBodyB] at Hb
       icases Hb with ⟨-, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, -,
         -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hfr, -⟩, -⟩
       icases floorCeilB_lb γf γc u (uint.nat j) $$ Hfr Hlb with ⟨-, %hle⟩
@@ -636,6 +636,7 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
   imod Hi' with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod dataRepB_open_view c eqD L g γf WLb (some j) none u r_tup false none γd none $$ [$Hv $Hrep] with ⟨Hv, Hg, Hrep⟩
   imod bornInstall_rep c L g γd γf eqD WLb R j J old i h hd l1 l2 u r_tup D none hg hsto.2.1
       hlive hs ht hok hu
     $$ Hmem Himg Hsaved Hpin Hlit Hcert Hw HpR HR Hpath Hv Hrep Hsrc Hdst Hnc
@@ -646,6 +647,7 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
   · iintro Hnames
     imod Hmove $$ %none [Hnames] with ⟨Hout, Hrep, Hv, -⟩
     · isimp only [renFileOut, Fs.logOut, Fs.claimOut]; iframe Hnames
+    imod dataRepB_close_view c eqD L g γf WLb (some j) none u r_tup ((none : Option (Nat × Nat)).isSome) none γd none $$ [$Hv $Hg $Hrep] with ⟨Hv, Hrep⟩
     imod Hclose $$ [Hrep] with -
     · inext; ileft; iexact Hrep
     isimp only [renFileOut, Fs.logOut, Fs.claimOut] at Hout
@@ -657,6 +659,7 @@ theorem bornRestartRec_renStep [HasExt idIssueExt]
     iexact HF
   iintro %o Hout
   imod Hmove $$ %o Hout with ⟨Hout, Hrep, Hv, Hav⟩
+  imod dataRepB_close_view c eqD L g γf WLb (some j) none u r_tup o.isSome none γd none $$ [$Hv $Hg $Hrep] with ⟨Hv, Hrep⟩
   imod Hclose $$ [Hrep] with -
   · inext; ileft; iexact Hrep
   imodintro
@@ -906,8 +909,8 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   icases Hrep with ⟨%d, Hd, #Hl1, #Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.inst] at Htr
-  isimp only [dataBodyB, runFileB, runTokenB, runOpenedB] at Hb
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst] at Htr
+  isimp only [bornTakeRowB, bornModeB, BornPh.mode, dataBodyB, runFileB, runTokenB, runOpenedB] at Hb
   icases Hb with ⟨%hpr, ⟨%R2, %jd, %jm, %js2, %i02, %hd2, %hm2, %hs2, %γt2, %γk, %γl, %γh, %γc2, %nl2,
     %hf2, #HpR2, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl2, Hpk, #Hps, Htok0, Htk,
     Hc1, Hc2, Hc3, Hlend, Hfr, Hroot, Hpv2⟩, #Hsn, #Hfl0⟩
@@ -990,7 +993,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       iframe Hn Hpf
       iexists (BornPh.running (some j) none u (γo, i0, d.prov, γc) true)
       iframe Hv'
-      isimp only [BornPh.inst, dataBodyB, runFileB, runTokenB, runOpenedB]
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.inst, dataBodyB, runFileB, runTokenB, runOpenedB]
       iframe Htr Hsn Hfl0
       isplitr; · ipureintro; exact hpr
       iexists R0, jd, jm, J, i0, hd2, hm2, hs2, γo, γk, γl, γh, γc, nl2
@@ -1010,6 +1013,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     imod floorCeilB_install γf γc γc' u (uint.nat j) (Nat.le_of_lt hu) $$ Hfr [HcapLb'] [] with ⟨Hfr', #Hfl1⟩
     · rw [← hj_meta]; iexact HcapLb'
     · iintro !> -; iexact Hfnz
+    icases Htr with ⟨Htr, Hmark⟩
     icases bornInstall_rows g γf WLb hW j (by omega) Dj d $$ [$Htr $Hrow $Hfl1 $Hw]
       with ⟨Htr', Hrow', #Hlp', -⟩
     imod bornOpen_runPin c img L g γf WLb y.2 (some (uint.nat j)) Dj γo' γc' Out' gic' gout'
@@ -1018,7 +1022,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       $$ Hv Hv' with ⟨Hv, Hv'⟩
     iunfold nameCrash at Hdur
     icases Hdur with ⟨%nl1, #Hcl1, %hcl1⟩
-    imod Hclose $$ [Hd Hpv Hrow' Hn Hpf Hv' Htr' Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk
+    imod Hclose $$ [Hd Hpv Hrow' Hn Hpf Hv' Htr' Hmark Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk
         Hc1 Hc2 Hc3 Hfr' Hroot Hpv2] with -
     · inext; ileft
       iunfold dataRepB
@@ -1032,8 +1036,8 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       iframe Hn Hpf
       iexists (BornPh.run (uint.nat j) (γo', y.2, some (uint.nat j), γc'))
       iframe Hv'
-      isimp only [BornPh.run, BornPh.inst, dataBodyB, runFileB, runTokenB, runOpenedB]
-      iframe Htr'
+      isimp only [bornTakeRowB, bornModeB, BornPh.mode, BornPh.run, BornPh.inst, dataBodyB, runFileB, runTokenB, runOpenedB]
+      iframe Htr' Hmark
       isplitr; · ipureintro; exact ⟨rfl, rfl, (fun _ h => by cases h), rfl⟩
       isplitl [Hcd Htd Hcm Hmr Hsc Hhalf Hpin' Htok' Htk Hc1 Hc2 Hc3 Hfr' Hroot Hpv2]
       · iexists R0, jd, jm, J, y.2, hd2, hm2, h, γo', γk, γl, γh, γc', nl1

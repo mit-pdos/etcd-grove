@@ -33,7 +33,7 @@ abbrev watcher.Close.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.errors ∗ isPkgInit (PROP := IProp GF) pkg_id.context ∗
       (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗
-        ⌜_root_.Perennial.errors.IsPointerError e⌝) ∗ isClientWatcher V w }}
+        ⌜_root_.Perennial.errors.IsPointerError e⌝) ∗ isClientWatcherR V w }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
 

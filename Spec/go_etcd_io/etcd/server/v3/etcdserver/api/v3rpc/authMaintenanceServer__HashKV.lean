@@ -29,8 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- `ams.HashKV(ctx, r)`: the admin guard (`isPermitted`), then the embedded `maintenanceServer`'s `HashKV` (names
-only, taken as the guarded contract `guardedOk2`: callable only with the token
+/-- `ams.HashKV(ctx, r)`: the admin guard (`isPermitted`), then the embedded `maintenanceServer`'s `HashKV` (taken as the guarded contract `guardedOk2`: callable only with the token
 `adminRes` of the request's auth info); the outcome `guardOutC`: the inner call's
 answer, or `nil` and an error with `Pin` untouched, the guard's error `e0` given to `togRPCError`
 (`grpcErrOut`), refused for the reason `adminWhy`, for a caller holding a lower bound `n` of the auth
@@ -49,7 +48,8 @@ abbrev v3rpc.authMaintenanceServer.HashKV.spec : Prop :=
         Q }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"HashKV"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (adminWhy s E.authMode n tok) resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q
+      (fun e0 => iprop(adminWhy s E.authMode n tok e0 ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)) resp err }}
 
 end spec
 

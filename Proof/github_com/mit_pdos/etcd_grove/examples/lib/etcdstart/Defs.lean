@@ -537,6 +537,31 @@ theorem srvStartReaders_split (s : Loc) (γr : ReadNames) :
   iunfold srvRunReadStock
   iexact H2
 
+open Iris.ProofMode in
+/-- **`Start`'s slots without the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool's
+raw share (`srvRunReadStock`) and the wait group's slots. -/
+theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStartReaders (GF := GF) s E γr false ⊢
+      srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+  unfold srvStartReaders memberReadN
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  iintro H
+  iexact H
+
+open Iris.ProofMode in
+/-- **`Start`'s slots with the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool built
+at `Start` (with the `/version` pool and the revocation's built part) and the wait group's slots. -/
+theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStartReaders (GF := GF) s E γr true ⊢
+      srvReadSlots s γr memberReadN ∗
+      (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+  unfold srvStartReaders memberReadN
+  simp only [↓reduceIte]
+  iintro H
+  iexact H
+
 /-- **A member started** (`Start`'s success from `memberBuilt`): the server `s` started with its
 request names `ρ` (the wait registry's `γw`) at an apply environment `E` agreeing with the stand-in
 `E₀`, auth off, built from a configuration `cfg` with the logger `lg`, no tracer options and no
@@ -842,7 +867,8 @@ addr` (an unreserved address's claim and leftover, which a set address does not 
 interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii) lead's S9),
 which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). -/
 def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
-    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
+    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
+    (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
       (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)),
     ⌜C.A = v3rpc.srvKVAnsM on s E ρ γr wl (W64 0) [] .none 0 none ∧ C.E = E ∧
@@ -865,7 +891,10 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
-    v3rpc.etcdUnaryIcs s [il, im, iu])
+    v3rpc.etcdUnaryIcs s [il, im, iu] ∗
+    -- Keep the actual registered Maintenance receiver with any evidence
+    -- the constructor retained. The other service witnesses are shared.
+    ∃ (ql pc pm : Loc), ⌜v3rpc.serverRegsOk q pw ql pc pa pm regs sregs⌝ ∗ extra s C pm)
 
 open Iris.ProofMode in
 /-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at

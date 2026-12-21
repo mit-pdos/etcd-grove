@@ -97,15 +97,15 @@ theorem wp_cliPutR (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) [π : NetProtoGS
 set_option maxHeartbeats 800000 in
 /-- **`cli.Get(ctx, key, opts...)` across machines**, linearizable, with a read update `Q`: the answer is the
 server's selection at the revision asked of the state `Q` read, and the reply's revision the state's. -/
-theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
-    (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
+theorem wp_cliGetR_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
+    (cl api : Loc) (Γ : DistView)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString)
     (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF)
     (hp : ¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1)
     (hser : (rangeWireOf (opGetModel key opts)).base.serializable = false)
-    (hsz : opSizeOk (opGetModel key opts)) (hauth : Γ.auth = false) :
+    (hsz : opSizeOk (opGetModel key opts)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
+        kvCallsAt cl api Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
         sortNamesIf (opGetModel key opts).base.sortSet ∗ kvReadAu Γ.kv Q }}
       (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
           go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
@@ -116,10 +116,8 @@ theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS
               m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
           ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, HR, Hsort, #Hau⟩ HΦ
-  ihave #Hkc' := Hkc
-  iunfold kvClientAt at Hkc'
-  icases Hkc' with ⟨-, -, #Hkvf, -⟩
-  ihave #Hkv := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkc
+  iunfold kvCallsAt at Hkc
+  icases Hkc with ⟨#Hkvf, #Hkv⟩
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
   wp_pures
   wp_auto
@@ -156,6 +154,29 @@ theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS
     exact ⟨Hs.2.1, Hs.2.2.2.1, Hs.2.2.2.2.1⟩
   · iright
     ipureintro; exact Herr
+
+/-- Original member table specialization. -/
+theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
+    (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString)
+    (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF)
+    (hp : ¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1)
+    (hser : (rangeWireOf (opGetModel key opts)).base.serializable = false)
+    (hsz : opSizeOk (opGetModel key opts)) (hauth : Γ.auth = false) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+        kvClientAt cl api eps V Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
+        sortNamesIf (opGetModel key opts).base.sortSet ∗ kvReadAu Γ.kv Q }}
+      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+          go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ □ Q σ ∗
+            ⌜txn.srvRangeOk (rangeWireOf (opGetModel key opts))
+                (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧
+              m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
+          ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
+  iintro %Φ ⟨#Pc, Hlt, #Hkc, Hrest⟩ HΦ
+  ihave #Hcall := kvCallsAt_of_kvClientAt cl api eps V Γ hauth $$ Hkc
+  iapply (wp_cliGetR_at wp_Get cl api Γ ci cd key opts_sl opts R Q hp hser hsz) $$ [$Pc $Hlt $Hcall $Hrest] HΦ
 
 set_option maxHeartbeats 800000 in
 /-- **`cli.Compact(ctx, rev)` across machines**, the caller knowing the KV has

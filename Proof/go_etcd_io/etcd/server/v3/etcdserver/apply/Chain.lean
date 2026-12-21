@@ -67,6 +67,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponse
 
 @[expose] public section
 
@@ -374,6 +375,18 @@ dispatched to `LeasePrimary`, with no admin and no side-effect-free field set (`
 def leasePrimaryKindOk (rq : IRRModel) : Prop :=
   dispatchKind rq = .leasePrimary ∧ needAdminPermission rq = false ∧ noSideEffect rq = false
 
+/-- `pb.AlarmRequest_GET` (`rpc.pb.go`: `AlarmRequest_GET AlarmRequest_AlarmAction = 0`). -/
+def alarmActGet : w32 := W32 0
+
+/-- **An alarm read the apply thread admits** (#98 Alarm GET, 2026-12-19): a request dispatched to `Alarm`, its
+action `GET` (any alarm type: `Get` filters by it, `NONE` for all), with no admin and no side-effect-free field set
+(`EtcdServer.Alarm` proposes `{Alarm: r}` alone). `applierV3backend.Alarm` answers it from the alarm store
+(`AlarmStore.Get`), writing nothing, and `uberApplier.Alarm` keeps the chain (no `restoreAlarms` for a `GET`). No
+other alarm action is admitted: `ACTIVATE`/`DEACTIVATE` write the alarm bucket (#89's step 3). -/
+def alarmGetKindOk (rq : IRRModel) : Prop :=
+  dispatchKind rq = .alarm ∧ needAdminPermission rq = false ∧ noSideEffect rq = false ∧
+    ∃ a, rq.alarm = some a ∧ a.action = alarmActGet
+
 /-- **The per-request premise** of `rq` at the sole writer's log `log`, by what `dispatch` does
 with it: the txn package's for a KV request (`TxnPre` for a transaction); a lease checkpoint
 request with at most one checkpoint (each checkpoint is its own critical section of the batch
@@ -418,7 +431,7 @@ def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :
   | .leaseCheckpoint => False
   | .clusterVersionSet => ∀ v, rq.clusterVersionSet = some v → semverValid v ∧ semverAtMostServer v
   | .downgradeInfoSet => False
-  | .alarm => False
+  | .alarm => alarmGetKindOk rq
   | .authenticate => False
   | .authEnable => False
   | .authDisable => False
@@ -3255,6 +3268,28 @@ theorem exPure_imp {P Q : w64 → Prop} {Φ : w64 → IProp GF} (h : ∀ t, P t 
   iframe H
   ipureintro; exact h t ht
 
+/-- **An Alarm GET's reply** (#98 Alarm GET, 2026-12-19): an owned `*pb.AlarmResponse` with no header, no alarm and
+no unknown field (`alarmGetRespC`), what `applierV3backend.Alarm` builds (`&pb.AlarmResponse{}`, its `Alarms` the
+store's empty `Get`), its size cache whatever `dispatch`'s deferred `proto.Size` left. -/
+def alarmGetRespC : EtcdPb.AlarmRespC := ⟨none, [], []⟩
+
+def alarmGetResp (resp : Loc) : IProp GF := EtcdPb.alarmRespOwnC resp alarmGetRespC
+
+/-- **The chain `c`'s `Alarm(r)` on a `GET`** (#98 Alarm GET, 2026-12-19; persistent): no layer overrides `Alarm`
+(the backend's, promoted), which for a `GET` reads the alarm store under the environment's rest resource `E.RO`
+(at the rest state `rs`, given back: `isAlarmStore`'s `Get` clause) and answers its reply (`alarmGetResp`), no
+error. -/
+def alarmGetTriple (E : AEnv GF) (ai : GoInterfaceOk) : IProp GF :=
+  iprop(□ (∀ (r : Loc) (am : AlarmModel) (rs : RestM), ⌜am.action = alarmActGet⌝ -∗
+      {{ alarmRequestIs r am ∗ E.RO rs }}
+        (App (Val #(methods ai.ty go!"Alarm" ai.v)) (Val #r))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+          E.RO rs ∗ ⌜err = GoInterface.nil⌝ ∗ alarmGetResp resp }}))
+
+instance alarmGetTriple_persistent (E : AEnv GF) (ai : GoInterfaceOk) :
+    Persistent (alarmGetTriple E ai) := by
+  unfold alarmGetTriple; infer_instance
+
 /-- **The method triples of the `applierV3` value `ai` of the chain `c`** in the environment
 `E` (each persistent: `dispatch` calls one per request). Each takes the principal `info` the
 chain's resources hold (A3, 2026-10-23); `Apply` hands its `applyFunc` the resources at the
@@ -3345,7 +3380,9 @@ def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk
           (B ar ∗ adminPass E.authMode c rq) ∨
             (⌜needAdminPermission rq = true⌝ ∗ A ∗ rejectResultIs ar) }}) ∗
     -- (M2, the apply side, item 9) `Compaction`
-    cmpTriple E c ai)
+    cmpTriple E c ai ∗
+    -- (#98 Alarm GET) `Alarm` on a `GET`
+    alarmGetTriple E ai)
 
 instance applierTriples_persistent (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk) :
     Persistent (applierTriples E Ch c ai) := by
@@ -3391,7 +3428,7 @@ def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp 
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
     isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.legacyRO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
-    isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
+    isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW E.RO ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW E.PrB ∗
     isRaftStatus opts.RaftStatus' ∗ isSnapshotServer opts.SnapshotServer' E.FS ∗
     isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E)

@@ -277,7 +277,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clo
     (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
-  have Hnm : R.path ≠ membersPath := by rw [Hpath]; exact snapPath_ne_members
+  have Hnm : R.path ≠ membersPath ∧ R.path ≠ raftHkvPath :=
+    ⟨by rw [Hpath]; exact snapPath_ne_members, by rw [Hpath]; unfold snapPath raftHkvPath; decide⟩
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd HRs
   iunfold snapHandlerOk at Hh
   icases Hh with ⟨%hv, %sd, %Rm, #Hhv, #Hhvlg, %Hhvok, #Hraft, #Hss, #Hdir, #Haddr⟩
