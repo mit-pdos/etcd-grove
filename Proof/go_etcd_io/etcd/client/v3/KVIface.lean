@@ -10,7 +10,8 @@ client proof unfolds a model's `send`/`recv`/`recvOwn`/`blank`.
 - **Return laws** (`*_send_own`): what `Invoke` gives back of the request is an owned struct.
 - **Blank laws** (`*_blank_intro`): the stub's zero reply is the model's `blank`.
 - **Reader laws** (`*_recv_view`): the model's `recv` and `recvOwn` give the client's view of the reply
-  (`putRespMsg`, `rangeRespMsgO`, `delRespMsg`, `compactRespMsg`).
+  (`client.putRespMsgK`, `rangeRespMsgO`, `client.delRespMsgK`, `compactRespMsg`: the decoded key-values' `Key`
+  fields owned since #100).
 - `pbCompactionRequest_wireLen`: the compaction request's bound.
 
 Every statement names only the models' fields, points-to of literals, pure values and the views, and is
@@ -65,9 +66,9 @@ theorem pbPutResponse_blank_intro (l : Loc) :
 
 theorem pbPutResponse_recv_view (l : Loc) (m : PutRespM) :
     (pbPutResponse (GF := GF)).recv l m ∗ (pbPutResponse (GF := GF)).recvOwn l m ⊢
-      |={⊤}=> putRespMsg l m := by
+      |={⊤}=> client.putRespMsgK l m := by
   simp only [pbPutResponse]
-  iintro ⟨H, -⟩; imodintro; iexact H
+  iintro ⟨-, H⟩; imodintro; iexact H
 
 /-! ## `Range` -/
 
@@ -124,9 +125,9 @@ theorem pbDeleteRangeResponse_blank_intro (l : Loc) :
 
 theorem pbDeleteRangeResponse_recv_view (l : Loc) (m : DelRespM) :
     (pbDeleteRangeResponse (GF := GF)).recv l m ∗ (pbDeleteRangeResponse (GF := GF)).recvOwn l m ⊢
-      |={⊤}=> delRespMsg l m := by
+      |={⊤}=> client.delRespMsgK l m := by
   simp only [pbDeleteRangeResponse]
-  iintro ⟨H, -⟩; imodintro; iexact H
+  iintro ⟨-, H⟩; imodintro; iexact H
 
 /-! ## `Compact` -/
 

@@ -3095,6 +3095,7 @@ theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
     refine ⟨?_, rfl, rfl⟩
     unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
     simp
+  iapply wp_fupd
   iapply (v3.kv.wp_PutM api ms ci cd key val sl [] Q F) $$ [Hlt Hau]
   · iframe #
     iframe Hlt
@@ -3120,9 +3121,11 @@ theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c
       iExactEq Hau; rfl
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod putCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold putCallOut at Hout
+  iunfold putCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []
@@ -3220,6 +3223,7 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
             deleteReplied x.E x.γr F (txn.deleteOpOf key [] false) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, #Hkv, #Hregs, #HF, #Hctx', #Hce, #Hopts, Hau⟩ HΦ
+  iapply wp_fupd
   iapply (v3.kv.wp_DeleteM api ms ci cd key sl [] Q F) $$ [Hlt Hau]
   · iframe #
     iframe Hlt
@@ -3247,9 +3251,11 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
       iExactEq Hau; rfl
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod deleteCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold deleteCallOut at Hout
+  iunfold deleteCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []
@@ -3285,6 +3291,7 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
             txnReplied x.E x.γr x.γr c F (txnWireOf b.model) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hfacts, Hnp⟩ HΦ
+  iapply wp_fupd
   iapply (v3.txn.wp_CommitMW tp ms wl ci cd b c F Q) $$ [Hlt Hobj Hnp]
   · iframe Hobj
     iframe Hlt
@@ -3312,9 +3319,11 @@ theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (w
       iexact Hu
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod txnCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold txnCallOut at Hout
+  iunfold txnCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []

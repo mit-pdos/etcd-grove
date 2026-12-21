@@ -63142,6 +63142,19 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   `srvLeaseRdN`; the crash line's auth-on run lemmas generalized over the bridge (`*_of_conv`), their statements unchanged; an unused
   `dist.server.Assumptions` section instance dropped from `ServeOnNCLinked` and five crash/m1 files.
 - Included with it: d4-clientax's stronger watch entry (its own ledger entries) and #100 G4's `opRespRel` strengthening (its own entry above).
+### 2026-12-19, #100, `kv.Get.specO`: over `isKvW kv γ wl dup` for any `wl` (KVO2)
+
+- **Spec.** `kv.Get.specO` (`Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`).
+- **Defect.** Its precondition took `isKv kv γ dup`, the members' unrestricted registrations. The view law
+  `client.kvViewRaw.law` (`namespace/KVView.lean`) starts from `isKvW api γ wl dup` at any workload `wl`, and
+  `isKvW` gives `isKv` only at `wl = none` (`isKvW_none`): the law's `Get` was unprovable from the spec.
+- **Evidence.** A range does not depend on `wl`: `kvRegsVW`'s `Range` registration is `kvRegsV`'s
+  (`etcdRangeSpecV γ`, `client/v3/KVService.lean`), and `kv.Get.wp_proofO` already went through `kv.Do.spec`
+  over `isKvW` (at `none`, via `isKv_W`), whose range arm (`doRunOk`'s first) names no `wl`.
+- **Change.** `kv.Get.specO` quantifies `wl : Option KVWl` and takes `isKvW kv γ wl dup` in place of `isKv kv γ
+  dup`. A weaker precondition of a proved spec (no premise, no axiom, no trust); `kv.Get.spec` (over `isKv`)
+  stays its corollary through `isKv_W` (`kv.Get.spec_of_specO`), and its callers pass `isKv_W`.
+- **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
 ### 2026-12-19, #98 WatchOn W1: `WatchOn_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`), as `Watch_dist`'s G2
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchOnDist.lean` (`etcd_dist.authd.WatchOn_dist.spec`,

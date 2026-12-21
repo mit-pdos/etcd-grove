@@ -9,6 +9,11 @@ these proofs replace `KVIface.lean`'s (the `U` suffixes dropped). No proof here 
   of its any fraction, the unknown fields `nil`);
 - the request comes back as the instance's owned message, whose `anyC` is a points-to;
 - a reader applies the codec file's compatible direction (`*MsgU_msg`, `rangeRespRecvU_recv`).
+
+(#100, 2026-12-19) The registered reply models now hand the decoded key-values' `Key` fields out owned
+(`KVIface.lean`'s reader laws give `client.putRespMsgK`, `rangeRespMsgO` with `client.kvsIsK`, ...); the reader laws
+here still give the read-only views (`putRespMsg`, `rangeRespMsg`, `delRespMsg`): the switch needs the instances'
+`decC` to hand the key-values out owned first.
 -/
 module
 
@@ -119,13 +124,19 @@ theorem pbRangeResponseU_blank_intro (l : Loc) :
 
 theorem pbRangeResponseU_recv_view (l : Loc) (m : RangeRespM) :
     (pbRangeResponseU (GF := GF)).recv l m ∗ (pbRangeResponseU (GF := GF)).recvOwn l m ⊢
-      |={⊤}=> rangeRespMsgO l m := by
+      |={⊤}=> rangeRespMsg l m := by
   simp only [pbRangeResponseU]
-  unfold rangeRespMsgO
   iintro H
+  ihave H2 := rangeRespRecvU_recv l m $$ H
+  iunfold rangeRespRecv at H2
+  icases H2 with ⟨⟨%Hnn, %h, #HH, #Hh, #HM, #HC⟩, %sl, %ps, #HK, Hsl, #Hkvs⟩
+  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
   imodintro
-  iapply (rangeRespRecvU_recv l m)
-  iexact H
+  unfold rangeRespMsg
+  isplitr
+  · ipureintro; exact Hnn
+  iexists h, sl, ps
+  iframe #
 
 /-! ## `DeleteRange` -/
 
