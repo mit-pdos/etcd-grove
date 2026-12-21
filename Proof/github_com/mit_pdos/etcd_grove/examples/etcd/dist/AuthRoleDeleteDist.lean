@@ -54,7 +54,8 @@ theorem Auth_RoleDelete_dist.wp_proof (wp_RoleDelete : authClient.RoleDelete.spe
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthRoleDeleteRequest) (Rep := pbAuthRoleDeleteResponse) Γ conn (principalOf cfg)
         om ms (etcdRoleDeleteSpecV (GF := GF) Γ) (etcdRoleDeleteSpecV_mono Γ) (⟨role, []⟩ : EtcdPb.AuthRoleDeleteReqC)

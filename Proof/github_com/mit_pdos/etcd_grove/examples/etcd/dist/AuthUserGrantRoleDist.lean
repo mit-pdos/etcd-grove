@@ -56,7 +56,8 @@ theorem Auth_UserGrantRole_dist.wp_proof (wp_UserGrantRole : authClient.UserGran
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse) Γ conn (principalOf cfg)
         om ms (etcdUserGrantRoleSpecV (GF := GF) Γ) (etcdUserGrantRoleSpecV_mono Γ) (user, role)

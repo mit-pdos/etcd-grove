@@ -59,7 +59,8 @@ theorem Auth_UserAdd_dist.wp_proof (wp_UserAdd : authClient.UserAdd.spec (GF := 
           if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) Γ conn (principalOf cfg)
         om ms (etcdUserAddSpecV (GF := GF) Γ) (etcdUserAddSpecV_mono Γ) (⟨name, pw⟩ : UserAddW)

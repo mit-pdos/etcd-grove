@@ -30,7 +30,7 @@ theorem authClient.UserAdd.wp_proof
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     authClient.UserAdd.spec (GF := GF) (hG := hG) := by
   intro api conn addr ci om cd name pw Spec Q
-  wp_start as ⟨Hlt, #Hapi, #Hctx, #Hce, #Hrpc, #Hom, #Hpre, %Hsz⟩
+  wp_start as ⟨Hlt, #Hapi, #Hctx, #Hce, #Hrpc, #Hom, Hpre, %Hsz⟩
   iunfold authObjAtC at Hapi
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
@@ -39,8 +39,9 @@ theorem authClient.UserAdd.wp_proof
   · iframe «$a1» «$v2»
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl
-  icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
-  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend]
+  icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
+  ihave Hpre := adminReqPre_of (GF := GF) conn addr vs _ Hvsc $$ Hpre
+  wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨name, pw⟩ sl vs $$ [Hlt Hsend Hpre]
     as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe

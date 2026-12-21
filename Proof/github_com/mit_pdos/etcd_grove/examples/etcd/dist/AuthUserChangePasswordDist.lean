@@ -60,7 +60,8 @@ theorem Auth_UserChangePassword_dist.wp_proof (wp_UserChangePassword : authClien
           if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthUserChangePasswordRequest) (Rep := pbAuthUserChangePasswordResponse) Γ conn
         (principalOf cfg) om ms (etcdUserChangePasswordSpecV (GF := GF) Γ) (etcdUserChangePasswordSpecV_mono Γ)

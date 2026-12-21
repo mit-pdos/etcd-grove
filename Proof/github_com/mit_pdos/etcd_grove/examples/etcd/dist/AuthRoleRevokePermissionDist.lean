@@ -54,7 +54,8 @@ theorem Auth_RoleRevokePermission_dist.wp_proof (wp_RoleRevokePermission : authC
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthRoleRevokePermissionRequest) (Rep := pbAuthRoleRevokePermissionResponse) Γ conn (principalOf cfg)
         om ms (etcdRoleRevokePermissionSpecV (GF := GF) Γ) (etcdRoleRevokePermissionSpecV_mono Γ) (⟨role, key, rangeEnd, []⟩ : EtcdPb.AuthRoleRevokePermissionReqC)

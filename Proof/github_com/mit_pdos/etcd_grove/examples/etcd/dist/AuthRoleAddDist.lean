@@ -56,7 +56,8 @@ theorem Auth_RoleAdd_dist.wp_proof (wp_RoleAdd : authClient.RoleAdd.spec (GF := 
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) Γ conn (principalOf cfg)
         om ms (etcdRoleAddSpecV (GF := GF) Γ) (etcdRoleAddSpecV_mono Γ) name

@@ -10,6 +10,7 @@ public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 public import Proof.go_etcd_io.etcd.client.v3.AuthIface
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     etcdserverpb.authClient.UserAdd.spec (GF := GF) (hG := hG) := by
   intro ac conn addr Spec Q ctx om cd inp m opts vs
-  wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
+  wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hsend, #Hopts, #Hok, %Hsz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
   wp_apply wp_slice_literal (V := GoInterface) [sm]
@@ -48,13 +49,12 @@ theorem etcdserverpb.authClient.UserAdd.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserAddResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/UserAdd" pbAuthUserAddRequestT pbAuthUserAddResponseT pbAuthUserAddRequestT_reg pbAuthUserAddResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdA wp_Invoke conn addr go!"/etcdserverpb.Auth/UserAdd" pbAuthUserAddRequestT pbAuthUserAddResponseT pbAuthUserAddRequestT_reg pbAuthUserAddResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserAddRequestT, pbAuthUserAddResponseT] at hI
   rw [show (pbAuthUserAddRequest (GF := GF)).ty = etcdserverpb.AuthUserAddRequest.ty from rfl,
     show (pbAuthUserAddResponse (GF := GF)).ty = etcdserverpb.AuthUserAddResponse.ty from rfl] at hI
-  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/UserAdd" addr ([sm] ++ vs) (attemptPre conn om Spec m Q) $$ []
-  · iapply reqPre_box; iexact Hpre
+  ihave Hpre' := adminReqPre_scalar_app (GF := GF) conn addr [sm] vs _ Hsms $$ Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #
     iframe

@@ -9,16 +9,19 @@ is spent by that one attempt. Lean-first (no Rocq counterpart).
   interceptor's `max ≤ 1` case, stage (C));
 - `etcdConnOnce conn addr`: a connection whose one unary interceptor meets it (persistent);
 - `adminPre conn addr P`: a call's precondition, persistent (any number of attempts), or ordinary on such a connection;
+- `adminReqPre conn addr vs P`: `adminPre`'s at the stub, with the call's options `vs`, scalars in the
+  ordinary case (`modePre .once`'s); `etcdConn_InvokeMdA`: `Invoke` under it (stage (C4));
 - `onceClient cl`: the `*Client` `cl`'s connection is one (persistent): what `New` gives a client configured with
   `MaxUnaryRetries: 1` (stage (C)), and what the `Auth_<M>_dist.specO` forms take with an update fired at most
   once (`histAu1`).
 
-Definitions only.
+Definitions, and `Invoke` on a one-attempt connection.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
 
 @[expose] public section
 
@@ -30,6 +33,7 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
+open go_etcd_io.etcd.cache.v3 (statusErrOk errCellOk)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -79,6 +83,157 @@ theorem adminPre_box (conn : Loc) (addr : List GoString) (P : IProp GF) :
     (□ ▷ P : IProp GF) ⊢ adminPre conn addr P := by
   unfold adminPre
   exact BI.or_intro_l
+
+/-- **An admin request's precondition at the stub, with the call options `vs`** (#101 item 6, C4):
+`adminPre`'s, the ordinary case with scalar call options (no retry option: the interceptor's `.once` mode,
+`modePre`). -/
+def adminReqPre (conn : Loc) (addr : List GoString) (vs : List GoInterface) (P : IProp GF) : IProp GF :=
+  iprop(□ ▷ P ∨ (▷ P ∗ etcdConnOnce conn addr ∗ ⌜scalarOpts vs⌝))
+
+theorem adminReqPre_box (conn : Loc) (addr : List GoString) (vs : List GoInterface) (P : IProp GF) :
+    (□ ▷ P : IProp GF) ⊢ adminReqPre conn addr vs P := by
+  unfold adminReqPre
+  exact BI.or_intro_l
+
+open Iris.ProofMode in
+/-- An admin call's precondition, at scalar call options. -/
+theorem adminReqPre_of (conn : Loc) (addr : List GoString) (vs : List GoInterface) (P : IProp GF)
+    (h : scalarOpts vs) : adminPre (GF := GF) conn addr P ⊢ adminReqPre conn addr vs P := by
+  unfold adminPre adminReqPre
+  iintro (#H | ⟨H, #Hc⟩)
+  · ileft; iexact H
+  · iright; iframe H Hc
+    ipureintro; exact h
+
+open Iris.ProofMode in
+/-- Scalar options added to a call's options keep its precondition (the stubs' `StaticMethod`). -/
+theorem adminReqPre_scalar_app (conn : Loc) (addr : List GoString) (ws vs : List GoInterface)
+    (P : IProp GF) (h : scalarOpts ws) :
+    adminReqPre (GF := GF) conn addr vs P ⊢ adminReqPre conn addr (ws ++ vs) P := by
+  unfold adminReqPre
+  iintro (#H | ⟨H, #Hc, %Hs⟩)
+  · ileft; iexact H
+  · iright; iframe H Hc
+    ipureintro
+    intro v hv
+    rcases List.mem_append.1 hv with hv | hv
+    · exact h v hv
+    · exact Hs v hv
+
+/-- **`conn.Invoke` on a one-attempt connection** (`etcdConn.InvokeMdE.spec`'s, #101 item 6, C4): the
+caller's ordinary `▷ attemptPre`, with scalar call options, spent by the one attempt
+(`etcdInterceptorOk1`, the interceptor's `.once` mode). -/
+abbrev etcdConn.InvokeMdOnceE.spec : Prop :=
+  ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
+    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+  ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
+    (vs : List GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ etcdConnOnce conn addr ∗
+      isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
+      ▷ attemptPre conn om Spec m Φ Ψe ∗ ⌜scalarOpts vs⌝ ∗ ctxOk ctx cd ∗
+      Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ }}
+    (App (App (App (App (App
+      (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface)))
+      (Val #opts))
+  {{ (err : GoInterface), RET #err;
+      levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+          ifcErrOut method addr Ψe err)) }}
+
+open Iris.ProofMode in
+theorem etcdConn_InvokeMdOnceE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    etcdConn.InvokeMdOnceE.spec (GF := GF) (hG := hG) := by
+  intro conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
+  iintro %Ψ ⟨#Hg, Htok, #Hconn0, #Hrpc, #Hom, Hpre, %Hsc, #Hctx, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
+  iunfold etcdConnOnce at Hconn0
+  icases Hconn0 with ⟨%ic, #Hgc, #Hic⟩
+  iapply wp_wand_r
+  isplitl [Htok Hsend Hblank Hpre HΨ]
+  · iapply (wp_Invoke conn addr [ic] [] clientRes (GoInterface.ok ctx) method
+      (interface.mkOk (go.GoType.PointerType Req.ty) #inp)
+      (interface.mkOk (go.GoType.PointerType Rep.ty) #out) opts vs (levelTok 0)
+      (fun v => iprop(levelTok 0 -∗ Ψ v)))
+    iframe #
+    iframe Htok
+    isplitr
+    · ipureintro; rfl
+    iintro %inv %opts' #Hinv #Hopts'
+    simp only [List.nil_append, chainWP]
+    iintro %inv' #Hinv' Htok
+    ihave #Hinv'' := grpcInvokerOk_of_chainRes conn addr inv inv' $$ [Hinv Hinv']
+    · iframe #
+    iunfold etcdInterceptorOk1 at Hic
+    iunfold etcdInterceptorOkM at Hic
+    ihave Hic' := Hic $$ %conn %addr %([ic] : List GoFunc) %([] : List GoInterface) %inv' %method %Req
+      %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om %inp %out
+    iapply Hic' $$ [Htok Hsend Hblank Hpre] [HΨ]
+    · iframe #
+      iframe
+      simp only [modePre]
+      iframe Hpre
+      ipureintro; exact Hsc
+    · inext
+      iintro %err ⟨Htok, Hpost⟩
+      iframe Htok
+      iintro Htok
+      iapply HΨ
+      iframe
+  · iintro %v ⟨Htok, Hv⟩
+    iapply Hv $$ Htok
+
+/-- **`conn.Invoke` on an etcd client's connection, for an admin request** (`etcdConn.InvokeMd.spec`'s,
+#101 item 6, C4): the caller's precondition persistent (any number of attempts), or ordinary on a
+one-attempt connection with scalar call options (`adminReqPre`). -/
+abbrev etcdConn.InvokeMdA.spec : Prop :=
+  ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
+    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+  ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (ctx : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
+    (vs : List GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ isEtcdConn conn addr ∗
+      isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
+      adminReqPre conn addr vs (attemptPre conn om Spec m Φ) ∗ ctxOk ctx cd ∗
+      Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ }}
+    (App (App (App (App (App
+      (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface)))
+      (Val #opts))
+  {{ (err : GoInterface), RET #err;
+      levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err)) }}
+
+open Iris.ProofMode in
+theorem etcdConn_InvokeMdA (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    etcdConn.InvokeMdA.spec (GF := GF) (hG := hG) := by
+  intro conn addr method Req Rep hreq hrep Spec m Φ ctx om cd inp out opts vs
+  iintro %Ψ ⟨#Hg, Htok, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
+  iunfold adminReqPre at Hpre
+  icases Hpre with (#Hpre | ⟨Hpre, #Hc1, %Hsc⟩)
+  · iapply (etcdConn_InvokeMd wp_Invoke conn addr method Req Rep hreq hrep Spec m Φ ctx om cd inp out opts vs)
+      $$ [Htok Hsend Hblank] HΨ
+    iframe #
+    iframe
+    iapply reqPre_box
+    iexact Hpre
+  · iapply (etcdConn_InvokeMdOnceE wp_Invoke conn addr method Req Rep hreq hrep Spec m Φ (fun _ => iprop(True))
+      ctx om cd inp out opts vs) $$ [Htok Hsend Hblank Hpre]
+    · iframe #
+      iframe
+      ipureintro; exact Hsc
+    iintro %err !> ⟨Htok, Hsend, Hr⟩
+    iapply HΨ
+    iframe Htok Hsend
+    icases Hr with (H | ⟨%He, #Hse, #Hcl, -⟩)
+    · ileft; iexact H
+    · iright; iframe Hse Hcl; ipureintro; exact He
 
 /-- **The `*Client` `cl` makes one attempt per unary call** (persistent): its connection (the `conn` field,
 `clientKVAt`'s) is a one-attempt connection to some endpoints. -/

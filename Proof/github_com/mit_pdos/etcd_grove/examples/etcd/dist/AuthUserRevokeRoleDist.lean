@@ -54,7 +54,8 @@ theorem Auth_UserRevokeRole_dist.wp_proof (wp_UserRevokeRole : authClient.UserRe
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthUserRevokeRoleRequest) (Rep := pbAuthUserRevokeRoleResponse) Γ conn (principalOf cfg)
         om ms (etcdUserRevokeRoleSpecV (GF := GF) Γ) (etcdUserRevokeRoleSpecV_mono Γ) (⟨name, role, []⟩ : EtcdPb.AuthUserRevokeRoleReqC)

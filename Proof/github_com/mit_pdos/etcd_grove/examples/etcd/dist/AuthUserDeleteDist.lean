@@ -54,7 +54,8 @@ theorem Auth_UserDelete_dist.wp_proof (wp_UserDelete : authClient.UserDelete.spe
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse) Γ conn (principalOf cfg)
         om ms (etcdUserDeleteSpecV (GF := GF) Γ) (etcdUserDeleteSpecV_mono Γ) (⟨name, []⟩ : EtcdPb.AuthUserDeleteReqC)

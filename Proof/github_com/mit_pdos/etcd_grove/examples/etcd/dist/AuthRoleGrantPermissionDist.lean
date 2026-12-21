@@ -58,7 +58,8 @@ theorem Auth_RoleGrantPermission_dist.wp_proof (wp_RoleGrantPermission : authCli
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
-    · imodintro
+    · iapply adminPre_box
+      imodintro
       inext
       iapply (adminAttemptPre (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse) Γ conn (principalOf cfg)
         om ms (etcdRoleGrantPermissionSpecV (GF := GF) Γ) (etcdRoleGrantPermissionSpecV_mono Γ) (name, (⟨permType, key, rangeEnd⟩ : auth.PermW))

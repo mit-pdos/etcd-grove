@@ -53,6 +53,7 @@ theorem Auth_AuthDisable_dist.wp_proof (wp_AuthDisable : authClient.AuthDisable.
         go!"/etcdserverpb.Auth/AuthDisable" Γ hauth (fun _ => etcdAuthDisableSpecV (GF := GF) Γ) false
         (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
+    iapply adminPre_box
     imodintro
     inext
     iapply (adminAttemptPre (Req := pbAuthDisableRequest) (Rep := pbAuthDisableResponse) Γ conn (principalOf cfg)

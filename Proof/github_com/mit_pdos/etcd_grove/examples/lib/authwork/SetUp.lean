@@ -188,6 +188,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_userAdd s E ρ conn _ γz 0 go!"root" go!"root-pw" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) (by decide) (by decide)) $$ Hc Hn Hx
@@ -213,6 +214,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_userGrantRole s E ρ conn _ γz 1 go!"root" go!"root" rfl (by decide) (by decide)) $$ Hc Hn Hx
@@ -238,6 +240,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_roleAdd s E ρ conn _ γz 2 go!"r" rfl (by decide) (by decide)) $$ Hc Hn Hx
@@ -265,6 +268,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_roleGrantPermission s E ρ conn _ γz 3 go!"r" ⟨W32 2, go!"a", go!"b"⟩ rfl (by decide) (by decide)) $$ Hc Hn Hx
@@ -290,6 +294,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_userAdd s E ρ conn _ γz 4 go!"u" go!"u-pw" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) (by decide) (by decide)) $$ Hc Hn Hx
@@ -315,6 +320,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_userGrantRole s E ρ conn _ γz 5 go!"u" go!"r" rfl (by decide) (by decide)) $$ Hc Hn Hx
@@ -340,6 +346,7 @@ theorem SetUp.wp_proof
       isplitl
       rotate_left
       · ipureintro; decide
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_userAdd s E ρ conn _ γz 6 go!"v" go!"v-pw" (fun um h1 h3 h2 => ⟨um, rfl, h2, h1, h3⟩) (by decide) (by decide)) $$ Hc Hn Hx
@@ -374,6 +381,7 @@ theorem SetUp.wp_proof
     wp_apply (wp_AuthEnable ap conn [ep] cctx none cd (v3rpc.etcdAuthEnableSpec (srvTLSId s) E ρ)
         (setupReplied s E ρ conn (GoInterface.ok cctx) (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok irrAuthEnable (setupDone ρ.raft ρ.kv γz)))) $$ [$Hlt] as %resp7 %err7 ⟨Hlt, Hout7⟩
     · iframe #
+      iapply adminPre_box
       iintro !>
       inext
       iapply (setup_pre_authEnable s E ρ conn _ γz) $$ Hc Hn Hx Hall

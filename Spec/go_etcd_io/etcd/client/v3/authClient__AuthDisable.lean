@@ -5,6 +5,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 
 @[expose] public section
 
@@ -24,14 +25,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `auth.AuthDisable(ctx, ...)` on the client's `*authClient` over a connection to `addr`
 (`authObjAtC`): `auth.remote.AuthDisable(ctx, &pb.AuthDisableRequest{}, auth.callOpts...)`, the error through `ContextError`: the call's answer (`authCallOut`), for
-a spec `Spec` the server registered for the method and the caller's persistent
-`□ ▷ attemptPre conn om Spec m Q` (`metadata.outMD ci om`) at the request's model `m`. -/
+a spec `Spec` the server registered for the method and the caller's
+`adminPre conn addr (attemptPre conn om Spec m Q)` (persistent, or ordinary on a one-attempt connection) (`metadata.outMD ci om`) at the request's model `m`. -/
 abbrev authClient.AuthDisable.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (Spec : GrpcSpecMd (GF := GF) pbAuthDisableRequest pbAuthDisableResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthDisable" Spec ∗
-      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (⟨[]⟩ : EtcdPb.AuthDisableReqC) (fun _ => Q ())) }}
+      metadata.outMD ci om ∗ adminPre conn addr (attemptPre conn om Spec (⟨[]⟩ : EtcdPb.AuthDisableReqC) (fun _ => Q ()))) }}
     (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"AuthDisable")) (Val #(GoInterface.ok ci)))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}
 
