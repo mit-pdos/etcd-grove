@@ -96,6 +96,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Term
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UpdateMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserDelete
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGrantRole
@@ -4185,6 +4186,10 @@ theorem EtcdServer.wp_UserAdd :
     EtcdServer.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdServer.UserAdd.wp_proof bcrypt.wp_GenerateFromPassword
 
+theorem EtcdServer.wp_UserChangePassword :
+    EtcdServer.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdServer.UserChangePassword.wp_proof bcrypt.wp_GenerateFromPassword
+
 theorem EtcdServer.wp_UserDelete :
     EtcdServer.UserDelete.spec (GF := GF) (hG := hG) :=
   EtcdServer.UserDelete.wp_proof
@@ -4465,7 +4470,7 @@ theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.Now.wp_proof _root_.Perennial.time.wp_Now
 
-theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem clockwork.realClock.wp_After :
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
