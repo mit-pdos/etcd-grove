@@ -619,7 +619,9 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
 
 /-- The Maintenance workload uses the same endpoints in each round. -/
 def maintCalls (d : Deployment) : IProp GF :=
-  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 12⌝ → maintShare (Gg := Gg) (d.members.map Member.client)))
+  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 12⌝ → maintShare (Gg := Gg) (d.members.map Member.client)) ∗
+    -- (#101 item 10) the moveLeader workload's open premise, where it runs (`MoveLeaderStatusServe.lean`)
+    ⌜(∃ w ∈ d.workloads, w.kind = W64 12) → moveLeaderStatus.law (GF := GF)⌝)
 
 instance maintCalls_persistent (d : Deployment) : Persistent (maintCalls (Gg := Gg) d) := by
   unfold maintCalls; infer_instance
@@ -688,11 +690,17 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
-    rw [he, wlShare_maint hk]
     unfold reads maintCalls
-    iintro ⟨#Hm, -⟩
-    iapply Hm
-    ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
+    iintro ⟨⟨#Hm, %Hl⟩, -⟩
+    rcases hk with hk | hk
+    · rw [he, wlShare_maint hk]
+      iapply Hm
+      ipureintro; exact ⟨w, List.mem_of_getElem? hj, Or.inl hk⟩
+    · rw [he, wlShare_moveLeader hk]
+      isplitl []
+      · iapply Hm
+        ipureintro; exact ⟨w, List.mem_of_getElem? hj, Or.inr hk⟩
+      · ipureintro; exact Hl ⟨w, List.mem_of_getElem? hj, hk⟩
   have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
       (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 12) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
@@ -972,8 +980,10 @@ theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.
     · iexact Hsl
   ihave #Hm0 : maintCalls (Gg := Gg) d $$ []
   · iunfold maintCalls
-    iintro !> %hw
-    exact absurd hw hlegacy
+    isplitl []
+    · iintro !> %hw
+      exact absurd hw hlegacy
+    · ipureintro; rintro ⟨w, hw, hk⟩; exfalso; exact hlegacy ⟨w, hw, Or.inr hk⟩
   iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hn
 
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)

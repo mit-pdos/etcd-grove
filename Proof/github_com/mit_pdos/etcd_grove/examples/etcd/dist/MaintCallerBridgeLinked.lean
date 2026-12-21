@@ -102,11 +102,16 @@ theorem maintClientsAt_lease [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions
 one common relation at every server, including after a restart. -/
 theorem maintClientsAt_calls [HasExt idIssueExt] [go_etcd_io.raft.v3.Assumptions]
     [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
-    (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed) :
+    (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed)
+    -- (#101 item 10) the moveLeader workload's open premise, where it runs
+    (hML : (∃ w ∈ d.workloads, w.kind = W64 12) → moveLeaderStatus.law (GF := GF)) :
     ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ⊢
       maintCalls (Gg := G) d := by
   iintro #Hreg
   iunfold maintCalls
+  isplitr
+  swap
+  · ipureintro; exact hML
   iintro !> -
   iunfold maintShare
   iexists c.view, (hashAnswerOk (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk)

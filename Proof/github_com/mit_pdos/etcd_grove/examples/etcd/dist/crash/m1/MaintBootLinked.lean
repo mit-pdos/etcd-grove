@@ -35,14 +35,22 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     exfalso
     apply hm
     rintro ⟨w, hw, he⟩
-    have h : W64 11 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
-    rcases auth_class Hd ha with h5 | h6
-    · rw [h5] at h; exact absurd h (by decide)
-    · rw [h6] at h; exact absurd h (by decide)
+    rcases he with he | he
+    · have h : W64 11 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
+      rcases auth_class Hd ha with h5 | h6
+      · rw [h5] at h; exact absurd h (by decide)
+      · rw [h6] at h; exact absurd h (by decide)
+    · have h : W64 12 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
+      rcases auth_class Hd ha with h5 | h6
+      · rw [h5] at h; exact absurd h (by decide)
+      · rw [h6] at h; exact absurd h (by decide)
 
+/-- (#101 item 10) Deployments with Maintenance or moveLeader; with moveLeader, at its open premise
+(`moveLeaderStatus.law`: the members answer Status, until #101 item 4 proves the server's Status). -/
 theorem etcdBootC_maint :
-    EtcdBootCAt (fun d => ¬ d.NoMaint) := by
-  intro _ _ _ _ _ _ _ _ _ d Hd hm σs σc σn Hp Hfips Hmux G hb
+    EtcdBootCAt (fun d => ¬ d.NoMaint ∧
+      ((∃ w ∈ d.workloads, w.kind = W64 12) → moveLeaderStatusAll.law)) := by
+  intro _ _ _ _ _ _ _ _ _ d Hd ⟨hm, hML⟩ σs σc σn Hp Hfips Hmux G hb
   have ha := Deployment.authOff_of_maint Hd hm
   obtain ⟨boot, Hbf, Henv, -⟩ := id Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
@@ -59,7 +67,7 @@ theorem etcdBootC_maint :
   ihave #Hmem : membersAt (Gg := G) (d.members.map Member.client) c.view $$ [Hmem]
   · iExactEq Hmem; rfl
   ihave #Hlm := maintClientsAt_lease c d Hd $$ [$Hcs $Hsl]
-  ihave #Hma := maintClientsAt_calls c d Hd $$ Hcs
+  ihave #Hma := maintClientsAt_calls c d Hd (fun h => hML h) $$ Hcs
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
     $$ Hreg Hcf Hetcd Hmem Hlm Hma Hn with ⟨%ρ, HO, HN⟩
   ihave #Hcap : authExpiryCap d.cfg.auth c.γk $$ []

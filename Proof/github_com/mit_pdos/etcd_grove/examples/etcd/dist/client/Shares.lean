@@ -41,6 +41,7 @@ deployment-level ones from `d.WellFormed` (`wellFormed_wlPure`: the workload's b
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MoveLeaderStatusServe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
@@ -235,9 +236,11 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 9 then
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
-  -- (#101 item 10) the moveLeader workload's share is Maintenance's: every member's endpoint at the Maintenance
-  -- table, which serves `Status` and `MoveLeader` too
-  else if w.kind = W64 11 ∨ w.kind = W64 12 then maintShare (Gg := Gg) eps
+  else if w.kind = W64 11 then maintShare (Gg := Gg) eps
+  -- (#101 item 10) the moveLeader workload's share is Maintenance's (every member's endpoint at the Maintenance
+  -- table, which serves `MoveLeader` too) with its open premise, that the members answer `Status`
+  -- (`moveLeaderStatus.law`, until #101 item 4 proves the server's Status)
+  else if w.kind = W64 12 then iprop(maintShare (Gg := Gg) eps ∗ ⌜moveLeaderStatus.law (GF := GF)⌝)
   else iprop(True)
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -297,13 +300,17 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlShare_maint (h : w.kind = W64 11 ∨ w.kind = W64 12) :
+theorem wlShare_maint (h : w.kind = W64 11) :
     wlShare (Gg := Gg) w eps ns = maintShare (Gg := Gg) eps := by
-  rcases h with h | h <;> simp [wlShare, h]
+  simp [wlShare, h]
+
+theorem wlShare_moveLeader (h : w.kind = W64 12) :
+    wlShare (Gg := Gg) w eps ns = iprop(maintShare (Gg := Gg) eps ∗ ⌜moveLeaderStatus.law (GF := GF)⌝) := by
+  simp [wlShare, h]
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide)))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 
