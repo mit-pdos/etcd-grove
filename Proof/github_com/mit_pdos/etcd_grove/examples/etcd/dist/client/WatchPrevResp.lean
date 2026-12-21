@@ -64,6 +64,13 @@ theorem wk_prev_opts :
   simp [wkPrevOpts, opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, watchSizeOk]
   all_goals decide
 
+/-- The first watch's model is a range watch (I-W): fragments are accepted (`WithFragment`), which
+`isRangeWatchP` allows. -/
+theorem wk_prev_frag :
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).isRangeWatchP (W64 1) = true := by
+  simp [wkPrevOpts, opWatchModel, op_simps, OpFull.isRangeWatchP]
+  all_goals decide
+
 /-- The second watch's model: `noEvent_put`'s premise and the watch's. -/
 theorem wk_put_opts :
     (opWatchModel etcd_partition.wkPfx wkPutOpts).base.filterPut = true ∧

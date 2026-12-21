@@ -93,10 +93,7 @@ theorem RunWatch.wp_proof
     (wp_collectPrev : collectPrev.spec (GF := GF) (hG := hG))
     (wp_Check : etcdstart.Check.spec (GF := GF) (hG := hG))
     (wp_checkPrev : checkPrev.spec (GF := GF) (hG := hG))
-    (wp_checkNoEvent : checkNoEvent.spec (GF := GF) (hG := hG))
-    -- PENDING (W2's phase 2, fragments): the first watch (`WithFragment`) is a range watch; false
-    -- until `isRangeWatchP` drops `fragment = false`, then proved as `wk_put_opts` and removed
-    (hfrag : (opWatchModel etcd_partition.wkPfx wkPrevOpts).isRangeWatchP (W64 1) = true) :
+    (wp_checkNoEvent : checkNoEvent.spec (GF := GF) (hG := hG)) :
     RunWatch.spec (GF := GF) (hG := hG) := by
   intro π ρ eps nodes addrs ns nops ready hV Htb hpl H0 Hmul Hrb
   wp_start as ⟨Hlt, #Heps, #Hnodes, #Hready, Hsh⟩
@@ -263,7 +260,7 @@ theorem RunWatch.wp_proof
   wp_apply HW $$ [] as %wch %γw ⟨#Hrc, Hcons⟩
   · iframe Hwctx HwC Hopts
     ipureintro
-    exact ⟨hfrag, hpo.2.2.2.2.2.1, by decide, hpo.2.2.2.2.2.2.1, hpo.2.2.2.2.2.2.2⟩
+    exact ⟨wk_prev_frag, hpo.2.2.2.2.2.1, by decide, hpo.2.2.2.2.2.2.1, hpo.2.2.2.2.2.2.2⟩
   (try wp_auto)
   -- the second watch's options, `fch := watcher.Watcher.Watch(wctx, "wk/", ...)`
   wp_apply wp_WithPrefix as %g1 #Hg1
