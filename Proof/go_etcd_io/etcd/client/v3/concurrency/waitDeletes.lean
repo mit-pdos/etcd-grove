@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.QueueGet
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.waitDeletes
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.waitDelete
 public import Spec.go_etcd_io.etcd.client.v3.WithLastCreate
@@ -31,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 theorem waitDeletes.wp_proof_at (C : Loc → GoString → IProp GF)
     [∀ cl pfx, Persistent (C cl pfx)]
     (getKV : ∀ cl pfx, C cl pfx ⊢ ∃ kv : GoInterfaceOk,
-      clientKVAddr cl ↦□ GoInterface.ok kv ∗ isEtcdKV kv pfx)
+      clientKVAddr cl ↦□ GoInterface.ok kv ∗ isQueueKV kv pfx)
     (wp_WithLastCreate : WithLastCreate.spec (GF := GF) (hG := hG))
     (wp_WithMaxCreateRev : WithMaxCreateRev.spec (GF := GF) (hG := hG))
     (wp_waitDelete : waitDelete.retry (GF := GF) (hG := hG) C) :
@@ -82,7 +83,7 @@ theorem waitDeletes.wp_proof_at (C : Loc → GoString → IProp GF)
     ipureintro; exact Int.le_refl _
   wp_for IH
   (try wp_auto)
-  iunfold isEtcdKV at HKV
+  iunfold isQueueKV at HKV
   ihave #HG := HKV $$ %ctx %cs %pfx %gsl
     %(withTopM (W64 2) (W64 2) ++ [withMaxCreateRevM maxCreateRev]) %lo'
   wp_apply HG $$ [Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
@@ -90,9 +91,10 @@ theorem waitDeletes.wp_proof_at (C : Loc → GoString → IProp GF)
     iframe Hctx HctxC Hopts Hlo'
     ipureintro
     exact ⟨lastCreateOp_not_panics maxCreateRev, lastCreateOp_t pfx maxCreateRev,
+      lastCreateOp_exact pfx maxCreateRev, (lastCreateOp_rev pfx maxCreateRev).2.1,
       lastCreateOp_size maxCreateRev Hp.2.1⟩
-  iunfold kvGetResult at Hgres
-  icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, #HgRev, -, #HRR, -, %HRle, Hgr⟩)
+  iunfold kvGetResultR at Hgres
+  icases Hgres with (%Hgne | ⟨%Hgnil, %R, #HgRev, #HRR, %HRle, Hgr⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, gerr = GoInterface.ok e := by
       cases gerr with
       | nil => exact absurd rfl Hgne
@@ -205,7 +207,8 @@ theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF)
     iunfold isEtcdMutexClient at Hcl
     icases Hcl with ⟨%kv, %wt, %cctx, %ccs, #Hkvf, -, -, -, -, #HKV, -, -, -⟩
     iexists kv
-    iframe Hkvf HKV
+    iframe Hkvf
+    iapply isQueueKV_of_full $$ HKV
 
 end proof
 
