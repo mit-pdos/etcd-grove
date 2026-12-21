@@ -24,24 +24,24 @@ import (
 //     have the same hash; and no member ever lists a CORRUPT alarm (raised by the members' own
 //     periodic and compaction hash checks, deployment.ServerCfg's corruption checks).
 //
-// Each of its loops makes rounds of one operation each, chosen uniformly: Defragment of a member,
-// HashKV of every member at one revision, or AlarmList of a member; the members, and the revision,
-// uniformly too. Every member's client is of that member alone (the maintenance calls name the
-// member). Any error is an unknown outcome and skips the round (a defragmentation whose answer was
-// lost may have run, or be running; it changes nothing a check reads). The final AlarmList at every
-// member ends the workload.
+// Each loop chooses uniformly among Defragment of a member, HashKV of every member at one
+// revision, and AlarmList and Status of the same member. Members and revisions are also chosen
+// uniformly. Each client targets a single member. An RPC error leaves its outcome unknown.
+// A failed AlarmList does not suppress Status. The final AlarmList at every member ends the workload.
 
 // maintKinds is how many kinds of round there are (maintRound's cases).
 const maintKinds = 3
 
 // maintCount is what the workload's checks saw, for its Result's note (the test's evidence that
 // they were not vacuous): defragmentations that returned, HashKV rounds in which two members
-// answered at the same revision and compaction revision (and agreed), alarm lists read.
+// answered at the same revision and compaction revision (and agreed), alarm lists read,
+// and successful Status calls.
 type maintCount struct {
 	mu        sync.Mutex
 	defrags   int
 	compared  int
 	alarmList int
+	statuses  int
 }
 
 // pickInt is a uniformly random integer in [0, n) (0 if n <= 0), from goose's primitive.RandomUint64.
@@ -82,12 +82,12 @@ func RunMaint(eps []string, loops int, rounds int) Result {
 	}
 	cnt.mu.Lock()
 	note := "defrags " + strconv.Itoa(cnt.defrags) + ", hashes compared " + strconv.Itoa(cnt.compared) +
-		", alarm lists " + strconv.Itoa(cnt.alarmList)
+		", alarm lists " + strconv.Itoa(cnt.alarmList) + ", statuses " + strconv.Itoa(cnt.statuses)
 	cnt.mu.Unlock()
 	return Result{Checked: true, Note: note}
 }
 
-// maintRound is one round: one of the three operations, uniformly.
+// maintRound is one round: one of the three cases, chosen uniformly.
 func maintRound(clis []*clientv3.Client, eps []string, cnt *maintCount) {
 	switch pickInt(maintKinds) {
 	case 0:
@@ -95,7 +95,18 @@ func maintRound(clis []*clientv3.Client, eps []string, cnt *maintCount) {
 	case 1:
 		hashCheck(clis, eps, cnt)
 	default:
-		alarmCheck(clis[pickInt(len(clis))], cnt)
+		i := pickInt(len(clis))
+		alarmCheck(clis[i], cnt)
+		// A member can legitimately report no leader during an election.
+		// Count replies without treating the reported errors as failures.
+		ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
+		_, err := clis[i].Status(ctx, eps[i])
+		cancel()
+		if err == nil {
+			cnt.mu.Lock()
+			cnt.statuses++
+			cnt.mu.Unlock()
+		}
 	}
 }
 
