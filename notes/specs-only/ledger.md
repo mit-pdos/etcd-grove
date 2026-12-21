@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: the range stream's per-chunk step is an update (`==∗`) (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** The caller's per-chunk step of `EtcdServer.rangeStream.spec`, `EtcdServer.RangeStream.spec` and
+  `v3rpc.kvServer.RangeStream.spec`: `C osv k false -∗ rangeChunkOk … -∗ [rangeStreamPassed … -∗]
+  Ψ resp ∗ (Ξ resp nil -∗ C (some sv) (k + |c.kvs|) c.fin.isSome)`.
+- **Defect.** The step is a plain wand, so the caller cannot link what `Send` returns (`Ξ resp nil`, a fixed
+  predicate of `resp`) to the chunk it handed over: `Ψ resp`'s witnesses (the chunks sent before, the chunk's
+  key-values) are not visible to the wand that rebuilds the cursor. The method contract (`rangeDn`, the entry above)
+  needs that link: the next cursor's prefix is the old prefix and this chunk's key-values. Persistent facts of
+  `resp` cannot give it; a ghost half set by the step to `(L, c.kvs)` can, and setting it is an update.
+- **Evidence.** The handler proof (`rs_streamHandlerOk`): `Ξ resp nil` yields `srvSendTok γ (L' ++ [m])` for some
+  `L'`, `m`, with nothing tying `L'` to the cursor's `L` or `m`'s key-values to `c.kvs`.
+- **Change.** The step's conclusion is `|==> (Ψ resp ∗ (Ξ resp nil -∗ C …))` in the three specs. `rangeStream`'s proof
+  `imod`s it at its four `Send`s (its goal there is a `WP`); `EtcdServer.RangeStream` and `kvServer.RangeStream` pass
+  the step on. Weaker premises for callers' steps (more steps qualify), the same posts; nothing trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals").
+
 ## 2026-12-21: the range stream's per-chunk promise: one invariant over the chunks sent so far (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
 - **Spec.** The stream specification of `/etcdserverpb.KV/RangeStream` (new: `rangeStreamSpec`, `rangeDn`,
   `Proof/.../v3rpc/RangeStreamSpec.lean`), what `kvServer.RangeStream`'s method contract (`grpcSsMethodOk`) gives
