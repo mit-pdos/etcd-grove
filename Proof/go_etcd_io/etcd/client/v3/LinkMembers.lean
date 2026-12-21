@@ -32,7 +32,7 @@ theorem v3.kv.wp_DoG [HasExt reflectExt] :
     EtcdGrove.kv.Do.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Do.wp_generic v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
     v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange
-    v3.wp_ContextError
+    v3.wp_ContextError v3.Op.wp_toTxnRequestO v3.retryKVClient.wp_Txn
 
 theorem v3.kv.wp_DeleteG [HasExt reflectExt] :
     EtcdGrove.kv.Delete.specG (GF := GF) (hG := hG) :=
@@ -59,7 +59,7 @@ theorem v3.kv.wp_DoM [HasExt reflectExt] :
     EtcdGrove.kv.Do.specM (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Do.wp_members v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
     v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange
-    v3.wp_ContextError
+    v3.wp_ContextError v3.Op.wp_toTxnRequestO v3.retryKVClient.wp_Txn
 
 theorem v3.kv.wp_DeleteM [HasExt reflectExt] :
     EtcdGrove.kv.Delete.specM (GF := GF) (hG := hG) :=
