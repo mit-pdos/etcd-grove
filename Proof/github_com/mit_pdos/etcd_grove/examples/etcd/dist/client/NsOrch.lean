@@ -37,7 +37,8 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- **`Orch`'s precondition at the namespaced store, for some KV names.** -/
 def kvOrchNsPre (ns : List GoString) (ops : w64) : IProp GF :=
-  iprop(∃ γk : KVNames, kvOrchPreS (Gg := hG.goose_globalGS) (kvSysNs (Gg := hG.goose_globalGS) γk gstOfNs) ns ops)
+  iprop(∃ (γk : KVNames) (γr : GName),
+    kvOrchPreS (Gg := hG.goose_globalGS) (kvSysNs (Gg := hG.goose_globalGS) γk γr gstOfNs) ns ops)
 
 /-- **What `RunKV` takes** (see the file header). -/
 def kvOrchRunPre (eps ns : List GoString) (ops : w64) : IProp GF :=
@@ -51,13 +52,13 @@ theorem kvOrchRunPre_split (eps ns : List GoString) (ops : w64) :
   iunfold kvOrchRunPre at H
   icases H with ⟨Hsh, Hlt, %Hp⟩
   iunfold kvOrchPreNs at Hsh
-  icases Hsh with ⟨%Γ, %Hauth, #Hms, Hpre⟩
+  icases Hsh with ⟨%Γ, %γr, %Hauth, #Hms, Hpre⟩
   iunfold kvOrchPreS at Hpre
   icases Hpre with ⟨%γ, %Hb, #Hra, #Hmap, #Hpend, Hlib, Hbud⟩
-  ihave #Hau := pendCtx_nsReadAu kvAll Γ.kv gstOfNs (txnFamG (GF := GF)) γ $$ Hpend
+  ihave #Hau := pendCtx_nsReadAu kvAll Γ.kv γr gstOfNs (txnFamG (GF := GF)) γ $$ Hpend
   isplitl [Hlib Hbud]
   · iunfold kvOrchNsPre
-    iexists Γ.kv
+    iexists Γ.kv, γr
     iunfold kvOrchPreS
     iexists γ
     iframe

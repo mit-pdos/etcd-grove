@@ -170,17 +170,21 @@ every address of the deployment unset, over the members' boot (`member_boot_dist
 members' shares, the orchestrator's share at the workload's client machines and operation count, and
 each client machine's part of its share (the members' address facts, its `remoteAddr` at the cluster's
 store; the pure facts of `kvNodePre` and `kvNodePreL`'s level token and thread bound come from the machine's boot). -/
-theorem kv_start_deployment (sys : KVNames → GSt → IProp GF) [hT : ∀ γk st, Timeless (sys γk st)]
+theorem kv_start_deployment (sys0 : KVNames → GSt → IProp GF) (sys : KVNames → GName → GSt → IProp GF)
+    [hT : ∀ γk γr st, Timeless (sys γk γr st)]
+    (hup : ∀ γk, (kvRG (GF := GF) kvAll (sys0 γk) kvEop).sysState (kvRG (GF := GF) kvAll (sys0 γk) kvEop).B.init ⊢
+      |==> ∃ γr, (kvRG (GF := GF) kvAll (sys γk γr) kvEop).sysState (kvRG (GF := GF) kvAll (sys γk γr) kvEop).B.init)
     (d : Deployment) (w : Workload)
     (ns : List GoString) (_hw : d.workloads = [w]) (hn : d.nodes = [ns]) (hnd : d.addrs.Nodup)
     (hb : receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z w.ops ∧
       (ns.length : Int) * sint.Z w.ops < 2 ^ 60)
-    (MS : DistView → IProp GF) (member_boot_dist : member_boot_dist.law sys d MS) :
+    (MS : DistView → IProp GF) (member_boot_dist : member_boot_dist.law sys0 d MS) :
     ⊢ regCtx (Gg := Gg) -∗
       ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
-      ∃ (Γ : DistView) (ρ : RemoteGS), ⌜Γ.auth = false⌝ ∗ MS Γ ∗ kvOrchPreS (ρ := ρ) (sys Γ.kv) ns w.ops ∗
+      ∃ (Γ : DistView) (γr : GName) (ρ : RemoteGS), ⌜Γ.auth = false⌝ ∗ MS Γ ∗
+        kvOrchPreS (ρ := ρ) (sys Γ.kv γr) ns w.ops ∗
         membersAt (Gg := Gg) (d.members.map Member.client) Γ ∗
-        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (sys Γ.kv) kvEop) a := by
+        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (sys Γ.kv γr) kvEop) a := by
   have hns : ns.Nodup := by
     have := hnd
     simp only [Deployment.addrs, hn, List.flatten_cons, List.flatten_nil, List.append_nil] at this
@@ -190,9 +194,10 @@ theorem kv_start_deployment (sys : KVNames → GSt → IProp GF) [hT : ∀ γk s
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hc⟩
   imod member_boot_dist $$ Hreg Hm with ⟨%Γ, %Hauth, Hsys, #Hmem, HMS⟩
   ihave #Hmem := membersAt_of_members Γ d $$ Hmem
-  imod kv_startS (sys Γ.kv) ns w.ops hns hb $$ Hreg Hc Hsys with ⟨%ρ, Ho, #Ha⟩
+  imod (hup Γ.kv) $$ Hsys with ⟨%γr, Hsys⟩
+  imod kv_startS (sys Γ.kv γr) ns w.ops hns hb $$ Hreg Hc Hsys with ⟨%ρ, Ho, #Ha⟩
   imodintro
-  iexists Γ, ρ
+  iexists Γ, γr, ρ
   isplitr
   · ipureintro; exact Hauth
   iframe HMS Ho Hmem Ha

@@ -3,16 +3,18 @@
 The proof of `NodeNS` (`NodeNS.specWith (kvNodePreNsL G)`, etcd-grove#100): `Node.wp_proofT` through the namespace
 wrapper. `etcdstart.NewClients` leaves the client's `KV` field owned (`NewClients.specO`, `kvFieldO`); its `*kv`
 is a client of the members' KV (`isKv`, from the members' registrations), so the view at the empty prefix
-(`EtcdGrove.client.kvViewRaw.law`); `Namespaced(c, cli.KV)` is the view under `"ns/"` (`Namespaced.spec`), stored back into
-the field, which is then read-only (`kvCliNs`). Then `remote.ServeClient` at the store `kvSysNs Γ.kv gstOfNs` (the
-cluster's KV, every key under the namespace, seen through the view), the operation `txnwork.Call` through the
-view (`Call_ns.spec`), its update built from the slot's `lin` by kind (`NodeUpdNs.lean`).
+(`EtcdGrove.client.kvViewRaw.law`); `Ordered(c, cli.KV)` is the ordering view under `"ns/"` (`Ordered.spec`, #101
+item 8), at the floor `revSeen γr` (a revision the store has reached, at the store's revision counter `γr`), stored
+back into the field, which is then read-only (`kvCliNs`). Then `remote.ServeClient` at the store
+`kvSysNs Γ.kv γr gstOfNs` (the cluster's KV, every key under the namespace, seen through the view), the operation
+`txnwork.Call` through the view (`Call_ns.spec`), its update built from the slot's `lin` by kind (`NodeUpdNs.lean`:
+a get's and a transaction's checked, `lin_readAuO`, `lin_opAuO`, so that `OrderViolation` is never called).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NodeWith
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.CallNs
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Namespaced
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Ordered
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec
 public import Spec.go_uber_org.zap.NewNop
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients
@@ -83,7 +85,7 @@ theorem slotUpd_linNs (R : RBase GF GSt InM (VIn G) VOut) (x : VIn G) (Ψ : VOut
 
 theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_NewClients : etcdstart.NewClients.specO (GF := GF) (hG := hG))
-    (wp_Namespaced : Namespaced.spec (GF := GF) (hG := hG))
+    (wp_Ordered : Ordered.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Call : Call_ns.spec (GF := GF) (hG := hG))
     (wp_ServeClient : ∀ G : InM → Prop, github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
@@ -95,7 +97,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
   iunfold kvNodePreNsL at Hpre
   icases Hpre with ⟨Hlt, %htb, Hpre⟩
   iunfold kvNodePreNs at Hpre
-  icases Hpre with ⟨%Γ, %Hp, #Hm, #Hra⟩
+  icases Hpre with ⟨%Γ, %γr, %Hp, #Hm, #Hra⟩
   obtain ⟨hauth, hpl, hAs, hV⟩ := Hp
   ihave #Hrp : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
@@ -115,6 +117,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     isplitl [] <;> iPkgInit
   iapply fupd_wp
   imod ownSlice_persist _ _ _ $$ Heps with #Heps
+  imod (revSeen_0 (GF := GF) γr) with #HR0
   imodintro
   wp_auto
   wp_apply wp_NewNop as %lg #Hlg
@@ -140,19 +143,20 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     $$ [Pcli HkvW]
   · iframe #
   wp_auto
-  wp_apply (wp_Namespaced c ⟨go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty, #api⟩ Γ.kv none false)
+  wp_apply (wp_Ordered c ⟨go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty, #api⟩ Γ.kv none false
+      (revSeen (GF := GF) γr))
     as %r #Hr
   · iframe #
   ipersist HKV
-  ihave #Hkc : kvCliNs (GF := GF) cl Γ.kv $$ []
+  ihave #Hkc : kvCliNs (GF := GF) cl Γ.kv (revSeen (GF := GF) γr) $$ []
   · iunfold kvCliNs
     iexists r
     iframe #
     iExactEq Hr
     rfl
   ipersist cli
-  wp_apply (wp_Codec G (sysNs Γ.kv) kvEop) as %cd #Hcd
-  wp_apply wp_ServeClient G (RBase.svc (Gg := hG.goose_globalGS) (kvR G (sysNs Γ.kv) kvEop)) c addr _ _
+  wp_apply (wp_Codec G (sysNs Γ.kv γr) kvEop) as %cd #Hcd
+  wp_apply wp_ServeClient G (RBase.svc (Gg := hG.goose_globalGS) (kvR G (sysNs Γ.kv γr) kvEop)) c addr _ _
     cd _ (fun sys => iprop(⌜sys = interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty) #cl⌝ ∗ levelTok 0)) $$ [Hlt]
     as ⟨⟩
@@ -178,9 +182,10 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     · ------------------------------------------------------------------------------------------
       -- a transaction the handler's check refuses: `call` given `Q` false
       obtain ⟨-, -, -, -, hser, -⟩ := genIn_txn x.1 hg hs.1
-      ihave Hau := callUpdNs_ref (GF := GF) Γ.kv x.1 (fun _ => iprop(False)) hg hs
+      ihave Hau := callUpdNs_ref (GF := GF) Γ.kv (revSeen (GF := GF) γr) x.1 (fun _ => iprop(False)) hg hs
       iapply wp_fupd
-      wp_apply (wp_Call cl Γ.kv y x.1 (fun _ => iprop(False)) hAs hg) $$ [Hlt Hau] as %v ⟨Hlt, Hv⟩
+      wp_apply (wp_Call cl Γ.kv (revSeen (GF := GF) γr) y x.1 (fun _ => iprop(False)) hAs hg) $$ [Hlt Hau]
+        as %v ⟨Hlt, Hv⟩
       · iframe #
         iframe
       icases Hv with ⟨%y', %Hv, Hv⟩
@@ -201,11 +206,11 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
         iexact HQ
       obtain ⟨-, hsh, hall⟩ := Hst
       ihave HL := slotUpd_linNs _ x Ψ $$ Hupd
-      ihave HL := lin_stayNs Γ.kv x Ψ (fun st => (hall st).1) $$ HL
-      ihave HL := fupd_mask_mono (E1 := ⊤ \ (kvR (GF := GF) G (sysNs Γ.kv) kvEop).Eop)
+      ihave HL := lin_stayNs Γ.kv γr x Ψ (fun st => (hall st).1) $$ HL
+      ihave HL := fupd_mask_mono (E1 := ⊤ \ (kvR (GF := GF) G (sysNs Γ.kv γr) kvEop).Eop)
         CoPset.subseteq_top $$ HL
       imod HL with ⟨%st, #HA, %hgs⟩
-      imod (node_answerNs Γ.kv x Ψ st y' ym hgs (hall st).2 hsh) $$ HA Hym with HR
+      imod (node_answerNs Γ.kv γr x Ψ st y' ym hgs (hall st).2 hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr
       dsimp only
@@ -227,16 +232,16 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
         · exact isWriteK_range x h
         · rw [isWriteK_gen x.1 hg]
           exact genIn_readonly_imp x.1 (genIn_chk x.1 hg hk).1 hk hro
-      rw [slotUpd_read (kvR (GF := GF) G (sysNs Γ.kv) kvEop) hwk]
+      rw [slotUpd_read (kvR (GF := GF) G (sysNs Γ.kv γr) kvEop) hwk]
       icases Hupd with #HL
-      ihave Hau : callUpdNs Γ.kv x.1 (nodeRQNs Γ.kv x Ψ) $$ []
-      · iapply callUpdNs_read Γ.kv x.1 _ hrd'
-        unfold kvReadAu kvAu
+      ihave Hau : callUpdNs Γ.kv (revSeen (GF := GF) γr) x.1 (nodeRQNs Γ.kv γr x Ψ) $$ []
+      · iapply callUpdNs_read Γ.kv (revSeen (GF := GF) γr) x.1 _ hrd'
+        iapply lin_getUpdO Γ.kv γr x Ψ hwk
         imodintro
-        iapply lin_readAuNs Γ.kv x Ψ hwk
         iexact HL
       iapply wp_fupd
-      wp_apply (wp_Call cl Γ.kv y x.1 (nodeRQNs Γ.kv x Ψ) hAs hg) $$ [Hlt Hau] as %v ⟨Hlt, Hv⟩
+      wp_apply (wp_Call cl Γ.kv (revSeen (GF := GF) γr) y x.1 (nodeRQNs Γ.kv γr x Ψ) hAs hg) $$ [Hlt Hau]
+        as %v ⟨Hlt, Hv⟩
       · iframe #
         iframe
       icases Hv with ⟨%y', %Hv, Hv⟩
@@ -256,7 +261,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       iunfold nodeRQNs at HQ
       icases HQ with ⟨#HA, %hgs⟩
       obtain ⟨ho, hsh⟩ := Hσ hgs.2 hs hgs.1.1
-      imod (node_answerNs Γ.kv x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
+      imod (node_answerNs Γ.kv γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr
       dsimp only
@@ -277,12 +282,17 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
           · exact absurd (Or.inr ⟨hk, h⟩) hrd
         refine ⟨hro, Classical.byContradiction fun hp => hK ⟨hk, hr hk, hro, hp⟩⟩
       ihave HL := slotUpd_linNs _ x Ψ $$ Hupd
-      ihave Hau : callUpdNs Γ.kv x.1 (nodeRQNs Γ.kv x Ψ) $$ [HL]
-      · iapply callUpdNs_write Γ.kv x.1 _ hg hk0 h3
-        iapply lin_opAuNs Γ.kv x Ψ hk0 hr
-        iexact HL
+      ihave Hau : callUpdNs Γ.kv (revSeen (GF := GF) γr) x.1 (nodeRQNs Γ.kv γr x Ψ) $$ [HL]
+      · by_cases hk3 : x.1.kind = W64 3
+        · iapply callUpdNs_txnW Γ.kv (revSeen (GF := GF) γr) x.1 _ hk3 (h3 hk3)
+          iapply lin_opAuO Γ.kv γr x Ψ hk0 hr
+          iexact HL
+        · iapply callUpdNs_write Γ.kv (revSeen (GF := GF) γr) x.1 _ hg hk0 hk3
+          iapply lin_opAuNs Γ.kv γr x Ψ hk0 hr
+          iexact HL
       iapply wp_fupd
-      wp_apply (wp_Call cl Γ.kv y x.1 (nodeRQNs Γ.kv x Ψ) hAs hg) $$ [Hlt Hau] as %v ⟨Hlt, Hv⟩
+      wp_apply (wp_Call cl Γ.kv (revSeen (GF := GF) γr) y x.1 (nodeRQNs Γ.kv γr x Ψ) hAs hg) $$ [Hlt Hau]
+        as %v ⟨Hlt, Hv⟩
       · iframe #
         iframe
       icases Hv with ⟨%y', %Hv, Hv⟩
@@ -302,7 +312,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       iunfold nodeRQNs at HQ
       icases HQ with ⟨#HA, %hgs⟩
       obtain ⟨ho, hsh⟩ := Hσ hgs.2 hs hgs.1.1
-      imod (node_answerNs Γ.kv x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
+      imod (node_answerNs Γ.kv γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr
       dsimp only
