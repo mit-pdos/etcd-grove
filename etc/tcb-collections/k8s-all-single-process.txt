@@ -13,7 +13,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.implOk 2956199600001237448
-axiom EtcdServer.monitorClusterVersions.implOk 10219828697012459182
+axiom EtcdServer.monitorClusterVersions.implOk 12461848909388433691
 axiom EtcdServer.monitorStorageVersion.implOk 9357946972590284875
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
