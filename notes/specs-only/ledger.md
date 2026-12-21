@@ -63721,3 +63721,21 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
+
+### 2026-12-21, #101 item 8 (and item 11): `kv.Do.spec` gets its transaction arm (etcd-grove-d4 lead 101-8, branch `d4-s101-ord-fn/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `kv.Do.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Do.lean`), its generic form `kv.Do.specG`
+  (`Proof/go_etcd_io/etcd/client/v3/KVMembers.lean`, `doRunGen`).
+- **Defect.** `doRunOk` covers a range, a put and a delete; an `Op` of type `tTxn` (`OpTxn`) is "not specified here".
+  `kv.Do` sends one (`client/v3/kv.go:240-245`: `kv.remote.Txn(ctx, op.toTxnRequest(), kv.callOpts...)`, the RPC
+  `txn.Commit` sends) and etcd's ordering wrapper commits every transaction that way (`client/v3/ordering/kv.go:140-151`,
+  `txnOrdering.Commit`: `KV.Do(ctx, OpTxn(cmps, thenOps, elseOps))`), as do the gRPC proxy and leasing's `Do`.
+  Without the arm no caller of `Do` with a transaction can be proved (#101 item 8; item 11's op variants too).
+- **Change.** The spec claims more (a precondition satisfiable for one more kind of `Op`; for the other three nothing changes): when the `Op` is a transaction (`op_m.t = 4`), the `Op` is the tree
+  `.txn op_m cs ts es` whose transaction is `W = ⟨cs, tops, eops⟩` (`opTxnIs`: `opTAtC`, `OpT.txnOps`), and the caller
+  gives exactly what `txn.Commit.spec` takes of a builder at `W` (`txnCommitPre`: shape, workload bound, the update a
+  refusal-free transaction fires; not the leased arm); the result is `txn.Commit.specO`'s at `txnWireOf W` with the reply
+  in the `OpResponse`'s `txn` field, owned (`txnRespMsgK`), the other fields nil (`doTxnOut`). The range, put and delete
+  arms are unchanged (the spec quantifies one more `W`, unused by them). Proved over `Op.toTxnRequest` (already proved) and
+  `retryKVClient.Txn`, as `txn.Commit`. Shared with #101 item 11 (proving-3, op variants).
+- **Decision.** Proposed with #101 item 8's proofs (lead 101-8, 2026-12-21); a spec that claims more, for review at landing.
