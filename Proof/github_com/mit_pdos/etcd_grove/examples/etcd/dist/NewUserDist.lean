@@ -1,15 +1,13 @@
 /-
 `clientv3.New(cfg)` with a user name, across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4): proved over `clientv3.New.spec` (#92 authd, 2026-12-10; until then an interim
-trust-boundary axiom). Lean-first (no Rocq counterpart).
+`notes/etcd-dist-plan.md` §18.4): from `New_user_dist.specO` (#101 item 6 D, 2026-12-21: its retry bound dropped; until
+then proved over `clientv3.New.spec` directly, #92 authd, 2026-12-10; before that an interim trust-boundary axiom).
+Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDist
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnAuthnReg
-public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
-public import Spec.go_etcd_io.etcd.client.v3.New
-public import Spec.context.ErrAny
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDistO
 
 @[expose] public section
 
@@ -32,54 +30,23 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-open Iris.ProofMode authon client in
-/-- **`New_user_dist`** (#92 authd, 2026-12-10; until then an interim trust-boundary axiom, reviewed `f7-a.md`,
-`f7-rerev-a.md`): `clientv3.New.spec` at the token predicate `userTokAt`'s (C1: the log binds the token to
-`principalOf cfg`'s user), with `clientAuthPre`'s registration of `Authenticate` read off the view's members
-(`authTokReg_of_members`: each endpoint's member registers `etcdSvcOn`'s `etcdAuthenticateSpecV Γ mid`, whose reply
-is bound by the log to the request's user, `cfg.Username'` = the principal) and every context's `Err()` returning
-client errors (`ctxErrClientAllW_of`). The spec's injectivity premise on `Γ.au` is not used. -/
-theorem New_user_dist.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG))
-    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG)) :
+open Iris.ProofMode in
+/-- **`New_user_dist`** from `New_user_dist.specO` (#101 item 6 D): its one-attempt conjunct dropped. -/
+theorem New_user_dist.wp_proof (wp_NewO : New_user_dist.specO (GF := GF) (hG := hG)) :
     New_user_dist.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg eps V Γ hauth hprin
-  have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := Or.inr (by go_type_set)
-  have htb : threadBound GF ≤ 2 ^ 30 := ThreadBoundLe.threadBound_le
-  iintro %Φ ⟨#Pcli, #Ppb, Hlt, #Hcfg, %Hsz, #Hms⟩ HΦ
-  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
-  · iPkgInit
-  ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ Pctx
-  iunfold client.ctxErrClientAllW at Hall
-  ihave #Hreg := authTokReg_of_members Γ hauth eps cfg.Username' cfg.Password'
-    (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u))
-    (fun t => by
-      iintro #Ht
-      imodintro
-      iexists cfg.Username'
-      iframe Ht
-      ipureintro; exact hprin) $$ Hms
-  wp_apply (wp_New cfg eps V (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)))
-    $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
-  · iframe #
-    iunfold clientAuthPre
-    iright
-    isplitl []
-    · ipureintro; exact htb
-    isplitl []
-    · iunfold client.ctxErrClientAll; iexact Hall
-    iframe #
-    ipureintro; exact Hsz
+  iintro %Φ Hpre HΦ
+  wp_apply (wp_NewO cfg eps V Γ hauth hprin) $$ [Hpre] as %cl %cerr ⟨Hlt, Hcl⟩
+  · iexact Hpre
   iapply HΦ
   iframe Hlt
-  icases Hcl with (⟨%Hcerr, #Hnc, #Htok, #Hcf⟩ | %Hcfail)
+  icases Hcl with (⟨%He, #Hnc, #Hcf, #Htok, -⟩ | %He)
   · ileft
-    isplitl []
-    · ipureintro; exact Hcerr
-    iframe Hnc Hcf
-    iunfold userTokAt
-    iexact Htok
+    isplitr
+    · ipureintro; exact He
+    iframe Hnc Hcf Htok
   · iright
-    ipureintro; exact Hcfail
+    ipureintro; exact He
 
 end proof
 

@@ -146,7 +146,7 @@ theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
   have hlen := kindNameList_length
   have hlt : sint.nat k < 15 := by word
   unfold kindKnown
-  refine ⟨by word, by word, fun he => ?_, fun he => ?_⟩ <;>
+  refine ⟨by word, by word, fun he => ?_⟩
   · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
     simp only at hc
     rw [hc] at hx

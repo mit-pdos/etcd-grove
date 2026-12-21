@@ -5,6 +5,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 
 @[expose] public section
 
@@ -25,8 +26,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `auth.RoleRevokePermission(ctx, ...)` on the client's `*authClient` over a connection to `addr`
 (`authObjAtC`): `auth.remote.RoleRevokePermission(ctx, &pb.AuthRoleRevokePermissionRequest{Role: role, Key:
 []byte(key), RangeEnd: []byte(rangeEnd)}, auth.callOpts...)`, the error through `ContextError`: the call's
-answer (`authCallOut`), for a spec `Spec` the server registered for the method and the caller's persistent
-`□ ▷ attemptPre conn om Spec m Q` (`metadata.outMD ci om`) at the request's model `m`. The strings it sends total
+answer (`authCallOut`), for a spec `Spec` the server registered for the method and the caller's
+`adminPre conn addr (attemptPre conn om Spec m Q)` (persistent, or ordinary on a one-attempt connection) (`metadata.outMD ci om`) at the request's model `m`. The strings it sends total
 at most `2 ^ 30` bytes (`strsSizeOk`; the request's encoding is below `grpcMsgMax`, and the key and range end
 shorter than a slice's bound). -/
 abbrev authClient.RoleRevokePermission.spec : Prop :=
@@ -35,7 +36,7 @@ abbrev authClient.RoleRevokePermission.spec : Prop :=
     (Spec : GrpcSpecMd (GF := GF) pbAuthRoleRevokePermissionRequest pbAuthRoleRevokePermissionResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleRevokePermission" Spec ∗
-      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (⟨role, key, rangeEnd, []⟩ : EtcdPb.AuthRoleRevokePermissionReqC) (fun _ => Q ()) ∗
+      metadata.outMD ci om ∗ adminPre conn addr (attemptPre conn om Spec (⟨role, key, rangeEnd, []⟩ : EtcdPb.AuthRoleRevokePermissionReqC) (fun _ => Q ())) ∗
       ⌜strsSizeOk [role, key, rangeEnd]⌝) }}
     (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"RoleRevokePermission")) (Val #(GoInterface.ok ci))) (Val #role)) (Val #key)) (Val #rangeEnd))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}

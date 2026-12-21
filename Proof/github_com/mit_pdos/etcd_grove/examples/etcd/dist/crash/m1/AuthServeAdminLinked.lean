@@ -143,6 +143,25 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · iframe #
   ihave #Hn := etcd_authenticateHandlerOkMdP pa s E ρ γr γa hγa ast $$ []
   · iframe #
+  -- #101 item 6: the six further admin methods
+  ihave #HxAuthDisable := v3rpc.etcd_authDisableHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxAuthDisable := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxAuthDisable
+  ihave #HxUserDelete := v3rpc.etcd_userDeleteHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxUserDelete := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxUserDelete
+  ihave #HxUserRevokeRole := v3rpc.etcd_userRevokeRoleHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxUserRevokeRole := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxUserRevokeRole
+  ihave #HxRoleRevokePermission := v3rpc.etcd_roleRevokePermissionHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxRoleRevokePermission := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxRoleRevokePermission
+  ihave #HxRoleDelete := v3rpc.etcd_roleDeleteHandlerOk pa s E ρ $$ []
+  · iframe #
+  ihave #HxRoleDelete := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxRoleDelete
+  ihave #HxUserChangePassword := v3rpc.etcd_userChangePasswordHandlerOk pa s E ρ ast $$ []
+  · iframe #
+  ihave #HxUserChangePassword := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ HxUserChangePassword
   ihave #Hu := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hu
   ihave #Hg := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hg
   ihave #Hra := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hra
@@ -162,6 +181,18 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · iframe #
   ihave #Hme := v3rpc.etcd_authEnableMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [He Ppb Hics]
   · iframe #
+  ihave #HmAuthDisable := v3rpc.etcd_authDisableMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxAuthDisable Ppb Hics]
+  · iframe #
+  ihave #HmUserDelete := v3rpc.etcd_userDeleteMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxUserDelete Ppb Hics]
+  · iframe #
+  ihave #HmUserRevokeRole := v3rpc.etcd_userRevokeRoleMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxUserRevokeRole Ppb Hics]
+  · iframe #
+  ihave #HmRoleRevokePermission := v3rpc.etcd_roleRevokePermissionMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxRoleRevokePermission Ppb Hics]
+  · iframe #
+  ihave #HmRoleDelete := v3rpc.etcd_roleDeleteMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxRoleDelete Ppb Hics]
+  · iframe #
+  ihave #HmUserChangePassword := v3rpc.etcd_userChangePasswordMethodOk pa _ _ [il, im, iu] (etcdIcRs s) $$ [HxUserChangePassword Ppb Hics]
+  · iframe #
   ihave #Hmn := etcd_authenticateMethodOk pa _
     iprop(srvLeadTimeReader s ∗ srvReadReader s γr ∗ E.RD) [il, im, iu] (etcdIcRs s)
     $$ [Hn Ppb Hics]
@@ -173,6 +204,12 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #Hmra' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ Hmra
   ihave #Hmrp' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ Hmrp
   ihave #Hme' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ Hme
+  ihave #HmAuthDisable' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmAuthDisable
+  ihave #HmUserDelete' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmUserDelete
+  ihave #HmUserRevokeRole' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmUserRevokeRole
+  ihave #HmRoleRevokePermission' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmRoleRevokePermission
+  ihave #HmRoleDelete' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmRoleDelete
+  ihave #HmUserChangePassword' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hs1 hs2 $$ HmUserChangePassword
   have hn1 := (etcdGrpcSlot_authn (GF := GF) s E γr).1
   have hn2 := (etcdGrpcSlot_authn (GF := GF) s E γr).2
   ihave #Hmn' := grpcMethodOkMd_slot _ _ _ _ (etcdGrpcSlot s E γr) _ _ hn1 hn2 $$ Hmn
@@ -224,13 +261,73 @@ theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         refine .trans (etcdRoleGrantPermissionSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
         iintro H; imodintro; iExactEq H; rfl))
     iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe Hme' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthEnableSpec T E ρ) (etcdAuthEnableSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdAuthEnableSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmAuthDisable' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthDisableRequest) (Rep := pbAuthDisableResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthDisableSpec T E ρ) (etcdAuthDisableSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdAuthDisableSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmUserDelete' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserDeleteSpec T E ρ) (etcdUserDeleteSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdUserDeleteSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmUserRevokeRole' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthUserRevokeRoleRequest) (Rep := pbAuthUserRevokeRoleResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserRevokeRoleSpec T E ρ) (etcdUserRevokeRoleSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdUserRevokeRoleSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmRoleRevokePermission' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthRoleRevokePermissionRequest) (Rep := pbAuthRoleRevokePermissionResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdRoleRevokePermissionSpec T E ρ) (etcdRoleRevokePermissionSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdRoleRevokePermissionSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
+  isplitr
+  · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
+    · iframe HmRoleDelete' Hb Hrpl
+    iapply (grpcRunOkMd_reply (Req := pbAuthRoleDeleteRequest) (Rep := pbAuthRoleDeleteResponse) _ _ _
+      (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdRoleDeleteSpec T E ρ) (etcdRoleDeleteSpecV Γ) false
+      (by
+        intro md o Φ Ψ
+        refine .trans (etcdRoleDeleteSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+        iintro H; imodintro; iExactEq H; rfl))
+    iframe Hadmin Hrun
   ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
-  · iframe Hme' Hb Hrpl
-  iapply (grpcRunOkMd_reply (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) _ _ _
-    (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdAuthEnableSpec T E ρ) (etcdAuthEnableSpecV Γ) false
+  · iframe HmUserChangePassword' Hb Hrpl
+  iapply (grpcRunOkMd_reply (Req := pbAuthUserChangePasswordRequest) (Rep := pbAuthUserChangePasswordResponse) _ _ _
+    (memberAdmV T ρ (memberView Γ γa) mid) (v3rpc.etcdUserChangePasswordSpec T E ρ) (etcdUserChangePasswordSpecV Γ) false
     (by
       intro md o Φ Ψ
-      refine .trans (etcdAuthEnableSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
+      refine .trans (etcdUserChangePasswordSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
       iintro H; imodintro; iExactEq H; rfl))
   iframe Hadmin Hrun
 

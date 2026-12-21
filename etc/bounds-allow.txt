@@ -256,6 +256,14 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/princ
 # `threadBound GF ≤ 2 ^ 30` (`newClient`'s and `remotePrincipals`' premise) is the orchestrator machine's,
 # discharged from `etcdThreads` by its boot, not a top-level premise.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunAuth\.lean$ decl=^RunAuth\.
+# (#101 item 6, 2026-12-21) `RunAuthAdmin`, the authAdmin workload's orchestrator (as `RunAuth`, above): its
+# `threadBound GF ≤ 2 ^ 30` (`newClient`'s and `newUserClient`'s premise) is the orchestrator machine's,
+# discharged from `etcdThreads` by its boot, not a top-level premise.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunAuthAdmin\.lean$ decl=^RunAuthAdmin\.spec$
+# (#101 item 6, 2026-12-21) `aaOnceClient`, `RunAuthAdmin`'s one-attempt client (as `principalClient`, above): its
+# callees `New_user_dist`/`New_anon_dist` (`.specO`) take `threadBound GF ≤ 2 ^ 30`, so it carries the premise
+# `RunAuthAdmin` already has (same discharge, the orchestrator machine's boot).
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/aaOnceClient\.lean$ decl=^aaOnceClient\.spec$
 # (N10a2 §24.7, 2026-11-26) the writers' Puts counted by receipts: `GenAll_receipts` (`GenAllR`: the Puts fewer
 # than `receiptBound`, one receipt per iteration) and `RunWatch`'s and `RunCache`'s `receiptBound GF ≤ 2 ^ 56`. Discharged at the
 # machine's boot from the start's `receiptBound ≤ etcdSteps`, not a top-level premise (as kvremote's `Orch`).

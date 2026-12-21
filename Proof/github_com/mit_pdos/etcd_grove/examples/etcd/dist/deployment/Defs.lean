@@ -34,17 +34,18 @@ theorem nameByteOk_iff (b : w8) : nameByteOk b = true ↔
 /-- `kindNames()`: the kinds' names, in the kinds' order. -/
 def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
-    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint", go!"", go!"", go!"moveLeader"]
+    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
+    go!"authAdmin", go!"", go!"moveLeader"]
 
-/-- A known kind: `0 <= k < len(kindNames())` (signed) and `kindNames()[k] != ""` (#101 item 10: 12 and 13 are
-other items' kinds, empty here). -/
-def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 15 ∧ sint.Z k ≠ 12 ∧ sint.Z k ≠ 13
+/-- A known kind: `0 <= k < len(kindNames())` (signed) and `kindNames()[k] != ""` (#101 item 10: 13 is
+item 9's kind, empty here). -/
+def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 15 ∧ sint.Z k ≠ 13
 
 instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
 
-/-- (#101 item 10) The empty names are exactly the gaps 12 and 13. -/
+/-- (#101 item 10) The empty name is exactly the gap 13 (item 9's kind). -/
 theorem kindNameList_empty_iff : ∀ i : Fin 15,
-    (kindNameList[i.val]? = some ([] : GoString)) ↔ (i.val = 12 ∨ i.val = 13) := by
+    (kindNameList[i.val]? = some ([] : GoString)) ↔ i.val = 13 := by
   decide
 
 theorem kindNameList_length : kindNameList.length = 15 := rfl
@@ -61,7 +62,7 @@ def kindNeedsSoleWriter (k : w64) : Bool :=
   decide (k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 5 ∨ k = W64 6)
 
 /-- `alone(k)`, `NeedsAuth(k)`. -/
-def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6)
+def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6 ∨ k = W64 12)
 
 /-- `grantsLeases(k)`. -/
 def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9)

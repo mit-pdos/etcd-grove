@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 
 @[expose] public section
 
@@ -42,7 +43,9 @@ abbrev Client.dialSetupOpts.spec : Prop :=
       ownSliceCap GoInterface osl (DFrac.own 1) ∗ -- (phase7-s3-interceptor, 2026-11-26) etcd's stream interceptor's contract, gated likewise
       etcdStreamIcOkG c si ∗
       -- (the auth plan's C1, 2026-10-28) gated on the client's readiness (D29: both modes)
-      etcdInterceptorOkG c ic }}
+      etcdInterceptorOkG c ic ∗
+      -- (#101 item 6) a configuration of one attempt per call: the one-attempt contract, gated likewise
+      □ (⌜cfg.MaxUnaryRetries' = W64 1⌝ -∗ etcdInterceptorOk1G c ic) }}
 
 end spec
 
