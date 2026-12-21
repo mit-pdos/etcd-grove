@@ -63679,3 +63679,23 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** The error case also says `r.events = []`. A strengthening of the post; the producers build `events := []`.
   Likewise the error case of `rawRespOk` (the server-level contract `watchStateRespOk` is derived from,
   `WatchFire`), whose producer (`WatchRun`'s compaction response) has no events (`hes0`).
+
+### 2026-12-21, #101 item 11 W5: watch fragments end to end (helper W5 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `v3rpc.watchReqOk` (`WatchMsgModel.lean`), the watch reply protocol `v3rpc.watchDnT`'s mvcc case
+  and `v3rpc.sentEvsOf` (`InvWatch.lean`, `WatchMsgModel.lean`), `v3rpc.swsMu` (`InvWatch.lean`);
+  `OpFull.isRangeWatchP` (`cache/v3/InvEtcdTxn.lean`), `client.createOf`/`wrRO` (`client/v3/InvWatch.lean`), the
+  toPB spec's `fragment` premise; hence `watcher.Watch.spec` and `Watch_dist.spec` (text unchanged, meaning widened).
+- **Defect.** A watch with `WithFragment` (create request `Fragment = true`) is outside every spec: `watchReqOk`
+  forbids it, `isRangeWatchP` forbids the option, and the reply protocol says every mvcc response is sent whole, so
+  `sendLoop`'s `sendFragments` branch (`watch.go:485-489`) and the client's reassembly through `cur`
+  (`watch.go:596-645`) are unverified. etcd_robust's watch workload (#101 item 11) uses it.
+- **Change.** `watchReqOk` no longer restricts `fragment`; `swsMu` no longer says the `fragment` map is empty (any
+  entries: the send loop fragments an id with an entry, and the protocol admits fragments for any id, so no ghost
+  flag is needed: W2's step 2 dropped). The mvcc case of `watchDnT` at `j` holding `m` becomes: some `j0 ≤ j` and
+  response `M` with `mvccOk r j0 M` (UNCHANGED: its facts at the position of `M`'s first message) and the messages
+  sent at `j0 .. j-1` followed by `m` a prefix of a cut of `M` (`fragPrefix`, W1's `sendFragments`); `M` sent whole
+  is `j0 = j`. `sentEvsOf` counts only messages with `fragment = false` (a whole message or a last fragment), so a
+  response's events are counted once. The client creates with the op's `fragment` and delivers the reassembled `M`,
+  so `watcher.Watch`'s responses are described exactly as before; `isRangeWatchP` admits `fragment`.
+  Replaces W2's step 3 (restating `mvccOk` with a run `fs`): same content, `mvccOk` and its producers kept.
