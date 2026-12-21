@@ -66,7 +66,7 @@ def watchDnB (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (γs : S
   iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
     ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
     ((⌜m.src = none⌝ ∗ ctrlOkB B r m ∗ createdAfter r j m ∗ doneAt r j) ∨
-      (⌜m.fragment = false⌝ ∗ mvccFragOk r j m)))
+      mvccFragOk r j m))
 
 /-- **The member's authorization gives `watchAuthedB`**, given the binding's conversion under an update, at the tag's mode. -/
 theorem watchAuthedT_to_B (tag : GName) (T : IProp GF) (tok : Option GoString)

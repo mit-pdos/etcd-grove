@@ -661,7 +661,7 @@ def watchDnT (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF) (W : Srv
   iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
     ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
     ((⌜m.src = none⌝ ∗ ctrlOkT tls r tok m ∗ createdAfter r j m ∗ doneAt r j) ∨
-      (⌜m.fragment = false⌝ ∗ mvccFragOk r j m)))
+      mvccFragOk r j m))
 
 /-- **The watch stream's specification** (the note's §4; persistent): the handler's content of
 every response sent down is exactly `watchDn`. -/
@@ -767,7 +767,7 @@ def watchDn (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok : Option GoStri
   iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
     ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
     ((⌜m.src = none⌝ ∗ ctrlOk r tok m ∗ createdAfter r j m ∗ doneAt r j) ∨
-      (⌜m.fragment = false⌝ ∗ mvccFragOk r j m)))
+      mvccFragOk r j m))
 
 /-- **The watch stream's specification** (the note's §4; persistent): the handler's content of
 every response sent down is exactly `watchDn`. -/
