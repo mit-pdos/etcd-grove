@@ -63846,3 +63846,29 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   Only strengthening of what the chunk gives; the step premise is the old one when `C` is trivial.
 - **Evidence.** `rangeStream`'s proof (the cells: `pbMsg_alloc` at each allocation; `kvRoC` from `txn.Range`'s
   `rangeRtIf`); `RangeStream`'s and `kvServer.RangeStream`'s proofs re-checked; the handler's method proof.
+
+### 2026-12-21, #101 item 7 stream context (1): one request-context predicate for the read path, below mvcc (zeldovich-proving-3's item-7 helper ctx, branch `p3-stream-ctx/2026-12-21`; RECORD before the edit)
+
+- **Specs.** The context premise of `EtcdServer.RangeStream`'s callee chain: `traceutil.EnsureTrace.spec` and
+  `txn.Range.spec`/`txn.Count.spec` (`mvcc.txnCtx`), `EtcdServer.doSerialize.spec`, `EtcdServer.rangeStream.spec`
+  (`mvcc.txnCtx`), `isReadNotify` (`InvRequest.lean`, `LinearizableReadNotify`'s triple: `mvcc.txnCtx`), mvcc's
+  `rangeKeys.spec` and the `Range` contracts of its API (`KV.Range.contract`, `Txn.Range.contract`: `mvcc.rangeCtx`).
+  SpecPlan: `Context.ctxOk` (`SpecPlan/Spec/context/Api.lean`), one bundle for every context, whose `Err.spec` /
+  `ErrDone.spec` give only `isCtxErr`.
+- **Defect.** All of them take a context of Perennial's model (`isContext`, or `doneNil`), which a stream handler's
+  context is not: grpc's stream end gives `kvServer.RangeStream` only `srvCtxWeak` (etcd's `*cancellableContext`),
+  whose `Err()` read-locks an `RWMutex` (the caller lends `levelTok v3rpc.ctxErrLvl`) and may return
+  `rpctypes.ErrGRPCNoLeader` (`noLeaderErr`). So `kvServer.RangeStream.spec`'s `context.isContext ctx cd` premise
+  cannot be met by the stream handler (`grpcSsMethodOk`). SpecPlan's `ctxOk` has the same gap (its `ErrDone.spec`
+  excludes the no-leader error and the token).
+- **Change (planned; step 1 made).** One predicate `mvcc.reqCtx κ nd ctx cd`
+  (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/ReqCtx.lean`): `Done()` returns `nil` or `cd`'s Done channel
+  (never closed if `nd`), after whose closing `Err()`, lent `κ.tok`, returns a non-nil `κ.errIs` error;
+  `κ = mvcc.ctxK` (`emp`, `isCtxErr`) is implied by `isContext`, `doneNil`, `txnCtx`, `rangeCtx`;
+  `κ = mvcc.weakK` (`levelTok v3rpc.ctxErrLvl`, `isCtxErr ∨ noLeaderErr`) by `srvCtxWeak`; a `*valueCtx` child keeps
+  it. Step 1 (this commit): the predicate and its laws only, no spec edited. Next steps: the chain's specs take
+  `mvcc.reqCtx κ` with `κ.tok` in pre and post and `κ.errIs` in place of `isCtxErr` in their error outcomes
+  (`rangeKeysErr`, `rangeOutcome`, `readErrIs`), each with a derived lemma at `κ = ctxK` giving the old triple to
+  the unary callers. SpecPlan: `ctxOk`'s `ErrDone.spec` to be parameterized the same way (decision pending).
+- **Evidence.** Go (pin `a6650bcb13a0`): `read.go` `LinearizableReadNotify` and `kvstore_txn.go` `rangeKeys` use
+  only `<-ctx.Done()` and then `ctx.Err()`; `v3rpc/interceptor.go` `cancellableContext.Err` (`RLock`, `cancelReason`).
