@@ -63678,3 +63678,19 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Evidence.** The proof (`Proof/.../etcdserver/EtcdServer__rangeStream.lean`, the pure model
   `RangeStreamModel.lean`); `EtcdServer.RangeStream`'s proof derives its unchanged `rangeChunkIs` premise from
   `rangeChunkOk` at the trivial cursor.
+
+### 2026-12-21, #101 item 7 stage 1 (2): `txn.Range` and the request readers it calls take the request at any fraction (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`, `txn.executeRange.spec`, `txn.rangeLimit.spec`, `txn.filterRangeResults.spec`,
+  `txn.sortRangeResults.spec`, `txn.asembleRangeResponse.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`).
+  SpecPlan: no counterpart at this granularity.
+- **Defect.** Each takes the request read-only (`txn.rangeRequestIs r o`: every field `↦□`), so the one caller
+  that owns three of its fields, `EtcdServer.rangeStream` (it writes `Key`, `Limit`, `Revision` between pages,
+  `rangeRequestOwn`), cannot call `txn.Range` without giving them up: the reason its body was a trust boundary
+  (option (B) of 2026-11-21, which named (A), "a proof over a restated `txn.Range.spec`", as the replacement).
+- **Change.** Take `txn.rangeRequestAt r dq o` (`txn/RequestAt.lean`: those three fields at `dq`, as
+  `HasRevisionFilters`/`rangeSortOrder` already do) for any `dq`, and give it back in the post. At
+  `DFrac.discard` it is `rangeRequestIs` (`rangeRequestIs_at`, `.rfl`), persistent: every other caller is
+  unchanged in substance (it passes `rangeRequestIs` at `dq := DFrac.discard`, and keeps it). Only
+  strengthening (any fraction accepted; the returned fact is the one given).
+- **Evidence.** The functions only read the request (`apply/txn/range.go`); the proofs of the six re-checked.
