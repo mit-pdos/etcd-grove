@@ -61,7 +61,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     iapply rangeRequestBack_of_own $$ Hr
   | none =>
     simp only
-    icases Herr with %Herr
+    icases Herr with ⟨%Herr, #HseC⟩
     have Hvst : txn.validSortTarget o := v3rpc.validSortTarget_of_rangeCheck o hc
     rcases err with ⟨ei⟩ | _
     · -- `checkRangeStreamRequest`'s `Unimplemented`
@@ -72,6 +72,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
       · iapply rangeRequestBack_of_own $$ Hr
       iframe Htk
       ileft
+      iframe HseC
       ipureintro
       exact ⟨fun h => absurd (Herr.2 h) (by intro h; cases h), by intro h; cases h⟩
     have Hok : v3rpc.streamOk o := Herr.1 rfl

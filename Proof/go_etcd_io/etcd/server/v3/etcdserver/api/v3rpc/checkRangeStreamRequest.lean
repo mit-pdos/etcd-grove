@@ -97,38 +97,44 @@ theorem v3rpc.checkRangeStreamRequest.wp_proof
         v3rpc.w64_of_w32_eq order 1 (by decide) (by decide)]
     wp_if_destruct
     rotate_left
-    · wp_apply (hErrf (W32 12)) as %e2 ⟨%He2, -⟩
+    · wp_apply (hErrf (W32 12)) as %e2 ⟨%He2, #Hse2, -⟩
       · ipureintro
         simp only [google_golang_org.grpc.codes.OK]
         exact ⟨fun h => absurd (go.intoVal_inj h) (by decide), by decide⟩
       iapply HΦ
       iframe Hr
-      ipureintro
-      constructor
-      · intro h; exact absurd h He2
-      · intro h; exact absurd (hord.1 h.1) (by simpa using Hif)
+      isplitr
+      · ipureintro
+        constructor
+        · intro h; exact absurd h He2
+        · intro h; exact absurd (hord.1 h.1) (by simpa using Hif)
+      iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hse2
     have hdef : order = W32 0 ∨ (target = W32 0 ∧ order = W32 1) := by simpa using Hif
     wp_apply (hRev r dq o) $$ [$Hr] as Hr
     cases hrf : txn.hasRevFilters o
     rotate_left
     · wp_auto
-      wp_apply (hErrf (W32 12)) as %e2 ⟨%He2, -⟩
+      wp_apply (hErrf (W32 12)) as %e2 ⟨%He2, #Hse2, -⟩
       · ipureintro
         simp only [google_golang_org.grpc.codes.OK]
         exact ⟨fun h => absurd (go.intoVal_inj h) (by decide), by decide⟩
       iapply HΦ
       iframe Hr
-      ipureintro
-      constructor
-      · intro h; exact absurd h He2
-      · intro h; rw [h.2] at hrf; exact absurd hrf (by decide)
+      isplitr
+      · ipureintro
+        constructor
+        · intro h; exact absurd h He2
+        · intro h; rw [h.2] at hrf; exact absurd hrf (by decide)
+      iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk $$ Hse2
     · wp_auto
       iapply HΦ
       iframe Hr
-      ipureintro
-      constructor
-      · intro _; exact ⟨hord.2 hdef, hrf⟩
-      · intro _; rfl
+      isplitr
+      · ipureintro
+        constructor
+        · intro _; exact ⟨hord.2 hdef, hrf⟩
+        · intro _; rfl
+      iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 end proof
 

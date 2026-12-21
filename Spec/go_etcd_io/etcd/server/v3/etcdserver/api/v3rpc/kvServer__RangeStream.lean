@@ -84,7 +84,7 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
       match v3rpc.rangeCheck o with
       | some ce => txn.errVarIs ce.var err
       | none =>
-        ⌜¬ v3rpc.streamOk o ∧ err ≠ GoInterface.nil⌝ ∨
+        (⌜¬ v3rpc.streamOk o ∧ err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err) ∨
         (⌜v3rpc.streamOk o⌝ ∗
           (⌜err = GoInterface.nil⌝ ∨
            (∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ reqErrIs mvcc.weakK e ∗
