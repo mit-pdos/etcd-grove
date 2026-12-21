@@ -48,10 +48,12 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 namespace client
 
 /-- **The revision of a transaction's answer** at the state `σ` its update fired at (`txnOutV`'s `m.hdr.revision`):
-the state's for a read-only one, the committed state's for a writing one. -/
+the state's for a read-only one, the stepped state's for a writing one (`kvOpStep`: the committed state's when the
+apply runs it; the state's own when the apply refuses it, whose answer is an error and carries no revision). (Until
+2026-12-21 the committed state's whether or not the apply refused it: then the floor `R` at it could not be given at
+a refused transaction, whose state stays below that revision; #101 item 8, ord-pf.) -/
 def txnRevOf (W : TxnModel) (σ : KVState) : Int :=
-  ((if txn.txnReadonly W then σ.rev else
-    (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1).rev : Nat) : Int)
+  ((if txn.txnReadonly W then σ.rev else (kvOpStep (.txn W) σ).rev : Nat) : Int)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
