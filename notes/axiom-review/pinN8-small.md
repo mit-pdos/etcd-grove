@@ -67,3 +67,12 @@ is `syscall.Getpagesize()`, which has no Go body (the runtime's), so translating
 Pre: `alarmMemRoC m c` (a frozen alarm member, as v3alarm's store holds them); post: some string. v3rpc's
 `maintenanceServer.Status` calls it on each alarm `Alarms()` returns (`server/etcdserver/api/v3rpc/maintenance.go:301-303`).
 
+Signed off by coordinator-E (#101 7912796679) on the condition of a Go check, which passes:
+`examples/axiomcx/alarmmemberstring/alarmmemberstring_test.go` calls `String()` at the examples module's pins (the fork's
+`api/v3` `a6650bcb13a0`, protobuf-go v1.36.12) on the zero value, every combination of `MemberID` in {0, 1, 2^32-1, 2^64-2,
+2^64-1} and `Alarm` in {NONE, NOSPACE, CORRUPT, 3, 4, 100, 2^31-1, -2^31, -1} (out-of-enum values included), 100000 random
+members, 20000 decoded members carrying unknown fields (a varint and an invalid-UTF-8 bytes field) after a marshal/unmarshal round
+trip, and 16 goroutines formatting one shared member concurrently: every call returns, no panic, no race.
+`cd examples && GOTOOLCHAIN=go1.27.3 GOCACHE=/shared/tmp/d4-status-go TMPDIR=/shared/tmp/d4-status-tmp go test -race -count=1 -v ./axiomcx/alarmmemberstring/`
+(2026-12-21, tundra): `ok ... 2.956s`, 4 tests PASS (`/shared/tmp/etcd-grove-d4/dec21/status-alarmstr-test.log`).
+
