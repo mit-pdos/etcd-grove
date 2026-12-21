@@ -256,6 +256,10 @@ NewMaintenanceServer: EtcdServer__KV =mvcc.api.mvccApi_watchableStore_HashStorag
 maintenanceServer__HashKV: header__fill togRPCError
 EtcdServer__Alarm: @
 maintenanceServer__Alarm: EtcdServer__Alarm header__fill togRPCError
+# (d4-status-srv, 2026-12-21) the server's Status: the header's fill and semver's `String` (linked in the
+# server's Link); the server's calls are the spec's callee bundle (`v3rpc.statusCallee`)
+Version__String: @
+maintenanceServer__Status: header__fill Version__String
 NewLeaseServer: newHeader zap_NewNop
 NewQuotaLeaseServer: NewLeaseServer
 # The client lease's stage (c), its workload-free half (2026-10-18): lease.go's unary handlers over

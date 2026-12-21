@@ -65087,3 +65087,15 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
+
+### 2026-12-21, #101 items 4/10: `authMaintenanceServer.Status`'s refusal keeps `srvErrOk` (zeldovich d4, branch `d4-status-srv/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `v3rpc.authMaintenanceServer.Status.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__Status.lean`).
+- **Defect.** On the guard's refusal (`requireAuthInfo` fails, `togRPCError`, `maintenance.go:381-383`) the post gave
+  the reason `authedWhy` but dropped `togRPCError`'s `srvErrOk` of the returned error, which the gRPC handler contract
+  (`grpcHandlerOkMd`) needs for every non-nil error: the Status handler on the registered receiver was unprovable.
+- **Evidence.** `togRPCError_out` already gives it (`Hsafe`); the proof discarded it (`-`). Same defect and fix as
+  `authMaintenanceServer.MoveLeader` (2026-12-21, #101 item 10, 9560e15cbf3) and `Defragment`/`Alarm` (#98).
+- **Change.** The refusal's reason becomes `fun e0 => authedWhy … e0 ∗ srvErrOk err` (Defragment's form). Stronger post;
+  no premise changes; the one-line proof change keeps `Hsafe`.
+
