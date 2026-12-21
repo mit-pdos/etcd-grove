@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 	"sync"
-	"time"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 
@@ -23,11 +22,8 @@ import (
 // Each of its loops makes rounds of one transfer each: Status of every member (one client per member,
 // as maint's); the leader is the first member that answers with its own id as the leader; the target is
 // uniformly one of the other members that answered, are not learners and have a nonzero id; MoveLeader
-// to the target through the leader's client. A round is followed by a pause of an election timeout, so
-// that the other workloads make progress between transfers (a leader drops proposals while it transfers).
-
-// moveLeaderPause is the pause after a round (etcdstart's election timeout: 10 ticks of 100ms).
-const moveLeaderPause = time.Second
+// to the target through the leader's client. Rounds follow each other at once: the pressure is set by
+// the workload's loops and rounds alone.
 
 // moveCount is what the workload saw, for its Result's note: rounds that found a leader and a target,
 // and transfers MoveLeader reported done.
@@ -64,7 +60,6 @@ func RunMoveLeader(eps []string, loops int, rounds int) Result {
 		go func() {
 			for r := 0; r < rounds; r++ {
 				moveRound(clis, eps, cnt)
-				time.Sleep(moveLeaderPause)
 			}
 			wg.Done()
 		}()
