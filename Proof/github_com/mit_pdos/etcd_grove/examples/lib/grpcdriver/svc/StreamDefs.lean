@@ -134,7 +134,9 @@ theorem sacOk_of_raw [grpc_sem : google_golang_org.grpc.Assumptions]
   iintro !> %err ⟨-, Hres⟩
   wp_auto
   iapply HΦ
-  iexact Hres
+  icases Hres with (H1 | ⟨-, H2⟩)
+  · ileft; iexact H1
+  · iright; iexact H2
 
 end defs
 
