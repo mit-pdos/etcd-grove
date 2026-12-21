@@ -66,8 +66,12 @@ theorem kvPrefix.Delete.wp_proof
   icases (opTAtC_leaf (GF := GF) op' _).1 $$ Hop' with ⟨#Hf', -⟩
   try wp_auto
   iunfold kvViewDo at HDo
-  wp_apply HDo $$ %ctx %cd %op' %((opDeleteModel key opts).pfx q) %Q [$Hlt HAU] as %r %err ⟨Hlt, Hout⟩
-  · iframe #
+  have ht4 : ((opDeleteModel key opts).pfx q).t ≠ W64 4 := by
+    show (opDeleteModel key opts).t ≠ W64 4; rw [Ht]; decide
+  have ht4b : (opDeleteModel key opts).t ≠ W64 4 := ht4
+  wp_apply HDo $$ %ctx %cd %op' %((opDeleteModel key opts).pfx q) %TxnModel.empty %Q [$Hlt HAU] as %r %err ⟨Hlt, Hout⟩
+  · simp only [ht4, ↓reduceIte]
+    iframe #
     rw [OpFull.pfx_append]
     isplitl
     · unfold doRunOk
@@ -78,6 +82,7 @@ theorem kvPrefix.Delete.wp_proof
     ipureintro
     refine ⟨?_, Hsz⟩
     simp [OpFull.pfx, Hq0]
+  simp only [ht4b, ↓reduceIte]
   have ht1 : ((opDeleteModel key opts).pfx q).t ≠ W64 1 := by
     show (opDeleteModel key opts).t ≠ W64 1; rw [Ht]; decide
   have ht2 : ((opDeleteModel key opts).pfx q).t ≠ W64 2 := by

@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.kv__Get
 public import Spec.go_etcd_io.etcd.client.v3.kv__GetO
 public import Spec.go_etcd_io.etcd.client.v3.kv__Do
+public import Proof.go_etcd_io.etcd.client.v3.KVDoPlain
 public import Proof.go_etcd_io.etcd.client.v3.OpGetRes
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
@@ -34,6 +35,7 @@ theorem kv.Get.wp_generic
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Get.specG (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specGP_of wp_Do
   intro api conn addr ci om cd key sl gs R Sr Qr Ψr
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrpc, #Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
@@ -205,6 +207,7 @@ theorem kv.Get.wp_proofO
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Get.specO (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specP_of wp_Do
   intro api γ wl dup ci cd key sl gs R Q
   wp_start as ⟨Hlt, #HkvW, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp

@@ -13,6 +13,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.KVService
 public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
+public import Proof.go_etcd_io.etcd.client.v3.DoTxn
 
 @[expose] public section
 
@@ -197,31 +198,52 @@ def doRunGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (o : OpFull)
     (⌜o.t = W64 3⌝ ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/DeleteRange" Sd ∗
       kvReqPre api addr (attemptPre conn om Sd (deleteWireOf o) Qd)))
 
+/-- **What `kv.Do` needs of a transaction, for a spec `St` registered for `Txn` at the connection** (#101
+item 8, 2026-12-21; `txn.Commit.specG`'s, the request `op.toTxnRequest()` of the `Op`'s transaction `W`,
+`opTxnIs`): the method registered with `St`, the caller's request precondition at every attempt's metadata for the
+wire transaction `txnWireOf W` (`kvReqPre`, as a put's), with its answer `Qt` and error outcome `Ψt`; the request
+fits a gRPC message and protobuf-go's recursion limit. -/
+def doRunTxnGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (W : TxnModel)
+    (St : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) (Qt : TxnRespM → IProp GF)
+    (Ψt : GoString → IProp GF) : IProp GF :=
+  iprop(isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" St ∗
+    kvReqPre api addr (attemptPre conn om St (txnWireOf W) Qt Ψt) ∗
+    ⌜txnSizeOk (txnWireOf W) ∧ txnModelDepth (txnWireOf W) ≤ EtcdPb.pbRecursionLimit⌝)
+
 /-- **`kv.Do(ctx, op)` for any specs registered at the connection** (`doRunGen`, the transport's
 terms; the auth plan's E3zc: what the members' calls in either auth mode instantiate,
 `kv.Do.wp_members` at the plain specs): `doOut`, and a failed range with a valid sort option, or a
 failed put (kvscw, #84, 2026-12-06), the caller's error outcome (`ifcErrOut`; k8s 7e-1), unless the error is the context's (`ctxErrIs`;
 incomingof Part B, 2026-11-18: stated outside the condition, so that `kv.Get` can fix the context
 message at its own `ContextError` call). The request fits a gRPC message (`opSizeOk`;
-2026-10-30, `grpcInvokerOk`). -/
+2026-10-30, `grpcInvokerOk`). (#101 item 8, 2026-12-21) A transaction (`o.t = 4`): the `Op` the tree of
+`W` (`opTxnIs`), `doRunTxnGen` at the spec `St`; `txnCallOut Qt` of the reply in the `txn` field (the other fields
+nil), an error with the caller's error outcome `Ψt` or the context's (`txn.Commit.specG`'s). -/
 abbrev kv.Do.specG : Prop :=
     ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (opv : go_etcd_io.etcd.client.v3.Op) (o : OpFull)
       (Sp : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse) (Qp : PutRespM → IProp GF)
       (Sr : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (Qr : RangeRespM → IProp GF)
       (Sd : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse)
-      (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF),
+      (Qd : DelRespM → IProp GF) (Ψr Ψp : GoString → IProp GF)
+      (St : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) (Qt : TxnRespM → IProp GF)
+      (Ψt : GoString → IProp GF) (W : TxnModel),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (kvObjAtC api conn addr ∗
         metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ opFullAt opv o ∗
-        doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp ∗
-      ⌜opSizeOk o⌝) }}
+        (if o.t = W64 4 then opTxnIs opv o W ∗ doRunTxnGen api conn addr om W St Qt Ψt
+         else doRunGen api conn addr om o Sp Qp Sr Qr Sd Qd Ψr Ψp ∗ ⌜opSizeOk o⌝)) }}
       (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
         (Val #(GoInterface.ok ci))) (Val #opv))
-    {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
+    {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (if o.t = W64 4 then
+        ⌜r.get' = null ∧ r.put' = null ∧ r.del' = null⌝ ∗
+        (⌜err ≠ GoInterface.nil⌝ -∗
+          (ifcErrOut go!"/etcdserverpb.KV/Txn" addr Ψt err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
+        txnCallOut Qt r.txn' err
+      else ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
           ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
             ifcErrOut go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
           (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
-        doOut o Qp Qr Qd r err) }}
+        doOut o Qp Qr Qd r err)) }}
 
 /-- **`kv.Put(ctx, key, val, opts...)` for any spec registered for `Put` at the connection** (the
 auth plan's E3zc; `kv.Put.specM`'s, in the transport's terms: the caller's request precondition at
