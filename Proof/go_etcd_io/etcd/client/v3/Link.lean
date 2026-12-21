@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.client.v3.Cmp__ensureCompare
 public import Proof.go_etcd_io.etcd.client.v3.CompactOp__applyCompactOpts
 public import Proof.go_etcd_io.etcd.client.v3.CompactOp__toRequest
 public import Proof.go_etcd_io.etcd.client.v3.ContextError
+public import Proof.go_etcd_io.etcd.client.v3.GetStreamToGetResponse
 public import Proof.go_etcd_io.etcd.client.v3.IsOptsWithFromKey
 public import Proof.go_etcd_io.etcd.client.v3.IsOptsWithPrefix
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse__GetHeader
@@ -154,7 +155,9 @@ public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
+public import Proof.github_com.golang.protobuf.proto.Merge
 public import Proof.google_golang_org.protobuf.proto.MergePb
+public import Proof.github_com.golang.protobuf.proto.MessageV2
 public import Proof.math.rand.Float64
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Build
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
@@ -273,6 +276,7 @@ public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.grpc.NewClientLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseCodecOkLinked
 
 @[expose] public section
 
@@ -415,6 +419,22 @@ theorem v3.Cmp.wp_GetCompare :
     EtcdGrove.Cmp.GetCompare.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Cmp.GetCompare.wp_proof v3.Cmp.wp_ensureCompare
 
+theorem v3.RangeStreamResponse.wp_Err :
+    EtcdGrove.RangeStreamResponse.Err.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.RangeStreamResponse.Err.wp_proof
+
+theorem proto.wp_MessageV2 :
+    EtcdGrove.proto.MessageV2.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.MessageV2.wp_proof
+
+theorem proto.wp_MergePb :
+    EtcdGrove.proto.MergePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.MergePb.wp_proof
+
+theorem proto.wp_Merge :
+    EtcdGrove.proto.Merge.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.Merge.wp_proof proto.wp_MessageV2 proto.wp_MergePb
+
 theorem v3.wp_NewOp :
     EtcdGrove.NewOp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.NewOp.wp_proof
@@ -447,10 +467,6 @@ theorem v3.wp_OpWatch :
     EtcdGrove.OpWatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpWatch.wp_proof v3.Op.wp_applyOpts
 
-theorem v3.RangeStreamResponse.wp_Err :
-    EtcdGrove.RangeStreamResponse.Err.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.RangeStreamResponse.Err.wp_proof
-
 theorem ResponseHeader.wp_GetRevision :
     EtcdGrove.ResponseHeader.GetRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ResponseHeader.GetRevision.wp_proof
@@ -466,10 +482,6 @@ theorem v3.WatchResponse.wp_IsProgressNotify :
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
-
-theorem proto.wp_MergePb :
-    EtcdGrove.proto.MergePb.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.MergePb.wp_proof
 
 theorem v3.retryKVClient.wp_RangeStream :
     EtcdGrove.retryKVClient.RangeStream.spec (GF := GF) (hG := hG) :=
@@ -765,6 +777,10 @@ theorem v3.CompactOp.wp_applyCompactOpts :
 theorem v3.CompactOp.wp_toRequest :
     EtcdGrove.CompactOp.toRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.CompactOp.toRequest.wp_proof
+
+theorem v3.wp_GetStreamToGetResponse :
+    EtcdGrove.GetStreamToGetResponse.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.GetStreamToGetResponse.wp_proof v3.RangeStreamResponse.wp_Err proto.wp_Merge pbRangeRespC_mergeOk_linked
 
 theorem LeaseGrantResponse.wp_GetHeader :
     EtcdGrove.LeaseGrantResponse.GetHeader.spec (GF := GF) (hG := hG) :=

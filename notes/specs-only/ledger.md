@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `GetStreamToGetResponse` proved over the channel, a step below SpecPlan's spec (#101 item 7, the streamed `Get`; zeldovich-proving-3 helper, branch `p3-stream-merge/2026-12-21`)
+
+- **Spec.** `GetStreamToGetResponse.spec` (`Spec/go_etcd_io/etcd/client/v3/GetStreamToGetResponse.lean`, vocabulary
+  `rangeStreamElem` in `Proof/go_etcd_io/etcd/client/v3/RangeStream.lean`); with it github.com/golang/protobuf's
+  `proto.Merge.spec` and `proto.MessageV2.spec` (`Spec/github_com/golang/protobuf/proto/`). SpecPlan:
+  `ClientV3.GetStreamToGetResponse.spec` (over `streamAt ch γ who r Q [] false`: the cluster's answer `Q`, the
+  merged reply's kvs and `More` against it, the error post `errVal e`/`ErrCompacted`/`indefCall`).
+- **Divergence.** The real spec is stated over the channel only: Perennial's `isSpsc γ ch (rangeStreamElem F) R`
+  and `spscConsumer γ []`, each element a chunk whose `RangeResponse` is frozen at a content `c` with the
+  caller's `F j c`, or a terminal error (`closeErr` not nil). Post: the error (a nil response, the error received
+  last) or the fold `rangeRespMergeC` of the chunks from the empty message (`rangeRespDecSt`), the facts `F j c_j`
+  and the channel's close resource `R`. SpecPlan's `streamAt` (the cluster's stream protocol) has no proof yet; the
+  channel spec is what it will be proved over: `kv.GetStream`'s goroutine makes the SPSC channel, `F` carries
+  each chunk's facts from the server's stream, `R` the end of stream, and a lemma over the fold (the
+  `rangeRespMergeFold_*` laws, `etcdserverpb/PbRangeResponseMerge.lean`) gives SpecPlan's post.
+- **Change.** None to SpecPlan: the real spec is a lemma below it. SpecPlan's `GetStreamToGetResponse.spec`
+  stays the target, to be proved from this one with `kv.GetStream`'s spec.
+
 ## 2026-12-21: etcd's stream interceptor contract admits server-streaming descriptors at `max = 0` (#101 item 7, the streamed range; zeldovich-proving-3 helper, branch `p3-stream-models/2026-12-21`)
 
 - **Spec.** `streamIcOk` (`Proof/google_golang_org/grpc/InvGrpcStreamer.lean`, grpc's vocabulary of a stream
