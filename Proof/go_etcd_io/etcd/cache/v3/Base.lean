@@ -1884,11 +1884,6 @@ abbrev rpctypesInit : IProp GF :=
     -- peer's error with it (`errors.Is`)
     (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrClusterIDMismatch ↦□
-        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x) ∗
-    -- (#90 E3, ledger Session 56) `ErrLeaseNotFound` (`Error(ErrGRPCLeaseNotFound)`), an `EtcdError`: the client's
-    -- `KeepAliveOnce` returns it on a `TTL ≤ 0` reply
-    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
-      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrLeaseNotFound ↦□
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x))
 
 instance rpctypes_is_pkg_init_inst :

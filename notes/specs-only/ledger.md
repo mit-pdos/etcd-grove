@@ -65084,4 +65084,6 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   Sessions 49, 54-58 above, without the leasetiming workload's files): the keep-alive handler, the stream tie in
   `leaseClient`/`retryLeaseClient.LeaseKeepAlive`, address-list specs, `lessor.keepAliveOnce`/`KeepAliveOnce`'s specs
   and proofs, `rpctypesInit`'s `ErrLeaseNotFound` conjunct. `KaReqM` stays lean's (`id`, `nb`, `mb`): the #90
-  specs' `oτ0`/`oPg0` are dropped.
+  specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
+  `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
+  conjunct moves 25 axiom fingerprints, reviewed on #101).
