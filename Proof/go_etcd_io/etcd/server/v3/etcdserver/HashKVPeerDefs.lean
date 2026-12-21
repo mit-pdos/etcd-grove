@@ -17,7 +17,7 @@ definitions only. Lean-first.
   `HashKVRequest`, `etcdserverpb.hkvDecode`).
 * `hkvBodyOk Hk R w`: a `200`'s body at `hkvPath` is `hkvJson x` of an answer with `□ Hk (hkvReqRev R) x`.
 * `hkvErrOk err`: a peer request's error, as the checker logs and walks it (`http.errStrOk`, and `errors.Is` against
-  `rpctypes.EtcdError` values, `hkvEtcdIsOk`); `transportErrEtcdTree.law`: net/http's errors are such errors (the
+  `rpctypes.EtcdError` values, `hkvEtcdIsOk`); `transportErrEtcdTree.law`: net/http's errors, at a `ctxCauseOk` context, are such errors (the
   trust-boundary axiom `transportErrEtcdTree_okP`, `TransportErrEtcdCore.lean`).
 * `hkvProtoContent P Hk` (the client's law of a protocol): every `200` at `hkvPath` has such a body.
   `hkvProtoOkC P Hk` (the handler's, `hkvProtoOk` with the `200` narrowed to `hkvBodyOk`): the protocol admits
@@ -166,13 +166,16 @@ instance hkvErrOk_persistent (err : GoInterface) : Persistent (hkvErrOk (GF := G
 the opaque `http.transportErr` and `http.readErrOf`, which state no law of their trees (`Proof/net/http/Boundary.lean`),
 so not provable from them: it holds by the trust-boundary axiom `transportErrEtcdTree_okP` (#99 gate (B2),
 `TransportErrEtcdCore.lean`, `transportErrEtcdTree_law_holds`), which `HashByRev.wp_proof`'s hypothesis is passed by the
-Link. An error `Client.Do` returns for a request of context `ctx`, or a `Read` of a response body `rd` returns,
-is walkable for `EtcdError` targets. Go evidence: `examples/premisefix/transporterrtree` (connection refused, a
-deadline and a cancel through `Request.Cancel`, a body cut mid-way or timed out, a bad host: no `EtcdError` in the
-tree, `errors.As`). -/
+Link. An error `Client.Do` returns for a request of context `ctx` whose cause is a context error or etcd's no-leader
+error (`v3rpc.ctxCauseOk`) is walkable for `EtcdError` targets. A body `Read`'s error is one of these
+(`leasehttp.doResp`'s `readErrOf rd e -∗ transportErr ctx e`). Go evidence: `examples/premisefix/transporterrtree`
+(connection refused, a deadline and a cancel through `Request.Cancel`, a body cut mid-way or timed out, a bad host,
+a request context cancelled with cause `ErrGRPCNoLeader`, grpc's `*status.Error`: no `EtcdError` in the tree,
+`errors.Is` returns). Without `ctxCauseOk` it is false (coordinator-E, #99 7895916823: a `WithCancelCause` context whose cause's
+`Is` panics on an `EtcdError` target). -/
 def transportErrEtcdTree.law : Prop :=
-  (∀ (ctx : GoInterfaceOk) (err : GoInterface), http.transportErr (GF := GF) ctx err ⊢ hkvEtcdIsOk err) ∧
-  ∀ (rd err : GoInterface), http.readErrOf (GF := GF) rd err ⊢ hkvEtcdIsOk err
+  ∀ (ctx : GoInterfaceOk) (err : GoInterface),
+    v3rpc.ctxCauseOk (GF := GF) ctx ∗ http.transportErr (GF := GF) ctx err ⊢ hkvEtcdIsOk err
 
 /-- **A received answer** (`HashByRev`'s success): a fresh response `r` (owned) whose `Header` is set (owned),
 with `□ Hk rev` of its answer. What `InitialCheck` (`p.resp.Header.MemberId`) and `PeriodicCheck`

@@ -335,6 +335,30 @@ theorem watchStateElemP_elem (γk : KVNames) (γw : EtcdWatchNames) (o : OpFull)
   iexists r, σ, c, c'
   iframe
 
+/-- **`watchStateElemP` with the read update's firing only on a response that carries the
+state** (`Watch_dist`'s element, #92 G2): `□ Q σ` only when the response is not an error and has
+events or is a progress notification. An error (the client's close error, a cancel, a compaction),
+a created notification or an empty response says nothing of the update. -/
+def watchStateElemPD (γk : KVNames) (γw : EtcdWatchNames) (o : OpFull) (Q : KVState → IProp GF)
+    (Au : IProp GF) (i : Int) (v : go_etcd_io.etcd.client.v3.WatchResponse) : IProp GF :=
+  iprop(∃ (r : RespModel) (σ : KVState) (c c' : w64), respAtP v r ∗
+    □ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ Q σ) ∗
+    monoListIdxOwn γw.cur i.toNat c ∗ monoListIdxOwn γw.cur (i.toNat + 1) c' ∗
+    watchStateRespOkP o σ c c' v r ∗ □ (⌜r.events ≠ []⌝ → Au) ∗ cmpOkOf γk v.CompactRevision')
+
+open Iris.ProofMode in
+/-- **The in-process element gives `Watch_dist`'s** (the update's firing, kept on every response,
+is weakened to the responses that carry the state). -/
+theorem watchStateElemP_D (γk : KVNames) (γw : EtcdWatchNames) (o : OpFull)
+    (Q : KVState → IProp GF) (Au : IProp GF) (i : Int) (v : go_etcd_io.etcd.client.v3.WatchResponse) :
+    watchStateElemP (GF := GF) γk γw o Q Au i v ⊢ watchStateElemPD γk γw o Q Au i v := by
+  unfold watchStateElemP watchStateElemPD
+  iintro ⟨%r, %σ, %c, %c', Hr, #HQ, H1, H2, Hs, HA, Hc⟩
+  iexists r, σ, c, c'
+  iframe Hr H1 H2 Hs HA Hc
+  iintro !> %_
+  iexact HQ
+
 end resp
 
 namespace client

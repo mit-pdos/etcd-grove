@@ -88,6 +88,33 @@ instance akDistEnv_persistent [NetProtoGS] (addrs : List GoString) (Γ : DistVie
     Persistent (akDistEnv (GF := GF) addrs Γ γR) := by
   unfold akDistEnv; infer_instance
 
+/-- **The principals' environment at its set-up prefix `Lset`** (#98 WatchOn W2, 2026-12-19): `akDistEnv`'s body at
+a named `Lset`, so that a principal's watch client, whose environment carries its floor above a prefix fixed at
+`New`, is at the prefix the refusal reads (`Work.spec_dist`). -/
+def akDistEnvAt [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (Lset : List EntryModel) : IProp GF :=
+  iprop(∃ (γz : GName) (hs : List auth.AuthState) (r : Nat),
+    kvInv γR Γ.kv ∗ etcd_auth.akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗
+    srvReqLogLb γR Lset ∗ watchFloorsD addrs Γ γR Lset ∗
+    ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = etcd_auth.setupSt r ∧
+      γR.raft.log = Γ.kv.rlog⌝)
+
+instance akDistEnvAt_persistent [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (Lset : List EntryModel) : Persistent (akDistEnvAt (GF := GF) addrs Γ γR Lset) := by
+  unfold akDistEnvAt; infer_instance
+
+/-- `akDistEnv` is `akDistEnvAt` at some prefix. -/
+theorem akDistEnv_iff_at [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames) :
+    akDistEnv (GF := GF) addrs Γ γR ⊣⊢ ∃ Lset, akDistEnvAt addrs Γ γR Lset := by
+  unfold akDistEnv akDistEnvAt
+  constructor
+  · iintro ⟨%γz, %hs, %Lset, %r, H⟩
+    iexists Lset, γz, hs, r
+    iexact H
+  · iintro ⟨%Lset, %γz, %hs, %r, H⟩
+    iexists γz, hs, Lset, r
+    iexact H
+
 /-- **A write the history admits, under the history invariant, is an auth-on write update** (its grant
 ignored: `akHist_writeAu` at `G := opGrantD …`). -/
 theorem akHist_writeAuD (γk : KVNames) (P : Option GoString) (op : KVOp) (L₀ : List EntryModel)
@@ -164,6 +191,57 @@ theorem akDistEnv_watch [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γ
   iframe #
   iintro !> %E %hE #Hw
   iapply (watchCheckedD_c_refuted [a] Γ γR P Lset Lset γz hs r (List.prefix_refl _) hadm hst hP E hE)
+    $$ Hinv Hfz Hw
+
+/-- **Each endpoint's floor, chosen once** (#98 WatchOn W4 (b)): `watchFloorsD`'s floors as a function `f` of the
+endpoint, each endpoint's the one floor of its own watch (`watchFloorsDm [a] … (f a)`). -/
+theorem watchFloorsD_choose [NetProtoGS] (Γ : DistView) (γR : ServerRaftNames) (L₀ : List EntryModel) :
+    ∀ addrs : List GoString, watchFloorsD (GF := GF) addrs Γ γR L₀ ⊢
+      ∃ f : GoString → Nat, □ ∀ a : GoString, ⌜a ∈ addrs⌝ -∗ watchFloorsDm [a] Γ γR L₀ (f a)
+  | [] => by
+    iintro -
+    iexists (fun _ => 0)
+    iintro !> %a %ha
+    simp at ha
+  | b :: rest => by
+    have ih := watchFloorsD_choose Γ γR L₀ rest
+    unfold watchFloorsD at ih ⊢
+    iintro #H
+    icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ H with ⟨⟨%mid, %mb, #Hb⟩, #Hr⟩
+    ihave ⟨%f, #Hf⟩ := ih $$ Hr
+    iexists (fun a => if a = b then mb else f a)
+    iintro !> %a %ha
+    by_cases hab : a = b
+    · subst hab
+      simp only [↓reduceIte]
+      unfold watchFloorsDm
+      iapply (BigSepL.bigSepL_singleton (PROP := IProp GF) (Φ := fun _ a => iprop(∃ mid : w64,
+        etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ authFloorD Γ γR mid L₀ mb))).2
+      iexists mid
+      iexact Hb
+    · simp only [hab, ↓reduceIte]
+      have ha' : a ∈ rest := by
+        rcases List.mem_cons.1 ha with h | h
+        · exact absurd h hab
+        · exact h
+      iapply Hf $$ %a %ha'
+
+/-- **`akDistEnv_watch` at the environment's prefix** (#98 WatchOn W2): the view's tie and the refusal of every
+checked create of the watch of `[c/, c0)` at the prefix `L₀` itself. -/
+theorem akDistEnvAt_watch [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (L₀ : List EntryModel) (a : GoString) (P : Option GoString)
+    (hP : P = none ∨ P = some go!"u" ∨ P = some go!"v") :
+    akDistEnvAt (GF := GF) addrs Γ γR L₀ ⊢ ⌜γR.raft.log = Γ.kv.rlog⌝ ∗
+      □ (∀ E : CoPset, ⌜authTieReadMask ⊆ E⌝ -∗
+        watchCheckedD [a] Γ γR P L₀ go!"c/" go!"c0" ={E}=∗ False) := by
+  iintro #H
+  iunfold akDistEnvAt at H
+  icases H with ⟨%γz, %hs, %r, #Hinv, -, #Hfz, -, -, %Hset⟩
+  obtain ⟨hadm, hst, htie⟩ := Hset
+  isplitr
+  · ipureintro; exact htie
+  iintro !> %E %hE #Hw
+  iapply (watchCheckedD_c_refuted [a] Γ γR P L₀ L₀ γz hs r (List.prefix_refl _) hadm hst hP E hE)
     $$ Hinv Hfz Hw
 
 end defs

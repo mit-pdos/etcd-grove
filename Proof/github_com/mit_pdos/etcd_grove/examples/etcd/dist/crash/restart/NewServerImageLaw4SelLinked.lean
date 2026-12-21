@@ -175,7 +175,7 @@ theorem newServer_law_imageSel_linked [HasExt reflectExt] (R : ImgR etcdDistGF) 
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
   newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets Inst hImgSel
-    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSelPool KS tickets hSnapSel (fun L => (hCK L).2.1))) hClId hCfg hEx hCK hFresh
+    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSelPool KS tickets hSnapSel (fun L => (hCK L).2))) hClId hCfg hEx hCK hFresh
 
 end law4SelLinked
 

@@ -71,7 +71,9 @@ theorem isEtcdWatcher_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #HctxO' := HctxO
   iunfold metadata.outgoingCtxOkC at HctxO'
   icases HctxO' with ⟨%om, #Hom⟩
-  iapply (v3.watcher.wp_Watch w V γ.kv ctx cs om key sl gs rev (kmSeenQ γ l0) 0) $$ [] [HΦ]
+  have wp_WatchF := v3.watcher.wp_Watch (GF := GF) (hG := hG) false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  iapply (wp_WatchF w V γ.kv ctx cs om key sl gs rev (kmSeenQ γ l0) 0) $$ [] [HΦ]
   · iframe #
     isplitr
     · ipureintro; exact Hkst
@@ -100,7 +102,7 @@ theorem isEtcdWatcher_of_km [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     iexists watchStateElemP _ γw (opWatchModel key gs) (kmSeenQ γ l0) _
     iframe Hs
     iintro !> %i %v H
-    ihave H := watchStateElemP_elem _ γw (opWatchModel key gs) (kmSeenQ γ l0) _ i v $$ H
+    ihave H := watchStateElemP_D _ γw (opWatchModel key gs) (kmSeenQ γ l0) _ i v $$ H
     imodintro
     iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr _ γw _ i v
       $$ [Hreach H]

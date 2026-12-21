@@ -37,6 +37,8 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3.raftpb
 public import Perennial.Proof.sort.Base
 public import Perennial.Proof.strconv.Base
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
+public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.sync.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.mvcc
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease

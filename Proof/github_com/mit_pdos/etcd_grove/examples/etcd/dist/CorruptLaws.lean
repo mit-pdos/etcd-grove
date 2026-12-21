@@ -6,8 +6,8 @@
 the peer round tripper `srvPeerRt`, the server's applied and store invariants), the peers' clause: every member's peer
 URLs, at any URL map tied to the directory `dir`, serve `hkvMemberAns γ γk` (`hkvPeersOk`). (#99 boot7, 2026-12-20, the
 lead's ruling) Its source is the handler branch's `hkvPeersOk_of_dir` (`srvCheckFacts_of_dir`), whose open premise
-`hkvProtoLen` is helper "mux"'s step `hkvProtoLenMux.step` from the narrowed mux law `http.muxRedirectNarrow.law`
-(`Proof/net/http/MuxNarrow.lean`), the bundle's third field. The former placeholders `corruptPeers.law` (false: over
+`hkvProtoLen` is `hkvProtoLen_net` (raft's protocol's length clause, unconditional since the #99 gate: the mux axiom
+carries the narrowed `307`; until then helper "mux"'s step from the narrowed mux law, the bundle's third field). The former placeholders `corruptPeers.law` (false: over
 every name) and `corruptStore.law` (proved by the bridge) are deleted.
 
 `srvMonitorsRun_fresh`: from `NewServer`'s post (`srvCorruptRaw`, the monitors' configuration fields, the serving
@@ -20,7 +20,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRes
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.corruptionChecker__CompactHashCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVProtoRaft
-public import Proof.net.http.MuxNarrow
 
 @[expose] public section
 
@@ -40,18 +39,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The raft protocol's answers at `/members/hashkv` are bounded** (#99 boot7, 2026-12-20): the one open premise of
-`hkvPeersOk_of_dir`. (#99 helper "mux", 2026-12-20) Proved: `hkvProtoLenMux_holds`. Its antecedent is the narrowed mux
-law at every local state of the machine (`raftMuxL`; was the law at the machine's own state, which `raftProto` cannot
-name: the protocol reads no local state, `GlobalProto.lean`), which the dist deployment's premise gives at every `L`
-(`distCorruptLinks.law`, at every `sem`, `G`, `L`: its `.2.2`). -/
-abbrev hkvProtoLenMux.step : Prop :=
-  raftMuxL (GF := GF) → ∀ γn : NetNames GF, hkvProtoLen (raftProto (netRh γn))
-
-/-- **`hkvProtoLenMux.step` holds** (#99 helper "mux", 2026-12-20): `raftProto`'s length clause at `/members/hashkv`,
-under the narrowed mux law (`raftRespOk`, `hkvProtoLen_raft`); every proof that the protocol admits an answer meets it
-(the muxes through `http.mux_handlerOk_either`, the peer handlers' admissions narrowed). -/
-theorem hkvProtoLenMux_holds : hkvProtoLenMux.step (GF := GF) :=
-  fun hL γn => hkvProtoLen_raft (netRh γn) hL
+`hkvPeersOk_of_dir`. (#99 gate, 2026-12-20) Unconditional: raft's protocol's length clause (`hkvProtoLen_raft`), the
+mux axiom's narrowed `307` clause excluding a redirect there; until then (`hkvProtoLenMux.step`) under the narrowed mux
+law `raftMuxL`, the bundle's third field. -/
+theorem hkvProtoLen_net (γn : NetNames GF) : hkvProtoLen (raftProto (netRh γn)) :=
+  hkvProtoLen_raft (netRh γn)
 
 /-- **The #99 premises, bundled** (#99 boot6, 2026-12-19, the lead's ruling): the corruption checks' laws (the adapter
 laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not linked yet: `uncheckedRevisions`), and
@@ -59,14 +51,14 @@ laws, `InitialCheck.spec` and mvcc's two laws), `CompactHashCheck.spec` (not lin
 true; until then the false placeholder `corruptPeers.law`, over every name, deleted). The storage fact is gone:
 `storageHashOk_of_store` proves it. Threaded as one premise up to the dist boot theorems (`Skel.etcdBootCOff_*`), which
 take it on the #99 branches until `corruptLinks_law_holds` discharges it (the landing gate). (#99 boot9, 2026-12-20,
-the lead's ruling) The third field is the narrowed mux law quantified uniformly (`raftMuxL`: every local state and
-every `go.Semantics`), as `hkvProtoLenMux.step` takes it: the same proposed law, still a hypothesis pending E. -/
+the lead's ruling) The third field was the narrowed mux law quantified uniformly (`raftMuxL`); (#99 gate, 2026-12-20)
+dropped, the mux axiom itself carrying the narrowing since gate (B3), so `raftProto`'s length clause is unconditional
+(`hkvProtoLen_net`). -/
 abbrev corruptLinks.law : Prop :=
-  corruptChecks.law (GF := GF) (hG := hG) ∧ corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) ∧
-    raftMuxL (GF := GF)
+  corruptChecks.law (GF := GF) (hG := hG) ∧ corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG)
 
 /-- **`srvCheckFacts` from the peers' directory** (#99 boot7; the peers clause by the handler branch's
-`hkvPeersOk_of_dir`): given the protocol's length bound (`hkvProtoLenMux.step`'s conclusion) and the network's `hkv`
+`hkvPeersOk_of_dir`): given the protocol's length bound (`hkvProtoLen_net`) and the network's `hkv`
 claim giving the cluster's answer contract, the member's peer directory (`peerDirOk`), and what the producer holds. The
 PRODUCERS' PEERS CLAUSE (a named step for helper "mux"): the member net built with `hkv := hkvBodyOk (hkvMemberAns γ γk)`
 (today `memberNet`'s is `True`, so `htie` does not hold there yet) and `peerDirOk γn dir` from the start's peer facts. -/

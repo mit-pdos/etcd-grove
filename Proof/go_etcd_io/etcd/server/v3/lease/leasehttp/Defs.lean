@@ -200,7 +200,7 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) →
       ⊢ (raftProto Rh).resp R γk st w := by
     intro γk st w h403 h410 hl
-    refine raftProto_resp_intro' Rh R γk st w ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun _ h => absurd h hhkv⟩
+    refine raftProto_resp_intro' Rh R γk st w ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl, fun h => absurd h hhkv⟩
       (fun h => absurd h hhkv) ?_
     · iintro %h
       exfalso

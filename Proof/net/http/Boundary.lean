@@ -2043,12 +2043,16 @@ def NewServeMux_spec : Prop :=
 
 /-- **A literal path pattern** of `ServeMux` (sweep repairs 1, B3): non-empty, starting with `/`,
 without a space or tab (no method), `{` (no wildcard) or `%` (no escape: `parsePattern` unescapes
-literal segments, so `/%61` and `/a` conflict). Go's `parsePattern` accepts it as a pattern of
-literal segments, which the string determines; so two distinct ones never conflict (a literal
+literal segments, so `/%61` and `/a` conflict) or `//` (no empty segment). Go's `parsePattern` accepts it
+as a pattern of literal segments, which the string determines; so two distinct ones never conflict (a literal
 pattern is either disjoint from another or more specific), under the 1.22 mux and under
-`GODEBUG=httpmuxgo121=1` (exact map keys). -/
+`GODEBUG=httpmuxgo121=1` (exact map keys). (2026-12-20, coordinator-E, #99 7895916823: until then an
+empty segment was admitted, which Go's 1.22 mux matches as a wildcard segment, so `route`/`muxRoute` were
+wrong of it: with `["//"]` Go routes `GET /a/` to it where `muxRoute` routes nothing, with `["//", "/"]`
+`GET /a` gets a `307` where `muxRoute` says `"/"`; `notes/axiom-review/http-handle.md`, "Empty segments".) -/
 def litPathPat (pat : GoString) : Prop :=
-  pat.head? = some (W8 47) ∧ ∀ c ∈ pat, c ≠ W8 32 ∧ c ≠ W8 9 ∧ c ≠ W8 123 ∧ c ≠ W8 37
+  pat.head? = some (W8 47) ∧ (∀ c ∈ pat, c ≠ W8 32 ∧ c ≠ W8 9 ∧ c ≠ W8 123 ∧ c ≠ W8 37) ∧
+    ¬ ([W8 47, W8 47] : List w8) <:+: pat
 
 /-- **A handler `Handle` accepts** (sweep repairs 1, B3): not `nil`, and not a `HandlerFunc` (whose
 `nil` value `register` refuses; the callers' handlers are pointers). -/

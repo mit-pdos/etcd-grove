@@ -198,6 +198,39 @@ theorem errPtrOk_of_cell (err : GoInterface) :
     injection he with he; subst he; exact ⟨x, hx.1⟩
   · ipureintro; exact errPtrOk_of_ty e ht
 
+open Iris.ProofMode in
+theorem clientErrTyOk_nil : ⊢ clientErrTyOk (GF := GF) GoInterface.nil := by
+  unfold clientErrTyOk; ileft; ipureintro; rfl
+
+open Iris.ProofMode in
+/-- A close error is at one of the client's error types (`closeErrOk`'s first half). -/
+theorem closeErrOk_tyOk (err : GoInterface) : closeErrOk (GF := GF) err ⊢ clientErrTyOk err := by
+  unfold closeErrOk; iintro ⟨H, -⟩; iexact H
+
+open Iris.ProofMode in
+/-- (#98 client axioms, 2026-12-19) **A context's `Err` result is at one of the client's error types**: in
+the form `ctxErrsErr` gives it (`ctxErrRet_split`'s premise), an `*errors.errorString` (`Canceled`) or a
+`deadlineExceededError`. -/
+theorem clientErrTyOk_of_ctxErrRet (err : GoInterface) :
+    (⌜err = interface.nil⌝ ∨ ∃ (e : GoInterfaceOk) (m : GoString),
+      ⌜err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrMsg m ∧
+        go_etcd_io.etcd.cache.v3.ctxErrShape e ∧
+        (e.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty ∨
+          (e.ty = _root_.Perennial.context.deadlineExceededError.ty ∧
+            e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)))⌝ ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ∗ go_etcd_io.etcd.cache.v3.errorMsgIs e m) ⊢
+    clientErrTyOk err := by
+  iintro (%Hn | ⟨%e, %m, %H, #Hs, -⟩)
+  · subst Hn; iapply clientErrTyOk_nil
+  · have hT : ∀ ii, err = GoInterface.ok ii → ii.ty ∈ clientErrTys := by
+      intro ii hi
+      obtain ⟨h1, -, -, h4⟩ := H
+      rw [h1] at hi; cases hi
+      simp only [clientErrTys, List.mem_cons, List.not_mem_nil, or_false]
+      rcases h4 with h | ⟨h, -⟩ <;> simp [h]
+    iapply clientErrTyOk_intro err hT
+    iexact Hs
+
 end closeErr
 
 section etcdErr

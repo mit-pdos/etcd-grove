@@ -1,7 +1,7 @@
 /-
 **The #99 premises, proved** (#99 gate (C), 2026-12-19): `corruptLinks.law` (`CorruptLaws.lean`) from the linked adapter
-laws (`CorruptionCheckerAdapterLinked.lean`), the server Link's `InitialCheck` and `CompactHashCheck`, mvcc's API laws
-and the narrowed mux law (`raftMuxL_holds`, from the trust-boundary axiom `http.mux_handlerOk_okP`). The landing gate:
+laws (`CorruptionCheckerAdapterLinked.lean`), the server Link's `InitialCheck` and `CompactHashCheck` and mvcc's API laws
+(the narrowed mux law, `raftMuxL_holds`, its third field until the #99 gate, 2026-12-20). The landing gate:
 the dist boot theorems' `distCorruptLinks.law` is discharged by it (`Skel.distCorruptLinks_law_holds`,
 `crash/m1/DistCorruptLinksLinked.lean`).
 -/
@@ -38,7 +38,7 @@ theorem corruptChecks_law_holds : corruptChecks.law (GF := GF) (hG := hG) :=
 
 /-- **The #99 premises hold** (`corruptLinks.law`): THE LANDING GATE's discharge. -/
 theorem corruptLinks_law_holds : corruptLinks.law (GF := GF) (hG := hG) :=
-  ⟨corruptChecks_law_holds, corruptionChecker.wp_CompactHashCheck, raftMuxL_holds⟩
+  ⟨corruptChecks_law_holds, corruptionChecker.wp_CompactHashCheck⟩
 
 end Perennial.EtcdGrove.CorruptionCheck
 

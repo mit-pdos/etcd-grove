@@ -84,11 +84,7 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
         icases H with ⟨$, -⟩
       -- (SW1, R2) the specification at the response's dispatch
       ihave #Hsp := Hspec $$ %a %md HMd
-      iunfold v3rpc.watchSpec at Hsp
-      iunfold v3rpc.watchStreamSpec at Hsp
-      ihave Hwd := Hsp $$ %L.length %m
-      icases Hwd with ⟨Hto, -⟩
-      ihave HDn := Hto $$ HDn
+      ihave HDn := Hsp $$ %L.length %m HDn
       iapply sspsc_send_au G.γr G.respc _ _ sent resp _ $$ Hspsc [$Hlc1 $Hlc2 $Hlc3] [Hprod Hm HDn]
       · iframe
         iunfold respcE

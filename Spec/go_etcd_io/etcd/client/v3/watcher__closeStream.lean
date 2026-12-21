@@ -30,7 +30,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 cancels its context and removes its key from the streams map (unless the watcher is closed). -/
 abbrev watcher.closeStream.spec : Prop :=
   ∀ (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isClientWatcher V G.w ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isClientWatcherR V G.w ∗
       isWGS V G callSl ∗ ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Pending ∗
       closeErrPub G.wgs }}
     (App (Val (G.w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!! go!"closeStream")) (Val #G.wgs))

@@ -1056,7 +1056,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     | none => rw [hf] at h'; cases h'
     | some kv =>
       have hk : kv.key = it.Key' := by unfold mvcc.findKey at hf; simpa using List.find?_some hf
-      have hl := mvcc.stateAfter_keys Hkey kv (List.mem_of_find?_eq_some hf)
+      have hl := mvcc.stateAfter_keys Hkey.1 kv (List.mem_of_find?_eq_some hf)
       rw [hk] at hl
       unfold etcdKeyMax at hl
       omega

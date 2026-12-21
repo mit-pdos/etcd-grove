@@ -122,7 +122,7 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   let akV : v3rpc.WSrv GF → client.WEnv GF := fun R =>
     ⟨R, addr, [], null, null, go!"a", null, v3rpc.etcdModelOfServer R.E ρ.rd true,
       client.srvWL (etcdstart.srvWOf R.E ρ.rd true), fun _ => (addr, R), 1, ρ.rd.kv,
-      etcdstart.srvWOf R.E ρ.rd true, fun _ => etcdstart.srvWOf R.E ρ.rd true⟩
+      etcdstart.srvWOf R.E ρ.rd true, fun _ => etcdstart.srvWOf R.E ρ.rd true, false, default⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
   -- (no-mode N3 m5a) `Serve`'s views at the deployment's auth setting, on (the read view's key)
   ihave %hau : ⌜ρ.rd.kv.au = true⌝ $$ []
@@ -437,7 +437,9 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrau := akHist_readAu ρ.rd.kv $$ Hhist
   iunfold kvReadAu at Hrau
   iunfold kvAu at Hrau
-  wp_apply (wp_Watch rw { akV R with conn := rwconn, ics := rwics, wc := rwwc, lg := rwlg } ρ.rd.kv
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF rw { akV R with conn := rwconn, ics := rwics, wc := rwwc, lg := rwlg } ρ.rd.kv
       hctx ({ Values := ∅, Deadline := none, Done_gn := γhctx, PDone := iprop(True) } :
         context.ContextDesc (IProp GF)) none
       _ _ [withPrefixM, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) 0) $$ []
@@ -513,7 +515,9 @@ theorem Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (fun t => auth.tokIssued γa t go!"u") rfl rfl rfl rfl $$ [Pcl Pctx Ppb Hunc HWF Hutk]
   · iframe #
   (try wp_auto)
-  wp_apply (wp_Watch uw { akV R with conn := uwconn, ics := uwics, wc := uwwc, lg := uwlg }
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF uw { akV R with conn := uwconn, ics := uwics, wc := uwwc, lg := uwlg }
       ρ.rd.kv uctx ({ Values := ∅, Deadline := none, Done_gn := γuctx, PDone := iprop(True) } :
         context.ContextDesc (IProp GF)) none
       _ _ [withRangeM hi, withRevM (W64 1)] (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) 0) $$ []

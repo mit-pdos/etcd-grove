@@ -66,22 +66,25 @@ theorem cmpClient_of_new [_root_.Perennial.context.Assumptions]
     (wp_Watch : etcd_dist.Watch_dist.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
-    [π : NetProtoGS] (cl : Loc) (eps : List GoString) (V : client.WEnv GF) (Γ : etcd_dist.DistView)
-    (hauth : Γ.auth = false) :
+    [π : NetProtoGS] (cl : Loc) (eps : List GoString) (t : GName) (V0 : client.WEnv GF) (Γ : etcd_dist.DistView)
+    (hauth : Γ.auth = false) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      isNewClient cl eps V ∗ clientNoProxy cl ∗ etcd_dist.membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
-    k8sClient (distEtcd eps V Γ) cl ∗ clientKvOk cl Γ.kv ∗ clientKvOkNR cl Γ.kv ∗ clientWatchOk cl Γ.kv := by
-  iintro ⟨#P1, #P2, #P3, #Hn, #Hnp, #Hms⟩
-  ihave ⟨%api, #Hkc⟩ := etcd_dist.kvClient_of_new cl eps V Γ $$ [Hn Hnp Hms]
+      isNewClient cl eps (etcd_dist.tableWEnv Γ eps t V0) ∗ clientNoProxy cl ∗
+      etcd_dist.membersAt (Gg := hG.goose_globalGS) eps Γ ∗ auth.modeTag t auth.AuthMode.off ⊢
+    k8sClient (distEtcd eps (etcd_dist.tableWEnv Γ eps t V0) Γ) cl ∗ clientKvOk cl Γ.kv ∗ clientKvOkNR cl Γ.kv ∗
+      clientWatchOk cl Γ.kv := by
+  iintro ⟨#P1, #P2, #P3, #Hn, #Hnp, #Hms, #Ht⟩
+  ihave ⟨%api, #Hkc⟩ := etcd_dist.kvClient_of_new cl eps (etcd_dist.tableWEnv Γ eps t V0) Γ $$ [Hn Hnp Hms]
   · iframe #
-  ihave ⟨%w, #Hwc⟩ := etcd_dist.watchClient_of_new cl eps V Γ $$ [Hn Hnp Hms]
+  ihave ⟨%w, #Hwc⟩ := etcd_dist.watchClient_of_new cl eps (etcd_dist.tableWEnv Γ eps t V0) Γ $$ [Hn Hnp Hms]
   · iframe #
-  ihave #HK := k8sClient_dist eps V Γ (hl eps V Γ) cl api hauth $$ Hkc
-  ihave #HNR := clientKvOkNR_of_kvClientAt cl api eps V Γ hauth $$ Hkc
+  ihave #HK := k8sClient_dist eps (etcd_dist.tableWEnv Γ eps t V0) Γ (hl eps (etcd_dist.tableWEnv Γ eps t V0) Γ) cl
+    api hauth $$ Hkc
+  ihave #HNR := clientKvOkNR_of_kvClientAt cl api eps (etcd_dist.tableWEnv Γ eps t V0) Γ hauth $$ Hkc
   ihave #HKv := clientKvOk_of_NR cl Γ.kv $$ HNR
-  ihave #HW := clientWatchOk_of_dist wp_Watch wp_ErrAny hAs cl w eps V Γ $$ [P1 P2 P3 Hwc]
+  ihave #HW := clientWatchOk_of_dist wp_Watch wp_ErrAny hAs cl w eps t V0 Γ hne $$ [P1 P2 P3 Hwc Ht]
   · iframe #
   iframe #
 

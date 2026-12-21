@@ -103,7 +103,7 @@ theorem wp_newUserClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 theorem wp_principalClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : principalClient.spec (GF := GF) (hG := hG) :=
   principalClient.wp_proof wp_newClientA wp_newUserClient
 
-/-- **`Work` at the cluster view, linked** over the auth-on interim contracts (`KV_PutOn_dist`, `KV_DeleteOn_dist`,
+/-- **`Work` at the cluster view, linked** over the auth-on contracts (`KV_PutOn_dist`, `KV_DeleteOn_dist`,
 `KV_GetOn_dist`, `Txn_CommitOn_dist`, `WatchOn_dist`) and `client_Txn_dist.law`. -/
 theorem wp_Work_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : etcd_auth.Work.spec_dist (GF := GF) (hG := hG) :=
   etcd_auth.Work.wp_proof_dist etcd_auth.wp_keyOf etcd_auth.wp_reqCtx etcd_auth.wp_refused etcd_auth.wp_checkKVs
@@ -114,7 +114,7 @@ theorem wp_Work_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     client.v3.txn.wp_Else (etcd_txnlin.client_Txn_dist_law_holds client.v3.kv.wp_Txn)
     (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) (etcd_dist.authd.KV_DeleteOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_DeleteG)
     (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG) (etcd_dist.authd.Txn_CommitOn_dist.wp_proof Perennial.EtcdGrove.client.v3.txn.wp_CommitG)
-    etcd_dist.authd.WatchOn_dist.wp_proof
+    (etcd_dist.authd.WatchOn_dist.wp_proof Perennial.EtcdGrove.client.v3.watcher.wp_Watch context.wp_ErrAny)
 
 /-- **The principal machine's op, linked** (`principalClient`, `Work`'s dist proof, `Close`). -/
 theorem wp_principalOp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : principalOp.spec (GF := GF) (hG := hG) :=

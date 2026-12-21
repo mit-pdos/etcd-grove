@@ -379,7 +379,7 @@ theorem slotNS_fresh0
     ⟨by rw [hraft]; try rfl, Hkc.1.2.1, Hkc.1.2.2.1, Hkc.1.2.2.2.1⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · iapply (CorruptionCheck.srvCheckFacts_of_dir γn
-        (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+        (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d) _ _ ρ.rd
         (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
     isplitr
@@ -817,7 +817,7 @@ theorem slotNS_crashed0
     ⟨by rw [hraft]; try rfl, Hkc.1.2.1, Hkc.1.2.2.1, Hkc.1.2.2.2.1⟩
   ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
   · iapply (CorruptionCheck.srvCheckFacts_of_dir γn
-        (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+        (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d) _ _ ρ.rd
         (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
     iframe Hcci Hprt Hai Hsi
     isplitr

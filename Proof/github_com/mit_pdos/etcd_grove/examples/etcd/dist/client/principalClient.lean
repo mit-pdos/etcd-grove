@@ -41,7 +41,7 @@ theorem principalClient.wp_proof
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG)) :
     principalClient.spec (GF := GF) (hG := hG) := by
-  intro π eps addrs who V Γ Htb Hpe hne hau hauth
+  intro π eps addrs who Vf Γ Htb Hpe hne hau hauth
   wp_start as ⟨Hlt, #Heps, #Hms⟩
   ihave %Hlen := ownSlice_len $$ Heps
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
@@ -73,7 +73,7 @@ theorem principalClient.wp_proof
     · iframe #; ipureintro; rw [hm1, Int.toNat_natCast]; exact hxa
     ihave #Hma := membersAt_of_mem addrs Γ a ham $$ Hms
     (try wp_auto)
-    wp_apply (wp_newUserClient a go!"u" go!"u-pw" V Γ Htb (hpe a ham) (by unfold strsSizeOk; decide)
+    wp_apply (wp_newUserClient a go!"u" go!"u-pw" (Vf a) Γ Htb (hpe a ham) (by unfold strsSizeOk; decide)
         (by decide) (by decide) hau hauth) $$ [$Hlt] as %cl %err ⟨Hlt, Hr⟩
     · iframe #
     (try wp_auto)
@@ -102,7 +102,7 @@ theorem principalClient.wp_proof
     · iframe #; ipureintro; rw [hm1, Int.toNat_natCast]; exact hxa
     ihave #Hma := membersAt_of_mem addrs Γ a ham $$ Hms
     (try wp_auto)
-    wp_apply (wp_newUserClient a go!"v" go!"v-pw" V Γ Htb (hpe a ham) (by unfold strsSizeOk; decide)
+    wp_apply (wp_newUserClient a go!"v" go!"v-pw" (Vf a) Γ Htb (hpe a ham) (by unfold strsSizeOk; decide)
         (by decide) (by decide) hau hauth) $$ [$Hlt] as %cl %err ⟨Hlt, Hr⟩
     · iframe #
     (try wp_auto)
@@ -137,14 +137,14 @@ theorem principalClient.wp_proof
     iintro %lit ⟨Hlit, -⟩
     imod ownSlice_persist _ _ _ $$ Hlit with #Hlit
     (try wp_auto)
-    wp_apply (wp_newClient _ [a] V Htb (plainEndpoints_singleton _ (hpe a ham))) $$ [$Hlt]
+    wp_apply (wp_newClient _ [a] (Vf a) Htb (plainEndpoints_singleton _ (hpe a ham))) $$ [$Hlt]
         as %cl %err ⟨Hlt, Hcl⟩
     · iframe #
     (try wp_auto)
     iapply HΦ
     iframe Hlt
     icases Hcl with (⟨%Herr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hfail)
-    · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a V Γ $$ [Hnc Htk Hnp Hcfg]
+    · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a (Vf a) Γ $$ [Hnc Htk Hnp Hcfg]
       · iframe #
       ileft
       isplitr; · ipureintro; exact Herr
@@ -167,14 +167,14 @@ theorem principalClient.wp_proof
   iintro %lit ⟨Hlit, -⟩
   imod ownSlice_persist _ _ _ $$ Hlit with #Hlit
   (try wp_auto)
-  wp_apply (wp_newClient _ [a] V Htb (plainEndpoints_singleton _ (hpe a ham))) $$ [$Hlt]
+  wp_apply (wp_newClient _ [a] (Vf a) Htb (plainEndpoints_singleton _ (hpe a ham))) $$ [$Hlt]
       as %cl %err ⟨Hlt, Hcl⟩
   · iframe #
   (try wp_auto)
   iapply HΦ
   iframe Hlt
   icases Hcl with (⟨%Herr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hfail)
-  · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a V Γ $$ [Hnc Htk Hnp Hcfg]
+  · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a (Vf a) Γ $$ [Hnc Htk Hnp Hcfg]
     · iframe #
     ileft
     isplitr; · ipureintro; exact Herr

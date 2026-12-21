@@ -207,7 +207,7 @@ theorem fresh_law_sel [π : NetProtoGS]
   · -- `Start` at `some ¼` at the selected modes, from codex-1's `snapSel.law`
     intro γA L γw γd γf γil s c0 _ hok
     have h := startSel_of_snapSelPool a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) hSnapSel
-      (fun L => (hCL L).2.1) L γw γd γf γil γA s c0
+      (fun L => (hCL L).2) L γw γd γf γil γA s c0
     rw [hKS] at h
     -- `(seams …).withTickets (memberSelectedSeam … γA)` is `memberSelectedSeam … γA` (`seams_withTickets_sel`, `rfl`)
     exact h hok

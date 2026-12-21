@@ -779,7 +779,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
             · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
               iapply (CorruptionCheck.srvCheckFacts_of_dir γn
-                  (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+                  (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d) _ _ ρ.rd
                   (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
               iframe Hcci Hprt Hai Hsi
               isplitr
@@ -1253,7 +1253,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
             ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
             · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
               iapply (CorruptionCheck.srvCheckFacts_of_dir γn
-                  (CorruptionCheck.hkvProtoLenMux_holds (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.2 γn) srv E (dirD d) _ _ ρ.rd
+                  (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d) _ _ ρ.rd
                   (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
               iframe Hcci Hprt Hai Hsi
               isplitr
@@ -1334,7 +1334,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
       iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof))
           config.ServerConfig.wp_WALDir EtcdServer.CorruptionChecker.wp_proof
-          (EtcdServer.wp_StartPool (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2.1) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
+          (EtcdServer.wp_StartPool (hCL ⟨fl, lctx, nh, gs, th, cr⟩).2) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 HLv Hmux true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
           (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC

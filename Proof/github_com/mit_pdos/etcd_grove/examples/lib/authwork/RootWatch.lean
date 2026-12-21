@@ -193,6 +193,65 @@ theorem u_resp (o : OpFull) (ho : o.key = lo ∧ o.base.rangeEnd = hi) (Q : KVSt
     rw [hek]
     exact permitted_of_inRange_ab _ hin
 
+/-- **A non-error response at `Watch_dist`'s element** (`etcdstart.stateOkD`): it has no events, or
+it is a read of the state with the update's firing (`etcdstart.stateOk`). -/
+theorem stateOkD_events (o : OpFull) (Q : KVState → IProp GF) (c c' : w64)
+    (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) (hne : ¬ watchErr v) :
+    etcdstart.stateOkD (GF := GF) o Q c c' v r ⊢
+      ⌜r.events = []⌝ ∨ etcdstart.stateOk (GF := GF) o Q c c' v r := by
+  iintro Hok
+  unfold etcdstart.stateOkD
+  icases Hok with ⟨%σ, #HQ, #Hr⟩
+  by_cases he : r.events = []
+  · ileft; ipureintro; exact he
+  · have hg : ¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true) := ⟨hne, Or.inl he⟩
+    ihave #HQ' := HQ $$ %hg
+    iright
+    unfold etcdstart.stateOk
+    iexists σ
+    iframe HQ' Hr
+
+/-- **One response of root's watch across machines** (`root_resp` at `WatchOn_dist`'s element,
+`etcdstart.stateOkD`): a response without events says nothing; one with events is `root_resp`'s. -/
+theorem root_respD (o : OpFull) (n : Nat) (c c' : w64)
+    (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) (hne : ¬ watchErr v)
+    (hI : True) :
+    ⊢ □ (True : IProp GF) -∗
+      etcdstart.stateOkD (GF := GF) o (fun σ => iprop(⌜stateHistOk σ⌝)) c c' v r ={⊤}=∗
+      ⌜True⌝ ∗
+      □ ∀ (j : Nat) (e : EvModel), ⌜r.events[j]? = some e⌝ -∗
+        ∃ kvv : EtcdKv, kvValAt e.kv kvv ∗ iprop(⌜rootEvOk (etcdstart.evWev e kvv.value)⌝) := by
+  iintro #HT Hok
+  ihave Hok := stateOkD_events o _ c c' v r hne $$ Hok
+  icases Hok with (%he | Hok)
+  · imodintro
+    isplitr
+    · ipureintro; trivial
+    iintro !> %j %e %h
+    rw [he] at h
+    simp at h
+  · iapply (root_resp (GF := GF) o n c c' v r hne hI) $$ HT Hok
+
+/-- **One response of u's watch across machines** (`u_resp` at `etcdstart.stateOkD`). -/
+theorem u_respD (o : OpFull) (ho : o.key = lo ∧ o.base.rangeEnd = hi) (Q : KVState → IProp GF)
+    (n : Nat) (c c' : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel)
+    (hne : ¬ watchErr v) (hI : True) :
+    ⊢ □ (True : IProp GF) -∗ etcdstart.stateOkD (GF := GF) o Q c c' v r ={⊤}=∗
+      ⌜True⌝ ∗
+      □ ∀ (j : Nat) (e : EvModel), ⌜r.events[j]? = some e⌝ -∗
+        ∃ kvv : EtcdKv, kvValAt e.kv kvv ∗
+          iprop(⌜permittedK go!"u" (etcdstart.evWev e kvv.value).Key'⌝) := by
+  iintro #HT Hok
+  ihave Hok := stateOkD_events o Q c c' v r hne $$ Hok
+  icases Hok with (%he | Hok)
+  · imodintro
+    isplitr
+    · ipureintro; trivial
+    iintro !> %j %e %h
+    rw [he] at h
+    simp at h
+  · iapply (u_resp (GF := GF) o ho Q n c c' v r hne hI) $$ HT Hok
+
 /-- **`CheckHistory`'s premise from `Collect`'s result** at `rootEvOk` (`histOk_of_rootEvOk`). -/
 theorem histOk_of_collected (evs : List etcdstart.wev) :
     (□ ∀ (i : Nat) (e : etcdstart.wev), ⌜evs[i]? = some e⌝ -∗ iprop(⌜rootEvOk e⌝)) ⊢

@@ -22,9 +22,9 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 10557602753309800719
-axiom EtcdServer.rangeStream.implOk 4610553833962351913
-axiom RangeRequest.String.implOk 3466897314186022069
+axiom EtcdServer.leaseTimeToLive.implOk 9432513191754119563
+axiom EtcdServer.rangeStream.implOk 11203040174071274617
+axiom RangeRequest.String.implOk 7884157967817881001
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
@@ -33,7 +33,7 @@ axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11466008475105519613
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 16066433940368317608
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 3361729816273762145
-axiom http.NewRequest_implOk 11564108168082660908
+axiom http.NewRequest_implOk 7354627297161122378
 axiom http.RespClose_implOk 3555361435916232639
 axiom http.WithContext_implOk 9217326003513082576
 axiom http.respReadAny_of_okP 5534293170983430919
@@ -62,14 +62,14 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 12710147301223377682
+axiom storage.NewBackendQuota.wp_proof 548947399390421318
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 14545988993560701658
+axiom txnRequestStringer.String.implOk 17411610210585089414
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 5114103194405793154
+axiom v3rpc.logUnaryRequestStats.implOk 621023589849877432
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895

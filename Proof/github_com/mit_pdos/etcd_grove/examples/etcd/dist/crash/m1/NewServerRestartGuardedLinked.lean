@@ -1275,7 +1275,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     isplitr
     · ipureintro; exact ⟨Hcbl, Hreach, rfl⟩
     isplitr
-    · ipureintro; exact restartLeaseItems ρ.rd A Hlog0 (by rw [HρRaft]) hkA
+    · ipureintro; exact restartLeaseItems ρ.rd A Hlog0 (by rw [HρRaft]) hkA.1
     iExactEq Hupre; simp
   ihave Hhook : backend.plHook d.γB func.nil $$ [Hhk0 Hupost]
   · cases u
@@ -3040,7 +3040,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     · iexact Hzlg
     iexists kvModel ρ.rd.kv A
     iframe Hlb0
-    ipureintro; exact ⟨by have := h0A.length_le; simpa using this, hkA⟩
+    ipureintro; exact ⟨by have := h0A.length_le; simpa using this, hkA.1⟩
   isplitr
   · -- `#Hrunb`
     iexists ⟨errc, null, null, func.nil, cpv, sstats, null⟩
@@ -3417,7 +3417,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
       iexists (appliedTableM ρ.rd A).ids
       isplitr
       · iapply leasesKnown_of_items _ _ (fun key id hit =>
-          (restartLeaseItems ρ.rd A Hlog0 (by rw [HρRaft]) hkA ⟨key⟩ id
+          (restartLeaseItems ρ.rd A Hlog0 (by rw [HρRaft]) hkA.1 ⟨key⟩ id
             (by rw [mvcc.api.pendItems_nil]; exact hit)).1)
       iunfold lease.lessorUserW
       simp only

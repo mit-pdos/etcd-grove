@@ -8,9 +8,8 @@ at the cluster's history, the KV state variable `γr`'s. A member's watch facts 
 read view, its watch server, its names the history's and its KV state variable the cluster's, its
 store's fact for watches (`mvcc.watchNoDup`);
 until 2026-10-26 also no key written twice in a revision of its logs, from watchkv's server
-workload, which D47's watch spec no longer needs) give its `watchMemberFacts` (`memberWatch_facts`:
-the laws by `watchLaws_hist`, the KV facts `srvKVFacts` from the read view and the store's start
-log, `cert0_of_server`), and the three with their
+workload, which D47's watch spec no longer needs) give its `watchMemberFactsM` (`memberWatch_facts`:
+the KV facts `srvKVFacts` from the read view and the store's start log, `cert0_of_server`), and the three with their
 `Watch` streams at the bridges give the watcher's facts at every connection to the bridges
 (`watchEnv_conn`, by `watchConnFacts_of_members`, for a configuration meeting `cfgOk`: its bridges
 distinct), what `isNewClient_watcher_of` takes.
@@ -18,7 +17,8 @@ distinct), what `isNewClient_watcher_of` takes.
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Defs
-public import Proof.go_etcd_io.etcd.client.v3.WatchLawsHist
+public import Proof.go_etcd_io.etcd.client.v3.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.HistoryModel
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
 
@@ -83,14 +83,13 @@ theorem memberOnce_of_plan (R : v3rpc.WSrv GF) (s : Loc) (E : apply.AEnv GF) (γ
   · iexact Hkf
   iexact Hau
 
-/-- **A member's watch facts are its `watchMemberFacts`** at the history's model, at the member's
+/-- **A member's watch facts are its `watchMemberFactsM`** at the history's model, at the member's
 server's watch facts. -/
 theorem memberWatch_facts (V : client.WEnv GF) (γr : ReadNames) (s : Loc) (E : apply.AEnv GF)
-    (ρ : ReqNames) (hWM : V.WM = v3rpc.etcdModelOfHistory γr.raft γr.kv)
-    (hWL : V.WL = v3rpc.histWL γr.raft γr.kv) (hK : kvSame γr.kv V.kv)
+    (ρ : ReqNames) (hK : kvSame γr.kv V.kv)
     (hW : V.W = etcdstart.srvWOf V.R.E ρ.rd false)
     (hlog0 : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62) :
-    memberWatch γr s E ρ V.R ⊢ client.watchMemberFacts V := by
+    memberWatch γr s E ρ V.R ⊢ client.watchMemberFactsM V := by
   iintro #H
   iunfold memberWatch at H
   icases H with ⟨#Hrd, -, %h, #Hwl, #Hon⟩
@@ -103,11 +102,12 @@ theorem memberWatch_facts (V : client.WEnv GF) (γr : ReadNames) (s : Loc) (E : 
   ihave #Hinvs := EtcdGrove.client.srvKVInvs_of_readM ρ.kv.au s V.R.E ρ.rd $$ Hrd
   have hH : V.W.histLb = srvApi.histLb ρ.rd false V.R.E.γs := by rw [hW]; rfl
   have hC : V.W.crevOk = srvApi.crevOk ρ.rd := by rw [hW]; rfl
-  ihave #Hlaws := client.watchLaws_hist V γr.raft γr.kv ρ.rd hWM hWL hm hH $$ Hwl'
-  iunfold client.watchMemberFacts
+  iunfold client.watchMemberFactsM
   iframe #
-  iapply client.srvKVFacts_of_off V ρ.rd (kvSame_trans hst hK) (by rw [hm.2.2.2, hlog0]) hrb hH hC
-  iframe #
+  isplitl
+  · iapply client.srvKVFacts_of_off V ρ.rd (kvSame_trans hst hK) (by rw [hm.2.2.2, hlog0]) hrb hH hC
+    iframe #
+  ipureintro; rw [hW]; rfl
 
 theorem watchEnv_addrs (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (R₁ R₂ R₃ : v3rpc.WSrv GF) (W₁ W₂ W₃ : v3rpc.SrvW GF) (γr : ReadNames) (pfx : GoString) :
@@ -183,7 +183,7 @@ theorem watchEnv_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fm
         (fun md => v3rpc.watchSpec R₃ (etcdstart.srvWOf E₃ ρ₃.rd false) (auth.mdTokenOf md)) ⊢
       □ ∀ (conn : Loc) (ics : List GoFunc),
         etcdWatchConn (GF := GF) conn (bridges cfg) ics -∗
-          client.watchConnFacts { watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx with conn := conn, ics := ics } := by
+          client.watchConnFactsF { watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Heof, #Hm₁, #Hm₂, #Hm₃, #Hs₁, #Hs₂, #Hs₃⟩
   iintro !> %conn %ics #Hc
   iapply watchConnFacts_of_members wp_ErrAny hAs (watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx) conn ics
@@ -196,13 +196,13 @@ theorem watchEnv_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fm
   · iintro !> %i %hi
     have hn : (watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).nm = 3 := rfl
     rcases i with _ | _ | _ | i
-    · iapply memberWatch_facts ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 0) γr s₁ E₁ ρ₁ rfl rfl (kvSame_refl _) (by simp [client.WEnv.atIdx, watchEnv, memWAt3, memAt3, hR₁]) hlog0 hrb
+    · iapply memberWatch_facts ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 0) γr s₁ E₁ ρ₁ (kvSame_refl _) (by simp [client.WEnv.atIdx, watchEnv, memWAt3, memAt3, hR₁]) hlog0 hrb
       rw [show ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 0).R = R₁ from rfl]
       iexact Hm₁
-    · iapply memberWatch_facts ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 1) γr s₂ E₂ ρ₂ rfl rfl (kvSame_refl _) (by simp [client.WEnv.atIdx, watchEnv, memWAt3, memAt3, hR₂]) hlog0 hrb
+    · iapply memberWatch_facts ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 1) γr s₂ E₂ ρ₂ (kvSame_refl _) (by simp [client.WEnv.atIdx, watchEnv, memWAt3, memAt3, hR₂]) hlog0 hrb
       rw [show ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 1).R = R₂ from rfl]
       iexact Hm₂
-    · iapply memberWatch_facts ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 2) γr s₃ E₃ ρ₃ rfl rfl (kvSame_refl _) (by simp [client.WEnv.atIdx, watchEnv, memWAt3, memAt3, hR₃]) hlog0 hrb
+    · iapply memberWatch_facts ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 2) γr s₃ E₃ ρ₃ (kvSame_refl _) (by simp [client.WEnv.atIdx, watchEnv, memWAt3, memAt3, hR₃]) hlog0 hrb
       rw [show ((watchEnv cfg R₁ R₂ R₃ (etcdstart.srvWOf E₁ ρ₁.rd false) (etcdstart.srvWOf E₂ ρ₂.rd false) (etcdstart.srvWOf E₃ ρ₃.rd false) γr pfx).atIdx 2).R = R₃ from rfl]
       iexact Hm₃
     · exfalso; omega

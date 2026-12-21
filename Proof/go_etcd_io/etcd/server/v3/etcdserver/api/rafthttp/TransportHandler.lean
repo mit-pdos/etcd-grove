@@ -384,7 +384,7 @@ theorem rafthttp.Transport.Handler_core
   iapply HΦ
   isplitr
   · ipureintro; exact http.handlerRegOk_ptr _ _
-  ihave Hmux := http.mux_handlerOk_either (raftHttpNet Rh) hmux m _ a
+  ihave Hmux := http.mux_handlerOk_ok (raftHttpNet Rh) hmux m _ a
     iprop(R ∗ trReadTok Rh t lid γd R γs γr) $$ Hm
   iapply Hmux
   · -- each registered handler handles what is routed to it
@@ -419,13 +419,13 @@ theorem rafthttp.Transport.Handler_core
     · iintro %hw
       subst hw
       iapply raftProto_resp_of' <;> first | decide |
-        exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ _ => http.notFoundBody_len
+        exact fun _ => ⟨membersBodyOk_notFound, membersElemsOk_notFound⟩ | exact fun _ => http.notFoundBody_len
     · iintro %hw
       obtain ⟨hrd, hw⟩ := hw
-      -- (#99 mux) under the narrowed law the mux redirects only where Go does: not at `/members/hashkv`
+      -- (#99 mux) the mux redirects only where Go does (the axiom's narrowed `307`): not at `/members/hashkv`
       iapply raftProto_resp_of' <;> first | decide |
         exact fun _ => ⟨membersBodyOk_redir w hw, membersElemsOk_redir w hw⟩ |
-        exact fun hL hp => absurd (hrd (raftMuxL_here hL)) (by rw [http.muxRedirects_hkv _ _ hp (by simp only [List.map_append, List.map_cons, List.map_nil, List.nil_append, List.cons_append, List.singleton_append, List.mem_cons, List.not_mem_nil]; decide)]; decide)
+        exact fun hp => absurd hrd (by rw [http.muxRedirects_hkv _ _ hp (by simp only [List.map_append, List.map_cons, List.map_nil, List.nil_append, List.cons_append, List.singleton_append, List.mem_cons, List.not_mem_nil]; decide)]; decide)
   · ipureintro
     intro R' loc _
     exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩

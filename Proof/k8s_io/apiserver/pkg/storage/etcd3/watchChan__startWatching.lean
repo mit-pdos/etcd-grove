@@ -688,7 +688,7 @@ theorem watchChan.startWatching.wp_proof
   obtain ⟨hrw, hnp, hsz, hnorm, hkey, hre, hpk⟩ := startOp_facts kp recur (r1 + W64 1) hkp hkpl
   have hrev1 : 1 ≤ sint.Z (r1 + W64 1) := by have := Hr1.2; word
   wp_apply (client_Watch_field c.cl w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
-      (Q 0)) $$ [] as %wch %γw ⟨%γ', %Rw, -, #Hwsp, Hcons, #Hcur0⟩
+      (Q 0)) $$ [] as %wch %γw ⟨%γ', %Rw, %Ew, -, #Hwsp, #HEw, Hcons, #Hcur0⟩
   · iunfold kvReadAu at Hkr
     iunfold kvAu at Hkr
     iframe #
@@ -756,19 +756,25 @@ theorem watchChan.startWatching.wp_proof
     iframe
   simp only [↓reduceIte]
   icases Hv with ⟨HP', Hcons⟩
-  iunfold watchStateElemP at HP'
-  icases HP' with ⟨%r, %σ, %c0, %c1, #Hr, #HQσ, #Hi0, #Hi1, #Hok, -, -⟩
+  ihave HP' := HEw $$ HP'
+  iunfold watchStateElemPD at HP'
+  icases HP' with ⟨%r, %σ, %c0, %c1, #Hr, #HQσg, #Hi0, #Hi1, #Hok, -, -⟩
   ihave #Hi0' : monoListIdxOwn γw.cur rs.length c0 $$ []
   · iExactEq Hi0; simp
   ihave #Hi1' : monoListIdxOwn γw.cur (rs ++ [v]).length c1 $$ []
   · iExactEq Hi1; simp
   ihave %Hc0e := mono_list_idx_agree γw.cur _ c0 cur $$ Hi0' Hcur
   subst Hc0e
-  -- the later of the producer's state and the response's
-  ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ : (∃ (lb0 lbc : Nat) (σ0 σ' : KVState),
+  -- the later of the producer's state and the response's, when the response carries its state (not
+  -- an error, and with events or a progress notification: `watchStateElemPD` fires the update only then)
+  ihave #HJn : (□ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ -∗
+      ∃ (lb0 lbc : Nat) (σ0 σ' : KVState),
       □ Q lb0 σ0 ∗ □ Q lbc σ' ∗ ⌜kStartOk m σ0 st ∧ kProdAt inS m σ' st (sint.nat c0) I ∧
-        σ.rev ≤ σ'.rev ∧ kvSameHist σ σ'⌝ : IProp GF) $$ []
-  · icases HP with (⟨%lb0, %lbc, %σ0, %σc, #HQ0, #HQc, %H⟩ | %H)
+        σ.rev ≤ σ'.rev ∧ kvSameHist σ σ'⌝) : IProp GF) $$ []
+  · iintro !> %hg
+    ihave #HQσ : □ Q 0 σ $$ []
+    · iapply HQσg; ipureintro; exact hg
+    icases HP with (⟨%lb0, %lbc, %σ0, %σc, #HQ0, #HQc, %H⟩ | %H)
     · ihave %Hh := hH _ _ σc σ $$ [HQc HQσ]
       · iframe HQc HQσ
       obtain ⟨hat, hle, hhist⟩ := kProdAt_join H.2 Hh
@@ -789,7 +795,6 @@ theorem watchChan.startWatching.wp_proof
       iframe HQσ
       ipureintro
       refine ⟨h1, by rw [hc, hI]; exact h2, Nat.le_refl _, ⟨rfl, rfl, Or.inl (List.prefix_refl _)⟩⟩
-  obtain ⟨hst0, hat, hle, hhist⟩ := Hj
   -- the close error is a watch's (`closeErrOk`)
   ihave #Hse : closeErrOk v.closeErr' $$ []
   · iunfold watchStateRespOkP at Hok
@@ -848,7 +853,8 @@ theorem watchChan.startWatching.wp_proof
         (kRangeEvsL σ inS (sint.nat c0 + 1) (sint.nat c1 + 1)) ∗
         ⌜KRawSeg σ inS (sint.nat c0) (sint.nat c1)
             ((kRangeEvsL σ inS (sint.nat c0 + 1) (sint.nat c1 + 1)).map KRaw.ev) ∧
-          0 ≤ sint.Z c1 ∧ (r.events ≠ [] → sint.nat c1 ≤ σ.rev)⌝ : IProp GF) $$ []
+          0 ≤ sint.Z c1 ∧ (r.events ≠ [] → sint.nat c1 ≤ σ.rev) ∧ (r.events = [] → c1 = c0)⌝ :
+          IProp GF) $$ []
     · iunfold watchStateRespOk at Hok1
       icases Hok1 with (⟨%H, -⟩ | %H | %H | ⟨%H, #Hes⟩)
       · exact absurd H.1 hnw
@@ -864,7 +870,7 @@ theorem watchChan.startWatching.wp_proof
           iintro !> %i %e %ev %h
           simp at h
         ipureintro
-        exact ⟨KRawSeg.nil _, Hc0, fun h => absurd rfl h⟩
+        exact ⟨KRawSeg.nil _, Hc0, fun h => absurd rfl h, fun _ => rfl⟩
       · rw [hpn] at H; exact absurd H.2.1 (by decide)
       · obtain ⟨-, hne, h0, hlt, hrv, -, -⟩ := H
         rw [← hscope]
@@ -873,10 +879,9 @@ theorem watchChan.startWatching.wp_proof
         have h1 : sint.nat c0 < sint.nat c1 := by word
         have h2 : sint.nat c1 ≤ σ.rev := by word
         rw [hscope]
-        exact ⟨kRawSeg_chg1 h1 h2, by omega, fun _ => h2⟩
-    obtain ⟨hsegS, hc1, hc1le⟩ := Hseg
-    have hsegS' := kRawSeg_hist hhist hle hsegS
-    generalize hevs : kRangeEvsL σ inS (sint.nat c0 + 1) (sint.nat c1 + 1) = evs at hsegS hsegS' ⊢
+        exact ⟨kRawSeg_chg1 h1 h2, by omega, fun _ => h2, fun h => absurd h hne⟩
+    obtain ⟨hsegS, hc1, hc1le, hc1e⟩ := Hseg
+    generalize hevs : kRangeEvsL σ inS (sint.nat c0 + 1) (sint.nat c1 + 1) = evs at hsegS ⊢
     iunfold respAt at Hra
     icases Hra with ⟨#HevA, -, -⟩
     iunfold eventsAt at HevA
@@ -911,6 +916,11 @@ theorem watchChan.startWatching.wp_proof
         ⟨_, List.getElem?_eq_getElem (by rw [← Hlen]; exact hjl)⟩
       obtain ⟨ev, hev⟩ : ∃ e, evs[sint.nat n]? = some e :=
         ⟨_, List.getElem?_eq_getElem (by rw [← HlenE, ← Hlen]; exact hjl)⟩
+      -- a response with events carries its state: the later of the producer's and the response's
+      have hne0 : r.events ≠ [] := by intro h; rw [h] at hee; simp at hee
+      ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %(⟨hnw, .inl hne0⟩)
+      obtain ⟨hst0, hat, hle, hhist⟩ := Hj
+      have hsegS' := kRawSeg_hist hhist hle hsegS
       have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z v.Events'.len := ⟨Hn.1, Hif⟩
       rw [ite_eq_left Hbnd]
       icases ownSlice_elem_acc (sint.Z n) l v.Events' DFrac.discard ls Hn.1 hl $$ Hls with ⟨#Hle, -⟩
@@ -1027,6 +1037,19 @@ theorem watchChan.startWatching.wp_proof
       · iExactEq Hps
         rw [hnl, Hlen, HlenE, ← List.length_map (f := KRaw.ev), List.take_length]
       isplitr; · ipureintro; exact hc1
+      by_cases hne0 : r.events = []
+      · -- no event (not a progress notification): the position and the stream are kept, so is `HP`
+        have hevs0 : evs = [] := by
+          have h := HlenE
+          rw [hne0, List.length_nil] at h
+          exact List.eq_nil_of_length_eq_zero h.symm
+        have hc10 := hc1e hne0
+        subst hc10 hevs0
+        simp only [List.map_nil, List.append_nil]
+        iexact HP
+      ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %(⟨hnw, .inl hne0⟩)
+      obtain ⟨hst0, hat, hle, hhist⟩ := Hj
+      have hsegS' := kRawSeg_hist hhist hle hsegS
       ileft
       iexists lb0, lbc, σ0, σ'
       iframe HQ0 HQ'
@@ -1041,6 +1064,8 @@ theorem watchChan.startWatching.wp_proof
     rotate_left
     · exact absurd hev0 H.2.1
     obtain ⟨-, -, h0, hle0, rfl, hrv, hnone, -⟩ := H
+    ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %(⟨hnw, .inr (by simp)⟩)
+    obtain ⟨hst0, hat, hle, hhist⟩ := Hj
     iunfold respAt at Hra
     icases Hra with ⟨-, #Hhdr, -⟩
     wp_auto
