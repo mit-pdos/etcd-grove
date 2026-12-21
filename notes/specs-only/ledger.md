@@ -63648,3 +63648,33 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
+
+### 2026-12-21, #101 item 7 stage 1: `EtcdServer.rangeStream` proved over its body, its spec strengthened to the chunks' content (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__rangeStream.lean`;
+  until now proved from the trust-boundary axiom `EtcdServer.rangeStream.implOk` over goose's `opaque` body).
+  SpecPlan: no counterpart. New callee spec `adjustChunkLimit.spec`.
+- **Defect.** Its chunks said only "keys of `o`'s range" (`rangeChunkIs`): nothing ties them to the store's
+  state, to one another, to `Count`/`More`/the header revision, or says that a `nil` return sent the last
+  chunk; a stream analogue of `rangeReplyOk` (the client's `GetStream`) cannot be built on it.
+- **Change.** Prove it over the translated body (goose translates `rangeStream`, `adjustChunkLimit`,
+  `initialStreamChunkLimit`; the opaque, the axiom, its `implSpec` and witness go). The new spec keeps every
+  premise and adds two the one caller (`EtcdServer.RangeStream`) discharges: a floor `srvApi.kvLogLb E.γs F`
+  and a caller-owned cursor `C : Option RangeRead → Nat → Bool → IProp GF` (`C none 0 false`, and
+  `□ ∀ osv k sv c resp, C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗ Ψ resp ∗ (Ξ resp nil -∗
+  C (some sv) (k + c.kvs.length) c.fin.isSome)`; `rangeSendOk` unchanged). Each chunk is a `RangeChunkM`
+  (key-values, and on the last one header revision, `Count`, `More`), with the read it was served from
+  (`RangeRead`: the first page's certified log extending `F` and the revision read) and, when the request is
+  served exactly (`rangeExact`: key order, no revision filter, a revision `≥ 0`, fewer than `2 ^ 62` keys in the
+  range), the slice at offset `k` of the range's result at that one read (`rangeChunkAt`), the last ending at
+  the result's end with `Count` and `More` as a unary `Range` (`withTotalCount`) gives them. The post gives the
+  cursor back: `C (some sv) k true` on `nil` (the last chunk was sent), `C osv k false` on a read error.
+- **Why the guard.** Two known Go defects make the content claim false outside it: a non-key sort target
+  without an order passes `checkRangeStreamRequest` and pages are cut in the wrong order
+  (`issues/etcd-rangestream-sort-none.md`); a negative revision is not pinned
+  (`nonissues/etcd-rangestream-negative-revision-unpinned.md`). The size bound: `count` is an `int64` and a
+  page at limit `MaxInt64` reports no `More`; the read's receipt `⧖ (logCh log)` (in `rangeReadOk`) bounds
+  it under a `receiptBound`, which the server's specs do not carry today.
+- **Evidence.** The proof (`Proof/.../etcdserver/EtcdServer__rangeStream.lean`, the pure model
+  `RangeStreamModel.lean`); `EtcdServer.RangeStream`'s proof derives its unchanged `rangeChunkIs` premise from
+  `rangeChunkOk` at the trivial cursor.
