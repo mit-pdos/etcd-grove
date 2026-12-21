@@ -1,5 +1,5 @@
-/- Maintenance.Status carries a complete response on the wire. A caller
-that only checks the RPC error needs just a non-nil pointer on success. -/
+/- The Status receive model exposes the three fields used to choose a
+leadership target. A missing header remains distinguishable from an ID of zero. -/
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusRequest
@@ -21,7 +21,6 @@ instance StatusReqC.msgCountable : Pos.Countable StatusReqC :=
     (fun a b h => by
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
-
 
 instance DowngradeInfoC.msgCountable : Pos.Countable DowngradeInfoC :=
   .ofInjective (fun r => Pos.Countable.encode (r.enabled, r.targetVersion, r.uf))
@@ -70,12 +69,32 @@ def pbStatusRequestT : ProtoMsgT GF := { pbStatusRequest with }
 @[simp] theorem pbStatusRequest_wire :
     (pbStatusRequest (GF := GF)).wire = statusReqWire := rfl
 
+def statusMemberAt (p : Loc) (h : Option HdrC) : IProp GF :=
+  match h with
+  | none => iprop(⌜p = null⌝)
+  | some v => iprop(⌜p ≠ null⌝ ∗ p.[etcdserverpb.ResponseHeader, go!"MemberId"] ↦□ v.memberId)
+
+instance statusMemberAt_persistent (p : Loc) (h : Option HdrC) :
+    Persistent (statusMemberAt (GF := GF) p h) := by
+  cases h <;> unfold statusMemberAt <;> infer_instance
+
+def maintStatusRecv (p : Loc) (m : StatusRespC) : IProp GF :=
+  iprop(⌜p ≠ null⌝ ∗ ∃ ph : Loc,
+    p.[etcdserverpb.StatusResponse, go!"Header"] ↦□ ph ∗ statusMemberAt ph m.header ∗
+    p.[etcdserverpb.StatusResponse, go!"Leader"] ↦□ m.leader ∗
+    p.[etcdserverpb.StatusResponse, go!"IsLearner"] ↦□ m.isLearner)
+
+instance maintStatusRecv_persistent (p : Loc) (m : StatusRespC) :
+    Persistent (maintStatusRecv (GF := GF) p m) := by
+  unfold maintStatusRecv
+  infer_instance
+
 def pbStatusResponse : ProtoMsg GF where
   ty := etcdserverpb.StatusResponse.ty
   M := StatusRespC
   tree := statusRespTree
   send := statusRespRoC
-  recv := fun p _ => iprop(⌜p ≠ null⌝)
+  recv := maintStatusRecv
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.StatusResponse))
   own p := iprop(∃ v : etcdserverpb.StatusResponse, p ↦ v)

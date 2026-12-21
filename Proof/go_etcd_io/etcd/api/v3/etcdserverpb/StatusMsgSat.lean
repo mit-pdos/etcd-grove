@@ -86,12 +86,13 @@ theorem pbStatusRequestT_wireLen_ok :
   ⟨⟨[]⟩, pbStatusRequestT_wireLen_lt _ rfl⟩
 
 private theorem treeWp_statusHeader (h : Option HdrC) (Φ : val → IProp GF) :
-    (∀ p : Loc, Φ #p) ⊢ treeWp (optHdrTree h) Φ := by
+    (∀ p : Loc, statusMemberAt p h -∗ Φ #p) ⊢ treeWp (optHdrTree h) Φ := by
   iintro H
   cases h with
   | none =>
     simp only [optHdrTree, treeWp]
     iapply H
+    simp only [statusMemberAt]; ipureintro; trivial
   | some h =>
     simp only [optHdrTree, EtcdPb.hdrTree]
     iapply (treeWp_ptr_fupd (V := etcdserverpb.ResponseHeader))
@@ -102,9 +103,17 @@ private theorem treeWp_statusHeader (h : Option HdrC) (Φ : val → IProp GF) :
     iexists _
     isplitr
     · ipureintro; rfl
-    iintro %p -
+    iintro %p Hp
+    ihave %Hnn := typedPointsto_not_null $$ Hp
+    icases typedPointsto_split _ _ _ $$ Hp with Hp
+    simp only [TypedPointsto.typedPointstoDef]
+    icases Hp with ⟨-, -, Hid, -, -, -, -, -, -⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hid with #Hid
     imodintro
     iapply H
+    simp only [statusMemberAt]
+    iframe Hid
+    ipureintro; exact Hnn
 
 private theorem treeWp_statusDowngrade (h : Option DowngradeInfoC) (Φ : val → IProp GF) :
     (∀ p : Loc, Φ #p) ⊢ treeWp (optDowngradeInfoTree h) Φ := by
@@ -150,7 +159,7 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
     (ty := etcdserverpb.StatusResponse.ty) l v)
   simp only [statusRespTree, treeWp, treeWpL, isPanic_intoVal]
   iapply treeWp_statusHeader
-  iintro %h
+  iintro %h #Hid
   repeat (isplitr; · ipureintro; simp)
   iapply treeWp_bytes
   iintro %sl - - -
@@ -167,9 +176,19 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
   iframe Hl
   iintro Hl
   ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨-, Hh, -, -, Hlead, -, -, -, -, -, Hlearn, -, -, -, -, -, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hh with #Hh
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hlead with #Hlead
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hlearn with #Hlearn
   imodintro
   iframe Hs
-  ipureintro; exact Hnn
+  iunfold maintStatusRecv
+  isplitr
+  · ipureintro; exact Hnn
+  iexists h
+  iframe Hh Hid Hlead Hlearn
 
 end etcd_dist
 end EtcdGrove

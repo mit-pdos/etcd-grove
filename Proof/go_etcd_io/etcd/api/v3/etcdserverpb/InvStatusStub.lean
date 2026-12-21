@@ -20,7 +20,7 @@ variable [sem : go.Semantics]
 
 def maintStatusCallOut (Q : StatusRespC → IProp GF) (resp : Loc) (err : GoInterface) :
     IProp GF :=
-  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : StatusRespC, ⌜resp ≠ null⌝ ∗ Q m) ∨
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : StatusRespC, maintStatusRecv resp m ∗ Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err))
 
 end EtcdGrove

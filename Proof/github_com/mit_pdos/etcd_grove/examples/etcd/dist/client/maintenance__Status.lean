@@ -24,13 +24,13 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem maintenance.Status.wp_proof (Member : GoString → IProp GF)
-    [∀ ep, Persistent (Member ep)]
+    [∀ ep, Persistent (Member ep)] (P : GoString → StatusRespC → IProp GF)
     (svc : ∀ ep, Member ep ⊢ isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
-      [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd etcdStatusSpecV))
+      [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd (etcdStatusSpecV (P ep))))
     (wp_retry : retryMaintenanceClient.Status.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG))
     (wp_Close : grpc.ClientConn.Close.spec (GF := GF) (hG := hG)) :
-    maintStatusCall (maintenanceReceiver Member) := by
+    maintStatusCall (maintenanceReceiver Member) P := by
   intro mp ep ctx cd
   wp_start as ⟨Hlt, #Hrec, #Hctx, #Hce⟩
   iunfold maintenanceReceiver at Hrec
@@ -47,8 +47,8 @@ theorem maintenance.Status.wp_proof (Member : GoString → IProp GF)
   wp_apply (maintenanceDial_ready cl main ep f) $$ [$Hlt $Hep $Hdial $Hready $Hmain]
     as %r %conn %cancel ⟨Hlt, #Hr, #Hconn, Hcancel⟩
   (try wp_auto)
-  wp_apply wp_retry r conn [ep] (maintSpecMd etcdStatusSpecV)
-      (fun _ : StatusRespC => iprop(True))
+  wp_apply wp_retry r conn [ep] (maintSpecMd (etcdStatusSpecV (P ep)))
+      (P ep)
       ctx om cd _ _ sl vs $$ [Hlt «$a1»] as %resp %err ⟨Hlt, -, Hres⟩
   · iframe #
     iframe
@@ -61,8 +61,8 @@ theorem maintenance.Status.wp_proof (Member : GoString → IProp GF)
       isplitr
       · isplitr
         · ipureintro; rfl
-        iintro %m
-        itrivial
+        iintro %m Hm
+        iexact Hm
       iintro !> %_
       itrivial
     ipureintro; exact ⟨Hcap, rfl⟩
@@ -74,6 +74,11 @@ theorem maintenance.Status.wp_proof (Member : GoString → IProp GF)
     (try wp_auto)
     iapply HΦ
     iframe Hlt
+    ileft
+    isplitl []
+    · ipureintro; rfl
+    iexists m
+    iframe HQ Hm
   · obtain ⟨Hne, Hce', -⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
@@ -87,5 +92,7 @@ theorem maintenance.Status.wp_proof (Member : GoString → IProp GF)
     (try wp_auto)
     iapply HΦ
     iframe Hlt
+    iright
+    ipureintro; exact (Herr'.2 Hne).1
 
 end Perennial.EtcdGrove.etcd_dist_client
