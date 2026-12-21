@@ -8,6 +8,10 @@ translate = [
   "kvOrdering.Get", "kvOrdering.GetStream", "kvOrdering.Txn",
   "txnOrdering", "txnOrdering.If", "txnOrdering.Then", "txnOrdering.Else", "txnOrdering.Commit",
   "OrderViolationFunc", "ErrNoGreaterRev",
+  # `(*kvOrdering).Put`/`Delete`/`Do`, promoted from the embedded `KV` interface (no body: the filter only
+  # lets the translator emit their `MethodUnfold` rules, the call through the `KV` field; `kvOrdAt`'s
+  # `kvViewPut`/`kvViewDelete`/`kvViewDo`)
+  "kvOrdering.Put", "kvOrdering.Delete", "kvOrdering.Do",
 ]
 imports = ["!*", "context", "errors", "sync", "google.golang.org/grpc/codes", "google.golang.org/grpc/status",
   "go.etcd.io/etcd/client/v3"]
