@@ -95,11 +95,10 @@ theorem pend_id {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List 
 
 /-- **No response sent so far came from a received index not yet sent** (K1b). -/
 theorem src_fresh {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM}
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) (n : Nat) (hn : n ∉ S) :
+    (hD : SrcsOk rcv S D) (n : Nat) (hn : n ∉ S) :
     ∀ m' ∈ D, ∀ y, m'.src ≠ some (n, y) := by
   intro m' hm' y hs
-  have h1 : (n, y) ∈ D.filterMap WatchRespM.src := List.mem_filterMap.2 ⟨m', hm', hs⟩
-  rw [hD] at h1
+  have h1 := hD.mem (List.mem_filterMap.2 ⟨m', hm', hs⟩)
   obtain ⟨i, hi, hix⟩ := List.mem_filterMap.1 h1
   cases h : rcv[i]? with
   | none => rw [h] at hix; cases hix
@@ -112,9 +111,9 @@ theorem src_fresh {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchResp
 (`SendInv.noPend` at `-1`), so it is among the sent ones (`hD`), with its index. -/
 theorem neg1_sent {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → List Nat}
     {ids : w64 → Bool} {D : List WatchRespM} (hI : SendInv rcv S pend ids none)
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) :
+    (hD : SrcsOk rcv S D) :
     ∀ (n : Nat) (x : mvcc.api.WResp), rcv[n]? = some x → x.id = W64 (-1) →
-      ∃ m' ∈ D, m'.src = some (n, x) := by
+      ∃ m' ∈ D, m'.srcDone = some (n, x) := by
   intro n x hnx hid
   have hn : n < rcv.length := (List.getElem?_eq_some_iff.1 hnx).1
   have hin : n ∈ idxOf rcv (W64 (-1)) := by
@@ -126,24 +125,142 @@ theorem neg1_sent {rcv : List mvcc.api.WResp} {S : List Nat} {pend : w64 → Lis
   have hmem : (n, x) ∈ srcOf rcv S := by
     unfold srcOf
     exact List.mem_filterMap.2 ⟨n, hin.1, by simp [hnx]⟩
-  rw [← hD] at hmem
+  rw [← hD.1] at hmem
   obtain ⟨m', hm', hsrc⟩ := List.mem_filterMap.1 hmem
   exact ⟨m', hm', hsrc⟩
 
-/-- The responses sent after a receipt at its index (`n = rcv.length`), or a flushed one. -/
+/-- The responses sent after a receipt at its index (`n = rcv.length`), or a flushed one: a whole message. -/
 theorem srcOf_send (rcv : List mvcc.api.WResp) (S : List Nat) (n : Nat) (x : mvcc.api.WResp)
     (hx : rcv[n]? = some x) (D : List WatchRespM) (m : WatchRespM) (hm : m.src = some (n, x))
-    (hD : D.filterMap WatchRespM.src = srcOf rcv S) :
-    (D ++ [m]).filterMap WatchRespM.src = srcOf rcv (S ++ [n]) := by
-  rw [List.filterMap_append, hD, srcOf_append rcv S n x hx]
-  simp [hm]
+    (hfr : m.fragment = false) (hD : SrcsOk rcv S D) :
+    SrcsOk rcv (S ++ [n]) (D ++ [m]) := by
+  have hd : m.srcDone = some (n, x) := by rw [WatchRespM.srcDone_whole hfr, hm]
+  have e : (D ++ [m]).filterMap WatchRespM.srcDone = srcOf rcv (S ++ [n]) := by
+    rw [List.filterMap_append, hD.1, srcOf_append rcv S n x hx]
+    simp [hd]
+  refine ⟨e, fun m' hm' p hp => ?_, lastDone_snoc hfr⟩
+  rw [List.filterMap_append]
+  rcases List.mem_append.1 hm' with h | h
+  · exact List.mem_append_left _ (hD.2.1 m' h p hp)
+  · rw [List.mem_singleton] at h; subst h
+    rw [hm] at hp; cases hp
+    simp [hd]
 
 /-- A control response sent leaves the sources as they were. -/
 theorem srcOf_ctrl (rcv : List mvcc.api.WResp) (S : List Nat) (D : List WatchRespM)
-    (m : WatchRespM) (hm : m.src = none) (hD : D.filterMap WatchRespM.src = srcOf rcv S) :
-    (D ++ [m]).filterMap WatchRespM.src = srcOf rcv S := by
-  rw [List.filterMap_append, hD]
-  simp [hm]
+    (m : WatchRespM) (hm : m.src = none) (hfr : m.fragment = false) (hD : SrcsOk rcv S D) :
+    SrcsOk rcv S (D ++ [m]) := by
+  have e : (D ++ [m]).filterMap WatchRespM.srcDone = D.filterMap WatchRespM.srcDone := by
+    rw [List.filterMap_append]; simp [WatchRespM.srcDone_none hm]
+  refine ⟨e.trans hD.1, fun m' hm' p hp => ?_, lastDone_snoc hfr⟩
+  rw [e]
+  rcases List.mem_append.1 hm' with h | h
+  · exact hD.2.1 m' h p hp
+  · rw [List.mem_singleton] at h; subst h; rw [hm] at hp; cases hp
+
+/-! ### A response sent as fragments (#101 item 11: `sendFragments`) -/
+
+/-- **The `i`th message of a cut of a complete response `M`**: `M`'s source, `Fragment` set on all but the last. -/
+theorem fragmentsOf_at {M : WatchRespM} {ms : List WatchRespM} (h : fragmentsOf M ms)
+    (hfr : M.fragment = false) {i : Nat} {f : WatchRespM} (hi : ms[i]? = some f) :
+    f.src = M.src ∧ f.fragment = decide (i + 1 < ms.length) := by
+  rcases h with rfl | ⟨-, -, hf⟩
+  · cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
+      subst hi
+      simp [hfr]
+    | succ k => simp at hi
+  · have e := (hf i f hi).2
+    exact ⟨(congrArg WatchRespM.src e).trans rfl, (congrArg WatchRespM.fragment e).trans rfl⟩
+
+theorem fragmentsOf_ne {M : WatchRespM} {ms : List WatchRespM} (h : fragmentsOf M ms) : ms ≠ [] := by
+  rcases h with rfl | ⟨hne, -⟩
+  · simp
+  · exact hne
+
+/-- Every message of a cut has the response's source. -/
+theorem fragmentsOf_src {M : WatchRespM} {ms : List WatchRespM} (h : fragmentsOf M ms)
+    (hfr : M.fragment = false) : ∀ f ∈ ms, f.src = M.src := by
+  intro f hf
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hf
+  exact (fragmentsOf_at h hfr hi).1
+
+/-- A cut is its fragments with more to come, then its last message, `Fragment` unset. -/
+theorem fragmentsOf_snoc {M : WatchRespM} {ms : List WatchRespM} (h : fragmentsOf M ms)
+    (hfr : M.fragment = false) :
+    ∃ init last, ms = init ++ [last] ∧ (∀ f ∈ init, f.fragment = true) ∧ last.fragment = false ∧
+      last.src = M.src := by
+  obtain ⟨init, last, e⟩ : ∃ init last, ms = init ++ [last] :=
+    ⟨_, _, (List.dropLast_concat_getLast (fragmentsOf_ne h)).symm⟩
+  subst e
+  refine ⟨init, last, rfl, fun f hf => ?_, ?_, ?_⟩
+  · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 hf
+    have hil : i < init.length := (List.getElem?_eq_some_iff.1 hi).1
+    have := (fragmentsOf_at h hfr (i := i) (f := f) (by rw [List.getElem?_append_left hil]; exact hi)).2
+    rw [this]
+    simp only [List.length_append, List.length_cons, List.length_nil, decide_eq_true_eq]
+    omega
+  · have := (fragmentsOf_at h hfr (i := init.length) (f := last) (by simp)).2
+    rw [this]
+    simp
+  · exact (fragmentsOf_at h hfr (i := init.length) (f := last) (by simp)).1
+
+/-- A cut completes its response once, at its last message. -/
+theorem fragmentsOf_srcDone {M : WatchRespM} {ms : List WatchRespM} (h : fragmentsOf M ms)
+    (hfr : M.fragment = false) :
+    ms.filterMap WatchRespM.srcDone = [M].filterMap WatchRespM.srcDone := by
+  obtain ⟨init, last, rfl, hi, hl, hs⟩ := fragmentsOf_snoc h hfr
+  have hinit : init.filterMap WatchRespM.srcDone = [] := by
+    rw [List.filterMap_eq_nil_iff]
+    intro f hf
+    simp [WatchRespM.srcDone, hi f hf]
+  have e1 : last.srcDone = M.srcDone := by
+    rw [WatchRespM.srcDone_whole hl, WatchRespM.srcDone_whole hfr, hs]
+  rw [List.filterMap_append, hinit, List.nil_append]
+  simp only [List.filterMap_cons, List.filterMap_nil, e1]
+
+/-- **The sources, a response sent as fragments**: as if sent whole. -/
+theorem SrcsOk.frag {rcv : List mvcc.api.WResp} {S : List Nat} {D : List WatchRespM} {M : WatchRespM}
+    {ms : List WatchRespM} (hD : SrcsOk rcv S (D ++ [M])) (h : fragmentsOf M ms) (hfr : M.fragment = false) :
+    SrcsOk rcv S (D ++ ms) := by
+  have e : (D ++ ms).filterMap WatchRespM.srcDone = (D ++ [M]).filterMap WatchRespM.srcDone := by
+    rw [List.filterMap_append, List.filterMap_append, fragmentsOf_srcDone h hfr]
+  refine ⟨e.trans hD.1, fun m' hm' p hp => ?_, ?_⟩
+  · rw [e]
+    rcases List.mem_append.1 hm' with h' | h'
+    · exact hD.2.1 m' (List.mem_append_left _ h') p hp
+    · rw [fragmentsOf_src h hfr m' h'] at hp
+      exact hD.2.1 M (List.mem_append_right _ (List.mem_singleton_self _)) p hp
+  · obtain ⟨init, last, rfl, -, hl, -⟩ := fragmentsOf_snoc h hfr
+    rw [← List.append_assoc]
+    exact lastDone_snoc hl
+
+/-- **The ids' liveness, a response sent as fragments**: as if sent whole (`idLive` sees no mvcc message). -/
+theorem idLive_frag {D : List WatchRespM} {M : WatchRespM} {ms : List WatchRespM} (h : fragmentsOf M ms)
+    (hfr : M.fragment = false) (hs : M.src ≠ none) (X : w64) :
+    idLive (D ++ ms) X ↔ idLive (D ++ [M]) X := by
+  rw [idLive_append_src D ms X (fun f hf => by rw [fragmentsOf_src h hfr f hf]; exact hs),
+    idLive_snoc_src D M hs]
+
+/-- **The history, a response sent as fragments**: as if sent whole (each fragment has the response's source and
+follows the same live ids). -/
+theorem SendHist.frag {rcv : List mvcc.api.WResp} {D : List WatchRespM} {S : List Nat} {M : WatchRespM}
+    {ms : List WatchRespM} (hH : SendHist rcv (D ++ [M]) S) (h : fragmentsOf M ms) (hfr : M.fragment = false)
+    (hs : M.src ≠ none) : SendHist rcv (D ++ ms) S := by
+  intro i m' n' y X k hi hsrc hX hl hk hkS
+  by_cases hlt : i < D.length
+  · rw [List.getElem?_append_left hlt] at hi
+    rw [List.take_append_of_le_length (by omega)] at hl
+    exact hH i m' n' y X k (by rw [List.getElem?_append_left hlt]; exact hi) hsrc hX
+      (by rw [List.take_append_of_le_length (by omega)]; exact hl) hk hkS
+  · rw [List.getElem?_append_right (by omega)] at hi
+    have hf := fragmentsOf_at h hfr hi
+    rw [List.take_append, List.take_of_length_le (by omega),
+      idLive_append_src D _ X (fun f hf' => by
+        rw [fragmentsOf_src h hfr f (List.mem_of_mem_take hf')]; exact hs)] at hl
+    exact hH D.length M n' y X k (by simp) (by rw [← hf.1]; exact hsrc) hX
+      (by rw [List.take_append_of_le_length (Nat.le_refl _), List.take_length]; exact hl) hk hkS
 
 end v3rpc
 end EtcdGrove

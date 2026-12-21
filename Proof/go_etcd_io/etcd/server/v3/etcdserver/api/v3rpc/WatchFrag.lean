@@ -9,6 +9,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseOwnV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchMsgModel
 
 @[expose] public section
 
@@ -24,23 +25,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 
 /-! ## The cut (pure) -/
 
-/-- **`ms` is how `sendFragments` sends `m`** (I-W: the watch replies a client reassembles): `m` whole, or
-fragments carrying its events in order, each with at least one, each `m` but for its events and `Fragment`, set on
-all but the last. -/
-def fragmentsOf (m : WatchRespM) (ms : List WatchRespM) : Prop :=
-  ms = [m] ∨
-  (ms ≠ [] ∧ (ms.map (·.evs)).flatten = m.evs ∧
-    ∀ (i : Nat) (f : WatchRespM), ms[i]? = some f →
-      f.evs ≠ [] ∧ f = { m with evs := f.evs, fragment := decide (i + 1 < ms.length) })
-
-/-- **`ms` is a prefix of a way `sendFragments` sends `m`** (I-W). -/
-def fragPrefix (m : WatchRespM) (ms : List WatchRespM) : Prop :=
-  ∃ rest, fragmentsOf m (ms ++ rest)
-
-/-- The fragment of `m` carrying the events `evs`, `Fragment` set to `more` (I-W). -/
-def fragOf (m : WatchRespM) (evs : List mvcc.EvM) (more : Bool) : WatchRespM :=
-  { m with evs := evs, fragment := more }
-
 /-- **The fragments `sendFragments` has sent of `m`, its first `idx` events** (I-W; its loop's invariant): their
 events are `m`'s first `idx`, each fragment has some and is `m` with `Fragment` set. -/
 def fragsOk (m : WatchRespM) (ms : List WatchRespM) (idx : Nat) : Prop :=
@@ -48,11 +32,6 @@ def fragsOk (m : WatchRespM) (ms : List WatchRespM) (idx : Nat) : Prop :=
   ∀ f ∈ ms, f.evs ≠ [] ∧ f = { m with evs := f.evs, fragment := true }
 
 theorem fragsOk_nil (m : WatchRespM) : fragsOk m [] 0 := ⟨by simp, by simp⟩
-
-/-- `m` sent whole. -/
-theorem fragmentsOf_whole (m : WatchRespM) : fragmentsOf m [m] := Or.inl rfl
-
-theorem fragPrefix_whole (m : WatchRespM) : fragPrefix m ([] ++ [m]) := ⟨[], Or.inl rfl⟩
 
 /-- After the fragments of the first `idx` events, the rest of `m`'s events as the last fragment. -/
 theorem fragsOk_close (m : WatchRespM) (ms : List WatchRespM) (idx : Nat) (h : fragsOk m ms idx)
