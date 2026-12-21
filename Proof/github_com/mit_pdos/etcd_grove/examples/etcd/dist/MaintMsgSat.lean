@@ -412,6 +412,115 @@ theorem pbAlarmResponseT_repSat : (pbAlarmResponseT (GF := GF)).RepSat := by
   iexists sl, ps
   iframe HA Hsl Hmem
 
+/-! ## MoveLeader (#101 item 10): the request as HashKV's, the response as Defragment's -/
+
+theorem pbMoveLeaderRequestT_reqSat : (pbMoveLeaderRequestT (GF := GF)).ReqSat := by
+  refine ⟨⟨etcdserverpb.MoveLeaderRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.MoveLeaderRequest etcdserverpb.MoveLeaderRequest.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.MoveLeaderRequest, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.MoveLeaderRequest etcdserverpb.MoveLeaderRequest.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    simp only [pbMoveLeaderRequestT, pbMoveLeaderRequest]
+    iintro ⟨%req, Hp, -⟩
+    ihave %H := typedPointsto_not_null $$ Hp
+    exact absurd rfl H
+  intro ls l m
+  simp only [pbMoveLeaderRequestT, pbMoveLeaderRequest]
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.MoveLeaderRequest)
+    (ty := etcdserverpb.MoveLeaderRequest.ty) l (zero_val etcdserverpb.MoveLeaderRequest))
+  simp only [moveLeaderReqTree, treeWp, treeWpL, isPanic_intoVal]
+  simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  icases typedPointsto_split _ _ _ $$ Hl with Hl
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hl with ⟨Hst, HR, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.MoveLeaderRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
+  imodintro
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold moveLeaderReqRoC
+  isplitr
+  · ipureintro; exact Hnn
+  iunfold moveLeaderReqCells
+  iunfold moveLeaderReqFields
+  isplitr
+  · iframe HR
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
+
+omit package_sem in
+theorem pbMoveLeaderRequestT_wireLen_lt (m : MoveLeaderReqC) (hu : m.uf = []) :
+    (pbMoveLeaderRequestT (GF := GF)).wireLen m < grpcMsgMax := by
+  change moveLeaderReqSize m < grpcMsgMax
+  simp only [moveLeaderReqSize, hu, List.length_nil]
+  refine Nat.lt_of_le_of_lt ?_ (show 11 < grpcMsgMax by decide)
+  have := varSize_le m.targetID
+  omega
+
+omit package_sem in
+theorem pbMoveLeaderRequestT_wireLen_ok :
+    ∃ m, (pbMoveLeaderRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨W64 0, []⟩, pbMoveLeaderRequestT_wireLen_lt _ rfl⟩
+
+theorem pbMoveLeaderResponseT_repSat : (pbMoveLeaderResponseT (GF := GF)).RepSat := by
+  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
+  refine ⟨⟨etcdserverpb.MoveLeaderResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.MoveLeaderResponse etcdserverpb.MoveLeaderResponse.ty),
+      fun l => .rfl⟩,
+    ⟨etcdserverpb.MoveLeaderResponse, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped etcdserverpb.MoveLeaderResponse etcdserverpb.MoveLeaderResponse.ty),
+      fun l => .rfl⟩,
+    ?_, ?_⟩
+  · intro m
+    show moveLeaderRespRoC (GF := GF) null m ⊢ False
+    unfold moveLeaderRespRoC
+    iintro ⟨%H, -⟩
+    exact absurd rfl H
+  intro ls l (m : MoveLeaderRespC)
+  simp only [pbMoveLeaderResponseT, pbMoveLeaderResponse]
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
+  iapply (storeInto_wp_typed (V := etcdserverpb.MoveLeaderResponse)
+    (ty := etcdserverpb.MoveLeaderResponse.ty) l v)
+  simp only [moveLeaderRespTree, treeWp, treeWpL]
+  iapply treeWp_maintHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
+  wp_auto
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iframe Hl
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
+  iframe Hs
+  ipureintro; exact Hnn
+
 /-! ## Maintenance registrations (#98, 7859090166 and 7859126737)
 
 Each equality fixes the model for a generated Go message type. The store
