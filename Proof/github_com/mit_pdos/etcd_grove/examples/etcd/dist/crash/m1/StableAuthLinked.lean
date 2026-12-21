@@ -23,7 +23,8 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The stable machines consume the client side of `clusterStartDC` in either
-auth mode. The member shares remain with the crash proof. The auth workloads use either four principal machines or one lease orchestrator. -/
+auth mode. The member shares remain with the crash proof. The auth workloads use either four principal machines,
+one lease orchestrator, or (authAdmin) one orchestrator alone. -/
 theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
@@ -54,8 +55,67 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
       contradiction
     iexact H
   | true =>
-    rcases auth_class Hd ha with h5 | h6
-    case inr =>
+    rcases auth_class Hd ha with h5 | h6 | h12
+    case inr.inr =>
+      -- authAdmin (#101 item 6): `authAdminShare`, `authShare`'s parts but the principals; no client machine
+      have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
+      have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
+      obtain ⟨-, w, hw, hk, hns⟩ := class_authAdmin Hd h12
+      have hj : d.workloads[0]? = some w := by rw [hw]; rfl
+      have hnl : d.nodeList = [] := nodeList_nil (by rw [hns]; simp)
+      let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
+      simp only [↓reduceIte]
+      iintro #Hreg #Hcf ⟨%hrl, Hetcd, Hview⟩ #Hcs #Hsl -
+      obtain ⟨hlog, hlm, -, hinj⟩ := Hc
+      let Γ : DistView := c.view true
+      let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
+      ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c true $$ [Hcs Hsl]
+      · isplitl []
+        · iexact Hcs
+        · iexact Hsl
+      iunfold clusterFactsOf at Hcf
+      iunfold etcdstart.clusterFacts at Hcf
+      icases Hcf with ⟨-, -, -, -, -, #Hkvi, -⟩
+      imod (show ⊢ |==> srvReqLogLb (GF := GF) γR [] by unfold srvReqLogLb; exact monoListLbOwn_nil _) with #HL0
+      have hch := bootStOn_changes c.γk hlog (distPs d) _ hbl
+      imodintro
+      iexists ρ0
+      isplitr
+      · iunfold authExpiryCap
+        iintro !> - %hr
+        have hno : ∀ k : w64, k ≠ W64 12 → d.hasKind k = false := by
+          intro k hk
+          apply d.hasKind_false
+          intro w hw e
+          have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
+          rw [h12] at hm
+          simp at hm
+          exact hk hm
+        rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+        contradiction
+      rw [hnl]
+      isplitl [Hetcd Hview]
+      · obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hj
+        rw [hw]
+        iapply BigSepL.bigSepL_singleton.2
+        simp only [Nat.add_zero] at he ⊢
+        rw [he, wlShare_authAdmin hk]
+        iunfold authAdminShare
+        iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
+        isplitr
+        · ipureintro; exact ⟨rfl, hrl.symm, hinj.2, hch⟩
+        isplitr
+        · iexact Hlm
+        isplitr
+        · rw [show γR = ⟨c.γ, [], W64 0⟩ from rfl, show Γ.kv = c.γk from rfl]
+          iexact Hkvi
+        isplitr
+        · iexact HL0
+        rw [show Γ.kv = c.γk from rfl]
+        iframe Hetcd
+        iexact Hview
+      · iapply BigSepL.bigSepL_nil.2; iempintro
+    case inr.inl =>
       have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
       have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
       obtain ⟨-, w, hw, hk, hns⟩ := class_authLease Hd h6
