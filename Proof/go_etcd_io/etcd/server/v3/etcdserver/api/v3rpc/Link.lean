@@ -1013,7 +1013,7 @@ theorem kvServer.wp_Compact :
     EtcdGrove.v3rpc.kvServer.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.Compact.wp_proof AuthAdmin.wp_isPermitted wp_togRPCError header.wp_fill
 
-theorem kvServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem kvServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.kvServer.RangeStream.wp_proof wp_checkRangeStreamRequest wp_togRPCError headerFillingRangeStream.wp_Send EtcdServer.wp_RangeStream
 

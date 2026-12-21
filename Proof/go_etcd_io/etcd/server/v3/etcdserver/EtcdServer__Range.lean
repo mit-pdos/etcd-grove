@@ -35,6 +35,7 @@ public import Spec.time.Duration__Seconds
 public import Spec.github_com.prometheus.client_golang.prometheus.HistogramVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamChunk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CompactMode
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
@@ -136,33 +137,6 @@ theorem rangeResult_nil_ne (resp : Loc) (log : mvcc.Log) (rev : w64) (crev : Int
     icases Hr with ⟨%Hn, -⟩
     ipureintro; exact Hn
   · cases He
-
-/-- A range's error: no response, and one the gRPC layer can take (mvcc's `ErrFutureRev`, or
-the context's error wrapped by `fmt.Errorf`'s `%w` (`applyErrIs_ctxErrorf`), or (M2, S1) mvcc's
-`ErrCompacted`). -/
-theorem rangeResult_errIs [_root_.Perennial.errors.Assumptions] (resp : Loc) (err : GoInterface)
-    (log : mvcc.Log) (rev : w64) (crev : Int) (o : OpFull) (wt : Bool) (hne : err ≠ GoInterface.nil)
-    (hleaf : ∀ x : Loc, errLeaf ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩) :
-    errVarLeaf (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ⊢
-      errVarLeaf (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted -∗
-      (□ ∀ c : GoInterface, context.isCtxErr c -∗ applyErrIs c) -∗
-      txn.rangeResult resp err log rev crev o wt -∗ ⌜resp = null⌝ ∗ applyErrIs err := by
-  iintro #Hv #Hvc #Hctx
-  iunfold txn.rangeResult
-  iintro (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
-  · isplitr
-    · ipureintro; exact H.2
-    iapply errVar_applyErrIs _ _ $$ Hv
-    iexists ef; iframe Hef; ipureintro; exact He
-  · isplitr
-    · ipureintro; exact H.2.2.2.1
-    ihave #He' := mvcc.rangeKeysErr_ctxErrorf _ $$ He
-    iapply applyErrIs_ctxErrorf _ hleaf $$ He' Hctx
-  · exact absurd H.2.1 hne
-  · isplitr
-    · ipureintro; exact H.2.2
-    iapply errVar_applyErrIs _ _ $$ Hvc
-    iexists ec; iframe Hec; ipureintro; exact He
 
 /-- **A range's error, identified** (`rangeErrOut`; k8s etcd3 7c-2 part 2, S3): from the store's
 `rangeResult` at the error, with the read's facts at the log read (`rangeErrAt`). -/
@@ -354,9 +328,10 @@ local macro "range_tailOn" : tactic => `(tactic| (
       -- update from the read's floor `logR`, with the call's reader token
       irename Hsr => Hmr
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
+      ihave #HrAt := (txn.rangeRequestIs_at r o).mp $$ Hr
+      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r DFrac.discard o true (some trc) false
           (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
+        as %respv %trv %errv ⟨Hmr, -, %Htrv, HownF, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
@@ -367,6 +342,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · ipureintro; exact Hvst
         iunfold srvApi.auRead at HAU
         iexact HAU
+      ihave Hown : iprop(∃ te, traceutil.ownTrace trv te) $$ [HownF]
+      · iexists false; iexact HownF
       iunfold srvApi.kvReadAtG at Hq
       icases Hq with ⟨%Hpre, #Hcert, #Hrok, #Hrc, #Hcp, %Hσ⟩
       have Hwf := (mvcc.api.reach_logWf σ Hσ.1).1

@@ -1216,3 +1216,13 @@ spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedMarshalOk 2
 spec Proof/google_golang_org/protobuf/proto/PbOwnedWp.lean wp_modelMarshal_ownedM 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelSize.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelSize.specOwnedAt 1
 spec Spec/go_etcd_io/etcd/server/v3/storage/wal/walpb/Snapshot__PbModelAppend.lean go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.PbModelAppend.specOwnedAt 1
+# (#101 item 7, 2026-12-21, branch p3-stream-models) RangeStreamResponse (one sub-message, RangeResponse): its
+# methods' specs (proved), no other caller but their PbCodecOk/PbOwnedOk proofs; CompactionResponse's argument
+# (S4.3 batch A, above): the nested Size.spec refuses cached = true without the witness, whose sub-message witness
+# (rangeRespFresh) covers the caches it reads (RangeResponse's, and through it its Header's and elements');
+# specOwned's cached calls read the owned level and the frozen RangeResponse under its witness. The sub-message is
+# appended through rangeStreamResp_rrAppendRo, a copy of ResponseOp's rangeRespAppendRo (allowed above, same argument).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean RangeStreamResponse.PbModelAppend.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.spec 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelSize.lean RangeStreamResponse.PbModelSize.specOwned 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean rangeStreamResp_rrAppendRo 1

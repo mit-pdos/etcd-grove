@@ -5,8 +5,6 @@ model body, proved in every semantics instance with Lean's three axioms only, so
 - `monitorClusterVersions`, `monitorStorageVersion`: the model returns at once; the posts give back what
   the preconditions lent (`levelTok 1`; the session receipt `ownToks r 1`), which the real monitors also
   do when they return at `s.stopping` (`server.go:2280`, `2302`).
-- `rangeStream`: the model returns `nil` having sent nothing; the post gives back the readers, the trace,
-  and the request's mutable fields (`rangeRequestBack_of_own`).
 - `leaseTimeToLive` (etcd-grove#94 S, 2026-12-16): the model returns `nil, errors.ErrTimeout`, what the
   real follower path returns once its request timeout expires (`v3_server.go:663-664`); the post's error
   arm: `ErrTimeout` an `errors.New` error (`applyErrIs`), whose `errors.Is` against `lease.ErrLeaseNotFound`
@@ -53,22 +51,6 @@ theorem EtcdServer.monitorStorageVersion.implOk_witness :
   wp_start as ⟨_, _, _, _, _, Hr, _, Htk⟩
   iapply HΦ
   iframe Hr Htk
-
-/-- `rangeStream`'s model: it returns `nil`, having sent nothing. -/
-theorem EtcdServer.rangeStream.implOk_witness :
-    EtcdServer.rangeStream.implSpec (GF := GF) (hG := hG)
-      (λ: "s", λ: "ctx", λ: "r", λ: "rs", #GoInterface.nil : val) := by
-  intro s E ρ γr ctx cd t te r o rs Ψ Ξ
-  wp_start as ⟨_, _, Hrd, Hlg, _, _, Htr, Hr, _, _, _⟩
-  iapply HΦ
-  iframe Hrd Hlg
-  isplitl [Htr]
-  · iexists te; iexact Htr
-  isplitl [Hr]
-  · iapply rangeRequestBack_of_own $$ Hr
-  ileft
-  ipureintro
-  rfl
 
 /-- `leaseTimeToLive`'s model: `return nil, errors.ErrTimeout` (the follower path's request timeout,
 `v3_server.go:663-664`). -/

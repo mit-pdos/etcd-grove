@@ -342,7 +342,8 @@ opaque readyPercentThreshold [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def applyTimeout [GooseExts] [GoGlobalContext] : val :=
   #(W64 1000000000)
 
-opaque initialStreamChunkLimit [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def initialStreamChunkLimit [GooseExts] [GoGlobalContext] : val :=
+  #(10 : Int)
 
 @[reducible] noncomputable def walMetaMaxFieldNumber [GooseExts] [GoGlobalContext] : val :=
   #(W64 536870911)
