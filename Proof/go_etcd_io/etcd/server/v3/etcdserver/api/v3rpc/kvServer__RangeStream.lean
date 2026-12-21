@@ -36,9 +36,9 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     (hSend : v3rpc.headerFillingRangeStream.Send.spec (GF := GF) (hG := hG))
     (hRS : EtcdServer.RangeStream.spec (GF := GF) (hG := hG)) :
     v3rpc.kvServer.RangeStream.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid nt E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n hany
+  intro p s A cid mid nt E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n C hany
   wp_start as ⟨#Hsrv, #Hpe, #Hreq, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, #Hlib, #HtokC, #Hct, Hto,
-    Hr, #Hsend, #HΞ, #HΨ⟩
+    Hr, #Hsend, #HΞ, HCur, #HΨ⟩
   ihave #Hsrv' := Hsrv
   iunfold v3rpc.kvServerIs at Hsrv'
   icases Hsrv' with ⟨%Hpn, #Hhdr, #Hkv, -, -, -, -⟩
@@ -88,11 +88,7 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
     wp_auto
     wp_apply (hRS s E ρ γr c ctx cd tok r o
         (interface.mkOk (go.GoType.PointerType v3rpc.headerFillingRangeStream.ty) #wl)
-        (fun resp => iprop(∃ (rr h : Loc),
-          structFieldRef etcdserverpb.RangeStreamResponse go!"RangeResponse" resp ↦□ rr ∗ ⌜rr ≠ null⌝ ∗
-          structFieldRef etcdserverpb.RangeResponse go!"Header" rr ↦□ h ∗
-          ((⌜h = null⌝ ∗ Ψ resp) ∨ (v3rpc.hdrW h ∗ (v3rpc.hdrFilled h cid mid -∗ Ψ resp)))))
-        Ξ ot te n hany) $$ [Hcall Hto Hr]
+        (v3rpc.rangeFillPre cid mid Ψ) Ξ ot te n C hany) $$ [Hcall Hto Hr HCur]
       as %e ⟨Hcall, Hback, Hres⟩
     · iframe # Hcall Hto Hr
       isplitr
@@ -121,7 +117,9 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
         iexists _
         isplitr
         · ipureintro; rfl
-        iintro %resp %Φ' !> ⟨%rr, %h, #Hrr, %Hrrn, #Hh, Hpre⟩ HΦ'
+        iintro %resp %Φ' !> Hpre0 HΦ'
+        iunfold v3rpc.rangeFillPre at Hpre0
+        icases Hpre0 with ⟨%rr, %h, #Hrr, %Hrrn, #Hh, Hpre⟩
         wp_apply (hSend wl _ s A cid mid rs Ψ Ξ resp rr h) $$ [Hpre] as %err' HΞ'
         · iframe #
           iframe Hpre
@@ -132,51 +130,8 @@ theorem v3rpc.kvServer.RangeStream.wp_proof
           ipureintro; exact Hrrn
         iapply HΦ'
         iexact HΞ'
-      -- each chunk: its header `nil`, or owned and filled before `Ψ`
-      iintro !> %resp Hch #HC
-      iunfold rangeChunkIs at Hch
-      icases Hch with ⟨%rr, %sl, %ps, %kvs, #Hrr, %Hrrn, Hhd, #Hkvs, #Hps, #Hkvi, %Hin⟩
-      iexists rr
-      icases Hhd with (#Hhn | Hown)
-      · iexists null
-        iframe Hrr Hhn
-        isplitr
-        · ipureintro; exact Hrrn
-        ileft
-        isplitr
-        · ipureintro; rfl
-        iapply HΨ $$ [] HC
-        iunfold v3rpc.rangeChunkOut
-        iexists rr, sl, ps, kvs
-        iframe Hrr Hkvs Hps Hkvi
-        isplitr
-        · ipureintro; exact Hrrn
-        isplitr
-        · ileft; iexact Hhn
-        ipureintro; exact Hin
-      · iunfold txn.respHdrOwn at Hown
-        icases Hown with ⟨%h, #Hhf, %Hhn, %c0, %m0, %t0, %l0, Hc, Hm, Ht, Hl⟩
-        iexists h
-        iframe Hrr Hhf
-        isplitr
-        · ipureintro; exact Hrrn
-        iright
-        isplitl [Hc Hm Ht Hl]
-        · iunfold v3rpc.hdrW
-          isplitr
-          · ipureintro; exact Hhn
-          iexists c0, m0, t0, l0
-          iframe Hc Hm Ht Hl
-        iintro Hf
-        iapply HΨ $$ [Hf] HC
-        iunfold v3rpc.rangeChunkOut
-        iexists rr, sl, ps, kvs
-        iframe Hrr Hkvs Hps Hkvi
-        isplitr
-        · ipureintro; exact Hrrn
-        isplitl [Hf]
-        · iright; iexists h; iframe Hhf Hf
-        ipureintro; exact Hin
+      -- each chunk: the caller's step (`HΨ`, framed above), from the cursor's start
+      iexact HCur
     icases Hres with (%He | ⟨%He, #HeE, #HeW⟩ | ⟨%resp, HΞr⟩)
     · subst He
       wp_auto

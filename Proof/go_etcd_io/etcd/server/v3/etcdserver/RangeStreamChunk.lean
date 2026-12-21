@@ -20,6 +20,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeStreamResponse
 
 @[expose] public section
 
@@ -30,7 +31,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3 EtcdPb
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -38,14 +39,30 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **A fresh header's four id fields, owned** (I-R): what `rangeStream` leaves for the gRPC layer's
+`fillWithoutRevision` to write (the default of `rangeChunkM`'s `Hd`; after the fill, the layer's own). -/
+def hdrIdsOwn (hp : Loc) : IProp GF :=
+  iprop(∃ (c m t l : w64),
+    structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" hp ↦ c ∗
+    structFieldRef etcdserverpb.ResponseHeader go!"MemberId" hp ↦ m ∗
+    structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" hp ↦ t ∗
+    structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" hp ↦ l)
+
 /-- **The chunk `resp` holds `c`** (I-R): the `*pb.RangeStreamResponse` `resp`, its `RangeResponse`
 not nil, with the key-values `c.kvs` (read-only); on the last chunk (`c.fin = some (h, n, m)`) a fresh
-header of revision `h`, its four id fields owned (what the gRPC layer's `fillWithoutRevision` writes),
-`Count` `n` and `More` `m`; before it no header, `Count` and `More` zero. -/
-def rangeChunkM (resp : Loc) (c : RangeChunkM) : IProp GF :=
-  iprop(∃ (rr : Loc) (sl : GoSlice) (ps : List Loc),
+header of revision `h`, its four id fields as `Hd` says (owned by default, `hdrIdsOwn`: what the gRPC
+layer's `fillWithoutRevision` writes; filled, at the layer's `Send`),
+`Count` `n` and `More` `m`; before it no header, `Count` and `More` zero. With `resp` not nil and the runtime cells the
+registered `send` needs (handler stage, #101 item 7, 2026-12-21): every level's hidden cells in
+protobuf's invariant with no unknown fields (`pbMsg`: the stream reply, its `RangeResponse`, the
+header), the key-values frozen as protobuf's `KeyValue`s (`kvRoC`, `txn.Range`'s `rangeRespRt`; at some
+contents `cs` with no unknown fields: `kvsIs` gives the model's, `kvsRoC_kvsIs_agree`). -/
+def rangeChunkM (resp : Loc) (c : RangeChunkM) (Hd : Loc → IProp GF := hdrIdsOwn) : IProp GF :=
+  iprop(∃ (rr : Loc) (sl : GoSlice) (ps : List Loc) (cs : List KvC), ⌜resp ≠ null⌝ ∗
     structFieldRef etcdserverpb.RangeStreamResponse go!"RangeResponse" resp ↦□ rr ∗ ⌜rr ≠ null⌝ ∗
     structFieldRef etcdserverpb.RangeResponse go!"Kvs" rr ↦□ sl ∗ sl ↦*□ ps ∗ txn.kvsIs ps c.kvs ∗
+    pbMsg etcdserverpb.RangeStreamResponse resp [] ∗ pbMsg etcdserverpb.RangeResponse rr [] ∗
+    ([∗list] p;k ∈ ps;cs, kvRoC p k) ∗ ⌜∀ k ∈ cs, k.uf = []⌝ ∗
     match c.fin with
     | none =>
       structFieldRef etcdserverpb.RangeResponse go!"Header" rr ↦□ (null : Loc) ∗
@@ -53,13 +70,26 @@ def rangeChunkM (resp : Loc) (c : RangeChunkM) : IProp GF :=
       structFieldRef etcdserverpb.RangeResponse go!"Count" rr ↦□ W64 0
     | some (h, n, m) =>
       (∃ hp : Loc, structFieldRef etcdserverpb.RangeResponse go!"Header" rr ↦□ hp ∗ ⌜hp ≠ null⌝ ∗
-        structFieldRef etcdserverpb.ResponseHeader go!"Revision" hp ↦□ h ∗ ∃ (c m t l : w64),
-        structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" hp ↦ c ∗
-        structFieldRef etcdserverpb.ResponseHeader go!"MemberId" hp ↦ m ∗
-        structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" hp ↦ t ∗
-        structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" hp ↦ l) ∗
+        structFieldRef etcdserverpb.ResponseHeader go!"Revision" hp ↦□ h ∗
+        pbMsg etcdserverpb.ResponseHeader hp [] ∗ Hd hp) ∗
       structFieldRef etcdserverpb.RangeResponse go!"More" rr ↦□ m ∗
       structFieldRef etcdserverpb.RangeResponse go!"Count" rr ↦□ n)
+
+/-- **A range reply's key-values, frozen** (`txn.rangeRespRt`'s, at its `Kvs` slice `sl` and elements
+`ps`): what `rangeChunkM` keeps of `txn.Range`'s runtime cells. -/
+theorem rangeRespRt_kvs (resp : Loc) (sl : GoSlice) (ps : List Loc) :
+    txn.rangeRespRt (GF := GF) resp ⊢ structFieldRef etcdserverpb.RangeResponse go!"Kvs" resp ↦□ sl -∗
+      sl ↦*□ ps -∗ ∃ cs : List KvC, ([∗list] p;k ∈ ps;cs, kvRoC p k) ∗ ⌜∀ k ∈ cs, k.uf = []⌝ := by
+  iintro #Hrt #HS #HL
+  iunfold txn.rangeRespRt at Hrt
+  icases Hrt with ⟨-, %h3, %sl', %ps', %cs, -, -, #HS', #HL', #Hok, %Huf⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS'
+  subst sl'
+  ihave %e2 := ownSlice_agree _ _ _ _ _ $$ HL HL'
+  subst ps'
+  iexists cs
+  iframe Hok
+  ipureintro; exact Huf
 
 /-- A chunk whose keys are in `o`'s range is a `rangeChunkIs o` (what `EtcdServer.RangeStream`'s
 permission check takes). -/
@@ -67,7 +97,7 @@ theorem rangeChunkIs_of_M (o : OpFull) (resp : Loc) (c : RangeChunkM)
     (hin : ∀ kv ∈ c.kvs, auth.inRange o.key o.base.rangeEnd kv.key) :
     rangeChunkM (GF := GF) resp c ⊢ rangeChunkIs o resp := by
   iunfold rangeChunkM
-  iintro ⟨%rr, %sl, %ps, #Hrr, %Hrr, #Hkvs, #Hsl, #Hps, Hfin⟩
+  iintro ⟨%rr, %sl, %ps, %cs, -, #Hrr, %Hrr, #Hkvs, #Hsl, #Hps, -, -, -, -, Hfin⟩
   iunfold rangeChunkIs
   iexists rr, sl, ps, c.kvs
   iframe Hrr Hkvs Hsl Hps
@@ -76,7 +106,9 @@ theorem rangeChunkIs_of_M (o : OpFull) (resp : Loc) (c : RangeChunkM)
   isplitl [Hfin]
   · rcases c with ⟨kvs, _ | ⟨h, n, m⟩⟩
     · icases Hfin with ⟨#Hh, -⟩; ileft; iexact Hh
-    · icases Hfin with ⟨⟨%hp, #Hh, %Hhp, -, %c, %m', %t, %l, Hc, Hm, Ht, Hl⟩, -⟩
+    · icases Hfin with ⟨⟨%hp, #Hh, %Hhp, -, -, HI⟩, -⟩
+      iunfold hdrIdsOwn at HI
+      icases HI with ⟨%c, %m', %t, %l, Hc, Hm, Ht, Hl⟩
       iright; iunfold txn.respHdrOwn; iexists hp; iframe Hh
       isplitr
       · ipureintro; exact Hhp
@@ -100,8 +132,8 @@ header): `resp` holds `c`, served from the store's read `sv`, its keys in `o`'s 
 served exactly at `sv`, `sv` is the stream's one read (the first chunk's, or the cursor's) and `c` is
 the slice of the result at `k`. -/
 def rangeChunkOk (E : apply.AEnv GF) (F : mvcc.Log) (o : OpFull) (osv : Option RangeRead) (k : Nat)
-    (sv : RangeRead) (c : RangeChunkM) (resp : Loc) : IProp GF :=
-  iprop(rangeChunkM resp c ∗ rangeStreamReadOk E F o sv ∗
+    (sv : RangeRead) (c : RangeChunkM) (resp : Loc) (Hd : Loc → IProp GF := hdrIdsOwn) : IProp GF :=
+  iprop(rangeChunkM resp c Hd ∗ rangeStreamReadOk E F o sv ∗
     ⌜(∀ kv ∈ c.kvs, auth.inRange o.key o.base.rangeEnd kv.key) ∧
       (rangeExact o sv → (osv = none ∧ k = 0 ∨ osv = some sv) ∧ rangeChunkAt o sv k c)⌝)
 

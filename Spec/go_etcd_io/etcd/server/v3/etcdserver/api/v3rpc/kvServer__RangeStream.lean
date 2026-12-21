@@ -37,12 +37,14 @@ server's resources as `EtcdServer.RangeStream.spec`'s (the request owned, `range
 call's resources, `srvRdCall`; the stream's context `ctx`, `rangeStreamCtx`), on the stream `rs`
 whose `Send` is a contract (`streamSendOk rs Ψ Ξ`, its errors ones `togRPCError` takes).
 
-**Every chunk it sends passed the check** (auth-mediation M3): `Send`'s precondition `Ψ resp` is
-given, through the caller's `□ (∀ resp, rangeChunkOut o cid mid resp -∗ rangeStreamPassed ρ.kv.au s E n tok o
--∗ Ψ resp)`, for a chunk of `o`'s range with its header `nil` or filled (`rangeChunkOut`) and the
-passed check of `o`'s `[key, end)` at a state no older than `n` (`rangeStreamPassed`, what
-`EtcdServer.RangeStream` states; the check is made once, before the first page:
-`nonissues/etcd-rangestream-auth-revoked-midstream.md`).
+**Every chunk it sends is `rangeStream`'s and passed the check** (auth-mediation M3; #101 item 7, ledger
+2026-12-21 handler stage (1)): it sends through the caller's cursor `C`, from `C none 0 false`, as
+`EtcdServer.RangeStream.spec`'s: before each chunk `resp` the caller's `□ ∀ …` turns `C osv k false`, what the
+chunk is (`rangeChunkOk E F o osv k sv c resp`, its header's ids owned) and the passed check of `o`'s `[key,
+end)` at a state no older than `n` (`rangeStreamPassed`, what `EtcdServer.RangeStream` states; the check is
+made once, before the first page: `nonissues/etcd-rangestream-auth-revoked-midstream.md`) into what the
+service's wrapper takes (`rangeFillPre cid mid Ψ resp`: `Send`'s precondition `Ψ resp`, once the header, if
+any, is filled by the service's header) and, once `Send` returned `nil`, the next state.
 
 It returns `checkRangeStreamRequest`'s error (the `rpctypes` variable `rangeCheck` names, or, for a
 sort other than the default or a revision filter, `¬ streamOk`, a non-nil error); or `nil`; or what
@@ -53,7 +55,7 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
     (γr : ReadNames) (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (o : OpFull) (rs : GoInterface)
     (Ψ : Loc → IProp GF) (Ξ : Loc → GoInterface → IProp GF)
-    (ot : Option Loc) (te : Bool) (n : Nat),
+    (ot : Option Loc) (te : Bool) (n : Nat) (C : Option RangeRead → Nat → Bool → IProp GF),
   E.authMode ≠ .any →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.kvServerIs p s A cid mid nt ∗
@@ -66,9 +68,11 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
       rangeRequestOwn r o ∗
       v3rpc.streamSendOk rs Ψ Ξ ∗
       □ (∀ (resp : Loc) (e : GoInterface), ⌜e ≠ GoInterface.nil⌝ -∗ Ξ resp e -∗
-          Ξ resp e ∗ v3rpc.srvErrIs e) ∗
-      □ (∀ resp : Loc, v3rpc.rangeChunkOut o cid mid resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗
-          Ψ resp) }}
+          Ξ resp e ∗ v3rpc.srvErrIs e) ∗ C none 0 false ∗
+      □ (∀ (F : mvcc.Log) (osv : Option RangeRead) (k : Nat) (sv : RangeRead) (c : RangeChunkM)
+          (resp : Loc),
+        C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗
+        v3rpc.rangeFillPre cid mid Ψ resp ∗ (Ξ resp GoInterface.nil -∗ C (some sv) (k + c.kvs.length) c.fin.isSome)) }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.kvServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))
   {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗ rangeRequestBack r ∗

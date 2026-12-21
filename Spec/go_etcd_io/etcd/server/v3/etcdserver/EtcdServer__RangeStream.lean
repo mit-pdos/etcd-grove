@@ -6,6 +6,7 @@ Lean-first (no Rocq counterpart); auth-mediation M3 (2026-11-21), row 2 of `etc/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamChunk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthCheckTxnLb
@@ -55,10 +56,13 @@ rewritten fields owned (`rangeRequestOwn`), on the stream `rs` whose `Context()`
 resources (`srvRdCall`) and the server's range check at a lower bound `n` of the auth store's
 published index (`srvAuthLb`, `auth.authPubLbM`), as `Range`'s.
 
-**Every chunk it sends passed the check** (auth-mediation M3): `Send`'s precondition `Ψ resp` is
-given, through the caller's `□ (∀ resp, rangeChunkIs o resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗ Ψ
-resp)`, for a chunk of `o`'s range (`rangeChunkIs`) and the passed check of `o`'s `[key, end)`
-(`rangeStreamPassed`, what `Range`'s success states). The check is made once, before the first page
+**Every chunk it sends is `rangeStream`'s and passed the check** (auth-mediation M3; #101 item 7, ledger
+2026-12-21 handler stage (1)): it sends through the caller's cursor `C` (`C osv k fin`, as
+`EtcdServer.rangeStream.spec`'s: the caller's state after the chunks sent so far), from `C none 0 false`.
+Before each chunk `resp` the caller's `□ ∀ …` turns `C osv k false`, what the chunk is (`rangeChunkOk E F o
+osv k sv c resp`, at the read index's floor `F`) and the passed check of `o`'s `[key, end)`
+(`rangeStreamPassed`, what `Range`'s success states) into `Send`'s precondition `Ψ resp` and, once `Send`
+returned `nil`, the next state. The check is made once, before the first page
 (`doSerialize`'s `chk`); a revocation during the stream is seen only by `doSerialize`'s revision
 re-check after the last page, which then returns `ErrAuthOldRevision` after the chunks were sent
 (`nonissues/etcd-rangestream-auth-revoked-midstream.md`).
@@ -72,7 +76,7 @@ abbrev EtcdServer.RangeStream.spec : Prop :=
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (o : OpFull) (rs : GoInterface)
     (Ψ : Loc → IProp GF) (Ξ : Loc → GoInterface → IProp GF)
-    (ot : Option Loc) (te : Bool) (n : Nat),
+    (ot : Option Loc) (te : Bool) (n : Nat) (C : Option RangeRead → Nat → Bool → IProp GF),
   E.authMode ≠ .any →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
@@ -81,8 +85,11 @@ abbrev EtcdServer.RangeStream.spec : Prop :=
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       rangeRequestOwn r o ∗ ⌜txn.validSortTarget o⌝ ∗
-      rangeSendOk rs Ψ Ξ ∗
-      □ (∀ resp : Loc, rangeChunkIs o resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗ Ψ resp) }}
+      rangeSendOk rs Ψ Ξ ∗ C none 0 false ∗
+      □ (∀ (F : mvcc.Log) (osv : Option RangeRead) (k : Nat) (sv : RangeRead) (c : RangeChunkM)
+          (resp : Loc),
+        C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗ rangeStreamPassed ρ.kv.au s E n tok o -∗
+        Ψ resp ∗ (Ξ resp GoInterface.nil -∗ C (some sv) (k + c.kvs.length) c.fin.isSome)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))
   {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗ rangeRequestBack r ∗

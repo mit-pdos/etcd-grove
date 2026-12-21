@@ -57,7 +57,7 @@ local macro "rs_get" : tactic => `(tactic| (
   iunfold isServerReadM at HrdF
   iunfold srvReadFieldsAtM at HrdF
   icases HrdF with ⟨%vR, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%F0, #HF0, -⟩, -⟩⟩
-  wp_apply (hRS ctx2 _ trc r o _ Ψ Ξ F0 (fun _ _ _ => iprop(True))) $$ [Hmr Hlr Hown0 HK Hlim Hrev]
+  wp_apply (hRS ctx2 _ trc r o _ Ψ Ξ F0 C) $$ [Hmr Hlr Hown0 HK Hlim Hrev HCur]
     as %errv ⟨Hmr, Hlr, -, Hback, Hres⟩
   · iframe # Hmr Hlr Hown0
     isplitl [HK Hlim Hrev]
@@ -70,14 +70,10 @@ local macro "rs_get" : tactic => `(tactic| (
       ipureintro; exact ⟨Ho, Hkb, Hend⟩
     isplitr
     · ipureintro; exact Hvst
-    isplitr
-    · ipureintro; trivial
-    iintro !> %osv %k %sv %c %resp - Hch
-    isplitl [Hch]
-    · ihave Hci := rangeChunkIs_of_ok E F0 o osv k sv c resp $$ Hch
-      iapply HΨ $$ Hci HC
-    iintro -
-    ipureintro; trivial
+    isplitl [HCur]
+    · iexact HCur
+    iintro !> %osv %k %sv %c %resp HC0 Hch
+    iapply HΨ $$ %F0 %osv %k %sv %c %resp HC0 Hch HC
   (try wp_auto)
   iapply HΦ'
   iexists errv
@@ -125,7 +121,7 @@ local macro "rs_out" : tactic => `(tactic| (
     | ok sei =>
       rs_why
       ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-      icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, -⟩ |
+      icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev, -⟩, -⟩ |
         ⟨%errv, err, Hmr, Hlr, Hback, -⟩)
       · wp_auto
         wp_apply HEnd
@@ -170,9 +166,9 @@ theorem EtcdServer.RangeStream.wp_proof
     (hDS : EtcdServer.doSerialize.spec (GF := GF) (hG := hG))
     (hRS : EtcdServer.rangeStream.spec (GF := GF) (hG := hG)) :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n hany
+  intro s E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n C hany
   wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, #Hlib, #HtokC, #Hct, Hto, Hr, %Hvst,
-    #Hsend, #HΨ⟩
+    #Hsend, HCur, #HΨ⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hrd' := Hrd
@@ -391,17 +387,17 @@ theorem EtcdServer.RangeStream.wp_proof
     iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
       structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
-      structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
+      structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0 ∗ C none 0 false)
     iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       rangeRequestBack r ∗
       (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
         ∃ resp : Loc, Ξ resp errv))
     (fun info => apply.rangeClassFrom E.authMode n info o)
     (fun info err => auth.permRefusalM E.authMode n info o.key e .read err) trc false n)
-      $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds
+      $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard HCur] as %serr Hds
   · iframe #
     isplitr
-    · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩⟩ HΦ'
+    · iintro %a %info %dq !> %Φ' ⟨Ha, Hard, ⟨err, Hmr, Hlr, HK, Hlim, Hrev, HCur⟩⟩ HΦ'
       wp_auto
       rw [Haui]
       (try wp_auto)
@@ -412,7 +408,7 @@ theorem EtcdServer.RangeStream.wp_proof
       iintro %perr ⟨Ha, -, -, Hard, #HpE0, #Hpv, #Hpr⟩
       wp_auto
       iapply HΦ'
-      iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev
+      iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev HCur
       isplitr
       · iintro %Hpn
         subst Hpn
@@ -428,7 +424,7 @@ theorem EtcdServer.RangeStream.wp_proof
         rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
         iexact Hpr
     isplitr
-    · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
+    · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev, HCur⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
       ihave #HC : rangeStreamPassed ρ.kv.au s E n tok o $$ []
       · iunfold rangeStreamPassed
         iexists infoc, n

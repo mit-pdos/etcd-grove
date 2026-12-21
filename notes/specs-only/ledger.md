@@ -63819,3 +63819,30 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Both strengthen the post only: `Range`'s proof already returns `ownTrace trace false`
   (`EnsureTrace`'s trace is never empty: a context's is kept only when not empty, a new one is not);
   `Count` returns what its `Range` returned. Callers are unaffected (they may drop it).
+
+### 2026-12-21, #101 item 7 handler stage (1): `RangeStream` and `kvServer.RangeStream` take their caller's cursor; the chunk carries its runtime cells (zeldovich-proving-3's item-7 helper B, branch `p3-stream-models/2026-12-21`; RECORD before the edit)
+
+- **Specs.** `EtcdServer.RangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`),
+  `v3rpc.kvServer.RangeStream.spec` (`Spec/.../api/v3rpc/`); the chunk predicate `rangeChunkM`
+  (`Proof/.../etcdserver/RangeStreamChunk.lean`, which `EtcdServer.rangeStream.spec` is written in). SpecPlan:
+  no counterpart (RangeStream is newer than the plan).
+- **Defect.** (a) Both specs give their caller each chunk through a stateless `□ (∀ resp, <chunk> -∗ <passed> -∗
+  Ψ resp)`: the caller cannot keep state across the chunks, so the stream handler (`grpcSsMethodOk` for
+  `kvServer.RangeStream`, the stream specification `etcdRangeStreamSpec`) cannot thread its sender's token and
+  say which chunk of the stream each one is; and the chunk they give (`rangeChunkIs`, `rangeChunkOut`) says only
+  that its keys are in the range, dropping what `EtcdServer.rangeStream` proves (the read, the slice of the
+  result at the cursor: `rangeChunkOk`). (b) `rangeChunkM` keeps the chunk's fields read-only but not its
+  runtime cells, so the chunk cannot be made the registered stream reply (`pbRangeStreamResponse.send`, frozen:
+  `rangeStreamSend_of_lit` needs the hidden cells and the key-values frozen, `kvRoC`), although `rangeStream`
+  allocates every level fresh and `txn.Range` gives the key-values frozen (`txn.rangeRtIf`).
+- **Change.** (a) Both take `rangeStream`'s cursor form: `C none 0 false ∗ □ (∀ F osv k sv c resp, C osv k false
+  -∗ rangeChunkOk E F o osv k sv c resp -∗ rangeStreamPassed … -∗ Ψ' ∗ (Ξ resp nil -∗ C (some sv) (k + |c.kvs|)
+  c.fin.isSome))`, with `Ψ' = Ψ resp` for `RangeStream` and, for `kvServer.RangeStream` (whose wrapper fills the
+  header's ids before the stream's `Send`), `v3rpc.rangeFillPre cid mid Ψ resp`: `Ψ resp` given once the header,
+  if any, is filled (`hdrFilled`), what `headerFillingRangeStream.Send` takes. The floor `F` is
+  `RangeStream`'s (the read index's certified log), quantified. Posts unchanged (the cursor is not returned).
+  (b) `rangeChunkM` adds every level's `pbMsg` (no unknown fields) and the key-values' `kvRoC` (at contents with
+  no unknown fields), and takes the header's ids as a parameter `Hd` (default: owned, `hdrIdsOwn`, as before).
+  Only strengthening of what the chunk gives; the step premise is the old one when `C` is trivial.
+- **Evidence.** `rangeStream`'s proof (the cells: `pbMsg_alloc` at each allocation; `kvRoC` from `txn.Range`'s
+  `rangeRtIf`); `RangeStream`'s and `kvServer.RangeStream`'s proofs re-checked; the handler's method proof.
