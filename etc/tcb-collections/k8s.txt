@@ -9,7 +9,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.implOk 16660052369558965947
+axiom Client.Close.implOk 6904513803110759646
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
@@ -36,7 +36,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 15206138476292230879
-axiom pbTxnRequestT_reg 6620772102912753894
+axiom pbTxnRequestT_reg 11358459353688864847
 axiom pbTxnResponseT_reg 12214991090250585579
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom rand.Float64.implOk 7655886293047999035
@@ -95,7 +95,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.rangeStream.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
