@@ -354,9 +354,10 @@ local macro "range_tailOn" : tactic => `(tactic| (
       -- update from the read's floor `logR`, with the call's reader token
       irename Hsr => Hmr
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
+      ihave #HrAt := (txn.rangeRequestIs_at r o).mp $$ Hr
+      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r DFrac.discard o true (some trc) false
           (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
+        as %respv %trv %errv ⟨Hmr, -, %Htrv, HownF, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
@@ -367,6 +368,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · ipureintro; exact Hvst
         iunfold srvApi.auRead at HAU
         iexact HAU
+      ihave Hown : iprop(∃ te, traceutil.ownTrace trv te) $$ [HownF]
+      · iexists false; iexact HownF
       iunfold srvApi.kvReadAtG at Hq
       icases Hq with ⟨%Hpre, #Hcert, #Hrok, #Hrc, #Hcp, %Hσ⟩
       have Hwf := (mvcc.api.reach_logWf σ Hσ.1).1
