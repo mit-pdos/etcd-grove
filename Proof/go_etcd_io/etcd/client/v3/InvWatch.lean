@@ -521,11 +521,11 @@ theorem watchDnT_bindTls (tls : Loc → IProp GF) [∀ s, Persistent (tls s)] (�
   iframe Haux
   isplitr
   · ipureintro; exact hh
-  icases Hout with (⟨%hsrc, Hc, Haf⟩ | Hmv)
+  icases Hout with (⟨%hsrc, Hc, Haf, Hdn⟩ | Hmv)
   · ileft
     isplitr
     · ipureintro; exact hsrc
-    iframe Haf
+    iframe Haf Hdn
     unfold v3rpc.ctrlOkT v3rpc.ctrlOkB
     icases Hc with ⟨%i, %req, Hup, %hans, Hw, Hat⟩
     iexists i, req
@@ -563,11 +563,11 @@ theorem watchDnB_mono (B B' : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp 
   iframe Haux
   isplitr
   · ipureintro; exact hh
-  icases Hout with (⟨%hsrc, Hc, Haf⟩ | Hmv)
+  icases Hout with (⟨%hsrc, Hc, Haf, Hdn⟩ | Hmv)
   · ileft
     isplitr
     · ipureintro; exact hsrc
-    iframe Haf
+    iframe Haf Hdn
     unfold v3rpc.ctrlOkB
     icases Hc with ⟨%i, %req, Hup, %hans, Hw, Hat⟩
     iexists i, req

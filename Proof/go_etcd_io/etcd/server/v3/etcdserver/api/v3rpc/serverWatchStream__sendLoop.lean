@@ -225,6 +225,21 @@ def v3rpc.sendSt (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WRe
     □ ([∗map] X ↦ i ∈ M, v3rpc.regIs r.γreg X i) ∗
     v3rpc.rcvOk r rcv)
 
+open Iris.ProofMode in
+/-- The responses sent end with a complete message (`SrcsOk`'s `lastDone`; #101 item 11), `sendSt` kept. -/
+theorem v3rpc.sendSt_lastDone (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WResp)
+    (D : List v3rpc.WatchRespM) :
+    v3rpc.sendSt r idsL pendL rcv D ⊢ ⌜v3rpc.lastDone D⌝ ∗ v3rpc.sendSt r idsL pendL rcv D := by
+  iintro H
+  iunfold v3rpc.sendSt at H
+  icases H with ⟨%S, %pend, %IM, %PM, %M, %HSI, HIM, HPM, Hcaps, Hpsl, #HM, Hrok⟩
+  isplitr
+  · ipureintro; exact HSI.2.1.2.2
+  iunfold v3rpc.sendSt
+  iexists S, pend, IM, PM, M
+  iframe HIM HPM Hcaps Hpsl HM Hrok
+  ipureintro; exact HSI
+
 /-! ## The receipts -/
 
 open Iris.ProofMode in
@@ -1192,6 +1207,11 @@ local macro "watch_resp" : tactic => `(tactic| (
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
         iright
+        isplitr
+        · ipureintro; rfl
+        iapply v3rpc.mvccFragOk_whole r D _ hD.2.2
+        isplitr
+        · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
         iunfold v3rpc.mvccOk
         iexists rcv.length, x, rcv, D, σx, Sx
         isplitr
@@ -1549,6 +1569,11 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
       isplitr
       · ipureintro; exact ⟨hxpF.1, hxpF.2.1⟩
       iright
+      isplitr
+      · ipureintro; rfl
+      iapply v3rpc.mvccFragOk_whole r D' _ hDk.2.2
+      isplitr
+      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
       iunfold v3rpc.mvccOk
       iexists n, xp.1, rcv.take n, D', σn, Sn
       isplitr
@@ -1747,6 +1772,8 @@ local macro "ctrl_rest" : tactic => `(tactic| (
   all_goals try iexact Hmclk
   rw [Hsi]
   wp_auto
+  ihave ⟨Hst, #HlbC⟩ := v3rpc.srvSendTok_lb _ _ $$ Hst
+  ihave ⟨%HldD, HS⟩ := v3rpc.sendSt_lastDone _ _ _ _ _ $$ HS
   ihave HDn : Dn D.length m $$ [Hcw Hat]
   · iunfold v3rpc.watchStreamSpec at Hspec
     icases Hspec $$ %D.length %m with ⟨-, Hb⟩
@@ -1766,7 +1793,12 @@ local macro "ctrl_rest" : tactic => `(tactic| (
       iexists ireq, req
       iframe Hupat Hcw Hat
       ipureintro; exact Hans
-    iexact Hord
+    iframe Hord
+    iunfold v3rpc.doneAt
+    iexists D
+    isplitr
+    · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact HlbC
+    ipureintro; exact ⟨rfl, HldD⟩
   wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #cl))
   iapply HSend $$ [Hst HDn]
   · iframe Hst HDn Hmsg

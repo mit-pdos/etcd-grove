@@ -583,6 +583,35 @@ theorem mvccFragOk_done (r : WRun GF) (j : Nat) (m : WatchRespM) (Dm : List Watc
   iframe Hm'
   ipureintro; exact ⟨hj0, hd, hcut, hM⟩
 
+open Iris.ProofMode in
+/-- **A complete message after a complete one is a whole response** (I-W; the list before `j` read at `Dm`, ending
+with a complete message, `lastDone`): its `mvccOk` at `j`. -/
+theorem mvccFragOk_whole_at (r : WRun GF) (j : Nat) (m : WatchRespM) (Dm : List WatchRespM) (hj : Dm.length = j)
+    (hd : lastDone Dm) (hfr : m.fragment = false) :
+    monoListLbOwn r.γs.down Dm ∗ mvccFragOk r j m ⊢ mvccOk r j m := by
+  iintro H
+  ihave ⟨%j0, %M, %Hp, Hm⟩ := mvccFragOk_done r j m Dm hj hfr $$ H
+  obtain ⟨-, -, hcut, hM⟩ := Hp
+  have hin := fragPrefix_init (M := M) (ms := Dm.drop j0) (m := m) ⟨[], by rw [List.append_nil]; exact hcut⟩
+  have hdrop : Dm.drop j0 = [] := by
+    refine Classical.byContradiction fun hne => ?_
+    have hl0 := List.getLast?_eq_getLast hne
+    have hfm := List.getLast_mem hne
+    generalize (Dm.drop j0).getLast hne = f at hl0 hfm
+    have hl' : Dm.getLast? = some f := by
+      have h2 := List.getLast?_append (l := Dm.take j0) (l' := Dm.drop j0)
+      rw [List.take_append_drop, hl0] at h2
+      simpa using h2
+    have hf1 := hin f hfm
+    rw [hd f hl'] at hf1; cases hf1
+  rw [hdrop] at hcut
+  have he := fragmentsOf_evs hcut
+  simp only [List.nil_append, List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
+    List.append_nil] at he
+  have hMm : M = m := by rw [hM, ← he]
+  subst hMm
+  iexact Hm
+
 /-- **The watcher a created response names**: for a create request `c` answered by a registered
 response `m`, its registry entry (the range of the request and the response's id; its first
 revision the start revision, or for `0` the length of a certified notified log, `σ.log` at the
@@ -631,7 +660,8 @@ def watchDnT (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF) (W : Srv
     (j : Nat) (m : WatchRespM) : IProp GF :=
   iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
     ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
-    ((⌜m.src = none⌝ ∗ ctrlOkT tls r tok m ∗ createdAfter r j m) ∨ mvccOk r j m))
+    ((⌜m.src = none⌝ ∗ ctrlOkT tls r tok m ∗ createdAfter r j m ∗ doneAt r j) ∨
+      (⌜m.fragment = false⌝ ∗ mvccFragOk r j m)))
 
 /-- **The watch stream's specification** (the note's §4; persistent): the handler's content of
 every response sent down is exactly `watchDn`. -/
@@ -736,7 +766,8 @@ def watchDn (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok : Option GoStri
     (j : Nat) (m : WatchRespM) : IProp GF :=
   iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
     ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
-    ((⌜m.src = none⌝ ∗ ctrlOk r tok m ∗ createdAfter r j m) ∨ mvccOk r j m))
+    ((⌜m.src = none⌝ ∗ ctrlOk r tok m ∗ createdAfter r j m ∗ doneAt r j) ∨
+      (⌜m.fragment = false⌝ ∗ mvccFragOk r j m)))
 
 /-- **The watch stream's specification** (the note's §4; persistent): the handler's content of
 every response sent down is exactly `watchDn`. -/

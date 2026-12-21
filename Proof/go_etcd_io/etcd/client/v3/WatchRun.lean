@@ -535,6 +535,7 @@ def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm c
     IProp GF :=
   iprop(∃ (S : RunSt) (U : GMap Loc Unit) (rcv : List Loc) (mref : Loc) (s : GoSlice)
       (e : GoInterface),
+    ⌜v3rpc.lastDone S.Dm⌝ ∗
     ownMap clm (DFrac.own 1) S.CL ∗ ownMap csm (DFrac.own 1) S.CS ∗
     wgsF G.wgs go!"substreams" ↦ mref ∗ ownMap mref (DFrac.own 1) S.M ∗
     wgsF G.wgs go!"resuming" ↦ s ∗ sliceOwn s S.l ∗
@@ -554,7 +555,7 @@ theorem runExit_of_core (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n :
     runCore V G γs b n clm csm ∗ cep ↦ ce ∗ closeErrOk ce ⊢ runExit V G cep clm := by
   iintro ⟨Hc, Hcep, #Hce⟩
   unfold runCore
-  icases Hc with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, -, Hsub, Hm, Hres, Hs, HcF, #He, -, -, -,
+  icases Hc with ⟨%S, %U, %rcv, %mref, %s, %e, -, Hclm, -, Hsub, Hm, Hres, Hs, HcF, #He, -, -, -,
     -, -, %HgOk, -, -, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
   unfold runExit
   iexists γs, S, U, ce, e, mref, s, n

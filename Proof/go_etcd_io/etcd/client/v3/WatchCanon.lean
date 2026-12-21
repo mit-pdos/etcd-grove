@@ -305,6 +305,25 @@ theorem ctrlOkT_conv (tls : Loc → IProp GF) (r : v3rpc.WRun GF) (W' : v3rpc.Sr
   · iexact Hw'
   iexact Hans
 
+/-- A message of an mvcc response at other watch facts (`mvccFragOk` reads `W` only through `mvccOk`). -/
+theorem mvccFragOk_conv (r : v3rpc.WRun GF) (W' : v3rpc.SrvW GF) (j : Nat) (m : v3rpc.WatchRespM) :
+    ⊢ (□ ∀ L : mvcc.Log, r.W.histLb L -∗ □ W'.histLb L) -∗ (□ ∀ c : Int, r.W.crevOk c -∗ W'.crevOk c) -∗
+      v3rpc.mvccFragOk r j m -∗ v3rpc.mvccFragOk { r with W := W' } j m := by
+  iintro #Hh #Hc H
+  iunfold v3rpc.mvccFragOk at H
+  iunfold v3rpc.mvccFragOk
+  icases H with ⟨%j0, %M, %L, %Hp, #HL, Hm⟩
+  iexists j0, M, L
+  isplitr
+  · ipureintro; exact Hp
+  isplitr
+  · iexact HL
+  iapply (mvccOk_conv r W' j0 M) $$ Hh Hc Hm
+
+/-- `doneAt` reads no watch facts. -/
+theorem doneAt_with (r : v3rpc.WRun GF) (W' : v3rpc.SrvW GF) (j : Nat) :
+    v3rpc.doneAt { r with W := W' } j = v3rpc.doneAt r j := rfl
+
 /-- `createdAfter` reads no watch facts. -/
 theorem createdAfter_with (r : v3rpc.WRun GF) (W' : v3rpc.SrvW GF) (j : Nat) (m : v3rpc.WatchRespM) :
     v3rpc.createdAfter { r with W := W' } j m = v3rpc.createdAfter r j m := rfl
@@ -331,17 +350,19 @@ theorem watchDnT_conv (tls : Loc → IProp GF) (γs : StreamNames) (R : v3rpc.WS
   · rw [ha]; iexact Haux
   isplitr
   · ipureintro; exact Hhdr
-  icases Hb with (⟨%Hs, Hc0, Hca⟩ | Hm)
+  icases Hb with (⟨%Hs, Hc0, Hca, Hdn⟩ | ⟨%Hfr, Hm⟩)
   · ileft
     ihave Hc0' := (ctrlOkT_conv tls r W' tok m) $$ Hh Hc0
     isplitr
     · ipureintro; exact Hs
     isplitl [Hc0']
     · iexact Hc0'
-    rw [createdAfter_with r W' j m]
-    iexact Hca
+    rw [createdAfter_with r W' j m, doneAt_with r W' j]
+    iframe Hca Hdn
   iright
-  iapply (mvccOk_conv r W' j m) $$ Hh Hc Hm
+  isplitr
+  · ipureintro; exact Hfr
+  iapply (mvccFragOk_conv r W' j m) $$ Hh Hc Hm
 
 /-- **A response's content at the canonical facts of its stream's list** (design §2): `W` meets the laws and is of
 the list `n`, so its certified logs are the canonical facts' (by its persistence law) and its compaction revisions
@@ -456,17 +477,19 @@ theorem watchDnB_conv (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF)
   · rw [ha]; iexact Haux
   isplitr
   · ipureintro; exact Hhdr
-  icases Hb with (⟨%Hs, Hc0, Hca⟩ | Hm)
+  icases Hb with (⟨%Hs, Hc0, Hca, Hdn⟩ | ⟨%Hfr, Hm⟩)
   · ileft
     ihave Hc0' := (ctrlOkB_conv B r W' m) $$ Hh Hc0
     isplitr
     · ipureintro; exact Hs
     isplitl [Hc0']
     · iexact Hc0'
-    rw [createdAfter_with r W' j m]
-    iexact Hca
+    rw [createdAfter_with r W' j m, doneAt_with r W' j]
+    iframe Hca Hdn
   iright
-  iapply (mvccOk_conv r W' j m) $$ Hh Hc Hm
+  isplitr
+  · ipureintro; exact Hfr
+  iapply (mvccFragOk_conv r W' j m) $$ Hh Hc Hm
 
 /-- `watchDnT_canon` at a principal binding. -/
 theorem watchDnB_canon (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (γs : StreamNames)

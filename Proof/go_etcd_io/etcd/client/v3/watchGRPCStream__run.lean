@@ -60,6 +60,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+set_option hygiene false in
+/-- `runCore`'s `lastDone` of the responses received (#101 item 11, fragments): unchanged, none (a new stream), or
+one more complete response. -/
+local macro "lastdone_tac" : tactic => `(tactic| first
+  | exact Hld
+  | exact v3rpc.lastDone_nil
+  | exact v3rpc.lastDone_snoc hfr0
+  | exact v3rpc.lastDone_snoc (by assumption)
+  | (simp only [client.RunSt.init, client.RunSt.reconnect, client.RunSt.resume]; exact v3rpc.lastDone_nil))
+
 -- (the unused-variables linter walks the whole info tree of this long proof)
 set_option linter.unusedVariables false in
 set_option maxRecDepth 100000 in
@@ -175,6 +185,8 @@ theorem watchGRPCStream.run.wp_proof
       unfold client.runCore
       iexists client.RunSt.init.reconnect l1, ∅, [], m1, s1, GoInterface.nil
       simp only [client.RunSt.init, client.RunSt.reconnect]
+      isplitr
+      · ipureintro; lastdone_tac
       iframe
       ihave #Hnil := closeErrOk_nil (GF := GF)
       iframe Hnil
@@ -235,7 +247,7 @@ theorem watchGRPCStream.run.wp_proof
       · -- a progress request (unit W-K): sent up the stream
         subst Hrv
         iunfold client.runCore at Hcore
-        icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
+        icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, %Hld, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
           Hstok, Hrcons, %Hrcv, Hepst, #HDlb, %HgOk, Hans, Hids, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
         wp_auto
         wp_apply wp_ptoPB pr as %preq Hpsend
@@ -278,6 +290,8 @@ theorem watchGRPCStream.run.wp_proof
           have r6 : (S.sentProgress L').L = L' := rfl
           have r7 : (S.sentProgress L').CS = S.CS := rfl
           rw [r0, r1, r2, r3, r4, r5, r6, r7]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe HDlb He
           ipureintro; exact ⟨Hrcv, Hg2⟩
@@ -307,7 +321,7 @@ theorem watchGRPCStream.run.wp_proof
         iexact Hfin
       subst Hrv
       iunfold client.runCore at Hcore
-      icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
+      icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, %Hld, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
         Hstok, Hrcons, %Hrcv, Hepst, #HDlb, %HgOk, Hans, Hids, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
       wp_auto
       wp_apply (chan.wp_make2 (V := go_etcd_io.etcd.client.v3.WatchResponse) (W64 1)) as
@@ -649,6 +663,8 @@ theorem watchGRPCStream.run.wp_proof
         have e7 : (S.addWs «$r0_ptr» L' si).CL = S.CL := rfl
         have e8 : (S.addWs «$r0_ptr» L' si).l = S.l ++ [«$r0_ptr»] := rfl
         rw [e1, e2, e3, e4, e5, e6, e7, e8]
+        isplitr
+        · ipureintro; lastdone_tac
         iframe
         iframe HDlb He
         isplitl [Hs Hscap]
@@ -709,6 +725,8 @@ theorem watchGRPCStream.run.wp_proof
         have e7 : (S.addWs «$r0_ptr» S.L S.pend).CL = S.CL := rfl
         have e8 : (S.addWs «$r0_ptr» S.L S.pend).l = S.l ++ [«$r0_ptr»] := rfl
         rw [e1, e2, e3, e4, e5, e6, e7, e8]
+        isplitr
+        · ipureintro; lastdone_tac
         iframe
         iframe HDlb He
         isplitl [Hs Hscap]
@@ -726,7 +744,7 @@ theorem watchGRPCStream.run.wp_proof
         unfold isSspsc
         icases H with ⟨$, -⟩
       iunfold client.runCore at Hcore
-      icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
+      icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, %Hld, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
         Hstok, Hrcons, %Hrcv, Hepst, #HDlb, %HgOk, Hans, Hids, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
       iapply sspsc_rcv_au G.γr G.respc _ _ rcv _ $$ Hrspsc [$Hlc1 $Hlc2] Hrcons
       inext
@@ -848,7 +866,7 @@ theorem watchGRPCStream.run.wp_proof
       icases Hm1 with ⟨%Hpn, %h, %sl, %ps, Hhdr, Hho, Hwid, Hcr, Hca, Hcomp, Hcrs, Hfr, Hev, #Hps,
         %Hpslen, #Hevs⟩
       wp_auto
-      icases Hcase with (⟨%Hsrc, Hctrl, #Hcaf⟩ | Hmvcc)
+      icases Hcase with (⟨%Hsrc, Hctrl, #Hcaf, -⟩ | ⟨%Hfrm, Hmvcc⟩)
       · iunfold v3rpc.ctrlOkB at Hctrl
         icases Hctrl with ⟨%i, %req, #Hup0, %Hcans, Hcw, Hat⟩
         ihave #Hup : v3rpc.upAtW γs i req $$ []
@@ -1708,6 +1726,8 @@ theorem watchGRPCStream.run.wp_proof
             have r8 : (S1.resume S1.L none).regs = S1.regs := rfl
             rw [r1, r2, r3, r4, r5, r6, r7, r8]
             rw [HL1]
+            isplitr
+            · ipureintro; lastdone_tac
             iframe
             iframe He1
             isplitr
@@ -1869,6 +1889,8 @@ theorem watchGRPCStream.run.wp_proof
           have r7 : (S1.resume L' si).ansd = S1.ansd := rfl
           have r8 : (S1.resume L' si).regs = S1.regs := rfl
           rw [r1, r2, r3, r4, r5, r6, r7, r8]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe He1
           isplitr
@@ -1926,6 +1948,8 @@ theorem watchGRPCStream.run.wp_proof
             have e7 : (S.cancelAns m i X none).CL = S.CL := rfl
             have e8 : (S.cancelAns m i X none).l = S.l := rfl
             rw [e1, e2, e3, e4, e5, e6, e7, e8]
+            isplitr
+            · ipureintro; lastdone_tac
             iframe
             iframe He
             isplitr
@@ -2015,6 +2039,8 @@ theorem watchGRPCStream.run.wp_proof
             have e7 : (S.cancelAns m i X (some P.ws)).CL = GMap.insert P.ws () S.CL := rfl
             have e8 : (S.cancelAns m i X (some P.ws)).l = S.l := rfl
             rw [e1, e2, e3, e4, e5, e6, e7, e8]
+            isplitr
+            · ipureintro; lastdone_tac
             iframe
             iframe He
             isplitr
@@ -2033,6 +2059,9 @@ theorem watchGRPCStream.run.wp_proof
         | other => exact absurd Hcans (by simp [v3rpc.ctrlAnswers])
       ihave #Hwlr : client.srvWLaws r.W $$ []
       · rw [hrW]; iexact Hwl
+      -- (#101 item 11) a complete message after a complete one: a whole response
+      ihave Hmvcc := v3rpc.mvccFragOk_whole_at r S.Dm.length m S.Dm rfl Hld Hfrm $$ [Hmvcc]
+      · iframe Hmvcc; rw [hrs, ← v3rpc.downLbW_eq_lb]; iexact HDlb
       ihave #Hmvcc := client.mvccOk_dup r S.Dm.length m $$ [Hwlr Hmvcc]
       · iframe Hwlr Hmvcc
       ihave #Hmvcc' := Hmvcc
@@ -2217,6 +2246,8 @@ theorem watchGRPCStream.run.wp_proof
         have r6 : (S.recvMvcc m).L = S.L := rfl
         have r7 : (S.recvMvcc m).CS = S.CS := rfl
         rw [r0, r1, r2, r3, r4, r5, r6, r7]
+        isplitr
+        · ipureintro; lastdone_tac
         iframe
         iframe He
         isplitr
@@ -2290,6 +2321,8 @@ theorem watchGRPCStream.run.wp_proof
           have r6 : (S.recvMvcc m).L = S.L := rfl
           have r7 : (S.recvMvcc m).CS = S.CS := rfl
           rw [r0, r1, r2, r3, r4, r5, r6, r7]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe He
           isplitr
@@ -2382,6 +2415,8 @@ theorem watchGRPCStream.run.wp_proof
           have r6 : ((S.recvMvcc m).sentCancel ρ.id L').L = L' := rfl
           have r7 : ((S.recvMvcc m).sentCancel ρ.id L').CS = GMap.insert ρ.id () S.CS := rfl
           rw [r0, r1, r2, r3, r4, r5, r6, r7]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe He
           isplitr
@@ -2508,6 +2543,8 @@ theorem watchGRPCStream.run.wp_proof
           have r6 : (S.recvMvcc m).L = S.L := rfl
           have r7 : (S.recvMvcc m).CS = S.CS := rfl
           rw [r0, r1, r2, r3, r4, r5, r6, r7]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe He
           isplitr
@@ -2554,6 +2591,8 @@ theorem watchGRPCStream.run.wp_proof
             have r6 : (S.recvMvcc m).L = S.L := rfl
             have r7 : (S.recvMvcc m).CS = S.CS := rfl
             rw [r0, r1, r2, r3, r4, r5, r6, r7]
+            isplitr
+            · ipureintro; lastdone_tac
             iframe
             iframe He
             isplitr
@@ -2660,6 +2699,8 @@ theorem watchGRPCStream.run.wp_proof
             have r6 : ((S.recvMvcc m).sentCancel ρ.id L').L = L' := rfl
             have r7 : ((S.recvMvcc m).sentCancel ρ.id L').CS = GMap.insert ρ.id () S.CS := rfl
             rw [r0, r1, r2, r3, r4, r5, r6, r7]
+            isplitr
+            · ipureintro; lastdone_tac
             iframe
             iframe He
             isplitr
@@ -2736,7 +2777,7 @@ theorem watchGRPCStream.run.wp_proof
         (try wp_auto)
         -- the reconnection (D25): the old stream's epoch ends at `respc`'s position
         iunfold client.runCore at Hcore
-        icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
+        icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, %Hld, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
           Hstok, Hrcons, %Hrcv, Hepst, -, %HgOk, -, -, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
         iunfold client.epochAt at Hepst
         icases Hepst with ⟨Hepst, -⟩
@@ -2832,6 +2873,8 @@ theorem watchGRPCStream.run.wp_proof
           unfold client.runCore
           iexists (S.reconnect l').resume (S.reconnect l').L none, U, sent, m', s2, e
           simp only [client.RunSt.resume, client.RunSt.reconnect]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe He
           isplitr
@@ -2975,6 +3018,8 @@ theorem watchGRPCStream.run.wp_proof
           have r1 : ((S.reconnect l').resume L' si).L = L' := rfl
           rw [r1]
           simp only [client.RunSt.resume, client.RunSt.reconnect]
+          isplitr
+          · ipureintro; lastdone_tac
           iframe
           iframe He
           isplitr
@@ -3062,7 +3107,7 @@ theorem watchGRPCStream.run.wp_proof
       iintro %wsr Hel
       iunfold closingP at Hel
       iunfold client.runCore at Hcore
-      icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
+      icases Hcore with ⟨%S, %U, %rcv, %mref, %s, %e, %Hld, Hclm, Hcsm, Hsub, Hm, Hres, Hs, HcF, #He,
         Hstok, Hrcons, %Hrcv, Hepst, #HDlb, %HgOk, Hans, Hids, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
       ihave %HU := ghost_map_lookup $$ Hwsa Hel
       icases (BigSepM.bigSepM_delete HU).1 $$ Hels with ⟨Hw, Hels⟩
@@ -3129,6 +3174,8 @@ theorem watchGRPCStream.run.wp_proof
         have h4 : (S.closeWs P.ws ph).regs = S.regs := rfl
         have h5 : (S.closeWs P.ws ph).CS = S.CS := rfl
         rw [h1, h2, h3, h4, h5]
+        isplitr
+        · ipureintro; lastdone_tac
         iframe
         iframe HDlb He
         isplitr
@@ -3150,6 +3197,8 @@ theorem watchGRPCStream.run.wp_proof
         have h4 : (S.closeWs P.ws ph).regs = S.regs := rfl
         have h5 : (S.closeWs P.ws ph).CS = S.CS := rfl
         rw [h1, h2, h3, h4, h5]
+        isplitr
+        · ipureintro; lastdone_tac
         iframe
         iframe HDlb He
         ipureintro; exact ⟨Hrcv, Hg'⟩
@@ -3251,6 +3300,8 @@ theorem watchGRPCStream.run.wp_proof
       have e7 : ((S.closeWs P.ws ph).sentCancel ph.id L').regs = S.regs := rfl
       have e8 : ((S.closeWs P.ws ph).sentCancel ph.id L').CS = GMap.insert ph.id () S.CS := rfl
       rw [e1, e2, e3, e4, e5, e6, e7, e8]
+      isplitr
+      · ipureintro; lastdone_tac
       iframe
       iframe HDlb He
       ipureintro; exact ⟨Hrcv, Hg2⟩

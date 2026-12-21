@@ -65,7 +65,8 @@ def watchDnB (B : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) (γs : S
     (W : SrvW GF) (j : Nat) (m : WatchRespM) : IProp GF :=
   iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
     ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
-    ((⌜m.src = none⌝ ∗ ctrlOkB B r m ∗ createdAfter r j m) ∨ mvccOk r j m))
+    ((⌜m.src = none⌝ ∗ ctrlOkB B r m ∗ createdAfter r j m ∗ doneAt r j) ∨
+      (⌜m.fragment = false⌝ ∗ mvccFragOk r j m)))
 
 /-- **The member's authorization gives `watchAuthedB`**, given the binding's conversion under an update, at the tag's mode. -/
 theorem watchAuthedT_to_B (tag : GName) (T : IProp GF) (tok : Option GoString)
@@ -102,7 +103,7 @@ theorem watchDnT_to_B (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF)
   iintro ⟨#Hh, %r, %hr, Haux, %hh, Hout⟩
   obtain ⟨hrs, hrw, hrg⟩ := hr
   subst hrs hrw hrg
-  icases Hout with (⟨%hsrc, Hc, Haf⟩ | Hmv)
+  icases Hout with (⟨%hsrc, Hc, Haf, Hdone⟩ | Hmv)
   · unfold ctrlOkT ctrlOkB
     icases Hc with ⟨%i, %req, Hup, %hans, Hw, Hat⟩
     ihave Hw' : iprop(|={⊤}=> ctrlWatcherB B r req m) $$ [Hw]
@@ -134,7 +135,7 @@ theorem watchDnT_to_B (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF)
     ileft
     isplitr
     · ipureintro; exact hsrc
-    iframe Haf
+    iframe Haf Hdone
     iexists i, req
     iframe Hup Hw' Hat
     ipureintro; exact hans
