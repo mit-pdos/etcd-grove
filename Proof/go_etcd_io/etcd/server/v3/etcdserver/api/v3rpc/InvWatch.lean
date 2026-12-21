@@ -438,6 +438,151 @@ theorem mvccOk_whole (r : WRun GF) (j : Nat) (m : WatchRespM) : mvccOk r j m ⊢
   icases H with ⟨%n, %x, %pre, %L, %σ, %S, %Hp, -⟩
   ipureintro; rw [Hp.1]; rfl
 
+open Iris.ProofMode in
+/-- An mvcc response is sent whole and has a source; `mvccOk` given back. -/
+theorem mvccOk_pure (r : WRun GF) (j : Nat) (m : WatchRespM) :
+    mvccOk r j m ⊢ ⌜m.fragment = false ∧ m.src ≠ none⌝ ∗ mvccOk r j m := by
+  iintro H
+  unfold mvccOk
+  icases H with ⟨%n, %x, %pre, %L, %σ, %S, %Hp, H1, H2, H3, H4⟩
+  isplitr
+  · ipureintro; rw [Hp.1]; simp [mvccResp]
+  iexists n, x, pre, L, σ, S
+  iframe H1 H2 H3 H4
+  ipureintro; exact Hp
+
+/-- Of two lower bounds of one list, the shorter is a prefix of the other. -/
+theorem take_of_comparable {L0 L : List WatchRespM} (hc : L0 <+: L ∨ L <+: L0) (hl : L0.length ≤ L.length) :
+    L0 = L.take L0.length := by
+  rcases hc with h | h
+  · exact List.prefix_iff_eq_take.1 h
+  · have e := List.prefix_iff_eq_take.1 h
+    have hle := h.length_le
+    have heq : L.length = L0.length := by omega
+    rw [heq, List.take_length] at e
+    rw [e, List.take_length]
+
+open Iris.ProofMode in
+/-- **`mvccOk` holds at each fragment of its response** (I-W; #101 item 11): the messages `L.drop j0` sent after
+the response's first position `j0`, fragments of it with more to come (its source, `Fragment` set), change none of
+its facts (`idLive` sees no mvcc message, `sentEvsOf`, the freshness and `fwdIdx` see only the messages that
+complete a response). -/
+theorem mvccOk_ext (r : WRun GF) (j0 : Nat) (M : WatchRespM) (L : List WatchRespM) (h0 : j0 ≤ L.length)
+    (hs : M.src ≠ none) (hf : ∀ f ∈ L.drop j0, f.src = M.src ∧ f.fragment = true) :
+    monoListLbOwn r.γs.down L ∗ mvccOk r j0 M ⊢ mvccOk r L.length M := by
+  iintro ⟨#HL, Hm⟩
+  unfold mvccOk
+  icases Hm with ⟨%n, %x, %pre, %L0, %σ, %S, %Hp, #HL0, Hr, Hs, He⟩
+  obtain ⟨hm, hrev, hlen0, hpre, hlive, hbc, hsent, hfresh, hfi, hfe⟩ := Hp
+  ihave %Hc := mono_list_lb_valid r.γs.down L0 L $$ HL0 HL
+  have hL0 : L0 = L.take j0 := by
+    have := take_of_comparable Hc (by omega)
+    rw [hlen0] at this; exact this
+  have hsrc : ∀ f ∈ L.drop j0, f.src ≠ none := fun f hf' => by rw [(hf f hf').1]; exact hs
+  have hfr : ∀ f ∈ L.drop j0, f.fragment = true := fun f hf' => (hf f hf').2
+  have hLs : L = L0 ++ L.drop j0 := by rw [hL0, List.take_append_drop]
+  iexists n, x, pre, L, σ, S
+  iframe HL Hr Hs He
+  ipureintro
+  rw [hLs]
+  generalize L.drop j0 = fs at hsrc hfr
+  refine ⟨hm, hrev, rfl, hpre, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro h; exact (idLive_append_src L0 fs x.id hsrc).2 (hlive h)
+  · intro h X hX hX1; exact hbc h X ((idLive_append_src L0 fs X hsrc).1 hX) hX1
+  · intro h; rw [sentEvsOf_append_frag L0 fs x.id hfr]; exact hsent h
+  · intro m' hm' y
+    rcases List.mem_append.1 hm' with h | h
+    · exact hfresh m' h y
+    · simp [WatchRespM.srcDone, hfr m' h]
+  · intro i m' n' y hi hsd hl
+    by_cases hi0 : i < L0.length
+    · rw [List.getElem?_append_left hi0] at hi
+      rw [List.take_append_of_le_length (Nat.le_of_lt hi0)] at hl
+      exact hfi i m' n' y hi hsd hl
+    · rw [List.getElem?_append_right (by omega)] at hi
+      have hfm := hfr m' (List.mem_of_getElem? hi)
+      simp [WatchRespM.srcDone, hfm] at hsd
+  · intro X hX hl hid
+    rw [sentEvsOf_append_frag L0 fs X hfr]
+    exact hfe X hX ((idLive_append_src L0 fs X hsrc).1 hl) hid
+
+/-- **The list sent before `j` ends with a complete message** (persistent; I-W, #101 item 11): what the send loop's
+history says at a control response and at a response's first message (`sendFragments` sends a cut back to back,
+`SrcsOk`'s `lastDone`). -/
+def doneAt (r : WRun GF) (j : Nat) : IProp GF :=
+  iprop(∃ L : List WatchRespM, monoListLbOwn r.γs.down L ∗ ⌜L.length = j ∧ lastDone L⌝)
+
+instance doneAt_persistent (r : WRun GF) (j : Nat) : Persistent (doneAt (GF := GF) r j) := by
+  unfold doneAt; infer_instance
+
+/-- **The `j`th message `m` sent of mvcc's stream** (I-W; #101 item 11, fragments): a message of a cut of the
+response `M` whose first message was sent at `j0` (`mvccOk r j0 M`: its facts there), the messages sent since,
+then `m`, a prefix of the cut (`fragPrefix`), the list before `j0` ending with a complete message (`lastDone`). `M`
+sent whole: `j0 = j`, `m = M`. -/
+def mvccFragOk (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
+  iprop(∃ (j0 : Nat) (M : WatchRespM) (L : List WatchRespM),
+    ⌜j0 ≤ j ∧ L.length = j ∧ lastDone (L.take j0) ∧ fragPrefix M (L.drop j0 ++ [m])⌝ ∗
+    monoListLbOwn r.γs.down L ∗ mvccOk r j0 M)
+
+open Iris.ProofMode in
+/-- A response sent whole, after a complete message. -/
+theorem mvccFragOk_whole (r : WRun GF) (D : List WatchRespM) (m : WatchRespM) (hD : lastDone D) :
+    monoListLbOwn r.γs.down D ∗ mvccOk r D.length m ⊢ mvccFragOk r D.length m := by
+  iintro ⟨#HL, Hm⟩
+  unfold mvccFragOk
+  iexists D.length, m, D
+  iframe HL Hm
+  ipureintro
+  refine ⟨Nat.le_refl _, rfl, by rw [List.take_length]; exact hD, ?_⟩
+  rw [List.drop_length]; exact fragPrefix_whole m
+
+open Iris.ProofMode in
+/-- **The messages since a response's first, read at a lower bound `Dm` of the list before `j`** (the client's): its
+first position `j0` and the cut's prefix, over `Dm`. -/
+theorem mvccFragOk_at (r : WRun GF) (j : Nat) (m : WatchRespM) (Dm : List WatchRespM) (hj : Dm.length = j) :
+    monoListLbOwn r.γs.down Dm ∗ mvccFragOk r j m ⊢ ∃ (j0 : Nat) (M : WatchRespM),
+      ⌜j0 ≤ j ∧ lastDone (Dm.take j0) ∧ fragPrefix M (Dm.drop j0 ++ [m])⌝ ∗ mvccOk r j0 M := by
+  iintro ⟨#HD, Hm⟩
+  unfold mvccFragOk
+  icases Hm with ⟨%j0, %M, %L, %Hp, #HL, Hm⟩
+  ihave %Hc := mono_list_lb_valid r.γs.down L Dm $$ HL HD
+  have hLD : L = Dm := by
+    have := take_of_comparable Hc (by omega)
+    rw [this, Hp.2.1, ← hj, List.take_length]
+  subst hLD
+  iexists j0, M
+  iframe Hm
+  ipureintro; exact ⟨Hp.1, Hp.2.2.1, Hp.2.2.2⟩
+
+open Iris.ProofMode in
+/-- **A response complete at `j`** (its last message `m`, `Fragment` unset, the list before `j` read at `Dm`): the
+response `M` is `m` but for its events, the events of its cut `Dm.drop j0 ++ [m]`, and `mvccOk` holds of it at `j`
+(`mvccOk_ext`): what the client dispatches. -/
+theorem mvccFragOk_done (r : WRun GF) (j : Nat) (m : WatchRespM) (Dm : List WatchRespM) (hj : Dm.length = j)
+    (hfr : m.fragment = false) :
+    monoListLbOwn r.γs.down Dm ∗ mvccFragOk r j m ⊢ ∃ (j0 : Nat) (M : WatchRespM),
+      ⌜j0 ≤ j ∧ lastDone (Dm.take j0) ∧ fragmentsOf M (Dm.drop j0 ++ [m]) ∧ M = { m with evs := M.evs }⌝ ∗
+      mvccOk r j M := by
+  iintro ⟨#HD, Hm⟩
+  ihave ⟨%j0, %M, %Hp, Hm⟩ := mvccFragOk_at r j m Dm hj $$ [HD Hm]
+  · iframe HD Hm
+  obtain ⟨hj0, hd, hfp⟩ := Hp
+  ihave ⟨%HMp, Hm⟩ := mvccOk_pure r j0 M $$ Hm
+  obtain ⟨HMfr, HMs⟩ := HMp
+  have hcut := fragPrefix_last hfp hfr
+  have hM := fragmentsOf_last hcut HMfr
+  have hf : ∀ f ∈ Dm.drop j0, f.src = M.src ∧ f.fragment = true := by
+    intro f hf'
+    refine ⟨?_, fragPrefix_init hfp f hf'⟩
+    have := fragPrefix_mem hfp f (List.mem_append_left _ hf')
+    rw [this]
+  ihave Hm' := mvccOk_ext r j0 M Dm (by omega) HMs hf $$ [HD Hm]
+  · iframe HD Hm
+  rw [hj]
+  iexists j0, M
+  iframe Hm'
+  ipureintro; exact ⟨hj0, hd, hcut, hM⟩
+
 /-- **The watcher a created response names**: for a create request `c` answered by a registered
 response `m`, its registry entry (the range of the request and the response's id; its first
 revision the start revision, or for `0` the length of a certified notified log, `σ.log` at the

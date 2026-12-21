@@ -513,6 +513,7 @@ def wsElem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunS
     wsF ws go!"id" ↦ ph.id ∗ wsRest V γs S.Dm P ph ∗ noCancelOk S P ph ∗
     wsLife V G n P ph.isOrphan)
 
+
 /-- **`run`'s state at a `return`** (the deferred teardown's precondition; the local `closeErr` at
 `cep`, the `closing` map at `clm`): the close error, the maps, the substreams, the wait group's
 adder, `run`'s thread token, `donec` not yet closed. -/
@@ -942,6 +943,185 @@ def cur2Pend (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P :
     (⌜P.γ.cpl = false⌝ ∨ dghostVar P.γx DFrac.discard true ∨
       ⌜C2.length = sent.length + 2⌝ ∗ ∃ c2 : w64, ⌜C2.getLast? = some c2⌝ ∗
         cur2Ok V γs B.rr Dm X rg lo c2))
+
+/-! ### The received list's last message, in place of its response (#101 item 11, fragments)
+
+A response cut into fragments is dispatched at its last message `mw` (the wire's), as the response `M` it
+completes (`v3rpc.mvccFragOk_done`): the dispatch lemmas, stated over `Dm ++ [M]`, are read over `Dm ++ [mw]`.
+Every client fact about the received list reads it through `srcDone` (`evsOf`), the control responses (`idLive`)
+and `src`-carrying messages' places (`progAt`, `regSnap`): the same of both lists. (I-W.) -/
+
+section swap
+variable {Dm : List v3rpc.WatchRespM} {M mw : v3rpc.WatchRespM}
+
+theorem evsOf_swap (hd : M.srcDone = mw.srcDone) (X : w64) : evsOf (Dm ++ [M]) X = evsOf (Dm ++ [mw]) X := by
+  unfold evsOf; rw [sentEvsOf_snoc, sentEvsOf_snoc, hd]
+
+theorem idLive_take_swap (hs : M.src ≠ none) (hs' : mw.src ≠ none) (i : Nat) (X : w64) :
+    v3rpc.idLive ((Dm ++ [M]).take i) X ↔ v3rpc.idLive ((Dm ++ [mw]).take i) X := by
+  by_cases hi : i ≤ Dm.length
+  · rw [List.take_append_of_le_length hi, List.take_append_of_le_length hi]
+  · rw [List.take_of_length_le (by simp; omega), List.take_of_length_le (by simp; omega),
+      v3rpc.idLive_append_src Dm [M] X (by simpa using hs),
+      v3rpc.idLive_append_src Dm [mw] X (by simpa using hs')]
+
+theorem prefix_snoc_cases {L : List v3rpc.WatchRespM} (h : L <+: Dm ++ [M]) : L <+: Dm ∨ L = Dm ++ [M] := by
+  have e := List.prefix_iff_eq_take.1 h
+  have hl := h.length_le
+  simp only [List.length_append, List.length_singleton] at hl
+  by_cases hle : L.length ≤ Dm.length
+  · left
+    rw [e, List.take_append_of_le_length hle]
+    exact List.take_prefix _ _
+  · right
+    rw [e, List.take_of_length_le (by simp; omega)]
+
+
+theorem progAt_swap (γs : StreamNames) (X c2 : w64) (hd : M.srcDone = mw.srcDone) (hs : M.src ≠ none)
+    (hs' : mw.src ≠ none) :
+    progAt (GF := GF) γs (Dm ++ [M]) X c2 ⊢ progAt γs (Dm ++ [mw]) X c2 := by
+  unfold progAt
+  iintro ⟨%i, %my, %y, %prey, %H, #Hp⟩
+  obtain ⟨hi, hsd, hye, hc, hl⟩ := H
+  have hl' := (idLive_take_swap hs hs' i X).1 hl
+  by_cases hil : i < Dm.length
+  · iexists i, my, y, prey
+    iframe Hp
+    ipureintro
+    rw [List.getElem?_append_left hil] at hi ⊢
+    exact ⟨hi, hsd, hye, hc, hl'⟩
+  · have hi2 : i = Dm.length := by
+      have := (List.getElem?_eq_some_iff.1 hi).1
+      simp only [List.length_append, List.length_singleton] at this; omega
+    subst hi2
+    simp only [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero,
+      Option.some.injEq] at hi
+    subst hi
+    iexists Dm.length, mw, y, prey
+    iframe Hp
+    ipureintro
+    refine ⟨by simp, by rw [← hd]; exact hsd, hye, hc, hl'⟩
+
+theorem cur2Ok_swap (V : WEnv GF) (γs : StreamNames) (rr : w64) (X : w64) (rg : v3rpc.WSel) (lo : Nat)
+    (c2 : w64) (hd : M.srcDone = mw.srcDone) (hs : M.src ≠ none) (hs' : mw.src ≠ none) :
+    cur2Ok (GF := GF) V γs rr (Dm ++ [M]) X rg lo c2 ⊢ cur2Ok V γs rr (Dm ++ [mw]) X rg lo c2 := by
+  unfold cur2Ok
+  rw [evsOf_swap hd X]
+  iintro ⟨#H1, (#H2 | #H2 | #H2)⟩
+  · iframe H1; ileft; iexact H2
+  · iframe H1; iright; ileft; iexact H2
+  · iframe H1; iright; iright; iapply progAt_swap γs X c2 hd hs hs' $$ H2
+
+theorem cursorOk_swap (V : WEnv GF) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (hi : w64)
+    (hd : M.srcDone = mw.srcDone) :
+    cursorOk (GF := GF) V P B (Dm ++ [M]) X rg lo hi ⊢ cursorOk V P B (Dm ++ [mw]) X rg lo hi := by
+  unfold cursorOk evsSoFar
+  rw [evsOf_swap hd X]
+
+theorem regFacts_swap (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel)
+    (lo : Nat) (hd : M.srcDone = mw.srcDone) :
+    regFacts (GF := GF) V γs (Dm ++ [M]) P B X rg lo ⊢ regFacts V γs (Dm ++ [mw]) P B X rg lo := by
+  unfold regFacts regSnap
+  iintro ⟨%H1, ⟨%r, %k, %l, %L, #Ha, #Hi, #Hl, %Hp⟩, #H7, #H8⟩
+  iframe H7 H8
+  isplitr
+  · ipureintro; exact H1
+  rcases prefix_snoc_cases Hp.2.1 with hL | hL
+  · iexists r, k, l, L
+    iframe Ha Hi Hl
+    ipureintro; exact ⟨Hp.1, hL.trans (List.prefix_append _ _), Hp.2.2⟩
+  · iexists r, k, l, Dm ++ [mw]
+    iframe Ha Hi Hl
+    ipureintro
+    refine ⟨Hp.1, List.prefix_refl _, fun n y hn hy => ?_⟩
+    obtain ⟨m', hm', hs⟩ := Hp.2.2 n y hn hy
+    rw [hL] at hm'
+    rcases List.mem_append.1 hm' with h | h
+    · exact ⟨m', List.mem_append_left _ h, hs⟩
+    · rw [List.mem_singleton] at h; subst h
+      exact ⟨mw, by simp, by rw [← hd]; exact hs⟩
+
+theorem cur2St_swap (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel)
+    (lo : Nat) (sent : List Loc) (hd : M.srcDone = mw.srcDone) (hs : M.src ≠ none) (hs' : mw.src ≠ none) :
+    cur2St (GF := GF) V γs (Dm ++ [M]) P B X rg lo sent ⊢ cur2St V γs (Dm ++ [mw]) P B X rg lo sent := by
+  unfold cur2St
+  iintro ⟨%C2, Ha, (%H | #H | ⟨%H, %c2, %Hl, #Hc⟩)⟩
+  · iexists C2; iframe Ha; ileft; ipureintro; exact H
+  · iexists C2; iframe Ha; iright; ileft; iexact H
+  · iexists C2; iframe Ha; iright; iright
+    isplitr
+    · ipureintro; exact H
+    iexists c2
+    isplitr
+    · ipureintro; exact Hl
+    iapply cur2Ok_swap V γs B.rr X rg lo c2 hd hs hs' $$ Hc
+
+theorem cur2Pend_swap (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (X : w64) (rg : v3rpc.WSel)
+    (lo : Nat) (sent : List Loc) (C2 : List w64) (hd : M.srcDone = mw.srcDone) (hs : M.src ≠ none)
+    (hs' : mw.src ≠ none) :
+    cur2Pend (GF := GF) V γs (Dm ++ [M]) P B X rg lo sent C2 ⊢ cur2Pend V γs (Dm ++ [mw]) P B X rg lo sent C2 := by
+  unfold cur2Pend
+  iintro ⟨Ha, (%H | #H | ⟨%H, %c2, %Hl, #Hc⟩)⟩
+  · iframe Ha; ileft; ipureintro; exact H
+  · iframe Ha; iright; ileft; iexact H
+  · iframe Ha; iright; iright
+    isplitr
+    · ipureintro; exact H
+    iexists c2
+    isplitr
+    · ipureintro; exact Hl
+    iapply cur2Ok_swap V γs B.rr X rg lo c2 hd hs hs' $$ Hc
+
+theorem wsRest_swap (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (ph : WPh) (hd : M.srcDone = mw.srcDone)
+    (hs : M.src ≠ none) (hs' : mw.src ≠ none) :
+    wsRest (GF := GF) V γs (Dm ++ [M]) P ph ⊢ wsRest V γs (Dm ++ [mw]) P ph := by
+  cases ph with
+  | reg X =>
+    simp only [wsRest]
+    iintro ⟨%B, %rg, %lo, %sent, %C, %HB, #Hso, #Hrf, Hprod, HC, Hcur, H2⟩
+    iexists B, rg, lo, sent, C
+    iframe Hso Hprod HC
+    isplitr
+    · ipureintro; exact HB
+    isplitr
+    · iapply regFacts_swap V γs P B X rg lo hd $$ Hrf
+    isplitl [Hcur]
+    · icases Hcur with (#Hx | ⟨%Hc, ⟨%hi, %Hl, #Hk⟩, Hps⟩)
+      · ileft; iexact Hx
+      · iright
+        iframe Hps
+        isplitr
+        · ipureintro; exact Hc
+        iexists hi
+        isplitr
+        · ipureintro; exact Hl
+        iapply cursorOk_swap V P B X rg lo hi hd $$ Hk
+    iapply cur2St_swap V γs P B X rg lo sent hd hs hs' $$ H2
+  | _ => simp only [wsRest]; iintro H; iexact H
+
+/-- **A substream's state over the received list with its last message in place of its response.** -/
+theorem wsElem_swap (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (ws : Loc)
+    (hD : S.Dm = Dm ++ [M]) (hd : M.srcDone = mw.srcDone) (hs : M.src ≠ none) (hs' : mw.src ≠ none) :
+    wsElem (GF := GF) V G n γs S ws ⊢ wsElem V G n γs { S with Dm := Dm ++ [mw] } ws := by
+  unfold wsElem
+  iintro ⟨%P, %ph, %Hp, #Hw, Hid, Hr, #Hn, Hl⟩
+  iexists P, ph
+  iframe Hw Hid Hl
+  have hl : ∀ X, v3rpc.idLive (Dm ++ [mw]) X ↔ v3rpc.idLive S.Dm X := fun X => by
+    rw [hD, v3rpc.idLive_append_src Dm [M] X (by simpa using hs),
+      v3rpc.idLive_append_src Dm [mw] X (by simpa using hs')]
+  have hph : phOk { S with Dm := Dm ++ [mw] } ws ph = phOk S ws ph := by
+    cases ph <;> simp only [phOk, hl]
+  have hnc : noCancelOk (GF := GF) { S with Dm := Dm ++ [mw] } P ph = noCancelOk S P ph := by
+    cases ph <;> rfl
+  rw [hph, hnc]
+  isplitr
+  · ipureintro; exact Hp
+  isplitl [Hr]
+  · rw [hD]; iapply wsRest_swap V γs P ph hd hs hs' $$ Hr
+  iexact Hn
+
+end swap
 
 /-- **A dispatch's step of the second cursor** (K2e-7d): from a step of the cursor over the
 response (`hstep`, with the persistent facts `Q`, when the watch promises completeness), the
