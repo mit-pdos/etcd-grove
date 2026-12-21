@@ -65226,3 +65226,20 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `nil` (`io.EOF`), a failed `Recv`'s or `Send`'s error (`statusErrOk`, `srvStreamIs`'s) or `togRPCError`'s
   (`togRPCError_plain`: `srvErrOk`); the handler returns the loop's (the `errc` channel's content now carries it)
   or the weak context's error after `Done` (`srvErrOk_of_weakErr`). A strengthening of the posts.
+
+### 2026-12-21, keep-alive stream in the dist table: `srvLeaseRdN` keeps the peers' round tripper (zeldovich-proving-2 helper, branch `p2-ka-served/2026-12-21`, RECORD before the edit; supersedes the 2026-12-19 narrowing "#94 interp-reach (servedist)")
+
+- **Spec.** `etcdstart.srvLeaseRdN` (`Proof/.../etcd/dist/MemberLessor.lean`), hence `Serve_dist.specN`'s member
+  (`LR := srvLeaseRdN`, the statement of the theorem `Serve_dist.wp_proof`) and `Serve_dist.servesOff.law`'s premise.
+- **Why.** The 2026-12-19 entry dropped `srvPeerRt s` from the member's lease part because the table had no
+  `LeaseKeepAlive` entry and `Serve_dist.wp_proof` was then an axiom (the peers' round tripper reaches net/http's sealed
+  client predicates, pin gate G-6). Both reasons are gone: the view table now has the keep-alive stream in the
+  revocable mode (`etcdLeaseSvc`, #101 item 2), whose renewal forwards to the leader over `s.peerRt`
+  (`EtcdServer.LeaseRenew` -> `leasehttp.RenewHTTP`, `raftLeaseRenew_of_server`), so serving it needs `srvPeerRt s`
+  (`v3rpc.etcd_ka_served_chain`); and `Serve_dist.wp_proof` is a theorem (`ServeOnNCLinked.lean`).
+- **Change.** `srvLeaseRdN s E m` gains `srvPeerRt s` (first conjunct, as `lease.srvInv`'s); `srvLeaseRd_N` still
+  holds (`lease.srvInv_peerRt`/`srvInvAt_peerRt`), so `Serve_dist.wp_proof_lit` (at `srvLeaseRd`) is unchanged; the
+  narrower `Serve_dist.specN` asks one more persistent fact of its member, which every member gives (its `srvLeaseRd`).
+  `ServesLeaseAt`'s entries (`ServeOffLinked.lean`) exclude the keep-alive name; `servesOff_registered` serves it
+  itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
+  member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).

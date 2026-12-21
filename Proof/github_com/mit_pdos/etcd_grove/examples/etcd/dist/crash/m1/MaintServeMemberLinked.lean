@@ -97,7 +97,8 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
   obtain ⟨hp, hap⟩ := hget s E {ρ with wait := γw} Hau Hany hchain
   have leases := leaseEntriesAtMember s E {ρ with wait := γw} c.view mid hk Hau hlp HL
   wp_apply (Serve_dist.wp_Serve_maintenance s a {ρ with wait := γw} E cfg mid c.view none γn rfl
-    Hau hk HL Hms Hbuq Hfit _ leases ⟨c.γ, [], W64 0⟩ hm hc hp hap)
+    Hau hk HL Hms Hbuq Hfit _ leases
+    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc hp hap)
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #
