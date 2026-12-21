@@ -13,6 +13,8 @@ error has no exact tree at every target (`applyErrIs`: a `*status.Error`'s `Is` 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
+public import Proof.errors.NewVar
 
 @[expose] public section
 
@@ -157,6 +159,251 @@ theorem v3rpc.ctxNoMatch_of_statusPtr (e : GoInterfaceOk)
     · iintro !> %ii -; itrivial
 
 end laws
+
+section noLeader
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [ctx_sem : _root_.Perennial.context.Assumptions]
+
+/-- **etcd's no-leader error is one `togRPCError` takes** (`v3rpc.srvErrIs`, its right disjunct): its value
+is a `*status.Error` pointer grpc's `status` accepts (`rpctypesInit`, ledger 2026-12-21 "stream context (4)"),
+so it matches no context error (`v3rpc.ctxNoMatch_of_statusPtr`), is a key of the error map
+(`errKeyOk_ptr`) and its `Error()` returns (`statusErrOk`'s stable message). -/
+theorem v3rpc.srvErrIs_of_noLeader :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      □ ∀ err : GoInterface, noLeaderErr err -∗ v3rpc.srvErrIs err := by
+  iintro ⟨#Hpr, #Hpc⟩
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpr
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%e, #He, #Hs, %Ht⟩, -⟩
+  iintro !> %err #Hn
+  iunfold noLeaderErr at Hn
+  icases Hn with ⟨%e', #He', %Heq⟩
+  icombine He He' gives %h
+  subst Heq
+  rw [← h]
+  ihave #HN : (v3rpc.ctxNoMatch (GoInterface.ok e) : IProp GF) $$ []
+  · iapply v3rpc.ctxNoMatch_of_statusPtr e Ht.1
+    isplitr
+    · iexact Hpc
+    · iexact Hs
+  iunfold v3rpc.srvErrIs
+  isplitr
+  · ipureintro; exact nofun
+  isplitr
+  · iright; iexact HN
+  isplitr
+  · ipureintro; exact errKeyOk_ptr e Ht.2
+  iexists e
+  isplitr
+  · ipureintro; rfl
+  ihave ⟨%m, #HM⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_msg _ $$ Hs
+  iapply errMsgOk_triple
+  iapply errMsgOk_of e m
+  iapply HM
+  ipureintro; rfl
+
+end noLeader
+
+section wrap
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **A `%w` wrap of an error that matches nothing at `target` matches nothing there** (`errors.noMatchTree`,
+with no node facts): the wrap's node (Go's `*fmt.wrapError`: no `Is`, `Unwrap` gives the wrapped error) added
+to the wrapped error's tree, given that the wrap is not the target and the typing `P` survives the new node. -/
+theorem v3rpc.noMatchTree_wrap (P : (GoInterface → Prop) → Prop) (ii : GoInterfaceOk)
+    (mid t : GoInterface) (pre : GoString) (hne : GoInterface.ok ii ≠ t)
+    (hP : ∀ S, P S → P (fun e => e = GoInterface.ok ii ∨ S e)) :
+    EtcdGrove.fmt.wrapErrIs (GF := GF) ii mid pre ⊢
+      errors.noMatchTree (GF := GF) P (fun _ => iprop(True)) mid t -∗
+      errors.noMatchTree (GF := GF) P (fun _ => iprop(True)) (GoInterface.ok ii) t := by
+  iintro #Hw #Hn
+  iunfold errors.noMatchTree at Hn
+  icases Hn with ⟨%S, %M, #Ht, %HS, -⟩
+  iunfold EtcdGrove.fmt.wrapErrIs at Hw
+  icases Hw with ⟨%Hm, -, #HU⟩
+  obtain ⟨-, hUn, -, hIs, -⟩ := Hm
+  iunfold errors.noMatchTree
+  iexists (fun e => e = GoInterface.ok ii ∨ S e), (fun j => j ≠ ii ∧ M j)
+  isplitl
+  · iintro !> %j %hj
+    by_cases hji : j = ii
+    · subst hji
+      unfold _root_.Perennial.errors.errorWalkNode
+      simp only [hIs, hUn, ↓reduceIte]
+      isplitl
+      · ipureintro; intro h; cases h
+      · iintro !> %Φ - HΦ
+        iapply HU
+        inext
+        iapply HΦ
+        ipureintro
+        refine ⟨Or.inr HS.1, ?_⟩
+        intro e he
+        rw [List.mem_singleton] at he
+        subst he
+        exact Or.inr HS.1
+    · have hjS : S (GoInterface.ok j) := by
+        rcases hj with h | h
+        · cases h; exact absurd rfl hji
+        · exact h
+      ihave Hn := Ht $$ %j %hjS
+      iapply errorWalkNode_mono S _ _ _ _ _ t j (fun e h => Or.inr h)
+        (fun b h hb => ⟨hji, h hb⟩) (fun cs h e he => Or.inr (h e he)) $$ Hn
+  isplitl
+  · ipureintro
+    refine ⟨Or.inl rfl, hP S HS.2.1, fun j hj => ?_⟩
+    rcases hj with h | h
+    · cases h; exact ⟨hne, fun h' => h'.1 rfl⟩
+    · exact ⟨(HS.2.2 j h).1, fun h' => (HS.2.2 j h).2 h'.2⟩
+  · iintro !> %j -; itrivial
+
+/-- **A leaf error without `Is` that is not the target matches nothing there** (`errors.noMatchTree`, with
+no node facts): its one-error tree (`errorIsTree_leaf`). -/
+theorem v3rpc.noMatchTree_leaf (P : (GoInterface → Prop) → Prop) (ii : GoInterfaceOk) (t : GoInterface)
+    (hne : GoInterface.ok ii ≠ t) (hleaf : _root_.Perennial.errors.isLeafError ii)
+    (hIs : methodSet ii.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]))
+    (hP : P (· = GoInterface.ok ii)) [_root_.Perennial.errors.Assumptions] :
+    ⊢ errors.noMatchTree (GF := GF) P (fun _ => iprop(True)) (GoInterface.ok ii) t := by
+  iunfold errors.noMatchTree
+  iexists (· = GoInterface.ok ii), (fun _ => False)
+  isplitl
+  · iapply _root_.Perennial.errors.errorIsTree_leaf ii _ t hleaf hIs
+  isplitl
+  · ipureintro
+    refine ⟨rfl, hP, fun j hj => ?_⟩
+    cases hj
+    exact ⟨hne, id⟩
+  · iintro !> %j -; itrivial
+
+variable [ctx_sem : _root_.Perennial.context.Assumptions] [err_sem : _root_.Perennial.errors.Assumptions]
+
+omit ctx_sem err_sem in
+/-- A pointer type is not `context.deadlineExceededError`'s (a named struct type). -/
+theorem v3rpc.ptr_ne_de (T : go.GoType) :
+    go.GoType.PointerType T ≠ _root_.Perennial.context.deadlineExceededError.ty := by
+  unfold _root_.Perennial.context.deadlineExceededError.ty
+  nofun
+
+/-- **A `%w` wrap of an error matching no context error matches none** (`v3rpc.ctxNoMatch`): Go's wrap
+(`fmt.wrapErrIs`) has an `Unwrap` method, which `context.Canceled`'s `*errors.errorString` has not
+(`ErrorStringLeaf`), and is a pointer, which `context.DeadlineExceeded`'s `deadlineExceededError{}` is not. -/
+theorem v3rpc.ctxNoMatch_wrap (ii : GoInterfaceOk) (mid : GoInterface) (pre : GoString) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢ EtcdGrove.fmt.wrapErrIs (GF := GF) ii mid pre -∗
+      v3rpc.ctxNoMatch mid -∗ v3rpc.ctxNoMatch (GoInterface.ok ii) := by
+  iintro #Hpc #Hw #Hn
+  ihave Hctx : (_root_.Perennial.context.isInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpc
+  icases Hctx with ⟨-, -, -, -, -, ⟨%x, #Hcx, -⟩, #Hde, -⟩
+  ihave #Hw' := Hw
+  iunfold EtcdGrove.fmt.wrapErrIs at Hw'
+  icases Hw' with ⟨%Hm, -⟩
+  obtain ⟨hptr, hUn, -⟩ := Hm
+  iunfold v3rpc.ctxNoMatch at Hn
+  icases Hn with ⟨#HnC, #HnD⟩
+  iunfold v3rpc.ctxNoMatch
+  isplitl
+  · iintro !> %c #Hc
+    icombine Hcx Hc gives %hc
+    subst hc
+    ihave #Hm := HnC $$ %_ Hcx
+    iapply v3rpc.noMatchTree_wrap _ ii mid _ pre _ _ $$ Hw Hm
+    · intro h
+      injection h with h
+      subst h
+      exact (ErrorStringLeaf.leaf (#x)).2.1 hUn
+    · intro S hS j tj hj ht hty
+      rcases hj with h | h
+      · cases h
+        obtain ⟨T, l, -, hl⟩ := hptr
+        exact ⟨l, hl⟩
+      · exact hS j tj h ht hty
+  · iintro !> %d #Hd
+    icombine Hde Hd gives %hd
+    subst hd
+    ihave #Hm := HnD $$ %_ Hde
+    iapply v3rpc.noMatchTree_wrap _ ii mid _ pre _ _ $$ Hw Hm
+    · intro h
+      injection h with h
+      obtain ⟨T, l, hT, -⟩ := hptr
+      exact v3rpc.ptr_ne_de T (hT.symm.trans (congrArg GoInterfaceOk.ty h))
+    · intro S hS j hj
+      rcases hj with h | h
+      · cases h; exact deTypedErr_ptr ii hptr
+      · exact hS j h
+
+/-- **The model's `Errorf` error matches no context error, given its message does not start like
+`context.Canceled`'s** (`v3rpc.ctxNoMatch`): a fresh `*errors.errorString` (`fmt.modelErrIs`), a leaf without
+`Is` (`ErrorStringLeaf`), not `Canceled`'s value (their cells hold `pre ++ s` and `"context canceled"`) and of
+no `deadlineExceededError` type. -/
+theorem v3rpc.ctxNoMatch_model (ii : GoInterfaceOk) (pre : GoString)
+    (hpre : ∀ s : GoString, pre ++ s ≠ go!"context canceled") :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢ EtcdGrove.fmt.modelErrIs (GF := GF) ii pre -∗
+      v3rpc.ctxNoMatch (GoInterface.ok ii) := by
+  iintro #Hpc #Hm
+  ihave Hctx : (_root_.Perennial.context.isInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpc
+  icases Hctx with ⟨-, -, -, -, -, ⟨%x, #Hcx, #HxCell⟩, #Hde, -⟩
+  iunfold EtcdGrove.fmt.modelErrIs at Hm
+  icases Hm with ⟨%y, %Hy, %s, #Hcell, -⟩
+  subst Hy
+  obtain ⟨hp, hleaf, hIs⟩ := errorString_leaf y
+  iunfold v3rpc.ctxNoMatch
+  isplitl
+  · iintro !> %c #Hc
+    icombine Hcx Hc gives %hc
+    subst hc
+    by_cases hyx : y = x
+    · subst hyx
+      iunfold errStrCell at Hcell
+      icombine Hcell HxCell gives %h
+      exfalso
+      first | exact hpre s h | exact hpre s h.symm
+    · iapply v3rpc.noMatchTree_leaf _ _ _ _ hleaf hIs
+      · exact _root_.Perennial.errors.treeTyped_pointer _ _ hp
+      · intro h
+        injection h with h
+        exact hyx (go.intoVal_inj (congrArg GoInterfaceOk.v h))
+  · iintro !> %d #Hd
+    icombine Hde Hd gives %hd
+    subst hd
+    iapply v3rpc.noMatchTree_leaf _ _ _ _ hleaf hIs
+    · intro j hj
+      cases hj
+      exact deTypedErr_ptr _ hp
+    · intro h
+      injection h with h
+      exact v3rpc.ptr_ne_de _ (congrArg GoInterfaceOk.ty h)
+
+/-- **A chain of `%w` wraps over an error matching no context error matches none** (`fmt.wrapChain`, each
+level Go's wrap, `v3rpc.ctxNoMatch_wrap`, or the model's error, `v3rpc.ctxNoMatch_model`, whose prefix must not
+start `"context canceled"`: `rangeKeys`' `"rangeKeys: context cancelled: "` does not). -/
+theorem v3rpc.ctxNoMatch_wrapChain (pres : List GoString)
+    (hpres : ∀ pre ∈ pres, ∀ s : GoString, pre ++ s ≠ go!"context canceled") (err c : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢ EtcdGrove.fmt.wrapChain (GF := GF) pres err c -∗
+      v3rpc.ctxNoMatch c -∗ v3rpc.ctxNoMatch err := by
+  induction pres generalizing err with
+  | nil =>
+    rw [EtcdGrove.fmt.wrapChain_nil]
+    iintro - %h #Hc
+    subst h
+    iexact Hc
+  | cons pre ps ih =>
+    rw [EtcdGrove.fmt.wrapChain_cons]
+    iintro #Hpc ⟨%ii, %Hii, #Hb⟩ #Hc
+    subst Hii
+    icases Hb with (#Hm | ⟨%mid, #Hw, #Hch⟩)
+    · iapply v3rpc.ctxNoMatch_model ii pre (hpres pre (List.mem_cons_self ..)) $$ Hpc Hm
+    · ihave #Hmid := ih (fun p hp => hpres p (List.mem_cons_of_mem _ hp)) mid $$ Hpc Hch Hc
+      iapply v3rpc.ctxNoMatch_wrap ii mid pre $$ Hpc Hw Hmid
+
+end wrap
 
 end EtcdGrove
 end Perennial

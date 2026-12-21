@@ -3386,6 +3386,11 @@ for x, desc in _RSTATUS.items():
 del _R['custom']['ErrGRPCNotSupportedForLearner']
 _R.setdefault('before', {})['ErrGRPCNotSupportedForLearner'] = status_steps('ErrGRPCNotSupportedForLearner', ptr=True)
 _R['alloc_types']['ErrGRPCNotSupportedForLearner'] = 'GoInterface'
+# (#101 item 7, ledger 2026-12-21 "stream context (4)") `ErrGRPCNoLeader`'s conjunct also says it is a
+# `*status.Error` pointer: the spec's dynamic type (`Ty<x>`) and pointer value (`P<x>`)
+_R['before']['ErrGRPCNoLeader'] = (status_steps('ErrGRPCNoLeader', ptr=True)[:-1] +
+    ['have TyErrGRPCNoLeader : eErrGRPCNoLeader.ty = go.GoType.PointerType '
+     'google_golang_org.grpc.internal.status.Error.ty := TErrGRPCNoLeader _ rfl', 'try wp_auto'])
 _R['imports'].append('Proof.google_golang_org.grpc.status.ErrorLinked')
 
 # (prove-rpcmap, 2026-11-20) the whole package is translated: its other `ErrGRPC* = status.Error(...)`
@@ -4245,10 +4250,20 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              'ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd22',
              'icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, ' +
-             ', '.join(f'#V{i}' for i in range(len(_V_ERRS) + 3)) + ', ' +
+             # (#101 item 7, "stream context (4)") `ErrGRPCNoLeader`'s conjunct ends with its type fact
+             ', '.join(f'⟨%eV{i}, #V{i}a, #V{i}b, -⟩' if i == _V_ERRS.index('ErrGRPCNoLeader') else f'#V{i}'
+                       for i in range(len(_V_ERRS) + 3)) + ', ' +
              ', '.join(f'#RW{i}' for i in range(len(_V_WERRS))) + ', -, -, -, -, ' +
              # (#84 (ii) S8) the descriptions of the checks' and interceptors' errors (`errVarDescs`)
              ', '.join(f'#CDS{i}' for i in range(11)) + ', -⟩',
+             # (#101 item 7) `ErrGRPCNoLeader`'s conjunct without its type fact, as `errVarSet` states it
+             f'ihave #V{_V_ERRS.index("ErrGRPCNoLeader")} : iprop(∃ e : GoInterfaceOk, globalAddr '
+             'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader ↦□ GoInterface.ok e ∗ '
+             'go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) (GoInterface.ok e)) $$ []',
+             f'· iexists eV{_V_ERRS.index("ErrGRPCNoLeader")}; '
+             f'iframe V{_V_ERRS.index("ErrGRPCNoLeader")}a V{_V_ERRS.index("ErrGRPCNoLeader")}b',
+             # (a bare `statusErrOk` hypothesis misleads `iframe #`, as `HISO`'s note says)
+             f'iclear V{_V_ERRS.index("ErrGRPCNoLeader")}a V{_V_ERRS.index("ErrGRPCNoLeader")}b',
              'ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd2',
              'icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩',

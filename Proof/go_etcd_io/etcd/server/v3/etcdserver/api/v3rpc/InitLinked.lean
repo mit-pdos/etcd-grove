@@ -1173,7 +1173,10 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ipersist HclientRequests
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd22
-  icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, #V0, #V1, #V2, #V3, #V4, #V5, #V6, #V7, #V8, #V9, #V10, #V11, #V12, #V13, #RW0, #RW1, #RW2, #RW3, #RW4, -, -, -, -, #CDS0, #CDS1, #CDS2, #CDS3, #CDS4, #CDS5, #CDS6, #CDS7, #CDS8, #CDS9, #CDS10, -⟩
+  icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, #V0, #V1, #V2, #V3, #V4, #V5, #V6, #V7, #V8, #V9, ⟨%eV10, #V10a, #V10b, -⟩, #V11, #V12, #V13, #RW0, #RW1, #RW2, #RW3, #RW4, -, -, -, -, #CDS0, #CDS1, #CDS2, #CDS3, #CDS4, #CDS5, #CDS6, #CDS7, #CDS8, #CDS9, #CDS10, -⟩
+  ihave #V10 : iprop(∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader ↦□ GoInterface.ok e ∗ go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) (GoInterface.ok e)) $$ []
+  · iexists eV10; iframe V10a V10b
+  iclear V10a V10b
   ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd2
   icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩

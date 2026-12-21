@@ -63892,3 +63892,20 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `AuthServer.Authenticate.spec`'s premise (its one caller ignores it) and a premise of `kvServer.RangeStream.spec`
   (weaker there: easier). SpecPlan: no counterpart of `srvErrIs` (its `togRPCError` is over `errOk`).
 - **Evidence.** Go `v3rpc/util.go` `togRPCError`; `togRPCError`'s proof re-checked over the disjunction.
+
+### 2026-12-21, #101 item 7 stream context (4): `rpctypesInit` says `ErrGRPCNoLeader` is a `*status.Error` pointer (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Spec.** `rpctypesInit` (`cache/v3/Base.lean`, `rpctypes`' package fact), its conjunct
+  `∃ e, ErrGRPCNoLeader ↦□ ok e ∗ statusErrOk (ok e)`.
+- **Defect.** The fact drops what `status.Error.spec`'s post gives of the error the initializer stores: its dynamic
+  type (`*status.Error` of grpc's `internal/status`) and its pointer value. A stream context's no-leader error
+  (`noLeaderErr`, which `LinearizableReadNotify` returns raw and `rangeKeys` wraps with `%w`) needs both to reach
+  `togRPCError`'s input `srvErrIs`: the type for `v3rpc.ctxNoMatch` (`v3rpc.ctxNoMatch_of_statusPtr`: no context
+  error's type), the pointer for the map lookup (`errKeyOk`).
+- **Change.** The conjunct gains, at its end, `⌜e.ty = *status.Error ∧ errors.IsPointerError e⌝` (as
+  `ErrGRPCNotSupportedForLearner`'s conjunct already has the pointer fact). A strengthening of a package fact
+  that `rpctypes`' initializer proves (`InitLinked.lean`, generated: `etc/gen-init.py` runs `status_steps(..., ptr=True)`
+  for `ErrGRPCNoLeader` and frames the type fact): untrusted, no axiom touched. Consumers that destructure the
+  conjunct gain a `-`.
+- **Evidence.** grpc v1.84.0 `internal/status/status.go:129` (`return &Error{s: s}`), `status.Error.spec`'s post;
+  etcd `api/v3rpc/rpctypes/error.go` (`ErrGRPCNoLeader = status.Error(codes.Unavailable, "etcdserver: no leader")`).
