@@ -990,7 +990,8 @@ opaque file_rpc_proto_rawDesc [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def KV_Range_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.KV/Range")
 
-opaque KV_RangeStream_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def KV_RangeStream_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.KV/RangeStream")
 
 @[reducible] noncomputable def KV_Put_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.KV/Put")
