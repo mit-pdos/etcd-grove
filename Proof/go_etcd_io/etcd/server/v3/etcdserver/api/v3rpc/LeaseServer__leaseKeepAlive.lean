@@ -134,7 +134,8 @@ local macro "ka_send" t:term:max : tactic => `(tactic| (
     iintro !> %serr Hsr
     icases Hsr with (⟨%Hserr, Hstt⟩ | ⟨%Hne', #Hse', #Hsok, Hstt⟩)
     rotate_left
-    · rcases serr with ei | _
+    · ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
+      rcases serr with ei | _
       · ka_log_ret go!"send"
       · exact absurd rfl Hne'
     subst Hserr
@@ -299,7 +300,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
           ka_send (W64 0)
         | false =>
           wp_auto
-          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e -
+          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨-, #Hsv⟩
           · iapply srvErrIs_of_applyErrIs _ Hne $$ Hae
           (try wp_auto)
           wp_for_post
@@ -318,6 +319,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
       · ipureintro; rfl
     have hb : b = true := Hb2 _ rfl HeofL.1.1 rfl
     subst hb
+    ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
     wp_auto
     wp_for_post
     iapply HΦ
@@ -329,6 +331,8 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     wp_apply hIs S M err (GoInterface.ok eofE) (fun tii h => by cases h; exact HeofL.1.1)
       (HS.2 (fun tii h => by cases h; exact HeofL.1.1)) $$ [] as %b -
     · iframe #; ipureintro; exact HS.1
+    ihave #Hsv0 := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
+    ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
     wp_if_destruct
     rotate_left
     · wp_for_post

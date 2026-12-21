@@ -149,6 +149,25 @@ open Iris.ProofMode
 
 end lemmas
 
+section loan
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **A loan of `P` to a forked goroutine** (persistent; the keep-alive served chain, 2026-12-21): a
+goroutine exchanges its own thread token (and a later credit, `wp_fork_tok_upd`'s) for `P`, and `P`
+back for its token. What a handler that forks a loop it does not wait for (`LeaseServer.LeaseKeepAlive`)
+takes in place of the loop's resources: the loop holds them only while it runs, backed by its own
+thread token, as a thread pool lends (`threadPool.borrowL`); the server meets it from its pools
+(`srvKaLoan`). -/
+def forkLoan (P : IProp GF) : IProp GF :=
+  iprop(□ (threadTok -∗ £ 1 ={⊤}=∗ P ∗ (P ={⊤}=∗ threadTok)))
+
+instance forkLoan_persistent (P : IProp GF) : Persistent (forkLoan (GF := GF) P) := by
+  unfold forkLoan; infer_instance
+
+end loan
+
 end v3rpc
 end EtcdGrove
 end Perennial
