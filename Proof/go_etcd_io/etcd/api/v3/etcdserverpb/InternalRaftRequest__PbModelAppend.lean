@@ -4,6 +4,7 @@ The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbMo
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest__PbModelAppend
 public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
@@ -77,6 +78,10 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeVersionTestReque
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 3.1s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

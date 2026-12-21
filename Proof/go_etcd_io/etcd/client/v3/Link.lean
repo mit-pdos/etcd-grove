@@ -73,6 +73,9 @@ public import Proof.go_etcd_io.etcd.client.v3.RetryLeaseClient
 public import Proof.go_etcd_io.etcd.client.v3.RetryMaintenanceClient
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__Err
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__IsProgressNotify
+public import Proof.go_etcd_io.etcd.client.v3.WithFilterDelete
+public import Proof.go_etcd_io.etcd.client.v3.WithFilterPut
+public import Proof.go_etcd_io.etcd.client.v3.WithFragment
 public import Proof.go_etcd_io.etcd.client.v3.WithRequireLeader
 public import Proof.go_etcd_io.etcd.client.v3.authority
 public import Proof.go_etcd_io.etcd.client.v3.backoffLinearWithJitter
@@ -491,6 +494,18 @@ theorem v3.WatchResponse.wp_Err [HasExt reflectExt] :
 theorem v3.WatchResponse.wp_IsProgressNotify :
     EtcdGrove.WatchResponse.IsProgressNotify.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WatchResponse.IsProgressNotify.wp_proof ResponseHeader.wp_GetRevision
+
+theorem v3.wp_WithFilterDelete :
+    EtcdGrove.WithFilterDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithFilterDelete.wp_proof
+
+theorem v3.wp_WithFilterPut :
+    EtcdGrove.WithFilterPut.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithFilterPut.wp_proof
+
+theorem v3.wp_WithFragment :
+    EtcdGrove.WithFragment.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithFragment.wp_proof
 
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=

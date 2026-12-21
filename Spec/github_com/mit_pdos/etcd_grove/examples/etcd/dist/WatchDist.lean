@@ -57,7 +57,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **`Watch_dist`: `(*watcher).Watch(ctx, key, opts...)` across machines** (mirrors
 `watcher.Watch.spec`; server side `v3rpc.watchSpec`, the member's `Watch` stream handler; see the file
 header for the differences). A watch of a range (any of `isRangeWatchP`'s: `WithPrefix`, `WithRange`,
-`WithFromKey`, `WithRev`, `WithProgressNotify`, `WithCreatedNotify`, `WithPrevKV`) from a revision
+`WithFromKey`, `WithRev`, `WithProgressNotify`, `WithCreatedNotify`, `WithPrevKV`, and (I-W, #101
+item 11) `WithFilterPut`, `WithFilterDelete`, whose filtered events the range's are: `evKept`) from a revision
 `rev ≥ 1`, with the caller's persistent read update of the cluster's KV state, returns an SPSC channel
 whose `i`-th response is a read of some state of the cluster from the cursor's position `i` to `i + 1`
 (`watchStateRespOkP`: an error, a response without events that is not a progress notification, a

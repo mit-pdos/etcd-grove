@@ -75,7 +75,7 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     iapply wp_map_for_range_mut (fun (i : Nat) (m' : GMap w64 Loc) =>
         iprop(∃ (k0 : Loc) (i0 : w64),
-        "HM" ∷ ([∗map] _id ↦ ka ∈ m', kaOwn (GF := GF) γr ka) ∗
+        "HM" ∷ ([∗map] kid ↦ ka ∈ m', kaOwn (GF := GF) γr kid ka) ∗
         "Hkas" ∷ lsF go!"keepAlives" l ↦ mref ∗
         "ka" ∷ ka_ptr ↦ k0 ∗ "id" ∷ id_ptr ↦ i0 ∗ "now" ∷ now_ptr ↦ now))
       _ _ _ mref mm $$ Hm
@@ -90,7 +90,7 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
       iNamed HP
       have Hm'v : m' !! key = some v := by rw [Hagree i key (Nat.le_refl _) Hki]; exact Hmv
       (try wp_auto)
-      icases (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+      icases (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
         (m := m') Hm'v).1 $$ HM with ⟨Hka, HM⟩
       iunfold kaOwn at Hka
       icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, Hchscap,
@@ -107,7 +107,7 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
         · iexists _, _
           simp only [named]
           iframe
-          iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+          iapply (BigSepM.bigSepM_delete (Φ := fun (kid : w64) (ka : Loc) => kaOwn (GF := GF) γr kid ka)
             (m := m') Hm'v).2
           iframe HM
           unfold kaOwn
@@ -117,7 +117,7 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
           ipureintro; exact Hlen
         ipureintro; intro k _; rfl
       · (try wp_auto)
-        wp_apply wp_close γr v $$ [Hchs Hchsl Hchscap Hctxs Hctxsl Hctxscap Hdl Hnk Hpend Htoks]
+        wp_apply wp_close γr _ v $$ [Hchs Hchsl Hchscap Hctxs Hctxsl Hctxscap Hdl Hnk Hpend Htoks]
         · unfold kaOwn
           iexists chsS, ctxsS, chs, ctxs, _, _, kd, γkd
           iframe

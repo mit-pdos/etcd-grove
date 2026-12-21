@@ -99,6 +99,7 @@ grpc_GenericServerStream__Recv:
 grpc_GenericServerStream__Send:
 grpc_GenericServerStream__Context:
 _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
+_Lease_LeaseKeepAlive_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
 EtcdServer__Backend: @
 EtcdServer__MemberID: @
@@ -131,13 +132,17 @@ newUnaryInterceptor: api_IsCapabilityEnabled EtcdServer__MemberID EtcdServer__Is
 # `isClientCtxErr` (grpc's `status.FromError`), `math/rand.Int63n`, `(*time.Duration).Seconds`
 # (the pointer wrapper of the untranslated `Duration.Seconds`); zap's, time's, otel's, verify's
 # and prometheus's names-only functions as elsewhere. `mvcc.ReportEventReceived` is mvcc's
-# (D19j, 2026-10-18: until then the package fact `reportEventOk`, for every count). Not linked: `sendFragments` and the prevKV branch of
+# (D19j, 2026-10-18: until then the package fact `reportEventOk`, for every count). Not linked: the prevKV branch of
 # `sendLoop` (unreachable: the requests are restricted, `watchReqOk`), `_Watch_Watch_Handler`.
 mvcc_ReportEventReceived: @
 EtcdServer__AuthInfoFromCtx: @
 EtcdServer__AuthStore: @
 EtcdServer__Watchable: @
 config_ServerConfig__MaxRequestBytesWithOverhead:
+# (p3-opvar-frag, 2026-12-21) `sendFragments` (sendLoop's fragmenting send), over `proto.Size` of an owned
+# `*WatchResponse` (the codec model's `PbModelSize`, `specOwnedV`: etcdserverpb's linked result).
+proto_SizeWatchRespOwned: =_root_.Perennial.EtcdGrove.WatchResponse.wp_PbModelSizeOwnedV
+sendFragments: proto_SizeWatchRespOwned
 # `errors.Is` of a context's error against `Canceled`/`DeadlineExceeded`: over Perennial's `errors.Is`
 # at comparable targets (errors-is-axioms, 2026-11-22; a trust-boundary axiom until then).
 errors_IsCtxErr: =_root_.Perennial.errors.wp_Is
@@ -173,7 +178,7 @@ SetProgressReportInterval:
 serverWatchStream__newResponseHeader:
 serverWatchStream__isWatchPermitted: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 NewWatchServer: zap_NewNop zap_Logger__Warn zap_Duration config_ServerConfig__MaxRequestBytesWithOverhead EtcdServer__Watchable SetProgressReportInterval
-serverWatchStream__recvLoop: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds serverWatchStream__isWatchPermitted serverWatchStream__newResponseHeader FiltersFromRequest errors_Is traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool zap_Logger__Error zap_Error rpctypes_EtcdError__Error =_root_.Perennial.fmt.wp_Sprintf codes_Code__String
+serverWatchStream__recvLoop: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds serverWatchStream__isWatchPermitted serverWatchStream__newResponseHeader FiltersFromRequest filterNoPut filterNoDelete errors_Is traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool zap_Logger__Error zap_Error rpctypes_EtcdError__Error =_root_.Perennial.fmt.wp_Sprintf codes_Code__String
 serverWatchStream__sendLoop: serverWatchStream__newResponseHeader GetProgressReportInterval isClientCtxErr =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds IsCreateEvent context_TODO =mvcc.api.mvccApi_wsChan_recv_law_holds =mvcc.api.mvccApi_wsRecv_ok_law_holds =mvcc.api.mvccApi_wsSentLb_zero_law_holds verify_Assert =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop time_Duration__Seconds time_Duration__Seconds_ptr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues mvcc_ReportEventReceived
 serverWatchStream__close: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds
 watchServer__Watch: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccReaders_split_law_holds serverWatchStream__recvLoop serverWatchStream__sendLoop serverWatchStream__close isClientCtxErr errors_IsCtxErr errors_Is errors_IsStatusErr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues
