@@ -7,7 +7,8 @@ is safe from the member's share of the distributed start (`memberShare` at the c
 start (`DistBootWpST`: its files' and listeners' start resources, no package initialized, its main thread's
 token, the logic's bounds: at most `2 ^ 48` receipts, the thread bound `putgetThreads`).
 Linked: `Member.wp_proof` at its callees' linked results (`etcdstart`'s `Link`, `zap.NewNop`'s,
-`time.Sleep`'s, and the trust-boundary axiom `etcd_dist.Serve_dist.wp_proof`), `putget`'s `wp_initialize'`.
+`time.Sleep`'s, and `etcd_dist.Serve_dist.wp_proof_lit`, a theorem since 2026-12-19, until then a trust-boundary
+axiom), `putget`'s `wp_initialize'`.
 
 The steps: the file extension's start (`etcdNetFs_start`); the member's WAL area from its machine's files
 (`wp_walAreas`, over `MemberFiles`: `FsInit` and `etcdWalAreasInit` of its data directory); the package's
@@ -27,7 +28,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Member
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDistLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOnNCLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.holdForever
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AddrOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.decimal

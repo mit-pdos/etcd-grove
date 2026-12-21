@@ -17,6 +17,9 @@ OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 # `proto.Clone` is an axiom (as in the concurrency package's Link); the vertical slice's unit V2
 proto_ClonePb:
 cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
+# (#101 item 7, 2026-12-21) protobuf's `proto.Merge` at a type meeting `PbMergeOk` (the streamed `Get`'s
+# `GetStreamToGetResponse` merges chunks at `RangeResponse`: `pbRangeRespC_mergeOk_linked`)
+proto_MergePb:
 Cmp__ensureCompare:
 Cmp__Clone: cloneCompare
 Cmp__GetCompare: Cmp__ensureCompare
@@ -64,6 +67,11 @@ withRepeatablePolicy:
 retryKVClient__Range: withRepeatablePolicy kVClient__Range
 retryKVClient__DeleteRange: kVClient__DeleteRange
 retryKVClient__Txn: kVClient__Txn
+# (#101 item 7) the streamed range: its chunk's getter, and the retrying wrapper's pass-through (stated as
+# its body; the stub's own `kVClient.RangeStream` is not proved: etcd's stream interceptor is proved only
+# for client-streaming descriptors)
+RangeStreamResponse__Err:
+retryKVClient__RangeStream:
 # (2026-10-26, the auth plan's E2h) the Auth stub (api/etcdserverpb/rpc_grpc.pb.go), the retry
 # client's Auth calls (client/v3/retry.go) and the client's Auth API (client/v3/auth.go) of the
 # admin calls `examples/lib/authwork`'s `SetUp` makes
@@ -84,6 +92,25 @@ v3_authClient__UserGrantRole: retryAuthClient__UserGrantRole ContextError
 v3_authClient__RoleAdd: retryAuthClient__RoleAdd ContextError
 v3_authClient__RoleGrantPermission: retryAuthClient__RoleGrantPermission ContextError
 v3_authClient__AuthEnable: retryAuthClient__AuthEnable ContextError
+# (#101 item 6, 2026-12-21) the other admin calls of the Auth service (InvAuthAdmin.lean's messages)
+etcdserverpb_authClient__AuthDisable: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__UserDelete: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__UserChangePassword: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__UserRevokeRole: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__RoleRevokePermission: grpc_StaticMethod grpc_ClientConn__Invoke
+etcdserverpb_authClient__RoleDelete: grpc_StaticMethod grpc_ClientConn__Invoke
+retryAuthClient__AuthDisable: etcdserverpb_authClient__AuthDisable
+retryAuthClient__UserDelete: etcdserverpb_authClient__UserDelete
+retryAuthClient__UserChangePassword: etcdserverpb_authClient__UserChangePassword
+retryAuthClient__UserRevokeRole: etcdserverpb_authClient__UserRevokeRole
+retryAuthClient__RoleRevokePermission: etcdserverpb_authClient__RoleRevokePermission
+retryAuthClient__RoleDelete: etcdserverpb_authClient__RoleDelete
+v3_authClient__AuthDisable: retryAuthClient__AuthDisable ContextError
+v3_authClient__UserDelete: retryAuthClient__UserDelete ContextError
+v3_authClient__UserChangePassword: retryAuthClient__UserChangePassword ContextError
+v3_authClient__UserRevokeRole: retryAuthClient__UserRevokeRole ContextError
+v3_authClient__RoleRevokePermission: retryAuthClient__RoleRevokePermission ContextError
+v3_authClient__RoleDelete: retryAuthClient__RoleDelete ContextError
 # The KV (client/v3/kv.go, client.go's `ContextError`); grpc's `status.FromError` is an axiom
 # (not translated); `rpctypes.Error`, `ErrorDesc`, `EtcdError.Error` are proved (unit P3a).
 v3_NewKV: RetryKVClient

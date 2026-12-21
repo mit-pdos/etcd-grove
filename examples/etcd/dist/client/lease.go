@@ -25,6 +25,10 @@ const (
 	expiryEvery = 250 * time.Millisecond
 )
 
+// How many responses keepAliveCheck reads from a KeepAlive stream before it cancels the stream (the
+// client sends a renewal every TTL/3: about 0.7 s at the minimum TTL), within the request timeout.
+const keepAliveResps = 2
+
 // leaseCatchup's fillers, and how many times, how far apart, its member's listing is polled
 // (leasecatchup's; more polls, since a member may be down for a while).
 const (
@@ -184,6 +188,49 @@ func RunLeaseCatchup(eps []string, ready func()) Result {
 	return ended("leaseCatchup: the member never listed the last filler")
 }
 
+// keepAliveCheck renews the lease g (granted through cli) through cli, once (KeepAliveOnce) and by
+// a stream (KeepAlive, until keepAliveResps responses or the request timeout), and panics if a
+// successful answer is about another lease. A failed renewal is an unknown outcome and checks
+// nothing: an error, a stream that closes (a TTL <= 0 answer closes it, as does the timeout). It
+// reports whether the KeepAliveOnce and the stream answered (for the test's note).
+//
+// Not checked: that a successful renewal carries the grant's TTL. It does (lessor.Renew returns the
+// lease's l.ttl, which the grant fixed at every member from the same raft entry), but a follower
+// forwards the renewal to the leader over the peers' HTTP (leasehttp.RenewHTTP), and the proof has
+// no tie between that network's answers and the cluster's KV state without changing every server
+// start's spec (etcd-grove#101, coordinator-E's ruling 7911620615). Nor that a renewal fails once
+// the lease is revoked or expired. etcd's leader renews from its own lessor without a quorum round
+// when it ticked recently (ensureLeadership's isActive) and the lease is in its lessor
+// (FastLeaseKeepAlive), so a renewal racing the application of the revocation can succeed; whether
+// it may is a timing question (etcd-grove#90's leaseTiming).
+func keepAliveCheck(cli *clientv3.Client, g *clientv3.LeaseGrantResponse) (bool, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
+	r, err := cli.Lease.KeepAliveOnce(ctx, g.ID)
+	cancel()
+	once := err == nil
+	if once && r.ID != g.ID {
+		panic("dist leaseExpiry: KeepAliveOnce answered about another lease")
+	}
+	ctx, cancel = context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
+	ch, err := cli.Lease.KeepAlive(ctx, g.ID)
+	if err != nil {
+		cancel()
+		return once, false
+	}
+	n := 0
+	for r := range ch {
+		if r.ID != g.ID {
+			panic("dist leaseExpiry: a KeepAlive stream answered about another lease")
+		}
+		n++
+		if n == keepAliveResps {
+			break
+		}
+	}
+	cancel()
+	return once, n > 0
+}
+
 // gone (leaseexpiryN's, copied) polls cli's member's listing until it does not list id, and
 // reports whether it saw that within the polls. Unlike leaseexpiryN's, a listing's error does not
 // end the polling (the member may be down a while).
@@ -199,14 +246,16 @@ func gone(cli *clientv3.Client, id clientv3.LeaseID) bool {
 }
 
 // RunLeaseExpiry is the leaseExpiry workload (leaseexpiryN's run minus its members' gRPC serving,
-// copied; Lean: Workload.leaseExpiry): a lease of the shortest TTL granted through each member;
-// then, member by member, its listing polled until it no longer lists the lease granted through
+// copied; Lean: Workload.leaseExpiry): a lease of the shortest TTL granted through each member and
+// renewed through it (keepAliveCheck: its answers name the lease); then, member
+// by member, its listing polled until it no longer lists the lease granted through
 // it, then listed once more: panics if that listing has the lease again. A member whose grant
 // failed is skipped (its lease may exist: an unknown outcome, which the check never looks at).
 func RunLeaseExpiry(eps []string) Result {
 	clis := make([]*clientv3.Client, len(eps))
 	ids := make([]clientv3.LeaseID, len(eps))
 	ok := make([]bool, len(eps))
+	kaOnce, kaStream := false, false
 	for j, a := range eps {
 		cli, err := newClient([]string{a})
 		if err != nil {
@@ -218,6 +267,9 @@ func RunLeaseExpiry(eps []string) Result {
 		if err == nil {
 			ids[j] = g.ID
 			ok[j] = true
+			o, st := keepAliveCheck(cli, g)
+			kaOnce = kaOnce || o
+			kaStream = kaStream || st
 		}
 	}
 	n := 0
@@ -237,5 +289,19 @@ func RunLeaseExpiry(eps []string) Result {
 	if n == 0 {
 		return ended("leaseExpiry: no member's check ran")
 	}
-	return checked()
+	return keepAliveResult(kaOnce, kaStream)
+}
+
+// keepAliveResult is a checked leaseExpiry's result, noting which renewals answered (for TestDist's
+// non-vacuity count; it checks nothing).
+func keepAliveResult(once bool, stream bool) Result {
+	res := checked()
+	if once && stream {
+		res.Note = "KeepAliveOnce and KeepAlive answered"
+	} else if once {
+		res.Note = "KeepAliveOnce answered"
+	} else if stream {
+		res.Note = "KeepAlive answered"
+	}
+	return res
 }

@@ -122,6 +122,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDir
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokIssuer
 
 @[expose] public section
 
@@ -608,6 +609,10 @@ abbrev NewServer.specGAtA : Prop :=
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
+          -- (etcd-grove#98 Serve_dist P1, 2026-12-19) the token registry of the member's raft log at `γa`'s token
+          -- map (`tokRegistry`, persistent: every token the simple provider issued is backed by a committed
+          -- Authenticate entry or is an internal root token), allocated with the provider (`srvTokRights_install`)
+          tokRegistry ρ.rd.raft γa.tok ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))

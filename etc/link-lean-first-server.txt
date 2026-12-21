@@ -524,6 +524,8 @@ EtcdServer__checkLeaseTimeToLive: EtcdServer__AuthInfoFromCtx EtcdServer__AuthSt
 # The lease read entry points (the lease-read plan, 2026-10-31). The trust boundary:
 # `leaseTimeToLive` (names-only, a contract: the leader's re-lookup and the follower's forwarding).
 EtcdServer__leaseTimeToLive:
+# Its contract without `leasePeersOk` (narrow R1, 2026-12-21: `implOk_peerProto`), for `Serve_dist.wp_proof`.
+EtcdServer__leaseTimeToLive+Peer:
 EtcdServer__checkLeaseTimeToLiveKeys: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeaseTimeToLive EtcdServer__leaseTimeToLive EtcdServer__checkLeaseTimeToLiveKeys EtcdServer__AuthStore
 # The lease keep-alive entry point (the lease-renew plan, 2026-11-01; its contracts approved by
@@ -576,7 +578,7 @@ EtcdServer__MemberList: EtcdServer__requireAuthInfo+C RaftCluster__Members
 # (`server_authenticate_on`), as the admin entries' mode-`on` proofs are. UserAdd (the auth
 # plan's E2x, 2026-10-26) hashes the password, bcrypt's `GenerateFromPassword` the trust boundary
 # (D-AU6), and base64-encodes the hash (`StdEncoding`'s `EncodeToString`: base64's package fact,
-# `encoding/base64/Base.lean`); UserChangePassword is translated, not proved.
+# `encoding/base64/Base.lean`); UserChangePassword the same (#101 item 6, 2026-12-21).
 EtcdServer__AuthEnable:
 EtcdServer__AuthDisable:
 EtcdServer__AuthStatus:
@@ -584,6 +586,7 @@ EtcdServer__UserDelete:
 EtcdServer__UserGrantRole:
 bcrypt_GenerateFromPassword:
 EtcdServer__UserAdd: bcrypt_GenerateFromPassword
+EtcdServer__UserChangePassword: bcrypt_GenerateFromPassword
 EtcdServer__UserGet:
 EtcdServer__UserList:
 EtcdServer__UserRevokeRole:
@@ -605,6 +608,7 @@ EtcdServer__DeleteRange: EtcdServer__raftRequest DeleteRangeRequest__GetKey Dele
 # package's, the apply package's and mvcc's functions it calls (`@`: linked in their Link.lean;
 # the traceutil functions are the txn package's, reused).
 txn_Range: @
+txn_Count: @
 txn_Txn: @
 txn_IsTxnReadonly: @
 txn_IsTxnSerializable: @
@@ -651,10 +655,10 @@ firstOpLease: RequestOp__GetRequest PutRequest__GetLease
 # doSerialize, Range and Txn (both branches), unit 3b.
 EtcdServer__doSerialize: traceutil_Get EtcdServer__AuthInfoFromCtx traceutil_Trace__Step
 EtcdServer__Range: traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly RangeRequest__GetKeysOnly EtcdServer__Logger traceutil_EnsureTrace txn_WarnOfExpensiveReadOnlyRangeRequest traceutil_Trace__AddField traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues traceutil_Trace__Step EtcdServer__KV txn_Range =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize etcdserverpb_RangeRequest__String proto_Size
-# auth-mediation M3 (2026-11-21): the streamed range over the trust boundary `rangeStream` (names
-# only, `axiom … .wp_proof`; option (B) of the user's choice, reviewed in
-# notes/axiom-review/rangestream.md) and `doSerialize`.
-EtcdServer__rangeStream:
+# auth-mediation M3 (2026-11-21): the streamed range and `doSerialize`; (#101 item 7 stage 1,
+# 2026-12-21) `rangeStream` proved over its body (until then the trust boundary of option (B)).
+adjustChunkLimit:
+EtcdServer__rangeStream: EtcdServer__Logger EtcdServer__KV txn_Range txn_Count proto_Size =_root_.Perennial.bytes.wp_Clone adjustChunkLimit =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds
 EtcdServer__RangeStream: traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly EtcdServer__Logger traceutil_EnsureTrace traceutil_Trace__Step EtcdServer__doSerialize EtcdServer__rangeStream
 EtcdServer__Txn: txn_IsTxnReadonly traceutil_Tracer__Start trace_WithAttributes TxnRequest__GetCompare firstCompareKey attribute_String TxnRequest__GetSuccess firstOpKey firstOpType firstOpLease attribute_Int64 attribute_Int TxnRequest__GetFailure attribute_Bool EtcdServer__Logger traceutil_EnsureTrace txn_IsTxnSerializable traceutil_Trace__Step apply_CheckTxnAuth txn_WarnOfExpensiveReadOnlyTxnRequest traceutil_Trace__LogIfLong strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues EtcdServer__KV txn_Txn =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer__doSerialize context_WithValue EtcdServer__raftRequest proto_Size =apply.CheckTxnAuth.wp_lbW_linked
 # The read loop's `server` interface on *EtcdServer (interface.go, server.go; the request path's

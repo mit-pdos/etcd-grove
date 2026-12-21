@@ -214,7 +214,8 @@ def isNewClient [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assump
     -- `*maintenance`) and endpoints mutex `epMu`, read-only: what `CheckClient`'s guard reads;
     -- (premise-fixes-8 C2) with no outgoing metadata, in the chain form (a child of `TODO()`)
     (∃ cx : GoInterface, clientF cl go!"ctx" ↦□ cx ∗ ⌜cx ≠ GoInterface.nil⌝ ∗
-      ∃ cxo : GoInterfaceOk, ⌜cx = GoInterface.ok cxo⌝ ∗ metadata.outgoingCtxOkC cxo) ∗
+      ∃ cxo : GoInterfaceOk, ⌜cx = GoInterface.ok cxo⌝ ∗ metadata.outgoingCtxOkC cxo ∗
+        ∃ cd : context.ContextDesc (IProp GF), context.isContext cxo cd) ∗
     clientCheckFields cl)
 
 instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
@@ -246,10 +247,23 @@ theorem isNewClient_ctxC [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3r
     isNewClient cl eps V ⊢ ∃ cx : GoInterfaceOk, clientF cl go!"ctx" ↦□ GoInterface.ok cx ∗
       metadata.outgoingCtxOkC cx := by
   unfold isNewClient
-  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, -, %cxo, %Hcx, #HC⟩, -⟩
+  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, -, %cxo, %Hcx, #HC, -⟩, -⟩
   subst Hcx
   iexists cxo
   iframe #
+
+/-- Lock and Campaign use the client's own context for cleanup on error.
+Keep the context created by WithCancel even after the request context expires. -/
+theorem isNewClient_context [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ ∃ (cx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+      clientF cl go!"ctx" ↦□ GoInterface.ok cx ∗ context.isContext cx cd ∗
+      metadata.outgoingCtxOkC cx := by
+  unfold isNewClient
+  iintro ⟨-, -, -, -, -, -, -, ⟨%v, #H, -, %cx, %Hv, #Hmd, %cd, #Hctx⟩, -⟩
+  subst Hv
+  iexists cx, cd
+  iframe H Hctx Hmd
 
 /-- (Sweep repairs 1, B5) **`New`'s client's context is not nil.** -/
 theorem isNewClient_ctxOk [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]

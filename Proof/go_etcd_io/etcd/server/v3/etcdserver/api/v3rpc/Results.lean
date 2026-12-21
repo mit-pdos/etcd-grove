@@ -66,6 +66,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseRevoke
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLemmas
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 
 @[expose] public section
 
@@ -2063,6 +2065,23 @@ theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockS
   raftLeaseRead_of_server EtcdServer.wp_LeaseTimeToLive EtcdServer.wp_LeaseLeases
     s E ρ γr γl cs ms hT hR hP
 
+/-- **The lease-read contract, discharged over a TTL contract without `leasePeersOk`** (narrow R1, 2026-12-21):
+`raftLeaseRead_of_serverP` at the linked results but `leaseTimeToLive`'s, the hypothesis `wp_ttl :
+leaseTimeToLive.specPeer`. `raftLeaseRead_server` is the instance at the linked one under `leasePeersOk`. -/
+theorem raftLeaseRead_serverP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (wp_ttl : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
+      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
+        (mvcc.api.mvccReaders E.γ 1) :=
+  raftLeaseRead_of_serverP
+    (EtcdServer.LeaseTimeToLive.wp_proofPeer EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive
+      wp_ttl EtcdServer.wp_checkLeaseTimeToLiveKeys EtcdServer.wp_AuthStore)
+    EtcdServer.wp_LeaseLeases s E ρ γr γl cs ms hT hR
+
 /-- **The grant contract at the lessor's history, discharged** (`lessorGrantOkLM_of_server` at the
 linked `EtcdServer.LeaseGrant`; the lease-grant plan's 2.4), in a cluster that grants leases, in the
 monotone lease mode (the lease-expiry plan's X2, 2026-11-04: `lease.srvInv … .mono`). (Auth-lease S4,
@@ -2145,6 +2164,383 @@ theorem raftLeaseRenew_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 
 end leaseKeepAlive
 
+/-! ## The lease keep-alive stream on the wire (the keep-alive served chain, 2026-12-21)
+
+As the watch stream's (unit W-W): `LeaseServer.LeaseKeepAlive` (linked) on the wrapped server end is
+a stream method (`ka_streamHandlerOk`) at the slot `levelTok v3rpc.ctxErrLvl` alone, since the loop it
+forks and does not wait for borrows its own resources for its own thread token (`forkLoan`), which
+the server's pools meet (`srvKaLoan`); the registered `*quotaLeaseServer` promotes it
+(`quotaLease_kaHandlerOk`), and the generated handler meets the registration's contract under the
+stream interceptors (`etcd_kaMethodOk`); with the server's pools and the renewal contract
+(`raftLeaseRenew_server`) it meets grpc's stream run contract at `kaMethod`, its specification
+holding at its content `kaDn` (`etcd_ka_served`; `etcd_ka_served_chain` at etcd's chain). -/
+
+section ka_wire
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+
+/-- **The keep-alive method's stream specification** at the stream's token `tok`: `kaStreamSpec` at
+the server `s`, its auth environment `E` and lessor history `γl`. -/
+abbrev kaSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) :
+    StreamSpec (GF := GF) pbLeaseKeepAliveResponse :=
+  fun γs Dn => kaStreamSpec s E γl γs tok Dn
+
+/-- The keep-alive method's stream specification is satisfiable per stream: its content is
+`kaDn`. -/
+theorem streamSpecOk_kaSpec (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) :
+    ⊢ streamSpecOk (kaSpec s E γl tok) := by
+  unfold streamSpecOk
+  iintro !> %γs
+  iexists (kaDn s E γl γs tok)
+  simp only [kaSpec]; unfold kaStreamSpec
+  iintro !> !> %j %r
+  isplit
+  · iintro H; iexact H
+  · iintro H; iexact H
+
+/-- **The server's pools lend the keep-alive loop its resources** (`forkLoan`): a goroutine's thread
+token splits into its levels; levels 1, 2 and 3 borrow `raftPool`'s `lgMu` reader, the inner pool's
+`leadTimeMu` reader and `E.RD`, and the run pool's store reader token, read-loop and `bemu` reader
+slots (as a gRPC run's adapter, `srvStreamRunOk_of_pools`); level 0 and level 4 (`ctxErrLvl`) are its
+own. The loop holds the renewals' `E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr`
+(`raftLeaseRenew_server`'s), the header's store reader and level 4, and gives them back for the
+token. -/
+theorem srvKaLoan (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (HL : srvLevels (GF := GF)) :
+    srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+      forkLoan iprop((E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) ∗
+        mvcc.api.mvccReaders E.γ 1 ∗ levelTok v3rpc.ctxErrLvl) := by
+  have HT : 5 ≤ threadBound GF := by
+    have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega
+  iintro ⟨#Hb, #Hrp⟩
+  ihave ⟨%γ₁, %γ₂, #Hp1, #Hp2⟩ := srvRevokeBuilt_runPools s E $$ Hb
+  iunfold srvRunPool at Hrp
+  icases Hrp with ⟨%γ₃, #Hp3⟩
+  unfold forkLoan
+  iintro !> Htt Hlc
+  icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Ht0, Htt⟩
+  icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ Htt with ⟨Ht1, Htt⟩
+  icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ Htt with ⟨Ht2, Htt⟩
+  icases (threadTokFrom_succ (GF := GF) 3 (by omega)).1 $$ Htt with ⟨Ht3, Htt⟩
+  icases (threadTokFrom_succ (GF := GF) 4 (by omega)).1 $$ Htt with ⟨Ht4, Htt⟩
+  imod threadPool.borrowL raftPoolN 1 γ₁ (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full)
+    $$ [Hp1 Ht1] with ⟨HB1, Hl1⟩
+  · iframe; iframe #
+  imod threadPool.borrowL srvRevokeInnerN 2 γ₂ iprop(srvLeadTimeReader s ∗ E.RD) ⊤
+    (fun _ _ => CoPset.mem_full) $$ [Hp2 Ht2] with ⟨HB2, Hl2⟩
+  · iframe; iframe #
+  imod threadPool.borrowL srvRunN 3 γ₃
+    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ⊤
+    (fun _ _ => CoPset.mem_full) $$ [Hp3 Ht3] with ⟨HB3, Hl3⟩
+  · iframe; iframe #
+  ihave HB : iprop(▷ (srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
+      (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))) $$ [HB1 HB2 HB3]
+  · inext; iframe
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc HB with ⟨Hlg, ⟨Hlt, HRD⟩, ⟨Hmv, Hrr, Hbe⟩⟩
+  imodintro
+  isplitl [HRD Ht0 Hlg Hrr Hmv Ht4]
+  · iframe
+  iintro ⟨⟨HRD, Ht0, Hlg, Hrr⟩, Hmv, Ht4⟩
+  imod threadPool.giveBackL raftPoolN 1 γ₁ (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full)
+    $$ [Hp1 Hl1 Hlg] with Ht1
+  · iframe; iframe #
+  imod threadPool.giveBackL srvRevokeInnerN 2 γ₂ iprop(srvLeadTimeReader s ∗ E.RD) ⊤
+    (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 Hlt HRD] with Ht2
+  · iframe; iframe #
+  imod threadPool.giveBackL srvRunN 3 γ₃
+    iprop(mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s) ⊤
+    (fun _ _ => CoPset.mem_full) $$ [Hp3 Hl3 Hmv Hrr Hbe] with Ht3
+  · iframe; iframe #
+  imodintro
+  iapply (threadTok_level0 (GF := GF)).2
+  iframe Ht0
+  iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
+  iframe Ht1
+  iapply (threadTokFrom_succ (GF := GF) 2 (by omega)).2
+  iframe Ht2
+  iapply (threadTokFrom_succ (GF := GF) 3 (by omega)).2
+  iframe Ht3
+  iapply (threadTokFrom_succ (GF := GF) 4 (by omega)).2
+  iframe
+
+/-- **The lease server's `LeaseKeepAlive` is a stream method** (`grpcStreamHandlerOk`): on the
+wrapped server end of the `*LeaseServer` `p` whose renewals meet `raftLeaseRenew au s E γl S'`, with
+the loop's resources lent per thread (`forkLoan`), at the slot `levelTok v3rpc.ctxErrLvl` alone (the
+weak context's `Err()` after `Done`, given back), the client's content `kaUp` and the stream
+specification `kaSpec` at the token of the stream's metadata (`auth.mdTokenOf`), from
+`leaseKeepAlive_handler`. -/
+theorem ka_streamHandlerOk [HasExt reflectExt] (p s : Loc) (A : KVAns GF) (cid mid : w64)
+    (E : apply.AEnv GF) (γl : GName) (au : Bool) (S' : IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl S' ∗
+      forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ⊢
+    grpcStreamHandlerOk (Req := pbLeaseKeepAliveRequest)
+      #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty)
+        go!"LeaseKeepAlive" #p)
+      (levelTok v3rpc.ctxErrLvl) (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) := by
+  iintro ⟨#Hinit, #Hls, #HRn, #Hloan⟩
+  unfold grpcStreamHandlerOk
+  iintro !> %γs %Dn %ci %cd %st %Φ HSpec Hl4 #Hst HRt HSt HAux HΦ
+  iunfold grpcStreamSpecAt at HSpec
+  icases HSpec with ⟨%md, #Hmd, HSpec⟩
+  ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
+  ihave #HtokC : iprop(□ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
+  · iintro !> -; iexact HtokC0
+  ihave #HSpec : kaStreamSpec s E γl γs (auth.mdTokenOf md) Dn $$ [HSpec]
+  · iexact HSpec
+  ihave #HUp : kaUpOk E γl (kaUp E γl) $$ []
+  · unfold kaUpOk; iintro !> %j %q H; iexact H
+  iapply (leaseKeepAlive_handler p s A cid mid E γl S' st γs (kaUp E γl) Dn ci (auth.mdTokenOf md)
+    au cd (fun _ _ => iprop(True))) $$ [HRt HSt Hl4]
+  · iframe
+    iframe #
+  inext
+  iintro %err ⟨#Hse, Hl4, -⟩
+  iapply HΦ $$ %err Hse Hl4
+
+/-- **The generated handler meets the registration's contract** (`grpcStreamMethodOk`) for the
+`*quotaLeaseServer` `q` (the Lease service value `v3rpc.Server` registers, `leaseSReg`) over the
+`*LeaseServer` `p` (its type implements `LeaseServer`: a method-set fact), under the server's stream
+interceptors `ics`, transparent with their run resources `Rs`, and `icW`, at any slot `S` that holds
+the interceptors' resources and level 4 of the run's token and gives them back (`h1`, `h2`). -/
+theorem etcd_kaMethodOk [HasExt reflectExt] (q p s : Loc) (A : KVAns GF) (cid mid : w64)
+    (E : apply.AEnv GF) (γl : GName) (au : Bool) (S' : IProp GF) (ics : List GoFunc)
+    (Rs : List (IProp GF)) (icW : GoFunc) (RW : IProp GF) (S F : IProp GF)
+    (h1 : S ⊢ iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
+    (h2 : iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢ S)
+    (hset : go.typeSetContains
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
+      etcdserverpb.LeaseServer.ty = true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      quotaLeaseServerAt q
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #p⟩ s ∗
+      leaseServerAt p s A cid mid ∗ raftLeaseRenew au s E γl S' ∗
+      forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl) ∗
+      srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ⊢
+    grpcStreamMethodOk (Req := pbLeaseKeepAliveRequest) (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
+      (interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) (ics ++ [icW])
+      S (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) := by
+  iintro ⟨#Hpb, #Hinit, #Hq, #Hls, #HRn, #Hloan, #Hics, #HicW⟩
+  ihave #Hh0 := ka_streamHandlerOk p s A cid mid E γl au S' $$ [Hinit Hls HRn Hloan]
+  · iframe #
+  ihave #Hh := quotaLease_kaHandlerOk (Req := pbLeaseKeepAliveRequest) q s
+    ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #p⟩
+    (levelTok v3rpc.ctxErrLvl) (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) $$ [Hq Hh0]
+  · iframe #
+  unfold grpcStreamMethodOk
+  isplitr
+  · iintro !> %md
+    iapply streamSpecOk_kaSpec s E γl
+  iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo
+  icases h1 $$ HS with ⟨⟨Hl4, HRs⟩, HF⟩
+  iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbLeaseKeepAliveRequestT
+    pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_reg pbLeaseKeepAliveResponseT_reg (kaUp E γl)
+    Dn γs ci cd
+    (interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) st info
+    (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
+    (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ S)))
+  simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveResponseT]
+  iframe #
+  iframe HRs
+  isplit
+  · iintro HRW %st' %ci' %cd' #Heq #Hraw'
+    ihave HSpec : grpcStreamSpecAt (fun md => kaSpec s E γl (auth.mdTokenOf md)) ci' γs Dn $$ [HSpec]
+    · iunfold grpcStreamSpecAt at HSpec
+      icases HSpec with ⟨%md, #Hmd, HSpec⟩
+      iunfold grpcStreamSpecAt
+      iexists md
+      ihave #Hmd' := Heq $$ %md Hmd
+      iframe Hmd' HSpec
+    iapply (etcdserverpb.wp__Lease_LeaseKeepAlive_Handler pbLeaseKeepAliveRequest
+      pbLeaseKeepAliveResponse (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md))
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty, #q⟩
+      (levelTok v3rpc.ctxErrLvl) γs Dn ci' cd' st' rfl rfl hset)
+      $$ [HSpec Hl4 HRt HSt HAux]
+    · iframe
+      iframe #
+      iintro !> %l Hl
+      iexists _
+      iexact Hl
+    inext
+    iintro %err ⟨#Hse, Hl4⟩
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iframe Hse
+    iframe HRW
+    iintro HRs
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iframe Hse
+    iapply h2
+    iframe
+  · iintro HRs %err - #Hse
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iframe Hse
+    iapply h2
+    iframe
+
+/-- **The keep-alive method, as the single-process start takes it** (`GrpcStreamMethod`, as
+`watchMethod`): `Lease_ServiceDesc`'s `LeaseKeepAlive` stream registered with the `*quotaLeaseServer`
+`q` (`leaseSReg`), at the registered models, the client's content `kaUp`, the stream specification
+`kaStreamSpec` at the token of the stream's metadata (`auth.mdTokenOf`), and its content `kaDn` at
+that token. -/
+def kaMethod (q s : Loc) (E : apply.AEnv GF) (γl : GName) : GrpcStreamMethod GF :=
+  { name := go!"/etcdserverpb.Lease/LeaseKeepAlive", Req := pbLeaseKeepAliveRequestT,
+    Rep := pbLeaseKeepAliveResponseT,
+    reqReg := pbLeaseKeepAliveRequestT_reg, repReg := pbLeaseKeepAliveResponseT_reg,
+    Up := kaUp E γl, spec := fun md => kaSpec s E γl (auth.mdTokenOf md),
+    dn := fun md γs => kaDn s E γl γs (auth.mdTokenOf md),
+    handler := functions etcdserverpb._Lease_LeaseKeepAlive_Handler [],
+    srv := interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q }
+
+/-- **The keep-alive stream's run contract** (as `etcd_watch_served`): the generated handler on the
+`*quotaLeaseServer` `q` over the `*LeaseServer` `p` of the server `s`, under the stream interceptors
+`ics` (transparent, with the resources `Rs`) and `icW`, with the server's pools (`srvRevokeBuilt`,
+`srvRunPool`: each run borrows the stream bundle `srvStreamBundle`, which holds the interceptors'
+resources and level 4, `h1`/`h2`, and the loop it forks borrows its own, `srvKaLoan`) and the
+renewal contract discharged from the server (`raftLeaseRenew_server`'s premises, at the deployment's
+auth setting `ρ.kv.au`), meets grpc's stream run contract at `kaMethod q s E γl`
+(`grpcStreamRunOk`), whose specification holds at its content `kaDn`: the `j`th response answers
+the `j`th request and, unless its TTL is `0`, carries the renewal's key check at the request's
+bounds for the stream's token. The lease server's header reads the store through `A.revR`, a
+store reader token (`hA`, as the server's KV answers'). -/
+theorem etcd_ka_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (q p s : Loc) (A : KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (γl : GName) (ics : List GoFunc) (Rs : List (IProp GF)) (icW : GoFunc)
+    (RW : IProp GF) (F : IProp GF)
+    (h1 : srvStreamBundle s E γr ⊢
+      iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F))
+    (h2 : iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ Rs ++ [RW], R') ∗ F) ⊢
+      srvStreamBundle s E γr)
+    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hT : threadBound GF ≤ 2 ^ 30 - 1)
+    (HL : srvLevels (GF := GF))
+    (hset : go.typeSetContains
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
+      etcdserverpb.LeaseServer.ty = true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      quotaLeaseServerAt q
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #p⟩ s ∗
+      leaseServerAt p s A cid mid ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
+      srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ∗
+      srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    □ [∗list] m ∈ [kaMethod q s E γl], grpcStreamRunOk #m.handler m.srv (ics ++ [icW]) m.Up m.spec ∗
+      □ ∀ md γs, m.spec md γs (m.dn md γs) := by
+  have hloan := srvKaLoan (GF := GF) s E γr HL
+  rw [← hA] at hloan
+  iintro ⟨#Hpb, #Hinit, #Hie, #Hq, #Hls, HreqM, HreadM, Hau, Hlb, Hlr, Hlp, Hpr, #Hics, #HicW,
+    #Hb, #Hrp⟩
+  ihave #HRn := raftLeaseRenew_server s E ρ γr γl hT $$ [Hie HreqM HreadM Hau Hlb Hlr Hlp Hpr]
+  · iframe
+    iframe #
+  ihave #Hloan := hloan $$ [Hb Hrp]
+  · iframe #
+  ihave #Hok := etcd_kaMethodOk q p s A cid mid E γl ρ.kv.au
+    iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) ics Rs icW RW
+    (srvStreamBundle s E γr) F h1 h2 hset $$ [Hpb Hinit Hq Hls HRn Hloan Hics HicW]
+  · iframe #
+  ihave #Hrun := srvStreamRunOk_of_pools (Req := pbLeaseKeepAliveRequest)
+    (Rep := pbLeaseKeepAliveResponse) s E γr (@! etcdserverpb._Lease_LeaseKeepAlive_Handler)
+    (interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q) (ics ++ [icW])
+    (kaUp E γl) (fun md => kaSpec s E γl (auth.mdTokenOf md)) HL $$ [Hok Hb Hrp]
+  · iframe #
+  iintro !>
+  iapply BigSepL.bigSepL_singleton.2
+  simp only [kaMethod, pbLeaseKeepAliveRequestT, pbLeaseKeepAliveResponseT]
+  isplitr
+  · iexact Hrun
+  iintro !> %md %γs
+  simp only [kaSpec]; unfold kaStreamSpec
+  iintro !> %j %x
+  isplit
+  · iintro H; iexact H
+  · iintro H; iexact H
+
+/-- **etcd's stream run bundle as the keep-alive method's slot** under a chain of two interceptors,
+a resource-free one and one with the run's level-0 token (`newStreamInterceptor`'s, as
+`srvStreamBundle_watchSlot`): level 4, the interceptors' `True` and level 0, and the rest. -/
+theorem srvStreamBundle_kaSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStreamBundle s E γr ⊣⊢
+      iprop((levelTok v3rpc.ctxErrLvl ∗ [∗list] R' ∈ [iprop(True)] ++ [levelTok 0], R') ∗
+      iprop(srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
+        (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))) := by
+  unfold srvStreamBundle
+  simp only [List.cons_append, List.nil_append]
+  constructor
+  · iintro ⟨H0, H4, Hlg, Hlt, Hrr⟩
+    isplitl [H4 H0]
+    · iframe H4
+      iapply BigSepL.bigSepL_cons.2
+      isplitl []
+      · itrivial
+      iapply BigSepL.bigSepL_cons.2
+      iframe H0
+      iapply BigSepL.bigSepL_nil.2
+      itrivial
+    iframe
+  · iintro ⟨⟨H4, HRs⟩, Hlg, Hlt, Hrr⟩
+    icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨-, HRs⟩
+    icases BigSepL.bigSepL_cons.1 $$ HRs with ⟨H0, -⟩
+    iframe
+
+/-- **The keep-alive stream is served by etcd's server** (`etcd_ka_served` at the stream chain
+`v3rpc.Server` installs, as `etcd_watch_served_chain`): grpc-prometheus's `im` (assumed transparent)
+and etcd's `newStreamInterceptor` `is` (its contract a premise, `new_stream_interceptor`'s), neither
+with a run resource. What the single-process start takes for the stream (`grpc.start'`). -/
+theorem etcd_ka_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (q p s : Loc) (A : KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (γl : GName) (im is : GoFunc)
+    (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hT : threadBound GF ≤ 2 ^ 30 - 1)
+    (HL : srvLevels (GF := GF))
+    (hset : go.typeSetContains
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty)
+      etcdserverpb.LeaseServer.ty = true) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      quotaLeaseServerAt q
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #p⟩ s ∗
+      leaseServerAt p s A cid mid ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
+      srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ∗
+      srvStreamInterceptorOk im iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+    □ [∗list] m ∈ [kaMethod q s E γl], grpcStreamRunOk #m.handler m.srv [im, is] m.Up m.spec ∗
+      □ ∀ md γs, m.spec md γs (m.dn md γs) := by
+  have hb := srvStreamBundle_kaSlot (GF := GF) s E γr
+  have h := etcd_ka_served q p s A cid mid E ρ γr γl [im] [iprop(True)] is (levelTok 0) _ hb.1 hb.2
+    hA hT HL hset
+  simp only [List.cons_append, List.nil_append] at h
+  iintro ⟨#Hpb, #Hinit, #Hie, #Hq, #Hls, HreqM, HreadM, Hau, Hlb, Hlr, Hlp, Hpr, #Him, #His, #Hb,
+    #Hrp⟩
+  iapply h
+  iframe
+  iframe #
+  iunfold srvStreamInterceptorsOk
+  iframe #
+  try iunfold srvStreamInterceptorsOk
+  try simp only [List.cons_append, List.nil_append]
+  try itrivial
+
+end ka_wire
+
 section clientPort
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
@@ -2189,7 +2585,7 @@ theorem clientPortTable_ok [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_AuthDisable, _root_.Perennial.EtcdGrove.EtcdServer.wp_AuthDisable⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserAdd, _root_.Perennial.EtcdGrove.EtcdServer.wp_UserAdd⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserDelete, _root_.Perennial.EtcdGrove.EtcdServer.wp_UserDelete⟩,
-    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserChangePassword⟩,
+    List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserChangePassword, _root_.Perennial.EtcdGrove.EtcdServer.wp_UserChangePassword⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserGrantRole, _root_.Perennial.EtcdGrove.EtcdServer.wp_UserGrantRole⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserRevokeRole, _root_.Perennial.EtcdGrove.EtcdServer.wp_UserRevokeRole⟩,
     List.forall_mem_cons.2 ⟨fun _ => ⟨_root_.Perennial.EtcdGrove.apply.authApplierV3.wp_Apply, _root_.Perennial.EtcdGrove.v3rpc.AuthServer.wp_UserList, _root_.Perennial.EtcdGrove.EtcdServer.wp_UserList⟩,
@@ -2323,6 +2719,11 @@ end v3rpc
 #print axioms Perennial.EtcdGrove.v3rpc.srvHeaderFacts_server
 #print axioms Perennial.EtcdGrove.v3rpc.leaseKeepAlive_handler
 #print axioms Perennial.EtcdGrove.v3rpc.raftLeaseRenew_server
+#print axioms Perennial.EtcdGrove.v3rpc.srvKaLoan
+#print axioms Perennial.EtcdGrove.v3rpc.ka_streamHandlerOk
+#print axioms Perennial.EtcdGrove.v3rpc.etcd_kaMethodOk
+#print axioms Perennial.EtcdGrove.v3rpc.etcd_ka_served
+#print axioms Perennial.EtcdGrove.v3rpc.etcd_ka_served_chain
 #print axioms Perennial.EtcdGrove.v3rpc.client_port_mediated
 
 end EtcdGrove

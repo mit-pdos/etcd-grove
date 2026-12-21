@@ -75,18 +75,6 @@ instance AlarmRespC.msgCountable : Pos.Countable AlarmRespC :=
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
 
-instance MoveLeaderReqC.msgCountable : Pos.Countable MoveLeaderReqC :=
-  .ofInjective (fun r => Pos.Countable.encode (r.targetID, r.uf))
-    (fun a b h => by
-      have := Pos.encode_inj h
-      cases a; cases b; simp_all)
-
-instance MoveLeaderRespC.msgCountable : Pos.Countable MoveLeaderRespC :=
-  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
-    (fun a b h => by
-      have := Pos.encode_inj h
-      cases a; cases b; simp_all)
-
 instance StatusReqC.msgCountable : Pos.Countable StatusReqC :=
   .ofInjective (fun r => Pos.Countable.encode r.uf)
     (fun a b h => by
@@ -103,6 +91,18 @@ instance StatusRespC.msgCountable : Pos.Countable StatusRespC :=
   .ofInjective (fun r => Pos.Countable.encode
     (r.header, r.version, r.dbSize, r.leader, r.raftIndex, r.raftTerm, r.raftAppliedIndex,
      r.errors, r.dbSizeInUse, r.isLearner, r.storageVersion, r.dbSizeQuota, r.downgradeInfo, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance MoveLeaderReqC.msgCountable : Pos.Countable MoveLeaderReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.targetID, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance MoveLeaderRespC.msgCountable : Pos.Countable MoveLeaderRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
     (fun a b h => by
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
@@ -128,18 +128,18 @@ abbrev alarmReqWire : ProtoWire :=
 abbrev alarmRespWire : ProtoWire :=
   ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance⟩
 
-abbrev moveLeaderReqWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance⟩
-
-abbrev moveLeaderRespWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance⟩
-
 
 abbrev statusReqWire : ProtoWire :=
   ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance⟩
 
 abbrev statusRespWire : ProtoWire :=
   ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance⟩
+
+abbrev moveLeaderReqWire : ProtoWire :=
+  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance⟩
+
+abbrev moveLeaderRespWire : ProtoWire :=
+  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance⟩
 
 end wire
 
@@ -198,8 +198,8 @@ open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
 
 variable {GF : BundledGFunctors}
 
-/-- The five unary entries with auth off (MoveLeader since #101 item 10; `Status`, d4-status-srv, #101 items 4
-and 10, at the trivial fact of the answer). All allow refusal. -/
+/-- The five unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
+and 10) at the trivial fact of the answer. -/
 def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
     if name = go!"/etcdserverpb.Maintenance/Defragment" then

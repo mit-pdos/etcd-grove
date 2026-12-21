@@ -165,7 +165,7 @@ theorem pbWatchResponse_recv_view (p : Loc) (m : WatchRespM) :
     (pbWatchResponse (GF := GF)).recv p m ⊢ |={⊤}=> watchRespRd p m := by
   simp only [pbWatchResponse]
   unfold watchRespRecv watchRespRd
-  iintro ⟨%Hn, %h, %sl, %ps, H0, Hho, H1, H2, H3, H4, H5, H6, H7, #Hps, %Hlen, #Hevs⟩
+  iintro ⟨%Hn, %h, %sl, %ps, H0, Hho, H1, H2, H3, H4, H5, H6, H7, #Hps, -, %Hlen, #Hevs⟩
   ipersist H0; ipersist H1; ipersist H2; ipersist H3; ipersist H4; ipersist H5; ipersist H6
   ipersist H7
   imodintro

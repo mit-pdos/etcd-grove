@@ -5,7 +5,7 @@
 to the view's `Γ.ls mid` only where an axiom can read it, `Γ.auth = true ∨ Γ.kv.lm ≠ .none` (**Condition L**, in
 the spec's docstring with its dependencies, AR-6's S1), and the k8s line's guard `Γ.auth = true → grpcRepliesFit`
 (KC-9, `k8s-crash-scope/2026-12-01`'s `ServeDist.lean`; AR-5's caveat, extended by AR-6's S2). **Condition C** (in
-the docstring too) stays. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` and its text are unchanged.** Today's
+the docstring too) stays. **A definition only: no axiom asserts it; `Serve_dist.wp_proof` (a theorem since 2026-12-19) is not stated over it.** Today's
 `Serve_dist.spec` is the instance `γl := Γ.ls mid`, `K := false` under `leasePeersOk` (`Serve_dist.specCanon_inst`, proved below;
 `specCanon` premises `leasePeersOk` since 2026-12-10, coordinator-E #92 7587499593: false of Go without it); the auth-off row
 takes the member at a keep mode `K` (`etcdstart.memberUpLK K`, P4-9: a crash boot's `Start` runs at `K = true`); `Serve_distR.spec` is

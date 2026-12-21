@@ -196,13 +196,14 @@ three times, the prefix's range four times) fits a request's payload (`notes/inv
 /-- **The mutex** `m` (persistent): its session `s` (of `client`, with the lease `id`) and its
 prefix `pfx` (with `NewMutex`'s `/`), read-only, of at most `2 ^ 27` bytes (2026-10-30, so that
 the requests the mutex sends fit a gRPC message), and the client's contract for `pfx`. -/
-def isMutex (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) :
-    IProp GF :=
+def isMutex (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString)
+    (C : Loc → GoString → IProp GF := isEtcdMutexClient) : IProp GF :=
   iprop(structFieldRef Mutex go!"s" m ↦□ s ∗ structFieldRef Mutex go!"pfx" m ↦□ pfx ∗
-    ⌜pfx ≠ [] ∧ pfx.length ≤ 2 ^ 27⌝ ∗ isSession s γ client id ∗ isEtcdMutexClient client pfx)
+    ⌜pfx ≠ [] ∧ pfx.length ≤ 2 ^ 27⌝ ∗ isSession s γ client id ∗ C client pfx)
 
 instance isMutex_persistent (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64)
-    (pfx : GoString) : Persistent (isMutex (GF := GF) m s γ client id pfx) := by
+    (pfx : GoString) (C : Loc → GoString → IProp GF) [∀ cl k, Persistent (C cl k)] :
+    Persistent (isMutex (GF := GF) m s γ client id pfx C) := by
   unfold isMutex; infer_instance
 
 /-- The response header `hdr` (non-nil) has revision `r`, read-only. -/

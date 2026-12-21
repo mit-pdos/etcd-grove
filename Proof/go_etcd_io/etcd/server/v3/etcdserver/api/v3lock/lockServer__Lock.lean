@@ -103,7 +103,7 @@ theorem lockServer.Lock.wp_proof
   (try wp_auto)
   ihave #Hlo := etcdReached_zero (GF := GF)
   wp_apply hML m s γ c id (name ++ go!"/") MutexSt.init ctx cs (W64 0) $$
-      [$Hcpkg $Hlt $Hm $Hmst $Hctx $HctxC $Hcc $Hlo] as %err ⟨Hlt, Hl⟩
+      [$Hcpkg $Hlt $Hm $Hmst $Hctx $HctxC $Hlo] as %err ⟨Hlt, Hl⟩
   icases Hl with (⟨%Herr, %key, %rev, %R, %hdr, Hmst, #Hhr, #HR, Hlk, -, %Hpk⟩ |
     ⟨#Hpe, %st', %R, Hmst, -, -, -⟩ | ⟨%Hne, %st', Hmst⟩)
   · subst Herr

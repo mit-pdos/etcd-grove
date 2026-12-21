@@ -11,6 +11,7 @@ before `leaderRev`: the key is there with that create revision (`leaderAt`) or n
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Election__Campaign
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Election__Proclaim
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Election__Resign
@@ -120,7 +121,7 @@ revision `wr` is reached. Its three uses: the key already held, with the value (
 `CreateRevision`); the key already held, after `Proclaim` (`wr`, `hd` from `Proclaim`); the key
 created by the transaction (`lr = wr`, its revision). -/
 local macro "campaign_wait" lr:term:max wr:term:max hd:term:max Hr:ident : tactic => `(tactic| (
-    wp_apply hWD ctx cs client pfx (($lr) - W64 1) ($wr) $$ [Hlt $(frameH `Hcl) $(frameH `Hctx) $(frameH `HctxC) $(frameH `Hcc) $(frameH Hr.getId)] as %werr ⟨Hlt, Hwd⟩
+    wp_apply hWD ctx cs client pfx (($lr) - W64 1) ($wr) $$ [Hlt $(frameH `Hcl) $(frameH `Hctx) $(frameH `HctxC) $(frameH Hr.getId)] as %werr ⟨Hlt, Hwd⟩
     · iframe Hlt; ipureintro; exact ⟨Hpfx, Hpl, by have := HREV.1; word⟩
     icases Hwd with (%Hwne | ⟨%Hwnil, %R, %sw, #HRR, #Hsw, %Hw⟩)
     · obtain ⟨e', rfl⟩ : ∃ e', werr = GoInterface.ok e' := by
@@ -204,7 +205,9 @@ local macro "campaign_wait" lr:term:max wr:term:max hd:term:max Hr:ident : tacti
     exact ⟨Hpk, HREV.1, HREV.2.1, Hlo_r, HREV.2.2, Hw.1⟩
   ))
 
-theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+theorem Election.Campaign.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+    (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
+    (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
@@ -212,13 +215,13 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
     (hPut : EtcdGrove.OpPut.spec (GF := GF) (hG := hG))
     (hGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
     (hGRR : EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))
-    (hProclaim : Election.Proclaim.spec (GF := GF) (hG := hG))
-    (hResign : Election.Resign.spec (GF := GF) (hG := hG))
-    (hWD : waitDeletes.spec (GF := GF) (hG := hG))
+    (hProclaim : Election.Proclaim.specAt (GF := GF) (hG := hG) C)
+    (hResign : Election.Resign.specAt (GF := GF) (hG := hG) C)
+    (hWD : waitDeletes.specAt (GF := GF) (hG := hG) C)
     (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
-    Election.Campaign.spec (GF := GF) (hG := hG) := by
+    Election.Campaign.specAt (GF := GF) (hG := hG) C := by
   intro e s γ client id pfx st ctx cs pv lo
-  wp_start as ⟨Hlt, #He, Hst, #Hctx, #HctxC, #Hcc, #Hlo, %Hvl⟩
+  wp_start as ⟨Hlt, #He, Hst, #Hctx, #HctxC, #Hlo, %Hvl⟩
   ihave #He' := He
   iunfold isElection at He'
   icases He' with ⟨#Hes, #Hepfx, ⟨%Hpfx, %Hpl⟩, #Hsess, #Hcl⟩
@@ -268,13 +271,13 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
   · ipureintro; rfl
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, #HKV, -, #Hctxf, #Hcctx, #HcctxC, -, #HTxn, -, -⟩
+  ihave Hcl' := getOps client pfx $$ Hcl
+  iunfold contenderOps at Hcl'
+  icases Hcl' with ⟨%kv, %cctx, %ccs, #HKV, #Hctxf, #Hcctx, #HcctxC, -, #HTxn, -⟩
   (try wp_auto)
-  iunfold isEtcdTxnKV at HTxn
+  iunfold isContenderTxnKV at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpec at HBs
+  iunfold contenderBuilder at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit, -⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %(slice.mk slC (W64 (go.arrayLiteralSize [KeyedElement none (ElementExpression go_etcd_io.etcd.client.v3.Cmp.ty #c1)])) (W64 (go.arrayLiteralSize [KeyedElement none (ElementExpression go_etcd_io.etcd.client.v3.Cmp.ty #c1)]))) %([createGuard key (W64 0)] : List CmpModel) [$HB]
   · isplitl
@@ -373,7 +376,7 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
   wp_apply HCommit $$ %({ model := campaignTxn key pv id, cif := true, cthen := true, celse := true } : TxnBuild) %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    exact ⟨campaignTxn_under pfx key pv id Hpk, campaignTxn_size key pv id (by omega) Hvl⟩
+    exact ⟨campaignTxn_under pfx key pv id Hpk, campaignTxn_size key pv id (by omega) Hvl, .campaign key pv id⟩
   iunfold txnCommitResultTok at Hres
   icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Htok⟩)
   · obtain ⟨e', rfl⟩ : ∃ e', err = GoInterface.ok e' := by
@@ -541,6 +544,22 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
     have HREV : 0 < sint.Z (r) ∧ sint.Z (r) ≤ sint.Z r ∧ sint.Z r ≤ sint.Z (r) := ⟨Hr0, Int.le_refl _, Int.le_refl _⟩
     (try wp_auto)
     campaign_wait r r st.hdr Hr
+
+theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+    (hLe : Session.Lease.spec (GF := GF) (hG := hG))
+    (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
+    (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
+    (hWL : EtcdGrove.WithLease.spec (GF := GF) (hG := hG))
+    (hPut : EtcdGrove.OpPut.spec (GF := GF) (hG := hG))
+    (hGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
+    (hGRR : EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))
+    (hProclaim : Election.Proclaim.spec (GF := GF) (hG := hG))
+    (hResign : Election.Resign.spec (GF := GF) (hG := hG))
+    (hWD : waitDeletes.spec (GF := GF) (hG := hG))
+    (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
+    Election.Campaign.spec (GF := GF) (hG := hG) :=
+  Election.Campaign.wp_proof_at isEtcdMutexClient contenderOps_full
+    hCl hLe hCR hCmp hWL hPut hGet hGRR hProclaim hResign hWD hCtx
 
 end proof
 

@@ -38,9 +38,9 @@ theorem txn.Range.wp_proof
     (hObs : txn.RangeSecObserve.spec (GF := GF) (hG := hG))
     (hExec : txn.executeRange.spec (GF := GF) (hG := hG)) :
     txn.Range.spec (GF := GF) (hG := hG) := by
-  intro ctx cd nd lg kv γ r o withTotal ot te Q
+  intro ctx cd nd lg kv γ r dq o withTotal ot te Q
   haveI := hpers.1 kv γ
-  wp_start as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, #Hnd, #Hlg, %Hvst, Hau⟩
+  wp_start as ⟨#Hkv, Hrd, Hr, #Hctx, #Hct, Hto, #Hnd, #Hlg, %Hvst, Hau⟩
   imod machineClockLb_min with #Hmclk
   icases txn.isMvcc_shape hsh kv γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, rfl, hReadC, -⟩ := Hsh
@@ -57,10 +57,10 @@ theorem txn.Range.wp_proof
   icases txn.mvccTxn_shape hsh t γ trace (.read σ) $$ Htx with ⟨%Hsht, Htx⟩
   obtain ⟨tty, tv, rfl, -, -, -, -, -, -, hEndC⟩ := Hsht
   wp_auto
-  have hE := hExec ctx' { cd with Values := vs } nd lg (interface.mkOk tty tv) γ trace false (.read σ) r o withTotal
+  have hE := hExec ctx' { cd with Values := vs } nd lg (interface.mkOk tty tv) γ trace false (.read σ) r dq o withTotal
   simp only [mvcc.api.MTxn.readLog, mvcc.api.MTxn.readRev, mvcc.api.MTxn.state] at hE
   wp_apply hE
-    $$ [$Htx $Htrc $Hctx' $Hct' $Hr] as %resp %err ⟨Htx, Htrc, #Hres, Hhdr, #Hrt, %Hnd'⟩
+    $$ [$Htx $Htrc $Hctx' $Hct' $Hr] as %resp %err ⟨Htx, Htrc, Hr, #Hres, Hhdr, #Hrt, %Hnd'⟩
   · isplitl [Hnd]
     · cases nd
       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -73,11 +73,11 @@ theorem txn.Range.wp_proof
     wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     wp_apply hObs
     iapply HΦ
-    iframe Hrd
+    iframe Hrd Hr
     isplitr
     · ipureintro; exact Ht
     isplitl [Htrc]
-    · iexists false; iexact Htrc
+    · iexact Htrc
     isplitr
     · ipureintro; exact Hteq
     iexists σ

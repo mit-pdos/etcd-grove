@@ -23,7 +23,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem NewMutex.wp_proof : NewMutex.spec (GF := GF) (hG := hG) := by
+theorem NewMutex.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)] : NewMutex.specAt (GF := GF) (hG := hG) C := by
   intro s γ client id pfx
   wp_start as ⟨#Hs, #Hc, %Hpl⟩
   iapply wp_fupd
@@ -40,6 +40,9 @@ theorem NewMutex.wp_proof : NewMutex.spec (GF := GF) (hG := hG) := by
   iframe #
   ipureintro
   simp; word
+theorem NewMutex.wp_proof : NewMutex.spec (GF := GF) (hG := hG) :=
+  NewMutex.wp_proof_at isEtcdMutexClient
+
 end proof
 
 end concurrency

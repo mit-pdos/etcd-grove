@@ -125,7 +125,7 @@ theorem putResult_of_km (γ : KMNames) [KMWritable γ] (pfx : GoString) (lo : w6
 of a range under `pfx` (the server's `deleteWireOf o`), the reply's state `σ` met after the
 changes `l0` (at least `lo` of them, and one), `σ` and the state after the delete well formed:
 `deleteResult`, its revision `σ`'s next if it deleted a key, `σ`'s otherwise. -/
-theorem deleteResult_of_km (γ : KMNames) [KMWritable γ] (pfx : GoString) (lo : w64) (o : OpFull)
+theorem deleteResult_of_km (γ : KMNames) (pfx : GoString) (lo : w64) (o : OpFull)
     (hu : KeyRangeUnder pfx o.key o.base.rangeEnd)
     (l0 : List (List Change)) (hlo : sint.Z lo ≤ l0.length) (h1 : 1 ≤ l0.length)
     (σ : KVState) (hok : kvLogOk σ)

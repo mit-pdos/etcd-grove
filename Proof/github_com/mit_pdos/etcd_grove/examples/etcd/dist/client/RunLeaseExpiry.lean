@@ -16,7 +16,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newC
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leaseGrant
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leaseList
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.listed
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.keepAliveCheck
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.keepAliveResult
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 public import Perennial.Spec.time.Sleep
 public import Spec.go_etcd_io.etcd.client.v3.Client__Close
@@ -90,7 +91,8 @@ theorem RunLeaseExpiry.wp_proof
     (wp_leaseList : leaseList.specLive (GF := GF) (hG := hG))
     (wp_gone : gone.spec (GF := GF) (hG := hG))
     (wp_listed : listed.spec (GF := GF) (hG := hG))
-    (wp_checked : checked.spec (GF := GF) (hG := hG))
+    (wp_keepAliveCheck : keepAliveCheck.spec (GF := GF) (hG := hG))
+    (wp_keepAliveResult : keepAliveResult.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG)) :
     RunLeaseExpiry.spec (GF := GF) (hG := hG) := by
@@ -113,7 +115,8 @@ theorem RunLeaseExpiry.wp_proof
   have hkn : sint.nat eps.len = addrs.length := by word
   -- the grant loop
   ihave IG : (∃ (n jv : w64) (av : GoString) (cs : List Loc) (gids : List w64) (oks : List Bool)
-      (dv : GoFunc),
+      (dv : GoFunc) (ko kst : Bool),
+      "kaOnce" ∷ kaOnce_ptr ↦ ko ∗ "kaStream" ∷ kaStream_ptr ↦ kst ∗
       "i" ∷ i_ptr ↦ n ∗ "j" ∷ j_ptr ↦ jv ∗ "a" ∷ a_ptr ↦ av ∗ "Hlt" ∷ levelTok 0 ∗
       "defer" ∷ defer ↦ dv ∗
       "#Hdv" ∷ □ (∀ Ψ : val → IProp GF, ▷ Ψ #() -∗ WP (App (Val #dv) (Val #())) {{ Ψ }}) ∗
@@ -123,8 +126,8 @@ theorem RunLeaseExpiry.wp_proof
       "#Hgr" ∷ ([∗list] p ∈ cs.zip (gids.zip oks), expiryAt Γ p.1 p.2.1 p.2.2) ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ addrs.length ∧ cs.length = sint.nat n ∧
         gids.length = sint.nat n ∧ oks.length = sint.nat n⌝ : IProp GF)
-      $$ [i j a Hlt defer Hclsl Hidsl Hoksl]
-  · iexists W64 0, _, _, [], [], [], _
+      $$ [i j a Hlt defer Hclsl Hidsl Hoksl kaOnce kaStream]
+  · iexists W64 0, _, _, [], [], [], _, _, _
     simp only [List.length_nil, Nat.sub_zero, List.nil_append, List.zip_nil_left]
     iframe
     isplitr
@@ -239,42 +242,49 @@ theorem RunLeaseExpiry.wp_proof
       wp_apply (wp_store_slice_index oksl (sint.Z n) _ true) $$ [Hoksl] as Hoksl
       · iframe Hoksl; ipureintro; rw [hol]; constructor <;> word
       (try wp_auto)
-      iunfold lease.leaseLiveFrom at Hlive
-      icases Hlive with ⟨%i', %σ, %Hσ, #Hσat⟩
-      have hzz : (cs ++ [cl]).zip ((gids ++ [mg.id]).zip (oks ++ [true])) =
-          cs.zip (gids.zip oks) ++ [(cl, (mg.id, true))] := by
-        rw [List.zip_append (by omega), List.zip_append (by simp; omega)]; rfl
-      ihave #Hgr' : [∗list] p ∈ (cs ++ [cl]).zip ((gids ++ [mg.id]).zip (oks ++ [true])),
-          expiryAt Γ p.1 p.2.1 p.2.2 $$ []
-      · rw [hzz]
-        iapply BigSepL.bigSepL_snoc.2
-        iframe #
-        iunfold expiryAt
-        iexists x, Classical.choice hV, mid
-        iframe #
-        simp only [↓reduceIte]
-        iexists i', σ
-        iframe #
-        ipureintro; rw [Hσ.2]; rfl
-      iclear Hgr
-      wp_for_post
-      iframe
-      iexists n + W64 1, n, x, cs ++ [cl], gids ++ [mg.id], oks ++ [true], dv'
-      rw [hn1]
-      iframe; iframe #
-      isplitl [Hclsl]
-      · iExactEq Hclsl
-        rw [hcz, set_replicate_snoc _ _ _ _ (by omega)]
-        simp only [List.length_append, List.length_singleton]
-      isplitl [Hidsl]
-      · iExactEq Hidsl
-        rw [hgz, set_replicate_snoc _ _ _ _ (by omega)]
-        simp only [List.length_append, List.length_singleton]
-      isplitl [Hoksl]
-      · iExactEq Hoksl
-        rw [hoz, set_replicate_snoc _ _ _ _ (by omega)]
-        simp only [List.length_append, List.length_singleton]
-      ipureintro; refine ⟨by word, by omega, by simp [Hn.2.2.1], by simp [Hn.2.2.2.1], by simp [Hn.2.2.2.2]⟩
+      -- `o, st := keepAliveCheck(cli, g)`: the renewals' ID checks
+      wp_apply (wp_keepAliveCheck cl x (Classical.choice hV) Γ mid g mg.id hAs hauth hlm) $$ [$Hlt]
+        as %o %st Hlt
+      · iframe #
+      (try wp_auto)
+      cases ko <;> (try wp_auto) <;> cases kst <;> (try wp_auto)
+      all_goals
+        iunfold lease.leaseLiveFrom at Hlive
+        icases Hlive with ⟨%i', %σ, %Hσ, #Hσat⟩
+        have hzz : (cs ++ [cl]).zip ((gids ++ [mg.id]).zip (oks ++ [true])) =
+            cs.zip (gids.zip oks) ++ [(cl, (mg.id, true))] := by
+          rw [List.zip_append (by omega), List.zip_append (by simp; omega)]; rfl
+        ihave #Hgr' : [∗list] p ∈ (cs ++ [cl]).zip ((gids ++ [mg.id]).zip (oks ++ [true])),
+            expiryAt Γ p.1 p.2.1 p.2.2 $$ []
+        · rw [hzz]
+          iapply BigSepL.bigSepL_snoc.2
+          iframe #
+          iunfold expiryAt
+          iexists x, Classical.choice hV, mid
+          iframe #
+          simp only [↓reduceIte]
+          iexists i', σ
+          iframe #
+          ipureintro; rw [Hσ.2]; rfl
+        iclear Hgr
+        wp_for_post
+        iframe
+        iexists n + W64 1, n, x, cs ++ [cl], gids ++ [mg.id], oks ++ [true], dv', _, _
+        rw [hn1]
+        iframe; iframe #
+        isplitl [Hclsl]
+        · iExactEq Hclsl
+          rw [hcz, set_replicate_snoc _ _ _ _ (by omega)]
+          simp only [List.length_append, List.length_singleton]
+        isplitl [Hidsl]
+        · iExactEq Hidsl
+          rw [hgz, set_replicate_snoc _ _ _ _ (by omega)]
+          simp only [List.length_append, List.length_singleton]
+        isplitl [Hoksl]
+        · iExactEq Hoksl
+          rw [hoz, set_replicate_snoc _ _ _ _ (by omega)]
+          simp only [List.length_append, List.length_singleton]
+        ipureintro; refine ⟨by word, by omega, by simp [Hn.2.2.1], by simp [Hn.2.2.2.1], by simp [Hn.2.2.2.2]⟩
     · obtain ⟨Hgerr, -⟩ := Hgfail
       cases gerr with
       | nil => exact absurd rfl Hgerr
@@ -297,7 +307,7 @@ theorem RunLeaseExpiry.wp_proof
       iclear Hgr
       wp_for_post
       iframe
-      iexists n + W64 1, n, x, cs ++ [cl], gids ++ [zero_val w64], oks ++ [zero_val Bool], dv'
+      iexists n + W64 1, n, x, cs ++ [cl], gids ++ [zero_val w64], oks ++ [zero_val Bool], dv', _, _
       rw [hn1]
       iframe; iframe #
       isplitl [Hclsl]
@@ -457,7 +467,7 @@ theorem RunLeaseExpiry.wp_proof
     iapply HΦ; iframe Hlt
   (try simp only [hk, decide_false, ↓reduceIte])
   (try wp_auto)
-  wp_apply wp_checked as %r -
+  wp_apply wp_keepAliveResult as %r -
   (try wp_auto)
   wp_apply Hdv
   (try wp_auto)

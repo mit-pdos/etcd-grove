@@ -16,7 +16,7 @@ when a Lean run fails.
     etc/axiom-tok-check.py --selftest [--reuse-raw MAIN.jsonl]
 
 `--raw` keeps the Lean runs' output; `--reuse-raw` judges a kept output without running Lean.
-At the default depth (14), three axioms also get an independent depth-15 check (#84).
+At the default depth (14), the axioms of `DEEPER` also get an independent depth-15 check (#84).
 Both results must be present in a reused run. Other explicit depths are single-depth probes.
 `--selftest` elaborates `etc/axiom-tok-selftest/Selftest.lean` over a small import and checks each
 toy axiom's verdict against its name (`st_refuse_*` refused, `st_pass_*` passed without truncation, `st_unknown_*` truncated), the pairs of
@@ -48,8 +48,7 @@ SELFTEST_MODULES = ["Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt", 
 DEFAULT_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-allow.txt")
 DEEPER = (
     "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk",
-    "Perennial.EtcdGrove.EtcdServer.rangeStream.implOk",
-    "Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof",
+    "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk_peerProto",
 )
 
 

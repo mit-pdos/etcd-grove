@@ -100,6 +100,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Term
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UpdateMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserDelete
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGet
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGrantRole
@@ -226,6 +227,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
 public import Proof.github_com.Masterminds.semver.v3.Version__String
 public import Proof.go_etcd_io.etcd.api.v3.version.Versions__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.addFeatureGateMetrics
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.adjustChunkLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability
 public import Proof.go_opentelemetry_io.otel.attribute.Bool
 public import Proof.go_opentelemetry_io.otel.attribute.Int
@@ -3529,11 +3531,15 @@ theorem EtcdServer.wp_Range [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     EtcdServer.Range.spec (GF := GF) (hG := hG) :=
   EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
 
-theorem EtcdServer.wp_rangeStream :
-    EtcdServer.rangeStream.spec (GF := GF) (hG := hG) :=
-  EtcdServer.rangeStream.wp_proof
+theorem wp_adjustChunkLimit :
+    adjustChunkLimit.spec (GF := GF) (hG := hG) :=
+  adjustChunkLimit.wp_proof
 
-theorem EtcdServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem EtcdServer.wp_rangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdServer.rangeStream.spec (GF := GF) (hG := hG) :=
+  EtcdServer.rangeStream.wp_proof EtcdServer.wp_Logger EtcdServer.wp_KV txn.wp_Range txn.wp_Count proto.wp_Size _root_.Perennial.bytes.wp_Clone wp_adjustChunkLimit mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+
+theorem EtcdServer.wp_RangeStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) :=
   EtcdServer.RangeStream.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_Step EtcdServer.wp_doSerialize EtcdServer.wp_rangeStream
 
@@ -4229,6 +4235,10 @@ theorem EtcdServer.wp_UserAdd :
     EtcdServer.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdServer.UserAdd.wp_proof bcrypt.wp_GenerateFromPassword
 
+theorem EtcdServer.wp_UserChangePassword :
+    EtcdServer.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdServer.UserChangePassword.wp_proof bcrypt.wp_GenerateFromPassword
+
 theorem EtcdServer.wp_UserDelete :
     EtcdServer.UserDelete.spec (GF := GF) (hG := hG) :=
   EtcdServer.UserDelete.wp_proof
@@ -4264,6 +4274,10 @@ theorem wp_HashByRev [HasExt reflectExt] :
 theorem EtcdServer.wp_getPeerHashKVs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.getPeerHashKVs.spec (GF := GF) (hG := hG) :=
   EtcdServer.getPeerHashKVs.wp_proof membership.RaftCluster.wp_MembersU EtcdServer.wp_MemberID EtcdServer.wp_Logger membership.RaftCluster.wp_ID types.ID.wp_String config.ServerConfig.wp_ReqTimeout wp_HashByRev zap.Logger.wp_Warn zap.wp_String zap.wp_Int64 zap.wp_Error _root_.Perennial.context.wp_Background
+
+theorem EtcdServer.wp_leaseTimeToLivePeer :
+    EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG) :=
+  EtcdServer.leaseTimeToLive.wp_proofPeer
 
 theorem EtcdServer.wp_requireAuthInfo :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) :=

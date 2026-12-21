@@ -15,6 +15,9 @@ the start `etcd_dist.etcdClusterStart` (`dist/ClusterStart.lean`, proved over `c
 the client's boot (putget's `client_boot`, through `putgetk.Client`). The start splits on the program's
 check (`idsOk (idsOf peers)` and the lists' shape, decidable): when it fails, every member's `Valid`
 fails too and the member returns at once (its share empty), and the client's `Put` finds no listener.
+The network model is closed-world: only the deployment's programs listen at its peer addresses; `Serve_dist.wp_proof`
+rests on it (through `EtcdServer.leaseTimeToLive.implOk_peerProto`, narrow R1, 2026-12-21) where it once took the
+explicit premise `leasePeersOk`.
 -/
 module
 

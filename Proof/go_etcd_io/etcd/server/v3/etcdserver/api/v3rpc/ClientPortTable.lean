@@ -42,6 +42,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleList
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleRevokePermission
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserDelete
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGet
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserGrantRole
@@ -346,8 +347,9 @@ def v3rpc.clientPortTable : List v3rpc.PortRow :=
     { key := go!"/etcdserverpb.Auth/UserChangePassword", isPrefix := false, cls := .admin, status := .e2eApply,
       specs :=
           apply.authApplierV3.Apply.spec (GF := GF) (hG := hG) ∧
-          v3rpc.AuthServer.UserChangePassword.spec (GF := GF) (hG := hG),
-      why := "checked at apply; EtcdServer.UserChangePassword is names-only (its wrapper is proved over the inner contract)" },
+          v3rpc.AuthServer.UserChangePassword.spec (GF := GF) (hG := hG) ∧
+          EtcdServer.UserChangePassword.spec (GF := GF) (hG := hG),
+      why := "checked at apply; refusal reason at the proposer: stage M4" },
     { key := go!"/etcdserverpb.Auth/UserGrantRole", isPrefix := false, cls := .admin, status := .e2eApply,
       specs :=
           apply.authApplierV3.Apply.spec (GF := GF) (hG := hG) ∧

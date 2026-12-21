@@ -27,6 +27,17 @@ channel the caller may receive from (`isChanAny`; the lessor keeps its close tok
 lease `id`'s keep-alive (a new one if there is none), with a goroutine closing it once `ctx` is done
 and, the first time, the receive and deadline loops; or, if the receive loop has stopped, a closed
 channel and an `ErrKeepAliveHalted` error. -/
+abbrev lessor.KeepAlive.specMany : Prop :=
+  ∀ (l : Loc) (addr : List GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (id : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l addr ∗
+      leaseKAStreamsOk addr ∗ client.eofOk ∗ client.ctxErrClientAll ∗ ctxErrTargets ∗ context.isContext ctx cd ∗
+      metadata.outgoingCtxOkC ctx }}
+    (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"KeepAlive")) (Val #(GoInterface.ok ctx))) (Val #id))
+  {{ (ch : Loc) (err : GoInterface), RET (PairV #ch #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨ (⌜err = GoInterface.nil⌝ ∗ ∃ γ : ChanNames, isChanAnyP γ ch (kaRespFor id)) }}
+
+/-- The original single-endpoint interface. -/
 abbrev lessor.KeepAlive.spec : Prop :=
   ∀ (l : Loc) (addr : GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (id : w64),

@@ -565,6 +565,7 @@ class retryKVClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"DeleteRange" retryKVClient.DeleteRange.impl
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"Put" retryKVClient.Put.impl
   ptr_Range_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"Range" retryKVClient.Range.impl
+  ptr_RangeStream_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"RangeStream" retryKVClient.RangeStream.impl
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType retryKVClient.ty) go!"Txn" retryKVClient.Txn.impl
 
 attribute [instance] retryKVClient.TypeAssumptions.type_repr
@@ -577,6 +578,7 @@ attribute [instance] retryKVClient.TypeAssumptions.type_repr
   retryKVClient.TypeAssumptions.ptr_DeleteRange_unfold
   retryKVClient.TypeAssumptions.ptr_Put_unfold
   retryKVClient.TypeAssumptions.ptr_Range_unfold
+  retryKVClient.TypeAssumptions.ptr_RangeStream_unfold
   retryKVClient.TypeAssumptions.ptr_Txn_unfold
 
 class retryLeaseClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -651,12 +653,18 @@ class retryAuthClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_ac : ∀ (x : retryAuthClient) (y : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthClient), go.IsGoStepPureDetTagged under (StructFieldSet retryAuthClient.underlying go!"ac") (PairV #x #y) (Val #(({ x with ac' := y } : retryAuthClient)))
   method_set : go.MethodSetIs retryAuthClient.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType retryAuthClient.ty) [(go!"AuthDisable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty), go.error]))), (go!"AuthEnable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty), go.error]))), (go!"AuthStatus", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty), go.error]))), (go!"Authenticate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty), go.error]))), (go!"RoleAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty), go.error]))), (go!"RoleDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty), go.error]))), (go!"RoleGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty), go.error]))), (go!"RoleGrantPermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty), go.error]))), (go!"RoleList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty), go.error]))), (go!"RoleRevokePermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty), go.error]))), (go!"UserAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty), go.error]))), (go!"UserChangePassword", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty), go.error]))), (go!"UserDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty), go.error]))), (go!"UserGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty), go.error]))), (go!"UserGrantRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty), go.error]))), (go!"UserList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty), go.error]))), (go!"UserRevokeRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty), (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)] true [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty), go.error])))]
+  ptr_AuthDisable_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"AuthDisable" retryAuthClient.AuthDisable.impl
   ptr_AuthEnable_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"AuthEnable" retryAuthClient.AuthEnable.impl
   ptr_Authenticate_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"Authenticate" retryAuthClient.Authenticate.impl
   ptr_RoleAdd_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleAdd" retryAuthClient.RoleAdd.impl
+  ptr_RoleDelete_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleDelete" retryAuthClient.RoleDelete.impl
   ptr_RoleGrantPermission_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleGrantPermission" retryAuthClient.RoleGrantPermission.impl
+  ptr_RoleRevokePermission_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"RoleRevokePermission" retryAuthClient.RoleRevokePermission.impl
   ptr_UserAdd_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserAdd" retryAuthClient.UserAdd.impl
+  ptr_UserChangePassword_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserChangePassword" retryAuthClient.UserChangePassword.impl
+  ptr_UserDelete_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserDelete" retryAuthClient.UserDelete.impl
   ptr_UserGrantRole_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserGrantRole" retryAuthClient.UserGrantRole.impl
+  ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType retryAuthClient.ty) go!"UserRevokeRole" retryAuthClient.UserRevokeRole.impl
 
 attribute [instance] retryAuthClient.TypeAssumptions.type_repr
   retryAuthClient.TypeAssumptions.underlying
@@ -664,12 +672,18 @@ attribute [instance] retryAuthClient.TypeAssumptions.type_repr
   retryAuthClient.TypeAssumptions.set_ac
   retryAuthClient.TypeAssumptions.method_set
   retryAuthClient.TypeAssumptions.ptr_method_set
+  retryAuthClient.TypeAssumptions.ptr_AuthDisable_unfold
   retryAuthClient.TypeAssumptions.ptr_AuthEnable_unfold
   retryAuthClient.TypeAssumptions.ptr_Authenticate_unfold
   retryAuthClient.TypeAssumptions.ptr_RoleAdd_unfold
+  retryAuthClient.TypeAssumptions.ptr_RoleDelete_unfold
   retryAuthClient.TypeAssumptions.ptr_RoleGrantPermission_unfold
+  retryAuthClient.TypeAssumptions.ptr_RoleRevokePermission_unfold
   retryAuthClient.TypeAssumptions.ptr_UserAdd_unfold
+  retryAuthClient.TypeAssumptions.ptr_UserChangePassword_unfold
+  retryAuthClient.TypeAssumptions.ptr_UserDelete_unfold
   retryAuthClient.TypeAssumptions.ptr_UserGrantRole_unfold
+  retryAuthClient.TypeAssumptions.ptr_UserRevokeRole_unfold
 
 class serverStreamingRetryingStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying serverStreamingRetryingStream.underlying serverStreamingRetryingStream
@@ -1157,19 +1171,6 @@ attribute [instance] watchRequest.TypeAssumptions.type_repr
   watchRequest.TypeAssumptions.method_set
   watchRequest.TypeAssumptions.ptr_method_set
   watchRequest.TypeAssumptions.ptr_toPB_unfold
-
-class progressRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying progressRequest.underlying progressRequest
-  underlying : go.UnderlyingDirectedEq progressRequest.ty progressRequest.underlying
-  method_set : go.MethodSetIs progressRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType progressRequest.ty) [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
-  ptr_toPB_unfold : MethodUnfold (go.GoType.PointerType progressRequest.ty) go!"toPB" progressRequest.toPB.impl
-
-attribute [instance] progressRequest.TypeAssumptions.type_repr
-  progressRequest.TypeAssumptions.underlying
-  progressRequest.TypeAssumptions.method_set
-  progressRequest.TypeAssumptions.ptr_method_set
-  progressRequest.TypeAssumptions.ptr_toPB_unfold
 
 end go_etcd_io.etcd.client.v3
 

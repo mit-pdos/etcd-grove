@@ -28,12 +28,15 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 (`isEtcdMutexClient`), and a prefix shorter than `2 ^ 27` bytes (2026-10-30, kept in `isMutex`): a
 mutex on that prefix, in its initial state (`myKey = ""`, `myRev = -1`,
 `hdr = nil`). -/
-abbrev NewMutex.spec : Prop :=
+abbrev NewMutex.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ isSession s γ client id ∗
-      isEtcdMutexClient client (pfx ++ go!"/") ∗ ⌜pfx.length < concPfxMax⌝ }}
+      C client (pfx ++ go!"/") ∗ ⌜pfx.length < concPfxMax⌝ }}
     (App (App (Val (@! go_etcd_io.etcd.client.v3.concurrency.NewMutex)) (Val #s)) (Val #pfx))
-  {{ (m : Loc), RET #m; isMutex m s γ client id (pfx ++ go!"/") ∗ mutexState m MutexSt.init }}
+  {{ (m : Loc), RET #m; isMutex m s γ client id (pfx ++ go!"/") C ∗ mutexState m MutexSt.init }}
+
+abbrev NewMutex.spec : Prop :=
+  NewMutex.specAt (GF := GF) (hG := hG) isEtcdMutexClient
 
 end spec
 
