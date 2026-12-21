@@ -33,10 +33,10 @@ create revision otherwise.
 
 On success, `acquisition` records whether the initial transaction created the session key
 or reused one already present. -/
-abbrev Mutex.tryAcquire.spec : Prop :=
+abbrev Mutex.tryAcquire.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : MutexSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (lo : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isMutex m s γ client id pfx ∗ mutexState m st ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isMutex m s γ client id pfx C ∗ mutexState m st ∗
       context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ etcdReached lo) }}
     (App (Val (m @!! go.GoType.PointerType Mutex.ty @!! go!"tryAcquire")) (Val #(GoInterface.ok ctx)))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ ∃ key : GoString, mutexState m { st with key := key }) ∨
@@ -46,6 +46,9 @@ abbrev Mutex.tryAcquire.spec : Prop :=
         (∃ fresh : Bool, acquisition pfx key id rev resp fresh) ∗
         ⌜pfx <+: key ∧ sint.Z lo ≤ sint.Z r ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z r ∧
           sint.Z r < 2 ^ 63 - 1⌝)) }}
+
+abbrev Mutex.tryAcquire.spec : Prop :=
+  Mutex.tryAcquire.specAt (GF := GF) (hG := hG) isEtcdMutexClient
 
 end spec
 

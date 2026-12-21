@@ -6,6 +6,7 @@ The proof of `raft.(*Raft).leaderLoop`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__leaderLoop
 public import Hraft.Proof.github_com.hashicorp.raft.main.MainOwnAt
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__config
@@ -43,6 +44,10 @@ public import Perennial.Spec.time.After
 public import Perennial.Spec.fmt.Errorf
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.6s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

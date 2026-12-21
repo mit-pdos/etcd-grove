@@ -39,6 +39,8 @@ bound `c` (`epochLb γl c`), with the returned TTL, (#90 pg76, ledger pg53 (B)) 
 it (`lease.ttlRec`), the live-set witness `lessorWv γl k [id] ε` of the lease alone (#90 pg81, ledger pg80 (A))
 (at any window `k`), and, if the caller gave a send time `τ0` real time has reached (`realTimeLbX
 oτ0`), the promise `promiseUntilK τ0 ttl` within the token's bound `x.E` (the refresh reads the clock after `τ0`).
+(the keep-alive TTL step, 2026-12-21, `ttl-design.md` B) The TTL record `lease.ttlRec γl id ttl` also outside S3: what
+the renewal's answer carries to a client (`ttlKN_of_ttlRec`), whose check of the TTL does not assume S3.
 
 **What the proof uses** (the contract's reasons, 2026-11-01, now the proof's steps). `Renew` touches only what `le.mu` guards (`lessorMu`): under `le.mu`'s read
 lock it reads the lease map, `remainingTTL` and `demotec`; outside it, `l.expired()` reads the
@@ -70,7 +72,7 @@ abbrev lease.lessor.Renew.spec : Prop :=
       lessorRdPool γl ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ realTimeLbX oτ0 ∗ epochLb γl c }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Renew")) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok lessorLvl ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+      ((⌜err = GoInterface.nil⌝ ∗ lease.ttlRec γl id (sint.Z ttl) ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
           renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
           lease.ttlRec γl id (sint.Z ttl) ∗
           (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨

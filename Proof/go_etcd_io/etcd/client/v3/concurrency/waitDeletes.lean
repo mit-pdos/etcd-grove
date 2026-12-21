@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.QueueGet
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.waitDeletes
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.waitDelete
 public import Spec.go_etcd_io.etcd.client.v3.WithLastCreate
@@ -28,15 +29,17 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF) (hG := hG))
+theorem waitDeletes.wp_proof_at (C : Loc → GoString → IProp GF)
+    [∀ cl pfx, Persistent (C cl pfx)]
+    (getKV : ∀ cl pfx, C cl pfx ⊢ ∃ kv : GoInterfaceOk,
+      clientKVAddr cl ↦□ GoInterface.ok kv ∗ isQueueKV kv pfx)
+    (wp_WithLastCreate : WithLastCreate.spec (GF := GF) (hG := hG))
     (wp_WithMaxCreateRev : WithMaxCreateRev.spec (GF := GF) (hG := hG))
-    (wp_waitDelete : waitDelete.spec (GF := GF) (hG := hG)) :
-    waitDeletes.spec (GF := GF) (hG := hG) := by
+    (wp_waitDelete : waitDelete.retry (GF := GF) (hG := hG) C) :
+    waitDeletes.specAt (GF := GF) (hG := hG) C := by
   intro ctx cs client pfx maxCreateRev lo
-  wp_start as ⟨Hlt, #Hcl, #Hctx, #HctxC, #Hcc, #Hlo, %Hp⟩
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, #Hkvf, -, -, -, -, #HKV, -, -, -⟩
+  wp_start as ⟨Hlt, #Hcl, #Hctx, #HctxC, #Hlo, %Hp⟩
+  ihave ⟨%kv, #Hkvf, #HKV⟩ := getKV client pfx $$ Hcl
   wp_auto
   wp_apply wp_WithLastCreate as %sl1 ⟨#Hsl1, Hcap1⟩
   wp_apply wp_WithMaxCreateRev maxCreateRev as %f #Hf
@@ -80,7 +83,7 @@ theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF)
     ipureintro; exact Int.le_refl _
   wp_for IH
   (try wp_auto)
-  iunfold isEtcdKV at HKV
+  iunfold isQueueKV at HKV
   ihave #HG := HKV $$ %ctx %cs %pfx %gsl
     %(withTopM (W64 2) (W64 2) ++ [withMaxCreateRevM maxCreateRev]) %lo'
   wp_apply HG $$ [Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
@@ -88,9 +91,10 @@ theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF)
     iframe Hctx HctxC Hopts Hlo'
     ipureintro
     exact ⟨lastCreateOp_not_panics maxCreateRev, lastCreateOp_t pfx maxCreateRev,
+      lastCreateOp_exact pfx maxCreateRev, (lastCreateOp_rev pfx maxCreateRev).2.1,
       lastCreateOp_size maxCreateRev Hp.2.1⟩
-  iunfold kvGetResult at Hgres
-  icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, #HgRev, -, #HRR, -, %HRle, Hgr⟩)
+  iunfold kvGetResultR at Hgres
+  icases Hgres with (%Hgne | ⟨%Hgnil, %R, #HgRev, #HRR, %HRle, Hgr⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, gerr = GoInterface.ok e := by
       cases gerr with
       | nil => exact absurd rfl Hgne
@@ -164,23 +168,19 @@ theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF)
   ihave %Hkeys := etcdState_keys R pfx s' $$ Hs'
   wp_auto
   wp_apply wp_bytes_to_string keySl w.key DFrac.discard $$ [$HkeySl] as -
-  have HR0 : 0 ≤ sint.Z R := by
+  have HR0 : 1 ≤ sint.Z R := by
     have := Hrevs w Hws
     omega
-  wp_apply wp_waitDelete ctx cs client pfx w.key R $$ [$Hcl $Hctx $HctxC $Hcc] as %werr Hwd
+  wp_apply wp_waitDelete ctx cs client pfx w.key R $$ [$Hcl $Hctx $HctxC] as %werr -
   · ipureintro
     exact ⟨Hwf'.2 w Hws, HR0, by have hk := Hkeys w Hws; unfold etcdKeyMax at hk; omega⟩
-  icases Hwd with (%Hwne | ⟨%Hwnil, -⟩)
-  · obtain ⟨e, rfl⟩ : ∃ e, werr = GoInterface.ok e := by
-      cases werr with
-      | nil => exact absurd rfl Hwne
-      | ok e => exact ⟨e, rfl⟩
+  cases werr
+  case ok e =>
     (try wp_auto)
     wp_for_post
     iapply HΦ
     iframe Hlt
-    ileft; ipureintro; exact Hwne
-  subst Hwnil
+    ileft; ipureintro; intro h; cases h
   (try wp_auto)
   wp_for_post
   iframe
@@ -188,6 +188,27 @@ theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF)
   simp only [named]
   iframe HRR
   ipureintro; omega
+
+theorem waitDeletes.wp_proof (wp_WithLastCreate : WithLastCreate.spec (GF := GF) (hG := hG))
+    (wp_WithMaxCreateRev : WithMaxCreateRev.spec (GF := GF) (hG := hG))
+    (wp_waitDelete : waitDelete.spec (GF := GF) (hG := hG)) :
+    waitDeletes.spec (GF := GF) (hG := hG) := by
+  apply waitDeletes.wp_proof_at isEtcdMutexClient _ wp_WithLastCreate wp_WithMaxCreateRev
+  · intro ctx cs client pfx key rev
+    iintro %Φ ⟨#Hp, #Hcl, #Hctx, #Hmd, %Hreq⟩ HΦ
+    iapply (wp_waitDelete ctx cs client pfx key rev) $$ [] [HΦ]
+    · iframe #
+      ipureintro; exact ⟨Hreq.1, by have := Hreq.2.1; omega, Hreq.2.2⟩
+    inext
+    iintro %err -
+    iapply HΦ; itrivial
+  · intro cl pfx
+    iintro #Hcl
+    iunfold isEtcdMutexClient at Hcl
+    icases Hcl with ⟨%kv, %wt, %cctx, %ccs, #Hkvf, -, -, -, -, #HKV, -, -, -⟩
+    iexists kv
+    iframe Hkvf
+    iapply isQueueKV_of_full $$ HKV
 
 end proof
 

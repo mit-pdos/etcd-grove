@@ -106,9 +106,9 @@ theorem mvccOk_at (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat)
         (x.evs ≠ [] → v3rpc.sentEvsOf L x.id ++ [x] =
           ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter
             (fun y => decide (y.evs ≠ []))) ∧
-        (∀ m' ∈ L, ∀ y, m'.src ≠ some (n, y)) ∧ v3rpc.fwdIdx L n x ∧
+        (∀ m' ∈ L, ∀ y, m'.srcDone ≠ some (n, y)) ∧ v3rpc.fwdIdx L n x ∧
         (∀ X, v3rpc.fwdEvs L pre x X) ∧ mvcc.api.wsRecvOk σ S (pre ++ [x]) ∧
-        (∀ id w, S.ws !! id = some w → w.fs = [])⌝ ∗
+        (∀ id w, S.ws !! id = some w → v3rpc.fsOk w.fs)⌝ ∗
       v3rpc.downLbW r.γs L ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗
       r.W.histLb σ.notifiedLog ∗ r.W.crevOk σ.crev ∗
       □ ([∗map] id ↦ w ∈ S.ws, v3rpc.regIs r.γreg id (v3rpc.regInfoOf w) ∗
@@ -173,7 +173,7 @@ theorem recvEvents (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat
       ∃ (pre : List mvcc.api.WResp) (Ls : List v3rpc.WatchRespM) (L : mvcc.Log) (hi : Nat),
         v3rpc.downLbW r.γs Ls ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗ □ r.W.histLb L ∗
         ⌜Ls.length = j ∧ pre.length = n ∧ hi ≤ L.length ∧
-          mvcc.api.recvEvs (pre ++ [x]) x.id = mvcc.watchEvents L i.rg i.lo hi ∧
+          mvcc.api.recvEvs (pre ++ [x]) x.id = v3rpc.selEvents L i.rg i.lo hi ∧
           (x.evs ≠ [] → v3rpc.sentEvsOf Ls x.id ++ [x] =
             ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter
               (fun y => decide (y.evs ≠ [])))⌝ := by
@@ -191,7 +191,7 @@ theorem recvEvents (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat
   iunfold v3rpc.srvOnce at Ho
   imod Ho $$ %σ.notifiedLog %σ.crev %w.lo Hh Hc with %Hon
   obtain ⟨hi, hhi, hev⟩ := hok.2.1 x.id w hw Hon
-  rw [hfs x.id w hw, filtered_nil] at hev
+  rw [v3rpc.filtered_regInfoOf w (hfs x.id w hw)] at hev
   imodintro
   iexists pre, Ls, σ.notifiedLog, hi
   iframe HLs Hr Hh
@@ -205,14 +205,14 @@ id's received events up to it exactly the range's events up to its revision of a
 `L`, which reaches that revision; the first revision at most one past it; and what was forwarded
 of `X` before it, sent after the responses `Lj` (`fwdEvs`). -/
 def progCovd (r : v3rpc.WRun GF) (Lj : List v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) : IProp GF :=
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) : IProp GF :=
   iprop(∃ (pre : List mvcc.api.WResp) (L : mvcc.Log), v3rpc.rcvLb r.γr (pre ++ [x]) ∗
     □ r.W.histLb L ∗ ⌜pre.length = n ∧
-      mvcc.api.recvEvs (pre ++ [x]) X = mvcc.watchEvents L rg lo (sint.nat x.rev + 1) ∧
+      mvcc.api.recvEvs (pre ++ [x]) X = v3rpc.selEvents L rg lo (sint.nat x.rev + 1) ∧
       (lo : Int) ≤ sint.Z x.rev + 1 ∧ sint.nat x.rev < L.length ∧ v3rpc.fwdEvs Lj pre x X⌝)
 
 instance progCovd_persistent (r : v3rpc.WRun GF) (Lj : List v3rpc.WatchRespM) (n : Nat)
-    (x : mvcc.api.WResp) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) :
+    (x : mvcc.api.WResp) (X : w64) (rg : v3rpc.WSel) (lo : Nat) :
     Persistent (progCovd r Lj n x X rg lo) := by
   unfold progCovd; infer_instance
 
@@ -229,7 +229,7 @@ theorem progressCov (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Na
     (hcmp : x.compactRev = W64 0) (hX : X ≠ W64 (-1)) (hk : i.k ≤ l.length) (hLc : Lc <+: Lj)
     (hj : Lj.length = j)
     (hl : ∀ (n' : Nat) (y : mvcc.api.WResp), l[n']? = some y → y.id = W64 (-1) →
-      ∃ m' ∈ Lc, m'.src = some (n', y))
+      ∃ m' ∈ Lc, m'.srcDone = some (n', y))
     (hlive : v3rpc.idLive Lj X) (hid : x.id = X ∨ x.id = W64 (-1)) :
     srvWLaws r.W ∗ v3rpc.srvOnce r.W ∗ v3rpc.mvccOk r j m ∗ v3rpc.regIs r.γreg X i ∗
       v3rpc.rcvLb r.γr l ∗ v3rpc.downLbW r.γs Lj ⊢ |={⊤}=>
@@ -263,11 +263,11 @@ theorem progressCov (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Na
   have hfin : ∀ (hc : x.id = X ∨ (x.id = W64 (-1) ∧ w.live = true ∧ w.k ≤ n)),
       mvcc.api.onceUpTo σ.notifiedLog w.lo σ.crev →
       mvcc.api.recvEvs (pre ++ [x]) X =
-        mvcc.watchEvents σ.notifiedLog w.rg w.lo (sint.nat x.rev + 1) ∧
+        v3rpc.selEvents σ.notifiedLog (v3rpc.regInfoOf w).rg w.lo (sint.nat x.rev + 1) ∧
         (w.lo : Int) ≤ sint.Z x.rev + 1 ∧ sint.nat x.rev < σ.notifiedLog.length := by
     intro hc hon
     have h3 := hok.2.2.1 n x X w hxn hev hcmp hw hon hc
-    rw [htake, hfs X w hw, filtered_nil] at h3
+    rw [htake, v3rpc.filtered_regInfoOf w (hfs X w hw)] at h3
     exact ⟨h3, wsRecvOk_progLo σ S _ hok n x X w hxn hev hcmp hw hc,
       (hok.1 x (by simp)).2.2.1 hcmp⟩
   iunfold v3rpc.srvOnce at Ho

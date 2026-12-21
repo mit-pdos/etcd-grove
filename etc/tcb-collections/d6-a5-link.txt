@@ -21,6 +21,6 @@ nomention isServerCI
 # The reach recorded at 36ce9c5572: no axiom mentioned any of these names. Since d6 round (B) layer C (coordinator-E,
 # #84 7541023855, option (A)): layer C publishes the link into the §13.7 axioms' environment (Finding 9's
 # `unbumpWit`/`bumpWit` in `srvChan`'s ends), so the four §13.7 axioms mention `latePub`; any other new reach fails.
+# (#98 R1, 2026-12-21, coordinator-E #98 7915983307) `EtcdServer.leaseTimeToLive.implOk_peerProto` (`implOk`'s triple without `leasePeersOk`) mentions it as `implOk` does; `Serve_dist.wp_proof`'s mention went with the axiom.
 mention EtcdServer.leaseTimeToLive.implOk latePub
-mention EtcdServer.rangeStream.implOk latePub
-mention etcd_dist.Serve_dist.wp_proof latePub
+mention EtcdServer.leaseTimeToLive.implOk_peerProto latePub

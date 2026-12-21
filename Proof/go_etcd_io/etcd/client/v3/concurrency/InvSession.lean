@@ -141,16 +141,18 @@ def cancelSpec (cancel : GoFunc) : IProp GF :=
 instance cancelSpec_persistent (cancel : GoFunc) : Persistent (cancelSpec (GF := GF) cancel) := by
   unfold cancelSpec; infer_instance
 
-/-- **Receiving** from a channel with no promise (`isChanAny`, the client's keep-alive stream):
-some value, or the close. -/
-theorem chanAny_recv_au (γ : ChanNames) (ch : Loc) (Φ : Loc → Bool → IProp GF) :
-    ⊢ £ 1 ∗ £ 1 -∗ isChanAny γ ch -∗ (▷ ∀ v ok, Φ v ok) -∗ recvAu γ Loc Φ := by
-  unfold isChanAny recvAu
+omit EM package_sem in
+/-- **Receiving from an `isChanAnyP` channel** (p2-keepalive, #101 item 2): some value satisfying
+`P`, or the close. -/
+theorem chanAnyP_recv_au (γ : ChanNames) (ch : Loc) (P : Loc → IProp GF) (Φ : Loc → Bool → IProp GF) :
+    ⊢ £ 1 ∗ £ 1 -∗ isChanAnyP γ ch P -∗
+      (▷ ∀ v ok, (if ok then □ P v else iprop(True)) -∗ Φ v ok) -∗ recvAu γ Loc Φ := by
+  unfold isChanAnyP recvAu
   iintro ⟨Hlc1, Hlc2⟩ ⟨#Hch, %γc, #Hinv⟩ HΦ
   iapply ncfupd_of_fupd
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑(nroot .@ "etcd_anychan")) $$ Hlc1 Hi with Hi
-  unfold chanAnyInv
+  unfold chanAnyInvP
   icases Hi with ⟨%s, Hoc0, Ht⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
@@ -159,6 +161,46 @@ theorem chanAny_recv_au (γ : ChanNames) (ch : Loc) (Φ : Loc → Bool → IProp
   iframe Hoc0
   rcases s with (_ | ⟨v0, buff'⟩) | _ | v | _ | v | _ | (_ | ⟨v1, rest⟩)
   all_goals dsimp only
+  case Buffered.cons =>
+    iintro Hoc
+    icases BigSepL.bigSepL_cons.1 $$ Ht with ⟨#Hv, Hrest⟩
+    imod Hmask with -
+    imod Hclose $$ [Hoc Hrest] with -
+    · inext; iexists (.Buffered buff'); iframe Hoc; iexact Hrest
+    imodintro
+    iapply HΦ
+    simp only [↓reduceIte]
+    iexact Hv
+  case SndPending =>
+    iintro Hoc
+    icases Ht with #Hv
+    imod Hmask with -
+    imod Hclose $$ [Hoc] with -
+    · inext; iexists .RcvCommit; iframe Hoc
+    imodintro
+    iapply HΦ
+    simp only [↓reduceIte]
+    iexact Hv
+  case Closed.nil =>
+    iintro Hoc
+    imod Hmask with -
+    imod Hclose $$ [Hoc Ht] with -
+    · inext; iexists (.Closed []); iframe Hoc; iexact Ht
+    imodintro
+    iapply HΦ
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    itrivial
+  case Closed.cons =>
+    iintro Hoc
+    icases Ht with ⟨Htok, Hl⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨#Hv, Hrest⟩
+    imod Hmask with -
+    imod Hclose $$ [Hoc Htok Hrest] with -
+    · inext; iexists (.Closed rest); iframe Hoc; dsimp only; iframe Htok; iexact Hrest
+    imodintro
+    iapply HΦ
+    simp only [↓reduceIte]
+    iexact Hv
   case Idle =>
     iintro Hoc
     imod Hmask with -
@@ -177,22 +219,39 @@ theorem chanAny_recv_au (γ : ChanNames) (ch : Loc) (Φ : Loc → Bool → IProp
     iframe Hoc1
     rcases s with (_ | ⟨_, _⟩) | _ | _ | _ | v | _ | (_ | ⟨_, _⟩)
     all_goals dsimp only
-    all_goals first
-      | itrivial
-      | (iintro Hoc
-         imod Hmask with -
-         imod Hclose $$ [Hoc Ht] with -
-         · inext; iexists _; iframe Hoc; try iexact Ht
-         imodintro
-         iapply HΦ)
-  all_goals first
-    | itrivial
-    | (iintro Hoc
-       imod Hmask with -
-       imod Hclose $$ [Hoc Ht] with -
-       · inext; iexists _; iframe Hoc; try iexact Ht
-       imodintro
-       iapply HΦ)
+    case SndCommit =>
+      iintro Hoc
+      icases Ht with #Hv
+      imod Hmask with -
+      imod Hclose $$ [Hoc] with -
+      · inext; iexists .Idle; iframe Hoc
+      imodintro
+      iapply HΦ
+      simp only [↓reduceIte]
+      iexact Hv
+    case Closed.nil =>
+      iintro Hoc
+      imod Hmask with -
+      imod Hclose $$ [Hoc Ht] with -
+      · inext; iexists (.Closed []); iframe Hoc; iexact Ht
+      imodintro
+      iapply HΦ
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    all_goals itrivial
+  all_goals itrivial
+
+/-- **Receiving** from a channel with no promise (`isChanAny`, the client's keep-alive stream):
+some value, or the close. -/
+theorem chanAny_recv_au (γ : ChanNames) (ch : Loc) (Φ : Loc → Bool → IProp GF) :
+    ⊢ £ 1 ∗ £ 1 -∗ isChanAny γ ch -∗ (▷ ∀ v ok, Φ v ok) -∗ recvAu γ Loc Φ := by
+  iintro Hlc Hch HΦ
+  unfold isChanAny
+  icases Hch with ⟨%P, #Hch⟩
+  iapply chanAnyP_recv_au γ ch P Φ $$ Hlc Hch
+  inext
+  iintro %v %ok _
+  iapply HΦ
 
 /-- The session's done channel `donec`: a broadcast channel (nothing is sent; its close is
 `Session.Done`'s signal). -/
@@ -202,6 +261,15 @@ def sessionDoneChan (donec : GoChan) (γ : SessionNames) : IProp GF :=
 instance sessionDoneChan_persistent (donec : GoChan) (γ : SessionNames) :
     Persistent (sessionDoneChan (GF := GF) donec γ) := by
   unfold sessionDoneChan; infer_instance
+
+/-- A session can use the lease client for Close when the caller supplies a
+revocation permit. Orphan only needs the cancel function and done channel. -/
+def sessionRevokeReady (client : Loc) : IProp GF :=
+  iprop(□ ∀ id : w64, □ etcdRevokeOk id -∗ isEtcdLeaseClient client)
+
+instance sessionRevokeReady_persistent (client : Loc) :
+    Persistent (sessionRevokeReady (GF := GF) client) := by
+  unfold sessionRevokeReady; infer_instance
 
 /-- **The session** `s` of the client `client` with the lease `id` (persistent; see the module
 docstring).
@@ -219,7 +287,7 @@ def isSession (s : Loc) (γ : SessionNames) (client : Loc) (id : w64) : IProp GF
     structFieldRef Session go!"donec" s ↦□ donec ∗
     ops ↦□ o.val ∗ ⌜o.ctx = GoInterface.ok octx ∧ id ≠ W64 0⌝ ∗ context.isContext octx ocs ∗
     metadata.outgoingCtxOkC octx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ cancelSpec cancel ∗ sessionDoneChan donec γ ∗
-    isEtcdLeaseClient client)
+    sessionRevokeReady client)
 
 set_option synthInstance.maxSize 1024 in
 set_option synthInstance.maxHeartbeats 200000 in

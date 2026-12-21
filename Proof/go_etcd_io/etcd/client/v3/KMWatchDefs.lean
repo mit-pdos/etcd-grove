@@ -124,12 +124,13 @@ theorem km_watchEvents_sorted (L : Log) (hlen : L.length < 2 ^ 63) (r : WatchRan
 /-- A registered range covering exactly the watch's range: its watch events are the watch's
 range events of the log. -/
 theorem km_rangeLogEvents_watchEvents (L : Log) (o : OpFull) (rg : WatchRange)
-    (hcov : ∀ k, rg.covers k = inRange o.key o.base.rangeEnd k) (lo hi : Nat) :
+    (hcov : ∀ k, rg.covers k = inRange o.key o.base.rangeEnd k)
+    (hnf : o.base.filterPut = false ∧ o.base.filterDelete = false) (lo hi : Nat) :
     rangeLogEvents L o lo hi = watchEvents L rg lo hi := by
   unfold rangeLogEvents watchEvents
   congr 1
   funext ev
-  rw [hcov]
+  rw [hcov, evKept_noFilter o hnf.1 hnf.2, Bool.and_true]
 
 /-! ## The prefix's range (pure) -/
 
@@ -181,7 +182,8 @@ theorem kvLogOkTo_len {σ : KVState} {r : Nat} (h : kvLogOkTo σ r) :
 to: mvcc's watch events of the prefix's range on its log up to `r`. -/
 theorem rangeEvents_take (σ : KVState) (o : OpFull) (pfx : GoString) (hp : pfx ≠ [])
     (hk : o.key = pfx)
-    (he : o.base.rangeEnd = prefixRangeEnd pfx) (r : Nat) (h : kvLogOkTo σ r) (lo hi : Nat)
+    (he : o.base.rangeEnd = prefixRangeEnd pfx)
+    (hnf : o.base.filterPut = false ∧ o.base.filterDelete = false) (r : Nat) (h : kvLogOkTo σ r) (lo hi : Nat)
     (h0 : 0 < lo) (hh : hi ≤ r + 1) :
     σ.rangeEvents o lo hi = watchEvents (σ.log.take (r + 1)) (pfxRange pfx) lo hi := by
   obtain ⟨hl, -⟩ := kvLogOkTo_len h
@@ -191,7 +193,7 @@ theorem rangeEvents_take (σ : KVState) (o : OpFull) (pfx : GoString) (hp : pfx 
   rw [h1, ← rangeLogEvents_prefix (List.take_prefix (r + 1) σ.log) o
     (by rw [List.length_take]; omega)]
   exact km_rangeLogEvents_watchEvents _ o _
-    (fun k => by rw [hk, he]; exact pfxRange_covers pfx hp k) lo hi
+    (fun k => by rw [hk, he]; exact pfxRange_covers pfx hp k) hnf lo hi
 
 /-- A list of events' revisions are their state events' (pointwise). -/
 theorem map_rev_eq (es : List EvModel) (evs : List EvM) (hl : es.length = evs.length)
@@ -471,6 +473,7 @@ events of the prefix's range (`rangeEvents_take`), a chain of steps (`km_chain`)
 theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoString)
     (hp : pfx ≠ []) (o : OpFull) (rev : w64)
     (hk : o.key = pfx) (he : o.base.rangeEnd = prefixRangeEnd pfx) (hrev : o.base.rev = rev)
+    (hnf : o.base.filterPut = false ∧ o.base.filterDelete = false)
     (σ : KVState) (c c' : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) :
     □ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ kmSeenQ (GF := GF) γ l0 σ) ∗
       etcdReached (EM := etcdModelOfKV γ) (rev - W64 1) ∗
@@ -480,7 +483,7 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
   unfold watchStateRespOk watchRespOk
   icases Hok with (⟨%H, #Hs0⟩ | %H | %H | ⟨%H, #Hev⟩)
   · ihave #Hs := closeErrOk_status _ $$ Hs0
-    ileft; iframe Hs; ipureintro; exact H
+    ileft; iframe Hs; ipureintro; exact ⟨H.1, H.2.1⟩
   · iright; ileft; ipureintro; exact H
   · iright; iright; ileft
     -- a progress notification carries the state: the update fired
@@ -505,7 +508,7 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
     · by_cases hcq : sint.Z c = sint.Z r.hdrRev
       · ileft; ipureintro; word
       iright
-      have hE := rangeEvents_take σ o pfx hp hk he (sint.nat r.hdrRev) hok
+      have hE := rangeEvents_take σ o pfx hp hk he hnf (sint.nat r.hdrRev) hok
         (sint.nat c + 1) (sint.nat r.hdrRev + 1) (by omega) (Nat.le_refl _)
       rw [hnil] at hE
       have hLl : (σ.log.take (sint.nat r.hdrRev + 1)).length = sint.nat r.hdrRev + 1 := by
@@ -541,7 +544,7 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
     have hcz : ((sint.nat c : Nat) : Int) = sint.Z c := by
       show (((sint.Z c).toNat : Nat) : Int) = _; omega
     have hWc := km_w64_nat c hc0
-    have hE := rangeEvents_take σ o pfx hp hk he (sint.nat c') hok
+    have hE := rangeEvents_take σ o pfx hp hk he hnf (sint.nat c') hok
       (sint.nat c + 1) (sint.nat c' + 1) (by omega) (Nat.le_refl _)
     have hLl : (σ.log.take (sint.nat c' + 1)).length = sint.nat c' + 1 := by
       rw [List.length_take]; omega
@@ -580,6 +583,7 @@ in-process one gives it, `watchStateElemP_D`). -/
 theorem etcdWatchElem_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoString)
     (hp : pfx ≠ []) (o : OpFull) (rev : w64)
     (hk : o.key = pfx) (he : o.base.rangeEnd = prefixRangeEnd pfx) (hrev : o.base.rev = rev)
+    (hnf : o.base.filterPut = false ∧ o.base.filterDelete = false)
     (γk : KVNames) (γw : EtcdWatchNames) (Au : IProp GF) (i : Int)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) :
     etcdReached (EM := etcdModelOfKV γ) (rev - W64 1) ∗
@@ -595,7 +599,7 @@ theorem etcdWatchElem_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoSt
   unfold etcdWatchElem
   iexists r, c, c'
   iframe Hra Hi Hi'
-  iapply watchRespOk_of_km γ l0 pfx hp o rev hk he hrev σ c c' v r $$ [HQ Hr0 Hok]
+  iapply watchRespOk_of_km γ l0 pfx hp o rev hk he hrev hnf σ c c' v r $$ [HQ Hr0 Hok]
   iframe HQ Hr0 Hok
 
 end ghost

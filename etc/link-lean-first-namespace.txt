@@ -15,6 +15,7 @@ OpPut: @
 OpDelete: @
 OpResponse__Put: @
 OpResponse__Del: @
+OpResponse__Txn: @
 # clientv3 getters and constructors clientv3's Link does not link.
 Op__KeyBytes:
 Op__RangeBytes:
@@ -38,7 +39,7 @@ kvPrefix__unprefixTxnResponse: kvPrefix__unprefixGetResponse kvPrefix__unprefixP
 kvPrefix__Get: NewOp Op__IsSortOptionValid kvPrefix__prefixOp OpResponse__Get kvPrefix__unprefixGetResponse
 kvPrefix__Put: OpPut kvPrefix__prefixOp OpResponse__Put kvPrefix__unprefixPutResponse
 kvPrefix__Delete: OpDelete kvPrefix__prefixOp OpResponse__Del kvPrefix__unprefixDeleteResponse
-kvPrefix__Do: Op__KeyBytes kvPrefix__prefixOp OpResponse__Get OpResponse__Put OpResponse__Del kvPrefix__unprefixGetResponse kvPrefix__unprefixPutResponse kvPrefix__unprefixDeleteResponse
+kvPrefix__Do: Op__KeyBytes kvPrefix__prefixOp OpResponse__Get OpResponse__Put OpResponse__Del kvPrefix__unprefixGetResponse kvPrefix__unprefixPutResponse kvPrefix__unprefixDeleteResponse Op__IsTxn OpResponse__Txn kvPrefix__unprefixTxnResponse
 txnPrefix__If: kvPrefix__prefixCmps
 txnPrefix__Then: kvPrefix__prefixOps
 txnPrefix__Else: kvPrefix__prefixOps

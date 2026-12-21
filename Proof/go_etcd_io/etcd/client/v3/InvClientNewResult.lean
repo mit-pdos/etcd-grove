@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 public import Proof.context.LibKeysChain
 public import Proof.go_etcd_io.etcd.client.v3.WatchFire
 
@@ -214,12 +215,116 @@ def isNewClient [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assump
     -- `*maintenance`) and endpoints mutex `epMu`, read-only: what `CheckClient`'s guard reads;
     -- (premise-fixes-8 C2) with no outgoing metadata, in the chain form (a child of `TODO()`)
     (∃ cx : GoInterface, clientF cl go!"ctx" ↦□ cx ∗ ⌜cx ≠ GoInterface.nil⌝ ∗
-      ∃ cxo : GoInterfaceOk, ⌜cx = GoInterface.ok cxo⌝ ∗ metadata.outgoingCtxOkC cxo) ∗
-    clientCheckFields cl)
+      ∃ cxo : GoInterfaceOk, ⌜cx = GoInterface.ok cxo⌝ ∗ metadata.outgoingCtxOkC cxo ∗
+        ∃ cd : context.ContextDesc (IProp GF), context.isContext cxo cd) ∗
+    clientCheckFields cl ∗
+    -- (#101 item 6, 2026-12-21) configured for one attempt per call (`MaxUnaryRetries: 1`): one attempt
+    □ (∀ cfg : go_etcd_io.etcd.client.v3.Config, clientF cl go!"cfg" ↦□ cfg -∗
+      ⌜cfg.MaxUnaryRetries' = W64 1⌝ -∗ onceClient cl) ∗
+    -- (#101 item 6 D, 2026-12-21) its `Auth` over its own connection (the `conn` field: `NewAuth(c)` stubs
+    -- `c.conn`), so that a one-attempt client's admin calls make one attempt (`isNewClient_once`)
+    (∃ (conn ap : Loc), clientF cl go!"conn" ↦□ conn ∗
+      clientF cl go!"Auth" ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty) #ap : GoInterface) ∗
+      authObjAtC ap conn eps))
 
 instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) : Persistent (isNewClient cl eps V) := by
   unfold isNewClient; infer_instance
+
+open Iris.ProofMode in
+/-- **A connection has one unary interceptor** (its `dopts` field is read-only, `grpcConnCore`): two `grpcConn` facts of
+one connection with one interceptor each name the same one, whatever their addresses. -/
+theorem grpcConn_ic_agree (conn : Loc) (a a' : List GoString) (ic ic' : GoFunc) (d d' : List GoInterface)
+    (Ok Ok' : IProp GF → Prop) :
+    grpcConn (GF := GF) conn a [ic] d Ok ∗ grpcConn conn a' [ic'] d' Ok' ⊢ ⌜ic = ic'⌝ := by
+  iintro ⟨H, H'⟩
+  iunfold grpcConn at H H'
+  icases H with ⟨%γ, H, -⟩
+  icases H' with ⟨%γ', H', -⟩
+  iunfold grpcConnCore at H H'
+  icases H with ⟨%t, %pt, %au, %d0, %rb, %cx, %cn, %csm, %kp, %pcs, %S, -, -, -, #Hd, -, -, -, -, -, %Hp, -⟩
+  icases H' with ⟨%t', %pt', %au', %d1, %rb', %cx', %cn', %csm', %kp', %pcs', %S', -, -, -, #Hd', -, -, -, -, -,
+    %Hp', -⟩
+  ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Hd Hd'
+  ipureintro
+  have h1 := Hp.2.1
+  have h2 := Hp'.2.1
+  subst Heq
+  simp only [unaryIntOf] at h1 h2
+  exact h1.symm.trans h2
+
+open Iris.ProofMode in
+/-- An `*authClient` is over one connection (its fields are read-only; `kvObjAtC_agree`'s). -/
+theorem authObjAtC_agree (api conn conn' : Loc) (addr addr' : List GoString) :
+    authObjAtC (GF := GF) api conn addr ∗ authObjAtC api conn' addr' ⊢ ⌜conn = conn'⌝ := by
+  iintro ⟨H, H'⟩
+  iunfold authObjAtC at H H'
+  icases H with ⟨%rac, %sl, #Hr, #Hrac, -⟩
+  icases H' with ⟨%rac', %sl', #Hr', #Hrac', -⟩
+  icombine Hr Hr' gives %Heq
+  simp at Heq
+  obtain rfl := go.intoVal_inj Heq
+  iunfold retryAuthAt at Hrac Hrac'
+  icases Hrac with ⟨%ac, #Hk, #Hs⟩
+  icases Hrac' with ⟨%ac', #Hk', #Hs'⟩
+  icombine Hk Hk' gives %Heq
+  simp at Heq
+  obtain rfl := go.intoVal_inj Heq
+  iunfold authStubAt at Hs Hs'
+  icombine Hs Hs' gives %Heq
+  simp at Heq
+  ipureintro; exact go.intoVal_inj Heq
+
+open Iris.ProofMode in
+/-- **A one-attempt client's `Auth` makes one attempt** (#101 item 6 D, 2026-12-21): `New`'s client `cl` with
+`onceClient cl` has its `*authClient` `ap` over a one-attempt connection (`etcdConnOnce`) to its endpoints: `ap`'s
+connection is `cl`'s `conn` field (`isNewClient`'s last conjunct), whose interceptor `onceClient` gives. -/
+theorem isNewClient_once [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl ap conn : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ∗ onceClient cl ∗
+      clientF cl go!"Auth" ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty) #ap : GoInterface) ∗
+      authObjAtC ap conn eps ⊢ etcdConnOnce conn eps := by
+  iintro ⟨#Hnc, #Ho, #Haf, #Hobj⟩
+  iunfold isNewClient at Hnc
+  icases Hnc with ⟨-, -, -, -, -, -, -, -, -, -, %connL, %apL, #HcL, #HaL, #HobjL⟩
+  ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Haf HaL
+  have hap : apL = ap := by
+    have h := ((interface_mkOk_inj _ _ _ _).1 Hag).2
+    exact (go.intoVal_inj h).symm
+  subst hap
+  ihave %Hc := authObjAtC_agree apL connL conn eps eps $$ [HobjL Hobj]
+  · iframe HobjL Hobj
+  subst Hc
+  iunfold onceClient at Ho
+  icases Ho with ⟨%connO, %addrO, #HcO, #HoC⟩
+  iunfold etcdConnOnce at HoC
+  icases HoC with ⟨%ic2, #Hg2, #Hok2⟩
+  ihave %HcE := typedPointsto_agree_wand _ _ _ _ _ $$ HcL HcO
+  subst HcE
+  iunfold authObjAtC at Hobj
+  icases Hobj with ⟨%rac, %sl, -, -, #He, -⟩
+  iunfold isEtcdConn at He
+  icases He with ⟨%ic1, #Hg1, -⟩
+  ihave %Hic := grpcConn_ic_agree connL eps addrO ic1 ic2 _ _ _ _ $$ [Hg1 Hg2]
+  · iframe Hg1 Hg2
+  subst Hic
+  unfold etcdConnOnce
+  iexists ic1
+  iframe Hg1 Hok2
+
+open Iris.ProofMode in
+/-- **`New`'s client configured for one attempt per call makes one attempt** (#101 item 6 D): `isNewClient`'s
+one-attempt conjunct at the client's configuration. -/
+theorem isNewClient_onceOf [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) (cfg : go_etcd_io.etcd.client.v3.Config) :
+    isNewClient cl eps V ∗ clientF cl go!"cfg" ↦□ cfg ⊢
+      (⌜cfg.MaxUnaryRetries' = W64 1⌝ → onceClient cl) := by
+  iintro ⟨#Hnc, #Hcfg⟩ %h1
+  iunfold isNewClient at Hnc
+  icases Hnc with ⟨-, -, -, -, -, -, -, -, -, #H1, -⟩
+  iapply H1 $$ %cfg Hcfg %h1
 
 /-- **`New`'s client keeps its endpoints** (Q1 (c), 2026-11-05): what `Endpoints()` returns. -/
 theorem isNewClient_endpoints [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
@@ -246,10 +351,23 @@ theorem isNewClient_ctxC [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3r
     isNewClient cl eps V ⊢ ∃ cx : GoInterfaceOk, clientF cl go!"ctx" ↦□ GoInterface.ok cx ∗
       metadata.outgoingCtxOkC cx := by
   unfold isNewClient
-  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, -, %cxo, %Hcx, #HC⟩, -⟩
+  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, -, %cxo, %Hcx, #HC, -⟩, -⟩
   subst Hcx
   iexists cxo
   iframe #
+
+/-- Lock and Campaign use the client's own context for cleanup on error.
+Keep the context created by WithCancel even after the request context expires. -/
+theorem isNewClient_context [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
+    isNewClient cl eps V ⊢ ∃ (cx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+      clientF cl go!"ctx" ↦□ GoInterface.ok cx ∗ context.isContext cx cd ∗
+      metadata.outgoingCtxOkC cx := by
+  unfold isNewClient
+  iintro ⟨-, -, -, -, -, -, -, ⟨%v, #H, -, %cx, %Hv, #Hmd, %cd, #Hctx⟩, -⟩
+  subst Hv
+  iexists cx, cd
+  iframe H Hctx Hmd
 
 /-- (Sweep repairs 1, B5) **`New`'s client's context is not nil.** -/
 theorem isNewClient_ctxOk [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
@@ -258,7 +376,7 @@ theorem isNewClient_ctxOk [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3
       (∃ cx : GoInterface, clientF cl go!"ctx" ↦□ cx ∗ ⌜cx ≠ GoInterface.nil⌝) ∗
         clientCheckFields cl := by
   unfold isNewClient
-  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, %Hnn, -⟩, #F⟩
+  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, %Hnn, -⟩, #F, -⟩
   iframe F
   iexists cx
   iframe H

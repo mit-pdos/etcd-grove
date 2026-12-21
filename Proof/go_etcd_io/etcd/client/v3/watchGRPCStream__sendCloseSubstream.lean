@@ -104,7 +104,7 @@ theorem watchGRPCStream.sendCloseSubstream.wp_proof [ExtSemantics clockExt] [Clo
         ileft
         iframe Hse
         ipureintro
-        exact ⟨Or.inr (Or.inr Hca), rfl⟩
+        exact ⟨Or.inr (Or.inr Hca), rfl, rfl⟩
       iapply respPkOk_nil
       unfold KVState.rangeEvents; simp
     isplitr

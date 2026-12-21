@@ -11,6 +11,7 @@ locked, or re-created). On the error paths `Unlock(client.Ctx())`'s result is dr
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Mutex__Lock
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Mutex__tryAcquire
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Mutex__Unlock
@@ -38,16 +39,17 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Mutex.Lock.wp_proof
-    (wp_tryAcquire : Mutex.tryAcquire.spec (GF := GF) (hG := hG))
+theorem Mutex.Lock.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+    (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
+    (wp_tryAcquire : Mutex.tryAcquire.specAt (GF := GF) (hG := hG) C)
     (wp_GetResponseRange : ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))
     (wp_Client : Session.Client.spec (GF := GF) (hG := hG))
-    (wp_waitDeletes : waitDeletes.spec (GF := GF) (hG := hG))
+    (wp_waitDeletes : waitDeletes.specAt (GF := GF) (hG := hG) C)
     (wp_Ctx : Client.Ctx.spec (GF := GF) (hG := hG))
-    (wp_Unlock : Mutex.Unlock.spec (GF := GF) (hG := hG)) :
-    Mutex.Lock.spec (GF := GF) (hG := hG) := by
+    (wp_Unlock : Mutex.Unlock.specAt (GF := GF) (hG := hG) C) :
+    Mutex.Lock.specAt (GF := GF) (hG := hG) C := by
   intro m s γ client id pfx st ctx cs lo
-  wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hcc, #Hlo⟩
+  wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hlo⟩
   wp_auto
   wp_apply wp_tryAcquire m s γ client id pfx st ctx cs lo $$ [$Hlt $Hm $Hst $Hctx $HctxC $Hlo]
     as %resp %err ⟨Hlt, Hres⟩
@@ -143,13 +145,13 @@ theorem Mutex.Lock.wp_proof
   have Hpos := (Hrevs ow How).1
   have Hrev1 : 0 < sint.Z (rev - W64 1) := by word
   wp_apply wp_Client s γ client id $$ [$Hsess]
-  wp_apply wp_waitDeletes ctx cs client pfx (rev - W64 1) r $$ [$Hlt $Hcl $Hctx $HctxC $Hcc $Hr]
+  wp_apply wp_waitDeletes ctx cs client pfx (rev - W64 1) r $$ [$Hlt $Hcl $Hctx $HctxC $Hr]
     as %werr ⟨Hlt, Hwd⟩
   · (try iframe Hlt)
     ipureintro; exact ⟨Hpfx, Hpl, Int.le_of_lt Hrev1⟩
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, #Hkvf, -, #Hctxf, #Hcctx, #HcctxC, #HKV, -, -, -⟩
+  ihave Hcl' := getOps client pfx $$ Hcl
+  iunfold contenderOps at Hcl'
+  icases Hcl' with ⟨%kv, %cctx, %ccs, #Hkvf, #Hctxf, #Hcctx, #HcctxC, #HKV, -, -⟩
   icases Hwd with (%Hwne | ⟨%Hwnil, %R0, %sw, #HR0, #Hsw, %Hw⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, werr = GoInterface.ok e := by
       cases werr with
@@ -172,14 +174,15 @@ theorem Mutex.Lock.wp_proof
   wp_auto
   ihave #Hopts : optsAt (GF := GF) slice.nil ([] : List (OpFull → OpFull)) $$ []
   · iapply optsAt_nil
-  iunfold isEtcdKV at HKV
+  iunfold isQueueKV at HKV
   ihave #HG := HKV $$ %ctx %cs %key %slice.nil %([] : List (OpFull → OpFull)) %R0
   wp_apply HG $$ [$Hlt] as %gresp %gerr ⟨Hlt, #Hgres⟩
   · iframe Hctx HctxC Hopts HR0
     ipureintro
-    exact ⟨keyOp_not_panics, (keyOp_t key).1, keyOp_size Hkln⟩
-  iunfold kvGetResult at Hgres
-  icases Hgres with (%Hgne | ⟨%Hgnil, %R, %gm, #HgRev, -, #HRR, -, %HRle, Hgr⟩)
+    exact ⟨keyOp_not_panics, (keyOp_t key).1, keyOp_exact key,
+      (keyOp_t key).2.2.2.2, keyOp_size Hkln⟩
+  iunfold kvGetResultR at Hgres
+  icases Hgres with (%Hgne | ⟨%Hgnil, %R, #HgRev, #HRR, %HRle, Hgr⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, gerr = GoInterface.ok e := by
       cases gerr with
       | nil => exact absurd rfl Hgne
@@ -277,6 +280,17 @@ theorem Mutex.Lock.wp_proof
   isplitl [Horigin]
   · iexists resp, fresh; iexact Horigin
   ipureintro; exact ⟨Hp.1, HlR, Hp.2.2.1, Int.le_trans Hp.2.2.2.1 (Int.le_trans Hw.1 HRle')⟩
+
+theorem Mutex.Lock.wp_proof
+    (wp_tryAcquire : Mutex.tryAcquire.spec (GF := GF) (hG := hG))
+    (wp_GetResponseRange : ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG))
+    (wp_Client : Session.Client.spec (GF := GF) (hG := hG))
+    (wp_waitDeletes : waitDeletes.spec (GF := GF) (hG := hG))
+    (wp_Ctx : Client.Ctx.spec (GF := GF) (hG := hG))
+    (wp_Unlock : Mutex.Unlock.spec (GF := GF) (hG := hG)) :
+    Mutex.Lock.spec (GF := GF) (hG := hG) :=
+  Mutex.Lock.wp_proof_at isEtcdMutexClient contenderOps_full
+    wp_tryAcquire wp_GetResponseRange wp_Client wp_waitDeletes wp_Ctx wp_Unlock
 
 end proof
 

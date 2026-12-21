@@ -129,7 +129,7 @@ theorem outcElem_canceled (d : Bool) (γk : KVNames) (γ : EtcdWatchNames) (o : 
       ileft
       iframe Hse
       ipureintro
-      exact ⟨Or.inr (Or.inr hca), rfl⟩
+      exact ⟨Or.inr (Or.inr hca), rfl, rfl⟩
     iapply respPkOk_nil
     unfold KVState.rangeEvents; simp
   isplitr

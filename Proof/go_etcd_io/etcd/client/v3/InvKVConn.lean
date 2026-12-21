@@ -2511,10 +2511,13 @@ instance etcdInterceptorOk_persistent (ic : GoFunc) : Persistent (etcdIntercepto
 /-- **The attempt modes of the retry interceptor's contract**: any number of attempts (a
 persistent precondition), or a write that is never retried (D29: a refusal-free connection and
 no retry option, so the call's policy is the default `nonRepeatable`, which the interceptor
-retries only after a refusal). -/
+retries only after a refusal), or (#101 item 6, 2026-12-21) any call with no retry option on an
+interceptor whose retry bound is at most one (`MaxUnaryRetries: 1`: one attempt; only such an
+interceptor meets the mode, `etcdInterceptorOk1`). -/
 inductive AttemptMode where
   | any
   | write
+  | once
   deriving DecidableEq
 
 /-- **No endpoint of `addr` answers a write of the `*kv` with a refusal** (persistent): `noRefusalFor`
@@ -2553,6 +2556,7 @@ def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : 
   match md with
   | .any => iprop(□ ▷ P)
   | .write => iprop(▷ P ∗ ⌜kvMethod method ∧ scalarOpts vs⌝ ∗ noRefusalFor method addr)
+  | .once => iprop(▷ P ∗ ⌜scalarOpts vs⌝)
 
 /-- The retry interceptor's contract in a mode (D29): `etcdInterceptorOk` (`.any`),
 `etcdInterceptorOkW` (`.write`). -/
@@ -2593,11 +2597,11 @@ instance etcdInterceptorOkW_persistent (ic : GoFunc) :
 
 /-- The two modes of the contract (D29). -/
 theorem etcdInterceptorOkM_split (ic : GoFunc) :
-    (□ ∀ md : AttemptMode, etcdInterceptorOkM (GF := GF) md ic) ⊢
+    (□ ∀ md : AttemptMode, ⌜md ≠ .once⌝ → etcdInterceptorOkM (GF := GF) md ic) ⊢
       etcdInterceptorOk ic ∗ etcdInterceptorOkW ic := by
   iintro #H
   isplitl []
-  · ihave #H0 := H $$ %AttemptMode.any
+  · ihave #H0 := H $$ %AttemptMode.any %(by decide)
     unfold etcdInterceptorOkM etcdInterceptorOk
     iintro !> %conn %addr %ics %dopts %inv %method %Req %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om
       %inp %out %opts %vs %Ψ !> ⟨Htok, #Hgc, #Hinv, #Hrpc, #Hpre, #Hctx, #Hom, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
@@ -2606,7 +2610,7 @@ theorem etcdInterceptorOkM_split (ic : GoFunc) :
     unfold modePre
     iframe #
     iframe
-  · ihave #H2 := H $$ %AttemptMode.write
+  · ihave #H2 := H $$ %AttemptMode.write %(by decide)
     unfold etcdInterceptorOkW
     iexact H2
 

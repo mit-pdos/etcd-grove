@@ -675,11 +675,13 @@ theorem inRange_scope (kp : GoString) (recur : Bool) (hp : recur = true → kp �
 
 /-- The client watch's events of a range of revisions are the scope's. -/
 theorem rangeEvents_scope (σ : KVState) (o : OpFull) (inS : GoString → Bool)
+    (hnf : o.base.filterPut = false ∧ o.base.filterDelete = false)
     (h : ∀ k, EtcdGrove.inRange o.key o.base.rangeEnd k = inS k) (lo hi : Nat) :
     σ.rangeEvents o lo hi = kRangeEvsL σ inS lo hi := by
   unfold KVState.rangeEvents kRangeEvsL
   apply List.filter_congr
   intro ev _
+  rw [evKept_noFilter o hnf.1 hnf.2, Bool.and_true]
   exact h _
 
 end hist

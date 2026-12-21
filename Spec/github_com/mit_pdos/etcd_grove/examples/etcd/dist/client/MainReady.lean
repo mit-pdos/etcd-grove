@@ -6,7 +6,7 @@ endpoints `eps` and its client machines `nodes` (Lean-first, no Rocq counterpart
   `wlShare w epsL ns` (`client/Shares.lean`), the machine's thread token (`RunCache` takes it whole, every other
   arm its level-`0` token), and the pure facts the dispatch and the boot give (`wlPure w`: the workload's bounds;
   plain endpoints; a watch environment; the thread and receipt bounds (`RunWatch`, `RunCache`: `GenAll`'s receipts); `EtcdError` an `errors.As` target),
-  `MainReady` does not panic. The `auth` and `authLease` arms are reached with a `False` share (D2).
+  `MainReady` does not panic. The `authAdmin` arm (kind 12, #101 item 6) calls `RunAuthAdmin` at `authAdminShare`.
 - `MainReady.specKv` (N7-kv, M1, `notes/etcd-dist-n7kv.md`): **the kv arm only**, for any precondition `OP` of
   `RunKV` (`Orch`'s and, etcd-grove#100, the raw read's at the endpoints): of a `kv` workload (kind 0) the switch
   reaches `RunKV` alone. M1's `etcd_kv_safe_nocrash` uses it.

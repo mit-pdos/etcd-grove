@@ -560,16 +560,19 @@ theorem setup_reply_like (ρ : ReqNames) (γz : GName) (L : List EntryModel)
 
 /-- **A reply to `SetUp`'s `j`-th request but `AuthEnable`**: its effect, recorded by the update
 or already there. -/
-theorem setup_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (ctx : GoInterface)
+theorem setup_reply {L₀ : List EntryModel} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
+    (ctx : GoInterface)
     (γz : GName) (j : Nat) (rq₀ : apply.IRRModel) (hj : setupReqAt j rq₀) (md : GrpcMd)
     (Ek : CoPset) (h1 : (↑authHistN : CoPset) ⊆ Ek)
     (h2 : (↑setupN : CoPset) ⊆ Ek) (h3 : (↑grpcConnN : CoPset) ⊆ Ek) :
     ⊢ clientAttemptMd conn none md -∗ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
-      v3rpc.adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) rq₀ (fun _ => effLb ρ.kv j) ={Ek}=∗
+      v3rpc.adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) rq₀ (fun _ => effLb ρ.kv j) L₀ ={Ek}=∗
       effLb ρ.kv j := by
   iintro #hmd #Hc #Hn #Hx #Hr
   iunfold v3rpc.adminReplied at Hr
   icases Hr with ⟨%hm, %rq', %L, %Hw, #HL, #Hpub, #Hq, #Hb⟩
+  iunfold adminQhL at Hq
+  icases Hq with ⟨#Hq, -⟩
   iunfold adminQh at Hq
   icases Hq with ⟨-, #Hrec⟩
   iunfold adminRecRes at Hrec
@@ -599,13 +602,13 @@ theorem setup_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (
 
 /-- **`AuthEnable`'s reply**: the history frozen at `setupSt r`, at a lower bound `Lset` of the
 requested log, and `setupSt r` published. -/
-theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
+theorem setup_reply_enable {L₀ : List EntryModel} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
     (ctx : GoInterface) (γz : GName) (γa : auth.AuthNames) (md : GrpcMd)
     (hmode : E.authMode = .on γa)
     (hc0 : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) (Ek : CoPset) (h1 : (↑authHistN : CoPset) ⊆ Ek)
     (h2 : (↑setupN : CoPset) ⊆ Ek) (h3 : (↑grpcConnN : CoPset) ⊆ Ek) :
     ⊢ clientAttemptMd conn none md -∗ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
-      v3rpc.adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable (setupDone ρ.raft ρ.kv γz)
+      v3rpc.adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable (setupDone ρ.raft ρ.kv γz) L₀
       ={Ek}=∗
       ∃ (hs : List AuthState) (Lset : List EntryModel) (k : Nat) (r : Nat),
         authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
@@ -615,6 +618,8 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
   iintro #hmd #Hc #Hn #Hx #Hr
   iunfold v3rpc.adminReplied at Hr
   icases Hr with ⟨%hm, %rq', %L, %Hw, #HL, #Hpub, #Hq, #Hb⟩
+  iunfold adminQhL at Hq
+  icases Hq with ⟨#Hq, -⟩
   iunfold adminQh at Hq
   icases Hq with ⟨-, #Hrec⟩
   iunfold adminRecRes at Hrec
@@ -673,22 +678,23 @@ theorem setup_pre_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
     (hj : ∀ um : apply.UserAddModel, um.name = name → um.noPassword = false → um.pwSure →
       setupReqAt j (irrUserAdd um))
     (hj7 : j < 7) (hlen : name.length ≤ backend.maxKeySize) :
-    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
+    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗ srvReqLogLb ρ.raft [] -∗
       attemptPre conn none (v3rpc.etcdUserAddSpec (srvTLSId s) E ρ) (⟨name, pw⟩ : UserAddW)
         (setupReplied s E ρ conn ctx
-          (fun tok => v3rpc.userAddReplied (srvTLSId s) E ρ tok name (fun _ => effLb ρ.kv j))) := by
-  iintro #Hc #Hn #Hx
+          (fun tok => v3rpc.userAddReplied (srvTLSId s) E ρ tok name (fun _ => effLb ρ.kv j) [])) := by
+  iintro #Hc #Hn #Hx #HL0
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdUserAddSpec, v3rpc.etcdUserAddSpecW
   isplitr
   · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j)
+  iexists (fun _ => effLb ρ.kv j), []
   isplitr
   · ipureintro; exact hlen
   isplitr
-  · imodintro
-    iintro %um %hum
+  · iexact HL0
+  isplitr
+  · iintro %um %hum
     iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ (hj um hum.1 hum.2.1 hum.2.2) hj7 $$ Hc Hn Hx
   · iintro #Hr
@@ -702,20 +708,22 @@ theorem setup_pre_userGrantRole (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (c
     (ctx : GoInterface) (γz : GName) (j : Nat) (user role : GoString)
     (hj : setupReqAt j (irrUserGrantRole user role)) (hj7 : j < 7)
     (hlen : user.length ≤ backend.maxKeySize) :
-    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
+    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗ srvReqLogLb ρ.raft [] -∗
       attemptPre conn none (v3rpc.etcdUserGrantRoleSpec (srvTLSId s) E ρ) (user, role)
         (setupReplied s E ρ conn ctx
           (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrUserGrantRole user role)
-            (fun _ => effLb ρ.kv j))) := by
-  iintro #Hc #Hn #Hx
+            (fun _ => effLb ρ.kv j) [])) := by
+  iintro #Hc #Hn #Hx #HL0
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdUserGrantRoleSpec, v3rpc.etcdUserGrantRoleSpecW
   isplitr
   · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j)
+  iexists (fun _ => effLb ρ.kv j), []
   isplitr
   · ipureintro; exact hlen
+  isplitr
+  · iexact HL0
   isplitr
   · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ hj hj7 $$ Hc Hn Hx
@@ -730,19 +738,21 @@ theorem setup_pre_roleAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
     (ctx : GoInterface) (γz : GName) (j : Nat) (name : GoString)
     (hj : setupReqAt j (irrRoleAdd name)) (hj7 : j < 7)
     (hlen : name.length ≤ backend.maxKeySize) :
-    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
+    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗ srvReqLogLb ρ.raft [] -∗
       attemptPre conn none (v3rpc.etcdRoleAddSpec (srvTLSId s) E ρ) name
         (setupReplied s E ρ conn ctx
-          (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrRoleAdd name) (fun _ => effLb ρ.kv j))) := by
-  iintro #Hc #Hn #Hx
+          (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrRoleAdd name) (fun _ => effLb ρ.kv j) [])) := by
+  iintro #Hc #Hn #Hx #HL0
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdRoleAddSpec, v3rpc.etcdRoleAddSpecW
   isplitr
   · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j)
+  iexists (fun _ => effLb ρ.kv j), []
   isplitr
   · ipureintro; exact hlen
+  isplitr
+  · iexact HL0
   isplitr
   · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ hj hj7 $$ Hc Hn Hx
@@ -757,20 +767,22 @@ theorem setup_pre_roleGrantPermission (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     (ctx : GoInterface) (γz : GName) (j : Nat) (name : GoString) (w : PermW)
     (hj : setupReqAt j (irrRoleGrantPermission name (some w))) (hj7 : j < 7)
     (hlen : name.length ≤ backend.maxKeySize) :
-    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
+    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗ srvReqLogLb ρ.raft [] -∗
       attemptPre conn none (v3rpc.etcdRoleGrantPermissionSpec (srvTLSId s) E ρ) (name, w)
         (setupReplied s E ρ conn ctx
           (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok (irrRoleGrantPermission name (some w))
-            (fun _ => effLb ρ.kv j))) := by
-  iintro #Hc #Hn #Hx
+            (fun _ => effLb ρ.kv j) [])) := by
+  iintro #Hc #Hn #Hx #HL0
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdRoleGrantPermissionSpec, v3rpc.etcdRoleGrantPermissionSpecW
   isplitr
   · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j)
+  iexists (fun _ => effLb ρ.kv j), []
   isplitr
   · ipureintro; exact hlen
+  isplitr
+  · iexact HL0
   isplitr
   · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ hj hj7 $$ Hc Hn Hx
@@ -783,18 +795,20 @@ theorem setup_pre_roleGrantPermission (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
 /-- `AuthEnable()`, after the other seven effects. -/
 theorem setup_pre_authEnable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
     (ctx : GoInterface) (γz : GName) :
-    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
+    ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗ srvReqLogLb ρ.raft [] -∗
       (□ ∀ i, ⌜i < 7⌝ -∗ effLb ρ.kv i) -∗
       attemptPre conn none (v3rpc.etcdAuthEnableSpec (srvTLSId s) E ρ) ()
         (setupReplied s E ρ conn ctx
-          (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok irrAuthEnable (setupDone ρ.raft ρ.kv γz))) := by
-  iintro #Hc #Hn #Hx #Hall
+          (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok irrAuthEnable (setupDone ρ.raft ρ.kv γz) [])) := by
+  iintro #Hc #Hn #Hx #HL0 #Hall
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdAuthEnableSpec, v3rpc.etcdAuthEnableSpecW
   isplitr
   · imodintro; iintro %_; itrivial
-  iexists setupDone ρ.raft ρ.kv γz
+  iexists setupDone ρ.raft ρ.kv γz, []
+  isplitr
+  · iexact HL0
   isplitr
   · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu_enable s E ρ conn ctx γz $$ Hc Hn Hx Hall
@@ -811,11 +825,11 @@ theorem setup_post (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (c
     (h3 : (↑grpcConnN : CoPset) ⊆ Ek) :
     ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
       setupReplied s E ρ conn ctx (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok rq₀
-        (fun _ => effLb ρ.kv j)) () ={Ek}=∗ effLb ρ.kv j := by
+        (fun _ => effLb ρ.kv j) []) () ={Ek}=∗ effLb ρ.kv j := by
   iintro #Hc #Hn #Hx Hr
   iunfold setupReplied at Hr
   icases Hr with ⟨%md, #hmd, #Hr⟩
-  iapply setup_reply s E ρ conn ctx γz j rq₀ hj md Ek h1 h2 h3 $$ hmd Hc Hn Hx Hr
+  iapply setup_reply (L₀ := []) s E ρ conn ctx γz j rq₀ hj md Ek h1 h2 h3 $$ hmd Hc Hn Hx Hr
 
 /-- **A set-up `UserAdd`'s success**: its effect. -/
 theorem setup_post_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
@@ -826,13 +840,13 @@ theorem setup_post_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
     (h3 : (↑grpcConnN : CoPset) ⊆ Ek) :
     ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
       setupReplied s E ρ conn ctx (fun tok => v3rpc.userAddReplied (srvTLSId s) E ρ tok name
-        (fun _ => effLb ρ.kv j)) () ={Ek}=∗ effLb ρ.kv j := by
+        (fun _ => effLb ρ.kv j) []) () ={Ek}=∗ effLb ρ.kv j := by
   iintro #Hc #Hn #Hx Hr
   iunfold setupReplied at Hr
   icases Hr with ⟨%md, #hmd, #Hr⟩
   iunfold v3rpc.userAddReplied at Hr
   icases Hr with ⟨%um, %hum, #Hr⟩
-  iapply setup_reply s E ρ conn ctx γz j _ (hj um hum.1 hum.2.1 hum.2.2) md Ek h1 h2 h3 $$ hmd Hc Hn Hx Hr
+  iapply setup_reply (L₀ := []) s E ρ conn ctx γz j _ (hj um hum.1 hum.2.1 hum.2.2) md Ek h1 h2 h3 $$ hmd Hc Hn Hx Hr
 
 /-- **`AuthEnable`'s success**: the frozen history and the published `setupSt`. -/
 theorem setup_post_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
@@ -841,7 +855,7 @@ theorem setup_post_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
     (h2 : (↑setupN : CoPset) ⊆ Ek) (h3 : (↑grpcConnN : CoPset) ⊆ Ek) :
     ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗ setupCtx s conn ctx -∗
       setupReplied s E ρ conn ctx
-        (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok irrAuthEnable (setupDone ρ.raft ρ.kv γz)) ()
+        (fun tok => v3rpc.adminReplied (srvTLSId s) E ρ tok irrAuthEnable (setupDone ρ.raft ρ.kv γz) []) ()
       ={Ek}=∗
       ∃ (hs : List AuthState) (Lset : List EntryModel) (k : Nat) (r : Nat),
         authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
@@ -851,7 +865,7 @@ theorem setup_post_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
   iintro #Hc #Hn #Hx Hr
   iunfold setupReplied at Hr
   icases Hr with ⟨%md, #hmd, #Hr⟩
-  iapply setup_reply_enable s E ρ conn ctx γz γa md hmode hc0 Ek h1 h2 h3 $$ hmd Hc Hn Hx Hr
+  iapply setup_reply_enable (L₀ := []) s E ρ conn ctx γz γa md hmode hc0 Ek h1 h2 h3 $$ hmd Hc Hn Hx Hr
 
 /-- **`SetUp`'s ghost state, from the client's view** (`authHistN`, `setupN` in `E`): the cell and
 `SetUp`'s invariant, open at the boot history. -/

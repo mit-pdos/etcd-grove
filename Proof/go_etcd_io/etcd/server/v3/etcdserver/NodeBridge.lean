@@ -558,7 +558,9 @@ the batch, its conf entries skipped from the view's index, `skippedIn_noConf`; t
 from `node.Tick.spec`, `Stop` from `node.Stop.spec`, `ReadIndex` from `node.ReadIndex.spec`, the
 context committed to the read's update after the committed log the caller's bound names
 (`srvReadCtx_commit`, by the context's fresh token); the registration `E.RQ id n Qr` is the
-context's (`srvRQ`), the error `applyErrIs_of_nodeErr`'s (through `nodeErrS_nodeErr`). -/
+context's (`srvRQ`), the error `applyErrIs_of_nodeErr`'s (through `nodeErrS_nodeErr`);
+(#101 item 10, 2026-12-21) `TransferLeadership` from `node.TransferLeadership.spec`, at the server's
+untraced cluster (`srvClusterOk_untraced`). -/
 theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issued : GName)
     (wp_Ready : letI := srvStor (GF := GF) γ.node; node.Ready.spec (GF := GF) (hG := hG))
     (wp_Advance : letI := srvStor (GF := GF) γ.node;
@@ -569,7 +571,9 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
       node.ReadIndex.spec (GF := GF) (hG := hG))
     (wp_ApplyConfChange : letI := srvStor (GF := GF) γ.node;
       node.ApplyConfChange.spec (GF := GF) (hG := hG))
-    (hPend : srvMemIds_pend.law (GF := GF)) :
+    (hPend : srvMemIds_pend.law (GF := GF))
+    (wp_TransferLeadership : letI := srvStor (GF := GF) γ.node;
+      node.TransferLeadership.spec (GF := GF) (hG := hG)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       rnEnvOk E γ ∗ rnIsNode γ ∗ srvCommittedInv s E.γr ∗
       rnMemStorReg γ ∗ srvRdCtxInv E.γr.raft issued ⊢
@@ -832,7 +836,15 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iexact Hvac
   isplitr
   rotate_left
-  · iexact Hnode0
+  · isplitr
+    · -- (#101 item 10) `TransferLeadership`, at the server's untraced cluster
+      iintro !> %ctx %cd %lead %tr %Φ !> #Hctx HΦ
+      ihave %Htr := srvClusterOk_untraced (γ := γ.srv) $$ Hcl
+      wp_apply wp_TransferLeadership γ.nl γ.node.cl srvClusterN γ.id lead tr ctx cd Htr $$ []
+      · iframe #
+      iapply HΦ
+      itrivial
+    · iexact Hnode0
   · -- `ReadIndex`
     iintro !> %ctx %cd %sl %id %n %Qr %Φ !> ⟨#Hctx, #Hsl, #Hcal, #Hau, Hfresh⟩ HΦ
     imod committedAtLeast_log s E.γr n ⊤ CoPset.subseteq_top $$ Hcinv Hcal with ⟨%L, #HL, %HnL⟩

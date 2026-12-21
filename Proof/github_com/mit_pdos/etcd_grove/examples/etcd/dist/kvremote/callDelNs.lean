@@ -44,14 +44,14 @@ theorem callDel_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_delOpts : delOpts.spec (GF := GF) (hG := hG)) :
     callDel_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ key e Q hAs hk hsz
+  intro cl γ Rf key e Q hAs hk hsz
   wp_start as ⟨Hlt, #Hkc, Hau⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   iunfold kvCliNs at Hkc
   icases Hkc with ⟨%v, #Hkvf, #Hview⟩
-  iunfold kvViewAt at Hview
-  icases Hview with ⟨-, -, #HDel, -, -⟩
+  iunfold kvOrdAt at Hview
+  icases Hview with ⟨-, #HDel, -, -, -⟩
   iunfold kvViewDelete at HDel
   wp_auto
   wp_apply context.wp_Background

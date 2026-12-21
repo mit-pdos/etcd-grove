@@ -27,11 +27,11 @@ theorem retryAuthClient.RoleAdd.wp_proof
     (wp_authClient_RoleAdd : etcdserverpb.authClient.RoleAdd.spec (GF := GF) (hG := hG)) :
     retryAuthClient.RoleAdd.spec (GF := GF) (hG := hG) := by
   intro rac conn addr Spec Q ctx om cd inp m opts vs
-  wp_start as ⟨Hlt, #Hrac, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
+  wp_start as ⟨Hlt, #Hrac, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
   iunfold retryAuthAt at Hrac
   icases Hrac with ⟨%ac, #Hac, #Hstub⟩
   wp_auto
-  wp_apply +noauto wp_authClient_RoleAdd ac conn addr Spec Q ctx om cd inp m opts vs $$ [Hlt Hin]
+  wp_apply +noauto wp_authClient_RoleAdd ac conn addr Spec Q ctx om cd inp m opts vs $$ [Hlt Hin Hpre]
   · iframe #
     iframe
     try (ipureintro; exact Hsz)

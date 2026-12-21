@@ -619,7 +619,7 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
 
 /-- The Maintenance workload uses the same endpoints in each round. -/
 def maintCalls (d : Deployment) : IProp GF :=
-  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11⌝ → maintShare (Gg := Gg) (d.members.map Member.client)))
+  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14⌝ → maintShare (Gg := Gg) (d.members.map Member.client)))
 
 instance maintCalls_persistent (d : Deployment) : Persistent (maintCalls (Gg := Gg) d) := by
   unfold maintCalls; infer_instance
@@ -684,7 +684,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     [∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)
   ihave #Hreads : reads $$ []
   · unfold reads; iframe Hmaint Hlm
-  have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 11 →
+  have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → (w.kind = W64 11 ∨ w.kind = W64 14) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
@@ -694,7 +694,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     iapply Hm
     ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
   have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
-      (w.kind = W64 7 ∨ w.kind = W64 11) →
+      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     rcases hk with hk | hk
@@ -723,11 +723,11 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iprop(reads ∗ kvLeaseRight c.view.kv) ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx
-      by_cases hm : x.kind = W64 11
+      by_cases hm : x.kind = W64 11 ∨ x.kind = W64 14
       · iintro ⟨H, -⟩
         iapply hmaint (ρ := ρ0) k x hx hm $$ H
       have hk := hls x (List.mem_of_getElem? hx)
-      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd h hm))
+      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm))
       unfold reads
       iintro ⟨⟨-, #H⟩, #HR⟩
       isplitl []
@@ -761,7 +761,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [hj] at hx
         exact ⟨rfl, (Option.some.inj hx).symm⟩
       · have h7 := hoth k x hx hkj
-        rcases h7 with h7 | h7 <;> rw [h7] at hk <;>
+        rcases h7 with h7 | h7 | h7 <;> rw [h7] at hk <;>
           rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
     -- the orchestrators: the sole writer's share to `j`, the lease shares to the others
     have hS1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [s.kind] →
@@ -785,7 +785,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     rcases hsk with hk0 | hk12
     · -- kv: M1's start of the store
       ihave Hsys := kvSysNs_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd
-      imod (kv_startS (Gg := Gg) (kvSysNs (Gg := Gg) c.γk gstOfNs) ns s.ops hnsnd
+      imod (kvSysNs_upInit (Gg := Gg) kvAll c.γk) $$ Hsys with ⟨%γr, Hsys⟩
+      imod (kv_startS (Gg := Gg) (kvSysNs (Gg := Gg) c.γk γr gstOfNs) ns s.ops hnsnd
           ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
         with ⟨%ρ, Ho, #Ha⟩
       imodintro
@@ -799,7 +800,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iapply BigSepL.bigSepL_singleton.2
         rw [wlShare_kv hk0]
         iunfold kvOrchPreNs
-        iexists c.view
+        iexists c.view, γr
         isplitr
         · ipureintro; rfl
         rw [show c.view.kv = c.γk from rfl]
@@ -807,13 +808,13 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iexact Hmem
       · have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
             membersAt (Gg := Gg) eps c.view ∗
-                remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk gstOfNs) kvEop) a ⊢
+                remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a ⊢
               wlNodeShare (Gg := Gg) (ρ := ρ) s (W64 c') a eps := by
           intro c' a _
           rw [wlNodeShare_kv hk0]
           iintro ⟨#Hm', #Ha'⟩
           iunfold kvNodePreNs
-          iexists c.view
+          iexists c.view, γr
           isplitr
           · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
           isplitl []
@@ -821,7 +822,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · rw [show c.view.kv = c.γk from rfl]
             iexact Ha'
         iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
-          (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk gstOfNs) kvEop) a) hX)
+          (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a) hX)
         imodintro
         isplitl []
         · iexact Hmem
@@ -925,12 +926,13 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
       · exact absurd (by rw [h]; decide) hk
-      · exact hmaint (ρ := ρ0) k x hx h
+      · exact hmaint (ρ := ρ0) k x hx (Or.inl h)
+      · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
     imodintro
     iexists ρ0
     rw [nodeList_nil hn0]
@@ -943,8 +945,9 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · iexact HP
     · iapply BigSepL.bigSepL_nil.2; iempintro
 
-/-- The original service table suffices when no orchestrator invokes Maintenance. -/
-def Deployment.NoMaint (d : Deployment) : Prop := ¬ ∃ w ∈ d.workloads, w.kind = W64 11
+/-- The original service table suffices when no orchestrator invokes Maintenance (nor moves the leader: #101
+item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`). -/
+def Deployment.NoMaint (d : Deployment) : Prop := ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14
 
 theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))

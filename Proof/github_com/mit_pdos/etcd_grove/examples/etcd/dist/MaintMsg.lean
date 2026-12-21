@@ -142,6 +142,43 @@ def pbAlarmResponseT : ProtoMsgT GF := { pbAlarmResponse with }
 @[simp] theorem pbAlarmResponse_wire :
     (pbAlarmResponse (GF := GF)).wire = alarmRespWire := rfl
 
+/-- MoveLeader's request: the caller's literal `&pb.MoveLeaderRequest{TargetID: t}` (no unknown
+fields). -/
+def pbMoveLeaderRequest : ProtoMsg GF where
+  ty := etcdserverpb.MoveLeaderRequest.ty
+  M := MoveLeaderReqC
+  tree := moveLeaderReqTree
+  send p m := iprop(∃ v : etcdserverpb.MoveLeaderRequest, p ↦ v ∗
+    ⌜m = ⟨v.TargetID', []⟩ ∧ v.unknownFields' = slice.nil⌝)
+  wireLen := moveLeaderReqSize
+  recv := moveLeaderReqRoC
+  recv_persistent _ _ := inferInstance
+  blank p := iprop(p ↦ (zero_val etcdserverpb.MoveLeaderRequest))
+  own p := iprop(∃ v : etcdserverpb.MoveLeaderRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
+
+def pbMoveLeaderRequestT : ProtoMsgT GF := { pbMoveLeaderRequest with }
+
+@[simp] theorem pbMoveLeaderRequest_wire :
+    (pbMoveLeaderRequest (GF := GF)).wire = moveLeaderReqWire := rfl
+
+/-- MoveLeader's response: the client reads none of its fields (as Defragment's). -/
+def pbMoveLeaderResponse : ProtoMsg GF where
+  ty := etcdserverpb.MoveLeaderResponse.ty
+  M := MoveLeaderRespC
+  tree := moveLeaderRespTree
+  send := moveLeaderRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
+  recv_persistent _ _ := inferInstance
+  blank p := iprop(p ↦ (zero_val etcdserverpb.MoveLeaderResponse))
+  own p := iprop(∃ v : etcdserverpb.MoveLeaderResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
+
+def pbMoveLeaderResponseT : ProtoMsgT GF := { pbMoveLeaderResponse with }
+
+@[simp] theorem pbMoveLeaderResponse_wire :
+    (pbMoveLeaderResponse (GF := GF)).wire = moveLeaderRespWire := rfl
+
 end etcd_dist
 end EtcdGrove
 end Perennial

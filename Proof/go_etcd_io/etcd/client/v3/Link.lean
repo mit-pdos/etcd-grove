@@ -73,6 +73,9 @@ public import Proof.go_etcd_io.etcd.client.v3.RetryLeaseClient
 public import Proof.go_etcd_io.etcd.client.v3.RetryMaintenanceClient
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__Err
 public import Proof.go_etcd_io.etcd.client.v3.WatchResponse__IsProgressNotify
+public import Proof.go_etcd_io.etcd.client.v3.WithFilterDelete
+public import Proof.go_etcd_io.etcd.client.v3.WithFilterPut
+public import Proof.go_etcd_io.etcd.client.v3.WithFragment
 public import Proof.go_etcd_io.etcd.client.v3.WithRequireLeader
 public import Proof.go_etcd_io.etcd.client.v3.authority
 public import Proof.go_etcd_io.etcd.client.v3.backoffLinearWithJitter
@@ -99,12 +102,18 @@ public import Proof.go_etcd_io.etcd.client.v3.ensureWatchHeader
 public import Proof.errors.Is
 public import Proof.errors.IsDeadlineExceeded
 public import Proof.errors.IsStatusErr
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__AuthDisable
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__AuthEnable
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__Authenticate
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleAdd
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleDelete
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleGrantPermission
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleRevokePermission
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserAdd
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserChangePassword
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserDelete
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserGrantRole
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserRevokeRole
 public import Proof.go_etcd_io.etcd.client.v3.filterCallOptions
 public import Proof.fmt.SprintfArgs
 public import Proof.google_golang_org.grpc.ClientConn__Invoke
@@ -167,12 +176,18 @@ public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolv
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__SetEndpoints
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__state
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.New
+public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__AuthDisable
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__AuthEnable
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__Authenticate
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__RoleAdd
+public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__RoleDelete
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__RoleGrantPermission
+public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__RoleRevokePermission
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__UserAdd
+public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__UserChangePassword
+public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__UserDelete
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__UserGrantRole
+public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__UserRevokeRole
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Compact
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__DeleteRange
 public import Proof.go_etcd_io.etcd.client.v3.retryKVClient__Put
@@ -208,20 +223,28 @@ public import Proof.go_etcd_io.etcd.client.v3.NewCluster
 public import Proof.go_etcd_io.etcd.client.v3.NewKV
 public import Proof.go_etcd_io.etcd.client.v3.NewLease
 public import Proof.go_etcd_io.etcd.client.v3.NewMaintenance
+public import Proof.go_etcd_io.etcd.client.v3.authClient__AuthDisable
 public import Proof.go_etcd_io.etcd.client.v3.authClient__AuthEnable
 public import Proof.go_etcd_io.etcd.client.v3.authClient__Authenticate
 public import Proof.go_etcd_io.etcd.client.v3.authClient__RoleAdd
+public import Proof.go_etcd_io.etcd.client.v3.authClient__RoleDelete
 public import Proof.go_etcd_io.etcd.client.v3.authClient__RoleGrantPermission
+public import Proof.go_etcd_io.etcd.client.v3.authClient__RoleRevokePermission
 public import Proof.go_etcd_io.etcd.client.v3.authClient__UserAdd
+public import Proof.go_etcd_io.etcd.client.v3.authClient__UserChangePassword
+public import Proof.go_etcd_io.etcd.client.v3.authClient__UserDelete
 public import Proof.go_etcd_io.etcd.client.v3.authClient__UserGrantRole
+public import Proof.go_etcd_io.etcd.client.v3.authClient__UserRevokeRole
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Grant
 public import Proof.go_etcd_io.etcd.client.v3.lessor__KeepAlive
+public import Proof.go_etcd_io.etcd.client.v3.lessor__KeepAliveOnce
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Leases
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Revoke
 public import Proof.go_etcd_io.etcd.client.v3.lessor__TimeToLive
 public import Proof.go_etcd_io.etcd.client.v3.lessor__closeRequireLeader
 public import Proof.go_etcd_io.etcd.client.v3.lessor__deadlineLoop
 public import Proof.go_etcd_io.etcd.client.v3.lessor__keepAliveCtxCloser
+public import Proof.go_etcd_io.etcd.client.v3.lessor__keepAliveOnce
 public import Proof.go_etcd_io.etcd.client.v3.lessor__recvKeepAlive
 public import Proof.go_etcd_io.etcd.client.v3.lessor__recvKeepAliveLoop
 public import Proof.go_etcd_io.etcd.client.v3.lessor__resetRecv
@@ -492,6 +515,18 @@ theorem v3.WatchResponse.wp_Err [HasExt reflectExt] :
 theorem v3.WatchResponse.wp_IsProgressNotify :
     EtcdGrove.WatchResponse.IsProgressNotify.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WatchResponse.IsProgressNotify.wp_proof ResponseHeader.wp_GetRevision
+
+theorem v3.wp_WithFilterDelete :
+    EtcdGrove.WithFilterDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithFilterDelete.wp_proof
+
+theorem v3.wp_WithFilterPut :
+    EtcdGrove.WithFilterPut.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithFilterPut.wp_proof
+
+theorem v3.wp_WithFragment :
+    EtcdGrove.WithFragment.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithFragment.wp_proof
 
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
@@ -880,6 +915,10 @@ theorem v3.Op.wp_toTxnRequest :
     EtcdGrove.Op.toTxnRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Op.toTxnRequest.wp_proof v3.Op.wp_toRequestOp v3.Cmp.wp_Clone v3.Cmp.wp_GetCompare
 
+theorem v3.Op.wp_toTxnRequestO :
+    EtcdGrove.Op.toTxnRequest.specO (GF := GF) (hG := hG) :=
+  EtcdGrove.Op.toTxnRequest.wp_proofO v3.Op.wp_toRequestOp v3.Cmp.wp_Clone v3.Cmp.wp_GetCompare
+
 theorem v3.wp_RetryAuthClient :
     EtcdGrove.RetryAuthClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.RetryAuthClient.wp_proof wp_NewAuthClient
@@ -976,6 +1015,10 @@ theorem v3.wp_ensureWatchHeader [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.
     EtcdGrove.ensureWatchHeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ensureWatchHeader.wp_proof
 
+theorem etcdserverpb.authClient.wp_AuthDisable :
+    EtcdGrove.etcdserverpb.authClient.AuthDisable.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.authClient.AuthDisable.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
 theorem etcdserverpb.authClient.wp_AuthEnable :
     EtcdGrove.etcdserverpb.authClient.AuthEnable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb.authClient.AuthEnable.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
@@ -984,17 +1027,37 @@ theorem etcdserverpb.authClient.wp_RoleAdd :
     EtcdGrove.etcdserverpb.authClient.RoleAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb.authClient.RoleAdd.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
 
+theorem etcdserverpb.authClient.wp_RoleDelete :
+    EtcdGrove.etcdserverpb.authClient.RoleDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.authClient.RoleDelete.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
 theorem etcdserverpb.authClient.wp_RoleGrantPermission :
     EtcdGrove.etcdserverpb.authClient.RoleGrantPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb.authClient.RoleGrantPermission.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
+theorem etcdserverpb.authClient.wp_RoleRevokePermission :
+    EtcdGrove.etcdserverpb.authClient.RoleRevokePermission.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.authClient.RoleRevokePermission.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
 
 theorem etcdserverpb.authClient.wp_UserAdd :
     EtcdGrove.etcdserverpb.authClient.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb.authClient.UserAdd.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
 
+theorem etcdserverpb.authClient.wp_UserChangePassword :
+    EtcdGrove.etcdserverpb.authClient.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.authClient.UserChangePassword.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
+theorem etcdserverpb.authClient.wp_UserDelete :
+    EtcdGrove.etcdserverpb.authClient.UserDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.authClient.UserDelete.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
 theorem etcdserverpb.authClient.wp_UserGrantRole :
     EtcdGrove.etcdserverpb.authClient.UserGrantRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb.authClient.UserGrantRole.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
+
+theorem etcdserverpb.authClient.wp_UserRevokeRole :
+    EtcdGrove.etcdserverpb.authClient.UserRevokeRole.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.authClient.UserRevokeRole.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
 
 theorem grpc.ClientConn.wp_NewStream :
     EtcdGrove.grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG) :=
@@ -1076,9 +1139,13 @@ theorem v3.retryKVClient.wp_DeleteRange :
     EtcdGrove.retryKVClient.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryKVClient.DeleteRange.wp_proof kVClient.wp_DeleteRange
 
+theorem v3.retryKVClient.wp_Txn :
+    EtcdGrove.retryKVClient.Txn.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryKVClient.Txn.wp_proof kVClient.wp_Txn
+
 theorem v3.kv.wp_Do [HasExt reflectExt] :
     EtcdGrove.kv.Do.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kv.Do.wp_proof v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange v3.wp_ContextError
+  EtcdGrove.kv.Do.wp_proof v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange v3.wp_ContextError v3.Op.wp_toTxnRequestO v3.retryKVClient.wp_Txn
 
 theorem v3.kv.wp_Delete [HasExt reflectExt] :
     EtcdGrove.kv.Delete.spec (GF := GF) (hG := hG) :=
@@ -1124,6 +1191,10 @@ theorem v3.progressRequest.wp_toPB [go_etcd_io.etcd.server.v3.etcdserver.api.v3r
     EtcdGrove.progressRequest.toPB.spec (GF := GF) (hG := hG) :=
   EtcdGrove.progressRequest.toPB.wp_proof
 
+theorem v3.retryAuthClient.wp_AuthDisable :
+    EtcdGrove.retryAuthClient.AuthDisable.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryAuthClient.AuthDisable.wp_proof etcdserverpb.authClient.wp_AuthDisable
+
 theorem v3.retryAuthClient.wp_AuthEnable :
     EtcdGrove.retryAuthClient.AuthEnable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.AuthEnable.wp_proof etcdserverpb.authClient.wp_AuthEnable
@@ -1132,21 +1203,37 @@ theorem v3.retryAuthClient.wp_RoleAdd :
     EtcdGrove.retryAuthClient.RoleAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.RoleAdd.wp_proof etcdserverpb.authClient.wp_RoleAdd
 
+theorem v3.retryAuthClient.wp_RoleDelete :
+    EtcdGrove.retryAuthClient.RoleDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryAuthClient.RoleDelete.wp_proof etcdserverpb.authClient.wp_RoleDelete
+
 theorem v3.retryAuthClient.wp_RoleGrantPermission :
     EtcdGrove.retryAuthClient.RoleGrantPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.RoleGrantPermission.wp_proof etcdserverpb.authClient.wp_RoleGrantPermission
+
+theorem v3.retryAuthClient.wp_RoleRevokePermission :
+    EtcdGrove.retryAuthClient.RoleRevokePermission.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryAuthClient.RoleRevokePermission.wp_proof etcdserverpb.authClient.wp_RoleRevokePermission
 
 theorem v3.retryAuthClient.wp_UserAdd :
     EtcdGrove.retryAuthClient.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.UserAdd.wp_proof etcdserverpb.authClient.wp_UserAdd
 
+theorem v3.retryAuthClient.wp_UserChangePassword :
+    EtcdGrove.retryAuthClient.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryAuthClient.UserChangePassword.wp_proof etcdserverpb.authClient.wp_UserChangePassword
+
+theorem v3.retryAuthClient.wp_UserDelete :
+    EtcdGrove.retryAuthClient.UserDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryAuthClient.UserDelete.wp_proof etcdserverpb.authClient.wp_UserDelete
+
 theorem v3.retryAuthClient.wp_UserGrantRole :
     EtcdGrove.retryAuthClient.UserGrantRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.UserGrantRole.wp_proof etcdserverpb.authClient.wp_UserGrantRole
 
-theorem v3.retryKVClient.wp_Txn :
-    EtcdGrove.retryKVClient.Txn.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.retryKVClient.Txn.wp_proof kVClient.wp_Txn
+theorem v3.retryAuthClient.wp_UserRevokeRole :
+    EtcdGrove.retryAuthClient.UserRevokeRole.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.retryAuthClient.UserRevokeRole.wp_proof etcdserverpb.authClient.wp_UserRevokeRole
 
 theorem v3.retryLeaseClient.wp_LeaseGrant :
     EtcdGrove.retryLeaseClient.LeaseGrant.spec (GF := GF) (hG := hG) :=
@@ -1192,6 +1279,10 @@ theorem v3.txn.wp_Then :
     EtcdGrove.txn.Then.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Then.wp_proof v3.Op.wp_isWrite v3.Op.wp_toRequestOp
 
+theorem v3.authClient.wp_AuthDisable [HasExt reflectExt] :
+    EtcdGrove.authClient.AuthDisable.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.authClient.AuthDisable.wp_proof v3.retryAuthClient.wp_AuthDisable v3.wp_ContextError
+
 theorem v3.authClient.wp_AuthEnable [HasExt reflectExt] :
     EtcdGrove.authClient.AuthEnable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authClient.AuthEnable.wp_proof v3.retryAuthClient.wp_AuthEnable v3.wp_ContextError
@@ -1200,17 +1291,37 @@ theorem v3.authClient.wp_RoleAdd [HasExt reflectExt] :
     EtcdGrove.authClient.RoleAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authClient.RoleAdd.wp_proof v3.retryAuthClient.wp_RoleAdd v3.wp_ContextError
 
+theorem v3.authClient.wp_RoleDelete [HasExt reflectExt] :
+    EtcdGrove.authClient.RoleDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.authClient.RoleDelete.wp_proof v3.retryAuthClient.wp_RoleDelete v3.wp_ContextError
+
 theorem v3.authClient.wp_RoleGrantPermission [HasExt reflectExt] :
     EtcdGrove.authClient.RoleGrantPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authClient.RoleGrantPermission.wp_proof v3.retryAuthClient.wp_RoleGrantPermission v3.wp_ContextError
+
+theorem v3.authClient.wp_RoleRevokePermission [HasExt reflectExt] :
+    EtcdGrove.authClient.RoleRevokePermission.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.authClient.RoleRevokePermission.wp_proof v3.retryAuthClient.wp_RoleRevokePermission v3.wp_ContextError
 
 theorem v3.authClient.wp_UserAdd [HasExt reflectExt] :
     EtcdGrove.authClient.UserAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authClient.UserAdd.wp_proof v3.retryAuthClient.wp_UserAdd v3.wp_ContextError
 
+theorem v3.authClient.wp_UserChangePassword [HasExt reflectExt] :
+    EtcdGrove.authClient.UserChangePassword.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.authClient.UserChangePassword.wp_proof v3.retryAuthClient.wp_UserChangePassword v3.wp_ContextError
+
+theorem v3.authClient.wp_UserDelete [HasExt reflectExt] :
+    EtcdGrove.authClient.UserDelete.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.authClient.UserDelete.wp_proof v3.retryAuthClient.wp_UserDelete v3.wp_ContextError
+
 theorem v3.authClient.wp_UserGrantRole [HasExt reflectExt] :
     EtcdGrove.authClient.UserGrantRole.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authClient.UserGrantRole.wp_proof v3.retryAuthClient.wp_UserGrantRole v3.wp_ContextError
+
+theorem v3.authClient.wp_UserRevokeRole [HasExt reflectExt] :
+    EtcdGrove.authClient.UserRevokeRole.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.authClient.UserRevokeRole.wp_proof v3.retryAuthClient.wp_UserRevokeRole v3.wp_ContextError
 
 theorem v3.lessor.wp_Grant [HasExt reflectExt] :
     EtcdGrove.lessor.Grant.spec (GF := GF) (hG := hG) :=
@@ -1247,6 +1358,14 @@ theorem v3.lessor.wp_deadlineLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 theorem v3.lessor.wp_KeepAlive [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.lessor.KeepAlive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lessor.KeepAlive.wp_proof context.wp_WithValue v3.lessor.wp_keepAliveCtxCloser v3.lessor.wp_recvKeepAliveLoop v3.lessor.wp_deadlineLoop
+
+theorem v3.lessor.wp_keepAliveOnce [HasExt reflectExt] :
+    EtcdGrove.lessor.keepAliveOnce.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lessor.keepAliveOnce.wp_proof v3.retryLeaseClient.wp_LeaseKeepAlive LeaseKeepAliveResponse.wp_GetHeader v3.wp_ContextError
+
+theorem v3.lessor.wp_KeepAliveOnce [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.lessor.KeepAliveOnce.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lessor.KeepAliveOnce.wp_proof v3.lessor.wp_keepAliveOnce v3.wp_isHaltErr v3.wp_ContextError
 
 theorem v3.lessor.wp_Leases [HasExt reflectExt] :
     EtcdGrove.lessor.Leases.spec (GF := GF) (hG := hG) :=

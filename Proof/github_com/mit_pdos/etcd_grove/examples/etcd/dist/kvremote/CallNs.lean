@@ -31,10 +31,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 theorem Call_ns.wp_proof (wp_call : call_ns.spec (GF := GF) (hG := hG)) :
     Call_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ x m Q hAs hg
+  intro cl γ R x m Q hAs hg
   wp_start as ⟨Hlt, #Hin, #Hkc, #Hsn, Hupd⟩
   wp_auto
-  wp_apply wp_call cl γ x m Q hAs hg $$ [$Hlt Hupd] as %y ⟨Hlt, Hy⟩
+  wp_apply wp_call cl γ R x m Q hAs hg $$ [$Hlt Hupd] as %y ⟨Hlt, Hy⟩
   · iframe Hupd; iframe #
   iapply HΦ
   iframe Hlt

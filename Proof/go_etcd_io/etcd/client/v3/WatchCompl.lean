@@ -81,7 +81,7 @@ theorem rangeExact_of_ne (key ed : GoString) (hkey : key ≠ []) : rangeExact ke
 an all-`0xff` key's range end `[0]` is registered open-ended, and every key from it on has it as a
 prefix). -/
 theorem covers_prefix (c : v3rpc.CreateReqM) (id : w64) (r : WatchRange)
-    (hc : v3rpc.createRangeOk c id r) (hkey : c.key ≠ []) (hend : c.rangeEnd = prefixRangeEnd c.key) :
+    (hc : v3rpc.createRgOk c id r) (hkey : c.key ≠ []) (hend : c.rangeEnd = prefixRangeEnd c.key) :
     ∀ k, r.covers k = true ↔ c.key <+: k := by
   intro k
   rw [rangeExact_of_ne c.key c.rangeEnd hkey c id r (if_neg hkey) rfl hc k, hend]
@@ -89,45 +89,47 @@ theorem covers_prefix (c : v3rpc.CreateReqM) (id : w64) (r : WatchRange)
 
 /-! ## The second cursor's steps (pure) -/
 
-/-- A registered range covering exactly the watch's range: its watch events are the watch's
-range events of the log. -/
-theorem rangeLogEvents_watchEvents (L : Log) (o : OpFull) (rg : WatchRange)
-    (hcov : ∀ k, rg.covers k = inRange o.key o.base.rangeEnd k) (lo hi : Nat) :
-    rangeLogEvents L o lo hi = watchEvents L rg lo hi := by
-  unfold rangeLogEvents watchEvents
+/-- A registered selection keeping exactly the watch's events (its range, its filters: I-W): its
+selected events are the watch's range events of the log. -/
+theorem rangeLogEvents_watchEvents (L : Log) (o : OpFull) (rg : v3rpc.WSel)
+    (hcov : ∀ ev, rg.keeps ev = (inRange o.key o.base.rangeEnd ev.kv.key && evKept o ev))
+    (lo hi : Nat) :
+    rangeLogEvents L o lo hi = v3rpc.selEvents L rg lo hi := by
+  rw [v3rpc.selEvents_eq]
+  unfold rangeLogEvents
   congr 1
   funext ev
   rw [hcov]
 
 /-- A sub-block of an empty block of watch events is empty. -/
-theorem watchEvents_sub_nil (L : Log) (rg : WatchRange) {a b x y : Nat} (h : watchEvents L rg a b = [])
-    (hax : a ≤ x) (hxy : x ≤ y) (hyb : y ≤ b) : watchEvents L rg x y = [] := by
-  rw [watchEvents_append L rg hax (show x ≤ b by omega),
-    watchEvents_append L rg hxy hyb] at h
+theorem watchEvents_sub_nil (L : Log) (rg : v3rpc.WSel) {a b x y : Nat} (h : v3rpc.selEvents L rg a b = [])
+    (hax : a ≤ x) (hxy : x ≤ y) (hyb : y ≤ b) : v3rpc.selEvents L rg x y = [] := by
+  rw [v3rpc.selEvents_append L rg hax (show x ≤ b by omega),
+    v3rpc.selEvents_append L rg hxy hyb] at h
   exact (List.append_eq_nil_iff.1 (List.append_eq_nil_iff.1 h).2).1
 
 /-- The events up to `q + 1` of the cursor's log, on another log of the store (in prefix order
 with it) that has them or when there are none (`q + 1 = lo`). -/
-theorem cut_transfer (L L' : Log) (hc : L <+: L' ∨ L' <+: L) (rg : WatchRange) (lo q : Nat)
+theorem cut_transfer (L L' : Log) (hc : L <+: L' ∨ L' <+: L) (rg : v3rpc.WSel) (lo q : Nat)
     (hq : q + 1 ≤ L.length ∨ q + 1 = lo) (hq' : q + 1 ≤ L'.length) :
-    watchEvents L rg lo (q + 1) = watchEvents L' rg lo (q + 1) := by
+    v3rpc.selEvents L rg lo (q + 1) = v3rpc.selEvents L' rg lo (q + 1) := by
   rcases hq with hq | hq
   · rcases hc with hc | hc
-    · exact watchEvents_prefix hc rg hq
-    · exact (watchEvents_prefix hc rg hq').symm
-  · rw [hq, watchEvents_empty L rg (Nat.le_refl _), watchEvents_empty L' rg (Nat.le_refl _)]
+    · exact v3rpc.selEvents_prefix hc rg hq
+    · exact (v3rpc.selEvents_prefix hc rg hq').symm
+  · rw [hq, v3rpc.selEvents_empty L rg (Nat.le_refl _), v3rpc.selEvents_empty L' rg (Nat.le_refl _)]
 
 /-- **The events of a response, from the second cursor**: the events so far `E` up to the cursor
 `q` (`q + 1` within the cursor's log `L`, or `lo`), then the response's `evs` (non-empty), the
 watch events `[lo, d)` of a log `L2` of the store: `evs` are those of `[q + 1, d)`. -/
-theorem cmpl_events_cut (L L2 : Log) (hc : L <+: L2 ∨ L2 <+: L) (rg : WatchRange) (lo q d : Nat)
-    (E evs : List EvM) (h1 : E = watchEvents L rg lo (q + 1)) (hlo : lo ≤ q + 1)
+theorem cmpl_events_cut (L L2 : Log) (hc : L <+: L2 ∨ L2 <+: L) (rg : v3rpc.WSel) (lo q d : Nat)
+    (E evs : List EvM) (h1 : E = v3rpc.selEvents L rg lo (q + 1)) (hlo : lo ≤ q + 1)
     (hq : q + 1 ≤ L.length ∨ q + 1 = lo)
-    (h2 : E ++ evs = watchEvents L2 rg lo d) (hd : d ≤ L2.length ∨ d ≤ lo) (hne : evs ≠ []) :
-    q + 1 ≤ d ∧ d ≤ L2.length ∧ evs = watchEvents L2 rg (q + 1) d := by
+    (h2 : E ++ evs = v3rpc.selEvents L2 rg lo d) (hd : d ≤ L2.length ∨ d ≤ lo) (hne : evs ≠ []) :
+    q + 1 ≤ d ∧ d ≤ L2.length ∧ evs = v3rpc.selEvents L2 rg (q + 1) d := by
   have hlod : lo < d := by
     refine Classical.byContradiction fun hc' => ?_
-    rw [watchEvents_empty L2 rg (show d ≤ lo by omega)] at h2
+    rw [v3rpc.selEvents_empty L2 rg (show d ≤ lo by omega)] at h2
     exact hne (List.append_eq_nil_iff.1 h2).2
   have hdL2 : d ≤ L2.length := hd.resolve_right (by omega)
   have hq2 : q + 1 ≤ L2.length := by
@@ -138,53 +140,53 @@ theorem cmpl_events_cut (L L2 : Log) (hc : L <+: L2 ∨ L2 <+: L) (rg : WatchRan
       rcases hc with hc | hc
       · exact absurd (Nat.le_trans hqL hc.length_le) hn
       · exact hc
-    rw [watchEvents_prefix hpre rg hdL2] at h2
-    rw [h1, watchEvents_append L rg (Nat.le_of_lt hlod) (show d ≤ q + 1 by omega),
+    rw [v3rpc.selEvents_prefix hpre rg hdL2] at h2
+    rw [h1, v3rpc.selEvents_append L rg (Nat.le_of_lt hlod) (show d ≤ q + 1 by omega),
       List.append_assoc] at h2
     have := congrArg List.length h2
     simp only [List.length_append] at this
     exact hne (List.eq_nil_of_length_eq_zero (by omega))
   rw [h1, cut_transfer L L2 hc rg lo q hq hq2] at h2
-  rcases v3rpc.watchEvents_mid L2 rg lo (q + 1) d evs hlo h2 with h | ⟨h3, h4⟩
+  rcases selEvents_mid L2 rg lo (q + 1) d evs hlo h2 with h | ⟨h3, h4⟩
   · exact absurd h hne
   · exact ⟨h3, hdL2, h4⟩
 
 /-- **The second cursor after events**: the last event's revision `q'` (above the cursor `q`,
 below `d`), no event after it before `d`. -/
-theorem cmpl_events_last (L : Log) (hlen : L.length < 2 ^ 63) (rg : WatchRange) (q d : Nat)
-    (evs : List EvM) (hev : evs = watchEvents L rg (q + 1) d) (hne : evs ≠ []) (hd : d ≤ L.length) :
+theorem cmpl_events_last (L : Log) (hlen : L.length < 2 ^ 63) (rg : v3rpc.WSel) (q d : Nat)
+    (evs : List EvM) (hev : evs = v3rpc.selEvents L rg (q + 1) d) (hne : evs ≠ []) (hd : d ≤ L.length) :
     ∃ q' : Nat, evs.getLast?.map (fun e => e.kv.modRev) = some (W64 (q' : Int)) ∧ q + 1 ≤ q' ∧
-      q' < d ∧ watchEvents L rg (q' + 1) d = [] ∧
+      q' < d ∧ v3rpc.selEvents L rg (q' + 1) d = [] ∧
       ∀ e ∈ evs, ∃ j : Nat, q + 1 ≤ j ∧ j < d ∧ e.kv.modRev = W64 (j : Int) := by
   have hmem : ∀ e ∈ evs, ∃ j : Nat, q + 1 ≤ j ∧ j < d ∧ e.kv.modRev = W64 (j : Int) := by
-    intro e he; rw [hev] at he; exact v3rpc.watchEvents_mem_rev L rg (q + 1) d e he
+    intro e he; rw [hev] at he; exact selEvents_mem_rev L rg (q + 1) d e he
   obtain ⟨e, he⟩ : ∃ e, evs.getLast? = some e := by
     cases h : evs.getLast? with
     | none => exact absurd (List.getLast?_eq_none_iff.1 h) hne
     | some e => exact ⟨e, rfl⟩
   obtain ⟨j, hj1, hj2, hj⟩ := hmem e (List.mem_of_getLast? he)
   refine ⟨j, by rw [he]; simp [hj], hj1, hj2, ?_, hmem⟩
-  have hsplit := watchEvents_append L rg (show q + 1 ≤ j + 1 by omega) (show j + 1 ≤ d by omega)
+  have hsplit := v3rpc.selEvents_append L rg (show q + 1 ≤ j + 1 by omega) (show j + 1 ≤ d by omega)
   rw [← hev] at hsplit
   refine Classical.byContradiction fun hT => ?_
-  have hl : (watchEvents L rg (j + 1) d).getLast? = some e := by
+  have hl : (v3rpc.selEvents L rg (j + 1) d).getLast? = some e := by
     rw [hsplit, List.getLast?_append] at he
-    cases h' : (watchEvents L rg (j + 1) d).getLast? with
+    cases h' : (v3rpc.selEvents L rg (j + 1) d).getLast? with
     | none => exact absurd (List.getLast?_eq_none_iff.1 h') hT
     | some e' => rw [h'] at he; simpa using he
-  obtain ⟨j', hj'1, hj'2, hj'⟩ := v3rpc.watchEvents_mem_rev L rg (j + 1) d e (List.mem_of_getLast? hl)
+  obtain ⟨j', hj'1, hj'2, hj'⟩ := selEvents_mem_rev L rg (j + 1) d e (List.mem_of_getLast? hl)
   rw [hj] at hj'
   have := W64_inj_of_lt (by omega) (by omega) hj'
   omega
 
 /-- **No event of the range in `(q, p]`**: the events so far end at the cursor `q` and, by the
 progress notification's coverage, at `p` (`q ≤ p`, `p + 1` within the log `Lp`). -/
-theorem cmpl_prog_none (L Lp : Log) (hc : L <+: Lp ∨ Lp <+: L) (rg : WatchRange) (lo q p : Nat)
+theorem cmpl_prog_none (L Lp : Log) (hc : L <+: Lp ∨ Lp <+: L) (rg : v3rpc.WSel) (lo q p : Nat)
     (hlo : lo ≤ q + 1) (hq : q + 1 ≤ L.length ∨ q + 1 = lo) (hp : p + 1 ≤ Lp.length) (hqp : q ≤ p)
-    (h : watchEvents L rg lo (q + 1) = watchEvents Lp rg lo (p + 1)) :
-    watchEvents Lp rg (q + 1) (p + 1) = [] := by
+    (h : v3rpc.selEvents L rg lo (q + 1) = v3rpc.selEvents Lp rg lo (p + 1)) :
+    v3rpc.selEvents Lp rg (q + 1) (p + 1) = [] := by
   rw [cut_transfer L Lp hc rg lo q hq (by omega),
-    watchEvents_append Lp rg (lo := lo) (mid := q + 1) (hi := p + 1) hlo (by omega)] at h
+    v3rpc.selEvents_append Lp rg (lo := lo) (mid := q + 1) (hi := p + 1) hlo (by omega)] at h
   have := congrArg List.length h
   simp only [List.length_append] at this
   exact List.eq_nil_of_length_eq_zero (by omega)
@@ -231,11 +233,11 @@ instance rcvAt_persistent (γs : StreamNames) (pre : List mvcc.api.WResp) (y : m
   unfold rcvAt; infer_instance
 
 /-- **The second cursor at a progress notification's revision** (persistent): `c2` is the
-revision of an event-less mvcc response `y` (the `ny`-th the run received), the `i`th of the
-responses `Dm` received, sent while the id `X` was live, at its place in the received list. -/
+revision of an event-less mvcc response `y` (the `ny`-th the run received), completed by the `i`th of the
+responses `Dm` received (`srcDone`), sent while the id `X` was live, at its place in the received list. -/
 def progAt (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (X c2 : w64) : IProp GF :=
   iprop(∃ (i : Nat) (my : v3rpc.WatchRespM) (y : mvcc.api.WResp) (prey : List mvcc.api.WResp),
-    ⌜Dm[i]? = some my ∧ my.src = some (prey.length, y) ∧ y.evs = [] ∧ c2 = y.rev ∧
+    ⌜Dm[i]? = some my ∧ my.srcDone = some (prey.length, y) ∧ y.evs = [] ∧ c2 = y.rev ∧
       v3rpc.idLive (Dm.take i) X⌝ ∗
     rcvAt γs prey y)
 
@@ -260,21 +262,21 @@ theorem progAt_mono (γs : StreamNames) {Dm Dm' : List v3rpc.WatchRespM} (X c2 :
 `[lo, q + 1)` of a cursor log (`c2 = q`; `q + 1` within it, or `lo`), and `c2` is the watch's
 start, the last event's revision, or a progress notification's (`progAt`). -/
 def cur2Ok (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.WatchRespM) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat) (c2 : w64) : IProp GF :=
+    (rg : v3rpc.WSel) (lo : Nat) (c2 : w64) : IProp GF :=
   iprop((∃ (L : mvcc.Log) (q : Nat), cLog V.W L ∗
-      ⌜c2 = W64 (q : Int) ∧ evsOf Dm X = mvcc.watchEvents L rg lo (q + 1) ∧ lo ≤ q + 1 ∧
+      ⌜c2 = W64 (q : Int) ∧ evsOf Dm X = v3rpc.selEvents L rg lo (q + 1) ∧ lo ≤ q + 1 ∧
         (q + 1 ≤ L.length ∨ q + 1 = lo) ∧ q + 1 < 2 ^ 63⌝) ∗
     (⌜c2 = rr - W64 1⌝ ∨ ⌜∃ e, (evsOf Dm X).getLast? = some e ∧ c2 = e.kv.modRev⌝ ∨
       progAt γs Dm X c2))
 
 instance cur2Ok_persistent (V : WEnv GF) (γs : StreamNames) (rr : w64)
-    (Dm : List v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (c2 : w64) :
+    (Dm : List v3rpc.WatchRespM) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (c2 : w64) :
     Persistent (cur2Ok V γs rr Dm X rg lo c2) := by
   unfold cur2Ok; infer_instance
 
 /-- `cur2Ok` over more responses, none of the watcher's events. -/
 theorem cur2Ok_mono (V : WEnv GF) (γs : StreamNames) (rr : w64) {Dm Dm' : List v3rpc.WatchRespM}
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (c2 : w64) (h : evsOf Dm' X = evsOf Dm X)
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) (c2 : w64) (h : evsOf Dm' X = evsOf Dm X)
     (hp : Dm <+: Dm') :
     cur2Ok (GF := GF) V γs rr Dm X rg lo c2 ⊢ cur2Ok V γs rr Dm' X rg lo c2 := by
   unfold cur2Ok
@@ -287,7 +289,7 @@ theorem cur2Ok_mono (V : WEnv GF) (γs : StreamNames) (rr : w64) {Dm Dm' : List 
 /-- **The second cursor at the watch's start** `rev - 1` (`rev ≥ 1`, the first revision `lo`
 the start revision), no events yet. -/
 theorem cur2Ok_init (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.WatchRespM)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (hrev : 1 ≤ sint.Z rr)
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) (hrev : 1 ≤ sint.Z rr)
     (hlo : lo = (sint.Z rr).toNat) (hE : evsOf Dm X = []) :
     ⊢ cur2Ok (GF := GF) V γs rr Dm X rg lo (rr - W64 1) := by
   unfold cur2Ok
@@ -298,7 +300,7 @@ theorem cur2Ok_init (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rp
     ipureintro
     have h1 : ((sint.Z rr).toNat - 1 : Nat) + 1 = (sint.Z rr).toNat := by omega
     refine ⟨by word, ?_, by omega, Or.inr (by omega), by word⟩
-    rw [hE, h1, ← hlo, mvcc.watchEvents_empty _ _ (Nat.le_refl _)]
+    rw [hE, h1, ← hlo, v3rpc.selEvents_empty _ _ (Nat.le_refl _)]
   ileft; ipureintro; rfl
 
 /-- **The second cursor over a response with events** `evs` (the watcher's: the events so far
@@ -306,11 +308,11 @@ then `evs` are the watch events `[lo, d)` of a certified log `L2`; their key-val
 `kvs`): the server-level contract from `c2` (events, `rawRespOk`: `L2`'s range events from `c2`
 to the last one's revision), and the cursor at the last one's revision. -/
 theorem cmpl_events (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.WatchRespM)
-    (m : v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (c2 : w64)
-    (o : OpFull) (hcov : ∀ k, rg.covers k = inRange o.key o.base.rangeEnd k)
+    (m : v3rpc.WatchRespM) (X : w64) (rg : v3rpc.WSel) (lo : Nat) (c2 : w64)
+    (o : OpFull) (hcov : ∀ ev, rg.keeps ev = (inRange o.key o.base.rangeEnd ev.kv.key && evKept o ev))
     (L2 : mvcc.Log) (d : Nat) (evs : List mvcc.EvM) (kvs : List Loc) (hkl : kvs.length = evs.length)
     (hne : evs ≠ []) (hsnoc : evsOf (Dm ++ [m]) X = evsOf Dm X ++ evs)
-    (h2 : evsOf Dm X ++ evs = mvcc.watchEvents L2 rg lo d) (hd : d ≤ L2.length ∨ d ≤ lo)
+    (h2 : evsOf Dm X ++ evs = v3rpc.selEvents L2 rg lo d) (hd : d ≤ L2.length ∨ d ≤ lo)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel)
     (hr : r.events.map EvModel.erasePk = List.zipWith evModelOf evs kvs) (hv : ¬ watchErr v)
     (run : v3rpc.WRun GF) (hrW : run.W = V.W) :
@@ -337,7 +339,7 @@ theorem cmpl_events (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rp
   -- the events are the log's range events from `q + 1` to `q' + 1`
   have hevs : rangeLogEvents L2 o (sint.nat c2 + 1) (sint.nat (W64 (q' : Int)) + 1) = evs := by
     rw [hnq, hnq', rangeLogEvents_watchEvents L2 o rg hcov, hev,
-      mvcc.watchEvents_append L2 rg (show q + 1 ≤ q' + 1 by omega) (show q' + 1 ≤ d by omega),
+      v3rpc.selEvents_append L2 rg (show q + 1 ≤ q' + 1 by omega) (show q' + 1 ≤ d by omega),
       htail, List.append_nil]
   iexists W64 (q' : Int)
   have hrevs : r.events.map EvModel.rev = evs.map (fun e => e.kv.modRev) := by
@@ -384,7 +386,7 @@ theorem cmpl_events (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rp
     · unfold cLog; iright; iexact HL2
     ipureintro
     refine ⟨rfl, ?_, by omega, Or.inl (by omega), by omega⟩
-    rw [hsnoc, h2, mvcc.watchEvents_append L2 rg (show lo ≤ q' + 1 by omega) (show q' + 1 ≤ d by omega),
+    rw [hsnoc, h2, v3rpc.selEvents_append L2 rg (show lo ≤ q' + 1 by omega) (show q' + 1 ≤ d by omega),
       htail, List.append_nil]
   iright; ileft
   ipureintro
@@ -405,14 +407,14 @@ range event in `(q, p]`, also at the cursor, `q = p`, the watch's start included
 2026-11-15; at revision `0`, a response without events that is not one) and the cursor at `p` (or kept). -/
 theorem cmpl_prog (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.WatchRespM)
     (m : v3rpc.WatchRespM) (x : mvcc.api.WResp) (pre : List mvcc.api.WResp) (X : w64)
-    (rg : mvcc.WatchRange) (lo : Nat)
-    (c2 : w64) (o : OpFull) (hcov : ∀ k, rg.covers k = inRange o.key o.base.rangeEnd k)
+    (rg : v3rpc.WSel) (lo : Nat)
+    (c2 : w64) (o : OpFull) (hcov : ∀ ev, rg.keeps ev = (inRange o.key o.base.rangeEnd ev.kv.key && evKept o ev))
     (Lc : mvcc.Log) (dd p q : Nat) (hpx : x.rev = W64 (p : Int))
     (hp63 : p < 2 ^ 63) (hqc : c2 = W64 (q : Int)) (hqp : q ≤ p)
-    (hE : evsOf Dm X = mvcc.watchEvents Lc rg lo dd) (hd1 : p + 1 ≤ dd)
+    (hE : evsOf Dm X = v3rpc.selEvents Lc rg lo dd) (hd1 : p + 1 ≤ dd)
     (hd2 : dd ≤ p + 1 ∨ dd ≤ lo) (hd3 : dd ≤ Lc.length) (hlop : lo ≤ p + 1)
     (hlo : lo = (sint.Z rr).toNat) (hrev : 1 ≤ sint.Z rr)
-    (hsnoc : evsOf (Dm ++ [m]) X = evsOf Dm X) (hmx : m.src = some (pre.length, x))
+    (hsnoc : evsOf (Dm ++ [m]) X = evsOf Dm X) (hmx : m.srcDone = some (pre.length, x))
     (hxe : x.evs = [])
     (hlive : v3rpc.idLive Dm X)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) (hv : ¬ watchErr v)
@@ -516,12 +518,12 @@ or `-1`; the events so far within `[lo, p + 1)`; the watch's start at most `p + 
 last event (before `p + 1`), or an earlier progress notification (sent before `x` while `X` was
 live, so received before it, `fwdIdx`; its revision at most `p`, `progRev`). -/
 theorem cmpl_mono (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.WatchRespM)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (c2 : w64) (r : v3rpc.WRun GF) (j : Nat)
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) (c2 : w64) (r : v3rpc.WRun GF) (j : Nat)
     (m : v3rpc.WatchRespM) (n : Nat) (x : mvcc.api.WResp)
     (Lc : mvcc.Log) (p : Nat) (hsrc : m.src = some (n, x))
     (hfi : v3rpc.fwdIdx Dm n x) (hxid : x.id = W64 (-1) ∨ x.id = X) (hxe : x.evs = [])
     (hxc : x.compactRev = W64 0)
-    (hEc : evsOf Dm X = mvcc.watchEvents Lc rg lo (p + 1)) (hlop : lo ≤ p + 1)
+    (hEc : evsOf Dm X = v3rpc.selEvents Lc rg lo (p + 1)) (hlop : lo ≤ p + 1)
     (hlo : lo = (sint.Z rr).toNat) (hrev : 1 ≤ sint.Z rr) (hpx : x.rev = W64 (p : Int))
     (hp63 : p < 2 ^ 63) :
     cur2Ok V γs rr Dm X rg lo c2 ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ v3rpc.mvccOk r j m ⊢
@@ -537,8 +539,8 @@ theorem cmpl_mono (V : WEnv GF) (γs : StreamNames) (rr : w64) (Dm : List v3rpc.
       rw [← h1] at h2; rw [← h2]; word
     omega
   · obtain ⟨e, he, hc⟩ := H
-    have hm : e ∈ mvcc.watchEvents Lc rg lo (p + 1) := by rw [← hEc]; exact List.mem_of_getLast? he
-    obtain ⟨j, -, hj2, hj⟩ := v3rpc.watchEvents_mem_rev Lc rg lo (p + 1) e hm
+    have hm : e ∈ v3rpc.selEvents Lc rg lo (p + 1) := by rw [← hEc]; exact List.mem_of_getLast? he
+    obtain ⟨j, -, hj2, hj⟩ := selEvents_mem_rev Lc rg lo (p + 1) e hm
     ipureintro
     refine ⟨q, Hq.1, ?_⟩
     have h1 := Hq.1; rw [hc, hj] at h1
@@ -584,15 +586,15 @@ watch id `X` whose received events up to `x` are the watch events `[lo, rev + 1)
 log `Lc`, `x` within it; the forwarding fact `fwdEvs` for its live id): the watch events
 `[lo, dd)` of `Lc`, `dd` the notification's coverage (`p + 1`), its revision `p ≥ lo - 1`. -/
 theorem cmpl_cov (Dm : List v3rpc.WatchRespM) (x : mvcc.api.WResp) (pre : List mvcc.api.WResp)
-    (X : w64) (rg : mvcc.WatchRange) (lo : Nat) (Lc : mvcc.Log)
+    (X : w64) (rg : v3rpc.WSel) (lo : Nat) (Lc : mvcc.Log)
     (hfe : v3rpc.sentEvsOf Dm X =
       (pre.filter (fun y => decide (y.id = X))).filter (fun y => decide (y.evs ≠ [])))
     (hxe : x.evs = [])
-    (hrec : mvcc.api.recvEvs (pre ++ [x]) X = mvcc.watchEvents Lc rg lo (sint.nat x.rev + 1))
+    (hrec : mvcc.api.recvEvs (pre ++ [x]) X = v3rpc.selEvents Lc rg lo (sint.nat x.rev + 1))
     (hlor : (lo : Int) ≤ sint.Z x.rev + 1) (hlen : sint.nat x.rev < Lc.length)
     (hlo1 : 1 ≤ lo) :
     ∃ (dd p : Nat), x.rev = W64 (p : Int) ∧ p < 2 ^ 63 ∧
-      evsOf Dm X = mvcc.watchEvents Lc rg lo dd ∧
+      evsOf Dm X = v3rpc.selEvents Lc rg lo dd ∧
       p + 1 ≤ dd ∧ (dd ≤ p + 1 ∨ dd ≤ lo) ∧ dd ≤ Lc.length ∧ lo ≤ p + 1 := by
   have hx0 : 0 ≤ sint.Z x.rev := by omega
   have hx63 : sint.Z x.rev < 2 ^ 63 := by word

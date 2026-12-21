@@ -34,26 +34,35 @@ theorem nameByteOk_iff (b : w8) : nameByteOk b = true ↔
 /-- `kindNames()`: the kinds' names, in the kinds' order. -/
 def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
-    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint"]
+    go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
+    go!"authAdmin", go!"", go!"moveLeader"]
 
-/-- A known kind: `0 <= k < len(kindNames())` (signed). -/
-def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 12
+/-- A known kind: `0 <= k < len(kindNames())` (signed) and `kindNames()[k] != ""` (#101 item 10: 13 is
+item 9's kind, empty here). -/
+def kindKnown (k : w64) : Prop := 0 ≤ sint.Z k ∧ sint.Z k < 15 ∧ sint.Z k ≠ 13
 
 instance (k : w64) : Decidable (kindKnown k) := by unfold kindKnown; infer_instance
+
+/-- (#101 item 10) The empty name is exactly the gap 13 (item 9's kind). -/
+theorem kindNameList_empty_iff : ∀ i : Fin 15,
+    (kindNameList[i.val]? = some ([] : GoString)) ↔ i.val = 13 := by
+  decide
+
+theorem kindNameList_length : kindNameList.length = 15 := rfl
 
 /-- `Kind.String()`: the kind's name, `"unknown"` for an unknown kind. -/
 def kindName (k : w64) : GoString :=
   if kindKnown k then kindNameList.getD (sint.nat k) [] else go!"unknown"
 
 /-- `writesKeys(k)`. -/
-def kindWritesKeys (k : w64) : Bool := decide (k ≠ W64 7 ∧ k ≠ W64 8 ∧ k ≠ W64 9 ∧ k ≠ W64 11)
+def kindWritesKeys (k : w64) : Bool := decide (k ≠ W64 7 ∧ k ≠ W64 8 ∧ k ≠ W64 9 ∧ k ≠ W64 11 ∧ k ≠ W64 14)
 
 /-- `needsSoleWriter(k)`. -/
 def kindNeedsSoleWriter (k : w64) : Bool :=
   decide (k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 5 ∨ k = W64 6)
 
 /-- `alone(k)`, `NeedsAuth(k)`. -/
-def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6)
+def kindAlone (k : w64) : Bool := decide (k = W64 5 ∨ k = W64 6 ∨ k = W64 12)
 
 /-- `grantsLeases(k)`. -/
 def kindGrantsLeases (k : w64) : Bool := decide (k = W64 6 ∨ k = W64 8 ∨ k = W64 9)
@@ -72,7 +81,7 @@ def Workload.goBoundsOk (w : Workload) : Prop :=
   else if w.kind = W64 1 ∨ w.kind = W64 2 then
     0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o ∧ (c = 0 ∨ o ≤ (2 ^ 62 - 1) / c)
   else if w.kind = W64 10 then 0 ≤ c ∧ c ≤ 256
-  else if w.kind = W64 11 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
+  else if w.kind = W64 11 ∨ w.kind = W64 14 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
   else True
 
 instance (w : Workload) : Decidable w.goBoundsOk := by unfold Workload.goBoundsOk; infer_instance

@@ -91,6 +91,13 @@ _Auth_RoleGrantPermission_Handler:
 _Auth_AuthEnable_Handler:
 # C1's A5 (2026-10-31): `Authenticate`'s (it clears its decoded request's `Password`).
 _Auth_Authenticate_Handler:
+# #101 item 6 (the authAdmin workload): the six further admin methods it serves.
+_Auth_AuthDisable_Handler:
+_Auth_UserDelete_Handler:
+_Auth_UserChangePassword_Handler:
+_Auth_UserRevokeRole_Handler:
+_Auth_RoleRevokePermission_Handler:
+_Auth_RoleDelete_Handler:
 # Unit W-W (the gRPC stream wire): the generated stream handler of the Watch service
 # (rpc_grpc.pb.go: `srv.(WatchServer).Watch(&grpc.GenericServerStream{ServerStream: stream})`),
 # over the generic server-stream wrapper's methods (stream_interfaces.go), axioms: Goose does not
@@ -102,6 +109,7 @@ _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__S
 # (#101 item 7) the generated handler of the KV service's server-streaming `RangeStream` (rpc_grpc.pb.go:
 # `RecvMsg` of the one request, then `srv.(KVServer).RangeStream(m, &grpc.GenericServerStream{...})`)
 _KV_RangeStream_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
+_Lease_LeaseKeepAlive_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
 EtcdServer__Backend: @
 EtcdServer__MemberID: @
@@ -134,13 +142,17 @@ newUnaryInterceptor: api_IsCapabilityEnabled EtcdServer__MemberID EtcdServer__Is
 # `isClientCtxErr` (grpc's `status.FromError`), `math/rand.Int63n`, `(*time.Duration).Seconds`
 # (the pointer wrapper of the untranslated `Duration.Seconds`); zap's, time's, otel's, verify's
 # and prometheus's names-only functions as elsewhere. `mvcc.ReportEventReceived` is mvcc's
-# (D19j, 2026-10-18: until then the package fact `reportEventOk`, for every count). Not linked: `sendFragments` and the prevKV branch of
+# (D19j, 2026-10-18: until then the package fact `reportEventOk`, for every count). Not linked: the prevKV branch of
 # `sendLoop` (unreachable: the requests are restricted, `watchReqOk`), `_Watch_Watch_Handler`.
 mvcc_ReportEventReceived: @
 EtcdServer__AuthInfoFromCtx: @
 EtcdServer__AuthStore: @
 EtcdServer__Watchable: @
 config_ServerConfig__MaxRequestBytesWithOverhead:
+# (p3-opvar-frag, 2026-12-21) `sendFragments` (sendLoop's fragmenting send), over `proto.Size` of an owned
+# `*WatchResponse` (the codec model's `PbModelSize`, `specOwnedV`: etcdserverpb's linked result).
+proto_SizeWatchRespOwned: =_root_.Perennial.EtcdGrove.WatchResponse.wp_PbModelSizeOwnedV
+sendFragments: proto_SizeWatchRespOwned
 # `errors.Is` of a context's error against `Canceled`/`DeadlineExceeded`: over Perennial's `errors.Is`
 # at comparable targets (errors-is-axioms, 2026-11-22; a trust-boundary axiom until then).
 errors_IsCtxErr: =_root_.Perennial.errors.wp_Is
@@ -176,8 +188,8 @@ SetProgressReportInterval:
 serverWatchStream__newResponseHeader:
 serverWatchStream__isWatchPermitted: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 NewWatchServer: zap_NewNop zap_Logger__Warn zap_Duration config_ServerConfig__MaxRequestBytesWithOverhead EtcdServer__Watchable SetProgressReportInterval
-serverWatchStream__recvLoop: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds serverWatchStream__isWatchPermitted serverWatchStream__newResponseHeader FiltersFromRequest errors_Is traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool zap_Logger__Error zap_Error rpctypes_EtcdError__Error =_root_.Perennial.fmt.wp_Sprintf codes_Code__String
-serverWatchStream__sendLoop: serverWatchStream__newResponseHeader GetProgressReportInterval isClientCtxErr =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds IsCreateEvent context_TODO =mvcc.api.mvccApi_wsChan_recv_law_holds =mvcc.api.mvccApi_wsRecv_ok_law_holds =mvcc.api.mvccApi_wsSentLb_zero_law_holds verify_Assert =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop time_Duration__Seconds time_Duration__Seconds_ptr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues mvcc_ReportEventReceived
+serverWatchStream__recvLoop: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds serverWatchStream__isWatchPermitted serverWatchStream__newResponseHeader FiltersFromRequest filterNoPut filterNoDelete errors_Is traceutil_Tracer__Start trace_WithAttributes attribute_String attribute_Int64 attribute_Bool zap_Logger__Error zap_Error rpctypes_EtcdError__Error =_root_.Perennial.fmt.wp_Sprintf codes_Code__String
+serverWatchStream__sendLoop: serverWatchStream__newResponseHeader GetProgressReportInterval isClientCtxErr =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds IsCreateEvent context_TODO =mvcc.api.mvccApi_wsChan_recv_law_holds =mvcc.api.mvccApi_wsRecv_ok_law_holds =mvcc.api.mvccApi_wsSentLb_zero_law_holds verify_Assert =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop time_Duration__Seconds time_Duration__Seconds_ptr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues mvcc_ReportEventReceived sendFragments
 serverWatchStream__close: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds
 watchServer__Watch: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccReaders_split_law_holds serverWatchStream__recvLoop serverWatchStream__sendLoop serverWatchStream__close isClientCtxErr errors_IsCtxErr errors_Is errors_IsStatusErr zap_Logger__Debug zap_Logger__Warn zap_Error prometheus_CounterVec__WithLabelValues
 #
@@ -258,6 +270,10 @@ NewMaintenanceServer: EtcdServer__KV =mvcc.api.mvccApi_watchableStore_HashStorag
 maintenanceServer__HashKV: header__fill togRPCError
 EtcdServer__Alarm: @
 maintenanceServer__Alarm: EtcdServer__Alarm header__fill togRPCError
+# (d4-status-srv, 2026-12-21) the server's Status: the header's fill and semver's `String` (linked in the
+# server's Link); the server's calls are the spec's callee bundle (`v3rpc.statusCallee`)
+Version__String: @
+maintenanceServer__Status: header__fill Version__String
 NewLeaseServer: newHeader zap_NewNop
 NewQuotaLeaseServer: NewLeaseServer
 # The client lease's stage (c), its workload-free half (2026-10-18): lease.go's unary handlers over
@@ -332,6 +348,8 @@ healthNotifier__stopServe: zap_String zap_Logger__Warn health_Server__SetServing
 healthNotifier__defragStarted: healthNotifier__stopServe
 healthNotifier__defragFinished: healthNotifier__startServe
 maintenanceServer__Defragment: zap_Logger__Info zap_Logger__Warn zap_Error healthNotifier__defragStarted healthNotifier__defragFinished header__fill togRPCError+Storage
+# (#101 item 10, 2026-12-21) MoveLeader (maintenance.go:307-318), the server's MoveLeader as a callee triple
+maintenanceServer__MoveLeader: EtcdServer__MemberID header__fill togRPCError
 newHealthNotifier: healthNotifier__startServe EtcdServer__Logger EtcdServer__FeatureEnabled
 getServerMetrics: prometheus_NewServerMetrics prometheus_WithServerHandlingTimeHistogram prometheus_Register zap_Logger__Warn zap_Error
 Server: grpc_CustomCodec grpc_StatsHandler otelgrpc_NewServerHandler grpc_ChainUnaryInterceptor grpc_ChainStreamInterceptor grpc_MaxRecvMsgSize grpc_MaxSendMsgSize grpc_MaxConcurrentStreams grpc_NewServer getServerMetrics newLogUnaryInterceptor prometheus_ServerMetrics__UnaryServerInterceptor newUnaryInterceptor prometheus_ServerMetrics__StreamServerInterceptor newStreamInterceptor config_ServerConfig__MaxRequestBytesWithOverhead NewQuotaKVServer RegisterKVServer NewWatchServer RegisterWatchServer NewQuotaLeaseServer RegisterLeaseServer NewClusterServer RegisterClusterServer NewAuthServer RegisterAuthServer health_NewServer newHealthNotifier grpc_health_v1_RegisterHealthServer NewMaintenanceServer RegisterMaintenanceServer prometheus_ServerMetrics__InitializeMetrics

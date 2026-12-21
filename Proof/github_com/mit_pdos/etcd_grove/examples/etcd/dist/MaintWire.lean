@@ -10,6 +10,11 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
 
 @[expose] public section
 
@@ -70,6 +75,38 @@ instance AlarmRespC.msgCountable : Pos.Countable AlarmRespC :=
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
 
+instance StatusReqC.msgCountable : Pos.Countable StatusReqC :=
+  .ofInjective (fun r => Pos.Countable.encode r.uf)
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance DowngradeInfoC.msgCountable : Pos.Countable DowngradeInfoC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.enabled, r.targetVersion, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance StatusRespC.msgCountable : Pos.Countable StatusRespC :=
+  .ofInjective (fun r => Pos.Countable.encode
+    (r.header, r.version, r.dbSize, r.leader, r.raftIndex, r.raftTerm, r.raftAppliedIndex,
+     r.errors, r.dbSizeInUse, r.isLearner, r.storageVersion, r.dbSizeQuota, r.downgradeInfo, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance MoveLeaderReqC.msgCountable : Pos.Countable MoveLeaderReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.targetID, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance MoveLeaderRespC.msgCountable : Pos.Countable MoveLeaderRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
 section wire
 variable [GooseExts] [GoGlobalContext]
 
@@ -90,6 +127,19 @@ abbrev alarmReqWire : ProtoWire :=
 
 abbrev alarmRespWire : ProtoWire :=
   ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance⟩
+
+
+abbrev statusReqWire : ProtoWire :=
+  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance⟩
+
+abbrev statusRespWire : ProtoWire :=
+  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance⟩
+
+abbrev moveLeaderReqWire : ProtoWire :=
+  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance⟩
+
+abbrev moveLeaderRespWire : ProtoWire :=
+  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance⟩
 
 end wire
 
@@ -126,7 +176,30 @@ abbrev maintSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
     GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
 
-/-- The three unary entries with auth off. All allow refusal. -/
+end etcd_dist
+
+namespace etcd_dist_client
+
+open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
+
+variable {GF : BundledGFunctors}
+
+/-- **Status's client contract at the fact `P` of the answer**: an empty request, and `P` of the
+decoded answer for the caller. (d4-status-srv, 2026-12-21: moved here, statement unchanged, from
+`Spec/.../dist/client/MaintStatus.lean`, so that the Maintenance table below can name it.) -/
+def etcdStatusSpecV (P : StatusRespC → IProp GF) (q : StatusReqC) (Φ : StatusRespC → IProp GF) : IProp GF :=
+  iprop(⌜q.uf = []⌝ ∗ ∀ a, P a -∗ Φ a)
+
+end etcd_dist_client
+
+namespace etcd_dist
+
+open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
+
+variable {GF : BundledGFunctors}
+
+/-- The five unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
+and 10) at the trivial fact of the answer. -/
 def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
     if name = go!"/etcdserverpb.Maintenance/Defragment" then
@@ -135,6 +208,11 @@ def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IPro
       some (.unary ⟨hashKVReqWire, hashKVRespWire, maintSpecMd (etcdHashKVSpecV H), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/Alarm" then
       some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd etcdAlarmSpecV, false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/Status" then
+      some (.unary ⟨statusReqWire, statusRespWire,
+        maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True))), false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/MoveLeader" then
+      some (.unary ⟨moveLeaderReqWire, moveLeaderRespWire, maintSpecMd etcdMoveLeaderSpecV, false⟩)
     else none
 
 end etcd_dist

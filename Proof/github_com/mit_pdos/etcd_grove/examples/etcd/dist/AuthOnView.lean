@@ -29,6 +29,7 @@ chosen name):
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnceDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVCongrOn
 
@@ -133,10 +134,15 @@ instance tokAttV_persistent (cl : Option Cluster) (P : Option GoString) (om : Gr
 
 /-! ## Lemmas on the vocabulary -/
 
-/-- `histAu` is `histAuV` at its requested log's name. -/
+/-- `histAu` is `□ histAuV` at its requested log's name. -/
 theorem histAu_eq_V (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    histAu γ γk Gb rq₀ Q = histAuV γ.raft.log γk Gb rq₀ Q := rfl
+    histAu γ γk Gb rq₀ Q = iprop(□ histAuV γ.raft.log γk Gb rq₀ Q) := rfl
+
+/-- `histAu1` is `histAuV` at its requested log's name (#101 item 6). -/
+theorem histAu1_eq_V (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (rq₀ : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    histAu1 γ γk Gb rq₀ Q = histAuV γ.raft.log γk Gb rq₀ Q := rfl
 
 /-- `histAuV` at congruent names with the same auth history. -/
 theorem histAuV_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') (hh : γk.hist = γk'.hist) (γl : GName)
@@ -152,8 +158,7 @@ theorem histAuV_mono_with (γl : GName) (γk : KVNames) (Gb Gb' : apply.HeaderMo
     (h : ∀ hm, P ∗ Gb hm ⊢ Gb' hm) :
     P ∗ histAuV (GF := GF) γl γk Gb' rq₀ Q ⊢ histAuV γl γk Gb rq₀ Q := by
   unfold histAuV
-  iintro ⟨#HP, #H⟩
-  imodintro
+  iintro ⟨#HP, H⟩
   iapply aupd_post_mono_with P
   rotate_left
   · iframe HP H
@@ -234,39 +239,42 @@ theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
   iexists (hdrBindV cl tok)
   isplitr
   · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
-  rw [histAu_eq_V, hr, histAuV_kvCongr hk hh]
+  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iexact H
 
-/-- **A member's admin reply gives the view's** (after an update: the member's committed prefix converted to
-the requested one, `srvReqLogLb_of_rlogLb`, at the member's `srvRaftLogInv`), under the hypotheses of
-`authHistAuT_of_V` and the start's index bound `hc` (the KV start at or below raft's, `kvRaftOfOn_eqv`'s). -/
+/-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuT_of_V`:
+at the reply's prefix of the requested log above the caller's `L₀` (`adminLbRes`, #101 item 6 S2, 2026-12-21;
+until then the member's committed prefix converted to the requested one, `srvReqLogLb_of_rlogLb`, at the member's
+`srvRaftLogInv` and the start's index bound `hc`, which the statement keeps). -/
 theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
-    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
-    (cl : Option Cluster) (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl ∗ srvRaftLogInv ρ.raft) ∗ v3rpc.adminReplied T E ρ tok rq Q ⊢
-      |={⊤}=> adminRepliedV γk.rlog cl γk tok rq Q := by
-  have hE0 : (↑srvRaftN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, H⟩
+    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (_hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
+    (cl : Option Cluster) (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
+    (L₀ : List EntryModel) :
+    (□ (T -∗ False) ∗ R1Upd γa cl ∗ srvRaftLogInv ρ.raft) ∗ v3rpc.adminReplied T E ρ tok rq Q L₀ ⊢
+      |={⊤}=> adminRepliedV γk.rlog cl γk tok rq Q L₀ := by
+  iintro ⟨⟨#HT, #HR, -⟩, H⟩
   iunfold v3rpc.adminReplied at H
-  icases H with ⟨%hm, %rq', %L, %Hp, #HL, -, #Hq, #Hb⟩
+  icases H with ⟨%hm, %rq', %L, %Hp, -, -, #Hq, #Hb⟩
   obtain ⟨rfl, hd⟩ := Hp
+  iunfold adminQhL at Hq
+  icases Hq with ⟨#Hq, #Hlb⟩
+  iunfold adminLbRes at Hlb
+  icases Hlb with ⟨%Lr, #HLr, %Hlr⟩
+  obtain ⟨hpre, hfr, hsr⟩ := Hlr
   imod hdrBindV_of_R1Upd T γa cl tok hm ⊤ CoPset.subseteq_top $$ [Hb] with #HbV
   · iframe HT HR; rw [← hM]; iexact Hb
-  imod srvReqLogLb_of_rlogLb ρ.raft ⊤ hE0 L $$ Hinv HL with ⟨%L₀, #HL0, %Heq⟩
-  have hf : kvFold ρ.kv L = kvFold γk L₀ :=
-    (kvFold_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (kvFold_kvCongr hk L₀)
-  have hs : admStates ρ.kv L = admStates γk L₀ :=
-    (admStates_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (admStates_kvCongr hk L₀)
+  have hf : kvFold ρ.kv L = kvFold γk Lr := hfr.symm.trans (kvFold_kvCongr hk Lr)
+  have hs : admStates ρ.kv L = admStates γk Lr := hsr.symm.trans (admStates_kvCongr hk Lr)
   imodintro
   unfold adminRepliedV
-  iexists hm, L₀
+  iexists hm, Lr
   isplitr
-  · ipureintro; exact adminDoneM_transfer ρ.kv γk _ L L₀ hf hd
+  · ipureintro; exact ⟨hpre, adminDoneM_transfer ρ.kv γk _ L Lr hf hd⟩
   isplitr
-  · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  · rw [← hr]; iexact HLr
   isplitr
-  · iapply (adminQh_transfer ρ.kv γk rq Q hm L L₀ hf hs hh) $$ Hq
+  · iapply (adminQh_transfer ρ.kv γk rq Q hm L Lr hf hs hh) $$ Hq
   iexact HbV
 
 /-! ## Client side: the view's facts give `authd`'s -/
@@ -305,14 +313,16 @@ theorem histAuV_of_D (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.log 
     tokAttV cl P om tok ∗ histAu γR γk (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
       histAuV γk.rlog γk (hdrBindV cl tok) rq Q := by
   rw [histAu_eq_V, hr]
-  exact histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => userOk_of_bindV cl P om ho tok hm)
+  iintro ⟨#Ht, #H⟩
+  iapply (histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => userOk_of_bindV cl P om ho tok hm))
+  iframe Ht H
 
 /-- **The view's admin reply gives `authd`'s** (`adminRepliedD`), at the member `mid` that served the call. -/
 theorem adminRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (mid : w64) (tok : Option GoString) (rq : apply.IRRModel)
-    (Q : List auth.AuthState → IProp GF) :
-    servedBy eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ adminRepliedV Γ.kv.rlog Γ.cl Γ.kv tok rq Q ⊢
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    servedBy eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ adminRepliedV Γ.kv.rlog Γ.cl Γ.kv tok rq Q L₀ ⊢
       adminRepliedD eps Γ γR P rq Q := by
   rw [adminRepliedD_eq eps Γ γR P rq Q true rfl]
   unfold adminRepliedV
@@ -322,15 +332,33 @@ theorem adminRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
   iexists mid, hm, apply.withHeader rq hm, L
   iframe Hs Hq
   isplitr
-  · ipureintro; exact ⟨irrWireOf_of_eq _ _ rfl, Hd, Hu⟩
+  · ipureintro; exact ⟨irrWireOf_of_eq _ _ rfl, Hd.2, Hu⟩
+  unfold srvReqLogLb; rw [hr]; iexact HL
+
+/-- **The view's admin reply above `L₀` gives `authd`'s above `L₀`** (`adminRepliedDL`, #101 item 6 S2,
+2026-12-21), at the member `mid` that served the call. -/
+theorem adminRepliedDL_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
+    (ho : outTokOk P om) (mid : w64) (tok : Option GoString) (rq : apply.IRRModel)
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    servedBy eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ adminRepliedV Γ.kv.rlog Γ.cl Γ.kv tok rq Q L₀ ⊢
+      adminRepliedDL eps Γ γR P rq Q L₀ := by
+  unfold adminRepliedDL adminRepliedV
+  iintro ⟨Hs, #Ha, %hm, %L, %Hd, #HL, #Hq, #Hb⟩
+  ihave %Hu := userOk_of_bindV Γ.cl P om ho tok hm $$ [Ha Hb]
+  · iframe Ha Hb
+  iexists mid, hm, apply.withHeader rq hm, L
+  iframe Hs Hq
+  isplitr
+  · ipureintro; exact ⟨Hd.1, irrWireOf_of_eq _ _ rfl, Hd.2, Hu⟩
   unfold srvReqLogLb; rw [hr]; iexact HL
 
 /-- `adminRepliedD_of_V` for `UserAdd`'s reply. -/
 theorem userAddRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (mid : w64) (tok : Option GoString) (name : GoString)
-    (Q : List auth.AuthState → IProp GF) :
-    servedBy eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv tok name Q ⊢
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    servedBy eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv tok name Q L₀ ⊢
       ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
         adminRepliedD eps Γ γR P (irrUserAdd um) Q := by
   unfold userAddRepliedV
@@ -338,7 +366,7 @@ theorem userAddRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) 
   iexists um
   isplitr
   · ipureintro; exact Hum
-  iapply (adminRepliedD_of_V eps Γ γR hr P om ho mid tok (irrUserAdd um) Q) $$ [Hs Ha Hr]
+  iapply (adminRepliedD_of_V eps Γ γR hr P om ho mid tok (irrUserAdd um) Q L₀) $$ [Hs Ha Hr]
   iframe Hs Ha Hr
 
 end defs

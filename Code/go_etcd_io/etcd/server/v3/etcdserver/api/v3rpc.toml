@@ -89,6 +89,10 @@ translate = ["!*",
   # Defrag workload (#98): the inner method reads the MVCC hash and fills the response.
   "maintenanceServer.HashKV",
   "maintenanceServer.Alarm",
+  # (d4-status-srv, 2026-12-21) the server's Status (maintenance.go:270-305), for #101 items 4 and 10
+  "maintenanceServer.Status",
+  # #101 item 10: the leader check and the transfer through the LeaderTransferrer
+  "maintenanceServer.MoveLeader",
   # the auth plan's A3, the API layer (2026-10-24): auth.go's AuthServer wrappers (each calls
   # the server's method of the same name through the Authenticator interface, then togRPCError)
   "AuthServer.AuthEnable", "AuthServer.AuthDisable", "AuthServer.AuthStatus",

@@ -97,7 +97,7 @@ theorem Client.dial.wp_proof
   · iPkgInit
   wp_auto
   wp_apply wp_dialSetupOpts c cfg cr sl [.resolvers [rb]] $$ [$Hc $Hcfg $Hds]
-    as %o1 ⟨%si, %ic, %tc, %Htc, #Ho1, Ho1c, #Hsi, #Hic⟩
+    as %o1 ⟨%si, %ic, %tc, %Htc, #Ho1, Ho1c, #Hsi, #Hic, #Hic1⟩
   -- (2026-12-02, `notes/axiom-review/grpc-creds-peer.md`) the transport credentials are grpc's insecure ones
   have Htci : insecureCredsIs tc := by
     by_cases hn : cr = GoInterface.nil
@@ -294,13 +294,19 @@ theorem Client.dial.wp_proof
       · unfold isEtcdConnG
         iexists ic
         iframe Hconn Hic
-        unfold etcdConnStreamG
-        iexists _, si
-        iframe Hco Hsi
-        ipureintro
-        (try simp only [connOptsOf, streamIcOf_noProxy]) <;>
-          (unfold streamIcOf kaOpts; split <;>
-            simp [GrpcDialOpt.streamOf, List.filterMap_cons, List.filterMap_append])
+        isplitl []
+        · unfold etcdConnStreamG
+          iexists _, si
+          iframe Hco Hsi
+          ipureintro
+          (try simp only [connOptsOf, streamIcOf_noProxy]) <;>
+            (unfold streamIcOf kaOpts; split <;>
+              simp [GrpcDialOpt.streamOf, List.filterMap_cons, List.filterMap_append])
+        · -- (#101 item 6) the one-attempt contract, at the client's one configuration
+          iintro !> %cfg' #Hcfg' %h1
+          icombine Hcfg Hcfg' gives %Heq
+          subst Heq
+          iapply Hic1 $$ %h1
       · iapply connTokOk_none conn _ P
         iexact Hcc
     · imodintro
@@ -360,13 +366,19 @@ theorem Client.dial.wp_proof
       · unfold isEtcdConnG
         iexists ic
         iframe Hconn Hic
-        unfold etcdConnStreamG
-        iexists _, si
-        iframe Hco Hsi
-        ipureintro
-        (try simp only [connOptsOf, streamIcOf_noProxy]) <;>
-          (unfold streamIcOf kaOpts; split <;>
-            simp [GrpcDialOpt.streamOf, List.filterMap_cons, List.filterMap_append])
+        isplitl []
+        · unfold etcdConnStreamG
+          iexists _, si
+          iframe Hco Hsi
+          ipureintro
+          (try simp only [connOptsOf, streamIcOf_noProxy]) <;>
+            (unfold streamIcOf kaOpts; split <;>
+              simp [GrpcDialOpt.streamOf, List.filterMap_cons, List.filterMap_append])
+        · -- (#101 item 6) the one-attempt contract, at the client's one configuration
+          iintro !> %cfg' #Hcfg' %h1
+          icombine Hcfg Hcfg' gives %Heq
+          subst Heq
+          iapply Hic1 $$ %h1
       · iapply connTokOk_one conn pc P
         iexact Hcc
     · imodintro

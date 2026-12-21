@@ -3,7 +3,8 @@
 # The kv instance's start under the namespace (etcd-grove#100, 2026-12-19)
 
 `kvSysNs_boot`: the cluster's KV at the boot state is the
-namespaced store's initial state (no key: `NsKeys` holds, and its view under `ns/` is the model's start).
+namespaced store's initial state (no key: `NsKeys` holds, and its view under `ns/` is the model's start), before
+its revision counter (`kvSysNs0`); `kvSysNs_upInit` allocates the counter (#101 item 8).
 -/
 module
 
@@ -41,8 +42,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 theorem kvSysNs_boot (G : InM → Prop) (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64)
     (bl : List EntryM) (hb : srvBootLogOk ps bl) :
     etcdKV (Gg := Gg) γk (kvModelSt γk (bootEntries bl)) ⊢
-      (kvRG (GF := GF) G (kvSysNs (Gg := Gg) γk gstOfNs) kvEop).sysState
-        (kvRG (GF := GF) G (kvSysNs (Gg := Gg) γk gstOfNs) kvEop).B.init := by
+      (kvRG (GF := GF) G (kvSysNs0 (Gg := Gg) γk gstOfNs) kvEop).sysState
+        (kvRG (GF := GF) G (kvSysNs0 (Gg := Gg) γk gstOfNs) kvEop).B.init := by
   have h : kvModel γk (bootEntries bl) = [[], []] := by
     rw [kvModel_bootE _ ps bl hb, hlog]
   have hkvs : (kvModelSt γk (bootEntries bl)).kvs = [] := by
@@ -60,15 +61,30 @@ theorem kvSysNs_boot (G : InM → Prop) (γk : KVNames) (hlog : γk.log0 = [[], 
     intro v hv'; rw [hkvs] at hv'; cases hv'
   have hst' : gstOfNs (kvModelSt γk (bootEntries bl)) = gSt0 := by
     unfold gstOfNs; rw [gstOf_viewOf hv, hst]
-  show _ ⊢ iprop(kvSysNs (Gg := Gg) γk gstOfNs gSt0 ∗ ⌜kvGood gSt0⌝)
+  show _ ⊢ iprop(kvSysNs0 (Gg := Gg) γk gstOfNs gSt0 ∗ ⌜kvGood gSt0⌝)
   iintro H
   isplitl [H]
-  · unfold kvSysNs
+  · unfold kvSysNs0
     iexists kvModelSt γk (bootEntries bl)
     iframe H
     ipureintro; exact ⟨hns, hst'⟩
   · ipureintro
     exact ⟨⟨List.Pairwise.nil, fun e he => by cases he⟩, fun e he => by cases he⟩
+
+/-- **The store's initial state gets its revision counter** (`kvSysNs_up`, at the remote store's state). -/
+theorem kvSysNs_upInit (G : InM → Prop) (γk : KVNames) :
+    (kvRG (GF := GF) G (kvSysNs0 (Gg := Gg) γk gstOfNs) kvEop).sysState
+        (kvRG (GF := GF) G (kvSysNs0 (Gg := Gg) γk gstOfNs) kvEop).B.init ⊢
+      |==> ∃ γr, (kvRG (GF := GF) G (kvSysNs (Gg := Gg) γk γr gstOfNs) kvEop).sysState
+        (kvRG (GF := GF) G (kvSysNs (Gg := Gg) γk γr gstOfNs) kvEop).B.init := by
+  show iprop(kvSysNs0 (Gg := Gg) γk gstOfNs gSt0 ∗ ⌜kvGood gSt0⌝) ⊢
+    iprop(|==> ∃ γr, kvSysNs (Gg := Gg) γk γr gstOfNs gSt0 ∗ ⌜kvGood gSt0⌝)
+  iintro ⟨H, %Hg⟩
+  imod (kvSysNs_up γk gstOfNs gSt0) $$ H with ⟨%γr, H⟩
+  imodintro
+  iexists γr
+  iframe H
+  ipureintro; exact Hg
 
 end start
 

@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStr
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__newResponseHeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.GetProgressReportInterval
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.isClientCtxErr
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.sendFragments
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.IsCreateEvent
 public import Spec.context.TODO
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ReportEventReceived
@@ -214,7 +215,7 @@ def v3rpc.sendSt (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WRe
   iprop(∃ (S : List Nat) (pend : w64 → List Nat) (IM : GMap w64 Unit) (PM : GMap w64 GoSlice)
       (M : GMap w64 v3rpc.RegInfo),
     ⌜v3rpc.SendInv rcv S pend (fun X => (IM !! X).isSome) none ∧
-      D.filterMap v3rpc.WatchRespM.src = v3rpc.srcOf rcv S ∧
+      v3rpc.SrcsOk rcv S D ∧
       (∀ X, PM !! X = none → pend X = []) ∧
       (∀ X, X ≠ W64 (-1) → ((IM !! X).isSome = true ↔ v3rpc.idLive D X)) ∧
       v3rpc.SendHist rcv D S ∧
@@ -224,6 +225,21 @@ def v3rpc.sendSt (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WRe
     ([∗map] X ↦ sl ∈ PM, v3rpc.pendSl r rcv (pend X) sl) ∗
     □ ([∗map] X ↦ i ∈ M, v3rpc.regIs r.γreg X i) ∗
     v3rpc.rcvOk r rcv)
+
+open Iris.ProofMode in
+/-- The responses sent end with a complete message (`SrcsOk`'s `lastDone`; #101 item 11), `sendSt` kept. -/
+theorem v3rpc.sendSt_lastDone (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WResp)
+    (D : List v3rpc.WatchRespM) :
+    v3rpc.sendSt r idsL pendL rcv D ⊢ ⌜v3rpc.lastDone D⌝ ∗ v3rpc.sendSt r idsL pendL rcv D := by
+  iintro H
+  iunfold v3rpc.sendSt at H
+  icases H with ⟨%S, %pend, %IM, %PM, %M, %HSI, HIM, HPM, Hcaps, Hpsl, #HM, Hrok⟩
+  isplitr
+  · ipureintro; exact HSI.2.1.2.2
+  iunfold v3rpc.sendSt
+  iexists S, pend, IM, PM, M
+  iframe HIM HPM Hcaps Hpsl HM Hrok
+  ipureintro; exact HSI
 
 /-! ## The receipts -/
 
@@ -373,7 +389,7 @@ open Iris.ProofMode in
 theorem v3rpc.sendSt_neg1 (r : v3rpc.WRun GF) (idsL pendL : Loc) (rcv : List mvcc.api.WResp)
     (D : List v3rpc.WatchRespM) :
     v3rpc.sendSt r idsL pendL rcv D ⊢ ⌜∀ (n : Nat) (x : mvcc.api.WResp), rcv[n]? = some x →
-      x.id = W64 (-1) → ∃ m' ∈ D, m'.src = some (n, x)⌝ := by
+      x.id = W64 (-1) → ∃ m' ∈ D, m'.srcDone = some (n, x)⌝ := by
   iintro HS
   iunfold v3rpc.sendSt at HS
   icases HS with ⟨%S, %pend, %IM, %PM, %M, %HSI, -, -, -, -, -, -⟩
@@ -981,7 +997,7 @@ local macro "watch_resp" : tactic => `(tactic| (
     as ⟨Hrl, HP⟩
   · iframe Hmu
   iunfold v3rpc.swsMu at HP
-  icases HP with ⟨%PM2, %VM, %FM, HPm, HVm, HFm, %HVF, #Hvm⟩
+  icases HP with ⟨%PM2, %VM, %FM, HPm, HVm, HFm, #Hvm⟩
   (try wp_auto)
   wp_apply (wp_map_lookup1 go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty go.bool r.vm VM
     wv.WatchID' _) $$ HVm as HVm
@@ -1002,7 +1018,6 @@ local macro "watch_resp" : tactic => `(tactic| (
     iunfold v3rpc.swsMu
     iexists PM2, VM, FM
     iframe; iframe #
-    ipureintro; exact HVF
   rename_i iu_ptr
   irename : (iu_ptr ↦ zero_val w64 : IProp GF) => iu
   have Hpsl' : ps.length = sint.nat wv.Events'.len := Hpsn.1
@@ -1128,18 +1143,16 @@ local macro "watch_resp" : tactic => `(tactic| (
   -- (watches across a compaction, D6) the compaction revision as mvcc's response has it, canceled
   -- if set
   have hCR : wv.CompactRevision' = x.compactRev := HwvI.2.2
-  ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr»
-      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1)) $$ [Hwr]
-  · iapply (v3rpc.pbWatchResponse_send_intro «$r0_ptr»
-      (etcdserverpb.WatchResponse.mk _ hh wv.WatchID' false (!decide (wv.CompactRevision' = W64 0))
-        wv.CompactRevision' [] false esl slice.nil 0) hc ps DFrac.discard
-      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) rfl Hhc.2 Hhc.1
-      (by simp [v3rpc.mvccResp, HwvI.1]) rfl (by simp [v3rpc.mvccResp, hCR])
-      (by simp [v3rpc.mvccResp, hCR]) rfl rfl (by simp [v3rpc.mvccResp, He1]))
+  -- the response literal (#101 item 11: sent whole, or cut by `sendFragments`)
+  ihave Hlit : v3rpc.watchRespLit (GF := GF) «$r0_ptr» (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) $$ [Hwr]
+  · iunfold v3rpc.watchRespLit
+    iexists _, hc, ps, DFrac.discard
     iframe Hwr Hhdr Hesl
-    simp only [v3rpc.mvccResp]
-    iexact Hevs
-  imod Hmsg with #Hmsg
+    isplitr
+    · simp only [v3rpc.mvccResp]; iexact Hevs
+    ipureintro
+    exact ⟨rfl, Hhc.2, Hhc.1, by simp [v3rpc.mvccResp, HwvI.1], rfl, by simp [v3rpc.mvccResp, hCR],
+      by simp [v3rpc.mvccResp, hCR], rfl, rfl, by simp [v3rpc.mvccResp, He1]⟩
   rw [HwvI.1]
   by_cases hd : ((IM !! x.id).isSome = true ∨ x.id = W64 (-1))
   · -- an announced id, or `-1`: the response is sent (after the `if` on the id, once)
@@ -1159,11 +1172,10 @@ local macro "watch_resp" : tactic => `(tactic| (
         as ⟨Hrl, HP⟩
       · iframe Hmu
       iunfold v3rpc.swsMu at HP
-      icases HP with ⟨%PM2, %VM, %FM, HPm, HVm, HFm, %HVF, #Hvm⟩
+      icases HP with ⟨%PM2, %VM, %FM, HPm, HVm, HFm, #Hvm⟩
       (try wp_auto)
       wp_apply (wp_map_lookup2 go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty go.bool r.fm FM
         wv.WatchID' _) $$ HFm as HFm
-      simp only [HVF wv.WatchID', Option.getD_none, Option.isSome_none, decide_false]
       wp_apply sync.RWMutex.wp_RUnlock (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk)
         $$ [Hrl HPm HVm HFm] as Hmu
       · iframe Hrl; iframe #
@@ -1172,32 +1184,18 @@ local macro "watch_resp" : tactic => `(tactic| (
         iexists PM2, VM, FM
         iframe
         iframe Hvm
-        ipureintro; exact HVF
-      (try wp_auto)
-      rw [show (zero_val Bool) = false from rfl]
-      (try wp_auto)
-      (try rw [Hsi])
       (try wp_auto)
       ihave ⟨Hst, #Hlb⟩ := v3rpc.srvSendTok_lb _ _ $$ Hst
-      ihave HDn : Dn D.length (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) $$ []
-      · iunfold v3rpc.watchStreamSpec at Hspec
-        icases Hspec $$ %D.length %(v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1)
-          with ⟨-, Hb⟩
-        iapply Hb
-        iunfold v3rpc.watchDn
-        iexists r
-        isplitr
-        · ipureintro; exact ⟨rfl, rfl, rfl⟩
-        iframe Haux
-        isplitr
-        · ipureintro; exact ⟨rfl, rfl⟩
-        iright
+      -- the response's facts at its first position (`D.length`), for each message it is sent as
+      ihave #HmOk : iprop(□ v3rpc.mvccOk r D.length (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1)) $$ []
+      · iintro !>
         iunfold v3rpc.mvccOk
         iexists rcv.length, x, rcv, D, σx, Sx
         isplitr
         · ipureintro
           refine ⟨rfl, HwvI.2.1, rfl, rfl, fun hn => (hL _ hn).1 (hd.resolve_right hn), ?_, ?_,
-            v3rpc.src_fresh hD rcv.length (fun h => absurd (hI.bound _ h) (Nat.lt_irrefl _)),
+            fun m' hm' y h => v3rpc.src_fresh hD rcv.length (fun h => absurd (hI.bound _ h) (Nat.lt_irrefl _))
+              m' hm' y (v3rpc.WatchRespM.srcDone_src h),
             v3rpc.fwdIdx_direct x (v3rpc.sent_idx hD hI.bound),
             fun X => v3rpc.fwdEvs_direct hI hL hD x X⟩
           · intro _ X hl hX
@@ -1208,7 +1206,7 @@ local macro "watch_resp" : tactic => `(tactic| (
             have hc := v3rpc.send_claim_direct hI hd hev (fun _ _ _ _ _ _ h _ _ => h)
             rw [v3rpc.filterMap_snoc_bound _ _ _ hI.bound] at hc
             unfold v3rpc.sentEvsOf
-            rw [hD, v3rpc.srcOf_snd]
+            rw [hD.1, v3rpc.srcOf_snd]
             exact hc
         isplitr
         · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
@@ -1219,97 +1217,231 @@ local macro "watch_resp" : tactic => `(tactic| (
         rw [show (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1).evs
           = evs1 from rfl]
         iexact Hes
-      wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #«$r0_ptr»))
-      iapply HSend $$ [Hst HDn]
-      · iframe Hst HDn Hmsg
-      iintro !> %serr Hsr
-      icases Hsr with (⟨%Hserr, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
-      rotate_left
-      · send_fail (iapply Hfalse; ret_frame)
-      subst Hserr
-      (try wp_auto)
-      wp_apply sync.RWMutex.wp_Lock_guard (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) $$ []
-        as ⟨Hlk, HP⟩
-      · iframe #
-      iunfold v3rpc.swsMu at HP
-      icases HP with ⟨%PM3, %VM3, %FM3, HPm, HVm, HFm, %HVF3, #Hvm3⟩
-      (try wp_auto)
-      -- `if len(evs) > 0 && sws.progress[wresp.WatchID]` (then the rest, once)
+      have hMfr : (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1).fragment = false := rfl
+      have hMsrc : (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1).src ≠ none := by simp [v3rpc.mvccResp]
+      -- the send (`serr`): whole, or (a watch asking for fragments) by `sendFragments`
       wp_bind (If (If _ _ _) _ _)
-      iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
-          (∃ PMx : GMap w64 Bool, ownMap r.pm (DFrac.own 1) PMx) ∗ wresp_ptr ↦ wv))) $$ [HPm wresp]
+      iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ serr : GoInterface, serr_ptr ↦ serr ∗
+          ((⌜serr = GoInterface.nil⌝ ∗ ∃ ms : List v3rpc.WatchRespM, ⌜v3rpc.fragmentsOf (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) ms⌝ ∗
+              v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs (D ++ ms)) ∨
+           (⌜serr ≠ GoInterface.nil⌝ ∗ streamErr serr ∗ go_etcd_io.etcd.cache.v3.statusErrOk serr ∗
+              ∃ L' : List v3rpc.WatchRespM, v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs L'))))) $$
+        [Hst Hlit serr ok wr]
       rotate_left
-      · iintro %v ⟨%Hv, ⟨%PMx, HPm⟩, wresp⟩
+      · iintro %v ⟨%Hv, %serr, serr, Hsr⟩
         subst Hv
         (try wp_auto)
-        wp_apply sync.RWMutex.wp_Unlock_guard (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk)
-          $$ [Hlk HPm HVm HFm]
+        icases Hsr with (⟨%Hserr, %ms, %Hms, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
+        rotate_left
+        · send_fail (iapply Hfalse; ret_frame)
+        subst Hserr
+        (try wp_auto)
+        wp_apply sync.RWMutex.wp_Lock_guard (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) $$ []
+          as ⟨Hlk, HP⟩
         · iframe #
-          iframe Hlk
-          inext
-          iunfold v3rpc.swsMu
-          iexists _, VM3, FM3
-          iframe HPm HVm HFm
-          iframe Hvm3
-          ipureintro; exact HVF3
-        wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
-        all_goals try iexact Hmclk
-        wp_apply hSecP _ du $$ [totalDur] as %fs ⟨totalDur, -⟩
-        · iframe totalDur; try iframe #
-        observe hs1 Ho1
+        iunfold v3rpc.swsMu at HP
+        icases HP with ⟨%PM3, %VM3, %FM3, HPm, HVm, HFm, #Hvm3⟩
         (try wp_auto)
-        wp_apply hSecP _ du $$ [totalDur] as %fs2 ⟨totalDur, -⟩
-        · iframe totalDur; try iframe #
-        (try wp_auto)
-        wp_apply wp_float64_div as %_ -
-        (try wp_auto)
-        observe hs2 Ho2
-        (try wp_auto)
-        obtain ⟨Dn, hDn⟩ : ∃ Dn : List v3rpc.WatchRespM, Dn = D ++ [v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1] := ⟨_, rfl⟩
-        iapply Htrue $$ %x %Dn
-        subst hDn
-        iframe
-        iunfold v3rpc.sendSt
-        iexists S ++ [rcv.length], pend, IM, PM, M
-        ihave #Hpsl2 := v3rpc.pendSls_snoc r rcv x pend PM $$ Hpsl
-        iframe HIM HPM Hcaps Hpsl2 HM Hrok2
-        ipureintro
-        refine ⟨v3rpc.sendInv_recv_direct hI hd, ?_, hPM,
-            v3rpc.idsLive_src _ _ _ (by simp [v3rpc.mvccResp]) hL,
-            v3rpc.sendHist_send _ x rcv.length rfl
-              (fun X k hX hl hk hkS => absurd
-                (v3rpc.live_sent (v3rpc.sendInv_recv_direct hI hd) hL X hX hl hk) hkS)
-              (v3rpc.sendHist_recv x (v3rpc.sent_idx hD hI.bound) hH), hMI⟩
-        exact v3rpc.srcOf_send (rcv ++ [x]) S rcv.length x (by simp) D _ rfl
-          (by rw [v3rpc.srcOf_snoc _ _ _ hI.bound]; exact hD)
-      by_cases hl : sint.Z (W64 0) < sint.Z wv.Events'.len
-      · simp only [hl, _root_.decide_true, ↓reduceIte]
-        (try wp_auto)
-        wp_apply (wp_map_lookup1 go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty go.bool r.pm PM3
-          wv.WatchID' _) $$ HPm as HPm
-        cases hb : (PM3 !! wv.WatchID').getD false
-        · (try wp_auto)
-          isplitr
-          · ipureintro; rfl
-          iframe wresp
-          iexists _
-          iexact HPm
-        · (try wp_auto)
-          wp_apply (wp_mapInsert go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty r.pm PM3
-            wv.WatchID' false) $$ HPm as HPm
+        -- `if len(evs) > 0 && sws.progress[wresp.WatchID]` (then the rest, once)
+        wp_bind (If (If _ _ _) _ _)
+        iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
+            (∃ PMx : GMap w64 Bool, ownMap r.pm (DFrac.own 1) PMx) ∗ wresp_ptr ↦ wv))) $$ [HPm wresp]
+        rotate_left
+        · iintro %v ⟨%Hv, ⟨%PMx, HPm⟩, wresp⟩
+          subst Hv
+          (try wp_auto)
+          wp_apply sync.RWMutex.wp_Unlock_guard (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk)
+            $$ [Hlk HPm HVm HFm]
+          · iframe #
+            iframe Hlk
+            inext
+            iunfold v3rpc.swsMu
+            iexists _, VM3, FM3
+            iframe HPm HVm HFm
+            iframe Hvm3
+          wp_apply (time.wp_Since _) $$ [Hmclk] as %du -
+          all_goals try iexact Hmclk
+          wp_apply hSecP _ du $$ [totalDur] as %fs ⟨totalDur, -⟩
+          · iframe totalDur; try iframe #
+          observe hs1 Ho1
+          (try wp_auto)
+          wp_apply hSecP _ du $$ [totalDur] as %fs2 ⟨totalDur, -⟩
+          · iframe totalDur; try iframe #
+          (try wp_auto)
+          wp_apply wp_float64_div as %_ -
+          (try wp_auto)
+          observe hs2 Ho2
+          (try wp_auto)
+          iapply Htrue $$ %x %(D ++ ms)
+          iframe
+          iunfold v3rpc.sendSt
+          iexists S ++ [rcv.length], pend, IM, PM, M
+          ihave #Hpsl2 := v3rpc.pendSls_snoc r rcv x pend PM $$ Hpsl
+          iframe HIM HPM Hcaps Hpsl2 HM Hrok2
+          ipureintro
+          -- as if sent whole (`SrcsOk.frag`, `idLive_frag`, `SendHist.frag`)
+          have hW := v3rpc.srcOf_send (rcv ++ [x]) S rcv.length x (by simp) D (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) rfl rfl
+            (v3rpc.SrcsOk.recv x hI.bound hD)
+          have hLW := v3rpc.idsLive_src D (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) IM (by simp [v3rpc.mvccResp]) hL
+          have hHW := v3rpc.sendHist_send (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) x rcv.length rfl
+            (fun X k hX hl hk hkS => absurd
+              (v3rpc.live_sent (v3rpc.sendInv_recv_direct hI hd) hL X hX hl hk) hkS)
+            (v3rpc.sendHist_recv x (v3rpc.sent_idx hD hI.bound) hH)
+          exact ⟨v3rpc.sendInv_recv_direct hI hd, hW.frag Hms hMfr, hPM,
+            fun Y hY => (hLW Y hY).trans (v3rpc.idLive_frag Hms hMfr hMsrc Y).symm,
+            hHW.frag Hms hMfr hMsrc, hMI⟩
+        by_cases hl : sint.Z (W64 0) < sint.Z wv.Events'.len
+        · simp only [hl, _root_.decide_true, ↓reduceIte]
+          (try wp_auto)
+          wp_apply (wp_map_lookup1 go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty go.bool r.pm PM3
+            wv.WatchID' _) $$ HPm as HPm
+          cases hb : (PM3 !! wv.WatchID').getD false
+          · (try wp_auto)
+            isplitr
+            · ipureintro; rfl
+            iframe wresp
+            iexists _
+            iexact HPm
+          · (try wp_auto)
+            wp_apply (wp_mapInsert go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty r.pm PM3
+              wv.WatchID' false) $$ HPm as HPm
+            (try wp_auto)
+            isplitr
+            · ipureintro; rfl
+            iframe wresp
+            iexists _
+            iexact HPm
+        · simp only [hl, decide_false, ↓reduceIte]
           (try wp_auto)
           isplitr
           · ipureintro; rfl
           iframe wresp
           iexists _
           iexact HPm
-      · simp only [hl, decide_false, ↓reduceIte]
+      -- the `if !fragmented && !ok` (`sws.fragment[id]`)
+      cases hf : FM !! wv.WatchID' with
+      | none =>
+        simp only [Option.getD_none, Option.isSome_none, decide_false]
+        rw [show (zero_val Bool) = false from rfl]
+        (try wp_auto)
+        (try rw [Hsi])
+        (try wp_auto)
+        imod (v3rpc.watchRespLit_send _ _) $$ Hlit with #Hmsg
+        ihave HDn : Dn D.length (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) $$ []
+        · iunfold v3rpc.watchStreamSpec at Hspec
+          icases Hspec $$ %D.length %(v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1)
+            with ⟨-, Hb⟩
+          iapply Hb
+          iunfold v3rpc.watchDn
+          iexists r
+          isplitr
+          · ipureintro; exact ⟨rfl, rfl, rfl⟩
+          iframe Haux
+          isplitr
+          · ipureintro; exact ⟨rfl, rfl⟩
+          iright
+          iapply v3rpc.mvccFragOk_whole r D _ hD.2.2
+          isplitr
+          · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
+          iexact HmOk
+        wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #«$r0_ptr»))
+        iapply HSend $$ [Hst HDn]
+        · iframe Hst HDn Hmsg
+        iintro !> %err Hsr
         (try wp_auto)
         isplitr
         · ipureintro; rfl
-        iframe wresp
-        iexists _
-        iexact HPm
+        iexists err
+        iframe serr
+        icases Hsr with (⟨%He, Hst⟩ | ⟨%He, #Hse, #Hsok, %L', -, Hst⟩)
+        · ileft
+          isplitr
+          · ipureintro; exact He
+          iexists [(v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1)]
+          iframe Hst
+          ipureintro; exact v3rpc.fragmentsOf_whole _
+        · iright
+          isplitr
+          · ipureintro; exact He
+          iframe Hse Hsok
+          iexists L'
+          iexact Hst
+      | some b =>
+        simp only [Option.getD_some, Option.isSome_some]
+        cases b
+        all_goals
+          (try wp_auto)
+          (try rw [Hsi])
+          (try wp_auto)
+          wp_apply (hSF «$r0_ptr» (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) _ (methods si.ty go!"Send" si.v)
+              (fun ms => v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs (D ++ ms))
+              (fun e => iprop(streamErr e ∗ go_etcd_io.etcd.cache.v3.statusErrOk e ∗
+                ∃ L' : List v3rpc.WatchRespM, v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs L')))
+            $$ [Hlit Hst] as %err Herr
+          · iframe Hlit
+            isplitl [Hst]
+            · simp only [List.append_nil]; iexact Hst
+            -- each message: a prefix of the cut at `D ++ ms`, the response's facts at `D.length`
+            iintro !> %ms %p %m'
+            iintro !> %Φ' ⟨Hst, Hm', %Hpre⟩ HΦ'
+            ihave ⟨Hst, #Hlb'⟩ := v3rpc.srvSendTok_lb _ _ $$ Hst
+            have hm' := v3rpc.fragPrefix_mem Hpre m' (List.mem_append_right _ (List.mem_singleton_self _))
+            ihave HDn : Dn (D ++ ms).length m' $$ []
+            · iunfold v3rpc.watchStreamSpec at Hspec
+              icases Hspec $$ %(D ++ ms).length %m' with ⟨-, Hb⟩
+              iapply Hb
+              iunfold v3rpc.watchDn
+              iexists r
+              isplitr
+              · ipureintro; exact ⟨rfl, rfl, rfl⟩
+              iframe Haux
+              isplitr
+              · ipureintro; rw [hm']; exact ⟨rfl, rfl⟩
+              iright
+              iunfold v3rpc.mvccFragOk
+              iexists D.length, (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1), D ++ ms
+              isplitr
+              · ipureintro
+                refine ⟨by simp, rfl, ?_, ?_⟩
+                · rw [List.take_left]; exact hD.2.2
+                · rw [List.drop_left]; exact Hpre
+              isplitr
+              · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb'
+              iexact HmOk
+            iapply HSend $$ [Hst Hm' HDn]
+            · iframe Hst Hm' HDn
+            iintro !> %e Hr
+            iapply HΦ'
+            icases Hr with (⟨%He, Hst⟩ | ⟨%He, #Hse, #Hsok, %L', -, Hst⟩)
+            · ileft
+              isplitr
+              · ipureintro; exact He
+              rw [← List.append_assoc]
+              iexact Hst
+            · iright
+              isplitr
+              · ipureintro; exact He
+              iframe Hse Hsok
+              iexists L'
+              iexact Hst
+          (try wp_auto)
+          isplitr
+          · ipureintro; rfl
+          iexists err
+          iframe serr
+          icases Herr with (⟨%He, %ms, %Hms, Hst⟩ | ⟨%He, Hse, Hsok, %L', Hst⟩)
+          · ileft
+            isplitr
+            · ipureintro; exact He
+            iexists ms
+            iframe Hst
+            ipureintro; exact Hms
+          · iright
+            isplitr
+            · ipureintro; exact He
+            iframe Hse Hsok
+            iexists L'
+            iexact Hst
     by_cases h1 : x.id = W64 (-1)
     all_goals (
       simp only [h1, _root_.decide_true, decide_false, Bool.not_true, Bool.not_false, ↓reduceIte]
@@ -1321,6 +1453,7 @@ local macro "watch_resp" : tactic => `(tactic| (
       · ipureintro; rfl
       iframe HIM wresp)
   · have hX1 : x.id ≠ W64 (-1) := fun h => hd (Or.inr h)
+    imod (v3rpc.watchRespLit_send _ _) $$ Hlit with #Hmsg
     have hIMn : (IM !! x.id) = none := by
       cases h : IM !! x.id with
       | none => rfl
@@ -1405,7 +1538,7 @@ local macro "watch_resp" : tactic => `(tactic| (
     ipureintro
     refine ⟨v3rpc.sendInv_recv_pend hI (by simpa using hd), ?_, ?_, hL,
       v3rpc.sendHist_recv x (v3rpc.sent_idx hD hI.bound) hH, hMI⟩
-    · rw [v3rpc.srcOf_snoc _ _ _ hI.bound]; exact hD
+    · exact v3rpc.SrcsOk.recv x hI.bound hD
     · intro Y hY
       by_cases h : Y = x.id
       · subst h; rw [GMap.lookup_insert] at hY; cases hY
@@ -1469,7 +1602,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         v3rpc.SendInv rcv (S ++ (pend $X).take (sint.Z j).toNat)
           (v3rpc.upd pend $X ((pend $X).drop (sint.Z j).toNat))
           (fun Y => ((<[$X := ()]> IM) !! Y).isSome) (some $X) ∧
-        D'.filterMap v3rpc.WatchRespM.src = v3rpc.srcOf rcv (S ++ (pend $X).take (sint.Z j).toNat) ∧
+        v3rpc.SrcsOk rcv (S ++ (pend $X).take (sint.Z j).toNat) D' ∧
         (∀ Y, Y ≠ W64 (-1) → (((<[$X := ()]> IM) !! Y).isSome = true ↔ v3rpc.idLive D' Y)) ∧
         v3rpc.SendHist rcv D' (S ++ (pend $X).take (sint.Z j).toNat)⌝)
         $$ [i v Hst]
@@ -1481,7 +1614,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         List.drop_zero, v3rpc.upd_self]
       exact hI1
     · simp only [show sint.Z (W64 0) = 0 from rfl, Int.toNat_zero, List.take_zero, List.append_nil]
-      exact v3rpc.srcOf_ctrl rcv S D m Hm.2.2 hD
+      exact v3rpc.srcOf_ctrl rcv S D m Hm.2.2 Hans.2.2.2.1 hD
     · simp only [show sint.Z (W64 0) = 0 from rfl, Int.toNat_zero, List.take_zero, List.append_nil]
       exact v3rpc.sendHist_ctrl m Hm.2.2 hH
   wp_for HF
@@ -1548,6 +1681,9 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
       isplitr
       · ipureintro; exact ⟨hxpF.1, hxpF.2.1⟩
       iright
+      iapply v3rpc.mvccFragOk_whole r D' _ hDk.2.2
+      isplitr
+      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
       iunfold v3rpc.mvccOk
       iexists n, xp.1, rcv.take n, D', σn, Sn
       isplitr
@@ -1555,14 +1691,15 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         refine ⟨rfl, hxpF.2.2, rfl, hln,
           fun hn' => (hLk _ hn').1 (by rw [hxid]; simp [GMap.lookup_insert]),
           fun h => absurd (hxid.symm.trans h) hX0, ?_,
-          v3rpc.src_fresh hDk n (v3rpc.pend_not_sent hIk hpk),
+          fun m' hm' y h => v3rpc.src_fresh hDk n (v3rpc.pend_not_sent hIk hpk) m' hm' y
+            (v3rpc.WatchRespM.srcDone_src h),
           v3rpc.fwdIdx_flush hIk hpk hHk xp.1 hxid hX0,
           fun Y => v3rpc.fwdEvs_flush hIk hpk hDk xp.1 hxid hX0 Y⟩
         intro hev
         obtain ⟨-, hc⟩ := v3rpc.send_claim_flush hIk hpk hrn hev (fun _ _ _ _ _ _ h _ _ => h)
         rw [htk] at hc
         unfold v3rpc.sentEvsOf
-        rw [hDk, v3rpc.srcOf_snd]
+        rw [hDk.1, v3rpc.srcOf_snd]
         exact hc
       isplitr
       · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
@@ -1597,7 +1734,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
       rw [← List.append_assoc]
       exact this
     · rw [← List.append_assoc]
-      exact v3rpc.srcOf_send rcv _ n xp.1 hrn D' _ rfl hDk
+      exact v3rpc.srcOf_send rcv _ n xp.1 hrn D' _ rfl rfl hDk
     · rw [← List.append_assoc]
       exact v3rpc.sendHist_send _ xp.1 n rfl (v3rpc.hnew_flush hIk hpk hLk) hHk
   · have hnl : ¬ sint.Z j < sint.Z ((PM !! $X).getD (zero_val GoSlice)).len := by
@@ -1745,6 +1882,8 @@ local macro "ctrl_rest" : tactic => `(tactic| (
   all_goals try iexact Hmclk
   rw [Hsi]
   wp_auto
+  ihave ⟨Hst, #HlbC⟩ := v3rpc.srvSendTok_lb _ _ $$ Hst
+  ihave ⟨%HldD, HS⟩ := v3rpc.sendSt_lastDone _ _ _ _ _ $$ HS
   ihave HDn : Dn D.length m $$ [Hcw Hat]
   · iunfold v3rpc.watchStreamSpec at Hspec
     icases Hspec $$ %D.length %m with ⟨-, Hb⟩
@@ -1764,7 +1903,12 @@ local macro "ctrl_rest" : tactic => `(tactic| (
       iexists ireq, req
       iframe Hupat Hcw Hat
       ipureintro; exact Hans
-    iexact Hord
+    iframe Hord
+    iunfold v3rpc.doneAt
+    iexists D
+    isplitr
+    · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact HlbC
+    ipureintro; exact ⟨rfl, HldD⟩
   wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #cl))
   iapply HSend $$ [Hst HDn]
   · iframe Hst HDn Hmsg
@@ -1801,8 +1945,8 @@ local macro "ctrl_rest" : tactic => `(tactic| (
         iunfold v3rpc.sendSt at HS
         icases HS with ⟨%S, %pend, %IM, %PM, %M, %HSI, HIM, HPM, Hcaps, #Hpsl, #HM, #Hrok⟩
         obtain ⟨hI, hD, hPM, hL, hH, hMI⟩ := HSI
-        have hD' : (D ++ [m]).filterMap v3rpc.WatchRespM.src = v3rpc.srcOf rcv S :=
-          v3rpc.srcOf_ctrl rcv S D m Hm.2.2 hD
+        have hD' : v3rpc.SrcsOk rcv S (D ++ [m]) :=
+          v3rpc.srcOf_ctrl rcv S D m Hm.2.2 Hans.2.2.2.1 hD
         by_cases hw : m.watchId = W64 (-1)
         · simp only [hw, _root_.decide_true, Bool.not_true, ↓reduceIte]
           wp_auto
@@ -1918,7 +2062,8 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     (hZW : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hCV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
-    (hRER : mvcc.ReportEventReceived.spec (GF := GF) (hG := hG)) :
+    (hRER : mvcc.ReportEventReceived.spec (GF := GF) (hG := hG))
+    (hSF : v3rpc.sendFragments.spec (GF := GF) (hG := hG)) :
     v3rpc.serverWatchStream.sendLoop.spec (GF := GF) (hG := hG) := by
   intro sws r Up Dn st ci tok cd
   have := v3rpc.swsIs_persistent (GF := GF) hP
@@ -2045,7 +2190,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     iframe Hids Hpend
     isplitr
     · ipureintro
-      refine ⟨v3rpc.sendInv_nil _, rfl, fun _ _ => rfl, fun X _ => by simp [v3rpc.idLive, GMap.lookup_empty],
+      refine ⟨v3rpc.sendInv_nil _, v3rpc.srcsOk_nil _, fun _ _ => rfl, fun X _ => by simp [v3rpc.idLive, GMap.lookup_empty],
         v3rpc.sendHist_nil _ _, fun X _ h => by simp [GMap.lookup_empty] at h⟩
     isplitr
     · iapply BigSepM.bigSepM_empty.2; itrivial
@@ -2233,7 +2378,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
       as ⟨Hlk, HP⟩
     · iframe #
     iunfold v3rpc.swsMu at HP
-    icases HP with ⟨%PM, %VM, %FM, HPm, HVm, HFm, %HVF, #Hvm⟩
+    icases HP with ⟨%PM, %VM, %FM, HPm, HVm, HFm, #Hvm⟩
     (try wp_auto)
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
@@ -2292,7 +2437,6 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
       iexists m', VM, FM
       iframe
       iframe Hvm
-      ipureintro; exact HVF
     wp_apply (time.wp_Since _) $$ [$Hmclk] as %du -
     wp_apply hSec du as %fs -
     observe hs4 Ho4

@@ -384,6 +384,8 @@ raftNode__processMessages: raftpb_Message__GetTo Message__GetType zap_String zap
 raftNode__start: raftNode__tick raftNode__processMessages updateCommittedIndex raftNode__onStop IsEmptySnap IsEmptyHardState HardState__GetCommit HardState__GetTerm Entry__GetType proto_CloneSnapshot zap_Error zap_Logger__Fatal zap_Duration zap_Logger__Warn MemoryStorage__ApplySnapshot =srvApi_wp_MemAppend SnapshotMetadata__GetIndex zap_Uint64 zap_Logger__Info Entry__GetIndex Entry__GetTerm replayTerms__after =srvMemIds_cfg_law_holds
 # raft.Node's ReadIndex, promoted (the request path's unit 4b): the read loop's raftInterface.
 raftNode__ReadIndex:
+# (#101 item 10, 2026-12-21) MoveLeader: the node's TransferLeadership (srvLeadCheckOk's clause, isRaftNodeIfc's)
+raftNode__TransferLeadership:
 #
 # The request path (v3_server.go; plan: notes/decisions.md, "The request path"; unit 0,
 # 2026-10-12). The trust boundary (axioms): otel's tracer, spans and attributes, the metrics'
@@ -411,6 +413,8 @@ traceutil_Trace__InsertStep:
 txn_WarnOfExpensiveReadOnlyRangeRequest: @
 txn_WarnOfExpensiveReadOnlyTxnRequest: @
 etcdserverpb_RangeRequest__String:
+# (d4-status-srv, 2026-12-21) the trust boundary `AlarmMember.String.implOk` (v3rpc's Status formats each alarm)
+etcdserverpb_AlarmMember__String:
 proto_Size:
 etcdserver_isConnectedSince: time_Time__IsZero
 etcdserver_isConnectedToQuorumSince: numConnectedSince quorum
@@ -520,6 +524,8 @@ EtcdServer__checkLeaseTimeToLive: EtcdServer__AuthInfoFromCtx EtcdServer__AuthSt
 # The lease read entry points (the lease-read plan, 2026-10-31). The trust boundary:
 # `leaseTimeToLive` (names-only, a contract: the leader's re-lookup and the follower's forwarding).
 EtcdServer__leaseTimeToLive:
+# Its contract without `leasePeersOk` (narrow R1, 2026-12-21: `implOk_peerProto`), for `Serve_dist.wp_proof`.
+EtcdServer__leaseTimeToLive+Peer:
 EtcdServer__checkLeaseTimeToLiveKeys: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeaseTimeToLive EtcdServer__leaseTimeToLive EtcdServer__checkLeaseTimeToLiveKeys EtcdServer__AuthStore
 # The lease keep-alive entry point (the lease-renew plan, 2026-11-01; its contracts approved by
@@ -535,6 +541,8 @@ EtcdServer__isActive: raftNode__getLatestTickTs
 EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__getLatestTickTs zap_Time zap_Logger__Debug config_ServerConfig__ReqTimeout EtcdServer__raftStatus EtcdServer__MemberID zap_Error zap_Uint64 zap_Logger__Warn
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
+# (#101 item 10, 2026-12-21) MoveLeader (server.go:1309-1344)
+EtcdServer__MoveLeader: membership_RaftCluster__Member EtcdServer__Logger EtcdServer__MemberID types_ID__String zap_String zap_Logger__Info raftNode__TransferLeadership EtcdServer__Lead zap_Duration
 # (lease 7(b) Phase B, 2026-12-19) `RenewHTTP` proved, as `TimeToLiveHTTP`, over `ClientDo` (the axiom retired)
 proto_UnmarshalKeepAliveResp: proto_modelOfTyped =LeaseKeepAliveResponse.wp_PbModelUnmarshal pbcodec_Error__Error
 leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalKeepAliveResp =pbLeaseKeepAliveReqC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain fmt_ErrorfPlainB fmt_ErrorfErrsNotB
@@ -570,7 +578,7 @@ EtcdServer__MemberList: EtcdServer__requireAuthInfo+C RaftCluster__Members
 # (`server_authenticate_on`), as the admin entries' mode-`on` proofs are. UserAdd (the auth
 # plan's E2x, 2026-10-26) hashes the password, bcrypt's `GenerateFromPassword` the trust boundary
 # (D-AU6), and base64-encodes the hash (`StdEncoding`'s `EncodeToString`: base64's package fact,
-# `encoding/base64/Base.lean`); UserChangePassword is translated, not proved.
+# `encoding/base64/Base.lean`); UserChangePassword the same (#101 item 6, 2026-12-21).
 EtcdServer__AuthEnable:
 EtcdServer__AuthDisable:
 EtcdServer__AuthStatus:
@@ -578,6 +586,7 @@ EtcdServer__UserDelete:
 EtcdServer__UserGrantRole:
 bcrypt_GenerateFromPassword:
 EtcdServer__UserAdd: bcrypt_GenerateFromPassword
+EtcdServer__UserChangePassword: bcrypt_GenerateFromPassword
 EtcdServer__UserGet:
 EtcdServer__UserList:
 EtcdServer__UserRevokeRole:
@@ -753,6 +762,14 @@ membership_RaftCluster__DowngradeInfo:
 EtcdServer__DowngradeInfo: membership_RaftCluster__DowngradeInfo
 downgradeEnabledHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout EtcdServer__DowngradeInfo strconv_FormatBool fmt_SprintfArgs
 EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler__ServeHTTP
+# (d4-status-srv, 2026-12-21) the maintenance server's Status's delegates: s.Config(), s.Alarms() (the alarm
+# store's Get at AlarmType_NONE), the version adapter's GetStorageVersion (the embedded server's StorageVersion,
+# linked here; until then only inside the dist's NewPeerHandlerDistLinked) and GetDowngradeInfo (the cluster's).
+EtcdServer__Config:
+EtcdServer__Alarms: AlarmStore__Get
+EtcdServer__StorageVersion: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_DetectSchemaVersion zap_Error zap_Logger__Warn
+serverVersionAdapter__GetStorageVersion: EtcdServer__StorageVersion
+serverVersionAdapter__GetDowngradeInfo: membership_RaftCluster__DowngradeInfo
 # (#85, 2026-12-04) the /version handler's pieces: version.Versions' jsongen codec (jenc_Versions,
 # JSONModelMarshalPtr), json.Marshal(&Versions), allowMethod, serveVersion. Not linked: versionHandler
 # (proved over EtcdServer.StorageVersion's spec, unproved: the schema read is another session's).
@@ -1361,7 +1378,7 @@ schema_newPlan: schema_trimToMinor v3_Version__Major v3_Version__Minor v3_Versio
 schema_unsafeValidate: schema_UnsafeDetectSchemaVersion schema_localBinaryVersion schema_newPlan zap_Logger__Warn
 schema_Validate: schema_unsafeValidate
 # (#85, 2026-12-04) `DetectSchemaVersion`, `UnsafeDetectSchemaVersion` under the reader's `RLock` (`EtcdServer.StorageVersion`'s
-# call; StorageVersion itself not proved: the running server has no meta view of its current backend, notes/STATUS.md)
+# call; StorageVersion proved over the live-`bemu` reader loan, /version Stage C; linked above, 2026-12-21)
 schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
 # (fsdir, 2026-12-09, the fork's ffcd2bf) `syncBackendDir` (bootstrap.go:289): the backend file's directory synced
 # on a first boot, `bootstrapBackend`'s `if !beExist`; `storage.syncDir`'s code over `filepath.Dir(cfg.BackendPath())`

@@ -317,6 +317,27 @@ instance etcdInterceptorOkG_persistent (c : Loc) (ic : GoFunc) :
     Persistent (etcdInterceptorOkG (GF := GF) c ic) := by
   unfold etcdInterceptorOkG; infer_instance
 
+/-- **The retry interceptor's contract for one attempt** (persistent): `etcdInterceptorOk`'s in the mode `.once`
+(`etcdInterceptorOkM`): for the caller's ordinary `▷ attemptPre conn om Spec m Φ Ψe` (spent by the call's one
+attempt), whatever the method, for call options holding only scalars (`scalarOpts`: no retry option of the call's,
+so the call's bound is the interceptor's, `reuseOrNewWithCallOptions`). What an interceptor whose retry bound is at
+most one meets (`MaxUnaryRetries: 1`: the loop makes one attempt; a refreshed token is not resent, the loop ends). -/
+def etcdInterceptorOk1 (ic : GoFunc) : IProp GF := etcdInterceptorOkM .once ic
+
+instance etcdInterceptorOk1_persistent (ic : GoFunc) : Persistent (etcdInterceptorOk1 (GF := GF) ic) := by
+  unfold etcdInterceptorOk1; infer_instance
+
+/-- **The one-attempt contract of the client `c`'s interceptor `ic`, once `c` is ready** (persistent;
+`etcdInterceptorOkG`'s): given that the client is ready on a connection to `eps` whose interceptor it is. -/
+def etcdInterceptorOk1G (c : Loc) (ic : GoFunc) : IProp GF :=
+  iprop(□ ∀ (conn : Loc) (eps : List GoString),
+    clientReady c conn eps -∗ ▷ isEtcdConn conn eps -∗ etcdInterceptorOk1 ic)
+
+instance etcdInterceptorOk1G_persistent (c : Loc) (ic : GoFunc) :
+    Persistent (etcdInterceptorOk1G (GF := GF) c ic) := by
+  unfold etcdInterceptorOk1G; infer_instance
+
+
 /-- **etcd's stream interceptor `si` of the client `c`, once `c` is ready** (persistent;
 phase7-s3-interceptor, 2026-11-26): its contract (`etcdStreamIcOk`), given, a step later, that the
 client is ready on a connection `conn` to `eps` (`clientReady`) whose one unary interceptor `ic` is
@@ -347,7 +368,10 @@ def isEtcdConnG (c conn : Loc) (eps : List GoString) : IProp GF :=
   iprop(∃ ic : GoFunc, grpcConn conn eps [ic] [] clientRes ∗ etcdInterceptorOkG c ic ∗
     -- (grpc-trusted-T, T7, 2026-11-24) dialed with etcd's stream interceptor (gated since
     -- phase7-s3-interceptor)
-    etcdConnStreamG c conn)
+    etcdConnStreamG c conn ∗
+    -- (#101 item 6, 2026-12-21) a client configured for one attempt per call: the one-attempt contract
+    □ (∀ cfg : go_etcd_io.etcd.client.v3.Config, structFieldRef go_etcd_io.etcd.client.v3.Client go!"cfg" c ↦□ cfg -∗
+      ⌜cfg.MaxUnaryRetries' = W64 1⌝ -∗ etcdInterceptorOk1G c ic))
 
 instance isEtcdConnG_persistent (c conn : Loc) (eps : List GoString) :
     Persistent (isEtcdConnG (GF := GF) c conn eps) := by
@@ -389,7 +413,7 @@ theorem isEtcdConnG_ready_other (c main conn : Loc) (eps addrs : List GoString) 
     iframe Hm Hr
   iunfold isEtcdConnG at Hm Hc
   icases Hm with ⟨%mic, #Hmg, #Hmok, -⟩
-  icases Hc with ⟨%ic, #Hg, #Hok, #Hcs⟩
+  icases Hc with ⟨%ic, #Hg, #Hok, #Hcs, -⟩
   iunfold etcdInterceptorOkG at Hok
   ihave ⟨#H1, #H2⟩ := Hok $$ %main %eps Hr Hmain
   iunfold etcdConnStreamG at Hcs
@@ -422,7 +446,7 @@ theorem clientReady_loeb (c conn : Loc) (eps : List GoString) (api : Loc) (P : G
   iintro ⟨#HA, #Ho, #Hca, #Hg⟩
   iloeb as IH
   iunfold isEtcdConnG at Hg
-  icases Hg with ⟨%ic, #Hgc, #Hok, #Hcs⟩
+  icases Hg with ⟨%ic, #Hgc, #Hok, #Hcs, -⟩
   iunfold etcdConnStreamG at Hcs
   icases Hcs with ⟨%d, %si, #Hco, %Hsi, #Hgate⟩
   iunfold etcdStreamIcOkG at Hgate

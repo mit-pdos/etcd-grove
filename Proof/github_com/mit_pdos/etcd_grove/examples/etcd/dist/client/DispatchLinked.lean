@@ -11,7 +11,8 @@ kind, their callees' proofs linked:
   `KVWorkLinked`), the lease workloads `wp_RunLeaseRead`/`wp_RunLeaseCatchup`/`wp_RunLeaseExpiry` (F2/F7,
   `Results`), auth `wp_MainReadyAuth` (F7 S14, `RunAuthLinked`: `RunAuth` over the authd interim contracts and the
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
-  authd interim contracts, the `Lease_*On_dist` ones among them), and Maintenance
+  authd interim contracts, the `Lease_*On_dist` ones among them), authAdmin `wp_RunAuthAdmin` (#101 item 6,
+  `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' one-attempt `.specO`), and Maintenance
   `wp_RunMaint` at the shared member addresses.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
@@ -21,6 +22,9 @@ kind, their callees' proofs linked:
 No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#print axioms` below).
 -/
 module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Rotate
@@ -40,6 +44,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServi
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.PrincipalsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLeaseLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthAdminLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvLinked
 
@@ -77,7 +82,8 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
   [_root_.Perennial.crypto.sha1.Assumptions] [encoding.binary.Assumptions]
 
 /-- **Workload `j`'s orchestrator machine, of any workload** (`Orchestrator.spec`; see the file header). -/
-theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : Orchestrator.spec (GF := GF) (hG := hG) :=
+theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -89,6 +95,8 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iintro H
           iright
           iexact H)) wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
+        -- authAdmin (#101 item 6): `RunAuthAdminLinked`
+        wp_RunAuthAdmin
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
@@ -96,7 +104,18 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ Hmembers
           iintro ⟨#Hag, %mid, #Ha⟩
           iframe #
-          iapply (maintService_of_addr _ Γ none mid H ha) $$ Ha)))
+          iapply (maintService_of_addr _ Γ none mid H ha) $$ Ha)
+        (by
+          intro π Γ H ha eps addrs loops rounds hV htb hne hok
+          iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
+          iapply (wp_RunMoveLeader (fun _ _ => iprop(True)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
+            $$ [$Hpkg $Hlt $Heps] HΦ
+          iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
+          iintro ⟨-, %mid, #Ha⟩
+          iunfold moveLeaderMember
+          isplitl []
+          · iapply (statusRpcs_of_addr ep Γ none mid H ha) $$ Ha
+          · iapply (moveLeaderService_of_addr _ Γ none mid H ha) $$ Ha)))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

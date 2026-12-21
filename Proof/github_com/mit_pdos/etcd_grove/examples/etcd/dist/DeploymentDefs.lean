@@ -99,19 +99,25 @@ inductive Workload where
   | durable (puts : Nat)
   /-- Concurrent Maintenance loops, each running this many rounds. -/
   | maint (loops rounds : Nat)
+  /-- authAdmin's runtime auth administration (#101 item 6): grants, revocations, a password change,
+  auth toggled; a principal refused after each step that takes its access away (keys under `au/`) -/
+  | authAdmin
+  /-- (#101 item 10) Concurrent leader-transfer loops (`RunMoveLeader`), each running this many rounds:
+  `Status` of every member, `MoveLeader` through the self-reported leader; no check of its own. -/
+  | moveLeader (loops rounds : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
-  | .maint .. => 11
+  | .maint .. => 11 | .authAdmin => 12 | .moveLeader .. => 14
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -123,12 +129,12 @@ def Workload.needsSoleWriter : Workload → Bool
 
 /-- **A workload that changes what every other client may do** (it enables auth): alone. -/
 def Workload.alone : Workload → Bool
-  | .auth | .authLease => true
+  | .auth | .authLease | .authAdmin => true
   | _ => false
 
 /-- A workload that needs the simple token provider. -/
 def Workload.needsAuth : Workload → Bool
-  | .auth | .authLease => true
+  | .auth | .authLease | .authAdmin => true
   | _ => false
 
 /-- A workload that grants leases (whose ids must be apart in 15 bits across the members). -/
@@ -143,6 +149,7 @@ def Workload.BoundsOk : Workload → Prop
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
   | .maint c _ => c < 2 ^ 31
+  | .moveLeader c _ => c < 2 ^ 31
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
@@ -231,7 +238,7 @@ def nameOk (n : GoString) : Bool :=
 5. the workloads are compatible (`Compatible`) and within their bounds, and a workload that
    needs the token provider has it; the token provider only with a workload that needs it (decided
    2026-11-26, `notes/etcd-dist-plan.md` §27.7 Q1: since such a workload runs alone, auth is on only in
-   `[auth]` and `[authLease]`; the other workloads are proved with auth off, as in the single-process
+   `[auth]`, `[authLease]` and `[authAdmin]`; the other workloads are proved with auth off, as in the single-process
    `etcd_safe`, where auth was on only in the auth drivers' own clusters; it also keeps the `compact`
    workload from auth, §26.4); (the token provider beside either compactor since the `cmp` removal's Stage B,
    2026-12-06; from 2026-11-26 only with the compactor off, `notes/etcd-dist-f7.md`'s Handoff S2-2 (a));
@@ -292,6 +299,8 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseExpiry, w => w.kind = W64 9
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
   | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .authAdmin, w => w.kind = W64 12
+  | .moveLeader c o, w => w.kind = W64 14 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/

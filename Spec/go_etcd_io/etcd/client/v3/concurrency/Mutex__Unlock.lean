@@ -29,10 +29,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
   (`myKey = "\x00"`, `myRev = -1`);
 * `ErrLockReleased`: it had no key (`MutexSt.noKey`), unchanged;
 * any other error (the delete failed, or the key is not under the prefix), unchanged. -/
-abbrev Mutex.Unlock.spec : Prop :=
+abbrev Mutex.Unlock.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (m s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : MutexSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (lo : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isMutex m s γ client id pfx ∗ mutexState m st ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isMutex m s γ client id pfx C ∗ mutexState m st ∗
       context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ etcdReached lo) }}
     (App (Val (m @!! go.GoType.PointerType Mutex.ty @!! go!"Unlock")) (Val #(GoInterface.ok ctx)))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ R : w64, mutexState m (MutexSt.released st.hdr) ∗
@@ -40,6 +40,9 @@ abbrev Mutex.Unlock.spec : Prop :=
         ⌜¬ st.noKey ∧ pfx <+: st.key ∧ sint.Z lo ≤ sint.Z R⌝) ∨
       (isPkgErr ErrLockReleased err ∗ mutexState m st ∗ ⌜st.noKey⌝) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ mutexState m st)) }}
+
+abbrev Mutex.Unlock.spec : Prop :=
+  Mutex.Unlock.specAt (GF := GF) (hG := hG) isEtcdMutexClient
 
 end spec
 

@@ -21,6 +21,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 11 `maint` | `maintShare eps` (the three registered calls with one hash relation) |
   | 10 `durable` | `durableShare eps` (N9a) |
+  | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -116,6 +117,12 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     · rw [hc, ho]; exact_mod_cast hbw.2
     · rw [hk] at h; exact absurd h (by decide)
   | maint c o =>
+    obtain ⟨hk, -, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
+  | moveLeader c o =>
     obtain ⟨hk, -, -⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
@@ -229,7 +236,10 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 9 then
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
-  else if w.kind = W64 11 then maintShare (Gg := Gg) eps
+  -- (#101 item 10) the moveLeader workload's share is Maintenance's: every member's endpoint at the Maintenance
+  -- table, which serves `Status` and `MoveLeader` too
+  else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
+  else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
@@ -289,13 +299,17 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlShare_maint (h : w.kind = W64 11) :
+theorem wlShare_maint (h : w.kind = W64 11 ∨ w.kind = W64 14) :
     wlShare (Gg := Gg) w eps ns = maintShare (Gg := Gg) eps := by
+  rcases h with h | h <;> simp [wlShare, h]
+
+theorem wlShare_authAdmin (h : w.kind = W64 12) :
+    wlShare (Gg := Gg) w eps ns = authAdminShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

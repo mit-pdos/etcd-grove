@@ -82,6 +82,45 @@ abbrev EtcdServer.leaseTimeToLive.implSpec (impl : val) : Prop :=
               errIsTrue err (GoInterface.ok e) -∗ leaseTTLRow s γl -∗
               lease.leaseAbsentFrom γl m v.ID'))) }}
 
+/-- `EtcdServer.leaseTimeToLive.implSpec impl` without its leading pure premise `leasePeersOk` (R1, 2026-12-21): the
+same triple, whose precondition's `isServerReqM` already carries what the premise stood for (`srvPeersOk`'s
+`srvPeerUrlsOk ρ.raft.raft cl`: the cluster's members' peer URLs are the directory of a network every listed host of
+which is set to `raftProto`, `isServerReqM_peerUrlsOk`). -/
+abbrev EtcdServer.leaseTimeToLive.implSpecPeer (impl : val) : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
+    (v : etcdserverpb.LeaseTimeToLiveRequest) (m : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ srvPlainPeerUrls s ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗
+      context.isContext ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      lease.lessorLb γl m ∗ r ↦{dq} v }}
+    (App (App (App (Val impl) (Val #s))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗
+      r ↦{dq} v ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗
+          ⌜w.Header' ≠ null⌝ ∗ ⌜w.ID' = v.ID'⌝ ∗
+          (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+            ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+          (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+          (∃ kbs : List GoSlice, w.Keys' ↦* kbs ∗
+            [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) ∗
+          □ (leaseTTLRow s γl -∗
+              (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
+              lease.leaseAbsentFrom γl m v.ID')) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
+          □ (∀ e : GoInterfaceOk,
+              globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
+              errIsTrue err (GoInterface.ok e) -∗ leaseTTLRow s γl -∗
+              lease.leaseAbsentFrom γl m v.ID'))) }}
+
+/-- The old contract follows (`implSpec` is `leasePeersOk → implSpecPeer`): `implOk` becomes a theorem if
+`implOk_peerProto` replaces it. -/
+theorem EtcdServer.leaseTimeToLive.implSpec_of_peer (impl : val)
+    (h : EtcdServer.leaseTimeToLive.implSpecPeer (GF := GF) (hG := hG) impl) :
+    EtcdServer.leaseTimeToLive.implSpec (GF := GF) (hG := hG) impl :=
+  fun _ => h
+
 end stmts
 
 section axioms
@@ -104,6 +143,61 @@ axiom EtcdServer.monitorStorageVersion.implOk [_root_.Perennial.go_etcd_io.etcd.
 /-- The trust boundary of `EtcdServer.leaseTimeToLive` (until etcd-grove#94 N3 the axiom `EtcdServer.leaseTimeToLive.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`). -/
 axiom EtcdServer.leaseTimeToLive.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : EtcdServer.leaseTimeToLive.implSpec (GF := GF) (hG := hG) EtcdServer.leaseTimeToLive.impl
+
+/-- **`EtcdServer.leaseTimeToLive`, with the peers' protocol in place of the opaque `leasePeersOk`** (R1, 2026-12-21;
+the trust boundary of `leaseTimeToLive`, as `implOk`, see its spec's docstring). The triple is `implOk`'s; the leading
+pure premise `leasePeersOk` is dropped, because the precondition already carries the fact it stood for, as a resource
+the program must have built: `isServerReqM`'s `srvPeersOk` holds `srvPeerUrlsOk ρ.raft.raft cl` for the server's
+`cluster` field `cl` (`isServerReqM_peerUrlsOk`): `srvClusterDir cl γn.dir` (every member's peer URLs in the cluster's
+lock invariant are the directory's entry for it) and `peerAddrsOk γn` (every host `h` of a directory URL
+`"http://" ++ h` is `http.httpProtoAt h (raftProto (netRh γn))`: set to raft's peer protocol, dialed directly).
+`raftProto` answers a `POST /leases/internal` with `200` only at a `leaseTTLBodyOk` body (`raftProto_ttlProtoOk`: the
+encoding of a `LeaseInternalResponse` whose `LeaseTimeToLiveResponse` and its `Header` are set) and admits every other
+status of the lease handler (`raftProto_leaseProtoOk`); these are exactly `leasehttp.TimeToLiveHTTP.spec`'s premises
+on the host's protocol (`TimeToLiveHTTP.wp_proof`, proved over the body).
+
+**Go** (fork `upamanyus/etcd` at the pin `a6650bcb13a`, `etc/goose.py` project `etcd`):
+- the follower's forward, `server/etcdserver/v3_server.go:637-667`: not the leader (`:638`), `cctx :=
+  context.WithTimeout(ctx, s.Cfg.ReqTimeout())` (`:642`); `for cctx.Err() == nil` (`:646`): `leader, err :=
+  s.waitLeader(cctx)` (`:647`), `for _, url := range leader.PeerURLs` (`:651`), `TimeToLiveHTTP(cctx, ..., url +
+  leasehttp.LeaseInternalPrefix, s.peerRt)` (`:652-653`); `err == nil` returns `resp.LeaseTimeToLiveResponse`
+  (`:654-655`), `errors.Is(err, lease.ErrLeaseNotFound)` returns the error (`:657-658`), any other error tries the next
+  URL, then the next round; after the loop `ErrTimeout` or `ErrCanceled` (`:663-666`).
+- the leader's URLs come from the cluster's lock-protected map: `waitLeader`, `v3_server.go:788-806`
+  (`s.cluster.Member(s.Leader())`, `ErrNoLeader` on no URL), and `RaftCluster.Member`,
+  `server/etcdserver/api/membership/cluster.go:134-138` (`c.members[id].Clone()` under the lock): the URLs
+  `srvClusterDir` ties to the directory (`waitLeader.spec`'s `srvLeaderUrls`, proved).
+- `TimeToLiveHTTP`, `server/lease/leasehttp/http.go:211-265`: `cc.Do(req)`'s error returned (`:239-242`), `readResponse`
+  (`:243-246`), `408` gives `ErrLeaseHTTPTimeout` (`:247-248`), `404` gives `lease.ErrLeaseNotFound` (`:250-251`), any
+  other non-`200` an "unknown error" (`:253-254`); only a `200` reaches `proto.Unmarshal` (`:257-260`) and the
+  dereference `lresp.LeaseTimeToLiveResponse.ID` (`:261`), which a body without that field makes a nil-pointer panic
+  (`issues/etcd-leasehttp-timetolive-nil-response-panic.md`); its header's absence panics the gRPC handler's `fill`
+  (`issues/etcd-leasehttp-timetolive-nil-header-panic.md`). `leaseTTLBodyOk` excludes both.
+- what answers at a peer URL: the examples' members serve `s.RaftHandler()` (`server/etcdserver/server.go:664`:
+  `s.r.transport.Handler()`), whose `http.ServeMux` has only `/raft`, `/raft/stream/`, `/raft/snapshot`,
+  `/raft/probing` (`server/etcdserver/api/rafthttp/transport.go:158-168`, prefixes `rafthttp/http.go:59-62`), so
+  `/leases/internal` is the mux's `404` (no `200` at all); etcd's own peer handler mounts the lease handler at
+  `/leases` and `/leases/internal` (`server/etcdserver/api/etcdhttp/peer.go:69-70`, `newPeerHandler`, with `/` as
+  `http.NotFound`, `:63`), whose `200` is the encoded answer with both fields set (`leaseHandler.ServeHTTP`, proved at
+  `leaseProtoOk`); a one-member program (`etcdstart.StartServer`, `examples/lib/etcdstart/common.go:129-138`) serves
+  nothing at its peer URL (a dial is refused). Each is a `raftProto` server or none.
+
+**Polarity and truth.** Against `implOk` this claims more on the same programs: the same triple without the pure
+premise. `implOk` is vacuous on a program whose environment falsifies `leasePeersOk` (a peer address answering
+`/leases/internal` with an empty `200`: `examples/axiomcx/leasettl`, branch `axiom/lease-ttl-id`); this axiom is not,
+and is true there because such a program cannot build its precondition: `peerAddrsOk γn` needs the host registered at
+`raftProto` (`http.reserveAddr_at`, which consumes the address's `netAddrFree`, the only right to listen there), so the
+only server at that host is an `http.Serve` whose handler is proved at `raftProto`, which no handler answering `200`
+with a body that is not `leaseTTLBodyOk` at `POST /leases/internal` is (`raftProto_ttlProtoOk`). So the axiom is true
+of every program that holds `isServerReqM` at `s` (every built server: `NewServer`'s arms make `srvPeerUrlsOk` with
+`srvPeerUrlsOk_intro` from `bootOk`'s `#Hrcd` and the start's `peerAddrsOk`), resting on the net/http extension's
+protocol registration as `RenewHTTP`'s and `PromoteMember`'s (proved) forwards already do. It is still a
+trust boundary for what it does not derive: the round tripper `s.peerRt` (a `*http.Transport`, `transport.peerRtOk`;
+not in the precondition, `srvPeerRt` being dropped from `Serve_dist`'s member, `srvLeaseRdN`), the leader path
+(`leaseTimeToLiveAsPrimary`, `waitAppliedIndex`), and the `leaseTTLRow` clauses (the single-voter fresh member's,
+unchanged from `implOk`). -/
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] :
+    EtcdServer.leaseTimeToLive.implSpecPeer (GF := GF) (hG := hG) EtcdServer.leaseTimeToLive.impl
 
 end axioms
 

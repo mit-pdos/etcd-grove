@@ -24,10 +24,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem reuseOrNewWithCallOptions.wp_proof :
     reuseOrNewWithCallOptions.spec (GF := GF) (hG := hG) := by
-  intro o sl ros kp ms
+  intro o sl ros kp mxs
   wp_start as ⟨#Hmx, #Hsl, #Hros⟩
   ihave %Hsll := ownSlice_len $$ Hsl
-  ihave %Hlms := BigSepL2.bigSepL2_length $$ Hros
   wp_auto
   wp_if_destruct
   · iapply HΦ
@@ -42,13 +41,11 @@ theorem reuseOrNewWithCallOptions.wp_proof :
     isplitr
     · iintro !> %_ %p Hp
       iexact Hp
-    have Hmn : ms = [] := by
-      apply List.eq_nil_of_length_eq_zero; rw [← Hlms, Hnil]; rfl
-    subst Hmn
-    iintro !> %x %n' %Hf Hx
-    simp only [foldMax, List.foldl_nil, Option.some.injEq] at Hf
-    subst Hf
-    iexact Hx
+    iintro !> %Hlen %n Hn
+    have Hm0 : mxs = [] := by rw [Hnil] at Hlen; exact List.eq_nil_of_length_eq_zero Hlen
+    rw [Hm0]
+    simp only [mxAfter, List.foldl_nil]
+    iexact Hn
   iunfold retryOptsAt at Hmx
   icases Hmx with ⟨%ov, #Hov, #Hok⟩
   wp_auto
@@ -56,18 +53,15 @@ theorem reuseOrNewWithCallOptions.wp_proof :
       (cv : go_etcd_io.etcd.client.v3.options),
       "i" ∷ i_ptr ↦ n ∗ "f" ∷ f_ptr ↦ fv ∗ "cp" ∷ «$r0_ptr» ↦ cv ∗ "#Hcv" ∷ optionsOk cv ∗
       "%Hcp" ∷ ⌜kp = true → cv.retryPolicy' = ov.retryPolicy'⌝ ∗
-      "%Hcm" ∷ ⌜∀ n', foldMax (ms.take (sint.nat n)) (some ov.max') = some n' → cv.max' = n'⌝ ∗
+      "%Hcm" ∷ ⌜mxs.length = ros.length → cv.max' = mxAfter (mxs.take (sint.nat n)) ov.max'⌝ ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (ros.length : Int)⌝) $$ [i f «$r0»]
   · iexists W64 0, _, ov
     simp only [named]
     iframe
     iframe #
     ipureintro
-    refine ⟨by intros; first | trivial | rfl, ?_, by constructor <;> word⟩
-    intro n' h
-    simp only [show sint.nat (W64 0) = 0 from rfl, List.take_zero, foldMax, List.foldl_nil,
-      Option.some.injEq] at h
-    exact h
+    refine ⟨by intros; first | trivial | rfl, fun _ => by
+      rw [show sint.nat (W64 0) = 0 by decide, List.take_zero]; rfl, by constructor <;> word⟩
   wp_for IH
   by_cases Hlt' : sint.Z n < sint.Z sl.len
   rotate_left
@@ -97,19 +91,16 @@ theorem reuseOrNewWithCallOptions.wp_proof :
       iexists cv
       iframe #
       ipureintro; rw [Hcp Hkp]; exact Hp
-    iintro !> %x %n' %Hf Hx
+    iintro !> %Hlen %m Hm
     unfold retryOptsMax
-    icases Hx with ⟨%ov', #Hov', %Hx⟩
+    icases Hm with ⟨%ov', #Hov', %Hm⟩
     icombine Hov Hov' gives %Heq
     subst Heq
     iexists cv
     iframe #
     ipureintro
-    have hlen : sint.nat n = ms.length := by
-      rw [← Hlms]; have := Hsll.1; word
-    rw [← Hx] at Hf
-    apply Hcm
-    rw [hlen, List.take_length]; exact Hf
+    have hn : sint.nat n = ros.length := by word
+    rw [Hcm Hlen, hn, ← Hlen, List.take_length, Hm]
   wp_if_destruct
   rotate_left
   · exact absurd Hlt' Hif
@@ -118,15 +109,13 @@ theorem reuseOrNewWithCallOptions.wp_proof :
     have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn.1, by word⟩
     rw [ite_eq_left Hbnd]
     icases ownSlice_elem_acc (sint.Z n) ro sl DFrac.discard ros Hn.1 Hro $$ Hsl with ⟨#Hre, -⟩
-    obtain ⟨m, Hm⟩ : ∃ m, ms[sint.nat n]? = some m :=
-      ⟨_, List.getElem?_eq_getElem (by rw [← Hlms]; exact Hlt)⟩
-    ihave #Happ := BigSepL2.bigSepL2_lookup (Φ := fun _ (r : go_etcd_io.etcd.client.v3.retryOption) m =>
-      optApplyKeep (GF := GF) r.applyFunc' kp m) Hro Hm $$ Hros
+    ihave #Happ := BigSepL.bigSepL_lookup (Φ := fun i (r : go_etcd_io.etcd.client.v3.retryOption) =>
+      optApplyKeep (GF := GF) r.applyFunc' kp (mxs[i]?)) Hro $$ Hros
     wp_auto
     iunfold optApplyKeep at Happ
     wp_apply Happ $$ %«$r0_ptr» %cv [cp] as Hcp
     · iframe #; iframe
-    icases Hcp with ⟨%cv', Hcp, #Hcv', %Hcv'p, %Hcv'm⟩
+    icases Hcp with ⟨%cv', Hcp, #Hcv', %Hcv'p⟩
     wp_for_post
     iframe
     iexists n + W64 1, ro, cv'
@@ -134,10 +123,11 @@ theorem reuseOrNewWithCallOptions.wp_proof :
     iframe
     iframe #
     ipureintro
-    refine ⟨fun h => (Hcv'p h).trans (Hcp h), ?_, by constructor <;> word⟩
-    have hs : sint.nat (n + W64 1) = sint.nat n + 1 := by word
-    rw [hs, foldMax_take_succ ms (sint.nat n) m Hm]
-    exact maxStep_spec _ m cv.max' cv'.max' Hcm Hcv'm
+    refine ⟨fun h => (Hcv'p.1 h).trans (Hcp h), fun Hlen => ?_, by constructor <;> word⟩
+    have hk : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+    obtain ⟨m, hm⟩ : ∃ m, mxs[sint.nat n]? = some m :=
+      ⟨_, List.getElem?_eq_getElem (by rw [Hlen]; exact Hlt)⟩
+    rw [hk, mxAfter_take_succ mxs ov.max' (sint.nat n) m hm, Hcv'p.2 m hm, Hcm Hlen]
 
 end proof
 

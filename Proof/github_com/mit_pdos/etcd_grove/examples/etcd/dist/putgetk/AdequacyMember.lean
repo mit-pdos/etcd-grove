@@ -9,8 +9,8 @@ files (`MemberFiles i`), the package's initialization (its registration rights a
 `regQs` is putget's list, so `putget_regQsOk` serves), the two slice literals (`wp_strSliceLit`: a list of
 `2 ^ 63` strings or more exits angelically), then `Member.wp_proof` at its callees' linked results
 (`Valid`, `AddrOK`, `decimal`, `MemberID` over Perennial's `crypto.sha1.wp_Sum`, `Name` over `FormatUint`,
-`holdForever` over `time.Sleep`, `zap.NewNop`, the interim axioms `etcd_dist.Serve_dist.wp_proof` and
-`bootstrap.wp_proof_dist`) and the
+`holdForever` over `time.Sleep`, `zap.NewNop`, `etcd_dist.Serve_dist.wp_proof_lit` (a theorem since
+2026-12-19), the interim axiom `bootstrap.wp_proof_dist`) and the
 named hypothesis `StartMember_dist` (S5's member side, `HSM`).
 -/
 module

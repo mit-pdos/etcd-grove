@@ -3,6 +3,7 @@ module
 
 public import Code.go_etcd_io.etcd.client.v3.chunk0
 public import Code.go_etcd_io.etcd.client.v3.chunk5
+public import Code.go_etcd_io.etcd.client.v3.chunk6
 
 @[expose] public section
 
@@ -16,6 +17,19 @@ namespace Perennial
 noncomputable section
 
 namespace go_etcd_io.etcd.client.v3
+
+class progressRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying progressRequest.underlying progressRequest
+  underlying : go.UnderlyingDirectedEq progressRequest.ty progressRequest.underlying
+  method_set : go.MethodSetIs progressRequest.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType progressRequest.ty) [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
+  ptr_toPB_unfold : MethodUnfold (go.GoType.PointerType progressRequest.ty) go!"toPB" progressRequest.toPB.impl
+
+attribute [instance] progressRequest.TypeAssumptions.type_repr
+  progressRequest.TypeAssumptions.underlying
+  progressRequest.TypeAssumptions.method_set
+  progressRequest.TypeAssumptions.ptr_method_set
+  progressRequest.TypeAssumptions.ptr_toPB_unfold
 
 class watcherStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying watcherStream.underlying watcherStream

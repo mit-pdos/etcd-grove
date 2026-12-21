@@ -83,112 +83,57 @@ instance retryOptsAt_persistent (o : Loc) : Persistent (retryOptsAt (GF := GF) o
 
 /-- **A `retryOption`'s closure `f`, keeping the retry policy** (persistent; 2026-10-21, D29): as
 `optApplyOk`, and with `kp`, the retry policy kept (the dial's `withMax`, `withBackoff`; not a
-call's, which may set it). (#101 item 7, 2026-12-21; I-N) With `km = some m`, what it does to the
-retry maximum: sets it to `n` (`m = some n`, `withMax n`) or keeps it (`m = none`, `withBackoff`);
-`km = none` says nothing. -/
-def optApplyKeep (f : GoFunc) (kp : Bool := false) (km : Option (Option w64) := none) : IProp GF :=
+call's, which may set it). With `mx = some m` (#101 item 6, 2026-12-21: the retry bound tracked to the
+interceptor, `MaxUnaryRetries: 1`), the bound `max` set to `n` (`m = some n`: `withMax n`) or kept
+(`m = none`: `withBackoff`); `mx = none` says nothing of it. -/
+def optApplyKeep (f : GoFunc) (kp : Bool := false) (mx : Option (Option w64) := none) : IProp GF :=
   iprop(□ ∀ (o : Loc) (ov : go_etcd_io.etcd.client.v3.options),
     {{ o ↦ ov ∗ optionsOk ov }}
       (App (Val #f) (Val #o))
     {{ RET #(); ∃ ov' : go_etcd_io.etcd.client.v3.options, o ↦ ov' ∗ optionsOk ov' ∗
-        ⌜kp = true → ov'.retryPolicy' = ov.retryPolicy'⌝ ∗
-        ⌜∀ m, km = some m → ov'.max' = m.getD ov.max'⌝ }})
+        ⌜(kp = true → ov'.retryPolicy' = ov.retryPolicy') ∧
+          (∀ m, mx = some m → ov'.max' = m.getD ov.max')⌝ }})
 
-instance optApplyKeep_persistent (f : GoFunc) (kp : Bool) (km : Option (Option w64)) :
-    Persistent (optApplyKeep (GF := GF) f kp km) := by
-  unfold optApplyKeep; infer_instance
+/-- **The retry bound after options that set it (`some n`) or keep it (`none`)**, from `n`. -/
+def mxAfter (mxs : List (Option w64)) (n : w64) : w64 := mxs.foldl (fun acc mx => mx.getD acc) n
 
-/-- An annotation of what an option does to the retry maximum is forgotten. -/
-theorem optApplyKeep_forget (f : GoFunc) (kp : Bool) (km : Option (Option w64)) :
-    optApplyKeep (GF := GF) f kp km ⊢ optApplyKeep f kp := by
-  iintro #Hf
-  unfold optApplyKeep
-  iintro !> %o %ov %Φ !> Hpre HΦ
-  wp_apply Hf $$ Hpre as Hres
-  icases Hres with ⟨%ov', Ho, #Hok, %Hp, -⟩
-  iapply HΦ
-  iexists ov'
-  iframe Ho Hok
-  ipureintro; exact ⟨Hp, fun _ h => by cases h⟩
-
-/-- An option keeping the retry policy is one (`kp = false`: nothing said of the policy). -/
-theorem optApplyKeep_unkeep (f : GoFunc) (kp : Bool) (km : Option (Option w64)) :
-    optApplyKeep (GF := GF) f kp km ⊢ optApplyKeep f false km := by
-  iintro #Hf
-  unfold optApplyKeep
-  iintro !> %o %ov %Φ !> Hpre HΦ
-  wp_apply Hf $$ Hpre as Hres
-  icases Hres with ⟨%ov', Ho, #Hok, -, %Hm⟩
-  iapply HΦ
-  iexists ov'
-  iframe Ho Hok
-  ipureintro; exact ⟨fun h => (by cases h), Hm⟩
-
-/-- **One option's step of the retry maximum** (#101 item 7; I-N): `some (some n)` sets it to `n`,
-`some none` keeps it, `none` (an option not annotated) makes it unknown. -/
-def maxStep : Option w64 → Option (Option w64) → Option w64
-  | _, some (some n) => some n
-  | a, some none => a
-  | _, none => none
-
-/-- **The retry maximum after the annotated options `ms`, applied in order from `a`** (#101 item 7;
-I-N): `none` when unknown. -/
-def foldMax (ms : List (Option (Option w64))) (a : Option w64) : Option w64 := ms.foldl maxStep a
-
-/-- **The read-only options `o` with the retry maximum `n`** (persistent; #101 item 7; I-N). -/
+/-- **The read-only options `o` with the retry bound `n`** (persistent; #101 item 6). -/
 def retryOptsMax (o : Loc) (n : w64) : IProp GF :=
   iprop(∃ ov : go_etcd_io.etcd.client.v3.options, o ↦□ ov ∗ ⌜ov.max' = n⌝)
 
 instance retryOptsMax_persistent (o : Loc) (n : w64) : Persistent (retryOptsMax (GF := GF) o n) := by
   unfold retryOptsMax; infer_instance
 
-/-- Options not annotated with what they do to the retry maximum (`none` each). -/
-theorem optApplyKeeps_l2 (ros : List go_etcd_io.etcd.client.v3.retryOption) (kp : Bool) :
+/-- **Options with no bound's entries** (`reuseOrNewWithCallOptions.spec` at `mxs = []`). -/
+theorem optApplyKeeps_nil (ros : List go_etcd_io.etcd.client.v3.retryOption) (kp : Bool) :
     ([∗list] ro ∈ ros, optApplyKeep (GF := GF) ro.applyFunc' kp) ⊢
-      [∗list] ro;m ∈ ros;ros.map (fun _ => (none : Option (Option w64))),
-        optApplyKeep ro.applyFunc' kp m := by
-  induction ros with
-  | nil =>
-    simp only [List.map_nil]
-    iintro -
-    iapply (BigSepL2.bigSepL2_nil (Φ := fun _ (ro : go_etcd_io.etcd.client.v3.retryOption)
-      (m : Option (Option w64)) => optApplyKeep (GF := GF) ro.applyFunc' kp m)).2
-    iempintro
-  | cons ro ros ih =>
-    simp only [List.map_cons]
-    iintro H
-    icases (BigSepL.bigSepL_cons (Φ := fun _ (ro : go_etcd_io.etcd.client.v3.retryOption) =>
-      optApplyKeep (GF := GF) ro.applyFunc' kp)).1 $$ H with ⟨#H1, H2⟩
-    iapply (BigSepL2.bigSepL2_cons (Φ := fun _ (ro : go_etcd_io.etcd.client.v3.retryOption)
-      (m : Option (Option w64)) => optApplyKeep (GF := GF) ro.applyFunc' kp m)).2
-    isplitl []
-    · iexact H1
-    · iapply ih $$ H2
+      [∗list] i ↦ ro ∈ ros, optApplyKeep ro.applyFunc' kp (([] : List (Option w64))[i]?) := by
+  simp only [List.getElem?_nil]
+  exact .rfl
 
-theorem foldMax_take_succ (ms : List (Option (Option w64))) (k : Nat) (m : Option (Option w64))
-    (h : ms[k]? = some m) (a : Option w64) :
-    foldMax (ms.take (k + 1)) a = maxStep (foldMax (ms.take k) a) m := by
-  unfold foldMax
-  rw [List.take_add_one, h]
+theorem mxAfter_take_succ (mxs : List (Option w64)) (n : w64) (k : Nat) (m : Option w64)
+    (h : mxs[k]? = some m) : mxAfter (mxs.take (k + 1)) n = m.getD (mxAfter (mxs.take k) n) := by
+  unfold mxAfter
+  rw [List.take_succ, h]
   simp [List.foldl_append]
 
-/-- A retry option's step on a known maximum (`optApplyKeep`'s post): what `maxStep` says. -/
-theorem maxStep_spec (a : Option w64) (m : Option (Option w64)) (x y : w64)
-    (ha : ∀ n, a = some n → x = n) (hm : ∀ mm, m = some mm → y = mm.getD x) :
-    ∀ n, maxStep a m = some n → y = n := by
-  intro n hn
-  cases m with
-  | none => simp [maxStep] at hn
-  | some mm =>
-    cases mm with
-    | none =>
-      have := hm none rfl
-      simp only [maxStep] at hn
-      rw [this]; exact ha n hn
-    | some k =>
-      have := hm (some k) rfl
-      simp only [maxStep, Option.some.injEq] at hn
-      rw [this, ← hn]; rfl
+instance optApplyKeep_persistent (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) :
+    Persistent (optApplyKeep (GF := GF) f kp mx) := by
+  unfold optApplyKeep; infer_instance
+
+/-- An option keeping the retry policy is one (`kp = false`: nothing said of the policy), with the same
+retry bound (#101 item 7: the stream interceptor's options). -/
+theorem optApplyKeep_unkeep (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) :
+    optApplyKeep (GF := GF) f kp mx ⊢ optApplyKeep f false mx := by
+  iintro #Hf
+  unfold optApplyKeep
+  iintro !> %o %ov %Φ !> Hpre HΦ
+  wp_apply Hf $$ Hpre as Hres
+  icases Hres with ⟨%ov', Ho, #Hok, %Hm⟩
+  iapply HΦ
+  iexists ov'
+  iframe Ho Hok
+  ipureintro; exact ⟨fun h => (by cases h), Hm.2⟩
 
 /-- **The read-only options `o` with the retry policy `p`** (persistent; D29). -/
 def retryOptsPol (o : Loc) (p : go_etcd_io.etcd.client.v3.retryPolicy) : IProp GF :=
@@ -198,8 +143,8 @@ instance retryOptsPol_persistent (o : Loc) (p : go_etcd_io.etcd.client.v3.retryP
     Persistent (retryOptsPol (GF := GF) o p) := by
   unfold retryOptsPol; infer_instance
 
-theorem optApplyKeep_ok (f : GoFunc) (kp : Bool) {km : Option (Option w64)} :
-    optApplyKeep (GF := GF) f kp km ⊢ optApplyOk f := by
+theorem optApplyKeep_ok (f : GoFunc) (kp : Bool) (mx : Option (Option w64) := none) :
+    optApplyKeep (GF := GF) f kp mx ⊢ optApplyOk f := by
   iintro #Hf
   unfold optApplyOk
   iintro !> %o %ov %Φ !> Hpre HΦ

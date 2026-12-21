@@ -4,6 +4,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthAdmin
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Status
 
 @[expose] public section
 
@@ -26,7 +27,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- The inner Maintenance receiver's logger and delegates. -/
+/-- The inner Maintenance receiver's logger and delegates (and, #101 item 10, the leader
+getter `rg` and transferrer `lt` `MoveLeader` reads: the server). -/
 def v3rpc.maintFields (ms s : Loc) (hn : GoInterface) : IProp GF :=
   iprop(∃ lg : Loc,
     structFieldRef v3rpc.maintenanceServer go!"lg" ms ↦□ lg ∗ zapLoggerOk lg ∗
@@ -34,7 +36,11 @@ def v3rpc.maintFields (ms s : Loc) (hn : GoInterface) : IProp GF :=
       (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
     structFieldRef v3rpc.maintenanceServer go!"a" ms ↦□
       (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
-    structFieldRef v3rpc.maintenanceServer go!"healthNotifier" ms ↦□ hn)
+    structFieldRef v3rpc.maintenanceServer go!"healthNotifier" ms ↦□ hn ∗
+    structFieldRef v3rpc.maintenanceServer go!"rg" ms ↦□
+      (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
+    structFieldRef v3rpc.maintenanceServer go!"lt" ms ↦□
+      (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface))
 
 instance v3rpc.maintFields_persistent (ms s : Loc) (hn : GoInterface) :
     Persistent (v3rpc.maintFields (GF := GF) ms s hn) := by
@@ -54,7 +60,9 @@ abbrev v3rpc.NewMaintenanceServer.hashSpec : Prop :=
         structFieldRef v3rpc.maintenanceServer go!"hasher" ms ↦□ hs ∗
         mvcc.api.hashStoreAnswer γ hs ∗
         v3rpc.hdrIs (structFieldRef v3rpc.maintenanceServer go!"hdr" ms) s A cid mid ∗
-        v3rpc.maintFields ms s hn }}
+        v3rpc.maintFields ms s hn ∗
+        -- (d4-status-srv, 2026-12-21) the fields `Status` reads, its version adapter `va`
+        ∃ va : Loc, v3rpc.maintStatusFields ms s va }}
 
 end spec
 end EtcdGrove

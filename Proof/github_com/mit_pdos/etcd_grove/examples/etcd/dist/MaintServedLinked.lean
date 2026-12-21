@@ -1,9 +1,12 @@
-/- The three concrete Maintenance methods run through the same registered
+/- The four concrete Maintenance methods run through the same registered
 receiver, interceptor chain and server pools. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarmDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMoveLeaderDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusCalleeLinked
 
 @[expose] public section
 
@@ -49,6 +52,10 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
     grpcServes (etcdMaintSvc (hashAnswerOk γ γk)) [il, im, iu] sics regs sregs := by
   iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  -- (d4-status-srv) Status's calls on the server, from the reader's view
+  ihave #Hscall := statusCalleeAt_of_read ρ.kv.au s E ρ.rd $$ [$Psrv $Hread]
   unfold grpcServes
   iintro !> %name %ent %h
   unfold etcdMaintSvc at h
@@ -72,6 +79,22 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
       subst name
       cases h
       ihave H := alarm_served_at ρ s pm C E wl hprop happly hA hE il im iu sics regs sregs
+        q pw ql pc pa hregs HL $$ []
+      · iframe #
+      iExactEq H; rfl
+  split at h
+  · next hn =>
+      subst name
+      cases h
+      ihave H := status_served_at ρ s pm C E wl (fun _ => True) hA hE il im iu sics regs sregs
+        q pw ql pc pa hregs HL $$ []
+      · iframe #
+      iExactEq H; rfl
+  split at h
+  · next hn =>
+      subst name
+      cases h
+      ihave H := moveLeader_served_at ρ s pm C E wl hA hE il im iu sics regs sregs
         q pw ql pc pa hregs HL $$ []
       · iframe #
       iExactEq H; rfl

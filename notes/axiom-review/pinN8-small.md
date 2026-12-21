@@ -57,3 +57,22 @@ is `syscall.Getpagesize()`, which has no Go body (the runtime's), so translating
 | `types.NewURLs.wp_proof` | etcd fork `client/pkg/types/urls.go:28` | the post is functional over URL parsing (`parsedPeerURL s u` for each string): **witness needs a GooseLang model of `url.Parse` on `plainPeerURL` strings** |
 | `bcrypt.GenerateFromPassword.wp_proof` | x/crypto v0.57.0 `bcrypt/bcrypt.go:95` | a witness is possible but not simple: it branches on the slice length and the signed cost (the post's "exactly when"), returns an `errors.New` error with the leaf-error, method-set and `Error()` facts, or a fresh slice. Left for a follow-up, not pinned here |
 | `rafthttp.addPeerToProber.implOk` (was `rafthttp.addPeerToProber.wp_proof`) | etcd fork `server/etcdserver/api/rafthttp/probing_status.go:41` | **fixed, then pinned** (helper pinProber, 2026-12-15; ledger entry 2026-12-15): it was false as stated (any prober `p`, any `h`: `p.AddHTTP` panics on a nil `p` or a `Prober` whose methods panic, and `monitorProbingStatus` calls `rttSecProm.WithLabelValues(id)`, which panics for a nil `h`, another label count, or an `id` that is not valid UTF-8). New premises: `probing.proberOk p` in the precondition, now with `⌜probing.newProberRet p⌝` (opaque, pure: `p` is a value `NewProber` returned; `NewProber.wp_proof`'s post states it), `utf8Valid id`, `prometheus.vecLabels h [go!"To"]`. Discharged in `Transport.AddPeer_core` (`TransportAdd.lean`): the probers from `trProbers t` (added to its precondition; `AddPeer_full` has it from `trState`, so `Transport.AddPeer.spec` is unchanged), `id.String()` ASCII (`types.idStr_ascii`), `rttSec`'s labels from `rafthttpInit` (its conjunct now carries `vecLabels v ["To"]`, as the other vectors'). Pinned: goose `trusted`, `opaque addPeerToProber.impl`, axiom `implOk`, old name a theorem; witness `rafthttp.addPeerToProber.implOk_witness` (the model returns) (coordinator-E 7754372658, helper pinProber2, 2026-12-15) **still false with `ss = []`**: `probing`'s goroutine indexes `endpoints[0]` (`prober.go:59`) at its first tick; premise `ss ≠ []` added to the spec and `implSpec` (ledger), discharged in `AddPeer_core` by its premise `Hne`, the witness unchanged |
+
+**Added later, in the same form** (d4-status-srv, 2026-12-21, #101 items 4/10, coordinator decision (a)):
+
+| axiom (new) | was | Go (pinned revision) | witness model |
+|---|---|---|---|
+| `AlarmMember.String.implOk` | (names-only, never called by a proof before) | etcd fork `api/etcdserverpb/rpc.pb.go:4008` (`protoimpl.X.MessageStringOf`; protobuf-go v1.36.12 `internal/impl/api_export.go:175-177`, `encoding/prototext/encode.go:92-101`) | `λ r _, ""` |
+
+Pre: `alarmMemRoC m c` (a frozen alarm member, as v3alarm's store holds them); post: some string. v3rpc's
+`maintenanceServer.Status` calls it on each alarm `Alarms()` returns (`server/etcdserver/api/v3rpc/maintenance.go:301-303`).
+
+Signed off by coordinator-E (#101 7912796679) on the condition of a Go check, which passes:
+`examples/axiomcx/alarmmemberstring/alarmmemberstring_test.go` calls `String()` at the examples module's pins (the fork's
+`api/v3` `a6650bcb13a0`, protobuf-go v1.36.12) on the zero value, every combination of `MemberID` in {0, 1, 2^32-1, 2^64-2,
+2^64-1} and `Alarm` in {NONE, NOSPACE, CORRUPT, 3, 4, 100, 2^31-1, -2^31, -1} (out-of-enum values included), 100000 random
+members, 20000 decoded members carrying unknown fields (a varint and an invalid-UTF-8 bytes field) after a marshal/unmarshal round
+trip, and 16 goroutines formatting one shared member concurrently: every call returns, no panic, no race.
+`cd examples && GOTOOLCHAIN=go1.27.3 GOCACHE=/shared/tmp/d4-status-go TMPDIR=/shared/tmp/d4-status-tmp go test -race -count=1 -v ./axiomcx/alarmmemberstring/`
+(2026-12-21, tundra): `ok ... 2.956s`, 4 tests PASS (`/shared/tmp/etcd-grove-d4/dec21/status-alarmstr-test.log`).
+

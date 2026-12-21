@@ -8,12 +8,12 @@ public import Code.google_golang_org.grpc
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+public import Perennial.Code.strconv
 public import Code.google_golang_org.grpc.metadata
 public import Code.go_etcd_io.etcd.server.v3.lease
 public import Net.Code.net
 public import Perennial.Code.sync
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
-public import Perennial.Code.strconv
 public import Code.github_com.anishathalye.porcupine
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 public import Perennial.Code.github_com.goose_lang.primitive
@@ -60,6 +60,16 @@ noncomputable def hashAnswer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] hashAnswer.ty
 
+noncomputable def moveCount.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.moveCount" [])
+
+attribute [irreducible] moveCount.ty
+
+noncomputable def statusAnswer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.statusAnswer" [])
+
+attribute [irreducible] statusAnswer.ty
+
 @[reducible] noncomputable def rootPw [GooseExts] [GoGlobalContext] : val :=
   #(go!"root-pw")
 
@@ -68,6 +78,25 @@ attribute [irreducible] hashAnswer.ty
 
 @[reducible] noncomputable def vPw [GooseExts] [GoGlobalContext] : val :=
   #(go!"v-pw")
+
+@[reducible] noncomputable def aaPrefix [GooseExts] [GoGlobalContext] : val :=
+  #(go!"au/")
+
+/-- the end of the prefix au/ ('/' + 1) -/
+@[reducible] noncomputable def aaEnd [GooseExts] [GoGlobalContext] : val :=
+  #(go!"au0")
+
+@[reducible] noncomputable def aaUser [GooseExts] [GoGlobalContext] : val :=
+  #(go!"w")
+
+@[reducible] noncomputable def aaRole [GooseExts] [GoGlobalContext] : val :=
+  #(go!"rw")
+
+@[reducible] noncomputable def aaPw1 [GooseExts] [GoGlobalContext] : val :=
+  #(go!"w-pw1")
+
+@[reducible] noncomputable def aaPw2 [GooseExts] [GoGlobalContext] : val :=
+  #(go!"w-pw2")
 
 @[reducible] noncomputable def maxLeaseTTL [GooseExts] [GoGlobalContext] : val :=
   #(946080000 : Int)
@@ -135,6 +164,9 @@ attribute [irreducible] hashAnswer.ty
 @[reducible] noncomputable def expiryEvery [GooseExts] [GoGlobalContext] : val :=
   #(W64 250000000)
 
+@[reducible] noncomputable def keepAliveResps [GooseExts] [GoGlobalContext] : val :=
+  #(2 : Int)
+
 @[reducible] noncomputable def catchupTTL [GooseExts] [GoGlobalContext] : val :=
   #(60 : Int)
 
@@ -173,6 +205,30 @@ noncomputable def collectFor [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def RunAuth [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunAuth"
+
+noncomputable def aaErr [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaErr"
+
+noncomputable def aaReq [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaReq"
+
+noncomputable def aaGrant [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaGrant"
+
+noncomputable def aaGrantUser [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaGrantUser"
+
+noncomputable def aaUse [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaUse"
+
+noncomputable def aaRevoked [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaRevoked"
+
+noncomputable def aaOnceClient [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaOnceClient"
+
+noncomputable def RunAuthAdmin [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunAuthAdmin"
 
 noncomputable def reqCtx [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.reqCtx"
@@ -288,11 +344,17 @@ noncomputable def catchupResult [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def RunLeaseCatchup [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseCatchup"
 
+noncomputable def keepAliveCheck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.keepAliveCheck"
+
 noncomputable def gone [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.gone"
 
 noncomputable def RunLeaseExpiry [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseExpiry"
+
+noncomputable def keepAliveResult [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.keepAliveResult"
 
 noncomputable def pickInt [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.pickInt"
@@ -311,6 +373,12 @@ noncomputable def hashCheck [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def alarmCheck [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.alarmCheck"
+
+noncomputable def RunMoveLeader [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunMoveLeader"
+
+noncomputable def moveRound [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.moveRound"
 
 noncomputable def writerAttempt [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.writerAttempt"
@@ -391,7 +459,7 @@ noncomputable def checkGet [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.checkGet"
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.strconv, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.strconv, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -436,6 +504,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.metadata.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.lease.initialize') (Val #()))))))
@@ -445,8 +515,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.anishathalye.porcupine.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -545,6 +613,56 @@ noncomputable instance equals_unfold_hashAnswer [GooseExts] [GoGlobalContext] :
 
 @[reducible] noncomputable def hashAnswer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType hashAnswer.fields)
+
+structure moveCount [GooseExts] where
+  mk ::
+  mu' : _root_.Perennial.sync.Mutex
+  tried' : w64
+  moved' : w64
+
+noncomputable instance moveCount.zero_val [GooseExts] : ZeroVal moveCount :=
+  ⟨moveCount.mk zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def moveCount.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"tried" go.int),
+(go.field_decl.FieldDecl go!"moved" go.int)]
+
+@[irreducible] noncomputable def moveCount.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  moveCount.fieldsUnsealed
+
+noncomputable instance equals_unfold_moveCount [GooseExts] [GoGlobalContext] :
+    EqualsUnfold moveCount.fields moveCount.fieldsUnsealed :=
+  ⟨by unfold moveCount.fields; rfl⟩
+
+@[reducible] noncomputable def moveCount.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType moveCount.fields)
+
+structure statusAnswer [GooseExts] where
+  mk ::
+  i' : w64
+  id' : w64
+  lead' : w64
+  isLearner' : Bool
+
+noncomputable instance statusAnswer.zero_val [GooseExts] : ZeroVal statusAnswer :=
+  ⟨statusAnswer.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def statusAnswer.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"i" go.int),
+(go.field_decl.FieldDecl go!"id" go.uint64),
+(go.field_decl.FieldDecl go!"lead" go.uint64),
+(go.field_decl.FieldDecl go!"isLearner" go.bool)]
+
+@[irreducible] noncomputable def statusAnswer.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  statusAnswer.fieldsUnsealed
+
+noncomputable instance equals_unfold_statusAnswer [GooseExts] [GoGlobalContext] :
+    EqualsUnfold statusAnswer.fields statusAnswer.fieldsUnsealed :=
+  ⟨by unfold statusAnswer.fields; rfl⟩
+
+@[reducible] noncomputable def statusAnswer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType statusAnswer.fields)
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 

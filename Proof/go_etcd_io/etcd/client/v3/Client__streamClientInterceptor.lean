@@ -52,14 +52,14 @@ theorem Client.streamClientInterceptor.wp_proof
     (wp_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (wp_Errorf : status.Errorf.spec (GF := GF) (hG := hG)) :
     Client.streamClientInterceptor.spec (GF := GF) (hG := hG) := by
-  intro c sl ros ms
+  intro c sl ros mxs
   wp_start as ⟨#Hc, #Hsl, #Hros', %Hms⟩
   ihave Hci : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hci with ⟨-, ⟨%dp, %dov, #Hdp, #Hdov, #Hdbf, %Hdpol⟩, -⟩
   wp_auto
   ipersist c
-  wp_apply_raw wp_reuse dp sl ros false ms $$ []
+  wp_apply_raw wp_reuse dp sl ros false mxs $$ []
   · iframe Hros' Hsl Hpkg
     unfold retryOptsAt
     iexists dov
@@ -69,8 +69,8 @@ theorem Client.streamClientInterceptor.wp_proof
   inext
   iintro %io ⟨#Hio, -, -, #Hiomx⟩
   -- (#101 item 7) the interceptor's own maximum is `0`
-  ihave #Hio0 : retryOptsMax io (W64 0) $$ []
-  · iapply Hiomx $$ %dov.max' %(W64 0) %(Hms dov.max')
+  ihave #Hio0 : retryOptsMax io (mxAfter mxs dov.max') $$ []
+  · iapply Hiomx $$ %Hms.1 %dov.max'
     unfold retryOptsMax
     iexists dov
     iframe Hdov
@@ -140,8 +140,8 @@ theorem Client.streamClientInterceptor.wp_proof
     · iapply streamCallOptsOk_A $$ Hok
     (try wp_auto)
     ipersist Hr
-    ihave #Hros3 := optApplyKeeps_l2 ros' false $$ Hros2
-    wp_apply wp_reuse io r ros' false (ros'.map fun _ => none) $$ [] as %co ⟨#Hco, %Hco0, -, -⟩
+    ihave #Hros3 := optApplyKeeps_nil ros' false $$ Hros2
+    wp_apply wp_reuse io r ros' false [] $$ [] as %co ⟨#Hco, %Hco0, -, -⟩
     · iframe Hros3 Hr Hio
     (try wp_auto)
     ihave #Hco' := Hco
@@ -197,6 +197,7 @@ theorem Client.streamClientInterceptor.wp_proof
         subst Hco_io
         unfold retryOptsMax
         icases Hio0 with ⟨%ov0, #Hov0, %Hov0m⟩
+        rw [Hms.2] at Hov0m
         icombine Hcov Hov0 gives %Heq
         subst Heq
         exfalso

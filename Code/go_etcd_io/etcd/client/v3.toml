@@ -14,6 +14,7 @@
 # client's structs whose field types these provide: `authClient`, `kv`, `watcher`, ...).
 # k8s 7f-3a: `WithPrevKV` (the etcd3 watcher's option). `WithRequireLeader` stays names-only (its
 # trust-boundary axiom, `Proof/go_etcd_io/etcd/client/v3/WithRequireLeader.lean`; 7f-3a decision D1).
+# (#101 item 11, 2026-12-21) the watch options `WithFilterPut`, `WithFilterDelete` and `WithFragment`.
 # (const-inits, 2026-11-19) the initializers of the integer and duration constants
 # `defaultUnaryMaxRetries`, `defaultStreamMaxRetries`, `defaultBackoffWaitBetween` and
 # `LeaseResponseChSize`.
@@ -62,6 +63,9 @@ translate = [
   "WithLimit",
   "WithRev",
   "WithPrevKV",
+  "WithFilterPut",
+  "WithFilterDelete",
+  "WithFragment",
   "WithPrefix",
   "WithRange",
   "WithFromKey",
@@ -310,6 +314,12 @@ translate = [
   "PermWrite", "PermReadWrite", "RetryAuthClient", "retryAuthClient", "retryAuthClient.UserAdd",
   "retryAuthClient.UserGrantRole", "retryAuthClient.RoleAdd", "retryAuthClient.RoleGrantPermission",
   "retryAuthClient.AuthEnable",
+  # #101 item 6 (2026-12-21, the `authAdmin` workload): the client's revocations, its password
+  # change and `AuthDisable`, and `retryAuthClient`'s same six
+  "authClient.AuthDisable", "authClient.UserDelete", "authClient.UserChangePassword",
+  "authClient.UserRevokeRole", "authClient.RoleRevokePermission", "authClient.RoleDelete",
+  "retryAuthClient.AuthDisable", "retryAuthClient.UserDelete", "retryAuthClient.UserChangePassword",
+  "retryAuthClient.UserRevokeRole", "retryAuthClient.RoleRevokePermission", "retryAuthClient.RoleDelete",
   # the auth plan's C1 phase 2 (2026-10-28): a user client's token (`getToken`, the client's
   # `Authenticate` and its retrying wrapper's)
   "Client.getToken", "authClient.Authenticate", "retryAuthClient.Authenticate",
@@ -330,6 +340,8 @@ translate = [
   "Client.Defragment", "Client.HashKV", "Client.Status", "Client.AlarmList", "Client.Dial",
   "maintenance.Defragment", "maintenance.HashKV", "maintenance.Status", "maintenance.AlarmList",
   "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
+  # #101 item 10 (the moveLeader workload): MoveLeader, through the same three layers
+  "Client.MoveLeader", "maintenance.MoveLeader", "retryMaintenanceClient.MoveLeader",
   # (prove-ps2-rqb, 2026-11-22) the backoff functions: client.go's `roundRobinQuorumBackoff`,
   # retry_interceptor.go's `backoffLinearWithJitter` and the variable `defaultOptions` it initializes,
   # utils.go's `jitterUp` (float arithmetic over `math/rand.Float64`, the trust-boundary axiom

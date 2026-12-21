@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/concurrency/Mutex__Unlock.lean`. Lean-f
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Mutex__Unlock
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Client
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.InvMutexLemmas
@@ -25,8 +26,10 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Mutex.Unlock.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG)) :
-    Mutex.Unlock.spec (GF := GF) (hG := hG) := by
+theorem Mutex.Unlock.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+    (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
+    (hCl : Session.Client.spec (GF := GF) (hG := hG)) :
+    Mutex.Unlock.specAt (GF := GF) (hG := hG) C := by
   intro m s γ client id pfx st ctx cs lo
   wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hlo⟩
   ihave #Hm' := Hm
@@ -84,17 +87,18 @@ theorem Mutex.Unlock.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG)) 
   wp_apply strings.wp_HasPrefix st.key pfx $$ [$Hstr]
   wp_if_destruct
   · wp_apply hCl s γ client id $$ [$Hpkg $Hsess]
-    iunfold isEtcdMutexClient at Hcl
-    icases Hcl with ⟨%kv, %wt, %cctx, %ccs, #HKV, -, -, -, -, -, -, #HDel, -⟩
+    ihave Hops := getOps client pfx $$ Hcl
+    iunfold contenderOps at Hops
+    icases Hops with ⟨%kv, %cctx, %ccs, #HKV, -, -, -, -, -, #HDel⟩
     wp_auto
     ihave #Hnil := optsAt_nil (GF := GF)
-    iunfold isEtcdDeleteKV at HDel
+    iunfold isContenderDeleteKV at HDel
     wp_apply HDel $$ %ctx %cs %st.key %slice.nil %([] : List (OpFull → OpFull)) %lo [$Hlt $Hctx $HctxC $Hnil $Hlo] as %dresp %derr ⟨Hlt, #Hd⟩
     · (try iframe Hlt)
       ipureintro
       refine ⟨deleteOp_not_panics st.key, ?_⟩
       rw [(deleteOp_fields st.key).1, (deleteOp_fields st.key).2]
-      exact ⟨keyRangeUnder_key pfx st.key Hif, deleteOp_size Hkl⟩
+      exact ⟨keyRangeUnder_key pfx st.key Hif, rfl, deleteOp_size Hkl⟩
     iunfold deleteResult at Hd
     icases Hd with (%Hne | ⟨%Heq, %r', %s', #Hr', %Hd, #Hts⟩)
     · obtain ⟨e, rfl⟩ : ∃ e, derr = GoInterface.ok e := by
@@ -137,6 +141,11 @@ theorem Mutex.Unlock.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG)) 
   iright; iright
   iframe
   ipureintro; exact ⟨by simp, Hkl⟩
+
+theorem Mutex.Unlock.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG)) :
+    Mutex.Unlock.spec (GF := GF) (hG := hG) :=
+  Mutex.Unlock.wp_proof_at isEtcdMutexClient contenderOps_full
+    hCl
 
 end proof
 

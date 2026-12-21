@@ -161,8 +161,6 @@ theorem v3rpc.watchServer.Watch.wp_proof
     iunfold v3rpc.swsMu
     iexists ∅, ∅, ∅
     iframe
-    isplitr
-    · ipureintro; intro id; simp
     iintro !> %id %b %h
     simp at h
   have hN : 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
