@@ -145,7 +145,7 @@ theorem corruptionChecker.InitialCheck.wp_proof
   iunfold CorruptionCheck.hashAgree at Hagree
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Prpc
-  icases Hri with ⟨⟨%e1, #He1, -, -, %hx1⟩, ⟨%e2, #He2, -, -, -, %hx2⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x3, #He3⟩⟩
+  icases Hri with ⟨⟨%e1, #He1, -, -, %hx1⟩, ⟨%e2, #He2, -, -, -, %hx2⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x3, #He3⟩, -⟩
   obtain ⟨x1, hx1⟩ := hx1
   obtain ⟨x2, hx2⟩ := hx2
   (try wp_auto)
