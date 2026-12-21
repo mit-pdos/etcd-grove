@@ -11,6 +11,7 @@ reply with no error was granted (`work_put`, `work_delete`): its point permissio
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkAuth
+public import Proof.go_etcd_io.etcd.client.v3.RangeKeys
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.ServerWatcher
@@ -98,34 +99,6 @@ theorem opHistOk_put_a (who n v : GoString) (hw : writerK (keyOfK go!"a" go!"u" 
     opHistOk (.put (putKeyOp (keyOfK go!"a" who n) v)) := by
   obtain ⟨rfl, hr⟩ := akOpGranted_put who _ v (keyOfK_ne_nil _ _ _ (by decide)) h
   exact opHistOk_putKey _ _ (Or.inl (by rw [hw]; exact ⟨rfl, hr⟩))
-
-/-- **A range reply's keys are in its range** (`srvRangeOk`: the state's range, cut, sorted and
-read). -/
-theorem srvRangeOk_keys (o : OpFull) (st kvs : List EtcdKv) (more : Bool)
-    (h : txn.srvRangeOk o st kvs more) :
-    ∀ kv ∈ kvs, inRange o.key o.base.rangeEnd kv.key = true := by
-  obtain ⟨l, ⟨hperm, -⟩, -, rfl⟩ := h
-  intro kv hkv
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hkv
-  have hvl : v ∈ l := by
-    unfold txn.srvTrunc at hv
-    split at hv
-    · exact List.mem_of_mem_take hv
-    · exact hv
-  have hvp := hperm.mem_iff.1 hvl
-  unfold txn.srvPre at hvp
-  split at hvp
-  · simp at hvp
-  obtain ⟨hvm, -⟩ := List.mem_filter.1 hvp
-  obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hvm
-  have hw' : w ∈ rangeIn st o := by
-    unfold mvcc.takeLimit at hw
-    split at hw
-    · exact List.mem_of_mem_take hw
-    · exact hw
-  have hk := (List.mem_filter.1 hw').2
-  unfold txn.respKv txn.kvRead
-  split <;> split <;> simpa using hk
 
 /-! ### A transaction's puts -/
 

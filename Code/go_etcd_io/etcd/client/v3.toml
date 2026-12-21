@@ -135,6 +135,10 @@ translate = [
   "DeleteResponse.OpResponse",
   "TxnResponse.OpResponse",
   "OpResponse.Get",
+  # (#100, 2026-12-19) client/v3/namespace: the setters of the key and range end it prefixes, and the
+  # response accessors it unprefixes
+  "Op.WithKeyBytes", "Op.WithRangeBytes", "Cmp.WithKeyBytes",
+  "OpResponse.Put", "OpResponse.Del", "OpResponse.Txn",
   # client/v3/experimental/recipes: the options of its gets
   "WithFirstRev",
   "WithFirstKey",

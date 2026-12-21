@@ -83,6 +83,10 @@ theorem kv.Do.wp_generic
         · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
       unfold doOut
       simp only [Ht, ↓reduceIte]
+      isplitl []
+      · ipureintro
+        refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; assumption))
       unfold rangeCallOut
       iright
       iframe #
@@ -117,6 +121,10 @@ theorem kv.Do.wp_generic
         · iintro %h; exact absurd rfl h.2
       unfold doOut
       simp only [Ht, ↓reduceIte]
+      isplitl []
+      · ipureintro
+        refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; assumption))
       unfold rangeCallOut
       ileft
       iframe Hm
@@ -146,6 +154,10 @@ theorem kv.Do.wp_generic
           · ileft; iexact hctx
         unfold doOut
         simp only [Ht, ↓reduceIte]
+        isplitl []
+        · ipureintro
+          refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; assumption))
         unfold rangeCallOut
         iright
         iframe #
@@ -190,6 +202,10 @@ theorem kv.Do.wp_generic
         · iintro %h; exact absurd rfl h.2
       unfold doOut
       rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
+      isplitl []
+      · ipureintro
+        refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; assumption))
       unfold putCallOut
       ileft
       iframe Hm
@@ -220,6 +236,10 @@ theorem kv.Do.wp_generic
           · ileft; iexact hctx
         unfold doOut
         rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
+        isplitl []
+        · ipureintro
+          refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; assumption))
         unfold putCallOut
         iright
         iframe #
@@ -264,6 +284,10 @@ theorem kv.Do.wp_generic
       unfold doOut
       rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
         show (W64 3 = W64 2) = False by decide, ↓reduceIte]
+      isplitl []
+      · ipureintro
+        refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; exact ⟨fun h => absurd (h.symm.trans Hd) (by decide), fun h => absurd (h.symm.trans Hd) (by decide)⟩))
       unfold deleteCallOut
       ileft
       iframe Hm
@@ -288,6 +312,10 @@ theorem kv.Do.wp_generic
         unfold doOut
         rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
           show (W64 3 = W64 2) = False by decide, ↓reduceIte]
+        isplitl []
+        · ipureintro
+          refine ⟨rfl, ?_, ?_, ?_⟩ <;>
+          (first | exact .inr rfl | (left; exact ⟨fun h => absurd (h.symm.trans Hd) (by decide), fun h => absurd (h.symm.trans Hd) (by decide)⟩))
         unfold deleteCallOut
         iright
         iframe #

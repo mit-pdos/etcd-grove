@@ -28,7 +28,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-theorem Orchestrator.wp_proofKv (OP : List GoString → w64 → IProp GF)
+theorem Orchestrator.wp_proofKv (OP : List GoString → List GoString → w64 → IProp GF)
     (hMD : MainDeployment.specKv (GF := GF) (hG := hG) OP) :
     Orchestrator.specKv (GF := GF) (hG := hG) OP := by
   intro v d j
