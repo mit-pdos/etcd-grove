@@ -63,6 +63,8 @@ theorem etcdSvcMaintW_entry (Γ : DistView) (wl : Option KVWl) (mid : w64)
     · subst name; rfl
     split at he
     · subst name; rfl
+    split at he
+    · subst name; rfl
     cases he
   unfold etcdSvcMaintW
   rw [hn, if_pos ha, he]

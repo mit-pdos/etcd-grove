@@ -217,10 +217,10 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (etcd_dist.pbDefragmentResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty then
       some (etcd_dist.pbHashKVResponseT (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty then
-      some (etcd_dist.pbStatusResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty then
       some (etcd_dist.pbAlarmResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty then
+      some (etcd_dist.pbStatusResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty then
       some (etcd_dist.pbMoveLeaderResponseT (GF := GF) (hG := h) (sem := s))
     else none
@@ -890,6 +890,7 @@ theorem etcd_dist.pbMoveLeaderRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 theorem etcd_dist.pbStatusRequestT_reg_witness :
@@ -916,6 +917,7 @@ theorem etcd_dist.pbStatusRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 theorem etcd_dist.pbDefragmentResponseT_reg_witness :
@@ -1014,6 +1016,7 @@ theorem etcd_dist.pbMoveLeaderResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 theorem etcd_dist.pbStatusResponseT_reg_witness :
@@ -1040,6 +1043,7 @@ theorem etcd_dist.pbStatusResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 end witness_none

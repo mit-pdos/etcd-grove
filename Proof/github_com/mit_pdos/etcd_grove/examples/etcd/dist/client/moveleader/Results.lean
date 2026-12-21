@@ -91,7 +91,7 @@ theorem wp_RunMoveLeader_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt
   have ws : maintStatusCall R P :=
     wp_maintenance_Status_registered Member P
       (fun ep => by unfold Member moveLeaderMember; exact sep_elim_left)
-      hStatusRequest hStatusResponse
+      hStatusRequest hStatusResponse grpc.ClientConn.Close.wp_proof
   have wm : moveLeaderCall R :=
     maintenance.MoveLeader.wp_proofDist Member
       (fun ep => by unfold Member moveLeaderMember; exact sep_elim_right)
