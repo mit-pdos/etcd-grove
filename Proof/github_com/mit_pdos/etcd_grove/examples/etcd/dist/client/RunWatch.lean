@@ -6,13 +6,14 @@ writers' Puts `trs` (`GenAll_receipts.spec`: fewer than `receiptBound GF ≤ 2 ^
 property `wkW (trs.map pairOf)`, true of the boot's changes `[[]]`); `newClient` (its failure ends the
 workload, `ended`); the client's `Watcher` a watcher of the cluster's KV (`watchClient_of_new`,
 `kvWatcherW_of_dist` over the interim `Watch_dist`, a hypothesis), so etcd's watch contract at the
-adapter's model (`isEtcdWatcher_of_kmW`); `WithCancel(Background())` and its `defer cancel()`; the
-prefix watch from revision `1` (the read at `0`, `km_reached_of`); `ready()`; the writers at their
-machines (`remoteWriters.spec`, a hypothesis: at the writers' share, each successful Put's `okFactK` at the
-adapter, whose names go to the writers with their Puts, `kmOf`); the timer
-(`AfterFunc`, `cancel` never panics; `Stop`); `MaxRev`; `Collect` (each response by `resp_km`); the
-cancel; and the check: `CheckOk` from `collectOk` and the Puts' `okFactK`s (`checkOkK_of`). `Collect`'s
-`false` ends the workload (`ended`).
+adapter (`watch_km_prev`: a channel of `stateOkP` responses read at states the client saw); `WithCancel(Background())`
+and its `defer cancel()`; the two watches from revision `1` (the read at `0`, `km_reached_of`; the options' models
+`wk_prev_opts`, `wk_put_opts`); `ready()`; the writers at their machines (`remoteWriters.spec`, a hypothesis: at the
+writers' share, each successful Put's `okFactK` at the adapter, whose names go to the writers with their Puts, `kmOf`);
+the timer (`AfterFunc`, `cancel` never panics; `Stop`); `MaxRev`; `collectPrev` (`wp_collectPrev_plan`, each response
+by `resp_prev`: the plan's facts and each event's `prevF`); the cancel; `checkNoEvent` (`noEvent_put`); and the checks:
+`CheckOk` from `collectOk` and the Puts' `okFactK`s (`checkOkK_of`), `checkPrev`'s premise (`putsRec_of_prevF`).
+`collectPrev`'s `false` ends the workload (`ended`).
 -/
 module
 
@@ -23,12 +24,19 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.chec
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.GenAllR
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MaxRev
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Collect
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.collectPrev
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkPrev
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkNoEvent
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchPrevResp
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Check
 public import Spec.go_etcd_io.etcd.client.v3.WithPrefix
 public import Spec.go_etcd_io.etcd.client.v3.WithRev
 public import Spec.go_etcd_io.etcd.client.v3.WithProgressNotify
 public import Spec.go_etcd_io.etcd.client.v3.WithCreatedNotify
+public import Spec.go_etcd_io.etcd.client.v3.WithPrevKV
+public import Spec.go_etcd_io.etcd.client.v3.WithFilterDelete
+public import Spec.go_etcd_io.etcd.client.v3.WithFragment
+public import Spec.go_etcd_io.etcd.client.v3.WithFilterPut
 public import Perennial.Spec.time.AfterFunc
 public import Perennial.Spec.time.Timer__Stop
 public import Perennial.Proof.context.Link
@@ -74,12 +82,21 @@ theorem RunWatch.wp_proof
     (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     (wp_WithProgressNotify : WithProgressNotify.spec (GF := GF) (hG := hG))
     (wp_WithCreatedNotify : WithCreatedNotify.spec (GF := GF) (hG := hG))
+    (wp_WithPrevKV : WithPrevKV.spec (GF := GF) (hG := hG))
+    (wp_WithFilterDelete : WithFilterDelete.spec (GF := GF) (hG := hG))
+    (wp_WithFragment : WithFragment.spec (GF := GF) (hG := hG))
+    (wp_WithFilterPut : WithFilterPut.spec (GF := GF) (hG := hG))
     (wp_remoteWriters : remoteWriters.spec (GF := GF) (hG := hG))
     (wp_AfterFunc : time.AfterFunc.spec (GF := GF) (hG := hG))
     (wp_Stop : time.Timer.Stop.spec (GF := GF) (hG := hG))
     (wp_MaxRev : etcdstart.MaxRev.spec (GF := GF) (hG := hG))
-    (wp_Collect : etcdstart.Collect.spec (GF := GF) (hG := hG))
-    (wp_Check : etcdstart.Check.spec (GF := GF) (hG := hG)) :
+    (wp_collectPrev : collectPrev.spec (GF := GF) (hG := hG))
+    (wp_Check : etcdstart.Check.spec (GF := GF) (hG := hG))
+    (wp_checkPrev : checkPrev.spec (GF := GF) (hG := hG))
+    (wp_checkNoEvent : checkNoEvent.spec (GF := GF) (hG := hG))
+    -- PENDING (W2's phase 2, fragments): the first watch (`WithFragment`) is a range watch; false
+    -- until `isRangeWatchP` drops `fragment = false`, then proved as `wk_put_opts` and removed
+    (hfrag : (opWatchModel etcd_partition.wkPfx wkPrevOpts).isRangeWatchP (W64 1) = true) :
     RunWatch.spec (GF := GF) (hG := hG) := by
   intro π ρ eps nodes addrs ns nops ready hV Htb hpl H0 Hmul Hrb
   wp_start as ⟨Hlt, #Heps, #Hnodes, #Hready, Hsh⟩
@@ -179,8 +196,11 @@ theorem RunWatch.wp_proof
   · iframe #
   ihave #Hkw : kvWatcherW (GF := GF) w γ.kv $$ []
   · rw [hγk]; iexact HkwΓ
-  ihave #Hew := isEtcdWatcher_of_kmW w γ etcd_partition.wkPfx (by decide) $$ [Hkw Hkm]
+  ihave #HWp := watch_km_prev w γ [[]] $$ [Hkw Hkm Hlb]
   · iframe #
+  ihave #Pdc : isPkgInit (PROP := IProp GF)
+      pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client $$ []
+  · iPkgInit
   (try wp_auto)
   -- `wctx, cancel := context.WithCancel(context.Background())`, `defer cancel()`
   wp_apply context.wp_Background
@@ -200,11 +220,14 @@ theorem RunWatch.wp_proof
     iapply Hdv
     iexact HΨ
   iclear Hdv
-  -- the watch's options
+  -- the first watch's options
   wp_apply wp_WithPrefix as %f1 #Hf1
   wp_apply wp_WithRev (W64 1) as %f2 #Hf2
   wp_apply wp_WithProgressNotify as %f3 #Hf3
   wp_apply wp_WithCreatedNotify as %f4 #Hf4
+  wp_apply wp_WithPrevKV as %f5 #Hf5
+  wp_apply wp_WithFilterDelete as %f6 #Hf6
+  wp_apply wp_WithFragment as %f7 #Hf7
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
@@ -212,53 +235,69 @@ theorem RunWatch.wp_proof
   ipersist Hosl
   (try wp_auto)
   generalize hosl : slice.mk osl _ _ = optsSl
-  have hfs : (([f1, zero_val GoFunc, zero_val GoFunc, zero_val GoFunc].set
-      (sint.nat (W64 (0 + 1))) f2).set (sint.nat (W64 (0 + 1 + 1))) f3).set
-      (sint.nat (W64 (0 + 1 + 1 + 1))) f4 = [f1, f2, f3, f4] := rfl
-  ihave #Hopts : optsAt optsSl ([withPrefixM, withRevM (W64 1), withProgressNotifyM,
-      withCreatedNotifyM] : List (OpFull → OpFull)) $$ []
+  ihave #Hopts : optsAt optsSl wkPrevOpts $$ []
   · iunfold optsAt
     iexists _
     iframe Hosl
     isplitr
-    · ipureintro; rw [hfs]; rfl
+    · ipureintro; rfl
     imodintro
     iintro %i %f %g %Hf %Hg
-    rw [hfs] at Hf
-    rcases i with _ | _ | _ | _ | i
+    rcases i with _ | _ | _ | _ | _ | _ | _ | i
     · cases Hf; cases Hg; iexact Hf1
     · cases Hf; cases Hg; iexact Hf2
     · cases Hf; cases Hg; iexact Hf3
     · cases Hf; cases Hg; iexact Hf4
+    · cases Hf; cases Hg; iexact Hf5
+    · cases Hf; cases Hg; iexact Hf6
+    · cases Hf; cases Hg; iexact Hf7
     · simp at Hf
   -- `wch := watcher.Watcher.Watch(wctx, "wk/", ...)`, from revision `1` (the read at `0`)
   have h10 : (W64 1 - W64 1 : w64) = W64 0 := by decide
   ihave ⟨#Hre0, #Hra0⟩ := km_reached_of γ _ 0 (by omega) (by decide) $$ Hlb0
-  ihave #Hrd0' : etcdRead (EM := etcdModelOfKV γ) (W64 1 - W64 1) $$ []
-  · rw [h10]
-    iunfold etcdRead
-    isplitl
-    · iexists W64 ((0 : Nat) : Int)
-      isplitr
-      · ipureintro; decide
-      rw [etcdModelOfKV_etcdReadAt]
-      iexact Hra0
-    iunfold etcdReached
-    ileft; ipureintro; decide
-  iunfold isEtcdWatcher at Hew
-  ihave #HW := Hew $$ %wctx
+  ihave #HW := HWp $$ %wctx
     %({ Values := ∅, Deadline := none, Done_gn := γc, PDone := iprop(True) } :
       _root_.Perennial.context.ContextDesc (IProp GF))
-    %etcd_partition.wkPfx %optsSl
-    %([withPrefixM, withRevM (W64 1), withProgressNotifyM, withCreatedNotifyM] :
-      List (OpFull → OpFull))
-    %(W64 1)
-  wp_apply HW $$ [] as %wch %γw ⟨#Hwch, Hcons⟩
+    %etcd_partition.wkPfx %optsSl %wkPrevOpts %(W64 1)
+  have hpo := wk_prev_opts
+  wp_apply HW $$ [] as %wch %γw ⟨#Hrc, Hcons⟩
   · iframe Hwctx HwC Hopts
-    isplitl []
-    · ipureintro
-      exact ⟨wk_watch_opts.1, wk_watch_opts.2, by decide⟩
-    iExactEq Hrd0'; rfl
+    ipureintro
+    exact ⟨hfrag, hpo.2.2.2.2.2.1, by decide, hpo.2.2.2.2.2.2.1, hpo.2.2.2.2.2.2.2⟩
+  (try wp_auto)
+  -- the second watch's options, `fch := watcher.Watcher.Watch(wctx, "wk/", ...)`
+  wp_apply wp_WithPrefix as %g1 #Hg1
+  wp_apply wp_WithRev (W64 1) as %g2 #Hg2
+  wp_apply wp_WithFilterPut as %g3 #Hg3
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %osl2 ⟨Hosl2, -⟩
+  ipersist Hosl2
+  (try wp_auto)
+  generalize hosl2 : slice.mk osl2 _ _ = optsSl2
+  ihave #Hopts2 : optsAt optsSl2 wkPutOpts $$ []
+  · iunfold optsAt
+    iexists _
+    iframe Hosl2
+    isplitr
+    · ipureintro; rfl
+    imodintro
+    iintro %i %f %g %Hf %Hg
+    rcases i with _ | _ | _ | i
+    · cases Hf; cases Hg; iexact Hg1
+    · cases Hf; cases Hg; iexact Hg2
+    · cases Hf; cases Hg; iexact Hg3
+    · simp at Hf
+  ihave #HW2 := HWp $$ %wctx
+    %({ Values := ∅, Deadline := none, Done_gn := γc, PDone := iprop(True) } :
+      _root_.Perennial.context.ContextDesc (IProp GF))
+    %etcd_partition.wkPfx %optsSl2 %wkPutOpts %(W64 1)
+  have hqo := wk_put_opts
+  wp_apply HW2 $$ [] as %fch %γf ⟨#Hfc, Hfcons⟩
+  · iframe Hwctx HwC Hopts2
+    ipureintro
+    exact ⟨hqo.2.1, hqo.2.2.1, by decide, hqo.2.2.2.1, hqo.2.2.2.2⟩
   (try wp_auto)
   -- `ready()`
   wp_apply Hready
@@ -283,17 +322,20 @@ theorem RunWatch.wp_proof
   · iframe
   ihave Hcons : etcdWatchConsumer γw 0 (W64 0) $$ [Hcons]
   · rw [← h10]; iexact Hcons
-  ihave #Hrc := etcdstart.isRespChan_of_etcdWatchChan (EM := etcdModelOfKV γ) wch γw
-    etcd_partition.wkPfx $$ Hwch
-  wp_apply (etcdstart.wp_Collect_plan wp_Collect
-      (watchRespOk (EM := etcdModelOfKV γ) etcd_partition.wkPfx) (etcd_partition.revAtK γ)
-      (kmInv γ) (trs.map pairOf) wch γw m (fun _ _ _ _ => inferInstance)
-      (fun c c' v r => etcdstart.watchRespOk_closeErr' (EM := etcdModelOfKV γ)
-        etcd_partition.wkPfx c c' v r)
+  ihave #HA : iprop(kmInv γ ∗ etcdReached (EM := etcdModelOfKV γ) (W64 0)) $$ []
+  · iframe Hkm; iExactEq Hre0; rfl
+  wp_apply (wp_collectPrev_plan wp_collectPrev
+      (stateOkP (opWatchModel etcd_partition.wkPfx wkPrevOpts) (kmSeenQ γ [[]]))
+      (etcd_partition.revAtK γ) (iprop(kmInv γ ∗ etcdReached (EM := etcdModelOfKV γ) (W64 0)))
+      (trs.map pairOf) (prevF γ (trs.map pairOf)) wch γw m (fun _ _ _ _ => inferInstance)
+      (fun _ _ _ => inferInstance)
+      (fun c c' v r => stateOkP_closeErr _ _ c c' v r)
       (fun n c c' v r hne hcur => by
-        iintro #Hi Hok
-        iapply (etcd_partition.resp_km γ (trs.map pairOf) hγW hpk n c c' v r hne hcur) $$ Hi Hok))
-    $$ [Hcons] as %esl %ok2 Hcol
+        iintro #HA Hok
+        icases HA with ⟨#Hi, #Hr⟩
+        iapply (resp_prev γ (trs.map pairOf) hγW hpk [[]] _ hpo.1 hpo.2.1 hpo.2.2.1 hpo.2.2.2.1
+          hpo.2.2.2.2.1 n c c' v r hne hcur) $$ Hi Hr Hok))
+    $$ [Hcons] as %esl %psl %ok2 Hcol
   · iframe; iframe #
   (try wp_auto)
   -- `t.Stop()`, `cancel()`
@@ -303,6 +345,15 @@ theorem RunWatch.wp_proof
   wp_apply Hcancel $$ [] as -
   · itrivial
   (try wp_auto)
+  -- `checkNoEvent(fch)`
+  ihave Hfcons : etcdWatchConsumer γf 0 (W64 0) $$ [Hfcons]
+  · rw [← h10]; iexact Hfcons
+  wp_apply (wp_checkNoEvent
+      (stateOkP (opWatchModel etcd_partition.wkPfx wkPutOpts) (kmSeenQ γ [[]])) (kmInv γ) fch γf
+      (W64 0) (fun _ _ _ _ => inferInstance)
+      (fun c c' v r => noEvent_put γ (trs.map pairOf) hγW [[]] _ hqo.1 c c' v r)) $$ [Hfcons]
+  · iframe; iframe #
+  (try wp_auto)
   cases ok2
   · -- the watch ended before it reported every successful Put
     (try wp_auto)
@@ -311,15 +362,31 @@ theorem RunWatch.wp_proof
     wp_apply Hdv'
     (try wp_auto)
     iapply HΦ; iframe Hlt
-  -- the check
-  ihave ⟨%evs, Hes, Hcok⟩ := Hcol $$ %rfl
+  -- the checks
+  ihave ⟨%evs, %ps, Hes, Hps, %Hpl, Hcok, #Hall⟩ := Hcol $$ %rfl
+  ihave #Hrevs : □ ∀ (i : Nat) (e : wev), ⌜evs[i]? = some e⌝ -∗
+      etcd_partition.revAtK γ (2 + i) e.Key' e.Val' $$ []
+  · iintro !> %i %e %he
+    have hil : i < ps.length := by rw [Hpl]; exact (List.getElem?_eq_some_iff.1 he).1
+    ihave ⟨H, -⟩ := Hall $$ %i %e %(ps[i]) %he %(List.getElem?_eq_getElem hil)
+    iunfold planEvF at H
+    icases H with ⟨-, H⟩
+    iexact H
+  ihave #Hpre := putsRec_of_prevF γ (trs.map pairOf) evs ps $$ [Hall Hrevs]
+  · isplitr
+    · iexact Hall
+    iexact Hrevs
   ihave %HCk := checkOkK_of γ trs m evs oks Hm.2 $$ [Hcok]
   · iframe Hcok
     iexact Hoks
   imod ownSlice_persist _ _ _ $$ Hes with #Hes
+  imod ownSlice_persist _ _ _ $$ Hps with #Hps
   imod ownSlice_persist _ _ _ $$ Hos with #Hos
   (try wp_auto)
   wp_apply (wp_Check go!"dist watch" go!"put" esl tsl okSl evs trs oks HCk) $$ []
+  · iframe #
+  (try wp_auto)
+  wp_apply (wp_checkPrev esl psl evs ps Hpl) $$ []
   · iframe #
   (try wp_auto)
   wp_apply wp_checked as %r -

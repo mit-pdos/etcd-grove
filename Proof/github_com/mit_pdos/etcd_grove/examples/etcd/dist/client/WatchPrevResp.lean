@@ -37,6 +37,46 @@ open Iris Iris.BI Iris.ProofMode Net client go_etcd_io.etcd.api.v3 go_etcd_io.et
   go_etcd_io.etcd.server.v3.etcdserver mvcc
 open etcd_dist etcdstart
 
+section pure
+variable [GooseExts]
+
+/-- **`RunWatch`'s first watch's options** (I-W): a prefix watch of `wk/` from revision `1` with
+progress and created notifications, previous key-values, deletes filtered out, fragments accepted. -/
+def wkPrevOpts : List (OpFull → OpFull) :=
+  [withPrefixM, withRevM (W64 1), withProgressNotifyM, withCreatedNotifyM, withPrevKVM,
+    withFilterDeleteM, withFragmentM]
+
+/-- **`RunWatch`'s second watch's options** (I-W): a prefix watch of `wk/` from revision `1`, puts
+filtered out. -/
+def wkPutOpts : List (OpFull → OpFull) := [withPrefixM, withRevM (W64 1), withFilterPutM]
+
+/-- The first watch's model: `resp_prev`'s premises, and the watch's that do not depend on fragments. -/
+theorem wk_prev_opts :
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).key = etcd_partition.wkPfx ∧
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).base.rangeEnd =
+      prefixRangeEnd etcd_partition.wkPfx ∧
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).base.rev = W64 1 ∧
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).base.filterPut = false ∧
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).base.prevKV = true ∧
+    ¬ opWatchPanics etcd_partition.wkPfx wkPrevOpts ∧
+    watchSizeOk (opWatchModel etcd_partition.wkPfx wkPrevOpts) ∧
+    (opWatchModel etcd_partition.wkPfx wkPrevOpts).key ≠ [] := by
+  simp [wkPrevOpts, opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, watchSizeOk]
+  all_goals decide
+
+/-- The second watch's model: `noEvent_put`'s premise and the watch's. -/
+theorem wk_put_opts :
+    (opWatchModel etcd_partition.wkPfx wkPutOpts).base.filterPut = true ∧
+    (opWatchModel etcd_partition.wkPfx wkPutOpts).isRangeWatchP (W64 1) = true ∧
+    ¬ opWatchPanics etcd_partition.wkPfx wkPutOpts ∧
+    watchSizeOk (opWatchModel etcd_partition.wkPfx wkPutOpts) ∧
+    (opWatchModel etcd_partition.wkPfx wkPutOpts).key ≠ [] := by
+  simp [wkPutOpts, opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, watchSizeOk,
+    OpFull.isRangeWatchP]
+  all_goals decide
+
+end pure
+
 section resp
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -370,6 +410,64 @@ theorem wp_collectPrev_plan
   iexact Hall
 
 end resp
+
+section watcher
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **A watch of the adapter's KV, read with its `PrevKv` pointers** (I-W; `isEtcdWatcher_of_kmR`'s
+copy at `kvWatcherW`'s own channel): a range watch (any event filter, `WithPrevKV` allowed) of a
+non-empty key (its model's), from revision `rev ≥ 1`, returns a channel of `stateOkP` responses read at states the
+client saw after `l0` (`kmSeenQ`), its consumer at `rev - 1`. -/
+theorem watch_km_prev (w : Loc) (γ : KMNames) (l0 : List (List Change)) :
+    kvWatcherW (GF := GF) w γ.kv ∗ kmInv γ ∗ monoListLbOwn γ.ch l0 ⊢
+    □ ∀ (ctx : GoInterfaceOk) (cs : _root_.Perennial.context.ContextDesc (IProp GF)) (key : GoString)
+        (sl : GoSlice) (gs : List (OpFull → OpFull)) (rev : w64),
+      {{ _root_.Perennial.context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ optsAt sl gs ∗
+          ⌜(opWatchModel key gs).isRangeWatchP rev = true ∧ ¬ opWatchPanics key gs ∧
+            1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key gs) ∧ (opWatchModel key gs).key ≠ []⌝ }}
+        (App (App (App (Val #(methods (watcherIfaceOf w).ty go!"Watch" (watcherIfaceOf w).v))
+          (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
+      {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
+          isRespChan ch γw (stateOkP (opWatchModel key gs) (kmSeenQ γ l0)) ∗
+          etcdWatchConsumer γw 0 (rev - W64 1) }} := by
+  iintro ⟨#Hw, #Hinv, #Hl0⟩
+  ihave #Hrs := kmReadSrc_of_kmInv γ $$ Hinv
+  ihave #Hau := kmReadSrc_au γ l0 $$ [$Hrs $Hl0]
+  iintro !> %ctx %cs %key %sl %gs %rev %Φ !> ⟨#Hctx, #HctxO, #Hopts, %Hpre⟩ HΦ
+  obtain ⟨hrw, hnp, hrev, hsz, hkey⟩ := Hpre
+  ihave #HctxO' := HctxO
+  iunfold metadata.outgoingCtxOkC at HctxO'
+  icases HctxO' with ⟨%om, #Hom⟩
+  iunfold kvWatcherW at Hw
+  ihave #HW := Hw $$ %ctx %cs %om %key %sl %gs %rev %(kmSeenQ γ l0)
+  iapply HW $$ [] [HΦ]
+  · isplitr
+    · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
+    iframe #
+    isplitr
+    · ipureintro; exact ⟨hrw, hnp, hrev, hsz⟩
+    iunfold kvReadAu at Hau
+    iunfold kvAu at Hau
+    iexact Hau
+  inext
+  rw [OpFull.watchNorm_of_ne _ hkey]
+  iintro %ch %γw ⟨#Hs, Hc, Hi⟩
+  iapply HΦ
+  isplitr
+  · iapply isRespChan_of_statePD; iexact Hs
+  unfold etcdWatchConsumer
+  iexists []
+  iframe Hc Hi
+  ipureintro; rfl
+
+end watcher
 
 end etcd_dist_client
 end EtcdGrove
