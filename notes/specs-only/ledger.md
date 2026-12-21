@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: etcd's stream interceptor contract admits server-streaming descriptors at `max = 0` (#101 item 7, the streamed range; zeldovich-proving-3 helper, branch `p3-stream-models/2026-12-21`)
+
+- **Spec.** `streamIcOk` (`Proof/google_golang_org/grpc/InvGrpcStreamer.lean`, grpc's vocabulary of a stream
+  interceptor's contract), `etcdStreamIcOk` (`client/v3/InvKVConn.lean`), `etcdNewStream.spec`
+  (`client/v3/EtcdNewStream.lean`), `Client.streamClientInterceptor.spec`, `reuseOrNewWithCallOptions.spec`,
+  `withMax.spec`, `withBackoff.spec` and `optApplyKeep` (`client/v3/InvRetry.lean`). SpecPlan: no counterpart.
+- **Defect.** `streamIcOk` (so `etcdNewStream`) takes only a client-streaming descriptor (`sd.ClientStreams' =
+  true`), so no spec of a stub of a server-streaming method (`kVClient.RangeStream`: `KV_ServiceDesc.Streams[0]`
+  sets only `ServerStreams`) can be proved over it. grpc's streamer (`grpcStreamerOk`) already takes either kind.
+  What the interceptor does on a server stream depends on its retry maximum: `streamClientInterceptor`
+  (`retry_interceptor.go`) returns grpc's streamer's stream as it is at `callOpts.max == 0`, before its
+  `desc.ClientStreams` check, and otherwise wraps it in `serverStreamingRetryingStream`, whose contract is not
+  proved. etcd installs the interceptor with `withMax(0), withBackoff(...)` (`client.go:269`), and a call whose
+  options are all grpc's scalar options (no `retryOption`: `kv.GetStream` passes the client's call options and
+  `StaticMethod`) keeps the interceptor's options (`reuseOrNewWithCallOptions` with no options returns them).
+- **Change.** (1) `streamIcOk` takes a predicate `Srv` on the call options (default `False`: the old contract):
+  its descriptor premise is `ClientStreams' = true ∨ (ServerStreams' = true ∧ Srv vs)`; `etcdStreamIcOk` is
+  it at `Srv vs` = every option a scalar grpc option, and `etcdNewStream.spec` takes the same disjunction.
+  (2) `optApplyKeep` says, optionally, what a retry option does to `max` (`some (some n)`: sets it to `n`;
+  `some none`: keeps it); `withMax n` sets it, `withBackoff` keeps it; `reuseOrNewWithCallOptions` takes one such
+  annotation per option and gives `max` of the result as their fold (`foldMax`) when the input's is known.
+  (3) `Client.streamClientInterceptor.spec` takes the annotations of its options, whose fold is `0` from any
+  start (`withMax(0)` then `withBackoff`: the dial's); its proof rules out the `max > 0` branch on a server
+  stream. Each change is a stronger spec or an added premise its one caller meets (`Client.dialSetupOpts`);
+  the existing streams (watch, lease keep-alive: bidi) keep `ClientStreams' = true`.
+- **Evidence.** `retry_interceptor.go:117-150` at the pin `a6650bcb13a0`; `client.go:269`
+  (`c.streamClientInterceptor(withMax(0), rrBackoff)`); `KV_ServiceDesc` in `rpc_grpc.pb.go:345-351`.
+
 ## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
 
 - **Spec.** `WatchOn_dist.spec` (`Spec/.../etcd/dist/WatchOnDist.lean`; an axiom until this change);
