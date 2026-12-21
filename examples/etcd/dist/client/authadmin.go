@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -37,8 +38,10 @@ import (
 //  7. AuthDisable; anon, a client with no credentials, uses the range; AuthEnable: anon refused.
 //
 // "Refused" (aaRevoked) is a panic if a Put of a fresh key in the range, or a linearizable Get of the
-// range, returns no error. "Uses the range" (aaUse) checks nothing: its successes are counted for the
-// note, the test's evidence that the refusals followed a grant that was in effect. Every
+// range, returns no error. "Uses the range" (aaGranted) is the converse, right after the request
+// that left the principal permitted: a panic if the Put or the Get is refused by the auth state
+// (aaDenied: ErrPermissionDenied, or ErrUserEmpty for anon after AuthDisable); any other error is
+// allowed, and its successes are counted for the note. Every
 // administration request's error ends the workload (an unknown outcome: the step may or may not
 // take effect, now or later), as does every client that fails to connect. No watch is checked (a
 // watch's permission is checked once, at its creation, against the serving member's state, with no
@@ -54,13 +57,28 @@ const (
 	aaPw2    = "w-pw2"
 )
 
-// aaReq runs one request through f with the request timeout, and reports whether it returned with no
-// error.
-func aaReq(f func(ctx context.Context) error) bool {
+// aaErr runs one request through f with the request timeout and returns its error.
+func aaErr(f func(ctx context.Context) error) error {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	err := f(ctx)
 	cancel()
-	return err == nil
+	return err
+}
+
+// aaReq runs one request through f with the request timeout, and reports whether it returned with no
+// error.
+func aaReq(f func(ctx context.Context) error) bool {
+	return aaErr(f) == nil
+}
+
+// aaDenied reports whether err is the auth state's refusal of the request: etcd's
+// ErrPermissionDenied, or, for a principal with no credentials (anon), ErrUserEmpty (the only
+// refusal etcd gives a request with no user: store.go's isOpPermitted returns it before any
+// permission is read). Every other error (a timeout, ErrAuthOldRevision, ErrInvalidAuthToken, a
+// leader change) is not a refusal.
+func aaDenied(err error, anon bool) bool {
+	e := rpctypes.Error(err)
+	return e == rpctypes.ErrPermissionDenied || (anon && e == rpctypes.ErrUserEmpty)
 }
 
 // aaGrant makes role rw with READWRITE on [aaPrefix, aaEnd) (newRole: RoleAdd first) and grants it to
@@ -80,18 +98,26 @@ func aaGrantUser(root *clientv3.Client) bool {
 	return aaReq(func(ctx context.Context) error { _, err := root.Auth.UserGrantRole(ctx, aaUser, aaRole); return err })
 }
 
-// aaUse is a Put in the range and a linearizable Get of it through cli (permitted: nothing is
-// checked); it reports how many returned with no error.
-func aaUse(cli *clientv3.Client, key string) int {
+// aaGranted is a Put of aaPrefix+key and a linearizable Get of the range through cli, right after
+// step's administration request returned, which left who permitted on the range: it panics if
+// either is refused by the auth state (aaDenied; anon: who has no credentials), and reports how
+// many returned with no error (any other error is allowed).
+func aaGranted(cli *clientv3.Client, who string, step string, key string, anon bool) int {
 	n := 0
-	if aaReq(func(ctx context.Context) error { _, err := cli.Put(ctx, aaPrefix+key, "v"); return err }) {
+	err := aaErr(func(ctx context.Context) error { _, err := cli.Put(ctx, aaPrefix+key, "v"); return err })
+	if err == nil {
 		n++
+	} else if aaDenied(err, anon) {
+		panic("dist authAdmin: " + who + "'s Put after " + step + " was refused")
 	}
-	if aaReq(func(ctx context.Context) error {
+	err = aaErr(func(ctx context.Context) error {
 		_, err := cli.Get(ctx, aaPrefix, clientv3.WithRange(aaEnd))
 		return err
-	}) {
+	})
+	if err == nil {
 		n++
+	} else if aaDenied(err, anon) {
+		panic("dist authAdmin: " + who + "'s Get after " + step + " was refused")
 	}
 	return n
 }
@@ -140,7 +166,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authAdmin: w's client failed to connect")
 	}
-	used += aaUse(w, "w/u2")
+	used += aaGranted(w, "w", "UserGrantRole", "w/u2", false)
 	if !aaReq(func(ctx context.Context) error {
 		_, err := root.Auth.RoleRevokePermission(ctx, aaRole, aaPrefix, aaEnd)
 		return err
@@ -153,7 +179,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if !aaGrant(root, false) {
 		return ended("authAdmin: step 3's grant failed")
 	}
-	used += aaUse(w, "w/u3")
+	used += aaGranted(w, "w", "RoleGrantPermission", "w/u3", false)
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.UserRevokeRole(ctx, aaUser, aaRole); return err }) {
 		return ended("authAdmin: UserRevokeRole failed")
 	}
@@ -163,7 +189,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if !aaGrantUser(root) {
 		return ended("authAdmin: step 4's grant failed")
 	}
-	used += aaUse(w, "w/u4")
+	used += aaGranted(w, "w", "UserGrantRole", "w/u4", false)
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.RoleDelete(ctx, aaRole); return err }) {
 		return ended("authAdmin: RoleDelete failed")
 	}
@@ -173,7 +199,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if !aaGrant(root, true) || !aaGrantUser(root) {
 		return ended("authAdmin: step 5's grants failed")
 	}
-	used += aaUse(w, "w/u5")
+	used += aaGranted(w, "w", "UserGrantRole", "w/u5", false)
 	if !aaReq(func(ctx context.Context) error {
 		_, err := root.Auth.UserChangePassword(ctx, aaUser, aaPw2)
 		return err
@@ -189,7 +215,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authAdmin: w2's client failed to connect")
 	}
-	used += aaUse(w2, "w/u6")
+	used += aaGranted(w2, "w2", "UserChangePassword", "w/u6", false)
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.UserDelete(ctx, aaUser); return err }) {
 		return ended("authAdmin: UserDelete failed")
 	}
@@ -203,7 +229,7 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authAdmin: anon's client failed to connect")
 	}
-	used += aaUse(anon, "anon/u7")
+	used += aaGranted(anon, "anon", "AuthDisable", "anon/u7", true)
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.AuthEnable(ctx); return err }) {
 		return ended("authAdmin: AuthEnable failed")
 	}
