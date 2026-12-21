@@ -48,10 +48,12 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 namespace client
 
 /-- **The revision of a transaction's answer** at the state `σ` its update fired at (`txnOutV`'s `m.hdr.revision`):
-the state's for a read-only one, the committed state's for a writing one. -/
+the state's for a read-only one, the stepped state's for a writing one (`kvOpStep`: the committed state's when the
+apply runs it; the state's own when the apply refuses it, whose answer is an error and carries no revision). (Until
+2026-12-21 the committed state's whether or not the apply refused it: then the floor `R` at it could not be given at
+a refused transaction, whose state stays below that revision; #101 item 8, ord-pf.) -/
 def txnRevOf (W : TxnModel) (σ : KVState) : Int :=
-  ((if txn.txnReadonly W then σ.rev else
-    (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs W).2.1).rev : Nat) : Int)
+  ((if txn.txnReadonly W then σ.rev else (kvOpStep (.txn W) σ).rev : Nat) : Int)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -78,14 +80,16 @@ def ordQ (R : Int → IProp GF) (V : IProp GF) (prev : Int) (rev : KVState → I
 
 /-- **The ordering view's `Get`** (a part of `kvOrdAt`): `kvViewGet`'s at the prefixed range, a linearizable one, its
 update given the floor `prev` the call read (`□ R prev`) and checked (`ordQ`); the inner view's answer
-(`getOutV`), or the violation function's error with `V`. -/
+(`getOutV`), or the violation function's error with `V`. The key of the `Op` the options make is not empty
+(`(opGetModel key opts).key ≠ []`, not only `key`: the wrapper sends the `Op` through the inner `Do`, whose premise
+is on the `Op`'s key, and an option may change it; #101 item 8, ord-pr, 2026-12-21). -/
 def kvOrdGet (w : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (R : Int → IProp GF) (V : IProp GF) :
     IProp GF :=
   iprop(□ ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
         (opts : List (OpFull → OpFull)) (Rs : IProp GF) (Q : KVState → IProp GF),
       {{ levelTok 0 ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ optsAtRes opts_sl opts Rs ∗ Rs ∗
           sortNamesIf (opGetModel key opts).base.sortSet ∗
-          ⌜¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1 ∧ key ≠ [] ∧
+          ⌜¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1 ∧ (opGetModel key opts).key ≠ [] ∧
             sortValid (opGetModel key opts) = true ∧ opSizeOk ((opGetModel key opts).pfx pfx) ∧
             (rangeWireOf ((opGetModel key opts).pfx pfx)).base.serializable = false⌝ ∗
           □ (∀ prev : Int, □ R prev -∗

@@ -166,6 +166,9 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
 # `True` (`Base.lean`), so no `SPECIAL`; its `PkgTable.lean` (`PROGRAMS`) is Prove's, for the closed
 # theorem
 ROOTS.append('github_com.mit_pdos.etcd_grove.examples.mvccfull')
+# (#101 item 8, 2026-12-21) the ordering KV (`client/v3/ordering`), until a root's program imports it
+# (etcd_safe's kv workload, examples/etcd/dist/kvremote's `Ordered`)
+ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
