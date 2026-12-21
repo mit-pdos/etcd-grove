@@ -230,6 +230,8 @@ class raftNodeConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"Stop"))) (App (Val (GoInstruction (StructFieldGet raftNodeConfig.ty go!"Node"))) (Var "$r"))))
   Tick_unfold : MethodUnfold raftNodeConfig.ty go!"Tick" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"Tick"))) (App (Val (GoInstruction (StructFieldGet raftNodeConfig.ty go!"Node"))) (Var "$r"))))
+  TransferLeadership_unfold : MethodUnfold raftNodeConfig.ty go!"TransferLeadership" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"TransferLeadership"))) (App (Val (GoInstruction (StructFieldGet raftNodeConfig.ty go!"Node"))) (Var "$r"))))
   ptr_Advance_unfold : MethodUnfold (go.GoType.PointerType raftNodeConfig.ty) go!"Advance" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"Advance"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.Node.ty))) (App (Val (GoInstruction (StructFieldRef raftNodeConfig.ty go!"Node"))) (Var "$r")))))
   ptr_ApplyConfChange_unfold : MethodUnfold (go.GoType.PointerType raftNodeConfig.ty) go!"ApplyConfChange" (LamV "$r"
@@ -250,6 +252,8 @@ class raftNodeConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"Stop"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.Node.ty))) (App (Val (GoInstruction (StructFieldRef raftNodeConfig.ty go!"Node"))) (Var "$r")))))
   ptr_Tick_unfold : MethodUnfold (go.GoType.PointerType raftNodeConfig.ty) go!"Tick" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"Tick"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.Node.ty))) (App (Val (GoInstruction (StructFieldRef raftNodeConfig.ty go!"Node"))) (Var "$r")))))
+  ptr_TransferLeadership_unfold : MethodUnfold (go.GoType.PointerType raftNodeConfig.ty) go!"TransferLeadership" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.Node.ty go!"TransferLeadership"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.Node.ty))) (App (Val (GoInstruction (StructFieldRef raftNodeConfig.ty go!"Node"))) (Var "$r")))))
 
 attribute [instance] raftNodeConfig.TypeAssumptions.type_repr
   raftNodeConfig.TypeAssumptions.underlying
@@ -281,6 +285,7 @@ attribute [instance] raftNodeConfig.TypeAssumptions.type_repr
   raftNodeConfig.TypeAssumptions.Step_unfold
   raftNodeConfig.TypeAssumptions.Stop_unfold
   raftNodeConfig.TypeAssumptions.Tick_unfold
+  raftNodeConfig.TypeAssumptions.TransferLeadership_unfold
   raftNodeConfig.TypeAssumptions.ptr_Advance_unfold
   raftNodeConfig.TypeAssumptions.ptr_ApplyConfChange_unfold
   raftNodeConfig.TypeAssumptions.ptr_Propose_unfold
@@ -291,6 +296,7 @@ attribute [instance] raftNodeConfig.TypeAssumptions.type_repr
   raftNodeConfig.TypeAssumptions.ptr_Step_unfold
   raftNodeConfig.TypeAssumptions.ptr_Stop_unfold
   raftNodeConfig.TypeAssumptions.ptr_Tick_unfold
+  raftNodeConfig.TypeAssumptions.ptr_TransferLeadership_unfold
 
 class raftNode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying raftNode.underlying raftNode
@@ -339,6 +345,8 @@ class raftNode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
 (App (Val (GoInstruction (MethodResolve raftNodeConfig.ty go!"Stop"))) (App (Val (GoInstruction (StructFieldGet raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
   Tick_unfold : MethodUnfold raftNode.ty go!"Tick" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve raftNodeConfig.ty go!"Tick"))) (App (Val (GoInstruction (StructFieldGet raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
+  TransferLeadership_unfold : MethodUnfold raftNode.ty go!"TransferLeadership" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve raftNodeConfig.ty go!"TransferLeadership"))) (App (Val (GoInstruction (StructFieldGet raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
   ptr_Advance_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"Advance" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftNodeConfig.ty) go!"Advance"))) (App (Val (GoInstruction (StructFieldRef raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
   ptr_ApplyConfChange_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"ApplyConfChange" (LamV "$r"
@@ -360,6 +368,8 @@ class raftNode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftNodeConfig.ty) go!"Stop"))) (App (Val (GoInstruction (StructFieldRef raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
   ptr_Tick_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"Tick" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftNodeConfig.ty) go!"Tick"))) (App (Val (GoInstruction (StructFieldRef raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
+  ptr_TransferLeadership_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"TransferLeadership" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftNodeConfig.ty) go!"TransferLeadership"))) (App (Val (GoInstruction (StructFieldRef raftNode.ty go!"raftNodeConfig"))) (Var "$r"))))
   ptr_advanceTicks_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"advanceTicks" raftNode.advanceTicks.impl
   ptr_apply_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"apply" raftNode.apply.impl
   ptr_getLatestTickTs_unfold : MethodUnfold (go.GoType.PointerType raftNode.ty) go!"getLatestTickTs" raftNode.getLatestTickTs.impl
@@ -405,6 +415,7 @@ attribute [instance] raftNode.TypeAssumptions.type_repr
   raftNode.TypeAssumptions.Step_unfold
   raftNode.TypeAssumptions.Stop_unfold
   raftNode.TypeAssumptions.Tick_unfold
+  raftNode.TypeAssumptions.TransferLeadership_unfold
   raftNode.TypeAssumptions.ptr_Advance_unfold
   raftNode.TypeAssumptions.ptr_ApplyConfChange_unfold
   raftNode.TypeAssumptions.ptr_Propose_unfold
@@ -416,6 +427,7 @@ attribute [instance] raftNode.TypeAssumptions.type_repr
   raftNode.TypeAssumptions.ptr_Step_unfold
   raftNode.TypeAssumptions.ptr_Stop_unfold
   raftNode.TypeAssumptions.ptr_Tick_unfold
+  raftNode.TypeAssumptions.ptr_TransferLeadership_unfold
   raftNode.TypeAssumptions.ptr_advanceTicks_unfold
   raftNode.TypeAssumptions.ptr_apply_unfold
   raftNode.TypeAssumptions.ptr_getLatestTickTs_unfold
@@ -624,6 +636,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_MemberID_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"MemberID" EtcdServer.MemberID.impl
   ptr_MemberList_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"MemberList" EtcdServer.MemberList.impl
   ptr_MendPeer_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"MendPeer" EtcdServer.MendPeer.impl
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"MoveLeader" EtcdServer.MoveLeader.impl
   ptr_NewUberApplier_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"NewUberApplier" EtcdServer.NewUberApplier.impl
   ptr_NextRequestID_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"NextRequestID" EtcdServer.NextRequestID.impl
   ptr_Process_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Process" EtcdServer.Process.impl
@@ -885,6 +898,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_MemberID_unfold
   EtcdServer.TypeAssumptions.ptr_MemberList_unfold
   EtcdServer.TypeAssumptions.ptr_MendPeer_unfold
+  EtcdServer.TypeAssumptions.ptr_MoveLeader_unfold
   EtcdServer.TypeAssumptions.ptr_NewUberApplier_unfold
   EtcdServer.TypeAssumptions.ptr_NextRequestID_unfold
   EtcdServer.TypeAssumptions.ptr_Process_unfold
@@ -1115,33 +1129,6 @@ attribute [instance] confChangeResponse.TypeAssumptions.type_repr
   confChangeResponse.TypeAssumptions.set_err
   confChangeResponse.TypeAssumptions.method_set
   confChangeResponse.TypeAssumptions.ptr_method_set
-
-class AccessController.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying AccessController.underlying AccessController
-  underlying : go.UnderlyingDirectedEq AccessController.ty AccessController.underlying
-  get_corsMu : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"corsMu") #x (Val #(x.corsMu'))
-  set_corsMu : ∀ (x : AccessController) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"corsMu") (PairV #x #y) (Val #(({ x with corsMu' := y } : AccessController)))
-  get_CORS : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"CORS") #x (Val #(x.CORS'))
-  set_CORS : ∀ (x : AccessController) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"CORS") (PairV #x #y) (Val #(({ x with CORS' := y } : AccessController)))
-  get_hostWhitelistMu : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"hostWhitelistMu") #x (Val #(x.hostWhitelistMu'))
-  set_hostWhitelistMu : ∀ (x : AccessController) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"hostWhitelistMu") (PairV #x #y) (Val #(({ x with hostWhitelistMu' := y } : AccessController)))
-  get_HostWhitelist : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"HostWhitelist") #x (Val #(x.HostWhitelist'))
-  set_HostWhitelist : ∀ (x : AccessController) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"HostWhitelist") (PairV #x #y) (Val #(({ x with HostWhitelist' := y } : AccessController)))
-  method_set : go.MethodSetIs AccessController.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AccessController.ty) [(go!"IsHostWhitelisted", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"OriginAllowed", (some (go.signature.Signature [go.string] false [go.bool])))]
-
-attribute [instance] AccessController.TypeAssumptions.type_repr
-  AccessController.TypeAssumptions.underlying
-  AccessController.TypeAssumptions.get_corsMu
-  AccessController.TypeAssumptions.set_corsMu
-  AccessController.TypeAssumptions.get_CORS
-  AccessController.TypeAssumptions.set_CORS
-  AccessController.TypeAssumptions.get_hostWhitelistMu
-  AccessController.TypeAssumptions.set_hostWhitelistMu
-  AccessController.TypeAssumptions.get_HostWhitelist
-  AccessController.TypeAssumptions.set_HostWhitelist
-  AccessController.TypeAssumptions.method_set
-  AccessController.TypeAssumptions.ptr_method_set
 
 end go_etcd_io.etcd.server.v3.etcdserver
 

@@ -492,6 +492,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve Maintenance.ty go!"HashKV"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   KeepAliveOnce_unfold : MethodUnfold Client.ty go!"KeepAliveOnce" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"KeepAliveOnce"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
+  MoveLeader_unfold : MethodUnfold Client.ty go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"MoveLeader"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Put_unfold : MethodUnfold Client.ty go!"Put" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Revoke_unfold : MethodUnfold Client.ty go!"Revoke" (LamV "$r"
@@ -523,6 +525,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve Maintenance.ty go!"HashKV"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_KeepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"KeepAliveOnce" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"KeepAliveOnce"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"MoveLeader"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Put" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Revoke" (LamV "$r"
@@ -598,6 +602,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.Grant_unfold
   Client.TypeAssumptions.HashKV_unfold
   Client.TypeAssumptions.KeepAliveOnce_unfold
+  Client.TypeAssumptions.MoveLeader_unfold
   Client.TypeAssumptions.Put_unfold
   Client.TypeAssumptions.Revoke_unfold
   Client.TypeAssumptions.Status_unfold
@@ -616,6 +621,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Grant_unfold
   Client.TypeAssumptions.ptr_HashKV_unfold
   Client.TypeAssumptions.ptr_KeepAliveOnce_unfold
+  Client.TypeAssumptions.ptr_MoveLeader_unfold
   Client.TypeAssumptions.ptr_Put_unfold
   Client.TypeAssumptions.ptr_Revoke_unfold
   Client.TypeAssumptions.ptr_SetEndpoints_unfold

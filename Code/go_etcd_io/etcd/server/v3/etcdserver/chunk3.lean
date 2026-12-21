@@ -17,6 +17,33 @@ noncomputable section
 
 namespace go_etcd_io.etcd.server.v3.etcdserver
 
+class AccessController.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying AccessController.underlying AccessController
+  underlying : go.UnderlyingDirectedEq AccessController.ty AccessController.underlying
+  get_corsMu : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"corsMu") #x (Val #(x.corsMu'))
+  set_corsMu : ∀ (x : AccessController) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"corsMu") (PairV #x #y) (Val #(({ x with corsMu' := y } : AccessController)))
+  get_CORS : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"CORS") #x (Val #(x.CORS'))
+  set_CORS : ∀ (x : AccessController) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"CORS") (PairV #x #y) (Val #(({ x with CORS' := y } : AccessController)))
+  get_hostWhitelistMu : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"hostWhitelistMu") #x (Val #(x.hostWhitelistMu'))
+  set_hostWhitelistMu : ∀ (x : AccessController) (y : _root_.Perennial.sync.RWMutex), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"hostWhitelistMu") (PairV #x #y) (Val #(({ x with hostWhitelistMu' := y } : AccessController)))
+  get_HostWhitelist : ∀ (x : AccessController), go.IsGoStepPureDetTagged under (StructFieldGet AccessController.underlying go!"HostWhitelist") #x (Val #(x.HostWhitelist'))
+  set_HostWhitelist : ∀ (x : AccessController) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet AccessController.underlying go!"HostWhitelist") (PairV #x #y) (Val #(({ x with HostWhitelist' := y } : AccessController)))
+  method_set : go.MethodSetIs AccessController.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType AccessController.ty) [(go!"IsHostWhitelisted", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"OriginAllowed", (some (go.signature.Signature [go.string] false [go.bool])))]
+
+attribute [instance] AccessController.TypeAssumptions.type_repr
+  AccessController.TypeAssumptions.underlying
+  AccessController.TypeAssumptions.get_corsMu
+  AccessController.TypeAssumptions.set_corsMu
+  AccessController.TypeAssumptions.get_CORS
+  AccessController.TypeAssumptions.set_CORS
+  AccessController.TypeAssumptions.get_hostWhitelistMu
+  AccessController.TypeAssumptions.set_hostWhitelistMu
+  AccessController.TypeAssumptions.get_HostWhitelist
+  AccessController.TypeAssumptions.set_HostWhitelist
+  AccessController.TypeAssumptions.method_set
+  AccessController.TypeAssumptions.ptr_method_set
+
 class replayTermRun.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying replayTermRun.underlying replayTermRun
   underlying : go.UnderlyingDirectedEq replayTermRun.ty replayTermRun.underlying
