@@ -193,6 +193,8 @@ TYPES_ETCD = [
     ("membershippb.ClusterMemberAttrSetRequest", "go.etcd.io/etcd/api/v3/membershippb.ClusterMemberAttrSetRequest", "EtcdPb.clusterMemberAttrSetReqSchema"),
     ("membershippb.DowngradeInfoSetRequest", "go.etcd.io/etcd/api/v3/membershippb.DowngradeInfoSetRequest", "EtcdPb.downgradeInfoSetReqSchema"),
     ("etcdserverpb.InternalRaftRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.InternalRaftRequest", "EtcdPb.irrSchema"),
+    # (#101 item 7, 2026-12-21) the streamed range's reply (`KV/RangeStream`)
+    ("etcdserverpb.RangeStreamResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeStreamResponse", "EtcdPb.rangeStreamRespSchema"),
 ]
 
 # (#37 S4.3, 2026-12-04) protobuf's own well-known `wrapperspb` types: their schemas only (as TYPES_ETCD's, no
