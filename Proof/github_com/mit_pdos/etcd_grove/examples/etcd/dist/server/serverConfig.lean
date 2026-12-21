@@ -181,7 +181,7 @@ theorem serverConfig.wp_proof
     imod ownSlice_persist _ _ _ $$ Hcu with #Hcu
     (try wp_auto)
     -- the feature gate (#99 boot: `featureGate(c, lg)`)
-    wp_apply (wp_fG cv lg) $$ [] as %fgp ⟨%Hfgp, #Hfg, #Hfgi, #Hfgc, #Hflc⟩
+    wp_apply (wp_fG cv lg) $$ [] as %fgp ⟨%Hfgp, #Hfg, #Hfgi, #Hfgc, #Hflc, #Hnb⟩
     · iframe #
     (try wp_auto)
     -- the literal
@@ -196,7 +196,7 @@ theorem serverConfig.wp_proof
     iframe Hpm Hsls
     isplitr; · iExactEq Hpu; rfl
     isplitr; · iExactEq Hcu; rfl
-    iframe Hfg Hfgi Hfgc Hflc)
+    iframe Hfg Hfgi Hfgc Hflc Hnb)
 
 end proof
 

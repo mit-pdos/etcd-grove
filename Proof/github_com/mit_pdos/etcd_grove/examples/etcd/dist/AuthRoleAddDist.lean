@@ -41,7 +41,7 @@ theorem Auth_RoleAdd_dist.wp_proof (wp_RoleAdd : authClient.RoleAdd.spec (GF := 
   intro π cl ap eps V Γ cfg γR ctx cd om name Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
-  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
   wp_apply (wp_RoleAdd ap conn (ms.map Prod.fst) ctx om cd name

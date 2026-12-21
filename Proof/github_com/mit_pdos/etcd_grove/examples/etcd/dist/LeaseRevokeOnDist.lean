@@ -42,7 +42,7 @@ theorem Lease_RevokeOn_dist.wp_proof (wp_Revoke : lessor.Revoke.spec (GF := GF) 
   intro π cl lp ep V Γ mid cfg γR L₀ n₀ ctx cd om id Q _hau hauth hlm hr ho
   iintro %Φ ⟨#Pc, Hlt, Huc, Hom, Hctx, Hce, #HL0, #Hn, #Hau⟩ HΦ
   ihave Huc := callerSupplied_elim (leaseUserAt cl lp ep V Γ mid cfg) $$ Huc
-  ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connW cl lp ep V Γ mid cfg $$ Huc
+  ihave ⟨%conn, #Hrem, #Hat, #Ha⟩ := leaseUserAt_connW cl lp ep V Γ mid cfg hauth $$ Huc
   ihave #Hs := servedBy_oneW ep Γ mid $$ Ha
   iapply wp_fupd
   wp_apply (wp_Revoke lp conn [ep] (etcdLeaseRevokeSpecVOn (GF := GF) Γ mid)

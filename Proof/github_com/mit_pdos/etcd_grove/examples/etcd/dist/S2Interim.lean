@@ -589,23 +589,58 @@ instance etcdAddrAtW_persistent (a : GoString) (Γ : DistView) (wl : Option KVWl
 theorem etcdAddrAt_eq_W (a : GoString) (Γ : DistView) (mid : w64) :
     etcdAddrAt (GF := GF) a Γ mid = etcdAddrAtW a Γ none mid := rfl
 
-/-- **Every endpoint serves a member of the view `Γ`** (persistent): what a client of several
+/-- A single real service at `a`, preserving every member method with
+its original specification and refusal flag. Auth-on stays exact. -/
+def callerAddrAt (a : GoString) (Γ : DistView) (mid : w64) : IProp GF :=
+  iprop(∃ (σ : NetSlotGS) (Svc : GrpcSvc GF),
+    grpcAddrAt (Gg := Gg) (π := π) (σ := σ) a Svc ∗
+    ⌜∀ name e, etcdSvc (GF := GF) Γ mid name = some e → Svc name = some e⌝ ∗
+    ⌜Γ.auth = true → Svc = etcdSvc Γ mid⌝)
+
+instance callerAddrAt_persistent (a : GoString) (Γ : DistView) (mid : w64) :
+    Persistent (callerAddrAt (GF := GF) a Γ mid) := by
+  unfold callerAddrAt; infer_instance
+
+theorem callerAddrAt_of_addr (a : GoString) (Γ : DistView) (mid : w64) :
+    etcdAddrAt (GF := GF) a Γ mid ⊢ callerAddrAt a Γ mid := by
+  unfold callerAddrAt etcdAddrAt
+  iintro ⟨%σ, #Ha⟩
+  iexists σ, (etcdSvc (GF := GF) Γ mid)
+  iframe Ha
+  isplitl []
+  · ipureintro; exact fun _ _ h => h
+  ipureintro; exact fun _ => rfl
+
+theorem callerAddrAt_authOn (a : GoString) (Γ : DistView) (mid : w64) (ha : Γ.auth = true) :
+    callerAddrAt (GF := GF) a Γ mid ⊢ etcdAddrAt a Γ mid := by
+  unfold callerAddrAt etcdAddrAt
+  iintro ⟨%σ, %Svc, #Ha, -, %h⟩
+  have heq := h ha
+  subst Svc
+  iexists σ
+  iexact Ha
+
+/-- **Every endpoint serves the methods of a member of the view `Γ`** (persistent): what a client of several
 endpoints (`etcdstart.NewClients eps`) takes. -/
 def membersAt (eps : List GoString) (Γ : DistView) : IProp GF :=
-  iprop([∗list] a ∈ eps, ∃ mid : w64, etcdAddrAt (GF := GF) a Γ mid)
+  iprop([∗list] a ∈ eps, ∃ mid : w64, callerAddrAt (GF := GF) a Γ mid)
 
 instance membersAt_persistent (eps : List GoString) (Γ : DistView) :
     Persistent (membersAt (GF := GF) eps Γ) := by
   unfold membersAt; infer_instance
 
 /-- One endpoint's address fact is the endpoints' fact of the one-element list. -/
-theorem membersAt_one (a : GoString) (Γ : DistView) (mid : w64) :
-    etcdAddrAt (GF := GF) a Γ mid ⊢ membersAt [a] Γ := by
+theorem membersAt_one_of_caller (a : GoString) (Γ : DistView) (mid : w64) :
+    callerAddrAt (GF := GF) a Γ mid ⊢ membersAt [a] Γ := by
   iintro #H
   iunfold membersAt
   iapply BigSepL.bigSepL_singleton.2
   iexists mid
   iexact H
+
+theorem membersAt_one (a : GoString) (Γ : DistView) (mid : w64) :
+    etcdAddrAt (GF := GF) a Γ mid ⊢ membersAt [a] Γ :=
+  (callerAddrAt_of_addr a Γ mid).trans (membersAt_one_of_caller a Γ mid)
 
 /-- **The start law** (`notes/putget-dist-plan.md` §12; proved since the S2 interface switch, 2026-11-24,
 where it was an axiom): the deployment's start sets the unset address `a` to serve etcd's table for

@@ -8,7 +8,7 @@ and `eps ≠ []`, makes `New`'s `Watcher` a client watcher without the firing ca
 `watcher.RequestProgress.spec` take, so that `Watch_dist` and `RequestProgress_dist` are theorems
 (`WatchDist.lean`).
 
-* `tbl_watch_stream`: an endpoint serving a member of `Γ` (`etcdAddrAt`) registers the `Watch` stream with the
+* `tbl_watch_stream`: an endpoint serving a member of `Γ` (`callerAddrAt`) registers the `Watch` stream with the
   client's one-way specification (`watchSpecW`): its table's entry (`etcdWatchSvc Γ.kv mid` with auth off,
   `authon.etcdWatchSvcOn Γ mid` with auth on) through `isGrpcStreamMd_of_addr`, weakened by `isGrpcStreamMd_mono`
   (a create's bound is `0` or one the table facts hold of, `watchUpW`; each response's facts meet `wLawsAt` at `Γ.kv`,
@@ -80,7 +80,7 @@ instance tblWLawsAt_persistent (V : WEnv GF) (Γ : DistView) (a : GoString) (mid
 
 /-- `tblWLawsAt` at every member of the view any address of the members serves. -/
 def tblWLaws [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) : IProp GF :=
-  iprop(□ ∀ (a : GoString) (mid : w64), ⌜a ∈ V.addrs⌝ -∗ etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
+  iprop(□ ∀ (a : GoString) (mid : w64), ⌜a ∈ V.addrs⌝ -∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid -∗
     tblWLawsAt V Γ a mid)
 
 instance tblWLaws_persistent [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) :
@@ -91,7 +91,7 @@ instance tblWLaws_persistent [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) :
 the `Watch` stream's registrations are built from. Each endpoint's member is the one its own address fact names (an
 auth-on client's table facts carry its floor there, `authd.tblOn`), so no two facts of one address need agree. -/
 def tblMembers [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString) : IProp GF :=
-  iprop([∗list] a ∈ eps, ∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid)
+  iprop([∗list] a ∈ eps, ∃ mid : w64, callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid)
 
 instance tblMembers_persistent [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (eps : List GoString) :
     Persistent (tblMembers V Γ eps) := by
@@ -268,21 +268,21 @@ theorem watchSpecW_of_VOn (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (h
 given the table client's facts (`tblWLaws`). -/
 theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (Γ : DistView) (hk : V.kv = Γ.kv)
     (a : GoString) :
-    (∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid) ⊢
+    (∃ mid : w64, callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ∗ tblWLawsAt V Γ a mid) ⊢
       isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
         go!"/etcdserverpb.Watch/Watch" (watchUpW V) (watchSpecW V a) := by
   iintro ⟨%mid, #Ha, #HT⟩
   iunfold tblWLawsAt at HT
   icases HT with ⟨#Hsv, #Hup, #Hbn⟩
-  iunfold etcdAddrAt at Ha
-  icases Ha with ⟨%σ, #Ha⟩
+  iunfold callerAddrAt at Ha
+  icases Ha with ⟨%σ, %Svc, #Ha, %hentry, -⟩
   cases hauth : Γ.auth
   · irevert Hsv Hup Hbn
     simp only [hauth, Bool.false_eq_true, ↓reduceIte]
     iintro #Hsv #Hup #Hbn
     ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
-      a go!"/etcdserverpb.Watch/Watch" (etcdSvc Γ mid) watchUpV (etcdWatchDnV Γ.kv mid) (etcdWatchSpecV Γ.kv mid)
-      (etcdSvc_watch_off Γ mid hauth) $$ [Ha]
+      a go!"/etcdserverpb.Watch/Watch" Svc watchUpV (etcdWatchDnV Γ.kv mid) (etcdWatchSpecV Γ.kv mid)
+      (hentry _ _ (etcdSvc_watch_off Γ mid hauth)) $$ [Ha]
     · iframe Ha
       iapply etcdWatchSpecV_own
     iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
@@ -297,8 +297,8 @@ theorem tbl_watch_stream [π : NetProtoGS] (V : WEnv GF) (htbl : V.tbl = true) (
     simp only [hauth, ↓reduceIte]
     iintro #Hsv #Hup #Hbn
     ihave #Hs := isGrpcStreamMd_of_addr (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) (σ := σ)
-      a go!"/etcdserverpb.Watch/Watch" (etcdSvc Γ mid) (authon.watchUpVOn Γ mid) (authon.etcdWatchDnVOn Γ mid)
-      (authon.etcdWatchSpecVOn Γ mid) (etcdSvc_watch_on Γ mid hauth) $$ [Ha]
+      a go!"/etcdserverpb.Watch/Watch" Svc (authon.watchUpVOn Γ mid) (authon.etcdWatchDnVOn Γ mid)
+      (authon.etcdWatchSpecVOn Γ mid) (hentry _ _ (etcdSvc_watch_on Γ mid hauth)) $$ [Ha]
     · iframe Ha
       iapply authon.etcdWatchSpecVOn_own
     iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _

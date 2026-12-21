@@ -122,7 +122,7 @@ theorem RunAuth.wp_proof
   ihave %Hlen := ownSlice_len $$ Heps
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
   ihave %Hok := addrOk_of_leaseMembers Γ addrs $$ Hms
-  ihave #Hmem := membersAt_of_leaseMembers Γ addrs $$ Hms
+  ihave #Hmem := membersAt_of_leaseMembers Γ addrs hauth $$ Hms
   -- the history invariant, over the boot state (no event)
   imod (akHist_alloc Γ.kv σ0 (stateHistOk_of_changes_nil σ0 hσ0) (changesOnce_of_nil _ hσ0)) $$ HkV
     with #Hhist
@@ -156,7 +156,7 @@ theorem RunAuth.wp_proof
   have hx0m : a0 ∈ addrs := List.mem_of_getElem? hx0
   have hxum : au ∈ addrs := List.mem_of_getElem? hxu
   ihave #Hlm0 := BigSepL.bigSepL_lookup hx0 $$ Hms
-  ihave ⟨%mid0', #Hat0'⟩ := leaseMember_member Γ a0 $$ Hlm0
+  ihave ⟨%mid0', #Hat0'⟩ := leaseMember_member Γ a0 hauth $$ Hlm0
   ihave #Hm0' := membersAt_one (Gg := hG.goose_globalGS) a0 Γ mid0' $$ Hat0'
   let V : WEnv GF := Classical.choice hV
   -- `cli, err := newClient([]string{a0})`: the anonymous client, at `a0`

@@ -136,7 +136,7 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
     letI := etcdNetExtsCrashInterpD4b
@@ -164,7 +164,7 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb A hL hServe hCL
   have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
-  exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
+  exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => I_compD c d boot i ((A π boot c i).P d i))
     (fun boot c i hok => I_comp_lawsPK2 _ c d boot i (hL boot c i hok) hok Hd Hcls Henv Hfips hb)
     hServe hCL

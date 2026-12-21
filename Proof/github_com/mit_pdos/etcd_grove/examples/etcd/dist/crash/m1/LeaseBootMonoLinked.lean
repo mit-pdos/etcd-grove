@@ -26,14 +26,14 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
 
 -- (#99 boot6) `hCL`: the #99 premises (`distCorruptLinks.law`), on the #99 branches only: THE LANDING GATE
 theorem etcdBootCOff_mono (hCL : distCorruptLinks.law) :
-    EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .mono) := by
+    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .mono) := by
   apply etcdBootCMode_of_serve false .mono hCL
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffMono_holds (hG := ⟨G, atCtx L⟩)
 
 -- (#99 boot6) `hCL`: the #99 premises (`distCorruptLinks.law`), on the #99 branches only: THE LANDING GATE
 theorem etcdBootCOff_revocable (hCL : distCorruptLinks.law) :
-    EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .revocable) := by
+    EtcdBootCAt (fun d => d.NoMaint ∧ d.cfg.auth = false ∧ lmOf d = .revocable) := by
   apply etcdBootCMode_of_serve false .revocable hCL
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffRevocable_holds (hG := ⟨G, atCtx L⟩)

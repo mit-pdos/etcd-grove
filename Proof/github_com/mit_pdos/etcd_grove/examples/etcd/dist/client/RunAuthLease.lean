@@ -110,7 +110,7 @@ theorem RunAuthLease.wp_proof
   ihave %Hlen := ownSlice_len $$ Heps
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
   ihave %Hok := addrOk_of_leaseMembers Γ addrs $$ Hms
-  ihave #Hmem := membersAt_of_leaseMembers Γ addrs $$ Hms
+  ihave #Hmem := membersAt_of_leaseMembers Γ addrs hauth $$ Hms
   iunfold cellStart at HkV
   icases HkV with ⟨%γc, -, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
   -- `a0, au, av := eps[0], eps[1%k], eps[2%k]`
@@ -159,8 +159,8 @@ theorem RunAuthLease.wp_proof
   have hxvm : av ∈ addrs := List.mem_of_getElem? hxv
   ihave #Hlm0 := BigSepL.bigSepL_lookup hx0 $$ Hms
   ihave #Hlmu := BigSepL.bigSepL_lookup hxu $$ Hms
-  ihave ⟨%mid0', #Hat0'⟩ := leaseMember_member Γ a0 $$ Hlm0
-  ihave ⟨%midu', #Hatu'⟩ := leaseMember_member Γ au $$ Hlmu
+  ihave ⟨%mid0', #Hat0'⟩ := leaseMember_member Γ a0 hauth $$ Hlm0
+  ihave ⟨%midu', #Hatu'⟩ := leaseMember_member Γ au hauth $$ Hlmu
   ihave #Hm0' := membersAt_one (Gg := hG.goose_globalGS) a0 Γ mid0' $$ Hat0'
   ihave #Hmu' := membersAt_one (Gg := hG.goose_globalGS) au Γ midu' $$ Hatu'
   let V : WEnv GF := Classical.choice hV

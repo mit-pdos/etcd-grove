@@ -115,8 +115,9 @@ theorem membersAt_of_members (Γ : DistView) (d : Deployment) :
   rw [BigSepL.bigSepL_map, BigSepL.bigSepL_map]
   refine BigSepL.bigSepL_mono ?_
   intro k m hm
-  exact exists_intro (Ψ := fun mid : w64 => etcdAddrAt (Gg := Gg) m.client Γ mid)
-    (memberIdIn d m)
+  iintro H
+  iexists (memberIdIn d m)
+  iapply callerAddrAt_of_addr $$ H
 
 /-- **The members' boot, as the start needs it** (`member_boot_dist`, proved by N5, the lead's; a
 hypothesis of `kv_start_deployment` until then): from the registry and the members' addresses unset, the

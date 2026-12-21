@@ -342,7 +342,7 @@ theorem MainLogger.wp_proof
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
-      wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config)
+      wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config)
             lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
@@ -431,7 +431,7 @@ theorem MainLogger.wp_proof
         ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
       ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 γn (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d)
           ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk)
-          (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
+          (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config) lg cluster pu cu
             (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
       · iframe HCR Hstk
@@ -549,7 +549,7 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `serverConfig(c, lg)`: with the simple token provider
     wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
-      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc⟩
+      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc, -⟩
     · isplitr
       · iExactEq Hcl; rfl
       iexact Hzlg
@@ -628,7 +628,7 @@ theorem MainLogger.wp_proof
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
     (try wp_auto)
-    wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config)
+    wp_apply (wpNS (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config)
           lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
@@ -717,7 +717,7 @@ theorem MainLogger.wp_proof
       ⟨by rw [hraft]; try rfl, hc0'.trans hc0.symm, hch'.trans hch.symm, hlog'.trans hlog.symm⟩
     ihave Hmr := CorruptionCheck.srvMonitorsRun_fresh hCL.1 γn (CorruptionCheck.hkvProtoLen_net γn) srv E (dirD d)
           ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmem (by rw [hγn]; exact etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk)
-        (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck } : server.Config) lg cluster pu cu
+        (memberCfg ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token, CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := true, CorruptCheckTime' := d.cfg.corruptCheckTime, CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } : server.Config) lg cluster pu cu
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) _ rfl rfl (by simpa [memberCfg, configOf] using Hwf.checkPeriods.1) rfl HLv $$ [HCR Hstk]
     · iframe HCR Hstk

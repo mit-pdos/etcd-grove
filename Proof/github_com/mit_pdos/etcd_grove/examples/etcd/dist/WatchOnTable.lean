@@ -54,7 +54,8 @@ theorem tblMembers_on [π : NetProtoGS] (V : WEnv GF) (Γ : DistView) (γR : Ser
   iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hf
   iintro !> %k %a %_hk ⟨%mid, #Ha, #Hfl⟩
   iexists mid
-  iframe Ha
+  isplitl []
+  · iapply callerAddrAt_of_addr $$ Ha
   unfold tblWLawsAt
   rw [hT, hauth]
   simp only [tblOn, ↓reduceIte]

@@ -63652,6 +63652,103 @@ token and all physical configuration fields. Prove the same direct-client
 safety claim for either value of the deployment flag. No change to Go,
 TopLevelRobustness, trusted definitions, assumptions, or trust records.
 
+### 2026-12-19, #98, typed opt-in Maintenance workload (zeldovich-codex-1)
+
+- **Scope.** Rebase the workload part of b7661e97534 approved in #92
+  7754198853. Keep the server settings and the lease compatibility logic
+  separate. The request is to exercise Maintenance via MainReady.
+- **Mirror.** Maint has kind 11. Clients counts concurrent loops, below
+  2^31. Ops counts rounds. Both fields must be nonnegative. It creates
+  no node machines, writes no user keys, and needs no setup. Auth
+  workloads remain exclusive. The existing rule permits one of each kind.
+- **Proof.** RunMaint consumes hash agreement and the three Maintenance
+  registrations on the actual member tables. Other callers must retain
+  their own entries on those same tables. Any trusted statement or
+  fingerprint changes are for review before landing.
+
+### 2026-12-19, #98, distribute read-only client shares at original indices (zeldovich-codex-1)
+
+- **Spec.** Factor `etcd_start_stable` over the address facts used by the
+  clients. Maintenance shares are supplied only if kind 11 occurs. The
+  stable machines keep the original workload and node indices in all
+  deployment classes. A boot with only the old exact registration can
+  discharge this part when there are no Maintenance clients.
+- **Reason.** Removing the Maintenance workload from the list moves
+  unrelated client indices. The read-only workload can use persistent
+  address facts wherever a lease read can. It takes no part of the
+  writers' key prefixes, lease grants or revision histories.
+
+### 2026-12-19, #98 all-stable execution and lease callers (zeldovich-codex-1)
+
+Use the unchanged etcd_robust.spec to prove etcd_robust_nocrash.spec by
+embedding any all-stable run. Only the auxiliary boot with the old service
+table needs a no-Maintenance premise. Preserve the members-only boot for
+Kubernetes. The proof uses the crash theorem's trust base, dropping the
+separate bootstrap and Serve_dist assumptions. Review the collection diff
+before landing. For lease calls use callerAddrAt over the actual registration
+and select the existing unary entry. The member id, lessor slot, method,
+request and response types and refusal flag are unchanged. Authenticated
+callers still require exact registration. No changes to trust records.
+
+### 2026-12-19, #98, Maintenance callers at the existing deployment view (zeldovich-codex-1)
+
+- **Scope.** New derived caller lemmas in `MaintCallerBridgeLinked`. No existing
+  service, workload, axiom, or program changes.
+- **Problem.** The auth-off client table includes three Maintenance entries.
+  This table preserves the ordinary methods, but it cannot be substituted
+  for the exact ordinary table in `membersAt` or `leaseMember`.
+- **Evidence.** The same member and slot occur in the two deployment lists.
+  `srvRLogLb` at the start's empty prefix and zero initial index depends only
+  on the view's cluster. The original method entries include refusal flags.
+- **Decision.** Project the Maintenance hash from the view. Expose the
+  original caller facts at the exact member, with its lease slot, for the
+  deployment endpoints and every rotated subset. Keep the real registration
+  at each endpoint. Use only proved method projections at the client heap.
+
+### 2026-12-19, #98, ordinary KV nodes over a shared registration (zeldovich-codex-1)
+
+- **Specs.** The endpoint component of `kvNodePreT` and `kvClientAt`,
+  and the auth-on premise of the internal `userClientAt_conn` projection.
+- **Defect.** Requiring equality of the entire registration at each
+  endpoint prevents clients from using preserved KV entries on a member
+  serving the three Maintenance methods.
+- **Evidence.** Reads, writes and leased transactions use the original
+  method entries, including all refusal flags. The auth-on path uses an
+  exact table. The four callers of `userClientAt_conn` have the auth flag.
+- **Decision.** Use `callerMembersAt` for the endpoint component. Move the
+  caller projection below the client definitions to avoid a dependency
+  cycle. Keep the ordinary constructor as a proved specialization.
+  `membersAt`, `watchClientAt` and the exact service remain unchanged.
+  A reverse dependency check of 197 loaded Proof/Spec axioms found none
+  reaching `kvNodePreT` or `kvClientAt`.
+
+### 2026-12-19, #98 agreement at the invoking machine (zeldovich-codex-1)
+
+The cluster allocates stable shares with only global names. The hash
+agreement theorem also takes local names. Quantify the agreement proof
+over the local names of the calling machine in maintShare and instantiate
+it at MainReady. The hash relation and the endpoint witnesses remain the
+same for every machine. No local names are assumed to exist at allocation.
+
+### 2026-12-19, #98 distinguish the old server registration at auxiliary boots (zeldovich-codex-1)
+
+The intermediate boot proofs that start only the original service table
+cannot issue a Maintenance share. Give those proofs an explicit condition
+excluding kind 11. Keep EtcdBootCAt, both top-level statements, deployment
+validation, hardware and environment assumptions unchanged. Use the full
+registration at the boot for deployments containing Maintenance, with
+the same client and member indices. Reuse the common machine boot proof.
+
+### 2026-12-20, #98 client address contracts (zeldovich-codex-1)
+
+The exact table in membersAt excludes an auth-off server registering the
+three Maintenance handlers even when every pre-existing entry is preserved.
+Use callerAddrAt at each endpoint, retaining the actual slot, member, old
+entries including refusal flags, and whole-table equality for auth on.
+Leave server and restart registration exact. Watch_dist, RequestProgress_dist
+and authd.WatchOn_dist reach this definition on the pre-retirement tree.
+Coordinator-E approved this change in #98 comment 7895766920. Check for
+remaining axiom dependencies after integrating the Watch proofs.
 ### 2026-12-19, #99 local HashByRev at the checker (zeldovich-codex-1)
 
 Prove the first method of storageHashOk in CorruptionCheckerAdapter at
@@ -63672,3 +63769,12 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Drop `isContext ctx cd` from the premise (a stronger spec; the proof unchanged but its intro pattern).
   `getPeerHashKVs.wp_proof` then gets every context fact from `wp_WithTimeout_weak`'s `bg = true` arm (already in the
   trust base); `ctxCauseOkBackground.law` is then not needed by it.
+
+### 2026-12-20, #98 per-member defrag mode (zeldovich-codex-1)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/{featureGate,serverConfig}.lean`.
+- **Defect.** The deployment includes a blocking mode per member, but ConfigOf drops it and the
+  server gate retains the default. Neither postcondition records the member's selection.
+- **Change.** Strengthen both results with `featureIs` for `NonBlockingDefrag` at the negation of
+  the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
+  Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.

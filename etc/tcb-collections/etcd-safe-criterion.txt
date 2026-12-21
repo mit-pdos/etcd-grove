@@ -34,16 +34,14 @@ nomention etcdSvc
 # (2026-12-06, #81 FIT (A) step 2) the service table at the cluster's workload `wl`: `Serve_dist`'s address obligation
 # is `etcdAddrAtW … wl …` over `etcdSvcW` (`etcdSvc` is `etcdSvcW … none …`), so its mention moved from `etcdSvc`
 nomention etcdSvcW
+mention EtcdServer.leaseTimeToLive.implOk isNode
+mention EtcdServer.leaseTimeToLive.implOk nodeBoot
+mention EtcdServer.leaseTimeToLive.implOk raftPropose
+mention EtcdServer.leaseTimeToLive.implOk srvRaftLogInv
+mention EtcdServer.leaseTimeToLive.implOk srvRaftNode
 mention EtcdServer.monitorClusterVersions.implOk raftPropose
 mention EtcdServer.monitorClusterVersions.implOk srvRaftLogInv
 mention EtcdServer.monitorClusterVersions.implOk srvRaftNode
 mention EtcdServer.monitorStorageVersion.implOk raftPropose
 mention EtcdServer.monitorStorageVersion.implOk srvRaftLogInv
 mention EtcdServer.monitorStorageVersion.implOk srvRaftNode
-mention etcd_dist.Serve_dist.wp_proof etcdSvcW
-mention etcd_dist.Serve_dist.wp_proof raftPropose
-mention etcd_dist.Serve_dist.wp_proof raftState
-mention etcd_dist.Serve_dist.wp_proof srvRaftLogInv
-mention etcd_dist.Serve_dist.wp_proof srvRaftNode
-missing EtcdServer.Put.wp_proof
-missing EtcdServer.Range.wp_proof

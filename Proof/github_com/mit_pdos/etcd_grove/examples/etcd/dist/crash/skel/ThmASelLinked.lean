@@ -117,7 +117,7 @@ theorem etcdBootCOff_realSelOf [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (H : ∀ [G : GooseGlobalGS .hasLC etcdDistGF], Stage1.SelInputs)
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (d : Deployment) (Hd : d.WellFormed) (hlegacy : d.NoMaint) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
     letI := etcdNetExtsCrashInterpD4b
@@ -142,7 +142,7 @@ theorem etcdBootCOff_realSelOf [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  exact etcdBootCOff_img d Hd Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (Stage1.seamsX (G := G)) d)
+  exact etcdBootCOff_img d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (Stage1.seamsX (G := G)) d)
     (Stage1.realR_hypsSel (H (G := G)) d Hd Hcls hb he Hfips) (fun L => Stage1.hServe L) hCL
 
 end Perennial.EtcdGrove.etcd_dist.Skel

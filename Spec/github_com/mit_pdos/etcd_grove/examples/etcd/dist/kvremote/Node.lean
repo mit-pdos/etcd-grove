@@ -6,7 +6,7 @@ operation is `txnlin.Call` through that client. It is safe (it never returns in 
 made; the post claims nothing), from `kvNodePreL c addr eps`: the level token `Call` takes, the thread
 bound `NewClients` takes, and the machine's share `kvNodePre c addr eps` (at the global ghost state only,
 what the machine's boot is handed): for some view `Γ` of the cluster (auth off), every endpoint a member
-of `Γ` (`membersAt`, the start's share: the address facts), and `addr` serving the calls of the store
+of `Γ` (`callerMembersAt`, the start's share: the address facts), and `addr` serving the calls of the store
 `kvR G (kvSys Γ.kv) kvEop` (`remoteAddr`, at its global form `kvRG`; at the input predicate `G` the share is
 made at, the cluster's KV state through `gstOf`, `NodeUpd.lean`); the pure facts `NewClients` and `Call` take (plain
 endpoints, `EtcdError` an `errors.As` target, a watch environment to name the client at). The level token
@@ -55,7 +55,7 @@ def kvNodePreT (G : InM → Prop) (T : KVState → IProp GF) (_c : w64) (addr : 
     ⌜Γ.auth = false ∧ plainEndpoints eps ∧
       errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ∧
       Nonempty (client.WEnv GF)⌝ ∗
-    membersAt (Gg := Gg) eps Γ ∗
+    callerMembersAt (Gg := Gg) eps Γ ∗
     remoteAddr (Gg := Gg) (kvRG (GF := GF) G (kvSysT (Gg := Gg) Γ.kv T) kvEop) addr)
 
 /-- **A client machine's share** (see the file header): `kvNodePreT` with no extension. -/

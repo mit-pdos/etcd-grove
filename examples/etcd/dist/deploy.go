@@ -45,16 +45,20 @@ type Sizes struct {
 	Writers, WriterOps int
 	CacheOps           int // the cache workload's operations per writer and per reader (Writers of each)
 	DurablePuts        int
+	MaintLoops         int // the maint workload's concurrent loops
+	MaintRounds        int // and rounds per loop
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
-	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40}
+	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
+		MaintLoops: 2, MaintRounds: 30}
 	// The cache workload's 100 (not 200): its linearizability check (porcupine over txnwork.Model)
 	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
 	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
 	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
-	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256}
+	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256,
+		MaintLoops: 3, MaintRounds: 200}
 )
 
 // pick is a random element of xs.
@@ -63,6 +67,7 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache) or some of compact, putget and durable, each perhaps with leaseRead; or auth or
 // authLease alone; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry.
+// Any mix except auth or authLease may also run maint.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
 	switch rand.IntN(9) {
@@ -100,10 +105,19 @@ func RandomWorkloads(sz Sizes) []Workload {
 				ws = append(ws, Workload{Kind: deployment.LeaseExpiry})
 			}
 		}
-		return ws
+		return withMaint(ws, sz)
 	}
 	if rand.IntN(2) == 0 {
 		ws = append(ws, Workload{Kind: deployment.LeaseRead})
+	}
+	return withMaint(ws, sz)
+}
+
+// withMaint is ws, perhaps with the maint workload (of the sizes sz) added: it writes no key, so it
+// runs beside every workload but the ones that run alone.
+func withMaint(ws []Workload, sz Sizes) []Workload {
+	if rand.IntN(2) == 0 {
+		ws = append(ws, Workload{Kind: deployment.Maint, Clients: sz.MaintLoops, Ops: sz.MaintRounds})
 	}
 	return ws
 }
@@ -135,13 +149,13 @@ func randomCfg(ws []Workload) ServerCfg {
 // RandomDeployment is a random well-formed deployment of k members at the addresses addr(i)
 // (peer and client), its names and token tagged by tag, with the workloads ws (RandomWorkloads)
 // and their client machines' addresses nodes (nodes[j]: deployment.NodeCount(ws[j]) of them): a
-// random server configuration for ws, and the first token tag-<n> whose member ids pass
+// random server configuration for ws, a defrag mode per member, and the first token tag-<n> whose member ids pass
 // WellFormed's condition 3.
 func RandomDeployment(tag string, k int, addr func(i int) (peer, client string), ws []Workload, nodes [][]string) (Deployment, error) {
 	d := Deployment{Cfg: randomCfg(ws), Workloads: ws, Nodes: nodes}
 	for i := 0; i < k; i++ {
 		p, c := addr(i)
-		d.Members = append(d.Members, Member{Name: fmt.Sprintf("%s-%d", tag, i), Peer: p, Client: c})
+		d.Members = append(d.Members, Member{Name: fmt.Sprintf("%s-%d", tag, i), Peer: p, Client: c, BlockingDefrag: pick(false, true)})
 	}
 	for n := 0; n < 1000; n++ {
 		d.Token = fmt.Sprintf("%s-%d", tag, n)

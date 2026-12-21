@@ -111,6 +111,7 @@ noncomputable instance Config_typed_pointsto :
     "CorruptCheckTime" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CorruptCheckTime" l) v.CorruptCheckTime' dq ∗
     "CompactHashCheckTime" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq ∗
     "InitialCorruptCheck" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq ∗
+    "BlockingDefrag" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -325,6 +326,22 @@ noncomputable instance Config_access_store_InitialCorruptCheck (l : Loc) (v : gi
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) InitialCorruptCheck' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InitialCorruptCheck' := InitialCorruptCheck' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_BlockingDefrag (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_BlockingDefrag (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (BlockingDefrag' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) BlockingDefrag' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BlockingDefrag' := BlockingDefrag' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

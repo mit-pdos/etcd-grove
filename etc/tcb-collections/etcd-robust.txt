@@ -44,9 +44,16 @@ axiom binary.WriteUint8.wp_proof 11372365715591859142
 axiom context.WithCancelValCtx.wp_core 10503509035307493548
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
+axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
+axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
+axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
+axiom etcd_dist.pbDefragmentResponseT_reg 13776857879904583301
+axiom etcd_dist.pbHashKVRequestT_reg 6453627931706575297
+axiom etcd_dist.pbHashKVResponseT_reg 11635552433077928103
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
+axiom grpc.ClientConn.Close.wp_proof 16880133887339251691
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
 axiom grpc.ClientConn.NewStream.wp_proof 3118332868834822182
 axiom grpc.Server.Serve.wp_proof 8559969940222549568

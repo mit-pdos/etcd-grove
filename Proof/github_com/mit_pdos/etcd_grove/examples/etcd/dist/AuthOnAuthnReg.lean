@@ -80,9 +80,12 @@ theorem authTokReg_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth
   · iapply isGrpcRpcs_of_all
     iunfold membersAt at Hms
     iapply (BigSepL.bigSepL_mono (PROP := IProp GF)
-      (Φ := fun _ a => iprop(∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid))
+      (Φ := fun _ a => iprop(∃ mid : w64, callerAddrAt (Gg := hG.goose_globalGS) a Γ mid))
       (Ψ := fun _ a => isGrpcRpc a EtcdGrove.authnMethod (authnLogSpec Γ)) (l := eps)
-      (fun _ => by iintro ⟨%mid, #Ha⟩; iapply (isGrpcRpc_authn_of_addr _ Γ mid hauth) $$ Ha)) $$ Hms
+      (fun _ => by
+        iintro ⟨%mid, #Ha⟩
+        ihave #Ha := callerAddrAt_authOn _ Γ mid hauth $$ Ha
+        iapply (isGrpcRpc_authn_of_addr _ Γ mid hauth) $$ Ha)) $$ Hms
   · unfold authnLogSpec
     iintro !> !> %t Ht
     iapply (hQ t) $$ Ht

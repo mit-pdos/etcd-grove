@@ -7,7 +7,7 @@ Re-indexed by the cluster view (O1, option B, `notes/etcd-dist-plan.md` §18; th
 
 - `leaseMember Γ a`: what a lease workload's orchestrator holds of the member at `a`: a valid address
   (`Net.addrOk`, `deployment.WellFormed`'s) that serves etcd's table for some member of `Γ`
-  (`etcdAddrAt`), with its lessor name's slot.
+  (`callerAddrAt`), with its lessor name's slot.
 - `memberCli cl ep V Γ mid`: `New`'s client `cl` of the one endpoint `ep` (no proxy), `ep` serving member
   `mid` of `Γ`; `leaseClientV_of_memberCli`: the lease drafts' `leaseClientV` from it.
 - `lessorAbsentStays_dist.law`: at a member of the view, a lease absent from the lessor's history after it was
@@ -53,7 +53,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 address and serves etcd's table for some member `mid` of the view `Γ`, whose lessor name `Γ.ls mid` has
 the start's slot (`lease.lessorSlot`, P-L1: the member's `NewLessor` makes its lessor there). -/
 def leaseMember (Γ : DistView) (a : GoString) : IProp GF :=
-  iprop(⌜Net.addrOk a = true⌝ ∗ ∃ mid : w64, etcdAddrAt a Γ mid ∗ lease.lessorSlot (Γ.ls mid))
+  iprop(⌜Net.addrOk a = true⌝ ∗ ∃ mid : w64, callerAddrAt a Γ mid ∗ lease.lessorSlot (Γ.ls mid))
 
 instance leaseMember_persistent (Γ : DistView) (a : GoString) :
     Persistent (leaseMember (GF := GF) Γ a) := by
@@ -107,7 +107,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `ep`, dialing with no proxy, and `ep` serves member `mid` of `Γ`, whose lessor name has the start's slot. -/
 def memberCli [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView)
     (mid : w64) : IProp GF :=
-  iprop(isNewClient cl [ep] V ∗ clientNoProxy cl ∗ etcdAddrAt (Gg := hG.goose_globalGS) ep Γ mid ∗
+  iprop(isNewClient cl [ep] V ∗ clientNoProxy cl ∗ callerAddrAt (Gg := hG.goose_globalGS) ep Γ mid ∗
     lease.lessorSlot (Γ.ls mid))
 
 instance memberCli_persistent [π : NetProtoGS] (cl : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView)

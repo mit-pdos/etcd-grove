@@ -41,7 +41,7 @@ theorem Auth_RoleGrantPermission_dist.wp_proof (wp_RoleGrantPermission : authCli
   intro π cl ap eps V Γ cfg γR ctx cd om name key rangeEnd permType Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
-  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
   wp_apply (wp_RoleGrantPermission ap conn (ms.map Prod.fst) ctx om cd name key rangeEnd permType

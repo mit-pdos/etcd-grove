@@ -46,7 +46,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **An auth-on lease client's `*lessor` is over a connection whose attempts carry the principal's tokens** (C1:
 `clientTokAt`'s `Lease` field is `leaseClientAt`'s), and its endpoint serves member `mid`. -/
 theorem leaseUserAt_connR [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
-    (cfg : go_etcd_io.etcd.client.v3.Config) :
+    (cfg : go_etcd_io.etcd.client.v3.Config) (hauth : Γ.auth = true) :
     leaseUserAt cl lp ep V Γ mid cfg ⊢
       ∃ conn : Loc, lessorRemoteAtC lp conn [ep] ∗ attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) ep Γ mid := by
@@ -71,7 +71,7 @@ theorem leaseUserAt_connR [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : W
         attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)) := rfl
     rw [he]
     iexact Hat
-  iexact Ha
+  iapply callerAddrAt_authOn ep Γ mid hauth $$ Ha
 
 /-- In the revocable mode the auth-on table's `Lease/LeaseLeases` entry is `etcdLeaseLeasesSpecVOn`. -/
 theorem etcdSvcOn_leaseLeasesR (Γ : DistView) (mid : w64) (hlm : Γ.kv.lm = .revocable) :

@@ -66,7 +66,7 @@ theorem barriers.wp_proof (wp_barrier : barrier.spec (GF := GF) (hG := hG)) :
     ihave #Hms' := Hms
     iunfold membersAt at Hms'
     ihave ⟨%midj, #Hatj⟩ := BigSepL.bigSepL_lookup Haj_lookup $$ Hms'
-    ihave #Hmsj := membersAt_one (Gg := hG.goose_globalGS) aj Γ midj $$ Hatj
+    ihave #Hmsj := membersAt_one_of_caller (Gg := hG.goose_globalGS) aj Γ midj $$ Hatj
     wp_apply (wp_barrier aj V Γ γR L₀ Htb (Hpe aj hmem) hAs Hau Hauth HγR) $$ [$Hlt] as %okj ⟨Hlt, Hbj⟩
     · iframe #
     icases Hbj with (%Hb | ⟨%Hb, #Hfl⟩) <;> subst Hb
