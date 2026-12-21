@@ -35,7 +35,7 @@ theorem Ordered.wp_proof (wp_Namespaced : Namespaced.spec (GF := GF) (hG := hG))
     (wp_NewKV : ordering.NewKV.spec (GF := GF) (hG := hG))
     (wp_OrderViolation : OrderViolation.spec (GF := GF) (hG := hG)) :
     Ordered.spec (GF := GF) (hG := hG) := by
-  intro c v γ wl dup R
+  intro _ c v γ wl dup R
   wp_start as ⟨#Hv, #HR⟩
   ihave #Pord : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.ordering $$ []
   · iPkgInit

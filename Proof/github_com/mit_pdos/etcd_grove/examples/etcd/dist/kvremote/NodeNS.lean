@@ -143,6 +143,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     $$ [Pcli HkvW]
   · iframe #
   wp_auto
+  haveI : ThreadBoundLe GF (2 ^ 30) := ⟨htb⟩
   wp_apply (wp_Ordered c ⟨go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty, #api⟩ Γ.kv none false
       (revSeen (GF := GF) γr))
     as %r #Hr

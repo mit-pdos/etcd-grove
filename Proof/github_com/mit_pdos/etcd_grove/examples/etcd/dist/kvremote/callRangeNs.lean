@@ -14,6 +14,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.rangeOpts
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Proof.go_etcd_io.etcd.client.v3.namespace.KVViewLaws
 public import Proof.go_etcd_io.etcd.client.v3.ordering.Defs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.GenWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
@@ -96,7 +97,8 @@ theorem callRange_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := G
       · simp only [ite_true]; iexact Hsn
     isplitl []
     · ipureintro
-      refine ⟨rangeOptsM_ok e o, getModel_t key e o, hk, sortValid_rangeOpts key e o ho, hsz, ?_⟩
+      refine ⟨rangeOptsM_ok e o, getModel_t key e o, by rw [(getModel_size key e o hk).1]; exact hk,
+        sortValid_rangeOpts key e o ho, hsz, ?_⟩
       rw [rangeWireOf_pfx]
       exact (rangeW_ok key e o hk ho).serializable
     · iunfold getUpdO at Hau

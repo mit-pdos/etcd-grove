@@ -1,7 +1,7 @@
 /-
 `kvremote.Ordered(c, kv)` (#101 item 8): of a view of etcd's KV at the empty prefix, the ordering view
 (`kvOrdAt`) under `Namespace` (`"ns/"`), its violation function `OrderViolation` never called (its precondition
-`False`), at any revision floor `R` the caller gives at `0`. Lean-first (no Rocq counterpart).
+`False`), at any revision floor `R` the caller gives at `0`, for a thread bound of at most `2 ^ 30` (`NewKV`'s). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -27,7 +27,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremo
 
 /-- See the file header. -/
 abbrev Ordered.spec : Prop :=
-  ∀ (c : w64) (v : GoInterfaceOk) (γ : KVNames) (wl : Option KVWl) (dup : Bool) (R : Int → IProp GF),
+  ∀ [ThreadBoundLe GF (2 ^ 30)] (c : w64) (v : GoInterfaceOk) (γ : KVNames) (wl : Option KVWl) (dup : Bool) (R : Int → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗
       kvViewAt v [] γ wl dup ∗ □ R 0 }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Ordered)) (Val #c))
