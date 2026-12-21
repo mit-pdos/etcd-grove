@@ -46,6 +46,27 @@ attribute [instance] Result.TypeAssumptions.type_repr
   Result.TypeAssumptions.String_unfold
   Result.TypeAssumptions.ptr_String_unfold
 
+class fencePair.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying fencePair.underlying fencePair
+  underlying : go.UnderlyingDirectedEq fencePair.ty fencePair.underlying
+  get_mu : ∀ (x : fencePair), go.IsGoStepPureDetTagged under (StructFieldGet fencePair.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : fencePair) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet fencePair.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : fencePair)))
+  get_first : ∀ (x : fencePair), go.IsGoStepPureDetTagged under (StructFieldGet fencePair.underlying go!"first") #x (Val #(x.first'))
+  set_first : ∀ (x : fencePair) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet fencePair.underlying go!"first") (PairV #x #y) (Val #(({ x with first' := y } : fencePair)))
+  method_set : go.MethodSetIs fencePair.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType fencePair.ty) [(go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.check", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty), go.string, _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty] false [go.bool])))]
+  ptr_check_unfold : MethodUnfold (go.GoType.PointerType fencePair.ty) go!"check" fencePair.check.impl
+
+attribute [instance] fencePair.TypeAssumptions.type_repr
+  fencePair.TypeAssumptions.underlying
+  fencePair.TypeAssumptions.get_mu
+  fencePair.TypeAssumptions.set_mu
+  fencePair.TypeAssumptions.get_first
+  fencePair.TypeAssumptions.set_first
+  fencePair.TypeAssumptions.method_set
+  fencePair.TypeAssumptions.ptr_method_set
+  fencePair.TypeAssumptions.ptr_check_unfold
+
 class maintCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying maintCount.underlying maintCount
   underlying : go.UnderlyingDirectedEq maintCount.ty maintCount.underlying
@@ -98,6 +119,7 @@ attribute [instance] hashAnswer.TypeAssumptions.type_repr
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Result_instance : Result.TypeAssumptions
+  fencePair_instance : fencePair.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
   hashAnswer_instance : hashAnswer.TypeAssumptions
   newUserClient_unfold : FuncUnfold newUserClient [] newUserClient.impl
@@ -145,6 +167,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RunLeaseCatchup_unfold : FuncUnfold RunLeaseCatchup [] RunLeaseCatchup.impl
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
+  contend_unfold : FuncUnfold contend [] contend.impl
+  RunLocks_unfold : FuncUnfold RunLocks [] RunLocks.impl
   pickInt_unfold : FuncUnfold pickInt [] pickInt.impl
   RunMaint_unfold : FuncUnfold RunMaint [] RunMaint.impl
   maintRound_unfold : FuncUnfold maintRound [] maintRound.impl
@@ -192,6 +216,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
+  import_concurrency_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.concurrency.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
@@ -204,6 +229,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
 
 attribute [instance] Assumptions.Result_instance
+  Assumptions.fencePair_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
   Assumptions.newUserClient_unfold
@@ -251,6 +277,8 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.RunLeaseCatchup_unfold
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold
+  Assumptions.contend_unfold
+  Assumptions.RunLocks_unfold
   Assumptions.pickInt_unfold
   Assumptions.RunMaint_unfold
   Assumptions.maintRound_unfold
@@ -298,6 +326,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
+  Assumptions.import_concurrency_Assumption
   Assumptions.import_primitive_Assumption
   Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_enc_Assumption
