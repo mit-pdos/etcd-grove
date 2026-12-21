@@ -84,7 +84,7 @@ a unary method's request (convention G-6; one registration per type, `etc/ModelP
   to `pbTxnRequestT` (`PerTypeTxn.lean`, `pbTxnRequestT_reg`);
 - `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
   to `pbStringValueT` (`PerTypeStringValue.lean`, `pbStringValueT_reqReg`).
-- Maintenance's Defragment, HashKV and Alarm requests use the corresponding
+- Maintenance's Defragment, HashKV, Alarm and MoveLeader requests use the corresponding
   `etcd_dist` models in `MaintMsg.lean`.
 Each record's `ReqSat` is proved beside its registration (Maintenance uses `MaintMsgSat.lean`). -/
 def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
@@ -129,6 +129,8 @@ def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (etcd_dist.pbHashKVRequestT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty then
       some (etcd_dist.pbAlarmRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty then
+      some (etcd_dist.pbMoveLeaderRequestT (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -155,8 +157,8 @@ a unary method's reply (convention G-6; one registration per type, `etc/ModelPar
 - `etcdserverpb.DeleteRangeResponse` (`api/etcdserverpb/rpc.pb.go:981`)
   to `pbDeleteRangeResponseT` (`PerTypeKVRest.lean`, `pbDeleteRangeResponseT_reg`);
 - `etcdserverpb.TxnResponse` (`api/etcdserverpb/rpc.pb.go:1529`)
-  to `pbTxnResponseT`, when `go_etcd_io.etcd.client.v3.Assumptions` holds
-  (its record is stated under it) (`PerTypeKVRest.lean`, `pbTxnResponseT_reg`);
+  to `pbTxnResponseT` (`PerTypeKVRest.lean`, `pbTxnResponseT_reg`; until #100's owned reply key-values its record
+  was stated under `go_etcd_io.etcd.client.v3.Assumptions`, through `txnRespMsg`);
 - `etcdserverpb.CompactionResponse` (`api/etcdserverpb/rpc.pb.go:1650`)
   to `pbCompactionResponseT` (`PerTypeKVRest.lean`, `pbCompactionResponseT_reg`);
 - `etcdserverpb.LeaseGrantResponse` (`api/etcdserverpb/rpc.pb.go:2485`)
@@ -169,7 +171,7 @@ a unary method's reply (convention G-6; one registration per type, `etc/ModelPar
   to `pbLeaseLeasesResponseT` (`PerTypeLease.lean`, `pbLeaseLeasesResponseT_reg`);
 - `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
   to `pbStringValueRT` (`PerTypeStringValue.lean`, `pbStringValueRT_repReg`).
-- Maintenance's Defragment, HashKV and Alarm responses use the corresponding
+- Maintenance's Defragment, HashKV, Alarm and MoveLeader responses use the corresponding
   `etcd_dist` models in `MaintMsg.lean`.
 Each record's `RepSat` is proved beside its registration (Maintenance uses `MaintMsgSat.lean`). -/
 def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
@@ -195,8 +197,7 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty then
       some (pbDeleteRangeResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty then
-      (if hA : go_etcd_io.etcd.client.v3.Assumptions then
-        some (pbTxnResponseT (GF := GF) (hG := h) (sem := s) (package_sem := hA)) else none)
+      some (pbTxnResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty then
       some (pbCompactionResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty then
@@ -215,6 +216,8 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (etcd_dist.pbHashKVResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty then
       some (etcd_dist.pbAlarmResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty then
+      some (etcd_dist.pbMoveLeaderResponseT (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -858,6 +861,32 @@ theorem etcd_dist.pbAlarmRequestT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
+theorem etcd_dist.pbMoveLeaderRequestT_reg_witness :
+    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty =
+      some (etcd_dist.pbMoveLeaderRequestT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcReqModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
 theorem etcd_dist.pbDefragmentResponseT_reg_witness :
     grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty =
       some (etcd_dist.pbDefragmentResponseT (GF := GF)) := by
@@ -930,6 +959,32 @@ theorem etcd_dist.pbAlarmResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
+theorem etcd_dist.pbMoveLeaderResponseT_reg_witness :
+    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty =
+      some (etcd_dist.pbMoveLeaderResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcRepModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
 end witness_none
 
 section witness_client
@@ -976,7 +1031,7 @@ theorem pbTxnResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte, package_sem, ↓reduceDIte]
+    go.GoType.Named.injEq, ↓reduceIte]
 
 end witness_client
 

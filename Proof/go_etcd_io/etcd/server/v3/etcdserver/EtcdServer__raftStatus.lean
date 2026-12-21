@@ -28,7 +28,7 @@ theorem EtcdServer.raftStatus.wp_proof : EtcdServer.raftStatus.spec (GF := GF) (
   intro s
   wp_start as #Hlc
   iunfold srvLeadCheckOk at Hlc
-  icases Hlc with ⟨-, ⟨%n, %ni, #Hn, %Hni, #HSt⟩, -⟩
+  icases Hlc with ⟨-, ⟨%n, %ni, #Hn, %Hni, #HSt, -⟩, -⟩
   subst Hni
   wp_auto
   wp_apply HSt as %st -

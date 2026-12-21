@@ -1063,8 +1063,9 @@ the repair it took a time credit); `Stop` takes the whole running token and stop
 the repair the premise `rnStopOk`); and `ReadIndex(ctx, rctx)`, with the big-endian bytes of a
 request id read-only, a lower bound `n` of the committed index (`committedAtLeast E.γr n`), the
 read's update and the context's fresh token (until the repair also a read credit), returns an error
-the gRPC layer can take, and if `nil` the registration `E.RQ id n` (persistent). (2026-10-27: over
-the node API.) -/
+the gRPC layer can take, and if `nil` the registration `E.RQ id n` (persistent); (#101 item 10,
+2026-12-21) `TransferLeadership(ctx, lead, transferee)` returns, with no promise about the transfer.
+(2026-10-27: over the node API.) -/
 def isRaftNodeIfc (E : RNEnv GF) (γ : RNNames GF) (n : GoInterface) : IProp GF :=
   letI := srvStor (GF := GF) γ.node
   iprop(∃ ni : GoInterfaceOk, ⌜n = GoInterface.ok ni⌝ ∗
@@ -1106,6 +1107,14 @@ def isRaftNodeIfc (E : RNEnv GF) (γ : RNNames GF) (n : GoInterface) : IProp GF 
           (Val #sl))
       {{ (err : GoInterface), RET #err; applyErrIs err ∗ nodeReadErrIs err ∗
           (⌜err = GoInterface.nil⌝ -∗ □ E.RQ id n Qr) }}) ∗
+    -- (#101 item 10, 2026-12-21) `TransferLeadership(ctx, lead, transferee)` at a context the node API
+    -- takes (`nodeCtx`): it returns, and nothing is promised of the transfer (raft's
+    -- `node.TransferLeadership.spec`)
+    □ (∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lead tr : w64),
+      {{ nodeCtx ctx cd }}
+        (App (App (App (Val #(methods ni.ty go!"TransferLeadership" ni.v)) (Val #(GoInterface.ok ctx)))
+          (Val #lead)) (Val #tr))
+      {{ RET #(); True }}) ∗
     -- (2026-10-27) the node itself (the `Ready` channel's receive takes it)
     (letI := srvStor (GF := GF) γ.node; isNode γ.nl γ.node.cl srvClusterN γ.id))
 

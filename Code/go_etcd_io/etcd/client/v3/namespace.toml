@@ -1,0 +1,19 @@
+# go.etcd.io/etcd/client/v3/namespace (#100, 2026-12-19): the KV half with bodies (kv.go, util.go:
+# `NewKV`, `kvPrefix`'s methods, `txnPrefix`'s, the prefix/unprefix helpers and `prefixInterval`),
+# which etcd_safe's kv workload wraps its clients' KV in (examples/etcd/dist/kvremote's `NodeNS`);
+# watch.go and lease.go names only (no workload reaches them), their struct types translated.
+translate = [
+  "!*",
+  "kvPrefix", "NewKV",
+  "kvPrefix.Put", "kvPrefix.Get", "kvPrefix.GetStream", "kvPrefix.Delete", "kvPrefix.Do",
+  "txnPrefix", "kvPrefix.Txn", "txnPrefix.If", "txnPrefix.Then", "txnPrefix.Else", "txnPrefix.Commit",
+  "kvPrefix.prefixOp", "kvPrefix.unprefixGetResponse", "kvPrefix.unprefixPutResponse",
+  "kvPrefix.unprefixDeleteResponse", "kvPrefix.unprefixTxnResponse", "kvPrefix.prefixInterval",
+  "kvPrefix.prefixCmps", "kvPrefix.prefixOps",
+  "prefixInterval",
+]
+imports = ["!*", "context", "sync", "google.golang.org/grpc/codes", "google.golang.org/grpc/status",
+  "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "go.etcd.io/etcd/client/v3"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

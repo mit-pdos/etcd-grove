@@ -1048,7 +1048,8 @@ opaque Maintenance_Hash_FullMethodName [GooseExts] [GoGlobalContext] : val
 
 opaque Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val
 
-opaque Maintenance_MoveLeader_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_MoveLeader_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/MoveLeader")
 
 opaque Maintenance_Downgrade_FullMethodName [GooseExts] [GoGlobalContext] : val
 

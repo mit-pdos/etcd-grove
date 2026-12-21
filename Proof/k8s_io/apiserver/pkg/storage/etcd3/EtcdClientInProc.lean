@@ -112,6 +112,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
       rw [hw]
       iexact H
   ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
+  iapply wp_fupd
   iapply (wp_CommitM tp ms ci cd b (W64 0) [] Q) $$ [$Hlt Hobj Hau' Hone]
   · iframe Hobj
     iframe #
@@ -133,9 +134,11 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     iexact Hau'
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
+  imod txnCallOut_persist _ _ _ $$ Hout with Hout
+  imodintro
   iapply HΦ
   iframe Hlt
-  iunfold txnCallOut at Hout
+  iunfold txnCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, Hq⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · ileft
     isplitl []

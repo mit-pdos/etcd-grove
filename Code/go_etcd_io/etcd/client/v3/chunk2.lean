@@ -174,6 +174,7 @@ class maintenance.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_AlarmList_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"AlarmList" maintenance.AlarmList.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Defragment" maintenance.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"HashKV" maintenance.HashKV.impl
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"MoveLeader" maintenance.MoveLeader.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Status" maintenance.Status.impl
 
 attribute [instance] maintenance.TypeAssumptions.type_repr
@@ -191,6 +192,7 @@ attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.ptr_AlarmList_unfold
   maintenance.TypeAssumptions.ptr_Defragment_unfold
   maintenance.TypeAssumptions.ptr_HashKV_unfold
+  maintenance.TypeAssumptions.ptr_MoveLeader_unfold
   maintenance.TypeAssumptions.ptr_Status_unfold
 
 class snapshotReadCloser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -363,6 +365,8 @@ class Op.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
 (App (Val (GoInstruction (MethodResolve Op.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
   ptr_ValueBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"ValueBytes" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Op.ty go!"ValueBytes"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
+  ptr_WithKeyBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"WithKeyBytes" Op.WithKeyBytes.impl
+  ptr_WithRangeBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"WithRangeBytes" Op.WithRangeBytes.impl
   ptr_applyOpts_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"applyOpts" Op.applyOpts.impl
   ptr_isWrite_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"isWrite" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Op.ty go!"isWrite"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
@@ -489,6 +493,8 @@ attribute [instance] Op.TypeAssumptions.type_repr
   Op.TypeAssumptions.ptr_Rev_unfold
   Op.TypeAssumptions.ptr_Txn_unfold
   Op.TypeAssumptions.ptr_ValueBytes_unfold
+  Op.TypeAssumptions.ptr_WithKeyBytes_unfold
+  Op.TypeAssumptions.ptr_WithRangeBytes_unfold
   Op.TypeAssumptions.ptr_applyOpts_unfold
   Op.TypeAssumptions.ptr_isWrite_unfold
   Op.TypeAssumptions.ptr_toRangeRequest_unfold
@@ -623,6 +629,7 @@ class retryMaintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLo
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Alarm" retryMaintenanceClient.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Defragment" retryMaintenanceClient.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"HashKV" retryMaintenanceClient.HashKV.impl
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"MoveLeader" retryMaintenanceClient.MoveLeader.impl
   ptr_Status_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Status" retryMaintenanceClient.Status.impl
 
 attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
@@ -634,6 +641,7 @@ attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.ptr_Alarm_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Defragment_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_HashKV_unfold
+  retryMaintenanceClient.TypeAssumptions.ptr_MoveLeader_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Status_unfold
 
 class retryAuthClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
@@ -1162,55 +1170,6 @@ attribute [instance] progressRequest.TypeAssumptions.type_repr
   progressRequest.TypeAssumptions.method_set
   progressRequest.TypeAssumptions.ptr_method_set
   progressRequest.TypeAssumptions.ptr_toPB_unfold
-
-class watcherStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying watcherStream.underlying watcherStream
-  underlying : go.UnderlyingDirectedEq watcherStream.ty watcherStream.underlying
-  get_initReq : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"initReq") #x (Val #(x.initReq'))
-  set_initReq : ∀ (x : watcherStream) (y : watchRequest), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"initReq") (PairV #x #y) (Val #(({ x with initReq' := y } : watcherStream)))
-  get_outc : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"outc") #x (Val #(x.outc'))
-  set_outc : ∀ (x : watcherStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"outc") (PairV #x #y) (Val #(({ x with outc' := y } : watcherStream)))
-  get_recvc : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"recvc") #x (Val #(x.recvc'))
-  set_recvc : ∀ (x : watcherStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"recvc") (PairV #x #y) (Val #(({ x with recvc' := y } : watcherStream)))
-  get_donec : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"donec") #x (Val #(x.donec'))
-  set_donec : ∀ (x : watcherStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"donec") (PairV #x #y) (Val #(({ x with donec' := y } : watcherStream)))
-  get_closing : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"closing") #x (Val #(x.closing'))
-  set_closing : ∀ (x : watcherStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"closing") (PairV #x #y) (Val #(({ x with closing' := y } : watcherStream)))
-  get_id : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"id") #x (Val #(x.id'))
-  set_id : ∀ (x : watcherStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : watcherStream)))
-  get_buf : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"buf") #x (Val #(x.buf'))
-  set_buf : ∀ (x : watcherStream) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"buf") (PairV #x #y) (Val #(({ x with buf' := y } : watcherStream)))
-  get_bufLogger : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufLogger") #x (Val #(x.bufLogger'))
-  set_bufLogger : ∀ (x : watcherStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufLogger") (PairV #x #y) (Val #(({ x with bufLogger' := y } : watcherStream)))
-  get_bufWaitStartTime : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufWaitStartTime") #x (Val #(x.bufWaitStartTime'))
-  set_bufWaitStartTime : ∀ (x : watcherStream) (y : _root_.Perennial.time.Time), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufWaitStartTime") (PairV #x #y) (Val #(({ x with bufWaitStartTime' := y } : watcherStream)))
-  method_set : go.MethodSetIs watcherStream.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watcherStream.ty) [(go!"go.etcd.io/etcd/client/v3.resetBufWait", (some (go.signature.Signature [] false [])))]
-  ptr_resetBufWait_unfold : MethodUnfold (go.GoType.PointerType watcherStream.ty) go!"resetBufWait" watcherStream.resetBufWait.impl
-
-attribute [instance] watcherStream.TypeAssumptions.type_repr
-  watcherStream.TypeAssumptions.underlying
-  watcherStream.TypeAssumptions.get_initReq
-  watcherStream.TypeAssumptions.set_initReq
-  watcherStream.TypeAssumptions.get_outc
-  watcherStream.TypeAssumptions.set_outc
-  watcherStream.TypeAssumptions.get_recvc
-  watcherStream.TypeAssumptions.set_recvc
-  watcherStream.TypeAssumptions.get_donec
-  watcherStream.TypeAssumptions.set_donec
-  watcherStream.TypeAssumptions.get_closing
-  watcherStream.TypeAssumptions.set_closing
-  watcherStream.TypeAssumptions.get_id
-  watcherStream.TypeAssumptions.set_id
-  watcherStream.TypeAssumptions.get_buf
-  watcherStream.TypeAssumptions.set_buf
-  watcherStream.TypeAssumptions.get_bufLogger
-  watcherStream.TypeAssumptions.set_bufLogger
-  watcherStream.TypeAssumptions.get_bufWaitStartTime
-  watcherStream.TypeAssumptions.set_bufWaitStartTime
-  watcherStream.TypeAssumptions.method_set
-  watcherStream.TypeAssumptions.ptr_method_set
-  watcherStream.TypeAssumptions.ptr_resetBufWait_unfold
 
 end go_etcd_io.etcd.client.v3
 

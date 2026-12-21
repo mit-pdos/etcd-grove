@@ -160,9 +160,6 @@ attribute [irreducible] statusAnswer.ty
 @[reducible] noncomputable def maintKinds [GooseExts] [GoGlobalContext] : val :=
   #(3 : Int)
 
-@[reducible] noncomputable def moveLeaderPause [GooseExts] [GoGlobalContext] : val :=
-  #(W64 1000000000)
-
 @[reducible] noncomputable def principalAttempt [GooseExts] [GoGlobalContext] : val :=
   #(W64 180000000000)
 
@@ -270,6 +267,12 @@ noncomputable def RunDurable [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def RunKV [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunKV"
+
+noncomputable def countRange [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.countRange"
+
+noncomputable def outsideNamespace [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.outsideNamespace"
 
 noncomputable def leaseGrant [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.leaseGrant"
