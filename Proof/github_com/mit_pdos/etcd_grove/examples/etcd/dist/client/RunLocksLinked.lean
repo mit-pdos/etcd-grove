@@ -1,4 +1,4 @@
-/- The two competing sessions of RunLocks. Session cleanup is an explicit premise. -/
+/- The two competing sessions of RunLocks. Both sessions revoke their leases at close. -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLocks
@@ -60,15 +60,14 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [cn : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-/-- The precise outstanding obligation for deferred Close. Unlike Orphan, this
-needs a service that accepts LeaseRevoke for the two contest prefixes. -/
+/-- Deferred Close uses the client and the same history invariant as the contest. -/
 abbrev locksClose [π : NetProtoGS] (Γ : DistView) (γ : KMNames) (eps : List GoString) : Prop :=
   ∀ (cl s : Loc) (σ : SessionNames) (id : w64) (V : WEnv GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗
     levelTok 0 ∗ isSession (EM := etcdModelOfKV γ) s σ cl id ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isPkgInit (PROP := IProp GF) pkg_id.context ∗
     isNewClient cl eps V ∗ clientNoProxy cl ∗ membersAt (Gg := hG.goose_globalGS) eps Γ ∗
-    kmInv γ ∗ kvLeaseRight Γ.kv }}
+    kmInv γ }}
     (App (Val (s @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.concurrency.Session.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; levelTok 0 }}
 
@@ -281,26 +280,18 @@ theorem wp_RunLocks_of_close [π : NetProtoGS] (Γ : DistView) (γ : KMNames)
 /-- Keys covered by the ownership proof for the two contests. -/
 def contestKey (k : GoString) : Prop := lockPrefix <+: k ∨ electionPrefix <+: k
 
-/-- Cleanup is needed only for an auth-off, revocable deployment with the
-Locks history invariant. In particular, it can use the same invariant as
-the transactions, grants and expiry revocations. -/
-abbrev LocksCleanup : Prop :=
-  ∀ [_π : NetProtoGS] (Γ : DistView) (γ : KMNames) (addrs : List GoString),
-    Γ.auth = false → Γ.kv.lm = .revocable → (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
-    γ.kv = Γ.kv → γ.W = onePutLog contestKey → plainEndpoints addrs →
-    errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
-    locksClose (GF := GF) (hG := hG) Γ γ addrs
-/-- Once the service is registered, both cleanups use the ordinary client.
-Each retry obtains its own authorization from the contenders' invariant. -/
-theorem locksCleanup_of_table
-    (htable : ∀ Γ : DistView, Γ.auth = false → Γ.kv.lm = .revocable →
-      RevokeTable (GF := GF) (hG := hG) Γ) :
-    LocksCleanup (GF := GF) (hG := hG) := by
-  intro π Γ γ addrs ha hl _hi hk hW _hp hAs cl s σ id V
+/-- Each explicit revoke gets its own authorization from the contenders'
+invariant, even if expiration has raced with Close. -/
+theorem wp_locksClose [π : NetProtoGS] (Γ : DistView) (γ : KMNames) (addrs : List GoString)
+    (ha : Γ.auth = false) (hl : Γ.kv.lm = .revocable)
+    (hk : γ.kv = Γ.kv) (hW : γ.W = onePutLog contestKey)
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
+    locksClose (GF := GF) (hG := hG) Γ γ addrs := by
+  intro cl s σ id V
   letI : EtcdModel GF := etcdModelOfKV γ
-  iintro %Φ ⟨#Pn, Hlt, #Hs, #Pc, #Pctx, #Hcl, #Hnp, #Hm, #Hinv, -⟩ HΦ
+  iintro %Φ ⟨#Pn, Hlt, #Hs, #Pc, #Pctx, #Hcl, #Hnp, #Hm, #Hinv⟩ HΦ
   ihave #Hrev := sessionRevokeClient_of_new cl addrs V Γ γ id contestKey hW hk
-    (htable Γ ha hl) hAs $$ [$Pc $Pctx $Hcl $Hnp $Hm $Hinv]
+    (revokeTable_of_revocable Γ ha hl) hAs $$ [$Pc $Pctx $Hcl $Hnp $Hm $Hinv]
   iapply Session.Close.wp_revoke Session.Orphan.wp_proof s σ cl id $$ [Hlt]
   · iframe Pn Hlt Hs Hrev
   inext
@@ -308,10 +299,9 @@ theorem locksCleanup_of_table
   iapply HΦ
   iexact Hlt
 
-
 /-- Consume the unique KV half once, then derive both lease and transaction
 rights from the same invariant. No other writer can access these keys. -/
-theorem wp_RunLocks (hClose : LocksCleanup (GF := GF) (hG := hG)) :
+theorem wp_RunLocks :
     RunLocks.spec (GF := GF) (hG := hG) := by
   intro π eps addrs hV htb hpl hAs
   iintro %Φ ⟨#Hp, Hlt, #Heps, Hsh⟩ HΦ
@@ -329,7 +319,7 @@ theorem wp_RunLocks (hClose : LocksCleanup (GF := GF) (hG := hG)) :
     ipureintro; rw [hc]; decide
   iapply wp_RunLocks_of_close Γ γ eps addrs (Classical.choice hV) htb hpl hpl.1 hAs
     ha hl hi Hγ.1 contestKey Hγ.2 (fun _ => Or.inl) (fun _ => Or.inr)
-    (hClose Γ γ addrs ha hl hi Hγ.1 Hγ.2 hpl hAs) $$ [Hlt] HΦ
+    (wp_locksClose Γ γ addrs ha hl Hγ.1 Hγ.2 hAs) $$ [Hlt] HΦ
   iframe Hlt
   iframe #
 

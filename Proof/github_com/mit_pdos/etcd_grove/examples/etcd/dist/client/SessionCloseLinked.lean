@@ -1,5 +1,5 @@
-/- Session.Close over the distributed client's retrying Revoke. The server
-registration is an explicit premise until the auth-off table includes it. -/
+/- Session.Close over the distributed client's retrying Revoke. The caller
+justifies each attempt with the same key history invariant. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.SessionStartLinked
@@ -24,15 +24,18 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [cn : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-/-- The caller authorizes deletion of the attached keys, regardless of expiry. -/
-def revokeView (γ : KVNames) (id : w64) (Φ : LeaseRevokeRespM → IProp GF) : IProp GF :=
-  iprop(kvOpAu γ (.leaseRevoke id) (fun _ => iprop(True)) ∗ ∀ m, Φ m)
-
 abbrev RevokeTable (Γ : DistView) : Prop :=
   ∀ mid : w64, etcdSvc (GF := GF) (Gg := hG.goose_globalGS) Γ mid go!"/etcdserverpb.Lease/LeaseRevoke" =
     some (.unary ⟨(pbLeaseRevokeRequest (GF := GF)).wire, (pbLeaseRevokeResponse (GF := GF)).wire,
       GrpcSpec.md (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
-        (revokeView Γ.kv), false⟩)
+        (etcdLeaseRevokeSpecV Γ.kv), false⟩)
+
+theorem revokeTable_of_revocable (Γ : DistView) (ha : Γ.auth = false) (hl : Γ.kv.lm = .revocable) :
+    RevokeTable (GF := GF) (hG := hG) Γ := by
+  intro mid
+  unfold etcdSvc etcdKvSvc etcdKvSvcW etcdLeaseSvc
+  simp (config := { decide := true }) [ha, hl]
+  exact ⟨⟨rfl, rfl, HEq.rfl, HEq.rfl⟩, ⟨rfl, rfl, HEq.rfl, HEq.rfl⟩, HEq.rfl⟩
 
 theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoString)
     (V : WEnv GF) (Γ : DistView) (γ : KMNames) (id : w64)
@@ -53,7 +56,7 @@ theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoSt
   icases Hlc with ⟨-, -, -, #Hms⟩
   ihave #Hreg := leaseRegs_of_members (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
     eps Γ (fun _ => True) go!"/etcdserverpb.Lease/LeaseRevoke"
-    (fun _ => revokeView Γ.kv) (revokeView Γ.kv)
+    (fun _ => etcdLeaseRevokeSpecV Γ.kv) (etcdLeaseRevokeSpecV Γ.kv)
     (fun mid _ => htable mid) (fun _ _ _ _ => .rfl) $$ Hms
   ihave #Hall := client.ctxErrClientAllW_of context.wp_ErrAny hAs $$ Pctx
   unfold sessionRevokeClient
@@ -65,7 +68,7 @@ theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoSt
   ihave #Hce := Hall $$ %ci %cd Hctx
   icases outMD_of_ctxOk ci cd $$ Hok with ⟨%om, #Hom⟩
   iapply (client.v3.lessor.wp_Revoke lp conn eps
-    (GrpcSpec.md (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) (revokeView Γ.kv))
+    (GrpcSpec.md (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse) (etcdLeaseRevokeSpecV Γ.kv))
     (fun _ => iprop(True)) ci om cd id) $$ [Hlt]
   · iframe Pc Hlt Hrem Hreg Hom Hok Hce
     imodintro
@@ -76,7 +79,7 @@ theorem sessionRevokeClient_of_new [π : NetProtoGS] (cl : Loc) (eps : List GoSt
     isplitr
     rotate_left
     · iintro !> %_; itrivial
-    unfold revokeView
+    unfold etcdLeaseRevokeSpecV
     isplitr
     · rw [← hk]
       iapply locksWriteAu γ P hW (.leaseRevoke id) trivial

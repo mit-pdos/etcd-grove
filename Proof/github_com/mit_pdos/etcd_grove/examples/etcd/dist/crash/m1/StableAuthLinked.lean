@@ -157,7 +157,7 @@ theorem etcd_start_stable_modes (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.W
         rw [h5] at hm
         simp at hm
         exact hk hm
-      rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+      rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
       contradiction
     isplitl [Hetcd Hview Hu]
     · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj

@@ -145,6 +145,9 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     iExactEq HG1; rfl
   | revocable =>
     have hm' : ρ.rd.kv.lm = .revocable := hk.2.2.2.2.2.2.2.2.1.trans hm
+    ihave #HR0 := client.etcd_leaseRevokeRun pl ql s A lcid lmid E ρ γr il im iu rfl hNx hau hm' Hrb HL $$ []
+    · iframe #
+    ihave #HR := revokeRun_of_member ql [il, im, iu] E γr Γ.kv hk $$ HR0
     have hlg : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, hm']; decide
     let G : w64 × w64 → w64 → IProp GF :=
       fun m id => iprop(∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i id l ∗ lease.leaseReqIs (Γ.ls mid) id m.1)
@@ -225,7 +228,7 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     iapply (leaseEnts_rev_at (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) (mvcc.api.mvccLeases E.γ)
       (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he hka)
     imodintro
-    iframe HlbS Hlb0 HL2
+    iframe HlbS Hlb0 HL2 HR
     isplitr
     · iexact HT1
     iapply grantRun_both (EM := v3rpc.etcdModelOfServer E γr false)

@@ -169,7 +169,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
       rw [h5] at hm
       simp at hm
       exact hk hm
-    rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+    rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
     contradiction
   isplitl [Hetcd Hview Hu]
   · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj

@@ -120,6 +120,10 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [GoLocalCo
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- The caller authorizes deletion of the attached keys, regardless of expiry. -/
+def etcdLeaseRevokeSpecV (γ : KVNames) (id : w64) (Φ : LeaseRevokeRespM → IProp GF) : IProp GF :=
+  iprop(kvOpAu γ (.leaseRevoke id) (fun _ => iprop(True)) ∗ ∀ m, Φ m)
+
 /-- **`LeaseGrant` at the lessor `γl`, monotone mode, view form**: the member's `etcdLeaseGrantSpecW γl`
 without its `EtcdModel` conjunct (`etcdReached`): any request gets a reply whose id is not `NoLease`
 and was granted at some index of `γl`'s history. (#90, ledger 2026-12-08) The caller hands in its lease
@@ -220,7 +224,7 @@ abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
 (the member's `etcdLeaseLeasesSpecW γl` in the monotone mode, `etcdLeaseLeasesSpecLiveV γl` in the revocable
 mode, and in mode `none` `etcdLeaseLeasesSpecAnyW`, the reply's ids distinct, naming no lessor: what the
 mode-`none` member's run contract gives, `etcd_leaseReadMethodsOk`; #84 part 2 T2, 2026-12-04), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
-refusing; in the revocable mode the `LeaseKeepAlive` stream (`etcdKaSpecV γk`, #101 item 2, 2026-12-21); no other method. -/
+refusing; in the revocable mode `LeaseRevoke` with the caller’s update and the `LeaseKeepAlive` stream (`etcdKaSpecV γk`, #101 item 2, 2026-12-21); no other method. -/
 def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.Lease/LeaseGrant" then
     match lm with
@@ -242,6 +246,10 @@ def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF :=
   else if name = go!"/etcdserverpb.Lease/LeaseKeepAlive" then
     match lm with
     | .revocable => some (.stream ⟨kaReqWire, kaRespWire, kaUpV, fun _ => etcdKaDnV γk, fun _ => etcdKaSpecV γk⟩)
+    | _ => none
+  else if name = go!"/etcdserverpb.Lease/LeaseRevoke" then
+    match lm with
+    | .revocable => some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, leaseSpecMd (etcdLeaseRevokeSpecV γk), false⟩)
     | _ => none
   else none
 
