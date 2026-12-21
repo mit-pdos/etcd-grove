@@ -41,7 +41,7 @@ theorem withBackoff.wp_proof :
   isplitr
   · unfold optionsOk
     iexact Hbf
-  ipureintro; exact fun _ => rfl
+  ipureintro; exact ⟨fun _ => rfl, fun m h => by cases h; rfl⟩
 
 end proof
 

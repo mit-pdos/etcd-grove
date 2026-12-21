@@ -262,9 +262,12 @@ resource `R` (`Ok R`), it returns `R` and a client stream whose responses carry 
 of an attempt for some outgoing metadata `F`-related to `om` (`streamAttemptMd conn F om md`), its
 errors anything, with the stream specification at every address and metadata; or a `nil` stream and
 an opening error (`cliOpenErr`). What `etcdNewStream` derives `NewStream`'s etcd form from;
-`Client.streamClientInterceptor` returns an interceptor meeting it at `etcdVersionMd`. -/
+`Client.streamClientInterceptor` returns an interceptor meeting it at `etcdVersionMd`. (#101 item 7,
+2026-12-21; I-N) `Srv` says at which call options the interceptor also takes a server-streaming
+descriptor (`ServerStreams`); by default at none (client-streaming descriptors only, as before). -/
 def streamIcOk (Opts : List GoInterface → IProp GF) (Ok : IProp GF → Prop)
-    (F : GrpcMd → GrpcMd → Prop) (si : GoFunc) : IProp GF :=
+    (F : GrpcMd → GrpcMd → Prop) (si : GoFunc)
+    (Srv : List GoInterface → Prop := fun _ => False) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (addrs : List GoString) (method : GoString) (Req Rep : StreamMsgT GF)
       (_ : streamReqModelOf GF Req.ty = some Req) (_ : streamRepModelOf GF Rep.ty = some Rep)
       (Up : Nat → Req.M → IProp GF) (Spec : GoString → GrpcMd → StreamSpec Rep.toStreamMsg)
@@ -272,7 +275,8 @@ def streamIcOk (Opts : List GoInterface → IProp GF) (Ok : IProp GF → Prop)
       (opts : GoSlice) (vs : List GoInterface) (R : IProp GF) (str : GoFunc),
     {{ grpcStreamerOk Opts conn addrs Ok str ∗ ⌜Ok R⌝ ∗ R ∗
         isGrpcStreamsMd addrs method (fun _ => Up) Spec ∗ ctxOk ctx cd ∗ metadata.outMD ctx om ∗
-        (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗ ⌜sd.ClientStreams' = true⌝) ∗
+        (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
+          ⌜sd.ClientStreams' = true ∨ (sd.ServerStreams' = true ∧ Srv vs)⌝) ∗
         opts ↦*□ vs ∗ Opts vs }}
       (streamIcCall si #(GoInterface.ok ctx) #desc #conn #method str #opts)
     {{ (cs err : GoInterface), RET (PairV #cs #err); R ∗
@@ -285,7 +289,8 @@ def streamIcOk (Opts : List GoInterface → IProp GF) (Ok : IProp GF → Prop)
         (⌜cs = GoInterface.nil⌝ ∗ cliOpenErr err)) }})
 
 instance streamIcOk_persistent (Opts : List GoInterface → IProp GF) (Ok : IProp GF → Prop)
-    (F : GrpcMd → GrpcMd → Prop) (si : GoFunc) : Persistent (streamIcOk Opts Ok F si) := by
+    (F : GrpcMd → GrpcMd → Prop) (si : GoFunc) (Srv : List GoInterface → Prop) :
+    Persistent (streamIcOk Opts Ok F si Srv) := by
   unfold streamIcOk; infer_instance
 
 end defs

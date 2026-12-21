@@ -73,15 +73,16 @@ theorem Client.unaryClientInterceptor.wp_proof
   icases Hci with ⟨-, ⟨%dp, %dov, #Hdp, #Hdov, #Hdbf, %Hdpol⟩, -⟩
   wp_auto
   ipersist c
-  wp_apply_raw wp_reuse dp sl ros true $$ []
-  · iframe Hros Hsl Hpkg
+  ihave #Hros2 := optApplyKeeps_l2 ros true $$ Hros
+  wp_apply_raw wp_reuse dp sl ros true (ros.map fun _ => none) $$ []
+  · iframe Hros2 Hsl Hpkg
     unfold retryOptsAt
     iexists dov
     iframe Hdov
     unfold optionsOk
     iapply backoffOkT_of $$ Hdbf
   inext
-  iintro %io ⟨#Hio, %-, #Hiopol⟩
+  iintro %io ⟨#Hio, %-, #Hiopol, -⟩
   -- (D29) the interceptor's options keep the default policy, `nonRepeatable`
   ihave #Hiop : retryOptsPol io (W8 1) $$ []
   · iapply Hiopol $$ %rfl
@@ -146,8 +147,9 @@ theorem Client.unaryClientInterceptor.wp_proof
   ipersist Hg'
   ipersist Hr
   ihave #Hros'' := optApplyKeep_of_retryApplyOks ros' $$ Hros'
-  wp_apply wp_reuse io r ros' false $$ [] as %co ⟨#Hco, %Hco0, -⟩
-  · iframe Hros'' Hr Hio
+  ihave #Hros3 := optApplyKeeps_l2 ros' false $$ Hros''
+  wp_apply wp_reuse io r ros' false (ros'.map fun _ => none) $$ [] as %co ⟨#Hco, %Hco0, -⟩
+  · iframe Hros3 Hr Hio
   have Hopt : ∀ w ∈ gs ++ [pv], grpcOptOk [p_ptr] w := by
     intro w hw
     rcases List.mem_append.1 hw with hw | hw
