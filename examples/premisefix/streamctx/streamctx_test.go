@@ -279,6 +279,10 @@ const traceKeyTy = "traceutil.TraceKey"
 // etcd's require-leader metadata, sees etcd's *v3rpc.cancellableContext, whose Value walks into
 // grpc's run context; Value(traceutil.TraceKey{}) is nil there, and no link of the run context's
 // chain under it is at etcd's key.
+//
+// Not exercised: etcd's distributed tracing (embed's EnableDistributedTracing, which adds otelgrpc's
+// stats handler). The deployment does not enable it; if it ever does, this test must cover it then
+// (coordinator-E, #101 7913860451).
 func TestRunCtxChainEtcdInterceptor(t *testing.T) {
 	type seen struct {
 		ty    string
