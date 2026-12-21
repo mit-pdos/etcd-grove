@@ -57,7 +57,7 @@ axiom bootstrap.wp_proof_dist 12312173534059052733
 axiom context.WithCancelValCtx.wp_core 10503509035307493548
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
-axiom etcd_dist.Serve_dist.wp_proof 11890735986676667010
+axiom etcd_dist.Serve_dist.wp_proof 5734181953582759169
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
