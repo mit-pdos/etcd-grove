@@ -193,7 +193,7 @@ theorem rangeOut_cache (σ : KVState) (k : GoString) :
     (mrunL (cacheRangeM k) (gstOf σ)).2.1 =
       ⟨false, W64 0, W64 (σ.rev : Int), W64 0, false, [],
         (σ.kvs.filter (fun v => decide (v.key = k))).map kvOfE,
-        W64 ((σ.kvs.filter (fun v => decide (v.key = k))).length : Int), false⟩ := by
+        W64 ((σ.kvs.filter (fun v => decide (v.key = k))).length : Int), false, []⟩ := by
   have hf : ∀ l : List EtcdKv, ((l.map entOf).filter (fun x => inRangeL x.key' k [])).map
       (fun x => (⟨x.key', x.r'⟩ : KV)) = (l.filter fun v => decide (v.key = k)).map kvOfE := by
     intro l

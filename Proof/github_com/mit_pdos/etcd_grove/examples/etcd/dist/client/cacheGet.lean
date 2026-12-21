@@ -216,7 +216,7 @@ theorem cacheGet.wp_proof
       have hrev : W64 (σr.rev : Int) = st.latestRev := by rw [hrv]; word
       have ho : o = ⟨false, W64 0, st.latestRev, W64 0, false, [],
           (σr.kvs.filter (fun v => decide (v.key = k))).map kvOfE,
-          W64 ((σr.kvs.filter (fun v => decide (v.key = k))).length : Int), false⟩ := by
+          W64 ((σr.kvs.filter (fun v => decide (v.key = k))).length : Int), false, []⟩ := by
         rw [Hf.2.2.2]; simp only; rw [rangeOut_cache, hrev]
       have hsf : s.filter (fun v => decide (v.key = k)) = σr.kvs.filter (fun v => decide (v.key = k)) := by
         rw [hs]; exact underPfx_filterKey cf.pfx k hpk σr.kvs
@@ -231,7 +231,7 @@ theorem cacheGet.wp_proof
       ihave HI : (∃ (j : w64) (k1 : Loc) (os : GoSlice),
           "i" ∷ i_ptr ↦ j ∗ "kv" ∷ kv_ptr ↦ k1 ∗
           "out" ∷ out_ptr ↦ (Output.mk false 0 st.latestRev 0 false slice.nil os
-            (W64 ((m.filter (fun e => decide (e.1 = k))).length : Int)) false) ∗
+            (W64 ((m.filter (fun e => decide (e.1 = k))).length : Int)) false slice.nil) ∗
           "Hkvs" ∷ kvsSl ↦* (m.filter (fun e => decide (e.1 = k))).map Prod.snd ∗
           "Hos" ∷ os ↦* (((σr.kvs.filter (fun v => decide (v.key = k))).take (sint.nat j)).map kvOfE) ∗
           "Hoscap" ∷ ownSliceCap KV os (DFrac.own 1) ∗
