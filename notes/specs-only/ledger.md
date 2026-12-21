@@ -51,6 +51,9 @@ One entry per defect, newest first, in this format:
   start (`withMax(0)` then `withBackoff`: the dial's); its proof rules out the `max > 0` branch on a server
   stream. Each change is a stronger spec or an added premise its one caller meets (`Client.dialSetupOpts`);
   the existing streams (watch, lease keep-alive: bidi) keep `ClientStreams' = true`.
+  (Merged with item 6, 2026-12-21, landing batch 2: item 6 landed the same annotation of `optApplyKeep` with
+  one bound per option, `mxs : List (Option w64)` at `mxs[i]?`, and `mxAfter`; (2) is item 6's, `foldMax` gone,
+  and (3) takes `mxs` with `mxs.length = ros.length ∧ ∀ n, mxAfter mxs n = 0`, as `unaryClientInterceptor`'s.)
 - **Evidence.** `retry_interceptor.go:117-150` at the pin `a6650bcb13a0`; `client.go:269`
   (`c.streamClientInterceptor(withMax(0), rrBackoff)`); `KV_ServiceDesc` in `rpc_grpc.pb.go:345-351`.
 ## 2026-12-21: the admin `Auth_<M>_dist.specO` success arm has no lower bound on its log prefix, so `RunAuthAdmin.spec` is not provable from it (etcd-grove-d4 #101 item 6, R helper, branch `d4-s101-auth-r/2026-12-21`; DECIDED: coordinator, 2026-12-21: lower bound, mirroring KV writes)
