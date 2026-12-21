@@ -1,8 +1,8 @@
 /-
 `(*authClient).UserAdd` across machines, auth on, for a client that may make one attempt per call (#101 item 6,
 option 2, 2026-12-21): `Auth_UserAdd_dist.spec` (`AuthUserAddDist.lean`) with its history update persistent, as there, or
-fired at most once (`histAu1`) on a one-attempt client (`onceClient cl`, `client/v3/InvOnce.lean`). Statement
-only (stage (D) proves it and retires the persistent-only form). Lean-first (no Rocq counterpart).
+fired at most once (`histAu1`) on a one-attempt client (`onceClient cl`, `client/v3/InvOnce.lean`). Proved over the client's
+`authClient.UserAdd.spec` (stage (D): `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthUserAddDistO.lean`); `Auth_UserAdd_dist.spec` is derived from it. Lean-first (no Rocq counterpart).
 -/
 module
 

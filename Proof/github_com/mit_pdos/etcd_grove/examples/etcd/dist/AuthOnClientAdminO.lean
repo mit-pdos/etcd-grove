@@ -1,8 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 **The auth-on dist admin clients' shared facts for the `.specO` forms** (#101 item 6, option 2, stage (D), 2026-12-21):
-what the proofs of the eleven `etcd_dist.authd.Auth_<M>_dist.wp_proofO` over the client's `authClient.<M>.spec` take,
-as `AuthOnClientAdmin.lean`/`AuthOnClientAdmin6.lean` for the persistent forms.
+what the proofs of the eleven `etcd_dist.authd.Auth_<M>_dist.wp_proofO` over the client's `authClient.<M>.spec` take
+(the persistent forms `Auth_<M>_dist.spec` are derived from the `.specO` forms).
 
 * The history update fired at most once (`histAu1`, an ordinary resource) is told the attempt's token fact
   (`histAuV_of_Datt1`); a persistent one is one (`histAu1_of_histAu`), so one set of `_DattL` lemmas serves both arms.
@@ -62,7 +62,7 @@ theorem authClientAt_connO [π : NetProtoGS] (cl ap : Loc) (eps : List GoString)
 
 /-! ## The update fired at most once, at an attempt -/
 
-/-- **`histAuV_of_Datt` for an update fired at most once** (`histAu1`): the token fact taken each time it is opened. -/
+/-- **The update fired at most once (`histAu1`) at an attempt, at the view**: the token fact taken each time it is opened. -/
 theorem histAuV_of_Datt1 (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.log = γk.rlog)
     (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (cl : Option Cluster) (conn : Loc) (md : GrpcMd)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
@@ -87,7 +87,7 @@ theorem histAuV_of_Datt1 (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.
   iintro H
   iexact H
 
-/-- **The admin entries' client step at an attempt, above `L₀`** (`adminSpecV_Datt`'s, for an update fired at most
+/-- **The admin entries' client step at an attempt, above `L₀`** (for an update fired at most
 once, its reply `adminRepliedDL`). -/
 theorem adminSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)

@@ -1,13 +1,13 @@
 /-
-`(*authClient).UserAdd(ctx, name, pw)` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`):
-proved over the client's `authClient.UserAdd.spec` (#92 authd G2, 2026-12-10; until then an interim trust-boundary
-axiom). Lean-first (no Rocq counterpart).
+`(*authClient).UserAdd` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`): its persistent-update
+form, from `Auth_UserAdd_dist.specO` (#101 item 6 D, 2026-12-21: at the empty lower bound `L₀ = []` and the persistent arm;
+until then proved over the client's `authClient.UserAdd.spec` directly, #92 authd G2, 2026-12-10; before that an interim
+trust-boundary axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthUserAddDist
-public import Spec.go_etcd_io.etcd.client.v3.authClient__UserAdd
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientAdmin
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthUserAddDistO
 
 @[expose] public section
 
@@ -30,86 +30,33 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-open Iris.ProofMode authon in
-/-- **`Auth_UserAdd_dist`** (#92 authd G2, 2026-12-10; until then an interim axiom, reviewed `f7-b.md`,
-`f7-rerev-a.md`): the client's `authClient.UserAdd` at the members' conjunction of `etcdSvcOn`'s `UserAdd` entry
-(`isGrpcRpcsMd_on_any`), each attempt's precondition the entry's `_D` direction with the attempt's token fact
-taken in the history update and in the reply's update (`etcdUserAddSpecV_Datt`, C1's `userTokAt`), the reply
-told the member that served it (`adminAttemptPre`), its update eliminated after the call. -/
-theorem Auth_UserAdd_dist.wp_proof (wp_UserAdd : authClient.UserAdd.spec (GF := GF) (hG := hG)) :
+open Iris.ProofMode in
+/-- **`Auth_UserAdd_dist`** from `Auth_UserAdd_dist.specO` (#101 item 6 D): no lower bound of the requested log is known (the
+empty one, `srvReqLogLb_nil`), the update persistent; the reply's lower bound forgotten (`adminRepliedD_of_DL`). -/
+theorem Auth_UserAdd_dist.wp_proof (wp_UserAddO : Auth_UserAdd_dist.specO (GF := GF) (hG := hG)) :
     Auth_UserAdd_dist.spec (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om name pw Q hauth hr ho
-  iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
-  -- (#101 item 6, S2) no lower bound of the requested log is known: the empty one
+  iintro %Φ ⟨#Pc, Hlt, Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
   imod (srvReqLogLb_nil (GF := GF) γR) with #HL0
-  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
-  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
-  subst hms
-  iapply wp_fupd
-  wp_apply (wp_UserAdd ap conn (ms.map Prod.fst) ctx om cd name pw
-    (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdUserAddSpecV (GF := GF) Γ))
-    (fun _ => iprop(|={⊤}=> ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-      adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q))) $$ [Hlt Hom Hctx Hce]
-    as %resp %err ⟨Hlt, Hout⟩
-  · iframe Hlt Hobj Hom Hctx Hce
-    (try iframe Pc)
-    isplitl []
-    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse)
-        go!"/etcdserverpb.Auth/UserAdd" Γ hauth (fun _ => etcdUserAddSpecV (GF := GF) Γ) false
-        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide),
-          if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
-          if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
-      iexact Hmids
-    isplitl []
-    · iapply adminPre_box
-      imodintro
-      inext
-      iapply (adminAttemptPre (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) Γ conn (principalOf cfg)
-        om ms (etcdUserAddSpecV (GF := GF) Γ) (etcdUserAddSpecV_mono Γ) (⟨name, pw⟩ : UserAddW)
-        (fun (_ : Unit) => iprop(|={⊤}=> ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-          adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q))
-        (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-          adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q)) (fun _ => iprop(True)))
-      isplitl []
-      · iexact Hat
-      isplitl []
-      · imodintro
-        iintro %md #Hmd
-        iapply (etcdUserAddSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md
-          (⟨name, pw⟩ : UserAddW) Q [] (fun _ => iprop(True)) Hp.2)
-        isplitl []
-        · imodintro; iintro %_; itrivial
-        isplitl []
-        · iexact Hmd
-        isplitl []
-        · iexact HL0
-        iexact Hau
-      isplitl []
-      · imodintro
-        iintro %mid %_ #Hs H
-        imod H with H
-        imodintro
-        iapply H
-        iexact Hs
-      iexact Hmids
-    ipureintro; exact Hp.1
-  iunfold authCallOut at Hout
-  icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
-  · imod HQ with ⟨%um, %Hum, Hr⟩
-    imodintro
-    iapply HΦ
-    iframe Hlt
+  wp_apply (wp_UserAddO cl ap eps V Γ cfg γR ctx cd om name pw Q [] hauth hr ho) $$ [Hlt Hac Hom Hctx Hce]
+    as %resp %err ⟨Hlt, Hr⟩
+  · iframe Hlt Hac Hom Hctx Hce HL0
+    (try (isplitr; ipureintro; exact Hp))
     ileft
-    isplitl []
-    · ipureintro; exact Herr
+    iexact Hau
+  iapply HΦ
+  iframe Hlt
+  icases Hr with (⟨%He, %um, %Hum, Hr⟩ | %He)
+  · ileft
+    isplitr
+    · ipureintro; exact He
     iexists um
-    iframe Hr
-    ipureintro; exact Hum
-  · imodintro
-    iapply HΦ
-    iframe Hlt
-    iright
-    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+    isplitr
+    · ipureintro; exact Hum
+    iapply adminRepliedD_of_DL
+    iexact Hr
+  · iright
+    ipureintro; exact He
 
 end proof
 

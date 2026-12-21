@@ -1,6 +1,6 @@
 /-
-`clientv3.New(cfg)` with a user name, across machines, auth on, and its retry bound: `New_user_dist.spec` (`NewUserDist.lean`) whose success also gives, for a configuration of one attempt per call (`MaxUnaryRetries: 1`), `onceClient cl` (#101 item 6, option 2, 2026-12-21). Statement only (stage (C)/(D) proves it from `clientv3.New`'s
-proof with the retry bound threaded to the interceptor). Lean-first (no Rocq counterpart).
+`clientv3.New(cfg)` with a user name, across machines, auth on, and its retry bound: `New_user_dist.spec` (`NewUserDist.lean`) whose success also gives, for a configuration of one attempt per call (`MaxUnaryRetries: 1`), `onceClient cl` (#101 item 6, option 2, 2026-12-21). Proved over `clientv3.New.spec` (stage (D):
+`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/NewUserDistO.lean`); `New_user_dist.spec` is derived from it. Lean-first (no Rocq counterpart).
 -/
 module
 

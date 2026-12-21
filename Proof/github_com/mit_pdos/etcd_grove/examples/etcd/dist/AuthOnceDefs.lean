@@ -43,6 +43,17 @@ def adminRepliedDL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : Ser
       userOk P hm.username⌝ ∗
     srvReqLogLb γR L ∗ adminQh Γ.kv rq Q hm L)
 
+open Iris.ProofMode in
+/-- `adminRepliedDL` is `adminRepliedD` with the caller's lower bound: forgetting it gives `adminRepliedD`. -/
+theorem adminRepliedD_of_DL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (P : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    adminRepliedDL (GF := GF) eps Γ γR P rq Q L₀ ⊢ adminRepliedD eps Γ γR P rq Q := by
+  unfold adminRepliedDL adminRepliedD
+  iintro ⟨%mid, %hm, %rq', %L, Hs, %Hp, HL, Hq⟩
+  iexists mid, hm, rq', L
+  iframe Hs HL Hq
+  ipureintro; exact Hp.2
+
 end defs
 
 end authd

@@ -1,8 +1,8 @@
 /-
 `(*authClient).UserRevokeRole` across machines, auth on, for a client that may make one attempt per call (#101 item 6,
-option 2, 2026-12-21): `Auth_UserRevokeRole_dist.spec` (`AuthUserRevokeRoleDist.lean`) with its history update persistent, as there, or
-fired at most once (`histAu1`) on a one-attempt client (`onceClient cl`, `client/v3/InvOnce.lean`). Statement
-only (stage (D) proves it and retires the persistent-only form). Lean-first (no Rocq counterpart).
+option 2, 2026-12-21): its history update persistent (`histAu`) or
+fired at most once (`histAu1`) on a one-attempt client (`onceClient cl`, `client/v3/InvOnce.lean`). Proved over the client's
+`authClient.UserRevokeRole.spec` (stage (D): `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthUserRevokeRoleDistO.lean`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -31,8 +31,10 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`Auth_UserRevokeRole_dist.specO`**: `Auth_UserRevokeRole_dist.spec` whose history update is persistent (that spec's) or, with
-`onceClient cl` (the client makes one attempt per call), fired at most once (`histAu1`). -/
+/-- **`Auth_UserRevokeRole_dist.specO`**: the caller's history update at the cluster's names, with the binding `userOk` of `cfg`'s principal, persistent (`histAu`) or, with
+`onceClient cl` (the client makes one attempt per call), fired at most once (`histAu1`); a success the cluster-level `adminRepliedDL` (the member that served it, the reply
+above the caller's lower bound `L₀`); an error claims nothing. (#101 item 6 D, 2026-12-21: the persistent-only form
+`Auth_UserRevokeRole_dist.spec`, which had no caller, retired.) -/
 abbrev Auth_UserRevokeRole_dist.specO : Prop :=
   ∀ [NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames)
