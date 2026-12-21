@@ -24,16 +24,16 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom AlarmMember.String.implOk 15559148621629264073
-axiom EtcdServer.leaseTimeToLive.implOk 224470308926452407
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 10816147447999047399
-axiom EtcdServer.monitorClusterVersions.implOk 6047108840968950101
-axiom EtcdServer.monitorStorageVersion.implOk 14362432821240847861
-axiom RangeRequest.String.implOk 16058058889461087083
-axiom auth.authStore.AuthInfoFromTLS.implOk 16576468904389694519
-axiom auth.newTokenProviderJWT.implOk 10038635651331686232
-axiom auth.redactToken.implOk 14840367624030897226
-axiom auth.tokenSimple.genTokenPrefix.implOk 10834537574118378949
+axiom AlarmMember.String.implOk 256238504251772490
+axiom EtcdServer.leaseTimeToLive.implOk 11414396602387392145
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 10755460838538754713
+axiom EtcdServer.monitorClusterVersions.implOk 6125158173990101744
+axiom EtcdServer.monitorStorageVersion.implOk 15346035513766971196
+axiom RangeRequest.String.implOk 17144563519916173032
+axiom auth.authStore.AuthInfoFromTLS.implOk 1726869544042586757
+axiom auth.newTokenProviderJWT.implOk 15981367011752901830
+axiom auth.redactToken.implOk 14756481886271808376
+axiom auth.tokenSimple.genTokenPrefix.implOk 10879739963335014004
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
@@ -101,14 +101,14 @@ axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 5156510324572636912
+axiom storage.NewBackendQuota.wp_proof 13834254277687313002
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 4428362903234379438
-axiom txn.WarnOfFailedRequest.implOk 14307715783010546940
-axiom txnRequestStringer.String.implOk 9025166543063442436
+axiom txn.WarnOfExpensiveRequest.implOk 12610070741932290768
+axiom txn.WarnOfFailedRequest.implOk 14265713266281924046
+axiom txnRequestStringer.String.implOk 17748362842457758227
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom zap.Stack.implOk 16776291321163203101

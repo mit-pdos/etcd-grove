@@ -9,7 +9,7 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
-axiom Client.Close.implOk 4032220270459409755
+axiom Client.Close.implOk 16443051723554885033
 axiom context.WithValue.wp_core 8582682164233571869
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
 axiom grpc.ClientConn.NewStream.wp_proof 3118332868834822182
