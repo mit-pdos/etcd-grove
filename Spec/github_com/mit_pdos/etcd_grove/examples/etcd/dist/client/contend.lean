@@ -38,7 +38,7 @@ abbrev contend.spec : Prop :=
   ids false ≠ ids true → value.length ≤ concStrMax →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
      levelTok 0 ∗ kvClientAt cl api eps V Γ ∗ context.isContext ci cd ∗
-     metadata.outgoingCtxOkC ci ∗ context.isCancelCtxCtx ci cd ∗ ctxErrClient ci cd ∗
+     metadata.outgoingCtxOkC ci ∗ ctxErrClient ci cd ∗
      isKv api γ.kv false ∗ kmInv γ ∗
      isSession (EM := etcdModelOfKV γ) s σ cl (ids side) ∗
      locksClient γ cl lockPrefix ∗

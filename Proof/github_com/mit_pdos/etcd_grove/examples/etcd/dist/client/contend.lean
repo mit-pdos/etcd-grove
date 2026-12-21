@@ -63,7 +63,7 @@ theorem contend.wp_proof
     contend.spec (GF := GF) (hG := hG) := by
   intro π cl api s locks leaders eps V Γ ci cd γ σ P mn en ids side value hW hm he hne hv
   letI : EtcdModel GF := etcdModelOfKV γ
-  wp_start as ⟨Hlt, #Hcl, #Hctx, #Hmd, #Hcan, #Hce, #Hkv, #Hinv, #Hs, #Hmc, #Hec,
+  wp_start as ⟨Hlt, #Hcl, #Hctx, #Hmd, #Hce, #Hkv, #Hinv, #Hs, #Hmc, #Hec,
     #Hm, Hmt, #He, Het⟩
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
@@ -77,7 +77,7 @@ theorem contend.wp_proof
   · iapply etcdReached_zero
   (try wp_auto)
   wp_apply hMutexLock γ m s σ cl (ids side) lockPrefix MutexSt.init ci cd (W64 0)
-    $$ [$Pn $Hlt $Hmut $Hst $Hctx $Hmd $Hcan $H0] as %err ⟨Hlt, Hres⟩
+    $$ [$Pn $Hlt $Hmut $Hst $Hctx $Hmd $H0] as %err ⟨Hlt, Hres⟩
   cases err
   case ok => wp_auto; iapply HΦ; iexact Hlt
   icases Hres with (⟨-, %k, %rev, %R, %hdr, Hst, -, -, Hlock, ⟨%resp, %fresh, Hacq⟩, %Hrev⟩ |
@@ -111,7 +111,7 @@ theorem contend.wp_proof
   · ipureintro; decide
   (try wp_auto)
   wp_apply hElectionCampaign γ e s σ cl (ids side) electionPrefix ElectionSt.init ci cd value (W64 0)
-    $$ [$Pn $Hlt $Hel $Hes $Hctx $Hmd $Hcan $H0] as %err ⟨Hlt, Hres⟩
+    $$ [$Pn $Hlt $Hel $Hes $Hctx $Hmd $H0] as %err ⟨Hlt, Hres⟩
   · ipureintro; exact hv
   cases err
   case ok => wp_auto; iapply HΦ; iexact Hlt
