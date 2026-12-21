@@ -99,15 +99,14 @@ theorem leaseKAStreamOk_at [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid
   iframe Hs
   iapply kaUpZero_V
 
-/-- **What `lessor.KeepAlive` takes of a lease client of one endpoint**: the `*lessor`'s `lessorAt` and the
-endpoint's keep-alive stream (`leaseKAStreamOk_at`). -/
-theorem lessorKA_of_leaseClientAtL [π : NetProtoGS] (cl lp : Loc) (a : GoString) (V : WEnv GF)
+/-- Every endpoint that the lessor can select on reconnect serves the same
+keep-alive protocol. No particular server is pinned for a session. -/
+theorem lessorKA_of_endpoints [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF)
     (Γ : DistView) (M : w64 → Prop) (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable) :
-    view.leaseClientAtL cl lp [a] V Γ M ⊢ lessorAt lp [a] ∗ leaseKAStreamOk a := by
+    view.leaseClientAtL cl lp eps V Γ M ⊢ lessorAt lp eps ∗ leaseKAStreamsOk eps := by
   iintro #H
   iunfold view.leaseClientAtL at H
   icases H with ⟨#Hcl, -, #Hlf, #Hms⟩
-  icases (BigSepL.bigSepL_cons).1 $$ Hms with ⟨⟨%mid, -, #Ha⟩, -⟩
   isplitl []
   · iunfold isNewClient at Hcl
     icases Hcl with ⟨-, -, -, -, ⟨%lp', #Hlf', #Hls⟩, -⟩
@@ -117,7 +116,18 @@ theorem lessorKA_of_leaseClientAtL [π : NetProtoGS] (cl lp : Loc) (a : GoString
       exact (go.intoVal_inj h).symm
     subst hlp
     iexact Hls
-  iapply leaseKAStreamOk_at a Γ mid hauth hlm $$ Ha
+  unfold leaseKAStreamsOk
+  iexists kaUpV, etcdKaSpecV Γ.kv
+  isplitl []
+  · iapply ka_streams_at Γ M hauth hlm eps $$ Hms
+  iapply kaUpZero_V
+
+/-- **What `lessor.KeepAlive` takes of a lease client of one endpoint**: the `*lessor`'s `lessorAt` and the
+endpoint's keep-alive stream (`leaseKAStreamOk_at`). -/
+theorem lessorKA_of_leaseClientAtL [π : NetProtoGS] (cl lp : Loc) (a : GoString) (V : WEnv GF)
+    (Γ : DistView) (M : w64 → Prop) (hauth : Γ.auth = false) (hlm : Γ.kv.lm = .revocable) :
+    view.leaseClientAtL cl lp [a] V Γ M ⊢ lessorAt lp [a] ∗ leaseKAStreamOk a := by
+  exact lessorKA_of_endpoints cl lp [a] V Γ M hauth hlm
 
 end table
 

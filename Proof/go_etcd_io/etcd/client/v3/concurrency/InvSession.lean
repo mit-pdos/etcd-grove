@@ -262,6 +262,15 @@ instance sessionDoneChan_persistent (donec : GoChan) (γ : SessionNames) :
     Persistent (sessionDoneChan (GF := GF) donec γ) := by
   unfold sessionDoneChan; infer_instance
 
+/-- A session can use the lease client for Close when the caller supplies a
+revocation permit. Orphan only needs the cancel function and done channel. -/
+def sessionRevokeReady (client : Loc) : IProp GF :=
+  iprop(□ ∀ id : w64, □ etcdRevokeOk id -∗ isEtcdLeaseClient client)
+
+instance sessionRevokeReady_persistent (client : Loc) :
+    Persistent (sessionRevokeReady (GF := GF) client) := by
+  unfold sessionRevokeReady; infer_instance
+
 /-- **The session** `s` of the client `client` with the lease `id` (persistent; see the module
 docstring).
 Its options' context and its own (`WithCancel` of it) have no outgoing metadata
@@ -278,7 +287,7 @@ def isSession (s : Loc) (γ : SessionNames) (client : Loc) (id : w64) : IProp GF
     structFieldRef Session go!"donec" s ↦□ donec ∗
     ops ↦□ o.val ∗ ⌜o.ctx = GoInterface.ok octx ∧ id ≠ W64 0⌝ ∗ context.isContext octx ocs ∗
     metadata.outgoingCtxOkC octx ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ cancelSpec cancel ∗ sessionDoneChan donec γ ∗
-    isEtcdLeaseClient client)
+    sessionRevokeReady client)
 
 set_option synthInstance.maxSize 1024 in
 set_option synthInstance.maxHeartbeats 200000 in

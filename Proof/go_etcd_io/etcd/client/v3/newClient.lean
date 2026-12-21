@@ -407,8 +407,11 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         isplitl []
         · ipureintro; first | (intro h; cases h) | simp
         iexists ctx'
+        isplitl []
+        · ipureintro; rfl
         iframe HctxC'
-        (try (ipureintro; rfl))
+        iexists _
+        iexact Hctx'
       -- (sweep repairs 1, B5) `Maintenance` and `epMu`, read-only, not nil
       iunfold clientCheckFields
       isplitl []
