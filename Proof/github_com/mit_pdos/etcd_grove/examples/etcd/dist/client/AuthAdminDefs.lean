@@ -114,6 +114,26 @@ theorem prefix_antisymm' {α : Type _} {a b : List α} (h1 : a <+: b) (h2 : b <+
 theorem getLastD_snoc' {α : Type _} (l : List α) (x d : α) : (l ++ [x]).getLastD d = x := by
   simp [List.getLastD_eq_getLast?]
 
+/-! ### The probes' requests -/
+
+/-- The probes' put: plain, no lease. -/
+theorem aa_put_ok (key : GoString) :
+    ¬ (opPutModel key go!"v" []).putPanics ∧ (opPutModel key go!"v" []).t = W64 2 ∧
+      ((putWireOf (opPutModel key go!"v" [])).leaseID = W64 0 ∨ False) := by
+  refine ⟨?_, ?_, Or.inl ?_⟩ <;>
+    simp [OpFull.putPanics, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero, putWireOf]
+
+/-- The probes' linearizable read of `[au/, au0)`. -/
+theorem aa_get_ok :
+    (¬ opGetPanics [withRangeM go!"au0"] ∧ (opGetModel go!"au/" [withRangeM go!"au0"]).t = W64 1 ∧
+      (rangeWireOf (opGetModel go!"au/" [withRangeM go!"au0"])).base.serializable = false) ∧
+    (opGetModel go!"au/" [withRangeM go!"au0"]).base.sortSet = false ∧
+    opSizeOk (opGetModel go!"au/" [withRangeM go!"au0"]) := by
+  refine ⟨⟨by simp [opGetPanics, opFold, withRangeM, OpFull.newOp, OpModel.zero], rfl, ?_⟩, rfl, ?_⟩
+  · rfl
+  · exact opSizeOk_opGetModel (K := 2 ^ 28) (E := 2 ^ 28) (V := 0)
+      (optsKeep_cons (withRangeM_keep (by decide)) (optsKeep_nil _ _ _)) (by decide) (by decide)
+
 end pure
 
 section defs

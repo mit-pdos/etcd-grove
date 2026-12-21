@@ -5,7 +5,6 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/aaUse.le
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaUse
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaRevoked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaReq
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPutOnDist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDist

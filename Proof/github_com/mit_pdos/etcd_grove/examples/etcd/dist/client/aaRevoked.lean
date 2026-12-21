@@ -41,22 +41,6 @@ variable [esrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem aa_put_ok [GooseExts] (key : GoString) :
-    ¬ (opPutModel key go!"v" []).putPanics ∧ (opPutModel key go!"v" []).t = W64 2 ∧
-      ((putWireOf (opPutModel key go!"v" [])).leaseID = W64 0 ∨ False) := by
-  refine ⟨?_, ?_, Or.inl ?_⟩ <;>
-    simp [OpFull.putPanics, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero, putWireOf]
-
-theorem aa_get_ok [GooseExts] :
-    (¬ opGetPanics [withRangeM go!"au0"] ∧ (opGetModel go!"au/" [withRangeM go!"au0"]).t = W64 1 ∧
-      (rangeWireOf (opGetModel go!"au/" [withRangeM go!"au0"])).base.serializable = false) ∧
-    (opGetModel go!"au/" [withRangeM go!"au0"]).base.sortSet = false ∧
-    opSizeOk (opGetModel go!"au/" [withRangeM go!"au0"]) := by
-  refine ⟨⟨by simp [opGetPanics, opFold, withRangeM, OpFull.newOp, OpModel.zero], rfl, ?_⟩, rfl, ?_⟩
-  · rfl
-  · exact opSizeOk_opGetModel (K := 2 ^ 28) (E := 2 ^ 28) (V := 0)
-      (optsKeep_cons (withRangeM_keep (by decide)) (optsKeep_nil _ _ _)) (by decide) (by decide)
-
 set_option maxHeartbeats 3200000 in
 theorem aaRevoked.wp_proof
     (wp_aaReq : aaReq.spec (GF := GF) (hG := hG))
