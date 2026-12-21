@@ -557,7 +557,13 @@ func wanted(ws []Workload) bool {
 
 // deployRound runs one random deployment of k members: its network, its cluster, its clients
 // under the faults; it fails t on a failure.
-func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, deadline time.Duration) {
+func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, deadline time.Duration) []string {
+	return deployRoundOf(t, round, netns, crash, sz, nil, deadline)
+}
+
+// deployRoundOf is deployRound with the workloads fixed (fixed, if not nil, instead of random ones);
+// it returns the workloads' result lines (nil if the round failed).
+func deployRoundOf(t *testing.T, round int, netns bool, crash string, sz Sizes, fixed []Workload, deadline time.Duration) []string {
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -576,8 +582,8 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 			sz.KVOps, sz.WriterOps, sz.CacheOps = n, n, n
 		}
 	}
-	ws := RandomWorkloads(sz)
-	for tries := 0; !wanted(ws) && tries < 1000; tries++ {
+	ws := fixed
+	for tries := 0; fixed == nil && (ws == nil || !wanted(ws)) && tries < 1000; tries++ {
 		ws = RandomWorkloads(sz)
 	}
 	nms, nodes, err := NodeMachines(n, ws)
@@ -614,7 +620,7 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 		&r.Stats, r.NetStats(), strings.Join(res.Lines, "\n  "))
 	if res.Err != nil {
 		t.Errorf("round %d: %v (work directory kept: %s)", round, res.Err, work)
-		return
+		return nil
 	}
 	for _, l := range res.Lines {
 		if strings.HasPrefix(l, "leaseCatchup: checked") && l != "leaseCatchup: checked (minimum TTL expired)" {
@@ -625,6 +631,7 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 		}
 	}
 	os.RemoveAll(work)
+	return res.Lines
 }
 
 // cacheNonVacuous checks a checked cache workload's result line (client.RunCache's note): its
@@ -683,4 +690,58 @@ func TestDist(t *testing.T) {
 	for r := 1; r <= rounds && !t.Failed(); r++ {
 		deployRound(t, r, netns, crash, FullSizes, 10*time.Minute)
 	}
+}
+
+// TestMoveLeaderLeaseExpiry: the lease workloads' checks are still reached beside moveLeader (#101
+// item 10, review 7905323901). Every new leader extends the leases' expiries (lessor.Promote), so
+// frequent transfers could keep leaseExpiry's leases (the minimum TTL, 2 s) from ever expiring while it
+// polls: its check would then never run, and it would end "no member's check ran". Each round runs
+// leaseExpiry beside moveLeader at the full sizes, with the faults of TestDist, and requires leaseExpiry
+// checked; it runs every round and reports in how many the check was reached. DIST_MOVE=0 drops
+// moveLeader (the baseline); DIST_CATCHUP=1 adds leaseCatchup (whose minimum-TTL lease deployRound
+// requires to be seen expiring: beside moveLeader it often is not, an open question of the review).
+// Like TestDist it runs only with DIST_RUN set; DIST_ROUNDS rounds (default 3).
+func TestMoveLeaderLeaseExpiry(t *testing.T) {
+	if os.Getenv("DIST_RUN") == "" {
+		t.Skip("set DIST_RUN=1 to run (minutes per deployment; namespaces need root)")
+	}
+	if robust.RerunTest(t, "TestMoveLeaderLeaseExpiry", "2h", testing.Short(), []string{"DIST_RUN=1", "DIST_ROUNDS=" + os.Getenv("DIST_ROUNDS"), "DIST_MOVE=" + os.Getenv("DIST_MOVE"), "DIST_CATCHUP=" + os.Getenv("DIST_CATCHUP")}) {
+		return
+	}
+	netns := robust.NetnsAvailable() == nil
+	crash := robust.CrashKill
+	if robust.PowerAvailable() == nil {
+		crash = robust.CrashMixed
+	}
+	rounds := 3
+	if s := os.Getenv("DIST_ROUNDS"); s != "" {
+		if r, err := strconv.Atoi(s); err == nil && r > 0 {
+			rounds = r
+		}
+	}
+	ws := []Workload{{Kind: deployment.LeaseExpiry}}
+	if os.Getenv("DIST_CATCHUP") == "1" {
+		ws = append(ws, Workload{Kind: deployment.LeaseCatchup})
+	}
+	if os.Getenv("DIST_MOVE") != "0" {
+		ws = append(ws, Workload{Kind: deployment.MoveLeader, Clients: FullSizes.MoveLoops, Ops: FullSizes.MoveRounds})
+	}
+	expiry, catchup := 0, 0
+	for r := 1; r <= rounds; r++ {
+		lines := deployRoundOf(t, r, netns, crash, FullSizes, ws, 10*time.Minute)
+		ok := false
+		for _, l := range lines {
+			ok = ok || l == "leaseExpiry: checked"
+			if l == "leaseCatchup: checked (minimum TTL expired)" {
+				catchup++
+			}
+		}
+		if !ok {
+			t.Errorf("round %d: leaseExpiry's check was not reached: %v", r, lines)
+			continue
+		}
+		expiry++
+	}
+	t.Logf("workloads %v: leaseExpiry's check reached in %d of %d rounds, leaseCatchup's minimum-TTL lease seen expiring in %d",
+		ws, expiry, rounds, catchup)
 }
