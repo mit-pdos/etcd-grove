@@ -6,8 +6,7 @@ only (stage (D) proves it and retires the persistent-only form). Lean-first (no 
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
-public import Proof.go_etcd_io.etcd.client.v3.InvOnce
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnceDefs
 
 @[expose] public section
 
@@ -38,11 +37,14 @@ abbrev Auth_UserAdd_dist.specO : Prop :=
   ∀ [NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames)
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd) (name pw : GoString)
-    (Q : List auth.AuthState → IProp GF),
+    (Q : List auth.AuthState → IProp GF)
+    (L₀ : List EntryModel),
   Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOk (principalOf cfg) om →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗
+      -- the caller's lower bound of the requested log (as a KV write's `writeAuD`)
+      srvReqLogLb γR L₀ ∗
       -- (F7 review B, 2026-11-26) the server's name bound, as the siblings and `etcdUserAddSpecW`: an
       -- over-long name makes every member that applies the entry `lg.Fatal`
       -- (`issues/etcd-auth-useradd-long-name-fatal.md`)
@@ -58,7 +60,7 @@ abbrev Auth_UserAdd_dist.specO : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ um : apply.UserAddModel,
           ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-          adminRepliedD eps Γ γR (principalOf cfg) (irrUserAdd um) Q) ∨
+          adminRepliedDL eps Γ γR (principalOf cfg) (irrUserAdd um) Q L₀) ∨
         ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
 end spec
