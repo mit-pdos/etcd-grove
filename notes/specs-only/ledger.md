@@ -63677,3 +63677,14 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `call`'s post adds the premise `leaseZ σ.kvs` beside `GoodSt`; `wQ`/`readQ` carry it from `LinkvOk.lz`
   (`σ.leases = [] ∧ leaseZ σ.kvs`, kept by every KV operation: `lz_step`), which `linkvInv_alloc` starts from a
   state with no lease (`linkvInv_alloc_boot`: the boot log's, `kvFold_boot`).
+
+### 2026-12-21, #101 item 11 (SCW, held): a range's and a transaction's answer has no `Prev` (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `callRange` (post), txnwork's `outShape` (`CallInDefs.lean`), kvremote's `outputBytes_plain`,
+  `outputBytes_cutOut_lt`.
+- **Defect.** None in the old specs: `Output` gained `Prev` (SCW 11), whose bytes `kvremote`'s reply encodes.
+  `outBytes_lt` (the reply fits a slice) bounds every field the model does not fix; a range's `Prev` is not
+  compared by `outEqualL`, so nothing bounded it.
+- **Change.** `callRange`'s post adds `ym.prev = []` (the Go code returns `Output{…}` without `Prev`);
+  `outShape` adds `m.kind ≠ 1 → m.kind ≠ 2 → ym.prev = []`; a put's or delete's `Prev` is the model's
+  (`outEqualL`'s `kvsEqualL`), a range of the store, bounded as a range's key-values are.
