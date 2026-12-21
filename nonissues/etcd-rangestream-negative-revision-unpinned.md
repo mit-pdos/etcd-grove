@@ -26,6 +26,8 @@ two pages with a put between them (the failpoint `beforeRangeStreamChunk`).
 
 no: the client's `GetStream` spec takes `0 ≤ revision`
 (`SpecPlan/Spec/go_etcd_io/etcd/client/v3/Api.lean`, `KV.GetStreamTriple`), which every user meets.
+The server's `EtcdServer.rangeStream` (proved over its body, #101 item 7 stage 1, 2026-12-21) claims the
+chunks are one read's result only at a revision `≥ 0` (`rangeExact`, `RangeStreamModel.lean`).
 
 ## Notes
 
