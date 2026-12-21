@@ -135,7 +135,8 @@ theorem EtcdServer.UserChangePassword.wp_proof
         ipureintro; exact ⟨rfl, He⟩
       · exact absurd rfl He
   · -- a password: hashed, the hash base64-encoded into `HashedPassword`, `Password` cleared
-    wp_auto
+    simp only [hp0, decide_false]
+    (try wp_auto)
     wp_apply wp_string_to_bytes pw as %psl ⟨Hpsl, -⟩
     (try wp_auto)
     wp_apply Hcost as %c -
