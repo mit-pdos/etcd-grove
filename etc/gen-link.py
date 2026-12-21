@@ -954,6 +954,10 @@ EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib
 for _m in ("--client", "--k8s", "--k8s-etcd3", "--authkv", "--leasing", "--concurrency", "--recipes",
            "--linkvtxn"):
     EXTRA_IMPORTS.setdefault(_m, []).append("Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked")
+# (#101 item 7, 2026-12-21) `GetStreamToGetResponse`'s proof over `RangeResponse`'s proved `PbMergeOk`
+# (`=pbRangeRespC_mergeOk_linked`)
+EXTRA_IMPORTS.setdefault("--client", []).append(
+    "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseCodecOkLinked")
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,
 # `cache/v3/EtcdModel.lean`, the vertical slice's unit V1): their sections take it as a variable.
 EM_MODES = {"--cache", "--concurrency", "--leasing", "--recipes", "--v3lock", "--v3election"}

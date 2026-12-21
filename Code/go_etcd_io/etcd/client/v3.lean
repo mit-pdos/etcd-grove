@@ -151,6 +151,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   cloneCompare_unfold : FuncUnfold cloneCompare [] cloneCompare.impl
   WithRequireLeader_unfold : FuncUnfold WithRequireLeader [] WithRequireLeader.impl
   withVersion_unfold : FuncUnfold withVersion [] withVersion.impl
+  GetStreamToGetResponse_unfold : FuncUnfold GetStreamToGetResponse [] GetStreamToGetResponse.impl
   NewKV_unfold : FuncUnfold NewKV [] NewKV.impl
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
   NewLeaseFromLeaseClient_unfold : FuncUnfold NewLeaseFromLeaseClient [] NewLeaseFromLeaseClient.impl
@@ -240,10 +241,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_v3_credentials_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.credentials.Assumptions
   import_endpoint_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.Assumptions
   import_resolver_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.resolver.Assumptions
-  import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
+  import_google_golang_org_protobuf_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_golang_protobuf_proto_Assumption : _root_.Perennial.github_com.golang.protobuf.proto.Assumptions
   import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
@@ -376,6 +378,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.cloneCompare_unfold
   Assumptions.WithRequireLeader_unfold
   Assumptions.withVersion_unfold
+  Assumptions.GetStreamToGetResponse_unfold
   Assumptions.NewKV_unfold
   Assumptions.NewLease_unfold
   Assumptions.NewLeaseFromLeaseClient_unfold
@@ -465,10 +468,11 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_v3_credentials_Assumption
   Assumptions.import_endpoint_Assumption
   Assumptions.import_resolver_Assumption
-  Assumptions.import_proto_Assumption
+  Assumptions.import_google_golang_org_protobuf_proto_Assumption
   Assumptions.import_tls_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_io_Assumption
+  Assumptions.import_golang_protobuf_proto_Assumption
   Assumptions.import_peer_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_mvccpb_Assumption

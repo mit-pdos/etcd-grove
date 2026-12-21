@@ -4770,6 +4770,28 @@ SPECIAL['path'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates `ErrBadPattern` and runs
 its translated initializer, an `errors.New` call (prove-smallinits, 2026-11-20; until then the
 trust-boundary axiom `opaqueInitsOk`).'''), ['ErrBadPattern'])
+# (#101 item 7, 2026-12-21) github.com/golang/protobuf v1.5.4's `proto`, from its model
+# (models/golang-protobuf): every variable translated with its initializer
+_V1 = 'github_com.golang.protobuf.proto'
+_V1T = '_root_.Perennial.github_com.golang.protobuf.proto.TextMarshaler'
+SPECIAL[_V1] = newvars_cfg(dict(
+    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+their translated initializers: six `errors.New` errors, the two default `TextMarshaler`s (struct literals),
+five byte slices (`[]byte` of string constants) and `zeroBytes` (`make([]byte, 0, 0)`); its `sync.Map`
+caches are zero (#101 item 7, 2026-12-21: the package is translated from its model, models/golang-protobuf).''',
+    alloc_types={'zeroBytes': 'GoSlice', 'nan': 'GoSlice', 'negInf': 'GoSlice', 'posInf': 'GoSlice',
+                 'endBraceNewline': 'GoSlice', 'newline': 'GoSlice',
+                 'compactTextMarshaler': _V1T, 'defaultTextMarshaler': _V1T,
+                 **{x: '_root_.Perennial.sync.Map' for x in ['extensionCache', 'messageTypeCache',
+                    'numFilesCache', 'enumCache', 'fileCache', 'propertiesCache']}},
+    before={'newline': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"\\n" as %_ ⟨-, -⟩'],
+            'endBraceNewline': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"}\\n" as %_ ⟨-, -⟩'],
+            'posInf': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"inf" as %_ ⟨-, -⟩'],
+            'negInf': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"-inf" as %_ ⟨-, -⟩'],
+            'nan': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"nan" as %_ ⟨-, -⟩'],
+            'zeroBytes': ['try wp_auto',
+                          'wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 0) (by decide)) as %_ ⟨-, -, -⟩']}),
+    ['ErrNil', 'ErrTooLarge', 'ErrInternalBadWireType', 'ErrMissingExtension', 'errNotExtendable', 'errBadUTF8'])
 SPECIAL['github_com.xiang90.probing'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float

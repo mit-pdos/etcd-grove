@@ -20,6 +20,13 @@ spec Proof/google_golang_org/protobuf/proto/PbOwned.lean PbOwnedOk 1
 spec Spec/google_golang_org/protobuf/proto/ClonePb.lean proto.ClonePb.spec 1
 spec RaftNoAx/Spec/google_golang_org/protobuf/proto/ClonePb.lean proto.ClonePb.spec 1
 spec RaftTla/Spec/google_golang_org/protobuf/proto/ClonePb.lean proto.ClonePb.spec 1
+# (#101 item 7, 2026-12-21) proto.Merge (v2's, and github.com/golang/protobuf v1.5.4's over it) and the
+# generated PbModelMerge of `PbMergeOk`: into `M.dst`, from `I.data.roC` (read-only, as above). `M.dst` is a
+# whole struct at every instance: the check's `inst` matches every `dst := …` of a `PbMergeC` (its one
+# instance, `pbRangeRespMerge`, is `rangeRespDecSt`: `∃ v, l ↦ v ∗ …`)
+spec Proof/google_golang_org/protobuf/proto/PbMergeOk.lean PbMergeOk 1
+spec Spec/google_golang_org/protobuf/proto/MergePb.lean proto.MergePb.spec 1
+spec Spec/github_com/golang/protobuf/proto/Merge.lean proto.Merge.spec 1
 # proto.Unmarshal into `I.data.blank` / `O.anyC`
 spec Spec/google_golang_org/protobuf/proto/UnmarshalPb.lean proto.UnmarshalPb.spec 1
 spec Spec/google_golang_org/protobuf/proto/UnmarshalPbReuse.lean proto.UnmarshalPbReuse.spec 1
