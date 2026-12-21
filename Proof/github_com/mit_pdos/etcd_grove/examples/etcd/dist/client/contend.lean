@@ -40,17 +40,23 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [cn : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 theorem contend.wp_proof
-    (hNewMutex : ∀ [_EM : EtcdModel GF], NewMutex.spec (GF := GF) (hG := hG))
-    (hMutexLock : ∀ [_EM : EtcdModel GF], Mutex.Lock.spec (GF := GF) (hG := hG))
+    (hNewMutex : ∀ γ : KMNames,
+      NewMutex.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ))
+    (hMutexLock : ∀ γ : KMNames,
+      Mutex.Lock.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ))
     (hMutexKey : ∀ [_EM : EtcdModel GF], Mutex.Key.spec (GF := GF) (hG := hG))
     (hMutexIsOwner : ∀ [_EM : EtcdModel GF], Mutex.IsOwner.spec (GF := GF) (hG := hG))
-    (hMutexUnlock : ∀ [_EM : EtcdModel GF], Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (hMutexUnlock : ∀ γ : KMNames,
+      Mutex.Unlock.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ))
     (hSessionClient : ∀ [_EM : EtcdModel GF], Session.Client.spec (GF := GF) (hG := hG))
-    (hNewElection : ∀ [_EM : EtcdModel GF], NewElection.spec (GF := GF) (hG := hG))
-    (hElectionCampaign : ∀ [_EM : EtcdModel GF], Election.Campaign.spec (GF := GF) (hG := hG))
+    (hNewElection : ∀ γ : KMNames,
+      NewElection.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ))
+    (hElectionCampaign : ∀ γ : KMNames,
+      Election.Campaign.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ))
     (hElectionKey : ∀ [_EM : EtcdModel GF], Election.Key.spec (GF := GF) (hG := hG))
     (hElectionRev : ∀ [_EM : EtcdModel GF], Election.Rev.spec (GF := GF) (hG := hG))
-    (hElectionResign : ∀ [_EM : EtcdModel GF], Election.Resign.spec (GF := GF) (hG := hG))
+    (hElectionResign : ∀ γ : KMNames,
+      Election.Resign.specAt (GF := GF) (hG := hG) (EM := etcdModelOfKV γ) (locksClient γ))
     (hCreateRevision : ∀ [_EM : EtcdModel GF], CreateRevision.spec (GF := GF) (hG := hG))
     (hCompare : ∀ [_EM : EtcdModel GF], Compare.spec (GF := GF) (hG := hG))
     (hcheck : fencePair.check.spec (GF := GF) (hG := hG)) :
@@ -65,12 +71,12 @@ theorem contend.wp_proof
   · iPkgInit
   ihave #Hok := ctxOk_of_isContext ci cd $$ [$Hctx $Hmd]
   wp_auto
-  wp_apply hNewMutex s σ cl (ids side) go!"locks/mutex" $$ [$Pn $Hs $Hmc] as %m ⟨#Hmut, Hst⟩
+  wp_apply hNewMutex γ s σ cl (ids side) go!"locks/mutex" $$ [$Pn $Hs $Hmc] as %m ⟨#Hmut, Hst⟩
   · ipureintro; decide
   ihave #H0 : etcdReached (GF := GF) (W64 0) $$ []
   · iapply etcdReached_zero
   (try wp_auto)
-  wp_apply hMutexLock m s σ cl (ids side) lockPrefix MutexSt.init ci cd (W64 0)
+  wp_apply hMutexLock γ m s σ cl (ids side) lockPrefix MutexSt.init ci cd (W64 0)
     $$ [$Pn $Hlt $Hmut $Hst $Hctx $Hmd $Hcan $H0] as %err ⟨Hlt, Hres⟩
   cases err
   case ok => wp_auto; iapply HΦ; iexact Hlt
@@ -94,17 +100,17 @@ theorem contend.wp_proof
   · iframe #
     iExactEq Hcmp; rfl
   (try wp_auto)
-  wp_apply hMutexUnlock m s σ cl (ids side) lockPrefix ⟨k, rev, hdr⟩ ci cd (W64 0)
+  wp_apply hMutexUnlock γ m s σ cl (ids side) lockPrefix ⟨k, rev, hdr⟩ ci cd (W64 0)
     $$ [$Pn $Hlt $Hmut $Hst $Hctx $Hmd $H0] as %err ⟨Hlt, -⟩
   cases err
   case ok => wp_auto; iapply HΦ; iexact Hlt
   cases ok
   case false => wp_auto; iapply HΦ; iexact Hlt
   wp_auto
-  wp_apply hNewElection s σ cl (ids side) go!"locks/election" $$ [$Pn $Hs $Hec] as %e ⟨#Hel, Hes⟩
+  wp_apply hNewElection γ s σ cl (ids side) go!"locks/election" $$ [$Pn $Hs $Hec] as %e ⟨#Hel, Hes⟩
   · ipureintro; decide
   (try wp_auto)
-  wp_apply hElectionCampaign e s σ cl (ids side) electionPrefix ElectionSt.init ci cd value (W64 0)
+  wp_apply hElectionCampaign γ e s σ cl (ids side) electionPrefix ElectionSt.init ci cd value (W64 0)
     $$ [$Pn $Hlt $Hel $Hes $Hctx $Hmd $Hcan $H0] as %err ⟨Hlt, Hres⟩
   · ipureintro; exact hv
   cases err
@@ -134,7 +140,7 @@ theorem contend.wp_proof
   · iframe #
     iExactEq Howner; rfl
   (try wp_auto)
-  wp_apply hElectionResign e s σ cl (ids side) electionPrefix ⟨ek, er, s, eh⟩ ci cd (W64 0)
+  wp_apply hElectionResign γ e s σ cl (ids side) electionPrefix ⟨ek, er, s, eh⟩ ci cd (W64 0)
     $$ [$Pn $Hlt $Hel $Hes $Hctx $Hmd $H0] as %err ⟨Hlt, -⟩
   cases err <;> wp_auto <;> iapply HΦ <;> iexact Hlt
 

@@ -3,7 +3,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.FencePairLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.contend
-public import Proof.go_etcd_io.etcd.client.v3.concurrency.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContenderLinked
 
 @[expose] public section
 noncomputable section
@@ -26,12 +26,12 @@ variable [cn : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
 theorem wp_contend : contend.spec (GF := GF) (hG := hG) :=
   contend.wp_proof (GF := GF) (hG := hG)
-    (by intro em; exact wp_NewMutex) (by intro em; exact Mutex.wp_Lock)
+    wp_locks_NewMutex wp_locks_Mutex_Lock
     (by intro em; exact Mutex.wp_Key) (by intro em; exact Mutex.wp_IsOwner)
-    (by intro em; exact Mutex.wp_Unlock) (by intro em; exact Session.wp_Client)
-    (by intro em; exact wp_NewElection) (by intro em; exact Election.wp_Campaign)
+    wp_locks_Mutex_Unlock (by intro em; exact Session.wp_Client)
+    wp_locks_NewElection wp_locks_Election_Campaign
     (by intro em; exact Election.wp_Key) (by intro em; exact Election.wp_Rev)
-    (by intro em; exact Election.wp_Resign) (by intro em; exact v3.wp_CreateRevision)
+    wp_locks_Election_Resign (by intro em; exact v3.wp_CreateRevision)
     (by intro em; exact v3.wp_Compare) fencePair.wp_check
 
 end Perennial.EtcdGrove.etcd_dist_client

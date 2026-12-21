@@ -2,6 +2,7 @@
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.fencePair__check
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ContenderClient
 
 @[expose] public section
 set_option synthInstance.maxSize 4096
@@ -40,8 +41,8 @@ abbrev contend.spec : Prop :=
      metadata.outgoingCtxOkC ci ∗ context.isCancelCtxCtx ci cd ∗ ctxErrClient ci cd ∗
      isKv api γ.kv false ∗ kmInv γ ∗
      isSession (EM := etcdModelOfKV γ) s σ cl (ids side) ∗
-     isEtcdMutexClient (EM := etcdModelOfKV γ) cl lockPrefix ∗
-     isEtcdMutexClient (EM := etcdModelOfKV γ) cl electionPrefix ∗
+     locksClient γ cl lockPrefix ∗
+     locksClient γ cl electionPrefix ∗
      isFencePair (EM := etcdModelOfKV γ) mn ids lockPrefix locks ∗ fenceTurn mn side ∗
      isFencePair (EM := etcdModelOfKV γ) en ids electionPrefix leaders ∗ fenceTurn en side }}
     (App (App (App (App (App (Val (@! client.contend)) (Val #(GoInterface.ok ci)))
