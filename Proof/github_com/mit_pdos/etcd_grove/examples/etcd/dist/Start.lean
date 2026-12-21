@@ -122,10 +122,11 @@ theorem bootSt_facts (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64
 /-- **The boot state's pinned fields** (the cache's `BootForm`) and its model state (`gSt0`). -/
 theorem bootSt_cache (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
     (hb : srvBootLogOk ps bl) :
-    BootForm (kvModelSt γk (bootEntries bl)) ∧ gstOf (kvModelSt γk (bootEntries bl)) = gSt0 := by
+    BootForm (kvModelSt γk (bootEntries bl)) ∧ gstOf (kvModelSt γk (bootEntries bl)) = gSt0 ∧
+      (kvModelSt γk (bootEntries bl)).leases = [] := by
   have h : kvModel γk (bootEntries bl) = [[], []] := by
     rw [kvModel_bootE _ ps bl hb, hlog]
-  refine ⟨⟨?_, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_⟩, ?_, congrArg Prod.snd (kvFold_boot γk ps bl hb)⟩
   · unfold kvModelSt; exact kvStateOf_compacted _
   · unfold kvModelSt kvStateOf; rw [h]; rfl
   · unfold kvModelSt gstOf gSt0
@@ -434,14 +435,15 @@ of the writers' inputs over the cache's extension `cacheT γc` at the model's st
 (`pendH_alloc` at `cacheSlots (2 · len(ns)) nops`), and every writer machine's address set to serve the store: the
 orchestrator's `cacheShare eps ns nops`, every writer address's `remoteAddr`. -/
 theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
-    (hσ : σ₀.changes = [[]] ∧ BootForm σ₀ ∧ gstOf σ₀ = gSt0) (eps ns : List GoString) (nops : w64)
+    (hσ : σ₀.changes = [[]] ∧ BootForm σ₀ ∧ gstOf σ₀ = gSt0 ∧ σ₀.leases = []) (eps ns : List GoString)
+    (nops : w64)
     (hnd : ns.Nodup) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗ membersAt (Gg := Gg) eps Γ -∗
       etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
       ∃ (ρ : RemoteGS) (γc : GName), cacheShare (Gg := Gg) (ρ := ρ) eps ns nops ∗
         [∗list] a ∈ ns,
           remoteAddr (Gg := Gg) (ρ := ρ) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) Γ.kv (cacheT γc)) kvEop) a := by
-  obtain ⟨hch, hbf, hgst⟩ := hσ
+  obtain ⟨hch, hbf, hgst, hl0⟩ := hσ
   iintro #Hreg Hs #Hm Hkv
   imod (mono_list_own_alloc (GF := GF) ([[]] : List (List mvcc.Change))) with ⟨%γc, Ha, #Hlb⟩
   let γkm : client.KMNames := ⟨Γ.kv, γc, γc, fun _ => True⟩
@@ -458,7 +460,7 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
         refine ⟨changesPut_boot σ₀ hch, hbf, ?_⟩
         rw [hbf.rev, hch]
         first | decide | simp
-      · ipureintro; exact hgst
+      · ipureintro; exact ⟨hgst, hl0, leaseZ_of_gst0 σ₀ hgst⟩
     · ipureintro
       exact ⟨⟨List.Pairwise.nil, fun e he => by cases he⟩, fun e he => by cases he⟩
   imod mapCtx_alloc (Gg := Gg) (I := VIn cacheG) ⊤ ns (sint.nat nops * readTries) hnd with ⟨%ρ, -, #Hmc, Hu⟩
@@ -856,8 +858,9 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · iexact Hmem
           · iexact Ha
       · -- cache: the store of Put inputs at the boot state (kv-style), the cache's pending writes
-        obtain ⟨hbf, hgst⟩ := bootSt_cache c.γk hlog (distPs d) _ hbl
-        have hcs := cache_start (Gg := Gg) c.view rfl _ ⟨hch, hbf, hgst⟩ eps ns s.ops hnsnd (by omega)
+        obtain ⟨hbf, hgst, hl0⟩ := bootSt_cache c.γk hlog (distPs d) _ hbl
+        have hcs := cache_start (Gg := Gg) c.view rfl _ ⟨hch, hbf, hgst, hl0⟩ eps ns s.ops hnsnd
+          (by omega)
         rw [show c.view.kv = c.γk from rfl] at hcs
         imod hcs $$ Hreg Hn Hmem Hetcd with ⟨%ρ, %γc, Ho, #Ha⟩
         imodintro

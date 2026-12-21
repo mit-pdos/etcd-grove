@@ -473,8 +473,9 @@ good store's key-values. -/
 theorem outputBytes_cutOut_lt (x : InM) (ops : List TOp) (m : OutM) (es : List entry)
     (hs : KeysSorted es) (hk : ∀ e ∈ es, e.key' ∈ wksL ∧ e.r'.Val'.length ≤ valMax)
     (hkv : m.kvs = [] ∨ ∃ key e o, m.kvs = (rangeAllL es key e o).1)
-    (hres : ∀ q ∈ m.res, ResOk es q) (hrl : m.res.length < 2 ^ 32) :
+    (hres : ∀ q ∈ m.res, ResOk es q) (hrl : m.res.length < 2 ^ 32) (hp : m.prev = []) :
     (outputBytes (cutOut x ops m)).length < 2 ^ 63 := by
+  have h0 := kvsBytes_le es hk [] (by simp) (fun _ h => by cases h)
   have hK := kvs_ok es hs hk m.kvs hkv (limN x.opt m.kvs)
   have hkb := kvsBytes_le es hk _ hK.1 hK.2
   have hr : ∀ r ∈ List.zipWith truncR ops m.res, (tResBytes r).length ≤ 26 + (8 + 1024 * (45 + valMax)) := by
@@ -503,7 +504,7 @@ theorem outputBytes_cutOut_lt (x : InM) (ops : List TOp) (m : OutM) (es : List e
       (2 ^ 32 - 1) * (26 + (8 + 1024 * (45 + valMax))) := Nat.mul_le_mul_right _ hzl
   have hv : valMax = 1048576 := rfl
   unfold cutOut
-  simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton]
+  simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton, hp]
   omega
 
 /-! ## A step keeps a store good -/

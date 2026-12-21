@@ -31,11 +31,11 @@ variable [GooseExts]
 
 /-- **A reader's input** (see the file header). -/
 def cacheRangeM (k : GoString) : InM :=
-  ⟨W64 0, k, [], [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, [], [], [], []⟩
+  ⟨W64 0, k, [], [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, [], [], [], [], false⟩
 
 /-- **A writer's input** (see the file header). -/
 def cachePutM (k v : GoString) : InM :=
-  ⟨W64 1, k, v, [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, [], [], [], []⟩
+  ⟨W64 1, k, v, [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, [], [], [], [], false⟩
 
 /-- A reader's input is one `Gen` may return. -/
 theorem genIn_cacheRange {k : GoString} (hk : k ∈ wksL) : GenIn (cacheRangeM k) := by

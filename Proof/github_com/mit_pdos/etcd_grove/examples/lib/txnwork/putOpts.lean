@@ -84,14 +84,11 @@ theorem putOpts.wp_proof (wp_WithIgnoreValue : EtcdGrove.WithIgnoreValue.spec (G
     iexists s'
     iframe opts
     iapply optsOwn_snoc $$ [$Hs' $Hc' $Hl $Hf]
-  iunfold optsOwn at Ho
-  icases Ho with ⟨%fs, Hs, -, Hl⟩
-  ipersist Hs
   (try wp_auto)
   imodintro
   iapply HΦ
   unfold putOptsM
-  iapply optsAt_of_own $$ [$Hs $Hl]
+  iexact Ho
 
 end proof
 

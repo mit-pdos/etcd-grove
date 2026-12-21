@@ -9,6 +9,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.gen__cmp
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.gen__key
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.gen__val
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.gen__upTo
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.gen__end
 
 @[expose] public section
 
@@ -31,7 +32,8 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 theorem gen.cmp.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
-    (wp_val : gen.val.spec (GF := GF) (hG := hG)) (wp_upTo : gen.upTo.spec (GF := GF) (hG := hG)) :
+    (wp_val : gen.val.spec (GF := GF) (hG := hG)) (wp_upTo : gen.upTo.spec (GF := GF) (hG := hG))
+    (wp_end : gen.«end».spec (GF := GF) (hG := hG)) :
     gen.cmp.spec (GF := GF) (hG := hG) := by
   intro g bud ns
   wp_start as Hg
@@ -71,11 +73,13 @@ theorem gen.cmp.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
   wp_apply wp_upTo $$ [$Hg] as %nm ⟨Hg, %Hnm⟩
   · ipureintro; constructor <;> decide
   (try wp_auto)
+  wp_apply wp_end $$ [$Hg] as %e ⟨Hg, %He⟩
+  (try wp_auto)
   iapply HΦ
   iframe
   ipureintro
   simp at Ha Hb Hnm
-  refine ⟨by word, by word, by word, by word, Hk, Hvl, by word, by word⟩
+  refine ⟨by word, by word, by word, by word, Hk, Hvl, by word, by word, He⟩
 end proof
 
 end etcd_txnlin

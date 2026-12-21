@@ -86,10 +86,10 @@ theorem wp_encTRes : encTRes.spec (GF := GF) (hG := hG) :=
 theorem wp_decTRes : decTRes.spec (GF := GF) (hG := hG) :=
   decTRes.wp_proof Dec.wp_Int Dec.wp_I64 Dec.wp_Bool wp_decKVs
 theorem wp_EncInput : EncInput.spec (GF := GF) (hG := hG) :=
-  EncInput.wp_proof Enc.wp_Int Enc.wp_Str wp_encROpt wp_encCmps wp_encTOps wp_encNode
+  EncInput.wp_proof Enc.wp_Int Enc.wp_Str wp_encROpt wp_encCmps wp_encTOps wp_encNode Enc.wp_Bool
 theorem wp_DecInput : DecInput.spec (GF := GF) (hG := hG) :=
   DecInput.wp_proof wp_NewDec Dec.wp_Done Dec.wp_Int Dec.wp_Str wp_decROpt wp_decCmps wp_decTOps wp_decLen
-    wp_decNode
+    wp_decNode Dec.wp_Bool
 theorem wp_EncOutput : EncOutput.spec (GF := GF) (hG := hG) :=
   EncOutput.wp_proof Enc.wp_Bool Enc.wp_Int Enc.wp_I64 wp_encTRes wp_encKVs
 theorem wp_DecOutput : DecOutput.spec (GF := GF) (hG := hG) :=

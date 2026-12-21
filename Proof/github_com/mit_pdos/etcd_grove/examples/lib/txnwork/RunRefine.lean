@@ -144,7 +144,8 @@ def RunOk (x : InM) (s0 : List EtcdKv) (r : w64) (fr : Int) (ops : List TOp) : P
       KeysIn (mvcc.applyChanges r s (txn.srvOps s0 r s (wOpsL x fr ops)).1)
 
 /-- **The model's run of a branch is the server's**, at every depth: the store, the changed flag. -/
-theorem run_store (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise etcdKvLess) (r : w64) :
+theorem run_store (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise etcdKvLess)
+    (hl0 : leaseZ s0) (r : w64) :
     ∀ (n : Nat) (fr : Int) (ops : List TOp), brMeasure x fr ops = n → OpsIn x ops →
       RunOk x s0 r fr ops := by
   intro n
@@ -243,7 +244,7 @@ theorem run_store (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise
         obtain ⟨e1, e2⟩ := runStepL_txn x (s0.map entOf) r fr acc op k
         rw [e1, e2, wOne_txnW x fr op k, txn.srvOp_txn, runTxL_unfold]
         simp only
-        rw [← holdsAllL_cmpM s0 hs0, ite_wOpsL]
+        rw [← holdsAllL_cmpM s0 hl0, ite_wOpsL]
         have h := hsub op List.mem_cons_self
           (if holdsAllL (s0.map entOf) (nodeTxL x fr (sint.Z op.Sub')).cmps = true then
             (nodeTxL x fr (sint.Z op.Sub')).thn else (nodeTxL x fr (sint.Z op.Sub')).els)
@@ -320,11 +321,11 @@ theorem runTxL_top (x : InM) (pre kvs : List entry) (r : w64) :
         holdsAllL pre x.cmps) := by
   rw [runTxL_unfold]; rfl
 
-theorem branch_txnOk (x : InM) (σ : KVState) :
+theorem branch_txnOk (x : InM) (σ : KVState) (hl : leaseZ σ.kvs) :
     (txnWireOf (txnOfIn x)).branch (txn.txnOk σ.kvs (txnWireOf (txnOfIn x))) =
       wOpsL x (-1) (if holdsAllL (σ.kvs.map entOf) x.cmps then x.thn else x.els) := by
   have hok : txn.txnOk σ.kvs (txnWireOf (txnOfIn x)) = holdsAllL (σ.kvs.map entOf) x.cmps := by
-    rw [txnWireOf_txnOfIn, holdsAllL_cmpM σ.kvs σ.kvs_sorted]
+    rw [txnWireOf_txnOfIn, holdsAllL_cmpM σ.kvs hl]
   rw [hok, txnWireOf_txnOfIn]
   unfold TxnModel.branch
   split <;> simp_all
@@ -332,7 +333,7 @@ theorem branch_txnOk (x : InM) (σ : KVState) :
 /-- **For a transaction the model does not refuse, the model's state after it is the server's**
 (`kvOpStep`), and its output's revision and verdict are the server's. -/
 theorem mrunL_txn_state (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
-    (hk : KeysIn σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (hk : KeysIn σ.kvs) (hl : leaseZ σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
     (hbo : ((branchOkL x (-1) x.thn).2 && (branchOkL x (-1) x.els).2) = true)
     (hig : ignOkL x (gstOf σ).kvs (topTxL x) = true) :
     (mrunL x (gstOf σ)).1 = gstOf (kvOpStep (.txn (txnWireOf (txnOfIn x))) σ) ∧
@@ -364,7 +365,7 @@ theorem mrunL_txn_state (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : 
       ite_false]
   rw [hm, hr, hg]
   rw [runTxL_top]
-  have hrun := run_store x hx σ.kvs hs (W64 ((σ.rev + 1 : Nat) : Int)) _ (-1)
+  have hrun := run_store x hx σ.kvs hs hl (W64 ((σ.rev + 1 : Nat) : Int)) _ (-1)
     (if holdsAllL (σ.kvs.map entOf) x.cmps then x.thn else x.els) rfl
     (fun o h => by
       unfold allOpsL
@@ -375,12 +376,12 @@ theorem mrunL_txn_state (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : 
   -- the server's step
   have hpi : txn.PathsIgnOk σ.kvs
       ((txnWireOf (txnOfIn x)).branch (txn.txnOk σ.kvs (txnWireOf (txnOfIn x)))) := by
-    rw [branch_txnOk]
-    exact (ignOk_path x hx σ.kvs hs _ (topTxL x) rfl
+    rw [branch_txnOk x σ hl]
+    exact (ignOk_path x hx σ.kvs hs hl _ (topTxL x) rfl
       (fun o h => by unfold allOpsL; exact List.mem_append_left _ h)).1 hig
   have hpl : txn.PathsLeaseOk σ.kvs σ.leases.ids
       ((txnWireOf (txnOfIn x)).branch (txn.txnOk σ.kvs (txnWireOf (txnOfIn x)))) := by
-    rw [branch_txnOk]
+    rw [branch_txnOk x σ hl]
     exact lease_path x hx σ.kvs _ _ (-1) _ rfl
       (fun o h => by
         unfold allOpsL
@@ -394,12 +395,12 @@ theorem mrunL_txn_state (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : 
     rw [if_pos ⟨hpi, hpl⟩]
     unfold txn.srvRunTxn
     simp only
-    rw [branch_txnOk]
+    rw [branch_txnOk x σ hl]
   have hok : (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf (txnOfIn x))).1 =
       holdsAllL (σ.kvs.map entOf) x.cmps := by
     unfold txn.srvRunTxn
     simp only
-    rw [txnWireOf_txnOfIn, holdsAllL_cmpM σ.kvs hs]
+    rw [txnWireOf_txnOfIn, holdsAllL_cmpM σ.kvs hl]
   rw [hstep, hok, hrun.1, hrun.2.1]
   simp only [Bool.false_or]
   by_cases h0 : (txn.srvOps σ.kvs (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
@@ -436,12 +437,12 @@ theorem mrunL_txn_dup (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (st : GS
 /-- **The apply's key-not-found refusal is the model's `Fail 1`**, at the state it is refused at;
 neither changes the state. -/
 theorem mrunL_txn_knf (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
-    (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (hl : leaseZ σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
     (hbo : ((branchOkL x (-1) x.thn).2 && (branchOkL x (-1) x.els).2) = true)
     (hr : txnRefusedAt (txnWireOf (txnOfIn x)) σ) :
     mrunL x (gstOf σ) = (gstOf σ, failOutM (W64 1), []) ∧
       kvOpStep (.txn (txnWireOf (txnOfIn x))) σ = σ := by
-  have hig := (txnRefusedAt_iff x hx σ).1 hr
+  have hig := (txnRefusedAt_iff x hx σ hl).1 hr
   refine ⟨?_, ?_⟩
   · have htm' := htm; have hig' := hig
     simp only [topTxL] at htm' hig'

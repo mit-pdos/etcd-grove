@@ -42,13 +42,12 @@ theorem delOpts.wp_proof (wp_WithFromKey : EtcdGrove.WithFromKey.spec (GF := GF)
     wp_apply wp_slice_literal (l := [f])
     isplitr
     · ipureintro; rfl
-    iintro %lsl ⟨Hl1, _⟩
-    ipersist Hl1
+    iintro %lsl ⟨Hl1, Hc1⟩
     (try wp_auto)
     imodintro
     iapply HΦ
     rw [show delOptsM go!"\x00" = [withFromKeyM] by unfold delOptsM endOptsM fromKeyS; rw [if_pos (by decide)]]
-    iapply optsAt_one $$ [$Hl1 $Hf]
+    iapply optsOwn_one $$ [$Hl1 $Hc1 $Hf]
   · (try wp_auto)
     have hfk := Hif
     clear Hif
@@ -57,24 +56,22 @@ theorem delOpts.wp_proof (wp_WithFromKey : EtcdGrove.WithFromKey.spec (GF := GF)
       wp_apply wp_slice_literal (l := ([] : List GoFunc))
       isplitr
       · ipureintro; rfl
-      iintro %lsl ⟨Hl1, _⟩
-      ipersist Hl1
+      iintro %lsl ⟨Hl1, Hc1⟩
       (try wp_auto)
       imodintro
       iapply HΦ
       rw [show delOptsM [] = [] by unfold delOptsM endOptsM fromKeyS; simp]
-      iapply optsAt_zero $$ [$Hl1]
+      iapply optsOwn_nil $$ [$Hl1 $Hc1]
     · wp_apply wp_WithRange e as %f #Hf
       wp_apply wp_slice_literal (l := [f])
       isplitr
       · ipureintro; rfl
-      iintro %lsl ⟨Hl1, _⟩
-      ipersist Hl1
+      iintro %lsl ⟨Hl1, Hc1⟩
       (try wp_auto)
       imodintro
       iapply HΦ
       rw [show delOptsM e = [withRangeM e] by unfold delOptsM endOptsM fromKeyS; rw [if_neg (show ¬ e = [W8 0] from hfk), if_neg Hif]]
-      iapply optsAt_one $$ [$Hl1 $Hf]
+      iapply optsOwn_one $$ [$Hl1 $Hc1 $Hf]
 
 end proof
 

@@ -48,7 +48,7 @@ put or a delete. -/
 theorem outEqualL_self (x : InM) (ops : List TOp) (a : OutM) (ha : a.err = false)
     (hk : x.kind = W64 1 ∨ x.kind = W64 2) : outEqualL x ops a a = true := by
   unfold outEqualL
-  rcases hk with hk | hk <;> simp [ha, hk]
+  rcases hk with hk | hk <;> simp [ha, hk, kvsEqualL]
 
 /-- A refusal's output (`Fail f`, `f ≠ 0`) passes `outEqual` against itself. -/
 theorem outEqualL_fail (x : InM) (ops : List TOp) (f : w64) (hf : f ≠ W64 0) :
@@ -73,7 +73,7 @@ theorem outOkAt_range (m : InM) (hk : m.kind = W64 0) (st : GSt) (ym : OutM)
 
 /-- A put's output is the model's. -/
 theorem outOkAt_put (m : InM) (hk : m.kind = W64 1) (st : GSt) :
-    outOkAt m st (mrunL (putIn m.key m.val m.ign) st).2.1 := by
+    outOkAt m st (mrunL (putIn m.key m.val m.ign m.prev) st).2.1 := by
   unfold outOkAt
   rw [mrunL_putIn_kind m st hk]
   apply outEqualL_self _ _ _ _ (Or.inl hk)
@@ -84,7 +84,7 @@ theorem outOkAt_put (m : InM) (hk : m.kind = W64 1) (st : GSt) :
 
 /-- A delete's output is the model's. -/
 theorem outOkAt_del (m : InM) (hk : m.kind = W64 2) (st : GSt) :
-    outOkAt m st (mrunL (delIn m.key m.end_) st).2.1 := by
+    outOkAt m st (mrunL (delIn m.key m.end_ m.prev) st).2.1 := by
   unfold outOkAt
   rw [mrunL_delIn_kind m st hk]
   apply outEqualL_self _ _ _ _ (Or.inr hk)
@@ -95,25 +95,27 @@ theorem outOkAt_del (m : InM) (hk : m.kind = W64 2) (st : GSt) :
 
 /-- **An output as `call`'s literals build it** for `m` (see the file header): a refusal's holds only its
 code (`Output{Fail: f}`), only a range's has key-values, only a transaction's has results, and only a range
-result has key-values (`txnRes`'s `TRes{Kind: TPut}`, `TRes{Kind: TDel, N}`, `TRes{Kind: TTxn, Ok}`). -/
+result has key-values (`txnRes`'s `TRes{Kind: TPut}`, `TRes{Kind: TDel, N}`, `TRes{Kind: TTxn, Ok}`), and
+only a put's or a delete's has previous key-values (`Prev`). -/
 def outShape (m : InM) (ym : OutM) : Prop :=
   (ym.fail ≠ W64 0 → ym = failOutM ym.fail) ∧ (m.kind ≠ W64 0 → ym.kvs = []) ∧
     ((m.kind = W64 0 ∨ m.kind = W64 1 ∨ m.kind = W64 2) → ym.res = []) ∧
-    ∀ r ∈ ym.res, r.kind ≠ W64 0 → r.kvs = []
+    (∀ r ∈ ym.res, r.kind ≠ W64 0 → r.kvs = []) ∧ (m.kind ≠ W64 1 → m.kind ≠ W64 2 → ym.prev = [])
 
 /-- An output with no key-values or results, a refusal's holding only its code. -/
 theorem outShape_plain (m : InM) (ym : OutM) (hk : ym.kvs = []) (hr : ym.res = [])
+    (hp : m.kind ≠ W64 1 → m.kind ≠ W64 2 → ym.prev = [])
     (hf : ym.fail ≠ W64 0 → ym = failOutM ym.fail) : outShape m ym :=
-  ⟨hf, fun _ => hk, fun _ => hr, fun r h => by rw [hr] at h; cases h⟩
+  ⟨hf, fun _ => hk, fun _ => hr, fun r h => (by rw [hr] at h; cases h), hp⟩
 
 /-- A refusal's output. -/
 theorem outShape_fail (m : InM) (f : w64) : outShape m (failOutM f) :=
-  outShape_plain m _ rfl rfl (fun _ => rfl)
+  outShape_plain m _ rfl rfl (fun _ _ => rfl) (fun _ => rfl)
 
 /-- A range's output: no results, no refusal. -/
 theorem outShape_range (m : InM) (hk : m.kind = W64 0) (ym : OutM) (hf : ym.fail = W64 0)
-    (hr : ym.res = []) : outShape m ym :=
-  ⟨fun h => absurd hf h, fun h => absurd hk h, fun _ => hr, fun r h => by rw [hr] at h; cases h⟩
+    (hr : ym.res = []) (hp : ym.prev = []) : outShape m ym :=
+  ⟨fun h => absurd hf h, fun h => absurd hk h, fun _ => hr, fun r h => (by rw [hr] at h; cases h), fun _ _ => hp⟩
 
 /-- An answer the model allows, when the model's is not a refusal, is not one. -/
 theorem outOkAt_fail (m : InM) (st : GSt) (ym : OutM) (h : outOkAt m st ym)
@@ -130,25 +132,25 @@ theorem mrunL_range_fail (m : InM) (hk : m.kind = W64 0) (st : GSt) :
   unfold mrunL; rw [if_pos hk]; rfl
 
 /-- A put's model output. -/
-theorem outShape_putIn (m : InM) (k v : GoString) (ign : w64) (st : GSt) :
-    outShape m (mrunL (putIn k v ign) st).2.1 := by
-  have hk : (putIn k v ign).kind = W64 1 := rfl
+theorem outShape_putIn (m : InM) (hm : m.kind = W64 1) (k v : GoString) (ign : w64) (p : Bool) (st : GSt) :
+    outShape m (mrunL (putIn k v ign p) st).2.1 := by
+  have hk : (putIn k v ign p).kind = W64 1 := rfl
   unfold mrunL
   rw [if_neg (by rw [hk]; decide), if_pos hk]
   split
   · exact outShape_fail m (W64 1)
-  · exact outShape_plain m _ rfl rfl (fun h => absurd rfl h)
+  · exact outShape_plain m _ rfl rfl (fun h => absurd hm h) (fun h => absurd rfl h)
 
 /-- A delete's model output. -/
-theorem outShape_delIn (m : InM) (k e : GoString) (st : GSt) :
-    outShape m (mrunL (delIn k e) st).2.1 := by
-  have hk : (delIn k e).kind = W64 2 := rfl
+theorem outShape_delIn (m : InM) (hm : m.kind = W64 2) (k e : GoString) (p : Bool) (st : GSt) :
+    outShape m (mrunL (delIn k e p) st).2.1 := by
+  have hk : (delIn k e p).kind = W64 2 := rfl
   unfold mrunL
   rw [if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide), if_pos hk]
   dsimp only
   split
-  · exact outShape_plain m _ rfl rfl (fun h => absurd rfl h)
-  · exact outShape_plain m _ rfl rfl (fun h => absurd rfl h)
+  · exact outShape_plain m _ rfl rfl (fun _ h => absurd hm h) (fun h => absurd rfl h)
+  · exact outShape_plain m _ rfl rfl (fun _ h => absurd hm h) (fun h => absurd rfl h)
 
 mutual
 /-- One response's results have key-values only if they are a range's. -/
@@ -211,7 +213,7 @@ end
 /-- A transaction's reply. -/
 theorem outShape_txn (m : InM) (hk : m.kind = W64 3) (rv : w64) (ok : Bool) (ms : List OpRespM) :
     outShape m { zOut with rev := rv, ok := ok, res := txnResL m (topTxL m) ok ms } := by
-  refine ⟨fun h => absurd rfl h, fun _ => rfl, ?_, ?_⟩
+  refine ⟨fun h => absurd rfl h, fun _ => rfl, ?_, ?_, fun _ _ => rfl⟩
   · rintro (h | h | h) <;> (rw [hk] at h; cases h)
   · exact resL_kvs m _ _ 0 ms
 

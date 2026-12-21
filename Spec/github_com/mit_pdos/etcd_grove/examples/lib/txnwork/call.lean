@@ -8,7 +8,7 @@ by its step, fired at most once; a transaction's `txnUpd`, none if the handler's
 unknown outcome's output (`errOutM`), or an output `ym` that is either, for a transaction the handler's
 check refuses (`staticRef`), the model's answer at every store, which it leaves (no update fired); or,
 for the state `σ` the update fired at (`callResM`), unless the check refuses it, one the model allows `m`
-at `σ` when `σ`'s store is of workload keys (`outOkAt`: `outEqualL` against `mrunL`'s, `TStep.ok`'s
+at `σ` when `σ`'s store is of workload keys and of lease-`0` key-values (`leaseZ`, SCW 11; `outOkAt`: `outEqualL` against `mrunL`'s, `TStep.ok`'s
 premise; a range's and a nested range's ties in any order).
 
 Premises: the packages' facts and `errors.As`'s target (the client's context lemma). Restated
@@ -51,7 +51,7 @@ abbrev call.spec : Prop :=
       ∃ ym : OutM, outOwn y ym ∗
         (⌜staticRef m ∧ outShape m ym ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
           ∃ σ : KVState, callResM m Q σ ∗
-            ⌜¬ staticRef m → GoodSt (gstOf σ) →
+            ⌜¬ staticRef m → GoodSt (gstOf σ) → leaseZ σ.kvs →
               outOkAt m (gstOf σ) ym ∧ outShape m ym⌝)) }}
 
 end spec

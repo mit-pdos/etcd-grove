@@ -206,7 +206,7 @@ theorem putPins (x : InM) (hx : cacheG x) (hgen : GenIn x) (σ σ' : KVState) (h
     σ'.changes = σ.changes ++ [[mvcc.Change.put x.key x.val (W64 0)]] ∧ σ'.rev = σ.rev + 1 := by
   obtain ⟨hch'', hb'', -⟩ := cache_step x hx σ hb hc
   have hg'' : gstOf (srvStep x σ) = (mrunL x (gstOf σ)).1 := by
-    rw [srvStep_put x hx.1, mrunL_putIn_kind _ _ hx.1, mrunL_putIn σ _ _ _ (genIn_put x hgen hx.1).1]
+    rw [srvStep_put x hx.1, mrunL_putIn_kind _ _ hx.1, mrunL_putIn σ _ _ _ _ (genIn_put x hgen hx.1).1]
   have hrev'' : (srvStep x σ).rev = σ.rev + 1 := by
     rw [hb''.rev, hb.rev, hch'', List.length_append, List.length_singleton]
   have hrev : σ'.rev = σ.rev + 1 := by
@@ -261,7 +261,7 @@ theorem abortPins (σ σ' : KVState) (hb : BootForm σ) (hr : σ.rev < 2 ^ 63) (
 theorem putAns_rev (x : InM) (hx : cacheG x) (st : GSt) (o : OutM)
     (h : outEqualL x (mrunL x st).2.2 o (mrunL x st).2.1 = true) : o.rev = st.rev + W64 1 := by
   have hm : mrunL x st = (⟨putIgnL st.kvs (st.rev + W64 1) x.key x.val x.ign, st.rev + W64 1⟩,
-      { zOut with rev := st.rev + W64 1 }, []) := by
+      { zOut with rev := st.rev + W64 1, prev := prevOfL x st.kvs [] }, []) := by
     unfold mrunL; simp [hx.1, hx.2]
   rw [hm] at h
   unfold outEqualL at h
@@ -521,7 +521,7 @@ instance planOk_timeless γ chs : Timeless (planOk (GF := GF) γ chs) := by
 /-- **The invariant's facts** (see the file header). -/
 def HOk (c : HSt) : Prop :=
   run tSeq tSeq.init c.h = some c.s ∧ PendOkH c.s (gstOf c.σ) c.M c.nx ∧ kvGood (gstOf c.σ) ∧
-    ChangesPut c.σ ∧ BootForm c.σ ∧ c.σ.rev < 2 ^ 63 ∧ 1 ≤ c.σ.rev
+    ChangesPut c.σ ∧ BootForm c.σ ∧ c.σ.rev < 2 ^ 63 ∧ 1 ≤ c.σ.rev ∧ (c.σ.leases = [] ∧ leaseZ c.σ.kvs)
 
 /-- **The invariant's contents** (see the file header). -/
 def pendBodyH (γkm : client.KMNames) (γ : PendHNames) : IProp GF :=
@@ -837,13 +837,14 @@ theorem putClose (γkm : client.KMNames) (γ : PendHNames) (E : CoPset) (hR : �
     (h1 : List DH) (s1 : linkv.PSet GSt InM) (M1 : GMap Nat InM) (nx1 : Nat)
     (Hr1 : run tSeq tSeq.init h1 = some s1) (σ' : KVState) (Hp1 : PendOkH s1 (gstOf σ') M1 nx1)
     (Hf : kvGood (gstOf σ') ∧ ChangesPut σ' ∧ BootForm σ' ∧ σ'.rev < 2 ^ 63 ∧
-      σ'.changes = c.σ.changes ++ [[mvcc.Change.put m.key m.val (W64 0)]] ∧ σ'.rev = c.σ.rev + 1) :
+      σ'.changes = c.σ.changes ++ [[mvcc.Change.put m.key m.val (W64 0)]] ∧ σ'.rev = c.σ.rev + 1 ∧
+      (σ'.leases = [] ∧ leaseZ σ'.kvs)) :
     ghostVar γ.pn.s (1 : Qp).half h1 ∗ etcdKV γkm.kv σ' ∗ monoListAuthOwn γkm.ch 1 σ'.changes ∗
       ghostMapAuth γ.pn.p 1 M1 ∗ monoListAuthOwn γ.r 1 c.rs ∗ planOk γ c.σ.changes ∗
       ([∗list] e ∈ c.rs, ▷ readerEntry γkm γ c.σ.rev e) ∗ attempted γ m ⊢
     |={E}=> ▷ pendBodyH (GF := GF) γkm γ ∗ monoListLbOwn γkm.ch σ'.changes := by
-  obtain ⟨hk', hcg', hb', hr', hch, hrev⟩ := Hf
-  obtain ⟨-, -, -, -, hb, -, h1r⟩ := Hok
+  obtain ⟨hk', hcg', hb', hr', hch, hrev, hlz'⟩ := Hf
+  obtain ⟨-, -, -, -, hb, -, h1r, -⟩ := Hok
   iintro ⟨Hv, Hσ, Hch, Hm, Hrs, #Hp, Hl, #Hatt⟩
   ihave #Hlb := monoListLbOwn_get γkm.ch 1 σ'.changes $$ Hch
   imod fireAll γkm γ E hR hsub c.σ.rev σ' hrev ⟨hb', hk'⟩ M1 nx1 c.rs h1 s1
@@ -856,7 +857,7 @@ theorem putClose (γkm : client.KMNames) (γ : PendHNames) (E : CoPset) (hR : �
   imodintro
   iframe Hlb
   iapply bodyH_close γkm γ h2 s2 σ' M1 nx1 c.rs
-    ⟨Hok2.1, Hok2.2, hk', hcg', hb', hr', show 1 ≤ σ'.rev by omega⟩ _ σ'.rev hch.symm rfl
+    ⟨Hok2.1, Hok2.2, hk', hcg', hb', hr', show 1 ≤ σ'.rev by omega, hlz'⟩ _ σ'.rev hch.symm rfl
   iframe Hv Hσ Hch Hm Hrs Hp' Hl
 
 end lawsG
@@ -893,11 +894,12 @@ theorem sysOut (γkm : client.KMNames) (st : GSt) (l : List (List mvcc.Change)) 
     (cacheR (GF := GF) γkm).sysState st ∗ monoListLbOwn γkm.ch l ⊢
       ∃ σ : KVState, etcdKV γkm.kv σ ∗ monoListAuthOwn γkm.ch 1 σ.changes ∗
         ⌜gstOf σ = st ∧ kvGood (gstOf σ) ∧ ChangesPut σ ∧ BootForm σ ∧ σ.rev < 2 ^ 63 ∧
-          l <+: σ.changes⌝ := by
+          l <+: σ.changes ∧ (σ.leases = [] ∧ leaseZ σ.kvs)⌝ := by
   show iprop(kvSysT γkm.kv (cacheT γkm.ch) st ∗ ⌜kvGood st⌝) ∗ _ ⊢ _
   iintro ⟨⟨Hs, %Hg⟩, #Hl⟩
   iunfold kvSysT at Hs
-  icases Hs with ⟨%σ, Hσ, HT, %Hst⟩
+  icases Hs with ⟨%σ, Hσ, HT, %Hstl⟩
+  obtain ⟨Hst, Hlz⟩ := Hstl
   iunfold cacheT at HT
   icases HT with ⟨Hch, %Hf⟩
   ihave %Hp := mono_list_auth_lb_valid γkm.ch 1 σ.changes l $$ Hch Hl
@@ -905,11 +907,11 @@ theorem sysOut (γkm : client.KMNames) (st : GSt) (l : List (List mvcc.Change)) 
   iframe Hσ Hch
   ipureintro
   subst Hst
-  exact ⟨rfl, Hg, Hf.1, Hf.2.1, Hf.2.2, Hp.2⟩
+  exact ⟨rfl, Hg, Hf.1, Hf.2.1, Hf.2.2, Hp.2, Hlz⟩
 
 /-- The far side's state from the KV's. -/
 theorem sysIn (γkm : client.KMNames) (σ : KVState)
-    (h : kvGood (gstOf σ) ∧ ChangesPut σ ∧ BootForm σ ∧ σ.rev < 2 ^ 63) :
+    (h : kvGood (gstOf σ) ∧ ChangesPut σ ∧ BootForm σ ∧ σ.rev < 2 ^ 63) (hl : σ.leases = [] ∧ leaseZ σ.kvs) :
     etcdKV γkm.kv σ ∗ monoListAuthOwn γkm.ch 1 σ.changes ⊢
       (cacheR (GF := GF) γkm).sysState (gstOf σ) := by
   show _ ⊢ iprop(kvSysT γkm.kv (cacheT γkm.ch) (gstOf σ) ∗ ⌜kvGood (gstOf σ)⌝)
@@ -922,7 +924,7 @@ theorem sysIn (γkm : client.KMNames) (σ : KVState)
     · iunfold cacheT
       iframe Hch
       ipureintro; exact h.2
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, hl⟩
   · ipureintro; exact h.1
 
 /-- After an abort at the far side: the invariant closed, at the same changes. -/
@@ -934,11 +936,11 @@ theorem abortClose (γkm : client.KMNames) (γ : PendHNames) (c : HSt) (Hok : HO
   iintro ⟨Hs, #Hlb, Hv, Hm, Hrs, #Hp, Hl⟩
   icases sysOut γkm _ _ $$ [Hs] with ⟨%σ', Hσ, Hch, %Hf⟩
   · iframe Hs Hlb
-  obtain ⟨habs, hk', hcg', hb', hr', hpre⟩ := Hf
-  obtain ⟨Hr, Hpo, -, -, hb, hr, h1r⟩ := Hok
+  obtain ⟨habs, hk', hcg', hb', hr', hpre, hlz'⟩ := Hf
+  obtain ⟨Hr, Hpo, -, -, hb, hr, h1r, -⟩ := Hok
   obtain ⟨hch, hrev⟩ := abortPins c.σ σ' hb hr hb' hr' hpre habs
   rw [← habs] at Hpo
-  iapply bodyH_close γkm γ c.h c.s σ' c.M c.nx c.rs ⟨Hr, Hpo, hk', hcg', hb', hr', show 1 ≤ σ'.rev by omega⟩
+  iapply bodyH_close γkm γ c.h c.s σ' c.M c.nx c.rs ⟨Hr, Hpo, hk', hcg', hb', hr', show 1 ≤ σ'.rev by omega, hlz'⟩
     c.σ.changes c.σ.rev hch.symm hrev.symm
   iframe Hv Hσ Hch Hm Hrs Hp Hl
 
@@ -999,7 +1001,7 @@ theorem pendH_fire (γkm : client.KMNames) (γ : PendHNames) (n : Nat) (x : VIn 
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists gstOf c.σ
   isplitl [Hσ Hch]
-  · iapply sysIn γkm c.σ ⟨Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1⟩
+  · iapply sysIn γkm c.σ ⟨Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1⟩ Hok.2.2.2.2.2.2.2
     iframe Hσ Hch
   isplit
   · -- abort: nothing moved
@@ -1014,14 +1016,14 @@ theorem pendH_fire (γkm : client.KMNames) (γ : PendHNames) (n : Nat) (x : VIn 
   imod Hclose2 with -
   icases sysOut γkm _ _ $$ [Hs] with ⟨%σ', Hσ, Hch, %Hf⟩
   · iframe Hs Hlb0
-  obtain ⟨habs, hk', hcg', hb', hr', hpre⟩ := Hf
+  obtain ⟨habs, hk', hcg', hb', hr', hpre, hlz'⟩ := Hf
   obtain ⟨hch, hrev⟩ := putPins x.1 x.2.2 x.2.1 c.σ σ' Hok.2.2.2.2.1 Hok.2.2.2.1 Hok.2.2.2.2.2.1 hb' hcg'
     hr' hpre habs
   imod ghost_map_delete $$ Hm Htok with Hm
   have Hp1 : PendOkH c.s (gstOf σ') (GMap.delete n c.M) c.nx := by
     rw [habs]; exact pendOk_fire Hok.2.1 n x.1 hn
   imod putClose γkm γ ((⊤ \ (cacheR (GF := GF) γkm).Eop) \ ↑pendHCtxN) readHN_sub eappH_subR x.1 x.2.2 c Hok c.h c.s _ c.nx Hok.1 σ' Hp1
-    ⟨hk', hcg', hb', hr', hch, hrev⟩ $$ [Hv Hσ Hch Hm Hrs Hl] with ⟨Hb, -⟩
+    ⟨hk', hcg', hb', hr', hch, hrev, hlz'⟩ $$ [Hv Hσ Hch Hm Hrs Hl] with ⟨Hb, -⟩
   · iframe Hv Hσ Hch Hm Hrs Hp Hl Hatt
   imod Hclose $$ [Hb] with -
   · iexact Hb
@@ -1083,7 +1085,7 @@ theorem pendH_choice (γkm : client.KMNames) (γ : PendHNames) (x : VIn cacheG) 
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
       iexists gstOf c.σ
       isplitl [Hσ Hch]
-      · iapply sysIn γkm c.σ ⟨Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1⟩
+      · iapply sysIn γkm c.σ ⟨Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1⟩ Hok.2.2.2.2.2.2.2
         iframe Hσ Hch
       isplit
       · -- abort: nothing moved
@@ -1100,7 +1102,7 @@ theorem pendH_choice (γkm : client.KMNames) (γ : PendHNames) (x : VIn cacheG) 
       imod Hclose2 with -
       icases sysOut γkm _ _ $$ [Hs] with ⟨%σ', Hσ, Hch, %Hf⟩
       · iframe Hs Hlb0
-      obtain ⟨habs, hk', hcg', hb', hr', hpre⟩ := Hf
+      obtain ⟨habs, hk', hcg', hb', hr', hpre, hlz'⟩ := Hf
       obtain ⟨hch, hrev⟩ := putPins x.1 x.2.2 x.2.1 c.σ σ' Hok.2.2.2.2.1 Hok.2.2.2.1 Hok.2.2.2.2.2.1 hb'
         hcg' hr' hpre habs
       icases Hc with (⟨HU, >Hlc, >Hγc⟩ | ⟨>Hf', -⟩ | Hc)
@@ -1116,9 +1118,9 @@ theorem pendH_choice (γkm : client.KMNames) (γ : PendHNames) (x : VIn cacheG) 
             with ⟨Hv, %Hr1, HK⟩
           imod HK with HK
           imod putClose γkm γ (((⊤ \ (cacheR (GF := GF) γkm).Eop) \ ↑pendHCtxN) \ ↑writeHN) readHN_subW eappH_subWR x.1 x.2.2 c Hok _ s1 c.M c.nx Hr1 σ' Hp1'
-            ⟨hk', hcg', hb', hr', hch, hrev⟩ $$ [Hv Hσ Hch Hm Hrs Hl] with ⟨Hb, #Hlb'⟩
+            ⟨hk', hcg', hb', hr', hch, hrev, hlz'⟩ $$ [Hv Hσ Hch Hm Hrs Hl] with ⟨Hb, #Hlb'⟩
           · iframe Hv Hσ Hch Hm Hrs Hp Hl Hatt
-          ihave #Hpf := putFact_put γkm x.1 x.2.2 c.σ σ' Hok.2.2.2.2.1 Hok.2.2.2.2.2.2
+          ihave #Hpf := putFact_put γkm x.1 x.2.2 c.σ σ' Hok.2.2.2.2.1 Hok.2.2.2.2.2.2.1
             (by omega) hch o.1 ha $$ Hlb'
           imod dghostVar_update (some o) γc none $$ Hγc with Hγc
           imod dghostVar_persist γc 1 (some o) $$ Hγc with #Hγc
@@ -1145,7 +1147,7 @@ theorem pendH_choice (γkm : client.KMNames) (γ : PendHNames) (x : VIn cacheG) 
             with ⟨Hv, %Hr1, HK⟩
           imod HK with -
           imod putClose γkm γ (((⊤ \ (cacheR (GF := GF) γkm).Eop) \ ↑pendHCtxN) \ ↑writeHN) readHN_subW eappH_subWR x.1 x.2.2 c Hok _ s1 _ (c.nx + 1) Hr1 σ' Hp2
-            ⟨hk', hcg', hb', hr', hch, hrev⟩ $$ [Hv Hσ Hch Hm Hrs Hl] with ⟨Hb, -⟩
+            ⟨hk', hcg', hb', hr', hch, hrev, hlz'⟩ $$ [Hv Hσ Hch Hm Hrs Hl] with ⟨Hb, -⟩
           · iframe Hv Hσ Hch Hm Hrs Hp Hl Hatt
           imod Hclosec $$ [Hf Hγc] with -
           · inext
@@ -1210,7 +1212,8 @@ theorem pendH_choice (γkm : client.KMNames) (γ : PendHNames) (x : VIn cacheG) 
     imod ghost_map_insert c.nx x.1 (Hok.2.1.fresh c.nx (Nat.le_refl _)) $$ Hm with ⟨Hm, Htok⟩
     imod Hclose $$ [Hv Hσ Hch Hm Hrs Hl] with -
     · iapply bodyH_close γkm γ (c.h ++ [kvDec x .err]) s1 c.σ (GMap.insert c.nx x.1 c.M) (c.nx + 1) c.rs
-        ⟨Hr1, Hp1, Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1, Hok.2.2.2.2.2.2⟩
+        ⟨Hr1, Hp1, Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1, Hok.2.2.2.2.2.2.1,
+          Hok.2.2.2.2.2.2.2⟩
         c.σ.changes c.σ.rev rfl rfl
       iframe Hv Hσ Hch Hm Hrs Hp Hl
     imodintro
@@ -1298,7 +1301,8 @@ theorem pendH_register (γkm : client.KMNames) (γ : PendHNames) (x : InM)
     ihave #Hidx := monoListIdxOwn_get c.rs.length (⟨r, x, γd, γt⟩ : RRec) (by simp) $$ Hrlb
     imod Hclose $$ [Hv Hσ Hch Hm Hrs Hl] with -
     · iapply bodyH_close γkm γ _ s' c.σ c.M c.nx (c.rs ++ [⟨r, x, γd, γt⟩])
-        ⟨Hr', Hok', Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1, Hok.2.2.2.2.2.2⟩
+        ⟨Hr', Hok', Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2.1, Hok.2.2.2.2.2.1, Hok.2.2.2.2.2.2.1,
+          Hok.2.2.2.2.2.2.2⟩
         c.σ.changes c.σ.rev rfl rfl
       iframe Hv Hσ Hch Hm Hrs Hp
       iapply BigSepL.bigSepL_snoc.2
@@ -1596,11 +1600,12 @@ theorem sysOutG (γkm : client.KMNames) (st : GSt) (l : List (List mvcc.Change))
     (kvRG (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop).sysState st ∗ monoListLbOwn γkm.ch l ⊢
       ∃ σ : KVState, etcdKV γkm.kv σ ∗ monoListAuthOwn γkm.ch 1 σ.changes ∗
         ⌜gstOf σ = st ∧ kvGood (gstOf σ) ∧ ChangesPut σ ∧ BootForm σ ∧ σ.rev < 2 ^ 63 ∧
-          l <+: σ.changes⌝ := by
+          l <+: σ.changes ∧ (σ.leases = [] ∧ leaseZ σ.kvs)⌝ := by
   show iprop(kvSysT γkm.kv (cacheT γkm.ch) st ∗ ⌜kvGood st⌝) ∗ _ ⊢ _
   iintro ⟨⟨Hs, %Hg⟩, #Hl⟩
   iunfold kvSysT at Hs
-  icases Hs with ⟨%σ, Hσ, HT, %Hst⟩
+  icases Hs with ⟨%σ, Hσ, HT, %Hstl⟩
+  obtain ⟨Hst, Hlz⟩ := Hstl
   iunfold cacheT at HT
   icases HT with ⟨Hch, %Hf⟩
   ihave %Hp := mono_list_auth_lb_valid γkm.ch 1 σ.changes l $$ Hch Hl
@@ -1608,7 +1613,7 @@ theorem sysOutG (γkm : client.KMNames) (st : GSt) (l : List (List mvcc.Change))
   iframe Hσ Hch
   ipureintro
   subst Hst
-  exact ⟨rfl, Hg, Hf.1, Hf.2.1, Hf.2.2, Hp.2⟩
+  exact ⟨rfl, Hg, Hf.1, Hf.2.1, Hf.2.2, Hp.2, Hlz⟩
 
 /-- **The invariant at the workload's start** (see the file header): from the far side's state at the
 model's start (with a lower bound of the boot's changes) and the slots `L`, the invariant, lintest's
@@ -1622,7 +1627,7 @@ theorem pendH_alloc (γkm : client.KMNames) (L : List (Nat × Nat)) (hL : L.Nodu
   iintro Hs #Hlb
   icases sysOutG γkm _ _ $$ [Hs] with ⟨%σ0, Hσ, Hch, %Hf⟩
   · iframe Hs Hlb
-  obtain ⟨habs, hk, hcg, hb, hr, hpre⟩ := Hf
+  obtain ⟨habs, hk, hcg, hb, hr, hpre, hlz⟩ := Hf
   have hrev : σ0.rev = 1 := by
     have h1 := congrArg GSt.rev habs
     simp only [gstOf] at h1
@@ -1631,7 +1636,7 @@ theorem pendH_alloc (γkm : client.KMNames) (L : List (Nat × Nat)) (hL : L.Nodu
     have hl : σ0.changes.length = 1 := by rw [← hb.rev]; exact hrev
     exact (hpre.eq_of_length (by rw [hl]; rfl)).symm
   have Hok : HOk ⟨[], tSeq.init, σ0, ∅, 0, []⟩ := by
-    refine ⟨rfl, ?_, hk, hcg, hb, hr, show 1 ≤ σ0.rev by omega⟩
+    refine ⟨rfl, ?_, hk, hcg, hb, hr, show 1 ≤ σ0.rev by omega, hlz⟩
     show PendOkH tSeq.init (gstOf σ0) ∅ 0
     rw [habs]
     exact (pendOk_init : PendOkH (linkv.pInit kvB) kvB.init (∅ : GMap Nat InM) 0)

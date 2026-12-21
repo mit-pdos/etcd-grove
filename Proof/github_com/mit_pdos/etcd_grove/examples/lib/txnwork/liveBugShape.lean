@@ -41,7 +41,7 @@ theorem liveBugShape.wp_proof (wp_sortNoneLimit : sortNoneLimit.spec (GF := GF) 
   intro x m
   wp_start as ⟨#Hin, %Hw⟩
   ihave %Hx := (show inOwn x m ⊢ ⌜x.Kind' = m.kind ∧ x.Opt' = m.opt⌝ from by
-    iintro H; iunfold inOwn at H; icases H with ⟨%Hp, -⟩; ipureintro; exact ⟨Hp.1, Hp.2.2.2.2.2⟩) $$ Hin
+    iintro H; iunfold inOwn at H; icases H with ⟨%Hp, -⟩; ipureintro; exact ⟨Hp.1, Hp.2.2.2.2.2.1⟩) $$ Hin
   wp_auto
   wp_if_destruct
   · wp_apply wp_sortNoneLimit

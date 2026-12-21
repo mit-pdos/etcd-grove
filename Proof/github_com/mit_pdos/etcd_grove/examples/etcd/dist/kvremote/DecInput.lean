@@ -12,6 +12,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.NewDec
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Dec__Done
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Dec__Int
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Dec__Str
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Dec__Bool
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decROpt
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decCmps
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.decTOps
@@ -40,7 +41,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable [enc_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions]
 
-theorem DecInput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_Done : Dec.Done.spec (GF := GF) (hG := hG)) (wp_Int : Dec.Int.spec (GF := GF) (hG := hG)) (wp_Str : Dec.Str.spec (GF := GF) (hG := hG)) (wp_decROpt : decROpt.spec (GF := GF) (hG := hG)) (wp_decCmps : decCmps.spec (GF := GF) (hG := hG)) (wp_decTOps : decTOps.spec (GF := GF) (hG := hG)) (wp_decLen : decLen.spec (GF := GF) (hG := hG)) (wp_decNode : decNode.spec (GF := GF) (hG := hG)) :
+theorem DecInput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_Done : Dec.Done.spec (GF := GF) (hG := hG)) (wp_Int : Dec.Int.spec (GF := GF) (hG := hG)) (wp_Str : Dec.Str.spec (GF := GF) (hG := hG)) (wp_decROpt : decROpt.spec (GF := GF) (hG := hG)) (wp_decCmps : decCmps.spec (GF := GF) (hG := hG)) (wp_decTOps : decTOps.spec (GF := GF) (hG := hG)) (wp_decLen : decLen.spec (GF := GF) (hG := hG)) (wp_decNode : decNode.spec (GF := GF) (hG := hG)) (wp_Bool : Dec.Bool.spec (GF := GF) (hG := hG)) :
     DecInput.spec (GF := GF) (hG := hG) := by
   intro b bs dq
   wp_start as Hb
@@ -137,7 +138,7 @@ theorem DecInput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_Do
   try wp_auto
   try dsimp only
   ihave HI : (∃ (i : w64) (o : GoSlice) (ys : List lib.txnwork.Node) (ms : List EtcdGrove.etcd_txnlin.NodeM) (r : List w8) (ok' : Bool) (s : GoSlice) (dq : DFrac),
-      "i" ∷ i_ptr ↦ i ∗ "Hstruct" ∷ in_ptr ↦ ({ Kind' := y1, Key' := y2, Val' := y3, End' := y4, Ign' := y5, Opt' := y6, Cmps' := o7, Then' := o8, Else' := o9, Subs' := o } : Input) ∗ "Ho" ∷ o ↦* ys ∗
+      "i" ∷ i_ptr ↦ i ∗ "Hstruct" ∷ in_ptr ↦ ({ Kind' := y1, Key' := y2, Val' := y3, End' := y4, Ign' := y5, Opt' := y6, Cmps' := o7, Then' := o8, Else' := o9, Subs' := o, Prev' := false } : Input) ∗ "Ho" ∷ o ↦* ys ∗
       "Hocap" ∷ ownSliceCap lib.txnwork.Node o (DFrac.own 1) ∗ "#Hys" ∷ ([∗list] a;b ∈ ys;ms, EtcdGrove.etcd_txnlin.nodeOwn (GF := GF) a b) ∗
       "Hd" ∷ d ↦ ({ B' := s, Ok' := ok' } : Dec) ∗ "Hs" ∷ s ↦*{dq} r ∗
       "%Hi" ∷ ⌜ms.length = sint.nat i ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z n ∧
@@ -165,13 +166,19 @@ theorem DecInput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_Do
       · unfold ownDec
         iexists s, dq
         iframe
-      wp_apply wp_Done d r false $$ [Hd] as %dn %Hdn
+      try wp_auto
+      wp_apply wp_Bool d r false $$ [Hd] as %yp Hd
+      · iframe
+      icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%rp, %okp, Hd, %Hp⟩
+      try wp_auto
+      wp_apply wp_Done d rp okp $$ [Hd] as %dn %Hdn
       · iframe
       iapply HΦ
       cases dn
       · ileft; ipureintro; rfl
       obtain ⟨hok, -⟩ := Hdn rfl
-      cases hok
+      obtain ⟨hf', -⟩ := Hp hok
+      cases hf'
     have hok : ok' = true := GoGlobalContext.intoVal_inj_bool Hif
     subst hok
     ihave Hd : ownDec d r true $$ [Hd Hs]
@@ -210,21 +217,27 @@ theorem DecInput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_Do
   · unfold ownDec
     iexists s, dq
     iframe
-  wp_apply wp_Done d r ok' $$ [Hd] as %dn %Hdn
+  try wp_auto
+  wp_apply wp_Bool d r ok' $$ [Hd] as %yp Hd
+  · iframe
+  icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%rp, %okp, Hd, %Hp⟩
+  try wp_auto
+  wp_apply wp_Done d rp okp $$ [Hd] as %dn %Hdn
   · iframe
   iapply HΦ
   cases dn
   · ileft; ipureintro; rfl
-  obtain ⟨hok, hnil⟩ := Hdn rfl
+  obtain ⟨hokp, hnil⟩ := Hdn rfl
+  obtain ⟨hok, hrp⟩ := Hp hokp
   have hn : n = W64 ms.length := by first | word | (rw [hf] at hok; exact absurd hok (by decide))
   have hbs := Hi.2.2.2 hok
   iright
-  iexists ((⟨y1, y2, y3, y4, y5, y6, ys7, ys8, ys9, ms⟩ : EtcdGrove.etcd_txnlin.InM))
+  iexists ((⟨y1, y2, y3, y4, y5, y6, ys7, ys8, ys9, ms, yp⟩ : EtcdGrove.etcd_txnlin.InM))
   isplitr
-  · ipureintro; refine ⟨rfl, ?_⟩; rw [hbs, hnil, hn]; simp only [inputBytes, List.append_assoc, List.append_nil]
+  · ipureintro; refine ⟨rfl, ?_⟩; rw [hbs, hrp, hnil, hn]; simp only [inputBytes, List.append_assoc, List.append_nil]
   iunfold EtcdGrove.etcd_txnlin.inOwn
   isplit
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplit
   · iexact Ho7
   isplit

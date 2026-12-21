@@ -12,6 +12,8 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callPut
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.putOpts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.prevOpts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.failOf
 public import Spec.go_etcd_io.etcd.client.v3.kv__Put
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
@@ -52,10 +54,13 @@ set_option maxHeartbeats 800000 in
 theorem callPut.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_putOpts : putOpts.spec (GF := GF) (hG := hG))
+    (wp_prevOpts : prevOpts.spec (GF := GF) (hG := hG))
     (wp_Put : kv.Put.spec (GF := GF) (hG := hG))
-    (wp_failOf : failOf.spec (GF := GF) (hG := hG)) :
+    (wp_failOf : failOf.spec (GF := GF) (hG := hG))
+    (wp_kvsFrom : kvsFrom.spec (GF := GF) (hG := hG)) :
     callPut.spec (GF := GF) (hG := hG) := by
-  intro cl api γ key val ign Q hAs hign hsz
+  intro cl api γ key val ign prev Q hAs hign hsz
+  have hw := putWireOf_prevOpts key val ign prev
   wp_start as ⟨Hlt, #Hkc, Hau⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -67,24 +72,29 @@ theorem callPut.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
   (try wp_auto)
-  wp_apply wp_putOpts ign as %sl #Hopts
+  wp_apply wp_putOpts ign as %sl0 Hsl0
   · iframe #
+  (try wp_auto)
+  wp_apply wp_prevOpts sl0 (putOptsM ign) prev $$ [Hsl0] as %sl Hsl
+  · iframe #; iexact Hsl0
+  imod optsOwn_persist _ _ $$ Hsl with #Hopts
   (try wp_auto)
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
   ihave #HkvW := client.isKv_W api γ none false $$ Hkv
-  wp_apply (wp_Put api γ none false cctx ccd key val sl (putOptsM ign) Q) $$ [Hlt Hau]
+  wp_apply (wp_Put api γ none false cctx ccd key val sl (prevOptsM (putOptsM ign) prev) Q) $$ [Hlt Hau]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨putOptsM_ok key val ign, putModel_t key val ign, ?_, KVOp.inWO_none _⟩
-      rw [putWireOf_putOpts]; rfl
+      refine ⟨putOptsM_prev_ok key val ign prev, putModel_prev_t key val ign prev, ?_, KVOp.inWO_none _⟩
+      rw [hw]; rfl
     isplitl [Hau]
-    · iexact Hau
-    ipureintro; exact hsz
+    · rw [hw, kvOpStep_putOpOf_prev, ← putWireOf_putOpts]
+      iexact Hau
+    ipureintro; exact opSizeOk_put_prev key val ign prev hsz
   (try wp_auto)
   wp_apply Hccancel
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
@@ -93,20 +103,84 @@ theorem callPut.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   · iapply isPkgInit_access $$ Hrpc
   icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hσ, -⟩ | ⟨%Herr, #Hke, Hd⟩)
   · subst Herr
+    obtain ⟨hrev, hprev, -, -, -, hnr⟩ := Hσ
+    have hnr' : ¬ putRefusedAt (putWireOf (opPutModel key val (putOptsM ign))) σ := by
+      rw [putWireOf_putOpts, ← putRefusedAt_putOpOf_prev key val (W64 0) prev, ← hw]
+      exact hnr
+    have hpk : (opPutModel key val (prevOptsM (putOptsM ign) prev)).base.prevKV = prev := by
+      have h := congrArg (fun o => o.base.prevKV) hw
+      simpa [putWireOf, txn.putOpOf] using h
+    have hkk : (opPutModel key val (prevOptsM (putOptsM ign) prev)).key = key := by
+      have h := congrArg OpFull.key hw
+      simpa [putWireOf, txn.putOpOf] using h
+    have hprev' : m.prev = if prev then mvcc.findKey key σ.kvs else none := by
+      rw [hprev, hpk, hkk]
+      cases prev
+      · rfl
+      · simp only [↓reduceIte]
+        exact store_lookup_toKv σ key
+    clear hprev hnr
     iunfold putRespMsg at Hm
-    icases Hm with ⟨%Hnn, %h, %pk, #Hh, #Hhf, -⟩
+    icases Hm with ⟨%Hnn, %h, %pk, #Hh, #Hhf, #Hpk, #Hpm⟩
     iunfold hdrFull at Hhf
     icases Hhf with ⟨%Hhn, -, -, #Hrevf, -, -⟩
     wp_auto
-    iapply HΦ
-    iframe Hlt
-    iright
-    iexists σ
-    iframe HQ
-    rw [mrunL_putIn σ key val ign hign, if_neg Hσ.2.2.2.2.2]
-    iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, ?_, rfl, rfl, rfl, rfl⟩
-    exact Hσ.1
+    cases prev
+    · (try wp_auto)
+      iapply HΦ
+      iframe Hlt
+      iright
+      iexists σ
+      iframe HQ
+      rw [mrunL_putIn σ key val ign _ hign, if_neg hnr', prevOfL_putIn]
+      iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, ?_, rfl, rfl, rfl, rfl⟩
+      exact hrev
+    · cases hmp : m.prev with
+      | none =>
+        rw [hmp] at hprev'
+        have hfk : mvcc.findKey key σ.kvs = none := by
+          simp only [↓reduceIte] at hprev'; exact hprev'.symm
+        icases Hpm with %Hpn
+        subst Hpn
+        (try wp_auto)
+        iapply HΦ
+        iframe Hlt
+        iright
+        iexists σ
+        iframe HQ
+        rw [mrunL_putIn σ key val ign _ hign, if_neg hnr', prevOfL_putIn, hfk]
+        iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, ?_, rfl, rfl, rfl, rfl⟩
+        exact hrev
+      | some v =>
+        rw [hmp] at hprev'
+        have hfk : mvcc.findKey key σ.kvs = some v := by
+          simp only [↓reduceIte] at hprev'; exact hprev'.symm
+        icases Hpm with ⟨%Hpn, #Hkv⟩
+        (try wp_auto)
+        wp_if_destruct
+        all_goals first | exact absurd rfl Hpn | skip
+        (try wp_auto)
+        wp_apply wp_slice_literal (l := [pk])
+        isplitr
+        · ipureintro; rfl
+        iintro %lsl ⟨Hl1, _⟩
+        ipersist Hl1
+        ihave #Hks := kvsIs_one pk v $$ Hkv
+        wp_apply (wp_kvsFrom _ [pk] [v]) as %out #Hout
+        · iframe #
+        (try wp_auto)
+        iapply HΦ
+        iframe Hlt
+        iright
+        iexists σ
+        iframe HQ
+        rw [mrunL_putIn σ key val ign _ hign, if_neg hnr', prevOfL_putIn, hfk]
+        iapply outOwn_mk_prev _ _ rfl rfl rfl rfl ⟨rfl, rfl, ?_, rfl, rfl, rfl, rfl⟩
+        · exact hrev
+        simp only [↓reduceIte, Option.toList_some]
+        iexact Hout
   · obtain ⟨Hne, Hnull⟩ := Herr
+    rw [hw, putRefusedAt_putOpOf_prev, ← putWireOf_putOpts]
     ispecialize Hd $$ %trivial
     iunfold kvErr at Hke
     icases Hke with ⟨%hce, -, -⟩
@@ -128,7 +202,7 @@ theorem callPut.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
         ihave ⟨%σ, HQ, %Hr⟩ := R $$ %rfl
         iexists σ
         iframe HQ
-        rw [mrunL_putIn σ key val ign hign, if_pos Hr]
+        rw [mrunL_putIn σ key val ign prev hign, if_pos Hr]
         iexact Hy
       · ihave R := refusalOut_dupKey (GoInterface.ok ei) (putArm Q key val ign) $$ Hri HK Hd
         iunfold putArm at R

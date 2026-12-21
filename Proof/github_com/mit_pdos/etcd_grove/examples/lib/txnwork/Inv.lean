@@ -127,17 +127,21 @@ structure LinkvOk (c₀ : MC) (σ : KVState) (M : GMap Nat InM) (nx : Nat) : Pro
   fresh : ∀ n, nx ≤ n → M !! n = none
   gen : ∀ n i, M !! n = some i → GenIn i
   cfg : linkv.PReach TS c₀ ⟨gstOf σ, pendIns M⟩
+  /-- invariant `lease-zero` (SCW 11): no lease is granted (the workload grants none, and is the KV's only
+  writer) and every key-value has lease `0` (`leaseZ`): what a lease comparison's verdict reads. -/
+  lz : σ.leases = [] ∧ leaseZ σ.kvs
 
 /-- The relation at the start: the model's initial configuration, nothing pending. -/
-theorem linkvOk_init (σ : KVState) (he : gstOf σ = gSt0) :
+theorem linkvOk_init (σ : KVState) (he : gstOf σ = gSt0) (hl : σ.leases = []) :
     LinkvOk ⟨gSt0, []⟩ σ (∅ : GMap Nat InM) 0 := by
-  refine ⟨?_, fun _ _ => rfl, fun _ _ h => ?_, ?_⟩
+  refine ⟨?_, fun _ _ => rfl, fun _ _ h => ?_, ?_, hl, ?_⟩
   · rw [he]; exact ⟨List.Pairwise.nil, fun _ h => by cases h⟩
   · exact absurd h (by simp)
   · rw [he]
     have : pendIns (∅ : GMap Nat InM) = [] := by simp [pendIns]
     rw [this]
     exact .refl _
+  · exact leaseZ_of_gst0 σ he
 
 end pure
 
@@ -295,7 +299,8 @@ theorem revOwn_elem (γ : LinkvNames) (σ : KVState) :
 
 /-- **The invariant, allocated** from `etcdKV` at a state whose store is the model's initial one;
 with the library's initial state. -/
-theorem linkvInv_alloc (γk : KVNames) (σ : KVState) (he : gstOf σ = gSt0) (Em : CoPset) :
+theorem linkvInv_alloc (γk : KVNames) (σ : KVState) (he : gstOf σ = gSt0) (hl : σ.leases = [])
+    (Em : CoPset) :
     etcdKV (GF := GF) γk σ ⊢ |={Em}=> ∃ γ : LinkvNames, linkvInv γ γk ∗
       linkvState γ (linkv.pInit TS) := by
   iintro Hσ
@@ -317,7 +322,7 @@ theorem linkvInv_alloc (γk : KVNames) (σ : KVState) (he : gstOf σ = gSt0) (Em
       ipureintro
       exact ⟨GMap.lookup_insert _ _ _, fun n hn => by
         rw [GMap.lookup_insert_ne _ _ (by omega)]; rfl⟩
-    ipureintro; exact linkvOk_init σ he
+    ipureintro; exact linkvOk_init σ he hl
   imodintro
   iexists ⟨γh, γp, γr⟩
   iunfold linkvInv

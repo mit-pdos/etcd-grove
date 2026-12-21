@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`putOpts(ign)` (txnwork.go): the client's options of a put with the flags `ign` (`putOptsM`). New.
+`putOpts(ign)` (txnwork.go): the client's options of a put with the flags `ign` (`putOptsM`), owned (`prevOpts` appends to it; restated 2026-12-21, SCW 11: was `optsAt`). New.
 -/
 module
 
@@ -28,7 +28,7 @@ abbrev putOpts.spec : Prop :=
   ∀ (ign : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.putOpts)) (Val #ign))
-  {{ (sl : GoSlice), RET #sl; optsAt sl (putOptsM ign) }}
+  {{ (sl : GoSlice), RET #sl; optsOwn sl (putOptsM ign) }}
 
 end spec
 

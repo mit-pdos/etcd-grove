@@ -114,9 +114,20 @@ def reqL (x : InM) (fr : Int) (ops : List TOp) : List v3rpc.ReqOp := (wOpsL x fr
 
 /-- A comparison's key. -/
 theorem cmpM_key (c : Cmp) : (cmpM c).key = c.Key' := by
-  unfold cmpM
+  unfold cmpM cmpBaseM
   repeat' split
-  all_goals simp [compareM, cmpKeyM]
+  all_goals simp [compareM, cmpKeyM, cmpWithRangeM]
+
+/-- A comparison's range end: `End` (none, `""`, for the key alone). -/
+theorem cmpM_end (c : Cmp) : (cmpM c).rangeEnd = c.End' := by
+  unfold cmpM
+  split
+  · rename_i h
+    rw [h]
+    unfold cmpBaseM
+    repeat' split
+    all_goals simp [compareM, cmpKeyM]
+  · rfl
 
 /-- A put's check reads only its key. -/
 theorem putCheck_putTxnOp (o : OpFull) :

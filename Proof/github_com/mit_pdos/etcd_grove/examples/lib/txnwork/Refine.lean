@@ -22,6 +22,7 @@ store (`lookupL_sorted`).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ClientOps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Steps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.RunLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRefused
@@ -52,9 +53,22 @@ def entOf (e : EtcdKv) : entry := ⟨e.key, (kvOfE e).R'⟩
 /-- **The Go store of etcd's KV state**: the current key-values' entries, and the revision. -/
 def gstOf (σ : KVState) : GSt := ⟨σ.kvs.map entOf, W64 (σ.rev : Int)⟩
 
-/-- **`callPut`'s input**: a put of `key ↦ val` with the flags `ign`. -/
-def putIn (key val : GoString) (ign : w64) : InM :=
-  { zIn with kind := W64 1, key := key, val := val, ign := ign }
+/-- **`callPut`'s input**: a put of `key ↦ val` with the flags `ign`, asking for the previous key-value
+when `prev` (SCW 11). -/
+def putIn (key val : GoString) (ign : w64) (prev : Bool) : InM :=
+  { zIn with kind := W64 1, key := key, val := val, ign := ign, prev := prev }
+
+/-- **Every key-value's lease is `0`** (invariant `lease-zero`, SCW 11): the KV workload's store, whose
+writers attach no lease (`LinkvOk.lz`); what the model's lease comparison (`holdsVRL`'s `CLease`,
+`cmpInt(0, Num)`) reads. -/
+def leaseZ (s : List EtcdKv) : Prop := ∀ v ∈ s, v.lease = W64 0
+
+/-- The model's start store has no key-value, so `lease-zero` holds there. -/
+theorem leaseZ_of_gst0 (σ : KVState) (h : gstOf σ = gSt0) : leaseZ σ.kvs := by
+  have h0 : σ.kvs.map entOf = [] := congrArg GSt.kvs h
+  intro v hv
+  rw [List.map_eq_nil_iff.1 h0] at hv
+  cases hv
 
 /-! ## The store helpers -/
 
@@ -168,9 +182,9 @@ theorem lookupL_gstOf (σ : KVState) (k : GoString) :
 
 /-- `mrun` of a put input is `putIn`'s. -/
 theorem mrunL_putIn_kind (x : InM) (st : GSt) (h : x.kind = W64 1) :
-    mrunL x st = mrunL (putIn x.key x.val x.ign) st := by
+    mrunL x st = mrunL (putIn x.key x.val x.ign x.prev) st := by
   unfold mrunL putIn
-  simp [h]
+  simp [h, prevOfL]
 
 /-- The put `cli.Put(key, val, putOpts(ign)...)` sends. -/
 theorem putWireOf_putOpts (key val : GoString) (ign : w64) :
@@ -183,6 +197,46 @@ theorem putWireOf_putOpts (key val : GoString) (ign : w64) :
       decide_true, decide_false] <;>
     simp [putWireOf, opPutModel, opFold, OpFull.putInit, txn.putOpOf, withIgnoreValueM,
       withIgnoreLeaseM, OpFull.newOp, OpModel.zero]
+
+/-- The put `cli.Put(key, val, prevOpts(putOpts(ign), prev)...)` sends (SCW 11): `putWireOf_putOpts`'s, asking
+for the previous key-value when `prev`. -/
+theorem putWireOf_prevOpts (key val : GoString) (ign : w64) (prev : Bool) :
+    putWireOf (opPutModel key val (prevOptsM (putOptsM ign) prev)) =
+      txn.putOpOf key val (W64 0) prev (decide (ign &&& W64 1 ≠ W64 0))
+        (decide (ign &&& W64 2 ≠ W64 0)) := by
+  cases prev
+  · exact putWireOf_putOpts key val ign
+  · have h := putWireOf_putOpts key val ign
+    unfold opPutModel at h ⊢
+    rw [opFold_prevOpts]
+    simp only [ite_true]
+    unfold putWireOf at h ⊢
+    simp only [withPrevKVM]
+    unfold txn.putOpOf at h ⊢
+    simp only [OpFull.mk.injEq] at h
+    simp [h]
+
+/-- A put's step does not read its `PrevKV` flag. -/
+theorem kvOpStep_putOpOf_prev (k v : GoString) (l : w64) (p a b : Bool) :
+    kvOpStep (.put (txn.putOpOf k v l p a b)) = kvOpStep (.put (txn.putOpOf k v l false a b)) := by
+  funext σ
+  cases p <;> rfl
+
+/-- A put's refusal does not read its `PrevKV` flag. -/
+theorem putRefusedAt_putOpOf_prev (k v : GoString) (l : w64) (p a b : Bool) :
+    putRefusedAt (txn.putOpOf k v l p a b) = putRefusedAt (txn.putOpOf k v l false a b) := by
+  funext σ
+  cases p <;> rfl
+
+/-- `prevOpts` does not change the put's size. -/
+theorem opSizeOk_put_prev (key val : GoString) (ign : w64) (prev : Bool)
+    (h : opSizeOk (opPutModel key val (putOptsM ign))) :
+    opSizeOk (opPutModel key val (prevOptsM (putOptsM ign) prev)) := by
+  unfold opPutModel at h ⊢
+  rw [opFold_prevOpts]
+  cases prev
+  · exact h
+  · exact h
 
 /-- A flag word `Gen` draws is non-zero exactly when it has a flag. -/
 theorem ign_ne_zero_iff (ign : w64) (h : 0 ≤ sint.Z ign ∧ sint.Z ign < 4) :
@@ -243,14 +297,14 @@ theorem gstOf_putCommit (σ : KVState) (o : OpFull) (key val : GoString) (ign : 
       simp [setKeyL_eq_insR, entOf, kvOfE, hval, he]
 
 /-- `mrun` of the put `putIn`: refused at a missing key with a flag, else the put at the next revision. -/
-theorem mrunL_putIn_eq (key val : GoString) (ign : w64) (st : GSt) :
-    mrunL (putIn key val ign) st =
+theorem mrunL_putIn_eq (key val : GoString) (ign : w64) (prev : Bool) (st : GSt) :
+    mrunL (putIn key val ign prev) st =
       if ign ≠ W64 0 ∧ (lookupL st.kvs key).2 = false then (st, failOutM (W64 1), [])
       else (⟨putIgnL st.kvs (st.rev + W64 1) key val ign, st.rev + W64 1⟩,
-        { zOut with rev := st.rev + W64 1 }, []) := by
+        { zOut with rev := st.rev + W64 1, prev := prevOfL (putIn key val ign prev) st.kvs [] }, []) := by
   unfold mrunL
-  rw [if_neg (show ¬ (putIn key val ign).kind = W64 0 from (by decide : ¬ (W64 1 : w64) = W64 0)),
-    if_pos (show (putIn key val ign).kind = W64 1 from rfl)]
+  rw [if_neg (show ¬ (putIn key val ign prev).kind = W64 0 from (by decide : ¬ (W64 1 : w64) = W64 0)),
+    if_pos (show (putIn key val ign prev).kind = W64 1 from rfl)]
   rfl
 
 theorem ign_cases (ign : w64) (h : 0 ≤ sint.Z ign ∧ sint.Z ign < 4) :
@@ -264,12 +318,13 @@ theorem ign_cases (ign : w64) (h : 0 ≤ sint.Z ign ∧ sint.Z ign < 4) :
 
 open Classical in
 /-- **`mrun` of the put at `gstOf σ` is the server's put at `σ`** (see the file header). -/
-theorem mrunL_putIn (σ : KVState) (key val : GoString) (ign : w64)
+theorem mrunL_putIn (σ : KVState) (key val : GoString) (ign : w64) (prev : Bool)
     (hign : 0 ≤ sint.Z ign ∧ sint.Z ign < 4) :
-    mrunL (putIn key val ign) (gstOf σ) =
+    mrunL (putIn key val ign prev) (gstOf σ) =
       (gstOf (kvOpStep (.put (putWireOf (opPutModel key val (putOptsM ign)))) σ),
         (if putRefusedAt (putWireOf (opPutModel key val (putOptsM ign))) σ then failOutM (W64 1)
-         else { zOut with rev := W64 ((σ.rev + 1 : Nat) : Int) }), []) := by
+         else { zOut with rev := W64 ((σ.rev + 1 : Nat) : Int),
+                          prev := prevOfL (putIn key val ign prev) (gstOf σ).kvs [] }), []) := by
   rw [putWireOf_putOpts, mrunL_putIn_eq]
   generalize ho : txn.putOpOf key val (W64 0) false (decide (ign &&& W64 1 ≠ W64 0))
     (decide (ign &&& W64 2 ≠ W64 0)) = o
@@ -320,14 +375,16 @@ theorem mrunL_putIn (σ : KVState) (key val : GoString) (ign : w64)
 
 /-! ## The delete -/
 
-/-- **`callDel`'s input**: a delete of `key` (or of `[key, e)`, or from `key` on). -/
-def delIn (key e : GoString) : InM := { zIn with kind := W64 2, key := key, end_ := e }
+/-- **`callDel`'s input**: a delete of `key` (or of `[key, e)`, or from `key` on), asking for the
+previous key-values when `prev` (SCW 11). -/
+def delIn (key e : GoString) (prev : Bool) : InM :=
+  { zIn with kind := W64 2, key := key, end_ := e, prev := prev }
 
 /-- `mrun` of a delete input is `delIn`'s. -/
 theorem mrunL_delIn_kind (x : InM) (st : GSt) (h : x.kind = W64 2) :
-    mrunL x st = mrunL (delIn x.key x.end_) st := by
+    mrunL x st = mrunL (delIn x.key x.end_ x.prev) st := by
   unfold mrunL delIn
-  simp [h]
+  simp [h, prevOfL]
 
 /-- The delete `cli.Delete(key, delOpts(e)...)` sends: its key and its range end `e` (a key that is not
 empty: `WithFromKey` makes an empty key `"\x00"`). -/
@@ -348,19 +405,137 @@ theorem deleteWireOf_delOpts (key e : GoString) (hk : key ≠ []) :
 /-- The delete `callDel` sends. -/
 abbrev delW (key e : GoString) : OpFull := deleteWireOf (opDeleteModel key (delOptsM e))
 
+/-- The delete `cli.Delete(key, prevOpts(delOpts(e), prev)...)` sends (SCW 11): `delW key e`, asking for the
+previous key-values when `prev`. -/
+abbrev delWP (key e : GoString) (prev : Bool) : OpFull :=
+  deleteWireOf (opDeleteModel key (prevOptsM (delOptsM e) prev))
+
+theorem delWP_fields (key e : GoString) (prev : Bool) :
+    (delWP key e prev).key = (delW key e).key ∧
+      (delWP key e prev).base.rangeEnd = (delW key e).base.rangeEnd ∧
+      (delWP key e prev).base.prevKV = prev := by
+  have hp := delModel_prevKV key e
+  unfold delWP delW deleteWireOf opDeleteModel at *
+  rw [opFold_prevOpts]
+  cases prev
+  · simp only [Bool.false_eq_true, ite_false]
+    simp only [txn.deleteOpOf]
+    refine ⟨by trivial, by trivial, ?_⟩
+    first | exact hp | simpa using hp
+  · simp [withPrevKVM, txn.deleteOpOf]
+
+/-- `prevOpts` does not change the delete's range. -/
+theorem rangeIn_delWP (s : List EtcdKv) (key e : GoString) (prev : Bool) :
+    rangeIn s (delWP key e prev) = rangeIn s (delW key e) := by
+  obtain ⟨h1, h2, -⟩ := delWP_fields key e prev
+  unfold rangeIn
+  rw [h1, h2]
+
+/-- `prevOpts` does not change the delete's step. -/
+theorem kvOpStep_delWP (key e : GoString) (prev : Bool) :
+    kvOpStep (.deleteRange (delWP key e prev)) = kvOpStep (.deleteRange (delW key e)) := by
+  funext σ
+  show σ.commit (txn.delChanges σ.kvs (delWP key e prev)) = σ.commit (txn.delChanges σ.kvs (delW key e))
+  unfold txn.delChanges
+  rw [rangeIn_delWP]
+
+/-- `prevOpts` does not change the delete's size. -/
+theorem opSizeOk_del_prev (key e : GoString) (prev : Bool)
+    (h : opSizeOk (opDeleteModel key (delOptsM e))) :
+    opSizeOk (opDeleteModel key (prevOptsM (delOptsM e) prev)) := by
+  unfold opDeleteModel at h ⊢
+  rw [opFold_prevOpts]
+  cases prev
+  · exact h
+  · exact h
+
 /-- The model's range test is the client's. -/
 theorem inRangeL_eq (k key e : GoString) : inRangeL k key e = inRange key e k := by
   unfold inRangeL inRange fromKeyS
   rfl
 
+/-- In a sorted state, a single key's range is its key-value, if any. -/
+theorem sel_one (k : GoString) :
+    ∀ s : List EtcdKv, s.Pairwise etcdKvLess →
+      s.filter (fun v => inRange k [] v.key) = (mvcc.findKey k s).toList
+  | [], _ => by simp [mvcc.findKey]
+  | w :: ws, hs => by
+    rw [List.pairwise_cons] at hs
+    have ih := sel_one k ws hs.2
+    by_cases hw : w.key = k
+    · have hnil : ws.filter (fun v => inRange k [] v.key) = [] := by
+        rw [List.filter_eq_nil_iff]
+        intro y hy hyk
+        have hlt := hs.1 y hy
+        simp only [inRange, if_true, decide_eq_true_eq] at hyk
+        unfold etcdKvLess at hlt
+        rw [hw, hyk] at hlt
+        exact go.goStringLt_irrefl _ hlt
+      have hf : mvcc.findKey k (w :: ws) = some w := by simp [mvcc.findKey, List.find?_cons, hw]
+      rw [hf, List.filter_cons, if_pos (by simp [inRange, hw]), hnil]
+      rfl
+    · have hf : mvcc.findKey k (w :: ws) = mvcc.findKey k ws := by
+        simp [mvcc.findKey, List.find?_cons, hw]
+      rw [hf, ← ih]
+      simp [List.filter_cons, inRange, hw]
+
+/-- **A key-value of the store `σ` read back** (`KVStore.lookup`, as `kv.Put`'s `PrevKv` gives it): the
+key's key-value at `σ`. -/
+theorem store_lookup_toKv (σ : KVState) (k : GoString) :
+    (σ.store.lookup k).map (KVRec.toKv k) = mvcc.findKey k σ.kvs := by
+  have h := congrArg (fun m : KVStore => m.lookup k) (storeOf_kvs σ.store)
+  simp only [storeOf_lookup] at h
+  rw [← h, Option.map_map]
+  show ((mvcc.findKey k σ.store.kvs).map (KVRec.toKv k ∘ KVRec.ofKv)) = mvcc.findKey k σ.store.kvs
+  cases hf : mvcc.findKey k σ.store.kvs with
+  | none => rfl
+  | some kv =>
+    have hk := List.find?_some hf
+    simp only [decide_eq_true_eq] at hk
+    cases kv
+    simp_all [KVRec.toKv, KVRec.ofKv]
+
+/-- **The model's previous key-value of a put** at `gstOf σ` (`prevOf(in, kvs, "")`): the key's, at
+`σ`, when asked for. -/
+theorem prevOfL_putIn (σ : KVState) (key val : GoString) (ign : w64) (prev : Bool) :
+    prevOfL (putIn key val ign prev) (gstOf σ).kvs [] =
+      if prev then ((mvcc.findKey key σ.kvs).toList).map kvOfE else [] := by
+  cases prev
+  · rfl
+  · show (rangeAllL (σ.kvs.map entOf) key [] ⟨W64 0, W64 0, W64 0, false⟩).1 =
+      ((mvcc.findKey key σ.kvs).toList).map kvOfE
+    rw [show (rangeAllL (σ.kvs.map entOf) key [] ⟨W64 0, W64 0, W64 0, false⟩).1 =
+        ((σ.kvs.map entOf).filter (fun x => inRangeL x.key' key [])).map
+          (fun x => (⟨x.key', x.r'⟩ : KV)) by first | rfl | simp [rangeAllL, effOrderL]]
+    rw [List.filter_map, List.map_map, ← sel_one key σ.kvs σ.kvs_sorted]
+    rfl
+
+/-- **The model's previous key-values of a delete** at `gstOf σ` (`prevOf(in, kvs, end)`): the range's,
+at `σ`, when asked for. -/
+theorem prevOfL_delIn (σ : KVState) (key e : GoString) (prev : Bool) (o : OpFull)
+    (hsel : rangeIn σ.kvs o = σ.kvs.filter (fun v => inRange key e v.key)) :
+    prevOfL (delIn key e prev) (gstOf σ).kvs (delIn key e prev).end_ =
+      if prev then (rangeIn σ.kvs o).map kvOfE else [] := by
+  cases prev
+  · rfl
+  · show (rangeAllL (σ.kvs.map entOf) key e ⟨W64 0, W64 0, W64 0, false⟩).1 =
+      (rangeIn σ.kvs o).map kvOfE
+    rw [show (rangeAllL (σ.kvs.map entOf) key e ⟨W64 0, W64 0, W64 0, false⟩).1 =
+        ((σ.kvs.map entOf).filter (fun x => inRangeL x.key' key e)).map
+          (fun x => (⟨x.key', x.r'⟩ : KV)) by first | rfl | simp [rangeAllL, effOrderL]]
+    rw [hsel, List.filter_map, List.map_map]
+    rfl
+
 /-- **`mrun` of the delete at `gstOf σ` is the server's delete at `σ`** (a store of fewer than `2^63`
 key-values: a workload's has at most `NKeys`, `kvs_length_le_wks`): the state after it, and its output,
 the revision after it and the number of key-values in the range. -/
-theorem mrunL_delIn (σ : KVState) (key e : GoString) (hk : key ≠ []) (hlen : σ.kvs.length < 2 ^ 63) :
-    mrunL (delIn key e) (gstOf σ) =
+theorem mrunL_delIn (σ : KVState) (key e : GoString) (prev : Bool) (hk : key ≠ [])
+    (hlen : σ.kvs.length < 2 ^ 63) :
+    mrunL (delIn key e prev) (gstOf σ) =
       (gstOf (kvOpStep (.deleteRange (delW key e)) σ),
         { zOut with rev := W64 ((kvOpStep (.deleteRange (delW key e)) σ).rev : Int),
-                    n := W64 ((rangeIn σ.kvs (delW key e)).length : Int) }, []) := by
+                    n := W64 ((rangeIn σ.kvs (delW key e)).length : Int),
+                    prev := if prev then (rangeIn σ.kvs (delW key e)).map kvOfE else [] }, []) := by
   obtain ⟨hwk, hwe⟩ := deleteWireOf_delOpts key e hk
   unfold delW
   generalize deleteWireOf (opDeleteModel key (delOptsM e)) = o at hwk hwe ⊢
@@ -393,12 +568,12 @@ theorem mrunL_delIn (σ : KVState) (key e : GoString) (hk : key ≠ []) (hlen : 
       cases hin
   have hlen' : (rangeIn σ.kvs o).length < 2 ^ 63 :=
     Nat.lt_of_le_of_lt (by rw [hsel]; exact List.length_filter_le _ _) hlen
-  unfold mrunL delIn delRangeL
-  rw [if_neg (show ¬ ({ zIn with kind := W64 2, key := key, end_ := e } : InM).kind = W64 0 from
-      (by decide : ¬ (W64 2 : w64) = W64 0)),
-    if_neg (show ¬ ({ zIn with kind := W64 2, key := key, end_ := e } : InM).kind = W64 1 from
-      (by decide : ¬ (W64 2 : w64) = W64 1)),
-    if_pos (show ({ zIn with kind := W64 2, key := key, end_ := e } : InM).kind = W64 2 from rfl)]
+  have hp := prevOfL_delIn σ key e prev o hsel
+  unfold mrunL
+  rw [hp, if_neg (show ¬ (delIn key e prev).kind = W64 0 from (by decide : ¬ (W64 2 : w64) = W64 0)),
+    if_neg (show ¬ (delIn key e prev).kind = W64 1 from (by decide : ¬ (W64 2 : w64) = W64 1)),
+    if_pos (show (delIn key e prev).kind = W64 2 from rfl)]
+  unfold delIn delRangeL
   simp only
   unfold gstOf
   simp only
@@ -421,7 +596,7 @@ theorem mrunL_delIn (σ : KVState) (key e : GoString) (hk : key ≠ []) (hlen : 
         · have : v ∈ rangeIn σ.kvs o := by rw [hsel]; exact List.mem_filter.2 ⟨hv, hh⟩
           rw [h0] at this; cases this
       simp [this]
-    rfl
+    cases prev <;> rfl
   · have hpos : 0 < (rangeIn σ.kvs o).length := List.length_pos_iff.2 h0
     have hz : 0 < sint.Z (W64 ((rangeIn σ.kvs o).length : Int)) := by word
     rw [if_pos hz]

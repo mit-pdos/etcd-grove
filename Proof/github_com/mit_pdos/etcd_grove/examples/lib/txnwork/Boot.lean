@@ -43,7 +43,7 @@ theorem linkvInv_alloc_boot (γk : KVNames) (hlog : γk.log0 = [[], []])
   have h : kvModel γk (bootEntries bootLog) = [[], []] := by
     rw [kvModel_bootE _ ps bootLog hb, hlog]
   unfold kvModelSt
-  apply linkvInv_alloc γk _ _ Em
+  apply linkvInv_alloc γk _ _ (congrArg Prod.snd (kvFold_boot γk ps bootLog hb)) Em
   unfold gstOf gSt0
   rw [h, kvStateOf_kvs, kvStateOf_rev]
   rfl

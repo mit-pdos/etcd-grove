@@ -51,6 +51,10 @@ theorem cmpCmp.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG)) (wp_cmpS
   wp_if_destruct <;> first
     | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)
     | rw [then_of_eq _ Hif]
+  wp_apply wp_cmpStr
+  wp_if_destruct <;> first
+    | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)
+    | rw [then_of_eq _ Hif]
   wp_apply wp_cmpInt
   iapply HΦ; itrivial
 
