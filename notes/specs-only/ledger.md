@@ -64005,3 +64005,40 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   (`reqErrIs_of_read`); `readErrIs` itself is unchanged. The old statement is `isReadNotifyCtx`, a corollary
   (`isReadNotify_ctx`, at `ctxK`, with `applyErrIs_of_isCtxErr`) the unary callers use. The read proof no longer
   takes `context.ErrDone.spec` (the context's `Err()` comes from `mvcc.reqCtx`).
+
+### 2026-12-21, #101 item 7 stream context (9): `EtcdServer.AuthInfoFromCtx` takes what its proof uses of the context (zeldovich-proving-3's item-7 continuation, step (c4); RECORD before the edit)
+
+- **Spec.** `EtcdServer.AuthInfoFromCtx.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__AuthInfoFromCtx.lean`,
+  proved, untrusted).
+- **Defect.** Its premise `mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd` is stronger than what the method needs: the proof
+  turns either disjunct into `auth.ctxDoneAny ctx` (the auth store's `Done()` premise, `isReqAuth`) and uses nothing else.
+  After `traceutil.EnsureTrace` a stream handler's context has only `mvcc.reqCtx weakK` (no `srvCtxWeak`, no `txnCtx`), so
+  `doSerialize` on the stream path cannot call it.
+- **Change.** The premise is `auth.ctxDoneAny ctx`; the binder `cd` goes (it named only the context's description in
+  the old premise). Weaker premise, same post. Callers convert by one line (`auth.ctxDoneAny_of_txnCtx`,
+  `_of_srvCtxWeak`, `mvcc.reqCtx_ctxDoneAny`). Then `EtcdServer.doSerialize.spec`'s `mvcc.txnCtx ctx cd` becomes
+  `auth.ctxDoneAny ctx` if it uses nothing else of the context (its callers convert likewise).
+- **Evidence.** `EtcdServer__AuthInfoFromCtx.lean`'s proof (the `ihave #Hda` at its start is its only use of the
+  premise); `server/etcdserver/v3_server.go` `AuthInfoFromCtx` passes `ctx` only to the auth store's
+  `AuthInfoFromCtx`/`AuthInfoFromTLS`.
+
+### 2026-12-21, #101 item 7 stream context (10): the streamed range runs on the stream handler's context (zeldovich-proving-3's item-7 continuation, step (d); RECORD before the edit)
+
+- **Specs.** `EtcdServer.RangeStream.spec`, `v3rpc.kvServer.RangeStream.spec` (proved, untrusted); vocabulary
+  `rangeWhyOut` (`ReadWhy.lean`); new law `v3rpc.noLeader_fmtErrorOk` (`StreamErr.lean`).
+- **Defect.** Both take `context.isContext ctx cd` of the stream's context, which a gRPC stream handler does not have:
+  its context is the stream's weak one (`srvCtxWeak`, whose `Err()` lends the level-4 token and may return
+  `rpctypes.ErrGRPCNoLeader`). Their error arm says `applyErrIs`, false of that error and of `rangeKeys`' `%w` of it
+  ("stream context (2)", "(8)").
+- **Change.** Premise `srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl` (was `context.isContext ctx cd`), the token given
+  back in the post. The error arm `reqErrIs mvcc.weakK err ∗ rangeWhyOut … err mvcc.weakK.errIs` (was `applyErrIs err ∗
+  rangeWhyOut … err`); `kvServer.RangeStream`'s gRPC error is `togRPCError`'s of it (`v3rpc.srvErrIs_of_reqErrIs_weakK`).
+  `rangeWhyOut` gains a last optional class `(E := context.isCtxErr)`: its `rangeKeysErr` case is `mvcc.rangeKeysErr err E`
+  and a new last case `□ E err` (the context's own error, as `LinearizableReadNotify` returns it; at the default it
+  is a context error, which `readErrIs` already allows: `Range`'s statement reads the same up to that redundant case).
+  Inside: `Tracer.Start` keeps `srvCtxWeak` (its spec's), `mvcc.reqCtx_of_srvCtxWeak` with `v3rpc.noLeader_fmtErrorOk`
+  (`rpctypes`' package facts: the no-leader error is a `*status.Error` whose `Error()` is stable, no `Format`) gives
+  `reqCtx weakK`, `EnsureTrace` carries it, the read index and `rangeStream` run at `weakK`, `doSerialize` takes
+  `auth.ctxDoneAny` ("(9)"). The trace premise (`traceutil.ctxTraceIs`) stays a premise.
+- **Evidence.** `server/etcdserver/v3_server.go` `RangeStream` (`ctx := rs.Context()`); grpc's stream handler context
+  (`srvCtxWeak`, `SrvCtxWeak.lean`); the proofs.

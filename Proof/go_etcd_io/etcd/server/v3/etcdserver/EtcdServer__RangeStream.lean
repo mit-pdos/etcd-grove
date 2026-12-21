@@ -279,6 +279,7 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hctx2 := Hctx2W $$ Hctx1t
+  ihave #HdaDS := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx2
   ihave #HrqC2 := mvcc.reqCtx_of_txnCtx _ _ $$ Hctx2
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
@@ -390,7 +391,7 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
   have hDS := hDS s E ρ γr
   have hRS := hRS s E ρ γr mvcc.ctxK
   simp only [mvcc.ctxK_tok, mvcc.ctxK_errIs] at hRS
-  wp_apply (hDS ctx2 _ tok _ _
+  wp_apply (hDS ctx2 tok _ _
     iprop(err_ptr ↦ GoInterface.nil ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
       structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗

@@ -193,7 +193,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
   wp_apply (time.wp_Now _) $$ [Hmclk] as %start -
   all_goals try iexact Hmclk
   (try wp_auto)
-  wp_apply (hDS ctx2 _ tok _ _
+  wp_apply (hDS ctx2 tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
     iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
@@ -657,6 +657,7 @@ theorem EtcdServer.Txn.wp_proof
     ipureintro
     exact traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil
   ihave #Hctx2 := Hctx2W $$ Hctx1t
+  ihave #HdaDS := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx2
   ihave #Hctx2i := Hctx2w $$ Hctx1
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1

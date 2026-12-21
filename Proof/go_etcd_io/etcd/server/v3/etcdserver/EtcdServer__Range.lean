@@ -274,7 +274,7 @@ set_option hygiene false in
 /-- From `doSerialize` on (E3s): the check at the reader's lower bound (`HIRP` a `permCheck3Lb`), the
 read at the model (no-mode N3 m5a: at either auth setting; until then also `range_tail`, auth off). -/
 local macro "range_tailOn" : tactic => `(tactic| (
-  wp_apply (hDS ctx2 _ tok _ _
+  wp_apply (hDS ctx2 tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
     iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
@@ -674,6 +674,7 @@ theorem EtcdServer.Range.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hctx2 := Hctx2W $$ Hctx1t
+  ihave #HdaDS := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx2
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
