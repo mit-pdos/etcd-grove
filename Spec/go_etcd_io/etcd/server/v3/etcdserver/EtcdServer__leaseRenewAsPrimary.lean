@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 public import Proof.go_etcd_io.etcd.server.v3.lease.RdPoolB
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TtlKN
 
 @[expose] public section
 
@@ -41,7 +42,9 @@ or its `ErrLeaseNotFound` (`lessor.Renew`'s errors: what `LeaseRenew` and the ha
 (#90 pg81, S8b: ledger pg46 (A), approved #84 7604536531; route pg78 (A), pg80 (A)) With the caller's optional send
 time `oτ0` (`realTimeLbX`), on `nil`, in a revocable deployment under S3, the renewal's promise: for the send time
 `τ0`, the lease `id` is promised valid until `promiseUntilK τ0 ttl` under some claim (`validUntilUnderK`; minted
-from `Renew`'s token at the own claim's lessor, read through the claim tie's pins, and the window's stamp). -/
+from `Renew`'s token at the own claim's lessor, read through the claim tie's pins, and the window's stamp). (The
+keep-alive TTL step, 2026-12-21, `ttl-design.md` C) And, in a revocable deployment, the cluster's TTL of the lease is
+the returned `ttl` (`ttlKNr`: `Renew`'s TTL record read through the claim tie's TTL pin). -/
 abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName) (et tm : w64) (w : Bool)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (oτ0 : Option Nat) (au : Bool),
@@ -50,7 +53,8 @@ abbrev EtcdServer.leaseRenewAsPrimary.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseRenewAsPrimary")) (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); leaseCtx w ctx cd ∗ srvReadReader s γr ∗
       levelTok lease.lessorLvl ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+      ((⌜err = GoInterface.nil⌝ ∗ ttlKNr γr.kv id ttl ∗
+          (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
           ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))) ∨
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨

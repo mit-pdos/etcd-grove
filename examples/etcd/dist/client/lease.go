@@ -188,20 +188,21 @@ func RunLeaseCatchup(eps []string, ready func()) Result {
 	return ended("leaseCatchup: the member never listed the last filler")
 }
 
-// keepAliveCheck renews the lease g (granted through cli, which answered g.TTL) through cli, once
-// (KeepAliveOnce) and by a stream (KeepAlive, until keepAliveResps responses or the request timeout),
-// and panics if a successful answer is about another lease or carries another TTL than the grant's.
-// A renewal returns the lease's TTL (lessor.Renew's l.ttl), which the grant fixed: the requested TTL
-// raised to the members' minimum (lessor.Grant, at every member's lessor, from the same raft entry;
-// the members share their configuration, deployment.ServerCfg), and no request changes it; lease ids
-// are never reused (each a generated id of a member's prefix). A failed renewal is an unknown outcome
-// and checks nothing: an error, a stream that closes (a TTL <= 0 answer closes it, as does the
-// timeout). It reports whether the KeepAliveOnce and the stream answered (for the test's note).
+// keepAliveCheck renews the lease g (granted through cli) through cli, once (KeepAliveOnce) and by
+// a stream (KeepAlive, until keepAliveResps responses or the request timeout), and panics if a
+// successful answer is about another lease. A failed renewal is an unknown outcome and checks
+// nothing: an error, a stream that closes (a TTL <= 0 answer closes it, as does the timeout). It
+// reports whether the KeepAliveOnce and the stream answered (for the test's note).
 //
-// Not checked: that a renewal fails once the lease is revoked or expired. etcd's leader renews from
-// its own lessor without a quorum round when it ticked recently (ensureLeadership's isActive) and
-// the lease is in its lessor (FastLeaseKeepAlive), so a renewal racing the application of the
-// revocation can succeed; whether it may is a timing question (etcd-grove#90's leaseTiming).
+// Not checked: that a successful renewal carries the grant's TTL. It does (lessor.Renew returns the
+// lease's l.ttl, which the grant fixed at every member from the same raft entry), but a follower
+// forwards the renewal to the leader over the peers' HTTP (leasehttp.RenewHTTP), and the proof has
+// no tie between that network's answers and the cluster's KV state without changing every server
+// start's spec (etcd-grove#101, coordinator-E's ruling 7911620615). Nor that a renewal fails once
+// the lease is revoked or expired. etcd's leader renews from its own lessor without a quorum round
+// when it ticked recently (ensureLeadership's isActive) and the lease is in its lessor
+// (FastLeaseKeepAlive), so a renewal racing the application of the revocation can succeed; whether
+// it may is a timing question (etcd-grove#90's leaseTiming).
 func keepAliveCheck(cli *clientv3.Client, g *clientv3.LeaseGrantResponse) (bool, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	r, err := cli.Lease.KeepAliveOnce(ctx, g.ID)
@@ -209,9 +210,6 @@ func keepAliveCheck(cli *clientv3.Client, g *clientv3.LeaseGrantResponse) (bool,
 	once := err == nil
 	if once && r.ID != g.ID {
 		panic("dist leaseExpiry: KeepAliveOnce answered about another lease")
-	}
-	if once && r.TTL != g.TTL {
-		panic("dist leaseExpiry: KeepAliveOnce answered another TTL than the grant's")
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	ch, err := cli.Lease.KeepAlive(ctx, g.ID)
@@ -223,9 +221,6 @@ func keepAliveCheck(cli *clientv3.Client, g *clientv3.LeaseGrantResponse) (bool,
 	for r := range ch {
 		if r.ID != g.ID {
 			panic("dist leaseExpiry: a KeepAlive stream answered about another lease")
-		}
-		if r.TTL != g.TTL {
-			panic("dist leaseExpiry: a KeepAlive stream answered another TTL than the grant's")
 		}
 		n++
 		if n == keepAliveResps {
@@ -252,7 +247,7 @@ func gone(cli *clientv3.Client, id clientv3.LeaseID) bool {
 
 // RunLeaseExpiry is the leaseExpiry workload (leaseexpiryN's run minus its members' gRPC serving,
 // copied; Lean: Workload.leaseExpiry): a lease of the shortest TTL granted through each member and
-// renewed through it (keepAliveCheck: its answers name the lease and the grant's TTL); then, member
+// renewed through it (keepAliveCheck: its answers name the lease); then, member
 // by member, its listing polled until it no longer lists the lease granted through
 // it, then listed once more: panics if that listing has the lease again. A member whose grant
 // failed is skipped (its lease may exist: an unknown outcome, which the check never looks at).

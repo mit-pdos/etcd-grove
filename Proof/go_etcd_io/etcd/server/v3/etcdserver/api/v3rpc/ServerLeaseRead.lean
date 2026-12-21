@@ -143,7 +143,14 @@ theorem raftLeaseRenew_of_server (hRn : EtcdServer.LeaseRenew.spec (GF := GF) (h
   iapply HΦ
   iframe
   iunfold renewAns
-  iexact Hans
+  icases Hans with (⟨%Hn, Hc⟩ | Herr)
+  · ileft
+    isplitl []
+    · ipureintro; exact Hn
+    isplitl []
+    · imodintro; itrivial
+    iexact Hc
+  · iright; iexact Herr
 
 end proofs
 
