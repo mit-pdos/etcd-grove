@@ -1235,23 +1235,33 @@ def OpFull.isRangeWatch (rev : w64) (o : OpFull) : Bool :=
 
 omit EM in
 /-- A watch of the range of `o` from revision `rev`, with `WithPrevKV` allowed (k8s 7f-3a/3c,
-`clientv3.Watcher`'s `Watch`): as `isRangeWatch`, without `o.base.prevKV = false`. -/
+`clientv3.Watcher`'s `Watch`), and (I-W, #101 item 11, 2026-12-21) the event filters
+`WithFilterPut`, `WithFilterDelete`: as `isRangeWatch`, without `o.base.prevKV = false`,
+`o.base.filterPut = false`, `o.base.filterDelete = false`. -/
 def OpFull.isRangeWatchP (rev : w64) (o : OpFull) : Bool :=
-  decide (o.t = W64 1 ∧ o.base.rev = rev ∧ o.base.fragment = false ∧
-    o.base.filterPut = false ∧ o.base.filterDelete = false)
+  decide (o.t = W64 1 ∧ o.base.rev = rev ∧ o.base.fragment = false)
 
 omit EM in
-/-- The old condition is the new one without `WithPrevKV`. -/
+/-- The old condition is the new one without `WithPrevKV` and the event filters. -/
 theorem OpFull.isRangeWatch_eq (rev : w64) (o : OpFull) :
-    o.isRangeWatch rev = (o.isRangeWatchP rev && !o.base.prevKV) := by
+    o.isRangeWatch rev = (o.isRangeWatchP rev && !o.base.prevKV && !o.base.filterPut &&
+      !o.base.filterDelete) := by
   unfold OpFull.isRangeWatch OpFull.isRangeWatchP
-  cases o.base.prevKV <;> simp [and_left_comm]
+  cases o.base.prevKV <;> cases o.base.filterPut <;> cases o.base.filterDelete <;>
+    simp [and_left_comm, and_assoc]
 
 omit EM in
 /-- A range watch without `WithPrevKV` is one with it allowed. -/
 theorem OpFull.isRangeWatchP_of {rev : w64} {o : OpFull} (h : o.isRangeWatch rev = true) :
     o.isRangeWatchP rev = true := by
-  rw [OpFull.isRangeWatch_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1
+  rw [OpFull.isRangeWatch_eq] at h; simp only [Bool.and_eq_true] at h; exact h.1.1.1
+
+omit EM in
+/-- A range watch without `WithPrevKV` has no event filter. -/
+theorem OpFull.isRangeWatch_noFilter {rev : w64} {o : OpFull} (h : o.isRangeWatch rev = true) :
+    o.base.filterPut = false ∧ o.base.filterDelete = false := by
+  rw [OpFull.isRangeWatch_eq] at h; simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+  exact ⟨h.1.2, h.2⟩
 
 omit EM in
 /-- A delete event's `*KeyValue` `l`: its `Value` (some byte slice) and `Lease` fields can be read

@@ -184,7 +184,7 @@ theorem resumeOk_step (V : WEnv GF) (P : WsPrm GF) (rv hl c2 hiA h2A nr0 nr' : w
         · rw [hh0] at hlt; exfalso
           have : sint.Z (W64 0 + W64 1) = 1 := by word
           omega
-        · rw [he, H.2, hc2]
+        · rw [he, H.2.1, hc2]
       · -- not a progress notification: its revision is 0
         ipureintro; intro hcp
         have hc2 := Hr3 hcp

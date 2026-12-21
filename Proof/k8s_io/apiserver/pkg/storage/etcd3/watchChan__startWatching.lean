@@ -85,7 +85,9 @@ theorem startOp_facts (kp : GoString) (recur : Bool) (rv : w64) (hkp : kp ≠ []
     (opWatchModel kp (startOps recur rv)).watchNorm = opWatchModel kp (startOps recur rv) ∧
     (opWatchModel kp (startOps recur rv)).key = kp ∧
     (opWatchModel kp (startOps recur rv)).base.rangeEnd = (if recur then prefixRangeEnd kp else []) ∧
-    (opWatchModel kp (startOps recur rv)).base.prevKV = true := by
+    (opWatchModel kp (startOps recur rv)).base.prevKV = true ∧
+    (opWatchModel kp (startOps recur rv)).base.filterPut = false ∧
+    (opWatchModel kp (startOps recur rv)).base.filterDelete = false := by
   have hle := prefixRangeEnd_length_le kp
   simp only [opKeyMax] at hl
   cases recur <;>
@@ -685,7 +687,7 @@ theorem watchChan.startWatching.wp_proof
   ihave #Hra' := Hra
   iunfold readAus at Hra'
   icases Hra' with ⟨#Hkr, -⟩
-  obtain ⟨hrw, hnp, hsz, hnorm, hkey, hre, hpk⟩ := startOp_facts kp recur (r1 + W64 1) hkp hkpl
+  obtain ⟨hrw, hnp, hsz, hnorm, hkey, hre, hpk, hfp, hfd⟩ := startOp_facts kp recur (r1 + W64 1) hkp hkpl
   have hrev1 : 1 ≤ sint.Z (r1 + W64 1) := by have := Hr1.2; word
   wp_apply (client_Watch_field c.cl w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
       (Q 0)) $$ [] as %wch %γw ⟨%γ', %Rw, %Ew, -, #Hwsp, #HEw, Hcons, #Hcur0⟩
@@ -733,7 +735,7 @@ theorem watchChan.startWatching.wp_proof
       σ.rangeEvents (opWatchModel kp (startOps recur (r1 + W64 1))).watchNorm lo hi =
         kRangeEvsL σ inS lo hi := by
     intro σ lo hi
-    apply rangeEvents_scope
+    apply rangeEvents_scope _ _ _ (by rw [hnorm]; exact ⟨hfp, hfd⟩)
     intro k
     rw [hnorm, hkey, hre, inRange_scope kp recur (fun _ => hkp) k, hinS]
   wp_for HJ

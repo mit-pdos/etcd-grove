@@ -220,7 +220,7 @@ theorem raw_to_state (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kv.st)
     unfold watchStateRespOkP
     isplitr
     · unfold watchStateRespOk; ileft; iframe Hse; ipureintro; exact Herr
-    iapply respPkOk_nil; rw [Herr.2]; exact rangeEvents_same _ _ _
+    iapply respPkOk_nil; rw [Herr.2.1]; exact rangeEvents_same _ _ _
   · imodintro; iexists σ0; iframe HQ0
     unfold watchStateRespOkP
     isplitr
