@@ -53,7 +53,8 @@ handler's context (`reqErrIs mvcc.weakK`) with why, if the auth checks refused i
 error a `Send` returned (`Ξ resp e`). (#101 item 7, ledger 2026-12-21 "stream context (10)"; until then
 `context.isContext` and `applyErrIs`) The stream's context is the handler's weak one (`srvCtxWeak`), with
 the level-4 token its `Err()` borrows (`levelTok v3rpc.ctxErrLvl`, given back), as
-`EtcdServer.RangeStream.spec`'s. -/
+`EtcdServer.RangeStream.spec`'s. Every error it returns is one grpc's server takes (`srvErrOk`; ledger
+2026-12-21). -/
 abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
   ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid nt : w64) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -81,7 +82,7 @@ abbrev v3rpc.kvServer.RangeStream.spec : Prop :=
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.kvServer.ty @!! go!"RangeStream")) (Val #r))
       (Val #rs))
   {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗ rangeRequestBack r ∗
-      levelTok v3rpc.ctxErrLvl ∗
+      levelTok v3rpc.ctxErrLvl ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
       match v3rpc.rangeCheck o with
       | some ce => txn.errVarIs ce.var err
       | none =>
