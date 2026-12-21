@@ -18,6 +18,7 @@ Definitions only.
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 
@@ -29,7 +30,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
-open go_etcd_io.etcd.cache.v3 (statusErrOk errCellOk)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -38,34 +38,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **The retry interceptor's contract for one attempt** (persistent): `etcdInterceptorOk`'s, for the caller's
-ordinary `▷ attemptPre conn om Spec m Φ Ψe` (spent by the call's one attempt), whatever the method, for call
-options holding only scalars (`scalarOpts`: no retry option of the call's, so the call's bound is the
-interceptor's, `reuseOrNewWithCallOptions`). What an interceptor whose retry bound is at most one meets
-(`MaxUnaryRetries: 1`: the loop makes one attempt; a refreshed token is not resent, the loop ends). -/
-def etcdInterceptorOk1 (ic : GoFunc) : IProp GF :=
-  iprop(□ ∀ (conn : Loc) (addr : List GoString) (ics : List GoFunc) (dopts : List GoInterface)
-      (inv : GoFunc) (method : GoString) (Req Rep : ProtoMsgT GF)
-      (_ : grpcReqModelOf GF Req.ty = some Req) (_ : grpcRepModelOf GF Rep.ty = some Rep)
-      (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg)
-      (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
-      (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (inp out : Loc) (opts : GoSlice)
-      (vs : List GoInterface),
-    {{ levelTok 0 ∗ grpcConn conn addr ics dopts clientRes ∗ grpcInvokerOk conn addr clientRes inv ∗
-        isGrpcRpcsMd addr method Spec ∗
-        ▷ attemptPre conn om Spec m Φ Ψe ∗ ctxOk ctx cd ∗ metadata.outMD ctx om ∗
-        Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
-        ⌜scalarOpts vs ∧ Req.wireLen m < grpcMsgMax⌝ }}
-      (interceptorCall ic #(GoInterface.ok ctx) #method
-        #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)
-        #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface) #conn inv #opts)
-    {{ (err : GoInterface), RET #err; levelTok 0 ∗ Req.send inp m ∗
-        ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
-          (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
-            ifcErrOut method addr Ψe err)) }})
-
-instance etcdInterceptorOk1_persistent (ic : GoFunc) : Persistent (etcdInterceptorOk1 (GF := GF) ic) := by
-  unfold etcdInterceptorOk1; infer_instance
+open Iris.ProofMode in
+/-- **The interceptor's contracts from one over every mode** (the shape `unaryClientInterceptor`'s proof gives):
+the gated contracts of `.any` and `.write` (`etcdInterceptorOkG`) and, under `P`, of `.once`. -/
+theorem etcdInterceptorOk_combine (c : Loc) (f : GoFunc) (P : Prop) :
+    (□ ∀ (cconn : Loc) (ceps : List GoString) (md : AttemptMode),
+        clientReady c cconn ceps -∗ ▷ isEtcdConn cconn ceps -∗ ⌜md = .once → P⌝ -∗
+        etcdInterceptorOkM (GF := GF) md f) ⊢
+      etcdInterceptorOkG c f ∗ □ (⌜P⌝ -∗ etcdInterceptorOk1G c f) := by
+  iintro #Hgen
+  isplitl []
+  · unfold etcdInterceptorOkG
+    iintro !> %cconn %ceps #Hready #Hcg
+    iapply etcdInterceptorOkM_split
+    iintro !> %md %Hne
+    iapply Hgen $$ Hready Hcg
+    ipureintro; intro h; exact absurd h Hne
+  · iintro !> %Hm1
+    unfold etcdInterceptorOk1G etcdInterceptorOk1
+    iintro !> %cconn %ceps #Hready #Hcg
+    iapply Hgen $$ Hready Hcg
+    ipureintro; intro _; exact Hm1
 
 /-- **A connection whose calls make one attempt** (persistent): grpc's connection to `addr` with one unary
 interceptor, which meets the one-attempt contract (`etcdInterceptorOk1`). -/
@@ -95,6 +88,31 @@ def onceClient (cl : Loc) : IProp GF :=
 
 instance onceClient_persistent (cl : Loc) : Persistent (onceClient (GF := GF) cl) := by
   unfold onceClient; infer_instance
+
+open Iris.ProofMode in
+/-- **A client configured for one attempt per call makes one attempt** (#101 item 6): its connection's gate
+(`isEtcdConnG`'s one-attempt part, at its configuration) once it is ready. -/
+theorem onceClient_of (cl conn : Loc) (eps : List GoString) (cfg : go_etcd_io.etcd.client.v3.Config)
+    (h1 : cfg.MaxUnaryRetries' = W64 1) :
+    clientKVAtS (GF := GF) cl conn ∗ isEtcdConnG cl conn eps ∗ clientReady cl conn eps ∗
+      structFieldRef go_etcd_io.etcd.client.v3.Client go!"cfg" cl ↦□ cfg ⊢ onceClient cl := by
+  iintro ⟨#HS, #HG, #Hr, #Hcfg⟩
+  ihave #Hconn := isEtcdConnG_ready cl conn eps $$ [HG Hr]
+  · iframe HG Hr
+  ihave #Hconn' : iprop(▷ isEtcdConn (GF := GF) conn eps) $$ []
+  · inext; iexact Hconn
+  iunfold isEtcdConnG at HG
+  icases HG with ⟨%ic, #Hg, -, -, #H1⟩
+  ihave #H1' := H1 $$ %cfg Hcfg %h1
+  iunfold etcdInterceptorOk1G at H1'
+  ihave #Hok := H1' $$ %conn %eps Hr Hconn'
+  iunfold clientKVAtS at HS
+  icases HS with ⟨-, %sl, #Hc, -⟩
+  unfold onceClient etcdConnOnce
+  iexists conn, eps
+  iframe Hc
+  iexists ic
+  iframe Hg Hok
 
 end defs
 

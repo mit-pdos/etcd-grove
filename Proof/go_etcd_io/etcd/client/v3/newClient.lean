@@ -410,10 +410,15 @@ theorem newClient.wp_proofO [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         iframe HctxC'
         (try (ipureintro; rfl))
       -- (sweep repairs 1, B5) `Maintenance` and `epMu`, read-only, not nil
-      iunfold clientCheckFields
       isplitl []
-      · iexists mp; iframe Maintenance; ipureintro; exact Hmpn
-      iexists _; iframe epMu; ipureintro; exact Hv5nn
+      · iunfold clientCheckFields
+        isplitl []
+        · iexists mp; iframe Maintenance; ipureintro; exact Hmpn
+        iexists _; iframe epMu; ipureintro; exact Hv5nn
+      -- (#101 item 6) one attempt per call, at the client's configuration
+      iintro !> %cfg' #Hcfg' %h1
+      iapply (onceClient_of «$r0_ptr» conn eps cfg' h1)
+      iframe HkvS HconnG Hready Hcfg'
     isplitl []; rotate_left
     · iunfold clientMaintenance
       iintro !> %ep %Hep

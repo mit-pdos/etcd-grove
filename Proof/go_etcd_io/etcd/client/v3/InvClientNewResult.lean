@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 public import Proof.context.LibKeysChain
 public import Proof.go_etcd_io.etcd.client.v3.WatchFire
 
@@ -215,7 +216,10 @@ def isNewClient [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assump
     -- (premise-fixes-8 C2) with no outgoing metadata, in the chain form (a child of `TODO()`)
     (∃ cx : GoInterface, clientF cl go!"ctx" ↦□ cx ∗ ⌜cx ≠ GoInterface.nil⌝ ∗
       ∃ cxo : GoInterfaceOk, ⌜cx = GoInterface.ok cxo⌝ ∗ metadata.outgoingCtxOkC cxo) ∗
-    clientCheckFields cl)
+    clientCheckFields cl ∗
+    -- (#101 item 6, 2026-12-21) configured for one attempt per call (`MaxUnaryRetries: 1`): one attempt
+    □ (∀ cfg : go_etcd_io.etcd.client.v3.Config, clientF cl go!"cfg" ↦□ cfg -∗
+      ⌜cfg.MaxUnaryRetries' = W64 1⌝ -∗ onceClient cl))
 
 instance isNewClient_persistent [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (eps : List GoString) (V : WEnv GF) : Persistent (isNewClient cl eps V) := by
@@ -258,7 +262,7 @@ theorem isNewClient_ctxOk [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3
       (∃ cx : GoInterface, clientF cl go!"ctx" ↦□ cx ∗ ⌜cx ≠ GoInterface.nil⌝) ∗
         clientCheckFields cl := by
   unfold isNewClient
-  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, %Hnn, -⟩, #F⟩
+  iintro ⟨-, -, -, -, -, -, -, ⟨%cx, #H, %Hnn, -⟩, #F, -⟩
   iframe F
   iexists cx
   iframe H
