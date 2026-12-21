@@ -2,8 +2,10 @@
 **A merged `RangeResponse` as the client reads it** (#101 item 7, 2026-12-21: the streamed `Get`'s
 `GetStreamToGetResponse` returns the `RangeResponse` it merged the chunks into, `proto.Merge`'s destination
 `rangeRespDecSt`, `etcdserverpb/PbRangeResponseMerge.lean`): with valid unknown fields and a header, it is the
-decoded reply a unary `Get` returns (`rangeRespMsgO`, `InvKVConn.lean`) at its content's model, by the instance's
-read law (`rangeRespDecSt_read`) and the restated reply's (`rangeRespRecvU_recv`, `RangeRespCodec.lean`).
+restated reply's decoded form (`rangeRespRecvU_recv`, `RangeRespCodec.lean`: `rangeRespRecv` and the `Kvs` slice's
+cells owned, the key-values read-only, `txn.kvsIs`) at its content's model, by the instance's read law
+(`rangeRespDecSt_read`). Not the unary `Get`'s `rangeRespMsgO`: since ns100-kvo (77e759e51c9) that holds the
+key-values' `Key` fields owned (`client.kvsIsK`), which the instance's frozen key-values (`kvRoC`) do not give.
 -/
 module
 
@@ -29,9 +31,11 @@ variable [sem : go.Semantics]
 
 open Iris.ProofMode in
 /-- **A merge destination with a header is the decoded reply at its content's model** (see the file header). -/
-theorem rangeRespDecSt_msgO (l : Loc) (c : EtcdPb.RangeRespC) (hu : EtcdPb.rangeRespUfValid c)
+theorem rangeRespDecSt_recv (l : Loc) (c : EtcdPb.RangeRespC) (hu : EtcdPb.rangeRespUfValid c)
     (hh : c.header.isSome = true) (E : CoPset) :
-    EtcdPb.rangeRespDecSt (GF := GF) l c ⊢ |={E}=> rangeRespMsgO l (rangeRespToM c) := by
+    EtcdPb.rangeRespDecSt (GF := GF) l c ⊢ |={E}=> rangeRespRecv l (rangeRespToM c) ∗
+      ∃ (sl : GoSlice) (ps : List Loc), structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗
+        sl ↦* ps ∗ txn.kvsIs ps (rangeRespToM c).kvs := by
   iintro H
   imod (EtcdPb.rangeRespDecSt_read l c hu E) $$ H with ⟨#Hr, Hk⟩
   ihave %Hn : ⌜l ≠ null⌝ $$ [Hr]
@@ -46,7 +50,6 @@ theorem rangeRespDecSt_msgO (l : Loc) (c : EtcdPb.RangeRespC) (hu : EtcdPb.range
     iframe Hr Hk
     ipureintro; exact ⟨rfl, hh⟩
   imodintro
-  unfold rangeRespMsgO
   iexact H2
 
 end defs
