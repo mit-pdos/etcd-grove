@@ -93,20 +93,30 @@ func collectPrev(wch clientv3.WatchChan, upTo int64) ([]etcdstart.Event, []*mvcc
 }
 
 // checkPrev panics unless every previous key-value the watch reported (prevs[i], of the event evs[i])
-// is its key's at the revision before the event: the key's last put among the events before it
-// (evs is every write from revision 2 on, etcdstart.Check), and a key's first put has none. A missing
-// one is allowed (etcd omits it when it cannot read it, e.g. at a compacted revision).
+// is its key's whole key-value at the revision before the event: from the key's puts among the events
+// before it (evs is every write from revision 2 on, etcdstart.Check), the last one's value and
+// revision, the first one's revision as the create revision, their number as the version, and no
+// lease (the workload attaches none); a key's first put has none. A missing one is allowed (etcd
+// omits it when it cannot read it, e.g. at a compacted revision).
 func checkPrev(evs []etcdstart.Event, prevs []*mvccpb.KeyValue) {
 	for i, p := range prevs {
 		if p == nil {
 			continue
 		}
-		j := i - 1
-		for j >= 0 && evs[j].Key != evs[i].Key {
-			j--
+		var last, create, ver int64
+		val := ""
+		for j := 0; j < i; j++ {
+			if evs[j].Key == evs[i].Key {
+				if ver == 0 {
+					create = evs[j].Rev
+				}
+				ver++
+				last, val = evs[j].Rev, evs[j].Val
+			}
 		}
-		if j < 0 || string(p.Key) != evs[i].Key || string(p.Value) != evs[j].Val || p.ModRevision != evs[j].Rev {
-			panic("dist watch: a watched put's previous key-value is not its key's previous put")
+		if ver == 0 || string(p.Key) != evs[i].Key || string(p.Value) != val || p.ModRevision != last ||
+			p.CreateRevision != create || p.Version != ver || p.Lease != 0 {
+			panic("dist watch: a watched put's previous key-value is not its key's at the revision before")
 		}
 	}
 }
