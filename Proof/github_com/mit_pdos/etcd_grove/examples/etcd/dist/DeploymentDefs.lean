@@ -99,19 +99,22 @@ inductive Workload where
   | durable (puts : Nat)
   /-- Concurrent Maintenance loops, each running this many rounds. -/
   | maint (loops rounds : Nat)
+  /-- (#101 item 10) Concurrent leader-transfer loops (`RunMoveLeader`), each running this many rounds:
+  `Status` of every member, `MoveLeader` through the self-reported leader; no check of its own. -/
+  | moveLeader (loops rounds : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
-  | .maint .. => 11
+  | .maint .. => 11 | .moveLeader .. => 12
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -143,6 +146,7 @@ def Workload.BoundsOk : Workload → Prop
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
   | .maint c _ => c < 2 ^ 31
+  | .moveLeader c _ => c < 2 ^ 31
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
@@ -292,6 +296,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseExpiry, w => w.kind = W64 9
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
   | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .moveLeader c o, w => w.kind = W64 12 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/
