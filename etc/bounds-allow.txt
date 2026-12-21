@@ -227,6 +227,12 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/Nod
 # bound (`threadBound GF ≤ 2 ^ 30`, `NewClients`' premise) is a pure premise of the machine's program, discharged
 # from `etcdThreads` by the orchestrator machine's boot (as `kvremote/Node`'s), not a top-level premise.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newClient|RunPutGet|RunDurable|RunCompact|RunCache)\.lean$
+# (#100, 2026-12-19) the kv orchestrator's unwrapped read (`outsideNamespace`: its own `newClient`), the same pure
+# premise discharged from `etcdThreads` by the orchestrator machine's boot, not a top-level premise; and
+# `NewClients.specO`, `NewClients.spec` with the client's `KV` field owned (`kvFieldO`): the same premise as
+# `NewClients.spec` (counted in etcdstart's baseline), for `kvremote.NodeNS`'s `cli.KV = namespace.NewKV(...)`.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/outsideNamespace\.lean$
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients\.lean$ decl=^NewClients\.specO$
 
 # (#98, 2026-12-19) RunMaint forwards the same machine bound to newClient.maintSpec
 # for each endpoint (RunMaint.wp_proof). Boot fixes it from etcdThreads as above.

@@ -24,6 +24,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunL
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormedLemmas
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NsOrch
 
 @[expose] public section
 
@@ -45,12 +46,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-theorem MainReady.wp_proofKv (OP : List GoString → w64 → IProp GF)
+theorem MainReady.wp_proofKv (OP : List GoString → List GoString → w64 → IProp GF)
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hRun : RunKV.spec (GF := GF) (hG := hG) OP) :
     MainReady.specKv (GF := GF) (hG := hG) OP := by
-  intro w eps nodes ns ready
-  wp_start as ⟨%Hk, #Hnodes, #Hready, HOP⟩
+  intro w eps nodes epsL ns ready
+  wp_start as ⟨%Hk, #Heps, #Hnodes, #Hready, HOP⟩
   wp_auto
   wp_if_destruct
   · wp_func_call; wp_call; wp_auto
@@ -64,7 +65,7 @@ theorem MainReady.wp_proofKv (OP : List GoString → w64 → IProp GF)
     iunfold readySpec at Hready
     wp_apply Hready
     -- the switch: kind 0, `RunKV`
-    wp_apply (hRun nodes ns w.ops ready) $$ [HOP] as %r -
+    wp_apply (hRun eps nodes epsL ns w.ops ready) $$ [HOP] as %r -
     · iunfold readySpec; iframe #; iframe
     iapply HΦ; ipureintro; trivial
   · wp_func_call; wp_call; wp_auto
@@ -91,7 +92,7 @@ set_option maxHeartbeats 1600000 in
 theorem MainReady.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS],
-      MainReady.specKv (GF := GF) (hG := hG) (kvOrchPre (Gg := hG.goose_globalGS) (ρ := ρ)))
+      MainReady.specKv (GF := GF) (hG := hG) (kvOrchRunPre (GF := GF) (ρ := ρ)))
     (hRW : RunWatch.spec (GF := GF) (hG := hG))
     (hRC : RunCache.spec (GF := GF) (hG := hG))
     (hCo : RunCompact.spec (GF := GF) (hG := hG))
@@ -111,10 +112,15 @@ theorem MainReady.wp_proof
   · -- kv: M1's arm
     rw [wlShare_kv hk0]
     wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
-    wp_apply (hKv w eps nodes ns ready) $$ [Hsh] as %r -
+    icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+    obtain ⟨-, hpl, hV, htb, -, hAs⟩ := Hp
+    wp_apply (hKv w eps nodes epsL ns ready) $$ [Hsh Hlt] as %r -
     · iframe #
-      iframe
-      ipureintro; exact hk0
+      isplitr [Hsh Hlt]
+      · ipureintro; exact hk0
+      iunfold kvOrchRunPre
+      iframe Hsh Hlt
+      ipureintro; exact ⟨hV, htb, hpl, hAs⟩
     iapply HΦ; ipureintro; trivial
   have hkk : kindKnown w.kind ∨ ¬ kindKnown w.kind := Classical.em _
   rcases hkk with hkn | hkn
