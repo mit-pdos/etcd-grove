@@ -13,7 +13,6 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLeaseRead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseTimeToLive
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTTLP
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseLeases
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRenew
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLeaseKeepAlive
@@ -40,22 +39,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The server's lease reads, from its linked specs, for any assumption `Pre` on the member** (narrow R1,
-2026-12-21: the TTL contract `LeaseTimeToLive.specP Pre`, the member's `□ Pre s E`; no premise but the server's facts and the
+/-- **The server's lease reads, from its linked specs** (narrow R1, 2026-12-21: over `LeaseTimeToLive.specPeer`, without
+`leasePeersOk`; no premise but the server's facts and the
 bounds the two specs take, and the lessor's reader pool): `raftLeaseRead` at `S := E.RD ∗
 levelTok 0` and `R := mvcc.api.mvccReaders E.γ 1`; the server's header ids `cs ms` stay inside
 (`leasesAns`). -/
-theorem raftLeaseRead_of_serverP (Pre : Loc → apply.AEnv GF → IProp GF)
-    (hTTL : EtcdServer.LeaseTimeToLive.specP (GF := GF) (hG := hG) Pre)
+theorem raftLeaseRead_of_serverP
+    (hTTL : EtcdServer.LeaseTimeToLive.specPeer (GF := GF) (hG := hG))
     (hLs : EtcdServer.LeaseLeases.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName) (cs ms : w64)
     (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) :
-    □ Pre s E ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
       raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
         (mvcc.api.mvccReaders E.γ 1) := by
-  iintro ⟨#HPre, #Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hhf⟩
+  iintro ⟨#Hpkg, #Hq, #Hrd, #Hat, #Hal, #Hlr, #Hpool, #Hhf⟩
   ihave %hau := isServerReadM_au ρ.kv.au s E γr $$ Hrd
   iunfold raftLeaseRead
   isplitr
@@ -96,8 +95,7 @@ theorem raftLeaseRead_of_serverP (Pre : Loc → apply.AEnv GF → IProp GF)
       ipureintro; exact Hmi
     · iright; rw [← hau]; iexact Herr
 
-/-- **The server's lease reads, from its linked specs, under `leasePeersOk`**: `raftLeaseRead_of_serverP` at the
-trivial assumption (`LeaseTimeToLive.specP_of_spec`). -/
+/-- **The server's lease reads, from its linked specs, under `leasePeersOk`**: `raftLeaseRead_of_serverP`. -/
 theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG))
     (hLs : EtcdServer.LeaseLeases.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName) (cs ms : w64)
@@ -106,13 +104,8 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
       raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
-        (mvcc.api.mvccReaders E.γ 1) := by
-  iintro H
-  iapply (raftLeaseRead_of_serverP (fun _ _ => iprop(True))
-    (EtcdServer.LeaseTimeToLive.specP_of_spec hTTL hP) hLs s E ρ γr γl cs ms hT hR)
-  isplitr
-  · iintro !>; itrivial
-  iexact H
+        (mvcc.api.mvccReaders E.γ 1) :=
+  raftLeaseRead_of_serverP (hTTL hP) hLs s E ρ γr γl cs ms hT hR
 
 /-- **The server's header fields, from its request side** (a law: `raftLeaseRead_of_server`'s
 `srvHeaderFacts` premise needs no source of its own): the cluster's id and the member's of

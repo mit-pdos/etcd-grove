@@ -88,12 +88,10 @@ abbrev Serve_dist.specOffN : Prop :=
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
 
-/-- **`Serve_dist.specOffN` for any assumption `Pre` on the member** (narrow R1, 2026-12-21): its text with the
-deployment premise `leasePeersOk` replaced by the caller's `□ ∀ E, Pre s E` (the member's assumption that its
-`leaseTimeToLive` contract `leaseTimeToLive.specP Pre` takes; at any server environment, `memberUpL`'s `E` being
-existential). Proved over that contract: `Serve_dist.specOffNP_holds` (`ServeDistOffLinked.lean`); at `Pre := True`
-it gives `specOffN` (`specOffN_of_P`). -/
-abbrev Serve_dist.specOffNP (Pre : Loc → apply.AEnv GF → IProp GF) : Prop :=
+/-- **`Serve_dist.specOffN` without `leasePeersOk`** (narrow R1, 2026-12-21): its text without the deployment premise.
+Proved over a TTL contract `leaseTimeToLive.specPeer`: `Serve_dist.specOffNP_holds` (`ServeDistOffLinked.lean`); it
+gives `specOffN` (`specOffN_of_P`). -/
+abbrev Serve_dist.specOffNP : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (Γ : DistView) (wl : Option KVWl),
@@ -105,7 +103,7 @@ abbrev Serve_dist.specOffNP (Pre : Loc → apply.AEnv GF → IProp GF) : Prop :=
       etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := iprop(∃ γd, srvProcOk γn s mid γd))
         (LR := fun s E m => etcdstart.srvLeaseRdN s E m) ∗
       kvWlIsM Γ.auth Γ.kv wl ∗
-      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid ∗ □ (∀ E : apply.AEnv GF, Pre s E) }}
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
@@ -147,18 +145,11 @@ theorem Serve_dist.specOff_of_N (h : Serve_dist.specOffN (GF := GF) (hG := hG)) 
     exact Hp
   iexact HΦ
 
-/-- `specOffNP` at the trivial assumption gives `specOffN` (whose `leasePeersOk` it does not use). -/
-theorem Serve_dist.specOffN_of_P (h : Serve_dist.specOffNP (GF := GF) (hG := hG) (fun _ _ => iprop(True))) :
+/-- `specOffNP` gives `specOffN` (whose `leasePeersOk` it does not use). -/
+theorem Serve_dist.specOffN_of_P (h : Serve_dist.specOffNP (GF := GF) (hG := hG)) :
     Serve_dist.specOffN (GF := GF) (hG := hG) := by
   intro _ _ π s a ρ E₀ lg γn mid Γ wl hA _
-  iintro %Φ ⟨Hinit, Hlg, %Hp, Hm, Hwl, Ha⟩ HΦ
-  iapply (h s a ρ E₀ lg γn mid Γ wl hA) $$ [Hinit Hlg Hm Hwl Ha]
-  · iframe Hinit Hlg Hwl Ha Hm
-    isplitr
-    · ipureintro; exact Hp
-    iintro !> %E
-    itrivial
-  iexact HΦ
+  exact h s a ρ E₀ lg γn mid Γ wl hA
 
 /-- `specN` gives `spec` (`Serve_dist.wp_proof_lit`'s argument, for any proof of `specN`): the default member's parts
 give the narrowed ones. -/

@@ -106,10 +106,10 @@ abbrev EtcdServer.LeaseTimeToLive.spec : Prop :=
                 (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
                   else iprop(True))))) }}
 
-/-- **`LeaseTimeToLive.spec` over `leaseTimeToLive`'s abstract assumption on the member** (narrow R1, 2026-12-21):
-its triple with `leasePeersOk` replaced by the precondition `□ Pre s E` that `leaseTimeToLive.specP Pre` takes, the
-rest unchanged; proved from it (`LeaseTimeToLive.wp_proofP`). -/
-abbrev EtcdServer.LeaseTimeToLive.specP (Pre : Loc → apply.AEnv GF → IProp GF) : Prop :=
+/-- **`LeaseTimeToLive.spec` without its deployment premise** (narrow R1, 2026-12-21): the same triple without the
+leading `leasePeersOk →` (`LeaseTimeToLive.spec` is `leasePeersOk → specPeer`, by `rfl`); proved over
+`leaseTimeToLive.specPeer` (`LeaseTimeToLive.wp_proofPeer`). -/
+abbrev EtcdServer.LeaseTimeToLive.specPeer : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (dq : DFrac)
@@ -119,7 +119,7 @@ abbrev EtcdServer.LeaseTimeToLive.specP (Pre : Loc → apply.AEnv GF → IProp G
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
       lease.lessorLb γl m ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
-      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ r ↦{dq} v ∗ □ Pre s E }}
+      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ r ↦{dq} v }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseTimeToLive"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗

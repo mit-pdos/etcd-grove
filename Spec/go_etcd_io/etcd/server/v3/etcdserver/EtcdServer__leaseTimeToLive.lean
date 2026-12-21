@@ -168,19 +168,18 @@ abbrev EtcdServer.leaseTimeToLive.spec : Prop :=
               errIsTrue err (GoInterface.ok e) -∗ leaseTTLRow s γl -∗
               lease.leaseAbsentFrom γl m v.ID'))) }}
 
-/-- **`leaseTimeToLive.spec` over an abstract assumption on the member** (narrow R1, 2026-12-21): its triple with the
-deployment premise `leasePeersOk` replaced by a persistent precondition `□ Pre s E` on the member, the rest unchanged.
-`leaseTimeToLive.spec` with `leasePeersOk` gives it at `Pre := fun _ _ => emp` (`leaseTimeToLive.specP_of_spec`); a
-contract at another `Pre` (what the member's cluster's peer URLs answer at `/leases/internal`) is a trust-boundary
-axiom of its own. The chain from the gRPC lease reads up to `Serve_dist`'s auth-off half is generic in it (`…P`). -/
-abbrev EtcdServer.leaseTimeToLive.specP (Pre : Loc → apply.AEnv GF → IProp GF) : Prop :=
+/-- **`leaseTimeToLive.spec` without its deployment premise** (narrow R1, 2026-12-21): the same triple, without the
+leading `leasePeersOk →` (`leaseTimeToLive.spec` is `leasePeersOk → specPeer`, by `rfl`). A contract at this statement
+is a trust-boundary axiom of its own, resting on the cluster's peer URLs that `isServerReqM` already carries; the chain
+from the gRPC lease reads up to `Serve_dist`'s auth-off half takes it as a hypothesis (`…P`). -/
+abbrev EtcdServer.leaseTimeToLive.specPeer : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvPlainPeerUrls s ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗
       context.isContext ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      lease.lessorLb γl m ∗ r ↦{dq} v ∗ □ Pre s E }}
+      lease.lessorLb γl m ∗ r ↦{dq} v }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLive"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗

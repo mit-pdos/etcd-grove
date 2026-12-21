@@ -38,16 +38,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`Serve_dist.specOffNP`, for any assumption `Pre` on the member** (narrow R1, 2026-12-21: `wp_proofOffN` over
-`servesOff.lawP Pre`, the caller's `□ ∀ E, Pre s E` passed to it at the member's `E`; #98 srvd-off, 2026-12-19: at `Serve_dist.specN`'s slots, the member's process fact and
+/-- **`Serve_dist.specOffNP`** (narrow R1, 2026-12-21: `wp_proofOffN` over `servesOff.lawP`, without `leasePeersOk`;
+#98 srvd-off, 2026-12-19: at `Serve_dist.specN`'s slots, the member's process fact and
 `srvLeaseRdN`, which are all `servesOff.law` takes of its peer control and lease part; `Serve.specAt` takes neither). -/
-theorem Serve_dist.wp_proofOffNP (Pre : Loc → apply.AEnv GF → IProp GF)
+theorem Serve_dist.wp_proofOffNP
     (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
-    (h_servesOff : Serve_dist.servesOff.lawP (GF := GF) (hG := hG) Pre) :
-    Serve_dist.specOffNP (GF := GF) (hG := hG) Pre := by
+    (h_servesOff : Serve_dist.servesOff.lawP (GF := GF) (hG := hG)) :
+    Serve_dist.specOffNP (GF := GF) (hG := hG) := by
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA
-  wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha, #HPre⟩
+  wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpL at Hm
@@ -75,7 +75,6 @@ theorem Serve_dist.wp_proofOffNP (Pre : Loc → apply.AEnv GF → IProp GF)
     isplitr
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
-    ihave #HPreE := HPre $$ %E
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA Hau
         (fun _ => Hls) Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
@@ -101,7 +100,7 @@ theorem Serve_dist.wp_proofOffNP (Pre : Loc → apply.AEnv GF → IProp GF)
   iapply HΦ
   ipureintro; trivial
 
-/-- **`Serve_dist.specOffN`**: `wp_proofOffNP` at the trivial assumption, over `servesOff.law` under the premise
+/-- **`Serve_dist.specOffN`**: `wp_proofOffNP`, over `servesOff.law` under the premise
 `leasePeersOk` (`servesOff.lawP_of_law`, `specOffN_of_P`). -/
 theorem Serve_dist.wp_proofOffN
     (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
@@ -110,7 +109,7 @@ theorem Serve_dist.wp_proofOffN
     Serve_dist.specOffN (GF := GF) (hG := hG) := by
   intro _ _ π s a ρ E₀ lg γn mid Γ wl hA hlp
   exact Serve_dist.specOffN_of_P
-    (Serve_dist.wp_proofOffNP _ wp_ServeAt h_kvNR (Serve_dist.servesOff.lawP_of_law h_servesOff hlp))
+    (Serve_dist.wp_proofOffNP wp_ServeAt h_kvNR (Serve_dist.servesOff.lawP_of_law h_servesOff hlp))
     s a ρ E₀ lg γn mid Γ wl hA hlp
 
 /-- **`Serve_dist.specOff`**, from `wp_proofOffN` (`specOff_of_N`). -/

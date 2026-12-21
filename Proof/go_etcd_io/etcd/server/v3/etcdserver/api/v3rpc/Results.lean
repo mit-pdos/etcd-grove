@@ -2063,21 +2063,20 @@ theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockS
   raftLeaseRead_of_server EtcdServer.wp_LeaseTimeToLive EtcdServer.wp_LeaseLeases
     s E ρ γr γl cs ms hT hR hP
 
-/-- **The lease-read contract, discharged for any TTL contract** (narrow R1, 2026-12-21): `raftLeaseRead_of_serverP`
-at the linked results but `leaseTimeToLive`'s, which is the hypothesis `wp_ttl` (`leaseTimeToLive.specP Pre`), with
-the member's `□ Pre s E`. `raftLeaseRead_server` is the instance at `leasePeersOk`. -/
+/-- **The lease-read contract, discharged over a TTL contract without `leasePeersOk`** (narrow R1, 2026-12-21):
+`raftLeaseRead_of_serverP` at the linked results but `leaseTimeToLive`'s, the hypothesis `wp_ttl :
+leaseTimeToLive.specPeer`. `raftLeaseRead_server` is the instance at the linked one under `leasePeersOk`. -/
 theorem raftLeaseRead_serverP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (Pre : Loc → apply.AEnv GF → IProp GF)
-    (wp_ttl : EtcdServer.leaseTimeToLive.specP (GF := GF) (hG := hG) Pre)
+    (wp_ttl : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) :
-    □ Pre s E ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
       raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
         (mvcc.api.mvccReaders E.γ 1) :=
-  raftLeaseRead_of_serverP Pre
-    (EtcdServer.LeaseTimeToLive.wp_proofP Pre EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive
+  raftLeaseRead_of_serverP
+    (EtcdServer.LeaseTimeToLive.wp_proofPeer EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive
       wp_ttl EtcdServer.wp_checkLeaseTimeToLiveKeys EtcdServer.wp_AuthStore)
     EtcdServer.wp_LeaseLeases s E ρ γr γl cs ms hT hR
 
