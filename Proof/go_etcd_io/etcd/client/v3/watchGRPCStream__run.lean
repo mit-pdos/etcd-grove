@@ -862,6 +862,7 @@ theorem watchGRPCStream.run.wp_proof
       iunfold watchConnFacts at Hconn'
       icases Hconn' with ⟨#Hgc, #Hgs, #Hdesc, -, #Heof, #HerrNew, #Hcea, #Hvars, %Hpre⟩
       have Hpfx : V.pfx ≠ [] := Hpre.1
+      imod v3rpc.pbWatchResponse_recv_view p m $$ Hm1 with Hm1
       iunfold v3rpc.watchRespRd at Hm1
       icases Hm1 with ⟨%Hpn, %h, %sl, %ps, Hhdr, Hho, Hwid, Hcr, Hca, Hcomp, Hcrs, Hfr, Hev, #Hps,
         %Hpslen, #Hevs⟩
