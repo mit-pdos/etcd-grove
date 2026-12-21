@@ -25,9 +25,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
-axiom Client.Close.implOk 17524008328227540375
-axiom EtcdServer.monitorClusterVersions.implOk 10713837347594932583
-axiom EtcdServer.monitorStorageVersion.implOk 4346965453755874254
+axiom Client.Close.implOk 287002484274316730
+axiom EtcdServer.monitorClusterVersions.implOk 6625921344526689953
+axiom EtcdServer.monitorStorageVersion.implOk 13896681343287214964
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -126,7 +126,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 15206138476292230879
-axiom pbTxnRequestT_reg 6620772102912753894
+axiom pbTxnRequestT_reg 11358459353688864847
 axiom pbTxnResponseT_reg 12214991090250585579
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
@@ -153,12 +153,12 @@ axiom semver.NewVersion.implOk 6855003963500015959
 axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 9122906362023723028
-axiom streamKeyFromCtx.implOk 3061565889314921018
+axiom storage.NewBackendQuota.wp_proof 10102063020608639313
+axiom streamKeyFromCtx.implOk 1928453171747710819
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
-axiom txn.WarnOfExpensiveRequest.implOk 13618762164886840170
-axiom txn.WarnOfFailedRequest.implOk 14464575142682578272
+axiom txn.WarnOfExpensiveRequest.implOk 1788628083147614083
+axiom txn.WarnOfFailedRequest.implOk 16996946704952709681
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
@@ -205,7 +205,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.rangeStream.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
