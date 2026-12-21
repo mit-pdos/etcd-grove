@@ -894,7 +894,8 @@ theorem leaseEnts_served [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk
         (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
       |={⊤}=> □ ∀ (name : GoString) (ent : GrpcSvcEntry GF),
-        ⌜etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) γk lm name = some ent⌝ -∗
+        ⌜etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) γk lm name = some ent ∧
+          name ≠ go!"/etcdserverpb.Lease/LeaseKeepAlive"⌝ -∗
         grpcServesEnt [il, im, iu] sics regs sregs name ent :=
   leaseEnts_servedP (EtcdServer.wp_leaseTimeToLive hP)
     s E ρ γr A sics regs sregs il im iu lm hρ hm γk hk hA hau Hrb HT HL hnd
@@ -1199,7 +1200,7 @@ theorem Serve_dist.servesOff_law_holdsP [ExtSemantics clockExt] [ClockSemOk] [Ha
     Serve_dist.servesOff.lawP (GF := GF) (hG := hG) := by
   intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hau hls hk HL Hfit
   apply Serve_dist.servesOff_with h_kvNR Hms s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hau hk HL
-    (etcdstart.srvLeaseRdN s E Γ.kv.lm)
+    (etcdstart.srvLeaseRdN s E Γ.kv.lm) ?_ (kaReadyAt_srvLeaseRdN s E Γ)
   intro A sics regs sregs il im iu hA Hrb HT hnd
   have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.1
   have eq : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm =
