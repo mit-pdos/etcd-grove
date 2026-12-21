@@ -661,7 +661,8 @@ theorem lease.lessor.Renew.wp_proof
         · rw [if_pos hlater]; iexists ne, (some ra); iframe Hexp Hxe; iexact Hra
         · rw [if_neg hlater]; iexists e, oa0; iframe Hexp Hxe; iexact Hoa0
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
-      wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
+      -- (the keep-alive TTL step, 2026-12-21) a credit, for the TTL record outside S3
+      wp_apply (lc := 1) sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
           Hmeta Hbl Hdt Htm Hhist]
       · iframe #
         inext
@@ -672,7 +673,10 @@ theorem lease.lessor.Renew.wp_proof
         · ipureintro; exact HL
         iframe Hsz Hls
         iunfold lessorExtra; iexists dc, np, h, hx, bl; iframe; iframe Hstr'
-      (try wp_auto)
+      -- the TTL record outside S3: the credit strips its later
+      iapply fupd_wp
+      imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc1 HtR with #HtR'
+      imodintro
       iunfold counterSpec at Hcrns
       icases Hcrns with #Hcrns
       wp_apply Hcrns
@@ -682,6 +686,8 @@ theorem lease.lessor.Renew.wp_proof
       ileft
       isplitr
       · ipureintro; rfl
+      isplitl []
+      · iexact HtR'
       iexact Hmint
 
 end proof

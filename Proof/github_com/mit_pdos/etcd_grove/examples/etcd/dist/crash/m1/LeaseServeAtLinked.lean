@@ -135,8 +135,9 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
     imodintro
     iintro !> %name %ent %he
+    obtain ⟨he, hka⟩ := he
     iapply (leaseEnts_mono (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) ql
-      [il, im, iu] sics regs sregs HLr hnd Γ.kv γr.kv hk name ent he)
+      [il, im, iu] sics regs sregs HLr hnd Γ.kv γr.kv hk name ent he hka)
     imodintro
     iframe HlbS HL2
     isplitr
@@ -220,8 +221,9 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
     imodintro
     iintro !> %name %ent %he
+    obtain ⟨he, hka⟩ := he
     iapply (leaseEnts_rev_at (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) (mvcc.api.mvccLeases E.γ)
-      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he)
+      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he hka)
     imodintro
     iframe HlbS Hlb0 HL2
     isplitr
@@ -231,3 +233,19 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     isplitr
     · iExactEq HG1; rfl
     iexact Hpast
+
+/-- **A restarted member's lease readiness gives the keep-alive entry's facts** (`KaReadyAt`, #101 item 2,
+2026-12-21): outside mode `none` its lease part is `lease.srvInvAt`, which holds the lessor's reader side and the
+peers' round tripper. -/
+theorem kaReadyAt_memberLeaseReady (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64) :
+    KaReadyAt (GF := GF) s E Γ iprop(server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ serveLeaseLink Γ mid E) := by
+  intro hrev
+  rw [hrev]
+  iintro ⟨#Hready, -⟩
+  ihave #Hla := server.memberLeaseReady_reader s E ρ.rd .revocable $$ Hready
+  ihave ⟨#Hlrd, #Hpool⟩ := server.memberLeaseAt_lessorRd s E .revocable $$ Hla
+  iframe Hlrd Hpool
+  iunfold server.memberLeaseAt at Hla
+  simp only [reduceCtorEq, ↓reduceIte]
+  icases Hla with ⟨%σ₀, #Hinv⟩
+  iapply lease.srvInvAt_peerRt s E .revocable σ₀ $$ Hinv

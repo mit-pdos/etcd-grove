@@ -18,6 +18,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeasesOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TtlKN
 
 @[expose] public section
 
@@ -135,6 +136,32 @@ theorem lessorTimeN_sub_promise : (↑lease.lessorTimeN : CoPset) ⊆ (⊤ : CoP
   intro x hx
   exact CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun hp =>
     ndot_ne_disjoint nroot (show "lessor_time" ≠ "lease_promise" by decide) x ⟨hx, hp⟩⟩
+
+section ttlKNagree
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- (the keep-alive TTL step, 2026-12-21, `ttl-design.md` A) **Two self-contained TTL facts of one lease agree**:
+their prefixes are comparable, and the longer one's grant ids are distinct (`kvLeases_ttl_agree`). -/
+theorem ttlKN_agree (γk : KVNames) (id t t' : w64) :
+    ttlKN (GF := GF) γk id t ∗ ttlKN γk id t' ⊢ ⌜t = t'⌝ := by
+  iintro ⟨#H1, #H2⟩
+  iunfold ttlKN at H1 H2
+  icases H1 with ⟨%P, %tr, #HP, %hP⟩
+  icases H2 with ⟨%P', %tr', #HP', %hP'⟩
+  ihave %Hc := mono_list_lb_valid γk.rlog P P' $$ HP HP'
+  ipureintro
+  obtain ⟨h1, hn1, h0, hrv, ht1⟩ := hP
+  obtain ⟨h2, hn2, -, -, ht2⟩ := hP'
+  rcases Hc with h | h
+  · rw [ht1, ht2, kvLeases_ttl_agree γk h h0 hrv hn2 h1 h2]
+  · rw [ht1, ht2, kvLeases_ttl_agree γk h h0 hrv hn1 h2 h1]
+
+end ttlKNagree
 
 section srv
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -376,6 +403,42 @@ theorem promisesPast_of_seal (γ : ServerRaftNames) (γk : KVNames) (γl : GName
     imod (promisesPastUpTo_mint γk id claim τn) $$ Hpi Hlc Ht Hcl with #Hpp
     imodintro
     iexact Hpp
+
+
+/-- (the keep-alive TTL step, 2026-12-21, `ttl-design.md` A) **`ttlK` in a revocable deployment gives `ttlKN`**: the
+prefix's grant ids distinct and the start log lease-free, from the KV invariant (`kvInv_grantIds_nodup`,
+`kvInvOn_log0`). -/
+theorem ttlKN_of_ttlK (γ : ServerRaftNames) (γk : KVNames) (id t : w64) (hrv : γk.lm = .revocable) :
+    ⊢ kvInv (GF := GF) γ γk -∗ ttlK γk id t ={⊤}=∗ ttlKN γk id t := by
+  iintro #Hinv #Ht
+  iunfold ttlK at Ht
+  icases Ht with ⟨%P, %tr, #HP, %hP⟩
+  imod kvInv_grantIds_nodup γ γk P ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv HP with %hnd
+  imod kvInvOn_log0 γ γk $$ Hinv with %h0
+  imodintro
+  iunfold ttlKN
+  iexists P, tr
+  iframe HP
+  ipureintro
+  exact ⟨hP.1, hnd, h0, hrv, hP.2⟩
+
+/-- (the keep-alive TTL step, 2026-12-21, `ttl-design.md` A) **A TTL record of the server's lessor gives `ttlKN`** (in a
+revocable deployment): `ttlK_of_ttlRec` (a step, which the credit pays), then `ttlKN_of_ttlK`. -/
+theorem ttlKN_of_ttlRec (γ : ServerRaftNames) (γk : KVNames) (γl : GName) (id ttl : w64) :
+    ⊢ kvInv (GF := GF) γ γk -∗ lease.lessorTtlPin γl (srvWlt γk) -∗ lease.ttlRec γl id (sint.Z ttl) -∗ £ 1 -∗
+      |={⊤}=> (⌜γk.lm = .revocable⌝ -∗ ttlKN γk id ttl) := by
+  iintro #Hinv #Hp #Hr Hlc
+  ihave Hk := ttlK_of_ttlRec γk γl id ttl $$ [$Hp $Hr]
+  imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc Hk with Hk
+  by_cases hrv : γk.lm = .revocable
+  · ihave #Ht := Hk $$ %hrv
+    imod ttlKN_of_ttlK γ γk id ttl hrv $$ Hinv Ht with #Hn
+    imodintro
+    iintro -
+    iexact Hn
+  · imodintro
+    iintro %h
+    exact absurd h hrv
 
 end srv
 

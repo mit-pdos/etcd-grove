@@ -65313,3 +65313,84 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
+### 2026-12-21, the keep-alive TTL step, server side (zeldovich-proving-2 helper, branch `p2-ka-ttlsrv/2026-12-21`, RECORD before the edit)
+
+- **Goal.** The dist workload's `keepAliveCheck` (`examples/etcd/dist/client/lease.go`) panics when a successful
+  renewal answers a TTL other than the grant's. The server answers both from the lessor's TTL record of the lease,
+  the cluster's clamp of the requested TTL (`/shared/tmp/ps2/keepalive/ttl-design.md`); no spec of the renewal path
+  says so.
+- **New vocabulary.** `ttlKN γk id t` (`InvRequest.lean`, beside `ttlK`): `ttlK` with the prefix's grant ids distinct,
+  the start log lease-free and the deployment revocable, so that two agree without the KV invariant (`ttlKN_agree`,
+  `LeaseCloseLemmas.lean`; introduced by `ttlKN_of_ttlK`, `ttlKN_of_ttlRec`).
+- **Defect (B).** `lease.lessor.Renew.spec`: its nil arm's TTL record `lease.ttlRec γl id ttl` is only under S3
+  (`⌜xS3⌝ -∗`), which no closed theorem discharges, though the proof has it unconditionally (`lessor_ttlRec`, before
+  the S3 split). **Change**: also `lease.ttlRec γl id (sint.Z ttl)` in the nil arm, outside S3. A strengthening.
+- **Defect (C).** `EtcdServer.leaseRenewAsPrimary.spec`: on `nil`, nothing of the TTL. **Change**: also
+  `⌜γr.kv.lm = .revocable⌝ -∗ ttlKN γr.kv id ttl` in the nil arm (from (B)'s record through the claim tie's TTL pin,
+  `srvWPins`). A strengthening.
+- **Defect (D).** `EtcdServer.LeaseRenew.spec`: on `nil`, nothing of the TTL. **Not changed yet (blocked)**: the
+  leader's arm has `ttlKNr γr.kv id ttl` by (C), but the follower's arm (`RenewHTTP` to the leader's peer URL, whose
+  protocol is `raftProto (netRh γn)` of a network `γn` that `waitLeader`'s `srvLeaderUrls` only gives existentially)
+  needs a tie between `γn`'s answer claim and the server's KV names, which no server fact carries (`srvPeerUrlsOk`
+  names only the raft names); see the session's report.
+- **Defect (E).** v3rpc's `renewAns`/`raftLeaseRenew`/`kaDn`/`kaStreamSpec`: a response carries nothing of the
+  TTL. **Change**: a content parameter `Kt : w64 → w64 → IProp GF` (default `fun _ _ => True`, so the existing
+  statements read as before), carried by `renewAns`'s nil arm (`Kt id ttl`) and `kaDn`'s non-zero disjunct
+  (`Kt r.1 r.2`); the server's linking will instantiate it with the server's TTL fact once (D) gives it (until then
+  `raftLeaseRenew_of_server` is at the default).
+
+### 2026-12-21, #101 item 2: a `LeaseKeepAlive` stream entry in the dist view's table (zeldovich-proving-2, branch `p2-keepalive-sd/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `etcdLeaseSvc γl γk lm` (`examples/etcd/dist/S2Interim.lean`), which `etcdSvc`, `Serve_dist`'s table, reads.
+- **Defect.** The table has no entry for `/etcdserverpb.Lease/LeaseKeepAlive`, so no dist client can open the
+  keep-alive stream (`KeepAlive`/`KeepAliveOnce`), though every member registers and serves it (`v3rpc.Server`'s
+  `Lease_ServiceDesc`): the extended lease workload of #101 item 2 (approved #101 7910832138) is unprovable.
+- **Change.** In the revocable lease mode, a stream entry at the keep-alive messages' wire parts: requests
+  `kaUpV` (ghost bounds `0`), responses `etcdKaDnV γk` (the `j`th answers the `j`th request's ID, and unless its
+  TTL is `0` carries `kaKtV γk id ttl`), clients' fact `etcdKaSpecV γk` (one way, as the `Watch` entry's).
+  `kaKtV` is `True` here; step 4 (the TTL check) makes it the cluster's TTL fact, its own ledger entry. Other
+  modes: no entry. Served by a member from the keep-alive handler's run contract (`v3rpc.etcd_ka_served_chain`).
+  A stronger table (more promised); `Serve_dist`'s text changes: carried on d4's retirement branch.
+### 2026-12-21, keep-alive stream served: the loop's resources lent per thread (zeldovich-proving-2 helper, branch `p2-ka-served/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `v3rpc.LeaseServer.LeaseKeepAlive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/LeaseServer__LeaseKeepAlive.lean`);
+  new vocabulary `v3rpc.forkLoan` (`v3rpc/InvLeaseKeepAlive.lean`).
+- **Defect.** The handler took the loop's resources `S' ∗ A.revR` (the renewals' per-call resources and the
+  header's revision reader) from its caller and gave back only `levelTok v3rpc.ctxErrLvl`: `lease.go` forks the loop
+  (`go func() { errc <- ls.leaseKeepAlive(stream) }()`) and returns on `stream.Context().Done()` without waiting
+  for it, so the goroutine keeps them. grpc's stream run contract (`grpcStreamMethodOk`) needs the run's slot back
+  when the handler returns (its loans go back to the server's pools), so the handler could not be served
+  (`etcd_ka_served`): a resource the caller lends cannot outlive the call.
+- **Change.** The handler takes, in place of `S' ∗ A.revR ∗ ⌜5 ≤ threadBound GF⌝`, a persistent loan
+  `v3rpc.forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl)` (`□ (threadTok -∗ £ 1 ={⊤}=∗ P ∗ (P ={⊤}=∗
+  threadTok))`): the forked goroutine exchanges its own thread token for the loop's resources (and the level it
+  lends the renewals) and gives them back for it when the loop returns, as watch's receive loop borrows from the
+  pools of levels 2 and 3. Its caller keeps only `levelTok v3rpc.ctxErrLvl` lent, returned. The server meets the
+  loan from its pools (`srvKaLoan`: levels 1-3 of the goroutine's token borrow `srvLgReader`, `srvLeadTimeReader ∗
+  E.RD`, the run pool's store reader, read-loop and `bemu` slots; level 0 and level 4 are its own), at `S' :=
+  E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr` (`raftLeaseRenew_server`'s) and `A.revR =
+  mvccReaders E.γ 1`. `leaseKeepAlive.spec` (the loop) is unchanged. Its only users: `Link`, the client port
+  table (which names the spec), and the new `ka_streamHandlerOk`.
+- **Second change, same entry (RECORD before the edit).** Both posts, `LeaseServer.LeaseKeepAlive.spec`'s and
+  `LeaseServer.leaseKeepAlive.spec`'s, add `srvErrOk err`: grpc's stream run contract (`grpcStreamHandlerOk`) needs
+  the handler's error to be one `status.FromError` takes, and neither post said anything of it. The loop returns
+  `nil` (`io.EOF`), a failed `Recv`'s or `Send`'s error (`statusErrOk`, `srvStreamIs`'s) or `togRPCError`'s
+  (`togRPCError_plain`: `srvErrOk`); the handler returns the loop's (the `errc` channel's content now carries it)
+  or the weak context's error after `Done` (`srvErrOk_of_weakErr`). A strengthening of the posts.
+
+### 2026-12-21, keep-alive stream in the dist table: `srvLeaseRdN` keeps the peers' round tripper (zeldovich-proving-2 helper, branch `p2-ka-served/2026-12-21`, RECORD before the edit; supersedes the 2026-12-19 narrowing "#94 interp-reach (servedist)")
+
+- **Spec.** `etcdstart.srvLeaseRdN` (`Proof/.../etcd/dist/MemberLessor.lean`), hence `Serve_dist.specN`'s member
+  (`LR := srvLeaseRdN`, the statement of the theorem `Serve_dist.wp_proof`) and `Serve_dist.servesOff.law`'s premise.
+- **Why.** The 2026-12-19 entry dropped `srvPeerRt s` from the member's lease part because the table had no
+  `LeaseKeepAlive` entry and `Serve_dist.wp_proof` was then an axiom (the peers' round tripper reaches net/http's sealed
+  client predicates, pin gate G-6). Both reasons are gone: the view table now has the keep-alive stream in the
+  revocable mode (`etcdLeaseSvc`, #101 item 2), whose renewal forwards to the leader over `s.peerRt`
+  (`EtcdServer.LeaseRenew` -> `leasehttp.RenewHTTP`, `raftLeaseRenew_of_server`), so serving it needs `srvPeerRt s`
+  (`v3rpc.etcd_ka_served_chain`); and `Serve_dist.wp_proof` is a theorem (`ServeOnNCLinked.lean`).
+- **Change.** `srvLeaseRdN s E m` gains `srvPeerRt s` (first conjunct, as `lease.srvInv`'s); `srvLeaseRd_N` still
+  holds (`lease.srvInv_peerRt`/`srvInvAt_peerRt`), so `Serve_dist.wp_proof_lit` (at `srvLeaseRd`) is unchanged; the
+  narrower `Serve_dist.specN` asks one more persistent fact of its member, which every member gives (its `srvLeaseRd`).
+  `ServesLeaseAt`'s entries (`ServeOffLinked.lean`) exclude the keep-alive name; `servesOff_registered` serves it
+  itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
+  member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).

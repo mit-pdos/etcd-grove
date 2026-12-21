@@ -390,12 +390,13 @@ theorem memberUpOnL_PC_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg
   iterate 14 refine Iris.BI.sep_mono_right ?_
   exact Iris.BI.sep_mono_left h
 
-/-- **The member's lease part without the peers' round tripper** (etcd-grove#94 interp-reach servedist, 2026-12-19;
-ledger of that date): `srvLeaseRd`'s content but `srvPeerRt` (whose `transport.peerRtOk` reaches net/http's sealed
-client predicates): the lessor's reader side and reader pool, its mode, and its first snapshot, empty or (mode `none`
-only) any. `Serve_dist`'s member holds this (`memberUpL`'s `LR`); `srvLeaseRd` gives it (`srvLeaseRd_N`). -/
+/-- **The member's lease part, read-only** (etcd-grove#94 interp-reach servedist, 2026-12-19; ledger of that date):
+`srvLeaseRd`'s content as facts: the peers' round tripper `srvPeerRt` (which the keep-alive's renewals forward through;
+dropped from 2026-12-19 until the keep-alive stream entered the table, ledger 2026-12-21), the lessor's reader side and
+reader pool, its mode, and its first snapshot, empty or (mode `none` only) any. `Serve_dist`'s member holds this
+(`memberUpL`'s `LR`); `srvLeaseRd` gives it (`srvLeaseRd_N`). -/
 def srvLeaseRdN (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) : IProp GF :=
-  iprop(srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
+  iprop(srvPeerRt s ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
     lease.lessorModeIs (mvcc.api.mvccLeases E.γ) (decide (m = .mono)) ∗
     ∃ σ₀ : lease.LSnap, ⌜σ₀ = (∅, ∅, ∅) ∨ m = .none⌝ ∗ lease.lessorAt (mvcc.api.mvccLeases E.γ) 0 σ₀)
 
@@ -406,17 +407,19 @@ theorem srvLeaseRd_N (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
   unfold srvLeaseRd srvLeaseRdN
   iintro ⟨%on, #H | ⟨%Hm, %σ₀, #H⟩⟩
   · ihave #Ha := lease.srvInv_at_empty s E m $$ H
+    ihave #Hrt := lease.srvInvAt_peerRt s E m _ $$ Ha
     ihave ⟨#Hr, #Hp⟩ := lease.srvInvAt_lessorRd s E m _ $$ Ha
     ihave #Hmo := lease.srvInvAt_mode s E m _ $$ Ha
     ihave #Hf := lease.srvInvAt_first s E m _ $$ Ha
-    iframe Hr Hp Hmo
+    iframe Hrt Hr Hp Hmo
     iexists (∅, ∅, ∅)
     iframe Hf
     ipureintro; exact Or.inl rfl
-  · ihave ⟨#Hr, #Hp⟩ := lease.srvInvAt_lessorRd s E m σ₀ $$ H
+  · ihave #Hrt := lease.srvInvAt_peerRt s E m σ₀ $$ H
+    ihave ⟨#Hr, #Hp⟩ := lease.srvInvAt_lessorRd s E m σ₀ $$ H
     ihave #Hmo := lease.srvInvAt_mode s E m σ₀ $$ H
     ihave #Hf := lease.srvInvAt_first s E m σ₀ $$ H
-    iframe Hr Hp Hmo
+    iframe Hrt Hr Hp Hmo
     iexists σ₀
     iframe Hf
     ipureintro; exact Or.inr Hm
