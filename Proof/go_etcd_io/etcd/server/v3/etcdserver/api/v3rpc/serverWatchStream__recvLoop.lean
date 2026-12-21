@@ -10,6 +10,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStr
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__isWatchPermitted
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__newResponseHeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.FiltersFromRequest
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.filterNoPut
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.filterNoDelete
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Tracer__Start
 public import Spec.go_opentelemetry_io.otel.trace.WithAttributes
 public import Spec.go_opentelemetry_io.otel.attribute.String
@@ -87,6 +89,69 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- **The filter functions of a request implement its filter predicates** (I-W): each one's spec
+(`filterNoPut`, `filterNoDelete`) is mvcc's `filterSpec` of its predicate. -/
+theorem v3rpc.filterSpecs_funcs (hNP : v3rpc.filterNoPut.spec (GF := GF) (hG := hG))
+    (hND : v3rpc.filterNoDelete.spec (GF := GF) (hG := hG)) (fl : List w32) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
+      [∗list] x ∈ (v3rpc.filterFuncs fl).zip (v3rpc.filterPreds fl), mvcc.filterSpec x.1 x.2 := by
+  induction fl with
+  | nil =>
+    iintro -
+    simp only [v3rpc.filterFuncs, v3rpc.filterPreds, List.filterMap_nil, List.zip_nil_left]
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons ft fl ih =>
+    iintro #Hpk
+    ihave #Hih := ih $$ Hpk
+    by_cases h0 : ft = W32 0
+    · have e1 : v3rpc.filterFuncs (ft :: fl) =
+          functions v3rpc.filterNoPut [] :: v3rpc.filterFuncs fl := by
+        subst h0; simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte]
+      have e2 : v3rpc.filterPreds (ft :: fl) = (fun ev => !ev.del) :: v3rpc.filterPreds fl := by
+        subst h0; simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte]
+      rw [e1, e2, List.zip_cons_cons]
+      iapply BigSepL.bigSepL_cons.2
+      isplitr
+      · iunfold mvcc.filterSpec
+        iintro !> %e %ev %Φ' !> Hev HΦ'
+        wp_apply (hNP e ev) $$ [$Hev] as %b %hb
+        iapply HΦ'
+        ipureintro; exact hb
+      · iexact Hih
+    · by_cases h1 : ft = W32 1
+      · have e1 : v3rpc.filterFuncs (ft :: fl) =
+            functions v3rpc.filterNoDelete [] :: v3rpc.filterFuncs fl := by
+          subst h1; simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, h0]
+        have e2 : v3rpc.filterPreds (ft :: fl) = (fun ev => ev.del) :: v3rpc.filterPreds fl := by
+          subst h1; simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, h0]
+        rw [e1, e2, List.zip_cons_cons]
+        iapply BigSepL.bigSepL_cons.2
+        isplitr
+        · iunfold mvcc.filterSpec
+          iintro !> %e %ev %Φ' !> Hev HΦ'
+          wp_apply (hND e ev) $$ [$Hev] as %b %hb
+          iapply HΦ'
+          ipureintro; exact hb
+        · iexact Hih
+      · have e1 : v3rpc.filterFuncs (ft :: fl) = v3rpc.filterFuncs fl := by
+          simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, h0, h1]
+        have e2 : v3rpc.filterPreds (ft :: fl) = v3rpc.filterPreds fl := by
+          simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, h0, h1]
+        rw [e1, e2]
+        iexact Hih
+
+theorem v3rpc.filterFuncs_length (fl : List w32) :
+    (v3rpc.filterFuncs fl).length = (v3rpc.filterPreds fl).length := by
+  induction fl with
+  | nil => rfl
+  | cons ft fl ih =>
+    unfold v3rpc.filterFuncs v3rpc.filterPreds at *
+    by_cases h0 : ft = W32 0
+    · subst h0; simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, List.length_cons, ih]
+    · by_cases h1 : ft = W32 1
+      · subst h1; simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, h0, List.length_cons, ih]
+      · simp only [v3rpc.filterFuncs, v3rpc.filterPreds, v3rpc.filterPred, List.filterMap_cons, ↓reduceIte, h0, h1, ih]
 
 /-- The receiver's token knows the request at each position it received. -/
 theorem v3rpc.srvRecvTok_upAtW (γ : v3rpc.StreamNames) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
@@ -191,6 +256,8 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
     (hPerm : v3rpc.serverWatchStream.isWatchPermitted.spec (GF := GF) (hG := hG))
     (hHdr : v3rpc.serverWatchStream.newResponseHeader.spec (GF := GF) (hG := hG))
     (hFil : v3rpc.FiltersFromRequest.spec (GF := GF) (hG := hG))
+    (hNP : v3rpc.filterNoPut.spec (GF := GF) (hG := hG))
+    (hND : v3rpc.filterNoDelete.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hStart : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
     (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
@@ -303,7 +370,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
     rcases m with c | cid | _ | _
     · -- create
       ihave ⟨%Hok, #Hpub⟩ := Hup $$ HUp
-      obtain ⟨Hfrag, Hfil, Hwid0⟩ := Hok
+      obtain ⟨Hfrag, Hwid0⟩ := Hok
       ihave ⟨Hrt, #Hat⟩ := v3rpc.srvRecvTok_upAtW r.γs L (.create c) $$ Hrt
       icases Hm with ⟨%cr, Hon, Hcr⟩
       iunfold v3rpc.oneofCreate at Hon
@@ -446,10 +513,8 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
             · ipureintro; exact Hes1
             iframe
             iframe #
-        wp_apply hFil cr fs c.filters DFrac.discard $$ [] as %fsl ⟨-, %fl, Hfl, %Hflen⟩
+        wp_apply hFil cr fs c.filters DFrac.discard $$ [] as %fsl ⟨-, Hfl⟩
         · iframe #
-        have hfl : fl = [] := Hflen.2 Hfil
-        subst hfl
         imod ownSlice_persist $$ Hfl with #Hfl
         wp_bind (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
         iapply HCtx
@@ -486,24 +551,26 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
         · iframe #
         -- the stream's context's span is a span, and so is the traced context's
         ihave #Hspc := Hspw $$ Hspanc
-        -- the filters: none (`watchReqOk`)
-        ihave #Hfi : mvcc.filtersImpl (GF := GF) fsl [] $$ []
+        -- the filters: the request's (I-W)
+        ihave #Hfi : mvcc.filtersImpl (GF := GF) fsl (v3rpc.filterPreds c.filters) $$ []
         · iunfold mvcc.filtersImpl
-          iexists []
+          iexists v3rpc.filterFuncs c.filters
           iframe Hfl
           isplitr
-          · ipureintro; rfl
-          simp only [List.zip_nil_left]
-          iapply BigSepL.bigSepL_nil.2; iempintro
+          · ipureintro; exact v3rpc.filterFuncs_length c.filters
+          iapply v3rpc.filterSpecs_funcs hNP hND
+          iframe #
         -- `Watch`'s update (O1): from the run's invariant and the server's peek
         ihave Hwau := v3rpc.watch_au (v3rpc.cancelQ r.γs) hP r.W r.srv.wsl r.ι r.γreg r.γtok r.γpk r.γcl
           (if c.key = [] then [W8 0] else c.key) (if c.rangeEnd = [W8 0] then [] else c.rangeEnd)
-          es2 c.startRev c.prevKv $$ [Hinv HW]
+          es2 c.startRev c.prevKv c.filters $$ [Hinv HW]
         · iframe #
         rw [Hwid0]
         wp_apply (hWatch r.W.γm r.ι ctx' { cd with Values := vs } ks' es2 fsl
-          (if c.key = [] then [W8 0] else c.key) (if c.rangeEnd = [W8 0] then [] else c.rangeEnd) []
-          c.startRev (v3rpc.watchQ r.W r.ι r.γreg r.γtok r.γpk c.prevKv (if c.key = [] then [W8 0] else c.key)
+          (if c.key = [] then [W8 0] else c.key) (if c.rangeEnd = [W8 0] then [] else c.rangeEnd)
+          (v3rpc.filterPreds c.filters)
+          c.startRev (v3rpc.watchQ r.W r.ι r.γreg r.γtok r.γpk c.prevKv c.filters
+            (if c.key = [] then [W8 0] else c.key)
             (if c.rangeEnd = [W8 0] then [] else c.rangeEnd) es2 c.startRev))
           $$ [$Hrdr $Hwau] as %id' %werr ⟨Hrdr, Hwres⟩
         · iframe #
@@ -519,8 +586,9 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
                 v3rpc.idTok r.γtok id' ∗ v3rpc.pkIs r.γpk id' c.prevKv ∗ mvcc.api.wsSentLb r.ι i.k ∗
                 r.W.histLb σ.log ∗
                 ⌜σ.pending = none ∧ i.lo = mvcc.api.watchLo σ c.startRev ∧
-                  i.rg = mvcc.watchRangeOf (if c.key = [] then [W8 0] else c.key)
-                    (if c.rangeEnd = [W8 0] then [] else c.rangeEnd) es2 c.startRev id'⌝)) $$ [Hwres]
+                  i.rg.rg = mvcc.watchRangeOf (if c.key = [] then [W8 0] else c.key)
+                    (if c.rangeEnd = [W8 0] then [] else c.rangeEnd) es2 c.startRev id' ∧
+                  v3rpc.filterPreds i.rg.flt = v3rpc.filterPreds c.filters⌝)) $$ [Hwres]
         · icases Hwres with (⟨-, #Hge⟩ | ⟨%Hrng0, %σ, %S, HQ, Herr⟩)
           · ileft; iexact Hge
           iunfold v3rpc.watchQ at HQ
@@ -540,7 +608,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
         · -- registered
           obtain ⟨Hwe, Hrng⟩ := Hwe
           subst Hwe
-          obtain ⟨-, Hilo, Hirg⟩ := Hi
+          obtain ⟨-, Hilo, Hirg, Hiflt⟩ := Hi
           wp_auto
           wp_apply sync.RWMutex.wp_Lock_guard (swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) $$ []
             as ⟨Hlk, HP⟩
@@ -639,8 +707,10 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
               iexists i
               isplitr
               · ipureintro
+                unfold v3rpc.createRangeOk v3rpc.createRgOk
+                refine ⟨?_, Hiflt⟩
                 rw [Hirg]
-                unfold v3rpc.createRangeOk mvcc.watchRangeOf
+                unfold mvcc.watchRangeOf
                 refine ⟨rfl, rfl, rfl, ?_⟩
                 by_cases h1 : c.rangeEnd = []
                 · simp only [h1, ↓reduceIte, Hes2.1 h1]

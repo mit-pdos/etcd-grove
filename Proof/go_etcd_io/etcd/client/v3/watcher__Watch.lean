@@ -95,13 +95,76 @@ theorem watcher.Watch.wp_core
   have Hrw' := Hrw
   unfold OpFull.isRangeWatchP at Hrw'
   simp only [decide_eq_true_eq] at Hrw'
-  obtain ⟨Ht1, Hrv, Hfr, Hfp, Hfd⟩ := Hrw'
+  obtain ⟨Ht1, Hrv, Hfr⟩ := Hrw'
   have Hpk : (opWatchModel key gs).base.prevKV = (opWatchModel key gs).watchNorm.base.prevKV :=
     (watchNorm_prevKV _).symm
   obtain ⟨-, Hfpk, -, -, -, -, -, -, Hffr, Hfcn, Hffp, Hffd, Hfrev, -, Hfpn⟩ := Hfields
-  rw [Hffp, Hfp]
+  -- the request's filter types (I-W, `watch.go:307-313`): `NOPUT` for `filterPut`, then `NODELETE`
+  -- for `filterDelete` (`opFilterTypes`)
+  rw [Hffp]
+  ihave Hfn := ownSlice_nil (GF := GF) (V := w32) (DFrac.own 1)
+  ihave Hfc := ownSliceCap_nil (GF := GF) (V := w32)
+  rw [show zero_val GoSlice = slice.nil from rfl]
+  wp_bind (If _ _ _)
+  iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ fsl : GoSlice,
+      "filters" ∷ filters_ptr ↦ fsl ∗
+      "Hfsl" ∷ fsl ↦* (if (opWatchModel key gs).base.filterPut then [W32 0] else ([] : List w32)) ∗
+      "Hfcap" ∷ ownSliceCap w32 fsl (DFrac.own 1))) $$ [filters Hfn Hfc]
+  · cases (opWatchModel key gs).base.filterPut
+    · wp_auto
+      isplitr
+      · itrivial
+      iexists slice.nil
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      iframe filters Hfn Hfc
+    · wp_auto
+      wp_apply wp_slice_literal (V := w32) (l := [W32 0])
+      isplitr
+      · ipureintro; rfl
+      iintro %zsl ⟨Hz, -⟩
+      (try wp_auto)
+      wp_apply wp_slice_append $$ [Hz] as %s1 ⟨Hs1, Hc1, -⟩
+      · iframe Hfn Hfc
+        iexact Hz
+      (try wp_auto)
+      isplitr
+      · itrivial
+      iexists s1
+      simp only [↓reduceIte, List.nil_append]
+      iframe
+  iintro %v ⟨%Hv, %fsl0, filters, Hfsl, Hfcap⟩
+  subst Hv
   wp_auto
-  rw [Hffd, Hfd]
+  rw [Hffd]
+  wp_bind (If _ _ _)
+  iapply wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ fsl : GoSlice,
+      "filters" ∷ filters_ptr ↦ fsl ∗
+      "Hfsl" ∷ fsl ↦* opFilterTypes (opWatchModel key gs) ∗
+      "Hfcap" ∷ ownSliceCap w32 fsl (DFrac.own 1))) $$ [filters Hfsl Hfcap]
+  · unfold opFilterTypes
+    cases (opWatchModel key gs).base.filterDelete
+    · wp_auto
+      isplitr
+      · itrivial
+      iexists fsl0
+      simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+      iframe
+    · wp_auto
+      wp_apply wp_slice_literal (V := w32) (l := [W32 1])
+      isplitr
+      · ipureintro; rfl
+      iintro %zsl ⟨Hz, -⟩
+      (try wp_auto)
+      wp_apply wp_slice_append $$ [$Hfsl $Hfcap $Hz] as %s2 ⟨Hs2, Hc2, -⟩
+      (try wp_auto)
+      isplitr
+      · itrivial
+      iexists s2
+      simp only [↓reduceIte]
+      iframe
+  iintro %v ⟨%Hv, %fsl, filters, Hfsl, -⟩
+  subst Hv
+  ipersist Hfsl
   wp_auto
   wp_apply wp_bytes_to_string op.key' (opWatchModel key gs).key DFrac.discard $$ [$Hkeysl] as -
   wp_apply wp_bytes_to_string op.end' (opWatchModel key gs).base.rangeEnd DFrac.discard $$ [$Hendsl] as -
@@ -110,7 +173,7 @@ theorem watcher.Watch.wp_core
   -- the watch's values: its events' range, the request's own key and range end, the bound
   let P0 : WsPrm GF := ⟨(opWatchModel key gs).watchNorm, rev, ctx, cs, (opWatchModel key gs).key,
     (opWatchModel key gs).base.rangeEnd, op.createdNotify', op.progressNotify',
-    op.watchBufLogEnabled', zero_val GoSlice, retc, γret, null, ⟨⟨γret, 0, 0⟩, 0, 0, false⟩, null,
+    op.watchBufLogEnabled', fsl, retc, γret, null, ⟨⟨γret, 0, 0⟩, 0, 0, false⟩, null,
     null, ⟨γret, 0, 0⟩, 0, 0, 0, true, 0, γ, Q, n, (if d then n else V.bdOf n), om, d, Rw⟩
   imod wsBdOk_of_pre V P0 rfl $$ Hbound with #Hbd
   -- the spec's row is the watch's (`wsRow_eq`; a table client's, the caller's `Rw`)
@@ -152,7 +215,9 @@ theorem watcher.Watch.wp_core
     unfold wrRO
     iframe #
     isplitr
-    · iapply ownSlice_nil
+    · have hfl : opFilterTypes P0.o = opFilterTypes (opWatchModel key gs) :=
+        watchNorm_opFilterTypes _
+      rw [hfl]; iexact Hfsl
     isplitr
     · ipureintro
       refine ⟨HrwN, HnpN, Hrev, (OpFull.watchNorm_key _).symm, by rw [HbaseN], ?_, ?_, ?_⟩

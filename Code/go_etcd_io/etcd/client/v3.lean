@@ -186,7 +186,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   withTop_unfold : FuncUnfold withTop [] withTop.impl
   WithProgressNotify_unfold : FuncUnfold WithProgressNotify [] WithProgressNotify.impl
   WithCreatedNotify_unfold : FuncUnfold WithCreatedNotify [] WithCreatedNotify.impl
+  WithFilterPut_unfold : FuncUnfold WithFilterPut [] WithFilterPut.impl
+  WithFilterDelete_unfold : FuncUnfold WithFilterDelete [] WithFilterDelete.impl
   WithPrevKV_unfold : FuncUnfold WithPrevKV [] WithPrevKV.impl
+  WithFragment_unfold : FuncUnfold WithFragment [] WithFragment.impl
   WithIgnoreValue_unfold : FuncUnfold WithIgnoreValue [] WithIgnoreValue.impl
   WithIgnoreLease_unfold : FuncUnfold WithIgnoreLease [] WithIgnoreLease.impl
   WithAttachedKeys_unfold : FuncUnfold WithAttachedKeys [] WithAttachedKeys.impl
@@ -408,7 +411,10 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.withTop_unfold
   Assumptions.WithProgressNotify_unfold
   Assumptions.WithCreatedNotify_unfold
+  Assumptions.WithFilterPut_unfold
+  Assumptions.WithFilterDelete_unfold
   Assumptions.WithPrevKV_unfold
+  Assumptions.WithFragment_unfold
   Assumptions.WithIgnoreValue_unfold
   Assumptions.WithIgnoreLease_unfold
   Assumptions.WithAttachedKeys_unfold
