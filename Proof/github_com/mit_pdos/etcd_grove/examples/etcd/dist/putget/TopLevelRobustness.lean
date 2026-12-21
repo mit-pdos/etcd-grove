@@ -135,17 +135,17 @@ the peer's exactly when the member's check passes, and then `peerAddrG_set` spen
 there; the member may dial it, a lease renewal forwarded to itself). -/
 theorem putget_addr [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
     (peer client : GoString) (Γ : etcd_dist.DistView) (id : w64) (gr : GName)
-    (dir : w64 → List GoString) (γ : SrvRaft) :
+    (dir : w64 → List GoString) (γ : SrvRaft) (γk : KVNames) :
     ⊢ regCtx -∗ ([∗list] a ∈ startAddrs peer client, addrUnset a) ={⊤}=∗
       □ (⌜Net.addrOk client = true⌝ -∗ etcd_dist.etcdAddrAt (GF := putgetGF) client Γ id) ∗
       □ (⌜Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client⌝ -∗
-          etcd_dist.peerAddrG (Gg := G) gr dir γ peer) := by
+          etcd_dist.peerAddrG (Gg := G) gr dir γ γk peer) := by
   by_cases hg : Net.addrOk peer = true ∧ Net.addrOk client = true ∧ peer ≠ client
   · have hc := hg.2.1
     simp only [startAddrs, if_pos hg, if_pos hc, List.singleton_append]
     iintro #Hreg ⟨Hp, Hcl, -⟩
     imod (etcd_dist.etcdAddr_set ⊤ client Γ id) $$ Hreg Hcl with #Ha
-    imod (etcd_dist.peerAddrG_set ⊤ gr dir γ peer) $$ Hreg Hp with #Hpg
+    imod (etcd_dist.peerAddrG_set ⊤ gr dir γ γk peer) $$ Hreg Hp with #Hpg
     imodintro
     isplitl
     · imodintro
@@ -215,7 +215,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcd_dist.peerRegInv_alloc (Gg := G) ⊤) with ⟨%gr, #Hgr⟩
   imod (putget_addr peer client
       (etcd_dist.ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,
-        fun _ => γa, 0, etcd_dist.ClusterNames.frNone, etcd_dist.ClusterNames.frNone⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id })
+        fun _ => γa, 0, etcd_dist.ClusterNames.frNone, etcd_dist.ClusterNames.frNone⟩) id gr (etcdstart.dir1 peer id) { γ with reg := reg id } γk)
     $$ Hreg Hs with ⟨#Ha', #Hpg'⟩
   imodintro
   iexists ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, fun _ => γl,

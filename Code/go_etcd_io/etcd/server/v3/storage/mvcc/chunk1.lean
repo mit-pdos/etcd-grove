@@ -375,6 +375,39 @@ noncomputable def hashStorage.Store.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef hashStorage.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashStorage.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))))))
   (Val #()))))
 
+/-- go: hash.go:179:23 -/
+noncomputable def hashStorage.Hashes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KeyValueHash.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType KeyValueHash.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType hashStorage.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType KeyValueHash.ty)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KeyValueHash.ty)))) (App (Val (GoInstruction (StructFieldRef hashStorage.ty go!"hashes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashStorage.ty)))) (Var "s"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType KeyValueHash.ty)]))) (Val #())) (Var "$a0"))))
+  (Let "hashes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KeyValueHash.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType KeyValueHash.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KeyValueHash.ty)))) (Var "hashes"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KeyValueHash.ty)))) (App (Val (GoInstruction (StructFieldRef hashStorage.ty go!"hashes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashStorage.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType KeyValueHash.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KeyValueHash.ty)))) (Var "hashes"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KeyValueHash.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef hashStorage.ty go!"hashMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashStorage.ty)))) (Var "s")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KeyValueHash.ty)))) (Pair (Var "hashes") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KeyValueHash.ty)))) (Pair (Var "hashes") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef hashStorage.ty go!"hashMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hashStorage.ty)))) (Var "s")))) (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KeyValueHash.ty)))) (Var "$res0"))))))
+
 /-- go: index.go:45:6 -/
 noncomputable def newTreeIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
@@ -5697,21 +5730,6 @@ noncomputable def storeTxnWrite.delete.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ibytes") (Var "$r0"))))))))))
   (Val #()))))
-
-/-- go: kvstore_txn.go:348:26 -/
-noncomputable def storeTxnWrite.Changes.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "tw"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "tw" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType storeTxnWrite.ty)))) (Var "tw"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef storeTxnWrite.ty go!"changes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType storeTxnWrite.ty)))) (Var "tw"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Var "$res0"))))))
 
 end go_etcd_io.etcd.server.v3.storage.mvcc
 

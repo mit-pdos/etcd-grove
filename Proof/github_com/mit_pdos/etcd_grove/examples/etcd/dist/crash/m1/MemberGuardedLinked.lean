@@ -1,6 +1,7 @@
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartLawGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ThmARealLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -59,6 +60,9 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
     (enabled : Bool := false)
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr enabled) :
@@ -81,9 +85,9 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     fr := fresh_withBuilt R B c d bl i
       (freshCfg c d bl i (pinInputs a) Hd hb h crashCoreUF_law_holds crashCoreRF_law_holds lm)
     newServer := by
-      have hns := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs Addr enabled hf
+      have hns := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCK Addr enabled hf
       cases enabled <;> exact hns
-    start := start_guarded c d bl i a lm enabled }
+    start := start_guarded c d bl i a lm hCK enabled }
 
 /-- `hypsGuarded_lx` at the deployment's own lease mode. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
@@ -93,9 +97,12 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
     {lm : lease.Mode} (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm :=
-  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs (hf := hf)
+  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr hlm) hprefix hs hCK (hf := hf)
 
 end X04
 

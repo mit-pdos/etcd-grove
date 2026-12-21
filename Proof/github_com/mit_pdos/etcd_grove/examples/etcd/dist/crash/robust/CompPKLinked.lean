@@ -18,6 +18,7 @@ public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashLaws
 public import Proof.go_etcd_io.raft.v3.BootMarshal
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -107,10 +108,10 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (w : DirImage),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.crashed w))
     (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (cN : DataN) (n : CompRN etcdDistGF) (cs : List (List w8)),
-      NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.specCaseCompE (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (compK (hG := ⟨G, atCtx L⟩) cN n (rows L) (Bt L) (BtF L) (SW L) (SW' L)) (.fresh cs))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
@@ -142,6 +143,9 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW')) :
@@ -157,7 +161,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
-    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCL
+    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCK hCL
 
 end compPK1
 

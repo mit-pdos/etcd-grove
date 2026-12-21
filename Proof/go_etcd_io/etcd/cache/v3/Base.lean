@@ -1878,7 +1878,13 @@ abbrev rpctypesInit : IProp GF :=
     (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□
         interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
-      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)))
+      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) ∗
+    -- (#99, helper "http", 2026-12-19) `ErrClusterIDMismatch` (`Error(ErrGRPCClusterIdMismatch)`), an
+    -- `EtcdError`: the corruption checker's `HashByRev` returns it on a `412`, and `InitialCheck` compares a
+    -- peer's error with it (`errors.Is`)
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrClusterIDMismatch ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=

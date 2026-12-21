@@ -17,6 +17,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.DispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootBadLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Start
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLawsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.LocalDummy
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Do
@@ -223,6 +224,8 @@ theorem k8sBootNC_holds : K8sBootNC := by
       rw [ite_eq_left hi]
       exact etcd_dist.server.member_boot_none d.cluster Hd.1 boot Hbf Henv Hfips Hmux i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
+        -- (#99 gate (C)) the #99 premises, proved
+        (fun L => EtcdGrove.CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, etcd_dist.atCtx L⟩))
     · rcases Nat.lt_or_ge i (m + orchCount) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = m + j := ⟨i - m, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append, hA, hB]; omega),

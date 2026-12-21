@@ -96,6 +96,15 @@ theorem serveCongrAt.of_reg (c : ClusterNames) (au withRaft : Bool) (ρ : ReqNam
   · exact h
   · exact ⟨h, hr⟩
 
+/-- **The `NewServer` step's request names at the interface** (#99 boot9, 2026-12-19): `serveCongrAt`, and the member's read
+names are the cluster history's (`v3rpc.memberOf`), which the peer hashKV route's answer source needs
+(`hkvAnsSrc_member`; the producers have it: `hmemOf`). -/
+def serveMemberAt (c : ClusterNames) (au withRaft : Bool) (ρ : ReqNames) : Prop :=
+  serveCongrAt c au withRaft ρ ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd
+
+theorem serveMemberAt.congr {c : ClusterNames} {au withRaft : Bool} {ρ : ReqNames}
+    (h : serveMemberAt c au withRaft ρ) : serveCongrAt c au withRaft ρ := h.1
+
 end defs
 
 section built
@@ -118,6 +127,42 @@ def MemberDiskI.built (I : MemberDiskI GF) (γm : GName) (L : GooseLocalGS GF) (
     memberBuiltLK true srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl
 
 end built
+
+section ns0
+variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+  [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go_gctx : GoGlobalContext] [hG : HeapGS HasLC.hasLC GF]
+  [sem : go.Semantics] [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions] [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Perennial.EtcdGrove.etcd_dist.server in
+/-- **The `NewServer` step without `wal.Exist`** (#99 boot9, 2026-12-20; the lead's ruling (b) for the boot-only
+program): `MainBootOnly` (`examples/etcd/dist/server/server.go:116`) calls `etcdserver.NewServer(cfg)` directly, with no
+`restart := wal.Exist(...)` before it, so it runs no initial check. `MainLogger.nsStepB` with its `Exist` wrapper removed
+and its post at `rb = false` (the post's left disjunct is available; producers may prove either). -/
+def nsStepB0 (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
+    (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
+    (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (Γ : DistView) (au : Bool := false)
+    (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ) : IProp GF :=
+  iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
+      (pu cu : GoSlice) (fgp : Loc) (bch : Bool) (Φ : val → IProp GF),
+    (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
+        (∀ n, (M.lookup n).isSome ↔ n ∈ pl.map (·.Name')) ∧ 0 ≤ sint.Z cv.CorruptCheckTime'⌝ ∗
+      cluster ↦$□ M ∗ ([∗map] n ↦ sl ∈ M, sl ↦*□ iuP pl n) ∗
+      pu ↦*□ [httpURL cv.Peer'] ∗ cu ↦*□ [httpURL cv.Client'] ∗
+      isFeatureGate (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∗
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"CompactHashCheck" bch ∗
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"LeaseCheckpoint" false ∗
+      noProxyEnv (hG := hG) ∗ threadTok) -∗
+    (∀ (srv : Loc) (err : GoInterface),
+        ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+          (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+            ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
+              ⌜ReqOK ρ ∧ Pl γl⌝ ∗
+              ((⌜false = false⌝ ∗ Bt srv ρ E₀ γl) ∨ srvInitCheckOk srv (Bt srv ρ E₀ γl)))) -∗
+          Φ (PairV #srv #err)) -∗
+      WP (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.NewServer)) (Val #cfg)) {{ Φ }})
+
+end ns0
 
 section laws
 
@@ -157,7 +202,7 @@ abbrev MemberDiskI.firstNames.law [GoGlobalContext] [lctx : GoLocalContext] [sem
 /-- **(4) newServer**: in generation `L` (at the statement's Go context, its thread bound `etcdThreads`, `ETCD_VERIFY`
 off), from the dist server package's initialization, the logger, member `i`'s configuration `cv`, its address facts,
 the cluster's facts and the boot program's side `code γm L ds`, the `NewServer` step of `MainLogger`'s run at keep mode
-`true`, any lessor name, the start's network names `memberNet c.net (dirD d) c.γ`, member `i`'s id, lease mode `.none`
+`true`, any lessor name, the start's network names `memberNet c.net (dirD d) c.γ c.γk`, member `i`'s id, lease mode `.none`
 and the cluster's view (`MainLogger.nsStepB`: `NewServer(cfg)` at the member's configuration either fails with the
 thread token or builds the member at the interface's row `I.built γm L ds … γl` (batch 3, L8: by default `memberBuiltLK
 true … γl`, `MainLogger.nsStepC`'s), at request names `kvCongr` to the view's). The generation's local state is
@@ -187,8 +232,37 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       (if lm = .revocable then iprop(I.code γm L ds ∗
           spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L ds) -∗
       server.MainLogger.nsStepB
-        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (serveCongrAt c au withRaft))
+        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (serveMemberAt c au withRaft))
+
+/-- **(4) without `wal.Exist`** (#99 boot9, 2026-12-20, for the boot-only program `MainBootOnly`, which calls
+`NewServer` directly): `newServer.law` with `nsStepB0` in place of `MainLogger.nsStepB`. -/
+abbrev MemberDiskI.newServer0.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (withRaft : Bool := false) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur)
+    (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
+    L.goose_go_local_context = lctx →
+    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+    letI : GooseLocalGS etcdDistGF := atCtx L;
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    EtcdVerifyOff (GF := etcdDistGF) →
+    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server -∗
+      zapLoggerOk lg -∗ configRepr cv d i -∗
+      memberDistFacts c d boot i Addr -∗
+      etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
+        (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
+      (if lm = .revocable then iprop(I.code γm L ds ∗
+          spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L ds) -∗
+      nsStepB0
+        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl)
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au (serveMemberAt c au withRaft))
 
 /-- **(4) at the plain row** (`MainLogger.nsStepC`, the statement before batch 3; no `atCtx` shadow): what a
 realization with the default row (`builtO = none`) proves; `MemberDiskI.newServer.law_of_none` turns it into (4). -/
@@ -212,7 +286,8 @@ abbrev MemberDiskI.newServerC.law [GoGlobalContext] [lctx : GoLocalContext] [sem
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       I.code γm L ds -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
+        (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none (c.view false)
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd))
 
 /-- (4) from its plain-row form, at a realization with the default row (definitional). -/
 theorem MemberDiskI.newServer.law_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -223,6 +298,44 @@ theorem MemberDiskI.newServer.law_of_none [GoGlobalContext] [lctx : GoLocalConte
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (h : I.builtO = none) (hC : MemberDiskI.newServerC.law I c d boot i) : MemberDiskI.newServer.law I c d boot i := by
+  obtain ⟨disk, proto, keep, code, builtO⟩ := I
+  dsimp only at h
+  subst h
+  exact hC
+
+/-- **(4) without `wal.Exist` at the plain row** (#99 boot9): `newServerC.law`'s `nsStepB0` twin. -/
+abbrev MemberDiskI.newServerC0.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur)
+    (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
+    L.goose_go_local_context = lctx →
+    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    EtcdVerifyOff (GF := etcdDistGF) →
+    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server -∗
+      zapLoggerOk lg -∗ configRepr cv d i -∗
+      memberDistFacts c d boot i -∗
+      etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
+        (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
+      I.code γm L ds -∗
+      nsStepB0 (fun srv ρ E₀ γl => memberBuiltLK true srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i)
+          (2 ^ 48 - 1) false .none γl) (fun _ => True) cv lg (d.members.map peerOf) (c.view false) false
+        (fun ρ => kvCongr ρ.rd.kv (c.view false).kv ∧ v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd))
+
+/-- (4) without `wal.Exist` from its plain-row form, at a realization with the default row (definitional). -/
+theorem MemberDiskI.newServer0.law_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (h : I.builtO = none) (hC : MemberDiskI.newServerC0.law I c d boot i) : MemberDiskI.newServer0.law I c d boot i := by
   obtain ⟨disk, proto, keep, code, builtO⟩ := I
   dsimp only at h
   subst h
@@ -246,17 +359,17 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     L.goose_go_local_context = lctx →
     letI : GooseLocalGS etcdDistGF := atCtx L;
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) →
+    EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (pool := true) →
     -- (ledger 2026-12-12 (b), approved #92 7658340491) `Start` at every crash mode whose facts hold (`SrvLent.startOk`:
     -- the image arm's row `builtRFc` is at its restart seam's mode)
     (∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (ℓ : SrvLent etcdDistGF),
-      SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft) →
+      SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft (pool := true)) →
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     ∀ high : List EntryModel,
     server.MainLogger.startBAt au
-      (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl ∗
+      (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap au ρ.kv))
-      true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm high (df := df.map (fun f => f L))
+      true lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) lm high (df := df.map (fun f => f L))
 
 /-- **(6) at the default row** (every realization with `builtO = none`): `MainLogger.startB_builtLK`. -/
 theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -302,6 +415,23 @@ structure MemberDiskI.LawsB [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   crash : MemberDiskI.crash.law I etcdCQ
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
   newServer : MemberDiskI.newServer.law I c d bl i lm au Addr withRaft
+
+/-- **The interface's laws for the boot-only program** (#99 boot9, 2026-12-20): `LawsB` with (4) `newServer0` (no
+`wal.Exist`: `MainBootOnly` calls `NewServer` directly) in place of `newServer`. The boot-only theorem takes it. -/
+structure MemberDiskI.LawsB0 [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false)
+    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (withRaft : Bool := false) : Prop where
+  first : MemberDiskI.first.law I c d bl i lm Addr
+  boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
+  crash : MemberDiskI.crash.law I etcdCQ
+  restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
+  newServer0 : MemberDiskI.newServer0.law I c d bl i lm au Addr withRaft
 
 /-- **The interface's laws for member `i`**: `LawsB` and (6) `start` (skeleton batch 3, L8), by default
 `MemberDiskI.start_of_none` (a realization with the default built row). -/

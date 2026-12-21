@@ -537,6 +537,31 @@ theorem srvStartReaders_split (s : Loc) (γr : ReadNames) :
   iunfold srvRunReadStock
   iexact H2
 
+open Iris.ProofMode in
+/-- **`Start`'s slots without the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool's
+raw share (`srvRunReadStock`) and the wait group's slots. -/
+theorem srvStartReaders_offM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStartReaders (GF := GF) s E γr false ⊢
+      srvReadSlots s γr memberReadN ∗ srvRunReadStock s γr ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+  unfold srvStartReaders memberReadN
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  iintro H
+  iexact H
+
+open Iris.ProofMode in
+/-- **`Start`'s slots with the pool** (#99 boot4, 2026-12-19): the members' read-loop slots, the gRPC run pool built
+at `Start` (with the `/version` pool and the revocation's built part) and the wait group's slots. -/
+theorem srvStartReaders_onM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvStartReaders (GF := GF) s E γr true ⊢
+      srvReadSlots s γr memberReadN ∗
+      (srvRunPool s E γr ∗ srvVerPool s E ∗ srvRevokeBuilt s E) ∗
+      srvWgSlots s (Int.toNat sync.rwmutex.actualMaxReaders - 2 - srvRevokePoolN) := by
+  unfold srvStartReaders memberReadN
+  simp only [↓reduceIte]
+  iintro H
+  iexact H
+
 /-- **A member started** (`Start`'s success from `memberBuilt`): the server `s` started with its
 request names `ρ` (the wait registry's `γw`) at an apply environment `E` agreeing with the stand-in
 `E₀`, auth off, built from a configuration `cfg` with the logger `lg`, no tracer options and no

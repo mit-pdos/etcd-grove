@@ -63032,6 +63032,26 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   the close error is the client's own, cancels and compaction responses carry no events, the created notification is
   sent before any read).
 - **Decision.** coordinator decision 2026-12-19, FYI coordinator-E #98 7876670254.
+### 2026-12-19, #98 and #99, live backend reader pool (zeldovich-codex-1)
+
+- **Specs.** `srvVerPool` and `etcdhttp.peerLend_verLive`.
+- **Defect.** The version reader and gRPC's run pool both occupied level
+  three. Defragment needs both to keep the backend live and fill its header.
+- **Change.** Move the named reader to level four. The peer route borrows
+  and returns level four while keeping level three, within `srvLevels`.
+  The server's existing Serve_dist axiom reaches this definition. Review
+  of its changed fingerprint is pending. No trust baseline changes here.
+### 2026-12-19, #99, committed samples for peer hash replies (zeldovich-codex-1)
+
+- **Spec.** `hkvAnsSrc` connects the server's atomic store read to
+  `hkvMemberAns` in the peer handler. The answer need only be justified
+  for nonnegative request revisions. The response header of a cached
+  hash may be newer than the hash revision.
+- **Source.** The same read update as Maintenance gives both a log
+  prefix and the committed compaction lower bound. The reply uses these
+  facts at the sample, without opening the server state again. A nonzero
+  nonnegative request fixes the returned hash revision. A zero request
+  uses the current revision. No new trust.
 ### 2026-12-19, #98 row 5b, connect hash samples to Maintenance and peer certificates (zeldovich-codex-1)
 
 
@@ -63501,3 +63521,24 @@ with empty workloads and auth disabled for the direct clients, keeping members,
 token and all physical configuration fields. Prove the same direct-client
 safety claim for either value of the deployment flag. No change to Go,
 TopLevelRobustness, trusted definitions, assumptions, or trust records.
+
+### 2026-12-19, #99 local HashByRev at the checker (zeldovich-codex-1)
+
+Prove the first method of storageHashOk in CorruptionCheckerAdapter at
+levelTok 0 ∗ mvccReaders E.γ 1. Use the existing goAttach_lend0 and
+goAttach_return0 exchange around the call. Recover the applied lower bounds
+from srvAppliedInvM and use one hashStoreAnswer read update for the sample,
+the bounds and the committed witness. Preserve the actual storage receiver.
+No change to GoAttach, pools, trusted definitions, or the trust records.
+### 2026-12-19, #99 http: `HashByRev.spec` without `isContext` (sub-helper http-gph, branch `d4-c99-http-gph/2026-12-19`, RECORD before the edit)
+
+- **Spec.** `HashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/HashByRev.lean`).
+- **Defect.** Its premise asked `context.isContext ctx cd` besides `ctxDoneErr`, `netCtxOk`, `ctxCauseOk`. Its proof
+  never uses it (`HashByRev.wp_proof` binds it and drops it: `ClientDo` takes `ctxDoneErr`), and its caller
+  `getPeerHashKVs` cannot give it together with `ctxCauseOk`: `ctxCauseOk` is opaque, produced only by trusted
+  producers, of which the one for `context.WithTimeout(context.Background(), d)` is `v3rpc.wp_WithTimeout_weak`
+  (`bg = true`), whose child is a `ctxChildErr` (its `Err` may also be the no-leader error), not an `isContext`;
+  Perennial's `WithTimeoutBackground` gives `isContext` but no `ctxCauseOk`, and one call takes one spec.
+- **Change.** Drop `isContext ctx cd` from the premise (a stronger spec; the proof unchanged but its intro pattern).
+  `getPeerHashKVs.wp_proof` then gets every context fact from `wp_WithTimeout_weak`'s `bg = true` arm (already in the
+  trust base); `ctxCauseOkBackground.law` is then not needed by it.

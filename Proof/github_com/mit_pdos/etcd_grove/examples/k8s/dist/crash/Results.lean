@@ -13,6 +13,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CrashBootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.ClusterStartNoneLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 
 @[expose] public section
 
@@ -24,7 +25,9 @@ namespace k8s_dist
 
 /-- **`k8s_robust`** (see the file header). -/
 theorem k8s_robust : k8s_robust.spec :=
-  k8s_robust_of_law (fun d Hd boot Hbf => etcd_dist.clusterStartDCC_none d Hd boot Hbf)
+  k8s_robust_of_law (fun d Hd boot Hbf Henv Hfips Hmux _ _ Hrb =>
+    -- (#99 gate (C)) the #99 premises, proved
+    etcd_dist.clusterStartDCC_none d Hd boot Hbf Henv Hfips Hmux Hrb etcd_dist.Skel.corruptLinksAtD)
 
 #print axioms k8s_robust
 

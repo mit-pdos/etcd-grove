@@ -14,6 +14,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 
@@ -40,12 +41,15 @@ and `selectedSnapWQ`; the only assumption is the crash arm of `applySnapshot` at
 theorem EtcdServer.wp_StartSelWQ [HasExt reflectExt] (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop}
     (hok : L.startOkI Inst)
     (hSnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
-      (some (1 : Qp).half.half) stagePr Inst) :
+      (some (1 : Qp).half.half) stagePr Inst)
+    -- (#99 boot6) with the pool, `CompactHashCheck`'s spec (not linked yet)
+    (pool : Bool := false)
+    (hCHC : pool = true → corruptionChecker.CompactHashCheck.spec (GF := GF) (hG := hG) := by intro h; cases h) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (stageLink γil) stagePr
-      (some (1 : Qp).half.half) :=
+      (some (1 : Qp).half.half) pool :=
   EtcdServer.wp_StartL_of_run (stageLink γil) stagePr L (some (1 : Qp).half.half)
     (EtcdServer.wp_runL_of_jobs (stageLink γil) stagePr L (some (1 : Qp).half.half)
-      (selectedBatchWQ γil L hok) (selectedSnapWQ γil L hok.2.2 hSnap))
+      (selectedBatchWQ γil L hok) (selectedSnapWQ γil L hok.2.2 hSnap)) pool hCHC
 
 end linked
 
@@ -98,6 +102,22 @@ theorem startSel_of_snapSel [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil γA s c0 hok)
 
+/-- (#99 walx, 2026-12-19) **`startSel_of_snapSel` with the pool** (the restart rows' `srvMonitorsRun … true`). -/
+theorem startSel_of_snapSelPool [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
+    {Inst : SelInst (GF := etcdDistGF)} (hSnapSel : snapSel.law KS tickets Inst)
+    -- (#99 walx, 2026-12-19) `Start` with the pool (the restart row's): `CompactHashCheck`'s spec
+    (hCHC : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF)) :
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
+        EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
+          (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true :=
+  fun L γw γd γf γil γA s c0 hok =>
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil γA s c0 hok) true (fun _ => hCHC L)
+
 /-- **`builtR.selLaw` at the ticket seam, into `builtRE KS`** (ledger 2026-12-14 "The restart built row binds its ticket
 seam"): `builtR_selLinkLawT_of_E` at `(stageLink γil, stagePr, some (1/4))` and `T := fun γA => tickets γA L γw γd γf`,
 with `Start` at every ticket mode. At `tickets := fun _ => KS` it is `builtR_selLaw_of_E`. -/
@@ -110,7 +130,7 @@ theorem builtR_selLawT_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half)) :
+          (stageLink γil) stagePr (some (1 : Qp).half.half) true) :
     builtR.selLaw R KS tickets Inst := by
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -146,10 +166,16 @@ theorem newServer_law_imageSel_linked [HasExt reflectExt] (R : ImgR etcdDistGF) 
     (hSnapSel : snapSel.law KS tickets Inst)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
+    -- (#99 walx, 2026-12-19) the image's `wal.Exist` step (`newServer_law_imageSel`'s `hEx`)
+    (hEx : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), R.cfgOk cfg →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walR.Exist.spec R cfg)
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
   newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets Inst hImgSel
-    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hFresh
+    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSelPool KS tickets hSnapSel (fun L => (hCK L).2))) hClId hCfg hEx hCK hFresh
 
 end law4SelLinked
 

@@ -274,10 +274,27 @@ translate = ["!*",
   # `NewRaftLoggerZap.implOk` over an opaque body) and the four formatting methods of its
   # `*zapRaftLogger` that raft calls (`isLogger`'s `logMethods`)
   "NewRaftLoggerZap", "zapRaftLogger.Debugf", "zapRaftLogger.Infof", "zapRaftLogger.Warningf",
-  "zapRaftLogger.Errorf"]
+  "zapRaftLogger.Errorf",
+  # (#99, 2026-12-19) the corruption checker (`corrupt.go`), for `etcd_safe`'s proof that no CORRUPT
+  # alarm is raised (the dist member calls `InitialCheck` at restart and runs the periodic and compact
+  # checks, f8b106da6e0): its three checks and their helpers, the hasher adapter's methods, the alarm's
+  # proposal, the peers' hash fetch and its HTTP request (`HashByRev`), and
+  # the server's accessor `CorruptionChecker`
+  "corruptionChecker.InitialCheck", "corruptionChecker.PeriodicCheck",
+  "corruptionChecker.CompactHashCheck", "corruptionChecker.checkPeerHashes",
+  "corruptionChecker.handleConsistentHash", "corruptionChecker.uncheckedRevisions",
+  "hasherAdapter.ReqTimeout", "hasherAdapter.PeerHashByRev", "hasherAdapter.TriggerCorruptAlarm",
+  "EtcdServer.triggerCorruptAlarm", "EtcdServer.getPeerHashKVs", "HashByRev",
+  "EtcdServer.CorruptionChecker",
+  # (#99, 2026-12-19) promoted from mvcc.HashStorage: the adapter's `HashByRev` and `Hashes` (goose emits
+  # no MethodUnfold for a promoted method when both it and the declaring method are axiomatized)
+  "hasherAdapter.HashByRev", "hasherAdapter.Hashes"]
 imports = ["!*", "context", "io", "errors", "encoding/json", "fmt", "strings", "net/http", "sync", "sync/atomic", "time", "go.uber.org/zap", "github.com/dustin/go-humanize", "google.golang.org/protobuf/proto", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/client/pkg/v3/types", "go.etcd.io/etcd/pkg/v3/contention", "go.etcd.io/etcd/pkg/v3/idutil", "go.etcd.io/etcd/pkg/v3/runtime", "go.etcd.io/etcd/pkg/v3/notify", "go.etcd.io/etcd/pkg/v3/pbutil", "go.etcd.io/etcd/pkg/v3/wait", "go.etcd.io/etcd/server/v3/auth", "go.etcd.io/etcd/server/v3/config", "go.etcd.io/etcd/server/v3/etcdserver/api/membership", "go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp", "go.etcd.io/etcd/server/v3/etcdserver/api/snap", "go.etcd.io/etcd/server/v3/etcdserver/api/v2stats", "go.etcd.io/etcd/server/v3/etcdserver/api/v3alarm", "go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor", "go.etcd.io/etcd/server/v3/etcdserver/apply", "go.etcd.io/etcd/server/v3/etcdserver/cindex", "go.etcd.io/etcd/server/v3/etcdserver/errors", "go.etcd.io/etcd/server/v3/etcdserver/read", "go.etcd.io/etcd/server/v3/lease", "go.etcd.io/etcd/server/v3/storage", "go.etcd.io/etcd/server/v3/storage/backend", "go.etcd.io/etcd/server/v3/storage/mvcc", "go.etcd.io/raft/v3", "go.etcd.io/raft/v3/raftpb", "strconv", "go.opentelemetry.io/otel/attribute", "go.opentelemetry.io/otel/trace", "go.etcd.io/etcd/pkg/v3/traceutil", "go.etcd.io/etcd/pkg/v3/featuregate", "go.etcd.io/etcd/server/v3/features", "go.etcd.io/etcd/server/v3/etcdserver/txn", "go.etcd.io/etcd/server/v3/etcdserver/api", "github.com/prometheus/client_golang/prometheus", "go.etcd.io/etcd/pkg/v3/schedule", "go.etcd.io/etcd/api/v3/version", "github.com/Masterminds/semver/v3", "log", "go.etcd.io/etcd/client/pkg/v3/logutil", "go.etcd.io/etcd/server/v3/storage/wal", "math", "go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp/types", "golang.org/x/crypto/bcrypt", "encoding/base64", "go.etcd.io/etcd/server/v3/lease/leasehttp", "go.etcd.io/etcd/client/pkg/v3/fileutil", "go.etcd.io/etcd/server/v3/storage/schema", "go.etcd.io/etcd/server/v3/storage/schema/snapshotmeta", "go.etcd.io/etcd/server/v3/etcdserver/version", "go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery", "os",
   # (#85 imb leg) `getRemotePeerURLs`'s `sort.Strings`
-  "sort"]
+  "sort",
+  # (#99, 2026-12-19) the corruption checker's: `HashByRev`'s `bytes.NewReader`, the error codes
+  # (`rpctypes.ErrCompacted`, ...)
+  "bytes", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

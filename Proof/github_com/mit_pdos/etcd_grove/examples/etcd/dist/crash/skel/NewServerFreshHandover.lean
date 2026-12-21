@@ -4,6 +4,7 @@ The constructor assembles the actual BuiltR once the two stores and
 raft supply their running rows. No Start kit or boot-only member. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptRows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
@@ -69,6 +70,26 @@ private theorem srvBuiltGF_with_cb [GooseExts] [GooseSemantics] [GooseInterp]
   iunfold rnWalTokA
   iexists st
   iframe Hst Hwo Hwap Hdur Hrdw Hsave Hsdo Hown Hcb Hbc Hhn
+
+/-- (#99 boot9) **`srvBuiltGF`'s storage clause** (kept; as `CorruptionCheck.srvBuiltRCL_storage`): the applied-index
+invariant and the hash storage's store invariant (`hashStoreInv_of_kvInvsU`). -/
+private theorem srvBuiltGF_storage [GooseExts] [GooseSemantics] [GooseInterp]
+    [GoGlobalContext] {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
+    [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    {t : Option Fs.Ino} {q : w64 → IProp GF} {s : Loc} {γ : ApplyNames} {ci : Loc} {TM : MetaCI → IProp GF}
+    {E : apply.AEnv GF} {ρ : ReqNames} {γr : ReadNames} {Er : RNEnv GF} {γn : RNNames GF}
+    {b : GoInterface} {ai₀ c₀ : w64} {x₀ : apply.ApplyKV} {N : Nat} {Own : w64 → IProp GF}
+    {Cb : Nat → IProp GF} {Hn : IProp GF} {Lk : TLink GF} {PrW : GMap GoString backend.BktData → IProp GF}
+    {qo : Option Qp} (hc : apply.chainCompacts γr.kv.ch0 = true) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) (qo := qo) ⊢
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) (qo := qo) ∗
+      □ (srvAppliedInvM s E γr ∗ CorruptionCheck.hashStoreInv E.kv E.γ γr E.γs) := by
+  apply BI.persistent_entails_left
+  unfold srvBuiltGF
+  iintro ⟨-, -, -, -, -, -, -, -, #Hai, #Hkvi, -⟩
+  imodintro
+  iframe Hai
+  iapply (CorruptionCheck.hashStoreInv_of_kvInvsU s E γr hc) $$ Hkvi
 
 section pin
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -237,8 +258,9 @@ def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       ⌜(∀ s c0, SrvLent.startOkI I ((KS L γw γd γf).modeAt s c0)) ∧
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
         (KS L γw γd γf).Rm = (R.FD L).Rm γd γf⌝ -∗
+      -- (#99 boot6) `Start` with the gRPC run pool (the row's monitors run)
       ⌜∀ s c0, EtcdServer.Start.spec (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-        (stageLink γil) stagePr qo⌝ -∗
+        (stageLink γil) stagePr qo true⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
       rnWalViewKF γrn.walK rnViewK0 f -∗
       □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ (KS L γw γd γf).Cb j) -∗
@@ -287,6 +309,18 @@ abbrev ImgR.freshRecv.spec (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) 
       □ (∀ j : w64, □ (∀ γd' : GName, ⌜({ c.γ with reg := r } : SrvRaft).snapLoc id = some γd'⌝ -∗ snapSaved γd' j) -∗
         £ 1 -∗ |NC={⊤}=> □ (KS L γw γds γf).Sd j)
 
+/-- **`wal.Exist(cfg.WALDir())` before `NewServer` on a first start's WAL probe** (#99 boot6, 2026-12-19; `MainLogger`'s
+`restart := wal.Exist(cfg.WALDir())`, f8b106da6e0): at the realization's configuration, the probe answers some `b` and
+stays a probe (`Exist` only reads, `server/storage/wal/util.go:36-42`; `NewServer`'s `bootstrap` examines it again). At
+the X04 realization: `WalU.walU_exist_spec` and `WalU.walProbeU_of_exist` (`FreshExistStep.lean`). -/
+abbrev freshExistProbe.law (R : ImgR etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName), R.cfgOk cfg →
+    {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ (R.FW L).walProbeU γw }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
+    {{ (b : Bool), RET #b; (R.FW L).walProbeU γw }}
+
 /-- I-F. The member's first NewServer call through the success boundary
 where the running store rows are needed. -/
 abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KSA : ApplyNames → RestartSeams etcdDistGF) (γsd : GName)
@@ -309,8 +343,8 @@ abbrev newServerFresh.toHandover (R : ImgR etcdDistGF) (KSA : ApplyNames → Res
       server.MainLogger.nsStepB
         -- (W02 selected handover) at the seam of the open's apply names `γA` (the core's, its ticket's), a reading one
         (fun srv ρ E₀ γl => iprop(∃ γA : ApplyNames, ⌜γA.rd = true⌝ ∗
-          freshReturn R (KSA γA) γsd c.γ Rn L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) γl qo (IA γA L)))
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
+          freshReturn R (KSA γA) γsd c.γ Rn L srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) γl qo (IA γA L)))
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view false) false (Robust.serveMemberAt c false false))
 
 set_option maxHeartbeats 3200000 in
 /-- **I-F. The first start of law (4) at any member realization** (see the file header). Hypotheses: the deployment's (theorem A's: `Hd`,
@@ -363,7 +397,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hSdA : ∀ (γA : ApplyNames) L γw γd γf, (KSA γA L γw γd γf).Sd = (KS L γw γd γf).Sd) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
     (hCfg : cfgOk.law R d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd)
+      dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ c.γk).N.img γsd)
     -- (W02, ledger 2026-12-12) the stores' handovers W45, D59 (run by the core at its last step) and their
     -- pre-handover parts' timelessness (`FreshSpecs.preT`); (W45 Addendum 7, P1.b′) D59 at the floor the data store
     -- pinned, so that the core starts raft's node at the seam's snapshot hook at it
@@ -374,7 +408,11 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     -- (I-W; WAL lead 19) the rows are persistent (`FreshSpecs.rowsP`): the WAL's handover reads them
     (hRowsP : ∀ L, Persistent (R.rows L))
     -- (I-S, I-W; ledger "the fresh core starts raft at the seam's snapshot hook") the received row at the seam's hook
-    (hRecv : ImgR.freshRecv.spec R KS γsd c (memberIdD d i)) :
+    (hRecv : ImgR.freshRecv.spec R KS γsd c (memberIdD d i))
+    -- (#99 boot6, 2026-12-19) `MainLogger`'s `wal.Exist` before `NewServer` on the probe, and the #99 premises
+    (hExP : freshExistProbe.law R)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.toHandover R KSA γsd Rn c d bl i qo IA := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -426,12 +464,17 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   subst Hcv
   -- `NewServer`'s step
   iunfold server.MainLogger.nsStepB
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
   icases Hpre with ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩
-  obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
+  obtain ⟨Hcfgeq, Hfgp, Hdom, Hct⟩ := Hsc
   have hCfgOk := hCfg m cl lg cluster pu cu
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) hm
   rw [← Hcfgeq] at hCfgOk
+  -- (#99 boot6) `restart := wal.Exist(cfg.WALDir())` on the first start's WAL probe (`freshExistProbe.law`)
+  wp_apply (hExP ⟨fl, lctx, nh, gs, th, cr⟩ rfl cfg γw hCfgOk) $$ [Hws] as %rb Hws
+  · iframe Hws
+  iapply HΦe
+  iintro %Φ' HΦ'
   rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
@@ -536,22 +579,22 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iPkgInit
   ihave #Pesrv : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) $$ []
-  · iapply netHttpOk_of_facts c.net c.γ d (memberIdD d i) (dirD_ok Hd).1
+  ihave #Hnet : netHttpOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) $$ []
+  · iapply netHttpOk_of_facts c.net c.γ c.γk d (memberIdD d i) (dirD_ok Hd).1
     isplitr
     · iexact Hpaf
     iexact Hnp
-  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ) $$ []
-  · iapply peerAddrsOk_of_facts c.net c.γ d
+  ihave #Hpao : peerAddrsOk (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) $$ []
+  · iapply peerAddrsOk_of_facts c.net c.γ c.γk d
     isplitr
     · iexact Hpaf
     iexact Hnp
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := γr } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
-      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ))) $$ []
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh (memberNet (hG := hG) c.net (dirD d) c.γ c.γk))) $$ []
   · imodintro
     iintro %pid %a %ha
-    iapply (peerFactAt c.net c.γ d pid a ha.2.2)
+    iapply (peerFactAt c.net c.γ c.γk d pid a ha.2.2)
     iexact Hpaf
   have htok : (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)).InitialClusterToken'
@@ -563,7 +606,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
         (⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ : BootURLs) (by rw [htok, hps]; exact hvsγ))
     rw [hidG, htok, hdir]
     iunfold bootRTOk
-    iexists memberNet (hG := hG) c.net (dirD d) c.γ
+    iexists memberNet (hG := hG) c.net (dirD d) c.γ c.γk
     isplitr
     · iexact Hpeers
     iexact Hnp
@@ -613,7 +656,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iapply (hNS (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
-      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
+      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (dirD d) γsd .none γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (fun γA γB i0 => iprop(⌜γA.rd = true⌝ ∗ ∃ hl : Loc, R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
         freshTicket R (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf) γB i0 ⟨fl, lctx, nh, gs, th, cr⟩ ∗
@@ -700,12 +743,40 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- On success package the common built row at the seam chosen by handover.
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %D, %HE, #HddSrv,
-    ⟨%hrdA, %hl, Hcw, Hcd, Hvw⟩, #HRn, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli,
+    ⟨%hrdA, %hl, Hcw, Hcd, Hvw⟩, #HRn, Hstk, Hwb, Hbg, Hgap, Hserve, Hsv, Hmon, Hraw, Hrc, #Hnm, Htokp, Hslots, Hli,
     Httl, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
     ipureintro; exact Hse.2
+  -- (#99 boot6) the corruption checks' resources, from the post's raw materials and serving stock
+  -- (`srvCorruptRes_initCheck`, as the X04 arm): the running monitors' for the row, and the initial check, which
+  -- borrows a store token from the stock and gives it back before the row is built (valid at either `Exist` answer)
+  have hmemOf : v3rpc.memberOf ⟨c.γ, [], W64 0⟩ c.γk ρ.rd :=
+    ⟨by rw [hraft], by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog]⟩
+  icases (BI.persistent_entails_left (lease.srvInv_peerRt srv E _)) $$ Hli with ⟨Hli, #Hprt⟩
+  -- (#99 boot7) the storage facts of `srvCheckFacts`, kept from the built row (walx's `srvBuiltRCL_storage`)
+  -- (#99 boot9) the row's pin and installed facts first: the storage facts are the inner `srvBuiltRCL`'s
+  icases Hbg with ⟨%γf', #Hpin', #HilInstalled, Hbg⟩
+  icases srvBuiltGF_storage (by rw [hch', hch]; rfl) $$ Hbg with ⟨Hbg, #Hst⟩
+  icases Hst with ⟨#Hai, #Hsi⟩
+  ihave #Hcf : CorruptionCheck.srvCheckFacts srv E (dirD d) ⟨c.γ, [], W64 0⟩ c.γk ρ.rd $$ []
+  · -- (#99 boot8) the peers clause: mux's tie and length step, the directory from the start's peer facts
+    iapply (CorruptionCheck.srvCheckFacts_of_dir (memberNet (hG := hG) c.net (dirD d) c.γ c.γk)
+        (CorruptionCheck.hkvProtoLen_net _) srv E (dirD d) _ _ ρ.rd
+        (etcd_dist.memberNet_htie c.net (dirD d) c.γ c.γk))
+    iframe Hcci Hprt Hai Hsi
+    isplitr
+    · iPkgInit
+    iapply (CorruptionCheck.peerDirOk_of_addrs _ (dirD d) rfl Hdok)
+    iexact Hpao
+  icases CorruptionCheck.srvCorruptRes_initCheck (hCL ⟨fl, lctx, nh, gs, th, cr⟩).1 srv E (dirD d)
+      ⟨c.γ, [], W64 0⟩ c.γk ρ.rd hmemOf $$ [Hraw Hstk] with ⟨Hcres, Hic⟩
+  · iframe Hcf Hraw Hstk
+  have hLv : srvLevels (GF := etcdDistGF) := by
+    unfold srvLevels; rw [h3]; unfold srvLevelK srvRevokeK etcdThreads; omega
+  iunfold srvMonitorCfg at Hmon
+  icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   iapply HΦ'
   iright
   isplitr
@@ -713,7 +784,26 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iframe Htok
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨⟨hcg, hmemOf⟩, trivial⟩
+  iright
+  iapply Hic
+  iintro Hstk
+  ihave HmonR : srvMonitorsRun srv E ρ.rd true $$ [Hcres Hstk]
+  · iapply (CorruptionCheck.srvMonitorsRun_of_res srv E ρ.rd
+      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) bch
+      rfl rfl (by exact Hct) rfl hLv)
+    iframe Hcres Hstk
+    isplitr
+    · iExactEq Hmc; rfl
+    isplitr
+    · iExactEq Hmd; rfl
+    isplitr
+    · iExactEq Hmf; rfl
+    isplitr
+    · iexact Hfgc
+    iExactEq Hmw; rfl
   iexists γA
   isplitr
   · ipureintro; exact hrdA
@@ -722,7 +812,6 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
     γrn, i0, ci, E, γil
-  icases Hbg with ⟨%γf', #Hpin', #HilInstalled, Hbg⟩
   ihave #Hpin := hPinF ⟨fl, lctx, nh, gs, th, cr⟩ γds γf $$ HPf
   ihave %heqf := (R.FD ⟨fl, lctx, nh, gs, th, cr⟩).pinF_agree γds γf γf' $$ Hpin Hpin'
   subst γf'
@@ -768,21 +857,6 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   · ipureintro; exact ⟨⟨⟨rfl, rfl⟩, rfl, rfl, rfl⟩, hk.1⟩
   isplitr
   · ipureintro; exact hStart
-  -- (G2) the monitors off, from the deployment's configuration (as `MainLogger`'s first start)
-  iunfold srvMonitorCfg at Hmon
-  icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
-  ihave #Hoff : srvMonitorsOff srv $$ []
-  · iunfold srvMonitorsOff
-    isplitr
-    · iExactEq Hmc; rfl
-    isplitr
-    · iExactEq Hmd; rfl
-    isplitr
-    · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
-      isplitr
-      · iExactEq Hmf; rfl
-      iexact Hfgc
-    iExactEq Hmw; rfl
 
   ihave Hbg := srvBuiltGF_with_cb _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Cb (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Hn _ (qo := qo) $$ Hbg Hcb Hhn
@@ -791,7 +865,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
     srv ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) lg
-    (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl
+    (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none γl
     (hlog'.trans hlog) (hch'.trans hch) (hau'.trans hcau) (by rw [hlmρ]; decide)
     γa γA ci TM E γrn b γk τ i0 γrn.wal.h f
     ⟨rfl, HE.1, HE.2.1, HE.2.2.1, rfl⟩ hk.2.1
@@ -800,7 +874,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   obtain ⟨hlink, hpr⟩ := installedSelection (GF := etcdDistGF) γil ρ.rd
     ρ.rd.raft.raft.boot.length ρ.lw γA.ph.ls hlmρ (hau'.trans hcau)
   rw [hlink, hpr]
-  iframe HQo HQs Hstk Hwb Hbg Hgap Hview Htk Hserve Hsv Hoff Hrc Hnm Htokp Hslots Hli Hcca Hauth
+  iframe HQo HQs Hwb Hbg Hgap Hview Htk Hserve Hsv HmonR Hrc Hnm Htokp Hslots Hli Hcca Hauth
   isplitl [Hlgm]
   · iunfold srvMonitorCfg; iframe Hmc Hmd Hmf Hlgm Hmw
   iunfold srvStop.keepL
@@ -858,7 +932,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       γA.rd = true → SrvLent.startOkI (IA γA L γw γd γf) ((KSA γA L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (some ((KSA γA L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr qo) :
+          (stageLink γil) stagePr qo true) :
     newServerFresh.law (ImgR.IB R) c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
@@ -871,31 +945,61 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
   ihave Hns := hH ⟨fl, lctx, nh, gs, th, cr⟩ γm cv lg rfl h3 HEnvOff $$ Hpkg Hzlg Hcfg Hdf Hcf Hcode
   iunfold server.MainLogger.nsStepB at Hns
   iunfold server.MainLogger.nsStepB
-  iintro %cfg %cluster %M %pu %cu %fgp %Φ Hpre HΦ
+  iintro %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre HΦe
+  iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %bch %Φe Hpre
+  iintro %rb HNS
+  iapply HΦe
+  iintro %Φ HΦ
   iapply wp_fupd
-  iapply Hns $$ Hpre
+  iapply HNS
   iintro %srv %err Hres
   icases Hres with (Herr | ⟨%Herr, Htok, %ρ, %E₀, %γl, %hk, Hret⟩)
   · imodintro
     iapply HΦ
     ileft
     iexact Herr
-  icases Hret with ⟨%γA, %hrdA, Hret⟩
-  iunfold freshReturn at Hret
-  icases Hret with ⟨%γw, %γd, %γf, %wh, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, #HRn, Hview, Hfin⟩
-  obtain ⟨hid, hsl, hcok, r, hreg⟩ := hr
-  imod (hSW γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf wh γrn i0) $$ Hcw HRn with ⟨Hcw, HQo, HQs⟩
-  obtain ⟨hTR, hmem, hrm, hcb, hhn, hRD⟩ := hSR γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf γrn r hreg hsl
-  have hok : ∀ s c0, SrvLent.startOkI (IA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
-      ((KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).modeAt s c0) := fun s c0 =>
-    ⟨(hTR s c0).1, (hTR s c0).2, hS γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf s c0⟩
-  ihave HRD : (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).RD $$ []
-  · iapply hRD
-  icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
-  icases hhn i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hhn⟩
-  iunfold freshComplete at Hfin
-  ihave HB := Hfin $$ %true %(And.intro hok (And.intro hmem hrm))
-    %(fun s c0 => hStart γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 hrdA (hok s c0)) HQo HQs HRD Hview Hcb Hhn
+  -- (#99 boot6) the row from the handover's return is an update (W27's supply, `freshComplete`): at either `Exist`
+  -- answer, under the initial check's give-back for a restart (`srvInitCheckOk_mono_upd`)
+  ihave Hconv : iprop((∃ γA : ApplyNames, ⌜γA.rd = true⌝ ∗
+      freshReturn R (KSA γA) γsd c.γ Rn ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) γl qo
+        (IA γA ⟨fl, lctx, nh, gs, th, cr⟩)) ={⊤}=∗
+      R.BuiltR ⟨fl, lctx, nh, gs, th, cr⟩ srv ρ E₀ lg (memberNet c.net (dirD d) c.γ c.γk) (memberIdD d i) .none γl) $$ []
+  · iintro Hret
+    icases Hret with ⟨%γA, %hrdA, Hret⟩
+    iunfold freshReturn at Hret
+    icases Hret with ⟨%γw, %γd, %γf, %wh, %cfg', %γrn, %i0, %ci, %E, %γil, %hr, Hcw, #HRn, Hview, Hfin⟩
+    obtain ⟨hid, hsl, hcok, r, hreg⟩ := hr
+    imod (hSW γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf wh γrn i0) $$ Hcw HRn with ⟨Hcw, HQo, HQs⟩
+    obtain ⟨hTR, hmem, hrm, hcb, hhn, hRD⟩ := hSR γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl srv ρ γw γd γf γrn r hreg hsl
+    have hok : ∀ s c0, SrvLent.startOkI (IA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+        ((KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).modeAt s c0) := fun s c0 =>
+      ⟨(hTR s c0).1, (hTR s c0).2, hS γA hrdA ⟨fl, lctx, nh, gs, th, cr⟩ rfl γw γd γf s c0⟩
+    ihave HRD : (KSA γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf).RD $$ []
+    · iapply hRD
+    icases hcb i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hcb⟩
+    icases hhn i0 γrn.wal.h γrn $$ [$HQs $HQo] with ⟨HQs, HQo, #Hhn⟩
+    iunfold freshComplete at Hfin
+    ihave HB := Hfin $$ %true %(And.intro hok (And.intro hmem hrm))
+      %(fun s c0 => hStart γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γil s c0 hrdA (hok s c0)) HQo HQs HRD Hview Hcb Hhn
+    imodintro
+    iExactEq HB; rfl
+  icases Hret with (⟨%hrb, Hret⟩ | Hret)
+  · imod Hconv $$ Hret with HB
+    imodintro
+    iapply HΦ
+    iright
+    isplitr
+    · ipureintro; exact Herr
+    iframe Htok
+    iexists ρ, E₀, γl
+    isplitr
+    · ipureintro; exact hk
+    ileft
+    isplitr
+    · ipureintro; exact hrb
+    iExactEq HB; rfl
+  ihave HB := srvInitCheckOk_mono_upd srv _ _ $$ [Hret Hconv]
+  · iframe Hret Hconv
   imodintro
   iapply HΦ
   iright
@@ -905,6 +1009,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
   iexists ρ, E₀, γl
   isplitr
   · ipureintro; exact hk
+  iright
   iExactEq HB; rfl
 
 end law4

@@ -1,11 +1,12 @@
 /-
 `jenc_P_ResponseHeader(b, p, d)` (jsongen's encoder of a `*ResponseHeader`; `json_model_gen.go`; #85,
-2026-12-04), at a non-nil `p` and a small depth: `jencA_ResponseHeader`'s bytes, no error.
+2026-12-04), at a non-nil `p` and a small depth: `jencA_ResponseHeader`'s bytes (`hkvHdrJson h`), no error.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Net.Proof.models_lab.jsoncodec.Quote
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.JsonEncHashKV
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ abbrev etcdserverpb.jenc_P_ResponseHeader.spec : Prop :=
   {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) ∗ p ↦{dq} h : IProp GF) }}
     (App (App (App (Val (@! etcdserverpb.jenc_P_ResponseHeader)) (Val #b)) (Val #p)) (Val #d))
   {{ (b' : GoSlice), RET (PairV #b' #GoInterface.nil);
-      ∃ s : List w8, b' ↦* s ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ p ↦{dq} h }}
+      b' ↦* (bs ++ hkvHdrJson h) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ p ↦{dq} h }}
 
 end spec
 

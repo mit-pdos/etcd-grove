@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.StartAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AdequacyClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLawsLinked
 
 @[expose] public section
 
@@ -43,6 +44,7 @@ section clockGen
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
 attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
+  etcdNetExtsC_hasReflect  -- (#99 gate (C)) the corruption checker's linked laws (`corruptLinks_law_holds`)
 
 /-- **`EtcdBootNC` at the well-formed deployments of a class `P`**: the same start update and boot WPs,
 with `P d` one more hypothesis. -/
@@ -126,6 +128,8 @@ theorem etcdBootNCOffAuth_holds :
       exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux (lmOf d) (lmOf_ne_mono d)
         i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
+        -- (#99 gate (C)) the #99 premises, proved
+        (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = d.members.length + j := ⟨i - d.members.length, by omega⟩
         rw [List.getElem?_append_left (by simp [List.length_append]; omega),
@@ -230,7 +234,7 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
       ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
     exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux
       i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ))
-      (Hbinlog σs[i] (List.getElem_mem hiσ))
+      (Hbinlog σs[i] (List.getElem_mem hiσ)) (fun L => CorruptionCheck.corruptLinks_law_holds (hG := ⟨inferInstance, atCtx L⟩))
   · iapply (cls_bigSepL_idx (fun i => iprop(∃ c : ClusterNames,
       memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))
       d.members (servers d σs) hsl.symm)

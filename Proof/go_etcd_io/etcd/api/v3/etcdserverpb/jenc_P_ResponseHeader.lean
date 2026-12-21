@@ -37,10 +37,9 @@ theorem etcdserverpb.jenc_P_ResponseHeader.wp_proof
   all_goals repeat' (first
     | (wp_if_destruct <;> (try (exfalso; simp_all; done)) <;> (try (exfalso; word; done)))
     | wp_auto
-    | wp_apply (wp_A _ _ p dq h d (by word)) $$ [$Hb $Hcap $Hp] as %b' ⟨%s, Hb, Hcap, Hp⟩)
+    | wp_apply (wp_A _ _ p dq h d (by word)) $$ [$Hb $Hcap $Hp] as %b' ⟨Hb, Hcap, Hp⟩)
   all_goals
     iapply HΦ
-    iexists _
     iframe
 
 end proof

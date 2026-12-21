@@ -1232,7 +1232,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h226 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h114, h99, h115, h125, h172, h159, h10, h22, h19, h175, h33, h24, h11, h129, h112, h47, h141, h158, h190, h191, h169, h199, h193, h188, h200, h201, h206, h145, h205, h168, h164, h133, h18, h6, h213, h211, h144, h214, h136, h116, h215, h50, h0, h186, h216, h163, h194, h212, h209, h217, h157, h218, h195, h219, h221, h223, h224, h202, h225, h170, h84, h176, h182, h156, h222, True.intro⟩
+    exact ⟨h12, h114, h99, h115, h125, h172, h159, h10, h22, h19, h175, h33, h24, h11, h129, h112, h47, h141, h158, h190, h191, h169, h199, h193, h188, h200, h201, h206, h145, h205, h168, h164, h133, h18, h113, h93, h6, h213, h211, h144, h214, h136, h116, h215, h50, h0, h186, h216, h163, h194, h212, h209, h217, h157, h218, h195, h219, h221, h223, h224, h202, h225, h170, h84, h176, h182, h156, h222, True.intro⟩
   have h227 : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.runtime.schema (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

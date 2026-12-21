@@ -420,12 +420,15 @@ theorem fresh_linked [π : NetProtoGS]
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd)) (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
+    -- (#99 boot6) the #99 premises (`CorruptLaws.lean`; the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.toHandover (member c d bl i a) (fun _ => a.seams) (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i :=
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
-    (fun L hl => (hOps L hl).rows) hWh hDhP hsd
+    (fun L hl => (hOps L hl).rows) hWh hDhP hsd hCL
 
 /-- I-W, I-R. **W27's WAL rows at a first start, at the member** (`freshSeamW.law`; WAL lead 23, codex-1's caller tie,
 its `w18At_after_hide` shape): the fresh code handle `codeWFL` gives `sdAtR`, `allocatedR` and the generation's pin at
@@ -552,7 +555,10 @@ theorem fresh_linked_fdb [π : NetProtoGS]
         EtcdServer.run.spec (GF := etcdDistGF) (some ((a.seams L γw γd γf).modeAt s c0)) srvStopLeft
           (stageLink γil) stagePr)
     -- (WAL lead 63) the main crash core's retired floor at the crashed WAL's evidence (W06's floor registry carry)
-    (hcore : crashCoreF.law (GF := etcdDistGF)) :
+    (hcore : crashCoreF.law (GF := etcdDistGF))
+    -- (#99 boot6) the #99 premises (`CorruptLaws.lean`; the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
   newServerFresh_law_of_handover _ _ _ c d bl i _
     (fresh_linked c d bl i a Hd Hcls hb he hfips hs
@@ -561,14 +567,14 @@ theorem fresh_linked_fdb [π : NetProtoGS]
         config.ServerConfig.wp_advertiseMatchesCluster) hCert
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
-      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
+      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd hCL)
     (fun _ _ => freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (fun _ _ => freshSeamR c d bl i a π hKS)
     (fun _ _ => by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun _ L γw γd γf γil s c0 _ hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (stageLink γil) stagePr
-        ((a.seams L γw γd γf).modeAt s c0) none (hStart.2 L γw γd γf γil s c0 hok))
+        ((a.seams L γw γd γf).modeAt s c0) none (hStart.2 L γw γd γf γil s c0 hok) true (fun _ => (hCL L).2))
 
 end X04
 end member

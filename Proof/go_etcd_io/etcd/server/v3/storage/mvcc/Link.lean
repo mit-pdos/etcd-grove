@@ -41,6 +41,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.generation__isEmpty
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.generation__isRecreatedAt
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.generation__walk
 public import Proof.github_com.dustin.go_humanize.Bytes
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.hashStorage__Hashes
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.hashStorage__Store
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.isTombstone
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__Less
@@ -760,6 +761,10 @@ theorem mvcc.store.wp_compactLockfree [ExtSemantics clockExt] [ClockSemOk] [HasE
 theorem mvcc.wp_NewStore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     mvcc.NewStore.spec (GF := GF) (hG := hG) :=
   mvcc.NewStore.wp_proof zap.wp_NewNop mvcc.wp_newTreeIndex schedule.wp_NewFIFOScheduler mvcc.wp_NewHashStorage schema.wp_UnsafeCreateMetaBucket mvcc.store.wp_restore mvcc.store.wp_compactLockfree
+
+theorem mvcc.hashStorage.wp_Hashes :
+    mvcc.hashStorage.Hashes.spec (GF := GF) (hG := hG) :=
+  mvcc.hashStorage.Hashes.wp_proof
 
 theorem mvcc.wp_kvsToEvents :
     mvcc.kvsToEvents.spec (GF := GF) (hG := hG) :=

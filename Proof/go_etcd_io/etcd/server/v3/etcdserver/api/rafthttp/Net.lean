@@ -42,6 +42,7 @@ public import Perennial.GooseLang.NotCrashed
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
 public import Spec.os.OpenFileTruncS
+public import Proof.net.http.Boundary
 public import Proof.go_etcd_io.raft.v3.InvNodeCtx
 public import Proof.go_etcd_io.raft.v3.ApiVocab
 public import Proof.go_etcd_io.raft.v3.InvPb
@@ -107,12 +108,17 @@ abbrev StreamKey := GName × StreamTy × w64
 
 /-- **A network's names** (see the file header). (2026-10-23, rafthttp stage 6a, D39) `reg`: the
 streams' registry (`Stream.lean`'s `streamRegInv`), one for the network, so that a member's
-stream reader and its peer's stream handler agree on a connection. -/
+stream reader and its peer's stream handler agree on a connection. (#99, helper "http", 2026-12-19) `hkv`: what a
+`200` of the member's peer handlers at `/members/hashkv` (`raftHkvPath`) claims of its body (`raftProto.resp`), the
+extra answer knowledge of the member's other peer handlers, kept generic so that rafthttp names nothing of
+etcdserver: the deployment's is the cluster's answer contract (`hkvBodyOk Hk`, etcdserver's `HashKVPeerDefs.lean`),
+`netNames_alloc`'s nothing (`True`). -/
 structure NetNames (GF : BundledGFunctors) [GooseExts] where
   N : NetPayload GF
   slots : GName
   dir : w64 → List GoString
   reg : GName
+  hkv : http.HReq → List w8 → IProp GF := fun _ _ => iprop(True)
 
 end defs
 
@@ -871,7 +877,7 @@ theorem netNames_alloc (N : NetPayload GF) (dir : w64 → List GoString) (S : GM
     with #Hi
   · iexists _; iexact Hr
   imodintro
-  iexists ⟨N, g, dir, gr⟩
+  iexists ⟨N, g, dir, gr, fun _ _ => iprop(True)⟩
   iframe Hi
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
