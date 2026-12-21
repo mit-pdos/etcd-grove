@@ -150,7 +150,7 @@ theorem system_boots [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
     (peers clients : List GoString) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hbl : BootLogFacts (idsOf peers) ps ctxs boot)
     (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
-    (Hdbo : storage.diskOk) (HLeasePeers : leasePeersOk)
+    (Hdbo : storage.diskOk)
     (Hbgo : BootGoK peers clients ps ctxs)
     (σs : Nat → state) (σc : state) (Hm : ∀ i < peers.length, MemberFiles i (σs i))
     (HEnv : ∀ i < peers.length, (extLocal Fs.fsExt (σs i).world).env go!"ETCD_VERIFY" = go!"")
@@ -171,7 +171,7 @@ theorem system_boots [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
     obtain ⟨p, -, rfl⟩ := Option.map_eq_some_iff.1 hm
     unfold sharesK
     rw [if_pos hi]
-    exact member_bootK HSM peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo HLeasePeers Hbgo Hfips i hi
+    exact member_bootK HSM peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo Hfips i hi
       (σs i) (Hm i hi) (HEnv i hi) hbl S5
   · rw [List.getElem?_append_right (by omega), hlen] at hm
     have hm' : m = (bootClient (clients.headD go!""), σc) := by
@@ -195,7 +195,7 @@ theorem putgetKBoot_of [HasExt reflectExt]
       (S5 : etcd_dist.S5Draft (G := (putgetHeapAt hG lctx).goose_globalGS) putgetGF),
       etcd_dist.StartMember_dist.spec (GF := putgetGF) (hG := putgetHeapAt hG lctx) S5) :
     PutgetKBoot := by
-  intro _ lctx _ _ peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo HLeasePeers Hbgo σs σc Hm Hc
+  intro _ lctx _ _ peers clients ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo σs σc Hm Hc
     Hfips Hnd Hok HEnv Hbinlog G hlo hb
   have hS5' : ∀ [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS],
       Nonempty (etcd_dist.S5Draft putgetGF) := HS5
@@ -268,7 +268,7 @@ theorem putgetKBoot_of [HasExt reflectExt]
     iexists sharesK S5 (p0 :: pr) (c0 :: cr) ps ctxs boot c.view (memberIdOf p0)
     isplitr
     · ipureintro
-      exact system_boots HSM' (p0 :: pr) (c0 :: cr) ps ctxs boot Hbl Hbuq Hrf Hdbo HLeasePeers
+      exact system_boots HSM' (p0 :: pr) (c0 :: cr) ps ctxs boot Hbl Hbuq Hrf Hdbo
         Hbgo σs σc Hm HEnv Hbinlog Hfips S5 c.view (memberIdOf p0)
     unfold system
     iapply BigSepL.bigSepL_append.2
@@ -328,7 +328,7 @@ theorem putgetKBoot_of [HasExt reflectExt]
       iexists sharesK S5 peers [] ps ctxs boot (etcd_dist.DistView.ofKV γk0) (W64 0)
       isplitr
       · ipureintro
-        exact system_boots HSM' peers [] ps ctxs boot Hbl Hbuq Hrf Hdbo HLeasePeers Hbgo
+        exact system_boots HSM' peers [] ps ctxs boot Hbl Hbuq Hrf Hdbo Hbgo
           σs σc Hm HEnv Hbinlog Hfips S5 (etcd_dist.DistView.ofKV γk0) (W64 0)
       unfold system
       iapply BigSepL.bigSepL_append.2
@@ -355,7 +355,7 @@ theorem putgetKBoot_of [HasExt reflectExt]
       iexists sharesK S5 peers (c0 :: cr) ps ctxs boot (etcd_dist.DistView.ofKV γk0) (W64 0)
       isplitr
       · ipureintro
-        exact system_boots HSM' peers (c0 :: cr) ps ctxs boot Hbl Hbuq Hrf Hdbo HLeasePeers
+        exact system_boots HSM' peers (c0 :: cr) ps ctxs boot Hbl Hbuq Hrf Hdbo
           Hbgo σs σc Hm HEnv Hbinlog Hfips S5 (etcd_dist.DistView.ofKV γk0) (W64 0)
       unfold system
       iapply BigSepL.bigSepL_append.2

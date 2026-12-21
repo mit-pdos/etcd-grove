@@ -51,11 +51,7 @@ on the member, by an initial-state assumption (`HProxy`: the member's environmen
 address (a single member can forward a lease renewal to itself), and that address is any one `AddrOk` accepts,
 not only a loopback literal Go never proxies, so reaching it by HTTP needs `proxyOk`, which no proxy variable
 gives. The client needs no such assumption: it dials with `grpc.WithNoProxy()` (`etcdstart.NewClients`), so it
-ignores `HTTPS_PROXY` (`notes/putget-dist-plan.md`, sections 11 and 12). The deployment's peers answer etcd's lease
-handler's path `/leases/internal` as etcd's lease handler does, or not with `200` (`HLeasePeers : leasePeersOk`, since
-2026-12-19, as `etcd_safe`'s `EtcdEnv.leasePeers`): a follower's `LeaseTimeToLive` forwards to the leader's peer URLs
-and dereferences a `200` reply's response (`issues/etcd-leasehttp-timetolive-nil-response-panic.md`); the theorem of
-`Serve` on a member machine (`Serve_dist.wp_proof`) needs it, and was an axiom without it until then.
+ignores `HTTPS_PROXY` (`notes/putget-dist-plan.md`, sections 11 and 12).
 
 **The bounds** (2026-11-24): both named (`TopLevelDefs.lean`). The thread bound is `putgetThreads = 2 ^ 28`, the bound the
 member's server specs take (`threadBound ≤ 2 ^ 28`); it bounds the live threads along the execution
@@ -119,8 +115,6 @@ def putget_safe.spec : Prop :=
     -- the server's workload and environment (the in-process `putget`'s)
     (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
-    -- the peers answer `/leases/internal` as etcd does: a follower's `LeaseTimeToLive` forwards to the leader's peer URLs
-    (HLeasePeers : leasePeersOk)
     -- (2026-11-24) `bootstrap`'s results for the member are Go's (its id, its peers' contexts, its log,
     -- at the member's URLs), and the run's `fips140` GODEBUG setting unset or off: the interim bootstrap
     -- axiom's pure assumptions (until then the named Iris assumption `Hprem`, `bootstrap`'s contract)

@@ -13,7 +13,7 @@ proved ones (`MainDeploymentLogger`, `ConfigOf`, `MainLogger` and its leaves, `d
 `EtcdServer.wp_Start`, `ReadyNotify`, `net.Listen.wp_proofProto` over Net's `Listen`, `holdForever` over
 `time.Sleep`, `zap.NewNop`; `NewServer_dist.wp_proof`, a theorem since #84 S4, over `wp_NewServerGAtA`), the peer
 proofs `NewPeerHandler_dist.wp_proof` and `PeerServe_dist.wp_proofG`, `Serve_dist.wp_proof_lit` (a theorem since
-2026-12-19, at the environment's `leasePeersOk`), and the interim trust-boundary axiom `bootstrap.wp_proof_dist`
+2026-12-19), and the interim trust-boundary axiom `bootstrap.wp_proof_dist`
 (and `os.Getenv.wp_proofEnv` until env80; `proto.wp_MarshalBootConfChange`, as putgetK's, is passed too, an
 axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
 here only, as its spec is a hypothesis of the proof that uses it.
@@ -156,7 +156,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) (EtcdServer.wp_StartPool (hCL hG.goose_localGS).2)
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
-          (Serve_dist.wp_proof_lit Henv.leasePeers) (holdForever.wp_proof time.Sleep.wp_proof)
+          Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir

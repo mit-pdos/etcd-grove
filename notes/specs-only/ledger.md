@@ -64470,10 +64470,24 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
 - **`Serve_dist.wp_proof`**: axiom → theorem `Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.specN` (`dist/ServeOnNCLinked.lean`).
   Defect of the axiom: its text lacked `leasePeersOk`, without which it is false of Go (coordinator-E #92 7587499593; a follower's
   `LeaseTimeToLive` forwards to the leader's peer URLs, `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Polarity: claims less.
-  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below.
+  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below. **Superseded by narrow R1 (2026-12-21, below):**
+  `Serve_dist.wp_proof : Serve_dist.specN` takes no premise.
 - **putget's `putget_safe.spec` and putgetk's `putgetK_safe.spec`** (top level): + `(HLeasePeers : leasePeersOk)` after `Hdbo`, the premise
   `etcd_safe_nocrash` carries (`EtcdEnv.leasePeers`). Polarity: claims less. Decision: coordinator (2026-12-19), no new axiom (the
   drafted `leasePeersOk_holds` interim axioms of `notes/p2-serve.md` §8 dropped); sign-off asked of Upamanyu via coordinator-E on #98.
+  **Reverted by narrow R1 (2026-12-21, below), never landed:** both statements are `lean`'s again, without `HLeasePeers`.
+- **Narrow R1 (2026-12-21, branches `d4-srvd-r1chain`, `d4-srvd-r1ax`, `d4-srvd-r1fin` on `d4-servedist-r1`)**: `leasePeersOk` replaced,
+  for `Serve_dist`, by the new trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto : implSpecPeer impl`
+  (`Proof/.../etcdserver/ImplOk.lean`, beside `implOk`, which stays unchanged for `etcd_safe`'s chain): `implOk`'s triple without
+  its leading pure premise `leasePeersOk`, true because the precondition's `isServerReqM` already carries the peer URLs' protocol
+  (`srvPeersOk`'s `srvPeerUrlsOk`: `peerAddrsOk γn`, every peer host registered at `raftProto`, whose `200` at `/leases/internal` is
+  `leaseTTLBodyOk`, `raftProto_ttlProtoOk`; `isServerReqM_peerUrlsOk`); Go evidence in its docstring (fork pin `a6650bcb13a`,
+  `v3_server.go:637-667`, `leasehttp/http.go:211-265`, `rafthttp/transport.go:158-168`). Polarity: claims more than `implOk` on the
+  same programs (no pure premise). The chain from the gRPC lease reads to both halves of `Serve_dist` is generic over
+  `leaseTimeToLive.specPeer` (`…P` lemmas; the `leasePeersOk` ones are their instances, statements unchanged), linked at
+  `EtcdServer.wp_leaseTimeToLivePeer` (`etc/link-lean-first-server.txt`, `leaseTimeToLive+Peer`). `Serve_dist.wp_proof` and
+  `wp_proof_lit` take no hypothesis; `server/AdequacyMember` no longer passes `Henv.leasePeers` (`etcd_safe`'s `EtcdEnv.leasePeers`
+  itself unchanged). Decision: coordinator (route approved for R1, 2026-12-21).
 - **`etcdstart.memberUpOnL`** (P1, P2a): + `tokRegistry ρ.rd.raft γa.tok`, + `cfg.MaxTxnOps' = W64 128`. Evidence: `R1Upd (Γ.au mid) Γ.cl`,
   needed by every auth-on entry, has no other source than the registry (`tokRegistry_R1Upd`), which `NewServer.wp_proofGAtA` allocated
   (`srvTokRights_install`) and dropped; `etcdstart.Serve.specAt` takes `MaxTxnOps' = 128`. Polarity: asks more of `Serve_dist`'s caller;

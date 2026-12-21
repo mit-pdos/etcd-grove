@@ -110,7 +110,8 @@ abbrev Serve_dist.spec
 `memberUpL`/`memberUpOnL` hold `∃ γd, srvProcOk γn s mid γd` (its logger, member id, cluster, stats and raft node, as
 the server keeps them) where `Serve_dist.spec` has `etcdstart.srvPeerCtl γn s mid`, which adds the transport's state
 `trState` (whose peers' stream writers reach net/http's `respWriterOpq`) and one of its reader tokens. The statement of
-`Serve_dist.wp_proof` (an axiom until 2026-12-19, since a theorem under `leasePeersOk`, `ServeOnNCLinked.lean`): it
+`Serve_dist.wp_proof` (an axiom until 2026-12-19, since a theorem, `ServeOnNCLinked.lean`; under `leasePeersOk` until
+narrow R1, 2026-12-21, which put the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto` in its place): it
 asks less than `Serve_dist.spec` (`srvPeerCtl` gives the process fact, `srvPeerCtl_procOk`), which is the theorem
 `Serve_dist.wp_proof_lit`. True of Go: `Serve` builds the client gRPC
 server and its handlers, which never call the raft transport (the peer server is `PeerServe_dist`'s); of the peer

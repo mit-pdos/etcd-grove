@@ -28,8 +28,8 @@ record is `notes/decisions.md`; the Rocq development's notes are on branch `main
 
 ## `Serve_dist` proved (2026-12-19, #98)
 
-`etcd_dist.Serve_dist.wp_proof` is a theorem, no longer an axiom: `Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.specN`
-(`dist/ServeOnNCLinked.lean`), by `specN_of_split` from
+`etcd_dist.Serve_dist.wp_proof` is a theorem, no longer an axiom: `Serve_dist.wp_proof : Serve_dist.specN` (no premise since narrow
+R1, 2026-12-21; `dist/ServeOnNCLinked.lean`), by `specN_of_split` from
 - the auth-off half `Serve_dist.specOffN_holds` (`ServeDistOffLinked.lean`): `specOff_of_kvNR` over `kvNRim_law_of`, at the narrowed
   slots (`∃ γd, srvProcOk` for the peer control; `srvLeaseRdN`, no peers' round tripper);
 - the auth-on half `Serve_dist.specOnN_holds`, in the no-crash line: the crash line's `servesOnAt` route with its stable-name bridge
@@ -37,8 +37,12 @@ record is `notes/decisions.md`; the Rocq development's notes are on branch `main
   each conversion at the view directly (the member's names are `Γ.au mid`); `R1Upd` from the member's token registry, which
   `memberUpOnL` now carries (with `cfg.MaxTxnOps' = 128`), supplied by `NewServer.specGAtA`/`NewServer.specG_dist`'s posts.
 The theorem includes the stronger watch entry (d4-clientax, R2+G1b) and `opRespRel`'s tie of a put's and a delete's previous key-values
-to the request (#100 GAP 4). `leasePeersOk` is a premise (the axiom's text lacked it and was false of Go without it, coordinator-E #92
-7587499593): `server/AdequacyMember` passes `Henv.leasePeers`; putget's and putgetk's top-level statements gain it. Survey and plan:
+to the request (#100 GAP 4). The axiom's text lacked `leasePeersOk` and was false of Go without it (coordinator-E #92 7587499593); until
+narrow R1 the theorem took it as a premise (and putget's and putgetk's top levels with it). Since R1 (2026-12-21) both halves are proved
+over `leaseTimeToLive.specPeer` (`specOffNP_holds`, `specOnNP_holds`), linked at `EtcdServer.wp_leaseTimeToLivePeer` from the new
+trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto` (`etcdserver/ImplOk.lean`: `implOk` without `leasePeersOk`, which
+`isServerReqM`'s peer URLs at `raftProto` make true); `implOk` stays for `etcd_safe`'s chain; putget's and putgetk's top-level statements
+are `lean`'s (no `leasePeersOk`). Survey and plan:
 `/shared/tmp/etcd-grove-d4/dec19/SERVE.md`; #98 7873617837, 7876692666.
 
 ## `sort.Sort` near-sorted under a clock-reading `Less`: proved (#90, branch `sort-gap-proof/2026-12-08`)

@@ -109,14 +109,15 @@ theorem Serve_dist.specOffNP_holds [HasExt reflectExt] [ExtSemantics clockExt] [
     Serve_dist.kvNRim_law_of (Serve_dist.servesOff_law_holdsP wp_ttl)
 
 /-- **`Serve_dist.specN` from its auth-on half** (#98 srvd-off, 2026-12-19; what the theorem
-`Serve_dist.wp_proof` applies): `specN_of_split` with the auth-off half proved (`specOffN_holds`), under the deployment's
-`leasePeersOk`, which the retired axiom's text lacked (coordinator-E #92 7587499593: false of Go without it). -/
+`Serve_dist.wp_proof` applies): `specN_of_split` with the auth-off half proved over the TTL contract `wp_ttl :
+leaseTimeToLive.specPeer` (`specOffNP_holds`; narrow R1, 2026-12-21: no `leasePeersOk`). -/
 theorem Serve_dist.wp_proof_of_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
-    (hlp : leasePeersOk) (hOn : Serve_dist.specOnN (GF := GF) (hG := hG)) :
+    (wp_ttl : EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG))
+    (hOn : Serve_dist.specOnN (GF := GF) (hG := hG)) :
     Serve_dist.specN (GF := GF) (hG := hG) :=
-  Serve_dist.specN_of_split hlp hOn Serve_dist.specOffN_holds
+  Serve_dist.specN_of_split hOn (Serve_dist.specOffNP_holds wp_ttl)
 
 end linked
 
