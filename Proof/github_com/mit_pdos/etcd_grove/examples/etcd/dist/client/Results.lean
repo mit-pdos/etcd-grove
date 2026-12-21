@@ -37,6 +37,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.end
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantLiveDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseKeepAliveOnceDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.keepAliveCheck
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.keepAliveResult
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseLeasesGrantedDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseLeasesLiveDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ClientLeaseLeasesDist
@@ -116,7 +119,10 @@ theorem wp_RunLeaseExpiry [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (leaseGrant.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (view.Lease_GrantLive_dist.wp_proof client.v3.lessor.wp_Grant))
     wpL (gone.wp_proof wpL listed.wp_proof time.wp_Sleep)
-    listed.wp_proof checked.wp_proof ended.wp_proof Client.Close.wp_proof
+    listed.wp_proof
+    (keepAliveCheck.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+      (view.Lease_KeepAliveOnce_dist.wp_proof client.v3.lessor.wp_KeepAliveOnce) client.v3.lessor.wp_KeepAlive)
+    (keepAliveResult.wp_proof checked.wp_proof) ended.wp_proof Client.Close.wp_proof
 
 end links
 

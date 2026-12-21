@@ -107,6 +107,7 @@ axiom klog.Verbose.InfoS.implOk 17668636608393057345
 axiom klog.Verbose.Infof.implOk 11012820727328690850
 axiom klog.Warningf.implOk 6071543211261055994
 axiom leasehttp.ClientDo.implOk 4659560664117553649
+axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom membership.RaftCluster.String.implOk 16893399730653334544
 axiom metrics.NewEtcdMetricsTracker.implOk 13829064310854150926
 axiom metrics.OperationLatencyTracker.Record.implOk 2846014092780483992
@@ -135,6 +136,8 @@ axiom pbDeleteRangeRequestT_reg 10836479560183946450
 axiom pbDeleteRangeResponseT_reg 2004274910226198410
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
+axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
+axiom pbLeaseKeepAliveResponseT_reg 13665506746556823630
 axiom pbLeaseLeasesRequestT_reg 16055150284004593874
 axiom pbLeaseLeasesResponseT_reg 3375373083247395276
 axiom pbLeaseRevokeRequestT_reg 624920990870723410

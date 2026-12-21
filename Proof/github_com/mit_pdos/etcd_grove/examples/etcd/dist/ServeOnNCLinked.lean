@@ -279,7 +279,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
     iexact Hkva
   -- Lease
   iunfold etcdstart.srvLeaseRdN at Hlr
-  icases Hlr with ⟨#Hlrd, #Hpool, -, -⟩
+  icases Hlr with ⟨-, #Hlrd, #Hpool, -, -⟩
   ihave #Hri : lease.lessorRdInv γl $$ []
   · ihave #Hlrd' := Hlrd
     iunfold srvLessorRd at Hlrd'

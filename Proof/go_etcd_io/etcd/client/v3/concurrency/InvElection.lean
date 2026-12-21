@@ -326,14 +326,15 @@ def electionState (e s : Loc) (st : ElectionSt) : IProp GF :=
 key prefix `pfx` (`NewElection`'s argument with a `/`, `ResumeElection`'s as given), read-only, of
 at most `2 ^ 27` bytes (2026-10-30, so that the requests the election sends fit a gRPC message),
 and the client's contract for `pfx`. -/
-def isElection (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) :
-    IProp GF :=
+def isElection (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString)
+    (C : Loc → GoString → IProp GF := isEtcdMutexClient) : IProp GF :=
   iprop(structFieldRef Election go!"session" e ↦□ s ∗
     structFieldRef Election go!"keyPrefix" e ↦□ pfx ∗
-    ⌜pfx ≠ [] ∧ pfx.length ≤ 2 ^ 27⌝ ∗ isSession s γ client id ∗ isEtcdMutexClient client pfx)
+    ⌜pfx ≠ [] ∧ pfx.length ≤ 2 ^ 27⌝ ∗ isSession s γ client id ∗ C client pfx)
 
 instance isElection_persistent (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64)
-    (pfx : GoString) : Persistent (isElection (GF := GF) e s γ client id pfx) := by
+    (pfx : GoString) (C : Loc → GoString → IProp GF) [∀ cl k, Persistent (C cl k)] :
+    Persistent (isElection (GF := GF) e s γ client id pfx C) := by
   unfold isElection; infer_instance
 
 end defs

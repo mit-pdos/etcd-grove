@@ -113,6 +113,7 @@ axiom io.MultiReader.wp_proof 2059285610789810168
 axiom io.Pipe.wp_proof 8757192280989588453
 axiom io.PipeWriter.CloseWithError.wp_proof 14349094412867941202
 axiom leasehttp.ClientDo.implOk 4659560664117553649
+axiom leasehttp.transportErr_notLeaseNotFoundP 8849939304015240732
 axiom membership.RaftCluster.String.implOk 16893399730653334544
 axiom netutil.normalizeHost.implOk 4336121414906202367
 axiom os.Getpagesize.implOk 7272034589610022841
@@ -135,6 +136,8 @@ axiom pbDeleteRangeRequestT_reg 10836479560183946450
 axiom pbDeleteRangeResponseT_reg 2004274910226198410
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
+axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
+axiom pbLeaseKeepAliveResponseT_reg 13665506746556823630
 axiom pbLeaseLeasesRequestT_reg 16055150284004593874
 axiom pbLeaseLeasesResponseT_reg 3375373083247395276
 axiom pbLeaseRevokeRequestT_reg 624920990870723410
