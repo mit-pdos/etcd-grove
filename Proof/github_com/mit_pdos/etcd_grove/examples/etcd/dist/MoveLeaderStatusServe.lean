@@ -25,6 +25,7 @@ namespace Perennial.EtcdGrove.etcd_dist
 
 open Iris Iris.BI Net
 
+section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -38,6 +39,26 @@ abbrev moveLeaderStatusServe.law : Prop :=
       isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
         [a] go!"/etcdserverpb.Maintenance/Status"
         (maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True))))
+
+end
+
+section
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors}
+
+/-- **The moveLeader workload's open premise, at every heap** (a premise only, never an axiom: #101 item 10; it is
+proved once the server's Status is, with Status's two registrations, which codex-1 keeps premises): the members answer
+Status (`moveLeaderStatusServe.law`) and Status's request and response models are the registered ones. The orchestrator
+boot (`AdequacyClient.orchBoot`) takes it, since its heap is built inside. -/
+abbrev moveLeaderStatus.law : Prop :=
+  ∀ [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [clientSem : go_etcd_io.etcd.client.v3.Assumptions],
+    moveLeaderStatusServe.law (GF := GF) (hG := hG) ∧
+    grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty =
+      some (pbStatusRequestT (GF := GF) (hG := hG)) ∧
+    grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty =
+      some (pbStatusResponseT (GF := GF) (hG := hG))
+
+end
 
 end Perennial.EtcdGrove.etcd_dist
 end

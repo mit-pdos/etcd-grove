@@ -54,7 +54,9 @@ theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [cl_sem : client.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
-    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS)
+    -- (#101 item 10) the moveLeader workload's open premise (`MoveLeaderStatusServe.lean`)
+    (hML : moveLeaderStatus.law (GF := etcdDistGF)) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (clientProg d j) σ
       (orchShareF (GF := etcdDistGF) (ρ := ρ) d (W64 j)) := by
   intro hG hGG hL hlo hrb hT
@@ -79,7 +81,7 @@ theorem orchBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   wp_bind (deploymentLit d)
   iapply wp_deploymentLit
   iintro %v #Hrepr
-  wp_apply (wp_OrchestratorFull (GF := etcdDistGF) (hG := hG) (ρ := ρ) v d (W64 j)) $$ [Hshare Htok]
+  wp_apply (wp_OrchestratorFull (GF := etcdDistGF) (hG := hG) hML (ρ := ρ) v d (W64 j)) $$ [Hshare Htok]
   · (try iframe #)
     isplitr [Hshare Htok]
     · ipureintro
