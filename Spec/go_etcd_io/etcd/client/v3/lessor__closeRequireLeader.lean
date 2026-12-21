@@ -30,8 +30,8 @@ invariant pairs each channel with its context (`kaPaired`: `chs[i]` and `ctxs[i]
 `issues/etcd-lease-close-require-leader-ctx-misaligned.md`): a surviving channel `chs[i]` is
 copied with `ctxs[i]`, not with `ctxs[newIdx]`. -/
 abbrev lessor.closeRequireLeader.spec : Prop :=
-  ∀ (l : Loc) (addr : GoString),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l [addr] }}
+  ∀ (l : Loc) (addr : List GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l addr }}
     (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"closeRequireLeader")) (Val #()))
   {{ RET #(); True }}
 

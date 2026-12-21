@@ -137,6 +137,18 @@ instance kaUpZero_persistent (Up : Nat → KaReqM → IProp GF) :
     Persistent (kaUpZero (GF := GF) Up) := by
   unfold kaUpZero; infer_instance
 
+/-- **The keep-alive stream is served at every endpoint in `addrs`** (persistent): some stream specification and some
+content of the requests, given at zero bounds (`kaUpZero`). -/
+def leaseKAStreamsOk (addrs : List GoString) : IProp GF :=
+  iprop(∃ (Up : Nat → (pbLeaseKeepAliveRequest (GF := GF)).M → IProp GF)
+      (Spec : StreamSpec (GF := GF) pbLeaseKeepAliveResponse),
+    isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addrs
+      go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => Up) (fun _ _ => Spec) ∗ kaUpZero Up)
+
+instance leaseKAStreamsOk_persistent (addrs : List GoString) :
+    Persistent (leaseKAStreamsOk (GF := GF) addrs) := by
+  unfold leaseKAStreamsOk; infer_instance
+
 /-- **The keep-alive stream is served at `addr`** (persistent): some stream specification and some
 content of the requests, given at zero bounds (`kaUpZero`). -/
 def leaseKAStreamOk (addr : GoString) : IProp GF :=
