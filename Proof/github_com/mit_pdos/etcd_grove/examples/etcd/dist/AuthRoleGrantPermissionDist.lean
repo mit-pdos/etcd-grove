@@ -40,6 +40,8 @@ theorem Auth_RoleGrantPermission_dist.wp_proof (wp_RoleGrantPermission : authCli
     Auth_RoleGrantPermission_dist.spec (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om name key rangeEnd permType Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
+  -- (#101 item 6, S2) no lower bound of the requested log is known: the empty one
+  imod (srvReqLogLb_nil (GF := GF) γR) with #HL0
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
@@ -69,11 +71,13 @@ theorem Auth_RoleGrantPermission_dist.wp_proof (wp_RoleGrantPermission : authCli
       isplitl []
       · imodintro
         iintro %md #Hmd
-        iapply (etcdRoleGrantPermissionSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md (name, (⟨permType, key, rangeEnd⟩ : auth.PermW)) Q (fun _ => iprop(True)) Hp.2.2)
+        iapply (etcdRoleGrantPermissionSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md (name, (⟨permType, key, rangeEnd⟩ : auth.PermW)) Q [] (fun _ => iprop(True)) Hp.2.2)
         isplitl []
         · imodintro; iintro %_; itrivial
         isplitl []
         · iexact Hmd
+        isplitl []
+        · iexact HL0
         iexact Hau
       isplitl []
       · imodintro

@@ -38,6 +38,8 @@ theorem Auth_RoleDelete_dist.wp_proof (wp_RoleDelete : authClient.RoleDelete.spe
     Auth_RoleDelete_dist.spec (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om role Q hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
+  -- (#101 item 6, S2) no lower bound of the requested log is known: the empty one
+  imod (srvReqLogLb_nil (GF := GF) γR) with #HL0
   ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
@@ -65,11 +67,13 @@ theorem Auth_RoleDelete_dist.wp_proof (wp_RoleDelete : authClient.RoleDelete.spe
       isplitl []
       · imodintro
         iintro %md #Hmd
-        iapply (etcdRoleDeleteSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md role Q (fun _ => iprop(True)))
+        iapply (etcdRoleDeleteSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md role Q [] (fun _ => iprop(True)))
         isplitl []
         · imodintro; iintro %_; itrivial
         isplitl []
         · iexact Hmd
+        isplitl []
+        · iexact HL0
         iexact Hau
       isplitl []
       · imodintro
