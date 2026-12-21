@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.kv__DeleteO
 public import Spec.go_etcd_io.etcd.client.v3.kv__Do
+public import Proof.go_etcd_io.etcd.client.v3.KVDoPlain
 public import Spec.go_etcd_io.etcd.client.v3.OpDelete
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
@@ -32,6 +33,7 @@ theorem kv.Delete.wp_generic
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Delete.specG (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specGP_of wp_Do
   intro api conn addr ci om cd key sl gs Sd Qd
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hopts, %Hnp, #Hrpc, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
@@ -120,6 +122,7 @@ theorem kv.Delete.wp_proofO
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Delete.specO (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specP_of wp_Do
   intro api γ wl dup ci cd key sl gs Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hnp, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht, Hw⟩ := Hnp

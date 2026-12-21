@@ -34,6 +34,15 @@ theorem Op.toTxnRequest.wp_proof (wp_toRequestOp : Op.toRequestOp.spec (GF := GF
   exact toTxnRequest_core wp_Clone wp_GetCompare opv o cs ts es
     (fun t _ v => wp_toRequestOp v t)
 
+/-- `Op.toTxnRequest.specO`: the same body, its request kept owned (`toTxnRequest_coreO`). -/
+theorem Op.toTxnRequest.wp_proofO (wp_toRequestOp : Op.toRequestOp.spec (GF := GF) (hG := hG))
+    (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
+    (wp_GetCompare : Cmp.GetCompare.spec (GF := GF) (hG := hG)) :
+    Op.toTxnRequest.specO (GF := GF) (hG := hG) := by
+  intro opv o cs ts es
+  exact toTxnRequest_coreO wp_Clone wp_GetCompare opv o cs ts es
+    (fun t _ v => wp_toRequestOp v t)
+
 end proof
 
 end EtcdGrove

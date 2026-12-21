@@ -63736,8 +63736,9 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   gives exactly what `txn.Commit.spec` takes of a builder at `W` (`txnCommitPre`: shape, workload bound, the update a
   refusal-free transaction fires; not the leased arm); the result is `txn.Commit.specO`'s at `txnWireOf W` with the reply
   in the `OpResponse`'s `txn` field, owned (`txnRespMsgK`), the other fields nil (`doTxnOut`). The range, put and delete
-  arms are unchanged (the spec quantifies one more `W`, unused by them). Proved over `Op.toTxnRequest` (already proved) and
-  `retryKVClient.Txn`, as `txn.Commit`. Shared with #101 item 11 (proving-3, op variants).
+  arms are unchanged (the spec quantifies one more `W`, unused by them). Proved over `Op.toTxnRequest` and `retryKVClient.Txn`, as `txn.Commit`: `Op.toTxnRequest.specO`, a new
+  variant of `Op.toTxnRequest.spec` proved from the same body, returns the request owned (the retry client's `Txn`
+  sends an owned request; `.spec` freezes it). `kv.Do.specP`/`specGP` (`KVDoPlain.lean`) are the old statements, corollaries. Shared with #101 item 11 (proving-3, op variants).
   The same arm in #100's view: `kvViewDo` (`Proof/go_etcd_io/etcd/client/v3/namespace/KVView.lean`) quantifies `W` and, for
   `o.t = 4`, takes `opTxnIsP pfx` (with the tree's prefixed sizes, `OpT.pfxSizeOk`) and `commitPreV` at `txnWireOf (W.pfx pfx)`,
   and returns `txnOutV` in the `txn` field; `kvPrefix.Do.spec` and `kvViewRaw.law` keep their text and cover it.
