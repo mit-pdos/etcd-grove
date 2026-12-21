@@ -16,10 +16,10 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 6855003963500015959
-axiom storage.NewBackendQuota.wp_proof 12053616724318896644
+axiom storage.NewBackendQuota.wp_proof 6900976635084882269
 axiom strings.ToLower.implOk 14179716517871294689
-axiom txn.WarnOfExpensiveRequest.implOk 13190848838895467974
-axiom txn.WarnOfFailedRequest.implOk 10488465185927768132
+axiom txn.WarnOfExpensiveRequest.implOk 14969230062423793495
+axiom txn.WarnOfFailedRequest.implOk 4736051638954038441
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl

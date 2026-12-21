@@ -39,7 +39,7 @@ axiom proto.Marshal.wp_proof 12795628452534587706
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Int63n.wp_proof 553358378012113509
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom streamKeyFromCtx.implOk 10051356121388099154
+axiom streamKeyFromCtx.implOk 16659073231078015813
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
