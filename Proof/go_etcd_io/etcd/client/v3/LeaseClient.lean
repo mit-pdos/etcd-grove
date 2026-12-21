@@ -99,7 +99,15 @@ theorem isEtcdLease_of_lessor
     inext
     iintro %ch %err Hres
     iapply HΦ
-    iexact Hres
+    icases Hres with (%Herr | ⟨%Herr, %γ, #Hany⟩)
+    · ileft; ipureintro; exact Herr
+    · iright
+      isplitr
+      · ipureintro; exact Herr
+      iexists γ
+      unfold isChanAny
+      iexists (kaRespFor (GF := GF) id)
+      iexact Hany
   · iintro !> %ctx %cs %id %Φ !> ⟨Hlt, #Hctx, #HctxO, #Hrv⟩ HΦ
     ihave #Hok := ctxOk_of_isContext ctx cs $$ [$Hctx $HctxO]
     iunfold client.ctxErrClientAll at Hall
