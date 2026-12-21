@@ -65,11 +65,11 @@ def idH (γs : StreamNames) (X : w64) : IProp GF :=
 
 /-- The create request of a watch. -/
 abbrev createOfP (P : WsPrm GF) : v3rpc.CreateReqM :=
-  createOf P.key P.ed P.rev P.pn P.sr P.bd P.o.base.prevKV (opFilterTypes P.o)
+  createOf P.key P.ed P.rev P.pn P.sr P.bd P.o.base.prevKV P.o.base.fragment (opFilterTypes P.o)
 
 /-- (D25) The create request of a registration's base. -/
 abbrev createOfB (P : WsPrm GF) (B : RegB) : v3rpc.CreateReqM :=
-  createOf P.key P.ed B.rr P.pn B.srr P.bd P.o.base.prevKV (opFilterTypes P.o)
+  createOf P.key P.ed B.rr P.pn B.srr P.bd P.o.base.prevKV P.o.base.fragment (opFilterTypes P.o)
 
 /-- **A registered substream's place in the run** (persistent; K2e-7d; strict M1: the run's
 registry entry and received list, in place of mvcc's watcher and channel): the run's registry
@@ -304,7 +304,7 @@ def wsRest (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : W
 theorem wsReqOk_rev {pfx : GoString} {P : WsPrm GF} (h : wsReqOk pfx P) : P.o.base.rev = P.rev := by
   have h1 := h.1
   simp only [OpFull.isRangeWatchP, decide_eq_true_eq] at h1
-  exact h1.2.1
+  exact h1.2
 
 /-- **A fresh substream's queued state** (its first create, base `regB0`). -/
 theorem queued_fresh (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF)

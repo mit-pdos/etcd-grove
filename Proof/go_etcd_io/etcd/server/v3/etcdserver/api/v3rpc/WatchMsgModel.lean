@@ -99,11 +99,11 @@ instance WatchRespM.countable : Pos.Countable WatchRespM :=
       rcases b with ⟨⟨_, _, _, _, _⟩, _, _, _, _, _, _, _, _⟩
       simp_all)
 
-/-- **The restrictions of the watch server's proof** (`upRestricted`): a create request asks
-for no fragments (k8s 7f-3b: previous key-values, `prev_kv`, are allowed: the send
-loop's `PrevKv` write and the store read behind it are proved, `evsSentOk`; #101 item 11,
-2026-12-21: filters too, any filter types, the registered watcher's filters `filterPreds` of
-them, I-W); and no request is
+/-- **The restrictions of the watch server's proof** (`upRestricted`): previous key-values,
+filters and fragments are all allowed (k8s 7f-3b: `prev_kv`, the send loop's `PrevKv` write and
+the store read behind it are proved, `evsSentOk`; #101 item 11, 2026-12-21, I-W: any filter types,
+the registered watcher's filters `filterPreds` of them; and `fragment`, the send loop cutting the
+watch's responses with `sendFragments`, the reply protocol's `mvccFragOk`); no request is
 `other` (an empty oneof or a `nil` inner request: the translation
 of `recvLoop`'s `default:` branch reads the type switch's variable `uv`, which Goose leaves
 unbound there, a translator bug, `notes/STATUS.md`; etcd's client never sends one). And (the
@@ -113,7 +113,7 @@ does (`watch.go`'s `toPB` leaves it `0`); it is what makes the server's ids uniq
 the premise `srvEventIdsAssigned` of the client's watch true of the server
 (`client/v3/InvWatch.lean`). -/
 def watchReqOk : WatchReqM → Prop
-  | .create c => c.fragment = false ∧ c.watchId = W64 0
+  | .create c => c.watchId = W64 0
   | .other => False
   | _ => True
 

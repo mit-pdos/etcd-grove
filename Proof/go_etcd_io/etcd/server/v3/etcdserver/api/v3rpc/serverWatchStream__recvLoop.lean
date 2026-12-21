@@ -370,7 +370,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
     rcases m with c | cid | _ | _
     · -- create
       ihave ⟨%Hok, #Hpub⟩ := Hup $$ HUp
-      obtain ⟨Hfrag, Hwid0⟩ := Hok
+      have Hwid0 : c.watchId = W64 0 := Hok
       ihave ⟨Hrt, #Hat⟩ := v3rpc.srvRecvTok_upAtW r.γs L (.create c) $$ Hrt
       icases Hm with ⟨%cr, Hon, Hcr⟩
       iunfold v3rpc.oneofCreate at Hon
@@ -653,14 +653,24 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
                 iexact Hpki
               · rw [show (<[id' := true]>VM) !! x = VM !! x from GMap.lookup_insert_ne _ _ h] at hb
                 iapply Hvm $$ %x %b %hb
-          rw [Hfrag]
-          wp_auto
+          -- (#101 item 11, I-W) `fragment[id] = true` if the request asks for fragments (the send
+          -- loop then cuts the watch's responses with `sendFragments`; `swsMu` admits any entries)
+          wp_join iprop(∃ FM' : GMap w64 Bool, ownMap r.fm (DFrac.own 1) FM' ∗ sws_ptr ↦ sws ∗
+              id_ptr ↦ id') at next with [HFm sws id]
+              as ⟨%FM', HFm, sws, id⟩
+          · cases hfr : c.fragment
+            · wp_auto
+              wp_join_done
+            · wp_auto
+              wp_apply (wp_mapInsert go_etcd_io.etcd.server.v3.storage.mvcc.WatchID.ty r.fm FM id' true)
+                $$ [$HFm] as HFm
+              wp_join_done
           wp_apply sync.RWMutex.wp_Unlock_guard (swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk)
             $$ [$Hlk HPm HVm HFm]
           · iframe #
             inext
             iunfold v3rpc.swsMu
-            iexists PM', VM', FM
+            iexists PM', VM', FM'
             iframe
             iframe #
           ws_rev

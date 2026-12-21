@@ -1081,12 +1081,12 @@ instance watchSrvFacts_persistent (V : WEnv GF) : Persistent (watchSrvFacts V) :
 /-- The create request `toPB` builds from a watch request's fields: the key and range end, the
 start revision, the progress flag, the filter types `fl` (I-W, #101 item 11, 2026-12-21: the
 watch's, `opFilterTypes`; until then none), the previous key-values flag `pk` (k8s 7f-3c:
-`WithPrevKV`), the automatic id, no fragments; the ghost fields `sr` and (G2, 2026-10-30) `bound`,
+`WithPrevKV`), the fragment flag `fr` (I-W, #101 item 11: `WithFragment`), the automatic id; the ghost fields `sr` and (G2, 2026-10-30) `bound`,
 the client's bound on the auth store's published index (`WsPrm.bd`). -/
 def createOf (key ed : GoString) (rv : w64) (pn : Bool) (sr : Bool) (bd : Nat) (pk : Bool)
-    (fl : List w32) : v3rpc.CreateReqM :=
+    (fr : Bool) (fl : List w32) : v3rpc.CreateReqM :=
   { key := key, rangeEnd := ed, startRev := rv, progressNotify := pn, filters := fl,
-    prevKv := pk, watchId := W64 0, fragment := false, sr := sr, bound := bd }
+    prevKv := pk, watchId := W64 0, fragment := fr, sr := sr, bound := bd }
 
 /-! ## One watch: its request and its substream -/
 
@@ -1200,8 +1200,8 @@ def wsReqOk (_pfx : GoString) (P : WsPrm GF) : Prop :=
 /-- **A watch's creates fit a gRPC message** (2026-10-30): the create `toPB` builds from the
 watch's request, at any start revision (a resume's), below `grpcMsgMax`. -/
 theorem wsReqOk_wire {pfx : GoString} {P : WsPrm GF} (h : wsReqOk pfx P) (rv : w64) (pn sr : Bool)
-    (bd : Nat) (pk : Bool) :
-    v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk (opFilterTypes P.o))) < grpcMsgMax := by
+    (bd : Nat) (pk fr : Bool) :
+    v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk fr (opFilterTypes P.o))) < grpcMsgMax := by
   obtain ⟨-, -, -, -, -, -, -, h⟩ := h
   have hl : (opFilterTypes P.o).length ≤ 2 := by
     unfold opFilterTypes; split <;> split <;> simp
@@ -1488,8 +1488,8 @@ def retcP (V : WEnv GF) (d : Bool) (o : OpFull) (rev : w64) (sr : Bool) (Q : KVS
     ⌜γ.cpl = cplCond sr o rev⌝)
 
 /-- **The read-only fields of a `watchRequest`** at `l` (all but `rev` and `retc`), at the watch's
-values: the context, the key and range end, the flags (`fragment` false; k8s 7f-3c: `prevKV` the
-watch's, `P.o.base.prevKV`), the filters' slice (I-W: the watch's filter types, `opFilterTypes`). -/
+values: the context, the key and range end, the flags (k8s 7f-3c: `prevKV` the watch's,
+`P.o.base.prevKV`; I-W, #101 item 11: `fragment` the watch's, `P.o.base.fragment`), the filters' slice (I-W: the watch's filter types, `opFilterTypes`). -/
 def wrRO (l : Loc) (P : WsPrm GF) : IProp GF :=
   iprop(structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"ctx" l ↦□
       (interface.ok P.ctx : GoInterface) ∗
@@ -1497,7 +1497,7 @@ def wrRO (l : Loc) (P : WsPrm GF) : IProp GF :=
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"end" l ↦□ P.ed ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"createdNotify" l ↦□ P.cn ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"progressNotify" l ↦□ P.pn ∗
-    structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"fragment" l ↦□ false ∗
+    structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"fragment" l ↦□ P.o.base.fragment ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"watchBufLogEnabled" l ↦□ P.wbl ∗
     structFieldRef go_etcd_io.etcd.client.v3.watchRequest go!"filters" l ↦□ P.flt ∗
     P.flt ↦*□ opFilterTypes P.o ∗
@@ -1703,12 +1703,12 @@ theorem wsIs_bd (V : WEnv GF) (P : WsPrm GF) :
   iframe Hc Hb
 
 /-- **A watch's creates fit a gRPC message** (`wsReqOk_wire`). -/
-theorem wsIs_wire (V : WEnv GF) (P : WsPrm GF) (rv : w64) (pn sr : Bool) (bd : Nat) (pk : Bool) :
-    wsIs V P ⊢ ⌜v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk (opFilterTypes P.o))) < grpcMsgMax⌝ := by
+theorem wsIs_wire (V : WEnv GF) (P : WsPrm GF) (rv : w64) (pn sr : Bool) (bd : Nat) (pk fr : Bool) :
+    wsIs V P ⊢ ⌜v3rpc.watchReqWireLen (.create (createOf P.key P.ed rv pn sr bd pk fr (opFilterTypes P.o))) < grpcMsgMax⌝ := by
   iintro #H
   iunfold wsIs at H
   icases H with ⟨-, -, -, -, -, -, %Hok, -⟩
-  ipureintro; exact wsReqOk_wire Hok.2.1 rv pn sr bd pk
+  ipureintro; exact wsReqOk_wire Hok.2.1 rv pn sr bd pk fr
 
 /-- **A watch's row from its create's check** (G2; `wsRow_of_authed`), at the watch's key and
 range end as its request has them. -/
