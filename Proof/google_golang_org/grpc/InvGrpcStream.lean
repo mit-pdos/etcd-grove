@@ -780,7 +780,8 @@ def srvRawStreamIsW (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
       {{ (err : GoInterface), RET #err; Rep.send l m ∗
           ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
@@ -848,7 +849,8 @@ def srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
         (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L') }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
