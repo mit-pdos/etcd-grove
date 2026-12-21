@@ -802,8 +802,8 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
     (cd : context.ContextDesc (IProp GF)) :
     srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢ srvRawStreamIsW st γ Req Rep Up Dn ci cd := by
   iintro #H
-  ihave #H := srvRawStreamIs_old st γ Req Rep Up Dn ci cd $$ H
-  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet⟩
+  iunfold srvRawStreamIs at H
+  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet, -⟩
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   ihave #Hw := srvCtxWeak_of_isContext ci cd $$ Hctx
   ihave #Hl := libCtxOk_of_runCtx ci $$ Hrc
@@ -811,8 +811,19 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
   ihave #Hcause := ctxCauseOk_of_runCtx ci $$ Hrc
   iunfold srvRawStreamIsW
   iexists si
+  isplitr
+  · ipureintro; exact Hst
+  isplitr
+  · iintro !> %L %out !> %Φ Hpre HΦ
+    iapply HRecv $$ %L %out Hpre
+    inext
+    iintro %err Hout
+    iapply HΦ
+    icases Hout with (H1 | H2 | ⟨-, H3⟩)
+    · ileft; iexact H1
+    · iright; ileft; iexact H2
+    · iright; iright; iexact H3
   iframe #
-  ipureintro; exact Hst
 
 /-- **The server end of a stream, as the generated handler wraps it** (persistent; unit W-S's
 interface, `notes/grpc-stream-spec.md` §2a): the interface value `st` (the generated

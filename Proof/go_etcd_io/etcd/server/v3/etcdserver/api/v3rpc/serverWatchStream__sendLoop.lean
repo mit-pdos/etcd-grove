@@ -1353,7 +1353,7 @@ local macro "watch_resp" : tactic => `(tactic| (
         · ipureintro; rfl
         iexists err
         iframe serr
-        icases Hsr with (⟨%He, Hst⟩ | ⟨%He, #Hse, #Hsok, %L', -, Hst⟩)
+        icases Hsr with (⟨%He, Hst⟩ | ⟨-, %He, #Hse, #Hsok, %L', -, Hst⟩)
         · ileft
           isplitr
           · ipureintro; exact He
@@ -1412,7 +1412,7 @@ local macro "watch_resp" : tactic => `(tactic| (
             · iframe Hst Hm' HDn
             iintro !> %e Hr
             iapply HΦ'
-            icases Hr with (⟨%He, Hst⟩ | ⟨%He, #Hse, #Hsok, %L', -, Hst⟩)
+            icases Hr with (⟨%He, Hst⟩ | ⟨-, %He, #Hse, #Hsok, %L', -, Hst⟩)
             · ileft
               isplitr
               · ipureintro; exact He
@@ -1714,7 +1714,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
     iapply HSend $$ [Hst HDn]
     · iframe Hst HDn Hml2
     iintro !> %serr Hsr
-    icases Hsr with (⟨%Hserr, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
+    icases Hsr with (⟨%Hserr, Hst⟩ | ⟨-, %Hne, #Hse, #Hsok, Hst⟩)
     rotate_left
     · send_fail ret_exit
     subst Hserr
@@ -1913,7 +1913,7 @@ local macro "ctrl_rest" : tactic => `(tactic| (
   iapply HSend $$ [Hst HDn]
   · iframe Hst HDn Hmsg
   iintro !> %serr Hsr
-  icases Hsr with (⟨%Hserr, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
+  icases Hsr with (⟨%Hserr, Hst⟩ | ⟨-, %Hne, #Hse, #Hsok, Hst⟩)
   · subst Hserr
     ihave #Hmsg' := v3rpc.pbWatchResponse_send_fz _ _ $$ Hmsg
     iunfold v3rpc.watchRespFz at Hmsg'

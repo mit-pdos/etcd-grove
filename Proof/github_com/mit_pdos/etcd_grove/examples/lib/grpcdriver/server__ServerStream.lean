@@ -89,7 +89,7 @@ theorem server.ServerStream.wp_proof
         rw [Hk.2.2]
         exact ⟨by word, rfl⟩
       iintro !> %err Hres
-      icases Hres with (⟨%He, HSt⟩ | ⟨%Hne, #Hse, #Hso, %L', -, -⟩)
+      icases Hres with (⟨%He, HSt⟩ | ⟨-, %Hne, #Hse, #Hso, %L', -, -⟩)
       · subst He
         wp_auto
         wp_for_post
