@@ -31,13 +31,14 @@ const (
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
+	MoveLeader               // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10: kind 15 once kinds 12-14 land before it)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "moveLeader"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -52,8 +53,8 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint: concurrent loops
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint: rounds per loop
+	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader: concurrent loops
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader: rounds per loop
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -183,7 +184,7 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
 // grantsLeases).
 func writesKeys(k Kind) bool {
-	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint
+	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader
 }
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease
@@ -236,7 +237,7 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:
 		return 0 <= c && c <= MaxDurable
-	case Maint:
+	case Maint, MoveLeader:
 		return 0 <= c && c < 1<<31 && 0 <= o
 	}
 	return true

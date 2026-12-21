@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 12 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 12", len(kinds))
+	if len(kinds) != 13 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 13", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -317,12 +317,45 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.Maint + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.MoveLeader + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
 			t.Errorf("invalid workload %+v passed", w)
 		}
+	}
+
+	// moveLeader writes no key: it runs beside every workload but the ones that run alone (and itself);
+	// the kind after it is refused, as are its negative bounds.
+	move := Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 5}
+	for _, x := range []Workload{
+		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
+		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, maint,
+	} {
+		ws := []Workload{x, move}
+		if _, err := RandomDeployment("wfl", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("moveLeader beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.MoveLeader} {
+		ws := []Workload{{Kind: k}, move}
+		if _, err := RandomDeployment("wfl", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("moveLeader beside %v passed", k)
+		}
+	}
+	for _, w := range []Workload{
+		{Kind: deployment.MoveLeader + 1},
+		{Kind: deployment.MoveLeader, Clients: -1}, {Kind: deployment.MoveLeader, Ops: -1},
+	} {
+		one.Workloads = []Workload{w}
+		if WellFormed(one) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if deployment.MoveLeader.String() != "moveLeader" || (deployment.MoveLeader+1).String() != "unknown" {
+		t.Error("moveLeader's name")
 	}
 }
 
