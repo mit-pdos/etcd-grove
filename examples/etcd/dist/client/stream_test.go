@@ -15,7 +15,7 @@ import (
 )
 
 // TestStreamOneMember: checkStream against an in-process member compares (the stream completes, in
-// more than one chunk: the server's first chunk holds 10 keys), at an old revision after a compaction
+// more than one chunk: the server's first chunk holds 10 keys; under random limits), at an old revision after a compaction
 // below it, and the compact workload is checked.
 func TestStreamOneMember(t *testing.T) {
 	name := fmt.Sprintf("stream%d", os.Getpid()%100000)
@@ -49,8 +49,10 @@ func TestStreamOneMember(t *testing.T) {
 	if _, err := cli.Compact(context.Background(), rev-1); err != nil {
 		t.Fatal(err)
 	}
-	if !checkStream(cli, rev) || !checkStream(cli, 0) {
-		t.Fatal("checkStream did not compare")
+	for i := 0; i < 50; i++ { // random limits, more and fewer than the range's 25 keys
+		if !checkStream(cli, rev) || !checkStream(cli, 0) {
+			t.Fatal("checkStream did not compare")
+		}
 	}
 	if checkStream(cli, rev-2) {
 		t.Fatal("checkStream compared below the compaction")

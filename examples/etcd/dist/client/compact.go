@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/goose-lang/primitive"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -104,11 +105,14 @@ func RunCompact(eps []string) Result {
 // is fixed, so two reads at it agree whatever runs concurrently. Panics if not. An error on either
 // read (ErrCompacted, a cut connection, ...) checks nothing, nor does a stream that ends before its
 // last chunk, the only one with a header (a clean end is never taken as complete: the package doc).
+// Both reads take one random limit (0: none; up to past the workload's compactRounds keys), with
+// which Count is still the range's size and More whether keys are left out.
 // It reports whether it compared (for the test; RunCompact ignores it).
 func checkStream(cli *clientv3.Client, rev int64) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
 	defer cancel()
-	ch, err := cli.GetStream(ctx, compactPrefix, clientv3.WithPrefix(), clientv3.WithRev(rev))
+	lim := clientv3.WithLimit(int64(primitive.RandomUint64() % (compactRounds + 2)))
+	ch, err := cli.GetStream(ctx, compactPrefix, clientv3.WithPrefix(), clientv3.WithRev(rev), lim)
 	if err != nil {
 		return false
 	}
@@ -116,7 +120,7 @@ func checkStream(cli *clientv3.Client, rev int64) bool {
 	if err != nil || s.Header == nil {
 		return false
 	}
-	g, err := cli.Get(ctx, compactPrefix, clientv3.WithPrefix(), clientv3.WithRev(rev))
+	g, err := cli.Get(ctx, compactPrefix, clientv3.WithPrefix(), clientv3.WithRev(rev), lim)
 	if err != nil {
 		return false
 	}
