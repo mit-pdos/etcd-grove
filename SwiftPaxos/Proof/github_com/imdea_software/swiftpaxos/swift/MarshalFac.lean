@@ -8,9 +8,14 @@ Proof/swift/ReplyChan.lean), over the `PutVarint` hypothesis (Proof/swift/Marsha
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalBase
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.4s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

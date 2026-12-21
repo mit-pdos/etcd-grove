@@ -12,12 +12,17 @@ and the chunk's removals between them change `J`'s claim. For `RemoveAllSub.lean
 -/
 module
 
+public import Proof.AbstractBullets
 public import Perennial.Proof.internal.gomodel.Link
 public import Proof.os.RemoveAllTop
 public import Proof.os.RemoveAllCover
 public import Proof.os.RemoveAllAtDir
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -14% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 noncomputable section
 

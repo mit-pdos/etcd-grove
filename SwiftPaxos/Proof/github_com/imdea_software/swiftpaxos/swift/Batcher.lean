@@ -15,12 +15,17 @@ Hypotheses (open): the four messages' `Marshal` (`marshalOk`), `clientChecksum`'
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.ReplyChanDefs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import Perennial.Golang.Theory.IfJoin
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.BatcherDefs
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.5s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").
