@@ -83,11 +83,10 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
 theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     -- (#101 item 10, open until #101 item 4 proves the server's Status) the members answer Status, and
     -- Status's two registrations (codex-1 keeps them premises): `MoveLeaderStatusServe.lean`
-    (hML : moveLeaderStatus.law (GF := GF)) :
+    (hS : moveLeaderStatusServe.law (GF := GF) (hG := hG))
+    (hSReq : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF)))
+    (hSRep : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))) :
     Orchestrator.spec (GF := GF) (hG := hG) :=
-  have hS : moveLeaderStatusServe.law (GF := GF) (hG := hG) := (hML (hG := hG)).1
-  have hSReq := (hML (hG := hG)).2.1
-  have hSRep := (hML (hG := hG)).2.2
   Orchestrator.wp_proof
     (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
       (MainReady.wp_proof wp_NodeCount
@@ -116,8 +115,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iintro ⟨-, %mid, #Ha⟩
           iunfold moveLeaderMember
           isplitl []
-          · iapply (hS ep Γ none mid H ha)
-            iexact Ha
+          · iapply (hS ep Γ none mid H ha) $$ Ha
           · iapply (moveLeaderService_of_addr _ Γ none mid H ha) $$ Ha)))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
