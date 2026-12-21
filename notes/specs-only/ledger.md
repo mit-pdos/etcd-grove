@@ -65187,3 +65187,24 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
+### 2026-12-21, the keep-alive TTL step, server side (zeldovich-proving-2 helper, branch `p2-ka-ttlsrv/2026-12-21`, RECORD before the edit)
+
+- **Goal.** The dist workload's `keepAliveCheck` (`examples/etcd/dist/client/lease.go`) panics when a successful
+  renewal answers a TTL other than the grant's. The server answers both from the lessor's TTL record of the lease,
+  the cluster's clamp of the requested TTL (`/shared/tmp/ps2/keepalive/ttl-design.md`); no spec of the renewal path
+  says so.
+- **New vocabulary.** `ttlKN γk id t` (`InvRequest.lean`, beside `ttlK`): `ttlK` with the prefix's grant ids distinct,
+  the start log lease-free and the deployment revocable, so that two agree without the KV invariant (`ttlKN_agree`,
+  `LeaseCloseLemmas.lean`; introduced by `ttlKN_of_ttlK`, `ttlKN_of_ttlRec`).
+- **Defect (B).** `lease.lessor.Renew.spec`: its nil arm's TTL record `lease.ttlRec γl id ttl` is only under S3
+  (`⌜xS3⌝ -∗`), which no closed theorem discharges, though the proof has it unconditionally (`lessor_ttlRec`, before
+  the S3 split). **Change**: also `lease.ttlRec γl id (sint.Z ttl)` in the nil arm, outside S3. A strengthening.
+- **Defect (C).** `EtcdServer.leaseRenewAsPrimary.spec`: on `nil`, nothing of the TTL. **Change**: also
+  `⌜γr.kv.lm = .revocable⌝ -∗ ttlKN γr.kv id ttl` in the nil arm (from (B)'s record through the claim tie's TTL pin,
+  `srvWPins`). A strengthening.
+- **Defect (D).** `EtcdServer.LeaseRenew.spec`: on `nil`, nothing of the TTL. **Change**: the nil arm also carries
+  the TTL fact (the leader's arm by (C)); see the entry's follow-up for the follower's arm.
+- **Defect (E).** v3rpc's `renewAns`/`raftLeaseRenew`/`kaDn`/`kaStreamSpec`: a response carries nothing of the
+  TTL. **Change**: a content parameter `Kt : w64 → w64 → IProp GF` (default `fun _ _ => True`, so the existing
+  statements read as before), carried by `renewAns`'s nil arm (`Kt id ttl`) and `kaDn`'s non-zero disjunct
+  (`Kt r.1 r.2`); the server's linking instantiates it with the server's TTL fact.
