@@ -70,7 +70,7 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
     iintro %gs %lis %cid %mid' %R Hup
     have leases := leaseEnts_active_at s E {ρ with wait := γw} Γ mid Hcg Hau hn hlp HL
     imod Serve_dist.servesOff_with Serve_dist.kvNRim_law_of Hms s a {ρ with wait := γw} E cfg mid Γ none γn
-        gs lis cid mid' R hA Hau Hcg HL _ leases $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        gs lis cid mid' R hA Hau Hcg HL _ leases (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} Γ mid) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #
       iunfold etcdAddrAtW
