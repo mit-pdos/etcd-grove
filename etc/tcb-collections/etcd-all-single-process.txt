@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 16063236318780984799
-axiom EtcdServer.monitorStorageVersion.implOk 2015200642578083998
+axiom EtcdServer.monitorClusterVersions.implOk 2721713292052182730
+axiom EtcdServer.monitorStorageVersion.implOk 10775741549461383223
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -38,19 +38,19 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 5119270149032636558
+axiom RangeRequest.String.implOk 2844408150119139246
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom auth.authStore.AuthInfoFromTLS.implOk 17947109916451048074
-axiom auth.newTokenProviderJWT.implOk 15356587333037754765
-axiom auth.redactToken.implOk 13514272237960914167
+axiom auth.authStore.AuthInfoFromTLS.implOk 4046340940083023582
+axiom auth.newTokenProviderJWT.implOk 4539085454568321673
+axiom auth.redactToken.implOk 2789577092297774859
 axiom auth.tokenSimple.genTokenPrefix.implOk 1811152109188707585
 axiom bcrypt.CompareHashAndPassword.implOk 16580818704119694350
 axiom bcrypt.GenerateFromPassword.implOk 5507673788095868303
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom bootstrap.wp_proofOne 5430938263655375846
-axiom bootstrap.wp_proofRestart 3635791385904811122
-axiom bootstrap.wp_proofUnserved 1036695686057296156
+axiom bootstrap.wp_proofOne 669362236181693859
+axiom bootstrap.wp_proofRestart 9981230011504792183
+axiom bootstrap.wp_proofUnserved 10074480102686444569
 axiom context.WithValue.wp_core 8582682164233571869
 axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
@@ -121,12 +121,12 @@ axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 12053616724318896644
+axiom storage.NewBackendQuota.wp_proof 14446541592017000656
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
-axiom txn.WarnOfExpensiveRequest.implOk 13190848838895467974
-axiom txn.WarnOfFailedRequest.implOk 10488465185927768132
+axiom txn.WarnOfExpensiveRequest.implOk 1118493853508517458
+axiom txn.WarnOfFailedRequest.implOk 15347254620522879348
 axiom types.NewURLs.implOk 1051303207176556324
 axiom zap.Stack.implOk 16776291321163203101
 opaque Perennial.compress.gzip.Reader.Close.impl
