@@ -483,7 +483,7 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
   unfold watchStateRespOk watchRespOk
   icases Hok with (⟨%H, #Hs0⟩ | %H | %H | ⟨%H, #Hev⟩)
   · ihave #Hs := closeErrOk_status _ $$ Hs0
-    ileft; iframe Hs; ipureintro; exact H
+    ileft; iframe Hs; ipureintro; exact ⟨H.1, H.2.1⟩
   · iright; ileft; ipureintro; exact H
   · iright; iright; ileft
     -- a progress notification carries the state: the update fired
