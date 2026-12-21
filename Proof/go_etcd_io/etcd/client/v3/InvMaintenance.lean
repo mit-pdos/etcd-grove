@@ -69,6 +69,27 @@ instance maintenanceObjS_persistent (c mp conn : Loc) :
     Persistent (maintenanceObjS (GF := GF) c mp conn) := by
   unfold maintenanceObjS maintenanceDial; infer_instance
 
+/-- What a method on the client's own connection (`m.remote`, with `m.callOpts`) reads of a
+`*maintenance`: the part of `maintenanceObjS` without the dial. -/
+def maintenanceRemoteAt (mp conn : Loc) : IProp GF :=
+  iprop(∃ (r : Loc) (sl : GoSlice),
+    structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"remote" mp ↦□
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.retryMaintenanceClient.ty) #r :
+        GoInterface) ∗ retryMaintenanceAt r conn ∗
+    structFieldRef go_etcd_io.etcd.client.v3.maintenance go!"callOpts" mp ↦□ sl ∗ callOptsAt sl)
+
+instance maintenanceRemoteAt_persistent (mp conn : Loc) :
+    Persistent (maintenanceRemoteAt (GF := GF) mp conn) := by
+  unfold maintenanceRemoteAt; infer_instance
+
+open Iris.ProofMode in
+theorem maintenanceObjS_remote (c mp conn : Loc) :
+    maintenanceObjS (GF := GF) c mp conn ⊢ maintenanceRemoteAt mp conn := by
+  unfold maintenanceObjS maintenanceRemoteAt
+  iintro ⟨%r, %sl, %f, #Hremote, #Hrm, #Hopts, #Hco, -, -⟩
+  iexists r, sl
+  iframe Hremote Hrm Hopts Hco
+
 /-- Everything needed to use a singleton client's main and fresh connections.
 No service facts, which are supplied only when calling the methods. -/
 def isMaintenanceClient (cl : Loc) (ep : GoString) : IProp GF :=
