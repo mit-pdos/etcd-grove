@@ -1,0 +1,103 @@
+/-
+`(*authClient).UserDelete(ctx, name)` across machines, auth on, at the cluster view (#101 item 6, the `authAdmin` workload,
+2026-12-21): proved over the client's `authClient.UserDelete.spec`, as `AuthRoleAddDist.lean`. Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthUserDeleteDist
+public import Spec.go_etcd_io.etcd.client.v3.authClient__UserDelete
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientAdmin6
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace authd
+
+open Iris Iris.BI Net
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+open Iris.ProofMode authon in
+/-- **`Auth_UserDelete_dist`** (#101 item 6): the client's `authClient.UserDelete` at the members' conjunction of `etcdSvcOn`'s
+`UserDelete` entry (`isGrpcRpcsMd_on_any`), each attempt's precondition the entry with the attempt's token fact taken in
+the history update and in the reply's update (`etcdUserDeleteSpecV_Datt`), the reply told the member that served it
+(`adminAttemptPre`), its update eliminated after the call. -/
+theorem Auth_UserDelete_dist.wp_proof (wp_UserDelete : authClient.UserDelete.spec (GF := GF) (hG := hG)) :
+    Auth_UserDelete_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl ap eps V Γ cfg γR ctx cd om name Q hauth hr ho
+  iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, %Hp, #Hau⟩ HΦ
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
+  subst hms
+  iapply wp_fupd
+  wp_apply (wp_UserDelete ap conn (ms.map Prod.fst) ctx om cd name
+    (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdUserDeleteSpecV (GF := GF) Γ))
+    (fun _ => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserDelete name) Q))) $$ [Hlt Hom Hctx Hce]
+    as %resp %err ⟨Hlt, Hout⟩
+  · iframe Hlt Hobj Hom Hctx Hce
+    (try iframe Pc)
+    isplitl []
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse)
+        go!"/etcdserverpb.Auth/UserDelete" Γ hauth (fun _ => etcdUserDeleteSpecV (GF := GF) Γ) false
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
+      iexact Hmids
+    isplitl []
+    · imodintro
+      inext
+      iapply (adminAttemptPre (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse) Γ conn (principalOf cfg)
+        om ms (etcdUserDeleteSpecV (GF := GF) Γ) (etcdUserDeleteSpecV_mono Γ) (⟨name, []⟩ : EtcdPb.AuthUserDeleteReqC)
+        (fun (_ : (pbAuthUserDeleteResponse (GF := GF)).M) => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserDelete name) Q))
+        (fun (_ : (pbAuthUserDeleteResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserDelete name) Q)) (fun _ => iprop(True)))
+      isplitl []
+      · iexact Hat
+      isplitl []
+      · imodintro
+        iintro %md #Hmd
+        iapply (etcdUserDeleteSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md name Q (fun _ => iprop(True)))
+        isplitl []
+        · imodintro; iintro %_; itrivial
+        isplitl []
+        · iexact Hmd
+        iexact Hau
+      isplitl []
+      · imodintro
+        iintro %mid %_ #Hs H
+        imod H with H
+        imodintro
+        iapply H
+        iexact Hs
+      iexact Hmids
+    ipureintro; exact Hp
+  iunfold authCallOut at Hout
+  icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
+  · imod HQ with Hr
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    iframe Hr
+    ipureintro; exact Herr
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+
+end proof
+
+end authd
+end etcd_dist
+end EtcdGrove
+end Perennial
