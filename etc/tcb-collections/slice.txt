@@ -36,7 +36,7 @@ axiom proto.MarshalIRR.coreOk 779946993762412696
 axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 12053616724318896644
+axiom storage.NewBackendQuota.wp_proof 15015032121620154880
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom txnRequestStringer.String.implOk 13886428127285258349

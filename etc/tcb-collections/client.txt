@@ -9,10 +9,10 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom Client.Close.implOk 11594154773415818579
+axiom Client.Close.implOk 6095523822968611951
 axiom RangeRequest.String.implOk 5119270149032636558
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 10503509035307493548
+axiom context.WithCancelValCtx.wp_core 14770393203661266860
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
@@ -59,7 +59,7 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 12053616724318896644
+axiom storage.NewBackendQuota.wp_proof 15015032121620154880
 axiom streamKeyFromCtx.implOk 10051356121388099154
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
