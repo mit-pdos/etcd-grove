@@ -115,7 +115,7 @@ axiom dataDirAbsent 4281495277265481830
 axiom dataDirFresh 8139061371616299580
 axiom dataDirsApart 12264265454781452595
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Serve_dist.wp_proof 11119059821745055445
+axiom etcd_dist.Serve_dist.wp_proof 5206684017621485046
 axiom etcd_dist.pbAlarmRequestT_reg 1645397944828746436
 axiom etcd_dist.pbAlarmResponseT_reg 3990240633437712146
 axiom etcd_dist.pbDefragmentRequestT_reg 6309780460287985853
@@ -302,7 +302,7 @@ axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
 axiom v3rpc.logUnaryRequestStats.implOk 10807954358240185266
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
-axiom v3rpc.pbWatchResponseT_reg 129244701172412115
+axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom validation.IsDNS1123Subdomain.implOk 15987027090531557985
 axiom validation.IsDomainPrefixedKey.implOk 2919131336980004630

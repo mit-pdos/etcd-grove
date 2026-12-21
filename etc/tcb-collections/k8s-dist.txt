@@ -56,7 +56,7 @@ axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom etcd_dist.Serve_dist.wp_proof 11119059821745055445
+axiom etcd_dist.Serve_dist.wp_proof 5206684017621485046
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
@@ -179,7 +179,7 @@ axiom txn.WarnOfExpensiveRequest.implOk 13618762164886840170
 axiom txn.WarnOfFailedRequest.implOk 14464575142682578272
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
-axiom v3rpc.pbWatchResponseT_reg 129244701172412115
+axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
 axiom wait.Jitter.implOk 12862567208245482866
 axiom zap.Stack.implOk 16776291321163203101
