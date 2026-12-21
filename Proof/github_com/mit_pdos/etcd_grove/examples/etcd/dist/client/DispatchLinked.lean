@@ -11,7 +11,8 @@ kind, their callees' proofs linked:
   `KVWorkLinked`), the lease workloads `wp_RunLeaseRead`/`wp_RunLeaseCatchup`/`wp_RunLeaseExpiry` (F2/F7,
   `Results`), auth `wp_MainReadyAuth` (F7 S14, `RunAuthLinked`: `RunAuth` over the authd interim contracts and the
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
-  authd interim contracts, the `Lease_*On_dist` ones among them), and Maintenance
+  authd interim contracts, the `Lease_*On_dist` ones among them), authAdmin `wp_RunAuthAdmin` (#101 item 6; not
+  yet linked: `RunAuthAdmin` is unproved, so this module does not build until it is), and Maintenance
   `wp_RunMaint` at the shared member addresses.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
@@ -89,6 +90,8 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iintro H
           iright
           iexact H)) wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease
+        -- authAdmin (#101 item 6): `RunAuthAdmin`'s linked proof, not yet written (the lead's next step)
+        wp_RunAuthAdmin
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ

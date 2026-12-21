@@ -61,16 +61,22 @@ whose one workload is `authLease` (kind 6). -/
 abbrev EtcdAuthLeaseBootNC : Prop :=
   EtcdBootNCAt (fun d => d.workloads.map (·.kind) = [W64 6])
 
+/-- **Named hypothesis (#101 item 6): the `authAdmin` workload's deployments boot** — `EtcdBootNC` at the
+deployments whose one workload is `authAdmin` (kind 12). -/
+abbrev EtcdAuthAdminBootNC : Prop :=
+  EtcdBootNCAt (fun d => d.workloads.map (·.kind) = [W64 12])
+
 /-- **`EtcdBootNC` by the token provider**: auth off from `Hoff`; auth on, the deployment's one workload is
-`auth` or `authLease` (`auth_class`), from `Ha` or `Hal`. -/
+`auth`, `authLease` or `authAdmin` (`auth_class`), from `Ha`, `Hal` or `Haa`. -/
 theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : EtcdBootNC := by
+    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : EtcdBootNC := by
   intro gctx lctx sem srvA clA d Hd σs σc σn Hp Hfips Hmux G hb
   cases h : d.cfg.auth
   · exact Hoff d Hd h σs σc σn Hp Hfips Hmux hb
-  · rcases auth_class Hd h with h5 | h6
+  · rcases auth_class Hd h with h5 | h6 | h12
     · exact Ha d Hd h5 σs σc σn Hp Hfips Hmux hb
     · exact Hal d Hd h6 σs σc σn Hp Hfips Hmux hb
+    · exact Haa d Hd h12 σs σc σn Hp Hfips Hmux hb
 
 /-- **The original service table boots**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
 then the full start (`etcd_start_legacy` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
@@ -238,11 +244,11 @@ section today
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
-/-- **`etcd_safe_nocrash` from the auth-off boot and the two auth classes' boots** (`etcdBootNC_of_split`, the
+/-- **`etcd_safe_nocrash` from the auth-off boot and the three auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
 theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : etcd_robust_nocrash.spec :=
-  etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal)
+    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) (Haa : EtcdAuthAdminBootNC) : etcd_robust_nocrash.spec :=
+  etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal Haa)
 
 /-- The same deployment and environment as etcd_safe with every machine stable. -/
 theorem etcd_safe_nocrash : etcd_robust_nocrash.spec :=
