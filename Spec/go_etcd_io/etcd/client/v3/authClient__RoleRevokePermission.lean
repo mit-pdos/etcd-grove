@@ -35,7 +35,7 @@ abbrev authClient.RoleRevokePermission.spec : Prop :=
     (Spec : GrpcSpecMd (GF := GF) pbAuthRoleRevokePermissionRequest pbAuthRoleRevokePermissionResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleRevokePermission" Spec ∗
-      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (role, key, rangeEnd) Q ∗
+      metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec (⟨role, key, rangeEnd, []⟩ : EtcdPb.AuthRoleRevokePermissionReqC) (fun _ => Q ()) ∗
       ⌜strsSizeOk [role, key, rangeEnd]⌝) }}
     (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"RoleRevokePermission")) (Val #(GoInterface.ok ci))) (Val #role)) (Val #key)) (Val #rangeEnd))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}

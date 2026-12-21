@@ -48,12 +48,12 @@ theorem etcdserverpb.authClient.UserChangePassword.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hblank := pbAuthUserChangePasswordResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/UserChangePassword" pbAuthUserChangePasswordRequestT pbAuthUserChangePasswordResponseT pbAuthUserChangePasswordRequestT_reg pbAuthUserChangePasswordResponseT_reg Spec m Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Auth/UserChangePassword" pbAuthUserChangePasswordRequestT pbAuthUserChangePasswordResponseT pbAuthUserChangePasswordRequestT_reg pbAuthUserChangePasswordResponseT_reg Spec m (fun _ => Q ()) ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbAuthUserChangePasswordRequestT, pbAuthUserChangePasswordResponseT] at hI
   rw [show (pbAuthUserChangePasswordRequest (GF := GF)).ty = etcdserverpb.AuthUserChangePasswordRequest.ty from rfl,
     show (pbAuthUserChangePasswordResponse (GF := GF)).ty = etcdserverpb.AuthUserChangePasswordResponse.ty from rfl] at hI
-  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/UserChangePassword" addr ([sm] ++ vs) (attemptPre conn om Spec m Q) $$ []
+  ihave Hpre' : reqPre (GF := GF) conn go!"/etcdserverpb.Auth/UserChangePassword" addr ([sm] ++ vs) (attemptPre conn om Spec m (fun _ => Q ())) $$ []
   · iapply reqPre_box; iexact Hpre
   wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre']
   · iframe #

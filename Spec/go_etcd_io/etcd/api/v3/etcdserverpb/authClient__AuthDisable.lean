@@ -27,7 +27,9 @@ for a metadata-indexed spec `Spec` the server registered for the method (since t
 merge's 5b, 2026-10-29) and the caller's persistent `Φ` at every metadata an attempt may deliver
 (`□ ▷ attemptPre`):
 `Invoke` of `"/etcdserverpb.Auth/AuthDisable"` with `grpc.StaticMethod()` before the options, into a new
-response: the call's answer (`authCallOut`, the run's `Φ`); the request comes back. -/
+response: the call's answer (`authCallOut`, the run's `Φ`); the request comes back. Its
+encoding is below `grpcMsgMax` (2026-10-30: grpc marshals before it checks a size,
+`grpcInvokerOk`). -/
 abbrev etcdserverpb.authClient.AuthDisable.spec : Prop :=
   ∀ (ac conn : Loc) (addr : List GoString)
     (Spec : GrpcSpecMd (GF := GF) pbAuthDisableRequest pbAuthDisableResponse) (Φ : Unit → IProp GF) (ctx : GoInterfaceOk) (om : GrpcMd)
@@ -35,8 +37,9 @@ abbrev etcdserverpb.authClient.AuthDisable.spec : Prop :=
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (authStubAt ac conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthDisable" Spec ∗
-      metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m Φ ∗ ctxOk ctx cd ∗
-      (pbAuthDisableRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs) }}
+      metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m (fun _ => Φ ()) ∗ ctxOk ctx cd ∗
+      (pbAuthDisableRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
+      ⌜(pbAuthDisableRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (ac @!! go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.authClient.ty @!! go!"AuthDisable"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthDisableRequest (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}

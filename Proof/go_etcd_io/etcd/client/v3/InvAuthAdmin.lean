@@ -1,26 +1,37 @@
 /-
 **The Auth service's administration messages beyond `SetUp`'s** (#101 item 6, 2026-12-21, the `authAdmin`
 workload): the `ProtoMsg` models of the requests and replies of `AuthDisable`, `UserDelete`,
-`UserChangePassword`, `UserRevokeRole`, `RoleRevokePermission` and `RoleDelete`, in the shape of
-`InvAuthConn.lean`'s (`SetUp`'s five, E2h). Hand-written, as Maintenance's (`MaintMsg.lean`): the models are
-trusted text, registered once each (`PerTypeAuthAdmin.lean`).
+`UserChangePassword`, `UserRevokeRole`, `RoleRevokePermission` and `RoleDelete`, in Maintenance's style
+(`examples/etcd/dist/MaintMsg.lean`; coordinator-E's condition on the registrations, #101 7906375531): the
+model, the stored form, the size and the frozen view are the descriptor-backed protobuf instances'
+(`etcdserverpb/PbAuth*{Request,Response}.lean`, namespace `EtcdPb`); only the ownership wrappers are written here.
+The models are registered once each (`PerTypeAuthAdmin.lean`).
 
-- A request's model is what its wire message carries: `AuthDisable` nothing; a user's or a role's name; a
-  password change the user's name and the new password (`HashedPassword` empty, as `clientv3` sends it); a
-  role revocation the user and the role; a permission revocation the role, the key and the range end.
-- `send`: the sender's owned struct at the model's fields, its unknown fields `nil` (every request is a
-  literal of `clientv3`'s `auth.go`; `RoleRevokePermission`'s `Key` and `RangeEnd` read-only slices).
-- `recv`: the decoded copy, read-only, as the auth store's own request predicates (`auth/Requests.lean`:
-  `userDeleteReqIs`, `userRevokeRoleReqIs`, `roleDeleteReqIs`, `roleRevokePermissionReqIs`), with its
-  unknown fields read-only at some bytes; `UserChangePassword`'s name read-only and (`recvOwn`) its
-  `Password` and `HashedPassword` the handler's own, as `UserAdd`'s: `EtcdServer.UserChangePassword`
-  replaces the password by its hash.
-- `wireLen`: the strings' lengths and `wireSlack` (no nested message).
-- A reply's model is nothing (`Unit`): the workload reads no reply; the sender's is not `nil`.
+- A request's model is its wire content (`AuthUserDeleteReqC`, ...). `send`: the sender's owned struct, the
+  model its fields with no unknown fields, the struct's unknown fields `nil` (every request is a literal of
+  `clientv3`'s `auth.go`); `RoleRevokePermission`'s `Key` and `RangeEnd` read-only slices holding the model's
+  bytes. `wireLen`: the instance's size. `recv`: the instance's frozen view (`...ReqRoC`).
+- `UserChangePassword`'s decoded request is the handler's own (`EtcdServer.UserChangePassword` replaces the
+  password by its hash; as `pbAuthenticateRequestU`): `recv` only `⌜l ≠ null⌝`, `recvOwn` the instance's
+  owned `authUserChangePasswordReqOwnC`.
+- A reply's model is its wire content (`AuthUserDeleteRespC`, ...), sent frozen (`...RespRoC`); the client
+  reads nothing of it but that it is not `nil` (as `pbDefragmentResponse`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserDeleteRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserDeleteResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserChangePasswordRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserChangePasswordResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserRevokeRoleRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserRevokeRoleResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissionRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteResponse
 
 @[expose] public section
 
@@ -31,215 +42,256 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.api.v3
+open Iris Iris.BI EtcdPb go_etcd_io.etcd.api.v3
+
+/-! ## The models are countable (a call's queues hold them) -/
+
+/-- A response header's content is countable (as `etcd_dist.HdrC.msgCountable`; local to this file). -/
+@[instance_reducible] def authAdminHdrCnt : Pos.Countable HdrC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.clusterId, r.memberId, r.revision, r.raftTerm, r.leaderId, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+attribute [local instance] authAdminHdrCnt
+
+instance AuthDisableReqC.msgCountable : Pos.Countable AuthDisableReqC :=
+  .ofInjective (fun r => Pos.Countable.encode r.uf)
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthDisableRespC.msgCountable : Pos.Countable AuthDisableRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthUserDeleteReqC.msgCountable : Pos.Countable AuthUserDeleteReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.name, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthUserDeleteRespC.msgCountable : Pos.Countable AuthUserDeleteRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthUserChangePasswordReqC.msgCountable : Pos.Countable AuthUserChangePasswordReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.name, r.password, r.hashedPassword, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthUserChangePasswordRespC.msgCountable : Pos.Countable AuthUserChangePasswordRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthUserRevokeRoleReqC.msgCountable : Pos.Countable AuthUserRevokeRoleReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.name, r.role, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthUserRevokeRoleRespC.msgCountable : Pos.Countable AuthUserRevokeRoleRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthRoleRevokePermissionReqC.msgCountable : Pos.Countable AuthRoleRevokePermissionReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.role, r.key, r.rangeEnd, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthRoleRevokePermissionRespC.msgCountable : Pos.Countable AuthRoleRevokePermissionRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthRoleDeleteReqC.msgCountable : Pos.Countable AuthRoleDeleteReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.role, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance AuthRoleDeleteRespC.msgCountable : Pos.Countable AuthRoleDeleteRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-! ## The stored forms -/
-
-/-- **The store of an auth disable request**: nothing. -/
-def authDisableReqTree (_ : Unit) : VTree :=
-  .strct etcdserverpb.AuthDisableRequest.ty [] []
-
-/-- **The store of a user deletion**: the user's name. -/
-def userDeleteReqTree (m : GoString) : VTree :=
-  .strct etcdserverpb.AuthUserDeleteRequest.ty [(go!"Name", go.string)] [.leaf #m]
-
-/-- **The store of a password change**: the user's name and the new password (`HashedPassword`
-empty, as the client sends it). -/
-def userChangePasswordReqTree (m : GoString × GoString) : VTree :=
-  .strct etcdserverpb.AuthUserChangePasswordRequest.ty
-    [(go!"Name", go.string), (go!"Password", go.string)] [.leaf #m.1, .leaf #m.2]
-
-/-- **The store of a role revocation from a user**: the user and the role. -/
-def userRevokeRoleReqTree (m : GoString × GoString) : VTree :=
-  .strct etcdserverpb.AuthUserRevokeRoleRequest.ty
-    [(go!"Name", go.string), (go!"Role", go.string)] [.leaf #m.1, .leaf #m.2]
-
-/-- **The store of a permission revocation**: the role, the key and the range end (`nil` if empty). -/
-def roleRevokePermissionReqTree (m : GoString × GoString × GoString) : VTree :=
-  .strct etcdserverpb.AuthRoleRevokePermissionRequest.ty
-    [(go!"Role", go.string), (go!"Key", go.GoType.SliceType go.byte),
-     (go!"RangeEnd", go.GoType.SliceType go.byte)]
-    [.leaf #m.1, bytesTree go.byte m.2.1, bytesTree go.byte m.2.2]
-
-/-- **The store of a role deletion**: the role. -/
-def roleDeleteReqTree (m : GoString) : VTree :=
-  .strct etcdserverpb.AuthRoleDeleteRequest.ty [(go!"Role", go.string)] [.leaf #m]
-
-/-! ## Requests -/
-
-/-- **A `*pb.AuthDisableRequest`** on the wire: nothing (as `pbAuthEnableRequest`). -/
+/-- **A `*pb.AuthDisableRequest`** on the wire (see the file header). -/
 def pbAuthDisableRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthDisableRequest.ty
-  M := Unit
+  M := AuthDisableReqC
   tree := authDisableReqTree
-  send inp _ := iprop(∃ req : etcdserverpb.AuthDisableRequest, inp ↦ req ∗
-    ⌜req.unknownFields' = slice.nil⌝)
-  wireLen _ := wireSlack
-  recv r _ := iprop(⌜r ≠ null⌝ ∗ ∃ (u : List w8) (us : GoSlice),
-    r.[etcdserverpb.AuthDisableRequest, go!"unknownFields"] ↦□ us ∗ us ↦*□ u)
+  send p m := iprop(∃ v : etcdserverpb.AuthDisableRequest, p ↦ v ∗
+    ⌜m = ⟨[]⟩ ∧ v.unknownFields' = slice.nil⌝)
+  wireLen := authDisableReqSize
+  recv := authDisableReqRoC
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthDisableRequest))
-  own l := iprop(∃ v : etcdserverpb.AuthDisableRequest, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthDisableRequest))
+  own p := iprop(∃ v : etcdserverpb.AuthDisableRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthUserDeleteRequest`** on the wire: the user's name. -/
+/-- **A `*pb.AuthUserDeleteRequest`** on the wire (see the file header). -/
 def pbAuthUserDeleteRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthUserDeleteRequest.ty
-  M := GoString
-  tree := userDeleteReqTree
-  send inp m := iprop(∃ req : etcdserverpb.AuthUserDeleteRequest, inp ↦ req ∗
-    ⌜req.Name' = m ∧ req.unknownFields' = slice.nil⌝)
-  wireLen m := m.length + wireSlack
-  recv r m := iprop(auth.userDeleteReqIs r m ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthUserDeleteRequest r u)
+  M := AuthUserDeleteReqC
+  tree := authUserDeleteReqTree
+  send p m := iprop(∃ v : etcdserverpb.AuthUserDeleteRequest, p ↦ v ∗
+    ⌜m = ⟨v.Name', []⟩ ∧ v.unknownFields' = slice.nil⌝)
+  wireLen := authUserDeleteReqSize
+  recv := authUserDeleteReqRoC
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserDeleteRequest))
-  own l := iprop(∃ v : etcdserverpb.AuthUserDeleteRequest, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserDeleteRequest))
+  own p := iprop(∃ v : etcdserverpb.AuthUserDeleteRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthUserChangePasswordRequest`** on the wire: the user's name and the new password; the
-decoded name read-only and its passwords the receiver's own (as `pbAuthUserAddRequest`'s). -/
+/-- **A `*pb.AuthUserChangePasswordRequest`** on the wire (see the file header). -/
 def pbAuthUserChangePasswordRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthUserChangePasswordRequest.ty
-  M := GoString × GoString
-  tree := userChangePasswordReqTree
-  send inp m := iprop(∃ req : etcdserverpb.AuthUserChangePasswordRequest, inp ↦ req ∗
-    ⌜req.Name' = m.1 ∧ req.Password' = m.2 ∧ req.HashedPassword' = [] ∧
-      req.unknownFields' = slice.nil⌝)
-  wireLen m := m.1.length + m.2.length + wireSlack
-  recv r m := iprop(⌜r ≠ null⌝ ∗
-    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Name" r ↦□ m.1 ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthUserChangePasswordRequest r u)
+  M := AuthUserChangePasswordReqC
+  tree := authUserChangePasswordReqTree
+  send p m := iprop(∃ v : etcdserverpb.AuthUserChangePasswordRequest, p ↦ v ∗
+    ⌜m = ⟨v.Name', v.Password', v.HashedPassword', []⟩ ∧ v.unknownFields' = slice.nil⌝)
+  wireLen := authUserChangePasswordReqSize
+  recv p _ := iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  recvOwn r m := iprop(
-    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦ m.2 ∗
-    structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦ ([] : GoString))
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserChangePasswordRequest))
-  own l := iprop(∃ v : etcdserverpb.AuthUserChangePasswordRequest, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  recvOwn := authUserChangePasswordReqOwnC
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserChangePasswordRequest))
+  own p := iprop(∃ v : etcdserverpb.AuthUserChangePasswordRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthUserRevokeRoleRequest`** on the wire: the user and the role. -/
+/-- **A `*pb.AuthUserRevokeRoleRequest`** on the wire (see the file header). -/
 def pbAuthUserRevokeRoleRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthUserRevokeRoleRequest.ty
-  M := GoString × GoString
-  tree := userRevokeRoleReqTree
-  send inp m := iprop(∃ req : etcdserverpb.AuthUserRevokeRoleRequest, inp ↦ req ∗
-    ⌜req.Name' = m.1 ∧ req.Role' = m.2 ∧ req.unknownFields' = slice.nil⌝)
-  wireLen m := m.1.length + m.2.length + wireSlack
-  recv r m := iprop(auth.userRevokeRoleReqIs r m.1 m.2 ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthUserRevokeRoleRequest r u)
+  M := AuthUserRevokeRoleReqC
+  tree := authUserRevokeRoleReqTree
+  send p m := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleRequest, p ↦ v ∗
+    ⌜m = ⟨v.Name', v.Role', []⟩ ∧ v.unknownFields' = slice.nil⌝)
+  wireLen := authUserRevokeRoleReqSize
+  recv := authUserRevokeRoleReqRoC
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserRevokeRoleRequest))
-  own l := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleRequest, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserRevokeRoleRequest))
+  own p := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthRoleRevokePermissionRequest`** on the wire: the role, the key and the range end
-(the sender's slices read-only; a key shorter than a slice's bound, as `RoleGrantPermission`'s). -/
+/-- **A `*pb.AuthRoleRevokePermissionRequest`** on the wire (see the file header). -/
 def pbAuthRoleRevokePermissionRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleRevokePermissionRequest.ty
-  M := GoString × GoString × GoString
-  tree := roleRevokePermissionReqTree
-  send inp m := iprop(∃ req : etcdserverpb.AuthRoleRevokePermissionRequest, inp ↦ req ∗
-    ⌜req.Role' = m.1 ∧ req.unknownFields' = slice.nil ∧ m.2.1.length < 2 ^ 63 - 1 ∧
-      m.2.2.length < 2 ^ 63 - 1⌝ ∗
-    req.Key' ↦*□ m.2.1 ∗ req.RangeEnd' ↦*□ m.2.2)
-  wireLen m := m.1.length + m.2.1.length + m.2.2.length + wireSlack
-  recv r m := iprop(auth.roleRevokePermissionReqIs r m.1 m.2.1 m.2.2 ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthRoleRevokePermissionRequest r u)
+  M := AuthRoleRevokePermissionReqC
+  tree := authRoleRevokePermissionReqTree
+  send p m := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionRequest, p ↦ v ∗
+    ⌜m.role = v.Role' ∧ m.uf = [] ∧ v.unknownFields' = slice.nil⌝ ∗
+    v.Key' ↦*□ m.key ∗ v.RangeEnd' ↦*□ m.rangeEnd)
+  wireLen := authRoleRevokePermissionReqSize
+  recv := authRoleRevokePermissionReqRoC
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleRevokePermissionRequest))
-  own l := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionRequest, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleRevokePermissionRequest))
+  own p := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthRoleDeleteRequest`** on the wire: the role. -/
+/-- **A `*pb.AuthRoleDeleteRequest`** on the wire (see the file header). -/
 def pbAuthRoleDeleteRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleDeleteRequest.ty
-  M := GoString
-  tree := roleDeleteReqTree
-  send inp m := iprop(∃ req : etcdserverpb.AuthRoleDeleteRequest, inp ↦ req ∗
-    ⌜req.Role' = m ∧ req.unknownFields' = slice.nil⌝)
-  wireLen m := m.length + wireSlack
-  recv r m := iprop(auth.roleDeleteReqIs r m ∗
-    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.AuthRoleDeleteRequest r u)
+  M := AuthRoleDeleteReqC
+  tree := authRoleDeleteReqTree
+  send p m := iprop(∃ v : etcdserverpb.AuthRoleDeleteRequest, p ↦ v ∗
+    ⌜m = ⟨v.Role', []⟩ ∧ v.unknownFields' = slice.nil⌝)
+  wireLen := authRoleDeleteReqSize
+  recv := authRoleDeleteReqRoC
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleDeleteRequest))
-  own l := iprop(∃ v : etcdserverpb.AuthRoleDeleteRequest, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleDeleteRequest))
+  own p := iprop(∃ v : etcdserverpb.AuthRoleDeleteRequest, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
-/-! ## Replies (nothing the client reads; the sender's is not `nil`, as `pbAuthUserAddResponse`) -/
+/-! ## Replies (as `pbDefragmentResponse`) -/
 
+/-- **A `*pb.AuthDisableResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthDisableResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthDisableResponse.ty
-  M := Unit
-  tree := emptyRepTree etcdserverpb.AuthDisableResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
-  recv _ _ := iprop(True)
+  M := AuthDisableRespC
+  tree := authDisableRespTree
+  send := authDisableRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthDisableResponse))
-  own l := iprop(∃ v : etcdserverpb.AuthDisableResponse, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthDisableResponse))
+  own p := iprop(∃ v : etcdserverpb.AuthDisableResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
+/-- **A `*pb.AuthUserDeleteResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthUserDeleteResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserDeleteResponse.ty
-  M := Unit
-  tree := emptyRepTree etcdserverpb.AuthUserDeleteResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
-  recv _ _ := iprop(True)
+  M := AuthUserDeleteRespC
+  tree := authUserDeleteRespTree
+  send := authUserDeleteRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserDeleteResponse))
-  own l := iprop(∃ v : etcdserverpb.AuthUserDeleteResponse, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserDeleteResponse))
+  own p := iprop(∃ v : etcdserverpb.AuthUserDeleteResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
+/-- **A `*pb.AuthUserChangePasswordResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthUserChangePasswordResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserChangePasswordResponse.ty
-  M := Unit
-  tree := emptyRepTree etcdserverpb.AuthUserChangePasswordResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
-  recv _ _ := iprop(True)
+  M := AuthUserChangePasswordRespC
+  tree := authUserChangePasswordRespTree
+  send := authUserChangePasswordRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserChangePasswordResponse))
-  own l := iprop(∃ v : etcdserverpb.AuthUserChangePasswordResponse, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserChangePasswordResponse))
+  own p := iprop(∃ v : etcdserverpb.AuthUserChangePasswordResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
+/-- **A `*pb.AuthUserRevokeRoleResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthUserRevokeRoleResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserRevokeRoleResponse.ty
-  M := Unit
-  tree := emptyRepTree etcdserverpb.AuthUserRevokeRoleResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
-  recv _ _ := iprop(True)
+  M := AuthUserRevokeRoleRespC
+  tree := authUserRevokeRoleRespTree
+  send := authUserRevokeRoleRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserRevokeRoleResponse))
-  own l := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleResponse, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthUserRevokeRoleResponse))
+  own p := iprop(∃ v : etcdserverpb.AuthUserRevokeRoleResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
+/-- **A `*pb.AuthRoleRevokePermissionResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthRoleRevokePermissionResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleRevokePermissionResponse.ty
-  M := Unit
-  tree := emptyRepTree etcdserverpb.AuthRoleRevokePermissionResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
-  recv _ _ := iprop(True)
+  M := AuthRoleRevokePermissionRespC
+  tree := authRoleRevokePermissionRespTree
+  send := authRoleRevokePermissionRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleRevokePermissionResponse))
-  own l := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionResponse, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleRevokePermissionResponse))
+  own p := iprop(∃ v : etcdserverpb.AuthRoleRevokePermissionResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
+/-- **A `*pb.AuthRoleDeleteResponse`** on the wire: sent frozen; the client reads only that it is not `nil`. -/
 def pbAuthRoleDeleteResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleDeleteResponse.ty
-  M := Unit
-  tree := emptyRepTree etcdserverpb.AuthRoleDeleteResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
-  recv _ _ := iprop(True)
+  M := AuthRoleDeleteRespC
+  tree := authRoleDeleteRespTree
+  send := authRoleDeleteRespRoC
+  recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleDeleteResponse))
-  own l := iprop(∃ v : etcdserverpb.AuthRoleDeleteResponse, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+  blank p := iprop(p ↦ (zero_val etcdserverpb.AuthRoleDeleteResponse))
+  own p := iprop(∃ v : etcdserverpb.AuthRoleDeleteResponse, p ↦ v)
+  blank_own p := by iintro H; iexists _; iexact H
 
 end defs
 

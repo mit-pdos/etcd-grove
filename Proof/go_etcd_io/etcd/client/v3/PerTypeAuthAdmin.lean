@@ -1,19 +1,17 @@
 /-
 **Per-type instances: the Auth service's administration messages beyond `SetUp`'s at registered types**
-(#101 item 6, 2026-12-21; as `PerTypeAuth.lean` for `InvAuthAdmin.lean`'s `ProtoMsg`s). For each message type,
-its normalizing store (`tree`), the satisfiability of its model (`ReqSat` for a request, `RepSat` for a
-reply), `wireLen_ok` for a request, and its registration.
-
-The requests: `AuthDisableRequest`, `AuthUserDeleteRequest`, `AuthUserChangePasswordRequest`,
-`AuthUserRevokeRoleRequest`, `AuthRoleRevokePermissionRequest`, `AuthRoleDeleteRequest`. The replies: the six
-`...Response`s, whose stores leave the `Header` `nil` (the client reads no reply; the server always sends one).
-`AuthUserChangePasswordRequest`'s store leaves `HashedPassword` empty (what etcd's client sends).
+(#101 item 6, 2026-12-21; the store laws as `examples/etcd/dist/MaintMsgSat.lean`'s, for `InvAuthAdmin.lean`'s
+models over the protobuf instances). For each message type, the satisfiability of its model (`ReqSat` for a
+request: the store establishes the instance's frozen view, or for `UserChangePassword` its owned object, from
+the sender's literal; `RepSat` for a reply: the store of a frozen reply, its optional header materialized),
+`wireLen_ok` for a request, and its registration.
 -/
 module
 
-public import Proof.google_golang_org.grpc.InvGrpcStream
-public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.google_golang_org.grpc.InvGrpcStream
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
 
 @[expose] public section
 
@@ -24,7 +22,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.api.v3
+open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.api.v3
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -33,7 +31,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
+/-- Every header tree materializes a pointer (as `MaintMsgSat.lean`'s `treeWp_maintHeader`). -/
+theorem treeWp_authAdminHeader (h : Option HdrC) (Φ : val → IProp GF) :
+    (∀ p : Loc, Φ #p) ⊢ treeWp (optHdrTree h) Φ := by
+  iintro H
+  cases h with
+  | none =>
+    simp only [optHdrTree, treeWp]
+    iapply H
+  | some h =>
+    simp only [optHdrTree, EtcdPb.hdrTree]
+    iapply (treeWp_ptr_fupd (V := etcdserverpb.ResponseHeader))
+    simp only [treeWp, treeWpL, isPanic_intoVal]
+    simp [litBody, strctKes, kesσ, envσ]
+    repeat (isplitr; · ipureintro; trivial)
+    wp_auto
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro %p -
+    imodintro
+    iapply H
+
 /-! ## Requests -/
+
 /-- **`pbAuthDisableRequest` with its store.** -/
 def pbAuthDisableRequestT : ProtoMsgT GF :=
   { pbAuthDisableRequest with }
@@ -53,7 +74,8 @@ theorem pbAuthDisableRequestT_reqSat : (pbAuthDisableRequestT (GF := GF)).ReqSat
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthDisableRequestT, pbAuthDisableRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthDisableRequest)
     (ty := etcdserverpb.AuthDisableRequest.ty) l (zero_val etcdserverpb.AuthDisableRequest))
@@ -65,24 +87,35 @@ theorem pbAuthDisableRequestT_reqSat : (pbAuthDisableRequestT (GF := GF)).ReqSat
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, Hu, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hu with #Hu
-  ihave #Hn := ownSlice_nil (V := w8) (GF := GF) DfracDiscarded
+  icases Hl with ⟨Hst, HU, HC, -⟩
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.AuthDisableRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
   imodintro
-  iframe Hs
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold authDisableReqRoC
   isplitr
-  · isplitr
-    · ipureintro; exact Hnn
-    iexists [], _
-    iframe Hu Hn
-  · ipureintro; trivial
+  · ipureintro; exact Hnn
+  iunfold authDisableReqCells
+  iunfold authDisableReqFields
+  isplitr
+  · itrivial
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
 
 theorem pbAuthDisableRequestT_wireLen_ok :
     ∃ m, (pbAuthDisableRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨(), by simp [pbAuthDisableRequestT, pbAuthDisableRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[]⟩, by simp [pbAuthDisableRequestT, pbAuthDisableRequest, authDisableReqSize, grpcMsgMax]⟩
 
 /-- **`pbAuthUserDeleteRequest` with its store.** -/
 def pbAuthUserDeleteRequestT : ProtoMsgT GF :=
@@ -102,42 +135,51 @@ theorem pbAuthUserDeleteRequestT_reqSat : (pbAuthUserDeleteRequestT (GF := GF)).
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  change GoString at m
   simp only [pbAuthUserDeleteRequestT, pbAuthUserDeleteRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserDeleteRequest)
     (ty := etcdserverpb.AuthUserDeleteRequest.ty) l (zero_val etcdserverpb.AuthUserDeleteRequest))
-  simp only [userDeleteReqTree, treeWp, treeWpL]
-  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp only [authUserDeleteReqTree, treeWp, treeWpL, isPanic_intoVal]
   simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m).dfractional_persist _ $$ HN with #HN
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserDeleteRequest l $$ HUf
+  icases Hl with ⟨Hst, HN, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HN with #HN
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.AuthUserDeleteRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
   imodintro
-  iframe Hs
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold authUserDeleteReqRoC
   isplitr
-  · isplitr
-    · unfold auth.userDeleteReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HN
-    iexists []; iexact Hpu
-  · ipureintro; trivial
+  · ipureintro; exact Hnn
+  iunfold authUserDeleteReqCells
+  iunfold authUserDeleteReqFields
+  isplitr
+  · iframe HN
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
 
 theorem pbAuthUserDeleteRequestT_wireLen_ok :
     ∃ m, (pbAuthUserDeleteRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨[], by simp [pbAuthUserDeleteRequestT, pbAuthUserDeleteRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[], []⟩, by simp [pbAuthUserDeleteRequestT, pbAuthUserDeleteRequest, authUserDeleteReqSize, EtcdPb.lenSize, grpcMsgMax]⟩
 
 /-- **`pbAuthUserChangePasswordRequest` with its store.** -/
 def pbAuthUserChangePasswordRequestT : ProtoMsgT GF :=
@@ -158,39 +200,36 @@ theorem pbAuthUserChangePasswordRequestT_reqSat : (pbAuthUserChangePasswordReque
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserChangePasswordRequestT, pbAuthUserChangePasswordRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserChangePasswordRequest)
     (ty := etcdserverpb.AuthUserChangePasswordRequest.ty) l (zero_val etcdserverpb.AuthUserChangePasswordRequest))
-  simp only [userChangePasswordReqTree, treeWp, treeWpL]
-  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp only [authUserChangePasswordReqTree, treeWp, treeWpL, isPanic_intoVal]
   simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
   ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HP, HH, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HN with #HN
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserChangePasswordRequest l $$ HUf
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  ihave Ho := authUserChangePasswordReqOwnC_intro l _ (DFrac.own 1) [] (ufWire_nil _) $$ [Hl Hnil]
+  · iframe Hl; iexact Hnil
   imodintro
-  iframe Hs
-  isplitr [HP HH]
-  · isplitr
-    · ipureintro; exact Hnn
-    iframe HN
-    iexists []; iexact Hpu
-  iframe HP
-  iexact HH
+  isplitr
+  · ipureintro; exact Hnn
+  iexact Ho
 
 theorem pbAuthUserChangePasswordRequestT_wireLen_ok :
     ∃ m, (pbAuthUserChangePasswordRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨([], []), by simp [pbAuthUserChangePasswordRequestT, pbAuthUserChangePasswordRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[], [], [], []⟩, by simp [pbAuthUserChangePasswordRequestT, pbAuthUserChangePasswordRequest, authUserChangePasswordReqSize, EtcdPb.lenSize, grpcMsgMax]⟩
 
 /-- **`pbAuthUserRevokeRoleRequest` with its store.** -/
 def pbAuthUserRevokeRoleRequestT : ProtoMsgT GF :=
@@ -211,41 +250,51 @@ theorem pbAuthUserRevokeRoleRequestT_reqSat : (pbAuthUserRevokeRoleRequestT (GF 
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthUserRevokeRoleRequestT, pbAuthUserRevokeRoleRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserRevokeRoleRequest)
     (ty := etcdserverpb.AuthUserRevokeRoleRequest.ty) l (zero_val etcdserverpb.AuthUserRevokeRoleRequest))
-  simp only [userRevokeRoleReqTree, treeWp, treeWpL]
-  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp only [authUserRevokeRoleReqTree, treeWp, treeWpL, isPanic_intoVal]
   simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HU, HR, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HU with #HU
-  imod (typedPointsto_dfractional (GF := GF) _ m.2).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthUserRevokeRoleRequest l $$ HUf
+  icases Hl with ⟨Hst, HN, HR, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HN with #HN
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.AuthUserRevokeRoleRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
   imodintro
-  iframe Hs
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold authUserRevokeRoleReqRoC
   isplitr
-  · isplitr
-    · unfold auth.userRevokeRoleReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HU HR
-    iexists []; iexact Hpu
-  · ipureintro; trivial
+  · ipureintro; exact Hnn
+  iunfold authUserRevokeRoleReqCells
+  iunfold authUserRevokeRoleReqFields
+  isplitr
+  · iframe HN HR
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
 
 theorem pbAuthUserRevokeRoleRequestT_wireLen_ok :
     ∃ m, (pbAuthUserRevokeRoleRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨([], []), by simp [pbAuthUserRevokeRoleRequestT, pbAuthUserRevokeRoleRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[], [], []⟩, by simp [pbAuthUserRevokeRoleRequestT, pbAuthUserRevokeRoleRequest, authUserRevokeRoleReqSize, EtcdPb.lenSize, grpcMsgMax]⟩
 
 /-- **`pbAuthRoleRevokePermissionRequest` with its store.** -/
 def pbAuthRoleRevokePermissionRequestT : ProtoMsgT GF :=
@@ -266,11 +315,15 @@ theorem pbAuthRoleRevokePermissionRequestT_reqSat : (pbAuthRoleRevokePermissionR
     exact absurd rfl H
   intro ls l m
   simp only [pbAuthRoleRevokePermissionRequestT, pbAuthRoleRevokePermissionRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
+  rcases m with ⟨r, kb, re, u⟩
+  iintro ⟨⟨%req, Hp, %Hm, #Hk, #Hr⟩, -, Hl⟩
+  obtain ⟨hr, hu, hnil⟩ := Hm
+  try simp only at hr hu
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleRevokePermissionRequest)
     (ty := etcdserverpb.AuthRoleRevokePermissionRequest.ty) l (zero_val etcdserverpb.AuthRoleRevokePermissionRequest))
-  simp only [roleRevokePermissionReqTree, treeWp, treeWpL]
+  simp only [authRoleRevokePermissionReqTree, treeWp, treeWpL]
   repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
   iapply treeWp_bytes
   iintro %ksl %Hks Hks -
@@ -285,34 +338,41 @@ theorem pbAuthRoleRevokePermissionRequestT_reqSat : (pbAuthRoleRevokePermissionR
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp Hk Hr
+    ipureintro; simp [hr, hnil]
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HR, HK, HRE, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m.1).dfractional_persist _ $$ HR with #HR
-  imod (typedPointsto_dfractional (GF := GF) _ ksl).dfractional_persist _ $$ HK with #HK
-  imod (typedPointsto_dfractional (GF := GF) _ rsl).dfractional_persist _ $$ HRE with #HRE
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
+  icases Hl with ⟨Hst, HR, HK, HRE, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HR with #HR
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HK with #HK
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HRE with #HRE
   imod ownSlice_persist _ _ _ $$ Hks with #Hks
   imod ownSlice_persist _ _ _ $$ Hrs with #Hrs
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthRoleRevokePermissionRequest l $$ HUf
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.AuthRoleRevokePermissionRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
   imodintro
-  iframe Hs
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold authRoleRevokePermissionReqRoC
   isplitr
-  · isplitr
-    · unfold auth.roleRevokePermissionReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HR
-      isplitr
-      · iexists ksl; iframe HK Hks
-      iexists rsl; iframe HRE Hrs
-    iexists []; iexact Hpu
-  · ipureintro; trivial
+  · ipureintro; exact Hnn
+  iunfold authRoleRevokePermissionReqCells
+  iunfold authRoleRevokePermissionReqFields
+  isplitr
+  · iexists ksl, rsl
+    iframe HR HK HRE Hks Hrs
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
 
 theorem pbAuthRoleRevokePermissionRequestT_wireLen_ok :
     ∃ m, (pbAuthRoleRevokePermissionRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨([], [], []), by simp [pbAuthRoleRevokePermissionRequestT, pbAuthRoleRevokePermissionRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[], [], [], []⟩, by simp [pbAuthRoleRevokePermissionRequestT, pbAuthRoleRevokePermissionRequest, authRoleRevokePermissionReqSize, EtcdPb.lenSize, grpcMsgMax]⟩
 
 /-- **`pbAuthRoleDeleteRequest` with its store.** -/
 def pbAuthRoleDeleteRequestT : ProtoMsgT GF :=
@@ -332,47 +392,55 @@ theorem pbAuthRoleDeleteRequestT_reqSat : (pbAuthRoleDeleteRequestT (GF := GF)).
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  change GoString at m
   simp only [pbAuthRoleDeleteRequestT, pbAuthRoleDeleteRequest]
-  iintro ⟨Hs, %Hw, Hl⟩
+  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
+  obtain ⟨rfl, Hu⟩ := Hm
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleDeleteRequest)
     (ty := etcdserverpb.AuthRoleDeleteRequest.ty) l (zero_val etcdserverpb.AuthRoleDeleteRequest))
-  simp only [roleDeleteReqTree, treeWp, treeWpL]
-  repeat (isplitr; · ipureintro; exact isPanic_intoVal _)
+  simp only [authRoleDeleteReqTree, treeWp, treeWpL, isPanic_intoVal]
   simp [litBody, strctKes, kesσ, envσ]
+  repeat (isplitr; · ipureintro; trivial)
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  isplitl [Hp]
+  · iexists req
+    iframe Hp
+    ipureintro; simp [Hu]
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, HUf, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m).dfractional_persist _ $$ HN with #HN
-  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HUf with #HUf
-  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.AuthRoleDeleteRequest l $$ HUf
+  icases Hl with ⟨Hst, HN, HU, HC, -⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HN with #HN
+  ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  imod pbMsg_alloc etcdserverpb.AuthRoleDeleteRequest l _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [Hst HC HU Hnil] with #Hpb
+  · iframe; iexact Hnil
   imodintro
-  iframe Hs
+  isplitl
+  rotate_left
+  · itrivial
+  iunfold authRoleDeleteReqRoC
   isplitr
-  · isplitr
-    · unfold auth.roleDeleteReqIs
-      isplitr
-      · ipureintro; exact Hnn
-      iframe HN
-    iexists []; iexact Hpu
-  · ipureintro; trivial
+  · ipureintro; exact Hnn
+  iunfold authRoleDeleteReqCells
+  iunfold authRoleDeleteReqFields
+  isplitr
+  · iframe HN
+  iframe Hpb
+  ipureintro; exact ufWire_nil _
 
 theorem pbAuthRoleDeleteRequestT_wireLen_ok :
     ∃ m, (pbAuthRoleDeleteRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨[], by simp [pbAuthRoleDeleteRequestT, pbAuthRoleDeleteRequest, wireSlack, grpcMsgMax]⟩
+  ⟨⟨[], []⟩, by simp [pbAuthRoleDeleteRequestT, pbAuthRoleDeleteRequest, authRoleDeleteReqSize, EtcdPb.lenSize, grpcMsgMax]⟩
 
 /-! ## Replies -/
 
-/-- **`pbAuthDisableResponse` with its store** (as `pbAuthUserAddResponseT`: its `send` is the sender's
-`⌜l ≠ null⌝`, which `RepSat`'s `send null m ⊢ False` needs). -/
+/-- **`pbAuthDisableResponse` with its store** (as `pbDefragmentResponseT`). -/
 def pbAuthDisableResponseT : ProtoMsgT GF :=
   { pbAuthDisableResponse with }
 
@@ -386,26 +454,34 @@ theorem pbAuthDisableResponseT_repSat : (pbAuthDisableResponseT (GF := GF)).RepS
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthDisableResponseT, pbAuthDisableResponse]
-    iintro %H
+    show authDisableRespRoC (GF := GF) null m ⊢ False
+    unfold authDisableRespRoC
+    iintro ⟨%H, -⟩
     exact absurd rfl H
-  intro ls l m
+  intro ls l (m : AuthDisableRespC)
   simp only [pbAuthDisableResponseT, pbAuthDisableResponse]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthDisableResponse)
-    (ty := etcdserverpb.AuthDisableResponse.ty) l x0)
-  simp only [emptyRepTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+    (ty := etcdserverpb.AuthDisableResponse.ty) l v)
+  simp only [authDisableRespTree, treeWp, treeWpL]
+  iapply treeWp_authAdminHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
-  iintro -
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
   iframe Hs
+  ipureintro; exact Hnn
 
-/-- **`pbAuthUserDeleteResponse` with its store** (as `pbAuthUserAddResponseT`: its `send` is the sender's
-`⌜l ≠ null⌝`, which `RepSat`'s `send null m ⊢ False` needs). -/
+/-- **`pbAuthUserDeleteResponse` with its store** (as `pbDefragmentResponseT`). -/
 def pbAuthUserDeleteResponseT : ProtoMsgT GF :=
   { pbAuthUserDeleteResponse with }
 
@@ -419,26 +495,34 @@ theorem pbAuthUserDeleteResponseT_repSat : (pbAuthUserDeleteResponseT (GF := GF)
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthUserDeleteResponseT, pbAuthUserDeleteResponse]
-    iintro %H
+    show authUserDeleteRespRoC (GF := GF) null m ⊢ False
+    unfold authUserDeleteRespRoC
+    iintro ⟨%H, -⟩
     exact absurd rfl H
-  intro ls l m
+  intro ls l (m : AuthUserDeleteRespC)
   simp only [pbAuthUserDeleteResponseT, pbAuthUserDeleteResponse]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserDeleteResponse)
-    (ty := etcdserverpb.AuthUserDeleteResponse.ty) l x0)
-  simp only [emptyRepTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+    (ty := etcdserverpb.AuthUserDeleteResponse.ty) l v)
+  simp only [authUserDeleteRespTree, treeWp, treeWpL]
+  iapply treeWp_authAdminHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
-  iintro -
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
   iframe Hs
+  ipureintro; exact Hnn
 
-/-- **`pbAuthUserChangePasswordResponse` with its store** (as `pbAuthUserAddResponseT`: its `send` is the sender's
-`⌜l ≠ null⌝`, which `RepSat`'s `send null m ⊢ False` needs). -/
+/-- **`pbAuthUserChangePasswordResponse` with its store** (as `pbDefragmentResponseT`). -/
 def pbAuthUserChangePasswordResponseT : ProtoMsgT GF :=
   { pbAuthUserChangePasswordResponse with }
 
@@ -452,26 +536,34 @@ theorem pbAuthUserChangePasswordResponseT_repSat : (pbAuthUserChangePasswordResp
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthUserChangePasswordResponseT, pbAuthUserChangePasswordResponse]
-    iintro %H
+    show authUserChangePasswordRespRoC (GF := GF) null m ⊢ False
+    unfold authUserChangePasswordRespRoC
+    iintro ⟨%H, -⟩
     exact absurd rfl H
-  intro ls l m
+  intro ls l (m : AuthUserChangePasswordRespC)
   simp only [pbAuthUserChangePasswordResponseT, pbAuthUserChangePasswordResponse]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserChangePasswordResponse)
-    (ty := etcdserverpb.AuthUserChangePasswordResponse.ty) l x0)
-  simp only [emptyRepTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+    (ty := etcdserverpb.AuthUserChangePasswordResponse.ty) l v)
+  simp only [authUserChangePasswordRespTree, treeWp, treeWpL]
+  iapply treeWp_authAdminHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
-  iintro -
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
   iframe Hs
+  ipureintro; exact Hnn
 
-/-- **`pbAuthUserRevokeRoleResponse` with its store** (as `pbAuthUserAddResponseT`: its `send` is the sender's
-`⌜l ≠ null⌝`, which `RepSat`'s `send null m ⊢ False` needs). -/
+/-- **`pbAuthUserRevokeRoleResponse` with its store** (as `pbDefragmentResponseT`). -/
 def pbAuthUserRevokeRoleResponseT : ProtoMsgT GF :=
   { pbAuthUserRevokeRoleResponse with }
 
@@ -485,26 +577,34 @@ theorem pbAuthUserRevokeRoleResponseT_repSat : (pbAuthUserRevokeRoleResponseT (G
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthUserRevokeRoleResponseT, pbAuthUserRevokeRoleResponse]
-    iintro %H
+    show authUserRevokeRoleRespRoC (GF := GF) null m ⊢ False
+    unfold authUserRevokeRoleRespRoC
+    iintro ⟨%H, -⟩
     exact absurd rfl H
-  intro ls l m
+  intro ls l (m : AuthUserRevokeRoleRespC)
   simp only [pbAuthUserRevokeRoleResponseT, pbAuthUserRevokeRoleResponse]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthUserRevokeRoleResponse)
-    (ty := etcdserverpb.AuthUserRevokeRoleResponse.ty) l x0)
-  simp only [emptyRepTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+    (ty := etcdserverpb.AuthUserRevokeRoleResponse.ty) l v)
+  simp only [authUserRevokeRoleRespTree, treeWp, treeWpL]
+  iapply treeWp_authAdminHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
-  iintro -
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
   iframe Hs
+  ipureintro; exact Hnn
 
-/-- **`pbAuthRoleRevokePermissionResponse` with its store** (as `pbAuthUserAddResponseT`: its `send` is the sender's
-`⌜l ≠ null⌝`, which `RepSat`'s `send null m ⊢ False` needs). -/
+/-- **`pbAuthRoleRevokePermissionResponse` with its store** (as `pbDefragmentResponseT`). -/
 def pbAuthRoleRevokePermissionResponseT : ProtoMsgT GF :=
   { pbAuthRoleRevokePermissionResponse with }
 
@@ -518,26 +618,34 @@ theorem pbAuthRoleRevokePermissionResponseT_repSat : (pbAuthRoleRevokePermission
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthRoleRevokePermissionResponseT, pbAuthRoleRevokePermissionResponse]
-    iintro %H
+    show authRoleRevokePermissionRespRoC (GF := GF) null m ⊢ False
+    unfold authRoleRevokePermissionRespRoC
+    iintro ⟨%H, -⟩
     exact absurd rfl H
-  intro ls l m
+  intro ls l (m : AuthRoleRevokePermissionRespC)
   simp only [pbAuthRoleRevokePermissionResponseT, pbAuthRoleRevokePermissionResponse]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleRevokePermissionResponse)
-    (ty := etcdserverpb.AuthRoleRevokePermissionResponse.ty) l x0)
-  simp only [emptyRepTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+    (ty := etcdserverpb.AuthRoleRevokePermissionResponse.ty) l v)
+  simp only [authRoleRevokePermissionRespTree, treeWp, treeWpL]
+  iapply treeWp_authAdminHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
-  iintro -
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
   iframe Hs
+  ipureintro; exact Hnn
 
-/-- **`pbAuthRoleDeleteResponse` with its store** (as `pbAuthUserAddResponseT`: its `send` is the sender's
-`⌜l ≠ null⌝`, which `RepSat`'s `send null m ⊢ False` needs). -/
+/-- **`pbAuthRoleDeleteResponse` with its store** (as `pbDefragmentResponseT`). -/
 def pbAuthRoleDeleteResponseT : ProtoMsgT GF :=
   { pbAuthRoleDeleteResponse with }
 
@@ -551,23 +659,32 @@ theorem pbAuthRoleDeleteResponseT_repSat : (pbAuthRoleDeleteResponseT (GF := GF)
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthRoleDeleteResponseT, pbAuthRoleDeleteResponse]
-    iintro %H
+    show authRoleDeleteRespRoC (GF := GF) null m ⊢ False
+    unfold authRoleDeleteRespRoC
+    iintro ⟨%H, -⟩
     exact absurd rfl H
-  intro ls l m
+  intro ls l (m : AuthRoleDeleteRespC)
   simp only [pbAuthRoleDeleteResponseT, pbAuthRoleDeleteResponse]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
+  iintro ⟨Hs, ⟨%v, Hl⟩⟩
+  iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthRoleDeleteResponse)
-    (ty := etcdserverpb.AuthRoleDeleteResponse.ty) l x0)
-  simp only [emptyRepTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ]
+    (ty := etcdserverpb.AuthRoleDeleteResponse.ty) l v)
+  simp only [authRoleDeleteRespTree, treeWp, treeWpL]
+  iapply treeWp_authAdminHeader
+  iintro %h
+  isplitr
+  · ipureintro; exact isPanic_intoVal h
+  simp [litBody, strctKes, kesσ, envσ]
   wp_auto
   iexists _
   isplitr
   · ipureintro; rfl
   iframe Hl
-  iintro -
+  iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
+  imodintro
   iframe Hs
+  ipureintro; exact Hnn
 
 /-! ## Registrations -/
 

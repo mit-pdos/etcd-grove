@@ -31,8 +31,9 @@ abbrev retryAuthClient.AuthDisable.spec : Prop :=
     (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthDisableRequest (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
-      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthDisable" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m Φ ∗ ctxOk ctx cd ∗
-      (pbAuthDisableRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs) }}
+      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthDisable" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m (fun _ => Φ ()) ∗ ctxOk ctx cd ∗
+      (pbAuthDisableRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
+      ⌜(pbAuthDisableRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!
         go!"AuthDisable")) (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((pbAuthDisableRequest (GF := GF)).send inp m ∗ authCallOut Φ resp err) }}
