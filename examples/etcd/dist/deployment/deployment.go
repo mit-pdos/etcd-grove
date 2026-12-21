@@ -193,8 +193,14 @@ func alone(k Kind) bool { return k == Auth || k == AuthLease }
 // NeedsAuth says whether a workload of kind k needs the simple token provider (Lean:
 // Workload.needsAuth).
 func NeedsAuth(k Kind) bool { return alone(k) }
-func grantsLeases(k Kind) bool {
-	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry
+
+// LeasingClient is the second KV client. A single client uses plain KV.
+const LeasingClient = 1
+
+// GrantsLeases includes the session created by leasing.NewKV.
+func GrantsLeases(w Workload) bool {
+	return w.Kind == AuthLease || w.Kind == LeaseCatchup || w.Kind == LeaseExpiry ||
+		(w.Kind == KV && w.Clients > LeasingClient)
 }
 
 // compatible is Lean's Compatible (the kinds known: WellFormed checks them first). A kind that
@@ -214,7 +220,7 @@ func compatible(ws []Workload) bool {
 		}
 	}
 	for i, w := range ws {
-		if !needsSoleWriter(w.Kind) && !grantsLeases(w.Kind) {
+		if !needsSoleWriter(w.Kind) && !GrantsLeases(w) {
 			continue
 		}
 		for j, x := range ws {
@@ -329,7 +335,7 @@ func IdsOk(d Deployment) bool {
 	ids := memberIDs(d)
 	grants := false
 	for _, w := range d.Workloads {
-		grants = grants || grantsLeases(w.Kind)
+		grants = grants || GrantsLeases(w)
 	}
 	low16, low15 := map[uint64]bool{}, map[uint64]bool{}
 	for _, id := range ids {

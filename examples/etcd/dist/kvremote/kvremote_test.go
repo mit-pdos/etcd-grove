@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"math/rand/v2"
+	"net"
 	"os"
 	"testing"
 	"time"
@@ -104,9 +105,23 @@ func TestOneMember(t *testing.T) {
 	for c := 0; c < 3; c++ {
 		a := fmt.Sprintf("127.0.0.1:%d", base+2+c)
 		nodes = append(nodes, a)
-		go Node(c, a, []string{cl})
+		go NodeKV(c, a, []string{cl})
 	}
-	time.Sleep(200 * time.Millisecond)
+	// NewKV waits for a session, which needs an elected leader.
+	deadline := time.Now().Add(30 * time.Second)
+	for _, addr := range nodes {
+		for {
+			conn, err := net.DialTimeout("tcp", addr, time.Second)
+			if err == nil {
+				conn.Close()
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(err)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
 	if r := Orch(nodes, oneMemberOps(t), time.Minute); r != porcupine.Ok {
 		t.Fatalf("porcupine: %v", r)
 	}

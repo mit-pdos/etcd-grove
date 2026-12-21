@@ -1554,6 +1554,30 @@ func Gen(id int) any {
 	return genFrom(primitive.RandomUint64, Full())
 }
 
+// GenLeasing leaves room for leasing's outer transaction. At most 16 operations
+// across both branches and their children need at most 32 guard comparisons,
+// and the user transaction spends at most 4+8 of MaxTxnOps on any path.
+// Send point operations as transactions too. A direct Get may write a lease
+// key (an extra revision), and an uncached Put or Delete may commit twice
+// (issues/leasing-modify-uncached-once.md).
+func GenLeasing() Input {
+	sz := Full()
+	sz.Ops, sz.Cmps, sz.Nested = 4, 4, 8
+	in := genFrom(primitive.RandomUint64, sz)
+	// leasing.deleteRangeRPC drops WithPrevKV (issues/leasing-delete-range-drops-prevkv.md).
+	in.Prev = false
+	if in.Kind == KTxn || in.End != "" {
+		return in
+	}
+	op := TOp{Kind: TRange, Key: in.Key, Opt: in.Opt}
+	if in.Kind == KPut {
+		op = TOp{Kind: TPut, Key: in.Key, Val: in.Val, Ign: in.Ign}
+	} else if in.Kind == KDel {
+		op = TOp{Kind: TDel, Key: in.Key}
+	}
+	return Input{Kind: KTxn, Then: []TOp{op}}
+}
+
 // ---------------------------------------------------------------------------------------------
 // The one exclusion: the triggers of the three KV bugs live at the etcd fork's pin, removed when
 // the fork pin includes the fixes (the #84 work item fixing them in the fork). Then this section

@@ -413,7 +413,7 @@ func bootOnlyReached(t *testing.T, d Deployment) []bool {
 
 // TestMainBootOnly: the boot-only program's checks (non-vacuity of etcd_bootonly_robust, which has no premise
 // on the deployment). A well-formed deployment of the boot-only class (auth off, Retention 0, no workload that
-// grants leases: here a KV workload, and no workload) passes them and every member reaches NewServer; a
+// grants leases: here a single KV client, and no workload) passes them and every member reaches NewServer; a
 // well-formed deployment outside the class (auth on, an auto-compactor, a lease-granting workload) and a
 // malformed one return before it.
 func TestMainBootOnly(t *testing.T) {
@@ -442,7 +442,7 @@ func TestMainBootOnly(t *testing.T) {
 		name string
 		ws   []Workload
 	}{
-		{"kv", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}}},
+		{"kv", []Workload{{Kind: deployment.KV, Clients: 1, Ops: 3}}},
 		{"none", nil},
 		{"putget+leaseRead", []Workload{{Kind: deployment.PutGet}, {Kind: deployment.LeaseRead}}},
 		{"watch+maint", []Workload{{Kind: deployment.Watch, Clients: 1, Ops: 3}, {Kind: deployment.Maint, Clients: 2, Ops: 5}}},
@@ -461,7 +461,8 @@ func TestMainBootOnly(t *testing.T) {
 	}{
 		{"auth", []Workload{{Kind: deployment.Auth}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
 		{"authLease", []Workload{{Kind: deployment.AuthLease}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
-		{"retention", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}},
+		{"kvLeasing", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}}, in},
+		{"retention", []Workload{{Kind: deployment.KV, Clients: 1, Ops: 3}},
 			ServerCfg{CompactorMode: deployment.CompactorRevision, Retention: 10, SnapCount: 100, CatchUp: 5}},
 		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},
 		{"leaseExpiry", []Workload{{Kind: deployment.LeaseExpiry}}, in},

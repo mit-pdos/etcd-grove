@@ -18,10 +18,10 @@ import (
 // and one client machine per client (NodeMain), which serves the orchestrator's calls with a
 // clientv3 client of its own and never returns:
 //
-//   - kv: client machine c is kvremote.Node (each call one of txnwork's operations, txnwork.Call);
+//   - kv: client machine c is kvremote.NodeKV (each call one of txnwork's operations, txnwork.Call);
 //     the orchestrator is kvremote.Orch (remote.Run: generation, call and return stamps, the
 //     history, porcupine);
-//   - cache: client machine c is writer c, kvremote.Node as kv's (each call one Put, txnwork.Call);
+//   - cache: client machine c is writer c, kvremote.Node without leasing (each call one Put, txnwork.Call);
 //     the orchestrator keeps the cache, makes each writer's Puts as calls of their own (remote.Do)
 //     beside its own readers' cache Gets, stamping every call and return (perclient.History), and
 //     checks the history with porcupine, then the cache's watch against the Puts (RunCache). A Put
@@ -223,7 +223,9 @@ func NodeMain(w deployment.Workload, c int, addr string, eps []string) {
 		return
 	}
 	switch w.Kind {
-	case deployment.KV, deployment.Cache:
+	case deployment.KV:
+		kvremote.NodeKV(c, addr, Rotate(eps, c))
+	case deployment.Cache:
 		kvremote.Node(c, addr, Rotate(eps, c))
 	case deployment.Watch:
 		cli, err := newClient(Rotate(eps, c))
