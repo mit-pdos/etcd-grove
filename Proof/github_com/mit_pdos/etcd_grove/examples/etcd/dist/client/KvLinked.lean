@@ -67,8 +67,8 @@ theorem wp_OrchNs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [π : N
   intro nodes ns ops
   iintro %Φ ⟨#Hpkg, #Hn, Hpre⟩ HΦ
   iunfold kvOrchNsPre at Hpre
-  icases Hpre with ⟨%γk, Hpre⟩
-  iapply (EtcdGrove.kvremote.wp_OrchS (ρ := ρ) (kvSysNs (Gg := hG.goose_globalGS) γk gstOfNs)
+  icases Hpre with ⟨%γk, %γr, Hpre⟩
+  iapply (EtcdGrove.kvremote.wp_OrchS (ρ := ρ) (kvSysNs (Gg := hG.goose_globalGS) γk γr gstOfNs)
       (fun st => inferInstance) nodes ns ops (W64 0)) $$ [Hpre] HΦ
   iframe #
   iframe

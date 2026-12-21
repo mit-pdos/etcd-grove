@@ -106,7 +106,7 @@ theorem mvccOk_at (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat)
         (x.evs ≠ [] → v3rpc.sentEvsOf L x.id ++ [x] =
           ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter
             (fun y => decide (y.evs ≠ []))) ∧
-        (∀ m' ∈ L, ∀ y, m'.src ≠ some (n, y)) ∧ v3rpc.fwdIdx L n x ∧
+        (∀ m' ∈ L, ∀ y, m'.srcDone ≠ some (n, y)) ∧ v3rpc.fwdIdx L n x ∧
         (∀ X, v3rpc.fwdEvs L pre x X) ∧ mvcc.api.wsRecvOk σ S (pre ++ [x]) ∧
         (∀ id w, S.ws !! id = some w → v3rpc.fsOk w.fs)⌝ ∗
       v3rpc.downLbW r.γs L ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗
@@ -229,7 +229,7 @@ theorem progressCov (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Na
     (hcmp : x.compactRev = W64 0) (hX : X ≠ W64 (-1)) (hk : i.k ≤ l.length) (hLc : Lc <+: Lj)
     (hj : Lj.length = j)
     (hl : ∀ (n' : Nat) (y : mvcc.api.WResp), l[n']? = some y → y.id = W64 (-1) →
-      ∃ m' ∈ Lc, m'.src = some (n', y))
+      ∃ m' ∈ Lc, m'.srcDone = some (n', y))
     (hlive : v3rpc.idLive Lj X) (hid : x.id = X ∨ x.id = W64 (-1)) :
     srvWLaws r.W ∗ v3rpc.srvOnce r.W ∗ v3rpc.mvccOk r j m ∗ v3rpc.regIs r.γreg X i ∗
       v3rpc.rcvLb r.γr l ∗ v3rpc.downLbW r.γs Lj ⊢ |={⊤}=>

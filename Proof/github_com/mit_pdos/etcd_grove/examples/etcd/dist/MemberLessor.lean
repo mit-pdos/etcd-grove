@@ -103,7 +103,12 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     (id : w64) (m : lease.Mode) (γl : GName)
     -- (etcd-grove#94 pinH interp-reach, 2026-12-16) the member's place in the network, `srvPeerCtl` by default; `Serve_dist`
     -- takes only its process fact (`Serve_dist.specN`)
-    (PC : IProp GF := srvPeerCtl γn s id) : IProp GF :=
+    (PC : IProp GF := srvPeerCtl γn s id)
+    -- (etcd-grove#94 interp-reach servedist, 2026-12-19) the member's lease part at its environment, `srvLeaseRd` by
+    -- default; `Serve_dist` takes it without the peers' round tripper (`srvLeaseRdN`). A function of the server, the
+    -- environment and the mode, so that its default depends on no earlier argument (a dependent `optParam` blocks `simp`
+    -- from rewriting the mode `m`)
+    (LR : Loc → apply.AEnv GF → lease.Mode → IProp GF := fun s E m => srvLeaseRd s E m) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
@@ -114,7 +119,7 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
-    PC ∗ srvLeaseRd s E m ∗
+    PC ∗ LR s E m ∗
     (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
     -- (#84 part 2, B, 2026-12-05) the TLS fallback off: the configuration's `ClientCertAuthEnabled` false
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
@@ -315,10 +320,12 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     (id : w64) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
     -- (etcd-grove#94 pinH interp-reach, 2026-12-16) the member's place in the network, `srvPeerCtl` by default; `Serve_dist`
     -- takes only its process fact (`Serve_dist.specN`)
-    (PC : IProp GF := srvPeerCtl γn s id) : IProp GF :=
+    (PC : IProp GF := srvPeerCtl γn s id)
+    -- (etcd-grove#94 interp-reach servedist, 2026-12-19) the member's lease part, as `memberUpL`'s `LR`
+    (LR : Loc → apply.AEnv GF → lease.Mode → IProp GF := fun s E m => srvLeaseRd s E m) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+      cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
     srvAuthLb s E ∗
@@ -328,7 +335,10 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     srvBemuReader s ∗
     PC ∗
     □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
-    srvLeaseRd s E m)
+    -- (etcd-grove#98 Serve_dist P1, 2026-12-19) the token registry of the member's raft log at its token map:
+    -- every token the simple provider issued is backed by a committed Authenticate entry (`tokRegistry_R1Upd`)
+    tokRegistry ρ.rd.raft γa.tok ∗
+    LR s E m)
 
 /-- **`memberUpOnL`'s body with the views at a mode `b` that is `true`** (the F9 AuthC-slot refactor,
 2026-11-26): the definition before it (the views at the literal `true`), so `memberUpOnL` means what it meant
@@ -338,7 +348,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
     memberUpOnL s ρ E₀ lg γn id γa m γl =
       iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
-          cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
+          cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
         srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
         isServerReqM b s E { ρ with wait := γw } ∗ isServerReadM b s E ρ.rd ∗ srvAuthLb s E ∗
         srvGoRes s ∗ srvLgReader s ∗
@@ -347,6 +357,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
         srvBemuReader s ∗
         srvPeerCtl γn s id ∗
         □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
+        tokRegistry ρ.rd.raft γa.tok ∗
         srvLeaseRd s E m) := by
   subst hb; rfl
 
@@ -378,6 +389,64 @@ theorem memberUpOnL_PC_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg
   -- the fourteen conjuncts before the slot, then the slot
   iterate 14 refine Iris.BI.sep_mono_right ?_
   exact Iris.BI.sep_mono_left h
+
+/-- **The member's lease part, read-only** (etcd-grove#94 interp-reach servedist, 2026-12-19; ledger of that date):
+`srvLeaseRd`'s content as facts: the peers' round tripper `srvPeerRt` (which the keep-alive's renewals forward through;
+dropped from 2026-12-19 until the keep-alive stream entered the table, ledger 2026-12-21), the lessor's reader side and
+reader pool, its mode, and its first snapshot, empty or (mode `none` only) any. `Serve_dist`'s member holds this
+(`memberUpL`'s `LR`); `srvLeaseRd` gives it (`srvLeaseRd_N`). -/
+def srvLeaseRdN (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) : IProp GF :=
+  iprop(srvPeerRt s ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗
+    lease.lessorModeIs (mvcc.api.mvccLeases E.γ) (decide (m = .mono)) ∗
+    ∃ σ₀ : lease.LSnap, ⌜σ₀ = (∅, ∅, ∅) ∨ m = .none⌝ ∗ lease.lessorAt (mvcc.api.mvccLeases E.γ) 0 σ₀)
+
+open Iris.ProofMode in
+/-- `srvLeaseRd` gives `srvLeaseRdN` (drops the peers' round tripper). -/
+theorem srvLeaseRd_N (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    srvLeaseRd (GF := GF) s E m ⊢ srvLeaseRdN s E m := by
+  unfold srvLeaseRd srvLeaseRdN
+  iintro ⟨%on, #H | ⟨%Hm, %σ₀, #H⟩⟩
+  · ihave #Ha := lease.srvInv_at_empty s E m $$ H
+    ihave #Hrt := lease.srvInvAt_peerRt s E m _ $$ Ha
+    ihave ⟨#Hr, #Hp⟩ := lease.srvInvAt_lessorRd s E m _ $$ Ha
+    ihave #Hmo := lease.srvInvAt_mode s E m _ $$ Ha
+    ihave #Hf := lease.srvInvAt_first s E m _ $$ Ha
+    iframe Hrt Hr Hp Hmo
+    iexists (∅, ∅, ∅)
+    iframe Hf
+    ipureintro; exact Or.inl rfl
+  · ihave #Hrt := lease.srvInvAt_peerRt s E m σ₀ $$ H
+    ihave ⟨#Hr, #Hp⟩ := lease.srvInvAt_lessorRd s E m σ₀ $$ H
+    ihave #Hmo := lease.srvInvAt_mode s E m σ₀ $$ H
+    ihave #Hf := lease.srvInvAt_first s E m σ₀ $$ H
+    iframe Hrt Hr Hp Hmo
+    iexists σ₀
+    iframe Hf
+    ipureintro; exact Or.inr Hm
+
+/-- `memberUpL` is monotone in its lease slot `LR`. -/
+theorem memberUpL_LR_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (m : lease.Mode) (γl : GName) (P : IProp GF) {L L' : Loc → apply.AEnv GF → lease.Mode → IProp GF}
+    (h : ∀ E, L s E m ⊢ L' s E m) :
+    memberUpL s ρ E₀ lg γn id m γl (PC := P) (LR := L) ⊢ memberUpL s ρ E₀ lg γn id m γl (PC := P) (LR := L') := by
+  unfold memberUpL
+  refine Iris.BI.exists_mono fun E => Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => ?_
+  -- the fourteen conjuncts before the peer-control slot, the slot, then the lease slot
+  iterate 15 refine Iris.BI.sep_mono_right ?_
+  exact Iris.BI.sep_mono_left (h E)
+
+/-- `memberUpOnL` is monotone in its lease slot `LR`. -/
+theorem memberUpOnL_LR_mono (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (id : w64) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName) (P : IProp GF) {L L' : Loc → apply.AEnv GF → lease.Mode → IProp GF}
+    (h : ∀ E, L s E m ⊢ L' s E m) :
+    memberUpOnL s ρ E₀ lg γn id γa m γl (PC := P) (LR := L) ⊢
+      memberUpOnL s ρ E₀ lg γn id γa m γl (PC := P) (LR := L') := by
+  unfold memberUpOnL
+  refine Iris.BI.exists_mono fun E => Iris.BI.exists_mono fun _ => Iris.BI.exists_mono fun _ => ?_
+  -- the fourteen conjuncts before the peer-control slot, the slot, the TLS and auth-store facts, the token registry,
+  -- then the lease slot
+  iterate 18 refine Iris.BI.sep_mono_right ?_
+  exact h E
 
 end defsL
 

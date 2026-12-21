@@ -90,6 +90,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
     (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
     (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
     (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
+    (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
     (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) :
@@ -106,8 +107,10 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv)) c.ics c.sics c.regs c.sregs) := by
   iintro ⟨#Pv3, #Psrv, #Hpin, #Hreq, #Hread, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc,
     Hup, #Hv, #Hdef⟩
+  -- (#98 Serve_dist lead, 2026-12-19) `servesOff_registered` takes only the peer control's process fact
+  ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   imod Serve_dist.servesOff_registered h_kvNR Hms maintenanceAt s a ρ E cfg mid Γ wl γn
-      gs lis cid mid' R hauth hau hk HL L leaseEntries $$ [Hrr Hpc Hup] with
+      gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady $$ [Hrr Hpc Hup] with
       ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hreg, #Hold⟩
   · iframe Hrr Hpc Hup; iframe #
   iunfold registrationAt at Hreg

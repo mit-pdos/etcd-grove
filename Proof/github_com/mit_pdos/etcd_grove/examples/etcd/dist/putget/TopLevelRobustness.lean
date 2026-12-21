@@ -17,7 +17,10 @@ main thread's token, the logic's bounds: at most `2 ^ 48` receipts, the member's
 bound `putgetThreads`, which also gives the served member's `srvLevels`; the bridge `robust_of_distBootIT`
 runs an execution of `n` steps at `n + 1` receipts). Over the interim cross-machine axioms
 (`notes/putget-dist-plan.md` §12; `etcd/dist/S2Interim.lean`'s table `etcdSvc`, defined
-since #84 part 2 TTL, 2026-12-07, and the axiom `Serve_dist`), `putget_safe` discharges it:
+since #84 part 2 TTL, 2026-12-07, and `Serve_dist`, an axiom until 2026-12-19, since the theorem
+`Serve_dist.wp_proof_lit`; the network model is closed-world, only the deployment's programs listen at its peer
+addresses, which `Serve_dist.wp_proof` rests on through `EtcdServer.leaseTimeToLive.implOk_peerProto`, narrow R1,
+2026-12-21, where it once took the explicit premise `leasePeersOk`), `putget_safe` discharges it:
 * the start (`putget_shares`, proved): the one-member cluster's allocation (`etcdstart.clusterAllocN`), which
   fixes the cluster's view `c.view` (O1 option B, `notes/etcd-dist-plan.md` §18.3), the client's putget
   invariant from its `etcdKV` (`putGetInvK_alloc`), the client address set at the view

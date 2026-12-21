@@ -48,8 +48,8 @@ SELFTEST_MODULES = ["Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt", 
 DEFAULT_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-allow.txt")
 DEEPER = (
     "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk",
+    "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk_peerProto",
     "Perennial.EtcdGrove.EtcdServer.rangeStream.implOk",
-    "Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof",
 )
 
 

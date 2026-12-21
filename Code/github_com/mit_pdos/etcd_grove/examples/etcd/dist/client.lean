@@ -165,8 +165,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   catchupMissing_unfold : FuncUnfold catchupMissing [] catchupMissing.impl
   catchupResult_unfold : FuncUnfold catchupResult [] catchupResult.impl
   RunLeaseCatchup_unfold : FuncUnfold RunLeaseCatchup [] RunLeaseCatchup.impl
+  keepAliveCheck_unfold : FuncUnfold keepAliveCheck [] keepAliveCheck.impl
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
+  keepAliveResult_unfold : FuncUnfold keepAliveResult [] keepAliveResult.impl
   contend_unfold : FuncUnfold contend [] contend.impl
   RunLocks_unfold : FuncUnfold RunLocks [] RunLocks.impl
   pickInt_unfold : FuncUnfold pickInt [] pickInt.impl
@@ -275,8 +277,10 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.catchupMissing_unfold
   Assumptions.catchupResult_unfold
   Assumptions.RunLeaseCatchup_unfold
+  Assumptions.keepAliveCheck_unfold
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold
+  Assumptions.keepAliveResult_unfold
   Assumptions.contend_unfold
   Assumptions.RunLocks_unfold
   Assumptions.pickInt_unfold

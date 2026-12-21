@@ -95,13 +95,20 @@ theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   iapply H $$ %t Htok [Hp]
   iexists rev; iexact Hp
 
-theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+/-- **The Auth runs, given the member's Authenticate conversion** (#98 srvd-on2, 2026-12-19): `authAdminRuns_of_server`'s
+proof with its bridge (`R1Upd` and `readBridge`) abstracted to a persistent `P` converting the Authenticate run
+(`hN`); the no-crash member (`ServeOnNCLinked.lean`) has it from `R1Upd` alone. -/
+theorem authAdminRuns_of_conv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (pa s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (mid : w64) (il im iu : GoFunc)
     (ast : GoInterfaceOk) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
     (HL : srvLevels (GF := GF))
     (Γ : DistView) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
-    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
-    R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) (P : IProp GF) [Persistent P]
+    (hN : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
+      P ∗ grpcRunOkMd mh srv ics (client.etcdAuthenticateSpecPMd γa) ⊢
+        grpcRunOkMd (Req := pbAuthenticateRequest) (Rep := pbAuthenticateResponse)
+          mh srv ics (etcdAuthenticateSpecV Γ mid)) :
+    P ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ srvAuthLb s E ∗
@@ -114,7 +121,7 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
       □ authAdminRuns Γ mid pa [il, im, iu] := by
-  iintro ⟨#HR, #Hbridge, #Hadmin, #Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #HNR, #Has, #Hast, #Hcost, #Hauthn,
+  iintro ⟨#HP, #Hadmin, #Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #HNR, #Has, #Hast, #Hcost, #Hauthn,
     #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
   ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
@@ -175,8 +182,8 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   isplitr
   · ihave Hn := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmn' Hb Hrpl
-    iapply (authnRun_live Γ mid γa _ _ _)
-    iframe HR Hbridge Hn
+    iapply hN
+    iframe HP Hn
   isplitr
   · ihave Hrun := etcd_runOk_of_slot _ _ _ s E γr _ HL $$ []
     · iframe Hmu' Hb Hrpl
@@ -226,6 +233,32 @@ theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       refine .trans (etcdAuthEnableSpecV_M T E ρ (memberView Γ γa) mid hγa hk hh hr hc md o Φ Ψ) ?_
       iintro H; imodintro; iExactEq H; rfl))
   iframe Hadmin Hrun
+
+theorem authAdminRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (pa s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (mid : w64) (il im iu : GoFunc)
+    (ast : GoInterfaceOk) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
+    (HL : srvLevels (GF := GF))
+    (Γ : DistView) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv ∗ memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ srvAuthLb s E ∗
+        □ (|==> idCred ρ.ids 1) ∗
+        v3rpc.authServerIs pa s ∗
+        structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗ bcryptCostOk ast ∗
+        authnStoreOk E.authMode (GoInterface.ok ast) E.RD ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+        srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
+        srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+        srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+      □ authAdminRuns Γ mid pa [il, im, iu] := by
+  iintro ⟨#HR, #Hbridge, #Hrest⟩
+  iapply (authAdminRuns_of_conv pa s E ρ γr mid il im iu ast γa hγa HL Γ hk hh hr hc
+    iprop(R1Upd γa Γ.cl ∗ readBridge γa (Γ.au mid) Γ.kv) (fun mh srv ics => authnRun_live Γ mid γa mh srv ics))
+  isplitr
+  · iframe HR Hbridge
+  iexact Hrest
 
 end served
 end etcd_dist

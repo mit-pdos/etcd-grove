@@ -141,6 +141,9 @@ attribute [irreducible] hashAnswer.ty
 @[reducible] noncomputable def expiryEvery [GooseExts] [GoGlobalContext] : val :=
   #(W64 250000000)
 
+@[reducible] noncomputable def keepAliveResps [GooseExts] [GoGlobalContext] : val :=
+  #(2 : Int)
+
 @[reducible] noncomputable def catchupTTL [GooseExts] [GoGlobalContext] : val :=
   #(60 : Int)
 
@@ -294,11 +297,17 @@ noncomputable def catchupResult [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def RunLeaseCatchup [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseCatchup"
 
+noncomputable def keepAliveCheck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.keepAliveCheck"
+
 noncomputable def gone [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.gone"
 
 noncomputable def RunLeaseExpiry [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseExpiry"
+
+noncomputable def keepAliveResult [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.keepAliveResult"
 
 noncomputable def contend [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.contend"

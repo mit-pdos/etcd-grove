@@ -23,7 +23,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
@@ -42,6 +41,8 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
   iunfold server.memberUpAt at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
+  -- (#98 srvd-off, 2026-12-19) `servesOff_with` takes the process fact
+  ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   have hn : Γ.kv.lm ≠ .none := by rw [hlmN]; exact hm
   simp only [Bool.cond_false, Bool.cond_true, hn, ↓reduceIte, serveLink]
   icases Hauth with ⟨#Hlb, -, #Hlink⟩
@@ -69,7 +70,7 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
     iintro %gs %lis %cid %mid' %R Hup
     have leases := leaseEnts_active_at s E {ρ with wait := γw} Γ mid Hcg Hau hn hlp HL
     imod Serve_dist.servesOff_with Serve_dist.kvNRim_law_of Hms s a {ρ with wait := γw} E cfg mid Γ none γn
-        gs lis cid mid' R hA Hau Hcg HL _ leases $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+        gs lis cid mid' R hA Hau Hcg HL _ leases (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} Γ mid) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #
       iunfold etcdAddrAtW

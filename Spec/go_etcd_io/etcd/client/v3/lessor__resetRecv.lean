@@ -22,14 +22,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `l.resetRecv()` on a lessor (`lessorAt`) over a connection to `addr` serving the keep-alive
-stream (`leaseKAStreamOk`): a new stream (`LeaseKeepAlive` through the retry lease client, under a
+stream (`leaseKAStreamsOk`): a new stream (`LeaseKeepAlive` through the retry lease client, under a
 child of the stop context), stored in `l.stream` (the previous one's context cancelled) with its
 send end given to a new `sendKeepAliveLoop`; the caller gets the client end with the receive token;
 or a client error and a `nil` stream. -/
 abbrev lessor.resetRecv.spec : Prop :=
-  ∀ (l : Loc) (addr : GoString),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorAt l [addr] ∗
-      leaseKAStreamOk addr) }}
+  ∀ (l : Loc) (addr : List GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorAt l addr ∗
+      leaseKAStreamsOk addr) }}
     (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"resetRecv")) (Val #()))
   {{ (st err : GoInterface), RET (PairV #st #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames) (Up : Nat → KaReqM → IProp GF)
           (Md : GoString → GrpcMd → IProp GF) (Dn : GoString → GrpcMd → Nat → (w64 × w64) → IProp GF)

@@ -137,6 +137,18 @@ instance kaUpZero_persistent (Up : Nat → KaReqM → IProp GF) :
     Persistent (kaUpZero (GF := GF) Up) := by
   unfold kaUpZero; infer_instance
 
+/-- **The keep-alive stream is served at every endpoint in `addrs`** (persistent): some stream specification and some
+content of the requests, given at zero bounds (`kaUpZero`). -/
+def leaseKAStreamsOk (addrs : List GoString) : IProp GF :=
+  iprop(∃ (Up : Nat → (pbLeaseKeepAliveRequest (GF := GF)).M → IProp GF)
+      (Spec : StreamSpec (GF := GF) pbLeaseKeepAliveResponse),
+    isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addrs
+      go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => Up) (fun _ _ => Spec) ∗ kaUpZero Up)
+
+instance leaseKAStreamsOk_persistent (addrs : List GoString) :
+    Persistent (leaseKAStreamsOk (GF := GF) addrs) := by
+  unfold leaseKAStreamsOk; infer_instance
+
 /-- **The keep-alive stream is served at `addr`** (persistent): some stream specification and some
 content of the requests, given at zero bounds (`kaUpZero`). -/
 def leaseKAStreamOk (addr : GoString) : IProp GF :=
@@ -314,6 +326,19 @@ theorem errNoLeader_of_init :
   ihave Hi : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
   icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx⟩, -⟩
+  iexists x
+  iexact Hx
+
+/-- **`rpctypes`' fact gives `ErrLeaseNotFound`** (an `EtcdError`, not `nil`; #90 E3, ledger Session 56). -/
+theorem errLeaseNotFound_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrLeaseNotFound ↦□
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x := by
+  iintro #Hp
+  ihave Hi : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx⟩⟩
   iexists x
   iexact Hx
 
