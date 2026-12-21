@@ -30,10 +30,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
   cleared: `nil` with the transaction's header and (if the key was under the prefix) the key not
   there with create revision `rev` at the header's revision `R ≥ lo` (`notLeaderAt`: deleted, or
   the guard failed); or an error, the header unchanged. -/
-abbrev Election.Resign.spec : Prop :=
+abbrev Election.Resign.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : ElectionSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (lo : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx C ∗
       electionState e s st ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ etcdReached lo) }}
     (App (Val (e @!! go.GoType.PointerType Election.ty @!! go!"Resign")) (Val #(GoInterface.ok ctx)))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ ((⌜st.sess = null ∧ err = GoInterface.nil⌝ ∗ electionState e s st) ∨
@@ -42,6 +42,9 @@ abbrev Election.Resign.spec : Prop :=
         (⌜¬ pfx <+: st.key⌝ ∨ ∃ R : w64, hdrRevAt hdr R ∗ etcdReached R ∗
           notLeaderAt pfx st.key st.rev R ∗ ⌜sint.Z lo ≤ sint.Z R⌝)) ∨
       (⌜st.sess ≠ null ∧ err ≠ GoInterface.nil⌝ ∗ electionState e s ⟨[], st.rev, null, st.hdr⟩)) }}
+
+abbrev Election.Resign.spec : Prop :=
+  Election.Resign.specAt (GF := GF) (hG := hG) isEtcdMutexClient
 
 end spec
 

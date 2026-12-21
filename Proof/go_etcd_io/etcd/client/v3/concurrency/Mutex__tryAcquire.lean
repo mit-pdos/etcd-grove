@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/concurrency/Mutex__tryAcquire.lean`. Le
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Mutex__tryAcquire
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Client
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Lease
@@ -36,7 +37,9 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+theorem Mutex.tryAcquire.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+    (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
+    (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
@@ -45,7 +48,7 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
     (hGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
     (hWFC : EtcdGrove.WithFirstCreate.spec (GF := GF) (hG := hG))
     (hGRR : EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG)) :
-    Mutex.tryAcquire.spec (GF := GF) (hG := hG) := by
+    Mutex.tryAcquire.specAt (GF := GF) (hG := hG) C := by
   intro m s γ client id pfx st ctx cs lo
   wp_start as ⟨Hlt, #Hm, Hst, #Hctx, #HctxC, #Hlo⟩
   ihave #Hm' := Hm
@@ -141,13 +144,13 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
   · ipureintro; rfl
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, #HKV, -, -, -, -, -, #HTxn, -, -⟩
+  ihave Hcl' := getOps client pfx $$ Hcl
+  iunfold contenderOps at Hcl'
+  icases Hcl' with ⟨%kv, %cctx, %ccs, #HKV, -, -, -, -, #HTxn, -⟩
   (try wp_auto)
-  iunfold isEtcdTxnKV at HTxn
+  iunfold isContenderTxnKV at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpec at HBs
+  iunfold contenderBuilder at HBs
   icases HBs with ⟨#HIf, #HThen, #HElse, #HCommit, -⟩
   -- `wp_apply_raw`: `wp_apply`'s post-processing fails (unknown free variable) on a
   -- continuation whose premise is `B _` with `B` a local
@@ -212,7 +215,7 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
   wp_apply HCommit $$ %({ model := acquireTxn pfx key id, cif := true, cthen := true, celse := true } : TxnBuild) %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
   · (try iframe Hlt)
     ipureintro
-    exact ⟨acquireTxn_under pfx key id Hpfx Hpk, acquireTxn_size pfx key id Hpl (by omega)⟩
+    exact ⟨acquireTxn_under pfx key id Hpfx Hpk, acquireTxn_size pfx key id Hpl (by omega), .acquire pfx key id⟩
   iunfold txnCommitResultTok at Hres
   icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Htok⟩)
   · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
@@ -356,6 +359,19 @@ theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
       exact ⟨Hhdr, ⟨hwf', hk'⟩, hp1⟩
     ipureintro
     exact ⟨Hpk, Hlo_r, Hr0, Int.le_refl _, Hrmax⟩
+
+theorem Mutex.tryAcquire.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+    (hLe : Session.Lease.spec (GF := GF) (hG := hG))
+    (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
+    (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
+    (hWL : EtcdGrove.WithLease.spec (GF := GF) (hG := hG))
+    (hPut : EtcdGrove.OpPut.spec (GF := GF) (hG := hG))
+    (hGet : EtcdGrove.OpGet.spec (GF := GF) (hG := hG))
+    (hWFC : EtcdGrove.WithFirstCreate.spec (GF := GF) (hG := hG))
+    (hGRR : EtcdGrove.ResponseOp.GetResponseRange.spec (GF := GF) (hG := hG)) :
+    Mutex.tryAcquire.spec (GF := GF) (hG := hG) :=
+  Mutex.tryAcquire.wp_proof_at isEtcdMutexClient contenderOps_full
+    hCl hLe hCR hCmp hWL hPut hGet hWFC hGRR
 
 end proof
 
