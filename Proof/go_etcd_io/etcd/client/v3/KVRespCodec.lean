@@ -57,10 +57,13 @@ def putRespMsgU (l : Loc) (m : PutRespM) : IProp GF :=
 instance putRespMsgU_persistent (l : Loc) (m : PutRespM) : Persistent (putRespMsgU (GF := GF) l m) := by
   unfold putRespMsgU; rw [pbPutRespC_roC]; infer_instance
 
-/-- **`pbPutResponse` restated over the instance** (`putRespMsgU` its `send` and `recv`). -/
+/-- **`pbPutResponse` restated over the instance** (`putRespMsgU` its `send` and `recv`; its `recvOwn` `True`, not
+yet the registered model's owned `Key` field of #100: that needs the instance's `decC` to hand the previous
+key-value out owned). -/
 def pbPutResponseU : ProtoMsg GF :=
   { pbPutResponse with send := putRespMsgU, recv := putRespMsgU,
-                       recv_persistent := fun l m => putRespMsgU_persistent l m }
+                       recv_persistent := fun l m => putRespMsgU_persistent l m,
+                       recvOwn := fun _ _ => iprop(True) }
 
 theorem pbPutResponseU_send : (pbPutResponseU (GF := GF)).send = putRespMsgU := rfl
 
@@ -207,10 +210,13 @@ def delRespMsgU (l : Loc) (m : DelRespM) : IProp GF :=
 instance delRespMsgU_persistent (l : Loc) (m : DelRespM) : Persistent (delRespMsgU (GF := GF) l m) := by
   unfold delRespMsgU; rw [pbDelRangeRespC_roC]; infer_instance
 
-/-- **`pbDeleteRangeResponse` restated over the instance** (`delRespMsgU` its `send` and `recv`). -/
+/-- **`pbDeleteRangeResponse` restated over the instance** (`delRespMsgU` its `send` and `recv`; its `recvOwn`
+`True`, not yet the registered model's owned `Key` fields of #100: that needs the instance's `decC` to hand the
+key-values out owned). -/
 def pbDeleteRangeResponseU : ProtoMsg GF :=
   { pbDeleteRangeResponse with send := delRespMsgU, recv := delRespMsgU,
-                               recv_persistent := fun l m => delRespMsgU_persistent l m }
+                               recv_persistent := fun l m => delRespMsgU_persistent l m,
+                               recvOwn := fun _ _ => iprop(True) }
 
 theorem pbDeleteRangeResponseU_send : (pbDeleteRangeResponseU (GF := GF)).send = delRespMsgU := rfl
 

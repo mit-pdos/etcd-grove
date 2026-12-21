@@ -129,13 +129,15 @@ theorem rangeRespSendU_of_lit (l : Loc) (v : etcdserverpb.RangeResponse) (h : Hd
 
 open Iris.ProofMode in
 /-- **The restated `recv` and `recvOwn` give the old ones** (the `Kvs` slice at the full fraction, by the
-instance's split of the decoded message). -/
+instance's split of the decoded message; each element read-only, `txn.kvsIs`: not yet the registered model's owned
+`Key` fields of #100, `rangeRespKvsOwn`, which need the instance's `decC` to hand the elements out owned). -/
 theorem rangeRespRecvU_recv (l : Loc) (m : RangeRespM) :
-    rangeRespRecvU (GF := GF) l m ∗ rangeRespRecvOwnU l m ⊢ rangeRespRecv l m ∗ rangeRespKvsOwn l m := by
+    rangeRespRecvU (GF := GF) l m ∗ rangeRespRecvOwnU l m ⊢ rangeRespRecv l m ∗ ∃ (sl : GoSlice) (ps : List Loc),
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦* ps ∗ txn.kvsIs ps m.kvs := by
   unfold rangeRespRecvU rangeRespRecvOwnU EtcdPb.rangeRespRest EtcdPb.rangeRespKvsOwn
   iintro ⟨%Hnn, %c, ⟨-, %ph, #F1, #Hh, #F3, #F4⟩, ⟨%ss, %ps, #F2, Hps, #Hks⟩, %Hm⟩
   obtain ⟨rfl, hs⟩ := Hm
-  unfold rangeRespRecv rangeRespKvsOwn
+  unfold rangeRespRecv
   simp only [rangeRespToM]
   isplitr
   · isplitr

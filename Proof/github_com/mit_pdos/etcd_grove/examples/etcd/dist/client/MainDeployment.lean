@@ -31,7 +31,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-theorem MainDeployment.wp_proofKv (OP : List GoString → w64 → IProp GF)
+theorem MainDeployment.wp_proofKv (OP : List GoString → List GoString → w64 → IProp GF)
     (hWF : WellFormed.spec (GF := GF) (hG := hG))
     (hEp : Deployment.Endpoints.spec (GF := GF) (hG := hG))
     (hMR : MainReady.specKv (GF := GF) (hG := hG) OP) :
@@ -82,13 +82,16 @@ theorem MainDeployment.wp_proofKv (OP : List GoString → w64 → IProp GF)
     wp_auto
     wp_apply (hEp v d) as %eps Heps
     · iframe #
+    iapply fupd_wp
+    imod ownSlice_persist _ _ _ $$ Heps with #Heps
+    imodintro
     have hjn' : sint.Z j < sint.Z v.Nodes'.len := by word
     simp only [h0, hjn', and_self, ↓reduceIte]
     wp_apply (wp_load_slice_index v.Nodes' (sint.Z j) ss DFrac.discard s h0) $$ [] as -
     · iframe #; ipureintro; exact hs
     have hk : w.kind = W64 0 := hkv w (List.mem_of_getElem? hw)
     rw [orchShare_eq OP d j w ns h0 hw hns]
-    wp_apply (hMR w eps s ns ready) $$ [Hsh] as %r -
+    wp_apply (hMR w eps s (d.members.map Member.client) ns ready) $$ [Hsh] as %r -
     · iframe #
       iframe
       ipureintro; exact hk
@@ -160,6 +163,9 @@ theorem MainDeployment.wp_proof
     wp_auto
     wp_apply (hEp v d) as %eps Heps
     · iframe #
+    iapply fupd_wp
+    imod ownSlice_persist _ _ _ $$ Heps with #Heps
+    imodintro
     imod ownSlice_persist _ _ _ $$ Heps with #Heps
     have hjn' : sint.Z j < sint.Z v.Nodes'.len := by word
     simp only [h0, hjn', and_self, ↓reduceIte]
