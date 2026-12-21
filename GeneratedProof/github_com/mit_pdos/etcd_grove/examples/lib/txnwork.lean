@@ -165,6 +165,7 @@ noncomputable instance Cmp_typed_pointsto :
     "Key" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"Key" l) v.Key' dq ∗
     "Val" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"Val" l) v.Val' dq ∗
     "Num" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"Num" l) v.Num' dq ∗
+    "End" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"End" l) v.End' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -251,6 +252,22 @@ noncomputable instance Cmp_access_store_Num (l : Loc) (v : github_com.mit_pdos.e
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"Num" l) v.Num' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"Num" l) Num' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Num' := Num' } : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Cmp_access_load_End (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"End" l) v.End' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"End" l) v.End' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Cmp_access_store_End (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp) (End' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"End" l) v.End' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp go!"End" l) End' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with End' := End' } : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -585,6 +602,7 @@ noncomputable instance Input_typed_pointsto :
     "Then" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Then" l) v.Then' dq ∗
     "Else" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Else" l) v.Else' dq ∗
     "Subs" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Subs" l) v.Subs' dq ∗
+    "Prev" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Prev" l) v.Prev' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -751,6 +769,22 @@ noncomputable instance Input_access_store_Subs (l : Loc) (v : github_com.mit_pdo
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Subs" l) v.Subs' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Subs" l) Subs' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Subs' := Subs' } : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Input_access_load_Prev (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Prev" l) v.Prev' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Prev" l) v.Prev' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Input_access_store_Prev (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input) (Prev' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Prev" l) v.Prev' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input go!"Prev" l) Prev' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Prev' := Prev' } : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1141,6 +1175,7 @@ noncomputable instance Output_typed_pointsto :
     "KVs" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"KVs" l) v.KVs' dq ∗
     "Count" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"Count" l) v.Count' dq ∗
     "More" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"More" l) v.More' dq ∗
+    "Prev" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"Prev" l) v.Prev' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -1291,6 +1326,22 @@ noncomputable instance Output_access_store_More (l : Loc) (v : github_com.mit_pd
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"More" l) v.More' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"More" l) More' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with More' := More' } : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Output_access_load_Prev (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"Prev" l) v.Prev' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"Prev" l) v.Prev' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Output_access_store_Prev (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output) (Prev' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"Prev" l) v.Prev' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output go!"Prev" l) Prev' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Prev' := Prev' } : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

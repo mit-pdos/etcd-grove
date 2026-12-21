@@ -18,7 +18,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
 /-- Full are Gen's sizes.
 
-    go: txnwork.go:131:6 -/
+    go: txnwork.go:133:6 -/
 noncomputable def Full.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Sizes.ty))) (App (Val (GoInstruction (GoZeroVal Sizes.ty))) (Val #())))
@@ -39,7 +39,7 @@ noncomputable def Full.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- topTx is an input's transaction.
 
-    go: txnwork.go:201:6 -/
+    go: txnwork.go:207:6 -/
 noncomputable def topTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc tx.ty))) (App (Val (GoInstruction (GoZeroVal tx.ty))) (Val #())))
@@ -60,7 +60,7 @@ noncomputable def topTx.impl [GooseExts] [GoGlobalContext] : val :=
 /-- nodeTx is the nested transaction sub of an operation of the transaction at place from: Subs[sub]
     if sub is below from; any other reference is an empty transaction (below every node).
 
-    go: txnwork.go:207:6 -/
+    go: txnwork.go:213:6 -/
 noncomputable def nodeTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -105,7 +105,7 @@ noncomputable def nodeTx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- keyName is the i-th key, k0000 to k1023: in key order.
 
-    go: txnwork.go:262:6 -/
+    go: txnwork.go:270:6 -/
 noncomputable def keyName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "i"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -149,7 +149,7 @@ noncomputable def keyName.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- workloadKeys are the keys Gen picks from (sorted).
 
-    go: txnwork.go:272:6 -/
+    go: txnwork.go:280:6 -/
 noncomputable def workloadKeys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -187,7 +187,7 @@ noncomputable def workloadKeys.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- valName is the i-th value, v0 to v7.
 
-    go: txnwork.go:281:6 -/
+    go: txnwork.go:289:6 -/
 noncomputable def valName.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "i"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -206,7 +206,7 @@ noncomputable def valName.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Keys are the workload's keys (workloadKeys), for another workload checked against Model over the
     same key space (the cache workload's Puts and gets).
 
-    go: txnwork.go:291:6 -/
+    go: txnwork.go:299:6 -/
 noncomputable def Keys.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -223,7 +223,7 @@ noncomputable def Keys.impl [GooseExts] [GoGlobalContext] : val :=
     the same value space (the cache workload's Puts, whose values must be values of the model's inputs):
     a new slice.
 
-    go: txnwork.go:298:6 -/
+    go: txnwork.go:306:6 -/
 noncomputable def Vals.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -261,7 +261,7 @@ noncomputable def Vals.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- find is the place of k in kvs (sorted): the first entry not below it.
 
-    go: txnwork.go:332:6 -/
+    go: txnwork.go:340:6 -/
 noncomputable def find.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "k"
@@ -305,7 +305,7 @@ noncomputable def find.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "lo") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:346:6 -/
+/-- go: txnwork.go:354:6 -/
 noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "k"
@@ -350,7 +350,7 @@ noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- setKey returns kvs with k's value r (a new slice, sorted).
 
-    go: txnwork.go:355:6 -/
+    go: txnwork.go:363:6 -/
 noncomputable def setKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "k"
@@ -410,7 +410,7 @@ noncomputable def setKey.impl [GooseExts] [GoGlobalContext] : val :=
 /-- inRange reports whether the key k is in the range of key and end: k itself if end is empty,
     from key on if end is FromKey, else [key, end) (empty if end <= key).
 
-    go: txnwork.go:368:6 -/
+    go: txnwork.go:376:6 -/
 noncomputable def inRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "key"
@@ -451,7 +451,7 @@ noncomputable def inRange.impl [GooseExts] [GoGlobalContext] : val :=
 /-- delRange returns kvs without the keys in the range of key and end (a new slice), and how many
     it removed.
 
-    go: txnwork.go:380:6 -/
+    go: txnwork.go:388:6 -/
 noncomputable def delRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "key"
@@ -512,7 +512,7 @@ noncomputable def delRange.impl [GooseExts] [GoGlobalContext] : val :=
 /-- put returns kvs after a put of k with v at revision r: the key's version one more, its create
     revision kept (r for a new key).
 
-    go: txnwork.go:395:6 -/
+    go: txnwork.go:403:6 -/
 noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "r"
@@ -579,7 +579,7 @@ noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
     with a flag of a missing key is refused before it runs, ignOk); IgnLease changes nothing more,
     as the workload has no leases.
 
-    go: txnwork.go:409:6 -/
+    go: txnwork.go:417:6 -/
 noncomputable def putIgn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "r"
@@ -633,10 +633,11 @@ noncomputable def putIgn.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (Var "$res0")))))))))
 
-/-- holds is a comparison's verdict on the store (etcd's applyCompare): a value comparison of a
-    missing key fails whatever the result asked; another target of a missing key is 0.
+/-- holds is a comparison's verdict on the store (etcd's applyCompare): it holds of every key in its
+    range; of none (no key there), a value comparison fails whatever the result asked, another
+    target is 0.
 
-    go: txnwork.go:419:6 -/
+    go: txnwork.go:428:6 -/
 noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "c"
@@ -644,17 +645,65 @@ noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc Cmp.ty))) (Var "c"))
   (Let "kvs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType entry.ty)))) (Var "kvs"))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (Var "kvs"))
+  (Let "$r0" (Val #false)
+  (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "found")) (Val #true) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CValue))))) (Let "$a0" (App (Val (GoInstruction (CompositeLiteral VR.ty))) (LiteralValue []))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad Cmp.ty))) (Var "c"))
+  (App (App (App (Val (GoInstruction (FuncResolve holdsVR []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false)))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (Var "kvs"))
+  (Let "e" (App (Val (GoInstruction (GoAlloc entry.ty))) (App (Val (GoInstruction (GoZeroVal entry.ty))) (Val #())))
+  (App (App (Val (slice.forRange entry.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef entry.ty go!"key"))) (Var "e")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
-  (App (App (App (Val (GoInstruction (FuncResolve lookup' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Let "r" (App (Val (GoInstruction (GoAlloc VR.ty))) (App (Val (GoInstruction (GoZeroVal VR.ty))) (Val #())))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"End"))) (Var "c")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve inRange []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad VR.ty))) (App (Val (GoInstruction (StructFieldRef entry.ty go!"r"))) (Var "e")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad Cmp.ty))) (Var "c"))
+  (App (App (App (Val (GoInstruction (FuncResolve holdsVR []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore entry.ty))) (Pair (Var "e") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- holdsVR is a comparison's verdict on a key's value r (etcd's compareKV): a lease is 0, as the
+    workload attaches none.
+
+    go: txnwork.go:443:6 -/
+noncomputable def holdsVR.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Lam "c"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc Cmp.ty))) (Var "c"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc VR.ty))) (Var "r"))
   (Let "d" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -694,21 +743,17 @@ noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CValue)))))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef VR.ty go!"Val"))) (Var "r")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Val"))) (Var "c")))
   (App (App (App (Val (GoInstruction (FuncResolve cmpStr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0")))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
-  (Let "$r0" (Val #false)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CLease)))))
+  (Let "$r0" (Let "$a0" (Val #(W64 0))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c")))
+  (App (App (App (Val (GoInstruction (FuncResolve cmpInt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0")))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CVersion)))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef VR.ty go!"Ver"))) (Var "r")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c")))
@@ -725,16 +770,12 @@ noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c")))
   (App (App (App (Val (GoInstruction (FuncResolve cmpInt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0"))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore VR.ty))) (Pair (Var "r") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "d") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- holdsAll is a transaction's verdict: all its comparisons hold.
 
-    go: txnwork.go:447:6 -/
+    go: txnwork.go:469:6 -/
 noncomputable def holdsAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "cmps"
@@ -776,7 +817,7 @@ noncomputable def holdsAll.impl [GooseExts] [GoGlobalContext] : val :=
 /-- effOrder is the order etcd sorts a range in: by key ascending (OrderNone: the store's order)
     unless the order is OrderDescend; another target's OrderNone is OrderAscend.
 
-    go: txnwork.go:458:6 -/
+    go: txnwork.go:480:6 -/
 noncomputable def effOrder.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -822,7 +863,7 @@ noncomputable def effOrder.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- tgtCmp compares two key-values by a sort target (-1, 0, 1).
 
-    go: txnwork.go:472:6 -/
+    go: txnwork.go:494:6 -/
 noncomputable def tgtCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -892,7 +933,7 @@ noncomputable def tgtCmp.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- sortKVs sorts kvs (in key order) by the target in the order ord, stably (a merge sort).
 
-    go: txnwork.go:489:6 -/
+    go: txnwork.go:511:6 -/
 noncomputable def sortKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "target"
@@ -1020,7 +1061,7 @@ noncomputable def sortKVs.impl [GooseExts] [GoGlobalContext] : val :=
     etcd's own order of ties is unspecified, which rangeMatch allows), without values if KeysOnly,
     before the limit; and the range's count.
 
-    go: txnwork.go:518:6 -/
+    go: txnwork.go:540:6 -/
 noncomputable def rangeAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "key"
@@ -1110,7 +1151,7 @@ noncomputable def rangeAll.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- more is a range's More: a limit below the count.
 
-    go: txnwork.go:538:6 -/
+    go: txnwork.go:560:6 -/
 noncomputable def more.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Lam "count"
@@ -1131,7 +1172,7 @@ noncomputable def more.impl [GooseExts] [GoGlobalContext] : val :=
     pass the budget; each nested transaction, at any depth, gets the budget its parent leaves
     (budget less the parent's count), in either branch.
 
-    go: txnwork.go:546:6 -/
+    go: txnwork.go:568:6 -/
 noncomputable def tooManyOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -1223,7 +1264,7 @@ noncomputable def tooManyOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "opc") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: txnwork.go:575:6 -/
+/-- go: txnwork.go:597:6 -/
 noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ks"
   (Lam "k"
@@ -1263,7 +1304,7 @@ noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
 /-- covers reads delEnds[i] for each i below len(delKeys): every wset branchOk builds has the two of
     one length (a wset built otherwise must keep them so).
 
-    go: txnwork.go:586:15 -/
+    go: txnwork.go:608:15 -/
 noncomputable def wset.covers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "k"
@@ -1312,7 +1353,7 @@ noncomputable def wset.covers.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:598:6 -/
+/-- go: txnwork.go:620:6 -/
 noncomputable def union.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1388,7 +1429,7 @@ noncomputable def union.impl [GooseExts] [GoGlobalContext] : val :=
     followed by a delete of the key in a later sibling one (issues/etcd-txn-check-intervals-sibling),
     which liveBugShape excludes.
 
-    go: txnwork.go:621:6 -/
+    go: txnwork.go:643:6 -/
 noncomputable def branchOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -1575,7 +1616,7 @@ noncomputable def branchOk.impl [GooseExts] [GoGlobalContext] : val :=
     comparisons choose on the store before it, nested ones' included) is of a key in that store
     (etcd's checkTxn; else ErrKeyNotFound).
 
-    go: txnwork.go:658:6 -/
+    go: txnwork.go:680:6 -/
 noncomputable def ignOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "pre"
@@ -1667,7 +1708,7 @@ noncomputable def ignOk.impl [GooseExts] [GoGlobalContext] : val :=
     the results of (in order, a nested transaction's followed by its operations'), whether they
     changed the store, and the verdict.
 
-    go: txnwork.go:681:6 -/
+    go: txnwork.go:703:6 -/
 noncomputable def runTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "pre"
@@ -1950,7 +1991,7 @@ noncomputable def runTx.impl [GooseExts] [GoGlobalContext] : val :=
     Any kind other than KRange, KPut and KDel runs as a transaction, while isWrite counts only KTxn's
     as a possible write: harmless, since Gen draws only the four kinds (a new kind needs both).
 
-    go: txnwork.go:730:6 -/
+    go: txnwork.go:752:6 -/
 noncomputable def mrun.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "st"
@@ -2168,7 +2209,11 @@ noncomputable def mrun.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral store.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"kvs")) (ElementExpression (go.GoType.SliceType entry.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"rev")) (ElementExpression go.int64 (Var "$v1")))]))))
   (Let "$r1" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "r"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "n"))
-  (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"N")) (ElementExpression go.int64 (Var "$v1")))]))))
+  (Let "$v2" (Let "$a0" (App (Val (GoInstruction (GoLoad Input.ty))) (Var "in"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (App (Val (GoInstruction (StructFieldRef store.ty go!"kvs"))) (Var "st")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Input.ty go!"End"))) (Var "in")))
+  (App (App (App (App (Val (GoInstruction (FuncResolve prevOf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"N")) (ElementExpression go.int64 (Var "$v1"))), (KeyedElement (some (KeyField go!"Prev")) (ElementExpression (go.GoType.SliceType KV.ty) (Var "$v2")))])))))
   (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType TOp.ty)))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2205,7 +2250,11 @@ noncomputable def mrun.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "r"))
   (App (Val (GoInstruction (CompositeLiteral store.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"kvs")) (ElementExpression (go.GoType.SliceType entry.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"rev")) (ElementExpression go.int64 (Var "$v1")))]))))
   (Let "$r1" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "r"))
-  (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0")))])))
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad Input.ty))) (Var "in"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (App (Val (GoInstruction (StructFieldRef store.ty go!"kvs"))) (Var "st")))
+  (Let "$a2" (Val #(go!""))
+  (App (App (App (App (Val (GoInstruction (FuncResolve prevOf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"Prev")) (ElementExpression (go.GoType.SliceType KV.ty) (Var "$v1")))]))))
   (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType TOp.ty)))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2299,9 +2348,57 @@ noncomputable def mrun.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad store.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad Output.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (Var "$res2")))))))))
 
+/-- prevOf is a put's (end "") or a delete's previous key-values on the store kvs before it: with
+    in.Prev, the key-values of its key or range, in key order (etcd's Range before the write); none
+    without.
+
+    go: txnwork.go:797:6 -/
+noncomputable def prevOf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "in"
+  (Lam "kvs"
+  (Lam "end"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType KV.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "end" (App (Val (GoInstruction (GoAlloc go.string))) (Var "end"))
+  (Let "kvs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType entry.ty)))) (Var "kvs"))
+  (Let "in" (App (Val (GoInstruction (GoAlloc Input.ty))) (Var "in"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (Var "kvs"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Input.ty go!"Key"))) (Var "in")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "end"))
+  (Let "$a3" (App (Val (GoInstruction (CompositeLiteral ROpt.ty))) (LiteralValue []))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve rangeAll []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "all" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType KV.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "all"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KV.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KV.ty)))) (Pair (Var "all") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Input.ty go!"Prev"))) (Var "in"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType KV.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KV.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "$res0")))))))
+
 /-- mstep is an operation's effect on the store and its output.
 
-    go: txnwork.go:773:6 -/
+    go: txnwork.go:806:6 -/
 noncomputable def mstep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "st"
@@ -2344,7 +2441,7 @@ noncomputable def mstep.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- txWrites reports whether a transaction has a put or a delete, at any depth.
 
-    go: txnwork.go:779:6 -/
+    go: txnwork.go:812:6 -/
 noncomputable def txWrites.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -2411,7 +2508,7 @@ noncomputable def txWrites.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- isWrite reports whether an operation may write (a failed one may take effect later).
 
-    go: txnwork.go:794:6 -/
+    go: txnwork.go:827:6 -/
 noncomputable def isWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2448,7 +2545,7 @@ noncomputable def isWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: txnwork.go:804:6 -/
+/-- go: txnwork.go:837:6 -/
 noncomputable def vrEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2464,7 +2561,7 @@ noncomputable def vrEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:808:6 -/
+/-- go: txnwork.go:841:6 -/
 noncomputable def kvEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2482,13 +2579,61 @@ noncomputable def kvEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- go: txnwork.go:845:6 -/
+noncomputable def kvsEqual.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KV.ty)))) (Var "b"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KV.ty)))) (Var "a"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "a"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange KV.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType KV.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "a")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType KV.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "b")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (App (App (App (Val (GoInstruction (FuncResolve kvEqual []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "a"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType KV.ty)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType KV.ty)]))) (Val #())) (Var "$a0")))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- rangeMatch compares a range's reply (key-values got, count, more) with the model's (all the
     range's key-values, sorted; count; more) for the options o: the same count and More, the first
     Limit of the model's key-values in number, each one of the range's (distinct keys), with the
     sort target's values the model's in order. So the reply is the first Limit key-values of some
     order of the range sorted by the target: etcd sorts with sort.Sort, which may order ties any way.
 
-    go: txnwork.go:817:6 -/
+    go: txnwork.go:862:6 -/
 noncomputable def rangeMatch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Lam "got"
@@ -2636,7 +2781,7 @@ noncomputable def rangeMatch.impl [GooseExts] [GoGlobalContext] : val :=
 /-- outEqual compares an output with the model's for the input in (only the fields its kind
     answers), ops the operations of the model's transaction results.
 
-    go: txnwork.go:856:6 -/
+    go: txnwork.go:901:6 -/
 noncomputable def outEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "ops"
@@ -2699,7 +2844,9 @@ noncomputable def outEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "kind")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val KDel)))))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"N"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"N"))) (Var "b")))))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"N"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"N"))) (Var "b"))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"Prev"))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"Prev"))) (Var "b")))
+  (App (App (App (Val (GoInstruction (FuncResolve kvsEqual []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2708,7 +2855,9 @@ noncomputable def outEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "kind")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val KPut)))))
-  (Let "$r0" (Val #true)
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"Prev"))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"Prev"))) (Var "b")))
+  (App (App (App (Val (GoInstruction (FuncResolve kvsEqual []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -2767,7 +2916,7 @@ noncomputable def outEqual.impl [GooseExts] [GoGlobalContext] : val :=
     the fields its kind answers: a delete's N, a range's as rangeMatch, a nested transaction's
     verdict).
 
-    go: txnwork.go:890:6 -/
+    go: txnwork.go:935:6 -/
 noncomputable def resEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "x"
@@ -2832,7 +2981,7 @@ noncomputable def resEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: txnwork.go:906:6 -/
+/-- go: txnwork.go:951:6 -/
 noncomputable def inputEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2850,7 +2999,7 @@ noncomputable def inputEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:910:6 -/
+/-- go: txnwork.go:955:6 -/
 noncomputable def storeEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2898,7 +3047,7 @@ noncomputable def storeEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:922:6 -/
+/-- go: txnwork.go:967:6 -/
 noncomputable def configEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2950,7 +3099,7 @@ noncomputable def configEqual.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- cmpInt is -1, 0 or 1 as a is below, equal to or above b.
 
-    go: txnwork.go:935:6 -/
+    go: txnwork.go:980:6 -/
 noncomputable def cmpInt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2988,7 +3137,7 @@ noncomputable def cmpInt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- cmpStr is -1, 0 or 1 as a is below, equal to or above b.
 
-    go: txnwork.go:946:6 -/
+    go: txnwork.go:991:6 -/
 noncomputable def cmpStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3024,7 +3173,7 @@ noncomputable def cmpStr.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:956:6 -/
+/-- go: txnwork.go:1001:6 -/
 noncomputable def cmpBool.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3060,7 +3209,7 @@ noncomputable def cmpBool.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:966:6 -/
+/-- go: txnwork.go:1011:6 -/
 noncomputable def cmpROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3129,7 +3278,7 @@ noncomputable def cmpROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:979:6 -/
+/-- go: txnwork.go:1024:6 -/
 noncomputable def cmpTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3249,7 +3398,7 @@ noncomputable def cmpTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1001:6 -/
+/-- go: txnwork.go:1046:6 -/
 noncomputable def cmpCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3257,6 +3406,7 @@ noncomputable def cmpCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "b" (App (Val (GoInstruction (GoAlloc Cmp.ty))) (Var "b"))
   (Let "a" (App (Val (GoInstruction (GoAlloc Cmp.ty))) (Var "a"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3269,6 +3419,22 @@ noncomputable def cmpCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"End"))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"End"))) (Var "b")))
+  (App (App (App (Val (GoInstruction (FuncResolve cmpStr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "c")) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "c"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0"))))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Val"))) (Var "a")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Val"))) (Var "b")))
   (App (App (App (Val (GoInstruction (FuncResolve cmpStr []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -3335,7 +3501,7 @@ noncomputable def cmpCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1017:6 -/
+/-- go: txnwork.go:1065:6 -/
 noncomputable def cmpCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3395,7 +3561,7 @@ noncomputable def cmpCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1029:6 -/
+/-- go: txnwork.go:1077:6 -/
 noncomputable def cmpTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3455,7 +3621,7 @@ noncomputable def cmpTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1041:6 -/
+/-- go: txnwork.go:1089:6 -/
 noncomputable def cmpNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3510,7 +3676,7 @@ noncomputable def cmpNode.impl [GooseExts] [GoGlobalContext] : val :=
 /-- cmpInput is a total order on inputs (field by field, slices by length then element by element;
     0 exactly when the inputs are equal).
 
-    go: txnwork.go:1053:6 -/
+    go: txnwork.go:1101:6 -/
 noncomputable def cmpInput.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3529,7 +3695,9 @@ noncomputable def cmpInput.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Val #(W64 0))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Input.ty go!"Prev"))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Input.ty go!"Prev"))) (Var "b")))
+  (App (App (App (Val (GoInstruction (FuncResolve cmpBool []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3723,7 +3891,7 @@ noncomputable def cmpInput.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1092:6 -/
+/-- go: txnwork.go:1140:6 -/
 noncomputable def cmpVR.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3794,7 +3962,7 @@ noncomputable def cmpVR.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- cmpStore is a total order on stores (the revision, the size, then the entries in order).
 
-    go: txnwork.go:1106:6 -/
+    go: txnwork.go:1154:6 -/
 noncomputable def cmpStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3891,7 +4059,7 @@ noncomputable def cmpStore.impl [GooseExts] [GoGlobalContext] : val :=
 /-- cmpConfig is a total order on configurations (the store, then the pending writes compared by
     length, then element by element; 0 exactly when configEqual).
 
-    go: txnwork.go:1126:6 -/
+    go: txnwork.go:1174:6 -/
 noncomputable def cmpConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3972,7 +4140,7 @@ noncomputable def cmpConfig.impl [GooseExts] [GoGlobalContext] : val :=
     binary search for c's place, then an insertion there unless c is already in s. It may reuse
     s's array: s is the caller's own.
 
-    go: txnwork.go:1144:6 -/
+    go: txnwork.go:1192:6 -/
 noncomputable def addConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -4061,7 +4229,7 @@ noncomputable def addConfig.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- removeAt returns pend without its i-th input (a new slice).
 
-    go: txnwork.go:1168:6 -/
+    go: txnwork.go:1216:6 -/
 noncomputable def removeAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pend"
   (Lam "i"
@@ -4097,7 +4265,7 @@ noncomputable def removeAt.impl [GooseExts] [GoGlobalContext] : val :=
     of at most max: a pending write never lowers the revision, so a configuration above max is
     skipped with every one reachable from it.
 
-    go: txnwork.go:1177:6 -/
+    go: txnwork.go:1225:6 -/
 noncomputable def closure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "max"
@@ -4204,7 +4372,7 @@ noncomputable def closure.impl [GooseExts] [GoGlobalContext] : val :=
     error: Model's Step): one that is not a refusal carries the store's revision after the call,
     which is at least the configuration's; a refusal carries none (any revision: the largest int64).
 
-    go: txnwork.go:1201:6 -/
+    go: txnwork.go:1249:6 -/
 noncomputable def maxRev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "out"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
@@ -4232,7 +4400,7 @@ noncomputable def maxRev.impl [GooseExts] [GoGlobalContext] : val :=
     pending writes are a multiset (any may take effect at any later time), so that the order in which
     failed writes were linearized does not make two states differ (porcupine's cache, Model's Equal).
 
-    go: txnwork.go:1211:6 -/
+    go: txnwork.go:1259:6 -/
 noncomputable def insertPend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pend"
   (Lam "in"
@@ -4290,7 +4458,7 @@ noncomputable def insertPend.impl [GooseExts] [GoGlobalContext] : val :=
     effect and answered the model's output; a failed write becomes pending; a failed read does
     nothing.
 
-    go: txnwork.go:1225:6 -/
+    go: txnwork.go:1273:6 -/
 noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "in"
@@ -4406,7 +4574,7 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
     writes in different orders reach equal states, which porcupine's cache then explores once (the
     model's sets of configurations are up to the order of the pending writes: CfgEquiv).
 
-    go: txnwork.go:1273:6 -/
+    go: txnwork.go:1321:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -4569,7 +4737,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Var "$res0")))))
 
-/-- go: txnwork.go:1319:15 -/
+/-- go: txnwork.go:1367:15 -/
 noncomputable def gen.upTo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "n"
@@ -4586,7 +4754,7 @@ noncomputable def gen.upTo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1323:15 -/
+/-- go: txnwork.go:1371:15 -/
 noncomputable def gen.key.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4603,7 +4771,7 @@ noncomputable def gen.key.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1327:15 -/
+/-- go: txnwork.go:1375:15 -/
 noncomputable def gen.val.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4623,7 +4791,7 @@ noncomputable def gen.val.impl [GooseExts] [GoGlobalContext] : val :=
 /-- end is a range end: the key alone, from the key on, or a key (uniform among the three forms;
     the key uniform).
 
-    go: txnwork.go:1333:15 -/
+    go: txnwork.go:1381:15 -/
 noncomputable def gen.«end».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4666,7 +4834,7 @@ noncomputable def gen.«end».impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- opt is a range's options: target, order, limit (0 to NKeys) and keys-only, each uniform.
 
-    go: txnwork.go:1345:15 -/
+    go: txnwork.go:1393:15 -/
 noncomputable def gen.opt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4705,7 +4873,7 @@ noncomputable def gen.opt.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ign is a put's flags (uniform among none, IgnoreValue, IgnoreLease, both) and its value: none
     with IgnoreValue (the value is ignored; etcd refuses one with it).
 
-    go: txnwork.go:1357:15 -/
+    go: txnwork.go:1405:15 -/
 noncomputable def gen.ign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4750,14 +4918,14 @@ noncomputable def gen.ign.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "ign") (Var "$r0")))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))))))))
 
-/-- go: txnwork.go:1366:15 -/
+/-- go: txnwork.go:1414:15 -/
 noncomputable def gen.cmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Cmp.ty))) (App (Val (GoInstruction (GoZeroVal Cmp.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "g" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType gen.ty)))) (Var "g"))
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (Val #(W64 4))
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (Val #(W64 5))
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.uint64]))))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"pick"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (Var "$a0"))))
   (Let "$v1" (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (Val #(W64 4))
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.uint64]))))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"pick"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (Var "$a0"))))
@@ -4765,7 +4933,8 @@ noncomputable def gen.cmp.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v3" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"val"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Val #()))
   (Let "$v4" (App (Val (GoInstruction (Convert go.int go.int64))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Sizes.ty go!"Num"))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"sz"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"upTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Var "$a0"))))
-  (App (Val (GoInstruction (CompositeLiteral Cmp.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Result")) (ElementExpression go.int (Var "$v1"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v3"))), (KeyedElement (some (KeyField go!"Num")) (ElementExpression go.int64 (Var "$v4")))])))))))
+  (Let "$v5" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"end"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral Cmp.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Result")) (ElementExpression go.int (Var "$v1"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v3"))), (KeyedElement (some (KeyField go!"Num")) (ElementExpression go.int64 (Var "$v4"))), (KeyedElement (some (KeyField go!"End")) (ElementExpression go.string (Var "$v5")))]))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -4773,7 +4942,7 @@ noncomputable def gen.cmp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Cmp.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Cmp.ty))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1371:15 -/
+/-- go: txnwork.go:1419:15 -/
 noncomputable def gen.cmps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4820,7 +4989,7 @@ noncomputable def gen.cmps.impl [GooseExts] [GoGlobalContext] : val :=
     (etcd's RequestOp's); a nested transaction's sizes are drawn with the budget nb that etcd leaves
     it (--max-txn-ops less its parent's count, tooManyOps).
 
-    go: txnwork.go:1383:15 -/
+    go: txnwork.go:1431:15 -/
 noncomputable def gen.op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "nb"
@@ -4904,7 +5073,7 @@ noncomputable def gen.op.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "kind") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad TOp.ty))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1399:15 -/
+/-- go: txnwork.go:1447:15 -/
 noncomputable def gen.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "n"
@@ -4945,7 +5114,7 @@ noncomputable def gen.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType TOp.ty)))) (Pair (Var "out") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (Var "$res0")))))))
 
-/-- go: txnwork.go:1407:6 -/
+/-- go: txnwork.go:1455:6 -/
 noncomputable def opCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cmps"
   (Lam "then"
@@ -4993,7 +5162,7 @@ noncomputable def opCount.impl [GooseExts] [GoGlobalContext] : val :=
     comparisons and operations left (gen.budget, Sizes.Nested in all the request's nested
     transactions: a bound on the request's size, TestRequestSize).
 
-    go: txnwork.go:1423:15 -/
+    go: txnwork.go:1471:15 -/
 noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "b"
@@ -5108,7 +5277,7 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- left is the least of x, y and the nested budget left.
 
-    go: txnwork.go:1445:15 -/
+    go: txnwork.go:1493:15 -/
 noncomputable def gen.left.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "x"
@@ -5142,11 +5311,11 @@ noncomputable def gen.left.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- genAny is an operation, every choice uniform: the kind among etcd's KV RPCs Range, Put,
     DeleteRange and Txn; a key among the NKeys; a value among the NVals; a range end (gen.end); a range's
-    options (gen.opt); a put's flags; a transaction's comparisons (0 to Sizes.Cmps; each's target
-    and result uniform, its number 0 to Sizes.Num), then- and else-operations (0 to Sizes.Ops each;
+    options (gen.opt); a put's flags; a put's or a delete's PrevKV; a transaction's comparisons (0 to
+    Sizes.Cmps; each's target and result uniform, its number 0 to Sizes.Num, its range gen.end), then- and else-operations (0 to Sizes.Ops each;
     gen.op), its nested transactions' sizes within the budget etcd leaves them (gen.node).
 
-    go: txnwork.go:1460:6 -/
+    go: txnwork.go:1508:6 -/
 noncomputable def genAny.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pick"
   (Lam "sz"
@@ -5243,7 +5412,9 @@ noncomputable def genAny.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val KDel))
   (Let "$v1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Val #()))
   (Let "$v2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType gen.ty) go!"end"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g"))) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral Input.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"End")) (ElementExpression go.string (Var "$v2")))])))))
+  (Let "$v3" (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (Let "$a0" (Val #(W64 2))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.uint64]))))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"pick"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (Var "$a0"))) (Val #(W64 1))))
+  (App (Val (GoInstruction (CompositeLiteral Input.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"End")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Prev")) (ElementExpression go.bool (Var "$v3")))]))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -5268,7 +5439,9 @@ noncomputable def genAny.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
   (Let "$v2" (App (Val (GoInstruction (GoLoad go.string))) (Var "v"))
   (Let "$v3" (App (Val (GoInstruction (GoLoad go.int))) (Var "ign"))
-  (App (Val (GoInstruction (CompositeLiteral Input.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Ign")) (ElementExpression go.int (Var "$v3")))]))))))
+  (Let "$v4" (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (Let "$a0" (Val #(W64 2))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.uint64] false [go.uint64]))))) (App (Val (GoInstruction (StructFieldRef gen.ty go!"pick"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gen.ty)))) (Var "g")))) (Var "$a0"))) (Val #(W64 1))))
+  (App (Val (GoInstruction (CompositeLiteral Input.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"Key")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Val")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Ign")) (ElementExpression go.int (Var "$v3"))), (KeyedElement (some (KeyField go!"Prev")) (ElementExpression go.bool (Var "$v4")))])))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -5306,7 +5479,7 @@ noncomputable def genAny.impl [GooseExts] [GoGlobalContext] : val :=
     counts, again where they are an excluded shape, so that a transaction of many ranges is not
     almost always drawn again: liveBugShape then holds only of the sibling shape.)
 
-    go: txnwork.go:1494:6 -/
+    go: txnwork.go:1542:6 -/
 noncomputable def genFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rnd"
   (Lam "sz"
@@ -5354,7 +5527,7 @@ noncomputable def genFrom.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Gen picks an operation at random (genFrom of random numbers, with the Full sizes).
 
-    go: txnwork.go:1505:6 -/
+    go: txnwork.go:1553:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5381,7 +5554,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
         issues/etcd-txn-check-intervals-sibling, a put in a nested transaction and a delete of the
         key in a later sibling).
 
-    go: txnwork.go:1525:6 -/
+    go: txnwork.go:1573:6 -/
 noncomputable def liveBugShape.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5520,7 +5693,7 @@ noncomputable def liveBugShape.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- sortNoneLimit: a target other than the key, no order, a limit.
 
-    go: txnwork.go:1553:6 -/
+    go: txnwork.go:1601:6 -/
 noncomputable def sortNoneLimit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5536,7 +5709,7 @@ noncomputable def sortNoneLimit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- txHasRange reports whether a range of the transaction, at any depth, has options f holds of.
 
-    go: txnwork.go:1558:6 -/
+    go: txnwork.go:1606:6 -/
 noncomputable def txHasRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -5610,7 +5783,7 @@ noncomputable def txHasRange.impl [GooseExts] [GoGlobalContext] : val :=
     deletes so far (its else-puts may repeat its then-puts), then its deletes added; then this
     level's puts. The puts and deletes, and whether it accepts.
 
-    go: txnwork.go:1576:6 -/
+    go: txnwork.go:1624:6 -/
 noncomputable def etcdIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -5938,7 +6111,7 @@ noncomputable def etcdIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore wset.ty))) (Pair (Var "dels") (Var "$r0")))))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad wset.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res2"))))))))))
 
-/-- go: txnwork.go:1631:6 -/
+/-- go: txnwork.go:1679:6 -/
 noncomputable def vrOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kv"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc VR.ty))) (App (Val (GoInstruction (GoZeroVal VR.ty))) (Val #())))
@@ -5956,7 +6129,7 @@ noncomputable def vrOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore VR.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad VR.ty))) (Var "$res0")))))
 
-/-- go: txnwork.go:1635:6 -/
+/-- go: txnwork.go:1683:6 -/
 noncomputable def resultOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -6000,7 +6173,7 @@ noncomputable def resultOp.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: txnwork.go:1648:6 -/
+/-- go: txnwork.go:1696:6 -/
 noncomputable def cmpOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Val #())))
@@ -6010,38 +6183,18 @@ noncomputable def cmpOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve resultOp []))) (Val #())) (Var "$a0")))
   (Let "op" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "cmp" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.ModRevision []))) (Val #())) (Var "$a0")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
-  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
-  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Var "cmp"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CCreate)))))
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.CreateRevision []))) (Val #())) (Var "$a0")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
-  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
-  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CVersion)))))
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Version []))) (Val #())) (Var "$a0")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
-  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
-  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"End"))) (Var "c"))) (Val #(go!""))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"End"))) (Var "c")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty) go!"WithRange"))) (Var "cmp")) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -6055,18 +6208,44 @@ noncomputable def cmpOf.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
   (Let "$a2" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Val"))) (Var "c"))))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "cmp") (Var "$r0")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CVersion)))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Version []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
-  (Val #()))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "cmp") (Var "$r0")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CCreate)))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.CreateRevision []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "cmp") (Var "$r0")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Kind"))) (Var "c"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val CLease)))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseValue []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "cmp") (Var "$r0")))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Key"))) (Var "c")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.ModRevision []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
+  (Let "$a2" (App (Val (GoInstruction (Convert go.int64 go.any))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Cmp.ty go!"Num"))) (Var "c"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.Compare []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Pair (Var "cmp") (Var "$r0")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "op") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Var "$res0")))))
 
-/-- go: txnwork.go:1662:6 -/
+/-- go: txnwork.go:1716:6 -/
 noncomputable def cmpsFor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cmps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty)))) (Val #())))
@@ -6107,7 +6286,7 @@ noncomputable def cmpsFor.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- rangeOpts is the client's options of a range [key, end) with the options o.
 
-    go: txnwork.go:1671:6 -/
+    go: txnwork.go:1725:6 -/
 noncomputable def rangeOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "end"
   (Lam "o"
@@ -6178,7 +6357,7 @@ noncomputable def rangeOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- delOpts is the client's options of a delete of [key, end).
 
-    go: txnwork.go:1689:6 -/
+    go: txnwork.go:1743:6 -/
 noncomputable def delOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "end"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Val #())))
@@ -6217,7 +6396,7 @@ noncomputable def delOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- putOpts is the client's options of a put with the flags ign.
 
-    go: txnwork.go:1700:6 -/
+    go: txnwork.go:1754:6 -/
 noncomputable def putOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ign"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Val #())))
@@ -6256,7 +6435,7 @@ noncomputable def putOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Pair (Var "opts") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Var "$res0")))))
 
-/-- go: txnwork.go:1711:6 -/
+/-- go: txnwork.go:1765:6 -/
 noncomputable def opOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -6333,7 +6512,7 @@ noncomputable def opOf.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.Op.ty))) (Var "$res0")))))))
 
-/-- go: txnwork.go:1725:6 -/
+/-- go: txnwork.go:1779:6 -/
 noncomputable def opsOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -6381,7 +6560,7 @@ noncomputable def opsOf.impl [GooseExts] [GoGlobalContext] : val :=
 /-- failOf is the output of a call that returned the error err: a deterministic refusal, or an
     unknown outcome.
 
-    go: txnwork.go:1735:6 -/
+    go: txnwork.go:1789:6 -/
 noncomputable def failOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
@@ -6431,7 +6610,7 @@ noncomputable def failOf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- kvsFrom is the KVs of a reply's key-values.
 
-    go: txnwork.go:1753:6 -/
+    go: txnwork.go:1807:6 -/
 noncomputable def kvsFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType KV.ty)))) (Val #())))
@@ -6474,7 +6653,7 @@ noncomputable def kvsFrom.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- callRange runs a range [key, end) with the options o through the client cli: its output.
 
-    go: txnwork.go:1762:6 -/
+    go: txnwork.go:1816:6 -/
 noncomputable def callRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
@@ -6546,16 +6725,50 @@ noncomputable def callRange.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))))))))))))
   (App (Val (GoInstruction (GoLoad Output.ty))) (Var "$res0"))))))))
 
-/-- callPut runs a put of key with val and the flags ign through the client cli: its output.
+/-- prevOpts is the client's options of a put or a delete with PrevKV if prev.
 
-    go: txnwork.go:1773:6 -/
+    go: txnwork.go:1827:6 -/
+noncomputable def prevOpts.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "opts"
+  (Lam "prev"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "prev" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "prev"))
+  (Let "opts" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Var "opts"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Var "opts"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "prev"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Var "opts"))
+  (Let "$a1" (Let "$sl0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.client.v3.WithPrevKV []))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Var "$res0"))))))
+
+/-- callPut runs a put of key with val, the flags ign and PrevKV if prev through the client cli: its
+    output (the previous key-value only if prev).
+
+    go: txnwork.go:1836:6 -/
 noncomputable def callPut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
   (Lam "val"
   (Lam "ign"
+  (Lam "prev"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
+  (Let "prev" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "prev"))
   (Let "ign" (App (Val (GoInstruction (GoAlloc go.int))) (Var "ign"))
   (Let "val" (App (Val (GoInstruction (GoAlloc go.string))) (Var "val"))
   (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
@@ -6574,8 +6787,10 @@ noncomputable def callPut.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "val"))
-  (Let "$a3" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "ign"))
+  (Let "$a3" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "ign"))
   (App (App (Val (GoInstruction (FuncResolve putOpts []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "prev"))
+  (App (App (App (Val (GoInstruction (FuncResolve prevOpts []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty) go!"Put"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -6589,11 +6804,25 @@ noncomputable def callPut.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty)))) (Var "resp"))))))
   (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0")))])))
+  (Let "out" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Output.ty))) (Var "out"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Output.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "prev")) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty go!"PrevKv"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty)))) (Var "resp")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Val UntypedNil))))) (Val #false))
+  (Let "$r0" (Let "$a0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty go!"PrevKv"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.PutResponse.ty)))) (Var "resp"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty) (Var "$v0")))])))
+  (App (App (Val (GoInstruction (FuncResolve kvsFrom []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KV.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Output.ty go!"Prev"))) (Var "out")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Output.ty))) (Pair (Var "out") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (GoInstruction (FuncResolve failOf []))) (Val #())) (Var "$a0")))
@@ -6613,18 +6842,21 @@ noncomputable def callPut.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (Var "cancel") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))))))))))))
-  (App (Val (GoInstruction (GoLoad Output.ty))) (Var "$res0"))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))))))))))))
+  (App (Val (GoInstruction (GoLoad Output.ty))) (Var "$res0")))))))))
 
-/-- callDel runs a delete of key (or [key, end)) through the client cli: its output.
+/-- callDel runs a delete of key (or [key, end)), with PrevKV if prev, through the client cli: its
+    output (the previous key-values only if prev).
 
-    go: txnwork.go:1784:6 -/
+    go: txnwork.go:1852:6 -/
 noncomputable def callDel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
   (Lam "end"
+  (Lam "prev"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
+  (Let "prev" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "prev"))
   (Let "end" (App (Val (GoInstruction (GoAlloc go.string))) (Var "end"))
   (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
   (Let "cli" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))
@@ -6641,8 +6873,10 @@ noncomputable def callDel.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
-  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "end"))
+  (Let "$a2" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "end"))
   (App (App (Val (GoInstruction (FuncResolve delOpts []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "prev"))
+  (App (App (App (Val (GoInstruction (FuncResolve prevOpts []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty) go!"Delete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -6657,11 +6891,24 @@ noncomputable def callDel.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty)))) (Var "resp"))))))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty go!"Deleted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty)))) (Var "resp"))))
   (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Rev")) (ElementExpression go.int64 (Var "$v0"))), (KeyedElement (some (KeyField go!"N")) (ElementExpression go.int64 (Var "$v1")))]))))
+  (Let "out" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Output.ty))) (Var "out"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Output.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "prev"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty go!"PrevKvs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.DeleteResponse.ty)))) (Var "resp"))))
+  (App (App (Val (GoInstruction (FuncResolve kvsFrom []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType KV.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Output.ty go!"Prev"))) (Var "out")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Output.ty))) (Pair (Var "out") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (Let "$r0" (Let "$v0" (Val #true)
   (App (Val (GoInstruction (CompositeLiteral Output.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Err")) (ElementExpression go.bool (Var "$v0")))])))
@@ -6681,188 +6928,8 @@ noncomputable def callDel.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (Var "cancel") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))))))))))
-  (App (Val (GoInstruction (GoLoad Output.ty))) (Var "$res0")))))))
-
-/-- txnRes is the results of a transaction's responses, for the transaction t that gave them and
-    its verdict ok: one per response, a nested transaction's followed by its own (txnRes of its
-    response).
-
-    go: txnwork.go:1797:6 -/
-noncomputable def txnRes.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "in"
-  (Lam "t"
-  (Lam "ok"
-  (Lam "resps"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType TRes.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType TRes.ty)))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "resps" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (Var "resps"))
-  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "ok"))
-  (Let "t" (App (Val (GoInstruction (GoAlloc tx.ty))) (Var "t"))
-  (Let "in" (App (Val (GoInstruction (GoAlloc Input.ty))) (Var "in"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (App (Val (GoInstruction (StructFieldRef tx.ty go!"els"))) (Var "t")))
-  (Let "ops" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType TOp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType TOp.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType TRes.ty)]))) (Val #())) (Val #(W64 0))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (Var "resps"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))]))) (Val #())) (Var "$a0"))))
-  (Let "res" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType TRes.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType TRes.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "res"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (Var "resps"))
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty)))) (Val #())))
-  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val (slice.forRange (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))) (Var "$range"))
-  (Lam "$key"
-  (Lam "$value"
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TRange))
-  (App (Val (GoInstruction (CompositeLiteral TOp.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0")))])))
-  (Let "op" (App (Val (GoInstruction (GoAlloc TOp.ty))) (App (Val (GoInstruction (GoZeroVal TOp.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef TOp.ty go!"Kind"))) (Var "op"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TPut)))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "res"))
-  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TPut))
-  (App (Val (GoInstruction (CompositeLiteral TRes.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0")))])))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType TRes.ty)))) (LiteralValue [(KeyedElement none (ElementExpression TRes.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType TRes.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "res") (Var "$r0")))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef TOp.ty go!"Kind"))) (Var "op"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TDel)))))
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TDel))
-  (App (Val (GoInstruction (CompositeLiteral TRes.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0")))])))
-  (Let "x" (App (Val (GoInstruction (GoAlloc TRes.ty))) (App (Val (GoInstruction (GoZeroVal TRes.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "res"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad TRes.ty))) (Var "x"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType TRes.ty)))) (LiteralValue [(KeyedElement none (ElementExpression TRes.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType TRes.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "res") (Var "$r0")))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty) go!"GetResponseDeleteRange"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty)))) (Var "r"))) (Val #()))
-  (Let "dr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (Var "dr")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty go!"Deleted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (Var "dr"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int64))) (Pair (App (Val (GoInstruction (StructFieldRef TRes.ty go!"N"))) (Var "x")) (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #())))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty)))) (Pair (Var "dr") (Var "$r0"))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore TRes.ty))) (Pair (Var "x") (Var "$r0")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef TOp.ty go!"Kind"))) (Var "op"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TRange)))))
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TRange))
-  (Let "$v1" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType KV.ty)))) (LiteralValue []))
-  (App (Val (GoInstruction (CompositeLiteral TRes.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"KVs")) (ElementExpression (go.GoType.SliceType KV.ty) (Var "$v1")))]))))
-  (Let "x" (App (Val (GoInstruction (GoAlloc TRes.ty))) (App (Val (GoInstruction (GoZeroVal TRes.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "res"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad TRes.ty))) (Var "x"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType TRes.ty)))) (LiteralValue [(KeyedElement none (ElementExpression TRes.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType TRes.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "res") (Var "$r0")))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty) go!"GetResponseRange"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty)))) (Var "r"))) (Val #()))
-  (Let "rr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Var "rr")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Val UntypedNil))))))
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TRange))
-  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty go!"Kvs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Var "rr"))))
-  (App (App (Val (GoInstruction (FuncResolve kvsFrom []))) (Val #())) (Var "$a0")))
-  (Let "$v2" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty go!"Count"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Var "rr"))))
-  (Let "$v3" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty go!"More"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Var "rr"))))
-  (App (Val (GoInstruction (CompositeLiteral TRes.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0"))), (KeyedElement (some (KeyField go!"KVs")) (ElementExpression (go.GoType.SliceType KV.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"Count")) (ElementExpression go.int64 (Var "$v2"))), (KeyedElement (some (KeyField go!"More")) (ElementExpression go.bool (Var "$v3")))]))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore TRes.ty))) (Pair (Var "x") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #())))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)))) (Pair (Var "rr") (Var "$r0"))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore TRes.ty))) (Pair (Var "x") (Var "$r0")))))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Input.ty))) (Var "in"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef tx.ty go!"idx"))) (Var "t")))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef TOp.ty go!"Sub"))) (Var "op")))
-  (App (App (App (App (Val (GoInstruction (FuncResolve nodeTx []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
-  (Let "sub" (App (Val (GoInstruction (GoAlloc tx.ty))) (App (Val (GoInstruction (GoZeroVal tx.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val TTxn))
-  (App (Val (GoInstruction (CompositeLiteral TRes.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Kind")) (ElementExpression go.int (Var "$v0")))])))
-  (Let "x" (App (Val (GoInstruction (GoAlloc TRes.ty))) (App (Val (GoInstruction (GoZeroVal TRes.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "nested" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "res"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad TRes.ty))) (Var "x"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType TRes.ty)))) (LiteralValue [(KeyedElement none (ElementExpression TRes.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType TRes.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "res"))
-  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad Input.ty))) (Var "in"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad tx.ty))) (Var "sub"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef TRes.ty go!"Ok"))) (Var "x")))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (Var "nested"))
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve txnRes []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType TRes.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "res") (Var "$r0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "res") (Var "$r0"))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty) go!"GetResponseTxn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty)))) (Var "r"))) (Val #()))
-  (Let "rt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Var "rt")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty go!"Succeeded"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Var "rt"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty go!"Responses"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Var "rt"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty))))) (Pair (Var "nested") (Var "$r0")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef TRes.ty go!"Ok"))) (Var "x")) (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #())))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty)))) (Pair (Var "rt") (Var "$r0")))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore TRes.ty))) (Pair (Var "x") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore tx.ty))) (Pair (Var "sub") (Var "$r0"))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (Var "ops"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType TOp.ty)]))) (Val #())) (Var "$a0"))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad TOp.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType TOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (Var "ops")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore TOp.ty))) (Pair (Var "op") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore TOp.ty))) (Pair (Var "op") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseOp.ty)))) (Pair (Var "r") (Var "$value"))))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TRes.ty)))) (Pair (Var "res") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (App (Val (GoInstruction (StructFieldRef tx.ty go!"then"))) (Var "t")))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TOp.ty)))) (Pair (Var "ops") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType TOp.ty)))) (Pair (Var "ops") (Var "$r0"))))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TRes.ty)))) (Var "$res0"))))))))
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))))))))))))
+  (App (Val (GoInstruction (GoLoad Output.ty))) (Var "$res0"))))))))
 
 end github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
