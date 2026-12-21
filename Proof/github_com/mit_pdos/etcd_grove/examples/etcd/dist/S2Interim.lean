@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
@@ -192,6 +193,57 @@ def etcdLeaseTTLSpecV : w64 × Bool → (LeaseTTLRespM → IProp GF) → IProp G
   fun (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) =>
     iprop(∀ resp : LeaseTTLRespM, ⌜resp.id = req.1⌝ -∗ Φ resp)
 
+/-! ### `LeaseKeepAlive` at the view (#101 item 2, 2026-12-21; ledger of that date) -/
+
+/-- A `LeaseKeepAliveRequest`'s wire part (`pbLeaseKeepAliveRequest.wire`). -/
+abbrev kaReqWire : ProtoWire :=
+  ⟨go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRequest.ty, KaReqM, kaReqTree, inferInstance⟩
+/-- A `LeaseKeepAliveResponse`'s wire part (`pbLeaseKeepAliveResponse.wire`). -/
+abbrev kaRespWire : ProtoWire :=
+  ⟨go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty, w64 × w64, kaRespTree, inferInstance⟩
+
+/-- **The client's content of a keep-alive request at the view**: its ghost bounds are `0` (a client
+knows nothing of a member's ghost state; the member's `v3rpc.kaUp` holds at `0`). -/
+def kaUpV (_j : Nat) (q : KaReqM) : IProp GF :=
+  iprop(⌜q.nb = 0 ∧ q.mb = 0⌝)
+
+/-- **What a successful renewal of the lease `id` to the TTL `t` tells a client** (persistent): for now
+nothing (`True`); step 4 of #101 item 2 makes it the cluster's TTL fact. -/
+def kaKtV (_γk : KVNames) (_id _t : w64) : IProp GF :=
+  iprop(True)
+
+instance kaKtV_persistent (γk : KVNames) (id t : w64) : Persistent (kaKtV (GF := GF) γk id t) := by
+  unfold kaKtV; infer_instance
+
+/-- **The `j`th response `r` of a keep-alive stream `γs` at the view** (persistent): it answers the
+`j`th request (its ID; `monoListIdxOwn γs.up j q` is `upAt γs j q`'s body, written out since `upAt`
+takes the heap) and, unless its TTL is `0`, carries `kaKtV γk` of its ID and TTL. -/
+def etcdKaDnV (γk : KVNames) (γs : StreamNames) (j : Nat) (r : w64 × w64) : IProp GF :=
+  iprop(∃ q : KaReqM, monoListIdxOwn γs.up j q ∗ ⌜r.1 = q.id⌝ ∗
+    (⌜r.2 = W64 0⌝ ∨ kaKtV γk r.1 r.2))
+
+instance etcdKaDnV_persistent (γk : KVNames) (γs : StreamNames) (j : Nat) (r : w64 × w64) :
+    Persistent (etcdKaDnV (GF := GF) γk γs j r) := by
+  unfold etcdKaDnV; infer_instance
+
+/-- **What a client learns of a keep-alive stream at the view** (persistent): every response's content
+gives `etcdKaDnV`. It names no metadata: a renewal's answer depends on no caller (auth off). -/
+def etcdKaSpecV (γk : KVNames) (γs : StreamNames)
+    (Dn : Nat → (w64 × w64) → IProp GF) : IProp GF :=
+  iprop(□ ∀ (j : Nat) (r : w64 × w64), Dn j r -∗ etcdKaDnV γk γs j r)
+
+instance etcdKaSpecV_persistent (γk : KVNames) (γs : StreamNames)
+    (Dn : Nat → (w64 × w64) → IProp GF) : Persistent (etcdKaSpecV (GF := GF) γk γs Dn) := by
+  unfold etcdKaSpecV; infer_instance
+
+/-- The view entry's specification holds of every stream at its own content. -/
+theorem etcdKaSpecV_own (γk : KVNames) :
+    ⊢ (□ ∀ (γs : StreamNames), etcdKaSpecV (GF := GF) γk γs (etcdKaDnV γk γs) : IProp GF) := by
+  iintro !> %γs
+  unfold etcdKaSpecV
+  iintro !> %j %r H
+  iexact H
+
 /-- A plain view spec at every metadata, its caller giving every error's continuation (`GrpcSpec.md`'s
 body, over the wire parts' models). -/
 abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
@@ -204,7 +256,7 @@ abbrev leaseSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
 (the member's `etcdLeaseLeasesSpecW γl` in the monotone mode, `etcdLeaseLeasesSpecLiveV γl` in the revocable
 mode, and in mode `none` `etcdLeaseLeasesSpecAnyW`, the reply's ids distinct, naming no lessor: what the
 mode-`none` member's run contract gives, `etcd_leaseReadMethodsOk`; #84 part 2 T2, 2026-12-04), `LeaseTimeToLive` (`etcdLeaseTTLSpecV`, every mode); none flagged as never
-refusing; no other method. -/
+refusing; in the revocable mode the `LeaseKeepAlive` stream (`etcdKaSpecV γk`, #101 item 2, 2026-12-21); no other method. -/
 def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.Lease/LeaseGrant" then
     match lm with
@@ -223,6 +275,10 @@ def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF :=
         leaseSpecMd etcdLeaseLeasesSpecAnyW, false⟩)
   else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
     some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, leaseSpecMd etcdLeaseTTLSpecV, false⟩)
+  else if name = go!"/etcdserverpb.Lease/LeaseKeepAlive" then
+    match lm with
+    | .revocable => some (.stream ⟨kaReqWire, kaRespWire, kaUpV, fun _ => etcdKaDnV γk, fun _ => etcdKaSpecV γk⟩)
+    | _ => none
   else none
 
 /-! ### The member meets the view entries (for `Serve_dist`'s retirement) -/

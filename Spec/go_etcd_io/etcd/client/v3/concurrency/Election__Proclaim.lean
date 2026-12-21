@@ -35,10 +35,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
   `r ≥ lo` (`notLeaderAt`);
 * any other error, unchanged.
 The value is at most `2 ^ 28` bytes (2026-10-30: the request carrying it fits a gRPC message). -/
-abbrev Election.Proclaim.spec : Prop :=
+abbrev Election.Proclaim.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : ElectionSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (val : GoString) (lo : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx C ∗
       electionState e s st ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ etcdReached lo ∗ ⌜val.length ≤ concStrMax⌝) }}
     (App (App (Val (e @!! go.GoType.PointerType Election.ty @!! go!"Proclaim"))
       (Val #(GoInterface.ok ctx))) (Val #val))
@@ -52,6 +52,9 @@ abbrev Election.Proclaim.spec : Prop :=
           (⌜¬ pfx <+: st.key⌝ ∨ ∃ r : w64, etcdReached r ∗ notLeaderAt pfx st.key st.rev r ∗
             ⌜sint.Z lo ≤ sint.Z r⌝)))) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ electionState e s st)) }}
+
+abbrev Election.Proclaim.spec : Prop :=
+  Election.Proclaim.specAt (GF := GF) (hG := hG) isEtcdMutexClient
 
 end spec
 

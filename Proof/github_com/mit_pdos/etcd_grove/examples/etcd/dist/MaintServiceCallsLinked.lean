@@ -57,6 +57,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
     (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
     (Hms : v3rpc.ServerMethodSets) (Hbuq : apply.backendUnderQuota) (Hfit : grpcRepliesFit)
     (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
+    (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
     (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) :
@@ -95,7 +96,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
       exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, ThreadBoundLe.le (GF := GF) (2 ^ 28), Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod Serve_dist.servesOff_maintenance Serve_dist.kvNRim_law_of Hms s a ρ E cfg mid Γ wl γn
-        gs lis cid mid' R hauth hau hk HL L leaseEntries γ hm hc hprop happly $$ [Hrr Hpc Hup]
+        gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady γ hm hc hprop happly $$ [Hrr Hpc Hup]
       with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup; iframe #
     imodintro

@@ -9,6 +9,7 @@ with that create revision (`createGuard_false`). For a key outside the prefix, t
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Election__Proclaim
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Client
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Lease
@@ -61,13 +62,15 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Election.Proclaim.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+theorem Election.Proclaim.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+    (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
+    (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
     (hLe : Session.Lease.spec (GF := GF) (hG := hG))
     (hWL : EtcdGrove.WithLease.spec (GF := GF) (hG := hG))
     (hPut : EtcdGrove.OpPut.spec (GF := GF) (hG := hG)) :
-    Election.Proclaim.spec (GF := GF) (hG := hG) := by
+    Election.Proclaim.specAt (GF := GF) (hG := hG) C := by
   intro e s γ client id pfx st ctx cs val lo
   rcases st with ⟨key, rev, sess, hdr0⟩
   wp_start as ⟨Hlt, #He, Hst, #Hctx, #HctxC, #Hlo, %Hvl⟩
@@ -111,13 +114,13 @@ theorem Election.Proclaim.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
   · ipureintro; rfl
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, #HKV, -, -, -, -, -, #HTxn, -, -⟩
+  ihave Hcl' := getOps client pfx $$ Hcl
+  iunfold contenderOps at Hcl'
+  icases Hcl' with ⟨%kv, %cctx, %ccs, #HKV, -, -, -, -, #HTxn, -⟩
   (try wp_auto)
-  iunfold isEtcdTxnKV at HTxn
+  iunfold isContenderTxnKV at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpec at HBs
+  iunfold contenderBuilder at HBs
   icases HBs with ⟨#HIf, #HThen, -, #HCommit, #HCommitAny⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %_ %([compareM (cmpKeyM .create key) .eq (.num rev)] : List CmpModel) [$HB]
   · isplitl
@@ -188,7 +191,7 @@ theorem Election.Proclaim.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
   · wp_apply HCommit $$ %({ model := proclaimTxn key rev val id, cif := true, cthen := true, celse := false } : TxnBuild) %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
     · (try iframe Hlt)
       ipureintro
-      exact ⟨proclaimTxn_under pfx key rev val id Hk, proclaimTxn_size key rev val id Hkl Hvl⟩
+      exact ⟨proclaimTxn_under pfx key rev val id Hk, proclaimTxn_size key rev val id Hkl Hvl, .proclaim key rev val id⟩
     ihave #Hres := txnCommitResultTok_result _ _ _ _ _ $$ Hres
     iunfold txnCommitResult at Hres
     icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts⟩)
@@ -266,7 +269,7 @@ theorem Election.Proclaim.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
       ipureintro; exact Hrr.1 rfl
   · wp_apply HCommitAny $$ %({ model := proclaimTxn key rev val id, cif := true, cthen := true, celse := false } : TxnBuild) [$Hlt $HB] as %resp %err ⟨Hlt, #Hres⟩
     · (try iframe Hlt)
-      ipureintro; exact proclaimTxn_size key rev val id Hkl Hvl
+      ipureintro; exact ⟨proclaimTxn_size key rev val id Hkl Hvl, .proclaim key rev val id⟩
     iunfold txnAnyResult at Hres
     icases Hres with (%Hne | ⟨%Heq, %hdr, %ok, #HH, #HSucc⟩)
     · obtain ⟨g, rfl⟩ : ∃ g, err = GoInterface.ok g := by
@@ -308,6 +311,16 @@ theorem Election.Proclaim.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
       isplitr
       · ipureintro; simp [Hkl]
       ileft; ipureintro; exact Hk
+
+theorem Election.Proclaim.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+    (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
+    (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
+    (hLe : Session.Lease.spec (GF := GF) (hG := hG))
+    (hWL : EtcdGrove.WithLease.spec (GF := GF) (hG := hG))
+    (hPut : EtcdGrove.OpPut.spec (GF := GF) (hG := hG)) :
+    Election.Proclaim.spec (GF := GF) (hG := hG) :=
+  Election.Proclaim.wp_proof_at isEtcdMutexClient contenderOps_full
+    hCl hCR hCmp hLe hWL hPut
 
 end proof
 
