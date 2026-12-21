@@ -9,11 +9,14 @@
 - `specOwned`, on an owned `WatchResponse` (`watchRespOwnP`, frozen sub-messages): uncached, or cached with the
   cache already `cacheStore` of the size and the sub-messages fresh, the size; the cache then `cacheStore`
   of it and the sub-messages fresh.
+- `specOwnedV` (2026-12-21, `v3rpc.sendFragments`): `specOwned` with the struct value named (`watchRespOwnV`):
+  the call changes its size cache only (`specOwned` follows from it).
 Lean-first.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseOwnV
 
 @[expose] public section
 
@@ -51,6 +54,18 @@ abbrev WatchResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, watchRespOwnP l c sc' ph ss ps ∗
       ⌜watchRespSize c < 2 ^ 63 → sint.Z n = watchRespSize c ∧ sc' = cacheStore (watchRespSize c)⌝ ∗
       (⌜watchRespSize c < 2 ^ 63⌝ -∗ watchRespSubFresh ph ps c) }}
+
+/-- See the file header. -/
+abbrev WatchResponse.PbModelSize.specOwnedV : Prop :=
+  ∀ (l : Loc) (v : etcdserverpb.WatchResponse) (c : WatchRespC) (ps : List Loc) (cached : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ watchRespOwnV (GF := GF) l v c ps ∗
+      (if cached then ⌜v.sizeCache' = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh v.Header' ps c
+       else True) }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.WatchResponse.ty @!! go!"PbModelSize"))
+      (Val #cached))
+  {{ (n : w64), RET #n; ∃ sc' : w32, watchRespOwnV l { v with sizeCache' := sc' } c ps ∗
+      ⌜watchRespSize c < 2 ^ 63 → sint.Z n = watchRespSize c ∧ sc' = cacheStore (watchRespSize c)⌝ ∗
+      (⌜watchRespSize c < 2 ^ 63⌝ -∗ watchRespSubFresh v.Header' ps c) }}
 
 end spec
 
