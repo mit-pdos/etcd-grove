@@ -189,6 +189,8 @@ local macro "campaign_wait" lr:term:max wr:term:max hd:term:max Hr:ident : tacti
     isplitr
     · unfold hdrRevAt; iframe HRev; ipureintro; exact Hhdr
     iframe HRR HKV'
+    isplitl [Horigin]
+    · iexact Horigin
     have Hmin : ∀ w ∈ sw, sint.Z ($lr) ≤ sint.Z w.createRev := by
       intro w hw
       have h1 := Hw.2 w hw
@@ -372,9 +374,8 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
   · (try iframe Hlt)
     ipureintro
     exact ⟨campaignTxn_under pfx key pv id Hpk, campaignTxn_size key pv id (by omega) Hvl⟩
-  ihave #Hres := txnCommitResultTok_result _ _ _ _ _ $$ Hres
-  iunfold txnCommitResult at Hres
-  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts⟩)
+  iunfold txnCommitResultTok at Hres
+  icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts, Htok⟩)
   · obtain ⟨e', rfl⟩ : ∃ e', err = GoInterface.ok e' := by
       cases err with
       | nil => exact absurd rfl Hne
@@ -448,6 +449,13 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
     wp_apply wp_bytes_to_string kvsl v.value DFrac.discard $$ [$Hvsl] as -
     (try wp_auto)
     obtain ⟨hc0, hc1, hc2, -⟩ := Hrevs v hv
+    ihave Horigin : iprop(∃ (t : Loc) (fresh : Bool), acquisition (GF := GF) pfx key id v.createRev t fresh) $$ []
+    · iexists resp, false
+      unfold acquisition
+      iframe HSucc
+      isplitr
+      · ipureintro; exact Hkey'
+      iapply acquisitionState_reuse pfx key v.createRev r s0 ⟨v, hv, hvk, rfl⟩ $$ Hs
     have Hcr_r : sint.Z v.createRev ≤ sint.Z r := Int.le_trans hc1 hc2
     wp_if_destruct
     · -- the same value: it is the proposal at `r`
@@ -517,6 +525,17 @@ theorem Election.Campaign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := 
     have hok' : [createGuard key (W64 0)].all (cmpHolds s0) = true := hok
     rw [hok']
     ihave #Hs := txnStates_after pfx r s0 _ $$ Hts
+    ihave Horigin : iprop(∃ (t : Loc) (fresh : Bool), acquisition (GF := GF) pfx key id r t fresh) $$ [Htok]
+    · iexists resp, true
+      unfold acquisition
+      iframe HSucc
+      isplitr
+      · ipureintro; exact Hkey'
+      unfold txnStates
+      simp only [↓reduceIte]
+      icases Hts with ⟨#Hpre, -⟩
+      obtain ⟨v, hv, hvk, hvc, -⟩ := hkv
+      iapply acquisitionState_create pfx key pv id r s0 Hr0 ⟨v, hv, hvk, hvc⟩ $$ [$Hpre $Hs $Htok]
     ihave #HKV' : keyValAt (GF := GF) pfx key r pv r $$ []
     · unfold keyValAt; iexists _; iframe Hs; ipureintro; exact hkv
     have HREV : 0 < sint.Z (r) ∧ sint.Z (r) ≤ sint.Z r ∧ sint.Z r ≤ sint.Z (r) := ⟨Hr0, Int.le_refl _, Int.le_refl _⟩
