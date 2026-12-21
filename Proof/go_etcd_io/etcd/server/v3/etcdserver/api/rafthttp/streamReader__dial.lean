@@ -4,6 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/streamReader__d
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.strings.TrimSuffixAny
 public import Proof.github_com.Masterminds.semver.v3.MustParsePure
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__dial
@@ -30,6 +31,10 @@ public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.9s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

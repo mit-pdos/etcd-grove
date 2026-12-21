@@ -50,6 +50,8 @@ local macro "newsession_rest" sid:term:max lid:term:max : tactic => `(tactic| (
       icases Hka with ⟨%γk, #Hka⟩
       ihave #Hka' := Hka
       iunfold isChanAny at Hka'
+      icases Hka' with ⟨%Pka, #Hka'⟩
+      iunfold isChanAnyP at Hka'
       icases Hka' with ⟨#Hkach, #Hkainv⟩
       ihave %Hkann := isChan_not_null $$ Hkach
       (try wp_auto)

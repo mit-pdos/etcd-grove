@@ -3,8 +3,9 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/kv__Put.lean`. Lean-first (no Rocq coun
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.kv__Put
+public import Spec.go_etcd_io.etcd.client.v3.kv__PutO
 public import Spec.go_etcd_io.etcd.client.v3.kv__Do
+public import Proof.go_etcd_io.etcd.client.v3.KVDoPlain
 public import Spec.go_etcd_io.etcd.client.v3.OpPut
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
@@ -32,6 +33,7 @@ theorem kv.Put.wp_generic
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Put.specG (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specGP_of wp_Do
   intro api conn addr ci om cd key val sl gs Sp Qp Ψp
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hopts, %Hnp, #Hrpc, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
@@ -52,10 +54,7 @@ theorem kv.Put.wp_generic
     iframe # Hrun
     ipureintro; exact Ht
   ihave Hout' : putCallOut Qp r.put' err $$ [Hout]
-  · have Heq : doOut (opPutModel key val gs) Qp (fun _ => iprop(True)) (fun _ => iprop(True)) r err =
-        putCallOut Qp r.put' err := by
-      unfold doOut; rw [Ht]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_put Ht); iexact Hout
   iunfold putCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -165,11 +164,14 @@ theorem kv.Put.wp_members
   iapply HΦ
   iframe Hlt Hout
 
-theorem kv.Put.wp_proof
+/-- **The one proof of `kv.Put`** (#100): the reply's key-values' `Key` fields owned (`kv.Put.specO`);
+`kv.Put.spec` is its corollary (`kv.Put.wp_proof`, below). -/
+theorem kv.Put.wp_proofO
     (wp_OpPut : OpPut.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    kv.Put.spec (GF := GF) (hG := hG) := by
+    kv.Put.specO (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specP_of wp_Do
   intro api γ wl dup ci cd key val sl gs Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hnp, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht, Hl, Hw⟩ := Hnp
@@ -188,12 +190,7 @@ theorem kv.Put.wp_proof
     iframe # Hrun
     ipureintro; exact ⟨Ht, Hl, Hw⟩
   ihave Hout' : putCallOut (putStOk γ (putWireOf (opPutModel key val gs)) Q) r.put' err $$ [Hout]
-  · have Heq : doOut (opPutModel key val gs) (putStOk γ (putWireOf (opPutModel key val gs)) Q)
-        (rangeStOk (rangeWireOf (opPutModel key val gs)) Q)
-        (delStOk (deleteWireOf (opPutModel key val gs)) Q) r err =
-        putCallOut (putStOk γ (putWireOf (opPutModel key val gs)) Q) r.put' err := by
-      unfold doOut; rw [Ht]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_put Ht); iexact Hout
   iunfold putCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -276,6 +273,14 @@ theorem kv.Put.wp_proof
       iintro %he
       subst he
       exact absurd keyNotFoundDesc_mem_handlerDescs hm
+
+/-- `kv.Put.spec`: `kv.Put.wp_proofO` through `kv.Put.spec_of_specO` (the reply persisted). -/
+theorem kv.Put.wp_proof
+    (wp_OpPut : OpPut.spec (GF := GF) (hG := hG))
+    (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    kv.Put.spec (GF := GF) (hG := hG) :=
+  kv.Put.spec_of_specO (kv.Put.wp_proofO wp_OpPut wp_Do wp_ContextError)
 
 end proof
 

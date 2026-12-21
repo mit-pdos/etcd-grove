@@ -7,6 +7,7 @@ frame), and the rest is a bbolt image of the certificate's data, which `SaveDBFr
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotHandler__ServeHTTP
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkClusterCompatibilityFromHeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.messageDecoder__decodeLimit
@@ -42,6 +43,10 @@ public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.2s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

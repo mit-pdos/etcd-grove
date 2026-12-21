@@ -8,6 +8,7 @@ wrapper, `quotaLease_revokeHandlerOk`) meet a spec the embedded service's meet
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer__LeaseGrant
+public import Proof.google_golang_org.grpc.InvGrpcStream
 
 @[expose] public section
 
@@ -194,6 +195,28 @@ theorem v3rpc.quotaLease_leasesHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcS
   iapply Hh $$ %m %Φ %Ψe %ci %cd %r Hpre
   inext
   iexact HΨ
+
+/-- **`quotaLeaseServer.LeaseKeepAlive`** (the embedded service's, promoted; #90 E2's keep-alive
+served chain, 2026-12-13) meets the stream-handler contract the embedded service's meets
+(`grpcStreamHandlerOk`; as `quotaLease_ttlHandlerOk` for the unary methods). -/
+theorem v3rpc.quotaLease_kaHandlerOk {Req Rep : StreamMsg GF} (q s : Loc) (ls : GoInterfaceOk)
+    (S : IProp GF) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) :
+    v3rpc.quotaLeaseServerAt (GF := GF) q ls s ∗
+        grpcStreamHandlerOk (Req := Req) (Rep := Rep) #(methods ls.ty go!"LeaseKeepAlive" ls.v) S Up
+          Spec ⊢
+      grpcStreamHandlerOk (Req := Req) (Rep := Rep)
+        (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseKeepAlive") S Up Spec := by
+  iintro ⟨#Hq, #Hh⟩
+  iunfold v3rpc.quotaLeaseServerAt at Hq
+  icases Hq with ⟨%Hqn, #Hls, -⟩
+  unfold grpcStreamHandlerOk
+  iintro !> %γ %Dn %ci %cd %st %Φ HSpec HS Hst HRt HSt HAux HΦ
+  rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaLeaseServer.ty) (m := go!"LeaseKeepAlive")]
+  wp_pures
+  wp_auto
+  iapply Hh $$ %γ %Dn %ci %cd %st %Φ HSpec HS Hst HRt HSt HAux
+  inext
+  iexact HΦ
 
 end lemmas
 

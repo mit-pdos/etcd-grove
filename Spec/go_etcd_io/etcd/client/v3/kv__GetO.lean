@@ -25,12 +25,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `kv.Get.spec` with the reply's message owned (`rangeRespMsgO`; see the file header). -/
+/-- `kv.Get.spec` with the reply's message owned (`rangeRespMsgO`; see the file header), over `isKvW kv γ wl dup`
+at any workload `wl` (a range does not depend on it; ledger 2026-12-19, KVO2): `kv.Get.spec`'s `isKv` gives it
+(`isKv_W`). -/
 abbrev kv.Get.specO : Prop :=
-  ∀ (kv : Loc) (γ : KVNames) (dup : Bool) (ctx : GoInterfaceOk)
+  ∀ (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
     (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKv kv γ dup ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKvW kv γ wl dup ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ optsAtRes opts_sl opts R ∗ R ∗
       sortNamesIf (opGetModel key opts).base.sortSet ∗
       ⌜¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1⌝ ∗
@@ -51,9 +53,10 @@ abbrev kv.Get.specO : Prop :=
 /-- **`kv.Get.spec` is a corollary**: the reply's message persisted (`rangeRespMsgO_persist`). -/
 theorem kv.Get.spec_of_specO (h : kv.Get.specO (GF := GF) (hG := hG)) : kv.Get.spec (GF := GF) (hG := hG) := by
   intro api γ dup ci cd key sl gs R Q
-  iintro %Φ Hpre HΦ
+  iintro %Φ ⟨#Hpi, Hlt, #Hkv, Hpre⟩ HΦ
+  ihave #HkvW := isKv_W api γ none dup $$ Hkv
   iapply wp_fupd
-  iapply (h api γ dup ci cd key sl gs R Q) $$ Hpre
+  iapply (h api γ none dup ci cd key sl gs R Q) $$ [$Hpi $Hlt $HkvW $Hpre]
   inext
   iintro %resp %err ⟨Hlt, HR, Hout⟩
   icases Hout with (⟨%He, %m, %σ, Hm, HQ, %Hs⟩ | Herr)

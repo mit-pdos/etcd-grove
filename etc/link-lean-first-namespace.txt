@@ -1,0 +1,48 @@
+# The functions linked in `Proof/go_etcd_io/etcd/client/v3/namespace/Link.lean` (all Lean-first:
+# no Rocq counterpart; #100), read by `etc/gen-link.py --namespace`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `«namespace»` (`«namespace».wp_NewKV`; `namespace_NewKV`: clientv3 has a `NewKV` too); a clientv3 function's has the prefix `v3.`.
+#
+# clientv3 functions linked in clientv3's Link.
+Cmp__Clone: @
+Cmp__GetCompare: @
+Cmp__WithKeyBytes: @
+Op__WithKeyBytes: @
+Op__WithRangeBytes: @
+Op__IsSortOptionValid: @
+NewOp: @
+OpPut: @
+OpDelete: @
+OpResponse__Put: @
+OpResponse__Del: @
+OpResponse__Txn: @
+# clientv3 getters and constructors clientv3's Link does not link.
+Op__KeyBytes:
+Op__RangeBytes:
+Op__IsTxn:
+Op__Txn:
+OpTxn: Cmp__Clone
+OpResponse__Get:
+Compare__GetKey:
+Compare__GetRangeEnd:
+Cmp__KeyBytes: Compare__GetKey
+# The wrapper (client/v3/namespace/kv.go, util.go).
+prefixInterval:
+kvPrefix__prefixInterval: prefixInterval
+kvPrefix__prefixCmps: kvPrefix__prefixInterval Cmp__Clone Cmp__KeyBytes Cmp__GetCompare Cmp__WithKeyBytes Compare__GetRangeEnd
+kvPrefix__prefixOp: kvPrefix__prefixInterval kvPrefix__prefixCmps Op__IsTxn Op__Txn Op__KeyBytes Op__RangeBytes Op__WithKeyBytes Op__WithRangeBytes OpTxn
+kvPrefix__prefixOps: kvPrefix__prefixOp
+kvPrefix__unprefixGetResponse:
+kvPrefix__unprefixPutResponse:
+kvPrefix__unprefixDeleteResponse:
+kvPrefix__unprefixTxnResponse: kvPrefix__unprefixGetResponse kvPrefix__unprefixPutResponse kvPrefix__unprefixDeleteResponse
+kvPrefix__Get: NewOp Op__IsSortOptionValid kvPrefix__prefixOp OpResponse__Get kvPrefix__unprefixGetResponse
+kvPrefix__Put: OpPut kvPrefix__prefixOp OpResponse__Put kvPrefix__unprefixPutResponse
+kvPrefix__Delete: OpDelete kvPrefix__prefixOp OpResponse__Del kvPrefix__unprefixDeleteResponse
+kvPrefix__Do: Op__KeyBytes kvPrefix__prefixOp OpResponse__Get OpResponse__Put OpResponse__Del kvPrefix__unprefixGetResponse kvPrefix__unprefixPutResponse kvPrefix__unprefixDeleteResponse Op__IsTxn OpResponse__Txn kvPrefix__unprefixTxnResponse
+txnPrefix__If: kvPrefix__prefixCmps
+txnPrefix__Then: kvPrefix__prefixOps
+txnPrefix__Else: kvPrefix__prefixOps
+txnPrefix__Commit: kvPrefix__unprefixTxnResponse
+kvPrefix__Txn: txnPrefix__If txnPrefix__Then txnPrefix__Else txnPrefix__Commit
+namespace_NewKV: kvPrefix__Get kvPrefix__Put kvPrefix__Delete kvPrefix__Do kvPrefix__Txn

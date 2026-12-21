@@ -3,8 +3,9 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/kv__Delete.lean`. Lean-first (no Rocq c
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.kv__Delete
+public import Spec.go_etcd_io.etcd.client.v3.kv__DeleteO
 public import Spec.go_etcd_io.etcd.client.v3.kv__Do
+public import Proof.go_etcd_io.etcd.client.v3.KVDoPlain
 public import Spec.go_etcd_io.etcd.client.v3.OpDelete
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
@@ -32,6 +33,7 @@ theorem kv.Delete.wp_generic
     (wp_Do : kv.Do.specG (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Delete.specG (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specGP_of wp_Do
   intro api conn addr ci om cd key sl gs Sd Qd
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hopts, %Hnp, #Hrpc, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
@@ -53,11 +55,7 @@ theorem kv.Delete.wp_generic
     ipureintro; exact Ht
   ihave Hout' : deleteCallOut Qd r.del' err
       $$ [Hout]
-  · have Heq : doOut (opDeleteModel key gs) (fun _ => iprop(True)) (fun _ => iprop(True)) Qd r err =
-        deleteCallOut Qd r.del' err := by
-      unfold doOut; rw [Ht]; simp only [show (W64 3 = W64 1) = False by decide,
-        show (W64 3 = W64 2) = False by decide, ↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_del Ht); iexact Hout
   iunfold deleteCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -117,11 +115,14 @@ theorem kv.Delete.wp_members
       (attemptPre_md conn om (kvDeleteSpec ms) _ _)))
   iframe HF Hrun
 
-theorem kv.Delete.wp_proof
+/-- **The one proof of `kv.Delete`** (#100): the reply's key-values' `Key` fields owned (`kv.Delete.specO`);
+`kv.Delete.spec` is its corollary (`kv.Delete.wp_proof`, below). -/
+theorem kv.Delete.wp_proofO
     (wp_OpDelete : OpDelete.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    kv.Delete.spec (GF := GF) (hG := hG) := by
+    kv.Delete.specO (GF := GF) (hG := hG) := by
+  replace wp_Do := kv.Do.specP_of wp_Do
   intro api γ wl dup ci cd key sl gs Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hnp, Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht, Hw⟩ := Hnp
@@ -141,13 +142,7 @@ theorem kv.Delete.wp_proof
     ipureintro; exact ⟨Ht, Hw⟩
   ihave Hout' : deleteCallOut (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r.del' err
       $$ [Hout]
-  · have Heq : doOut (opDeleteModel key gs) (putStOk γ (putWireOf (opDeleteModel key gs)) Q)
-        (rangeStOk (rangeWireOf (opDeleteModel key gs)) Q)
-        (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r err =
-        deleteCallOut (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r.del' err := by
-      unfold doOut; rw [Ht]; simp only [show (W64 3 = W64 1) = False by decide,
-        show (W64 3 = W64 2) = False by decide, ↓reduceIte]
-    rw [← Heq]; iexact Hout
+  · iapply (doOut_del Ht); iexact Hout
   iunfold deleteCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
@@ -177,6 +172,14 @@ theorem kv.Delete.wp_proof
     iframe #
     ipureintro
     exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
+
+/-- `kv.Delete.spec`: `kv.Delete.wp_proofO` through `kv.Delete.spec_of_specO` (the reply persisted). -/
+theorem kv.Delete.wp_proof
+    (wp_OpDelete : OpDelete.spec (GF := GF) (hG := hG))
+    (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    kv.Delete.spec (GF := GF) (hG := hG) :=
+  kv.Delete.spec_of_specO (kv.Delete.wp_proofO wp_OpDelete wp_Do wp_ContextError)
 
 end proof
 

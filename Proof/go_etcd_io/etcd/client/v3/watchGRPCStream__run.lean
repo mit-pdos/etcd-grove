@@ -4,6 +4,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.ReceiptTactics
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__run
 public import Proof.go_etcd_io.etcd.client.v3.WatchRun
@@ -37,6 +38,10 @@ public import Proof.go_etcd_io.etcd.client.v3.WatchEpoch
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096

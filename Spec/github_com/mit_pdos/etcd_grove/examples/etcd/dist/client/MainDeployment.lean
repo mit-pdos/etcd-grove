@@ -35,7 +35,7 @@ variable [package_sem : client.Assumptions]
 
 /-- Of a Go value `v` holding `d`, `kv`-only if well formed, from workload `j`'s share if `d` is well
 formed, `MainDeployment` does not panic. -/
-abbrev MainDeployment.specKv (OP : List GoString → w64 → IProp GF) : Prop :=
+abbrev MainDeployment.specKv (OP : List GoString → List GoString → w64 → IProp GF) : Prop :=
   ∀ (v : deployment.Deployment) (d : Deployment) (j : w64) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜(d.WellFormed → KvOnly d) ∧ crypto.fips140.GodebugFips140Off⌝ ∗ deploymentRepr v d ∗ readySpec ready ∗

@@ -14,6 +14,7 @@
 # client's structs whose field types these provide: `authClient`, `kv`, `watcher`, ...).
 # k8s 7f-3a: `WithPrevKV` (the etcd3 watcher's option). `WithRequireLeader` stays names-only (its
 # trust-boundary axiom, `Proof/go_etcd_io/etcd/client/v3/WithRequireLeader.lean`; 7f-3a decision D1).
+# (#101 item 11, 2026-12-21) the watch options `WithFilterPut`, `WithFilterDelete` and `WithFragment`.
 # (const-inits, 2026-11-19) the initializers of the integer and duration constants
 # `defaultUnaryMaxRetries`, `defaultStreamMaxRetries`, `defaultBackoffWaitBetween` and
 # `LeaseResponseChSize`.
@@ -62,6 +63,9 @@ translate = [
   "WithLimit",
   "WithRev",
   "WithPrevKV",
+  "WithFilterPut",
+  "WithFilterDelete",
+  "WithFragment",
   "WithPrefix",
   "WithRange",
   "WithFromKey",
@@ -131,6 +135,10 @@ translate = [
   "DeleteResponse.OpResponse",
   "TxnResponse.OpResponse",
   "OpResponse.Get",
+  # (#100, 2026-12-19) client/v3/namespace: the setters of the key and range end it prefixes, and the
+  # response accessors it unprefixes
+  "Op.WithKeyBytes", "Op.WithRangeBytes", "Cmp.WithKeyBytes",
+  "OpResponse.Put", "OpResponse.Del", "OpResponse.Txn",
   # client/v3/experimental/recipes: the options of its gets
   "WithFirstRev",
   "WithFirstKey",
@@ -322,10 +330,10 @@ translate = [
   # `NewMaintenance.wp_proof`
   "NewCluster", "RetryClusterClient", "NewMaintenance", "RetryMaintenanceClient",
   # The maintenance workload calls these promoted Client methods through the embedded
-  # Maintenance interface. Defragment and HashKV dial the given endpoint on each call.
-  "Client.Defragment", "Client.HashKV", "Client.AlarmList", "Client.Dial",
-  "maintenance.Defragment", "maintenance.HashKV", "maintenance.AlarmList",
-  "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Alarm",
+  # Maintenance interface. Defragment, Status and HashKV dial the given endpoint on each call.
+  "Client.Defragment", "Client.HashKV", "Client.Status", "Client.AlarmList", "Client.Dial",
+  "maintenance.Defragment", "maintenance.HashKV", "maintenance.Status", "maintenance.AlarmList",
+  "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
   # (prove-ps2-rqb, 2026-11-22) the backoff functions: client.go's `roundRobinQuorumBackoff`,
   # retry_interceptor.go's `backoffLinearWithJitter` and the variable `defaultOptions` it initializes,
   # utils.go's `jitterUp` (float arithmetic over `math/rand.Float64`, the trust-boundary axiom

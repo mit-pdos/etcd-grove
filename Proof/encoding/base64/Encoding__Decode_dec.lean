@@ -5,6 +5,7 @@ translated body (`encoding/base64`, go1.27.3). Lean-first (#81 group S, 2026-12-
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.encoding.base64.Encoding__Decode
 public import Spec.encoding.base64.Encoding__decodeQuantum
 public import Spec.encoding.base64.assemble32
@@ -15,6 +16,10 @@ public import Proof.encoding.base64.Lemmas
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

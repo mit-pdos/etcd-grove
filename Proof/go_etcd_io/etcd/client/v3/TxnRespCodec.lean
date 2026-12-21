@@ -135,7 +135,8 @@ instance txnRespMsgU_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespMs
 /-- **`pbTxnResponse` restated over the instance** (`txnRespMsgU` its `send` and `recv`). -/
 def pbTxnResponseU : ProtoMsg GF :=
   { pbTxnResponse with send := txnRespMsgU, recv := txnRespMsgU,
-                       recv_persistent := fun l m => txnRespMsgU_persistent l m }
+                       recv_persistent := fun l m => txnRespMsgU_persistent l m,
+                       recvOwn := fun _ _ => iprop(True) }
 
 theorem pbTxnResponseU_send : (pbTxnResponseU (GF := GF)).send = txnRespMsgU := rfl
 

@@ -21,6 +21,7 @@ from `localOk`, `coverOk` (N1-R2) and `swift.fill_order`; the witnesses by
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.NewLeaderReqs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.FillOrder
@@ -31,6 +32,10 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.GhostS
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.FillAckNDefs
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -9% of this module's CPU (2026-12-21; notes/STATUS.md, "Build performance (2026-12-21)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 1.4s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

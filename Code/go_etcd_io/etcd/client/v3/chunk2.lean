@@ -174,6 +174,7 @@ class maintenance.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_AlarmList_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"AlarmList" maintenance.AlarmList.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Defragment" maintenance.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"HashKV" maintenance.HashKV.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType maintenance.ty) go!"Status" maintenance.Status.impl
 
 attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.underlying
@@ -190,6 +191,7 @@ attribute [instance] maintenance.TypeAssumptions.type_repr
   maintenance.TypeAssumptions.ptr_AlarmList_unfold
   maintenance.TypeAssumptions.ptr_Defragment_unfold
   maintenance.TypeAssumptions.ptr_HashKV_unfold
+  maintenance.TypeAssumptions.ptr_Status_unfold
 
 class snapshotReadCloser.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying snapshotReadCloser.underlying snapshotReadCloser
@@ -361,6 +363,8 @@ class Op.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
 (App (Val (GoInstruction (MethodResolve Op.ty go!"Txn"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
   ptr_ValueBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"ValueBytes" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Op.ty go!"ValueBytes"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
+  ptr_WithKeyBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"WithKeyBytes" Op.WithKeyBytes.impl
+  ptr_WithRangeBytes_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"WithRangeBytes" Op.WithRangeBytes.impl
   ptr_applyOpts_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"applyOpts" Op.applyOpts.impl
   ptr_isWrite_unfold : MethodUnfold (go.GoType.PointerType Op.ty) go!"isWrite" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Op.ty go!"isWrite"))) (App (Val (GoInstruction (GoLoad Op.ty))) (Var "$r"))))
@@ -487,6 +491,8 @@ attribute [instance] Op.TypeAssumptions.type_repr
   Op.TypeAssumptions.ptr_Rev_unfold
   Op.TypeAssumptions.ptr_Txn_unfold
   Op.TypeAssumptions.ptr_ValueBytes_unfold
+  Op.TypeAssumptions.ptr_WithKeyBytes_unfold
+  Op.TypeAssumptions.ptr_WithRangeBytes_unfold
   Op.TypeAssumptions.ptr_applyOpts_unfold
   Op.TypeAssumptions.ptr_isWrite_unfold
   Op.TypeAssumptions.ptr_toRangeRequest_unfold
@@ -621,6 +627,7 @@ class retryMaintenanceClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLo
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Alarm" retryMaintenanceClient.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Defragment" retryMaintenanceClient.Defragment.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"HashKV" retryMaintenanceClient.HashKV.impl
+  ptr_Status_unfold : MethodUnfold (go.GoType.PointerType retryMaintenanceClient.ty) go!"Status" retryMaintenanceClient.Status.impl
 
 attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.underlying
@@ -631,6 +638,7 @@ attribute [instance] retryMaintenanceClient.TypeAssumptions.type_repr
   retryMaintenanceClient.TypeAssumptions.ptr_Alarm_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_Defragment_unfold
   retryMaintenanceClient.TypeAssumptions.ptr_HashKV_unfold
+  retryMaintenanceClient.TypeAssumptions.ptr_Status_unfold
 
 class retryAuthClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying retryAuthClient.underlying retryAuthClient

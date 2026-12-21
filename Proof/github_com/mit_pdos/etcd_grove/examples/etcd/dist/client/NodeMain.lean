@@ -38,11 +38,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-theorem NodeMain.wp_proofKv (NP : w64 → GoString → List GoString → IProp GF)
+theorem NodeMain.wp_proofKv (NP NPns : w64 → GoString → List GoString → IProp GF)
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hRot : Rotate.spec (GF := GF) (hG := hG))
-    (hNode : Node.specWith (GF := GF) (hG := hG) NP) :
-    NodeMain.specKv (GF := GF) (hG := hG) NP := by
+    (hNode : Node.specWith (GF := GF) (hG := hG) NP)
+    (hNodeNS : NodeNS.specWith (GF := GF) (hG := hG) NPns) :
+    NodeMain.specKv (GF := GF) (hG := hG) NP NPns := by
   intro w c addr eps epsL
   wp_start as ⟨%Hp, #Heps, HNP⟩
   obtain ⟨Hk, Hb⟩ := Hp
@@ -60,8 +61,20 @@ theorem NodeMain.wp_proofKv (NP : w64 → GoString → List GoString → IProp G
   · iapply HΦ; ipureintro; trivial
   have h0 : 0 ≤ sint.Z c := by word
   have h1 : sint.Z c < sint.Z w.clients := by word
-  rcases Hk with Hk | Hk <;>
-  (
+  rcases Hk with Hk | Hk
+  · rw [if_pos Hk] at *
+    simp only [Workload.val, Hk]
+    wp_auto
+    wp_apply (hRot (V := GoString) (T := go.string) eps DFrac.discard epsL c) as %out ⟨-, Hout⟩
+    · iframe #
+      ipureintro
+      intro _
+      exact ⟨h0, Hb h0 h1⟩
+    wp_apply (hNodeNS c addr out _) $$ [Hout HNP]
+    · iframe
+    iapply HΦ; ipureintro; trivial
+  · have hk2 : ¬ (W64 2 = W64 0) := by decide
+    rw [if_neg (by rw [Hk]; decide)] at *
     simp only [Workload.val, Hk]
     wp_auto
     wp_apply (hRot (V := GoString) (T := go.string) eps DFrac.discard epsL c) as %out ⟨-, Hout⟩
@@ -72,7 +85,6 @@ theorem NodeMain.wp_proofKv (NP : w64 → GoString → List GoString → IProp G
     wp_apply (hNode c addr out _) $$ [Hout HNP]
     · iframe
     iapply HΦ; ipureintro; trivial
-  )
 
 end proof
 
@@ -93,7 +105,8 @@ theorem NodeMain.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : etcd_txnlin.InM → Prop) (T : KVState → IProp GF),
       (∀ (x : VIn G) (σ : KVState), T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) →
-      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreLT (GF := GF) (ρ := ρ) G T))
+      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreLT (GF := GF) (ρ := ρ) G T)
+        (kvNodePreNsL (GF := GF) (ρ := ρ) kvAll))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG)) :
     NodeMain.spec (GF := GF) (hG := hG) := by
@@ -117,7 +130,8 @@ theorem NodeMain.wp_proof
     · iframe #
       isplitr [Hlt Hsh]
       · ipureintro; exact ⟨Or.inl hk0, fun _ _ => by omega⟩
-      iunfold kvNodePreLT
+      rw [if_pos hk0]
+      iunfold kvNodePreNsL
       iframe Hlt
       isplitr [Hsh]
       · ipureintro; exact htb
@@ -139,6 +153,7 @@ theorem NodeMain.wp_proof
     · iframe #
       isplitr [Hlt Hsh]
       · ipureintro; exact ⟨Or.inr hk2, fun _ _ => by omega⟩
+      rw [if_neg (by rw [hk2]; decide)]
       iunfold kvNodePreLT
       iframe Hlt
       isplitr [Hsh]
