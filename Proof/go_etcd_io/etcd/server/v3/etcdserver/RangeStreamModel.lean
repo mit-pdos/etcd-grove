@@ -749,6 +749,118 @@ theorem lpOk_next (o : OpFull) (k : Nat) (hk : k < 2 ^ 62) (hL : 0 ≤ sint.Z o.
     · split <;> omega
     · split <;> omega
 
+/-! ## The loop's steps -/
+
+/-- (I-R) **The page facts at the cursor**: the page at the key `kc`, revision `R` and limit `lp`, after
+`k` key-values, reads the rest of `o`'s range after `k`; `k` is before the stream's end (or `0`), and
+`lp` within the total limit (`lpOk`). -/
+def pageAt (o : OpFull) (st : List EtcdKv) (kc : GoString) (R lp : w64) (k : Nat) : Prop :=
+  rangeIn st (pageOp o kc R lp) = (rangeIn st o).drop k ∧ (k < streamLen o st ∨ k = 0) ∧ lpOk o k lp
+
+/-- The first page's facts. -/
+theorem pageAt_first (o : OpFull) (st : List EtcdKv) (R : w64) : pageAt o st o.key R (lp0 o) 0 :=
+  ⟨by rw [List.drop_zero]; exact rangeIn_congr _ _ _ rfl rfl, Or.inr rfl, lpOk_lp0 o⟩
+
+/-- A state is sorted by key. -/
+theorem stateAt_sorted' (log : Log) (r : Nat) : (stateAt log r).Pairwise etcdKvLess := by
+  unfold stateAt; exact stateAfter_sorted _
+
+/-- A read's state is sorted by key. -/
+theorem st_sorted (sv : RangeRead) : sv.st.Pairwise etcdKvLess := by
+  unfold RangeRead.st stateAt; exact stateAfter_sorted _
+
+/-- The count `withTotalCount` gives a request that is not count-only: its range's length. -/
+theorem srvCount_true (o : OpFull) (st : List EtcdKv) (hco : o.base.countOnly = false) :
+    txn.srvCount o st true = W64 ((rangeIn st o).length : Int) := by
+  unfold txn.srvCount
+  rw [if_neg (by rw [hco]; decide)]
+  congr 2
+  cases limitOf (txn.rangeLimitOf o) <;> rfl
+
+/-- **The last chunk, the range ended** (I-R): a page without `More`. -/
+theorem chunk_nomore (o : OpFull) (sv : RangeRead) (hx : rangeExact o sv)
+    (hco : o.base.countOnly = false) (kc : GoString) (R lp : w64) (k : Nat)
+    (hp : pageAt o sv.st kc R lp k) (kvs : List EtcdKv)
+    (h : txn.srvRangeOk (pageOp o kc R lp) sv.st kvs false) :
+    rangeChunkAt o sv k ⟨kvs, some (sv.hdr, W64 ((k + kvs.length : Nat) : Int), false)⟩ := by
+  obtain ⟨h1, h2, -⟩ := page_exact o sv.st hx.1 hco hx.2.2 kc R lp k hp.1 hp.2.1 hp.2.2 kvs false h
+  obtain ⟨h3, h4⟩ := h2 rfl
+  have h4' := h4
+  have hsl := streamLen_eq o sv.st
+  have h5 : k + kvs.length = (rangeIn sv.st o).length := by
+    unfold txn.srvMore at h4'
+    simp only [decide_eq_false_iff_not, not_and, Int.not_lt] at h4'
+    rw [h3]
+    split at hsl
+    · rename_i hpos; have := h4' hpos; omega
+    · omega
+  unfold rangeChunkAt
+  rw [if_neg (by rw [hco]; decide)]
+  exact ⟨h1, h3, rfl, by rw [srvCount_true o _ hco, h5], h4.symm⟩
+
+/-- **The last chunk, the total limit reached** (I-R): a page with `More` whose count reaches the
+total limit; the count adds the rest of the range (`txn.Count` from the next key). -/
+theorem chunk_more_done (o : OpFull) (sv : RangeRead) (hx : rangeExact o sv)
+    (hco : o.base.countOnly = false) (kc : GoString) (R lp : w64) (k : Nat)
+    (hp : pageAt o sv.st kc R lp k) (kvs : List EtcdKv)
+    (h : txn.srvRangeOk (pageOp o kc R lp) sv.st kvs true)
+    (hd : W64 ((k + kvs.length : Nat) : Int) = totalLim o) (v : EtcdKv) (hv : kvs.getLast? = some v)
+    (Rc : w64) :
+    rangeChunkAt o sv k ⟨kvs, some (sv.hdr, W64 ((k + kvs.length : Nat) : Int) +
+      W64 ((rangeIn sv.st (txn.countOp (v.key ++ [W8 0]) o.base.rangeEnd Rc)).length : Int), true)⟩ := by
+  obtain ⟨h1, -, h2⟩ := page_exact o sv.st hx.1 hco hx.2.2 kc R lp k hp.1 hp.2.1 hp.2.2 kvs true h
+  obtain ⟨hlp, hlen, hlt, hL, hne0, hle, hdone, -⟩ := h2 rfl
+  have hk : k + kvs.length < 2 ^ 62 := by have := hx.2.2; omega
+  have heq := (done_iff o (k + kvs.length) hk hne0 hL).1 hd
+  obtain ⟨h3, h4⟩ := hdone heq
+  have hne : kvs ≠ [] := by intro hn; rw [hn] at hlen; simp at hlen; omega
+  have hnx := page_next o sv.st (st_sorted sv) kc R lp k hp.1 kvs h h1 hne Rc (W64 0) v hv
+  have hc : rangeIn sv.st (txn.countOp (v.key ++ [W8 0]) o.base.rangeEnd Rc) =
+      rangeIn sv.st (pageOp o (v.key ++ [W8 0]) Rc (W64 0)) := rangeIn_congr _ _ _ rfl rfl
+  rw [hc, hnx, List.length_drop]
+  unfold rangeChunkAt
+  rw [if_neg (by rw [hco]; decide)]
+  refine ⟨h1, h3, rfl, ?_, h4.symm⟩
+  rw [srvCount_true o _ hco, ← BitVec.ofInt_add]
+  congr 1
+  omega
+
+/-- **A chunk before the last** (I-R): a page with `More` whose count does not reach the total limit;
+the next page, from its last key's successor at the next limit, has the page facts. -/
+theorem chunk_more_mid (o : OpFull) (sv : RangeRead) (hx : rangeExact o sv)
+    (hco : o.base.countOnly = false) (kc : GoString) (R lp : w64) (k : Nat)
+    (hp : pageAt o sv.st kc R lp k) (kvs : List EtcdKv)
+    (h : txn.srvRangeOk (pageOp o kc R lp) sv.st kvs true)
+    (hd : W64 ((k + kvs.length : Nat) : Int) ≠ totalLim o) :
+    rangeChunkAt o sv k ⟨kvs, none⟩ ∧ 0 < sint.Z lp ∧ sint.Z lp < 2 ^ 62 ∧
+    ∀ v, kvs.getLast? = some v → ∀ (R' adj : w64), 1 ≤ sint.Z adj →
+      pageAt o sv.st (v.key ++ [W8 0]) R'
+        (if sint.Z adj < sint.Z (totalLim o - W64 ((k + kvs.length : Nat) : Int)) then adj
+          else totalLim o - W64 ((k + kvs.length : Nat) : Int)) (k + kvs.length) := by
+  obtain ⟨h1, -, h2⟩ := page_exact o sv.st hx.1 hco hx.2.2 kc R lp k hp.1 hp.2.1 hp.2.2 kvs true h
+  obtain ⟨hlp, hlen, hlt, hL, hne0, hle, -, hnd⟩ := h2 rfl
+  have hk : k + kvs.length < 2 ^ 62 := by have := hx.2.2; omega
+  have hneq : ((k + kvs.length : Nat) : Int) ≠ sint.Z o.base.limit :=
+    fun e => hd ((done_iff o (k + kvs.length) hk hne0 hL).2 e)
+  have h3 := hnd hneq
+  have hne : kvs ≠ [] := by intro hn; rw [hn] at hlen; simp at hlen; omega
+  refine ⟨?_, hlp, by omega, ?_⟩
+  · unfold rangeChunkAt
+    rw [if_neg (by rw [hco]; decide)]
+    exact ⟨h1, h3⟩
+  · intro v hv R' adj ha
+    exact ⟨page_next o sv.st (st_sorted sv) kc R lp k hp.1 kvs h h1 hne R' _ v hv, Or.inl h3,
+      lpOk_next o _ hk hL hle hd adj ha⟩
+
+/-- A page's keys are the state's, at most `n` bytes when its log's puts are. -/
+theorem page_keys (p : OpFull) (log : Log) (r : Nat) (n : Nat) (hk : LogPutsLe n log)
+    (kvs : List EtcdKv) (more : Bool) (h : txn.srvRangeOk p (stateAt log r) kvs more) :
+    ∀ v ∈ kvs, v.key.length ≤ n := by
+  intro v hv
+  obtain ⟨w, hw, he⟩ := (srvRangeOk_weak p _ kvs more h).1 v hv
+  rw [he]
+  exact stateAt_keys hk r w (List.mem_filter.1 hw).1
+
 end rstream
 
 end EtcdGrove

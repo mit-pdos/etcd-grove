@@ -105,6 +105,42 @@ def rangeChunkOk (E : apply.AEnv GF) (F : mvcc.Log) (o : OpFull) (osv : Option R
     ⌜(∀ kv ∈ c.kvs, auth.inRange o.key o.base.rangeEnd kv.key) ∧
       (rangeExact o sv → (osv = none ∧ k = 0 ∨ osv = some sv) ∧ rangeChunkAt o sv k c)⌝)
 
+/-- **`rangeStream`'s loop phase** (I-R; `EtcdServer__rangeStream.lean`'s invariant): before the first
+page (`ph = none`) the request's revision `R`, key `kc` and the first limit, no header revision `hrv`,
+nothing sent, the floor `F` certified; after it (`ph = some sv1`, the first page's read `sv1`, the
+stream's one read when the revision is `≥ 0`) `hrv` its header revision (not `0`), `R` pinned to it
+(`rstream.rpin`) and, when `o` is served exactly at `sv1`, the next page's facts (`rstream.pageAt`). -/
+def rangeLoopPh (E : apply.AEnv GF) (F : mvcc.Log) (o : OpFull) (ph : Option RangeRead) (k : Nat)
+    (kc : GoString) (R lp hrv : w64) (osv : Option RangeRead) : IProp GF :=
+  match ph with
+  | none => iprop(⌜hrv = W64 0 ∧ osv = none ∧ k = 0 ∧ kc = o.key ∧ R = o.base.rev ∧
+      lp = rstream.lp0 o⌝ ∗ srvApi.kvLogLb E.γs F)
+  | some sv1 => iprop(rangeStreamReadOk E F o sv1 ∗ ⌜hrv = sv1.hdr ∧ sv1.hdr ≠ W64 0 ∧
+      R = rstream.rpin o sv1 ∧ (0 ≤ sint.Z o.base.rev → osv = some sv1) ∧
+      (rangeExact o sv1 → rstream.pageAt o sv1.st kc R lp k)⌝)
+
+instance rangeLoopPh_persistent (E : apply.AEnv GF) [hNx : ∀ l, Persistent (E.Nx l)] (F : mvcc.Log)
+    (o : OpFull) (ph : Option RangeRead) (k : Nat) (kc : GoString) (R lp hrv : w64)
+    (osv : Option RangeRead) : Persistent (rangeLoopPh E F o ph k kc R lp hrv osv) := by
+  unfold rangeLoopPh; cases ph <;> infer_instance
+
+/-- The floor a page reads above: `F` before the first page, the first page's log after it. -/
+theorem rangeLoopPh_floor (E : apply.AEnv GF) (F : mvcc.Log) (o : OpFull) (ph : Option RangeRead)
+    (k : Nat) (kc : GoString) (R lp hrv : w64) (osv : Option RangeRead) :
+    rangeLoopPh E F o ph k kc R lp hrv osv ⊢ ∃ fl : mvcc.Log, srvApi.kvLogLb E.γs fl ∗
+      ⌜F <+: fl ∧ ∀ sv1, ph = some sv1 → fl = sv1.log⌝ := by
+  unfold rangeLoopPh
+  cases ph with
+  | none =>
+    iintro ⟨-, #H⟩
+    iexists F; iframe H; ipureintro; exact ⟨List.prefix_refl _, fun _ h => by cases h⟩
+  | some sv1 =>
+    iintro ⟨Hr, -⟩
+    iunfold rangeStreamReadOk at Hr
+    icases Hr with ⟨#H, -, -, %Hp⟩
+    iexists sv1.log; iframe H; ipureintro
+    exact ⟨Hp.2.2.2.1, fun _ h => by cases h; rfl⟩
+
 /-- A chunk is a `rangeChunkIs`. -/
 theorem rangeChunkIs_of_ok (E : apply.AEnv GF) (F : mvcc.Log) (o : OpFull) (osv : Option RangeRead)
     (k : Nat) (sv : RangeRead) (c : RangeChunkM) (resp : Loc) :
@@ -112,6 +148,16 @@ theorem rangeChunkIs_of_ok (E : apply.AEnv GF) (F : mvcc.Log) (o : OpFull) (osv 
   iunfold rangeChunkOk
   iintro ⟨Hc, -, %Hp⟩
   iapply rangeChunkIs_of_M o resp c Hp.1 $$ Hc
+
+/-- The request, its three rewritten fields owned, is a `rangeRequestBack`. -/
+theorem rangeRequestBack_of_at (r : Loc) (o : OpFull) :
+    txn.rangeRequestAt (GF := GF) r (DFrac.own 1) o ⊢ rangeRequestBack r := by
+  iunfold txn.rangeRequestAt
+  iintro ⟨-, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co, %minM, %maxM, %minC,
+    %maxC, HK, -, -, -, Hlim, Hrev, -⟩
+  iunfold rangeRequestBack
+  iexists ksl, rev, limit
+  iframe HK Hlim Hrev
 
 /-- A store read's error is a `rangeReadErr`. -/
 theorem rangeReadErr_of_result (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w64)
@@ -126,6 +172,42 @@ theorem rangeReadErr_of_result (resp : Loc) (err : GoInterface) (log : mvcc.Log)
   · iright; ileft; iexists ec; iframe Hec; ipureintro; exact He
 
 end defs
+
+section errs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (Moved from `EtcdServer__Range.lean`, 2026-12-21, for `rangeStream`'s proof.) A range's error: no response, and one the gRPC layer can take (mvcc's `ErrFutureRev`, or
+the context's error wrapped by `fmt.Errorf`'s `%w` (`applyErrIs_ctxErrorf`), or (M2, S1) mvcc's
+`ErrCompacted`). -/
+theorem rangeResult_errIs [_root_.Perennial.errors.Assumptions] (resp : Loc) (err : GoInterface)
+    (log : mvcc.Log) (rev : w64) (crev : Int) (o : OpFull) (wt : Bool) (hne : err ≠ GoInterface.nil)
+    (hleaf : ∀ x : Loc, errLeaf ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩) :
+    errVarLeaf (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ⊢
+      errVarLeaf (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted -∗
+      (□ ∀ c : GoInterface, context.isCtxErr c -∗ applyErrIs c) -∗
+      txn.rangeResult resp err log rev crev o wt -∗ ⌜resp = null⌝ ∗ applyErrIs err := by
+  iintro #Hv #Hvc #Hctx
+  iunfold txn.rangeResult
+  iintro (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
+  · isplitr
+    · ipureintro; exact H.2
+    iapply errVar_applyErrIs _ _ $$ Hv
+    iexists ef; iframe Hef; ipureintro; exact He
+  · isplitr
+    · ipureintro; exact H.2.2.2.1
+    ihave #He' := mvcc.rangeKeysErr_ctxErrorf _ $$ He
+    iapply applyErrIs_ctxErrorf _ hleaf $$ He' Hctx
+  · exact absurd H.2.1 hne
+  · isplitr
+    · ipureintro; exact H.2.2
+    iapply errVar_applyErrIs _ _ $$ Hvc
+    iexists ec; iframe Hec; ipureintro; exact He
+
+end errs
 
 end EtcdGrove
 end Perennial
