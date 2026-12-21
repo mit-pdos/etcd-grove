@@ -86,7 +86,7 @@ cs etcd_dist.RequestProgress_dist.wp_proof .Unwrap via etcd_dist.RequestProgress
 cs etcd_dist.RequestProgress_dist.wp_proof .Value via context.foreignCtxValue
 cs etcd_dist.RequestProgress_dist.wp_proof .Value via etcd_dist.RequestProgress_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .? via etcd_dist.Serve_dist.spec
-cs etcd_dist.Serve_dist.wp_proof .Alarm via etcd_dist.Serve_dist.spec
+cs etcd_dist.Serve_dist.wp_proof .Alarm via etcd_dist.Serve_dist.spec  # two routes: #98's Alarm GET (direct Maintenance); #99's triggerCorruptAlarm (corrupt.go:435-439) -> applyV3.Alarm (apply/uber_applier.go:228, :170), CORRUPT proved unreachable (E, #99 7897124918)
 cs etcd_dist.Serve_dist.wp_proof .Apply via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .ApplyLeasePrimary via etcd_dist.Serve_dist.spec
 cs etcd_dist.Serve_dist.wp_proof .AuthDisable via etcd_dist.Serve_dist.spec
