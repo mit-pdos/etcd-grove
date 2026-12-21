@@ -34,36 +34,6 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 
 variable (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
 
-/-- I-W, I-F. WAL existence at an image. -/
-theorem restart_wal_exist
-    (hc : (member c d bl i a).cfgOk cfg) :
-    walR.Exist.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) cfg := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro γw γf
-  simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra]
-  let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf
-  letI : ∀ x, Timeless (sd x) := by
-    intro x
-    unfold sd bkImage.srvSnapSd snapSaved
-    infer_instance
-  iintro %Φ ⟨#Hpkg, Hc⟩ HΦ
-  iunfold codeW at Hc
-  icases Hc with ⟨⟨%n, Hc⟩, Hrest⟩
-  wp_apply (walKeepR_exist (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
-      (by intros; exact walfs.wal.wp_Exist walCodec walSrvMr)
-      (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 γw
-      (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %b ⟨%h, Hc⟩
-  · iframe Hc
-  iapply HΦ
-  isplitr
-  · ipureintro; exact h
-  iunfold codeW
-  isimp only [memberClD, memberClOf]
-  iframe Hrest
-  iexists n
-  iexact Hc
-
 /-- I-W, I-F. A saved image takes the restart arm. -/
 theorem restart_wal_unsaved
     (hc : (member c d bl i a).cfgOk cfg) :

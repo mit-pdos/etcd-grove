@@ -583,11 +583,11 @@ theorem facade_bootHyps [π : NetProtoGS]
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts Q c d bl i).RestW L' w ∗ (ImgR.ofParts Q c d bl i).RestD L' w dd)
     (hfr : FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i)
-    (hNS : Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly (ImgR.ofParts Q c d bl i))) c d bl i) :
+    (hNS : Robust.MemberDiskI.newServer0.law (ImgR.IB (ImgR.bootOnly (ImgR.ofParts Q c d bl i))) c d bl i) :
     ImgR.BootHyps (ImgR.ofParts Q c d bl i) c d bl i where
   rest := { restTransfer := hRT, protoRest := facade_protoRest Q c d bl i }
   fr := hfr
-  newServer := hNS
+  newServer0 := hNS
 
 end laws
 

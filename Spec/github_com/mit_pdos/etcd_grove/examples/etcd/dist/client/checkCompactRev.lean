@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchClientDist
 
 @[expose] public section
 
@@ -39,12 +40,13 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- See the file header. -/
 abbrev checkCompactRev.spec : Prop :=
-  ∀ [π : NetProtoGS] (cl : Loc) (key : GoString) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
+  ∀ [π : NetProtoGS] (cl : Loc) (key : GoString) (eps : List GoString) (t : GName) (V0 : WEnv GF) (Γ : DistView)
     (γr : ServerRaftNames) (γ γF γh : GName) (σ₀ : KVState) (l0 : List (List mvcc.Change)),
   compactPfx <+: key → key.length ≤ 70 → Γ.kv.cret = 1 → Γ.auth = false →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ isNewClient cl eps V ∗ clientNoProxy cl ∗
+      levelTok 0 ∗ isNewClient cl eps (tableWEnv Γ eps t V0) ∗ auth.modeTag t auth.AuthMode.off ∗ ⌜eps ≠ []⌝ ∗
+      clientNoProxy cl ∗
       membersAt (Gg := hG.goose_globalGS) eps Γ ∗ kvInv (Gg := hG.goose_globalGS) γr Γ.kv ∗
       kvPfxH (Gg := hG.goose_globalGS) Γ.kv compactPfx γ cwOk γh σ₀ ∗
       cwInv (Gg := hG.goose_globalGS) γ γF ∗ cwFired (Gg := hG.goose_globalGS) γF key ∗

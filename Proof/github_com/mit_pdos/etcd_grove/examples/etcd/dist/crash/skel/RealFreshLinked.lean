@@ -19,6 +19,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHandoverCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.ImgRCode
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalOpenPins
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshExistStep
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUInst
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -356,6 +359,29 @@ theorem walHandover
   ihave Hv' := lendRecP_view L (memberWalLoc (memberNameD d i)) γw wh νk νk' $$ Hrp Hr' Hview
   iExactEq Hv'; rfl
 
+/-- (#99 boot6) **`MainLogger`'s `wal.Exist` before `NewServer` at this member's WAL probe** (`freshExistProbe.law`):
+`walU_exist`'s two answers, each a probe again (`FreshExistStep.lean`). -/
+theorem fresh_existProbe : freshExistProbe.law (member c d bl i a) := by
+  intro L hL
+  -- the generation at the deployment's context, literally (as `FreshLawGuardedLinked`): `walU_exist_spec`'s WP names
+  -- `go.sem_fn` at `atCtx L`'s context, which then reduces to `lctx` syntactically
+  obtain ⟨fl, c0, nh, gs, th, cr⟩ := L
+  dsimp only at hL
+  subst c0
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, ‹GoLocalContext›, nh, gs, th, cr⟩⟩
+  intro cfg γw hc
+  iintro %Φ ⟨#Hpkg, Hp⟩ HΦ
+  wp_apply (WalU.walU_exist_spec (G := G) (fun L0 => by
+        letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
+        intro _ _ _ _
+        exact walfs.wal.wp_ExistFree walCodec walSrvMr)
+      (memberWalLoc (memberNameD d i)) ⟨fl, _, nh, gs, th, cr⟩ rfl cfg hc.2 γw) $$ [Hp] as %b Hb
+  · iExactEq Hp; rfl
+  iapply HΦ
+  ihave Hq := WalU.walProbeU_of_exist (memberWalLoc (memberNameD d i)) γw b $$ [Hb]
+  · iExactEq Hb; rfl
+  iExactEq Hq; rfl
+
 /-- I-F, I-R, I-M. First start up to the actual handover, given this member’s bootstrap walk. -/
 theorem fresh_of_bootstrap [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -371,7 +397,10 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
+    -- (#99 boot6) the #99 premises (`CorruptLaws.lean`; the landing gate)
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     newServerFresh.toHandover (member c d bl i a) (fun _ => a.seams) (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i := by
   let im := image c d bl
@@ -407,7 +436,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (fun L => by
       simp only [member, ImgR.ofParts, parts]
       exact memberRowsD_persistent c d bl i)
-    (freshRecv c d bl i a hsd)
+    (freshRecv c d bl i a hsd) (fresh_existProbe c d bl i a) hCL
 
 end X04
 end member

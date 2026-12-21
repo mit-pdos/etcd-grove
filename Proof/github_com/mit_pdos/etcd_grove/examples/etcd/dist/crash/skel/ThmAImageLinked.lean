@@ -99,6 +99,9 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       ImgR.Hyps (Rf π boot c i) c d boot i) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+    -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -112,9 +115,9 @@ theorem etcdBootCOff_img [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb Rf hH hServe
+  intro G hb Rf hH hServe hCL
   exact etcdBootCOff_R d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb (fun π boot c i => ImgR.IB (Rf π boot c i))
-    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) hServe
+    (fun boot c i hok => laws_imgR (Rf _ boot c i) c d boot i (hH boot c i hok)) hServe hCL
 
 end thm
 

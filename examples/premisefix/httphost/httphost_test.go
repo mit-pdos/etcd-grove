@@ -67,7 +67,7 @@ func plainHostPort(h string) bool {
 	return true
 }
 
-var paths = []string{"/", "/members", "/raft/stream/msgapp/1", "/leases/internal", "/leases", "/a b/c"}
+var paths = []string{"/", "/members", "/raft/stream/msgapp/1", "/leases/internal", "/leases", "/members/hashkv", "/a b/c"}
 
 // keeps checks the two claims for host h and path p; it returns "" or what went wrong.
 func keeps(h, p string) string {

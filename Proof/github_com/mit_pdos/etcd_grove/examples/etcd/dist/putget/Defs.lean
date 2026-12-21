@@ -78,7 +78,7 @@ def memberShare (peer ep : GoString) (c : ClusterNames) (ctxs : List (List w8)) 
     memberSliceOf c [id] [id] ctxs (LogEntry.toEntries boot 0) id ∗ etcdAddrAt ep c.view id ∗
     memberNamesShare (c.ls id) (c.au id) ∗
     ∃ gr : GName, peerRegInv (Gg := G) gr ∗
-      peerAddrG (Gg := G) gr (etcdstart.dir1 peer id) { c.γ with reg := c.reg id } peer)
+      peerAddrG (Gg := G) gr (etcdstart.dir1 peer id) { c.γ with reg := c.reg id } c.γk peer)
 
 /-- **The member machine's share, once its addresses pass its check** (2026-11-24): `Member` returns at
 once unless `peer` and `client` are valid (`AddrOk`) and distinct, so the start owes it `memberShare` only
@@ -203,7 +203,7 @@ theorem wenv_nonempty (hne : mvcc.api.names_nonempty.law) : Nonempty (client.WEn
   obtain ⟨W⟩ := hW
   exact ⟨⟨⟨null, E, null, 0, 0, 0, null, 0⟩, [], [], null, null, [], null, wenvFalseModel,
     fun _ => iprop(True), fun _ => ([], ⟨null, E, null, 0, 0, 0, null, 0⟩), 0, default, W,
-    fun _ => W⟩⟩
+    fun _ => W, false, default⟩⟩
 
 end wenv
 

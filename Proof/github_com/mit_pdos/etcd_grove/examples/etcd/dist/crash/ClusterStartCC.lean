@@ -139,7 +139,7 @@ theorem clusterStartDCC [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalCon
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.fresh ctxs))
     (hNSC : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (w : DirImage),
-      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.crashed w))
@@ -150,7 +150,10 @@ theorem clusterStartDCC [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalCon
       _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i) :
+    (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i)
+    -- (#99 boot8) the #99 premises, bundled (`member_crash_boot`'s): on the #99 branches until `corruptLinks_law_holds`
+    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
@@ -206,7 +209,7 @@ theorem clusterStartDCC [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalCon
   · ipureintro
     intro i m env hm hE hB
     exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok KeepB KeepBc
-      (hboot c i) (hcrash c i) (hNSF i) (hNSC i) hServe wp_MarshalBoot hBK hCrashC Hγb
+      (hboot c i) (hcrash c i) (hNSF i) (hNSC i) hServe wp_MarshalBoot hBK hCrashC Hγb hCL
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs
   iapply (hFirst c i L m σ hL hm hS) $$ Hsh Hfs Hgs

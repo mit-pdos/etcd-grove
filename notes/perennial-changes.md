@@ -6260,3 +6260,39 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
 `splitFields s := fieldsFunc unicode.isSpace s`; Perennial `notes/false-axioms.md`). Our one caller,
 `grpc.parseServiceConfig`, only compacts fixed ASCII strings and was unaffected (ledger,
 `notes/specs-only/ledger.md`, 2026-12-16).
+
+## fmt: `%v` of a value with no `String`/`Error` method (a struct holding a map) is stuck (2026-12-19, #99 boot)
+
+- **Limitation.** `pp.printValue` is a stuck trusted stub (`Perennial/TrustedCode/fmt.lean`, `pp.printValue.impl`),
+  so `fmt.Sprintf`'s spec covers only its verified subset (`Spec/fmt/Sprintf.lean`, `fmt.Arg`: integers of the
+  predeclared types, bools, nil, strings, `[]byte`, values with `Error()`/`String()`). Any other argument
+  (a struct, a map, a named string or integer type) reaches `printArg`'s default case, `handleMethods` (false),
+  then `printValue`: no WP can be proved through it.
+- **Where it bites.** etcd's `(*featureGate).SetFromMap` (`pkg/featuregate/feature_gate.go:247`) ends with
+  `f.lg.Info(fmt.Sprintf("feature gates: %v", f.enabled))`, `f.enabled` an `atomic.Value` (`struct{ v any }`
+  holding a `map[Feature]bool`; Go prints `{map[CompactHashCheck:true InitialCorruptCheck:false]}`). The dist
+  server's `featureGate` (#99, f8b106da6e0) calls it, so `etcd_safe`'s boot needs it. Its `Warn` lines
+  (`%s` of the named `Feature`) are stuck too, but `SetFromMap.spec` excludes them (GA and deprecated
+  features only; the server's are alpha).
+- **Workaround here.** None that keeps the approved Go: `SetFromMap.spec`
+  (`Spec/go_etcd_io/etcd/pkg/v3/featuregate/featureGate__SetFromMap.lean`) is stated, its proof is not written
+  (and `SetFromMap` is not translated yet: `featuregate.toml`). Program alternative, needing approval:
+  `featureGate` through `OverrideDefault` (no `%v` line for an alpha feature; `Enabled` then answers the new
+  default, as it would the set value).
+- **Proposed change.** A model of `printValue` for the kinds etcd prints: structs (`{f1 f2}`), interfaces (the
+  dynamic value), maps with string-kind keys sorted (`internal/fmtsort` on strings) and bool/string/integer
+  values, named string and integer types (their underlying value) -- over Perennial's reflect model, with a
+  `fmt.Arg` case per kind (or one `Arg.any` whose output is unspecified but which never gets stuck, enough for
+  log lines). General, not shaped by this caller: every `%v` of a struct in a log line hits it.
+
+## A fully owned slice of structs is shorter than `maxAddr` (2026-12-20, #99 gate)
+
+- **Where.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/KvHashSliceBound.lean` (local), for
+  `corruptionChecker.uncheckedRevisions`: `slices.SortFunc`'s spec needs `≤ 2^62` elements, and the slice is
+  `Hashes()`'s, of unknown length.
+- **Limitation.** `ownSlice_length_lt_maxAddr_of_cells` (`Golang/Theory/SliceBounds.lean`) needs each element's
+  points-to to be one heap cell holding `#v`; a struct (or any integer: `bytesPointsto`) is not.
+- **Proposed change.** Its statement for a cell `h l` of value `g v` the element's points-to contains
+  (`ownSlice_length_lt_maxAddr_of_cellsF`, same proof), and an instance-level lemma giving such a cell for every
+  `TypedPointsto` of a nonzero-size type (a struct's first field, an integer's first byte). General: every
+  `SortFunc` of a slice built elsewhere needs it.

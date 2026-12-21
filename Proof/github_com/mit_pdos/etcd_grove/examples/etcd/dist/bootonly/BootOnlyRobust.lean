@@ -29,6 +29,8 @@ Listed in `etc/tier-linking.txt` (it applies `ThmA`'s and `SlotRealize`'s linkin
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
+public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.featureGate__OverrideDefault
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.bootOnlyClass
@@ -73,7 +75,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
     (Hcok : memberClOk (memberClD c d boot))
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.LawsB I c d boot i) :
+    (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.LawsB0 I c d boot i) :
     letI := etcdNetExtsCrashInterpD4b
     Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps (bootOnlyProg d i)
       env (Robust.memberPcRD (GF := etcdDistGF) I c d boot i) := by
@@ -196,7 +198,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       ihave #Hcfg' : configRepr (GF := etcdDistGF) cv d i $$ []
       · iexact Hcfg
       iunfold configRepr at Hcfg'
-      icases Hcfg' with ⟨%m', -, #Hcl⟩
+      icases Hcfg' with ⟨%m', %Hm'', #Hcl⟩
       -- `proxyEnvSet()`: return if set
       wp_apply (server.proxyEnvSet.wp_proof os.Getenv.wp_linked) $$ [$Ptl] as %bp Hnp
       cases bp
@@ -218,9 +220,9 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- `serverConfig(c, zap.NewNop())`
       wp_apply zap.NewNop.wp_proof as %lg #Hzlg
       (try wp_auto)
-      wp_apply (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate cv
+      wp_apply (server.serverConfig.wp_proof (server.featureGate.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate featuregate.featureGate.OverrideDefault.wp_proof) cv
           (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
-        as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
+        as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc, -⟩
       · iframe #
       ihave #Hcfe : etcdstart.clusterFacts (GF := etcdDistGF) (memberClD c d boot).γ (memberClD c d boot).γk
           (memberClD c d boot).issued (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs
@@ -237,12 +239,13 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
       -- (batch 3, L8) the step's row: the interface's built row at the names the slot held (dropped below:
       -- `MainBootOnly` returns after `NewServer`)
-      ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
+      -- (#99 boot9) `MainBootOnly` calls `NewServer` directly (no `wal.Exist`): the step without it, `Robust.nsStepB0`
+      ihave HNS : Robust.nsStepB0 (GF := etcdDistGF) (hG := hG)
           (fun srv ρ E₀ γl => iprop(∃ x : GName × Perennial.EtcdGrove.Robust.MemberDur, I.built x.1 ⟨fl, lctx, nh, gs, th, cr⟩ x.2 srv ρ E₀ lg
-            (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) .none γl))
+            (memberNet (hG := hG) c.net (dirD d) c.γ c.γk) (memberIdD d i) .none γl))
           (fun _ => True) cv lg (d.members.map peerOf) (c.view false) $$ [Hslot' Htkb Hlc4]
-      · iunfold server.MainLogger.nsStepB
-        iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
+      · iunfold Robust.nsStepB0
+        iintro %cfg %cluster %M %pu %cu %fgp %bch %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
         iunfold Robust.memberGenSlotR at Hslot'
@@ -264,11 +267,11 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iexact Hkeep
           imodintro
           iframe Hnc
-          ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
+          ihave Hns := (hLaws.newServer0 ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
             Hpk Hzlg Hcfg Hdf Hcfe [Hcode]
           · simp only [if_neg (by decide : lease.Mode.none ≠ lease.Mode.revocable)]; iexact Hcode
-          iunfold server.MainLogger.nsStepB at Hns
-          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre
+          iunfold Robust.nsStepB0 at Hns
+          iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %bch %Φ' Hpre
           iintro %srv %err Hr
           iapply HΦ'
           icases Hr with (Hr | ⟨%he, Ht, %ρ, %E₀, %γl, %hc, Hb⟩)
@@ -280,19 +283,32 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           · iexact Ht
           iexists ρ, E₀, γl
           isplitr
-          · ipureintro; exact hc
+          · ipureintro; exact ⟨hc.1.1, hc.2⟩
+          icases Hb with (⟨%hrb, Hb⟩ | Hb)
+          · ileft
+            isplitr
+            · ipureintro; exact hrb
+            iexists (γm, ds)
+            iexact Hb
+          iright
+          iapply (srvInitCheckOk_mono_upd srv _ _) $$ [Hb]
+          isplitl [Hb]
+          · iexact Hb
+          iintro Hq
+          imodintro
           iexists (γm, ds)
-          iexact Hb
+          iexact Hq
         · imod Htkb2 with Htkb2
           iexfalso
           iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
-      iunfold server.MainLogger.nsStepB at HNS
+      iunfold Robust.nsStepB0 at HNS
       wp_apply HNS $$ [Htok] as %srv %err Hres
       · isplitr
-        · ipureintro; exact Hsc
+        · -- (#99 boot9) the corruption check's period is non-negative (`WellFormed`'s rule, f8b106da6e0)
+          ipureintro; exact ⟨Hsc.1, Hsc.2.1, Hsc.2.2, by rw [Hm''.2]; simpa [configOf] using Hd.checkPeriods.1⟩
         iframe
         iframe #
       icases Hres with (⟨%Herr', Htok⟩ | ⟨%Herr', Htok, %ρ, %E₀, %γl, %Hγn, Hmb⟩)
@@ -414,7 +430,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (I : ClusterNames → Nat → Robust.MemberDiskI etcdDistGF)
     (hLaws : ∀ (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.MemberDiskI.LawsB (I c i) c d boot i) :
+      Robust.MemberDiskI.LawsB0 (I c i) c d boot i) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
@@ -496,7 +512,7 @@ theorem etcdBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     ∀ (I : NetProtoGS → ClusterNames → Nat → Robust.MemberDiskI etcdDistGF),
     (∀ [π : NetProtoGS] (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
-      Robust.MemberDiskI.LawsB (I π c i) c d boot i) →
+      Robust.MemberDiskI.LawsB0 (I π c i) c d boot i) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (bootServers d σs)[i]? = some m →
@@ -647,7 +663,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **Theorem A's open laws but `Serve`** (`etcdBootCOff_viaSlot`'s hypotheses `hF0e`, `hR`, `hNSF`, `hNSC`,
 `hCrashC`, `hBK`, word for word; not `hServe`: the boot-only program serves nothing), at every Go context, deployment
 and global ghost state. Today's slot realizes the facade's laws from them (`I_slot_laws`); they are open in theorem A
-too, not `sorry`s of this file. -/
+too, not `sorry`s of this file. (#99 boot9, 2026-12-20) `hNSC` stays at `NewServer.arm.law` (theorem A's is now
+`armE`, with `MainLogger`'s `wal.Exist` folded in; `MainBootOnly` runs no `Exist`), and the #99 bundle `hCL` (A's
+too) is added; today's slot realizes the boot-only laws from them (`I_slot_lawsB0`). -/
 def BootOnlyOpenLaws : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
@@ -680,7 +698,11 @@ def BootOnlyOpenLaws : Prop :=
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) ∧
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
-      bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+      bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) ∧
+    -- (#99 boot9) the #99 premises, bundled (`member_crash_boot`'s): the slot's (4) builds the running monitors' row;
+    -- on the #99 branches until `corruptLinks_law_holds` (the landing gate)
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
 
 set_option maxHeartbeats 1600000 in
 /-- **The boot-only start at today's slot**: `etcdBootOnly_R` at `I_slotD` and `I_slot_laws` (as `etcdBootCOff_viaSlot`
@@ -715,7 +737,7 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ ([] : List (Expr × state)), Ps j := by
   intro G hb
-  obtain ⟨hF0e, hR, hNSF, hNSC, hCrashC, hBK⟩ := hL d
+  obtain ⟨hF0e, hR, hNSF, hNSC, hCrashC, hBK, hCL⟩ := hL d
   have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
       memberGen_crash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
@@ -735,10 +757,10 @@ theorem etcdBootOnly_viaSlot [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
   exact etcdBootOnly_R d Hd Hcls boot Hbf Henv σs Hσs HEnv Hbinlog Hfips hb
     (fun _ c i => I_slotD c d boot i (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-    (fun c i hok => (I_slot_laws c d boot i _ _ hok Hd Hcls Henv Hfips hb
+    (fun c i hok => I_slot_lawsB0 c d boot i _ _ hok Hd Hcls Henv Hfips hb
       (memberFirst_of_share_law_holds Hd Hcls.1 hb c boot i) (hcrash boot c i)
       (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
-      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC).toLawsB)
+      (hNSF i) (hNSC i) (fun L => hBK L) hCrashC hCL)
 
 end bridge
 

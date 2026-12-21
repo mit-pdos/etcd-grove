@@ -290,6 +290,8 @@ kvHasher__Hash: crc32_digest__Sum32
 # `cmp.Compare` (etcd-grove's spec at `int64`, Spec/cmp/Compare.lean)
 cmp_Compare:
 hashStorage__Store: zap_Uint32 zap_Int64 zap_Logger__Info cmp_Compare
+# (#99 bridge, 2026-12-19) the corruption checker's `CompactHashCheck`: `hashStorage.Hashes`, a copy under `hashMu`
+hashStorage__Hashes:
 keyIndex__doCompact: generation__walk generation__isRecreatedAt
 keyIndex__compact: keyIndex__isEmpty zap_String zap_Logger__Panic keyIndex__doCompact generation__isEmpty
 keyIndex__keep: keyIndex__isEmpty keyIndex__doCompact generation__isEmpty

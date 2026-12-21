@@ -10,7 +10,7 @@ value is `memberCfg`'s.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.serverConfig
-public import Spec.go_etcd_io.etcd.server.v3.features.NewDefaultServerFeatureGate
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.featureGate
 
 @[expose] public section
 
@@ -76,10 +76,10 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 
 theorem serverConfig.wp_proof
-    (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG)) :
+    (wp_fG : featureGate.spec (GF := GF) (hG := hG)) :
     serverConfig.spec (GF := GF) (hG := hG) := by
   intro cv pl lg Hnd
-  wp_start as #Hcl
+  wp_start as ⟨#Hcl, #Hzl⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hcl
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit
@@ -180,8 +180,9 @@ theorem serverConfig.wp_proof
     simp only [go.arrayLiteralSize, List.foldl]
     imod ownSlice_persist _ _ _ $$ Hcu with #Hcu
     (try wp_auto)
-    -- the feature gate
-    wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+    -- the feature gate (#99 boot: `featureGate(c, lg)`)
+    wp_apply (wp_fG cv lg) $$ [] as %fgp ⟨%Hfgp, #Hfg, #Hfgi, #Hfgc, #Hflc, #Hnb⟩
+    · iframe #
     (try wp_auto)
     -- the literal
     (try wp_auto)
@@ -195,7 +196,7 @@ theorem serverConfig.wp_proof
     iframe Hpm Hsls
     isplitr; · iExactEq Hpu; rfl
     isplitr; · iExactEq Hcu; rfl
-    iframe Hfg Hfgc Hflc)
+    iframe Hfg Hfgi Hfgc Hflc Hnb)
 
 end proof
 

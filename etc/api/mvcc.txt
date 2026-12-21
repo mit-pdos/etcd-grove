@@ -21,6 +21,15 @@ exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
 exempt (^|/)storage/mvcc/ApiResults\.lean$
 # (d4-hSC, 2026-12-10) `StorageOpenMLinked`: the tagged open laws, linked; a linking file beside `ApiResults`
 exempt (^|/)storage/mvcc/StorageOpenMLinked\.lean$
+# (#99, helper "http", 2026-12-19) `Api/HashByRevLinked`: the sampled `HashByRev` contract at both `HashStorage`
+# receivers, linked (`mvcc.api.{store,watchableStore}.HashStorage.wp_linked_answer`); a linking file beside
+# `ApiResults`, which the peer hashKV route's composition (`dist/NewPeerHandlerDistLinked`, linking tier) imports
+exempt (^|/)storage/mvcc/Api/HashByRevLinked\.lean$
+# (#99 gate, 2026-12-20) `Api/HashesLinked`: `HashStorage()`'s two method contracts, linked
+# (`mvcc.api.{store,watchableStore}.HashStorage.wp_linked_answerH`, over `HashByRevLinked`); a linking file beside it,
+# which the crash compositions (`dist/crash/m1/*GuardedLinked`, `RestartWalkRtLinked`, `crash/skel/*Linked`, linking
+# tier) and the server's `Results` import for the linked `answerH`
+exempt (^|/)storage/mvcc/Api/HashesLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.etcd.server.v3.storage.mvcc
 
@@ -60,6 +69,10 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogRevs
 # workload; `evs_length_le`: counted by revisions), what v3rpc's `WatchReplyBound.lean` bounds a watch reply with;
 # imports only LogRevs, LogIn, SyncModel (listed) and the API's ApiState
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchRevCount
+# (2026-12-10, #92 watchdist) the pure amortization lemmas on a watcher's events (#81 option (B), B1), for
+# `api.onceUpTo_of_noDup`: the client's watch condition (`client/v3/WatchCanon`, `InvWatch`'s `onceLaw_holds`) from
+# a certified log's `txn.NoDupKeysPerRev`; imports only WatchRevCount (listed) and etcdserver's `txn.HistoryLaws`
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchAmort
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndex
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
@@ -100,6 +113,7 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.CompactNoDup
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ContractLaws
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Defs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ErrLaws
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashErrMsg
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Errorf
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
@@ -116,6 +130,9 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashCore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashModel
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashAnswer
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashSample
+# (#99 bridge) `Hashes()` at the API (`hashStoreHashes`), and `HashStorage()`'s two method contracts (`answerH`).
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageHashes
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageAny
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRestore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvRoTxn
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync

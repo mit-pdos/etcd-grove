@@ -12,6 +12,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberTicketLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartSnapshotLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsSelLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.CorruptLaws
 
 @[expose] public section
 set_option linter.unusedVariables false
@@ -216,13 +217,16 @@ theorem hypsSelW [HasExt reflectExt] (a : Inputs) (hKS : a.seams = seams G π bl
     (hOpenCertSel : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ⊢ openCertBRSel (memberDataNU c d bl i) L)
     (hSnapSel : snapSel.law (pinInputs a).seams (memberTickets c d bl i (pinInputs a)) (memberSelInst c d bl i))
+    -- (#99 walx, 2026-12-19) the #99 premises, bundled (`CorruptionCheck.corruptLinks.law`, dist/CorruptLaws.lean)
+    (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i (pinInputs a)) c d bl i := by
   have himg := restart_linkedSel c d bl i a Hd hs hb he.disk.2 hOpenCertSel
   rw [← hKS] at himg
-  exact hypsSel c d bl i (pinInputs a) Hd Hcls hb he hs h hns himg hSnapSel hf hst hcU hcR
+  exact hypsSel c d bl i (pinInputs a) Hd Hcls hb he hs h hns himg hSnapSel hCK hf hst hcU hcR
 
 end X04
 end member

@@ -272,7 +272,10 @@ def ServerCfg.Encodes (t : ServerCfg) (c : etcd_dist.ServerCfg) : Prop :=
     | .off => sint.Z c.retention = 0
     | .revision r => c.compactorMode = go!"revision" ∧ sint.Z c.retention = r ∧ r ≠ 0
     | .periodic p => c.compactorMode = go!"periodic" ∧ sint.Z c.retention = p ∧ p ≠ 0) ∧
-  uint.Z c.snapCount = t.snapCount ∧ uint.Z c.catchUp = t.catchUp ∧ c.auth = t.auth
+  uint.Z c.snapCount = t.snapCount ∧ uint.Z c.catchUp = t.catchUp ∧ c.auth = t.auth ∧
+  -- (#99 boot2, 2026-12-19) the corruption checks' periods not negative (Go's `deployment.WellFormed`,
+  -- `deployment.go:417`, f8b106da6e0: `time.NewTicker` panics on a negative period)
+  0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime
 
 /-- A workload's Go value: its kind's number, and the parameters the kind has (the others any: Go
 ignores them). -/
@@ -320,6 +323,12 @@ theorem Deployment.WellFormed.addrs {d : Deployment} (h : d.WellFormed) :
   have e := typed.Deployment.addrs_encodes he
   rw [← e]
   exact ⟨hw.2.2.2.2.1, hw.2.2.2.1⟩
+
+/-- **A well-formed deployment's corruption check periods are not negative** (#99 boot2; `ServerCfg.Encodes`'s). -/
+theorem Deployment.WellFormed.checkPeriods {d : Deployment} (h : d.WellFormed) :
+    0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime := by
+  obtain ⟨t, he, -⟩ := h
+  exact he.2.2.1.2.2.2.2
 
 /-- **A well-formed deployment's members** (N5): at least one and at most `maxMembers`, their names distinct,
 valid (`nameOk`) and of at most `maxNameLen` bytes. -/

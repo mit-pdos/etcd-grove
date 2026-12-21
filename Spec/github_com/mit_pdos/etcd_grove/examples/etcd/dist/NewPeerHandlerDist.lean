@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 public import Proof.net.http.Boundary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVPeerSource
 
 @[expose] public section
 
@@ -67,6 +68,9 @@ and h36's `verSrvOk`):
   and the dist line's `2 ^ 28` (`Serve_dist.spec`'s) implies both;
 * `srvLevels`: a request borrows at level 3 of its goroutine token, from the gRPC run pool for hashKV or
   downgrade and from `srvVerPool` for `/version`;
+* (#99, helper "http", 2026-12-19) an answer contract `Hk` with `hkvBodyOk Hk ⊢ γn.hkv` and `hkvAnsSrc E.γ Hk`: the
+  hashKV route (`EtcdServer.HashKVHandler.spec`, strengthened to `hkvProtoOkC`) answers a `200` with `Hk`'s content,
+  which `raftProto`'s `hkv` clause then admits (`hkvProtoOkC_raft`);
 * `dirHostsDistinct γn.dir`: the raft route (`EtcdServer.RaftHandler.spec`) is at the member as the owner of `pa`
   (`(netRh γn).owner pa = id`), which follows from `pa`'s URL in `γn.dir id` only when no two members share a host
   (part of `netDirOk`, which the dist callers hold by `dirD_ok`). -/
@@ -77,9 +81,12 @@ abbrev NewPeerHandler_dist.spec : Prop :=
   dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
   -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, approved 7436961410)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
+  -- (#99) the hashKV route's answer contract `Hk`: the network's `hkv` claim of a `200` at `/members/hashkv` follows
+  -- from `Hk`'s content, and the store's reads give `Hk`'s answers
+  ∀ (Hk : HkvAns GF), (∀ (R : http.HReq) (w : List w8), hkvBodyOk Hk R w ⊢ γn.hkv R w) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
       zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗ srvPeerServeOk s E ρ ∗
-      srvLgReader s }}
+      srvLgReader s ∗ hkvAnsSrc E.γ Hk }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.NewPeerHandler)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface)))
   {{ (h : GoInterface), RET #h;

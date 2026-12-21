@@ -7,6 +7,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MonitorsOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunOn
@@ -43,12 +44,15 @@ request goroutines (`srvStartReaders`, the leader-change notifier's readers), an
 (G2 keep mode, 2026-12-02) At either stop mode `K` (`run.spec`'s): the loop's share `rnWalTokLM K`, and
 the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
 before. (I-L) The caller selects the protocol link at the server's raft and late slot.
-The same link stays in the apply invariant through startup and the run loop. -/
+The same link stays in the apply invariant through startup and the run loop. (#99 boot4, 2026-12-19) With
+`pool`, the caller hands the serving stocks in `srvMonitorsRun` and `Start` builds the gRPC run pool from them
+and its read-loop slots (the running hash monitors borrow from it); without, the checks are off and the
+slots come back raw (`srvStartReaders`). -/
 abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
     (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none) (pool : Bool := false) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
@@ -60,16 +64,17 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
       srvLgReader s ∗ srvLgReader s ∗
       -- (D19i part 2) the storage version monitor's backend access (`NewServer`'s)
       srvSVRes s E ∗
-      -- (audit B4a, D19m) the hash and downgrade monitors off, and `monitorDowngrade`'s `lgMu`
+      -- (audit B4a, D19m) the downgrade monitor off, (#99 boot2, 2026-12-19) the hash monitors off or
+      -- running (`srvMonitorsRun`; until then off, `srvMonitorsOff`), and `monitorDowngrade`'s `lgMu`
       -- reader slot with (rdslot) `adjustTicks`'s transport slot and switch (`NewServer`'s
       -- `srvMonitorCfg`)
-      srvMonitorsOff s ∗ srvMonitorRes s ∗
+      srvMonitorsRun s E γr pool ∗ srvMonitorRes s ∗
       -- (2026-10-23) `publishV3`'s right to close `readych` (`NewServer`'s)
       srvReadyCloser s E }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
       isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗
-      srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s γr ∗
+      srvGoRes s ∗ srvLgReader s ∗ srvStartReaders s E γr pool ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
       ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)

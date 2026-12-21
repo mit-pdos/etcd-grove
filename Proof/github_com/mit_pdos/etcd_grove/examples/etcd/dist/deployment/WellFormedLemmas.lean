@@ -37,6 +37,8 @@ def goWellFormed (d : Deployment) : Prop :=
   (d.cfg.retention ≠ W64 0 →
     (d.cfg.compactorMode = go!"revision" ∧ 1 ≤ sint.Z d.cfg.retention) ∨
     (d.cfg.compactorMode = go!"periodic" ∧ 10 ≤ sint.Z d.cfg.retention)) ∧
+  -- (#99 boot2) the corruption checks' periods
+  (0 ≤ sint.Z d.cfg.corruptCheckTime ∧ 0 ≤ sint.Z d.cfg.compactHashCheckTime) ∧
   -- 5. compatible, the token provider, compact
   goCompatible d.workloads ∧
   (∀ w ∈ d.workloads, kindAlone w.kind = true → d.cfg.auth = true) ∧
@@ -166,14 +168,15 @@ theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk)
 theorem typedCfg_encodes (c : ServerCfg) (hs : 1 ≤ uint.Z c.snapCount) (hc : 1 ≤ uint.Z c.catchUp)
     (hr : c.retention ≠ W64 0 →
       (c.compactorMode = go!"revision" ∧ 1 ≤ sint.Z c.retention) ∨
-      (c.compactorMode = go!"periodic" ∧ 10 ≤ sint.Z c.retention)) :
+      (c.compactorMode = go!"periodic" ∧ 10 ≤ sint.Z c.retention))
+    (hp : 0 ≤ sint.Z c.corruptCheckTime ∧ 0 ≤ sint.Z c.compactHashCheckTime) :
     (typedCfg c).Encodes c ∧ (typedCfg c).Supported := by
   have hsn : ((uint.nat c.snapCount : Nat) : Int) = uint.Z c.snapCount := by word
   have hcn : ((uint.nat c.catchUp : Nat) : Int) = uint.Z c.catchUp := by word
   have hsb : uint.nat c.snapCount < 2 ^ 64 := by word
   have hcb : uint.nat c.catchUp < 2 ^ 64 := by word
   have hrb : sint.Z c.retention < 2 ^ 63 := by word
-  refine ⟨⟨?_, hsn.symm, hcn.symm, rfl⟩, ⟨?_, show 1 ≤ uint.nat c.snapCount by word, hsb,
+  refine ⟨⟨?_, hsn.symm, hcn.symm, rfl, hp⟩, ⟨?_, show 1 ≤ uint.nat c.snapCount by word, hsb,
     show 1 ≤ uint.nat c.catchUp by word, hcb⟩⟩
   · unfold typedCfg
     by_cases h0 : c.retention = W64 0
@@ -224,9 +227,9 @@ theorem forall₂_map_self {α β : Type} (l : List α) (f : α → β) (R : β 
 
 /-- **Soundness of Go's check**: a deployment that passes it is well formed. -/
 theorem goWellFormed_sound (d : Deployment) (h : goWellFormed d) : d.WellFormed := by
-  obtain ⟨hmem, hnames, hnameOk, hkinds, hnl, haddrOk, haddrNd, hnodes, hids, htok, hsc, hcu, hret,
+  obtain ⟨hmem, hnames, hnameOk, hkinds, hnl, haddrOk, haddrNd, hnodes, hids, htok, hsc, hcu, hret, hcp,
     hcompat, hauth, hcompact, hneed, hsz⟩ := h
-  obtain ⟨hcE, hcS⟩ := typedCfg_encodes d.cfg hsc hcu hret
+  obtain ⟨hcE, hcS⟩ := typedCfg_encodes d.cfg hsc hcu hret hcp
   have hwE : ∀ w ∈ d.workloads, (typedW w).Encodes w ∧ (typedW w).BoundsOk :=
     fun w hw => typedW_encodes w (hkinds w hw).1 (hkinds w hw).2
   refine ⟨typedOf d, ⟨rfl, rfl, hcE, ?_, rfl⟩, ?_⟩

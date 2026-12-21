@@ -11,6 +11,9 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Main
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inCluster
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.serverConfig
+public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__CorruptionChecker
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCorruptMonitors
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.holdForever
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewPeerHandlerDist
@@ -25,6 +28,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HashKVTrivialSrc
 
 @[expose] public section
 
@@ -63,25 +67,34 @@ request names' KV names `kvCongr` to the view `Γ`'s. What the caller's proof of
 resources) is captured by the wand. -/
 def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γn : NetNames GF)
-    (idm : w64) (lm : lease.Mode) (Γ : DistView) : IProp GF :=
+    (idm : w64) (lm : lease.Mode) (Γ : DistView)
+    -- (#99 boot8, 2026-12-19) what the built row's request names satisfy (default: `kvCongr` to the view's; the dist
+    -- member's run adds `v3rpc.memberOf`, the source of the peer hashKV route's answer contract, `wp_runC`'s `hSrc`)
+    (ReqOK : ReqNames → Prop := fun ρ => kvCongr ρ.rd.kv Γ.kv) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
-      (pu cu : GoSlice) (fgp : Loc) (Φ : val → IProp GF),
+      (pu cu : GoSlice) (fgp : Loc) (bch : Bool) (Φe : val → IProp GF),
     (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
-        ∀ n, (M.lookup n).isSome ↔ n ∈ pl.map (·.Name')⌝ ∗
+        (∀ n, (M.lookup n).isSome ↔ n ∈ pl.map (·.Name')) ∧ 0 ≤ sint.Z cv.CorruptCheckTime'⌝ ∗
       cluster ↦$□ M ∗ ([∗map] n ↦ sl ∈ M, sl ↦*□ iuP pl n) ∗
       pu ↦*□ [httpURL cv.Peer'] ∗ cu ↦*□ [httpURL cv.Client'] ∗
       isFeatureGate (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∗
-      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"CompactHashCheck" false ∗
+      featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"CompactHashCheck" bch ∗
       featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"LeaseCheckpoint" false ∗
       noProxyEnv (hG := hG) ∗ threadTok) -∗
-    (∀ (srv : Loc) (err : GoInterface),
-      ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
-        (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
-          ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗
-            memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)) -∗
-        Φ (PairV #srv #err)) -∗
-    WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
+    -- (#99 boot2, 2026-12-19) `restart := wal.Exist(cfg.WALDir())`, then `NewServer`
+    (∀ rb : Bool, (∀ Φ : val → IProp GF,
+      (∀ (srv : Loc) (err : GoInterface),
+        ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+          (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+            ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
+              ⌜ReqOK ρ ∧ Pl γl⌝ ∗
+              -- (#99 boot2) the initial corruption check's checker, at a restart (a first start's `Exist` answers
+              -- `false`: no initial check); (boot3) its resource given back into the built member
+              ((⌜rb = false⌝ ∗ memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) ∨
+                srvInitCheckOk srv (memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)))) -∗
+          Φ (PairV #srv #err)) -∗
+      WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }}) -∗ Φe #rb) -∗
+    WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir')) {{ Φe }})
 
 /-- **The `Serve` step of `MainLogger.wp_runC`** (P4-11): `etcdstart.Serve` at the member's client address, from
 the started member at keep mode `K` and lessor name `γl` (`memberUpLK K … γl`), its request names' KV names
@@ -111,7 +124,9 @@ theorem MainLogger.wp_runC
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
-    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+    (wp_WALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (wp_CorruptionChecker : EtcdServer.CorruptionChecker.spec (GF := GF) (hG := hG))
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true))
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
@@ -122,14 +137,25 @@ theorem MainLogger.wp_runC
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
     (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
-    (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ) :
+    (hServe : ∀ γl, Pl γl → MainLogger.serveStepC (GF := GF) (hG := hG) K γl lg m idm lm Γ)
+    -- (#99 boot8, 2026-12-19) what the `NewServer` step's request names satisfy (`nsStepC`'s `ReqOK`), at least
+    -- `kvCongr` to the view's
+    (ReqOK : ReqNames → Prop := fun ρ => kvCongr ρ.rd.kv Γ.kv)
+    (hReq : ∀ ρ, ReqOK ρ → kvCongr ρ.rd.kv Γ.kv := by intro ρ h; exact h)
+    -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
+    -- implying the network's `hkv` claim (default: `γn` is `memberNet …`, which claims nothing), and its source at
+    -- every started member (default: `hkvAnsSrc_trivial`)
+    (Hk : HkvAns GF := fun _ _ => iprop(True))
+    (HγnHk : ∀ (R : http.HReq) (w : List w8), hkvBodyOk Hk R w ⊢ γn.hkv R w := by hkv_tie_trivial)
+    (hSrc : ∀ (s : Loc) (E : apply.AEnv GF) (ρ ρ0 : ReqNames), ReqOK ρ0 → ρ.rd = ρ0.rd →
+      srvPeerServeOk s E ρ ⊢ hkvAnsSrc E.γ Hk := by hkv_src_trivial) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
-        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ }}
+        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ ReqOK }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
@@ -170,19 +196,34 @@ theorem MainLogger.wp_runC
   (try wp_auto)
   -- `serverConfig(c, lg)`
   wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
-    as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
-  · iExactEq Hcl; rfl
-  -- the `NewServer` step
-  iunfold MainLogger.nsStepC at HNS
-  wp_apply HNS $$ [Htok] as %srv %err Hres
+    as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfic, #Hfgc, #Hflc, -⟩
   · isplitr
-    · ipureintro; exact Hsc
+    · iExactEq Hcl; rfl
+    iexact Hzlg
+  (try wp_auto)
+  -- (#99 boot2) `restart := wal.Exist(cfg.WALDir())`: `WALDir()` the dedicated WAL directory
+  ihave #Hpcfg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
+  · iPkgInit
+  have Hwne : cfg.DedicatedWALDir' ≠ [] := by
+    rw [Hsc.1]; simp [memberCfg]
+  ipersist cfg
+  ihave #Hcfgf := cfg
+  iStructNamed Hcfgf
+  wp_apply (wp_WALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) $$ [] as -
+  · iframe #
+  -- the `NewServer` step: `wal.Exist`, then `NewServer`
+  iunfold MainLogger.nsStepC at HNS
+  wp_apply HNS $$ [Htok] as %rb HNSW
+  · isplitr
+    · ipureintro; exact ⟨Hsc.1, Hsc.2.1, Hsc.2.2, by simpa [configOf] using Hwf.checkPeriods.1⟩
     iframe
     iframe #
     isplitr
     · iExactEq Hpu; rfl
     iExactEq Hcu; rfl
-  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γl, %Hγn, Hmb⟩)
+  (try wp_auto)
+  wp_apply HNSW as %srv %err Hres
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ, %E₀, %γl, %Hγn, Hic⟩)
   · -- `NewServer` failed: return
     cases err with
     | nil => exact absurd rfl Herr
@@ -190,7 +231,53 @@ theorem MainLogger.wp_runC
     (try wp_auto)
     iapply HΦ; itrivial
   subst Herr
-  obtain ⟨Hcg, HPl⟩ := Hγn
+  -- (#99 boot2) `if restart && c.InitialCorruptCheck { if err := s.CorruptionChecker().InitialCheck(); err != nil { panic } }`
+  icases Hic with (⟨%Hrb, Hmb⟩ | Hic)
+  focus
+    subst Hrb
+    (try wp_auto)
+  rotate_left
+  focus
+    iunfold srvInitCheckOk at Hic
+    icases Hic with ⟨%cc, %Ric, #Hccf, #Hict, HRic, HQic⟩
+    cases rb
+    focus
+      iapply fupd_wp
+      imod HQic $$ HRic with Hmb
+      imodintro
+      (try wp_auto)
+    rotate_left
+    focus
+      rcases hic : d.cfg.initialCorruptCheck with _ | _
+      focus
+        iapply fupd_wp
+        imod HQic $$ HRic with Hmb
+        imodintro
+        try simp only [configOf, hic]
+        (try wp_auto)
+      rotate_left
+      focus
+        try simp only [configOf, hic]
+        (try wp_auto)
+        -- the check runs: `s.CorruptionChecker().InitialCheck()` returns `nil`
+        wp_apply (wp_CorruptionChecker srv (GoInterface.ok cc)) $$ []
+        · iframe #
+        (try wp_auto)
+        -- (#99 boot7) the check lends the main thread's level 0 (held here: before `Start`, `NewServer` gave
+        -- the thread token back), the storage lock's reader slot
+        icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, Htf⟩
+        wp_apply Hict $$ [H0 HRic] as %e ⟨%He, H0, HRic⟩
+        · iframe H0 HRic
+        ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [H0 Htf]
+        · iframe H0 Htf
+        iapply fupd_wp
+        imod HQic $$ HRic with Hmb
+        imodintro
+        subst He
+        (try wp_auto)
+  all_goals (
+  obtain ⟨HRq, HPl⟩ := Hγn
+  have Hcg := hReq ρ HRq
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
   icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   (try wp_auto)
@@ -219,11 +306,12 @@ theorem MainLogger.wp_runC
   subst Hle
   (try wp_auto)
   -- `go http.Serve(pl, etcdhttp.NewPeerHandler(lg, s))`
-  icases memberUpLK_req K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, #Hreq, #Hpso⟩
+  icases memberUpLK_reqRd K srv ρ E₀ lg γn idm lm γl $$ Hup with ⟨Hup, Hlg, %onr, %Er, %ρr, %Hρr, #Hreq, #Hpso⟩
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
+  ihave #Hsrc := hSrc srv Er ρr ρ HRq Hρr $$ Hpso
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
-      (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+      (by rw [Hγndir]; exact Hdir) Hmux Hk HγnHk) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
     · iexact Hzlg
     isplitr
@@ -232,7 +320,9 @@ theorem MainLogger.wp_runC
     · iexact Hreq
     isplitr
     · iexact Hpso
-    iexact Hlg
+    isplitl [Hlg]
+    · iexact Hlg
+    iexact Hsrc
   ihave Hup := Hup $$ Hlg
   (try wp_auto)
   wp_apply wp_fork $$ [Hsr Hlo Hh]
@@ -274,7 +364,7 @@ theorem MainLogger.wp_runC
   -- `holdForever()`: it does not return
   wp_apply wp_holdForever as HF
   iexfalso
-  iexact HF
+  iexact HF)
 
 
 end proof

@@ -41,11 +41,16 @@ def epochSt (G : WgsPrm GF) (γs : StreamNames) (b : Nat) : IProp GF :=
 /-- **`run`'s current epoch at its member** (SW1, R2): the epoch (`epochSt`), and its stream's
 dispatch, known once a response came (`Dm`, the responses taken in the epoch): at `V`'s address,
 with the metadata of an attempt of the stream's context's (`G.omd`). Before the first response the
-member is not known (a transparent retry may re-pick it), and none of `run`'s state reads it. -/
+member is not known (a transparent retry may re-pick it), and none of `run`'s state reads it. (#92
+watchdist, design §2) With the first response's published names (`streamAuxIs`, of a run `r0` whose
+certified-log list is `V`'s), and `V` the epoch's (`V.atEp` at its address and list): every later
+response is of the same list (`auxOf_inj_nlog`), so of `V`'s canonical watch facts. -/
 def epochAt (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b : Nat) (Dm : List v3rpc.WatchRespM) :
     IProp GF :=
   iprop(epochSt G γs b ∗
-    (⌜Dm = []⌝ ∨ ∃ md : GrpcMd, streamDispIs γs V.addr md ∗ clientAttemptMd V.conn G.omd md))
+    (⌜Dm = []⌝ ∨ ∃ (md : GrpcMd) (r0 : v3rpc.WRun GF), streamDispIs γs V.addr md ∗
+      clientAttemptMd V.conn G.omd md ∗ v3rpc.streamAuxIs γs (v3rpc.auxOf r0) ∗
+      ⌜r0.W.nlog = V.W.nlog ∧ V.atEp V.addr V.W.nlog = V⌝))
 
 /-- **A response taken from `respc` in the current epoch is its stream's**: at a position `k` past
 the epoch's first, its tag is the current epoch (an earlier one's count ended at or below `b`), with
@@ -54,8 +59,7 @@ theorem respcE_at (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b k : Nat) 
     (hk : b ≤ k) :
     epochSt G γs b ∗ respcE V G.omd G.γep (k : Int) p ⊢
       epochSt G γs b ∗ ∃ (a : GoString) (md : GrpcMd), streamDispIs γs a md ∗ watchMdW V G.omd a md ∗
-        respcElem γs (v3rpc.watchDn γs (V.memOf a) (V.memWOf a) (auth.mdTokenOf md))
-          ((k - b : Nat) : Int) p := by
+        respcElem γs (watchDnW V a md γs) ((k - b : Nat) : Int) p := by
   unfold epochSt respcE
   iintro ⟨⟨%eps, %γc, Ha, Hend⟩, ⟨%e, %b', %γs', %γc', %a, %md, #Hi, #Hlb, %Hb', #Hd, #Hmd, Hel⟩⟩
   ihave %Hl := mono_list_auth_idx_lookup _ _ _ _ _ $$ Ha Hi

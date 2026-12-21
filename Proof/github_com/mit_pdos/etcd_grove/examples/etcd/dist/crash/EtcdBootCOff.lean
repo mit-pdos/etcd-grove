@@ -108,7 +108,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
         (.fresh ctxs)) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF)
         (w : DirImage),
-      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      NewServer.armE.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
           (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
@@ -119,6 +119,9 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
       bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+    -- (#99 boot8) the #99 premises, bundled (`member_crash_boot`'s): on the #99 branches until `corruptLinks_law_holds`
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -132,7 +135,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK
+  intro G hb hF0e hR hNSF hNSC hServe hCrashC hBK hCL
   have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   -- P6 at the concrete keeps: `hB`/`hBc` are proved (`memberBackend_law_KeepB`/`_KeepBc`); bbolt's `hA1` and the
   -- WAL's `hQ` are `etcdCQ`'s two conjuncts
@@ -164,7 +167,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     (fun c i L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _) (hcrash boot) hNSF hNSC hServe
     (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
     (fun L => hBK L) hCrashC
-    (fun c i => memberFirst_of_share_law_holds Hd ha hb c boot i)
+    (fun c i => memberFirst_of_share_law_holds Hd ha hb c boot i) hCL
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   obtain ⟨hlog, hlmc, hcmpc, hcret, hinj⟩ := Hc
   imod (etcd_start_stable_legacy (GF := etcdDistGF) d hlegacy Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c

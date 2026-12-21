@@ -91,7 +91,7 @@ theorem wp_RunCache [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasE
     (wp_Codec : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Codec.spec (GF := GF) (hG := hG)) :
     RunCache.spec (GF := GF) (hG := hG) :=
   RunCache.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
-    ended.wp_proof checked.wp_proof client.v3.kv.wp_Get Watch_dist.wp_proof RequestProgress_dist.wp_proof
+    ended.wp_proof checked.wp_proof client.v3.kv.wp_Get (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny) (RequestProgress_dist.wp_proof client.v3.watcher.wp_RequestProgress context.wp_ErrAny)
     context.wp_ErrAny context.WithTimeoutBackground.wp_proof (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
     wp_New Cache.wp_Watch Cache.wp_RequestProgress Cache.wp_Get Cache.wp_Close
     (cacheHistory.wp_proof EtcdGrove.perclient.wp_History

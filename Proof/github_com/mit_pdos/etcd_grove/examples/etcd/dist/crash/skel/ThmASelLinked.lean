@@ -72,6 +72,8 @@ structure SelInputs where
     snapSel.law (inputs seamsX π bl c d i).seams
       (fun γA L γw γd γf => X04.memberSelectedSeam c d bl i π (inputs seamsX π bl c d i) L γw γd γf γA)
       (X04.memberSelInst c d bl i)
+  /-- (#99) the corruption checks' laws. -/
+  checks : Checks.law
 
 /-- The member's inputs are pinned already: `pinInputs` changes nothing at `Stage1.inputs`. -/
 theorem pinInputs_inputs (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat) :
@@ -93,7 +95,7 @@ theorem realR_hypsSel (H : SelInputs) (d : Deployment) (Hd : d.WellFormed)
       (fun L hl _ => X04.create c d bl i a L hl)
       (X04.walHandover c d bl i a (fun _ _ _ => rfl) (fun _ _ _ _ => rfl))
       (fun _ _ _ => rfl) rfl crashCoreF_law_holds (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl)
-      (H.snapSel π bl c d i hx)
+      (H.snapSel π bl c d i hx) H.checks
   exact X04.hypsSelW c d bl i a rfl Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i a hname,
      X04.restTransferD c d bl i a hname,
@@ -102,7 +104,7 @@ theorem realR_hypsSel (H : SelInputs) (d : Deployment) (Hd : d.WellFormed)
      X04.walOpen c d bl i a,
      X04.alloc c d bl i a Hd⟩
     (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.openCertSel π bl c d i hx)
-    (H.snapSel π bl c d i hx) hf (X04.start c d bl i a) crashCoreUF_law_holds crashCoreRF_law_holds
+    (H.snapSel π bl c d i hx) H.checks hf (X04.start c d bl i a) crashCoreUF_law_holds crashCoreRF_law_holds
 
 end Stage1
 end member
@@ -120,6 +122,9 @@ theorem etcdBootCOff_realSelOf [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
+    -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
+    (∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -133,12 +138,12 @@ theorem etcdBootCOff_realSelOf [GoGlobalContext] [lctx : GoLocalContext] [sem : 
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb
+  intro G hb hCL
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
   exact etcdBootCOff_img d Hd hlegacy Hcls σs σc σn Hp Hfips Hmux hb (Stage1.realR (Stage1.seamsX (G := G)) d)
-    (Stage1.realR_hypsSel (H (G := G)) d Hd Hcls hb he Hfips) (fun L => Stage1.hServe L)
+    (Stage1.realR_hypsSel (H (G := G)) d Hd Hcls hb he Hfips) (fun L => Stage1.hServe L) hCL
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 

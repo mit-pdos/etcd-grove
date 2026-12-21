@@ -5,10 +5,12 @@ public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
+public import GeneratedProof.go_etcd_io.etcd.pkg.v3.featuregate
 public import GeneratedProof.go_etcd_io.etcd.server.v3.config
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
 public import GeneratedProof.go_etcd_io.etcd.server.v3.features
+public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import GeneratedProof.go_uber_org.zap
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.http
@@ -106,6 +108,10 @@ noncomputable instance Config_typed_pointsto :
     "SnapCount" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"SnapCount" l) v.SnapCount' dq ∗
     "CatchUp" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CatchUp" l) v.CatchUp' dq ∗
     "Auth" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Auth" l) v.Auth' dq ∗
+    "CorruptCheckTime" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CorruptCheckTime" l) v.CorruptCheckTime' dq ∗
+    "CompactHashCheckTime" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq ∗
+    "InitialCorruptCheck" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq ∗
+    "BlockingDefrag" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -272,6 +278,70 @@ noncomputable instance Config_access_store_Auth (l : Loc) (v : github_com.mit_pd
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Auth" l) v.Auth' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Auth" l) Auth' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Auth' := Auth' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_CorruptCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CorruptCheckTime" l) v.CorruptCheckTime' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CorruptCheckTime" l) v.CorruptCheckTime' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_CorruptCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (CorruptCheckTime' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CorruptCheckTime" l) v.CorruptCheckTime' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CorruptCheckTime" l) CorruptCheckTime' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CorruptCheckTime' := CorruptCheckTime' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_CompactHashCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactHashCheckTime" l) v.CompactHashCheckTime' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_CompactHashCheckTime (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (CompactHashCheckTime' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactHashCheckTime" l) v.CompactHashCheckTime' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactHashCheckTime" l) CompactHashCheckTime' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CompactHashCheckTime' := CompactHashCheckTime' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_InitialCorruptCheck (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_InitialCorruptCheck (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (InitialCorruptCheck' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) v.InitialCorruptCheck' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"InitialCorruptCheck" l) InitialCorruptCheck' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with InitialCorruptCheck' := InitialCorruptCheck' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_BlockingDefrag (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_BlockingDefrag (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (BlockingDefrag' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) v.BlockingDefrag' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"BlockingDefrag" l) BlockingDefrag' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BlockingDefrag' := BlockingDefrag' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

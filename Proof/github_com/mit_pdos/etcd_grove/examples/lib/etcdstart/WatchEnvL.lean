@@ -5,7 +5,7 @@
 `watchEnvL m0 ms γr pfx`: the members `ms` (each its address, watch server and server watch facts,
 in order; `m0` the value read past the end), the watch contract at the cluster's committed history
 (`etcdModelOfHistory`, at the read names `γr`), the KV names `γr.kv`. `watchEnvL_conn`: the members'
-`Watch` streams at their addresses and each member's facts (`watchMemberFacts`) give the watcher's
+`Watch` streams at their addresses and each member's facts (`watchMemberFactsM`) give the watcher's
 facts at every connection to the addresses (`watchConnFacts_of_members`), what
 `isNewClient_watcher_of` takes; the addresses distinct.
 -/
@@ -44,7 +44,7 @@ def watchEnvL (m0 : WMem GF) (ms : List (WMem GF)) (γr : ReadNames) (pfx : GoSt
   ⟨(ms.getD 0 m0).2.1, (ms.getD 0 m0).1, [], null, null, pfx, null,
     v3rpc.etcdModelOfHistory γr.raft γr.kv, v3rpc.histWL γr.raft γr.kv,
     fun i => ((ms.getD i m0).1, (ms.getD i m0).2.1), ms.length, γr.kv, (ms.getD 0 m0).2.2,
-    fun i => (ms.getD i m0).2.2⟩
+    fun i => (ms.getD i m0).2.2, false, default⟩
 
 theorem watchEnvL_addrs (m0 : WMem GF) (ms : List (WMem GF)) (γr : ReadNames) (pfx : GoString) :
     (watchEnvL m0 ms γr pfx).addrs = ms.map (·.1) := by
@@ -107,10 +107,10 @@ theorem watchEnvL_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.f
       (□ [∗list] m ∈ ms, isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse)
         m.1 go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp m.2.1)
         (fun md => v3rpc.watchSpec m.2.1 m.2.2 (auth.mdTokenOf md))) ∗
-      (□ ∀ i : Nat, ⌜i < ms.length⌝ -∗ client.watchMemberFacts ((watchEnvL m0 ms γr pfx).atIdx i)) ⊢
+      (□ ∀ i : Nat, ⌜i < ms.length⌝ -∗ client.watchMemberFactsM ((watchEnvL m0 ms γr pfx).atIdx i)) ⊢
       □ ∀ (conn : Loc) (ics : List GoFunc),
         etcdWatchConn (GF := GF) conn (ms.map (·.1)) ics -∗
-          client.watchConnFacts { watchEnvL m0 ms γr pfx with conn := conn, ics := ics } := by
+          client.watchConnFactsF { watchEnvL m0 ms γr pfx with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Heof, #Hs, #Hm⟩
   iintro !> %conn %ics #Hc
   iapply watchConnFacts_of_members wp_ErrAny hAs (watchEnvL m0 ms γr pfx) conn ics

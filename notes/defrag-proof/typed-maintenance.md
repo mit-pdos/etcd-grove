@@ -38,11 +38,15 @@ For each method defined by the original table the new lookup must return
 the very same entry, including its refusal flag. An authenticated caller
 additionally requires whole-table equality. Server obligations stay exact.
 
-The review concerns `Watch_dist.wp_proof`, `RequestProgress_dist.wp_proof`
-and `authd.WatchOn_dist.wp_proof`. In the unauthenticated case
-`watchReg_of_callerAddr` derives the original Watch stream contract for
-the same member. Progress uses the existing stream. In the authenticated
-case `callerAddrAt_authOn` recovers the old precondition. The prior
+The Watch, RequestProgress and authenticated Watch contracts are now
+theorems. In `WatchTable.lean`, `tbl_watch_stream` opens the caller's
+address registration once. It takes the Watch entry from the actual
+service table by the lookup equality for the appropriate authentication
+mode. Progress uses the existing stream. In `WatchOnTable.lean`, the
+authenticated endpoint's exact registration supplies the caller view
+through `callerAddrAt_of_addr`.
+
+The prior
 [Watch review, section 3](../axiom-review/p2-watch-c.md#3-the-none-entries)
 explains why an unspecified method never guaranteed that its Go handler
 was absent. The extension gives no authority to call a new method through

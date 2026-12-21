@@ -156,3 +156,75 @@ func TestMuxBodies(t *testing.T) {
 		}
 	}
 }
+
+// doReq is do with a request body (Content-Length), as HashByRev's GET carries its JSON request.
+func doReq(t *testing.T, pats []string, method, path, body string) (int, string, string) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	got := ""
+	m := http.NewServeMux()
+	for _, p := range pats {
+		m.Handle(p, h{p, &got})
+	}
+	go http.Serve(l, m)
+	c, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprintf(c, "%s %s HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s",
+		method, path, len(body), body)
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode, resp.Header.Get("Location"), got
+}
+
+// The peer mux of etcdhttp.newPeerHandler (server/etcdserver/api/etcdhttp/peer.go:63-78), with and
+// without the optional handlers.
+var peerPats = []string{"/", "/raft", "/raft/", "/members", "/members/promote/", "/leases",
+	"/leases/internal", "/downgrade/enabled", "/members/hashkv", "/version"}
+var peerPatsNoHashKV = []string{"/", "/raft", "/raft/", "/members", "/members/promote/", "/version"}
+
+// TestHashKVNoRedirect is the Go evidence for narrowing http.mux_handlerOk_spec's 307 to the requests
+// Go's ServeMux actually redirects (#99, helper "http", 2026-12-19): a clean path that is no pattern
+// and whose path+"/" is no pattern is never redirected. A GET or POST of /members/hashkv, with a body
+// (HashByRev's request), gets 404 from the raft transport's mux (which routes no such path), the
+// hashKV handler from the peer mux, and the "/" handler (etcd's http.NotFound) from a peer mux without
+// it: never a 307. The redirects the narrowed condition keeps: an unclean path, and a path whose
+// path+"/" is a pattern.
+func TestHashKVNoRedirect(t *testing.T) {
+	body := `{"revision":5}`
+	for _, c := range []struct {
+		pats         []string
+		method, path string
+		status       int
+		loc, handler string
+	}{
+		{raftPats, "GET", "/members/hashkv", 404, "", ""},
+		{raftPats, "POST", "/members/hashkv", 404, "", ""},
+		{peerPats, "GET", "/members/hashkv", 200, "", "/members/hashkv"},
+		{peerPats, "POST", "/members/hashkv", 200, "", "/members/hashkv"},
+		{peerPatsNoHashKV, "GET", "/members/hashkv", 200, "", "/"},
+		{peerPatsNoHashKV, "POST", "/members/hashkv", 200, "", "/"},
+		// kept by the narrowed condition: unclean paths
+		{raftPats, "GET", "/members//hashkv", 307, "/members/hashkv", ""},
+		{peerPats, "GET", "/members/./hashkv", 307, "/members/hashkv", ""},
+		// kept: a path whose path+"/" is a pattern
+		{raftPats, "GET", "/raft/stream", 307, "/raft/stream/", ""},
+		{peerPats, "POST", "/members/promote", 307, "/members/promote/", ""},
+	} {
+		st, loc, hd := doReq(t, c.pats, c.method, c.path, body)
+		if st != c.status || loc != c.loc || hd != c.handler {
+			t.Errorf("pats=%q %s %q: got status %d, Location %q, handler %q; want %d, %q, %q",
+				c.pats, c.method, c.path, st, loc, hd, c.status, c.loc, c.handler)
+		}
+		t.Logf("%s %s (%d pats): %d %q handler %q", c.method, c.path, len(c.pats), st, loc, hd)
+	}
+}

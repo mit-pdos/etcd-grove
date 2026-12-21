@@ -68,21 +68,32 @@ theorem watcherConnAt_of_core (V : WEnv GF) (w : Loc) :
 
 theorem watcherConnAt_of_watcher (V : WEnv GF) (w : Loc) :
     isClientWatcher V w ⊢ watcherConnAt w V.conn := by
-  unfold isClientWatcher watchSrvFacts watcherConnAt
-  iintro ⟨%callSl, %vs, -, #Hr, -, -, -, -, -, ⟨#Hs, -⟩, -⟩
+  unfold isClientWatcher isClientWatcherR watchSrvFacts watcherConnAt
+  iintro ⟨⟨%callSl, %vs, -, #Hr, -, -, -, -, -, ⟨#Hs, -⟩, -⟩, -⟩
   iexists V.wc
   iframe Hr Hs
 
-/-- **The watcher with the facts of its connection's server** is `isClientWatcher`. -/
-theorem isClientWatcher_of_core (V : WEnv GF) (w : Loc) :
-    isClientWatcherCore V w ∗ watchConnFacts V ⊢ isClientWatcher V w := by
-  unfold isClientWatcherCore isClientWatcher watchSrvFacts
+/-- **The watcher with the facts of its connection's server** is `isClientWatcherR`. -/
+theorem isClientWatcherR_of_core (V : WEnv GF) (w : Loc) :
+    isClientWatcherCore V w ∗ watchConnFacts V ⊢ isClientWatcherR V w := by
+  unfold isClientWatcherCore isClientWatcherR watchSrvFacts
   iintro ⟨⟨%callSl, %vs, %Hw, #H1, #H2, #H3, #H4, #H5, #H6, #Hst, #Hlg, %Hp⟩, #Hf⟩
   iexists callSl, vs
   iframe #
   isplitr
   · ipureintro; exact Hw
   ipureintro; exact Hp
+
+/-- **The watcher with the facts of its connection's server and the firing capability** is `isClientWatcher`. -/
+theorem isClientWatcher_of_core (V : WEnv GF) (w : Loc) :
+    isClientWatcherCore V w ∗ watchConnFactsF V ⊢ isClientWatcher V w := by
+  iintro ⟨#Hc, #Hf⟩
+  iunfold watchConnFactsF at Hf
+  icases Hf with ⟨#Hf, #Hfc⟩
+  unfold isClientWatcher
+  iframe Hfc
+  iapply isClientWatcherR_of_core
+  iframe Hc Hf
 
 end defs
 

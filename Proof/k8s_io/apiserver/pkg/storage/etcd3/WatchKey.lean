@@ -2,10 +2,10 @@
 **The compactor's watch of its key: a response's facts** (Q1 (b) of `notes/k8s-compactor-plan.md`,
 2026-11-04). Lean-first (no Rocq counterpart).
 
-A response of the client's watch of `compact_rev_key` (`watcher.Watch.spec`'s `watchStateElem`)
-is a read of a state `σ` at which the caller's read update fired, here with `keyHistOk`: its events
-are `σ`'s events of the key through `σ`'s revision (`watchStateRespOk`), whose values
-`keyHistOk` says are `keyValOk`. So the response is `respKeyOk`, what `fromWatchResponse` takes
+A response of the client's watch of `compact_rev_key` (`kvWatcherK`'s `watchStateElemPD`) is a read
+of a state `σ`, at which the caller's read update fired if the response has events, here with
+`keyHistOk`: its events are `σ`'s events of the key through `σ`'s revision (`watchStateRespOk`), whose
+values `keyHistOk` says are `keyValOk`. So the response is `respKeyOk`, what `fromWatchResponse` takes
 (`respKeyOk_of_state`).
 -/
 module
@@ -50,9 +50,11 @@ header): `o` the watch of the key alone. -/
 theorem respKeyOk_of_state (γk : KVNames) (recorded : w64 → IProp GF) (o : OpFull)
     (ho : o.key = compactRevKey) (he : o.base.rangeEnd = []) (σ : KVState) (c c' : w64)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) :
-    respAt v r ∗ keyHistOk γk recorded σ ∗ watchStateRespOk o σ c c' v r ⊢
+    respAt v r ∗
+      □ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ keyHistOk γk recorded σ) ∗
+      watchStateRespOk o σ c c' v r ⊢
       respKeyOk γk recorded v := by
-  iintro ⟨#Hr, #Hk, #Hw⟩
+  iintro ⟨#Hr, #HkG, #Hw⟩
   unfold respKeyOk
   isplitr
   · unfold watchStateRespOk
@@ -80,6 +82,9 @@ theorem respKeyOk_of_state (γk : KVNames) (recorded : w64 → IProp GF) (o : Op
     obtain ⟨ev, hev⟩ : ∃ ev, (σ.rangeEvents o (sint.nat c + 1) (sint.nat c' + 1))[i]? = some ev := by
       have hi : i < r.events.length := (List.getElem?_eq_some_iff.mp h).1
       exact ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    -- a response with events carries the state: the update fired
+    ihave #Hk : □ keyHistOk γk recorded σ $$ []
+    · iapply HkG; ipureintro; exact ⟨H.1, Or.inl H.2.1⟩
     ihave #He := Hall $$ %i %e %ev %h %hev
     unfold eventIs
     icases He with ⟨-, #Hkv⟩

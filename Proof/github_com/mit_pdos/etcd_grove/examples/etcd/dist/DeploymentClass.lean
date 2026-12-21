@@ -303,7 +303,7 @@ needs it; such a workload runs alone). -/
 theorem auth_class {d : Deployment} (Hd : d.WellFormed) (h : d.cfg.auth = true) :
     d.workloads.map (·.kind) = [W64 5] ∨ d.workloads.map (·.kind) = [W64 6] := by
   obtain ⟨t, he, hw⟩ := Hd
-  have ha : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2]; exact h
+  have ha : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2.1]; exact h
   have hq1 : t.cfg.auth = true → ∃ w ∈ t.workloads, w.needsAuth = true := by
     grind [typed.Deployment.WellFormed]
   have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]
@@ -341,7 +341,7 @@ theorem class_auth {d : Deployment} (Hd : d.WellFormed) (h5 : d.workloads.map (�
   have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
     grind [typed.Deployment.WellFormed]
   have hta : t.cfg.auth = true := hauth _ htwm rfl
-  have hda : d.cfg.auth = true := by rw [he.2.2.1.2.2.2]; exact hta
+  have hda : d.cfg.auth = true := by rw [he.2.2.1.2.2.2.1]; exact hta
   have htl : t.workloads.length = 1 := by rw [hws.length_eq, hw]; rfl
   have hl' : t.nodes.length = t.workloads.length := by grind [typed.Deployment.WellFormed]
   obtain ⟨ns, hns⟩ := List.length_eq_one_iff.1 (show d.nodes.length = 1 by rw [← hnn, hl', htl])
@@ -377,7 +377,7 @@ theorem class_authLease {d : Deployment} (Hd : d.WellFormed) (h6 : d.workloads.m
   have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
     grind [typed.Deployment.WellFormed]
   have hta : t.cfg.auth = true := hauth _ htwm rfl
-  have hda : d.cfg.auth = true := by rw [he.2.2.1.2.2.2]; exact hta
+  have hda : d.cfg.auth = true := by rw [he.2.2.1.2.2.2.1]; exact hta
   have htl : t.workloads.length = 1 := by rw [hws.length_eq, hw]; rfl
   have hl' : t.nodes.length = t.workloads.length := by grind [typed.Deployment.WellFormed]
   obtain ⟨ns, hns⟩ := List.length_eq_one_iff.1 (show d.nodes.length = 1 by rw [← hnn, hl', htl])
@@ -406,7 +406,7 @@ theorem kinds_of_authLease {d : Deployment} (Hd : d.WellFormed) (h : ∃ w ∈ d
     subst htk
     have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
       grind [typed.Deployment.WellFormed]
-    rw [he.2.2.1.2.2.2]; exact hauth _ htwm rfl
+    rw [he.2.2.1.2.2.2.1]; exact hauth _ htwm rfl
   rcases auth_class Hd ha with h5 | h6
   · exfalso
     have hm : W64 6 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hwm, hk⟩
@@ -585,7 +585,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       (∀ ns ∈ d.nodes, ns = []) ∧ lmOf d = .none) := by
   have Hd' := Hd
   obtain ⟨t, he, hw⟩ := Hd'
-  have ha' : t.cfg.auth = false := by rw [← he.2.2.1.2.2.2]; exact ha
+  have ha' : t.cfg.auth = false := by rw [← he.2.2.1.2.2.2.1]; exact ha
   have hws := he.2.2.2.1
   have hnn : t.nodes = d.nodes := he.2.2.2.2
   have hbnd : ∀ tw ∈ t.workloads, tw.BoundsOk := by grind [typed.Deployment.WellFormed]
@@ -747,7 +747,7 @@ theorem nodeList_length_lt {d : Deployment} (Hd : d.WellFormed) : d.nodeList.len
     · rw [cls_flatten_single d.nodes j ns hns hnoth]; exact hsb.1
     · rw [List.flatten_eq_nil_iff.2 hn0]; decide
   · obtain ⟨t, he, hw⟩ := Hd
-    have ha' : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2]; exact ha
+    have ha' : t.cfg.auth = true := by rw [← he.2.2.1.2.2.2.1]; exact ha
     have hq1 : t.cfg.auth = true → ∃ w ∈ t.workloads, w.needsAuth = true := by
       grind [typed.Deployment.WellFormed]
     have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]

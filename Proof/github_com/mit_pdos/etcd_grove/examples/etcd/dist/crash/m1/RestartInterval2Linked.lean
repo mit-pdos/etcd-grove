@@ -136,7 +136,8 @@ theorem restartStore_holds_at [HasExt reflectExt] (Hp : mvcc.api.persistent.law 
     (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (γs : KVSNames)
     (A : List EntryModel) (c : Int)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)) (hc : c = crevOf γr.kv A) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A)) (hc : c = crevOf γr.kv A) :
     isMvcc (GF := GF) kv γ ∗ mvccState γ (stAt (kvModel γr.kv A) c) ∗ newServerStoreFreshA γs ∗
       srvRLogLb γr.raft A ∗ (⌜c = -1⌝ ∨ kvCmpPermit γr.kv c) ∗ ⧖ (mvcc.logCh (kvModel γr.kv A))
       ={E}=∗ kvStoreInv kv γ γr false γs ∗ wSt γs (kvModel γr.kv A) c ∗ crOwn γs c := by
@@ -183,7 +184,8 @@ theorem restartPending_to_snapshotRow [HasExt reflectExt] (Hp : mvcc.api.persist
     (bk : mvcc.KBReal) (Pk : IProp GF) (ρ r_t g_t : GName)
     (A : List EntryModel) (c : Int)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)) (hc : c = crevOf γr.kv A) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A)) (hc : c = crevOf γr.kv A) :
     isMvcc (GF := GF) kv γm ∗
       mvccState γm ⟨kvModel γr.kv A, c, none⟩ ∗
       newServerStoreFreshA γs ∗
@@ -406,7 +408,8 @@ theorem restartPrePubInv_to_kvs [HasExt reflectExt] (Hp : mvcc.api.persistent.la
     (ρ γst : GName) (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel)
     (kv : GoInterface) (γm : MvccName) (r_t g_t : GName)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0)) (w : Option GName := none) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0)) (w : Option GName := none) :
     restartPrePubInv (GF := GF) γr π bk ρ γst γs D A0 w ∗
       £ 1 ∗
       dghostVar γst (DFrac.own (1 : Qp).half) (some (some (γm, r_t)) : PrePubPhase) ∗
@@ -800,7 +803,8 @@ theorem restart_interval2_uTrue_test [HasExt reflectExt]
     (D : backend.Data) (Pk : IProp GF) (γl : GName) (rd0 : GoFunc) (Ls : List w64)
     (γr : ReadNames) (π : ApplyPhys) (ρ γst : GName) (γs : KVSNames) (A0 : List EntryModel)
     (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0))
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0) ∧
+      txn.NoDupKeysPerRev (kvModel γr.kv A0))
     (hcbl : mvcc.batchLimitOk cfg.CompactionBatchLimit')
     (hreach : mvcc.api.MvccReachable ⟨kvModel γr.kv A0, crevOf γr.kv A0, none⟩)
     (hpi : mvcc.pendItems (kvModel γr.kv A0) [] = ∅) (w : Option GName := none) :

@@ -3,6 +3,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MaintBootLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServerLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootMonoLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot
 
@@ -27,10 +28,10 @@ theorem etcd_safe : etcd_robust.spec := by
   · have hBoot : EtcdBootCAt (fun d' => d'.NoMaint ∧ d'.cfg.auth = d.cfg.auth ∧ lmOf d' = lmOf d) := by
       cases ha : d.cfg.auth
       · cases hm : lmOf d with
-        | none => exact Skel.etcdBootCOff_retention
-        | mono => exact Skel.etcdBootCOff_mono
-        | revocable => exact Skel.etcdBootCOff_revocable
-      · apply Skel.etcdBootCMode_of_serve true (lmOf d)
+        | none => exact Skel.etcdBootCOff_retention Skel.distCorruptLinks_law_holds
+        | mono => exact Skel.etcdBootCOff_mono Skel.distCorruptLinks_law_holds
+        | revocable => exact Skel.etcdBootCOff_revocable Skel.distCorruptLinks_law_holds
+      · apply Skel.etcdBootCMode_of_serve true (lmOf d) Skel.distCorruptLinks_law_holds
         intro _ _ _ _ _ _ _ _ _ G π L
         exact Serve_dist.specAtOn_live (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (lmOf d)
     refine robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
