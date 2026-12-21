@@ -120,11 +120,11 @@ func Main(w deployment.Workload, eps []string, nodes []string) Result {
 }
 
 // hasSetUp says whether a workload of kind k has a set-up: steps before its checks whose unknown
-// outcome cannot be redone (auth's users and AuthEnable, authLease's leases, leaseCatchup's first
+// outcome cannot be redone (auth's and authAdmin's users and AuthEnable, authLease's leases, leaseCatchup's first
 // lease) or that must precede the writes (the watch and the cache opened before any write).
 func hasSetUp(k deployment.Kind) bool {
 	return k == deployment.Watch || k == deployment.Cache || k == deployment.Auth ||
-		k == deployment.AuthLease || k == deployment.LeaseCatchup
+		k == deployment.AuthLease || k == deployment.LeaseCatchup || k == deployment.AuthAdmin
 }
 
 // MainReady runs w against the members' client endpoints eps (in the members' order: the workloads
@@ -174,6 +174,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunDurable(eps, w.Clients)
 	case deployment.Maint:
 		return RunMaint(eps, w.Clients, w.Ops)
+	case deployment.AuthAdmin:
+		return RunAuthAdmin(eps, ready)
 	}
 	return ended("unknown workload")
 }

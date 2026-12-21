@@ -31,13 +31,14 @@ const (
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
+	AuthAdmin                // runtime auth administration: grants, revocations, password change, auth toggled; revoked access refused (#101 item 6: kind 14 once kinds 12 and 13 land before it)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -188,7 +189,7 @@ func writesKeys(k Kind) bool {
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease
 }
-func alone(k Kind) bool { return k == Auth || k == AuthLease }
+func alone(k Kind) bool { return k == Auth || k == AuthLease || k == AuthAdmin }
 
 // NeedsAuth says whether a workload of kind k needs the simple token provider (Lean:
 // Workload.needsAuth).
@@ -437,7 +438,7 @@ func WellFormed(d Deployment) error {
 			return fmt.Errorf("compact under the periodic compactor")
 		}
 	}
-	// the token provider only with a workload that needs it (auth and authLease, which run alone;
+	// the token provider only with a workload that needs it (auth, authLease and authAdmin, which run alone;
 	// decided 2026-11-26, notes/etcd-dist-plan.md §27.7 Q1: the other workloads are proved with auth
 	// off, as in the single-process etcd_safe, where auth was on only in the auth drivers' own clusters)
 	if c.Auth && !needed {
