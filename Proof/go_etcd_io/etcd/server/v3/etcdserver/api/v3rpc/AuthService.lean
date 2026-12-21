@@ -614,20 +614,23 @@ theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
 (#101 item 6; the answer kept). -/
 theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (T : go.GoType) (I : PbTypeC GF) (resp : Loc) (err : GoInterface)
+    (F : mvcc.Log) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
+    [∀ l c, Persistent (roC l c)] (resp : Loc) (err : GoInterface)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
-    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
+    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I)
+    (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c) ⊢ iprop(∃ c : C, roC l c)) :
     authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ⊢
       authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ∗
-        iprop(∀ _ : err = GoInterface.nil, ∃ c : I.data.C, I.data.roC resp c) := by
+        iprop(∀ _ : err = GoInterface.nil, ∃ c : C, roC resp c) := by
   apply BI.persistent_entails_left
   iintro H
   iunfold authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
   · subst He
     ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh T I resp hT hI $$ H
+    ihave #Hro' := hro resp $$ Hro
     iintro %_
-    iexact Hro
+    iexact Hro'
   · iintro %He
     exact absurd He Hr.2
 

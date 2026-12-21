@@ -452,7 +452,10 @@ as possibly refusing (`nr = false`: an auth-on member refuses a call its check r
   the auth-off `etcdLeaseSvc` at `.none`);
 * `Watch` (`etcdWatchSvcOn Γ mid`, a stream);
 * `Auth`: `Authenticate` (`authon.etcdAuthenticateSpecV Γ mid`, since #84 part 2 (a3), 2026-12-06), `UserAdd`,
-  `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable` (`etcdUserAddSpecV Γ`, ...).
+  `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable` (`etcdUserAddSpecV Γ`, ...); and (#101 item 6,
+  2026-12-21, the `authAdmin` workload) `AuthDisable`, `UserDelete`, `UserRevokeRole`, `RoleRevokePermission`,
+  `RoleDelete`, `UserChangePassword` (`etcdAuthDisableSpecV Γ`, ...; at the descriptor-backed models'
+  wire parts, `client/v3/InvAuthAdmin.lean`).
 
 `Authenticate`'s entry: AO2's (every error allowed with no content) was refuted (`notes/axiom-review/p2-AO3.md`):
 clientv3's `getToken` turns `ErrAuthNotEnabled` into a successful `New`, so a fake server answering it met the entry

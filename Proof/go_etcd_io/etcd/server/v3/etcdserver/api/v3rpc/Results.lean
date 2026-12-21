@@ -956,8 +956,11 @@ theorem authWrapOut_changePw_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (c
     icases H with ⟨%cm, -, H⟩
     ihave #Hro := v3rpc.adminOutOn_ro s E ρ tok (irrUserChangePassword cm) F _ _
       EtcdPb.pbAuthUserChangePasswordRespC resp rfl rfl $$ H
+    ihave #Hro' := (show iprop(∃ c : EtcdPb.pbAuthUserChangePasswordRespC.data.C,
+        EtcdPb.pbAuthUserChangePasswordRespC.data.roC resp c) ⊢
+      iprop(∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) from .rfl) $$ Hro
     iintro %_
-    iexact Hro
+    iexact Hro'
   · iintro %He
     exact absurd He Hr.2
 
@@ -1584,7 +1587,7 @@ theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) irrAuthDisable _ [] _
-    EtcdPb.pbAuthDisableRespC resp err rfl rfl $$ Hout
+    EtcdPb.pbAuthDisableRespC EtcdPb.AuthDisableRespC EtcdPb.authDisableRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthDisable Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1636,7 +1639,7 @@ theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) _ [] _
-    EtcdPb.pbAuthUserDeleteRespC resp err rfl rfl $$ Hout
+    EtcdPb.pbAuthUserDeleteRespC EtcdPb.AuthUserDeleteRespC EtcdPb.authUserDeleteRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1688,7 +1691,7 @@ theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasEx
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) _ [] _
-    EtcdPb.pbAuthUserRevokeRoleRespC resp err rfl rfl $$ Hout
+    EtcdPb.pbAuthUserRevokeRoleRespC EtcdPb.AuthUserRevokeRoleRespC EtcdPb.authUserRevokeRoleRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1740,7 +1743,7 @@ theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] 
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) _ [] _
-    EtcdPb.pbAuthRoleRevokePermissionRespC resp err rfl rfl $$ Hout
+    EtcdPb.pbAuthRoleRevokePermissionRespC EtcdPb.AuthRoleRevokePermissionRespC EtcdPb.authRoleRevokePermissionRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1792,7 +1795,7 @@ theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) _ [] _
-    EtcdPb.pbAuthRoleDeleteRespC resp err rfl rfl $$ Hout
+    EtcdPb.pbAuthRoleDeleteRespC EtcdPb.AuthRoleDeleteRespC EtcdPb.authRoleDeleteRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
