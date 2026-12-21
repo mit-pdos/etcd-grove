@@ -65187,3 +65187,16 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   specs' `oτ0`/`oPg0` are dropped. Landed in two pieces: first everything but `rpctypesInit`'s conjunct and
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
+
+### 2026-12-21, #101 item 2: a `LeaseKeepAlive` stream entry in the dist view's table (zeldovich-proving-2, branch `p2-keepalive-sd/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `etcdLeaseSvc γl γk lm` (`examples/etcd/dist/S2Interim.lean`), which `etcdSvc`, `Serve_dist`'s table, reads.
+- **Defect.** The table has no entry for `/etcdserverpb.Lease/LeaseKeepAlive`, so no dist client can open the
+  keep-alive stream (`KeepAlive`/`KeepAliveOnce`), though every member registers and serves it (`v3rpc.Server`'s
+  `Lease_ServiceDesc`): the extended lease workload of #101 item 2 (approved #101 7910832138) is unprovable.
+- **Change.** In the revocable lease mode, a stream entry at the keep-alive messages' wire parts: requests
+  `kaUpV` (ghost bounds `0`), responses `etcdKaDnV γk` (the `j`th answers the `j`th request's ID, and unless its
+  TTL is `0` carries `kaKtV γk id ttl`), clients' fact `etcdKaSpecV γk` (one way, as the `Watch` entry's).
+  `kaKtV` is `True` here; step 4 (the TTL check) makes it the cluster's TTL fact, its own ledger entry. Other
+  modes: no entry. Served by a member from the keep-alive handler's run contract (`v3rpc.etcd_ka_served_chain`).
+  A stronger table (more promised); `Serve_dist`'s text changes: carried on d4's retirement branch.
