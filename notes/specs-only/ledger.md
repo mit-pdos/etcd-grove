@@ -63722,3 +63722,13 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   fragPrefix M (L.drop j0 ++ [m]) ∗ lb L ∗ mvccOk r j0 M`. The send loop keeps `lastDone D` in `SrcsOk` (it sends a
   cut back to back). With it, a fragment with more to come is followed by the next fragment of its response
   (`runStart_unique`), which is what the client's `cur` merge assumes.
+
+### 2026-12-21, #101 item 11 W7: watch fragments, the switch in two stages (helper W7 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
+
+- **Specs.** The watch reply protocol `v3rpc.watchDnT`/`watchDn`/`watchDnB` (both cases); client-internal `runCore`.
+- **Change (stage B3a, interim).** The protocol takes W6's form (control case `∗ doneAt r j`, mvcc case
+  `mvccFragOk r j m`) but the mvcc case keeps `⌜m.fragment = false⌝` beside it: every mvcc message is still a whole
+  response (true: the send loop sends whole until stage C). The client's `runCore` gains `lastDone S.Dm` (the
+  responses received end with a complete one); a complete message after a complete one is then a whole response
+  (`mvccFragOk_whole_at`), so `run` keeps its dispatch path. Stage B3b drops the `fragment = false` conjunct when
+  `run` reassembles (`cur`'s invariant replaces `lastDone S.Dm`); no other change to the entries above.
