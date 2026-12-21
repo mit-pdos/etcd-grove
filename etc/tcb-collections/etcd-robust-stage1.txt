@@ -12,10 +12,10 @@
 # (2026-12-12, z4-land-prep) written at robust-int's fingerprints: the axioms among robust-int's 19 CHANGED rows
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
-axiom Client.Close.implOk 11501758128744990337
-axiom EtcdServer.leaseTimeToLive.implOk 9432513191754119563
-axiom EtcdServer.monitorClusterVersions.implOk 14664916556208984481
-axiom EtcdServer.monitorStorageVersion.implOk 7811368529606108236
+axiom Client.Close.implOk 1723141861945514125
+axiom EtcdServer.leaseTimeToLive.implOk 249517863866074047
+axiom EtcdServer.monitorClusterVersions.implOk 13820889945192149601
+axiom EtcdServer.monitorStorageVersion.implOk 17768171098662555996
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -121,7 +121,7 @@ axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
-axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbDeleteRangeResponseT_reg 2004274910226198410
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseLeasesRequestT_reg 16055150284004593874
@@ -131,11 +131,11 @@ axiom pbLeaseRevokeResponseT_reg 14512106565954194341
 axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom pbPutRequestT_reg 3317330525982002370
-axiom pbPutResponseT_reg 6176237473032052259
+axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 266008292799614940
-axiom pbTxnResponseT_reg 1487370586471572487
+axiom pbRangeResponseT_reg 15206138476292230879
+axiom pbTxnRequestT_reg 7061739113084233176
+axiom pbTxnResponseT_reg 12214991090250585579
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom probing.NewProber.implOk 4917377101031939423
 axiom prometheus.CounterVec.WithLabelValues.implOk 12871128568612336827
@@ -170,19 +170,19 @@ axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 548947399390421318
-axiom streamKeyFromCtx.implOk 3915552505745158004
+axiom storage.NewBackendQuota.wp_proof 4777061630068854902
+axiom streamKeyFromCtx.implOk 6756102092320636912
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
-axiom txn.WarnOfExpensiveRequest.implOk 15542072504304601532
-axiom txn.WarnOfFailedRequest.implOk 10758275534949599958
+axiom txn.WarnOfExpensiveRequest.implOk 14562622225154308980
+axiom txn.WarnOfFailedRequest.implOk 6992320427224955574
 axiom txnRequestStringer.String.implOk 17411610210585089414
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 621023589849877432
+axiom v3rpc.logUnaryRequestStats.implOk 4335270158143767812
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 129244701172412115
 axiom zap.Stack.implOk 16776291321163203101

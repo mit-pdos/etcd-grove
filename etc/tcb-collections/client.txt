@@ -9,7 +9,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom Client.Close.implOk 11501758128744990337
+axiom Client.Close.implOk 1723141861945514125
 axiom RangeRequest.String.implOk 7884157967817881001
 axiom addrClaim 2856782305012976628
 axiom context.WithCancelValCtx.wp_core 10503509035307493548
@@ -33,7 +33,7 @@ axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
-axiom pbDeleteRangeResponseT_reg 2175687370221489318
+axiom pbDeleteRangeResponseT_reg 2004274910226198410
 axiom pbLeaseGrantRequestT_reg 11504986262412392970
 axiom pbLeaseGrantResponseT_reg 4837653371430637960
 axiom pbLeaseKeepAliveRequestT_reg 15409450364083145867
@@ -45,11 +45,11 @@ axiom pbLeaseRevokeResponseT_reg 14512106565954194341
 axiom pbLeaseTimeToLiveRequestT_reg 9616205707082063
 axiom pbLeaseTimeToLiveResponseT_reg 1075227519395196318
 axiom pbPutRequestT_reg 3317330525982002370
-axiom pbPutResponseT_reg 6176237473032052259
+axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
-axiom pbRangeResponseT_reg 12064044941462686315
-axiom pbTxnRequestT_reg 266008292799614940
-axiom pbTxnResponseT_reg 1487370586471572487
+axiom pbRangeResponseT_reg 15206138476292230879
+axiom pbTxnRequestT_reg 7061739113084233176
+axiom pbTxnResponseT_reg 12214991090250585579
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.EqualStatus.implOk 8659041911876047228
@@ -59,8 +59,8 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 548947399390421318
-axiom streamKeyFromCtx.implOk 3915552505745158004
+axiom storage.NewBackendQuota.wp_proof 4777061630068854902
+axiom streamKeyFromCtx.implOk 6756102092320636912
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086

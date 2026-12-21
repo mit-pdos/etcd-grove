@@ -134,7 +134,8 @@ theorem Client.List.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       iunfold rangeRespRecv at Hrecv
       icases Hrecv with ⟨%Hnn, %h, #Hh, #Hhf, #Hmore, #Hcount⟩
       iunfold rangeRespKvsOwn at Hown
-      icases Hown with ⟨%sl2, %ps, #Hkvf2, Hsl2, #Hkvs⟩
+      icases Hown with ⟨%sl2, %ps, #Hkvf2, Hsl2, Hkvs⟩
+      imod client.kvsIsK_persist ps _ $$ Hkvs with #Hkvs
       iunfold hdrFull at Hhf
       icases Hhf with ⟨%Hhn, -, -, #Hrevf, -, -⟩
       wp_auto

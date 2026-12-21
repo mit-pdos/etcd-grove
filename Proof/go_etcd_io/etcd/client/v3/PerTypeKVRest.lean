@@ -160,13 +160,39 @@ theorem treeWp_prevKv (prev : Option EtcdKv) (Φ : val → IProp GF) :
       ipureintro; exact Hnn
     iexact Hp
 
+/-- **A previous key-value, stored, its `Key` field owned** (`treeWp_prevKv` but `client.kvIsK`, #100). -/
+theorem treeWp_prevKvK (prev : Option EtcdKv) (Φ : val → IProp GF) :
+    (∀ pk : Loc, (match prev with
+      | none => iprop(⌜pk = null⌝)
+      | some v => iprop(⌜pk ≠ null⌝ ∗ client.kvIsK (GF := GF) pk v)) -∗ Φ #pk) ⊢
+      treeWp (prevKvTree prev) Φ := by
+  cases prev with
+  | none =>
+    iintro H
+    simp only [prevKvTree, treeWp]
+    iapply H $$ %null
+    ipureintro; rfl
+  | some v =>
+    iintro H
+    simp only [prevKvTree]
+    iapply treeWp_kvK
+    iintro %p Hp
+    iapply H $$ %p
+    iunfold client.kvIsK at Hp
+    icases Hp with ⟨%ksl, %vsl, HK, #H1, #H2, #H3, #H4, #H5, #H6, #H7, %Hnn⟩
+    isplitr
+    · ipureintro; exact Hnn
+    unfold client.kvIsK
+    iexists ksl, vsl
+    iframe HK H1 H2 H3 H4 H5 H6 H7
+    ipureintro; exact Hnn
+
 /-- **`pbPutResponse` with its store.** -/
 def pbPutResponseT : ProtoMsgT GF :=
   { pbPutResponse with }
 
 /-- **`pbPutResponseT`'s reply model is satisfiable.** -/
 theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
-  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.PutResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.PutResponse etcdserverpb.PutResponse.ty),
       fun l => .rfl⟩,
@@ -189,7 +215,7 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
   iintro %h Hh
   isplitr
   · ipureintro; exact isPanic_intoVal h
-  iapply treeWp_prevKv
+  iapply treeWp_prevKvK
   iintro %pk Hpk
   isplitr
   · ipureintro; exact isPanic_intoVal pk
@@ -210,7 +236,9 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
   imod (typedPointsto_dfractional (GF := GF) _ pk).dfractional_persist _ $$ HP with #HP
   imodintro
   iframe Hs
-  unfold putRespMsg
+  isplitr
+  · ipureintro; exact Hnn
+  unfold client.putRespMsgK
   isplitr
   · ipureintro; exact Hnn
   iexists h, pk
@@ -222,7 +250,6 @@ def pbDeleteRangeResponseT : ProtoMsgT GF :=
 
 /-- **`pbDeleteRangeResponseT`'s reply model is satisfiable.** -/
 theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepSat := by
-  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.DeleteRangeResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.DeleteRangeResponse etcdserverpb.DeleteRangeResponse.ty),
       fun l => .rfl⟩,
@@ -247,8 +274,8 @@ theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepS
   · ipureintro; exact isPanic_intoVal h
   isplitr
   · ipureintro; exact isPanic_intoVal _
-  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => txn.kvIs (GF := GF) p v)
-    (fun a Φ => treeWp_kv a Φ))
+  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => client.kvIsK (GF := GF) p v)
+    (fun a Φ => treeWp_kvK a Φ))
   iintro %ps %sl %Hps Hkvs Hsl -
   isplitr
   · ipureintro; exact isPanic_intoVal sl
@@ -269,10 +296,12 @@ theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepS
   imod (typedPointsto_dfractional (GF := GF) _ m.deleted).dfractional_persist _ $$ HD with #HD
   imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HP with #HP
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-  ihave #Hkvs := kvsIs_of_sepL2 m.prevs ps $$ Hkvs
+  ihave Hkvs := kvsIsK_of_sepL2 m.prevs ps $$ Hkvs
   imodintro
   iframe Hs
-  unfold delRespMsg
+  isplitr
+  · ipureintro; exact Hnn
+  unfold client.delRespMsgK
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, ps
@@ -463,8 +492,17 @@ theorem respOpsTree_length : ∀ ms : List OpRespM, (respOpsTree ms).length = ms
 
 /-! ### The inner responses, stored behind a pointer -/
 
+/-- **A stored `*pb.RangeResponse` holding `m`, its key-values' `Key` fields owned** (`rangeRespMsg` but
+`client.kvsIsK`, #100; the inner range response of a transaction's `ResponseOp`). -/
+def rangeRespMsgKF (r : Loc) (m : RangeRespM) : IProp GF :=
+  iprop(⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ client.kvsIsK ps m.kvs ∗
+    structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ m.more ∗
+    structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ m.count)
+
 theorem treeWp_rangeRespP (m : RangeRespM) (Φ : val → IProp GF) :
-    (∀ r : Loc, rangeRespMsg r m -∗ Φ #r) ⊢
+    (∀ r : Loc, rangeRespMsgKF r m -∗ Φ #r) ⊢
       treeWp (.ptr etcdserverpb.RangeResponse.ty (rangeRespTree m)) Φ := by
   iintro H
   iapply (treeWp_ptr_fupd (V := etcdserverpb.RangeResponse))
@@ -473,8 +511,8 @@ theorem treeWp_rangeRespP (m : RangeRespM) (Φ : val → IProp GF) :
   iintro %h Hh
   isplitr
   · ipureintro; exact isPanic_intoVal h
-  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => txn.kvIs (GF := GF) p v)
-    (fun a Φ => treeWp_kv a Φ))
+  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => client.kvIsK (GF := GF) p v)
+    (fun a Φ => treeWp_kvK a Φ))
   iintro %ps %sl %Hps Hkvs Hsl -
   isplitr
   · ipureintro; exact isPanic_intoVal sl
@@ -495,17 +533,17 @@ theorem treeWp_rangeRespP (m : RangeRespM) (Φ : val → IProp GF) :
   imod (typedPointsto_dfractional (GF := GF) _ m.more).dfractional_persist _ $$ HM with #HM
   imod (typedPointsto_dfractional (GF := GF) _ m.count).dfractional_persist _ $$ HC with #HC
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-  ihave #Hkvs := kvsIs_of_sepL2 m.kvs ps $$ Hkvs
+  ihave Hkvs := kvsIsK_of_sepL2 m.kvs ps $$ Hkvs
   imodintro
   iapply H
-  unfold rangeRespMsg
+  unfold rangeRespMsgKF
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, ps
   iframe HH Hh HK Hsl Hkvs HM HC
 
 theorem treeWp_putRespP (m : PutRespM) (Φ : val → IProp GF) :
-    (∀ r : Loc, putRespMsg r m -∗ Φ #r) ⊢
+    (∀ r : Loc, client.putRespMsgK r m -∗ Φ #r) ⊢
       treeWp (.ptr etcdserverpb.PutResponse.ty (putRespTree m)) Φ := by
   iintro H
   iapply (treeWp_ptr_fupd (V := etcdserverpb.PutResponse))
@@ -514,7 +552,7 @@ theorem treeWp_putRespP (m : PutRespM) (Φ : val → IProp GF) :
   iintro %h Hh
   isplitr
   · ipureintro; exact isPanic_intoVal h
-  iapply treeWp_prevKv
+  iapply treeWp_prevKvK
   iintro %pk Hpk
   isplitr
   · ipureintro; exact isPanic_intoVal pk
@@ -534,14 +572,14 @@ theorem treeWp_putRespP (m : PutRespM) (Φ : val → IProp GF) :
   imod (typedPointsto_dfractional (GF := GF) _ pk).dfractional_persist _ $$ HP with #HP
   imodintro
   iapply H
-  unfold putRespMsg
+  unfold client.putRespMsgK
   isplitr
   · ipureintro; exact Hnn
   iexists h, pk
   iframe HH Hh HP Hpk
 
 theorem treeWp_delRespP (m : DelRespM) (Φ : val → IProp GF) :
-    (∀ r : Loc, delRespMsg r m -∗ Φ #r) ⊢
+    (∀ r : Loc, client.delRespMsgK r m -∗ Φ #r) ⊢
       treeWp (.ptr etcdserverpb.DeleteRangeResponse.ty (delRespTree m)) Φ := by
   iintro H
   iapply (treeWp_ptr_fupd (V := etcdserverpb.DeleteRangeResponse))
@@ -552,8 +590,8 @@ theorem treeWp_delRespP (m : DelRespM) (Φ : val → IProp GF) :
   · ipureintro; exact isPanic_intoVal h
   isplitr
   · ipureintro; exact isPanic_intoVal _
-  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => txn.kvIs (GF := GF) p v)
-    (fun a Φ => treeWp_kv a Φ))
+  iapply (treeWp_sliceMap (V := Loc) kvTree (fun v p => client.kvIsK (GF := GF) p v)
+    (fun a Φ => treeWp_kvK a Φ))
   iintro %ps %sl %Hps Hkvs Hsl -
   isplitr
   · ipureintro; exact isPanic_intoVal sl
@@ -573,10 +611,10 @@ theorem treeWp_delRespP (m : DelRespM) (Φ : val → IProp GF) :
   imod (typedPointsto_dfractional (GF := GF) _ m.deleted).dfractional_persist _ $$ HD with #HD
   imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HP with #HP
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-  ihave #Hkvs := kvsIs_of_sepL2 m.prevs ps $$ Hkvs
+  ihave Hkvs := kvsIsK_of_sepL2 m.prevs ps $$ Hkvs
   imodintro
   iapply H
-  unfold delRespMsg
+  unfold client.delRespMsgK
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, ps
@@ -592,11 +630,16 @@ theorem hdrFull_rev (h : Loc) (rev : w64) :
   iframe HR
   ipureintro; exact Hn
 
-theorem rangeRespMsg_rev (r : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64) :
-    rangeRespMsg (GF := GF) r ⟨revHdr rev, kvs, more, count⟩ ⊢
-      txn.rangeResponseIs r rev kvs more count := by
-  simp only [rangeRespMsg, txn.rangeResponseIs]
-  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HK, #Hsl, #Hkvs, #HM, #HC⟩
+theorem rangeRespMsgKF_rev (r : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64) :
+    rangeRespMsgKF (GF := GF) r ⟨revHdr rev, kvs, more, count⟩ ⊢
+      ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+      structFieldRef etcdserverpb.RangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Kvs" r ↦□ sl ∗ sl ↦*□ ps ∗ client.kvsIsK ps kvs ∗
+      structFieldRef etcdserverpb.RangeResponse go!"More" r ↦□ more ∗
+      structFieldRef etcdserverpb.RangeResponse go!"Count" r ↦□ count := by
+  simp only [rangeRespMsgKF]
+  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HK, #Hsl, Hkvs, #HM, #HC⟩
   icases hdrFull_rev h rev $$ Hh with ⟨%Hhn, #HR⟩
   isplitr
   · ipureintro; exact Hn
@@ -604,9 +647,16 @@ theorem rangeRespMsg_rev (r : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool)
   iframe HH HR HK Hsl Hkvs HM HC
   ipureintro; exact Hhn
 
-theorem putRespMsg_rev (r : Loc) (rev : w64) (prev : Option EtcdKv) :
-    putRespMsg (GF := GF) r ⟨revHdr rev, prev⟩ ⊢ txn.putResponseIs r rev prev := by
-  simp only [putRespMsg, txn.putResponseIs]
+theorem putRespMsgK_rev (r : Loc) (rev : w64) (prev : Option EtcdKv) :
+    client.putRespMsgK (GF := GF) r ⟨revHdr rev, prev⟩ ⊢
+      ⌜r ≠ null⌝ ∗ ∃ (h pk : Loc),
+      structFieldRef etcdserverpb.PutResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
+      structFieldRef etcdserverpb.PutResponse go!"PrevKv" r ↦□ pk ∗
+      match prev with
+      | none => iprop(⌜pk = null⌝)
+      | some v => iprop(⌜pk ≠ null⌝ ∗ client.kvIsK pk v) := by
+  simp only [client.putRespMsgK]
   iintro ⟨%Hn, %h, %pk, #HH, #Hh, #HP, Hpk⟩
   icases hdrFull_rev h rev $$ Hh with ⟨%Hhn, #HR⟩
   isplitr
@@ -615,16 +665,16 @@ theorem putRespMsg_rev (r : Loc) (rev : w64) (prev : Option EtcdKv) :
   iframe HH HR HP Hpk
   ipureintro; exact Hhn
 
-theorem delRespMsg_rev (r : Loc) (rev n : w64) (prevs : List EtcdKv) :
-    delRespMsg (GF := GF) r ⟨revHdr rev, n, prevs⟩ ⊢
+theorem delRespMsgK_rev (r : Loc) (rev n : w64) (prevs : List EtcdKv) :
+    client.delRespMsgK (GF := GF) r ⟨revHdr rev, n, prevs⟩ ⊢
       ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
       structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" r ↦□ n ∗
       structFieldRef etcdserverpb.DeleteRangeResponse go!"PrevKvs" r ↦□ sl ∗ sl ↦*□ ps ∗
-      txn.kvsIs ps prevs := by
-  simp only [delRespMsg]
-  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HD, #HP, #Hsl, #Hkvs⟩
+      client.kvsIsK ps prevs := by
+  simp only [client.delRespMsgK]
+  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HD, #HP, #Hsl, Hkvs⟩
   icases hdrFull_rev h rev $$ Hh with ⟨%Hhn, #HR⟩
   isplitr
   · ipureintro; exact Hn
@@ -632,16 +682,16 @@ theorem delRespMsg_rev (r : Loc) (rev n : w64) (prevs : List EtcdKv) :
   iframe HH HR HD HP Hsl Hkvs
   ipureintro; exact Hhn
 
-theorem txnRespMsg_rev (r : Loc) (rev : w64) (ok : Bool) (resps : List OpRespM) :
-    txnRespMsg (GF := GF) r ⟨revHdr rev, ok, resps⟩ ⊢
+theorem txnRespMsgK_rev (r : Loc) (rev : w64) (ok : Bool) (resps : List OpRespM) :
+    client.txnRespMsgK (GF := GF) r ⟨revHdr rev, ok, resps⟩ ⊢
       ⌜r ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
       structFieldRef etcdserverpb.TxnResponse go!"Header" r ↦□ h ∗ ⌜h ≠ null⌝ ∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
       structFieldRef etcdserverpb.TxnResponse go!"Succeeded" r ↦□ ok ∗
       structFieldRef etcdserverpb.TxnResponse go!"Responses" r ↦□ sl ∗ sl ↦*□ ps ∗
-      opRespsMsg ps resps := by
-  simp only [txnRespMsg]
-  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HS, #HR, #Hsl, #Hrs⟩
+      client.opRespsMsgK ps resps := by
+  simp only [client.txnRespMsgK]
+  iintro ⟨%Hn, %h, %sl, %ps, #HH, #Hh, #HS, #HR, #Hsl, Hrs⟩
   icases hdrFull_rev h rev $$ Hh with ⟨%Hhn, #Hrev⟩
   isplitr
   · ipureintro; exact Hn
@@ -841,31 +891,31 @@ theorem treeWp_wrapResponseTxn (inner : VTree) (Q : Loc → IProp GF)
 
 /-! ### A transaction response's fields, and its responses -/
 
-theorem opRespsMsg_of_sepL2 : ∀ (ms : List OpRespM) (ps : List Loc),
-    ([∗list] m;p ∈ ms;ps, opRespMsg (GF := GF) p m) ⊢ opRespsMsg ps ms
+theorem opRespsMsgK_of_sepL2 : ∀ (ms : List OpRespM) (ps : List Loc),
+    ([∗list] m;p ∈ ms;ps, client.opRespMsgK (GF := GF) p m) ⊢ client.opRespsMsgK ps ms
   | [], [] => by
-    iintro -; unfold opRespsMsg; itrivial
+    iintro -; unfold client.opRespsMsgK; itrivial
   | [], _ :: _ => by
     iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
   | _ :: _, [] => by
     iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
   | m :: ms, p :: ps => by
     iintro ⟨H1, Hs⟩
-    ihave H2 := opRespsMsg_of_sepL2 ms ps $$ Hs
-    simp only [opRespsMsg]
+    ihave H2 := opRespsMsgK_of_sepL2 ms ps $$ Hs
+    simp only [client.opRespsMsgK]
     iframe H1 H2
 
-/-- A responses' slice store: its responses' slice, each response's `opRespMsg`. -/
+/-- A responses' slice store: its responses' slice, each response's `client.opRespMsgK`. -/
 def RespsWp (rs : List OpRespM) (bt : VTree) : Prop :=
   ∀ Φ : val → IProp GF,
     (∀ (xs : List Loc) (sl : GoSlice), ⌜xs.length < 2 ^ 63 ∧ (xs = [] → sl = slice.nil)⌝ -∗
-      ([∗list] a;x ∈ rs;xs, opRespMsg x a) -∗ sl ↦* xs -∗ ownSliceCap Loc sl (DFrac.own 1) -∗ Φ #sl) ⊢
+      ([∗list] a;x ∈ rs;xs, client.opRespMsgK x a) -∗ sl ↦* xs -∗ ownSliceCap Loc sl (DFrac.own 1) -∗ Φ #sl) ⊢
       treeWp bt Φ
 
 /-- **A transaction response's fields, stored.** -/
 theorem treeWp_txnRespStrct (hdr : HdrM) (ok : Bool) (rs : List OpRespM) (rsT : VTree)
     (hR : RespsWp (GF := GF) rs rsT) (Φ : val → IProp GF) :
-    (∀ x : etcdserverpb.TxnResponse, (∀ p : Loc, p ↦ x ={⊤}=∗ txnRespMsg p ⟨hdr, ok, rs⟩) -∗ Φ #x) ⊢
+    (∀ x : etcdserverpb.TxnResponse, (∀ p : Loc, p ↦ x ={⊤}=∗ client.txnRespMsgK p ⟨hdr, ok, rs⟩) -∗ Φ #x) ⊢
       treeWp (txnRespStrct hdr ok rsT) Φ := by
   iintro H
   simp only [txnRespStrct, treeWp, treeWpL]
@@ -892,9 +942,9 @@ theorem treeWp_txnRespStrct (hdr : HdrM) (ok : Bool) (rs : List OpRespM) (rsT : 
   imod (typedPointsto_dfractional (GF := GF) _ ok).dfractional_persist _ $$ HS with #HS
   imod (typedPointsto_dfractional (GF := GF) _ sl).dfractional_persist _ $$ HR with #HR
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-  ihave #Hrs := opRespsMsg_of_sepL2 rs xs $$ Hrs
+  ihave Hrs := opRespsMsgK_of_sepL2 rs xs $$ Hrs
   imodintro
-  unfold txnRespMsg
+  unfold client.txnRespMsgK
   isplitr
   · ipureintro; exact Hnn
   iexists h, sl, xs
@@ -903,42 +953,49 @@ theorem treeWp_txnRespStrct (hdr : HdrM) (ok : Bool) (rs : List OpRespM) (rsT : 
 mutual
 /-- **An operation's response, stored**, a nested transaction's recursively. -/
 theorem treeWp_respOp : ∀ (m : OpRespM) (Φ : val → IProp GF),
-    (∀ p : Loc, opRespMsg p m -∗ Φ #p) ⊢ treeWp (respOpTree m) Φ
+    (∀ p : Loc, client.opRespMsgK p m -∗ Φ #p) ⊢ treeWp (respOpTree m) Φ
   | .range rev kvs more count, Φ => by
     iintro H
     simp only [respOpTree]
-    iapply (treeWp_wrapResponseRange _ (fun r => rangeRespMsg r ⟨revHdr rev, kvs, more, count⟩)
+    iapply (treeWp_wrapResponseRange _ (fun r => rangeRespMsgKF r ⟨revHdr rev, kvs, more, count⟩)
       (fun Ψ => treeWp_rangeRespP _ Ψ))
-    iintro %p %w %r %Hnn #HR #HW #Hr
+    iintro %p %w %r %Hnn #HR #HW Hr
     iapply H
-    simp only [opRespMsg]
+    simp only [client.opRespMsgK]
+    icases rangeRespMsgKF_rev r rev kvs more count $$ Hr with
+      ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HK, #Hsl, Hkvs, #HM, #HC⟩
     isplitr
     · ipureintro; exact Hnn
-    iexists w, r
-    iframe HR HW
-    iapply rangeRespMsg_rev $$ Hr
+    iexists w, r, h, sl, ps
+    iframe HR HW HH Hrev HK Hsl Hkvs HM HC
+    isplitr
+    · ipureintro; exact Hrn
+    ipureintro; exact Hhn
   | .put rev prev, Φ => by
     iintro H
     simp only [respOpTree]
-    iapply (treeWp_wrapResponsePut _ (fun r => putRespMsg r ⟨revHdr rev, prev⟩)
+    iapply (treeWp_wrapResponsePut _ (fun r => client.putRespMsgK r ⟨revHdr rev, prev⟩)
       (fun Ψ => treeWp_putRespP _ Ψ))
-    iintro %p %w %r %Hnn #HR #HW #Hr
+    iintro %p %w %r %Hnn #HR #HW Hr
     iapply H
-    simp only [opRespMsg]
+    simp only [client.opRespMsgK]
+    icases putRespMsgK_rev r rev prev $$ Hr with ⟨%Hrn, %h, %pk, #HH, %Hhn, #Hrev, #HP, Hpk⟩
     isplitr
     · ipureintro; exact Hnn
-    iexists w, r
-    iframe HR HW
-    iapply putRespMsg_rev $$ Hr
+    iexists w, r, h, pk
+    iframe HR HW HH Hrev HP Hpk
+    isplitr
+    · ipureintro; exact Hrn
+    ipureintro; exact Hhn
   | .delete rev n prevs, Φ => by
     iintro H
     simp only [respOpTree]
-    iapply (treeWp_wrapResponseDeleteRange _ (fun r => delRespMsg r ⟨revHdr rev, n, prevs⟩)
+    iapply (treeWp_wrapResponseDeleteRange _ (fun r => client.delRespMsgK r ⟨revHdr rev, n, prevs⟩)
       (fun Ψ => treeWp_delRespP _ Ψ))
     iintro %p %w %r %Hnn #HR #HW Hr
     iapply H
-    simp only [opRespMsg]
-    icases delRespMsg_rev r rev n prevs $$ Hr with ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HD, #HP, #Hsl, #Hkvs⟩
+    simp only [client.opRespMsgK]
+    icases delRespMsgK_rev r rev n prevs $$ Hr with ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HD, #HP, #Hsl, Hkvs⟩
     isplitr
     · ipureintro; exact Hnn
     iexists w, r
@@ -951,12 +1008,12 @@ theorem treeWp_respOp : ∀ (m : OpRespM) (Φ : val → IProp GF),
   | .txn rev ok resps, Φ => by
     iintro H
     simp only [respOpTree]
-    iapply (treeWp_wrapResponseTxn _ (fun r => txnRespMsg r ⟨revHdr rev, ok, resps⟩)
+    iapply (treeWp_wrapResponseTxn _ (fun r => client.txnRespMsgK r ⟨revHdr rev, ok, resps⟩)
       (fun Ψ => by
         iintro HΨ
         iapply (treeWp_ptr_fupd (V := etcdserverpb.TxnResponse))
         iapply (treeWp_txnRespStrct (revHdr rev) ok resps _
-          (fun Φ' => treeWp_sliceL (respOpsTree resps) resps (fun a x => opRespMsg x a)
+          (fun Φ' => treeWp_sliceL (respOpsTree resps) resps (fun a x => client.opRespMsgK x a)
             (respOpsTree_length resps) (fun Ψ' => treeWpL_respOps resps [] Ψ') Φ'))
         iintro %x Hx
         iexists x
@@ -968,8 +1025,8 @@ theorem treeWp_respOp : ∀ (m : OpRespM) (Φ : val → IProp GF),
         iapply HΨ $$ HQ))
     iintro %p %w %r %Hnn #HR #HW Hr
     iapply H
-    simp only [opRespMsg]
-    icases txnRespMsg_rev r rev ok resps $$ Hr with ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HS, #HRs, #Hsl, #Hrs⟩
+    simp only [client.opRespMsgK]
+    icases txnRespMsgK_rev r rev ok resps $$ Hr with ⟨%Hrn, %h, %sl, %ps, #HH, %Hhn, #Hrev, #HS, #HRs, #Hsl, Hrs⟩
     isplitr
     · ipureintro; exact Hnn
     iexists w, r, h, sl, ps
@@ -980,7 +1037,7 @@ theorem treeWp_respOp : ∀ (m : OpRespM) (Φ : val → IProp GF),
 
 /-- **Responses, stored, in order.** -/
 theorem treeWpL_respOps : ∀ (ms : List OpRespM) (acc : List val) (Ψ : List val → IProp GF),
-    (∀ xs : List Loc, ([∗list] a;x ∈ ms;xs, opRespMsg x a) -∗ Ψ (acc ++ xs.map fun x => #x)) ⊢
+    (∀ xs : List Loc, ([∗list] a;x ∈ ms;xs, client.opRespMsgK x a) -∗ Ψ (acc ++ xs.map fun x => #x)) ⊢
       treeWpL (respOpsTree ms) acc Ψ
   | [], acc, Ψ => by
     simp only [respOpsTree, treeWpL]
@@ -1006,7 +1063,6 @@ end
 
 /-- **`pbTxnResponseT`'s reply model is satisfiable.** -/
 theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
-  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.TxnResponse, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.TxnResponse etcdserverpb.TxnResponse.ty),
       fun l => .rfl⟩,
@@ -1028,7 +1084,7 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
     (ty := etcdserverpb.TxnResponse.ty) l x0)
   simp only [txnRespTree]
   iapply (treeWp_txnRespStrct m.hdr m.succeeded m.resps _
-    (fun Φ' => treeWp_sliceL (respOpsTree m.resps) m.resps (fun a x => opRespMsg x a)
+    (fun Φ' => treeWp_sliceL (respOpsTree m.resps) m.resps (fun a x => client.opRespMsgK x a)
       (respOpsTree_length m.resps) (fun Ψ' => treeWpL_respOps m.resps [] Ψ') Φ'))
   iintro %x Hx
   iexists x
@@ -1036,9 +1092,12 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
   · ipureintro; rfl
   iframe Hl
   iintro Hl
+  ihave %Hnn := typedPointsto_not_null $$ Hl
   imod Hx $$ Hl with HQ
   imodintro
   iframe Hs
+  isplitr
+  · ipureintro; exact Hnn
   iexact HQ
 
 /-! ## Registrations -/

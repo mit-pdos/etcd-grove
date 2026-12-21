@@ -18,7 +18,8 @@ import (
 // and one client machine per client (NodeMain), which serves the orchestrator's calls with a
 // clientv3 client of its own and never returns:
 //
-//   - kv: client machine c is kvremote.Node (each call one of txnwork's operations, txnwork.Call);
+//   - kv: client machine c is kvremote.NodeNS (each call one of txnwork's operations, txnwork.Call,
+//     through etcd's namespace wrapper);
 //     the orchestrator is kvremote.Orch (remote.Run: generation, call and return stamps, the
 //     history, porcupine);
 //   - cache: client machine c is writer c, kvremote.Node as kv's (each call one Put, txnwork.Call);
@@ -223,7 +224,9 @@ func NodeMain(w deployment.Workload, c int, addr string, eps []string) {
 		return
 	}
 	switch w.Kind {
-	case deployment.KV, deployment.Cache:
+	case deployment.KV:
+		kvremote.NodeNS(c, addr, Rotate(eps, c))
+	case deployment.Cache:
 		kvremote.Node(c, addr, Rotate(eps, c))
 	case deployment.Watch:
 		cli, err := newClient(Rotate(eps, c))

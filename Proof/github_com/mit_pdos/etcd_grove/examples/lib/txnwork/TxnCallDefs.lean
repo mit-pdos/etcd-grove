@@ -51,6 +51,21 @@ def txnOkAt (t : TxnModel) (σ : KVState) (ok : Bool) (ms : List OpRespM) (rv : 
     kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1)) ∧
   ¬ txnRefusedAt t σ ∧ txnRefusal t = none
 
+/-- **A committed transaction's reply, read at `σ`** (`txnOkAt` without its facts about `σ`'s log):
+the verdict, the responses and the revision of the server's run of `t` at `σ`, `t` refused neither at
+`σ` nor by the handler's check. What `txn_outEqualW` reads; it holds at a view of the store, whose log
+`txnOkAt`'s `kvLogOk` does not describe (the namespace wrapper, etcd-grove#100). -/
+def txnOkAtW (t : TxnModel) (σ : KVState) (ok : Bool) (ms : List OpRespM) (rv : w64) : Prop :=
+  ok = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).1 ∧
+  opRespsRel false (t.branch ok) (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.2 ms ∧
+  rv = W64 ((if txn.txnReadonly t then σ.rev else
+    (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
+  ¬ txnRefusedAt t σ ∧ txnRefusal t = none
+
+theorem txnOkAt.weak {t : TxnModel} {σ : KVState} {ok : Bool} {ms : List OpRespM} {rv : w64}
+    (h : txnOkAt t σ ok ms rv) : txnOkAtW t σ ok ms rv :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2⟩
+
 /-- `txnWireOf (txnOfIn x)`'s branch `ok` is the top transaction's branch, on the wire. -/
 theorem txW_branch (x : InM) (ok : Bool) :
     (txW x).branch ok = (txnOpsL x (-1) (branchL (topTxL x) ok)).map opWire := by

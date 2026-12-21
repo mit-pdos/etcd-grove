@@ -65,8 +65,13 @@ theorem kVClient.Txn.wp_proof
       iexact Hrpc
     try (ipureintro; first | exact Hsz.2.1 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
   icases Hin' with ⟨%req', Hin', -⟩
-  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
+    imod pbTxnResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    · simp only [pbTxnResponse]
+      isplitl [Hm]
+      · iexact Hm
+      iexact Ho
     wp_auto
     iapply HΦ
     iframe Hlt
