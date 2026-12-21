@@ -105,8 +105,8 @@ abbrev Serve_dist.kvNR.law : Prop :=
 sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), a member's serving resources in a deployment with auth off (`memberUpL`'s:
 the views at `ρ.kv.au = false`, the store built at auth on and kept disabled; no-mode N3 m5a, 2026-12-06,
 until then at `E.authOn = false`, past `serveViews_off`; its process fact `∃ γd, srvProcOk γn s mid γd`, which ties the member id
-`mid` the table is at to the server's field; its lease part without the peers' round tripper, `srvLeaseRdN`: since
-2026-12-19, `Serve_dist.specN`'s slots, until then the peer control `srvPeerCtl` and `srvLeaseRd`, which give them) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
+`mid` the table is at to the server's field; its lease part `srvLeaseRdN` (without the peers' round tripper from 2026-12-19 to 2026-12-21, with it since the
+keep-alive stream entered the table): since 2026-12-19, `Serve_dist.specN`'s slots, until then the peer control `srvPeerCtl` and `srvLeaseRd`, which give them) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
 the open listener, its names distinct, serving etcd's auth-off table. The member's lessor is the view's only where the
 table reads it, outside lease mode `.none` (Condition L; `etcdLeaseSvc_none_indep`; hServe, 2026-12-10). -/
 abbrev Serve_dist.servesOff.law : Prop :=

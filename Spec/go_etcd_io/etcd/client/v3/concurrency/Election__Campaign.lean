@@ -41,10 +41,10 @@ The value is at most `2 ^ 28` bytes (2026-10-30: the requests carrying it fit a 
 
 On success, `acquisition` records whether the initial transaction created the session key
 or reused one already present. -/
-abbrev Election.Campaign.spec : Prop :=
+abbrev Election.Campaign.specAt (C : Loc → GoString → IProp GF) : Prop :=
   ∀ (e s : Loc) (γ : SessionNames) (client : Loc) (id : w64) (pfx : GoString) (st : ElectionSt)
     (ctx : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (val : GoString) (lo : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.concurrency ∗ levelTok 0 ∗ (isElection e s γ client id pfx C ∗
       electionState e s st ∗ context.isContext ctx cs ∗ metadata.outgoingCtxOkC ctx ∗ context.isCancelCtxCtx ctx cs ∗
       etcdReached lo ∗ ⌜val.length ≤ concStrMax⌝) }}
     (App (App (Val (e @!! go.GoType.PointerType Election.ty @!! go!"Campaign"))
@@ -57,6 +57,9 @@ abbrev Election.Campaign.spec : Prop :=
         ⌜pfx <+: key ∧ 0 < sint.Z rev ∧ sint.Z rev ≤ sint.Z r ∧ sint.Z lo ≤ sint.Z r ∧
           sint.Z r ≤ sint.Z rv ∧ sint.Z rv ≤ sint.Z R⌝) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ st' : ElectionSt, electionState e s st')) }}
+
+abbrev Election.Campaign.spec : Prop :=
+  Election.Campaign.specAt (GF := GF) (hG := hG) isEtcdMutexClient
 
 end spec
 
