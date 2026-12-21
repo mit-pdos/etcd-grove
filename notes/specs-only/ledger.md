@@ -65132,6 +65132,58 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** Both strengthen the post only: `Range`'s proof already returns `ownTrace trace false`
   (`EnsureTrace`'s trace is never empty: a context's is kept only when not empty, a new one is not);
   `Count` returns what its `Range` returned. Callers are unaffected (they may drop it).
+### 2026-12-21, #101 item 8 (and item 11): `kv.Do.spec` gets its transaction arm (etcd-grove-d4 lead 101-8, branch `d4-s101-ord-fn/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `kv.Do.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Do.lean`), its generic form `kv.Do.specG`
+  (`Proof/go_etcd_io/etcd/client/v3/KVMembers.lean`, `doRunGen`).
+- **Defect.** `doRunOk` covers a range, a put and a delete; an `Op` of type `tTxn` (`OpTxn`) is "not specified here".
+  `kv.Do` sends one (`client/v3/kv.go:240-245`: `kv.remote.Txn(ctx, op.toTxnRequest(), kv.callOpts...)`, the RPC
+  `txn.Commit` sends) and etcd's ordering wrapper commits every transaction that way (`client/v3/ordering/kv.go:140-151`,
+  `txnOrdering.Commit`: `KV.Do(ctx, OpTxn(cmps, thenOps, elseOps))`), as do the gRPC proxy and leasing's `Do`.
+  Without the arm no caller of `Do` with a transaction can be proved (#101 item 8; item 11's op variants too).
+- **Change.** The spec claims more (a precondition satisfiable for one more kind of `Op`; for the other three nothing changes): when the `Op` is a transaction (`op_m.t = 4`), the `Op` is the tree
+  `.txn op_m cs ts es` whose transaction is `W = ⟨cs, tops, eops⟩` (`opTxnIs`: `opTAtC`, `OpT.txnOps`), and the caller
+  gives exactly what `txn.Commit.spec` takes of a builder at `W` (`txnCommitPre`: shape, workload bound, the update a
+  refusal-free transaction fires; not the leased arm); the result is `txn.Commit.specO`'s at `txnWireOf W` with the reply
+  in the `OpResponse`'s `txn` field, owned (`txnRespMsgK`), the other fields nil (`doTxnOut`). The range, put and delete
+  arms are unchanged (the spec quantifies one more `W`, unused by them). Proved over `Op.toTxnRequest` and `retryKVClient.Txn`, as `txn.Commit`: `Op.toTxnRequest.specO`, a new
+  variant of `Op.toTxnRequest.spec` proved from the same body, returns the request owned (the retry client's `Txn`
+  sends an owned request; `.spec` freezes it). `kv.Do.specP`/`specGP` (`KVDoPlain.lean`) are the old statements, corollaries. Shared with #101 item 11 (proving-3, op variants).
+  The same arm in #100's view: `kvViewDo` (`Proof/go_etcd_io/etcd/client/v3/namespace/KVView.lean`) quantifies `W` and, for
+  `o.t = 4`, takes `opTxnIsP pfx` (with the tree's prefixed sizes, `OpT.pfxSizeOk`) and `commitPreV` at `txnWireOf (W.pfx pfx)`,
+  and returns `txnOutV` in the `txn` field; `kvPrefix.Do.spec` and `kvViewRaw.law` keep their text and cover it.
+- **Decision.** Proposed with #101 item 8's proofs (lead 101-8, 2026-12-21); a spec that claims more, for review at landing.
+
+### 2026-12-21, #101 item 8: `kvOrdGet` takes the `Op`'s key non-empty; `ordering.NewKV.spec` takes `ThreadBoundLe GF (2 ^ 30)` (proving helper ord-pr, branch `d4-s101-ord-pr/2026-12-21`, proposed to lead 101-8)
+
+- **Spec.** `kvOrdGet` (`Proof/go_etcd_io/etcd/client/v3/ordering/Defs.lean`), `ordering.NewKV.spec`
+  (`Spec/go_etcd_io/etcd/client/v3/ordering/NewKV.lean`).
+- **Defect.** (1) `kvOrdGet` took `key ≠ []`, but `(*kvOrdering).Get` sends `OpGet(key, opts...)` through the inner view's
+  `Do` (`kv.go:56-79`), whose premise (`kvViewDo`) is on the `Op`'s key, `(opGetModel key opts).key ≠ []`; an option is any
+  transformer (`optSpecRes`; a caller's `OpOption` may call `op.WithKeyBytes(nil)`), so `key ≠ []` does not give it.
+  (2) `NewKV` builds `revMu`, which `getPrevRev` read-locks; its reader tokens go to a level-0 thread pool
+  (`notes/bounds-plan.md` B2, `sync.init_RWMutex_threadPoolL`), which needs `threadBound GF ≤ 2 ^ 30`.
+- **Change.** (1) `kvOrdGet`'s premise `key ≠ []` becomes `(opGetModel key opts).key ≠ []` (weaker for no caller that
+  passes a key-preserving option set). (2) `NewKV.spec` gets the leading binder `∀ [ThreadBoundLe GF (2 ^ 30)]`
+  (as leasing's `NewKV`, `2 ^ 29`).
+- **Decision.** Pending the lead's approval (separate commits, droppable).
+### 2026-12-21, #101 item 8: `ordering.NewKV.spec`'s `txnRevOf` at a transaction the apply refuses (etcd-grove-d4 ord-pf, branch `d4-s101-ord-pf/2026-12-21`; PROPOSED, needs approval)
+
+- **Spec.** `ordering.NewKV.spec` (`Spec/go_etcd_io/etcd/client/v3/ordering/NewKV.lean`), through `txnRevOf`
+  (`Proof/go_etcd_io/etcd/client/v3/ordering/Defs.lean`, used by `txnOrdSpec`'s `Commit`: `ordQ … (txnRevOf W) Q`).
+- **Defect.** For a writing transaction `txnRevOf W σ` was `(σ.commit (srvRunTxn …)).rev`, whether or not the apply
+  runs it. When the apply refuses it (`PathsIgnOk`/`PathsLeaseOk` false: an `IgnoreValue` put of a missing key, which
+  txnwork generates; `txnRefusedAt`), the state stays `σ` (`kvOpStep`) while that revision is `σ.rev + 1`, and
+  `ordQ` asks the caller's update for `□ R (txnRevOf W σ)`. A floor `R` that bounds every later state's revision (what
+  the caller needs to rule out the violation function at a later `Get` of the same state) cannot give it: the kv
+  workload's proof (`NodeUpdNs.lean`, `lin_opAuO`) could not be written. The answer there is an error, which carries
+  no revision and is never recorded in `prevRev` (`kv.go:142-151`), so the floor at it is never used.
+- **Change.** `txnRevOf W σ` of a writing `W` is the stepped state's revision, `(kvOpStep (.txn W) σ).rev`: the same
+  for a transaction the apply runs (`kvOpStep`'s `σ.commit (srvRunTxn …)`), `σ.rev` for one it refuses. Read-only:
+  unchanged. `Commit`'s proof (branch `d4-s101-ord-pr`, `txnRevOf_fits`) needs the arm's paths-ok fact to rewrite
+  `kvOpStep` to the commit.
+- **Decision.** coordinator, 2026-12-21: accepted; refused writes have no revision (commit `a0c663c73e1`, in
+  `d4-s101-ord-fn/2026-12-21` through `d4-s101-ord-pr`).
 ### 2026-12-21, #101 item 11 W2: watch event filters end to end (helper W2 of the item-11 lead, branch `p3-opvar-watch/2026-12-21`, RECORD before the edit)
 
 - **Specs.** `v3rpc.FiltersFromRequest.spec`; `v3rpc.watchReqOk` (`WatchMsgModel.lean`); the client's
