@@ -63694,3 +63694,14 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   unchanged in substance (it passes `rangeRequestIs` at `dq := DFrac.discard`, and keeps it). Only
   strengthening (any fraction accepted; the returned fact is the one given).
 - **Evidence.** The functions only read the request (`apply/txn/range.go`); the proofs of the six re-checked.
+
+### 2026-12-21, #101 item 7 stage 1 (3): `EtcdServer.rangeStream` takes its trace not empty (item-7 helper; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec`: the premise `traceutil.ownTrace t te` (any `te`) becomes
+  `traceutil.ownTrace t false`, the binder `te` goes.
+- **Defect.** Found by the proof: each page's `txn.Range` gives the trace back only when the context's trace
+  is not empty (`txn.Range.spec`: `te = false → trace = t0`); with an empty one `EnsureTrace` makes a new
+  trace and the caller's `t` is not returned, so the post's `∃ te', ownTrace t te'` cannot be shown at
+  `te = true`.
+- **Change.** Take `te = false`: the one caller (`EtcdServer.RangeStream`) passes `false` (its trace comes
+  from `EnsureTrace`, not empty). A premise the caller already meets; no other change.
