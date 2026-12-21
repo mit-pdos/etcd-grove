@@ -273,6 +273,9 @@ context_ValueKeepAlive:
 context_WithValue:
 v3_lessor__keepAliveCtxCloser: context_ValueKeepAlive
 v3_lessor__KeepAlive: context_WithValue v3_lessor__keepAliveCtxCloser v3_lessor__recvKeepAliveLoop v3_lessor__deadlineLoop
+# #90 E3 (lease-timing): one keep-alive round trip, and its retry loop
+v3_lessor__keepAliveOnce: retryLeaseClient__LeaseKeepAlive LeaseKeepAliveResponse__GetHeader ContextError
+v3_lessor__KeepAliveOnce: v3_lessor__keepAliveOnce isHaltErr ContextError
 WithRequireLeader: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
 # Item 5 (client construction, branch `construct`): `clientv3.New` (client.go: `New`, `newClient`,
