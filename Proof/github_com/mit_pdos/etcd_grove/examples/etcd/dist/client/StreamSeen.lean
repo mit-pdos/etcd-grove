@@ -11,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StreamCmp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 
 @[expose] public section
 
@@ -91,6 +92,38 @@ theorem kvPfx_seenLog [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoSt
   exact ⟨σ, M, lt, rfl, Hσok.1, hM, hA⟩
 
 end seen
+
+section readau
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **compact's read update from a lower bound `l0` of the history** (`cwReadAu` without a fired key): the state's
+changes extend `l0`, and it extends the start's. -/
+theorem cwReadAuL (γk : KVNames) (γ γF γh : GName) (σ₀ : KVState) (l0 : List (List mvcc.Change)) :
+    kvPfxH (GF := GF) γk compactPfx γ cwOk γh σ₀ ∗ cwInv γ γF ∗ monoListLbOwn γh l0 ⊢
+      kvReadAu γk (fun σ => iprop(⌜l0 <+: σ.changes ∧ KVExt σ₀ σ⌝)) := by
+  iintro ⟨#Hp, #Hi, #Hl0⟩
+  iunfold cwInv at Hi
+  iapply (kvPfx_readAuH γk compactPfx γ cwOk γh σ₀ "cw" (by decide) (cwW γF) l0
+    (fun σ => iprop(⌜l0 <+: σ.changes ∧ KVExt σ₀ σ⌝)))
+  isplitr
+  · iexact Hp
+  isplitr
+  · iexact Hi
+  isplitr
+  · iexact Hl0
+  iintro !> %σ %Hh _Hlb HW
+  imodintro
+  iframe HW
+  iintro !>
+  ipureintro
+  exact ⟨Hh.1, Hh.2.1⟩
+
+end readau
 
 end etcd_dist_client
 end EtcdGrove
