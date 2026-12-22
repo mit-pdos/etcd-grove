@@ -10,7 +10,7 @@ also gives a lower bound of the requested log at the grant's prefix `L`. Without
 `writeCheckedD` (`srvReqLogLb γR L` with `L₀ <+: L` at one `L`; `notes/p2-AO.md`, "(b) The auth-on `Put`
 entry"). Since 2026-12-07 `writeGrantG` gives it (`monoListLbOwn γk.rlog L`, from the commit's granted arm in
 `ProposeOn`), so the strengthened specs are the member's own: `v3rpc.opGrantT`, `v3rpc.kvOpAuOn`,
-`client.etcdPutSpecOnW`, `client.etcdDeleteSpecOnW`. That a member's handlers meet them is
+`client.etcdPutSpecOnWhyW` (its error told why the request was refused, error reasons 2026-12-22), `client.etcdDeleteSpecOnW`. That a member's handlers meet them is
 `Serve_dist.kvWriteC2_law_holds` (`AuthOnKVLawsLinked.lean`).
 
 Both directions, per entry:
