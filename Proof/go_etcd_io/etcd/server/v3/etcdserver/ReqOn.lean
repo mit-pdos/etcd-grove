@@ -498,7 +498,7 @@ def authnErrM (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (err : GoInt
   | true =>
     match E.authMode with
     | .on γa => iprop(⌜apply.dispatchKind rq ≠ .authenticate ∨ apply.needAdminPermission rq = true⌝ ∨
-        (∃ e : auth.AuthErr, auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err)
+        (∃ e : auth.AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err)
     | _ => iprop(True)
 
 instance authnErrM_persistent (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel)
@@ -546,7 +546,7 @@ theorem authnErrM_on (E : apply.AEnv GF) (γa : auth.AuthNames) (hγa : E.authMo
     (rq : apply.IRRModel) (err : GoInterface) (hk : apply.dispatchKind rq = .authenticate)
     (hn : apply.needAdminPermission rq = false) :
     authnErrM (GF := GF) true E rq err ⊢
-      (∃ e : auth.AuthErr, auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err := by
+      (∃ e : auth.AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err := by
   unfold authnErrM
   simp only [hγa]
   iintro (%h | H)

@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.client.v3.LeaseGrantServed
 public import Proof.go_etcd_io.etcd.client.v3.AuthnSpec
 public import Proof.go_etcd_io.etcd.client.v3.ServeLaws
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthnErrDesc
 
 @[expose] public section
 
@@ -105,7 +106,8 @@ server `s` in the mode `on` (`isServerReqM true`, `isServerReadM true`, the id b
 run's own) and `etcdAuthenticateSpecMd`, its slot back; on success a reply whose token was issued to the
 user named, whose password the store checked (`passwordChecked … nil`); on an error, the entry's error
 clause at its description, which a handler owes only at `handlerDescs` (`handlerErrOut`), where
-(#84 part 2 F1) `authNotEnabledDesc` is: the gRPC error has it only if the server's error was
+(#84 part 2 F1) `authNotEnabledDesc` is, and (error reasons, 2026-12-22) a denial's and an empty user's, which no
+`Authenticate` error has (`authnNeverDescs`): the gRPC error has the former only if the server's error was
 `ErrAuthNotEnabled` (`v3rpc.authNotEnabled_of_grpcErrOut`), which says auth was off
 (`auth.notEnabled`). -/
 theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
@@ -183,10 +185,11 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
   iapply (v3rpc.AuthServer.wp_Authenticate p s ci r
       iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2 ∗
         srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
-      (authnAns s E γr γa c r m.1 m.2) (fun md => md ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
+      (authnAns s E γr γa c r m.1 m.2) v3rpc.authnMsgOk
       proto.marshalErrIs) $$ [Hpw Hlt Hlg Hrr Hrd]
   · iframe #; iframe Hpw Hlt Hlg Hrr Hrd
-    -- (#84 part 2 F1) the server's errors (`authnErrIs`): their messages are not `authNotEnabledDesc`'s
+    -- (#84 part 2 F1) the server's errors (`authnErrIs`): their messages are neither `authNotEnabledDesc` nor
+    -- one of `authnNeverDescs`
     -- (`errMsgP_of_authnErrIs`), and a marshal error is no context error (`authnPass_of_authnErrIs`)
     iintro !> %e0 HQ #Hsi
     iunfold v3rpc.srvErrIs at Hsi
@@ -251,16 +254,14 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
       · iapply HnE $$ Ha
       · iapply HlF
         iright; iexact Ha
-    ihave ⟨%md, #Dd, #Hw⟩ := v3rpc.authNotEnabled_of_grpcErrOut _ e0 err He0 $$ Pv Pr Pa Pe Hae G HnE'
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    ihave ⟨%md, #Dd, %hnv, #Hw⟩ := v3rpc.authNotEnabled_of_grpcErrOut _ e0 err He0 $$ Pc Pr Pa Pe Hae G HnE'
     ihave Hed : handlerErrOut Ψe err $$ []
     · unfold handlerErrOut
       iexists md
       iframe Dd
       iintro %hm
-      -- W4 -> W3: `Authenticate` answers no denial and no empty user (`auth/store.go:430,876,894,906,926,938` are its only
-      -- sources): the server's error kinds (`authnErrIs`, `passwordChecked`, the apply's) do not say it yet
-      ihave %hnv : ⌜md ∉ authnNeverDescs⌝ $$ []
-      · sorry
       iapply HΨe $$ %md %hnv
       iintro %hd
       iapply Hw $$ %hd

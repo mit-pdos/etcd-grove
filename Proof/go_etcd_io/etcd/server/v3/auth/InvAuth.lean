@@ -981,7 +981,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
           (⌜err = GoInterface.nil⌝ ∗ tokOk M t user ∗ ⌜tokIdxPos t⌝) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
@@ -1011,7 +1011,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
           (⌜err = GoInterface.nil⌝ ∗ tokOk M t user ∗ ⌜tokIdxPos t⌝) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
@@ -1045,7 +1045,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
             (Val #user)) (Val #rev))
         {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
             (⌜err = GoInterface.nil⌝ ∗ tokOk M t user ∗ ⌜tokIdxPos t⌝) ∨
-              (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
+              (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }}) ∗
       □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
         {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
             (⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ ∨ authErrOf .authFailed err) }}))
