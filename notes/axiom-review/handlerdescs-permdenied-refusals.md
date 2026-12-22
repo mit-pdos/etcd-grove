@@ -7,7 +7,7 @@
   hole, already on `lean` and not caused by the new strings, since fixed (`resolver-build-error.md`).
 - A second pass on the final list with that fix (2026-12-22, of `12ed995827c`): no counterexample to `Invoke`. `Serve`'s
   axiom is false for another reason, also older than this change: `grpcDecOk` lets a second `dec` after an error return
-  the client's request, where grpc-go parses the unread body (`rpc_util.go:797`). It is fixed on its own branch,
+  the client's request, where grpc-go parses the unread body (`rpc_util.go:797`). It is being fixed on its own branch,
   `d4-deccx-fix/2026-12-22`. No etcd handler calls `dec` twice.
 
 ## What changed
