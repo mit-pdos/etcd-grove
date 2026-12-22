@@ -228,21 +228,21 @@ theorem stop_monitorRT (E : apply.AEnv GF) (γp : WTNames) (γg : GoNames) (d : 
         backend.bOpen d.γB backend.rdOpen := by
   iintro ⟨Hlc, #Hp, #Hgi, #Hreg, Hw, Hq⟩
   unfold srvWTPool
-  iinv Hp with ⟨%a, %d0, >Ha, >Hg0, #Hs0, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d0, >Ha, >Hg0, ⟨#Hs0, #Hbk⟩, >Hc, Hrt⟩ Hclose
   ihave %Hdd := dghostVar_agree E.γbe (bkKey d) _ (bkKey d0) _ $$ Hq Hg0
   have hγB : d0.γB = d.γB := (congrArg Prod.fst Hdd).symm
   imod lc_fupd_elim_later (E := ⊤ \ ↑srvWTN) $$ Hlc Hrt with Hrt
-  icases Hrt with (Hrt | ⟨%q, Hdep, %r, #Hreg', Hrun⟩)
+  icases Hrt with (⟨Hrt, Hmi⟩ | ⟨%q, Hdep, %r, #Hreg', Hrun⟩)
   · -- the token in: its open share out, an eighth of the quarter and `goWaited` in its place
     icases (dghostVar_split (GF := GF) E.γbe (bkKey d) (DFrac.own (1 : Qp).half.half.half)
       (DFrac.own (1 : Qp).half.half.half)) $$ [Hq] with ⟨Hq1, Hq2⟩
     · rw [DFrac.op_own, Qp.half_add_half]; iexact Hq
     iunfold apply.bkRT at Hrt
     icases Hrt with ⟨-, Ho⟩
-    imod Hclose $$ [Ha Hg0 Hc Hq2 Hw] with -
+    imod Hclose $$ [Ha Hg0 Hc Hq2 Hw Hmi] with -
     · inext
       iexists a, d0
-      iframe Ha Hg0 Hs0 Hc
+      iframe Ha Hg0 Hs0 Hbk Hc
       iright
       iexists (1 : Qp).half.half.half
       rw [← Hdd]
@@ -251,7 +251,7 @@ theorem stop_monitorRT (E : apply.AEnv GF) (γp : WTNames) (γg : GoNames) (d : 
       iframe Hreg
       iright
       iunfold goWaited at Hw
-      iexact Hw
+      iframe Hw Hmi
     imodintro
     iframe Hq1
     rw [← hγB]
@@ -259,7 +259,7 @@ theorem stop_monitorRT (E : apply.AEnv GF) (γp : WTNames) (γg : GoNames) (d : 
   · -- checked out: the receipt is at `γg.run`
     ihave %Hr := dghostVar_agree γp.reg _ _ _ _ $$ Hreg Hreg'
     obtain rfl := Option.some.inj Hr
-    icases Hrun with (Hrun | Hw')
+    icases Hrun with (⟨Hrun, -⟩ | ⟨Hw', -⟩)
     · iexfalso
       iapply goWaited_running γg
       iframe Hw

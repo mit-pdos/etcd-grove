@@ -48,7 +48,8 @@ theorem serverVersionAdapter.UpdateStorageVersion.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hUM : schema.UnsafeMigrate.spec (GF := GF) (hG := hG)) :
     serverVersionAdapter.UpdateStorageVersion.spec (GF := GF) (hG := hG) := by
-  intro hrb va s lg w E γp Tok x o hx
+  intro _ va s lg w E γp Tok x o hx
+  have hrb : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le _
   wp_start as ⟨#Hva, #Hlg, #Hz, #Hrs, #Hlend, #Hpool, Hbr, HT⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -71,22 +72,26 @@ theorem serverVersionAdapter.UpdateStorageVersion.wp_proof
   iapply fupd_wp
   imod srvWTPool_take_extra_d E γp d _ $$ Hpool Hrc Hlc1 Hg with ⟨Hwt, Hg⟩
   ihave Hld := Hlend $$ %d HT Hlc2 Hg
-  imod Hld with ⟨%d', %he, #Hro', Hrt, Hback⟩
+  imod Hld with ⟨%d', %he, #Hbk', Hrt, Hback⟩
   imodintro
   have hγ : d.γB = d'.γB := congrArg Prod.fst he
   have hbe : d.be = d'.be := congrArg Prod.snd he
   isimp only [hγ] at Hwt
   isimp only [hbe] at Hb
-  iunfold srvBeRO at Hro'
-  icases Hro' with ⟨%gx, %Pk, %Pr, #HB, #Hhv, -, -, -, %hci⟩
-  icases backend.isBackend_b d'.γB d'.P (mvcc.api.mvccW gx) Pk d'.be Pr $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
+  ihave #Hro1 := Hro
+  iunfold srvBeRO at Hro1
+  icases Hro1 with ⟨%gx0, %Pk0, %Pr0, -, #Hhv, -, -, -, -⟩
+  isimp only [hγ] at Hhv
+  iunfold srvWTBk at Hbk'
+  icases Hbk' with ⟨⟨%W, %Pk, %Pr, #HB⟩, %hhas⟩
+  icases backend.isBackend_b d'.γB d'.P W Pk d'.be Pr $$ HB with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
     -, -, -, -, -, -, %HPw⟩
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
   (try wp_auto)
-  wp_apply (hBT d'.γB d'.P (mvcc.api.mvccW gx) Pk Pr d'.be) $$ [$Hbpkg $HB] as %t #Ht
+  wp_apply (hBT d'.γB d'.P W Pk Pr d'.be) $$ [$Hbpkg $HB] as %t #Ht
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
-  wp_apply (hLO d'.γB d'.P (mvcc.api.mvccW gx) Pk Pr d'.be t backend.rdOpen) $$ [$Hbpkg $HB $Ht $Ho]
+  wp_apply (hLO d'.γB d'.P W Pk Pr d'.be t backend.rdOpen) $$ [$Hbpkg $HB $Ht $Ho]
     as ⟨%st0, Hl, %hf, ⟨HW, HPk, HPr⟩, Ho⟩
   obtain ⟨hfree, -⟩ := hf
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
@@ -95,15 +100,15 @@ theorem serverVersionAdapter.UpdateStorageVersion.wp_proof
   imodintro
   ihave Hmt : migTok d' st0 $$ [Hl Hr0]
   · iunfold migTok; iexists st0, 0; iframe Hl Hr0; ipureintro; exact migReach_init hfree
-  ihave #Hci := bt_metaAny hUR hID hName hSafe d' hci (mvcc.api.mvccW gx) Pk Pr t st0 (Or.inl rfl)
+  ihave #Hci := bt_metaAny hUR hID hName hSafe d' hhas W Pk Pr t st0 (Or.inl rfl)
     $$ [$Hbpkg $Hspkg $HB $Ht $Hhv]
-  ihave #Hte := bt_metaAny hUR hID hName hSafe d' hci (mvcc.api.mvccW gx) Pk Pr t st0 (Or.inr rfl)
+  ihave #Hte := bt_metaAny hUR hID hName hSafe d' hhas W Pk Pr t st0 (Or.inr rfl)
     $$ [$Hbpkg $Hspkg $HB $Ht $Hhv]
-  ihave #Hsv := bt_svRange hUR hID hName hSafe d' (mvcc.api.mvccW gx) Pk Pr t st0
+  ihave #Hsv := bt_svRange hUR hID hName hSafe d' W Pk Pr t st0
     $$ [$Hbpkg $Hspkg $HB $Ht $Hhv]
-  ihave #Hpu := bt_svPut hrb hUP hID hName hSafe d' hci HPw (mvcc.api.mvccW gx) Pk Pr t st0 hfree.2.1
+  ihave #Hpu := bt_svPut hrb hUP hID hName hSafe d' hhas HPw W Pk Pr t st0 hfree.2.1
     $$ [$Hbpkg $Hspkg $HB $Ht]
-  ihave #Hde := bt_svDelete hrb hUD hID hName hSafe d' hci HPw (mvcc.api.mvccW gx) Pk Pr t st0 hfree.2.1
+  ihave #Hde := bt_svDelete hrb hUD hID hName hSafe d' hhas HPw W Pk Pr t st0 hfree.2.1
     $$ [$Hbpkg $Hspkg $HB $Ht]
   wp_apply (hUM lg (btIface t) w
       (github_com.Masterminds.semver.v3.Version.mk x.major' x.minor' (W64 0) go!"" go!"" o) storageVersionOk (migTok d' st0) (fun v hd hp => svDetects_not_above hx o v hd hp))
@@ -123,7 +128,7 @@ theorem serverVersionAdapter.UpdateStorageVersion.wp_proof
     have h3 := hfree.2.1
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d'.γB d'.P _ hvs
-  wp_apply (backend.batchTxBuffered.Unlock.bareR hUL d'.γB d'.P (mvcc.api.mvccW gx) Pk Pr d'.be t st iprop(True)
+  wp_apply (backend.batchTxBuffered.Unlock.bareR hUL d'.γB d'.P W Pk Pr d'.be t st iprop(True)
       hhw hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt HW HPk HPr]
   · ileft
     rw [hrd]

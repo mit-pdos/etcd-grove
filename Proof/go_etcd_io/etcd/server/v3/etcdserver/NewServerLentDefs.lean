@@ -358,7 +358,7 @@ abbrev boot_storageM.law : Prop :=
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) mvcc.api.mvccStart.log
         mvcc.api.mvccStart.crev false ∗
       backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be (Pr bk.γB)

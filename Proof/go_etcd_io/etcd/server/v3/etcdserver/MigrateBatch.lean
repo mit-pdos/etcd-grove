@@ -111,7 +111,7 @@ theorem bt_metaAny
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (t : Loc)
+    (d : mvcc.KBReal) (hhas : d.P.has mvcc.metaBI) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (t : Loc)
     (st0 : backend.BSess) {kn : GoString}
     (hk : kn = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
       kn = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) :
@@ -139,7 +139,7 @@ theorem bt_metaAny
   cases hv : (backend.bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.metaName).lookup kn with
   | some v =>
     have hkb : mvcc.kbHV kn v := backend.hvWfD_dget (n := mvcc.metaBI.name) hwf
-      (backend.BParams.hvk_of_hk (ciKeys_hk hci hk)) ((backend.dget_eq_bktOf _ _ _).trans hv)
+      (backend.BParams.hvk_of_hk (KBReal_hk_meta d hk)) ((backend.dget_eq_bktOf _ _ _).trans hv)
     have hx : ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x := hkb.1 hk
     obtain ⟨x, hx0, rfl⟩ := hx
     iintro Hout
@@ -248,16 +248,15 @@ theorem bt_svPut (hrb : receiptBound GF ≤ 2 ^ 48)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (d : mvcc.KBReal) (hci : ciKeys d.P) (hWf : d.P.Wf) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
+    (d : mvcc.KBReal) (hhas : d.P.has mvcc.metaBI) (hWf : d.P.Wf) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
     (t : Loc) (st0 : backend.BSess) (hp0 : sint.Z st0.pend < sint.Z d.P.limit) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bF go!"batchTx" d.be ↦□ t ⊢
       schema.svPutSpec (btIface t) schema.svWritten (migTok d st0) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Ht⟩
-  have hhas : d.P.has mvcc.metaBI := hci.1
-  have hHB : d.P.HB mvcc.metaBI.name = true := hci.2.1
-  have hRB : d.P.RB mvcc.metaBI.name = false := hci.2.2.2.2.2.2.1
+  have hHB : d.P.HB mvcc.metaBI.name = true := by simp only [mvcc.KBReal.P]; decide
+  have hRB : d.P.RB mvcc.metaBI.name = false := by simp only [mvcc.KBReal.P]; decide
   have hSB : d.P.SB mvcc.metaBI.name = false := schema.kb_SB d _ (by decide)
   have hfk : ¬ backend.fkKey mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes := by
     unfold backend.fkKey; decide
@@ -301,16 +300,15 @@ theorem bt_svDelete (hrb : receiptBound GF ≤ 2 ^ 48)
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (d : mvcc.KBReal) (hci : ciKeys d.P) (hWf : d.P.Wf) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
+    (d : mvcc.KBReal) (hhas : d.P.has mvcc.metaBI) (hWf : d.P.Wf) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
     (t : Loc) (st0 : backend.BSess) (hp0 : sint.Z st0.pend < sint.Z d.P.limit) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bF go!"batchTx" d.be ↦□ t ⊢
       schema.svDeleteSpec (btIface t) (migTok d st0) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Ht⟩
-  have hhas : d.P.has mvcc.metaBI := hci.1
-  have hHB : d.P.HB mvcc.metaBI.name = true := hci.2.1
-  have hRB : d.P.RB mvcc.metaBI.name = false := hci.2.2.2.2.2.2.1
+  have hHB : d.P.HB mvcc.metaBI.name = true := by simp only [mvcc.KBReal.P]; decide
+  have hRB : d.P.RB mvcc.metaBI.name = false := by simp only [mvcc.KBReal.P]; decide
   have hSB : d.P.SB mvcc.metaBI.name = false := schema.kb_SB d _ (by decide)
   have hfk : ¬ backend.fkKey mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes := by
     unfold backend.fkKey; decide

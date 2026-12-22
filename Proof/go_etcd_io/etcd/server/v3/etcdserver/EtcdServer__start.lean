@@ -748,6 +748,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   iunfold srvWTBudget at HWB
   icases HWB with ⟨%γp, #HWB, #HWA0, HWreg⟩
   -- (H2, 2026-11-05) the budget's register set to `GoAttach`'s receipts' name, for good
+  iunfold srvWTReg at HWreg
+  icases HWreg with ⟨HWreg, HWmon⟩
   imod dghostVar_update (some γg.run) γp.reg none $$ HWreg with HWreg
   imod dghostVar_persist γp.reg 1 _ $$ HWreg with #HWreg
   -- `if s.compactor != nil { s.compactor.Run() }` (the fork's fix: `start()` runs the compactor,
@@ -882,10 +884,10 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iapply isReadRaft_of_raftNode hRSt hRI Er γn (srvRAddr s) $$ [$Hpkg $Hrn]
   icases replicate_take1 _ _ (by have := sync.actualMaxReaders_ge_2; omega) $$ Hlcslots with ⟨Hlc1, Hlcslots⟩
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
-      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
+      dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWTMon γp ∗ srvWgReaderAt s γg ∗
       ∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
-        (srvStopReqK K s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
-  · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
+        (srvStopReqK K s E ρ dd γn.wal.stop)) $$ [HWmon Hwg2 Hright]
+  · iexists γp, γg; iframe HWB HWreg HWmon Hwg2 Hright
   iapply HΦ
   iexists γw
   ihave #HauLb := acRead_lb C s E $$ HaR

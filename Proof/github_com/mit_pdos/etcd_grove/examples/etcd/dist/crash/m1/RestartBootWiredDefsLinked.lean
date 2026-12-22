@@ -222,7 +222,7 @@ instance bootContractRCQPreH_persistent (K : RestartSeam GF) (R : IProp GF)
 `Pk` / `Pkh` on `isBackendS ... Pk Pkh` and `isStopChansM ... Pk`). -/
 theorem boot_storageRMP_of_poolPreH
     (N : Nat) (hrb : receiptBound GF ≤ N + 1)
-    (bk : mvcc.KBReal) (Pk Pkh : BNames → IProp GF) (D : Data)
+    (bk : mvcc.KBReal) (hmeta : bk.P.has mvcc.metaBI) (Pk Pkh : BNames → IProp GF) (D : Data)
     (E₁ : apply.AEnv GF) (γbe : GName)
     (L : mvcc.Log) (c : Int) (u : Bool) (t : Option Fs.Ino)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
@@ -235,7 +235,7 @@ theorem boot_storageRMP_of_poolPreH
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       (mvcc.rbUpdAllFor bk.γB Pr ={⊤}=∗
         mvcc.prStamp bk.gx Pr ∗ mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗ apply.bkRT bk ∗ apply.bkRT bk) ∗
       isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pkh bk.γB) iprop(True) bk.be Pr Hk ∗
@@ -271,7 +271,12 @@ theorem boot_storageRMP_of_poolPreH
     iexists bk
     iframe Hq HwN
     isplitr; · ipureintro; rfl
-    iunfold apply.bkRT; iframe HrtM HoM
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT; iframe HrtM HoM
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iexact HnB
+    ipureintro; exact hmeta
   have hd0 : d0 = bk := srvBkTie_inj d0 bk Hd0.symm
   subst hd0
   ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$HpoolW $Hstock]

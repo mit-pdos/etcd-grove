@@ -2229,10 +2229,32 @@ instance srvWTStockInv_persistent (γp : GName) (d : mvcc.KBReal) :
 /-- The write budget's names (`srvWTPool`): the counter `cnt` (its `monoNat`), and `reg`, a set-once
 register of the server's goroutine-receipt name (`GoAttach`'s `γg.run`), which `start` records. The
 storage-version monitor's session will hold a running piece at the registered name (H2/H3 of the
-restart track's questions.md). -/
+restart track's questions.md). `mon` (#102 item 11 stage 2, 2026-12-22): the monitor's session, in two halves, the pool's and the
+monitor's: `none` between sessions, in one the part of `E.γbe` it left (`srvWTPool`). -/
 structure WTNames where
   cnt : GName
   reg : GName
+  mon : GName
+
+/-- **What the write budget's pool says of the current backend `d`** (persistent; #102 item 11 stage 2, 2026-12-22): its contract at
+its own parameters, whose bucket table has `Meta`. What the storage version's monitor uses the pool's read token (`apply.bkRT d`) with. -/
+def srvWTBk (d : mvcc.KBReal) : IProp GF :=
+  iprop((∃ (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF), backend.isBackend d.γB d.P W Pk d.be Pr) ∗
+    ⌜d.P.has mvcc.metaBI⌝)
+
+instance srvWTBk_persistent (d : mvcc.KBReal) : Persistent (srvWTBk (GF := GF) d) := by
+  unfold srvWTBk; infer_instance
+
+omit package_sem in
+/-- The pool's fact from the readers' (`applySnapshot`'s swap). -/
+theorem srvWTBk_of_ro (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ srvWTBk d := by
+  iintro H
+  iunfold srvBeRO at H
+  icases H with ⟨%gx, %Pk, %Pr, #HB, -, -, -, -, %hci⟩
+  iunfold srvWTBk
+  isplitr
+  · iexists (mvccW gx), Pk, Pr; iexact HB
+  · ipureintro; exact hci.1
 
 /-- **The apply thread's write budget** (D19b, 2026-10-18; persistent): an invariant holding,
 for the `a` write tokens taken so far, `a` time receipts, and `n` write tokens of the store
@@ -2268,14 +2290,20 @@ no swap follows (the part), and no second stop takes the token (`goWaited` is ex
 their bound are its stock (`srvWTStockInv γp d`), which shares the budget's counter; a swap puts the
 new backend's stock fact in place of the old one's and takes no token out, so a persistent supply
 of any backend with a stock survives swaps (restore in compaction mode). A take costs a later
-credit (the stock's fact is under the budget's `▷`). -/
+credit (the stock's fact is under the budget's `▷`).
+
+**The monitor's half of `W.mon`** (#102 item 11 stage 2, 2026-12-22). The session's state is in both halves, so the monitor, returning
+the read token, finds the checked-out case with its own part of `E.γbe` and its receipt; the shutdown's case has no session. And the current backend's contract at the
+parameters the read token is of (`srvWTBk`), which the taker's `d` shares only the key with (`bkKey`). -/
 def srvWTPool (E : apply.AEnv GF) (W : WTNames) : IProp GF :=
   inv srvWTN iprop(∃ (a : Nat) (d : mvcc.KBReal), ⧗ a ∗
-    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗ srvWTStockInv W.cnt d ∗
+    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗ (srvWTStockInv W.cnt d ∗ srvWTBk d) ∗
     monoNatAuthOwn W.cnt 1 a ∗
-    (apply.bkRT d ∨ ∃ q : Qp, dghostVar E.γbe (DFrac.own q) (bkKey d) ∗
+    ((apply.bkRT d ∗ dghostVar W.mon (DFrac.own (1 : Qp).half) (none : Option Qp)) ∨
+      ∃ q : Qp, dghostVar E.γbe (DFrac.own q) (bkKey d) ∗
       ∃ r : GName, dghostVar W.reg DFrac.discard (some r) ∗
-        (ownToks r 1 ∨ ownTokAuthDfrac r (DFrac.own (1 : Qp).half) 0)))
+        ((ownToks r 1 ∗ dghostVar W.mon (DFrac.own (1 : Qp).half) (some q)) ∨
+          (ownTokAuthDfrac r (DFrac.own (1 : Qp).half) 0 ∗ dghostVar W.mon (DFrac.own (1 : Qp).half) (none : Option Qp)))))
 
 instance srvWTPool_persistent (E : apply.AEnv GF) (γp : WTNames) :
     Persistent (srvWTPool (GF := GF) E γp) := by
@@ -2287,7 +2315,29 @@ tokens of the store's backend `d`, the budget's quarter of the current backend's
 def srvWTStock (E : apply.AEnv GF) (N : Nat) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗ ownToks d.γB.wb N ∗
-    apply.bkRT d)
+    apply.bkRT d ∗ srvWTBk d)
+
+/-- **The storage version monitor's half of its session's state** (#102 item 11 stage 2, 2026-12-22; exclusive), no session open. -/
+def srvWTMon (W : WTNames) : IProp GF := dghostVar W.mon (DFrac.own (1 : Qp).half) (none : Option Qp)
+
+omit package_sem in
+/-- The session's state, both halves, changed. -/
+theorem srvWTMon_set (W : WTNames) (a b : Option Qp) :
+    dghostVar (GF := GF) W.mon (DFrac.own (1 : Qp).half) a ∗ dghostVar W.mon (DFrac.own (1 : Qp).half) a ⊢
+      |==> (dghostVar W.mon (DFrac.own (1 : Qp).half) b ∗ dghostVar W.mon (DFrac.own (1 : Qp).half) b) := by
+  have h := (dghostVar_fractional (GF := GF) W.mon a).fractional (1 : Qp).half (1 : Qp).half
+  have h' := (dghostVar_fractional (GF := GF) W.mon b).fractional (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at h h'
+  iintro H
+  ihave H := h.2 $$ H
+  imod dghostVar_update b W.mon a $$ H with H
+  imodintro
+  iapply h'.1 $$ H
+
+/-- **The write budget's register, unset, with the monitor's half** (#102 item 11 stage 2, 2026-12-22): what `start` gets of the budget
+besides the pool; it sets the register (to `GoAttach`'s receipts' name) and hands the half on. -/
+def srvWTReg (W : WTNames) : IProp GF :=
+  iprop(dghostVar W.reg (DFrac.own 1) (none : Option GName) ∗ srvWTMon W)
 
 /-- (2026-10-19, D21 M3) **At least `v` write tokens taken** (persistent): the apply thread's, at
 its applied index. -/
@@ -2340,24 +2390,29 @@ theorem srvWTPool_alloc (E : apply.AEnv GF) (N : Nat) (Ms : CoPset)
     (h : receiptBound GF ≤ N + 1) :
     srvWTStock (GF := GF) E N ⊢ |={Ms}=> ∃ γp : WTNames, srvWTPool E γp ∗ srvWTAt γp.cnt (W64 0) ∗
       (∃ d, ⌜E.BkTie = srvBkTie d⌝ ∗ srvWTStockInv γp.cnt d) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) := by
+      srvWTReg γp := by
   iintro HW
   iunfold srvWTStock at HW
-  icases HW with ⟨%d, %Hd, Hg, Hw, Hrt⟩
+  icases HW with ⟨%d, %Hd, Hg, Hw, Hrt, #Hbk⟩
   imod receipt_zero (GF := GF) with H0
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γp, Ha, #Hlb⟩
   imod srvWTStock_alloc γp d N h Ms $$ Hw with #Hs
   imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γr, Hreg⟩
-  iexists ⟨γp, γr⟩
-  isplitl [H0 Hg Ha Hrt]
+  imod dghostVar_alloc (GF := GF) (none : Option Qp) with ⟨%γm, Hm⟩
+  icases (dghostVar_split (GF := GF) γm (none : Option Qp) (DFrac.own (1 : Qp).half)
+      (DFrac.own (1 : Qp).half)) $$ [Hm] with ⟨Hm, Hm'⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hm
+  iexists ⟨γp, γr, γm⟩
+  isplitl [H0 Hg Ha Hrt Hm]
   · unfold srvWTPool
     iapply inv_alloc srvWTN Ms
     inext
     iexists 0, d
-    iframe H0 Hg Hs Ha
-    ileft; iexact Hrt
+    iframe H0 Hg Hs Hbk Ha
+    ileft; iframe Hrt Hm
   · unfold srvWTAt; imodintro; rw [show uint.nat (W64 0) = 0 from rfl]
-    iframe Hlb Hreg
+    iunfold srvWTReg; iunfold srvWTMon
+    iframe Hlb Hreg Hm'
     iexists d
     iframe Hs
     ipureintro; exact Hd
@@ -2368,7 +2423,7 @@ stock), its counter at least `0`, and (H2, 2026-11-05; not persistent since) its
 which `start` sets to `GoAttach`'s receipts' name. -/
 def srvWTBudget (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ γp : WTNames, srvWTPool E γp ∗ srvWTAt γp.cnt (W64 0) ∗
-    dghostVar γp.reg (DFrac.own 1) (none : Option GName))
+    srvWTReg γp)
 
 /-- One write-back token of the backend `d` off a supply. -/
 theorem wbToks_split (d : mvcc.KBReal) (n : Nat) :
@@ -2650,7 +2705,7 @@ theorem srvWTStock_take (E : apply.AEnv GF) (γp : WTNames) (d : mvcc.KBReal) (k
   have hm := srvWTStockN_mask
   iintro #Hp #Hs Hr #Hk
   unfold srvWTPool
-  iinv Hp with ⟨%a, %d0, >Ha, >Hg, #Hs0, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d0, >Ha, >Hg, ⟨#Hs0, #Hbk⟩, >Hc, Hrt⟩ Hclose
   unfold srvWTStockInv
   iinv Hs with ⟨%m, %n, >#Hm, >Hn, >%Hb⟩ Hclose2
   ihave %Hma := monoNatLbOwn_valid γp.cnt 1 a m $$ Hc Hm
@@ -2668,7 +2723,7 @@ theorem srvWTStock_take (E : apply.AEnv GF) (γp : WTNames) (d : mvcc.KBReal) (k
   imod Hclose $$ [Ha Hg Hc Hrt] with -
   · inext
     iexists a + 1, d0
-    iframe Ha Hg Hs0 Hc Hrt
+    iframe Ha Hg Hs0 Hbk Hc Hrt
   imodintro
   iframe Ht
   iapply monoNatLbOwn_le (k + 1) (by have := Hka.2; omega) $$ Hlb
@@ -2694,7 +2749,7 @@ theorem srvWTPool_stockOf (E : apply.AEnv GF) (γp : WTNames) (d : mvcc.KBReal) 
   iintro #Hp Hlc Hg
   ihave #Hp' := Hp
   unfold srvWTPool
-  iinv Hp' with ⟨%a, %d0, >Ha, >Hg0, #Hs0, >Hc, Hrt⟩ Hclose
+  iinv Hp' with ⟨%a, %d0, >Ha, >Hg0, ⟨#Hs0, #Hbk⟩, >Hc, Hrt⟩ Hclose
   ihave %Hdd := dghostVar_agree E.γbe (bkKey d) dq (bkKey d0) _ $$ Hg Hg0
   have hst : srvWTStockInv (GF := GF) γp.cnt d0 = srvWTStockInv γp.cnt d := by
     unfold srvWTStockInv; simp only [bkKey, Prod.mk.injEq] at Hdd; rw [Hdd.1]
@@ -2702,7 +2757,7 @@ theorem srvWTPool_stockOf (E : apply.AEnv GF) (γp : WTNames) (d : mvcc.KBReal) 
   imod Hclose $$ [Ha Hg0 Hc Hrt] with -
   · inext
     iexists a, d0
-    iframe Ha Hg0 Hs0 Hc Hrt
+    iframe Ha Hg0 Hs0 Hbk Hc Hrt
   rw [← hst]
   imodintro
   iframe Hs1 Hg
@@ -2818,7 +2873,7 @@ theorem srvWTPool_bound (E : apply.AEnv GF) (γp : WTNames) (v : w64) :
     ⊢ srvWTPool (GF := GF) E γp -∗ srvWTAt γp.cnt v ={⊤}=∗ ⌜uint.Z v < receiptBound GF⌝ := by
   iintro #Hp #Hv
   unfold srvWTPool
-  iinv Hp with ⟨%a, %d, >Ha, >Hg, #Hs, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d, >Ha, >Hg, ⟨#Hs, #Hbk⟩, >Hc, Hrt⟩ Hclose
   unfold srvWTAt
   icases monoNatLbOwn_valid γp.cnt 1 a (uint.nat v) $$ Hc Hv with %Hva
   replace Hva := Hva.2
@@ -2826,7 +2881,7 @@ theorem srvWTPool_bound (E : apply.AEnv GF) (γp : WTNames) (v : w64) :
   imod Hclose $$ [Ha Hg Hc Hrt] with -
   · inext
     iexists a, d
-    iframe Ha Hg Hs Hc Hrt
+    iframe Ha Hg Hs Hbk Hc Hrt
   imodintro
   ipureintro
   have := uint_nat_eq v
@@ -2837,7 +2892,7 @@ theorem srvWTPool_bound_n (E : apply.AEnv GF) (γp : WTNames) (n : Nat) :
     ⊢ srvWTPool (GF := GF) E γp -∗ srvWTTaken γp.cnt n ={⊤}=∗ ⌜n < receiptBound GF⌝ := by
   iintro #Hp #Hv
   unfold srvWTPool
-  iinv Hp with ⟨%a, %d, >Ha, >Hg, #Hs, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d, >Ha, >Hg, ⟨#Hs, #Hbk⟩, >Hc, Hrt⟩ Hclose
   unfold srvWTTaken
   icases monoNatLbOwn_valid γp.cnt 1 a n $$ Hc Hv with %Hva
   replace Hva := Hva.2
@@ -2845,7 +2900,7 @@ theorem srvWTPool_bound_n (E : apply.AEnv GF) (γp : WTNames) (n : Nat) :
   imod Hclose $$ [Ha Hg Hc Hrt] with -
   · inext
     iexists a, d
-    iframe Ha Hg Hs Hc Hrt
+    iframe Ha Hg Hs Hbk Hc Hrt
   imodintro
   ipureintro
   omega

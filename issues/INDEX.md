@@ -31,7 +31,6 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a Txn with comparisons and no operations returns a stale result from a member that is behind](etcd-txn-empty-serializable.md) | yes | etcd-io/etcd#20418 issue closed |
 | [etcdserver: a Txn of nested keys-only whole-range reads makes the member that answers it allocate the reply's whole encoding and die (out of memory at the defaults; a makeslice panic above 2^48 with --max-request-bytes of about 10 MiB or more)](etcd-txn-keysonly-reply-alloc-panic.md) | yes |  |
 | [etcdserver: a transaction nested about 5000 deep panics every member, permanently (with --max-txn-ops of 5000 or more)](etcd-txn-nested-depth-apply-panic.md) | yes |  |
-| [wal: a request with an unknown enum value crashes the member at a later downgrade](etcd-wal-minversion-unknown-enum-panic.md) | yes | etcd-io/etcd@f85a0b355 |
 | [wal: Sync races with ReleaseLockTo on a follower that receives a snapshot while it takes its own](etcd-wal-sync-releaselockto-race.md) | yes |  |
 | [watch: a progress notification requested before a watch is created can reach that watch before its events](etcd-watch-progress-before-created.md) | yes | etcd-io/etcd#15220 issue closed; etcd-io/etcd#15237 pr merged; etcd-io/etcd#20229 pr merged |
 | [clientv3: after a reconnect, a watch from a future revision can deliver events below its start revision](etcd-watch-resume-below-start-revision.md) | yes | etcd-io/etcd#20221 issue closed; etcd-io/etcd#20229 pr merged; etcd-io/etcd#20263 pr closed; etcd-io/etcd#15248 pr merged |
@@ -100,6 +99,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: a require-leader stream's context returns a non-nil Err while its Done channel is still open](etcd-stream-interceptor-err-before-done.md) | no | etcd-io/etcd#12196 pr merged; golang/go#75533 issue closed |
 | [client/pkg/transport: ClientConfig with EmptyCN panics if the certificate file is rewritten while it loads](etcd-transport-emptycn-cert-reread-panic.md) | no | etcd-io/etcd#10343 pr merged |
 | [wal: after a failed write, `Sync` returns nil although an earlier `Save` was never written](etcd-wal-flush-error-drops-buffered-state.md) | no | etcd-io/etcd#10219 issue closed |
+| [wal: a request with an unknown enum value crashes the member at a later downgrade](etcd-wal-minversion-unknown-enum-panic.md) | no | etcd-io/etcd@f85a0b355 |
 | [etcdserver: a follower killed while persisting a received snapshot cannot restart](etcd-wal-received-snapshot-save-crash-no-restart.md) | no | etcd-io/etcd#19095 pr merged; etcd-io/etcd#19674 issue closed |
 | [The etcd fork cannot restart from a snapshot in a WAL written with older segment names](etcd-wal-upgrade-legacy-segment-name.md) | no |  |
 | [clientv3: Watcher.Close can hang forever after the member refuses a watch](etcd-watch-close-hang-refused-create.md) | no | etcd-io/etcd#10131 issue closed; etcd-io/etcd#14296 pr merged |

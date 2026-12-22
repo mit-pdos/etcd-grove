@@ -7,13 +7,14 @@ does not translate, whose axiom named the table entry (`X.wp_proof`), is goose `
 the package's `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold (ptr EtcdServer)`). `X.implSpec impl`
 is `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is `X.implSpec X.impl`, and
 `X.wp_proof : X.spec` (the files `<X>.lean`) is a theorem from it. Witnesses: `ImplOkWitness.lean`
-(`monitorStorageVersion`); the others need a shared model
 (`notes/axiom-review/pinN3-etcdserver.md`). `rangeStream` is proved over its body since #101 item 7
-stage 1 (2026-12-21), `monitorClusterVersions` since #102 item 11 (2026-12-22).
+stage 1 (2026-12-21), `monitorClusterVersions` and
+`monitorStorageVersion` since #102 item 11 (2026-12-22).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorStorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseTimeToLive
 
 @[expose] public section
@@ -33,15 +34,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- `EtcdServer.monitorStorageVersion.spec` of the body `impl` in place of the table entry (etcd-grove#94 N3). -/
-abbrev EtcdServer.monitorStorageVersion.implSpec (impl : val) : Prop :=
-  ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γp : WTNames) (r : GName),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM on s E ρ ∗ srvLoggerOk s ∗ srvSVRes s E ∗ srvWTPool E γp ∗
-      dghostVar γp.reg DFrac.discard (some r) ∗ ownToks r 1 ∗ raftPool (srvLgReader s) ∗ levelTok 1 }}
-    (App (App (Val impl) (Val #s)) (Val #()))
-  {{ RET #(); ownToks r 1 ∗ levelTok 1 }}
 
 /-- `EtcdServer.leaseTimeToLive.spec` of the body `impl` in place of the table entry (etcd-grove#94 N3). -/
 abbrev EtcdServer.leaseTimeToLive.implSpec (impl : val) : Prop :=
@@ -122,10 +114,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 include sem in
-/-- The trust boundary of `EtcdServer.monitorStorageVersion` (until etcd-grove#94 N3 the axiom `EtcdServer.monitorStorageVersion.wp_proof`, over the table entry);
-see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__monitorStorageVersion.lean`). -/
-axiom EtcdServer.monitorStorageVersion.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.os.Assumptions] : EtcdServer.monitorStorageVersion.implSpec (GF := GF) (hG := hG) EtcdServer.monitorStorageVersion.impl
-
 /-- The trust boundary of `EtcdServer.leaseTimeToLive` (until etcd-grove#94 N3 the axiom `EtcdServer.leaseTimeToLive.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`). -/
 axiom EtcdServer.leaseTimeToLive.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : EtcdServer.leaseTimeToLive.implSpec (GF := GF) (hG := hG) EtcdServer.leaseTimeToLive.impl

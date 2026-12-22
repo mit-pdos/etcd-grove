@@ -3,7 +3,7 @@ upstream: none
 checked: 2026-12-22
 links:
   - etcd-io/etcd@f85a0b355: related: the commit the test fails at (`main`, 2026-12-22)
-blocks-proof: yes
+blocks-proof: no
 ---
 
 # wal: a request with an unknown enum value crashes the member at a later downgrade
@@ -54,13 +54,12 @@ panics on any error. Nothing before it rejects the value:
 
 ## Proof
 
-yes, until the cluster version's invariant excludes downgrades. `UnsafeMigrate` calls `MinimalEtcdVersion` only when
-the target is below the current storage version, and `UpdateStorageVersionIfNeeded` returns early at cluster version 3.0,
-so `EtcdServer.monitorStorageVersion.implOk` (it assumes the monitor never panics) is false only at a cluster version
-below the server's other than 3.0. The invariant of the cluster's lock allows such a version today; once it says "3.0 or
-the server's major.minor" (`apply.clusterStrOk`, #102 item 10), and the stored storage version is known to be at most the
-server's, the call is unreachable and this no longer blocks the proof. No verified workload enables a downgrade. The review, with a
-program that needs no downgrade request: `notes/axiom-review/monitorstorageversion.md`.
+no (2026-12-22, #102 item 11 stage 2). `UnsafeMigrate` calls `MinimalEtcdVersion` only when the target is below the stored storage
+version. The proof of `EtcdServer.monitorStorageVersion` shows it never is: the cluster version is 3.0 or the server's major.minor
+(`apply.clusterMMOk`, #102 item 10), and the stored version is at most the server's (`storageVersionOk`, the backend's invariant). So the
+premise of `schema.UnsafeMigrate.spec` that excludes the call is where the proof records this bug. No verified workload enables a
+downgrade. The review of the axiom this replaced, with a program that needs no downgrade request:
+`notes/axiom-review/monitorstorageversion.md`.
 
 ## Fix
 

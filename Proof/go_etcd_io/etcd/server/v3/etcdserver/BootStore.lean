@@ -117,7 +117,7 @@ theorem boot_storage
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) mvcc.api.mvccStart.log
         mvcc.api.mvccStart.crev false ∗
       backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be ∗
@@ -159,7 +159,12 @@ theorem boot_storage
     iframe Hq HwN
     isplitr
     · ipureintro; rfl
-    iunfold apply.bkRT; iframe HrtM HoM
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT; iframe HrtM HoM
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iapply backend.isBackendS_isBackend _ _ _ _ _ _ _ _ $$ HnB
+    ipureintro; exact hbp.2.1
   have hd0 : d0 = bk := (srvBkTie_inj d0 bk Hd0.symm)
   subst hd0
   ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$Hpool $Hstock]
@@ -205,7 +210,7 @@ theorem boot_storageR
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) L c u ∗
       backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be ∗
       backend.isStopChans bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
@@ -247,7 +252,12 @@ theorem boot_storageR
     iframe Hq HwN
     isplitr
     · ipureintro; rfl
-    iunfold apply.bkRT; iframe HrtM HoM
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT; iframe HrtM HoM
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iapply backend.isBackendS_isBackend _ _ _ _ _ _ _ _ $$ HnB
+    ipureintro; exact hbp.2.1
   have hd0 : d0 = bk := (srvBkTie_inj d0 bk Hd0.symm)
   subst hd0
   ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$Hpool $Hstock]
@@ -279,30 +289,34 @@ open token): with the budget's register still empty (no goroutine registered) an
 backend variable, the budget's invariant is closed at its checked-out arm (the register set, at a
 fresh receipt's name), and the token's open share comes out. -/
 theorem srvWTPool_reclaim (E : apply.AEnv GF) (γp : WTNames) (k : backend.BNames × Loc) (q : Qp) :
-    £ 1 ∗ srvWTPool (GF := GF) E γp ∗ dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗
+    £ 1 ∗ srvWTPool (GF := GF) E γp ∗ srvWTReg γp ∗
       dghostVar E.γbe (DFrac.own q) k ⊢
       |={⊤}=> backend.bOpen k.1 backend.rdOpen := by
   iintro ⟨Hlc, #Hp, Hreg, Hq⟩
   unfold srvWTPool
-  iinv Hp with ⟨%a, %d0, >Ha, >Hg0, #Hs0, >Hc, Hrt⟩ Hclose
+  iinv Hp with ⟨%a, %d0, >Ha, >Hg0, ⟨#Hs0, #Hbk⟩, >Hc, Hrt⟩ Hclose
+  iunfold srvWTReg at Hreg
+  icases Hreg with ⟨Hreg, Hmo⟩
+  iunfold srvWTMon at Hmo
   ihave %Hdd := dghostVar_agree E.γbe k _ (bkKey d0) _ $$ Hq Hg0
   subst Hdd
   imod lc_fupd_elim_later (E := ⊤ \ ↑srvWTN) $$ Hlc Hrt with Hrt
-  icases Hrt with (Hrt | ⟨%q', -, %r, #Hreg', -⟩)
-  · imod ownTokAuth_alloc (GF := GF) with ⟨%r, Hra⟩
+  icases Hrt with (⟨Hrt, Hmi⟩ | ⟨%q', -, %r, #Hreg', -⟩)
+  · imod srvWTMon_set γp none (some q) $$ [$Hmo $Hmi] with ⟨Hm, -⟩
+    imod ownTokAuth_alloc (GF := GF) with ⟨%r, Hra⟩
     imod ownTokAuth_S r 0 $$ Hra with ⟨-, Hr1⟩
     imod dghostVar_update (some r) γp.reg (none : Option GName) $$ Hreg with Hreg
     imod dghostVar_persist γp.reg 1 (some r) $$ Hreg with #Hreg
-    imod Hclose $$ [Ha Hg0 Hc Hq Hr1] with -
+    imod Hclose $$ [Ha Hg0 Hc Hq Hr1 Hm] with -
     · inext
       iexists a, d0
-      iframe Ha Hg0 Hs0 Hc
+      iframe Ha Hg0 Hs0 Hbk Hc
       iright
       iexists q
       iframe Hq
       iexists r
       iframe Hreg
-      ileft; iexact Hr1
+      ileft; iframe Hr1 Hm
     imodintro
     iunfold apply.bkRT at Hrt
     icases Hrt with ⟨-, Ho⟩

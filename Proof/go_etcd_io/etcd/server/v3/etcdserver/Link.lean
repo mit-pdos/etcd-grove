@@ -4252,9 +4252,97 @@ theorem EtcdServer.wp_monitorClusterVersions [ExtSemantics clockExt] [ClockSemOk
     EtcdServer.monitorClusterVersions.spec (GF := GF) (hG := hG) :=
   EtcdServer.monitorClusterVersions.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID EtcdServer.wp_Leader version.wp_NewMonitor version.Monitor.wp_UpdateClusterVersionIfNeeded serverVersionAdapter.wp_GetClusterVersion serverVersionAdapter.wp_GetDowngradeInfo serverVersionAdapter.wp_GetMembersVersions serverVersionAdapter.wp_UpdateClusterVersion notify.Notifier.wp_Receive _root_.Perennial.time.wp_After zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Error
 
-theorem EtcdServer.wp_monitorStorageVersion :
+theorem version.Monitor.wp_UpdateStorageVersionIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    version.Monitor.UpdateStorageVersionIfNeeded.spec (GF := GF) (hG := hG) :=
+  version.Monitor.UpdateStorageVersionIfNeeded.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Error
+
+theorem schema.wp_UnsafeReadStorageVersion :
+    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadStorageVersion.wp_proof semver.wp_NewVersion
+
+theorem schema.wp_UnsafeDetectSchemaVersion :
+    schema.UnsafeDetectSchemaVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeDetectSchemaVersion.wp_proof schema.wp_UnsafeReadStorageVersion schema.wp_UnsafeReadConsistentIndex fmt.wp_Errorf
+
+theorem schema.wp_DetectSchemaVersion :
+    schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
+  schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
+
+theorem EtcdServer.wp_StorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.StorageVersion.specLend (GF := GF) (hG := hG) :=
+  EtcdServer.StorageVersion.wp_proofLend backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
+
+theorem serverVersionAdapter.wp_GetStorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    serverVersionAdapter.GetStorageVersion.specLend (GF := GF) (hG := hG) :=
+  serverVersionAdapter.GetStorageVersion.wp_proofLend EtcdServer.wp_StorageVersionLend
+
+theorem schema.wp_trimToMinor :
+    schema.trimToMinor.spec (GF := GF) (hG := hG) :=
+  schema.trimToMinor.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
+
+theorem schema.wp_schemaChangesForVersion :
+    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) :=
+  schema.schemaChangesForVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String fmt.wp_Errorf
+
+theorem schema.simpleSchemaChange.wp_upgradeAction :
+    schema.simpleSchemaChange.upgradeAction.spec (GF := GF) (hG := hG) :=
+  schema.simpleSchemaChange.upgradeAction.wp_proof
+
+theorem schema.simpleSchemaChange.wp_downgradeAction :
+    schema.simpleSchemaChange.downgradeAction.spec (GF := GF) (hG := hG) :=
+  schema.simpleSchemaChange.downgradeAction.wp_proof
+
+theorem schema.wp_newMigrationStep :
+    schema.newMigrationStep.spec (GF := GF) (hG := hG) :=
+  schema.newMigrationStep.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor schema.simpleSchemaChange.wp_upgradeAction schema.simpleSchemaChange.wp_downgradeAction
+
+theorem schema.wp_newPlan [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.newPlan.spec (GF := GF) (hG := hG) :=
+  schema.newPlan.wp_proof schema.wp_trimToMinor semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_Equal schema.wp_schemaChangesForVersion schema.wp_newMigrationStep semver.Version.wp_String zap.wp_String zap.Logger.wp_Error fmt.wp_Errorf
+
+theorem schema.ActionList.wp_unsafeExecuteInReversedOrder :
+    schema.ActionList.unsafeExecuteInReversedOrder.spec (GF := GF) (hG := hG) :=
+  schema.ActionList.unsafeExecuteInReversedOrder.wp_proof
+
+theorem schema.ActionList.wp_unsafeExecute :
+    schema.ActionList.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.ActionList.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecuteInReversedOrder
+
+theorem schema.wp_restoreFieldValueAction :
+    schema.restoreFieldValueAction.spec (GF := GF) (hG := hG) :=
+  schema.restoreFieldValueAction.wp_proof
+
+theorem schema.setKeyAction.wp_unsafeDo :
+    schema.setKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
+  schema.setKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
+
+theorem schema.deleteKeyAction.wp_unsafeDo :
+    schema.deleteKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
+  schema.deleteKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
+
+theorem schema.wp_UnsafeSetStorageVersion :
+    schema.UnsafeSetStorageVersion.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeSetStorageVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String
+
+theorem schema.migrationStep.wp_unsafeExecute :
+    schema.migrationStep.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.migrationStep.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecute schema.setKeyAction.wp_unsafeDo schema.deleteKeyAction.wp_unsafeDo schema.wp_UnsafeSetStorageVersion semver.Version.wp_LessThan
+
+theorem schema.migrationPlan.wp_unsafeExecute [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.migrationPlan.unsafeExecute.spec (GF := GF) (hG := hG) :=
+  schema.migrationPlan.unsafeExecute.wp_proof schema.migrationStep.wp_unsafeExecute semver.Version.wp_String zap.wp_String zap.Logger.wp_Info
+
+theorem schema.wp_UnsafeMigrate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    schema.UnsafeMigrate.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeMigrate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_newPlan semver.Version.wp_LessThan schema.migrationPlan.wp_unsafeExecute fmt.wp_Errorf
+
+theorem serverVersionAdapter.wp_UpdateStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    serverVersionAdapter.UpdateStorageVersion.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.UpdateStorageVersion.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_UnsafeMigrate
+
+theorem EtcdServer.wp_monitorStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.monitorStorageVersion.spec (GF := GF) (hG := hG) :=
-  EtcdServer.monitorStorageVersion.wp_proof
+  EtcdServer.monitorStorageVersion.wp_proof EtcdServer.wp_Logger version.wp_NewMonitor version.Monitor.wp_UpdateStorageVersionIfNeeded serverVersionAdapter.wp_GetClusterVersion serverVersionAdapter.wp_GetDowngradeInfo serverVersionAdapter.wp_GetStorageVersionLend serverVersionAdapter.wp_UpdateStorageVersion notify.Notifier.wp_Receive _root_.Perennial.time.wp_After zap.Logger.wp_Info
 
 theorem EtcdServer.wp_monitorKVHash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG) :=
@@ -4296,25 +4384,9 @@ theorem EtcdServer.wp_StoppingNotify :
     EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG) :=
   EtcdServer.StoppingNotify.wp_proof
 
-theorem schema.wp_UnsafeReadStorageVersion :
-    schema.UnsafeReadStorageVersion.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeReadStorageVersion.wp_proof semver.wp_NewVersion
-
-theorem schema.wp_UnsafeDetectSchemaVersion :
-    schema.UnsafeDetectSchemaVersion.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeDetectSchemaVersion.wp_proof schema.wp_UnsafeReadStorageVersion schema.wp_UnsafeReadConsistentIndex fmt.wp_Errorf
-
-theorem schema.wp_DetectSchemaVersion :
-    schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
-  schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
-
 theorem EtcdServer.wp_StorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.StorageVersion.spec (GF := GF) (hG := hG) :=
   EtcdServer.StorageVersion.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
-
-theorem EtcdServer.wp_StorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    EtcdServer.StorageVersion.specLend (GF := GF) (hG := hG) :=
-  EtcdServer.StorageVersion.wp_proofLend backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
 
 theorem wp_firstCompareKey :
     firstCompareKey.spec (GF := GF) (hG := hG) :=
@@ -4740,30 +4812,6 @@ theorem schema.wp_localBinaryVersion :
     schema.localBinaryVersion.spec (GF := GF) (hG := hG) :=
   schema.localBinaryVersion.wp_proof semver.wp_MustParse semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
 
-theorem schema.wp_trimToMinor :
-    schema.trimToMinor.spec (GF := GF) (hG := hG) :=
-  schema.trimToMinor.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor
-
-theorem schema.wp_schemaChangesForVersion :
-    schema.schemaChangesForVersion.spec (GF := GF) (hG := hG) :=
-  schema.schemaChangesForVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String fmt.wp_Errorf
-
-theorem schema.simpleSchemaChange.wp_upgradeAction :
-    schema.simpleSchemaChange.upgradeAction.spec (GF := GF) (hG := hG) :=
-  schema.simpleSchemaChange.upgradeAction.wp_proof
-
-theorem schema.simpleSchemaChange.wp_downgradeAction :
-    schema.simpleSchemaChange.downgradeAction.spec (GF := GF) (hG := hG) :=
-  schema.simpleSchemaChange.downgradeAction.wp_proof
-
-theorem schema.wp_newMigrationStep :
-    schema.newMigrationStep.spec (GF := GF) (hG := hG) :=
-  schema.newMigrationStep.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor schema.simpleSchemaChange.wp_upgradeAction schema.simpleSchemaChange.wp_downgradeAction
-
-theorem schema.wp_newPlan [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    schema.newPlan.spec (GF := GF) (hG := hG) :=
-  schema.newPlan.wp_proof schema.wp_trimToMinor semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_Equal schema.wp_schemaChangesForVersion schema.wp_newMigrationStep semver.Version.wp_String zap.wp_String zap.Logger.wp_Error fmt.wp_Errorf
-
 theorem schema.wp_unsafeValidate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.unsafeValidate.spec (GF := GF) (hG := hG) :=
   schema.unsafeValidate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_localBinaryVersion schema.wp_newPlan zap.Logger.wp_Warn
@@ -5080,57 +5128,13 @@ theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
 
-theorem schema.ActionList.wp_unsafeExecuteInReversedOrder :
-    schema.ActionList.unsafeExecuteInReversedOrder.spec (GF := GF) (hG := hG) :=
-  schema.ActionList.unsafeExecuteInReversedOrder.wp_proof
-
-theorem schema.ActionList.wp_unsafeExecute :
-    schema.ActionList.unsafeExecute.spec (GF := GF) (hG := hG) :=
-  schema.ActionList.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecuteInReversedOrder
-
 theorem schema.wp_ReadLeasePrimaryClaim :
     schema.ReadLeasePrimaryClaim.spec (GF := GF) (hG := hG) :=
   schema.ReadLeasePrimaryClaim.wp_proof schema.wp_UnsafeReadLeasePrimaryClaim
 
-theorem schema.wp_restoreFieldValueAction :
-    schema.restoreFieldValueAction.spec (GF := GF) (hG := hG) :=
-  schema.restoreFieldValueAction.wp_proof
-
-theorem schema.setKeyAction.wp_unsafeDo :
-    schema.setKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
-  schema.setKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
-
-theorem schema.deleteKeyAction.wp_unsafeDo :
-    schema.deleteKeyAction.unsafeDo.spec (GF := GF) (hG := hG) :=
-  schema.deleteKeyAction.unsafeDo.wp_proof schema.wp_restoreFieldValueAction
-
-theorem schema.wp_UnsafeSetStorageVersion :
-    schema.UnsafeSetStorageVersion.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeSetStorageVersion.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String
-
-theorem schema.migrationStep.wp_unsafeExecute :
-    schema.migrationStep.unsafeExecute.spec (GF := GF) (hG := hG) :=
-  schema.migrationStep.unsafeExecute.wp_proof schema.ActionList.wp_unsafeExecute schema.setKeyAction.wp_unsafeDo schema.deleteKeyAction.wp_unsafeDo schema.wp_UnsafeSetStorageVersion semver.Version.wp_LessThan
-
-theorem schema.migrationPlan.wp_unsafeExecute [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    schema.migrationPlan.unsafeExecute.spec (GF := GF) (hG := hG) :=
-  schema.migrationPlan.unsafeExecute.wp_proof schema.migrationStep.wp_unsafeExecute semver.Version.wp_String zap.wp_String zap.Logger.wp_Info
-
-theorem schema.wp_UnsafeMigrate [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    schema.UnsafeMigrate.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeMigrate.wp_proof schema.wp_UnsafeDetectSchemaVersion schema.wp_newPlan semver.Version.wp_LessThan schema.migrationPlan.wp_unsafeExecute fmt.wp_Errorf
-
 theorem serverVersionAdapter.wp_GetStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     serverVersionAdapter.GetStorageVersion.spec (GF := GF) (hG := hG) :=
   serverVersionAdapter.GetStorageVersion.wp_proof EtcdServer.wp_StorageVersion
-
-theorem serverVersionAdapter.wp_GetStorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    serverVersionAdapter.GetStorageVersion.specLend (GF := GF) (hG := hG) :=
-  serverVersionAdapter.GetStorageVersion.wp_proofLend EtcdServer.wp_StorageVersionLend
-
-theorem serverVersionAdapter.wp_UpdateStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    serverVersionAdapter.UpdateStorageVersion.spec (GF := GF) (hG := hG) :=
-  serverVersionAdapter.UpdateStorageVersion.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_UnsafeMigrate
 
 theorem storage.BackendHooks.wp_OnPreCommitUnsafeG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     storage.BackendHooks.OnPreCommitUnsafe.specG (GF := GF) (hG := hG) :=
@@ -5203,10 +5207,6 @@ theorem v3compactor.Revision.wp_Resume :
 theorem v3compactor.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3compactor.New.spec (GF := GF) (hG := hG) :=
   v3compactor.New.wp_proof zap.wp_NewNop clockwork.wp_NewRealClock v3compactor.wp_newPeriodic v3compactor.wp_newRevision fmt.wp_Errorf v3compactor.Periodic.wp_Run v3compactor.Periodic.wp_Stop v3compactor.Periodic.wp_Pause v3compactor.Periodic.wp_Resume v3compactor.Revision.wp_Run v3compactor.Revision.wp_Stop v3compactor.Revision.wp_Pause v3compactor.Revision.wp_Resume
-
-theorem version.Monitor.wp_UpdateStorageVersionIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    version.Monitor.UpdateStorageVersionIfNeeded.spec (GF := GF) (hG := hG) :=
-  version.Monitor.UpdateStorageVersionIfNeeded.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Error
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=

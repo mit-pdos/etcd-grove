@@ -1113,10 +1113,15 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     iframe HγbW HwN
     isplitr
     · ipureintro; rfl
-    iunfold apply.bkRT
-    isplitl [HrtM]
-    · iExactEq HrtM; rfl
-    iExactEq HoM; rfl
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT
+      isplitl [HrtM]
+      · iExactEq HrtM; rfl
+      iExactEq HoM; rfl
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iExactEq HB; rfl
+    ipureintro; exact HbP.2.1
   have hd0 : d0 = dkF := srvBkTie_inj d0 dkF Hd0.symm
   subst d0
   ihave #HWBp : iprop(□ ∀ E : apply.AEnv etcdDistGF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) $$ []
@@ -2454,6 +2459,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
   -- the persistent fields
   ipersist reqIDGen
   ipersist firstCommitInTerm
+  ipersist clusterVersionChanged
   ipersist errorc
   ipersist compactor
   ipersist MaxRequestBytesS
@@ -2694,11 +2700,15 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     isplitr; · iexists _; iexact memberID
     isplitr; · iexists _; iexact ElectionTicksS
     iexists _; iexact TickMsS
+  icases replicate_take1 _ _ hM1 $$ Hcvnr with ⟨HcvSV, -⟩
   ihave HSV : srvSVRes s
       (Eguard : apply.AEnv etcdDistGF)
-      $$ [HbmSV HlgSV]
+      $$ [HbmSV HlgSV HcvSV]
   · unfold srvSVRes srvBemuReaderAt
     iframe HbmSV HlgSV
+    isplitl [HcvSV]
+    · iexists _; iframe HcvSV; iexact clusterVersionChanged
+    iexists _; iexact NHst
   -- (D21 M5) the server is member `id` of the network: `RaftHandler`'s premise
   ihave #Hnm : srvNetMember γn s id ⟨t, c⟩ $$ []
   · iunfold srvNetMember

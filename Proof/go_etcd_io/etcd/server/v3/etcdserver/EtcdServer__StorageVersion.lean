@@ -80,7 +80,7 @@ theorem EtcdServer.StorageVersion.wp_proof
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hrdt with Hrdt
   wp_apply (hReadTx d.γB d.P (mvcc.api.mvccW gx) Pk Pr d.be) $$ [] as %rt #Hrtf
   · iframe #
-  ihave #Hmeta := bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d Hci (mvcc.api.mvccW gx) Pk
+  ihave #Hmeta := bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d Hci.1 (mvcc.api.mvccW gx) Pk
     d.be rt (QpMul sync.rfrac backend.rdOpen) Pr $$ [Hbpkg Hspkg HisB Hrtf Hhv]
   · iframe #
   ihave HbkRT : mvcc.bkRT d.γB d.P d.be (QpMul sync.rfrac backend.rdOpen) $$ [Hrdt Hop]
@@ -163,18 +163,23 @@ theorem EtcdServer.StorageVersion.wp_proofLend
   icases Hbm with ⟨%d, Hb, Hg, #Hro, Hop⟩
   iapply fupd_wp
   ihave Hld := Hlend $$ %d HT Hlc1 Hg
-  imod Hld with ⟨%d', %he, #Hro', Hrt, Hback⟩
+  imod Hld with ⟨%d', %he, #Hbk', Hrt, Hback⟩
   imodintro
   have hbe : d.be = d'.be := congrArg Prod.snd he
   isimp only [hbe] at Hb
-  iunfold srvBeRO at Hro'
-  icases Hro' with ⟨%gx, %Pk, %Pr, #HisB, #Hhv, -, -, -, %Hci⟩
+  have hγ : d.γB = d'.γB := congrArg Prod.fst he
+  ihave #Hro1 := Hro
+  iunfold srvBeRO at Hro1
+  icases Hro1 with ⟨%gx0, %Pk0, %Pr0, -, #Hhv, -, -, -, -⟩
+  isimp only [hγ] at Hhv
+  iunfold srvWTBk at Hbk'
+  icases Hbk' with ⟨⟨%W, %Pk, %Pr, #HisB⟩, %Hhas⟩
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrdt, Ho⟩
   (try wp_auto)
-  wp_apply (hReadTx d'.γB d'.P (mvcc.api.mvccW gx) Pk Pr d'.be) $$ [] as %rt #Hrtf
+  wp_apply (hReadTx d'.γB d'.P W Pk Pr d'.be) $$ [] as %rt #Hrtf
   · iframe #
-  ihave #Hmeta := bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d' Hci (mvcc.api.mvccW gx) Pk
+  ihave #Hmeta := bk_metaReadTxAny hrRL hrRU hUR hID hName hSafe d' Hhas W Pk
     d'.be rt backend.rdOpen Pr $$ [Hbpkg Hspkg HisB Hrtf Hhv]
   · iframe #
   ihave HbkRT : mvcc.bkRT d'.γB d'.P d'.be backend.rdOpen $$ [Hrdt Ho]

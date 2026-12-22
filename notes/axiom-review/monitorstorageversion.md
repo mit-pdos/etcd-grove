@@ -4,6 +4,9 @@ Date: 2026-12-22 (#102 item 11, coordinator-E #102 7964170906, 7964370428). The 
 monitor (`server.go`, over its `opaque` body) returns without a panic from `isServerReqM`, `srvSVRes`, the write budget
 and its tokens. Go: the etcd fork at `a6650bcb13a`.
 
+**Closed 2026-12-22** (branch `p2-vermon2-schema/2026-12-22`): the axiom is gone, `EtcdServer.monitorStorageVersion.wp_proof` is over the
+body; the stored version's part of the gap is closed by the backend's `storageVersionOk`. Below, the review of the axiom as it was.
+
 ## Verdict: false as stated, until `apply.clusterMMOk` (#102 item 10, branch `p2-dgver`) is in
 
 **The gap.** `UpdateStorageVersionIfNeeded` migrates the backend to the cluster version unless that is 3.0.

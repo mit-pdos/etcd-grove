@@ -28,11 +28,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `major.minor.0` of a cluster version, `3.0` or this server's (`apply.clusterMMOk`): it returns some error. With a reader slot of
 `s.bemu`, what the caller holds to use the backend (`Tok`, `srvBkLend`), both given back, and the write budget's pool, from which
 the batch transaction's `Unlock` is paid. `s.r.storage`, the WAL `UnsafeMigrate` is handed, is any value: a downgrade of the stored
-version, the one case that uses it, does not happen at such a target (`svDetects_not_above`). The pure premise bounds the
+version, the one case that uses it, does not happen at such a target (`svDetects_not_above`). The instance bounds the
 migration's writes in one session of the batch transaction. -/
 abbrev serverVersionAdapter.UpdateStorageVersion.spec : Prop :=
-  receiptBound GF ≤ 2 ^ 48 →
-  ∀ (va s lg : Loc) (st : GoInterface) (E : apply.AEnv GF) (γp : WTNames) (Tok : IProp GF)
+  ∀ [ReceiptBoundLe GF (2 ^ 48)] (va s lg : Loc) (st : GoInterface) (E : apply.AEnv GF) (γp : WTNames) (Tok : IProp GF)
     (x : github_com.Masterminds.semver.v3.Version) (o : GoString), apply.clusterMMOk x →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef serverVersionAdapter go!"EtcdServer" va ↦□ s ∗ srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
