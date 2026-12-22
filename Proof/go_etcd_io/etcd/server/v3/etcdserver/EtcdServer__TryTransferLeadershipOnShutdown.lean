@@ -125,7 +125,7 @@ theorem EtcdServer.TryTransferLeadershipOnShutdown.wp_proof [ExtSemantics clockE
     iframe Hlr Htrr
     ileft; ipureintro; rfl
   (try wp_auto)
-  wp_apply hMul s rv.cluster $$ [] as %bm -
+  wp_apply (EtcdServer.hasMultipleVotingMembers.spec_static hMul s rv.cluster) $$ [] as %bm -
   · iframe #
   cases bm
   · -- a single voter

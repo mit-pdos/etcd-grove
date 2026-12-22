@@ -12,15 +12,17 @@ stopped member's image is the instance `Img := srvDiskImage γ ρ id dd`, `SR :=
 which `Start` gives, and two reader slots, given back. The request side is at names `ρq` of its own:
 `Start` gives it at `{ ρ with wait := w }` and the stop right at `ρ`.
 
-**Who supplies the slots.** `srvLgReader s`: `Start` returns one. `srvTrReader s`: `Start` returns none by
-itself (`NewServer` puts one in `srvMonitorRes`, which `Start` gives to `adjustTicks`'s goroutine for good, and
-the others in `leadTimeMu`'s pairs, `srvLeadTimeReader`). The caller borrows one of those pairs from the
-revocation's built part with level 2 of its thread token and a later credit (`srvRevokeBuilt_innerBorrow`), and
-gives it back after the call (`srvRevokeInnerLoan_giveBack`), which is why the post returns the slot.
-`srvRevokeBuilt` is persistent, and a started member's owner has it either way: with `Start`'s `pool` in its post
-(`srvStartReaders`), without in the serving stocks it kept (`srvServeStock`), to be taken out before
-`srvStopReaders_intro` consumes them (as `memberUp_splitStop` does). No caller does this yet: the examples stop
-with `HardStop`.
+**Who supplies the slots.** The logger's (`srvLgReader`) is `Start`'s. The transport's (`srvTrReader`) `Start`
+does not name: the caller borrows it from the member's inner pool, inside a `srvLeadTimeReader`, with level 2 of
+its thread token and a later credit (`srvRevokeBuilt_innerBorrow`), and gives it back after the call
+(`srvRevokeInnerLoan_giveBack`): `spec_built` does both. `srvRevokeBuilt` is persistent, in `Start`'s post with
+`pool` (`srvStartReaders`), else in the serving stocks the caller kept (`srvServeStock`; taken out before
+`srvStopReaders_intro` consumes them, as `memberUp_splitStop` does). The loan is out during `HardStop`: if `run` is
+ever made to reclaim that pool before it closes `done`, the slot must come from elsewhere or go back first.
+
+**Its scope.** One `Stop` per server: the stop right is consumed, so a second or concurrent `Stop` has no spec (Go
+allows it, and etcd's embed test does it). At the request `Start` fixes (`srvStopReq`, `srvStopReqK`), auth off and
+the store's serving readers handed back, so not a member whose readers are in the run pool (`Start`'s `pool`).
 
 **What it does not say**: that leadership moved, or that this member was not the leader when it stopped
 (Go logs a failed transfer and stops anyway).
@@ -31,6 +33,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -60,6 +63,32 @@ abbrev EtcdServer.Stop.spec : Prop :=
       srvStopRightG s E ρ dd Img SR ∗ SR }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Stop")) (Val #()))
   {{ RET #(); srvLgReader s ∗ srvTrReader s ∗ Img }}
+
+/-- **`Stop` with the transport's slot borrowed from the revocation's built part**, by level 2 of the caller's
+thread token (given back) and a later credit: `spec` between a borrow and a give-back. -/
+theorem EtcdServer.Stop.spec_built (h : EtcdServer.Stop.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ ρq : ReqNames) (γr : ReadNames) (dd : GoString) (Img SR : IProp GF) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρq.kv.au s E ρq ∗ isServerReadM ρq.kv.au s E γr ∗ srvLgReader s ∗
+      srvRevokeBuilt s E ∗ £ 1 ∗ levelTok 2 ∗ srvStopRightG s E ρ dd Img SR ∗ SR }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Stop")) (Val #()))
+  {{ RET #(); srvLgReader s ∗ levelTok 2 ∗ Img }} := by
+  iintro %Φ ⟨Hp, Hreq, Hrd, Hlr, Hb, Hlc, H2, Hright, Hsr⟩ HΦ
+  iapply fupd_wp
+  imod srvRevokeBuilt_innerBorrow s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc Hb H2] with ⟨⟨Hlt, HRD⟩, Hl⟩
+  · iframe Hlc Hb H2
+  iunfold srvLeadTimeReader at Hlt
+  icases Hlt with ⟨Hm, Htr⟩
+  imodintro
+  iapply wp_fupd
+  iapply (h s E ρ ρq γr dd Img SR) $$ [Hp Hreq Hrd Hlr Htr Hright Hsr]
+  · iframe Hp Hreq Hrd Hlr Htr Hright Hsr
+  iintro !> ⟨Hlr, Htr, Himg⟩
+  imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hl Hm Htr HRD] with H2
+  · iunfold srvLeadTimeReader; iframe Hl Hm Htr HRD
+  imodintro
+  iapply HΦ
+  iframe Hlr H2 Himg
 
 end spec
 

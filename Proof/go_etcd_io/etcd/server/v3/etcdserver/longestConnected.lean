@@ -43,15 +43,17 @@ theorem longestConnected.wp_proof
       "i" ∷ i_ptr ↦ n ∗ "longest" ∷ longest_ptr ↦ lg ∗ "oldest" ∷ oldest_ptr ↦ old ∗
       "id" ∷ id_ptr ↦ x ∗ "Hsl" ∷ membs ↦* ids ∗ "HRd" ∷ Rd ∗
       "tp" ∷ tp_ptr ↦ GoInterface.ok ti ∗
-      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (ids.length : Int)⌝) $$ [i longest oldest id Hsl HRd tp]
+      "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ (ids.length : Int)⌝ ∗
+      "%Hlg" ∷ ⌜lg = W64 0 ∨ lg ∈ ids⌝) $$ [i longest oldest id Hsl HRd tp]
   · iexists W64 0, W64 0, zero_val w64, zero_val time.Time
     simp only [named]
     iframe
-    ipureintro; constructor <;> word
+    ipureintro; exact ⟨⟨by word, by word⟩, Or.inl trivial⟩
   wp_for IH
   wp_if_destruct
   · have Hlt : sint.nat n < ids.length := by word
     obtain ⟨id0, Hid0⟩ : ∃ m0, ids[sint.nat n]? = some m0 := ⟨_, List.getElem?_eq_getElem Hlt⟩
+    have Hmem : id0 ∈ ids := List.mem_of_getElem? Hid0
     have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z membs.len := ⟨Hn.1, Hif⟩
     rw [ite_eq_left Hbnd]
     wp_apply wp_load_slice_index membs (sint.Z n) ids (DFrac.own 1) id0 Hn.1 $$ [Hsl] as Hsl
@@ -74,7 +76,7 @@ theorem longestConnected.wp_proof
           iexists n + W64 1, _, id0, _
           simp only [named]
           iframe
-          ipureintro; constructor <;> word
+          ipureintro; exact ⟨⟨by word, by word⟩, by first | exact Hlg | exact Or.inr Hmem⟩
       · (try wp_auto)
         wp_apply time.Time.wp_ptr_Before $$ [$tm] as %b2 tm
         cases b2 <;> (try wp_auto) <;> wp_for_post <;>
@@ -82,7 +84,7 @@ theorem longestConnected.wp_proof
           iexists n + W64 1, _, id0, _
           simp only [named]
           iframe
-          ipureintro; constructor <;> word
+          ipureintro; exact ⟨⟨by word, by word⟩, by first | exact Hlg | exact Or.inr Hmem⟩
     · -- inactive: `continue`
       (try wp_auto)
       wp_for_post
@@ -90,12 +92,18 @@ theorem longestConnected.wp_proof
       iexists n + W64 1, lg, id0, old
       simp only [named]
       iframe
-      ipureintro; constructor <;> word
+      ipureintro; exact ⟨⟨by word, by word⟩, Hlg⟩
   · (try wp_auto)
-    wp_if_destruct <;>
+    wp_if_destruct
     · (try wp_auto)
       iapply HΦ
       iframe
+      ipureintro; exact fun h => by cases h
+    · (try wp_auto)
+      iapply HΦ
+      iframe
+      ipureintro
+      exact fun _ => ⟨Hlg.resolve_left Hif, Hif⟩
 
 end proof
 

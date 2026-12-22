@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.hasMultipleVotingMembers.wp_proof
     (hV : membership.RaftCluster.VotingMemberIDs.spec (GF := GF) (hG := hG)) :
     EtcdServer.hasMultipleVotingMembers.spec (GF := GF) (hG := hG) := by
-  intro s cl
+  intro s cl RM
   wp_start as ⟨#Hcl, #Hrc⟩
   ihave #Pmb : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
@@ -41,7 +41,7 @@ theorem EtcdServer.hasMultipleVotingMembers.wp_proof
     iapply HΦ
     itrivial
   · (try wp_auto)
-    wp_apply (membership.RaftCluster.VotingMemberIDs.spec_static hV cl) $$ [] as %sl ⟨%ids, -⟩
+    wp_apply hV cl RM $$ [] as %sl ⟨%ids, -⟩
     · iframe #
     (try wp_auto)
     iapply HΦ

@@ -28,13 +28,27 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `s.hasMultipleVotingMembers()`: whether the cluster (`s.cluster`, read-only) has more than one voter
-(some boolean; `RaftCluster.VotingMemberIDs`). -/
+(some boolean; `RaftCluster.VotingMemberIDs`), at any side condition of the cluster's lock invariant
+(`isRaftClusterG`), as `EtcdServer.IsLearner`. -/
 abbrev EtcdServer.hasMultipleVotingMembers.spec : Prop :=
-  ∀ (s cl : Loc),
+  ∀ (s cl : Loc) (RM : membership.RcSide GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      srvClusterAddr s ↦□ cl ∗ membership.isRaftClusterG cl RM }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"hasMultipleVotingMembers")) (Val #()))
+  {{ (b : Bool), RET #b; True }}
+
+/-- The static cluster's (`isRaftCluster`), which the server's views hold (`srvPeersOk`). -/
+theorem EtcdServer.hasMultipleVotingMembers.spec_static
+    (h : EtcdServer.hasMultipleVotingMembers.spec (GF := GF) (hG := hG)) (s cl : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"hasMultipleVotingMembers")) (Val #()))
-  {{ (b : Bool), RET #b; True }}
+  {{ (b : Bool), RET #b; True }} := by
+  iintro %Φ ⟨Hp, Hs, Hrc⟩ HΦ
+  ihave ⟨%U, Hrc⟩ := membership.isRaftCluster_staticG cl $$ Hrc
+  iapply (h s cl (membership.rcStatic U)) $$ [Hp Hs Hrc]
+  · iframe
+  iexact HΦ
 
 end spec
 
