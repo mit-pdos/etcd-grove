@@ -45817,3 +45817,11 @@ than `io.EOF` there is no receive token. `io.EOF` keeps it: the end is sticky.
 message is consumed, so the token would be at the wrong position; the contract cannot tell the over-limit error from
 the others; and no code receives again. A premise that no message is over the limit: it would be a guard over a false
 contract, and a peer chooses its messages.
+
+## A server option may not set the keepalive parameters or the buffer sizes (2026-12-22 · coordinator-E, #101 7963569117 · branch `d4-deccx-fix/2026-12-22`)
+
+**Context.** `srvOptsSameBut`'s whitelist held `keepaliveParams`, `writeBufferSize` and `readBufferSize` at any value, and
+`Serve` promises no panic; some values panic on a connection's goroutine (`notes/axiom-review/grpc-server-options.md`).
+
+**Decision.** The three leave the whitelist. **Not chosen yet:** bounds on them in `srvOptFnOk`. Nothing needs the fields
+today; the spec of etcd's `KeepaliveParams` call will, and should add the bound with its use.

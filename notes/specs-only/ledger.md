@@ -66080,3 +66080,18 @@ assumption that the proxy metrics register successfully.
   `recvKeepAliveLoop`, `resetRecv`), `keepAliveOnce` returns, `recvLoop` ends, and every receive in
   `examples/specreq/v3rpcwatch` and `examples/specreq/v3rpc` is followed by a return on an error.
 - **Decision.** Coordinator E, #101 7962768916; the two further plan specs, the d4 lead, 2026-12-22.
+
+### 2026-12-22, #101, a neutral server option does not set the keepalive parameters or the buffer sizes
+
+- **Spec and defect.** `srvOptsSameBut` (`Proof/google_golang_org/grpc/InvGrpcServer.lean`), what every kind of server
+  option may change, let an option set `keepaliveParams`, `writeBufferSize` and `readBufferSize` to anything, and
+  `grpc.Server.Serve.wp_proof` promises no panic of a server built with such options. grpc-go v1.84.0 panics on the
+  connection's goroutine: `getJitter` calls `rand.Int64N` with a bound of 0 or less for a `MaxConnectionAge` that is
+  negative or 1 to 9ns (`internal/transport/http2_server.go:234,1497-1505`), and a buffer size too large for a slice
+  panics in `make` (`internal/transport/http_util.go:337,427-438`). The plan's `KeepaliveParams.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/KeepaliveParams.lean`) takes any parameters and has the same gap.
+- **Evidence.** `examples/axiomcx/srvwbuf` panics; Lean proved its `Main` panic-free at `0a93fbe78e4`
+  (`notes/axiom-review/grpc-server-options.md`).
+- **Change.** The three fields leave the whitelist. The plan's `KeepaliveParams.spec` asks that `MaxConnectionAge` be 0
+  or at least 10ns, which etcd's call (`embed/etcd.go`, only `Time` and `Timeout` set) meets.
+- **Decision.** Coordinator E, #101 7963569117: no bounds now.
