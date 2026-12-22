@@ -4,16 +4,16 @@ import (
 	"context"
 	"strconv"
 
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
-	"go.uber.org/zap"
-	"google.golang.org/grpc"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
 // The authAdmin workload (Lean: Workload.authAdmin; alone in its deployment, which has the token
-// provider): runtime auth administration. Root changes the auth state step by step, and after each
-// step that takes access away, a principal the step concerns must be refused. It checks one property:
+// provider): runtime auth administration. Root changes the auth state step by step; after each step
+// that takes access away, a principal the step concerns must be refused, and after each step that
+// leaves it permitted, it must not be refused for lack of permission. It checks one property:
 // a request sent after an administration request returned is checked against an auth state that
 // includes it. Writes are checked at apply, in log order (apply/auth.go's authApplierV3.Put,
 // store.go's isOpPermitted, which reads the applying member's current users and roles); linearizable
@@ -40,15 +40,24 @@ import (
 //
 // "Refused" (aaRevoked) is a panic if a Put of a fresh key in the range, or a linearizable Get of the
 // range, returns no error. "Uses the range" (aaUse) sends the same two requests, right after the
-// request that left the principal permitted, and checks nothing: its successes are counted for the
-// note. (A panic on a refusal there would need the proof to know why a request failed: the reason of
-// a refusal at apply carried back to the client through gRPC and the retries, which it does not yet;
-// #101 7906350240.) Every administration request's error ends the workload (an unknown outcome: the
-// step may or may not take effect, now or later), as does every client that fails to connect. No
-// watch is checked (a watch's permission is checked once, at its creation, against the serving
-// member's state, with no read index: v3rpc/watch.go's isWatchPermitted), nor any serializable read
-// (served from the member's state as it is), nor a write's absence from the history (an error is an
-// unknown outcome: a refused-looking Put sent before a later grant may be applied after it).
+// request that left the principal permitted, and is a panic if one is refused for lack of permission
+// (aaPermitted); any other error is allowed (a timeout, a token the member does not know, a member
+// that is behind), and the successes are counted for the note. Every administration request's error
+// ends the workload (an unknown outcome: the step may or may not take effect, now or later, but at
+// most once: the client sends it again only after a refusal, which has no effect), as does every
+// client that fails to connect. No watch is checked (a watch's permission is checked once, at its
+// creation, against the serving member's state, with no read index: v3rpc/watch.go's
+// isWatchPermitted), nor any serializable read (served from the member's state as it is), nor a
+// write's absence from the history (an error is an unknown outcome: a refused-looking Put sent before
+// a later grant may be applied after it).
+//
+// After each step it also asks for the auth state, as root through q (a client of eps[1 mod k], not the
+// member the administration requests go to), and is a panic if an answer is not what the steps made
+// (aaAnswers): UserList, RoleList, UserGet w, RoleGet rw and AuthStatus are entries of the log like the
+// administration requests (v3_server.go), answered from the answering member's own store when it applies
+// them. Twice it asks them of a principal that may not (aaNotAdmin). UserGrantRole root root needs no role
+// root (store.go), so RoleList never has it. The lists are compared in any order. Of AuthStatus only Enabled
+// is checked.
 const (
 	aaPrefix = "au/"
 	aaEnd    = "au0" // the end of the prefix au/ ('/' + 1)
@@ -89,18 +98,32 @@ func aaGrantUser(root *clientv3.Client) bool {
 	return aaReq(func(ctx context.Context) error { _, err := root.Auth.UserGrantRole(ctx, aaUser, aaRole); return err })
 }
 
+// aaPermitted panics if err says that who's request req was refused for lack of permission:
+// ErrPermissionDenied, or, for a client with no credentials (anon), ErrUserEmpty, the only refusal
+// such a client gets (store.go's isOpPermitted). A user's request that fails with ErrUserEmpty, or for
+// its token, was not denied: its token was lost, or its member is behind.
+func aaPermitted(err error, who string, anon bool, req string) {
+	if err == rpctypes.ErrPermissionDenied || (anon && err == rpctypes.ErrUserEmpty) {
+		panic("dist authAdmin: " + who + "'s permitted " + req + " was refused")
+	}
+}
+
 // aaUse is a Put of aaPrefix+key and a linearizable Get of the range through cli, right after an
-// administration request that left the principal permitted; it checks nothing and reports how many
-// returned with no error.
-func aaUse(cli *clientv3.Client, key string) int {
+// administration request that left who permitted (anon: who has no credentials, and auth is off); it
+// panics if either is refused for lack of permission, and reports how many returned with no error.
+func aaUse(cli *clientv3.Client, who string, anon bool, key string) int {
 	n := 0
-	if aaReq(func(ctx context.Context) error { _, err := cli.Put(ctx, aaPrefix+key, "v"); return err }) {
+	err := aaErr(func(ctx context.Context) error { _, err := cli.Put(ctx, aaPrefix+key, "v"); return err })
+	aaPermitted(err, who, anon, "Put")
+	if err == nil {
 		n++
 	}
-	if aaReq(func(ctx context.Context) error {
+	err = aaErr(func(ctx context.Context) error {
 		_, err := cli.Get(ctx, aaPrefix, clientv3.WithRange(aaEnd))
 		return err
-	}) {
+	})
+	aaPermitted(err, who, anon, "Get")
+	if err == nil {
 		n++
 	}
 	return n
@@ -130,32 +153,91 @@ func aaPwRefused(addr string, name string, pw string, step string) {
 	}
 }
 
-// aaOnceClient is a client of addr for the administration requests (the set-up's anonymous one, name
-// ""; root's otherwise) that makes one attempt per call (MaxUnaryRetries: 1, as k8s/etcd3's client):
-// an administration request is sent at most once, so one that returned an error is never applied
-// later, after a request the workload sent afterwards (a stale grant re-applied after a revocation).
-// The proof's admin updates then fire at most once (#101 7906350240, option 2; that a retried attempt
-// was refused, never applied, is true of etcd but not yet stated by the proof: a follow-up). The
-// principals' clients (w, w2, anon) keep the default retrying client.
-func aaOnceClient(addr string, name string, pw string) (*clientv3.Client, error) {
-	return clientv3.New(clientv3.Config{
-		Endpoints:            []string{addr},
-		DialTimeout:          etcdstart.DialTimeout,
-		DialKeepAliveTime:    etcdstart.KeepAliveTime,
-		DialKeepAliveTimeout: etcdstart.KeepAliveTimeout,
-		Username:             name,
-		Password:             pw,
-		Logger:               zap.NewNop(),
-		DialOptions:          []grpc.DialOption{grpc.WithNoProxy()},
-		MaxUnaryRetries:      1,
+// aaState is what the steps so far made: whether user w exists and has role rw, whether role rw exists and
+// has the permission on [aaPrefix, aaEnd), and whether auth is on.
+type aaState struct {
+	user, held, role, perm, on bool
+}
+
+// aaNames reports whether got is always, and extra if more, each once, in any order.
+func aaNames(got []string, always string, extra string, more bool) bool {
+	if !more {
+		return len(got) == 1 && got[0] == always
+	}
+	return len(got) == 2 && (got[0] == always && got[1] == extra || got[0] == extra && got[1] == always)
+}
+
+// aaWrong is the panic of an answer to req, after step, that is not what the steps made.
+func aaWrong(req string, step string) {
+	panic("dist authAdmin: " + req + " after " + step + " is not what the administration requests made")
+}
+
+// aaAnswers asks q, root's client, for the auth state, after step's administration request returned, and
+// panics if an answer is not s; it reports whether every request that has an answer in s returned it. A
+// UserGet of a deleted user and a RoleGet of a deleted role have none: they must not succeed, and why they
+// failed is not checked.
+func aaAnswers(q *clientv3.Client, step string, s aaState) bool {
+	ok := aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.UserList(ctx)
+		if err == nil && !aaNames(r.Users, "root", aaUser, s.user) {
+			aaWrong("UserList", step)
+		}
+		return err
 	})
+	ok = aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.RoleList(ctx)
+		if err == nil && (s.role && !aaNames(r.Roles, aaRole, "", false) || !s.role && len(r.Roles) != 0) {
+			aaWrong("RoleList", step)
+		}
+		return err
+	}) && ok
+	got := aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.UserGet(ctx, aaUser)
+		if err == nil && (!s.user || s.held && !aaNames(r.Roles, aaRole, "", false) || !s.held && len(r.Roles) != 0) {
+			aaWrong("UserGet", step)
+		}
+		return err
+	})
+	ok = (got || !s.user) && ok
+	got = aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.RoleGet(ctx, aaRole)
+		if err == nil && (!s.role || s.perm && !aaPerm(r) || !s.perm && len(r.Perm) != 0) {
+			aaWrong("RoleGet", step)
+		}
+		return err
+	})
+	ok = (got || !s.role) && ok
+	return aaReq(func(ctx context.Context) error {
+		r, err := q.Auth.AuthStatus(ctx)
+		if err == nil && r.Enabled != s.on {
+			aaWrong("AuthStatus", step)
+		}
+		return err
+	}) && ok
+}
+
+// aaPerm reports whether r is the one permission READWRITE on [aaPrefix, aaEnd).
+func aaPerm(r *clientv3.AuthRoleGetResponse) bool {
+	return len(r.Perm) == 1 && r.Perm[0].PermType == clientv3.PermReadWrite &&
+		string(r.Perm[0].Key) == aaPrefix && string(r.Perm[0].RangeEnd) == aaEnd
+}
+
+// aaNotAdmin panics unless UserList, RoleList, a UserGet of another user and a RoleGet of a role it does
+// not have, through cli, all fail: who has not the role root, and auth is on.
+func aaNotAdmin(cli *clientv3.Client, who string) {
+	if aaReq(func(ctx context.Context) error { _, err := cli.Auth.UserList(ctx); return err }) ||
+		aaReq(func(ctx context.Context) error { _, err := cli.Auth.RoleList(ctx); return err }) ||
+		aaReq(func(ctx context.Context) error { _, err := cli.Auth.UserGet(ctx, "root"); return err }) ||
+		aaReq(func(ctx context.Context) error { _, err := cli.Auth.RoleGet(ctx, aaRole); return err }) {
+		panic("dist authAdmin: " + who + ", not an administrator, was told the auth state")
+	}
 }
 
 // RunAuthAdmin is the authAdmin workload (above), against the members' client endpoints eps.
 func RunAuthAdmin(eps []string, ready func()) Result {
 	k := len(eps)
 	a0, a1, a2 := eps[0], eps[1%k], eps[2%k]
-	cli, err := aaOnceClient(a0, "", "")
+	cli, err := newClient([]string{a0})
 	if err != nil {
 		return ended("authAdmin: a client failed to connect")
 	}
@@ -164,9 +246,13 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		!aaReq(func(ctx context.Context) error { _, err := cli.Auth.AuthEnable(ctx); return err }) {
 		return ended("authAdmin: the set-up failed")
 	}
-	root, err := aaOnceClient(a0, "root", rootPw)
+	root, err := newUserClient(a0, "root", rootPw)
 	if err != nil {
 		return ended("authAdmin: root's client failed to connect")
+	}
+	q, err := newUserClient(a1, "root", rootPw)
+	if err != nil {
+		return ended("authAdmin: q's client failed to connect")
 	}
 	ready()
 	used := 0
@@ -181,7 +267,10 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authAdmin: w's client failed to connect")
 	}
-	used += aaUse(w, "w/u2")
+	used += aaUse(w, "w", false, "w/u2")
+	if !aaAnswers(q, "UserGrantRole", aaState{user: true, held: true, role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserGrantRole failed")
+	}
 	if !aaReq(func(ctx context.Context) error {
 		_, err := root.Auth.RoleRevokePermission(ctx, aaRole, aaPrefix, aaEnd)
 		return err
@@ -189,32 +278,42 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: RoleRevokePermission failed")
 	}
 	aaRevoked(w, "w", "RoleRevokePermission", "w/r2")
+	if !aaAnswers(q, "RoleRevokePermission", aaState{user: true, held: true, role: true, on: true}) {
+		return ended("authAdmin: the auth queries after RoleRevokePermission failed")
+	}
 
 	// 3. the role revoked from the user
 	if !aaGrant(root, false) {
 		return ended("authAdmin: step 3's grant failed")
 	}
-	used += aaUse(w, "w/u3")
+	used += aaUse(w, "w", false, "w/u3")
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.UserRevokeRole(ctx, aaUser, aaRole); return err }) {
 		return ended("authAdmin: UserRevokeRole failed")
 	}
 	aaRevoked(w, "w", "UserRevokeRole", "w/r3")
+	aaNotAdmin(w, "w")
+	if !aaAnswers(q, "UserRevokeRole", aaState{user: true, role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserRevokeRole failed")
+	}
 
 	// 4. the role deleted
 	if !aaGrantUser(root) {
 		return ended("authAdmin: step 4's grant failed")
 	}
-	used += aaUse(w, "w/u4")
+	used += aaUse(w, "w", false, "w/u4")
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.RoleDelete(ctx, aaRole); return err }) {
 		return ended("authAdmin: RoleDelete failed")
 	}
 	aaRevoked(w, "w", "RoleDelete", "w/r4")
+	if !aaAnswers(q, "RoleDelete", aaState{user: true, on: true}) {
+		return ended("authAdmin: the auth queries after RoleDelete failed")
+	}
 
 	// 5. the password changed
 	if !aaGrant(root, true) || !aaGrantUser(root) {
 		return ended("authAdmin: step 5's grants failed")
 	}
-	used += aaUse(w, "w/u5")
+	used += aaUse(w, "w", false, "w/u5")
 	if !aaReq(func(ctx context.Context) error {
 		_, err := root.Auth.UserChangePassword(ctx, aaUser, aaPw2)
 		return err
@@ -222,17 +321,23 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 		return ended("authAdmin: UserChangePassword failed")
 	}
 	aaPwRefused(a1, aaUser, aaPw1, "UserChangePassword")
+	if !aaAnswers(q, "UserChangePassword", aaState{user: true, held: true, role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserChangePassword failed")
+	}
 
 	// 6. the user deleted
 	w2, err := newUserClient(a2, aaUser, aaPw2)
 	if err != nil {
 		return ended("authAdmin: w2's client failed to connect")
 	}
-	used += aaUse(w2, "w/u6")
+	used += aaUse(w2, "w2", false, "w/u6")
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.UserDelete(ctx, aaUser); return err }) {
 		return ended("authAdmin: UserDelete failed")
 	}
 	aaRevoked(w2, "w2", "UserDelete", "w/r6")
+	if !aaAnswers(q, "UserDelete", aaState{role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after UserDelete failed")
+	}
 
 	// 7. auth toggled off and on: a client with no credentials
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.AuthDisable(ctx); return err }) {
@@ -242,10 +347,17 @@ func RunAuthAdmin(eps []string, ready func()) Result {
 	if err != nil {
 		return ended("authAdmin: anon's client failed to connect")
 	}
-	used += aaUse(anon, "anon/u7")
+	used += aaUse(anon, "anon", true, "anon/u7")
+	if !aaAnswers(q, "AuthDisable", aaState{role: true, perm: true}) {
+		return ended("authAdmin: the auth queries after AuthDisable failed")
+	}
 	if !aaReq(func(ctx context.Context) error { _, err := root.Auth.AuthEnable(ctx); return err }) {
 		return ended("authAdmin: AuthEnable failed")
 	}
 	aaRevoked(anon, "anon", "AuthEnable", "anon/r7")
+	aaNotAdmin(anon, "anon")
+	if !aaAnswers(q, "the last AuthEnable", aaState{role: true, perm: true, on: true}) {
+		return ended("authAdmin: the auth queries after the last AuthEnable failed")
+	}
 	return Result{Checked: true, Note: "permitted requests returned: " + strconv.Itoa(used) + " of 12"}
 }
