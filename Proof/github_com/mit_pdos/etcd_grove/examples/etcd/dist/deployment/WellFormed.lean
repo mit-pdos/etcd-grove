@@ -144,13 +144,16 @@ theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
     (x : GoString) (hx : kindNameList[sint.nat k]? = some x) (hne : x ≠ ([] : GoString)) :
     kindKnown k := by
   have hlen := kindNameList_length
-  have hlt : sint.nat k < 15 := by word
+  have hlt : sint.nat k < 18 := by word
   unfold kindKnown
-  refine ⟨by word, by word, fun he => ?_⟩
-  · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
+  have hgap : ¬ (sint.nat k = 13 ∨ sint.nat k = 15 ∨ sint.nat k = 16) := by
+    intro he
+    have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 he
     simp only at hc
     rw [hc] at hx
     exact hne (Option.some.inj hx).symm
+  refine ⟨by word, by word, fun he => hgap (Or.inl (by word)), fun he => hgap (Or.inr (Or.inl (by word))),
+    fun he => hgap (Or.inr (Or.inr (by word)))⟩
 
 /-- The `addrs` map holds the addresses `ad` checked so far: valid, short, distinct. -/
 def addrsOk (mp : GMap GoString Bool) (ad : List GoString) : Prop :=
@@ -391,7 +394,7 @@ theorem WellFormed.wp_proof
         ihave HA : (∃ (j : Nat) (mv : deployment.Member) (mpA : GMap GoString Bool),
             "i" ∷ i_ptr ↦ W64 j ∗ "m" ∷ m_ptr ↦ mv ∗ "Ham" ∷ am ↦$ mpA ∗
             "%Hj" ∷ ⌜j ≤ d.members.length ∧
-              addrsOk mpA ((d.members.take j).flatMap (fun m => [m.peer, m.client]))⌝ : IProp GF)
+              addrsOk mpA ((d.members.take j).flatMap Member.addrs)⌝ : IProp GF)
           $$ [i m Ham]
         · iexists 0, _, ∅
           iframe
@@ -407,24 +410,41 @@ theorem WellFormed.wp_proof
           · iframe #; ipureintro; rw [hsj, List.getElem?_map, hmm]; rfl
           addr_call mm.peer
           addr_call mm.client
-          wp_for_post
-          iframe
-          iexists (j + 1), _, _
-          rw [hw]
-          iframe
-          ipureintro
-          refine ⟨by omega, ?_⟩
-          have e : (d.members.take (j + 1)).flatMap (fun m => [m.peer, m.client]) =
-              (d.members.take j).flatMap (fun m => [m.peer, m.client]) ++ [mm.peer] ++ [mm.client] := by
-            rw [List.take_add_one, hmm]; simp
-          rw [e]; exact Hok
+          have e : (d.members.take (j + 1)).flatMap Member.addrs =
+              (d.members.take j).flatMap Member.addrs ++ [mm.peer] ++ [mm.client] ++ mm.healthAddrs := by
+            rw [List.take_add_one, hmm]; simp [Member.addrs]
+          by_cases hhe : mm.health = []
+          · -- no health endpoint served
+            have e' : mm.healthAddrs = [] := if_pos hhe
+            simp only [Member.val, hhe]
+            wp_auto
+            wp_for_post
+            iframe
+            iexists (j + 1), _, _
+            rw [hw]
+            iframe
+            ipureintro
+            refine ⟨by omega, ?_⟩
+            rw [e, e', List.append_nil]; exact Hok
+          · have e' : mm.healthAddrs = [mm.health] := if_neg hhe
+            wp_if_destruct
+            · exact absurd ‹_› hhe
+            addr_call mm.health
+            wp_for_post
+            iframe
+            iexists (j + 1), _, _
+            rw [hw]
+            iframe
+            ipureintro
+            refine ⟨by omega, ?_⟩
+            rw [e, e']; exact Hok
         · have hjl := idx_end _ _ _ Hlm.1 Hlm.2 Hif Hj1'
           subst hjl
           rw [List.take_length] at Hok
           ihave HN : (∃ (j : Nat) (wv : deployment.Workload) (jv : w64) (mpA : GMap GoString Bool),
               "i" ∷ i_ptr ↦ W64 j ∗ "w" ∷ w_ptr ↦ wv ∗ "j" ∷ j_ptr ↦ jv ∗ "Ham" ∷ am ↦$ mpA ∗
               "%Hj" ∷ ⌜j ≤ d.workloads.length ∧
-                addrsOk mpA (d.members.flatMap (fun m => [m.peer, m.client]) ++ (d.nodes.take j).flatten) ∧
+                addrsOk mpA (d.members.flatMap Member.addrs ++ (d.nodes.take j).flatten) ∧
                 ∀ (j' : Nat) (w : Workload) (ns : List GoString), j' < j → d.workloads[j']? = some w →
                   d.nodes[j']? = some ns → W64 ns.length = w.goNodeCount ∧ ns.length < 2 ^ 63⌝ : IProp GF)
             $$ [i w j Ham]
@@ -462,7 +482,7 @@ theorem WellFormed.wp_proof
               have Hok0 := Hok
               ihave HK : (∃ (k : Nat) (av : GoString) (mpA' : GMap GoString Bool),
                   "i" ∷ i_ptr ↦ W64 k ∗ "a" ∷ a_ptr ↦ av ∗ "Ham" ∷ am ↦$ mpA' ∗
-                  "%Hk" ∷ ⌜k ≤ ns.length ∧ addrsOk mpA' (d.members.flatMap (fun m => [m.peer, m.client]) ++
+                  "%Hk" ∷ ⌜k ≤ ns.length ∧ addrsOk mpA' (d.members.flatMap Member.addrs ++
                     (d.nodes.take j).flatten ++ ns.take k)⌝ : IProp GF) $$ [i a Ham]
               · iexists 0, _, _
                 iframe
@@ -572,7 +592,8 @@ theorem WellFormed.wp_proof
                   "i" ∷ i_ptr ↦ W64 j ∗ "w" ∷ w_ptr ↦ wv ∗ "needed" ∷ needed_ptr ↦ nb ∗
                   "%Hj" ∷ ⌜j ≤ d.workloads.length ∧ (∀ w ∈ d.workloads.take j,
                     (kindAlone w.kind = true → d.cfg.auth = true) ∧
-                    (w.kind = W64 3 → ¬ (d.cfg.retention ≠ W64 0 ∧ d.cfg.compactorMode = go!"periodic"))) ∧
+                    (w.kind = W64 3 → ¬ (d.cfg.retention ≠ W64 0 ∧ d.cfg.compactorMode = go!"periodic")) ∧
+                    (w.kind = W64 17 → ∀ m ∈ d.members, m.health ≠ [])) ∧
                     (nb = true → ∃ w ∈ d.workloads.take j, kindAlone w.kind = true)⌝ : IProp GF) $$ [i w needed]
               · iexists 0, _, false
                 iframe
@@ -591,10 +612,71 @@ theorem WellFormed.wp_proof
                 wp_apply hAuth
                 have htake : d.workloads.take (j + 1) = d.workloads.take j ++ [ww] := by
                   rw [List.take_add_one, hww]; rfl
+                -- (#102 item 9) the health workload: every member's health address checked not empty
+                by_cases hH : ww.kind = W64 17
+                · have hal : kindAlone ww.kind = false := by rw [hH]; decide
+                  rw [hal]
+                  simp only [Workload.val, hH]
+                  wp_auto
+                  ihave HM : (∃ (k : Nat) (mv : deployment.Member), "i" ∷ i_ptr ↦ W64 k ∗ "m" ∷ m_ptr ↦ mv ∗
+                      "%Hk" ∷ ⌜k ≤ d.members.length ∧ ∀ m ∈ d.members.take k, m.health ≠ []⌝ : IProp GF) $$ [i m]
+                  · iexists 0, _
+                    iframe
+                    ipureintro
+                    exact ⟨by omega, fun m hm => by simp at hm⟩
+                  wp_for HM
+                  obtain ⟨Hk1', Hk2'⟩ := Hk
+                  wp_if_destruct
+                  · have HifM : sint.Z (W64 (k : Int)) < sint.Z v.Members'.len := by
+                      first | exact Hif | exact of_decide_eq_true (GoGlobalContext.intoVal_inj_bool Hif)
+                    obtain ⟨hk, h0k, hsk, hwk⟩ := idx_facts _ _ _ Hlm.1 Hlm.2 HifM Hk1'
+                    simp only [h0k, HifM, _root_.and_self, ↓reduceIte]
+                    obtain ⟨mm, hmm⟩ : ∃ mm, d.members[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+                    wp_apply (wp_load_slice_index v.Members' (sint.Z (W64 (k : Int))) (d.members.map Member.val) DFrac.discard mm.val h0k) $$ [] as -
+                    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+                    wp_if_destruct
+                    · err_exit
+                    have hhe : mm.health ≠ [] := Hif
+                    wp_for_post
+                    iframe
+                    iexists (k + 1), _
+                    rw [hwk]
+                    iframe
+                    ipureintro
+                    refine ⟨by omega, fun m hm => ?_⟩
+                    rw [List.take_add_one, hmm, Option.toList_some, List.mem_append, List.mem_singleton] at hm
+                    rcases hm with hm | rfl
+                    · exact Hk2' m hm
+                    · exact hhe
+                  · have HifM : ¬ sint.Z (W64 (k : Int)) < sint.Z v.Members'.len := by
+                      first
+                        | exact Hif
+                        | exact of_decide_eq_false (GoGlobalContext.intoVal_inj_bool Hif)
+                        | (intro h; apply Hif; rw [decide_eq_true h])
+                    try simp only [decide_eq_false HifM, _root_.decide_true, ↓reduceIte]
+                    have hkl := idx_end _ _ _ Hlm.1 Hlm.2 HifM Hk1'
+                    subst hkl
+                    rw [List.take_length] at Hk2'
+                    try wp_auto
+                    wp_for_post
+                    iframe
+                    iexists (j + 1), _, _
+                    rw [hw]
+                    iframe
+                    ipureintro
+                    refine ⟨by omega, fun w hw' => ?_, fun hnb => ?_⟩
+                    · rw [htake, List.mem_append, List.mem_singleton] at hw'
+                      rcases hw' with hw' | rfl
+                      · exact Hf2 w hw'
+                      · exact ⟨fun h => absurd (hal.symm.trans h) (by decide),
+                          fun h => absurd (hH.symm.trans h) (by decide), fun _ => Hk2'⟩
+                    · obtain ⟨w, hw', hk⟩ := Hf3 hnb
+                      rw [htake]
+                      exact ⟨w, List.mem_append_left _ hw', hk⟩
                 rcases hal : kindAlone ww.kind with _ | _ <;> rcases hau : d.cfg.auth with _ | _ <;>
                   (try simp only [ServerCfg.val, hau]) <;> (try wp_auto)
                 all_goals (repeat' wp_if_destruct)
-                all_goals first | err_exit | skip
+                all_goals first | exact absurd ‹_› hH | err_exit | skip
                 all_goals (
                   wp_for_post
                   iframe
@@ -608,7 +690,7 @@ theorem WellFormed.wp_proof
                     · have h := Hf2 w hw'
                       first | exact h | (simp only [hau] at h; exact h) | simpa [hau] using h
                     clear hNameOk hNames hBounds hAddr hNodeCount hIds hCompat hAuth hErrorf
-                    refine ⟨fun h => ?_, fun h => ?_⟩ <;> simp_all
+                    refine ⟨fun h => ?_, fun h => ?_, fun h => absurd h hH⟩ <;> simp_all
                   · rw [htake]
                     first
                       | exact ⟨ww, List.mem_append_right _ (List.mem_singleton_self _), hal⟩
@@ -643,8 +725,8 @@ theorem WellFormed.wp_proof
                 apply goWellFormed_sound
                 refine ⟨hmem, Hj3, fun m hm => (Hj4 m hm).1, Hk2, hnl', fun a ha => (Hok.2.2 a ha).1,
                   Hok.2.1, ?_, hbid hpeers rfl, htok0, hsnap, hcatch, hret, hcp, hbc rfl,
-                  fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2,
-                  hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_⟩
+                  fun w hw => (Hf2 w hw).1, fun w hw => (Hf2 w hw).2.1,
+                  hneed, hmax, fun m hm => (Hj4 m hm).2, fun a ha => (Hok.2.2 a ha).2, ?_, fun w hw => (Hf2 w hw).2.2⟩
                 · intro j' w ns hw hns
                   exact Hn3 j' w ns (List.getElem?_eq_some_iff.1 hw).1 hw hns
                 · unfold etcd_dist.typed.maxLen; rw [← htok]; exact htokl))

@@ -59,10 +59,16 @@ theorem writesKeys.wp_proof :
     wp_start
     wp_auto
     wp_end
-  rw [show kindWritesKeys k = true by simp only [kindWritesKeys, ne_eq, h7, h8, h9, h11, h14, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
+  by_cases h17 : k = W64 17
+  · subst h17
+    rw [show kindWritesKeys (W64 17) = false by decide]
+    wp_start
+    wp_auto
+    wp_end
+  rw [show kindWritesKeys k = true by simp only [kindWritesKeys, ne_eq, h7, h8, h9, h11, h14, h17, not_false_eq_true, and_self, or_self, decide_true, decide_false]]
   wp_start
   wp_auto
-  repeat (simp only [h7, h8, h9, h11, h14, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h7, h8, h9, h11, h14, h17, decide_false, Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 
 end proof

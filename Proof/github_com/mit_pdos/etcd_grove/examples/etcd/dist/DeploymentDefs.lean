@@ -105,6 +105,9 @@ inductive Workload where
   /-- (#101 item 10) Concurrent leader-transfer loops (`RunMoveLeader`), each running this many rounds:
   `Status` of every member, `MoveLeader` through the self-reported leader; no check of its own. -/
   | moveLeader (loops rounds : Nat)
+  /-- (#102 item 9) Concurrent loops against the members' health endpoints (`RunHealth`), each running this
+  many rounds: a healthy quorum check means a caught-up member, the checks of a member's own state never fail. -/
+  | health (loops rounds : Nat)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
@@ -112,12 +115,13 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .moveLeader .. => 14
+  | .health .. => 17
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -142,6 +146,11 @@ def Workload.grantsLeases : Workload → Bool
   | .authLease | .leaseCatchup | .leaseExpiry => true
   | _ => false
 
+/-- A workload that asks every member's health endpoints (so every member must serve them). -/
+def Workload.needsHealth : Workload → Bool
+  | .health .. => true
+  | _ => false
+
 /-- The workload's own bounds (today's drivers' premises). -/
 def Workload.BoundsOk : Workload → Prop
   | .kv c o => c < 2 ^ 31 ∧ c * o < 2 ^ 60
@@ -150,6 +159,7 @@ def Workload.BoundsOk : Workload → Prop
   | .durable n => n ≤ 256
   | .maint c _ => c < 2 ^ 31
   | .moveLeader c _ => c < 2 ^ 31
+  | .health c _ => c < 2 ^ 31
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
@@ -182,6 +192,34 @@ instance (ws : List Workload) : Decidable (Compatible ws) := by
 
 /-! ## The deployment -/
 
+end typed
+
+/-- The member's health address, if it serves its health endpoints (`Member.health` empty: not served). -/
+def Member.healthAddrs (m : Member) : List GoString :=
+  if m.health = [] then [] else [m.health]
+
+/-- **The addresses a member listens on**: its peer and client addresses and, if served, its health address. -/
+def Member.addrs (m : Member) : List GoString := m.peer :: m.client :: m.healthAddrs
+
+@[simp] theorem Member.peer_mem_addrs (m : Member) : m.peer ∈ m.addrs := by simp [Member.addrs]
+@[simp] theorem Member.client_mem_addrs (m : Member) : m.client ∈ m.addrs := by simp [Member.addrs]
+theorem Member.health_mem_addrs (m : Member) (h : m.health ≠ []) : m.health ∈ m.addrs := by
+  simp [Member.addrs, Member.healthAddrs, h]
+
+/-- The members' peer and client addresses are a sublist of all their addresses. -/
+theorem memberAddrs_sublist (ms : List Member) :
+    (ms.flatMap (fun m => [m.peer, m.client])).Sublist (ms.flatMap Member.addrs) := by
+  induction ms with
+  | nil => exact .slnil
+  | cons m ms ih =>
+    simp only [List.flatMap_cons]
+    refine .append ?_ ih
+    exact ((List.nil_sublist m.healthAddrs).cons_cons m.client).cons_cons m.peer
+
+namespace typed
+
+open go_etcd_io.raft.v3
+
 /-- **A deployment**: the cluster (its members, in the initial cluster's order, its token, its
 server configuration), the workloads (each run by an orchestrator machine) and, per workload, its
 client machines' addresses (`nodes`, in the workloads' order; `nodeCount` of them each, D8). -/
@@ -201,10 +239,10 @@ def Deployment.nodeList (d : Deployment) : List (Workload × Nat × GoString) :=
 def Deployment.ids (d : Deployment) : List w64 :=
   d.members.map (fun m => memberId (go!"http://" ++ m.peer) d.token)
 
-/-- The addresses the deployment listens on: every member's peer and client address, then every
+/-- The addresses the deployment listens on: every member's (`Member.addrs`), then every
 client machine's (the orchestrators listen nowhere). -/
 def Deployment.addrs (d : Deployment) : List GoString :=
-  d.members.flatMap (fun m => [m.peer, m.client]) ++ d.nodes.flatten
+  d.members.flatMap Member.addrs ++ d.nodes.flatten
 
 /-- The length bound, in bytes, of every member name, every address and the token (Go's
 `deployment.MaxLen`): with `maxMembers`, what keeps the strings etcd joins from them (a member's
@@ -227,8 +265,8 @@ def nameOk (n : GoString) : Bool :=
 
 1. the cluster has a member, and the members' names are distinct and valid (`nameOk`);
 2. every address is the net extension's `addrOk` (a canonical `a.b.c.d:p`, first octet 1-223, port
-   outside the ephemeral range), and the members' peer and client addresses and the client
-   machines' addresses are all distinct; each workload has its `nodeCount` client machines;
+   outside the ephemeral range), and the members' addresses (peer, client and, if served, health) and the
+   client machines' addresses are all distinct; each workload has its `nodeCount` client machines;
 3. the members' ids have distinct, nonzero 16 low bits (etcd's request ids carry them: `BootCore`'s
    `lowNodup`/`lowNz`), none is one of raft's local message targets (`math.MaxUint64`,
    `math.MaxUint64 - 1`: raft v3.7's `Config.validate` refuses them, and `StartNode` panics), and, when
@@ -246,7 +284,8 @@ def nameOk (n : GoString) : Bool :=
    compactor (review F5);
 6. at most `maxMembers` members, every member name of at most `maxNameLen` bytes (its data directory and WAL
    area fit), and every address and the token of at most `maxLen` bytes (so that `strings.Join` of a member's
-   URLs, or of all members', stays in bounds). -/
+   URLs, or of all members', stays in bounds);
+7. (#102 item 9) with the health workload, every member serves its health endpoints. -/
 def Deployment.WellFormed (d : Deployment) : Prop :=
   d.members ≠ [] ∧ (d.members.map Member.name).Nodup ∧ (∀ m ∈ d.members, nameOk m.name = true) ∧
   (∀ a ∈ d.addrs, Net.addrOk a = true) ∧ d.addrs.Nodup ∧
@@ -264,7 +303,9 @@ def Deployment.WellFormed (d : Deployment) : Prop :=
   -- 6. the sizes: at most `maxMembers` members; names of at most `maxNameLen` bytes, addresses and the
   -- token of at most `maxLen` bytes
   d.members.length ≤ maxMembers ∧ (∀ m ∈ d.members, m.name.length ≤ maxNameLen) ∧
-  (∀ a ∈ d.addrs, a.length ≤ maxLen) ∧ d.token.length ≤ maxLen
+  (∀ a ∈ d.addrs, a.length ≤ maxLen) ∧ d.token.length ≤ maxLen ∧
+  -- 7. the health workload asks every member
+  (∀ w ∈ d.workloads, w.needsHealth = true → ∀ m ∈ d.members, m.health ≠ [])
 
 set_option synthInstance.maxSize 4096 in
 instance (d : Deployment) : Decidable d.WellFormed := by
@@ -301,6 +342,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .maint c o, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .authAdmin, w => w.kind = W64 12
   | .moveLeader c o, w => w.kind = W64 14 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/
@@ -315,10 +357,10 @@ end typed
 def Deployment.WellFormed (d : Deployment) : Prop :=
   ∃ t : typed.Deployment, t.Encodes d ∧ t.WellFormed
 
-/-- The addresses a deployment listens on: every member's peer and client address, then every client
+/-- The addresses a deployment listens on: every member's (`Member.addrs`), then every client
 machine's (the orchestrators listen nowhere). -/
 def Deployment.addrs (d : Deployment) : List GoString :=
-  d.members.flatMap (fun m => [m.peer, m.client]) ++ d.nodes.flatten
+  d.members.flatMap Member.addrs ++ d.nodes.flatten
 
 theorem typed.Deployment.addrs_encodes {t : typed.Deployment} {d : etcd_dist.Deployment}
     (h : t.Encodes d) : t.addrs = etcd_dist.Deployment.addrs d := by
@@ -346,7 +388,7 @@ theorem Deployment.WellFormed.members {d : Deployment} (h : d.WellFormed) :
       d.members.length ≤ typed.maxMembers ∧ ∀ m ∈ d.members, m.name.length ≤ typed.maxNameLen := by
   obtain ⟨t, he, hw⟩ := h
   have hm : t.members = d.members := he.1
-  obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -, -⟩ := hw
+  obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -⟩ := hw
   rw [← hm]
   exact ⟨h1, h2, h3, h18, h19⟩
 
