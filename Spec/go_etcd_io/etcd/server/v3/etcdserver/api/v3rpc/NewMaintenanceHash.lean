@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- The inner Maintenance receiver's logger and delegates (and, #101 item 10, the leader
-getter `rg` and transferrer `lt` `MoveLeader` reads: the server). -/
+getter `rg` and transferrer `lt` `MoveLeader` reads, and, #102 item 10, the `d` `Downgrade` calls: the server). -/
 def v3rpc.maintFields (ms s : Loc) (hn : GoInterface) : IProp GF :=
   iprop(∃ lg : Loc,
     structFieldRef v3rpc.maintenanceServer go!"lg" ms ↦□ lg ∗ zapLoggerOk lg ∗
@@ -40,6 +40,8 @@ def v3rpc.maintFields (ms s : Loc) (hn : GoInterface) : IProp GF :=
     structFieldRef v3rpc.maintenanceServer go!"rg" ms ↦□
       (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
     structFieldRef v3rpc.maintenanceServer go!"lt" ms ↦□
+      (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface) ∗
+    structFieldRef v3rpc.maintenanceServer go!"d" ms ↦□
       (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s : GoInterface))
 
 instance v3rpc.maintFields_persistent (ms s : Loc) (hn : GoInterface) :

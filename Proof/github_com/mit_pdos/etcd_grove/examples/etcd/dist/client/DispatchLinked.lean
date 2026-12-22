@@ -109,7 +109,7 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
-          iapply (wp_RunMoveLeader (fun _ _ => iprop(True)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
+          iapply (wp_RunMoveLeader (fun _ a => iprop(⌜statusNoDowngrade a⌝)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
             $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
           iintro ⟨-, %mid, #Ha⟩

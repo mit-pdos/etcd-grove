@@ -8,6 +8,18 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: a member serves `Downgrade`, and `Status` with no downgrade enabled (#102 item 10; branch `p2-dgwl/2026-12-22`)
+
+- **Specs.** `v3rpc.maintFields` (the post of `NewMaintenanceServer.hashSpec`) also gives the field `d`, the server: stronger.
+  `CorruptionCheck.statusWireSpec` and `etcd_dist.statusRpcs_of_addr` say `statusNoDowngrade` of the answer, where they said `True`:
+  stronger. `maintenance_served_at`, `Serve_dist.servesOff_maintenance` and `Serve_dist.wp_Serve_maintenance` take
+  `etcdhttp.verSrvOk s` (the cluster's `Version()`), which a started member has (`clusterVersionOk`).
+  `v3rpc.authMaintenanceServer.Downgrade` also says that a refusal is an error grpc's server takes (`srvErrOk`), as
+  `authMaintenanceServer.MoveLeader` does: stronger.
+- **New.** `etcd_dist_client.downgradeService`, `downgradeMember` (what a client may rely on at a member's address), with
+  `downgradeService_of_addr` and `downgradeMember_of_addr`.
+- **Evidence.** `Downgrade` calls `ms.d` and reads the cluster version; the constructor's spec did not mention the field.
+
 ## 2026-12-22: new specs of the server side of `Downgrade` (#102 item 10; branch `p2-dgsrv/2026-12-22`)
 
 - **Specs.** New, none replaced: `version.NewManager`, `version.Manager.DowngradeValidate`, `.DowngradeEnable`, `.DowngradeCancel`

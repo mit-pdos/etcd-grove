@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The ordinary table plus the four Maintenance methods when auth is
+/-- The ordinary table plus the Maintenance methods when auth is
 off. The server instantiates H with the cluster's committed hash relation. -/
 def etcdSvcMaintW (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF := fun name =>
@@ -55,6 +55,8 @@ theorem etcdSvcMaintW_entry (Γ : DistView) (wl : Option KVWl) (mid : w64)
     unfold etcdSvcW
     rw [if_pos ha]
     unfold etcdMaintSvc at he
+    split at he
+    · subst name; rfl
     split at he
     · subst name; rfl
     split at he
