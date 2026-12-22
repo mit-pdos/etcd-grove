@@ -16,6 +16,7 @@ public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Base
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_uber_org.zap.PkgInit
 public import Net.Proof.net.Base
+public import Proof.go_etcd_io.etcd.client.v3.naming.resolver.Base
 
 @[expose] public section
 
