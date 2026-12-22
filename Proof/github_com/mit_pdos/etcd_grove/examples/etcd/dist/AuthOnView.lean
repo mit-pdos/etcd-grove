@@ -258,6 +258,41 @@ theorem authHistAuTF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AE
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iapply H; ipureintro; exact hm
 
+/-- **The view's history update is the member's, as the client's resource** (`v3rpc.authHistAuR`; #101 item 6,
+2026-12-22), under the hypotheses of `authHistAuT_of_V`: at the binding `hdrBindV cl tok`, chosen before the update is
+given up. -/
+theorem authHistAuR_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
+    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢
+      v3rpc.authHistAuR T E ρ tok rq Q (histAuV γk.rlog γk (hdrBindV cl tok) rq Q) := by
+  unfold v3rpc.authHistAuR
+  iintro #HM
+  iexists (hdrBindV cl tok)
+  isplitr
+  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
+  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
+  iintro !> H
+  iexact H
+
+/-- `authHistAuR_of_V` for any of the requests `rq m` (`v3rpc.authHistAuRF`). -/
+theorem authHistAuRF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
+    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢
+      v3rpc.authHistAuRF T E ρ tok C rq Q
+        iprop(∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) := by
+  unfold v3rpc.authHistAuRF
+  iintro #HM
+  iexists (hdrBindV cl tok)
+  isplitr
+  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
+  iintro !> H %m %hm
+  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
+  iapply H; ipureintro; exact hm
+
 /-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuT_of_V`:
 at the reply's prefix of the requested log above the caller's `L₀` (`reqLbRes`, #101 item 6 S2, 2026-12-21;
 until then the member's committed prefix converted to the requested one, `srvReqLogLb_of_rlogLb`, at the member's

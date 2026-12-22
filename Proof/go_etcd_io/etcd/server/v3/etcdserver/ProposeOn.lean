@@ -454,6 +454,16 @@ theorem writeGrantG_mono (γk : KVNames) (Gb Gb' : apply.HeaderModel → IProp G
   iframe Hh Hr
   ipureintro; exact Hp
 
+/-- A grant past a lower bound `L₁` of the requested log is one past each of its prefixes `L₀`. -/
+theorem writeGrantG_lb (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (rq₀ : apply.IRRModel) (L₀ L₁ : List EntryModel) (σ : KVState) (h : L₀ <+: L₁) :
+    writeGrantG γk Gb rq₀ L₁ σ ⊢ writeGrantG γk Gb rq₀ L₀ σ := by
+  unfold writeGrantG
+  iintro ⟨%hm, %L, Hb, #Hh, #Hr, %Hp⟩
+  iexists hm, L
+  iframe Hb Hh Hr
+  ipureintro; exact ⟨h.trans Hp.1, Hp.2⟩
+
 open Iris.ProofMode in
 /-- `writeGrantG_mono` under a persistent hypothesis `P` (O2's monotonicity laws, 2026-11-23). -/
 theorem writeGrantG_mono_with (γk : KVNames) (Gb Gb' : apply.HeaderModel → IProp GF)
