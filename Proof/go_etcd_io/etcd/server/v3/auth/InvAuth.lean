@@ -2026,20 +2026,25 @@ instance authWBackendOk_persistent (be : GoInterface) (M : AuthMode) (P : IProp 
 /-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The auth backend's `GetUser`** `be` in the mode `M` at the write
 token `T`: `authBackendReads`' first triple alone. A read transaction: what `Authenticate` reads of the backend
 (`Authenticate.wp_core`), kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin
-gate. -/
+gate. (#102 item 5, 2026-12-22) And its `GetAllUsers`, a read transaction too (`schema/auth_users.go`): what `UserGet`
+and `UserList` read. -/
 def authGetUserOk (be : GoInterface) (M : AuthMode) (T : IProp GF) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
     □ (∀ (hs : List AuthState) (name : GoString),
       {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetUser" bi.v)) (Val #name))
       {{ (u : Loc), RET #u; T ∗ authOwn M hs ∗
-          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userOut u sta name }}))
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userOut u sta name }}) ∗
+    □ (∀ hs : List AuthState,
+      {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetAllUsers" bi.v)) (Val #()))
+      {{ (s : GoSlice), RET #s; T ∗ authOwn M hs ∗
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ usersOut s sta }}))
 
 instance authGetUserOk_persistent (be : GoInterface) (M : AuthMode) (T : IProp GF) :
     Persistent (authGetUserOk (GF := GF) be M T) := by
   unfold authGetUserOk; infer_instance
 
 open Iris.ProofMode in
-/-- The full contract gives its `GetUser` (`authBackendReads`' first triple). -/
+/-- The full contract gives its `GetUser` and `GetAllUsers` (two of `authBackendReads`' triples). -/
 theorem authGetUserOk_of_wbackendOk (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
     (RbA : AuthState → AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
     authWBackendOk (GF := GF) be M P f T Wb RbA BL ⊢ authGetUserOk be M T := by
@@ -2047,10 +2052,10 @@ theorem authGetUserOk_of_wbackendOk (be : GoInterface) (M : AuthMode) (P : IProp
   iunfold authWBackendOk at H
   icases H with ⟨%bi, %Hbi, -, -, #HR⟩
   iunfold authBackendReads at HR
-  icases HR with ⟨#HG, -⟩
+  icases HR with ⟨#HG, -, #HA, -⟩
   iunfold authGetUserOk
   iexists bi
-  iframe HG
+  iframe HG HA
   ipureintro; exact Hbi
 
 /-- **The backend's batch transaction** `tx` as the backend states it (the auth plan's S4f): some

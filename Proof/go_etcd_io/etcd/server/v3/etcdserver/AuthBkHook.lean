@@ -49,7 +49,7 @@ def ablOn (abl : Loc) (be lg : Loc) : IProp GF :=
 instance ablOn_persistent (abl be lg : Loc) : Persistent (ablOn (GF := GF) abl be lg) := by
   unfold ablOn; infer_instance
 
-/-- I-A. Any schema auth backend on this database can read the latest user
+/-- I-A. Any schema auth backend on this database can read the latest user, or all of them,
 with the apply thread's token, regardless of the admin gate. -/
 def authGetUserAt (bel : Loc) (M : auth.AuthMode) (T : IProp GF) : IProp GF :=
   iprop(□ ∀ (abl lg : Loc), ablOn abl bel lg -∗ auth.authGetUserOk (authBkIface abl) M T)
