@@ -264,7 +264,7 @@ theorem kv.Get.wp_proofO
     ileft
     iframe #
     ipureintro; exact Ht
-  ihave Hout' : rangeCallOut (rangeStOk (rangeWireOf (opGetModel key gs)) Q) r.get' err
+  ihave Hout' : rangeCallOut (rangeStOk γ (rangeWireOf (opGetModel key gs)) Q) r.get' err
       $$ [Hout]
   · iapply (doOut_get Ht); iexact Hout
   iunfold rangeCallOut at Hout'

@@ -599,7 +599,7 @@ theorem kv.Do.wp_proof
   iapply (kv.Do.wp_proofGeneric wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
     wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn api conn addrs ci om cd opv o
     (etcdPutSpecVW γ wl) (putStOk γ (putWireOf o) Q)
-    (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
+    (etcdRangeSpecV γ) (rangeStOk γ (rangeWireOf o) Q)
     (etcdDeleteSpecVW γ wl) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))
     (putErrV (putWireOf o) Q) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
     W) $$ [Hlt Hat Hrun]
