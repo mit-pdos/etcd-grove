@@ -33,9 +33,19 @@ One entry per defect, newest first, in this format:
   `txnRequestIs`, so the axiom claims more (`notes/axiom-review/log-unary-stringers.md`): the decoded request has no wire fact (a put with `IgnoreLease` and a lease is refused later), which formatting it
   does not read. `WarnOfExpensiveReadOnlyTxnRequest` has the stronger one.
 - **Premise `[HasExt Net.netExt]`** on `logUnaryRequestStats`, `newLogUnaryInterceptor`, `v3rpc.Server` and what is linked over them (the
-  in-process examples' `Main` triples): `peerInfo.Addr.String()` is `net.TCPAddr.String`. No closed theorem changes.
+  in-process examples' `Main` triples): `peerInfo.Addr.String()` is `net.TCPAddr.String`.
+- **Exported theorems.** `v3rpc.client_port_mediated` is weaker, in more ways than the premise. Before: with no network hypothesis, the server's log
+  interceptor is transparent and refuses nothing on any request (`∀ Q`), and each interceptor of the chain is so around any handler whose error is
+  `srvErrOk`. Now: with `[HasExt Net.netExt]`, the log interceptor only on `learnerReqOk` requests (a KV request is frozen); etcd's own
+  interceptor also at that stronger `learnerReqOk`; and all three only around handlers that return `srvOutOk` (a KV response is nil or
+  frozen). Every request with a wire model here and every generated handler proved here meets both. The premise also reaches the examples' `*_Main` triples;
+  the interceptors' part reaches no other theorem's conclusion, `clientPortTable_ok` included. `putRequestIs` has no order with
+  its old form, and is in the put and transaction contracts of `client_port_mediated`, `clientPortTable_ok`, `put_handler`, `put_end_to_endM` and others. No
+  `TopLevelRobustness` statement changes. Table: `notes/axiom-review/log-unary-stringers.md`, "What changed in exported theorems".
 - **Trust.** Out: `v3rpc.logUnaryRequestStats.implOk`. In: `DeleteRangeRequest.String.implOk`, `loggablePutRequest.String.implOk` (they
-  return some string). Awaiting coordinator-E's approval.
+  return some string). Coordinator-E approved the rows at `53cd88d1628`
+  with conditions (#102, 7968664276). `RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` stay known false for malformed unknown fields.
+- **Landing.** Waits for Upamanyu's answer on `client_port_mediated`.
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
