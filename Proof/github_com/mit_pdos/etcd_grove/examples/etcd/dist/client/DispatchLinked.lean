@@ -12,8 +12,8 @@ kind, their callees' proofs linked:
   `Results`), auth `wp_MainReadyAuth` (F7 S14, `RunAuthLinked`: `RunAuth` over the authd interim contracts and the
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
   authd interim contracts, the `Lease_*On_dist` ones among them), authAdmin `wp_RunAuthAdmin` (#101 item 6,
-  `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' one-attempt `.specO`), and Maintenance
-  `wp_RunMaint` at the shared member addresses.
+  `RunAuthAdminLinked`: `RunAuthAdmin` over the admin calls' one-attempt `.specO`), Maintenance
+  `wp_RunMaint` at the shared member addresses, and health `wp_RunHealth` (#102 item 9, `HealthLinked`).
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
   list `cacheT γc` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
@@ -24,6 +24,7 @@ No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#pr
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
@@ -85,7 +86,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
 theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     Orchestrator.spec (GF := GF) (hG := hG) :=
   Orchestrator.wp_proof
-    (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints
+    (MainDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_HealthEndpoints
       (MainReady.wp_proof wp_NodeCount
         (fun {π ρ} => MainReady.wp_proofKv _ wp_NodeCount (wp_RunKVNs (π := π) (ρ := ρ)))
         wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunPutGet wp_RunDurable
@@ -115,7 +116,9 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iunfold moveLeaderMember
           isplitl []
           · iapply (statusRpcs_of_addr ep Γ none mid H fl ha) $$ Ha
-          · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)))
+          · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)
+        -- health (#102 item 9): `HealthLinked`
+        wp_RunHealth))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

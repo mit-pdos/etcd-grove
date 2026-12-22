@@ -23,6 +23,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunP
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunDurable
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMaint
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunMoveLeader
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunHealth
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
@@ -53,8 +54,8 @@ theorem MainReady.wp_proofKv (OP : List GoString → List GoString → w64 → I
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hRun : RunKV.spec (GF := GF) (hG := hG) OP) :
     MainReady.specKv (GF := GF) (hG := hG) OP := by
-  intro w eps nodes epsL ns ready
-  wp_start as ⟨%Hk, #Heps, #Hnodes, #Hready, HOP⟩
+  intro w eps nodes heps epsL ns hepsL ready
+  wp_start as ⟨%Hk, #Heps, #Hnodes, -, #Hready, HOP⟩
   wp_auto
   wp_if_destruct
   · wp_func_call; wp_call; wp_auto
@@ -113,16 +114,44 @@ theorem MainReady.wp_proof
     -- (#101 item 10) the moveLeader workload, at Maintenance's share
     (hML : ∀ [_π : NetProtoGS] (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
       Γ.auth = false → RunMoveLeader.spec (GF := GF) (hG := hG) (fun ep =>
-        iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) :
+        iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)))
+    -- (#102 item 9) the health workload
+    (hHe : ∀ [_π : NetProtoGS], RunHealth.spec (GF := GF) (hG := hG)) :
     MainReady.spec (GF := GF) (hG := hG) := by
-  intro π ρ errA fmtA rpcA w eps nodes epsL ns ready
+  intro π ρ errA fmtA rpcA w eps nodes heps epsL ns hepsL ready
+  by_cases hk17 : w.kind = W64 17
+  · -- health (#102 item 9)
+    rw [wlShareH_health hk17]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, #Hsh⟩
+    obtain ⟨-, hpl, hV, htb, -, -⟩ := Hp
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    have hne : epsL ≠ [] := by
+      intro h; rw [h] at Hel; simp at Hel; word
+    wp_apply hNC
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk17]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
+      wp_apply (hHe eps heps epsL hepsL w.clients w.ops hV htb hne) $$ [Hlt] as %r -
+      · iframe #; iframe
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  rw [wlShareH_ne hk17]
   by_cases hk0 : w.kind = W64 0
   · -- kv: M1's arm
     rw [wlShare_kv hk0]
-    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
     obtain ⟨-, hpl, hV, htb, -, hAs⟩ := Hp
-    wp_apply (hKv w eps nodes epsL ns ready) $$ [Hsh Hlt] as %r -
+    wp_apply (hKv w eps nodes heps epsL ns hepsL ready) $$ [Hsh Hlt] as %r -
     · iframe #
       isplitr [Hsh Hlt]
       · ipureintro; exact hk0
@@ -163,7 +192,8 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd14 : decide (w.kind = W64 14) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    have hd17 : decide (w.kind = W64 17) = false := decide_eq_false hk17
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     wp_auto
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
@@ -174,16 +204,16 @@ theorem MainReady.wp_proof
       iterate 7 ((try simp only [hd1, hd2, hd5, hd6, hd8, hd12]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 15 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14]); (try wp_auto))
+      iterate 16 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11, hd12, hd14, hd17]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -210,7 +240,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- cache
     rw [wlShare_cache hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -237,7 +267,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- compact
     rw [wlShare_compact hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     wp_auto
     wp_if_destruct
@@ -258,7 +288,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- putget
     rw [wlShare_putget hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -282,16 +312,16 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- auth: `MainReadyAuth`'s arm (F7 S14), at `authShare`
     rw [wlShare_auth hk]
-    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start_folded as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨-, -, hm⟩ := Hp
-    wp_apply (hA w eps nodes epsL ns ready) $$ [Htok Hsh] as %r -
+    wp_apply (hA w eps nodes heps epsL ns hepsL ready) $$ [Htok Hsh] as %r -
     · iframe #
       iframe
       ipureintro; exact ⟨hk, hm⟩
     iapply HΦ; ipureintro; trivial
   · -- authLease: `RunAuthLease` at `authLeaseShare` (F7 fork): the guards as `MainReadyAuth`'s
     rw [wlShare_authLease hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
@@ -318,7 +348,7 @@ theorem MainReady.wp_proof
   · -- leaseRead
     rw [wlShare_leaseRead hk]
     unfold leaseShare
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -344,7 +374,7 @@ theorem MainReady.wp_proof
   · -- leaseCatchup
     rw [wlShare_leaseCatchup hk]
     unfold leaseGrantShare
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -372,7 +402,7 @@ theorem MainReady.wp_proof
   · -- leaseExpiry
     rw [wlShare_leaseExpiry hk]
     unfold leaseGrantShare
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -397,7 +427,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- durable
     rw [wlShare_durable hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -422,7 +452,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- maint
     rw [wlShare_maint (Or.inl hk)]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -454,7 +484,7 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
   · -- authAdmin: `RunAuthAdmin` at `authAdminShare` (#101 item 6): the guards as authLease's, no early `ready()`
     rw [wlShare_authAdmin hk]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     wp_auto
@@ -481,7 +511,7 @@ theorem MainReady.wp_proof
 
   · -- moveLeader (#101 item 10)
     rw [wlShare_maint (Or.inr hk)]
-    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hheps, #Hready, Hsh⟩
     obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
     ihave %Hel := ownSlice_len _ _ _ $$ Heps
     ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
@@ -511,6 +541,8 @@ theorem MainReady.wp_proof
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
+  · exact absurd hk hk17
+
 end proofFull
 
 end etcd_dist

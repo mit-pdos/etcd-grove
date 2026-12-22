@@ -1,5 +1,5 @@
 /-
-`client.MainReady(w, eps, nodes, ready)` **for an auth workload** (#50 F7 S12, kind `Auth`, 5): past its guards
+`client.MainReady(w, eps, nodes, heps, ready)` **for an auth workload** (#50 F7 S12, kind `Auth`, 5): past its guards
 (`len(eps) == 0`, `len(nodes) != NodeCount(w)`) and with no early `ready()` (`hasSetUp(Auth)`), `RunAuth(eps, nodes,
 ready)`. F8's `MainReady.spec` reaches this arm with a `False` share (D2); this is the arm's triple, as
 `NodeMainAuth.spec` is the principal machines'.
@@ -44,11 +44,12 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 abbrev MainReadyAuth.spec : Prop :=
   ∀ [π : NetProtoGS] [ρ : RemoteGS] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
-    (w : Workload) (eps nodes : GoSlice) (epsL ns : List GoString) (ready : GoFunc),
+    (w : Workload) (eps nodes heps : GoSlice) (epsL ns hepsL : List GoString) (ready : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       ⌜w.kind = W64 5 ∧ orchMachinePure (GF := GF)⌝ ∗ threadTok ∗ eps ↦*□ epsL ∗ nodes ↦*□ ns ∗
-      readySpec ready ∗ authShare (Gg := hG.goose_globalGS) epsL ns }}
-    (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #ready))
+      heps ↦*□ hepsL ∗ readySpec ready ∗ authShare (Gg := hG.goose_globalGS) epsL ns }}
+    (App (App (App (App (App (Val (@! client.MainReady)) (Val #w.val)) (Val #eps)) (Val #nodes)) (Val #heps))
+      (Val #ready))
   {{ (r : client.Result), RET #r; True }}
 
 end spec

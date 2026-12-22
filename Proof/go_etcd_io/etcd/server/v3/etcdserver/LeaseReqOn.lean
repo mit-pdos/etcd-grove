@@ -19,6 +19,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRevoke
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVHalf
 
 @[expose] public section
 
@@ -173,18 +174,19 @@ def leaseRightPre {Q R : Type} (γk : KVNames) (S : Q → (R → IProp GF) → I
     Q → (R → IProp GF) → IProp GF :=
   fun q Φ => iprop(kvLeaseRight γk ∗ S q Φ)
 
-/-- The namespace of the clients' KV-half invariant (`kvHalfInv`), outside raft's commit and the KV invariant's:
-a client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, opens it. -/
-def kvHalfN : Namespace := nroot .@ "kv_half"
+/-- The namespace of a client's invariant holding the right to step the store, about which it says nothing (`kvHalfInv`). -/
+def kvHalfCN : Namespace := nroot .@ "kv_half_copy"
 
 omit raftAsm in
-theorem kvHalfN_mask : (↑kvHalfN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
+theorem kvHalfCN_mask : (↑kvHalfCN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
   Perennial.mask_ndot_ne2 nroot _ _ _ (by decide) (by decide)
 
 /-- **The clients' KV half in an invariant** (#90, ledger 2026-12-08, step 3): what a workload of a granting cluster
 does with the start's `etcdKV` (no workload reads the KV state there, the user's (C)), so that every client's update
-fires on it (`kvOpAu_of_inv`), the lease right among them (`kvLeaseRight_of_inv`). -/
-def kvHalfInv (γk : KVNames) : IProp GF := inv kvHalfN iprop(∃ σ : KVState, etcdKV γk σ)
+fires on it (`kvOpAu_of_inv`), the lease right among them (`kvLeaseRight_of_inv`). It is the shared half (`kvHalfAt`,
+#102 item 9) with the right to step it in an invariant too. -/
+def kvHalfInv (γk : KVNames) : IProp GF :=
+  iprop(∃ γs : GName, kvHalfAt γk γs ∗ inv kvHalfCN iprop(∃ σ : KVState, ghostVar γs (1 : Qp).half σ))
 
 instance kvHalfInv_persistent (γk : KVNames) : Persistent (kvHalfInv (GF := GF) γk) := by
   unfold kvHalfInv; infer_instance
@@ -194,11 +196,15 @@ omit raftAsm in
 theorem kvHalfInv_allocG (γk : KVNames) (σ : KVState) (E : CoPset) :
     etcdKV (GF := GF) γk σ ={E}=∗ kvHalfInv γk := by
   iintro Hk
+  imod (kvHalfAt_alloc γk σ E) $$ Hk with ⟨%γs, #Hh, Hs⟩
   iunfold kvHalfInv
-  iapply inv_alloc kvHalfN E
-  inext
-  iexists σ
-  iexact Hk
+  imod inv_alloc kvHalfCN E iprop(∃ σ : KVState, ghostVar (GF := GF) γs (1 : Qp).half σ) $$ [Hs] with #Hi
+  · inext
+    iexists σ
+    iexact Hs
+  imodintro
+  iexists γs
+  iframe Hh Hi
 
 omit raftAsm in
 /-- **Every client update at no result fires on the clients' invariant.**
@@ -206,17 +212,18 @@ Never in a server-side proof: it gives any update, the unguarded revocation incl
 own proof (which put its KV half in `kvHalfInv`) may use it (#90 review 7503765041, item 5). -/
 theorem kvOpAu_of_inv (γk : KVNames) (op : KVOp) :
     kvHalfInv (GF := GF) γk ⊢ kvOpAu γk op (fun _ => iprop(True)) := by
-  have Hm := kvHalfN_mask
+  have Hm := kvHalfCN_mask
   iintro #Hinv
   unfold kvOpAu kvAu
   imodintro
   iunfold kvHalfInv at Hinv
+  icases Hinv with ⟨%γs, #Hh, #Hinv⟩
   iauintro
   unfold atomic_acc
   iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%σ, Hσ⟩
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvHalfN from
-    Std.LawfulSet.empty_subset)
+  icases Hi with ⟨%σ, Hs⟩
+  imod (kvHalfAt_acc γk γs σ ((((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN) \ ↑kvHalfCN) (kvHalfN_mask_ne "kv_half_copy" (by decide))) $$ [$Hh $Hs] with ⟨Hσ, Hback⟩
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hclose2
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists σ
@@ -224,14 +231,18 @@ theorem kvOpAu_of_inv (γk : KVNames) (op : KVOp) :
   isplit
   · iintro Hσ
     imod Hclose2 with -
-    imod Hclose $$ [Hσ] with -
-    · inext; iexists σ; iexact Hσ
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hs
+    imod Hclose $$ [Hs] with -
+    · inext; iexists σ; iexact Hs
     imodintro
     itrivial
   · iintro ⟨Hσ, -⟩
     imod Hclose2 with -
-    imod Hclose $$ [Hσ] with -
-    · inext; iexists _; iexact Hσ
+    icases Hback with ⟨-, Hback⟩
+    imod Hback $$ %op Hσ with Hs
+    imod Hclose $$ [Hs] with -
+    · inext; iexists _; iexact Hs
     imodintro
     imodintro
     itrivial
@@ -256,7 +267,7 @@ omit raftAsm in
 members of one cluster). -/
 theorem kvHalfInv_st {γk γk' : KVNames} (h : γk.st = γk'.st) :
     kvHalfInv (GF := GF) γk = kvHalfInv γk' := by
-  simp only [kvHalfInv, etcdKV, h]
+  simp only [kvHalfInv, kvHalfAt, etcdKV, h]
 
 end defsHF
 
@@ -273,11 +284,15 @@ omit raftAsm in
 theorem kvHalfInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
     etcdKV (GF := GF) γk σ ={E}=∗ kvHalfInv γk := by
   iintro Hk
+  imod (kvHalfAt_allocH γk σ E) $$ Hk with ⟨%γs, #Hh, Hs⟩
   iunfold kvHalfInv
-  iapply inv_alloc kvHalfN E
-  inext
-  iexists σ
-  iexact Hk
+  imod inv_alloc kvHalfCN E iprop(∃ σ : KVState, ghostVar (GF := GF) γs (1 : Qp).half σ) $$ [Hs] with #Hi
+  · inext
+    iexists σ
+    iexact Hs
+  imodintro
+  iexists γs
+  iframe Hh Hi
 
 
 theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)

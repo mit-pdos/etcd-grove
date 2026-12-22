@@ -21,6 +21,8 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 9 `leaseExpiry` | the same at `.revocable` |
   | 11 `maint` | `maintShare eps` (the three registered calls with one hash relation) |
   | 10 `durable` | `durableShare eps` (N9a) |
+  | 17 `health` | `healthShare eps heps`, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
+  | | in `wlShareH`, not in `wlShare`: only it reads `heps`) |
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
   | other | `True` |
 
@@ -51,6 +53,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Com
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthShares
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.HealthDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Orch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node
@@ -248,6 +251,19 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
   else iprop(True)
 
+/-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
+item 9): the health workload's `healthShare`, every other's `wlShare`. -/
+def wlShareH (w : Workload) (eps heps ns : List GoString) : IProp GF :=
+  if w.kind = W64 17 then healthShare (Gg := Gg) eps heps else wlShare (Gg := Gg) w eps ns
+
+theorem wlShareH_health {w : Workload} {eps heps ns : List GoString} (h : w.kind = W64 17) :
+    wlShareH (Gg := Gg) w eps heps ns = healthShare (Gg := Gg) eps heps := by
+  unfold wlShareH; rw [if_pos h]
+
+theorem wlShareH_ne {w : Workload} {eps heps ns : List GoString} (h : w.kind ≠ W64 17) :
+    wlShareH (Gg := Gg) w eps heps ns = wlShare (Gg := Gg) w eps ns := by
+  unfold wlShareH; rw [if_neg h]
+
 /-- **Client machine `c`'s share in workload `w`** (see the file header), at the members' client addresses `eps`
 **not rotated** (F7 S13, W-6's rotation gap): the kv and writer arms at `eps` rotated by `c` (what `NodeMain` hands
 their machines); the auth arm `authNodePre addr eps` at `eps` itself (what `NodeMain` hands `principalOp`;
@@ -345,12 +361,12 @@ theorem wlNodeShare_other (h0 : w.kind ≠ W64 0) (h1 : w.kind ≠ W64 1) (h2 : 
 
 end arms
 
-/-- **The orchestrator machine `j`'s share**: `wlShare` of workload `j` at the members' client addresses and the
+/-- **The orchestrator machine `j`'s share**: `wlShareH` of workload `j` at the members' client and health addresses and the
 workload's client machines, when the deployment has a workload `j` (otherwise the program returns at once). -/
 def orchShareF (d : Deployment) (j : w64) : IProp GF :=
   if 0 ≤ sint.Z j then
     match d.workloads[sint.nat j]?, d.nodes[sint.nat j]? with
-    | some w, some ns => wlShare (Gg := Gg) w (d.members.map Member.client) ns
+    | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns
     | _, _ => iprop(True)
   else iprop(True)
 
@@ -367,7 +383,8 @@ def nodeShareF (d : Deployment) (n : w64) : IProp GF :=
 /-- **Law**: workload `j`'s share, when the deployment has a workload `j`. -/
 theorem orchShareF_eq (d : Deployment) (j : w64) (w : Workload) (ns : List GoString) (h0 : 0 ≤ sint.Z j)
     (hw : d.workloads[sint.nat j]? = some w) (hns : d.nodes[sint.nat j]? = some ns) :
-    orchShareF (Gg := Gg) d j = wlShare (Gg := Gg) w (d.members.map Member.client) ns := by
+    orchShareF (Gg := Gg) d j =
+      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
   unfold orchShareF; rw [if_pos h0, hw, hns]
 
 /-- **Law**: the `n`-th client machine's share, when the deployment has an `n`-th client machine. -/
