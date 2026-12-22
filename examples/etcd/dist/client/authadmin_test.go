@@ -57,6 +57,13 @@ func TestAuthAdminThreeMembers(t *testing.T) {
 	if !panics(func() { aaRevoked(root, "root", "nothing", "root/x") }) {
 		t.Fatal("aaRevoked did not panic on a permitted principal")
 	}
+	// aaPwRefused is live: it panics on a password that is still valid, and passes on a wrong one
+	if !panics(func() { aaPwRefused(eps[1], "root", rootPw, "nothing") }) {
+		t.Fatal("aaPwRefused did not panic on a valid password")
+	}
+	if panics(func() { aaPwRefused(eps[1], "root", rootPw+"x", "nothing") }) {
+		t.Fatal("aaPwRefused panicked on a wrong password")
+	}
 	// aaUse checks nothing: root, permitted, has both requests returned
 	if n := aaUse(root, "root/g"); n != 2 {
 		t.Fatalf("root's permitted requests: %d of 2 returned", n)
