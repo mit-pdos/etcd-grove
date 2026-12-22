@@ -58,16 +58,21 @@ theorem decCmp.wp_proof (wp_Int : Dec.Int.spec (GF := GF) (hG := hG)) (wp_Str : 
   · iframe
   icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r5, %ok5, Hd, %H5⟩
   try wp_auto
+  wp_apply wp_Str d r5 ok5 $$ [Hd] as %y6 Hd
+  · iframe
+  icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r6, %ok6, Hd, %H6⟩
+  try wp_auto
   iapply HΦ
-  iapply decPost_intro _ _ r5 _ ok5 _ _ ?_ $$ Hd
+  iapply decPost_intro _ _ r6 _ ok6 _ _ ?_ $$ Hd
   · intro h
-    obtain ⟨h5a, h5b⟩ := H5 h
+    obtain ⟨h6a, h6b⟩ := H6 h
+    obtain ⟨h5a, h5b⟩ := H5 h6a
     obtain ⟨h4a, h4b⟩ := H4 h5a
     obtain ⟨h3a, h3b⟩ := H3 h4a
     obtain ⟨h2a, h2b⟩ := H2 h3a
     obtain ⟨h1a, h1b⟩ := H1 h2a
     refine ⟨h1a, ?_⟩
-    subst h1b h2b h3b h4b h5b
+    subst h1b h2b h3b h4b h5b h6b
     simp only [cmpBytes, List.append_assoc]
 
 end proof

@@ -35,31 +35,6 @@ variable [GooseExts]
 
 /-! ## Comparisons -/
 
-/-- In a sorted state, a single key's range is its key-value, if any. -/
-theorem sel_one (k : GoString) :
-    ∀ s : List EtcdKv, s.Pairwise etcdKvLess →
-      s.filter (fun v => inRange k [] v.key) = (mvcc.findKey k s).toList
-  | [], _ => by simp [mvcc.findKey]
-  | w :: ws, hs => by
-    rw [List.pairwise_cons] at hs
-    have ih := sel_one k ws hs.2
-    by_cases hw : w.key = k
-    · have hnil : ws.filter (fun v => inRange k [] v.key) = [] := by
-        rw [List.filter_eq_nil_iff]
-        intro y hy hyk
-        have hlt := hs.1 y hy
-        simp only [inRange, if_true, decide_eq_true_eq] at hyk
-        unfold etcdKvLess at hlt
-        rw [hw, hyk] at hlt
-        exact go.goStringLt_irrefl _ hlt
-      have hf : mvcc.findKey k (w :: ws) = some w := by simp [mvcc.findKey, List.find?_cons, hw]
-      rw [hf, List.filter_cons, if_pos (by simp [inRange, hw]), hnil]
-      rfl
-    · have hf : mvcc.findKey k (w :: ws) = mvcc.findKey k ws := by
-        simp [mvcc.findKey, List.find?_cons, hw]
-      rw [hf, ← ih]
-      simp [List.filter_cons, inRange, hw]
-
 /-- The entries of a sorted state are sorted. -/
 theorem keysSorted_map (s : List EtcdKv) (hs : s.Pairwise etcdKvLess) : KeysSorted (s.map entOf) := by
   unfold KeysSorted
@@ -122,65 +97,104 @@ theorem cmpOpL_holds (r : w64) (d : Ordering) : (cmpOpL r).holds (ordSign d) = h
   · simp at h1 h2 h3
     cases d <;> simp [h1, h2, h3, CmpOp.holds]
 
-theorem holdsL_eq (es : List entry) (c : Cmp) :
-    holdsL es c =
-      if c.Kind' = W64 0 ∧ (lookupL es c.Key').2 = false then false
-      else holdsOrd c.Result'
-        (if c.Kind' = W64 0 then cmpS (lookupL es c.Key').1.Val' c.Val'
-         else if c.Kind' = W64 1 then cmpW (lookupL es c.Key').1.Ver' c.Num'
-         else if c.Kind' = W64 3 then cmpW (lookupL es c.Key').1.Create' c.Num'
-         else cmpW (lookupL es c.Key').1.Mod' c.Num') := by
-  unfold holdsL holdsOrd
+/-- `holdsVR`'s verdict: the operator `Result` on the ordering its kind reads. -/
+theorem holdsVRL_eq (r : VR) (c : Cmp) :
+    holdsVRL r c = holdsOrd c.Result'
+      (if c.Kind' = W64 0 then cmpS r.Val' c.Val'
+       else if c.Kind' = W64 4 then cmpW (W64 0) c.Num'
+       else if c.Kind' = W64 1 then cmpW r.Ver' c.Num'
+       else if c.Kind' = W64 3 then cmpW r.Create' c.Num'
+       else cmpW r.Mod' c.Num') := by
+  unfold holdsVRL holdsOrd
   rfl
 
-/-- **A comparison's verdict on the entries is the server's** (`applyCompare`). -/
-theorem holdsL_cmpM (s : List EtcdKv) (hs : s.Pairwise etcdKvLess) (c : Cmp) :
+/-- A comparison's range does not change its test of one key-value. -/
+theorem cmpKv_cmpM (c : Cmp) (v : EtcdKv) : cmpKv (cmpM c) v = cmpKv (cmpBaseM c) v := by
+  unfold cmpM
+  split <;> rfl
+
+/-- A comparison's range does not change its target. -/
+theorem cmpM_target (c : Cmp) : (cmpM c).target = (cmpBaseM c).target := by
+  unfold cmpM
+  split <;> rfl
+
+/-- **A comparison's verdict on one key-value of lease `0` is the server's** (`holdsVR`'s `CLease`
+reads `0`: `leaseZ`). -/
+theorem holdsVRL_cmpKv (c : Cmp) (v : EtcdKv) (hl : v.lease = W64 0) :
+    holdsVRL (entOf v).r' c = cmpKv (cmpM c) v := by
+  rw [cmpKv_cmpM, holdsVRL_eq]
+  by_cases k0 : c.Kind' = W64 0
+  · simp [k0, cmpBaseM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, bytesCmp_cmpS, cmpOpL_holds]
+  have k0' := k0; simp at k0'
+  by_cases k4 : c.Kind' = W64 4
+  · simp [k4, cmpBaseM, compareM, cmpKeyM, cmpKv, hl, int64Cmp_cmpW, cmpOpL_holds]
+  have k4' := k4; simp at k4'
+  by_cases k1 : c.Kind' = W64 1
+  · simp [k1, cmpBaseM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, int64Cmp_cmpW, cmpOpL_holds]
+  have k1' := k1; simp at k1'
+  by_cases k3 : c.Kind' = W64 3
+  · simp [k3, cmpBaseM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, int64Cmp_cmpW, cmpOpL_holds]
+  · have k3' := k3; simp at k3'
+    simp [k0', k1', k3', k4', cmpBaseM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, int64Cmp_cmpW,
+      cmpOpL_holds]
+
+/-- **A comparison's verdict on an empty range is the server's**: a value comparison fails, another
+compares the zero key-value (lease `0`). -/
+theorem holdsVRL_zero (c : Cmp) (k : GoString) :
+    (!decide (c.Kind' = W64 0) && holdsVRL zVR c) =
+      ((cmpM c).target != .value && cmpKv (cmpM c) (zeroKv k)) := by
+  rw [cmpKv_cmpM, cmpM_target, holdsVRL_eq]
+  by_cases k0 : c.Kind' = W64 0
+  · simp [k0, cmpBaseM, compareM, cmpKeyM]
+  have k0' := k0; simp at k0'
+  by_cases k4 : c.Kind' = W64 4
+  · simp [k4, cmpBaseM, compareM, cmpKeyM, cmpKv, zeroKv, int64Cmp_cmpW, cmpOpL_holds]
+  have k4' := k4; simp at k4'
+  by_cases k1 : c.Kind' = W64 1
+  · simp [k1, cmpBaseM, compareM, cmpKeyM, cmpKv, zeroKv, zVR, int64Cmp_cmpW, cmpOpL_holds]
+  have k1' := k1; simp at k1'
+  by_cases k3 : c.Kind' = W64 3
+  · simp [k3, cmpBaseM, compareM, cmpKeyM, cmpKv, zeroKv, zVR, int64Cmp_cmpW, cmpOpL_holds]
+  · have k3' := k3; simp at k3'
+    simp [k0', k1', k3', k4', cmpBaseM, compareM, cmpKeyM, cmpKv, zeroKv, zVR, int64Cmp_cmpW,
+      cmpOpL_holds]
+
+theorem all_congr_mem {α : Type} {p q : α → Bool} :
+    ∀ (l : List α), (∀ x ∈ l, p x = q x) → l.all p = l.all q
+  | [], _ => rfl
+  | a :: l, h => by
+    rw [List.all_cons, List.all_cons, h a List.mem_cons_self,
+      all_congr_mem l (fun x hx => h x (List.mem_cons_of_mem _ hx))]
+
+/-- **A comparison's verdict on the entries is the server's** (`applyCompare`), on a store of lease-`0`
+key-values (`leaseZ`). -/
+theorem holdsL_cmpM (s : List EtcdKv) (hl : leaseZ s) (c : Cmp) :
     holdsL (s.map entOf) c = cmpHolds s (cmpM c) := by
   have hkey : (cmpM c).key = c.Key' := cmpM_key c
-  have hend : (cmpM c).rangeEnd = [] := by
-    unfold cmpM; repeat' split
-    all_goals simp [compareM, cmpKeyM]
-  rw [holdsL_eq, lookupL_map s hs]
-  unfold cmpHolds
+  have hend : (cmpM c).rangeEnd = c.End' := cmpM_end c
+  have hfil : (s.map entOf).filter (fun e => inRangeL e.key' c.Key' c.End') =
+      (s.filter (fun v => inRange c.Key' c.End' v.key)).map entOf := by
+    rw [List.filter_map]
+    congr 1
+  unfold holdsL cmpHolds
   simp only
-  rw [hkey, hend, sel_one c.Key' s hs]
-  cases hf : mvcc.findKey c.Key' s with
-  | none =>
-    simp only [Option.toList_none, ↓reduceIte]
-    by_cases k0 : c.Kind' = W64 0
-    · simp [k0, cmpM, compareM, cmpKeyM]
-    have k0' := k0; simp at k0'
-    by_cases k1 : c.Kind' = W64 1
-    · simp [k1, k0', cmpM, compareM, cmpKeyM, cmpKv, zeroKv, zVR, int64Cmp_cmpW, cmpOpL_holds]
-    have k1' := k1; simp at k1'
-    by_cases k3 : c.Kind' = W64 3
-    · simp [k1', k3, k0', cmpM, compareM, cmpKeyM, cmpKv, zeroKv, zVR,
-        int64Cmp_cmpW, cmpOpL_holds]
-    · have k3' := k3; simp at k3'
-      simp [k0', k1', k3', cmpM, compareM, cmpKeyM, cmpKv, zeroKv, zVR, int64Cmp_cmpW, cmpOpL_holds]
-  | some e =>
-    simp only [Option.toList_some, List.cons_ne_self, ↓reduceIte, List.all_cons, List.all_nil,
-      Bool.and_true]
-    by_cases k0 : c.Kind' = W64 0
-    · simp [k0, cmpM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, bytesCmp_cmpS, cmpOpL_holds]
-    have k0' := k0; simp at k0'
-    by_cases k1 : c.Kind' = W64 1
-    · simp [k1, k0', cmpM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, int64Cmp_cmpW, cmpOpL_holds]
-    have k1' := k1; simp at k1'
-    by_cases k3 : c.Kind' = W64 3
-    · simp [k1', k3, k0', cmpM, compareM, cmpKeyM, cmpKv, entOf, kvOfE,
-        int64Cmp_cmpW, cmpOpL_holds]
-    · have k3' := k3; simp at k3'
-      simp [k0', k1', k3', cmpM, compareM, cmpKeyM, cmpKv, entOf, kvOfE, int64Cmp_cmpW, cmpOpL_holds]
+  rw [hkey, hend, hfil]
+  by_cases hsel : s.filter (fun v => inRange c.Key' c.End' v.key) = []
+  · rw [hsel, List.map_nil, if_pos rfl, if_pos rfl]
+    exact holdsVRL_zero c c.Key'
+  · have hm : (s.filter (fun v => inRange c.Key' c.End' v.key)).map entOf ≠ [] := by
+      intro h; exact hsel (List.map_eq_nil_iff.1 h)
+    rw [if_neg hm, if_neg hsel, List.all_map]
+    exact all_congr_mem _ (fun v hv => holdsVRL_cmpKv c v (hl v (List.mem_filter.1 hv).1))
 
 /-- **The comparisons' verdict on the entries is the server's.** -/
-theorem holdsAllL_cmpM (s : List EtcdKv) (hs : s.Pairwise etcdKvLess) (cs : List Cmp) :
+theorem holdsAllL_cmpM (s : List EtcdKv) (hl : leaseZ s) (cs : List Cmp) :
     holdsAllL (s.map entOf) cs = (cs.map cmpM).all (cmpHolds s) := by
   unfold holdsAllL
   rw [List.all_map]
   congr 1
   funext c
-  exact holdsL_cmpM s hs c
+  exact holdsL_cmpM s hl c
 
 /-! ## Flagged puts -/
 
@@ -211,7 +225,8 @@ theorem pathsIgnOk_nil (s : List EtcdKv) : txn.PathsIgnOk s [] := by
 
 /-- **`ignOk` on the entries is the server's `PathsIgnOk` of the taken branch's wire operations**, at
 every depth. -/
-theorem ignOk_path (x : InM) (hx : ChkOk x) (s : List EtcdKv) (hs : s.Pairwise etcdKvLess) :
+theorem ignOk_path (x : InM) (hx : ChkOk x) (s : List EtcdKv) (hs : s.Pairwise etcdKvLess)
+    (hl : leaseZ s) :
     ∀ (n : Nat) (t : TxM), txMeasure x t = n → OpsIn x (t.thn ++ t.els) →
       (ignOkL x (s.map entOf) t = true ↔
         txn.PathsIgnOk s (wOpsL x t.idx (if holdsAllL (s.map entOf) t.cmps then t.thn else t.els))) := by
@@ -235,7 +250,7 @@ theorem ignOk_path (x : InM) (hx : ChkOk x) (s : List EtcdKv) (hs : s.Pairwise e
     rw [IH _ (hn ▸ hlt) _ rfl (fun o h => nodeTx_ops_sub x t.idx (sint.Z op.Sub') o h)]
     rw [wOne_txnW x t.idx op k3]
     simp only [txn.PathIgnOk]
-    rw [← holdsAllL_cmpM s hs]
+    rw [← holdsAllL_cmpM s hl]
     cases holdsAllL (s.map entOf) (nodeTxL x t.idx (sint.Z op.Sub')).cmps <;> simp
   clear hb
   induction br with
@@ -268,13 +283,13 @@ theorem pathsIgnOk_of_gets (s : List EtcdKv) :
 
 /-- **The server refuses the transaction `callTxn` sends for a generated input with
 `ErrKeyNotFound` exactly when the model's `ignOk` fails** (its `Fail 1`). -/
-theorem txnRefusedAt_iff (x : InM) (hx : ChkOk x) (σ : KVState) :
+theorem txnRefusedAt_iff (x : InM) (hx : ChkOk x) (σ : KVState) (hl : leaseZ σ.kvs) :
     txnRefusedAt (txnWireOf (txnOfIn x)) σ ↔ ignOkL x (gstOf σ).kvs (topTxL x) = false := by
   have hs := σ.kvs_sorted
   have hok : txn.txnOk σ.kvs (txnWireOf (txnOfIn x)) = holdsAllL (gstOf σ).kvs x.cmps := by
     rw [txnWireOf_txnOfIn]
     unfold gstOf
-    rw [holdsAllL_cmpM σ.kvs hs]
+    rw [holdsAllL_cmpM σ.kvs hl]
   have hbr : (txnWireOf (txnOfIn x)).branch (txn.txnOk σ.kvs (txnWireOf (txnOfIn x))) =
       wOpsL x (-1) (if holdsAllL (gstOf σ).kvs x.cmps then x.thn else x.els) := by
     rw [hok, txnWireOf_txnOfIn]
@@ -283,7 +298,7 @@ theorem txnRefusedAt_iff (x : InM) (hx : ChkOk x) (σ : KVState) :
   have hg : (gstOf σ).kvs = σ.kvs.map entOf := rfl
   have hpath : ignOkL x (σ.kvs.map entOf) (topTxL x) = true ↔
       txn.PathsIgnOk σ.kvs (wOpsL x (-1) (if holdsAllL (σ.kvs.map entOf) x.cmps then x.thn else x.els)) :=
-    ignOk_path x hx σ.kvs hs _ (topTxL x) rfl
+    ignOk_path x hx σ.kvs hs hl _ (topTxL x) rfl
       (fun o h => by unfold allOpsL; exact List.mem_append_left _ h)
   unfold txnRefusedAt
   rw [hbr, hg]

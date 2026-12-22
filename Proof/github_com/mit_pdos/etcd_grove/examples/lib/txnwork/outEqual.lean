@@ -8,6 +8,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.outEqual
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resEqual
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsEqual
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.rangeMatch
 
 @[expose] public section
@@ -31,15 +32,15 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
 theorem outEqual.wp_proof (wp_rangeMatch : rangeMatch.spec (GF := GF) (hG := hG))
-    (wp_resEqual : resEqual.spec (GF := GF) (hG := hG)) :
+    (wp_kvsEqual : kvsEqual.spec (GF := GF) (hG := hG)) (wp_resEqual : resEqual.spec (GF := GF) (hG := hG)) :
     outEqual.spec (GF := GF) (hG := hG) := by
   intro x m osl ops a b am bm
   wp_start as ⟨#Hin, #Hops, #Ha, #Hb⟩
   ihave %Hx := (show inOwn x m ⊢ ⌜x.Kind' = m.kind ∧ x.Opt' = m.opt⌝ from by
-    iintro H; iunfold inOwn at H; icases H with ⟨%Hp, -⟩; ipureintro; exact ⟨Hp.1, Hp.2.2.2.2.2⟩) $$ Hin
+    iintro H; iunfold inOwn at H; icases H with ⟨%Hp, -⟩; ipureintro; exact ⟨Hp.1, Hp.2.2.2.2.2.1⟩) $$ Hin
   iunfold outOwn at Ha Hb
-  icases Ha with ⟨%Ha, ⟨%rsa, #Hrsa, #Hra⟩, #Hka⟩
-  icases Hb with ⟨%Hb, ⟨%rsb, #Hrsb, #Hrb⟩, #Hkb⟩
+  icases Ha with ⟨%Ha, ⟨%rsa, #Hrsa, #Hra⟩, #Hka, #Hpa⟩
+  icases Hb with ⟨%Hb, ⟨%rsb, #Hrsb, #Hrb⟩, #Hkb, #Hpb⟩
   obtain ⟨Ha1, Ha2, Ha3, Ha4, Ha5, Ha6, Ha7⟩ := Ha
   obtain ⟨Hb1, Hb2, Hb3, Hb4, Hb5, Hb6, Hb7⟩ := Hb
   wp_auto
@@ -66,8 +67,8 @@ theorem outEqual.wp_proof (wp_rangeMatch : rangeMatch.spec (GF := GF) (hG := hG)
   clear Hif
   have hU : outEqualL m ops am bm = (if am.fail ≠ W64 0 then true else if am.rev ≠ bm.rev then false
       else if m.kind = W64 0 then rangeMatchL m.opt am.kvs am.count am.more bm.kvs bm.count bm.more
-      else if m.kind = W64 1 then true
-      else if m.kind = W64 2 then decide (am.n = bm.n)
+      else if m.kind = W64 1 then kvsEqualL am.prev bm.prev
+      else if m.kind = W64 2 then decide (am.n = bm.n) && kvsEqualL am.prev bm.prev
       else decide (am.ok = bm.ok ∧ am.res.length = bm.res.length ∧ ops.length = bm.res.length ∧
         ∀ i < am.res.length, resEqualL (ops.getD i zTOp) (am.res.getD i (zRes (W64 0)))
           (bm.res.getD i (zRes (W64 0))) = true)) := by
@@ -98,12 +99,25 @@ theorem outEqual.wp_proof (wp_rangeMatch : rangeMatch.spec (GF := GF) (hG := hG)
   clear Hif
   wp_if_destruct
   · rw [if_pos (by rw [← Hx.1]; exact Hif)]
+    wp_apply wp_kvsEqual a.Prev' b.Prev' am.prev bm.prev $$ []
+    · isplit
+      · iexact Hpa
+      · iexact Hpb
     iapply HΦ; itrivial
   rw [if_neg (by rw [← Hx.1]; exact Hif)]
   clear Hif
   wp_if_destruct
-  · rw [if_pos (by rw [← Hx.1]; exact Hif), Ha4, Hb4]
-    iapply HΦ; itrivial
+  · rw [if_pos (by rw [← Hx.1]; exact Hif)]
+    clear Hif
+    wp_if_destruct
+    · rw [show decide (am.n = bm.n) = true by rw [← Ha4, ← Hb4]; simpa using Hif, Bool.true_and]
+      wp_apply wp_kvsEqual a.Prev' b.Prev' am.prev bm.prev $$ []
+      · isplit
+        · iexact Hpa
+        · iexact Hpb
+      iapply HΦ; itrivial
+    · rw [show decide (am.n = bm.n) = false by rw [← Ha4, ← Hb4]; simpa using Hif, Bool.false_and]
+      iapply HΦ; itrivial
   rw [if_neg (by rw [← Hx.1]; exact Hif)]
   clear Hif
   ihave %Hla := ownSlice_len $$ Hrsa

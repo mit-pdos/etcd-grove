@@ -47,7 +47,7 @@ abbrev callRange.spec : Prop :=
       (Val #cl)) (Val #key)) (Val #e)) (Val #o))
   {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ (σ : KVState) (ym : OutM), □ Q σ ∗ outOwn y ym ∗
-        ⌜ym.res = [] ∧ (GoodSt (gstOf σ) → outEqualL (rangeInM key e o) [] ym
+        ⌜(ym.res = [] ∧ ym.prev = []) ∧ (GoodSt (gstOf σ) → outEqualL (rangeInM key e o) [] ym
           (mrunL (rangeInM key e o) (gstOf σ)).2.1 = true)⌝) }}
 
 end spec

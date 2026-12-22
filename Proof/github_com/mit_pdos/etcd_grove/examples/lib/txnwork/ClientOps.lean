@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvCmp
 public import Proof.go_etcd_io.etcd.client.v3.InvOpLemmas
 public import Proof.go_etcd_io.etcd.cache.v3.EtcdModel
 public import Proof.go_etcd_io.etcd.client.v3.ClientErr
+public import Spec.go_etcd_io.etcd.client.v3.WithPrevKV
 
 @[expose] public section
 
@@ -51,13 +52,20 @@ theorem cmpOpOf_resultOpL (r : w64) : cmpOpOf (resultOpL r) = some (cmpOpL r) :=
   repeat' split
   all_goals simp [cmpOpOf]
 
-/-- **`cmpOf(c)`'s comparison**: of the value (`CValue`), the version (`CVersion`), the create
-revision (`CCreate`) or else the mod revision of `c`'s key, with `c`'s operator and operand. -/
-def cmpM (c : Cmp) : CmpModel :=
+/-- **`cmpOf(c)`'s comparison before its range**: of the value (`CValue`), the version (`CVersion`), the
+create revision (`CCreate`), the lease (`CLease`) or else the mod revision of `c`'s key, with `c`'s
+operator and operand. -/
+def cmpBaseM (c : Cmp) : CmpModel :=
   if c.Kind' = W64 0 then compareM (cmpKeyM .value c.Key') (cmpOpL c.Result') (.str c.Val')
   else if c.Kind' = W64 1 then compareM (cmpKeyM .version c.Key') (cmpOpL c.Result') (.num c.Num')
   else if c.Kind' = W64 3 then compareM (cmpKeyM .create c.Key') (cmpOpL c.Result') (.num c.Num')
+  else if c.Kind' = W64 4 then compareM (cmpKeyM .lease c.Key') (cmpOpL c.Result') (.num c.Num')
   else compareM (cmpKeyM .mod c.Key') (cmpOpL c.Result') (.num c.Num')
+
+/-- **`cmpOf(c)`'s comparison** (SCW 11: a lease comparison `CLease`, and a range `End`): `cmpBaseM c`,
+over `[Key, End)` (`WithRange(End)`) when `End` is set. -/
+def cmpM (c : Cmp) : CmpModel :=
+  if c.End' = [] then cmpBaseM c else cmpWithRangeM c.End' (cmpBaseM c)
 
 /-- The range end's option: none for the key alone, `WithFromKey()` for `FromKey`, else
 `WithRange(end)`. -/
@@ -79,6 +87,10 @@ abbrev delOptsM (e : GoString) : List (OpFull → OpFull) := endOptsM e
 def putOptsM (ign : w64) : List (OpFull → OpFull) :=
   (if ign &&& W64 1 ≠ W64 0 then [withIgnoreValueM] else []) ++
     (if ign &&& W64 2 ≠ W64 0 then [withIgnoreLeaseM] else [])
+
+/-- **`prevOpts(opts, prev)`'s options** (SCW 11): `opts`, with `WithPrevKV()` after them when `prev`. -/
+def prevOptsM (gs : List (OpFull → OpFull)) (prev : Bool) : List (OpFull → OpFull) :=
+  if prev then gs ++ [withPrevKVM] else gs
 
 /-- **A reply's key-value as `kvsFrom` builds it** (`vrOf`'s `VR`). -/
 def kvOfE (v : EtcdKv) : KV := ⟨v.key, ⟨v.value, v.modRev, v.version, v.createRev⟩⟩
@@ -128,13 +140,13 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- An output whose scalar fields are `m`'s, with its results and key-values. -/
-theorem outOwn_mk (y : Output) (m : OutM) (rs : List TRes)
+/-- An output whose scalar fields are `m`'s, with its results, key-values and previous key-values. -/
+theorem outOwn_mkP (y : Output) (m : OutM) (rs : List TRes)
     (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
       y.Count' = m.count ∧ y.More' = m.more) :
-    (y.Res' ↦*□ rs ∗ ([∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs : IProp GF) ⊢
-      outOwn y m := by
-  iintro ⟨#Hr, #Hrs, #Hk⟩
+    (y.Res' ↦*□ rs ∗ ([∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs ∗
+      y.Prev' ↦*□ m.prev : IProp GF) ⊢ outOwn y m := by
+  iintro ⟨#Hr, #Hrs, #Hk, #Hp⟩
   iunfold outOwn
   isplit
   · ipureintro; exact h
@@ -143,20 +155,58 @@ theorem outOwn_mk (y : Output) (m : OutM) (rs : List TRes)
     isplit
     · iexact Hr
     · iexact Hrs
+  · isplit
+    · iexact Hk
+    · iexact Hp
+
+/-- An output whose scalar fields are `m`'s, with its results and key-values (no previous
+key-values: a nil slice). -/
+theorem outOwn_mk (y : Output) (m : OutM) (rs : List TRes)
+    (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
+      y.Count' = m.count ∧ y.More' = m.more)
+    (hp : y.Prev' = slice.nil := by rfl) (hpm : m.prev = [] := by rfl) :
+    (y.Res' ↦*□ rs ∗ ([∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs : IProp GF) ⊢
+      outOwn y m := by
+  iintro ⟨#Hr, #Hrs, #Hk⟩
+  iapply outOwn_mkP y m rs h
+  rw [hp, hpm]
+  isplit
+  · iexact Hr
+  isplit
+  · iexact Hrs
+  isplit
   · iexact Hk
+  · iapply ownSlice_nil
 
 /-- An output without results or key-values (its slices nil). -/
 theorem outOwn_mk_none (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m.res = [])
     (hk : y.KVs' = slice.nil) (hkm : m.kvs = [])
     (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
-      y.Count' = m.count ∧ y.More' = m.more) :
+      y.Count' = m.count ∧ y.More' = m.more)
+    (hp : y.Prev' = slice.nil := by rfl) (hpm : m.prev = [] := by rfl) :
     ⊢ (outOwn y m : IProp GF) := by
-  iapply outOwn_mk y m [] h
+  iapply outOwn_mk y m [] h hp hpm
   isplit
   · rw [hr]; iapply ownSlice_nil
   isplit
   · rw [hm]; iapply BigSepL2.bigSepL2_nil.2; iempintro
   · rw [hk, hkm]; iapply ownSlice_nil
+
+/-- An output with no key-values or results, and the previous key-values `m.prev` (SCW 11). -/
+theorem outOwn_mk_prev (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m.res = [])
+    (hk : y.KVs' = slice.nil) (hkm : m.kvs = [])
+    (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
+      y.Count' = m.count ∧ y.More' = m.more) :
+    (y.Prev' ↦*□ m.prev : IProp GF) ⊢ outOwn y m := by
+  iintro #Hp
+  iapply outOwn_mkP y m [] h
+  isplit
+  · rw [hr]; iapply ownSlice_nil
+  isplit
+  · rw [hm]; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  isplit
+  · rw [hk, hkm]; iapply ownSlice_nil
+  · iexact Hp
 
 /-- **The unknown outcome's output, as a Go value** (`Output{Err: true}`: its slices nil). -/
 def errOutput : Output := { (zero_val Output) with Err' := true }
@@ -193,6 +243,17 @@ theorem optsOwn_snoc (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → Op
   iframe Hl
   iexact Hf
 
+/-- A one-closure slice literal, owned. -/
+theorem optsOwn_one (sl : GoSlice) (f : GoFunc) (g : OpFull → OpFull) :
+    (sl ↦* [f] ∗ ownSliceCap GoFunc sl (DFrac.own 1) ∗ optSpec f g : IProp GF) ⊢ optsOwn sl [g] := by
+  iintro ⟨Hs, Hc, #Hf⟩
+  iunfold optsOwn
+  iexists [f]
+  iframe Hs Hc
+  iapply BigSepL2.bigSepL2_cons.2
+  iframe Hf
+  iapply BigSepL2.bigSepL2_nil.2; iempintro
+
 /-- **A built slice, read-only**: `optsAt`. -/
 theorem optsAt_of_own (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → OpFull)) :
     (sl ↦*□ fs ∗ [∗list] f;g ∈ fs;gs, optSpec f g : IProp GF) ⊢ optsAt sl gs := by
@@ -209,6 +270,16 @@ theorem optsAt_of_own (sl : GoSlice) (fs : List GoFunc) (gs : List (OpFull → O
   imodintro
   iintro %i %f %g %Hf %Hg
   iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ f g => optSpec (GF := GF) f g) Hf Hg) $$ Hl
+
+/-- **An owned slice, frozen** (the caller hands it to the client read-only). -/
+theorem optsOwn_persist (sl : GoSlice) (gs : List (OpFull → OpFull)) :
+    optsOwn (GF := GF) sl gs ⊢ |==> optsAt sl gs := by
+  iintro Ho
+  iunfold optsOwn at Ho
+  icases Ho with ⟨%fs, Hs, -, Hl⟩
+  ipersist Hs
+  imodintro
+  iapply optsAt_of_own $$ [$Hs $Hl]
 
 /-- A one-closure slice literal, read-only. -/
 theorem optsAt_one (sl : GoSlice) (f : GoFunc) (g : OpFull → OpFull) :

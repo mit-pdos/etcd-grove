@@ -52,6 +52,9 @@ theorem encCmp.wp_proof (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_Str : 
   wp_apply wp_I64 _ _ x.Num' $$ [He] as He
   · iframe
   try wp_auto
+  wp_apply wp_Str _ _ x.End' $$ [He] as He
+  · iframe
+  try wp_auto
   iapply HΦ
   simp only [cmpBytes, List.append_assoc]
   iexact He

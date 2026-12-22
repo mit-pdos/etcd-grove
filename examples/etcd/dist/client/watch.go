@@ -30,9 +30,14 @@ const readTimeout = 2 * time.Minute
 // a client of its own (the watcher), kept across faults (the client re-opens its stream at a
 // reachable member and resumes it); the writers, each at its own machine (nodes[c]: remoteWriters,
 // NodeMain) through its own client; then the watch read
-// until it has reported every successful Put (etcdstart.Collect: a closed channel or an error
+// until it has reported every successful Put (collectPrev, etcdstart.Collect's copy: a closed channel or an error
 // response is an end, never "complete") and checked against the writes (etcdstart.Check: exactly
-// the writes, gap-free from revision 2, so the deployment's only workload writing keys).
+// the writes, gap-free from revision 2, so the deployment's only workload writing keys), and each
+// event's previous key-value against the events before it (checkPrev). The watch asks for previous
+// key-values, filters deletes out and accepts fragments (WithPrevKV, WithFilterDelete, WithFragment:
+// the writers delete nothing, so the filter drops no event). A second watch of the prefix through the
+// same client filters puts out (WithFilterPut): with no delete, every event it reports is a panic
+// (checkNoEvent, after the first is read).
 func RunWatch(eps []string, nodes []string, nops int, ready func()) Result {
 	tried := etcdstart.GenAll(len(nodes)*nops, []string{watchPrefix + "k0", watchPrefix + "k1", watchPrefix + "k2"})
 	watcher, err := newClient(eps)
@@ -42,18 +47,88 @@ func RunWatch(eps []string, nodes []string, nops int, ready func()) Result {
 	wctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	wch := watcher.Watcher.Watch(wctx, watchPrefix, clientv3.WithPrefix(), clientv3.WithRev(1),
-		clientv3.WithProgressNotify(), clientv3.WithCreatedNotify())
+		clientv3.WithProgressNotify(), clientv3.WithCreatedNotify(),
+		clientv3.WithPrevKV(), clientv3.WithFilterDelete(), clientv3.WithFragment())
+	fch := watcher.Watcher.Watch(wctx, watchPrefix, clientv3.WithPrefix(), clientv3.WithRev(1),
+		clientv3.WithFilterPut())
 	ready()
 	oks := remoteWriters(nodes, tried, nops)
 	t := time.AfterFunc(readTimeout, cancel)
-	evs, ok := etcdstart.Collect(wch, etcdstart.MaxRev(oks))
+	evs, prevs, ok := collectPrev(wch, etcdstart.MaxRev(oks))
 	t.Stop()
 	cancel()
+	checkNoEvent(fch)
 	if !ok {
 		return ended("watch: the watch ended before it reported every successful Put")
 	}
 	etcdstart.Check("dist watch", "put", evs, tried, oks)
+	checkPrev(evs, prevs)
 	return checked()
+}
+
+// collectPrev is etcdstart.Collect (copied) that also returns each event's previous key-value
+// (nil if the response has none).
+func collectPrev(wch clientv3.WatchChan, upTo int64) ([]etcdstart.Event, []*mvccpb.KeyValue, bool) {
+	var evs []etcdstart.Event
+	var prevs []*mvccpb.KeyValue
+	var last int64 // the last event's revision
+	if upTo == 0 {
+		return evs, prevs, true
+	}
+	for wresp := range wch {
+		if wresp.Err() != nil {
+			return evs, prevs, false
+		}
+		for _, e := range wresp.Events {
+			evs = append(evs, etcdstart.Event{Rev: e.Kv.ModRevision, Key: string(e.Kv.Key),
+				Val: string(e.Kv.Value), Put: e.Type == mvccpb.Event_PUT})
+			prevs = append(prevs, e.PrevKv)
+			last = e.Kv.ModRevision
+		}
+		if len(evs) > 0 && last >= upTo {
+			return evs, prevs, true
+		}
+	}
+	return evs, prevs, false
+}
+
+// checkPrev panics unless every previous key-value the watch reported (prevs[i], of the event evs[i])
+// is its key's whole key-value at the revision before the event: from the key's puts among the events
+// before it (evs is every write from revision 2 on, etcdstart.Check), the last one's value and
+// revision, the first one's revision as the create revision, their number as the version, and no
+// lease (the workload attaches none); a key's first put has none. A missing one is allowed (etcd
+// omits it when it cannot read it, e.g. at a compacted revision).
+func checkPrev(evs []etcdstart.Event, prevs []*mvccpb.KeyValue) {
+	for i, p := range prevs {
+		if p == nil {
+			continue
+		}
+		var last, create, ver int64
+		val := ""
+		for j := 0; j < i; j++ {
+			if evs[j].Key == evs[i].Key {
+				if ver == 0 {
+					create = evs[j].Rev
+				}
+				ver++
+				last, val = evs[j].Rev, evs[j].Val
+			}
+		}
+		if ver == 0 || string(p.Key) != evs[i].Key || string(p.Value) != val || p.ModRevision != last ||
+			p.CreateRevision != create || p.Version != ver || p.Lease != 0 {
+			panic("dist watch: a watched put's previous key-value is not its key's at the revision before")
+		}
+	}
+}
+
+// checkNoEvent reads the watch channel wch until it closes (its context is cancelled) and panics if
+// a response has an event: a watch with WithFilterPut of a prefix that gets no delete.
+func checkNoEvent(wch clientv3.WatchChan) {
+	for wresp := range wch {
+		if len(wresp.Events) != 0 {
+			panic("dist watch: a watch filtering puts out reported an event")
+		}
+	}
 }
 
 // RunCache is the cache workload (cache.Main minus its start, copied with its unexported helpers

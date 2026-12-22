@@ -107,7 +107,7 @@ def stepAllL (gs : List GCfg) (x : InM) (y : OutM) : List GCfg :=
 def removeAtL (es : List InM) (i : Nat) : List InM := es.take i ++ es.drop (i + 1)
 
 /-- The empty input (`Input{}`: a range of the empty key). -/
-def zIn : InM := ⟨W64 0, [], [], [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, [], [], [], []⟩
+def zIn : InM := ⟨W64 0, [], [], [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, [], [], [], [], false⟩
 
 /-- The `i`-th pending input of `g` (a default past the end). -/
 def pendAt (g : GCfg) (i : Nat) : InM := g.pend.getD i zIn

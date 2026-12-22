@@ -41,11 +41,6 @@ variable [GooseExts]
 /-- Key-values of a good store's size: at most `1024`, each at most `45 + valMax` bytes. -/
 def SmallL (l : List KV) : Prop := l.length ≤ 1024 ∧ ∀ kv ∈ l, (kvBytes kv).length ≤ 45 + valMax
 
-/-- An output with no results and no key-values fits a slice. -/
-theorem outputBytes_plain (o : OutM) (h1 : o.res = []) (h2 : o.kvs = []) :
-    (outputBytes o).length < 2 ^ 63 := by
-  simp [outputBytes, kvsBytes, encU64_length, encBool, h1, h2]
-
 theorem smallL_nil : SmallL [] := ⟨by simp, fun _ h => by cases h⟩
 
 /-- A good store's entries: sorted by key, the workload's keys, values at most `valMax` bytes. -/
@@ -57,6 +52,17 @@ theorem kvsBytes_small (l : List KV) (h : SmallL l) :
   have := flatMap_length_le l kvBytes (45 + valMax) h.2
   simp only [kvsBytes, List.length_append, encU64_length]
   have : l.length * (45 + valMax) ≤ 1024 * (45 + valMax) := Nat.mul_le_mul_right _ h.1
+  omega
+
+/-- An output with no results and no key-values, its previous key-values of a good store's size, fits a
+slice. -/
+theorem outputBytes_plain (o : OutM) (h1 : o.res = []) (h2 : o.kvs = []) (h3 : SmallL o.prev) :
+    (outputBytes o).length < 2 ^ 63 := by
+  have hp := kvsBytes_small _ h3
+  have h0 := kvsBytes_small [] smallL_nil
+  have hv : valMax = 1048576 := rfl
+  simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton, h1, h2,
+    List.length_nil, List.flatMap_nil]
   omega
 
 /-- A range of a good store. -/
@@ -183,14 +189,47 @@ theorem mrunL_small (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
       dsimp only
       omega
 
+/-- A put's or a delete's previous key-values (`prevOfL`) at a good store are of a good store's size. -/
+theorem prevOfL_small (x : InM) (es : List entry) (h : GoodV es) (e : GoString) :
+    SmallL (prevOfL x es e) := by
+  unfold prevOfL
+  split
+  · exact rangeAll_small es h _ _ _
+  · exact smallL_nil
+
+/-- **The model's previous key-values at a good store** are of a good store's size. -/
+theorem mrunL_prev_small (x : InM) (st : GSt) (hg : kvGood st) : SmallL (mrunL x st).2.1.prev := by
+  have hv : GoodV st.kvs := ⟨hg.1.1, hg.1.2, hg.2⟩
+  unfold mrunL
+  split
+  · exact smallL_nil
+  split
+  · split
+    · exact smallL_nil
+    · exact prevOfL_small x _ hv _
+  split
+  · dsimp only
+    split
+    · exact prevOfL_small x _ hv _
+    · exact smallL_nil
+  · dsimp only
+    split
+    · exact smallL_nil
+    split
+    · exact smallL_nil
+    split
+    · exact smallL_nil
+    · exact smallL_nil
+
 /-- **An answer the model allows at a good store, of `call`'s shape, fits a slice.** -/
 theorem outBytes_lt (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) (ym : OutM)
     (ho : outOkAt x st ym) (hs : outShape x ym) : (outputBytes ym).length < 2 ^ 63 := by
   obtain ⟨hmk, hmr, hml⟩ := mrunL_small x hx st hg
+  have hmp := mrunL_prev_small x st hg
   have hv : valMax = 1048576 := rfl
   by_cases hf : ym.fail = W64 0
   rotate_left
-  · rw [hs.1 hf]; exact outputBytes_plain _ rfl rfl
+  · rw [hs.1 hf]; exact outputBytes_plain _ rfl rfl smallL_nil
   unfold outOkAt outEqualL at ho
   by_cases h1 : ym.err = true ∨ (mrunL x st).2.1.err = true ∨ ym.fail ≠ (mrunL x st).2.1.fail
   · rw [if_pos h1] at ho; cases ho
@@ -202,13 +241,25 @@ theorem outBytes_lt (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) (ym : O
   · rw [if_pos hk0] at ho
     have hkb := kvsBytes_small _ (rangeMatchL_small _ _ _ _ _ _ _ ho hmk)
     have hr : ym.res = [] := hs.2.2.1 (Or.inl hk0)
-    simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton, hr,
+    have hp : ym.prev = [] := hs.2.2.2.2 (by rw [hk0]; decide) (by rw [hk0]; decide)
+    have h0 := kvsBytes_small [] smallL_nil
+    simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton, hr, hp,
       List.length_nil, List.flatMap_nil]
     omega
   rw [if_neg hk0] at ho
   have hkv : ym.kvs = [] := hs.2.1 hk0
   by_cases hk12 : x.kind = W64 1 ∨ x.kind = W64 2
-  · exact outputBytes_plain _ (hs.2.2.1 (Or.inr hk12)) hkv
+  · have hp : SmallL ym.prev := by
+      rcases hk12 with h | h
+      · rw [if_pos h] at ho
+        unfold kvsEqualL at ho
+        rw [of_decide_eq_true ho]; exact hmp
+      · rw [if_neg (by rw [h]; decide), if_pos h] at ho
+        rw [Bool.and_eq_true] at ho
+        have h2 := ho.2
+        unfold kvsEqualL at h2
+        rw [of_decide_eq_true h2]; exact hmp
+    exact outputBytes_plain _ (hs.2.2.1 (Or.inr hk12)) hkv hp
   rw [if_neg (fun h => hk12 (Or.inl h)), if_neg (fun h => hk12 (Or.inr h))] at ho
   obtain ⟨-, hlen, -, hall⟩ := of_decide_eq_true ho
   have hr : ∀ r ∈ ym.res, (tResBytes r).length ≤ 26 + (8 + 1024 * (45 + valMax)) := by
@@ -229,7 +280,7 @@ theorem outBytes_lt (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) (ym : O
         · cases hq
         rw [if_neg (by decide), if_pos rfl] at hq
         exact rangeMatchL_small _ _ _ _ _ _ _ hq (hmr _ (List.getElem_mem hbi))
-      · rw [hs.2.2.2 _ (List.getElem_mem hi) hk]; exact smallL_nil
+      · rw [hs.2.2.2.1 _ (List.getElem_mem hi) hk]; exact smallL_nil
     have := kvsBytes_small _ hsm
     simp only [tResBytes, List.length_append, encU64_length, encBool, List.length_singleton]
     omega
@@ -237,7 +288,8 @@ theorem outBytes_lt (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) (ym : O
   have hzl : ym.res.length ≤ 2 ^ 32 - 1 := by omega
   have : ym.res.length * (26 + (8 + 1024 * (45 + valMax))) ≤
       (2 ^ 32 - 1) * (26 + (8 + 1024 * (45 + valMax))) := Nat.mul_le_mul_right _ hzl
-  simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton, hkv,
+  have hp : ym.prev = [] := hs.2.2.2.2 (fun h => hk12 (Or.inl h)) (fun h => hk12 (Or.inr h))
+  simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton, hkv, hp,
     kvsBytes, List.length_nil, List.flatMap_nil]
   omega
 

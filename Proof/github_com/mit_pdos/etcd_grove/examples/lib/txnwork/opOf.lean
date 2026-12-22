@@ -56,8 +56,9 @@ theorem opOf.wp_proof (wp_putOpts : putOpts.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hin, %Hfr⟩
   wp_auto
   wp_if_destruct
-  · wp_apply wp_putOpts $$ [] as %sl #Hsl
+  · wp_apply wp_putOpts $$ [] as %sl Hsl
     · iframe #
+    imod optsOwn_persist _ _ $$ Hsl with #Hsl
     wp_apply wp_OpPut $$ [] as %o #Ho
     · iframe #; ipureintro; exact putOptsM_ok _ _ _
     (try wp_auto)
@@ -68,8 +69,9 @@ theorem opOf.wp_proof (wp_putOpts : putOpts.spec (GF := GF) (hG := hG))
     · iexact Ho
     ipureintro; rw [putModel_t]; decide
   wp_if_destruct
-  · wp_apply wp_delOpts $$ [] as %sl #Hsl
+  · wp_apply wp_delOpts $$ [] as %sl Hsl
     · iframe #
+    imod optsOwn_persist _ _ $$ Hsl with #Hsl
     wp_apply wp_OpDelete $$ [] as %o #Ho
     · iframe #; ipureintro; exact delOptsM_ok _ _
     (try wp_auto)

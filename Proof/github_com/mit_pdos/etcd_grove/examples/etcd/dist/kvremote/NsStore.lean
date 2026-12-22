@@ -97,17 +97,20 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
 variable [sem : go.Semantics]
 
-/-- **The far side's state under the namespace, before its revision counter** (the boot's). -/
+/-- **The far side's state under the namespace, before its revision counter** (the boot's). No lease is
+granted and every key-value has lease `0` (invariant `lease-zero`, SCW 11, as `kvSysT`). -/
 def kvSysNs0 (γk : KVNames) (vw : KVState → GSt) (st : GSt) : IProp GF :=
-  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ ⌜NsKeys σ ∧ vw σ = st⌝)
+  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ ⌜NsKeys σ ∧ vw σ = st ∧ (σ.leases = [] ∧ leaseZ σ.kvs)⌝)
 
 instance kvSysNs0_timeless (γk : KVNames) (vw : KVState → GSt) (st : GSt) :
     Timeless (kvSysNs0 (Gg := Gg) γk vw st) := by
   unfold kvSysNs0 etcdKV; infer_instance
 
-/-- **The far side's state under the namespace** (see the file header), with the revision counter at `γr`. -/
+/-- **The far side's state under the namespace** (see the file header), with the revision counter at `γr`;
+of lease-`0` key-values and no lease (invariant `lease-zero`, SCW 11, as `kvSysT`). -/
 def kvSysNs (γk : KVNames) (γr : GName) (vw : KVState → GSt) (st : GSt) : IProp GF :=
-  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ monoNatAuthOwn γr 1 σ.rev ∗ ⌜NsKeys σ ∧ vw σ = st⌝)
+  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ monoNatAuthOwn γr 1 σ.rev ∗
+    ⌜NsKeys σ ∧ vw σ = st ∧ (σ.leases = [] ∧ leaseZ σ.kvs)⌝)
 
 instance kvSysNs_timeless (γk : KVNames) (γr : GName) (vw : KVState → GSt) (st : GSt) :
     Timeless (kvSysNs (Gg := Gg) γk γr vw st) := by

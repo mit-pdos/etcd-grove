@@ -158,14 +158,14 @@ instance cacheInOk_persistent (w : Nat) (id : w64) (i : GoInterface) :
 /-- An `Input` whose slices are nil holds the model input of its scalar fields (`cacheGen`'s literals). -/
 theorem inOwn_cacheLeaf (x : Input) (m : InM) (hc : x.Cmps' = slice.nil) (ht : x.Then' = slice.nil)
     (he : x.Else' = slice.nil) (hs : x.Subs' = slice.nil)
-    (hm : m = ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', [], [], [], []⟩) :
+    (hm : m = ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', [], [], [], [], x.Prev'⟩) :
     ⊢ inOwn (GF := GF) x m := by
   subst hm
   unfold inOwn
   rw [hc, ht, he, hs]
   iintro
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitl []
   · iapply ownSlice_nil
   isplitl []

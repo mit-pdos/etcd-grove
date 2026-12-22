@@ -34,6 +34,13 @@ public import Proof.go_etcd_io.etcd.client.v3.getPrefix
 public import Proof.go_etcd_io.etcd.client.v3.WithRev
 public import Proof.go_etcd_io.etcd.client.v3.WithProgressNotify
 public import Proof.go_etcd_io.etcd.client.v3.WithCreatedNotify
+public import Proof.go_etcd_io.etcd.client.v3.WithPrevKV
+public import Proof.go_etcd_io.etcd.client.v3.WithFilterDelete
+public import Proof.go_etcd_io.etcd.client.v3.WithFragment
+public import Proof.go_etcd_io.etcd.client.v3.WithFilterPut
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.collectPrev
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkPrev
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkNoEvent
 public import Proof.context.WithTimeoutBackground
 public import Proof.context.Link
 public import Proof.go_uber_org.zap.NewNop
@@ -93,8 +100,10 @@ theorem wp_RunWatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasE
   RunWatch.wp_proof (GenAll_receipts.wp_proof EtcdGrove.etcdstart.wp_Gen) wp_newClient ended.wp_proof checked.wp_proof
     (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny) (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
     WithProgressNotify.wp_proof WithCreatedNotify.wp_proof
+    WithPrevKV.wp_proof WithFilterDelete.wp_proof WithFragment.wp_proof WithFilterPut.wp_proof
     wp_remoteWriters time.wp_AfterFunc time.Timer.wp_Stop EtcdGrove.etcdstart.wp_MaxRev
-    EtcdGrove.etcdstart.wp_Collect EtcdGrove.etcdstart.wp_Check
+    (collectPrev.wp_proof client.v3.WatchResponse.wp_Err) EtcdGrove.etcdstart.wp_Check
+    checkPrev.wp_proof checkNoEvent.wp_proof
 
 /-- **A watch writer machine, linked**: `NodeMain`'s watch arm, its calls `writerOp` over `kv.Put.spec`. -/
 theorem wp_NodeMainWatch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : NodeMainWatch.spec (GF := GF) (hG := hG) :=

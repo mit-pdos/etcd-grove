@@ -137,6 +137,9 @@ attribute [irreducible] gen.ty
 @[reducible] noncomputable def CCreate [GooseExts] [GoGlobalContext] : val :=
   #(3 : Int)
 
+@[reducible] noncomputable def CLease [GooseExts] [GoGlobalContext] : val :=
+  #(4 : Int)
+
 @[reducible] noncomputable def REqual [GooseExts] [GoGlobalContext] : val :=
   #(0 : Int)
 
@@ -278,6 +281,9 @@ noncomputable def putIgn [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def holds [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.holds"
 
+noncomputable def holdsVR [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.holdsVR"
+
 noncomputable def holdsAll [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.holdsAll"
 
@@ -317,6 +323,9 @@ noncomputable def runTx [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def mrun [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.mrun"
 
+noncomputable def prevOf [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.prevOf"
+
 noncomputable def mstep [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.mstep"
 
@@ -331,6 +340,9 @@ noncomputable def vrEqual [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def kvEqual [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.kvEqual"
+
+noncomputable def kvsEqual [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.kvsEqual"
 
 noncomputable def rangeMatch [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.rangeMatch"
@@ -470,6 +482,9 @@ noncomputable def kvsFrom [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def callRange [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.callRange"
 
+noncomputable def prevOpts [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.prevOpts"
+
 noncomputable def callPut [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.callPut"
 
@@ -562,16 +577,18 @@ structure Cmp [GooseExts] where
   Key' : GoString
   Val' : GoString
   Num' : w64
+  End' : GoString
 
 noncomputable instance Cmp.zero_val [GooseExts] : ZeroVal Cmp :=
-  ⟨Cmp.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Cmp.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Cmp.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Kind" go.int),
 (go.field_decl.FieldDecl go!"Result" go.int),
 (go.field_decl.FieldDecl go!"Key" go.string),
 (go.field_decl.FieldDecl go!"Val" go.string),
-(go.field_decl.FieldDecl go!"Num" go.int64)]
+(go.field_decl.FieldDecl go!"Num" go.int64),
+(go.field_decl.FieldDecl go!"End" go.string)]
 
 @[irreducible] noncomputable def Cmp.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Cmp.fieldsUnsealed
@@ -677,9 +694,10 @@ structure Input [GooseExts] where
   Then' : GoSlice
   Else' : GoSlice
   Subs' : GoSlice
+  Prev' : Bool
 
 noncomputable instance Input.zero_val [GooseExts] : ZeroVal Input :=
-  ⟨Input.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Input.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Input.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Kind" go.int),
@@ -691,7 +709,8 @@ noncomputable instance Input.zero_val [GooseExts] : ZeroVal Input :=
 (go.field_decl.FieldDecl go!"Cmps" (go.GoType.SliceType Cmp.ty)),
 (go.field_decl.FieldDecl go!"Then" (go.GoType.SliceType TOp.ty)),
 (go.field_decl.FieldDecl go!"Else" (go.GoType.SliceType TOp.ty)),
-(go.field_decl.FieldDecl go!"Subs" (go.GoType.SliceType Node.ty))]
+(go.field_decl.FieldDecl go!"Subs" (go.GoType.SliceType Node.ty)),
+(go.field_decl.FieldDecl go!"Prev" go.bool)]
 
 @[irreducible] noncomputable def Input.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Input.fieldsUnsealed
@@ -818,9 +837,10 @@ structure Output [GooseExts] where
   KVs' : GoSlice
   Count' : w64
   More' : Bool
+  Prev' : GoSlice
 
 noncomputable instance Output.zero_val [GooseExts] : ZeroVal Output :=
-  ⟨Output.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Output.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Output.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Err" go.bool),
@@ -831,7 +851,8 @@ noncomputable instance Output.zero_val [GooseExts] : ZeroVal Output :=
 (go.field_decl.FieldDecl go!"Res" (go.GoType.SliceType TRes.ty)),
 (go.field_decl.FieldDecl go!"KVs" (go.GoType.SliceType KV.ty)),
 (go.field_decl.FieldDecl go!"Count" go.int64),
-(go.field_decl.FieldDecl go!"More" go.bool)]
+(go.field_decl.FieldDecl go!"More" go.bool),
+(go.field_decl.FieldDecl go!"Prev" (go.GoType.SliceType KV.ty))]
 
 @[irreducible] noncomputable def Output.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Output.fieldsUnsealed

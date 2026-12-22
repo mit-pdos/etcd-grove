@@ -43,7 +43,7 @@ abbrev Call_ns.spec : Prop :=
       ∃ ym : OutM, outOwn y ym ∗
         (⌜staticRef m ∧ outShape m ym ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
           ∃ σ : KVState, callResNs m Q σ ∗
-            ⌜NsKeys σ → ¬ staticRef m → GoodSt (gstOf (viewSt nsPfx σ)) →
+            ⌜NsKeys σ → ¬ staticRef m → GoodSt (gstOf (viewSt nsPfx σ)) → leaseZ σ.kvs →
               outOkAt m (gstOf (viewSt nsPfx σ)) ym ∧ outShape m ym⌝)) }}
 
 end spec

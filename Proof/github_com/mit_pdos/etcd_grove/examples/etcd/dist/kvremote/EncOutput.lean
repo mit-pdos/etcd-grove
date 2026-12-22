@@ -37,7 +37,7 @@ theorem EncOutput.wp_proof (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) (wp_I
   intro x m
   wp_start as #Hx
   iunfold EtcdGrove.etcd_txnlin.outOwn at Hx
-  icases Hx with ⟨%Hf, ⟨%ns, #Hns, #Hbig⟩, #Hk⟩
+  icases Hx with ⟨%Hf, ⟨%ns, #Hns, #Hbig⟩, #Hk, #Hp⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hf
   ihave %Hnl := ownSlice_len $$ Hns
   ihave %Hbl := BigSepL2.bigSepL2_length $$ Hbig
@@ -112,6 +112,9 @@ theorem EncOutput.wp_proof (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) (wp_I
   try wp_auto
   wp_apply wp_Bool _ _ x.More' $$ [He] as He
   · iframe
+  try wp_auto
+  wp_apply wp_encKVs _ _ x.Prev' m.prev DFrac.discard $$ [He] as ⟨He, -⟩
+  · iframe; iexact Hp
   try wp_auto
   unfold ownEnc
   icases He with ⟨%s, He, Hs, -⟩

@@ -50,6 +50,7 @@ func encCmp(e *enc.Enc, c txnwork.Cmp) {
 	e.Str(c.Key)
 	e.Str(c.Val)
 	e.I64(c.Num)
+	e.Str(c.End)
 }
 
 func decCmp(d *enc.Dec) txnwork.Cmp {
@@ -59,6 +60,7 @@ func decCmp(d *enc.Dec) txnwork.Cmp {
 	c.Key = d.Str()
 	c.Val = d.Str()
 	c.Num = d.I64()
+	c.End = d.Str()
 	return c
 }
 
@@ -229,6 +231,7 @@ func EncInput(in txnwork.Input) []byte {
 	for _, n := range in.Subs {
 		encNode(e, n)
 	}
+	e.Bool(in.Prev)
 	return e.B
 }
 
@@ -250,6 +253,7 @@ func DecInput(b []byte) (txnwork.Input, bool) {
 	for i := 0; i < n && d.Ok; i++ {
 		in.Subs = append(in.Subs, decNode(d))
 	}
+	in.Prev = d.Bool()
 	return in, d.Done()
 }
 
@@ -268,6 +272,7 @@ func EncOutput(o txnwork.Output) []byte {
 	encKVs(e, o.KVs)
 	e.I64(o.Count)
 	e.Bool(o.More)
+	encKVs(e, o.Prev)
 	return e.B
 }
 
@@ -288,6 +293,7 @@ func DecOutput(b []byte) (txnwork.Output, bool) {
 	o.KVs = decKVs(d)
 	o.Count = d.I64()
 	o.More = d.Bool()
+	o.Prev = decKVs(d)
 	return o, d.Done()
 }
 

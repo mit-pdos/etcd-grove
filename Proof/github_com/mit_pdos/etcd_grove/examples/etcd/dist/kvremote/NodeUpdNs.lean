@@ -92,6 +92,13 @@ def opOfNs (m : InM) : KVOp :=
   else if m.kind = W64 2 then .deleteRange (deleteWireOf ((opDeleteModel m.key (delOptsM m.end_)).pfx nsPfx))
   else .txn (txnWireOf ((txnOfIn m).pfx nsPfx))
 
+/-- A write through the wrapper is a KV operation (`lz_step` keeps `lease-zero` across it). -/
+theorem opOfNs_isKV (m : InM) : (opOfNs m).isKV := by
+  unfold opOfNs
+  split
+  · trivial
+  split <;> trivial
+
 theorem opOfNs_view (m : InM) (σ : KVState) (hns : NsKeys σ) :
     ViewOf nsPfx (kvOpStep (opOfNs m) σ) (kvOpStep (opOfM m) (viewSt nsPfx σ)) := by
   have hv := viewOf_viewSt nsPfx σ hns
@@ -106,13 +113,13 @@ theorem opOfNs_view (m : InM) (σ : KVState) (hns : NsKeys σ) :
 under the namespace. -/
 theorem opOfNs_state (m : InM) (hg : GenIn m) (hk0 : m.kind ≠ W64 0)
     (hr : m.kind = W64 3 → client.txnRefusal (txW m) = none) (σ : KVState) (hns : NsKeys σ)
-    (hgood : GoodSt (gstOfNs σ)) :
+    (hgood : GoodSt (gstOfNs σ)) (hlz : leaseZ σ.kvs) :
     gstOfNs (kvOpStep (opOfNs m) σ) = (mrunL m (gstOfNs σ)).1 ∧ NsKeys (kvOpStep (opOfNs m) σ) := by
   have hv := opOfNs_view m σ hns
   refine ⟨?_, hv.keys⟩
   unfold gstOfNs
   rw [gstOf_viewOf hv]
-  exact opOfM_state m hg hk0 hr (viewSt nsPfx σ) hgood
+  exact opOfM_state m hg hk0 hr (viewSt nsPfx σ) hgood (leaseZ_viewSt σ hns hlz)
 
 theorem txnW_ns (m : InM) : txnWireOf ((txnOfIn m).pfx nsPfx) = (txW m).pfx nsPfx :=
   txnWireOf_pfx nsPfx (txnOfIn m)
@@ -141,7 +148,7 @@ abbrev sysNs (γk : KVNames) (γr : GName) : GSt → IProp GF := kvSysNs (Gg := 
 /-- **A call's result through the wrapper** (see the file header). -/
 def nodeRQNs (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IProp GF) (σ : KVState) : IProp GF :=
   iprop(ansFor (Gg := hG.goose_globalGS) (kvR (GF := GF) G (sysNs γk γr) kvEop) x (gstOfNs σ) Φ ∗
-    ⌜kvGood (gstOfNs σ) ∧ NsKeys σ⌝)
+    ⌜kvGood (gstOfNs σ) ∧ NsKeys σ ∧ leaseZ σ.kvs⌝)
 
 instance nodeRQNs_persistent (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IProp GF) (σ : KVState) :
     Persistent (nodeRQNs γk γr x Φ σ) := by
@@ -166,7 +173,7 @@ theorem lin_opAuNs (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPro
   iunfold sysNs at Hs
   iunfold kvSysNs at Hs
   icases Hs with ⟨%σ, Hσ, Hrv, %hst⟩
-  obtain ⟨hns, hst⟩ := hst
+  obtain ⟨hns, hst, hlz⟩ := hst
   subst hst
   imodintro
   iexists σ
@@ -180,11 +187,11 @@ theorem lin_opAuNs (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPro
       iunfold kvSysNs
       iexists σ
       iframe Hσ Hrv
-      ipureintro; exact ⟨hns, rfl⟩
+      ipureintro; exact ⟨hns, rfl, hlz⟩
     · ipureintro; exact hg
   · iintro ⟨Hσ, %hroom⟩
     icases HL with ⟨-, HL⟩
-    obtain ⟨hs, hns'⟩ := opOfNs_state x.1 x.2.1 hk0 hr σ hns hg.1
+    obtain ⟨hs, hns'⟩ := opOfNs_state x.1 x.2.1 hk0 hr σ hns hg.1 hlz.2
     have hg' : kvGood (mrunL x.1 (gstOfNs σ)).1 := mrunL_kvGood x.1 x.2.1 _ hg
     imod (kvSysNs_step (GF := GF) γr (kvOpStep_rev_ge (opOfNs x.1) σ)) $$ Hrv with Hrv
     imod HL $$ [Hσ Hrv] with #HA
@@ -193,13 +200,13 @@ theorem lin_opAuNs (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPro
         iunfold kvSysNs
         iexists (kvOpStep (opOfNs x.1) σ)
         iframe Hσ Hrv
-        ipureintro; exact ⟨hns', hs⟩
+        ipureintro; exact ⟨hns', hs, lz_step _ (opOfNs_isKV x.1) σ hlz⟩
       · ipureintro; exact hg'
     imodintro
     iunfold nodeRQNs
     simp only [kvR]
     iframe HA
-    ipureintro; exact ⟨hg, hns⟩
+    ipureintro; exact ⟨hg, hns, hlz.2⟩
 
 /-- **A write's update through the wrapper, checked** (#101 item 8): `lin_opAuNs`'s, given a revision `prev` the
 store has reached (`revSeen`), committed with `ordQ` at the stepped state's revision (`prev ≤` it: the store's
@@ -226,7 +233,7 @@ theorem lin_opAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IProp
   iunfold sysNs at Hs
   iunfold kvSysNs at Hs
   icases Hs with ⟨%σ, Hσ, Hrv, %hst⟩
-  obtain ⟨hns, hst⟩ := hst
+  obtain ⟨hns, hst, hlz⟩ := hst
   subst hst
   imodintro
   iexists σ
@@ -240,11 +247,11 @@ theorem lin_opAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IProp
       iunfold kvSysNs
       iexists σ
       iframe Hσ Hrv
-      ipureintro; exact ⟨hns, rfl⟩
+      ipureintro; exact ⟨hns, rfl, hlz⟩
     · ipureintro; exact hg
   · iintro ⟨Hσ, %hroom⟩
     icases HL with ⟨-, HL⟩
-    obtain ⟨hs, hns'⟩ := opOfNs_state x.1 x.2.1 hk0 hr σ hns hg.1
+    obtain ⟨hs, hns'⟩ := opOfNs_state x.1 x.2.1 hk0 hr σ hns hg.1 hlz.2
     have hg' : kvGood (mrunL x.1 (gstOfNs σ)).1 := mrunL_kvGood x.1 x.2.1 _ hg
     have hge := kvOpStep_rev_ge (opOfNs x.1) σ
     ihave %hle := revSeen_le (GF := GF) γr prev σ.rev $$ Hrv Hprev
@@ -256,7 +263,7 @@ theorem lin_opAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IProp
         iunfold kvSysNs
         iexists (kvOpStep (opOfNs x.1) σ)
         iframe Hσ Hrv
-        ipureintro; exact ⟨hns', hs⟩
+        ipureintro; exact ⟨hns', hs, lz_step _ (opOfNs_isKV x.1) σ hlz⟩
       · ipureintro; exact hg'
     imodintro
     iunfold client.ordQ
@@ -264,7 +271,7 @@ theorem lin_opAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IProp
     · iunfold nodeRQNs
       simp only [kvR]
       iframe HA
-      ipureintro; exact ⟨hg, hns⟩
+      ipureintro; exact ⟨hg, hns, hlz.2⟩
     isplitl []
     · imodintro; iexact Hseen
     · ileft
@@ -296,7 +303,7 @@ theorem lin_readAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPr
   iunfold sysNs at Hs
   iunfold kvSysNs at Hs
   icases Hs with ⟨%σ, Hσ, Hrv, %hst⟩
-  obtain ⟨hns, hst⟩ := hst
+  obtain ⟨hns, hst, hlz⟩ := hst
   subst hst
   imodintro
   iexists σ
@@ -310,7 +317,7 @@ theorem lin_readAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPr
       iunfold kvSysNs
       iexists σ
       iframe Hσ Hrv
-      ipureintro; exact ⟨hns, rfl⟩
+      ipureintro; exact ⟨hns, rfl, hlz⟩
     · ipureintro; exact hg
   · iintro ⟨Hσ, %-⟩
     icases HL with ⟨-, HL⟩
@@ -324,7 +331,7 @@ theorem lin_readAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPr
         iunfold kvSysNs
         iexists σ
         iframe Hσ Hrv
-        ipureintro; exact ⟨hns, rfl⟩
+        ipureintro; exact ⟨hns, rfl, hlz⟩
       · ipureintro; exact hg
     imodintro
     imodintro
@@ -333,7 +340,7 @@ theorem lin_readAuO (γk : KVNames) (γr : GName) (x : VIn G) (Φ : VOut → IPr
     · iunfold nodeRQNs
       simp only [kvR]
       iframe HA
-      ipureintro; exact ⟨hg, hns⟩
+      ipureintro; exact ⟨hg, hns, hlz.2⟩
     isplitl []
     · imodintro; iexact Hseen
     · ileft

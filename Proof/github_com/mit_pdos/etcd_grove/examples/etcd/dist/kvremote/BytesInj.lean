@@ -106,7 +106,8 @@ theorem pf_cmp : PF cmpBytes := by
   obtain ⟨rfl, h, hl⟩ := peel pf_u64 h hl
   obtain ⟨rfl, h, hl⟩ := peel pf_str h hl
   obtain ⟨rfl, h, hl⟩ := peel pf_str h hl
-  obtain ⟨rfl, rfl, -⟩ := peel pf_u64 h hl
+  obtain ⟨rfl, h, hl⟩ := peel pf_u64 h hl
+  obtain ⟨rfl, rfl, -⟩ := peel pf_str h hl
   exact ⟨rfl, rfl⟩
 
 theorem pf_ropt : PF roptBytes := by
@@ -203,7 +204,8 @@ theorem pf_input : PF inputBytes := by
   obtain ⟨rfl, h, hl⟩ := peel pf_cmps h hl
   obtain ⟨rfl, h, hl⟩ := peel pf_tOps h hl
   obtain ⟨rfl, h, hl⟩ := peel pf_tOps h hl
-  obtain ⟨rfl, rfl, -⟩ := peelList pf_node node_ne h hl
+  obtain ⟨rfl, h, hl⟩ := peelList pf_node node_ne h hl
+  obtain ⟨rfl, rfl, -⟩ := peel pf_bool h hl
   exact ⟨rfl, rfl⟩
 
 theorem pf_output : PF outputBytes := by
@@ -218,7 +220,8 @@ theorem pf_output : PF outputBytes := by
   obtain ⟨rfl, h, hl⟩ := peelList pf_tRes tRes_ne h hl
   obtain ⟨rfl, h, hl⟩ := peel pf_kvs h hl
   obtain ⟨rfl, h, hl⟩ := peel pf_u64 h hl
-  obtain ⟨rfl, rfl, -⟩ := peel pf_bool h hl
+  obtain ⟨rfl, h, hl⟩ := peel pf_bool h hl
+  obtain ⟨rfl, rfl, -⟩ := peel pf_kvs h hl
   exact ⟨rfl, rfl⟩
 
 /-- **An input's bytes determine it.** -/

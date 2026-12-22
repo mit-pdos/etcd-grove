@@ -101,10 +101,10 @@ theorem wp_encTRes : encTRes.spec (GF := GF) (hG := hG) :=
 theorem wp_decTRes : decTRes.spec (GF := GF) (hG := hG) :=
   decTRes.wp_proof Dec.wp_Int Dec.wp_I64 Dec.wp_Bool wp_decKVs
 theorem wp_EncInput : EncInput.spec (GF := GF) (hG := hG) :=
-  EncInput.wp_proof Enc.wp_Int Enc.wp_Str wp_encROpt wp_encCmps wp_encTOps wp_encNode
+  EncInput.wp_proof Enc.wp_Int Enc.wp_Str wp_encROpt wp_encCmps wp_encTOps wp_encNode Enc.wp_Bool
 theorem wp_DecInput : DecInput.spec (GF := GF) (hG := hG) :=
   DecInput.wp_proof wp_NewDec Dec.wp_Done Dec.wp_Int Dec.wp_Str wp_decROpt wp_decCmps wp_decTOps wp_decLen
-    wp_decNode
+    wp_decNode Dec.wp_Bool
 theorem wp_EncOutput : EncOutput.spec (GF := GF) (hG := hG) :=
   EncOutput.wp_proof Enc.wp_Bool Enc.wp_Int Enc.wp_I64 wp_encTRes wp_encKVs
 theorem wp_DecOutput : DecOutput.spec (GF := GF) (hG := hG) :=
@@ -188,12 +188,14 @@ theorem wp_callRange_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
 theorem wp_callPut_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callPut_ns.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callPut_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
-    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_putOpts EtcdGrove.etcd_txnlin.wp_failOf
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_putOpts EtcdGrove.etcd_txnlin.wp_prevOpts
+    EtcdGrove.etcd_txnlin.wp_failOf EtcdGrove.etcd_txnlin.wp_kvsFrom
 
 theorem wp_callDel_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callDel_ns.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callDel_ns.wp_proof EtcdGrove.etcd_txnlin.context.wp_WithTimeoutBackground
-    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_delOpts
+    context.wp_ErrAny EtcdGrove.etcd_txnlin.wp_delOpts EtcdGrove.etcd_txnlin.wp_prevOpts
+    EtcdGrove.etcd_txnlin.wp_kvsFrom
 
 theorem wp_callTxn_ns [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callTxn_ns.spec (GF := GF) (hG := hG) :=

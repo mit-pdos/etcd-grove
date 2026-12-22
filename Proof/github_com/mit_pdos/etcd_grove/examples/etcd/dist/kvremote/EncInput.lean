@@ -6,6 +6,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.EncInput
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__Int
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__Str
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc__Bool
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encROpt
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encCmps
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.encTOps
@@ -33,13 +34,13 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable [enc_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions]
 
-theorem EncInput.wp_proof (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_Str : Enc.Str.spec (GF := GF) (hG := hG)) (wp_encROpt : encROpt.spec (GF := GF) (hG := hG)) (wp_encCmps : encCmps.spec (GF := GF) (hG := hG)) (wp_encTOps : encTOps.spec (GF := GF) (hG := hG)) (wp_encNode : encNode.spec (GF := GF) (hG := hG)) :
+theorem EncInput.wp_proof (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_Str : Enc.Str.spec (GF := GF) (hG := hG)) (wp_encROpt : encROpt.spec (GF := GF) (hG := hG)) (wp_encCmps : encCmps.spec (GF := GF) (hG := hG)) (wp_encTOps : encTOps.spec (GF := GF) (hG := hG)) (wp_encNode : encNode.spec (GF := GF) (hG := hG)) (wp_Bool : Enc.Bool.spec (GF := GF) (hG := hG)) :
     EncInput.spec (GF := GF) (hG := hG) := by
   intro x m
   wp_start as #Hx
   iunfold EtcdGrove.etcd_txnlin.inOwn at Hx
   icases Hx with ⟨%Hf, #Hc, #Ht, #Hl, %ns, #Hns, #Hbig⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hf
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hf
   ihave %Hnl := ownSlice_len $$ Hns
   ihave %Hbl := BigSepL2.bigSepL2_length $$ Hbig
   ihave #Penc : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc $$ []
@@ -82,6 +83,7 @@ theorem EncInput.wp_proof (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_Str 
   wp_apply wp_Int _ _ x.Subs'.len $$ [He] as He
   · iframe
   try wp_auto
+  irename : (in_ptr ↦ x : IProp GF) => Hinp
   ihave HI : (∃ (i : w64) (n0 : lib.txnwork.Node),
       "i" ∷ i_ptr ↦ i ∗ "n" ∷ n_ptr ↦ n0 ∗
       "He" ∷ ownEnc «$r0_ptr» (([] ++ encU64 x.Kind' ++ encStr x.Key' ++ encStr x.Val' ++ encStr x.End' ++ encU64 x.Ign' ++ roptBytes x.Opt' ++ cmpsBytes m.cmps ++ tOpsBytes m.thn ++ tOpsBytes m.els ++ encU64 x.Subs'.len) ++ (m.subs.take (sint.nat i)).flatMap nodeBytes) ∗
@@ -117,12 +119,16 @@ theorem EncInput.wp_proof (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_Str 
     ipureintro; constructor <;> word
   have hle : m.subs.length ≤ sint.nat i := by word
   rw [List.take_of_length_le hle]
+  try wp_auto
+  wp_apply wp_Bool _ _ x.Prev' $$ [He] as He
+  · iframe
+  try wp_auto
   unfold ownEnc
   icases He with ⟨%s, He, Hs, -⟩
   try wp_auto
   iapply HΦ
   have hlen : x.Subs'.len = W64 m.subs.length := by word
-  rw [h1, h2, h3, h4, h5, h6, hlen] at *
+  rw [h1, h2, h3, h4, h5, h6, h7, hlen] at *
   simp only [inputBytes, ← List.append_assoc, List.nil_append] at *
   iexact Hs
 

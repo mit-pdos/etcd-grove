@@ -40,7 +40,7 @@ abbrev Call.spec : Prop :=
       ∃ ym : OutM, outOwn y ym ∗
         (⌜staticRef m ∧ outShape m ym ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
           ∃ σ : KVState, callResM m Q σ ∗
-            ⌜¬ staticRef m → GoodSt (gstOf σ) →
+            ⌜¬ staticRef m → GoodSt (gstOf σ) → leaseZ σ.kvs →
               outOkAt m (gstOf σ) ym ∧ outShape m ym⌝)) }}
 
 end spec

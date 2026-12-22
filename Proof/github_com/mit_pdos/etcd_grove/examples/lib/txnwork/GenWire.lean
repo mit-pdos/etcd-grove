@@ -443,12 +443,17 @@ theorem genIn_plainK (m : InM) (hx : ChkOk m) : txn.txnPlainK (txW m) := by
 /-! ## The bytes -/
 
 theorem cmpM_bytes (c : Cmp) (hc : cmpOkG c) : (cmpM c).bytesLe 5 := by
-  obtain ⟨-, -, -, -, hk, hv, -⟩ := hc
+  obtain ⟨-, -, -, -, hk, hv, -, -, he⟩ := hc
   have h1 := wks_len _ hk
   have h2 := vals_len _ hv
-  unfold cmpM CmpModel.bytesLe
+  have h3 : c.End'.length ≤ 5 := by
+    rcases he with he | he | he
+    · rw [he]; decide
+    · rw [he]; decide
+    · exact Nat.le_of_eq (wks_len _ he)
+  unfold cmpM cmpBaseM CmpModel.bytesLe
   repeat' split
-  all_goals simp [compareM, cmpKeyM, h1, h2]
+  all_goals simp [compareM, cmpKeyM, cmpWithRangeM, h1, h2, h3]
 
 theorem wOne_bytes (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
     (wOne x fr op).bytesLe 5 := by

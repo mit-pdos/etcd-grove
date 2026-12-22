@@ -29,7 +29,7 @@ open EtcdGrove.etcd_txnlin
 
 /-- `encCmp`'s bytes. -/
 def cmpBytes (c : Cmp) : List w8 :=
-  encU64 c.Kind' ++ encU64 c.Result' ++ encStr c.Key' ++ encStr c.Val' ++ encU64 c.Num'
+  encU64 c.Kind' ++ encU64 c.Result' ++ encStr c.Key' ++ encStr c.Val' ++ encU64 c.Num' ++ encStr c.End'
 
 /-- `encROpt`'s bytes. -/
 def roptBytes (o : ROpt) : List w8 :=
@@ -66,13 +66,13 @@ def tResBytes (r : TResM) : List w8 :=
 def inputBytes (x : InM) : List w8 :=
   encU64 x.kind ++ encStr x.key ++ encStr x.val ++ encStr x.end_ ++ encU64 x.ign ++
     roptBytes x.opt ++ cmpsBytes x.cmps ++ tOpsBytes x.thn ++ tOpsBytes x.els ++
-    encU64 (W64 x.subs.length) ++ x.subs.flatMap nodeBytes
+    encU64 (W64 x.subs.length) ++ x.subs.flatMap nodeBytes ++ encBool x.prev
 
 /-- **`EncOutput`'s bytes**: every field, in order. -/
 def outputBytes (o : OutM) : List w8 :=
   encBool o.err ++ encU64 o.fail ++ encU64 o.rev ++ encU64 o.n ++ encBool o.ok ++
     encU64 (W64 o.res.length) ++ o.res.flatMap tResBytes ++ kvsBytes o.kvs ++ encU64 o.count ++
-    encBool o.more
+    encBool o.more ++ kvsBytes o.prev
 
 end bytes
 

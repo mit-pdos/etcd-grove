@@ -254,23 +254,24 @@ theorem opOfM_isKV (m : InM) : (opOfM m).isKV := by
 
 /-- **The server's step of a write is the model's**, at a good store. -/
 theorem opOfM_state (m : InM) (hg : GenIn m) (hk0 : m.kind ≠ W64 0)
-    (hr : m.kind = W64 3 → txnRefusal (txW m) = none) (σ : KVState) (hgood : GoodSt (gstOf σ)) :
+    (hr : m.kind = W64 3 → txnRefusal (txW m) = none) (σ : KVState) (hgood : GoodSt (gstOf σ))
+    (hlz : leaseZ σ.kvs) :
     gstOf (kvOpStep (opOfM m) σ) = (mrunL m (gstOf σ)).1 := by
   rcases genIn_kinds m hg with hk | hk | hk | hk
   · exact absurd hk hk0
   · unfold opOfM
-    rw [if_pos hk, mrunL_putIn_kind m _ hk, mrunL_putIn σ _ _ _ (genIn_put m hg hk).1]
+    rw [if_pos hk, mrunL_putIn_kind m _ hk, mrunL_putIn σ _ _ _ _ (genIn_put m hg hk).1]
   · unfold opOfM
     rw [if_neg (by rw [hk]; decide), if_pos hk, mrunL_delIn_kind m _ hk,
-      mrunL_delIn σ _ _ (genIn_del m hg hk).1 (goodSt_len σ hgood)]
+      mrunL_delIn σ _ _ _ (genIn_del m hg hk).1 (goodSt_len σ hgood)]
   · unfold opOfM
     rw [if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide)]
     obtain ⟨hchk, htm⟩ := genIn_chk m hg hk
     have hbo := hbo_of m hchk htm (hr hk)
     by_cases hig : ignOkL m (gstOf σ).kvs (topTxL m) = true
-    · exact (mrunL_txn_state m hchk hk σ (keysIn_of_goodSt σ hgood) htm hbo hig).1.symm
-    · have hrf : txnRefusedAt (txW m) σ := (txnRefusedAt_iff m hchk σ).2 (by simpa using hig)
-      obtain ⟨h1, h2⟩ := mrunL_txn_knf m hchk hk σ htm hbo hrf
+    · exact (mrunL_txn_state m hchk hk σ (keysIn_of_goodSt σ hgood) hlz htm hbo hig).1.symm
+    · have hrf : txnRefusedAt (txW m) σ := (txnRefusedAt_iff m hchk σ hlz).2 (by simpa using hig)
+      obtain ⟨h1, h2⟩ := mrunL_txn_knf m hchk hk σ hlz htm hbo hrf
       rw [h2, h1]
 
 /-- **A commit's model step**: from `reach c₀`, through a configuration `c` it reaches, `(m, a)` steps
@@ -287,23 +288,81 @@ theorem tSeq_of_step (c₀ c c₁ : MC) (m : InM) (a : linkv.Ans OutM) (hr : lin
 
 /-! ### The invariant's relation at the commits -/
 
+/-- **A key-value operation keeps `lease-zero`** (`LinkvOk.lz`): it keeps the lease table, and with none
+granted a put of a lease is refused (`leaseMissing`), a put keeping its key's lease keeps `0`
+(`liveSt_srvOps` at no lease). -/
+theorem lz_step (op : KVOp) (hop : op.isKV) (σ : KVState) (h : σ.leases = [] ∧ leaseZ σ.kvs) :
+    (kvOpStep op σ).leases = [] ∧ leaseZ (kvOpStep op σ).kvs := by
+  have hl : (kvOpStep op σ).leases = [] := by rw [kvOpStep_leases_isKV op hop]; exact h.1
+  refine ⟨hl, ?_⟩
+  have hids : σ.leases.ids = [] := by rw [h.1]; rfl
+  have hs : liveSt σ.leases.ids σ.kvs := fun v hv => Or.inl (h.2 v hv)
+  suffices hl' : liveSt σ.leases.ids (kvOpStep op σ).kvs by
+    intro v hv
+    rcases hl' v hv with h0 | hm
+    · exact h0
+    · rw [hids] at hm; cases hm
+  cases op with
+  | put o =>
+    simp only [kvOpStep]
+    split
+    · exact hs
+    rename_i hm
+    split
+    · exact hs
+    rw [KVState.commit_kvs _ _ (List.cons_ne_nil _ _)]
+    refine liveSt_applyChanges _ _ hs ?_
+    intro c hc k v l he
+    simp only [List.mem_singleton] at hc
+    subst hc
+    unfold txn.putChangeOf at he
+    cases he
+    unfold txn.putLeaseOf
+    split
+    · exact liveSt_findKey hs _
+    · by_cases h0 : o.leaseID = W64 0
+      · exact Or.inl h0
+      · exact Or.inr (Classical.byContradiction fun hn => hm ⟨h0, hn⟩)
+  | range o => exact hs
+  | deleteRange o =>
+    simp only [kvOpStep]
+    by_cases hc : txn.delChanges σ.kvs o = []
+    · rw [hc]; exact hs
+    · rw [KVState.commit_kvs _ _ hc]
+      exact liveSt_dels hs _ _ (fun c hc => by
+        obtain ⟨v, -, rfl⟩ := List.mem_map.1 hc; exact ⟨_, rfl⟩)
+  | txn t =>
+    simp only [kvOpStep]
+    split
+    · rename_i hp
+      by_cases hc : (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1 = []
+      · rw [hc]; exact hs
+      · rw [KVState.commit_kvs _ _ hc]
+        unfold txn.srvRunTxn
+        exact liveSt_srvOps σ.kvs σ.leases.ids _ σ.kvs _ hs hp.2
+    · exact hs
+  | leaseGrant _ _ => simp [KVOp.isKV] at hop
+  | leaseRevoke _ => simp [KVOp.isKV] at hop
+
 theorem linkvOk_collapse {c₀ : MC} {σ : KVState} {M : GMap Nat InM} {nx : Nat}
     (H : LinkvOk c₀ σ M nx) : LinkvOk ⟨gstOf σ, pendIns M⟩ σ M nx :=
-  ⟨H.good, H.fresh, H.gen, .refl _⟩
+  ⟨H.good, H.fresh, H.gen, .refl _, H.lz⟩
 
 theorem linkvOk_step {c₀ : MC} {σ : KVState} {M : GMap Nat InM} {nx : Nat}
     (H : LinkvOk c₀ σ M nx) (m : InM) (hw : WorkIn m) (σ' : KVState)
-    (hst : gstOf σ' = (mrunL m (gstOf σ)).1) : LinkvOk ⟨gstOf σ', pendIns M⟩ σ' M nx :=
-  ⟨by rw [hst]; exact mrunL_good m hw _ H.good, H.fresh, H.gen, .refl _⟩
+    (hst : gstOf σ' = (mrunL m (gstOf σ)).1) (hlz : σ'.leases = [] ∧ leaseZ σ'.kvs) :
+    LinkvOk ⟨gstOf σ', pendIns M⟩ σ' M nx :=
+  ⟨by rw [hst]; exact mrunL_good m hw _ H.good, H.fresh, H.gen, .refl _, hlz⟩
 
 theorem linkvOk_same {c₀ : MC} {σ : KVState} {M : GMap Nat InM} {nx : Nat}
-    (H : LinkvOk c₀ σ M nx) (σ' : KVState) (hst : gstOf σ' = gstOf σ) : LinkvOk c₀ σ' M nx :=
-  ⟨by rw [hst]; exact H.good, H.fresh, H.gen, by rw [hst]; exact H.cfg⟩
+    (H : LinkvOk c₀ σ M nx) (σ' : KVState) (hst : gstOf σ' = gstOf σ)
+    (hlz : σ'.leases = [] ∧ leaseZ σ'.kvs) : LinkvOk c₀ σ' M nx :=
+  ⟨by rw [hst]; exact H.good, H.fresh, H.gen, by rw [hst]; exact H.cfg, hlz⟩
 
 theorem linkvOk_errW {c₀ : MC} {σ : KVState} {M : GMap Nat InM} {nx : Nat}
     (H : LinkvOk c₀ σ M nx) (m : InM) (hg : GenIn m) :
     LinkvOk ⟨gstOf σ, m :: pendIns M⟩ σ (GMap.insert nx m M) (nx + 1) := by
-  refine ⟨H.good, ?_, ?_, ?_⟩
+  refine ⟨H.good, ?_, ?_, ?_, H.lz⟩
   · intro n hn
     show (GMap.insert nx m M) !! n = none
     rw [GMap.lookup_insert_ne _ _ (by omega)]
@@ -323,9 +382,10 @@ theorem linkvOk_errW {c₀ : MC} {σ : KVState} {M : GMap Nat InM} {nx : Nat}
 
 theorem linkvOk_pend {c₀ : MC} {σ : KVState} {M : GMap Nat InM} {nx : Nat}
     (H : LinkvOk c₀ σ M nx) (n : Nat) (m : InM) (hn : M !! n = some m) (σ' : KVState)
-    (hst : gstOf σ' = (mrunL m (gstOf σ)).1) : LinkvOk c₀ σ' (GMap.delete n M) nx := by
+    (hst : gstOf σ' = (mrunL m (gstOf σ)).1) (hlz : σ'.leases = [] ∧ leaseZ σ'.kvs) :
+    LinkvOk c₀ σ' (GMap.delete n M) nx := by
   have hg := H.gen n m hn
-  refine ⟨by rw [hst]; exact mrunL_good m (genIn_workIn m hg) _ H.good, ?_, ?_, ?_⟩
+  refine ⟨by rw [hst]; exact mrunL_good m (genIn_workIn m hg) _ H.good, ?_, ?_, ?_, hlz⟩
   · intro k hk
     show (GMap.delete n M) !! k = none
     by_cases e : n = k
@@ -380,12 +440,12 @@ def contErr (i : GoInterface) (m : InM) (Φ : val → IProp GF) : IProp GF :=
 /-- **A write's result** at its firing at `σ`: the state good, the continuation for the answers the model
 allows at it. -/
 def wQ (i : GoInterface) (m : InM) (Φ : val → IProp GF) (σ : KVState) : IProp GF :=
-  iprop(⌜GoodSt (gstOf σ)⌝ ∗ contOk i m Φ (gstOf σ))
+  iprop(⌜GoodSt (gstOf σ) ∧ leaseZ σ.kvs⌝ ∗ contOk i m Φ (gstOf σ))
 
 /-- **A read's result** at a firing at `σ`: the state good and with room, and, at revision `R`, the
 commit bit holds it. -/
 def readQ (γc : GName) (R : w64) (σ : KVState) : IProp GF :=
-  iprop(⌜GoodSt (gstOf σ) ∧ kvRoom σ⌝ ∗
+  iprop(⌜GoodSt (gstOf σ) ∧ kvRoom σ ∧ leaseZ σ.kvs⌝ ∗
     (⌜σ.rev = uint.nat R⌝ → dghostVar γc DFrac.discard (some σ)))
 
 /-- **A read's call invariant** (see the file header), for the input `i` holding `m`, the revision
@@ -578,7 +638,7 @@ theorem okNow_commit (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : In
 /-- **A write whose prophecy says `ok`** (see the file header). -/
 theorem write_ok_au (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : InM) (op : KVOp)
     (hop : op.isKV) (hw : WorkIn m)
-    (hst : ∀ σ, GoodSt (gstOf σ) → gstOf (kvOpStep op σ) = (mrunL m (gstOf σ)).1)
+    (hst : ∀ σ, GoodSt (gstOf σ) → leaseZ σ.kvs → gstOf (kvOpStep op σ) = (mrunL m (gstOf σ)).1)
     (Φ : val → IProp GF) :
     linkvInv (GF := GF) γ γk ∗ linU γ i Φ ⊢ kvOpAu1 γk op (wQ i m Φ) := by
   have Hm := linkvInvN_mask
@@ -631,20 +691,20 @@ theorem write_ok_au (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : InM
       iunfold linkvInvBody
       iexists (⟨gstOf (kvOpStep op σ), pendIns M⟩ : MC), kvOpStep op σ, M, nx
       iframe
-      ipureintro; exact linkvOk_step Hok m hw _ (hst σ Hok.good)
+      ipureintro; exact linkvOk_step Hok m hw _ (hst σ Hok.good Hok.lz.2) (lz_step op hop σ Hok.lz)
     imodintro
     iunfold wQ
     isplitr
-    · ipureintro; exact Hok.good
+    · ipureintro; exact ⟨Hok.good, Hok.lz.2⟩
     iapply contOk_of i m Φ c₀ ⟨gstOf (kvOpStep op σ), pendIns M⟩ (gstOf σ) (pendIns M) Hok.cfg
-      (by rw [hst σ Hok.good])
+      (by rw [hst σ Hok.good Hok.lz.2])
     iexact Hk
 
 /-- **A pending write's update** (see the file header): at its firing (if ever) the write takes
 effect, its token consumed; the library's state does not move (`linkvOk_pend`). -/
 theorem write_pend_au (γ : LinkvNames) (γk : KVNames) (n : Nat) (m : InM) (op : KVOp)
     (hop : op.isKV)
-    (hst : ∀ σ, GoodSt (gstOf σ) → gstOf (kvOpStep op σ) = (mrunL m (gstOf σ)).1) :
+    (hst : ∀ σ, GoodSt (gstOf σ) → leaseZ σ.kvs → gstOf (kvOpStep op σ) = (mrunL m (gstOf σ)).1) :
     linkvInv γ γk ∗ pendTok γ n m ⊢ kvOpAu1 (GF := GF) γk op (fun _ => iprop(True)) := by
   have Hm := linkvInvN_mask
   iintro ⟨#Hinv, Htok⟩
@@ -683,14 +743,14 @@ theorem write_pend_au (γ : LinkvNames) (γk : KVNames) (n : Nat) (m : InM) (op 
       iunfold linkvInvBody
       iexists c₀, kvOpStep op σ, GMap.delete n M, nx
       iframe
-      ipureintro; exact linkvOk_pend Hok n m Hn _ (hst σ Hok.good)
+      ipureintro; exact linkvOk_pend Hok n m Hn _ (hst σ Hok.good Hok.lz.2) (lz_step op hop σ Hok.lz)
     imodintro
     itrivial
 
 /-- **A failed operation's update the model does not see** (see the file header): its firing changes
 nothing the model sees. -/
 theorem noop_au (γ : LinkvNames) (γk : KVNames) (op : KVOp) (hop : op.isKV)
-    (hst : ∀ σ, GoodSt (gstOf σ) → gstOf (kvOpStep op σ) = gstOf σ) :
+    (hst : ∀ σ, GoodSt (gstOf σ) → leaseZ σ.kvs → gstOf (kvOpStep op σ) = gstOf σ) :
     linkvInv γ γk ⊢ kvOpAu1 (GF := GF) γk op (fun _ => iprop(True)) := by
   have Hm := linkvInvN_mask
   iintro #Hinv
@@ -726,7 +786,7 @@ theorem noop_au (γ : LinkvNames) (γk : KVNames) (op : KVOp) (hop : op.isKV)
       iunfold linkvInvBody
       iexists c₀, kvOpStep op σ, M, nx
       iframe
-      ipureintro; exact linkvOk_same Hok _ (hst σ Hok.good)
+      ipureintro; exact linkvOk_same Hok _ (hst σ Hok.good Hok.lz.2) (lz_step op hop σ Hok.lz)
     imodintro
     itrivial
 
@@ -813,7 +873,7 @@ theorem read_ok_au (γ : LinkvNames) (γk : KVNames) (γc γt : GName) (i : GoIn
         imodintro
         unfold readQ
         isplitr
-        · ipureintro; exact ⟨Hok.good, Hroom⟩
+        · ipureintro; exact ⟨Hok.good, Hroom, Hok.lz.2⟩
         iintro %_
         iexact Hγc
       · -- a later firing at revision `R`: the same state, nothing to do
@@ -835,7 +895,7 @@ theorem read_ok_au (γ : LinkvNames) (γk : KVNames) (γc γt : GName) (i : GoIn
         imodintro
         unfold readQ
         isplitr
-        · ipureintro; exact ⟨Hok.good, Hroom⟩
+        · ipureintro; exact ⟨Hok.good, Hroom, Hok.lz.2⟩
         iintro %_
         iexact Hv
     · imod Hclose $$ [Hh Hσ HM Hrv] with -
@@ -848,7 +908,7 @@ theorem read_ok_au (γ : LinkvNames) (γk : KVNames) (γc γt : GName) (i : GoIn
       imodintro
       unfold readQ
       isplitr
-      · ipureintro; exact ⟨Hok.good, Hroom⟩
+      · ipureintro; exact ⟨Hok.good, Hroom, Hok.lz.2⟩
       iintro %H
       exact absurd H Hrev
 
@@ -1033,8 +1093,8 @@ theorem err_commit (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : InM)
           Classical.byContradiction fun hp => hK ⟨hk, hn, hro', hp⟩
         have hk0 : m.kind ≠ W64 0 := by rw [hk]; decide
         iapply callUpd_write γk m _ hg hk0 (fun _ => ⟨hro', hpl⟩)
-        iapply noop_au γ γk (opOfM m) (opOfM_isKV m) (fun σ hσ => by
-          rw [opOfM_state m hg hk0 (fun _ => hn) σ hσ, mrunL_noWrite_st m hg hk hw hn])
+        iapply noop_au γ γk (opOfM m) (opOfM_isKV m) (fun σ hσ hl => by
+          rw [opOfM_state m hg hk0 (fun _ => hn) σ hσ hl, mrunL_noWrite_st m hg hk hw hn])
         iexact Hinv
   · imod (errW_commit γ γk i m hg hw Φ) $$ [HU] with ⟨%n, HE, Htok⟩
     · iframe Hinv
@@ -1055,7 +1115,7 @@ theorem err_commit (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : InM)
       exact ⟨hro, Classical.byContradiction fun hp => hK ⟨hk, hn hk, hro, hp⟩⟩
     iapply callUpd_write γk m _ hg hk0 h3
     iapply write_pend_au γ γk n m (opOfM m) (opOfM_isKV m)
-      (fun σ hσ => opOfM_state m hg hk0 hn σ hσ)
+      (fun σ hσ hl => opOfM_state m hg hk0 hn σ hσ hl)
     iframe Hinv Htok
 
 end proofs

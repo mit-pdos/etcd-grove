@@ -120,6 +120,52 @@ theorem delModel_t (k e : GoString) : (opDeleteModel k (delOptsM e)).t = W64 3 :
   unfold delOptsM
   rcases endOptsM_cases e with h | h | h <;> rw [h] <;> simp [opFold, op_simps]
 
+/-- `prevOpts`'s options fold as their options, then `WithPrevKV()` when `prev`. -/
+theorem opFold_prevOpts (gs : List (OpFull → OpFull)) (prev : Bool) (o : OpFull) :
+    opFold (prevOptsM gs prev) o = if prev then withPrevKVM (opFold gs o) else opFold gs o := by
+  unfold prevOptsM opFold
+  cases prev <;> simp [List.foldl_append]
+
+theorem putOptsM_prev_ok (k v : GoString) (ign : w64) (prev : Bool) :
+    ¬ (opPutModel k v (prevOptsM (putOptsM ign) prev)).putPanics := by
+  have h := putOptsM_ok k v ign
+  unfold opPutModel at h ⊢
+  rw [opFold_prevOpts]
+  cases prev
+  · exact h
+  · simpa [withPrevKVM, OpFull.putPanics] using h
+
+theorem putModel_prev_t (k v : GoString) (ign : w64) (prev : Bool) :
+    (opPutModel k v (prevOptsM (putOptsM ign) prev)).t = W64 2 := by
+  have h := putModel_t k v ign
+  unfold opPutModel at h ⊢
+  rw [opFold_prevOpts]
+  cases prev
+  · exact h
+  · simpa [withPrevKVM] using h
+
+theorem delModel_prevKV (k e : GoString) : (opDeleteModel k (delOptsM e)).base.prevKV = false := by
+  unfold delOptsM
+  rcases endOptsM_cases e with h | h | h <;> rw [h] <;> simp [opFold, op_simps]
+
+theorem delOptsM_prev_ok (k e : GoString) (prev : Bool) :
+    ¬ opDeletePanics k (prevOptsM (delOptsM e) prev) := by
+  have h := delOptsM_ok k e
+  unfold opDeletePanics opGetPanics opDeleteModel at h ⊢
+  rw [opFold_prevOpts, opFold_prevOpts]
+  cases prev
+  · exact h
+  · simpa [withPrevKVM, OpFull.deletePanics] using h
+
+theorem delModel_prev_t (k e : GoString) (prev : Bool) :
+    (opDeleteModel k (prevOptsM (delOptsM e) prev)).t = W64 3 := by
+  have h := delModel_t k e
+  unfold opDeleteModel at h ⊢
+  rw [opFold_prevOpts]
+  cases prev
+  · exact h
+  · simpa [withPrevKVM] using h
+
 end pure
 
 end etcd_txnlin

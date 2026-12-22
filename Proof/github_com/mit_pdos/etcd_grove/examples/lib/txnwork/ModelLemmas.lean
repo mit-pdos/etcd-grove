@@ -67,6 +67,7 @@ structure InM where
   thn : List TOp
   els : List TOp
   subs : List NodeM
+  prev : Bool
 
 /-- A transaction and its place (`tx`): `-1` the top, `i` the input's `subs[i]`. -/
 structure TxM where
@@ -95,6 +96,7 @@ structure OutM where
   kvs : List KV
   count : w64
   more : Bool
+  prev : List KV
 
 /-- A branch's writes (`wset`). -/
 structure WSetM where
@@ -117,7 +119,7 @@ def zRes (k : w64) : TResM := ⟨k, W64 0, false, [], W64 0, false⟩
 def zTOp : TOp := ⟨W64 0, [], [], [], W64 0, ⟨W64 0, W64 0, W64 0, false⟩, W64 0⟩
 
 /-- The zero `Output` (`Output{}`). -/
-def zOut : OutM := ⟨false, W64 0, W64 0, W64 0, false, [], [], W64 0, false⟩
+def zOut : OutM := ⟨false, W64 0, W64 0, W64 0, false, [], [], W64 0, false, []⟩
 
 /-- The empty `wset`. -/
 def zW : WSetM := ⟨[], [], []⟩
@@ -165,20 +167,27 @@ def putL (es : List entry) (r : w64) (k v : GoString) : List entry :=
 def putIgnL (es : List entry) (r : w64) (k v : GoString) (ign : w64) : List entry :=
   if ign &&& W64 1 ≠ W64 0 then putL es r k (lookupL es k).1.Val' else putL es r k v
 
-/-- `holds(kvs, c)`: a comparison's verdict (a value comparison of a missing key fails). -/
+/-- `holdsVR(r, c)`: a comparison's verdict on a key's value `r` (etcd's `compareKV`; a lease is `0`,
+the workload attaching none). -/
+def holdsVRL (r : VR) (c : Cmp) : Bool :=
+  let d : Ordering :=
+    if c.Kind' = W64 0 then cmpS r.Val' c.Val'
+    else if c.Kind' = W64 4 then cmpW (W64 0) c.Num'
+    else if c.Kind' = W64 1 then cmpW r.Ver' c.Num'
+    else if c.Kind' = W64 3 then cmpW r.Create' c.Num'
+    else cmpW r.Mod' c.Num'
+  if c.Result' = W64 1 then decide (d ≠ .eq)
+  else if c.Result' = W64 2 then decide (d = .gt)
+  else if c.Result' = W64 3 then decide (d = .lt)
+  else decide (d = .eq)
+
+/-- `holds(kvs, c)`: a comparison's verdict (etcd's `applyCompare`): it holds of every entry of its
+range (`inRange` of `Key`, `End`); of none (no entry there), a value comparison fails, another
+compares the zero `VR`. -/
 def holdsL (es : List entry) (c : Cmp) : Bool :=
-  let p := lookupL es c.Key'
-  if c.Kind' = W64 0 ∧ p.2 = false then false
-  else
-    let d : Ordering :=
-      if c.Kind' = W64 0 then cmpS p.1.Val' c.Val'
-      else if c.Kind' = W64 1 then cmpW p.1.Ver' c.Num'
-      else if c.Kind' = W64 3 then cmpW p.1.Create' c.Num'
-      else cmpW p.1.Mod' c.Num'
-    if c.Result' = W64 1 then decide (d ≠ .eq)
-    else if c.Result' = W64 2 then decide (d = .gt)
-    else if c.Result' = W64 3 then decide (d = .lt)
-    else decide (d = .eq)
+  let sel := es.filter (fun e => inRangeL e.key' c.Key' c.End')
+  if sel = [] then Bool.and (!decide (c.Kind' = W64 0)) (holdsVRL zVR c)
+  else sel.all (fun e => holdsVRL e.r' c)
 
 /-- `holdsAll(kvs, cmps)`. -/
 def holdsAllL (es : List entry) (cs : List Cmp) : Bool := cs.all (holdsL es)
@@ -378,6 +387,12 @@ def runTxL (x : InM) (pre kvs : List entry) (r : w64) (t : TxM) :
 termination_by txMeasure x t
 decreasing_by exact txMeasure_lt x t _ (ne_of_mem_ite ‹_›)
 
+/-- `prevOf(in, kvs, end)`: a put's (`end` empty) or a delete's previous key-values on the store
+before it: with `in.Prev`, its key's or range's key-values in key order (`rangeAll` with no options);
+none without. -/
+def prevOfL (x : InM) (es : List entry) (e : GoString) : List KV :=
+  if x.prev then (rangeAllL es x.key e ⟨W64 0, W64 0, W64 0, false⟩).1 else []
+
 /-- `mrun(in, st)`: an operation's effect on the store, its output (a range's key-values before
 the limit) and, for a transaction, the operations of its results; a transaction's refusals in
 etcd's order (too many operations, a key written twice, a flagged put of a missing key). Any
@@ -390,10 +405,11 @@ def mrunL (x : InM) (st : GSt) : GSt × OutM × List TOp :=
     if x.ign ≠ W64 0 ∧ (lookupL st.kvs x.key).2 = false then (st, { zOut with fail := W64 1 }, [])
     else
       let r := st.rev + W64 1
-      (⟨putIgnL st.kvs r x.key x.val x.ign, r⟩, { zOut with rev := r }, [])
+      (⟨putIgnL st.kvs r x.key x.val x.ign, r⟩, { zOut with rev := r, prev := prevOfL x st.kvs [] }, [])
   else if x.kind = W64 2 then
     let d := delRangeL st.kvs x.key x.end_
-    if 0 < sint.Z d.2 then (⟨d.1, st.rev + W64 1⟩, { zOut with rev := st.rev + W64 1, n := d.2 }, [])
+    if 0 < sint.Z d.2 then
+      (⟨d.1, st.rev + W64 1⟩, { zOut with rev := st.rev + W64 1, n := d.2, prev := prevOfL x st.kvs x.end_ }, [])
     else (st, { zOut with rev := st.rev, n := W64 0 }, [])
   else
     let t := topTxL x
@@ -547,8 +563,8 @@ def ignValOkG (ign : w64) (v : GoString) : Prop :=
 
 /-- A comparison `Gen` draws (`gen.cmp`). -/
 def cmpOkG (c : Cmp) : Prop :=
-  0 ≤ sint.Z c.Kind' ∧ sint.Z c.Kind' < 4 ∧ 0 ≤ sint.Z c.Result' ∧ sint.Z c.Result' < 4 ∧
-    c.Key' ∈ wksL ∧ c.Val' ∈ valsL ∧ 0 ≤ sint.Z c.Num' ∧ sint.Z c.Num' ≤ 64
+  0 ≤ sint.Z c.Kind' ∧ sint.Z c.Kind' < 5 ∧ 0 ≤ sint.Z c.Result' ∧ sint.Z c.Result' < 4 ∧
+    c.Key' ∈ wksL ∧ c.Val' ∈ valsL ∧ 0 ≤ sint.Z c.Num' ∧ sint.Z c.Num' ≤ 64 ∧ endOkG c.End'
 
 /-- A transaction operation `Gen` draws (`gen.op`; a nested transaction's own operations are
 checked as its node's). -/
@@ -600,6 +616,9 @@ def resEqualL (op : TOp) (a b : TResM) : Bool :=
   else if a.kind = W64 3 then decide (a.ok = b.ok)
   else true
 
+/-- `kvsEqual(a, b)`: the same key-values, in order. -/
+def kvsEqualL (a b : List KV) : Bool := decide (a = b)
+
 /-- `outEqual(in, ops, a, b)`: an output against the model's, only the fields the input's kind
 answers; `ops` the operations of the model's transaction results. -/
 def outEqualL (x : InM) (ops : List TOp) (a b : OutM) : Bool :=
@@ -607,8 +626,8 @@ def outEqualL (x : InM) (ops : List TOp) (a b : OutM) : Bool :=
   else if a.fail ≠ W64 0 then true
   else if a.rev ≠ b.rev then false
   else if x.kind = W64 0 then rangeMatchL x.opt a.kvs a.count a.more b.kvs b.count b.more
-  else if x.kind = W64 1 then true
-  else if x.kind = W64 2 then decide (a.n = b.n)
+  else if x.kind = W64 1 then kvsEqualL a.prev b.prev
+  else if x.kind = W64 2 then decide (a.n = b.n) && kvsEqualL a.prev b.prev
   else decide (a.ok = b.ok ∧ a.res.length = b.res.length ∧ ops.length = b.res.length ∧
     ∀ i < a.res.length, resEqualL (ops.getD i zTOp) (a.res.getD i (zRes (W64 0)))
       (b.res.getD i (zRes (W64 0))) = true)
@@ -637,7 +656,8 @@ def cmpInO : InM → InM → Ordering :=
     (compareLex (cmpOn InM.val cmpS) (compareLex (cmpOn InM.end_ cmpS)
     (compareLex (cmpOn InM.ign cmpW) (compareLex (cmpOn InM.opt cmpROptO)
     (compareLex (cmpOn InM.cmps (cmpLenLex cmpCmpO)) (compareLex (cmpOn InM.thn (cmpLenLex cmpTOpO))
-    (compareLex (cmpOn InM.els (cmpLenLex cmpTOpO)) (cmpOn InM.subs (cmpLenLex cmpNodeO))))))))))
+    (compareLex (cmpOn InM.els (cmpLenLex cmpTOpO)) (compareLex (cmpOn InM.subs (cmpLenLex cmpNodeO))
+    (cmpOn InM.prev cmpB))))))))))
 
 instance : TransCmp cmpInO := by unfold cmpInO; infer_instance
 
@@ -645,11 +665,11 @@ instance : LawfulEqCmp cmpInO where
   compare_self {a} := ReflCmp.compare_self (cmp := cmpInO)
   eq_of_compare {a b} h := by
     simp only [cmpInO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
     cases a; cases b
     simp only [InM.mk.injEq]
     exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h5, cmpOn_eq h6,
-      cmpOn_eq h7, cmpOn_eq h8, cmpOn_eq h9, cmpOn_eq h10⟩
+      cmpOn_eq h7, cmpOn_eq h8, cmpOn_eq h9, cmpOn_eq h10, cmpOn_eq h11⟩
 
 /-- `cmpStore`'s order: the revision, then the entries. -/
 def cmpStO : GSt → GSt → Ordering :=

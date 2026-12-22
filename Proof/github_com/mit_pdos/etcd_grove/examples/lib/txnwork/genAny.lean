@@ -33,12 +33,12 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 theorem inOwn_leaf (x : Input) (hc : x.Cmps' = slice.nil) (ht : x.Then' = slice.nil)
     (he : x.Else' = slice.nil) (hs : x.Subs' = slice.nil) :
-    ⊢ inOwn (GF := GF) x ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', [], [], [], []⟩ := by
+    ⊢ inOwn (GF := GF) x ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', [], [], [], [], x.Prev'⟩ := by
   unfold inOwn
   rw [hc, ht, he, hs]
   iintro
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitl []
   · iapply ownSlice_nil
   isplitl []
@@ -54,11 +54,11 @@ theorem inOwn_mk (x : Input) (ns : List Node) (cs : List Cmp) (th el : List TOp)
     (subs : List NodeM) :
     x.Cmps' ↦*□ cs ∗ x.Then' ↦*□ th ∗ x.Else' ↦*□ el ∗ x.Subs' ↦*□ ns ∗
       ([∗list] n;nm ∈ ns;subs, nodeOwn n nm) ⊢
-    inOwn (GF := GF) x ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', cs, th, el, subs⟩ := by
+    inOwn (GF := GF) x ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', cs, th, el, subs, x.Prev'⟩ := by
   unfold inOwn
   iintro ⟨Hc, Ht, He, Hs, Hns⟩
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   iframe
 
 theorem genAny.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
@@ -118,6 +118,13 @@ theorem genAny.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
     (try wp_auto)
     wp_apply wp_ign $$ [$Hg] as %ig %vv ⟨Hg, %Hiv⟩
     (try wp_auto)
+    iunfold genOwn at Hg
+    icases Hg with ⟨%vp, %nodesp, Hv, %Hvsp, #Hpickp, Hs, Hc, Hns⟩
+    (try wp_auto)
+    iunfold pickSpec at Hpickp
+    wp_apply Hpickp $$ [] as %pp %Hpp
+    · ipureintro; decide
+    (try wp_auto)
     iapply HΦ
     isplitl []
     · iapply (inOwn_leaf (GF := GF) _ (by rfl) (by rfl) (by rfl) (by rfl))
@@ -128,6 +135,13 @@ theorem genAny.wp_proof (wp_key : gen.key.spec (GF := GF) (hG := hG))
     wp_apply wp_key $$ [$Hg] as %kk ⟨Hg, %Hk⟩
     (try wp_auto)
     wp_apply wp_end $$ [$Hg] as %e ⟨Hg, %He⟩
+    (try wp_auto)
+    iunfold genOwn at Hg
+    icases Hg with ⟨%vp, %nodesp, Hv, %Hvsp, #Hpickp, Hs, Hc, Hns⟩
+    (try wp_auto)
+    iunfold pickSpec at Hpickp
+    wp_apply Hpickp $$ [] as %pp %Hpp
+    · ipureintro; decide
     (try wp_auto)
     iapply HΦ
     isplitl []

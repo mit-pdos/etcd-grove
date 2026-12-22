@@ -12,6 +12,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpROpt
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpCmps
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpTOps
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpNode
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.cmpBool
 
 @[expose] public section
 
@@ -36,15 +37,15 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 theorem cmpInput.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG))
     (wp_cmpStr : cmpStr.spec (GF := GF) (hG := hG)) (wp_cmpROpt : cmpROpt.spec (GF := GF) (hG := hG))
     (wp_cmpCmps : cmpCmps.spec (GF := GF) (hG := hG)) (wp_cmpTOps : cmpTOps.spec (GF := GF) (hG := hG))
-    (wp_cmpNode : cmpNode.spec (GF := GF) (hG := hG)) :
+    (wp_cmpNode : cmpNode.spec (GF := GF) (hG := hG)) (wp_cmpBool : cmpBool.spec (GF := GF) (hG := hG)) :
     cmpInput.spec (GF := GF) (hG := hG) := by
   intro a b am bm
   wp_start as ⟨#Ha, #Hb⟩
   unfold inOwn
   icases Ha with ⟨%Haf, #Hac, #Hat, #Hae, %xs, #Hap, #Hxs⟩
   icases Hb with ⟨%Hbf, #Hbc, #Hbt, #Hbe, %ys, #Hbp, #Hys⟩
-  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6⟩ := Haf
-  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6⟩ := Hbf
+  obtain ⟨ha1, ha2, ha3, ha4, ha5, ha6, ha7⟩ := Haf
+  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7⟩ := Hbf
   ihave %Hla0 := ownSlice_len $$ Hap
   ihave %Hlb0 := ownSlice_len $$ Hbp
   ihave %Hxl := BigSepL2.bigSepL2_length $$ Hxs
@@ -56,7 +57,7 @@ theorem cmpInput.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG))
   simp only [cmpInO, compareLex, cmpOn]
   rw [show cmpLenLex cmpNodeO am.subs bm.subs = (cmpZ am.subs.length bm.subs.length).then
       (List.compareLex cmpNodeO am.subs bm.subs) from rfl]
-  rw [← ha1, ← ha2, ← ha3, ← ha4, ← ha5, ← ha6, ← hb1, ← hb2, ← hb3, ← hb4, ← hb5, ← hb6,
+  rw [← ha1, ← ha2, ← ha3, ← ha4, ← ha5, ← ha6, ← ha7, ← hb1, ← hb2, ← hb3, ← hb4, ← hb5, ← hb6, ← hb7,
     show cmpZ am.subs.length bm.subs.length = cmpW a.Subs'.len b.Subs'.len by
       simp only [cmpW]; congr 1 <;> word]
   wp_auto
@@ -113,7 +114,7 @@ theorem cmpInput.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG))
   (try wp_auto)
   wp_apply wp_cmpInt
   wp_if_destruct <;> first
-    | (rw [then_of_ne _ Hif]; iapply HΦ; itrivial)
+    | (rw [then_of_ne _ Hif, then_of_ne _ Hif]; iapply HΦ; itrivial)
     | rw [then_of_eq _ Hif]
   (try wp_auto)
   have Heq : a.Subs'.len = b.Subs'.len :=
@@ -162,15 +163,15 @@ theorem cmpInput.wp_proof (wp_cmpInt : cmpInt.spec (GF := GF) (hG := hG))
       rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word, List.take_add_one,
         List.take_add_one, Hi.2.2, Hw_lookup, Hw2_lookup, hw]
     · wp_for_post
-      rw [hcl, then_of_ne _ Hif]
+      rw [hcl, then_of_ne _ Hif, then_of_ne _ Hif]
       iapply HΦ; itrivial
   · have h1 : am.subs.length = sint.nat i := by word
     have h2 : bm.subs.length = sint.nat i := by rw [Hlb.1, ← Heq]; word
     have heq : am.subs = bm.subs := by
       have := Hi.2.2
       rwa [← h1, List.take_length, h1, ← h2, List.take_length] at this
-    rw [heq, Std.ReflCmp.compare_self (cmp := List.compareLex cmpNodeO)]
-    dsimp only [ordW]
+    rw [heq, Std.ReflCmp.compare_self (cmp := List.compareLex cmpNodeO), Ordering.eq_then]
+    wp_apply wp_cmpBool
     iapply HΦ; itrivial
 
 end proof
