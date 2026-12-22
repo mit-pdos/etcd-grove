@@ -9,11 +9,12 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
+axiom Client.Close.implOk 8970612689009520984
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
 axiom conversion.EnforcePtr.implOk 1219099963937768149
 axiom encoding.json.Marshal.wp_proof 9974667096114911751
-axiom grpc.ClientConn.Invoke.wp_proof 15184840975227922170
-axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
+axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom klog.Errorf.implOk 5390930982315585295
 axiom klog.Verbose.InfoS.implOk 17668636608393057345
 axiom klog.Verbose.Infof.implOk 11012820727328690850
@@ -35,7 +36,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 16461149551729463832
+axiom pbTxnRequestT_reg 11461080143111932455
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom rand.Float64.implOk 7655886293047999035
@@ -82,6 +83,7 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl

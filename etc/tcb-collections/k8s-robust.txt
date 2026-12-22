@@ -12,9 +12,10 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/crash/Results\.lean$
-axiom EtcdServer.leaseTimeToLive.implOk 7163546740203191770
-axiom EtcdServer.monitorClusterVersions.implOk 4858787134753197447
-axiom EtcdServer.monitorStorageVersion.implOk 17748713822248917511
+axiom Client.Close.implOk 8970612689009520984
+axiom EtcdServer.leaseTimeToLive.implOk 4574091389878096157
+axiom EtcdServer.monitorClusterVersions.implOk 7093801696248194822
+axiom EtcdServer.monitorStorageVersion.implOk 10970731253554818537
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -43,17 +44,17 @@ axiom Perennial.runtime.init_5_implOk 11435477804841140132
 axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
-axiom RangeRequest.String.implOk 9271723673157738753
+axiom RangeRequest.String.implOk 17144563519916173032
 axiom apimeta.GetItemsPtr.implOk 1115638559231312814
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 16898539816811606015
-axiom auth.newTokenProviderJWT.implOk 14414117097725670669
-axiom auth.redactToken.implOk 12936125900980973063
-axiom auth.tokenSimple.genTokenPrefix.implOk 5811069616983761609
+axiom auth.authStore.AuthInfoFromTLS.implOk 17231260542726013029
+axiom auth.newTokenProviderJWT.implOk 9276683022422590119
+axiom auth.redactToken.implOk 9022978937365021701
+axiom auth.tokenSimple.genTokenPrefix.implOk 17703676024185528723
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 10706046996366415799
 axiom binary.WriteUint8.wp_proof 11372365715591859142
-axiom context.WithCancelValCtx.wp_core 3057951854891322759
+axiom context.WithCancelValCtx.wp_core 699893387977745037
 axiom context.WithValue.wp_core 8582682164233571869
 axiom context.madeCancelCtx_of_isCancelCtx 3127115798362269404
 axiom conversion.EnforcePtr.implOk 1219099963937768149
@@ -61,10 +62,10 @@ axiom encoding.json.Marshal.wp_proof 9974667096114911751
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 15184840975227922170
-axiom grpc.ClientConn.NewStream.wp_proof 10969878082146099559
-axiom grpc.Server.Serve.wp_proof 9493976061680487206
-axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
+axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
+axiom grpc.Server.Serve.wp_proof 9658265210958762895
+axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11466008475105519613
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 8921077411718284990
@@ -161,7 +162,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 16461149551729463832
+axiom pbTxnRequestT_reg 11461080143111932455
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom probing.NewHandler.implOk 12577937698013809339
 axiom probing.NewProber.implOk 4917377101031939423
@@ -207,9 +208,9 @@ axiom snap.NewMessage.implOk 6811573617361277166
 axiom snap.Snapshotter.DBFilePath.implOk 18275814207154045718
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 14616080777591363115
 axiom snap.Snapshotter.SaveDBFrom.implOk 17174819262189545294
-axiom storage.NewBackendQuota.wp_proof 9941820526309218349
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 13977770265630766727
-axiom streamKeyFromCtx.implOk 13525087655258194092
+axiom storage.NewBackendQuota.wp_proof 11840371369780352864
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 9414890062377294512
+axiom streamKeyFromCtx.implOk 1138289167723538431
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
@@ -218,13 +219,13 @@ axiom tracing.Span.End.implOk 2165501765544262579
 axiom tracing.Start.implOk 4985454044508198116
 axiom transport.NewTimeoutTransport.implOk 6930342132296555228
 axiom transportErrEtcdTree_okP 12996622198390268771
-axiom txn.WarnOfExpensiveRequest.implOk 7421967570394250419
-axiom txn.WarnOfFailedRequest.implOk 10919580728784033413
-axiom txnRequestStringer.String.implOk 10815617956569599534
+axiom txn.WarnOfExpensiveRequest.implOk 4158551641832464998
+axiom txn.WarnOfFailedRequest.implOk 14851093868061061136
+axiom txnRequestStringer.String.implOk 17748362842457758227
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 3090662904568232007
+axiom v3rpc.logUnaryRequestStats.implOk 7032988305525798780
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom v3rpc.wp_WithTimeout_weak 17067667311133941895
@@ -262,6 +263,7 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl

@@ -9,14 +9,15 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
-axiom RangeRequest.String.implOk 9271723673157738753
+axiom Client.Close.implOk 8970612689009520984
+axiom RangeRequest.String.implOk 17144563519916173032
 axiom addrClaim 2856782305012976628
-axiom context.WithCancelValCtx.wp_core 3057951854891322759
+axiom context.WithCancelValCtx.wp_core 699893387977745037
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 15184840975227922170
-axiom grpc.ClientConn.NewStream.wp_proof 10969878082146099559
-axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
+axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
+axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom pbAuthDisableRequestT_reg 17696303951207386573
 axiom pbAuthDisableResponseT_reg 12821773742141274376
 axiom pbAuthEnableRequestT_reg 18072858685710694539
@@ -59,7 +60,7 @@ axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 16461149551729463832
+axiom pbTxnRequestT_reg 11461080143111932455
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
@@ -70,12 +71,12 @@ axiom proto.Size.wp_proof 15837136943894257012
 axiom proto.Unmarshal.wp_proof 2647376851841538971
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
-axiom storage.NewBackendQuota.wp_proof 9941820526309218349
-axiom streamKeyFromCtx.implOk 13525087655258194092
+axiom storage.NewBackendQuota.wp_proof 11840371369780352864
+axiom streamKeyFromCtx.implOk 1138289167723538431
 axiom strings.SplitN.implOk 14213480280060764891
 axiom strings.ToLower.implOk 14179716517871294689
 axiom traceutil.Tracer.Start.implOk 12004704541466767086
-axiom txnRequestStringer.String.implOk 10815617956569599534
+axiom txnRequestStringer.String.implOk 17748362842457758227
 axiom v3rpc.pbRangeRequestST_reg 16874518065227793199
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
@@ -111,6 +112,7 @@ opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.txnRequestStringer.String.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.types.NewURLs.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
