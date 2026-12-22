@@ -16,12 +16,13 @@ invariant over the whole KV:
   error of either get skips its check;
 - the watch of the last key from revision 2 (`Watch_dist`, with `cwReadAu`), `AfterFunc`'s timer, `Collect`
   (every event of value `v`: compact's discipline, `resp_cw`), `Stop`, the cancel, the check;
-- `checkCompactRev` (its spec, a hypothesis); `checked`; the deferred `Close`.
+- `checkCompactRev` and (#101 item 7) `checkStream` (their specs, hypotheses); `checked`; the deferred `Close`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCompact
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkCompactRev
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkStream
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
@@ -148,6 +149,7 @@ theorem RunCompact.wp_proof
     (wp_checked : checked.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
     (wp_checkCompactRev : checkCompactRev.spec (GF := GF) (hG := hG))
+    (wp_checkStream : checkStream.spec (GF := GF) (hG := hG))
     (wp_Itoa : EtcdGrove.strconv.Itoa.spec (GF := GF) (hG := hG))
     (wp_Background : context.Background.spec (GF := GF) (hG := hG))
     (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
@@ -417,6 +419,12 @@ theorem RunCompact.wp_proof
         | nil => exact absurd rfl Hoerr
         | ok ei => ?_
         wp_auto
+        -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
+        wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
+            (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+        · iframe #
+          ipureintro; exact hpl.1
+        (try wp_auto)
         -- the next round
         wp_for_post
         iframe
@@ -490,6 +498,12 @@ theorem RunCompact.wp_proof
       · iframe #
       rw [Hval1]
       wp_auto
+      -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
+      wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
+          (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+      · iframe #
+        ipureintro; exact hpl.1
+      (try wp_auto)
       -- the next round
       wp_for_post
       iframe
@@ -643,6 +657,12 @@ theorem RunCompact.wp_proof
       | nil => exact absurd rfl Hoerr
       | ok ei => ?_
       wp_auto
+      -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
+      wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
+          (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+      · iframe #
+        ipureintro; exact hpl.1
+      (try wp_auto)
       -- the next round
       wp_for_post
       iframe
@@ -716,6 +736,12 @@ theorem RunCompact.wp_proof
     · iframe #
     rw [Hval1]
     wp_auto
+    -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
+    wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
+        (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+    · iframe #
+      ipureintro; exact hpl.1
+    (try wp_auto)
     -- the next round
     wp_for_post
     iframe
