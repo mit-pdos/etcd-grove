@@ -9,6 +9,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.version.Json
 public import Proof.encoding.json.Base
+public import GeneratedProof.go_etcd_io.etcd.api.v3.version
 
 @[expose] public section
 
