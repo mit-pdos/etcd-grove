@@ -8,12 +8,11 @@ to which the package's `Assumptions` pin the entry (`FuncUnfold`, `MethodUnfold 
 `X.implSpec impl` is `X.spec` with the body `impl` in place of the entry, the axiom `X.implOk` is
 `X.implSpec X.impl` (same binders as the old axiom), and `X.wp_proof : X.spec` (the files `<X>.lean`) is a
 theorem from it, taking snap's `Assumptions`. Witnesses: `ImplOkWitness.lean` (`NewMessage`,
-`ReleaseSnapDBs`, `SaveDBFrom`); `DBFilePath` has none (`notes/axiom-review/pinN4-snap.md`).
+`ReleaseSnapDBs`, `SaveDBFrom`). `DBFilePath` was here until 2026-12-22 (#102 item 12): proved over its body.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__ReleaseSnapDBs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
 public import GeneratedProof.io.fs
@@ -58,47 +57,6 @@ axiom snap.NewMessage.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdser
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 
 end newMessage
-
-section dbFilePath
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-
-/-- `snap.Snapshotter.DBFilePath.spec` of the body `impl` in place of the table entry (etcd-grove#94 N4),
-with the error's dynamic type pinned (etcd-grove#94 pinE, 2026-12-16): a `*fs.PathError` (`*os.PathError`
-is an alias of it). **Go evidence** (etcd `319645612`, go1.27.3): the error arm is
-`server/etcdserver/api/snap/db.go:103-104` (`fileutil.ReadDir(s.dir)`'s error returned as is; the
-`ErrNoDBSnapshot` arm, `db.go:118`, has `dirReadOk`, so it is not this one). `fileutil.ReadDir`
-(`client/pkg/fileutil/read_dir.go:47-56`) returns the error of `os.Open(d)` or of `dir.Readdirnames(-1)`
-unchanged (the deferred `dir.Close()`'s error is dropped). `os.Open` (`os/file.go:389-390`) is
-`OpenFile(name, O_RDONLY, 0)`, which returns `openFileNolog`'s error as is (`os/file.go:410-414`), whose
-only error is `&PathError{Op: "open", ...}` (`os/file_unix.go:264-265`). `Readdirnames`
-(`os/dir.go:69-80`) returns `ErrInvalid` only for a nil receiver (not here: `Open` succeeded), else
-`f.readdir(n, readdirName)`'s error (`os/dir_unix.go:47-169`), which for `readdirName` and `n = -1` is only
-`&PathError{Op: "readdirent", ...}` (`dir_unix.go:89`): the `newUnixDirent`/`lstatat` errors are of the
-other modes, and `io.EOF` (`dir_unix.go:165-166`) needs `n > 0`. -/
-abbrev snap.Snapshotter.DBFilePath.implSpec (impl : val) : Prop :=
-  ∀ (ss : Loc) (sd : GoString) (id : w64) (q : Qp) (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
-  {{ isSnapshotter (GF := GF) ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }}
-    (App (App (Val impl) (Val #ss)) (Val #id))
-  {{ (p : GoString) (err : GoInterface), RET (PairV #p #err);
-      backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) ∗
-      (⌜err = GoInterface.nil ∧ p = snapDBPath sd id⌝ ∨
-        (⌜err ≠ GoInterface.nil ∧ ¬ dirReadOk ss⌝ ∗
-          (∃ pe : Loc, ⌜err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe⌝) ∗
-          fmtErrorOk err)) }}
-
-/-- The trust boundary of `snap.Snapshotter.DBFilePath` (until etcd-grove#94 N4 the axiom
-`snap.Snapshotter.DBFilePath.wp_proof`, over the table entry); see `Snapshotter__DBFilePath.lean`'s
-docstring and the spec's. `io/fs`'s `Assumptions` (premise only) pin the `Error` of the error's type
-`*fs.PathError` (translated with its body, `Code/io/fs.toml`). -/
-axiom snap.Snapshotter.DBFilePath.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
-    [_root_.Perennial.io.fs.Assumptions] :
-  snap.Snapshotter.DBFilePath.implSpec (GF := GF) (hG := hG)
-    _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
-
-end dbFilePath
 
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp]
