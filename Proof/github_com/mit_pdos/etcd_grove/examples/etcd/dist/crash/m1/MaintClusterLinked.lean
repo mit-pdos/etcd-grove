@@ -51,7 +51,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
-        ([∗list] n ∈ cmsD d, maintAddrAt (GF := etcdDistGF) kf c n.client n.id) ∗
+        ([∗list] n ∈ cmsD d, withHealth d kf (maintAddrAt (GF := etcdDistGF) kf) c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
         ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
           env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
@@ -65,12 +65,16 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
   have hcs := clusterStartDCC_R_lx_at_input input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
-    kf (maintAddrAt (GF := etcdDistGF) kf) (maintClientsAt_start kf) (some server.liveDfAt)
+    kf (withHealth d kf (maintAddrAt (GF := etcdDistGF) kf))
+    (addrsSet_withHealth d Hd.idsNodup.1 kf _ (maintClientsAt_start kf)) (withHealth_member d Hd.idsNodup.1 kf _) (some server.liveDfAt)
     (fun c i hcret hprefix hs => Skel.Stage1.liveLaws c d boot i _ Hd hcret Hrb Henv hlx hprefix hs Hfips hCL
       (server.needPub lm (kf (memberIdD d i))))
     (fun c i m hm hs L => by
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       rw [ha]
+      intro th rb
+      revert th rb
+      refine Serve_dist.specAtMember_mono (hG := ⟨G, atCtx L⟩) (withHealth_addr d kf _ c _ _) ?_
       intro th rb
       exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 server.srvLiveDf
@@ -81,7 +85,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))
-    (maintAddrAt kf c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
+    (withHealth d kf (maintAddrAt kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
   isplitr
   · ipureintro; exact Hc
   iframe Hcf Hetcd Hcs Hsl

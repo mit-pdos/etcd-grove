@@ -94,28 +94,5 @@ theorem maintClientsAt_callers (kf : w64 → Option GName) (c : ClusterNames) (d
   iapply callerMembersAt_of_maint _ c.view (hashAnswerOk (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk)
   iapply maintClientsAt_eps kf c d $$ H
 
-/-- Cluster allocation at the Maintenance protocol. Its clock mirror
-and the member slices are the same as at the legacy start. -/
-theorem clusterStartDC_maint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
-    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
-    (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
-    (ha : d.cfg.auth = false) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
-        ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
-        clusterFactsOf (GF := GF) c d.cfg.auth ∗
-        (if d.cfg.auth then
-          iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
-            etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
-            authHistView c.γk [srvAuthSt0])
-        else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
-        ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) noFloor c n.client n.id) ∗
-        ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
-        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-          (maintAddrAt (GF := GF) noFloor c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) :=
-  clusterStartDC_tie_at (maintAddrAt (GF := GF) noFloor) (maintClientsAt_start (GF := GF) noFloor)
-    d Hd boot Hbf Hrb lm hap cret Hcmp (fun h => False.elim (Bool.false_ne_true (ha.symm.trans h)))
-
 end Perennial.EtcdGrove.etcd_dist
 end

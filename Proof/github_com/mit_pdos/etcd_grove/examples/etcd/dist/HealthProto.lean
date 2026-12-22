@@ -126,7 +126,7 @@ theorem healthProto_fresh (au : Bool) (γt : GName) (g : Option GName) (R : http
   simp only [healthProto, healthProtoOf]
   iintro ⟨#H, #Hn⟩
   icases H with ⟨H, -⟩
-  ihave #Hf := H $$ %(And.intro h rfl)
+  ihave #Hf := H $$ %(And.intro h trivial)
   iunfold healthFr at Hf
   iapply Hf $$ %n Hn
 
@@ -140,6 +140,21 @@ theorem healthProto_sure (γt : GName) (g : Option GName) (R : http.HReq) (t : G
 
 end proto
 
+section plain
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **The health address of the member `m`, if it has one, set to the protocol that promises nothing of a member's
+state** (persistent): what a start that keeps no floor gives its members. -/
+def healthAddrPlain (au : Bool) (a : GoString) : IProp GF :=
+  iprop(⌜a ≠ []⌝ → http.httpProtoAtG (Gg := Gg) a (healthProtoOf au (fun _ => iprop(True))))
+
+instance healthAddrPlain_persistent (au : Bool) (a : GoString) : Persistent (healthAddrPlain (GF := GF) au a) := by
+  unfold healthAddrPlain; infer_instance
+
+end plain
+
 section mux
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -152,14 +167,6 @@ theorem healthProto_muxAnsOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persi
     etcdhttp.healthMuxAnsOk (healthProtoOf au Fr) :=
   ⟨fun R t => healthProto_resp_other au Fr R t _ _ (by decide) (by decide),
     fun R t w _ => healthProto_resp_other au Fr R t _ w (by decide) (by decide), fun _ => trivial, fun _ _ => trivial⟩
-
-/-- **The health address of the member `m`, if it has one, set to the protocol that promises nothing of a member's
-state** (persistent): what a start that keeps no floor gives its members. -/
-def healthAddrPlain (au : Bool) (a : GoString) : IProp GF :=
-  iprop(⌜a ≠ []⌝ → http.httpProtoAtG (Gg := hG.goose_globalGS) a (healthProtoOf au (fun _ => iprop(True))))
-
-instance healthAddrPlain_persistent (au : Bool) (a : GoString) : Persistent (healthAddrPlain (GF := GF) au a) := by
-  unfold healthAddrPlain; infer_instance
 
 /-- **A started member serves its health endpoints at an address of the plain protocol**, from its views. -/
 theorem healthServeAt_plain (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
@@ -187,7 +194,7 @@ theorem healthServeAt_plain (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := 
   isplitr
   · iapply etcdhttp.healthFreshAt_true
   iapply committedAtLeast_of_lb
-  iexact H0
+  iExactEq H0; rfl
 
 end mux
 

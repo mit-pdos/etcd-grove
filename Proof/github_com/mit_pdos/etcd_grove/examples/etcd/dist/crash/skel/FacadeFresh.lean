@@ -590,7 +590,7 @@ theorem imgR_freshCrash {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) (hRun :
 /-- **(1) first** (I-F, I-R): the start's share gives the first generation (`first`): its disk at `.fresh` (no WAL, the
 empty data directory, `ifFirst`, at the empty committed log) and its protocol state. -/
 theorem imgR_first_names {lm : lease.Mode} (h : FreshSpecs R c d bl i lm)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    (Addr : IProp etcdDistGF := memberAddrD c d i) :
     MemberDiskI.firstNames.law (ImgR.I R) c d bl i lm Addr := by
   intro L m σ hL hm hS
   iintro Hsh Hfs Hgs
@@ -614,7 +614,7 @@ theorem imgR_first_names {lm : lease.Mode} (h : FreshSpecs R c d bl i lm)
   · iexact Hp
 
 theorem imgR_first {lm : lease.Mode} (h : FreshSpecs R c d bl i lm)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : MemberDiskI.first.law (ImgR.I R) c d bl i lm Addr := by
+    (Addr : IProp etcdDistGF := memberAddrD c d i) : MemberDiskI.first.law (ImgR.I R) c d bl i lm Addr := by
   intro L m σ hL hm hS
   iintro Hsh Hfs Hgs
   imod imgR_first_names R c d bl i h Addr L m σ hL hm hS $$ Hsh Hfs Hgs with ⟨-, Hpc⟩

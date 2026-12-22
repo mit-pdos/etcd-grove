@@ -46,7 +46,7 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (Addr : IProp etcdDistGF := memberAddrD c d i)
     (df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF) := none)
     (pub : Bool := decide (lm ≠ .none)) : Prop where
   specs : R.Specs

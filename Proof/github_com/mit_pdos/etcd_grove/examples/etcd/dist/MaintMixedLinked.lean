@@ -51,7 +51,7 @@ private theorem pg_du_apart : ∀ (i j : Nat) (a b : GoString), i ≠ j →
   | i + 2, _, ha, _ => simp at ha
   | _, j + 2, _, hb => simp at hb
 
-/-- Split the two resources returned by `clusterStartDC_maint` into
+/-- Split the two resources returned by `clusterStartDCC_maint` into
 the three workloads' inputs. The first line of the result is exactly
 `RunMaint`'s registration precondition. -/
 theorem maintMixed_start (c : ClusterNames) (d : Deployment) (boot : List LogEntry)

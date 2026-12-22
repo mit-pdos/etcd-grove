@@ -43,7 +43,7 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 /-- A member's share keeps its names' `ClusterOk` (pure; the share kept). -/
 theorem memberShareD_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (i : Nat)
-    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    (Addr : IProp GF := memberAddrD c d i) :
     memberShareD (GF := GF) c lm d ps ctxs boot i Addr ⊢
       memberShareD (GF := GF) c lm d ps ctxs boot i Addr ∗
         ⌜∃ cret : Nat, ClusterOk c ps boot lm cret d.ids d.cfg.auth⌝ := by
@@ -61,7 +61,7 @@ theorem memberShareD_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (p
 /-- The members' shares keep their names' `ClusterOk` (pure, when there is a member). -/
 theorem memberShares_ok (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (ms : List Member)
-    (Addr : Nat → IProp GF := fun i => etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    (Addr : Nat → IProp GF := fun i => memberAddrD c d i) :
     ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i (Addr i)) ⊢
       ([∗list] i ↦ _m ∈ ms, memberShareD (GF := GF) c lm d ps ctxs boot i (Addr i)) ∗
         ⌜ms ≠ [] → ∃ cret : Nat, ClusterOk c ps boot lm cret d.ids d.cfg.auth⌝ := by

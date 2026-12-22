@@ -114,7 +114,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 `newServer_law_image` takes as given. -/
 abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment)
     (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
+    (Addr : IProp etcdDistGF := memberAddrD c d i)
     (withRaft : Bool := false) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),

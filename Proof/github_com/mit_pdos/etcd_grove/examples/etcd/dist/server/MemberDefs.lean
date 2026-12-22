@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Repr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ClusterStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberNames
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.HealthAddr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.Defs
@@ -187,7 +188,8 @@ instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (
 names as the start chose them (`ClusterOk`, at the lease mode `lm`, the deployment's auth mode (#50 F7 S2 step 4),
 and at a retention `cret` whose compactor slot the deployment's configuration meets), the cluster's facts, every member's peer address fact
 (`peerAddrFactsAt`, of `c`'s cluster and stream registry `c.net`), member `i`'s slice, and its client address set to serve etcd's table for its
-id at the cluster's view (`etcdAddrAt … c.view …`; O1 option B, `notes/etcd-dist-plan.md` §18.3, no publication),
+id at the cluster's view (`etcdAddrAt … c.view …`; O1 option B, `notes/etcd-dist-plan.md` §18.3, no publication); (#102
+item 9) with its health address's protocol, if it has one, `memberAddrD`),
 and (#50 F7, L4) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`), distinct per member
 (`ClusterNames.NamesInj`); (I-S; WAL lead 50, codex-1 #92 7678499324) its data store's floor registry's empty
 authority at `c.fr id` (the first rest registers the first floor in it, `m1/DataBornAlloc.lean`'s `restFirstB`); (I-W; WAL
@@ -195,7 +197,7 @@ lead 52) its WAL's torn flag's authority at 0 (clear) at `c.tornF id`.
 putgetK's `memberShareK` at the deployment's members. -/
 def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) (i : Nat)
-    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
+    (Addr : IProp GF := memberAddrD c d i) : IProp GF :=
   iprop(∃ cret : Nat,
     ⌜ClusterOk c ps boot lm cret d.ids d.cfg.auth ∧
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗

@@ -427,7 +427,7 @@ with auth off and a receipt bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1
 theorem I_comp_first (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (hWAF : compWalA_first.law (memberCfgD d i) P)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    (Addr : IProp etcdDistGF := memberAddrD c d i) :
     MemberDiskI.first.law (I_compD c d boot i P) c d boot i .none Addr :=
   I_comp_first_X c d boot i P Hd Hauth Hrb hWAF Addr
 

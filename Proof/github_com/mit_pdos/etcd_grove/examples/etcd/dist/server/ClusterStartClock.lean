@@ -45,12 +45,8 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **`clusterStartDC` with the clock tie's mirror** (see the file header). -/
-theorem clusterStartDC_tie_at (Addr : ClusterNames → GoString → w64 → IProp GF)
-    [∀ c a i, Persistent (Addr c a i)]
-    (hset : ∀ (c : ClusterNames) (ns : List ClusterMember),
-      ⊢ regCtx (Gg := G) -∗ ([∗list] m ∈ ns, addrUnset (Gg := G) m.client) ={⊤}=∗
-        [∗list] m ∈ ns, Addr c m.client m.id)
-    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
+theorem clusterStartDC_tie_at (d : Deployment) (Addr : ClusterNames → GoString → w64 → IProp GF)
+    [∀ c a i, Persistent (Addr c a i)] (hset : addrsSet.law d Addr) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) :
@@ -74,7 +70,7 @@ theorem clusterStartDC_tie_at (Addr : ClusterNames → GoString → w64 → IPro
   · iintro %_
     iapply (clockTieXc_intro (Gg := G) k)
     iexact Hm
-  imod (clusterStartDCK_at Addr hset d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
+  imod (clusterStartDCK_at d Addr hset Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
   imodintro
   iexists c
   iframe H
@@ -97,9 +93,16 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
-        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i :=
-  clusterStartDC_tie_at (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid)
-    (fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) d Hd boot Hbf Hrb lm hap cret Hcmp Hon
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
+  have h := clusterStartDC_tie_at d (withHealth d noFloor fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid)
+    (addrsSet_withHealth d Hd.idsNodup.1 noFloor _ fun c => clientsAt_start (GF := GF) (c.view d.cfg.auth)) Hd boot Hbf
+    Hrb lm hap cret Hcmp Hon
+  iintro #Hreg Hs
+  imod h $$ Hreg Hs with ⟨%c, H1, H2, Hf, Hkv, Hcs, H⟩
+  imodintro
+  iexists c
+  iframe H1 H2 Hf Hkv H
+  iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid) c $$ Hcs
 
 end start
 

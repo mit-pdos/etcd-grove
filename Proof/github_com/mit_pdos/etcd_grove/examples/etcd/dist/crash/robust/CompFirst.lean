@@ -619,7 +619,7 @@ bound up to `etcdSteps` (gap 4: A′'s `Hd`, `Hcls.1`, `Hrb`), over `compWalA_fi
 theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (Hd : d.WellFormed) (Hauth : d.cfg.auth = false) (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (hWA : compWalA_first.law (memberCfgD d i) P)
-    (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) :
+    (Addr : IProp etcdDistGF := memberAddrD c d i) :
     MemberDiskI.first.law (I_comp (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) c d boot i .none Addr := by
   intro L m σ hL hm Hσ
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
