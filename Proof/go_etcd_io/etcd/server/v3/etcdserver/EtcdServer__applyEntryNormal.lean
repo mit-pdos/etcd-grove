@@ -2762,7 +2762,7 @@ theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
     (hs : List auth.AuthState) (TL : List w64) (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF) (cl : w64),
-    E.authMode = .on γa → True →
+    E.authMode = .on γa →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.uberQueryC ua { E with win := wn } Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
           (auth.latestResC stl (.on γa) T) AG BLq ∗
@@ -2793,8 +2793,8 @@ theorem queryEntryOn_win (h : queryEntryOn.spec (GF := GF) (hG := hG)) :
           auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
           apply.cPost v3 Pre Post True ∗
           (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)) }} :=
-  fun AG BLq lg e m ua w v3 E wn Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM _ =>
-    h AG BLq lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM (fun _ _ => trivial)
+  fun AG BLq lg e m ua w v3 E wn Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM =>
+    h AG BLq lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM
 
 set_option hygiene false in
 /-- The auth row opened for a query, with the applier's contract, at the plain writer. -/
@@ -2843,7 +2843,7 @@ local macro "query_arm" ch:term:max ag:term:max bl:term:max bel:term:max pk:term
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
       (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot γa stl
-      $bel T $pk $wb sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM trivial $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
+      $bel T $pk $wb sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
       as %ar %id ⟨HRD, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, %Hstep0, HRes, #Hdel, -, HNS,
         HRS, HT, Htp, Hfu, Htie, Hout, HQT⟩
   · (try simp only [↓reduceIte])
@@ -2906,7 +2906,7 @@ local macro "query_replay" ch:term:max : tactic => `(tactic| (
   (try wp_auto)
   wp_apply queryEntryOn_win (hQ) (fun _ => E.adminGate) apply.noRd fv.lg e m ua fv.w false E wn $ch iprop(True) iprop(True) iprop(True) x rq id0 RD
     (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none γa stl
-    bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.bkRd _ hM trivial $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
+    bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.bkRd _ hM $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
     as %ar %id ⟨HRD, Htt, Hrt, #Har, -, %Hid, %x', %out, HKV, %Hstep0, -, -, -, -, HRS, HT,
       Htp, Hfu, Htie, -, -⟩
   · simp only [↓reduceIte, Bool.false_eq_true]
