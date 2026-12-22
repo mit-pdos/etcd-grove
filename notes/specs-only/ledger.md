@@ -8,6 +8,26 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: no downgrade record is enabled, and `Status` says so (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgrec/2026-12-22`)
+
+- **Spec.** `RaftCluster.DowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`, `applierV3backend.DowngradeInfoSet.spec`, `v3rpc.maintenanceServer.Status.spec`.
+  Vocabulary: `membership.rcDgSlot`, `version.monitorServerOk`, `statusCallee`, the applier's contracts.
+- **Defect.** Too weak: a record could be enabled, with a target the monitor may take (`version.targetOk`), and `Status` said nothing of
+  its `DowngradeInfo`. The downgrade workload needs `Cancel` to find none enabled, and checks `Status`.
+- **Evidence.** `NewCluster` makes `{Enabled: false}`; `Recover` loads nil, the image holding no record (`clusterImageOk`,
+  `membershipBackend.DowngradeInfoFromBackend.spec`); `SetDowngradeInfo` runs only for a committed `DowngradeInfoSet`, and none is
+  proposed: `rqOk` is `False` of one, and each proposer proves `rqOk` of its own request.
+- **Change.** `version.dgRecOk en tv := en = false` in place of `en = true → version.targetOk tv`, at each of these places.
+  `Status`'s response has `downgradeInfo` absent or with `enabled = false`.
+- **Asks for more.** `SetDowngradeInfo` and `applierV3backend.DowngradeInfoSet` now cover only a record that is not enabled, and say
+  nothing of one that is. No caller loses anything: `dispatch` never gets there, by `rqOk`.
+- **To admit downgrades.** Widen `dgRecOk` (to `en = true →` the target's rule) and `apply.clusterMMOk` (the version becomes the
+  target), and drop `rqOk`'s clause. `EtcdServer.downgradeEnable` proposes a request only for a target one minor below the cluster's
+  version; its spec has to take as a premise that the target is not that one, which its caller proves of the workload's requests.
+- **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more; the axioms
+  that take the lock claim less. No top-level statement changes.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447), the rows are pending.
 ## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
 - **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,
