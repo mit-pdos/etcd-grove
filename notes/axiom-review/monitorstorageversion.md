@@ -88,5 +88,8 @@ which no deployment here runs (and which writes patch 0 too).
 
 **What is outside.** A database file that etcd did not write (edited by hand, or prepared) with a patch in the key. No new
 premise says so: the top-level statements already start every member with an empty data directory (`ServerStart`,
-`etcdWalAreasInit`), and every later file is one the proof's own steps wrote. The `bootstrap` axioms take the row as a
-premise about the image they open, as they take its other rows.
+`etcdWalAreasInit`), and every later file is one the proof's own steps wrote. `bootstrap.wp_proofRestart` takes the row as a
+premise about the image it opens, beside the image's other rows. The three first-start axioms open a new backend, which holds
+no storage version. All four now also give that the opened backend keeps the bound.
+`k8s_robust_single_process` takes `bootstrap`'s first-start contract as a hypothesis (`Hprem₁`, `Hprem₂`), so that hypothesis
+gets stronger, its text unchanged: a top-level change, for Upamanyu.

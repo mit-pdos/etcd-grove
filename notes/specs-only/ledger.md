@@ -66198,6 +66198,9 @@ assumption that the proxy metrics register successfully.
   - *Committing.* `fkOkG` records that where `VK` the bit is `true`, so `obsInX` (the batch lock's inputs at a commit point) holds
     `⌜P.VK = true → hvWfD P S⌝`; `obsIn_eq` is now one direction (`obsIn_of_X`), the only one used. A hook's certificate of `S` takes its row
     from there (`obsInX_svKeyOk`). `senderImage.law` and `StopImage.stop_obs` take the persistent bit `hvV γB true`.
+- **Top-level reach.** `k8s_robust_single_process.spec` alone (signed walk): `Hprem₁`/`Hprem₂` unfold to `etcdstart.bootPremise`,
+  `bootstrapContract` and `bootOk`, whose backend now has `VK`. The hypothesis gets stronger (the theorem weaker), text unchanged; the
+  first-start `bootstrap` axioms still discharge it. As the 2026-12-06 entry on the contract's link, it needs Upamanyu's acceptance.
 - **Rejected.** The bound in `metaIs` (128 files, four bootstrap axioms) or in `mvccImage` (its congruence at the `Key` bucket fails); the bit in
   the batch lock's data resource `metaTMR` (every place that builds one would need the bit from the fresh-names step).
 - **Decision.** Placement approved by the coordinator; the axioms whose fingerprints move are listed for coordinator E before landing.
