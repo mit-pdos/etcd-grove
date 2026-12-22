@@ -21,12 +21,17 @@ waits for the applied index and reads the lessor, or forwards over HTTP; it neve
 **D2. `raftRespOk` has no single direction** (`monitorStorageVersion`, both `leaseTimeToLive`, `bootstrap.wp_proof_dist`). It is part of `raftProto`, and
 the precondition says an address has exactly that protocol (`http.httpProtoAt`). A host at it owes the clause, and a client learns it. The
 clause: a `GET /version` answer of any status is `version.versionsBodyOk` (the JSON of a `Versions` of this build's server version, a prefix
-of it, or no JSON object). What produces it, of every handler the deployments serve at a peer address:
+of it, or no JSON object). Whoever serves at such an address proves its handler at the protocol, this clause included. Its proofs, by
+reading (which top-level theorem serves which of these handlers was not traced):
 - etcd's `/version` handler, **proved**: `etcdhttp.serveVersion.wp_proof` and `versionHandler.wp_proof`, over the model of `json.Marshal`
   (`encoding.json.MarshalVersionsPtr.wp_proof`), with `etcdhttp.versionsBodyOk_versionsOf`; linked into `newPeerHandler` in
   `dist/NewPeerHandlerDistLinked.lean`.
 - the mux of the transport's own handler (`RaftHandler`), which has no `/version`: a `404` or a redirect, neither a JSON object
   (`versionsBodyOk_notFound`, `versionsBodyOk_redir`; `TransportHandler.lean`).
+- the handler of a restarting member (`raftSwap.lean`): an empty body; the http server's own answers: `versionsBodyOk_srvAnswers`.
+
+The client's side is `raftProto_resp_version` (`Stream.lean`), used by `VersionPeersNet.lean`. Trusted below the handler's proof: the model of
+`encoding/json` and the generated codec of `Versions`.
 
 Go: `examples/axiomcx/peerroutes`, `TestVersion`, compares the real peer handler's body with that JSON byte for byte.
 
