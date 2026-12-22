@@ -40,7 +40,7 @@ func TestDowngradeVersions(t *testing.T) {
 // passes on a second Enable.
 func TestDowngradeThreeMembers(t *testing.T) {
 	pfx := fmt.Sprintf("downgrade%d", os.Getpid()%100000)
-	base := uint64(24000 + 10*rand.IntN(1000))
+	base := uint64(10000 + 10*rand.IntN(2200)) // below Linux's ephemeral ports (32768)
 	ms := etcdstart.Members(pfx, 3, base, base+3)
 	walarea.ResetMembers(t, ms)
 	t.Cleanup(func() {
