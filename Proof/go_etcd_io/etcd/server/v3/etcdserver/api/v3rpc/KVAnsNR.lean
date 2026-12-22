@@ -648,7 +648,7 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
     · simp only [traceutil.ownTraceOpt]; itrivial
     ipureintro; exact validSortTarget_of_rangeCheck o Hok.1
   ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
-  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, #HwO, #HrR⟩)
+  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, #HwO, -, #HrR⟩)
   · obtain ⟨rfl, Hrn⟩ := Herr
     iunfold rangeReadOkM at Hok'
     icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hres, Hown, #Hrtc⟩

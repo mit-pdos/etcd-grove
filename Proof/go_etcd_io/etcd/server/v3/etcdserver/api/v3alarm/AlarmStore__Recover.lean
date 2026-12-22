@@ -31,7 +31,7 @@ instance (priority := high) alarmStore_typeRepr_u' :
 theorem v3alarm.AlarmStore.Recover.wp_proof
     (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) := by
-  intro a be0 abl lg be γB P W Pk qo S r Sb hS hRB hhas
+  intro a be0 abl lg be γB P W Pk qo S r Sb PA hS hRB hhas hPA
   wp_start as ⟨#Ha, Hon, #Hbb, #Hbl, %Hlgnn, %Hablnn, #HB, Ho, Hwb, Hwb', Hpl, Htk, Hrb, %Hr, Hct⟩
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -42,7 +42,7 @@ theorem v3alarm.AlarmStore.Recover.wp_proof
   icases Ha with ⟨%γHa, #Ha⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
   iunfold alarmLockInv at HR
-  icases HR with ⟨%tm, %S1, %ab, Htypes, -, Hbe⟩
+  icases HR with ⟨%tm, %S1, %ab, Htypes, -, Hbe, -⟩
   iunfold alarmBeOn at Hon
   icases Hon with ⟨%S0, Hon⟩
   iunfold alarmSt at Hon
@@ -85,6 +85,7 @@ theorem v3alarm.AlarmStore.Recover.wp_proof
     iunfold alarmLockInv
     iexists tm', Sb, alarmBkIface abl
     iframe Htypes Hm' Hbe
+    ipureintro; exact hPA
   (try wp_auto)
   iapply HΦ
   iframe Ho Hpl Htk Hrb Hct

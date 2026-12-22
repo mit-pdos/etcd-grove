@@ -87,7 +87,7 @@ theorem dataBorn_restoreAlarms [HasExt reflectExt] (c : DataNU) (img : GooseLoca
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be :
           GoInterface) ∗
       ∃ a : Loc, ⌜a ≠ null⌝ ∗ srvAlarmStoreAddr s ↦ a ∗
-        isAlarmStore a ∗ alarmEmpty a d.be ∗ alarmApplyOk a }} := by
+        isAlarmStore a (· = []) ∗ alarmEmpty a d.be ∗ alarmApplyOk a (· = []) }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   dsimp only

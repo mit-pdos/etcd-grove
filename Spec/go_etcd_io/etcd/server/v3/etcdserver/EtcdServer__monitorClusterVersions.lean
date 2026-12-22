@@ -38,7 +38,8 @@ the server's, `Major.Minor.0` of the members' minimum with the local member's am
 level-1 token (`levelTok 1`, given back), with which `Logger()` borrows a slot for its read lock (until then
 `Logger()` read-locked without one: what the spec now rules out).
 The plain peer URLs of this cluster ensure that `/version` and `/downgrade/enabled` remain
-the request paths, outside `/members/promote/`. -/
+the request paths, outside `/members/promote/`. Its HTTP clients follow no redirect
+(`cluster_util.go`: `ErrUseLastResponse`), so no request of its carries a query (`http.reqAt`, #102 item 9). -/
 abbrev EtcdServer.monitorClusterVersions.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗

@@ -3380,7 +3380,7 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
     · simp only [traceutil.ownTraceOpt]; itrivial
     ipureintro; exact validSortTarget_of_rangeCheck o Hok.1
   ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
-  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, -, #HrR⟩)
+  icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, -, -, #HrR⟩)
   · obtain ⟨rfl, Hrn⟩ := Herr
     iunfold rangeReadOkM at Hok'
     icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hres, Hown, #Hrtc⟩

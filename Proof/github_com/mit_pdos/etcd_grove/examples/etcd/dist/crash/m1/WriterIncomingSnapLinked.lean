@@ -110,12 +110,12 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     let Chan := fun (α : ApplyNames) (lw : GName) => {srvApi.srvChan (GF := GF) α lw with loan := true}
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr γr.raft.raft.boot.length γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
-      alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+      alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
-      srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
+      srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI

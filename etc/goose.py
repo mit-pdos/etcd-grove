@@ -780,6 +780,8 @@ PROJECTS = [
         # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
         # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
         + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        # (#102 item 9, 2026-12-22) `NewHealthHandler`'s `json.Marshal(h)` of a `Health` (two strings), as `Versions`
+        + ["go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.Health"]
         # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
         # `*version.DowngradeInfo` (the server's), the `Versions` precedent
         + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
@@ -3310,6 +3312,45 @@ def go_mod_requires(f):
     return reqs
 
 
+def go_mod_godebug_errors():
+    """What could build a non-empty default of one of net/url's two GODEBUG settings into a verified program of this
+    repository (a project's `local` packages, GO_MOD_PINS's and CLIENT_GO_PINS's modules): a go line below 1.26 in its
+    module's go.mod or go.work (urlstrictcolons changed there, urlmaxqueryparams in 1.24: internal/godebugs/table.go), a godebug
+    line there, a //go:debug line. (Only examples/ has main modules.) internal/godebug's Go model (models/internal/godebug/model.go) reads the
+    $GODEBUG variable only, so it is right only without them. Not checked: build flags (-ldflags=-X)."""
+    errors, mods = [], {os.path.join(ROOT, f) for f in {**GO_MOD_PINS, **CLIENT_GO_PINS}}
+    locals_ = {os.path.join(ROOT, p.local) for p in PROJECTS
+               if p.local and p.local.split(os.sep)[0] == "examples"}
+    for d in locals_:
+        while d != ROOT and not os.path.isfile(os.path.join(d, "go.mod")):
+            d = os.path.dirname(d)
+        if d != ROOT:
+            mods.add(os.path.join(d, "go.mod"))
+    for f in list(mods):
+        d = os.path.dirname(f)
+        while d != ROOT:
+            if os.path.isfile(os.path.join(d, "go.work")):
+                mods.add(os.path.join(d, "go.work"))
+            d = os.path.dirname(d)
+    see = "revisit models/internal/godebug/model.go"
+    for f in sorted(mods):
+        text = open(f, encoding="utf-8").read()
+        rel = os.path.relpath(f, ROOT)
+        m = re.search(r"^\s*go\s+(\d+)\.(\d+)", text, re.M)
+        if not m or (int(m.group(1)), int(m.group(2))) < (1, 26):
+            errors.append(f"{rel}: its go line is below 1.26: {see}")
+        if re.search(r"^\s*godebug\b", text, re.M):
+            errors.append(f"{rel}: a godebug line: {see}")
+    for d in sorted(locals_ | {os.path.dirname(f) for f in mods}):
+        for dp, _, fs in os.walk(d):
+            for n in fs:
+                if n.endswith(".go") and not n.endswith("_test.go"):
+                    g = os.path.join(dp, n)
+                    if re.search(rb"^//go:debug\b", open(g, "rb").read(), re.M):
+                        errors.append(f"{os.path.relpath(g, ROOT)}: a //go:debug line: {see}")
+    return sorted(set(errors))
+
+
 def go_mod_pin_errors():
     """The replaces of GO_MOD_PINS's go.mod files not at their project's pinned revision, and the
     requirements of CLIENT_GO_PINS's that differ from their reference's."""
@@ -4042,7 +4083,7 @@ def main():
     jobs = max(1, int(os.environ.get("GOOSE_JOBS") or 4))
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
         ok = list(ex.map(lambda a: translate(a[0], a[1], bindir, rev, a[2], args.check), sources))
-    pin_errors = go_mod_pin_errors()
+    pin_errors = go_mod_pin_errors() + go_mod_godebug_errors()
     for e in pin_errors:
         print("goose.py: " + e, file=sys.stderr)
     if not all(ok) or (args.check and pin_errors):

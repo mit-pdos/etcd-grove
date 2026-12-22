@@ -408,9 +408,11 @@ local macro "range_tailOn" : tactic => `(tactic| (
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
       iright
       ihave #HeW := rangeWhyOut_of_result s E.authMode n tok o respv ei log _ crev $$ Hres
+      ihave #HeX := rangeIndexWhy_of_result s E.authMode n tok o respv ei log crev
+        ⟨by have := hlL.2.1; omega, hlL.2.2.1, hlL.2.2.2.2.2⟩ $$ Hres
       ihave #HeR := rangeRefuseWhy_of_result s E.authMode γr c n tok o respv ei log _ crev $$ [] Hres
       · iframe #
-      iframe HeE HeO HeW HeR
+      iframe HeE HeO HeW HeX HeR
       ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
@@ -480,6 +482,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave #HsW1 := rangeWhy_mono s E.authMode n nA HnA _ o _ $$ HsWA
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
       · unfold rangeWhyOut; ileft; iexact HsW1
+      ihave #HsX := rangeIndexWhy_of_why s E.authMode n tok o _ $$ HsW1
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
         ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
       · wp_auto
@@ -501,7 +504,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
-        iframe HsE1 HsO HsW HsR
+        iframe HsE1 HsO HsW HsX HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
       · ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
         wp_auto
@@ -512,7 +515,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
         ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
-        iframe HsE1 HsO HsW HsR
+        iframe HsE1 HsO HsW HsX HsR
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
 
 set_option maxRecDepth 20000 in
@@ -739,7 +742,7 @@ theorem EtcdServer.Range.wp_proof
         (∃ nA : Nat, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗
           (if o.base.serializable then iprop(True) else authFloorAt (.on γa) γr c nA)) ∗
         «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
-      (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
+      (∃ rei : GoInterfaceOk, ⌜v = returnVal #() ∧ o.base.serializable = false⌝ ∗
         err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
         traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
         readErrIs (GoInterface.ok rei) ∗
@@ -767,7 +770,7 @@ theorem EtcdServer.Range.wp_proof
         iright
         iexists rei
         isplitr
-        · ipureintro; rfl
+        · ipureintro; exact ⟨rfl, Hser⟩
         iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
       | nil =>
         ihave #Hri' := Hri $$ %rfl
@@ -824,6 +827,7 @@ theorem EtcdServer.Range.wp_proof
     wp_auto
     range_tailOn
   · -- the read index's error: return
+    obtain ⟨Hv, Hlin⟩ := Hv
     subst Hv
     wp_auto
     ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
@@ -844,8 +848,9 @@ theorem EtcdServer.Range.wp_proof
     iright
     ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
     ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
+    ihave #HrX := rangeIndexWhy_of_read s E.authMode n tok o (GoInterface.ok rei) Hlin $$ HrdE
     ihave #HrR := rangeRefuseWhy_read s E.authMode γr c n tok o _ (by intro h; cases h) $$ [$HpkA $HpkE] HrdE
-    iframe HrE HrO HrW HrR
+    iframe HrE HrO HrW HrX HrR
     ipureintro; exact ⟨rfl, by intro h; cases h⟩
 
 end proof

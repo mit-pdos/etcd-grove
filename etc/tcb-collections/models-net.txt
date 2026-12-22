@@ -10,8 +10,6 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/models-net.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/models-net.txt --check --update
 roots ^Net/Proof/net/rpc/
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
