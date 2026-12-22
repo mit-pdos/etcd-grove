@@ -148,7 +148,7 @@ theorem statusCalleeAt_of_read [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.f
     iapply (serverVersionAdapter.wp_GetDowngradeInfo va s cl) $$ [] [HΦ HP]
     · iframe #
     inext
-    iintro %d ⟨%tv, %en, Hd⟩
+    iintro %d ⟨%tv, %en, Hd, -⟩
     iapply HΦ
     iframe HP
     iright
