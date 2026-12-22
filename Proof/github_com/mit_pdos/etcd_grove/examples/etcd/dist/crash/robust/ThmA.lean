@@ -37,6 +37,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.StableAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootFloor
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.HealthFloor
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootCfgLinked
 
 @[expose] public section
@@ -71,7 +72,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The initial allocation supplies the stable names once. Keep them outside
 the disk interface, since each restart chooses its own store names. -/
-def Robust.memberPcViewAt [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
+def Robust.memberPcViewAt [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
     (d : Deployment) (boot : List LogEntry) (i : Nat)
     -- (#102 item 9) the name of the member's KV floor, `none` if it keeps none
     (g : Option GName) (Addr : IProp GF)
@@ -81,7 +83,9 @@ def Robust.memberPcViewAt [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberD
     memberLeaseRest (c.view d.cfg.auth) (memberIdD d i) ∗ memberKvRest g (c.view d.cfg.auth) ∗
     spenderRest ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)))
 
-abbrev Robust.memberPcView [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
+abbrev Robust.memberPcView [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
     (d : Deployment) (boot : List LogEntry) (i : Nat) :=
   Robust.memberPcViewAt I c d boot i none
     (memberAddrD c d i)
@@ -134,8 +138,8 @@ theorem Serve_dist.specAtMember_mono [π : NetProtoGS] {c : ClusterNames} {au : 
     (h : Serve_dist.specAtMember (GF := GF) (hG := hG) c au lm a mid g Addr' df) :
     Serve_dist.specAtMember (GF := GF) (hG := hG) c au lm a mid g Addr df := by
   intro _ _ s ρ E₀ lg γn γl hlm hlp hi
-  refine .trans ?_ (h s ρ E₀ lg γn γl hlm hlp hi)
-  iintro #Hw !> %Φ ⟨H1, H2, H3, H4, H5, Ha⟩ HΦ
+  have Hw := h s ρ E₀ lg γn γl hlm hlp hi
+  iintro %Φ ⟨H1, H2, H3, H4, H5, Ha⟩ HΦ
   iapply Hw $$ [H1 H2 H3 H4 H5 Ha] HΦ
   iframe H1 H2 H3 H4 H5
   iapply hA $$ Ha
@@ -484,7 +488,8 @@ theorem member_crash_boot_R_any_at_input [HasExt reflectExt] [GoGlobalContext] [
             (by rw [he]; exact h.2)
             (by rw [show c.γk.ch0 = apply.alarmChain true false false from Hcok.2.2.2.2.2.1]; rfl))) $$ [Htok HNS Hstart]
       · ihave #Hha : healthAddrAt d.cfg.auth m.health g (c.view d.cfg.auth).kv $$ []
-        · iapply hHA; iunfold memberDistFacts at Hdf2; icases Hdf2 with ⟨-, #HA, -⟩; iexact HA
+        · iapply (show Addr ⊢ healthAddrAt d.cfg.auth m.health g (c.view d.cfg.auth).kv from hHA)
+          iunfold memberDistFacts at Hdf2; icases Hdf2 with ⟨-, #HA, -⟩; iexact HA
         iframe; iframe #
       iexact HΦ
     wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜actual.WellFormed⌝ -∗ Rg) v actual i
@@ -786,7 +791,8 @@ theorem clusterStartDCC_R_lx_at_input [HasExt reflectExt] [GoGlobalContext] [lct
     intro i m env hm hE hB
     refine member_crash_boot_R_any_at_input input d Hd boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok hinj (I c i)
       (kf (memberIdD d i))
-      (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) df
+      (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0)))
+      (by rw [members_getD d i m hm]; exact hHA c i m hm) df
       (hLaws c i hcret (ClusterOk.member_grant_prefix Hok hm) ⟨Hcok, Hγb, Hbf⟩) ?_ hCL
     rw [members_getD d i m hm]
     exact hServe c i m hm ⟨Hcok, Hγb, Hbf⟩
@@ -952,8 +958,10 @@ theorem clusterStartDCC_R_lx [HasExt reflectExt] [GoGlobalContext] [lctx : GoLoc
     · iapply kvFloorsFresh_none d.members (memberIdD d)
     imodintro
     iexists c
-    iframe H1 Hf Hkv H
-    iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := etcdDistGF) a (c.view d.cfg.auth) mid) c $$ Hcs
+    iframe H1 Hf Hkv
+    isplitl [Hcs]
+    · iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := etcdDistGF) a (c.view d.cfg.auth) mid) c $$ Hcs
+    iExactEq H; rfl
   intro c i m hm hs L
   refine Serve_dist.specAtMember_mono (hG := ⟨G, atCtx L⟩) (withHealth_addr d noFloor _ c _ _) ?_
   intro _ _ s ρ E₀ lg γn γl hlm hlp hi
