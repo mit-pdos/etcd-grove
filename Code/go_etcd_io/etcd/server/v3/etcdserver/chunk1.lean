@@ -170,6 +170,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"RoleRevokePermission"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Start_unfold : MethodUnfold serverVersionAdapter.ty go!"Start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Stop_unfold : MethodUnfold serverVersionAdapter.ty go!"Stop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Stopping_unfold : MethodUnfold serverVersionAdapter.ty go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   StoppingNotify_unfold : MethodUnfold serverVersionAdapter.ty go!"StoppingNotify" (LamV "$r"
@@ -178,6 +180,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Term_unfold : MethodUnfold serverVersionAdapter.ty go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  TryTransferLeadershipOnShutdown_unfold : MethodUnfold serverVersionAdapter.ty go!"TryTransferLeadershipOnShutdown" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"TryTransferLeadershipOnShutdown"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Txn_unfold : MethodUnfold serverVersionAdapter.ty go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Txn"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   UpdateMember_unfold : MethodUnfold serverVersionAdapter.ty go!"UpdateMember" (LamV "$r"
@@ -246,6 +250,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getTxPostLockInsideApplyHook_unfold : MethodUnfold serverVersionAdapter.ty go!"getTxPostLockInsideApplyHook" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTxPostLockInsideApplyHook"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  hasMultipleVotingMembers_unfold : MethodUnfold serverVersionAdapter.ty go!"hasMultipleVotingMembers" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"hasMultipleVotingMembers"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   isActive_unfold : MethodUnfold serverVersionAdapter.ty go!"isActive" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   isLeader_unfold : MethodUnfold serverVersionAdapter.ty go!"isLeader" (LamV "$r"
@@ -482,6 +488,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"RoleRevokePermission"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Start_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Stop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Stopping_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"StoppingNotify" (LamV "$r"
@@ -490,6 +498,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Term_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_TryTransferLeadershipOnShutdown_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"TryTransferLeadershipOnShutdown" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"TryTransferLeadershipOnShutdown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Txn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_UpdateMember_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UpdateMember" (LamV "$r"
@@ -558,6 +568,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getTxPostLockInsideApplyHook_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"getTxPostLockInsideApplyHook" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTxPostLockInsideApplyHook"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_hasMultipleVotingMembers_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"hasMultipleVotingMembers" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"hasMultipleVotingMembers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_isActive_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"isActive" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_isLeader_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"isLeader" (LamV "$r"
@@ -726,10 +738,12 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.RoleList_unfold
   serverVersionAdapter.TypeAssumptions.RoleRevokePermission_unfold
   serverVersionAdapter.TypeAssumptions.Start_unfold
+  serverVersionAdapter.TypeAssumptions.Stop_unfold
   serverVersionAdapter.TypeAssumptions.Stopping_unfold
   serverVersionAdapter.TypeAssumptions.StoppingNotify_unfold
   serverVersionAdapter.TypeAssumptions.StorageVersion_unfold
   serverVersionAdapter.TypeAssumptions.Term_unfold
+  serverVersionAdapter.TypeAssumptions.TryTransferLeadershipOnShutdown_unfold
   serverVersionAdapter.TypeAssumptions.Txn_unfold
   serverVersionAdapter.TypeAssumptions.UpdateMember_unfold
   serverVersionAdapter.TypeAssumptions.UserAdd_unfold
@@ -764,6 +778,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.getPeerHashKVs_unfold
   serverVersionAdapter.TypeAssumptions.getTerm_unfold
   serverVersionAdapter.TypeAssumptions.getTxPostLockInsideApplyHook_unfold
+  serverVersionAdapter.TypeAssumptions.hasMultipleVotingMembers_unfold
   serverVersionAdapter.TypeAssumptions.isActive_unfold
   serverVersionAdapter.TypeAssumptions.isLeader_unfold
   serverVersionAdapter.TypeAssumptions.kickLeasePrimary_unfold
@@ -883,10 +898,12 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_RoleList_unfold
   serverVersionAdapter.TypeAssumptions.ptr_RoleRevokePermission_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Start_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_Stop_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Stopping_unfold
   serverVersionAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
   serverVersionAdapter.TypeAssumptions.ptr_StorageVersion_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Term_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_TryTransferLeadershipOnShutdown_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Txn_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UpdateMember_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UserAdd_unfold
@@ -921,6 +938,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_getPeerHashKVs_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getTerm_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_hasMultipleVotingMembers_unfold
   serverVersionAdapter.TypeAssumptions.ptr_isActive_unfold
   serverVersionAdapter.TypeAssumptions.ptr_isLeader_unfold
   serverVersionAdapter.TypeAssumptions.ptr_kickLeasePrimary_unfold
@@ -1399,6 +1417,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"RoleRevokePermission"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Start_unfold : MethodUnfold hasherAdapter.ty go!"Start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Stop_unfold : MethodUnfold hasherAdapter.ty go!"Stop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Stopping_unfold : MethodUnfold hasherAdapter.ty go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   StoppingNotify_unfold : MethodUnfold hasherAdapter.ty go!"StoppingNotify" (LamV "$r"
@@ -1408,6 +1428,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   Term_unfold : MethodUnfold hasherAdapter.ty go!"Term" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   TriggerCorruptAlarm_unfold : MethodUnfold hasherAdapter.ty go!"TriggerCorruptAlarm" hasherAdapter.TriggerCorruptAlarm.impl
+  TryTransferLeadershipOnShutdown_unfold : MethodUnfold hasherAdapter.ty go!"TryTransferLeadershipOnShutdown" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"TryTransferLeadershipOnShutdown"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Txn_unfold : MethodUnfold hasherAdapter.ty go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Txn"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   UpdateMember_unfold : MethodUnfold hasherAdapter.ty go!"UpdateMember" (LamV "$r"
@@ -1476,6 +1498,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getTxPostLockInsideApplyHook_unfold : MethodUnfold hasherAdapter.ty go!"getTxPostLockInsideApplyHook" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTxPostLockInsideApplyHook"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  hasMultipleVotingMembers_unfold : MethodUnfold hasherAdapter.ty go!"hasMultipleVotingMembers" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"hasMultipleVotingMembers"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   isActive_unfold : MethodUnfold hasherAdapter.ty go!"isActive" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   isLeader_unfold : MethodUnfold hasherAdapter.ty go!"isLeader" (LamV "$r"
@@ -1718,6 +1742,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"RoleRevokePermission"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Start_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Start" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Stop" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Stopping_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Stopping" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Stopping"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"StoppingNotify" (LamV "$r"
@@ -1728,6 +1754,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_TriggerCorruptAlarm_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"TriggerCorruptAlarm" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve hasherAdapter.ty go!"TriggerCorruptAlarm"))) (App (Val (GoInstruction (GoLoad hasherAdapter.ty))) (Var "$r"))))
+  ptr_TryTransferLeadershipOnShutdown_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"TryTransferLeadershipOnShutdown" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"TryTransferLeadershipOnShutdown"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Txn" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Txn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_UpdateMember_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"UpdateMember" (LamV "$r"
@@ -1796,6 +1824,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getTxPostLockInsideApplyHook_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"getTxPostLockInsideApplyHook" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"getTxPostLockInsideApplyHook"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_hasMultipleVotingMembers_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"hasMultipleVotingMembers" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"hasMultipleVotingMembers"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_isActive_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"isActive" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"isActive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_isLeader_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"isLeader" (LamV "$r"
@@ -1970,11 +2000,13 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.RoleList_unfold
   hasherAdapter.TypeAssumptions.RoleRevokePermission_unfold
   hasherAdapter.TypeAssumptions.Start_unfold
+  hasherAdapter.TypeAssumptions.Stop_unfold
   hasherAdapter.TypeAssumptions.Stopping_unfold
   hasherAdapter.TypeAssumptions.StoppingNotify_unfold
   hasherAdapter.TypeAssumptions.StorageVersion_unfold
   hasherAdapter.TypeAssumptions.Term_unfold
   hasherAdapter.TypeAssumptions.TriggerCorruptAlarm_unfold
+  hasherAdapter.TypeAssumptions.TryTransferLeadershipOnShutdown_unfold
   hasherAdapter.TypeAssumptions.Txn_unfold
   hasherAdapter.TypeAssumptions.UpdateMember_unfold
   hasherAdapter.TypeAssumptions.UserAdd_unfold
@@ -2009,6 +2041,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.getPeerHashKVs_unfold
   hasherAdapter.TypeAssumptions.getTerm_unfold
   hasherAdapter.TypeAssumptions.getTxPostLockInsideApplyHook_unfold
+  hasherAdapter.TypeAssumptions.hasMultipleVotingMembers_unfold
   hasherAdapter.TypeAssumptions.isActive_unfold
   hasherAdapter.TypeAssumptions.isLeader_unfold
   hasherAdapter.TypeAssumptions.kickLeasePrimary_unfold
@@ -2130,11 +2163,13 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_RoleList_unfold
   hasherAdapter.TypeAssumptions.ptr_RoleRevokePermission_unfold
   hasherAdapter.TypeAssumptions.ptr_Start_unfold
+  hasherAdapter.TypeAssumptions.ptr_Stop_unfold
   hasherAdapter.TypeAssumptions.ptr_Stopping_unfold
   hasherAdapter.TypeAssumptions.ptr_StoppingNotify_unfold
   hasherAdapter.TypeAssumptions.ptr_StorageVersion_unfold
   hasherAdapter.TypeAssumptions.ptr_Term_unfold
   hasherAdapter.TypeAssumptions.ptr_TriggerCorruptAlarm_unfold
+  hasherAdapter.TypeAssumptions.ptr_TryTransferLeadershipOnShutdown_unfold
   hasherAdapter.TypeAssumptions.ptr_Txn_unfold
   hasherAdapter.TypeAssumptions.ptr_UpdateMember_unfold
   hasherAdapter.TypeAssumptions.ptr_UserAdd_unfold
@@ -2169,6 +2204,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_getPeerHashKVs_unfold
   hasherAdapter.TypeAssumptions.ptr_getTerm_unfold
   hasherAdapter.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
+  hasherAdapter.TypeAssumptions.ptr_hasMultipleVotingMembers_unfold
   hasherAdapter.TypeAssumptions.ptr_isActive_unfold
   hasherAdapter.TypeAssumptions.ptr_isLeader_unfold
   hasherAdapter.TypeAssumptions.ptr_kickLeasePrimary_unfold
