@@ -2824,7 +2824,7 @@ local macro "query_arm" ch:term:max bl:term:max hgt:term:max hbl:term:max hook:t
       bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A).ids) $bl _ hM trivial $$ [Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hhk]
       as %ar %id ⟨HRD, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, %Hstep0, HRes, #Hdel, -, HNS,
         HRS, HT, Htp, Hfu, Htie, Hout, HQT⟩
-  · simp only [↓reduceIte]
+  · (try simp only [↓reduceIte])
     iframe HUA Hwok' HRD He HKV Htt HT Htp Hlend HRS Hlc Hawt Hhk
     isplitr
     · iunfold entryRegd at Hreg
@@ -2840,7 +2840,7 @@ local macro "query_arm" ch:term:max bl:term:max hgt:term:max hbl:term:max hook:t
     isplitr
     · ipureintro; rw [Hch, hAuthOn]; rfl
     iframe Hfu Htie; ipureintro; exact Hhl
-  isimp only [↓reduceIte] at HQT
+  (try isimp only [↓reduceIte] at HQT)
   icases HQT with ⟨#HqA, #HtA0⟩
   ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
   obtain ⟨Hstep, hl', hc'⟩ := Hstep0
@@ -2894,7 +2894,7 @@ local macro "query_replay" ch:term:max : tactic => `(tactic| (
     isplitr
     · iexact Hlgnn
     isplitr
-    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, fun h => nomatch h, fun h => nomatch h⟩
+    · ipureintro; exact ⟨hdec, hid, hqr, HaOn ▸ hdk, Hrb, (fun h => nomatch h), (fun h => nomatch h)⟩
     isplitr
     · ipureintro; rw [Hch, hAuthOn]; rfl
     iframe Hfu Htie; ipureintro; exact Hhl
@@ -4199,7 +4199,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           · have h := Hoff0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
             rw [(authQueryOk_kinds rq hqr).2.2.2.2.1] at h; cases h
           · exact (hlegacy hau).2
-        query_arm (srvApi.srvChan γ ρ.lw) apply.noRd (fun _ _ _ => hgate) (Or.inl rfl)
+        query_arm (srvApi.srvChan γ ρ.lw) apply.noRd (fun _ _ _ => hgate) (Or.inl (by first | rfl | trivial))
           (hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (fun hr => by
             have hau := (authQueryOk_kinds rq hqr).2.2.2.2.1
             cases hk : γr.kv.au

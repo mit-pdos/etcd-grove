@@ -45,10 +45,10 @@ theorem etcd_userGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · intro r x
     show authUserGetReqRoC r x ⊢ _
     iintro #H
-      ihave #Hu := authUserGetReqRoC_ufRo r x $$ H
-      ihave #Hq := apply.userGet_ro r x $$ H
-      iframe Hq
-      iunfold apply.ufRoIs; iexists x.uf; iexact Hu
+    ihave #Hu := authUserGetReqRoC_ufRo r x $$ H
+    ihave #Hq := apply.userGet_ro r x $$ H
+    iframe Hq
+    iunfold apply.ufRoIs; iexists x.uf; iexact Hu
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrUserGet, apply.irrEmpty]
@@ -108,12 +108,12 @@ theorem etcd_userListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   · intro r x
     show authUserListReqRoC r x ⊢ _
     iintro #H
-      ihave #Hu := authUserListReqRoC_ufRo r x $$ H
-      iunfold authUserListReqRoC at H
-      icases H with ⟨%Hr, -⟩
-      isplitr
-      · ipureintro; exact Hr
-      iunfold apply.ufRoIs; iexists x.uf; iexact Hu
+    ihave #Hu := authUserListReqRoC_ufRo r x $$ H
+    iunfold authUserListReqRoC at H
+    icases H with ⟨%Hr, -⟩
+    isplitr
+    · ipureintro; exact Hr
+    iunfold apply.ufRoIs; iexists x.uf; iexact Hu
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrUserList, apply.irrEmpty]
@@ -173,10 +173,10 @@ theorem etcd_roleGetHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · intro r x
     show authRoleGetReqRoC r x ⊢ _
     iintro #H
-      ihave #Hu := authRoleGetReqRoC_ufRo r x $$ H
-      ihave #Hq := apply.roleGet_ro r x $$ H
-      iframe Hq
-      iunfold apply.ufRoIs; iexists x.uf; iexact Hu
+    ihave #Hu := authRoleGetReqRoC_ufRo r x $$ H
+    ihave #Hq := apply.roleGet_ro r x $$ H
+    iframe Hq
+    iunfold apply.ufRoIs; iexists x.uf; iexact Hu
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrRoleGet, apply.irrEmpty]
@@ -236,12 +236,12 @@ theorem etcd_roleListHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   · intro r x
     show authRoleListReqRoC r x ⊢ _
     iintro #H
-      ihave #Hu := authRoleListReqRoC_ufRo r x $$ H
-      iunfold authRoleListReqRoC at H
-      icases H with ⟨%Hr, -⟩
-      isplitr
-      · ipureintro; exact Hr
-      iunfold apply.ufRoIs; iexists x.uf; iexact Hu
+    ihave #Hu := authRoleListReqRoC_ufRo r x $$ H
+    iunfold authRoleListReqRoC at H
+    icases H with ⟨%Hr, -⟩
+    isplitr
+    · ipureintro; exact Hr
+    iunfold apply.ufRoIs; iexists x.uf; iexact Hu
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrRoleList, apply.irrEmpty]
@@ -301,12 +301,12 @@ theorem etcd_authStatusHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   · intro r x
     show authStatusReqRoC r x ⊢ _
     iintro #H
-      ihave #Hu := authStatusReqRoC_ufRo r x $$ H
-      iunfold authStatusReqRoC at H
-      icases H with ⟨%Hr, -⟩
-      isplitr
-      · ipureintro; exact Hr
-      iunfold apply.ufRoIs; iexists x.uf; iexact Hu
+    ihave #Hu := authStatusReqRoC_ufRo r x $$ H
+    iunfold authStatusReqRoC at H
+    icases H with ⟨%Hr, -⟩
+    isplitr
+    · ipureintro; exact Hr
+    iunfold apply.ufRoIs; iexists x.uf; iexact Hu
   · intro x
     refine ⟨rfl, ?_⟩
     simp [apply.needAdminPermission, apply.dispatchKind, irrAuthStatus, apply.irrEmpty]

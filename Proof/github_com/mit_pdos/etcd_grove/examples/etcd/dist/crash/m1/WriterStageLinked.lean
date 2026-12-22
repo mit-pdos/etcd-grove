@@ -246,7 +246,7 @@ theorem selectedBatchQW [HasExt reflectExt] (γil : GName) (L : SrvLent GF) {Ins
       notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply
       apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String
       zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID
-      mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds qo)) hw)) (row := row)
+      mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds queryEntryOn_linked qo)) hw)) (row := row)
 
 /-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **`selectedBatch` at any share `qo` of `cur`**: the batch's
 apply, applyEntries and applyAll proofs, the snapshot's, the server's `applyEntryNormal` (`wp_proof` at `qo`) and the
