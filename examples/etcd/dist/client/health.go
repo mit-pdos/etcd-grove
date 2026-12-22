@@ -15,7 +15,7 @@ import (
 )
 
 // The health workload (Lean: Workload.health): the members' health endpoints (etcdhttp/health.go), asked
-// over HTTP as a load balancer or Kubernetes' probes ask them. It writes no key, so it runs beside every
+// over HTTP without query parameters (no ?serializable=true, no ?exclude=...). It writes no key, so it runs beside every
 // workload but the ones that run alone. It relies on what an answer can promise:
 //
 //   - A healthy answer (200) of an endpoint that makes a linearizable read (/health, /readyz,
