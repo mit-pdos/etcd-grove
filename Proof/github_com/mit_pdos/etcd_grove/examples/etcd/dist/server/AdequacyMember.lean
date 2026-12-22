@@ -157,7 +157,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof_lit (holdForever.wp_proof time.Sleep.wp_proof)
-          go_etcd_io.etcd.server.v3.etcdserver.etcdhttp.wp_HandleHealth EtcdServer.wp_Alarms
+          _root_.Perennial.EtcdGrove.etcdhttp.wp_HandleHealth EtcdServer.wp_Alarms
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds config.ServerConfig.wp_WALDir

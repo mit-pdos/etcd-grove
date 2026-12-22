@@ -23,20 +23,20 @@ noncomputable section
 
 namespace Perennial.EtcdGrove.etcd_dist
 
-open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
-
-/-- The revision of a log's state is one less than the log's length. -/
-theorem kvModelSt_rev (γk : KVNames) (L : List EntryModel) : (kvModelSt γk L).rev = (kvModel γk L).length - 1 :=
-  kvStateOf_rev _
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net go_etcd_io.etcd.server.v3.etcdserver
 
 section fresh
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+/-- The revision of a log's state is one less than the log's length. -/
+theorem kvModelSt_rev (γk : KVNames) (L : List EntryModel) : (kvModelSt γk L).rev = (kvModel γk L).length - 1 :=
+  kvStateOf_rev _
 
 /-- A client's read update is about the cluster's names only. -/
 theorem kvReadAu_congr {γk γk' : KVNames} (h : kvCongr γk γk') (Q : KVState → IProp GF) :

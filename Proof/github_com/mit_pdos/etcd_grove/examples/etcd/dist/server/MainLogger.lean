@@ -143,6 +143,7 @@ theorem MainLogger.wp_proof
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
   -- (#99 boot8) the cluster's chain compacts (the peer hashKV contract's source, `hkvAnsSrc_member`)
   have hcc0 : apply.chainCompacts c.γk.ch0 = true := by rw [hch]; rfl
+  iunfold memberAddrD at Hat
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
@@ -873,7 +874,7 @@ theorem MainLogger.wp_proof
       simp only [hh, _root_.decide_false, Bool.not_false]
       wp_auto
       iapply fupd_wp
-      imod healthServeAt_plain srv Eh ρh ρ.rd m.health hh $$ [] with #Hsv
+      imod healthServeAt_plain wp_Alarms srv Eh ρh ρ.rd m.health hh $$ [] with #Hsv
       · rw [hρh]; iframe #
       imodintro
       ihave #Hsv' := Hsv
