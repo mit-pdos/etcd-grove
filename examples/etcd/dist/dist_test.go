@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 14 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 14", len(kinds))
+	if len(kinds) != 15 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 15", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -357,6 +357,35 @@ func TestWellFormed(t *testing.T) {
 	}
 	if deployment.MoveLeader.String() != "moveLeader" || (deployment.MoveLeader+1).String() != "unknown" {
 		t.Error("moveLeader's name")
+	}
+
+	// downgrade, as moveLeader; the kinds next to it are unknown.
+	down := Workload{Kind: deployment.Downgrade, Ops: 5}
+	for _, x := range []Workload{
+		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
+		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, maint, move,
+	} {
+		ws := []Workload{x, down}
+		if _, err := RandomDeployment("wfd", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("downgrade beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, k := range []deployment.Kind{deployment.Auth, deployment.AuthLease, deployment.AuthAdmin, deployment.Downgrade} {
+		ws := []Workload{{Kind: k}, down}
+		if _, err := RandomDeployment("wfd", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("downgrade beside %v passed", k)
+		}
+	}
+	for _, w := range []Workload{{Kind: deployment.Downgrade - 1}, {Kind: deployment.Downgrade + 1}, {Kind: deployment.Downgrade, Ops: -1}} {
+		one.Workloads = []Workload{w}
+		if WellFormed(one) == nil {
+			t.Errorf("invalid workload %+v passed", w)
+		}
+	}
+	if deployment.Downgrade.String() != "downgrade" || (deployment.Downgrade-1).String() != "unknown" {
+		t.Error("downgrade's name")
 	}
 }
 

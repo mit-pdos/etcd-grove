@@ -179,6 +179,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunAuthAdmin(eps, ready)
 	case deployment.MoveLeader:
 		return RunMoveLeader(eps, w.Clients, w.Ops)
+	case deployment.Downgrade:
+		return RunDowngrade(eps, w.Ops)
 	}
 	return ended("unknown workload")
 }
