@@ -73,29 +73,6 @@ theorem leaseCheckV_M (T : IProp GF) (E : apply.AEnv GF) (γa : auth.AuthNames) 
   imod principalBindV_of_T T γa cl tok info.Username' $$ [$HW $Hpb] with #Hbind
   imodintro; iright; iexists info; iframe Hbind Hk
 
-/-- **An attempt's token fact fixes a bound principal's user** (`userOk_of_bindV`'s argument; no empty user here). -/
-theorem principal_of_bindV (cl : Option Cluster) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
-    (tok : Option GoString) (u : GoString) :
-    tokAttV (GF := GF) cl P om tok ∗ principalBindV cl tok u ⊢ (⌜P = some u⌝ : IProp GF) := by
-  unfold tokAttV principalBindV userTokP
-  iintro ⟨Ha, ⟨%tk, %htk, Hb⟩⟩
-  icases Ha with (⟨%t, %ht, %u', %hPu, #HL⟩ | %ht)
-  · ihave %Hs := tokShape_of_tokCmtV cl t u' $$ HL
-    rw [auth.tokShape_trimBearer t Hs, htk] at ht
-    obtain rfl := Option.some.inj ht
-    icases Hb with (%Hn | #Hb)
-    · ihave %Hp := tokIdxPos_of_tokCmtV cl tk u' $$ HL
-      exact absurd Hp Hn.2
-    · ihave %Heq := tokCmtV_agree cl tk u u' $$ [Hb HL]
-      · iframe Hb HL
-      ipureintro; rw [Heq]; exact hPu
-  · rw [htk] at ht
-    obtain ⟨-, hns⟩ := mdTokenOf_outTokOk P om ho tk ht.symm
-    icases Hb with (%Hn | #Hb)
-    · exact absurd Hn.1 hns
-    · ihave %Hs := tokShape_of_tokCmtV cl tk u $$ Hb
-      exact absurd Hs hns
-
 /-- **The view's lease check is `authd`'s** (`leaseCheckD`), at an attempt's token fact. -/
 theorem leaseCheckD_of_V (γa : auth.AuthNames) (cl : Option Cluster) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (tok : Option GoString) (n : Nat)

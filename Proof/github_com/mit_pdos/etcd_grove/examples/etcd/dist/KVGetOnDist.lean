@@ -113,7 +113,8 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
     iframe Hm HQ Hc
     ipureintro; exact Hs
   · by_cases hs : sortValid (opGetModel key gs) = true
-    · ihave Hwhy := Hwhy $$ %⟨Herr.1, hs⟩
+    · have hw := And.intro Herr.1 hs
+      ihave Hwhy := Hwhy $$ %hw
       imod (refusedD_of_out Γ γR (principalOf cfg) L₀ _ _ _ _ err) $$ Hwhy with #Hwhy
       imodintro
       iapply HΦ

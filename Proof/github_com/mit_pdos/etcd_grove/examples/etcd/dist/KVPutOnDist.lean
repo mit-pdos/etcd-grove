@@ -103,7 +103,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
     iframe Hm HQ Hc
     ipureintro; exact Hs
   · ihave Hwhy := Hwhy $$ %Herr.1
-    imod (refusedD_of_out Γ γR (principalOf cfg) L₀ _ _ _ _ err) $$ [Hwhy] with Hwhy
+    imod (refusedD_of_out Γ γR (principalOf cfg) L₀ _ _ _ _ err) $$ [Hwhy] with #Hwhy
     · icases Hwhy with (H | #H)
       · ileft; iexact H
       iright
@@ -114,8 +114,9 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
     iapply HΦ
     iframe Hlt
     iright
-    iframe Hwhy
-    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+    isplit
+    · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+    iexact Hwhy
 
 end proof
 

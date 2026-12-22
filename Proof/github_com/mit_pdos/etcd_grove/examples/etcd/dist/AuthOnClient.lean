@@ -300,6 +300,16 @@ instance writeAuD_persistent (γk : KVNames) (P : Option GoString) (op : KVOp) (
     (Q : KVState → IProp GF) : Persistent (writeAuD (GF := GF) γk P op L₀ Q) := by
   unfold writeAuD; infer_instance
 
+/-! ## The writes' entries at an attempt, the token fact taken in the update -/
+
+/-- An attempt of a connection whose attempts carry the principal's tokens (persistent): `tokAttV`'s source. -/
+def attTokV (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) : IProp GF :=
+  iprop(attemptTokOk conn (userTokP (GF := GF) cl P) ∗ clientAttemptMd conn om md)
+
+instance attTokV_persistent (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) :
+    Persistent (attTokV (GF := GF) conn cl P om md) := by
+  unfold attTokV; infer_instance
+
 /-! ## Why a request was refused, for the client (#101 item 6, S12) -/
 
 /-- **A server's reason at an attempt's token is the client's**, at its principal. -/
@@ -387,16 +397,6 @@ theorem refusedD_of_out (Γ : DistView) (γR : ServerRaftNames) (P : Option GoSt
     simp only [interface.mkOk] at he
     injection he with he
     exact absurd (by rw [← he]) hs.1
-
-/-! ## The writes' entries at an attempt, the token fact taken in the update -/
-
-/-- An attempt of a connection whose attempts carry the principal's tokens (persistent): `tokAttV`'s source. -/
-def attTokV (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) : IProp GF :=
-  iprop(attemptTokOk conn (userTokP (GF := GF) cl P) ∗ clientAttemptMd conn om md)
-
-instance attTokV_persistent (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) :
-    Persistent (attTokV (GF := GF) conn cl P om md) := by
-  unfold attTokV; infer_instance
 
 /-- **`kvAu1G_of_D` at an attempt** (`kvAu1G_stash_upd`: the token fact taken each time the update is opened). -/
 theorem kvAu1G_of_Datt (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
