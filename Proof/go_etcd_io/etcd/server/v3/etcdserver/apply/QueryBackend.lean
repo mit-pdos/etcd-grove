@@ -29,14 +29,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserGet.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r name log hs hM
+  intro G BLq E Ch γa X W p r name log hs hM
   wp_start as ⟨#Hb, #Hs, #Hr, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
   icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
-  iunfold backendAuthStepsX at Hs
+  iunfold backendQueriesX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
-  ihave #Hst := Hst $$ %B
-  icases isAuthStepsX_queries _ _ _ _ _ _ _ _ _ $$ Hst with ⟨%ai, %Hai, #HQ⟩
+  iunfold storeQueriesX at Hst
+  icases Hst with ⟨%ai, %Hai, #HQ⟩
+  ihave #HQ := HQ $$ %B
   iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
@@ -124,14 +125,15 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
 
 theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserList.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r log hs hM
+  intro G BLq E Ch γa X W p r log hs hM
   wp_start as ⟨#Hb, #Hs, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
   icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
-  iunfold backendAuthStepsX at Hs
+  iunfold backendQueriesX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
-  ihave #Hst := Hst $$ %B
-  icases isAuthStepsX_queries _ _ _ _ _ _ _ _ _ $$ Hst with ⟨%ai, %Hai, #HQ⟩
+  iunfold storeQueriesX at Hst
+  icases Hst with ⟨%ai, %Hai, #HQ⟩
+  ihave #HQ := HQ $$ %B
   iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
@@ -193,14 +195,15 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
 
 theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleGet.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r role log hs hM hsv
+  intro G BLq E Ch γa X W p r role log hs hM hsv
   wp_start as ⟨#Hb, #Hs, #Hr, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
   icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
-  iunfold backendAuthStepsX at Hs
+  iunfold backendQueriesX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
-  ihave #Hst := Hst $$ %B
-  icases isAuthStepsX_queries _ _ _ _ _ _ _ _ _ $$ Hst with ⟨%ai, %Hai, #HQ⟩
+  iunfold storeQueriesX at Hst
+  icases Hst with ⟨%ai, %Hai, #HQ⟩
+  ihave #HQ := HQ $$ %B
   iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
@@ -288,19 +291,20 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
 
 theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleList.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r log hs Pre Q Post hM hG
+  intro G BLq E Ch γa X W p r log hs Pre Q Post hM hG
   wp_start as ⟨#Hb, #Hs, Htt, Hm, Hw1, Hw2, ⟨Hfu, HX⟩, HW⟩
   icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
-  icases mPreRest_split E log Pre Q Post $$ Hm with ⟨%cr, %B, HRD, Hsw, Hcs, Hkv⟩
-  iunfold backendAuthStepsX at Hs
+  icases mPreRest_split E log Pre Q Post hG $$ Hm with ⟨%cr, %B, HRD, Hsw, %hg, Hcs, Hkv⟩
+  iunfold backendQueriesX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
-  ihave #Hst := Hst $$ %B
-  icases isAuthStepsX_queries _ _ _ _ _ _ _ _ _ $$ Hst with ⟨%ai, %Hai, #HQ⟩
+  iunfold storeQueriesX at Hst
+  icases Hst with ⟨%ai, %Hai, #HQ⟩
+  ihave #HQ := HQ $$ %B
   iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro (fun _ => hG) (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro (fun _ => hg) (And.intro ⟨γa, hM⟩ trivial))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW $Hw1 $Hw2 $Hcs] as %v ⟨HPP, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
@@ -359,14 +363,15 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
 
 theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthStatus.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p log hs hM
+  intro G BLq E Ch γa X W p log hs hM
   wp_start as ⟨#Hb, #Hs, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
   icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
-  iunfold backendAuthStepsX at Hs
+  iunfold backendQueriesX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
-  ihave #Hst := Hst $$ %B
-  icases isAuthStepsX_queries _ _ _ _ _ _ _ _ _ $$ Hst with ⟨%ai, %Hai, #HQ⟩
+  iunfold storeQueriesX at Hst
+  icases Hst with ⟨%ai, %Hai, #HQ⟩
+  ihave #HQ := HQ $$ %B
   iunfold isAuthQueriesX at HQ
   iStructNamed Hopts
   wp_auto

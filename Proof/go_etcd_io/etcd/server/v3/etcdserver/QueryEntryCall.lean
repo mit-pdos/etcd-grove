@@ -62,6 +62,12 @@ theorem authQueryOk_list (rq : apply.IRRModel) (q : auth.AuthQuery) (hk : apply.
   unfold adminStepO
   rcases hk.2 hn with hd | hd <;> rw [hd] at hq ⊢ <;> cases hq <;> exact ⟨trivial, fun _ => rfl⟩
 
+theorem ite_kind_ne {c : Prop} [Decidable c] {a b k : apply.ReqKind} (h1 : c → ¬ a = k) (h2 : ¬ b = k) :
+    ¬ (if c then a else b) = k := by
+  split
+  · exact h1 ‹_›
+  · exact h2
+
 /-- A list query needs the admin permission (`needAdminPermission` reads its field). -/
 theorem authQueryOf_list_need (rq : apply.IRRModel) (q : auth.AuthQuery) (hq : apply.authQueryOf rq = some q)
     (hl : q.isList) : apply.needAdminPermission rq = true := by
@@ -77,19 +83,25 @@ theorem authQueryOf_list_need (rq : apply.IRRModel) (q : auth.AuthQuery) (hq : a
   have hf : rq.authUserList = true ∨ rq.authRoleList = true := by
     rcases hd with hd | hd
     · left
-      by_contra hc
+      refine (Bool.eq_false_or_eq_true _).resolve_right fun hc => ?_
       unfold apply.dispatchKind at hd
       simp only [hc] at hd
       revert hd
-      repeat' split
-      all_goals simp
+      show ¬ _
+      repeat' first
+        | refine ite_kind_ne (fun h => absurd h Bool.false_ne_true) ?_
+        | refine ite_kind_ne (fun _ => by simp) ?_
+        | (simp; done)
     · right
-      by_contra hc
+      refine (Bool.eq_false_or_eq_true _).resolve_right fun hc => ?_
       unfold apply.dispatchKind at hd
       simp only [hc] at hd
       revert hd
-      repeat' split
-      all_goals simp
+      show ¬ _
+      repeat' first
+        | refine ite_kind_ne (fun h => absurd h Bool.false_ne_true) ?_
+        | refine ite_kind_ne (fun _ => by simp) ?_
+        | (simp; done)
   unfold apply.needAdminPermission
   rcases hf with h | h <;> simp [h]
 
@@ -124,7 +136,7 @@ theorem adminOut_queryOut (γa : auth.AuthNames) (Own : auth.AuthNames → List 
     iframe Hv Hout
     ipureintro
     refine ⟨hresp, ?_⟩
-    first | exact Or.inl rfl | exact Or.inr (Or.inl trivial) | exact Or.inr (Or.inr rfl)
+    simp [auth.AuthQuery.isList]
 
 /-- **A query entry's outcome at the auth state `st` it met**: the authority as it was, the answer
 (`apply.authQueryAr`), the admin check's tie and an error that is not `ErrNoSpace`. -/
@@ -213,7 +225,7 @@ theorem adminOut_query (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hvv
         ipureintro
-        exact ⟨fun _ => ⟨hadm hn, .same, (authQueryOk_list rq q hk hq hn).2 st, fun e h => by cases h, rfl⟩,
+        exact ⟨fun _ => ⟨hadm hn, .same, (authQueryOk_list rq q hk hq hn).2 st, (fun e h => nomatch h), rfl⟩,
           fun _ => rfl⟩
       · ileft; ipureintro; exact Or.inl (by simpa using hn)
     iright
@@ -294,8 +306,6 @@ theorem queryEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
     iframe Hkv Hres Hwv HRE HRO HT Htp Hfu Htie
     isplitr
     · ipureintro; exact ⟨Hst, hk⟩
-    isplitr
-    · itrivial
     isplitl [HPP]
     · iapply (apply.cPost_mono _ _ _ _ _ (fun _ => trivial)) $$ HPP
     itrivial
@@ -400,7 +410,7 @@ theorem apply_query_entry_on
     (hRL : Perennial.EtcdGrove.apply.authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : Perennial.EtcdGrove.apply.authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG)) :
     queryEntryOn.specOf (GF := GF) (hG := hG) (fun q => q.served) := by
-  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hS
+  intro AG BLq lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hS
   iintro %Φ ⟨#Hpkg, #Hub, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
     Hau, HT, Htp, #Hro, HRO, Hrc, Hwb⟩ HΦ
   obtain ⟨Hdec, Hid, Hq, Hdk, Hrb, Hag, Hbl⟩ := Hprem
@@ -422,9 +432,9 @@ theorem apply_query_entry_on
   rw [Hp] at Hua
   have := apply.mkOk_ptr_inj _ _ _ Hua
   subst this
-  ihave Hrdy := apply.adminReady_queryPre hUG hUL hRG hRL hAS AG True v3 E Ch x.chain opts p rq q γa
+  ihave Hrdy := apply.adminReady_queryPre hUG hUL hRG hRL hAS AG True BLq v3 E Ch x.chain opts p rq q γa
     (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T) hs x.log TL
-    Pre Q Post hq (hS q hq) (fun hv => Hag hv q hq) (fun hv => (Hbl hv).imp id (fun h => h q hq))
+    Pre Q Post hq (hS q hq) (fun hv => Hag hv q hq) (fun hv => (Hbl hv).imp (fun h => h) (fun h => h q hq))
     (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h) $$ [Hkp]
   · iframe Hkp; iframe #
   iapply (apply_query_entry_call hAL True lg e m ua w v3 E Ch Pre Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs hM)

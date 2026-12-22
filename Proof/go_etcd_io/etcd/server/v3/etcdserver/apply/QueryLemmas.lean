@@ -27,15 +27,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-/-- The reads among the auth store's steps. -/
-theorem isAuthStepsX_queries (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop) :
-    isAuthStepsX st P f M X W Wb RD G ⊢ ∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
-      isAuthQueriesX ai P f M X W Wb RD G := by
-  iintro H
-  iunfold isAuthStepsX at H
-  icases H with ⟨%ai, %h, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
-  iexists ai; iframe H; ipureintro; exact h
+/-- The reads among the auth store's steps, at every backend. -/
+theorem storeQueriesX_of_steps (E : AEnv GF) (ai : GoInterfaceOk) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+    (G : Prop) :
+    □ (∀ B : mvcc.KBReal, isAuthStepsX (GoInterface.ok ai) (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD G) ⊢
+      storeQueriesX E (GoInterface.ok ai) X W (fun _ => G) := by
+  iintro #H
+  iunfold storeQueriesX
+  iexists ai
+  isplitr
+  · ipureintro; rfl
+  iintro !> %B
+  ihave HB := H $$ %B
+  iunfold isAuthStepsX at HB
+  icases HB with ⟨%ai', %h, -, -, -, -, -, -, -, -, -, -, -, -, #HB⟩
+  cases h
+  iexact HB
 
 /-- The KV resources taken apart for a read and `newHeader`: the auth reader's resource and the writer's half. -/
 theorem kvOwn_split (E : AEnv GF) (log : mvcc.Log) :
@@ -56,15 +63,19 @@ theorem kvOwn_split (E : AEnv GF) (log : mvcc.Log) :
   iunfold kvBk; iexists B; iexact Hbk
 
 /-- The critical section's resources taken apart for a read under the batch lock, and `newHeader`. -/
-theorem mPreRest_split (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreRest E log Pre Q Post ⊢ ∃ (cr : Int) (B : mvcc.KBReal), E.RD ∗ srvApi.wStQ E.γs E.stq log cr ∗
-      srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗
+theorem mPreRest_split {G : mvcc.KBReal → Prop} (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    {BLq : mvcc.KBReal → Loc → backend.RView → IProp GF} (hG : ∀ B, E.BkTie B ⊢ ⌜G B⌝) :
+    mPreRest E log Pre Q Post BLq ⊢ ∃ (cr : Int) (B : mvcc.KBReal), E.RD ∗ srvApi.wStQ E.γs E.stq log cr ∗
+      ⌜G B⌝ ∗ srvApi.csContractA (E.Pk B) E.f Pre Q Post (BLq B) ∗
       (E.RD -∗ srvApi.wStQ E.γs E.stq log cr -∗ kvOwn E log) := by
   iintro H
   iunfold mPreRest at H
   icases H with ⟨⟨%cr, Hsw⟩, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
+  ihave %hg := hG B $$ Htie
   iexists cr, B
   iframe Hrd Hsw Hcs
+  isplitr
+  · ipureintro; exact hg
   iintro Hrd Hsw
   iunfold kvOwn
   iframe Hll Hrd
@@ -152,10 +163,11 @@ theorem roleGetResp_empty (l : Loc) :
   iframe Hpb; ipureintro; exact ufWire_nil _
 
 /-- The critical section unused: the KV resources, and `Pre`. -/
-theorem mPreRest_kvOwn (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreRest E log Pre Q Post ⊢ kvOwn E log ∗ Pre := by
+theorem mPreRest_kvOwn (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    {BLq : mvcc.KBReal → Loc → backend.RView → IProp GF} :
+    mPreRest E log Pre Q Post BLq ⊢ kvOwn E log ∗ Pre := by
   iintro H
-  icases mPreRest_split E log Pre Q Post $$ H with ⟨%cr, %B, Hrd, Hsw, Hcs, Hkv⟩
+  icases mPreRest_split (G := fun _ => True) E log Pre Q Post (fun _ => pure_intro trivial) $$ H with ⟨%cr, %B, Hrd, Hsw, -, Hcs, Hkv⟩
   iunfold srvApi.csContractA at Hcs
   icases Hcs with ⟨HPre, -, -⟩
   iframe HPre
