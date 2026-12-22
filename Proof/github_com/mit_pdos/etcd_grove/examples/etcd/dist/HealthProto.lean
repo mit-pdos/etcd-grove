@@ -83,47 +83,6 @@ theorem healthProto_namesOnlyOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Pe
   refine ⟨fun h => h, fun t => ?_⟩
   exact true_intro
 
-/-- **The protocol admits every health endpoint's answers**, in the auth mode `au`. -/
-theorem healthProto_addrOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
-    etcdhttp.healthAddrOk (healthProtoOf au Fr) au Fr := by
-  refine etcdhttp.healthAddrOk_of _ au Fr ?_ ?_
-  · intro p hp R hR
-    have hns : R.path ∉ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths := by
-      rw [hR]
-      simp only [etcdhttp.healthLinPaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
-      rcases hp with rfl | rfl | rfl <;> decide
-    refine ⟨fun t w => ⟨healthProto_resp_other au Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
-    · simp only [healthProtoOf, etcdhttp.healthLin, ↓reduceIte]
-      iintro #H !>
-      isplit
-      · iintro -; iexact H
-      · ipureintro; exact fun _ h => absurd h hns
-    · simp only [healthProtoOf]
-      iintro - !>
-      isplit
-      · iintro %h; exact absurd h.2 (by decide)
-      · ipureintro; exact fun _ h => absurd h hns
-  · intro p hp R hR
-    have hnl : R.path ∉ etcdhttp.healthLinPaths := by
-      rw [hR]
-      simp only [etcdhttp.healthSerPaths, etcdhttp.healthSurePaths, List.cons_append, List.nil_append, List.mem_cons,
-        List.not_mem_nil, _root_.or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl <;> decide
-    refine ⟨fun t w => ⟨healthProto_resp_other au Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
-    · simp only [healthProtoOf]
-      iintro - !>
-      isplit
-      · iintro %h; exact absurd h.1 hnl
-      · ipureintro; exact fun _ _ => by decide
-    · cases au <;> simp only [etcdhttp.healthSure, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
-      · iintro #H
-        iexfalso; iexact H
-      · simp only [healthProtoOf]
-        iintro - !>
-        isplit
-        · iintro %h; exact absurd h.1 hnl
-        · ipureintro; exact fun h => absurd h (by decide)
-
 /-- What a client learns of a healthy answer to its own request. -/
 theorem healthProto_fresh (au : Bool) (γt : GName) (g : Option GName) (R : http.HReq) (t : GName) (w : List w8) (n : Nat)
     (h : R.path ∈ etcdhttp.healthLinPaths) :
@@ -166,6 +125,47 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+
+/-- **The protocol admits every health endpoint's answers**, in the auth mode `au`. -/
+theorem healthProto_addrOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
+    etcdhttp.healthAddrOk (healthProtoOf au Fr) au Fr := by
+  refine etcdhttp.healthAddrOk_of _ au Fr ?_ ?_
+  · intro p hp R hR
+    have hns : R.path ∉ etcdhttp.healthSerPaths ++ etcdhttp.healthSurePaths := by
+      rw [hR]
+      simp only [etcdhttp.healthLinPaths, List.mem_cons, List.not_mem_nil, _root_.or_false] at hp
+      rcases hp with rfl | rfl | rfl <;> decide
+    refine ⟨fun t w => ⟨healthProto_resp_other au Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
+    · simp only [healthProtoOf, etcdhttp.healthLin, ↓reduceIte]
+      iintro #H !>
+      isplit
+      · iintro -; iexact H
+      · ipureintro; exact fun _ h => absurd h hns
+    · simp only [healthProtoOf]
+      iintro - !>
+      isplit
+      · iintro %h; exact absurd h.2 (by decide)
+      · ipureintro; exact fun _ h => absurd h hns
+  · intro p hp R hR
+    have hnl : R.path ∉ etcdhttp.healthLinPaths := by
+      rw [hR]
+      simp only [etcdhttp.healthSerPaths, etcdhttp.healthSurePaths, List.cons_append, List.nil_append, List.mem_cons,
+        List.not_mem_nil, _root_.or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl <;> decide
+    refine ⟨fun t w => ⟨healthProto_resp_other au Fr R t _ w (by decide) (by decide), ?_, ?_⟩, fun _ _ => trivial⟩
+    · simp only [healthProtoOf]
+      iintro - !>
+      isplit
+      · iintro %h; exact absurd h.1 hnl
+      · ipureintro; exact fun _ _ => by decide
+    · cases au <;> simp only [etcdhttp.healthSure, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+      · iintro #H
+        iexfalso; iexact H
+      · simp only [healthProtoOf]
+        iintro - !>
+        isplit
+        · iintro %h; exact absurd h.1 hnl
+        · ipureintro; exact fun h => absurd h (by decide)
 
 /-- **The protocol admits the mux's own answers.** -/
 theorem healthProto_muxAnsOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
