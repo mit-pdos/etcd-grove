@@ -41,6 +41,7 @@ channel's bag) from the model's own allocations.
 `Snapshotter.DBFilePath`, `Snapshotter.dbFilePath` and `fsyncSnapDir` are translated with their bodies and proved over
 `fileutil`'s, `os`'s, `filepath`'s and `fmt`'s specs: the axiom `snap.Snapshotter.DBFilePath.implOk` and the opaque bodies
 `Snapshotter.DBFilePath.impl` and `fsyncSnapDir.impl` are gone. `DBFilePath.spec` takes `isPkgInit` of the package (ledger).
+Go test of the real `DBFilePath`: `examples/axiomcx/snapdbfilepath`.
 The remaining three, each with what stops its proof:
 
 1. **`ReleaseSnapDBs`: the directory's invariant drops the claim of a saved and gone name.** `snapDirBody`
