@@ -119,7 +119,7 @@ abbrev Serve_dist.authnPos.law : Prop :=
         authnStoreOk E.authMode (GoInterface.ok ast) E.RD ⊢
       grpcHandlerOwnOkMd (p @!! go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
-        iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD) (authon.etcdAuthenticateSpecLMd γa)
+        iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD) (authon.etcdAuthenticateSpecLMd γa γr)
 
 end laws
 

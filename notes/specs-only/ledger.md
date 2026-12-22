@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `CheckPassword` and `EtcdServer.Authenticate` say of which auth state a login was good (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp1/2026-12-22`)
+
+- **Spec.** `auth.authStore.CheckPassword.spec`, `authnStoreOk` (`etcdserver/AuthnStore.lean`), `EtcdServer.Authenticate.spec`, the
+  member's `client.etcdAuthenticateSpecWPMd` with `authon.etcdAuthenticateSpecWLMd` (the same text) and `Serve_dist.authnPos.law`.
+- **Defect.** Too weak. `CheckPassword`'s success says the user exists at some recorded state, however old, and nothing of bcrypt's
+  answer; `Authenticate`'s read index is taken at bound 0 and what it gives (the applied log through it) is dropped.
+- **Evidence.** `auth/store.go:336-368` (the stored hash is read under the backend's read lock and compared); `v3_server.go:510-540`
+  (`LinearizableReadNotify` first, then `CheckPassword` in the retry loop).
+- **Change.** `CheckPassword` takes a lower bound `i` of the published index and gives `auth.loginOkIf M i u pw err`: on success and on
+  `ErrAuthNotEnabled`, `auth.loginOk` at a state recorded no earlier than `i`. `Authenticate` takes a read-index bound `c`
+  (`committedAtLeast γr c`) and gives the same at a floor of `c` (`loginFloorAt`, as `Range`'s `authFloorAt`). The member's spec lets its
+  caller choose `c`, after an update (the caller of the older spec takes 0).
+- **Decision.** Lead's; strengthenings, the one new premise met at 0 by every older caller.
+
 ## 2026-12-21: the auth state keeps a changed password's stored bytes, and `Authenticate`'s entry says when the login was good (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp1/2026-12-22`)
 
 - **Spec.** `auth.AuthState` and the steps over it (`Steps.lean`: `userChangePasswordF`, `putUserRec`); the backend's
