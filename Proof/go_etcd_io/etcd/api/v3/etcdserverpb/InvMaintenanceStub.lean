@@ -68,7 +68,7 @@ theorem downgradeReq_wireLen_lt (action : w32) (version : GoString) (h : strsSiz
     (pbDowngradeRequest (GF := GF)).wireLen ⟨action, version, []⟩ < grpcMsgMax := by
   change downgradeReqSize ⟨action, version, []⟩ < grpcMsgMax
   have h1 := varSize_le (W64 (sint.Z action))
-  have h2 := lenSize_le version
+  have h2 := EtcdPb.lenSize_le version
   have h3 := strsSizeOk.lt_1 h
   have hl : version.length ≤ 2 ^ 30 := by simpa [strsSizeOk] using h
   have h4 : varintSize version.length ≤ 10 :=
