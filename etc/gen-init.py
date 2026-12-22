@@ -169,6 +169,9 @@ ROOTS.append('github_com.mit_pdos.etcd_grove.examples.mvccfull')
 # (#101 item 8, 2026-12-21) the ordering KV (`client/v3/ordering`), until a root's program imports it
 # (etcd_safe's kv workload, examples/etcd/dist/kvremote's `Ordered`)
 ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
+# (#102 item 8, 2026-12-22) the prefix syncer (`client/v3/mirror`), until a root's program imports it
+# (etcd_robust's mirror workload): no package variables, its fact `True` (`mirror/Base.lean`)
+ROOTS.append('go_etcd_io.etcd.client.v3.mirror')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
@@ -4529,9 +4532,16 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
                'simp only [List.mem_cons, List.not_mem_nil, or_false, true_or, or_true]))')
     else:
         _hr = '(Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide))'
+    # (error reasons, 2026-12-22) a denial's and an empty user's text only at their auth variables (`util.go:78,85`)
+    _hau = ''
+    for _d, _x in (('permissionDeniedDesc', 'ErrPermissionDenied'), ('userEmptyDesc', 'ErrUserEmpty')):
+        if _g == f'{_AU}.{_x}':
+            _hau += '(fun _ => rfl) '
+        else:
+            _hau += f'(fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.{_d}; decide)) '
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
-            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) (by {_UNFA}) ({_hmvA}) {_hr})',
+            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}) {_hau}(by {_UNFA}) ({_hmvA}) {_hr})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',

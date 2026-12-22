@@ -46,12 +46,12 @@ in the mode (`appliedErrM`): at the committed prefix before the entry, with the 
 auth on, its admin tie (an admin request refused at apply names why); (kvscw P3, #84, 2026-12-05)
 with the proposal's result at that prefix (`□ Qh hm L`, inside `appliedErrM`), as on success.
 (kvscw P2) A failure before the apply says which error (`propErrIs`: never the apply's
-`errors.ErrKeyNotFound`). -/
+`errors.ErrKeyNotFound`), and gives the permission back if it is the auth store's (`propFailRestIs`: any other). -/
 abbrev EtcdServer.raftRequest.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (p : Loc) (rq : apply.IRRModel)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (F : mvcc.Log),
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (P : IProp GF) (F : mvcc.Log),
   rq.id = W64 0 →
   -- (2026-10-31) the request within protobuf's recursion limit (`proto.MarshalIRR`'s premise: a
   -- deeper one would be proposed and panic every member's apply,
@@ -60,7 +60,9 @@ abbrev EtcdServer.raftRequest.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkMC ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗
+      -- the caller's permission, or, kept until the proposal, `P`, given back if nothing was proposed
+      (P ∧ reqPropOkMC ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh) ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
@@ -76,7 +78,8 @@ abbrev EtcdServer.raftRequest.spec : Prop :=
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM ρ.kv.au E ρ rq' F err (Qh hm) ∗
             hdrBoundM ρ.kv.au s E tok hm) ∨
           (propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ rq ∗
-            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))))) }}
+            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False) ∗
+            (propFailRestIs err ∨ P))))) }}
 
 end spec
 
