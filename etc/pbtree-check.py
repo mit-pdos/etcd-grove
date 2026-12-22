@@ -22,8 +22,8 @@ proofs relate the values), nor a leaf's Lean type.
 
 It parses the Lean source (no build). What it cannot parse, it reports and FAILS on: a `.strct` it
 did not reach, a helper it cannot resolve, a `tree :=` it cannot follow, a message without a dump.
-Mismatches listed in etc/pbtree-known.txt (each with its reason) are reported but do not fail; a
-listed one that is gone does. The trees of Pb*Auth*.lean and the headers cannot be listed.
+Mismatches listed in etc/pbtree-known.txt do not fail (`-v` prints them, the summary counts them), which
+says nothing about their soundness: they are not yet reviewed (#102). A listed one that is gone fails. The trees of Pb*Auth*.lean and the headers cannot be listed.
 
     etc/pbtree-check.py                  check (exit 1 on a mismatch or something not parsed)
     etc/pbtree-check.py -v               ... and list every tree
@@ -815,7 +815,7 @@ def main():
             known[k] = True
             nk += 1
             if a.verbose:
-                print("known mismatch: " + " | ".join(k))
+                print("listed mismatch: " + " | ".join(k))
         else:
             print("pbtree MISMATCH: " + " | ".join(k))
             fail = True
@@ -834,7 +834,7 @@ def main():
     print(f"pbtree: {'FAILED' if fail else 'ok'}: {len(ck.trees)} struct trees checked ({nstr} `.strct`, "
           f"{len({t[2] for t in ck.trees})} Go structs, {len(auth)} in PbAuth*.lean), {ck.pairs} models' types "
           f"({len(ck.passed)} models built from another's); "
-          f"{len(ck.mism)} mismatches ({nk} known), {len(ck.unparsed)} not parsed")
+          f"{len(ck.mism)} mismatches ({nk} listed in {KNOWN}, not reviewed for soundness), {len(ck.unparsed)} not parsed")
     return 1 if fail else 0
 
 

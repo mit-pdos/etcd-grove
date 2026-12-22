@@ -1,12 +1,14 @@
-# The trees that differ from their Go struct on purpose (etc/pbtree-check.py): `file | tree | mismatch`,
-# as the check prints them. Listed when the check was added (2026-12-22), for trees already on `lean`:
-# all leave fields out, i.e. store the zero value; none has a wrong name, type or order. An entry that
-# no longer occurs fails the check. The trees of etcdserverpb/PbAuth*.lean, PbRespHeader*.lean and authpb
+# Trees that DIFFER from their Go struct (etc/pbtree-check.py), NOT YET REVIEWED FOR SOUNDNESS: see #102.
+# Listing one here only keeps the gate usable while that is open; it does not say that the tree is right.
+# `file | tree | mismatch`, as the check prints them. Listed when the check was added (2026-12-22), for
+# trees already on `lean`: all leave fields out, i.e. store the zero value; none has a wrong name, type or
+# order. The comments below report what each tree's source says about it. An entry that no longer occurs
+# fails the check. The trees of etcdserverpb/PbAuth*.lean, PbRespHeader*.lean and authpb
 # may not be listed.
 
-# A reply the client does not read: `emptyRepTree` (client/v3/InvAuthConn.lean) stores nothing, and its
-# docstring says so. The server sets Header, so a real decoded reply has one; the models' `recv` is
-# `True`, so they tell the client nothing about it.
+# `emptyRepTree` (client/v3/InvAuthConn.lean) stores no field. Its docstring: "The store of a reply the
+# client does not read: nothing (its `Header` left `nil`: the model does not hold it)". etcd's server sets
+# Header in these replies.
 Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthEnableResponse: fields left out: Header
 Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthRoleAddResponse: fields left out: Header
 Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthRoleGrantPermissionResponse: fields left out: Header
@@ -18,19 +20,20 @@ Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthRoleGrantPermissionResp
 Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthUserAddResponse via emptyRepTree | etcdserverpb.AuthUserAddResponse: fields left out: Header
 Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthUserGrantRoleResponse via emptyRepTree | etcdserverpb.AuthUserGrantRoleResponse: fields left out: Header
 
-# The Authenticate reply: its Token only (client/v3/InvClientAuth.lean); the server sets Header too.
+# `authenticateRepTree` (client/v3/InvClientAuth.lean) stores Token only. Its docstring: "its `Header`
+# left `nil`: the model does not hold it". etcd's server sets Header in this reply.
 Proof/go_etcd_io/etcd/client/v3/InvClientAuth.lean | authenticateRepTree | etcdserverpb.AuthenticateResponse: fields left out: Header
 
-# The user addition as etcd's client sends it (client/v3/InvAuthConn.lean, documented there):
-# HashedPassword empty, Options' NoPassword false.
+# The user addition's request (client/v3/InvAuthConn.lean). The docstrings say HashedPassword is empty and
+# NoPassword false, "as etcd's client sends it".
 Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | userAddReqTree | etcdserverpb.AuthUserAddRequest: fields left out: HashedPassword
 Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | userOptsTree | authpb.UserAddOptions: fields left out: NoPassword
 
-# The watch request with no union member (`.other`), whose interface field is nil.
+# The watch request's case `.other`, which stores no union member. The docstring: "or no oneof".
 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatchStream.lean | watchReqTree | etcdserverpb.WatchRequest: fields left out: RequestUnion
 
-# A oneof left unset: these trees store no interface field (their docstrings say so), so a model with a
-# member set has no `Sat` proof from them.
+# A oneof left unset whatever the model's member is. The docstrings: `VTree` has no node for a conversion
+# to an interface.
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbCompare.lean | cmpTree | etcdserverpb.Compare: fields left out: TargetUnion
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbTxnRequestOwn.lean | reqOpTree | etcdserverpb.RequestOp: fields left out: Request
 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbTxnResponseOwn.lean | respOpTree | etcdserverpb.ResponseOp: fields left out: Response
