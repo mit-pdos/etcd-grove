@@ -568,7 +568,7 @@ theorem v3rpc.serverRegsOk_sub {q pw ql pc pa pm : Loc} {regs sregs : List (GoSt
   · intro x hx
     simp only [v3rpc.authRegs, List.mem_cons, List.not_mem_nil, or_false] at hx
     simp only [List.mem_append, v3rpc.authAllRegs, List.mem_cons, List.not_mem_nil, or_false]
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   · intro x hx
     simp only [List.mem_append]
     exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr hx))))
