@@ -181,7 +181,7 @@ theorem membership.clusterVersion_loaded_iff (r : GMap GoString backend.BktData)
     ipureintro; simp [hs, hx.1]
 
 /-- **The version `UnsafeLoad` loads from an image**: nil, or a read-only version that this server's version
-accepts (`MustDetectDowngrade`) and whose rendering parses (the lock's version slot), from `memBucketsOk`'s
+accepts (`MustDetectDowngrade`) and whose rendering is `clusterStrOk` (the lock's version slot), from `memBucketsOk`'s
 `cluster` clause (`apply.clusterVersion_load`). -/
 theorem membership.clusterVersion_loaded (r : GMap GoString backend.BktData) (mem' : GMap w64 apply.MemberM)
     (h : membership.clusterImageOk r mem') (v : Loc) :
@@ -191,7 +191,7 @@ theorem membership.clusterVersion_loaded (r : GMap GoString backend.BktData) (me
           ⌜v ≠ null ∧ semver.parse s = some x⌝ ∗ v ↦□ x) : IProp GF) ⊢
       ⌜v = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x ∗
         ⌜v ≠ null ∧ (∀ xs, semver.parse apply.serverVersionStr = some xs → version.svAccepts xs x) ∧
-          apply.semverValid (semver.render x)⌝ := by
+          apply.clusterStrOk (semver.render x)⌝ := by
   obtain ⟨-, -, -, h4, -⟩ := h
   split
   · iintro %hv; ileft; ipureintro; exact hv

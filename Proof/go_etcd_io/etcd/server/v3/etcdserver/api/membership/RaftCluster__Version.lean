@@ -135,9 +135,9 @@ theorem membership.RaftCluster.Version.wp_proof
     wp_apply hVS vp DFrac.discard x $$ [] as -
     · iframe #
     wp_apply hMP as %r Hr
-    icases Hr with (⟨%v, %y, %Hv, #Hy, -⟩ | %Hbad)
+    icases Hr with (⟨%v, %y, %Hv, #Hy, %Hyp⟩ | %Hbad)
     rotate_left
-    · exact absurd Hxv (apply.not_semverValid_of_parse Hbad.1)
+    · exact absurd Hxv.valid (apply.not_semverValid_of_parse Hbad.1)
     obtain ⟨rfl, Hvnn⟩ := Hv
     -- a set version stays set: the share is persistent
     subst Hn1
@@ -171,7 +171,10 @@ theorem membership.RaftCluster.Version.wp_proof
     · iright
       isplitr
       · ipureintro; exact Hvnn
-      iexists y; iexact Hy
+      iexists y; iframe Hy; ipureintro
+      obtain ⟨y', Hy', Hmm⟩ := Hxv
+      obtain rfl := Option.some.inj (Hy'.symm.trans Hyp)
+      exact Hmm
     isplitl [Htok]
     · iexact Htok
     isplitr

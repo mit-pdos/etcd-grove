@@ -113,10 +113,10 @@ theorem membership.RaftCluster.SetVersion.wp_proof
   intro c γcv b ver x s onSet v3 lg cid n dqb bi Ps Qs vpa hps hat hvnn
   wp_start as ⟨Happ, Hva, #Hver, #Hlg, #Hlgnn, #Hcid, #Hvc, #Hnot, #HonSet, Hbe, Hd⟩
   -- the accepted version: the server accepts it, its rendering parses
-  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen⟩ := hat
+  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen, hmm⟩ := hat
   rw [hps] at hx0; cases hx0
-  have hval : apply.semverValid (semver.render x) :=
-    apply.semverValid_of_parse (semver.parse_render_of_parse hps hlen)
+  have hval : apply.clusterStrOk (semver.render x) :=
+    ⟨_, semver.parse_render_of_parse hps hlen, hmm⟩
   iunfold membership.rcVerAppAt at Happ
   icases Happ with ⟨⟨%U, #HrcV⟩, Hhalf⟩
   ihave #HrcM := HrcV

@@ -77,7 +77,7 @@ theorem version.Monitor.decideClusterVersion.wp_proof
   (try wp_auto)
   wp_apply (hMMS Tok m _) $$ [$Hm $Hsv $Htok] as %mv ⟨Htok, #Hmv⟩
   (try wp_auto)
-  icases Hcv with (%hcv | ⟨%xc, #Hxc⟩)
+  icases Hcv with (%hcv | ⟨%xc, #Hxc, -⟩)
   · subst hcv
     (try wp_auto)
     icases Hmv with (%hmv | ⟨%xm, #Hxm, %hxm⟩)

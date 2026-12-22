@@ -24,6 +24,35 @@ One entry per defect, newest first, in this format:
   computation, so a bump of etcd's version that changes this breaks the build.
 - **Decision.** The task's lead, 2026-12-22 (the shape, and no specs for the two adapter methods).
 
+## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
+
+- **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,
+  `RaftCluster.Recover.specFolded` (its owned case). Vocabulary: `apply.semverAtMostServer`, `version.mmAtMost` (and through it
+  `serverStrOk`, `targetOk`), `membership.rcVerSlot`, `clusterVersionMono`, `clusterVersionOk`, `version.monitorServerOk`.
+- **Defect.** Too weak: the cluster version was only bounded from above, so 3.7 was possible, and then a downgrade request for
+  3.6 would be accepted. The downgrade workload (#102 item 10) needs that it is not.
+- **Evidence.** `version.Monitor.UpdateClusterVersionIfNeeded` proposes `MinClusterVersion` (3.0.0) or the minimum of the members'
+  versions; every member runs this binary (`version.serverStrOk_of_decoded`). `SetVersion` and `Recover` are the only other writers.
+- **Change.** `apply.clusterMMOk x`: `major.minor` is 3.0 or `serverVersionStr`'s. It is one more conjunct of
+  `semverAtMostServer` and `mmAtMost`, not a second predicate: `semverAtMostServer` already runs from the proposal (`monitorReq`)
+  through `rqOk`, `clusterVerEntryOk`, `memBucketsOk`, `clusterImageOk` and the applier's contract to `SetVersion` and `Recover`.
+  The slot holds `clusterStrOk (render x)` (the rendering parses to such a version), and the three posts give `clusterMMOk x`.
+- **Consequence.** `targetOk` excludes 3.7 too, the only target of a 3.8 cluster. A change that admits downgrades must widen
+  `clusterMMOk` as well as the downgrade slot's condition.
+- **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more
+  (`wp_proofRestart` also asks for more); `monitorStorageVersion.implOk`, `leaseTimeToLive.implOk`, `.implOk_peerProto` and
+  `RaftCluster.String.implOk` claim less. No top-level statement changes.
+- **`bootstrap.wp_proofRestart`'s stronger premise is proved on every restart arm.** `clusterVerLogOk` comes from the stopped
+  incarnation's KV invariant (`restart_clusterVerLogOk`, over `kv_log_verOkOn`), and `clusterImageOk` from it and the raft log
+  invariant (`restart_clusterImageOk`, over `restModel_clusterImageOk`), for any committed log: one that never set a version
+  (`imgInv_boot`: the bucket is empty) and a prefix of the boot log too. `NewServerR.lean` uses both on its two arms (the backend's
+  image as it is, and a newer snapshot file); `dist/crash/m1/DataBornRestartBackend.lean` on the crash arms. A snapshot from
+  another member: `SnapRecvOn.lean` and `ApplyAllSnapLemmas.lean`, from the same `kv_log_verOkOn`.
+- **Go.** `examples/axiomcx/clusterversion`: fresh and restarted members, one and three, report no version, 3.0 or the binary's, and
+  no enabled downgrade.
+- **Version bump.** The bound names `serverVersionStr`: a bump of etcd's version needs it reviewed again, with the downgrade
+  workload's `dgSame`.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447), the rows are pending.
 ## 2026-12-22: the cluster version's monitor holds what its body reads (#102 item 11; zeldovich-proving-2, branch `p2-vermon/2026-12-22`)
 
 - **Spec.** `EtcdServer.monitorClusterVersions.spec`, until now that of an axiom (`monitorClusterVersions.implOk`); `srvMonitorRes`,

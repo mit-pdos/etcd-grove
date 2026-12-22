@@ -37,9 +37,9 @@ theorem serverVersionAdapter.GetClusterVersion.wp_proof
   · iframe #; iunfold membership.rcVerTok; itrivial
   (try wp_auto)
   iapply HΦ
-  icases Hv with (%h | ⟨-, %x, #Hx⟩)
+  icases Hv with (%h | ⟨-, %x, #Hx, %hx⟩)
   · ileft; ipureintro; exact h
-  · iright; iexists x; iexact Hx
+  · iright; iexists x; iframe Hx; ipureintro; exact hx
 
 
 end proof
