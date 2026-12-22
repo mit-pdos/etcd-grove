@@ -66025,3 +66025,18 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `etcdRangeSpecV` gets the same condition from codex-1's `f4bd5da9c21`.
 - **Decision.** The coordinator accepted it; whether any axiom reaches these entries is to be confirmed by the
   fingerprint walk at the merged head.
+### 2026-12-22, #101 item 5, errors of a preliminary read
+
+A valid leasing guard read can fail before the user's transaction starts.
+The old generic error case of `etcdRangeSpecV` permitted the descriptions
+for a missing key, duplicate keys or too many operations. The client could
+therefore mistake a failed guard read for a refusal of the transaction.
+The distributed Range handler already proves the exclusion for valid reads
+through `etcdRangeSpecV_M` and `etcd_rangeRunNRV`. Require
+`d ∉ kvRefusalDescs` in the generic case. The failed request check still
+accepts every description. The future and compacted cases keep their
+revision evidence. The Kubernetes reader discards the extra premise.
+
+The generic Get proof also discarded the context error witness supplied
+by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
+`kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.

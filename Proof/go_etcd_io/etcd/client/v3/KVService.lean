@@ -3053,8 +3053,9 @@ def etcdPutSpecV (γk : KVNames) :
 /-- **etcd's `Range` at the view**: a caller with a read update at `γk` or none (`rangeUpdKV`)
 gets a reply `m` with `rangeStOkV`. The error outcome (GAP-1, future half, `notes/axiom-review/k8s-rangeerr-packet.md`,
 reviewed in `notes/axiom-review/k8s-rangeerr-review.md`, 2026-11-28): at every description when the request's
-check refuses it (`v3rpc.rangeCheck`, as `etcdRangeSpecEW`); at every description but mvcc's two read errors
-otherwise; at the future revision's (`futureRevDesc`) only with the read's update fired at a state below the
+check refuses it (`v3rpc.rangeCheck`, as `etcdRangeSpecEW`). Otherwise the read excludes the three KV
+refusal descriptions (`kvRefusalDescs`) and constrains two mvcc errors. It allows the future revision
+description (`futureRevDesc`) only with the read's update fired at a state below the
 revision asked; at the compacted one's (`compactedDesc`; compacted half, form C1, review §"Compacted half",
 2026-11-30) only with the update fired at a state `σ` and a compaction revision `crev ≤ σ.rev` with the
 revision asked at most `σ.rev` and the revision read (`rangeRev`) below `crev`. A request at revision `0` or
@@ -3081,15 +3082,17 @@ read, since `store.Read` holds `s.mu` shared until `End` (`kvstore_txn.go:47-63,
 `compactMainRev` under `s.mu.Lock` only after `updateCompactRev` refused `rev > currentRev` (`kvstore.go:204-211,
 272-281`); `restore` raises `currentRev` to `compactMainRev` (`kvstore.go:367-385`). It is the only producer of
 `ErrCompacted` on `KV/Range` (`v3rpc/util.go:45`, `rpctypes.ErrGRPCCompacted`, `codes.OutOfRange`, not retried).
-In process the arms are proved (`etcdRangeSpecV_E`, `etcdRangeSpecV_M`, from `rangeErrReply_futureV`,
-`rangeErrReply_compactedV`; `crev ≤` the log's revision from mvcc's reachable states, `txn.reach_crev`, through
-`rangeErrAt`/`rangeErrReply`); across machines `Serve_dist` claims them (`ServeDist.lean`). -/
+The proofs `etcdRangeSpecV_E` and `etcdRangeSpecV_M` use `rangeErrReply_futureV` and
+`rangeErrReply_compactedV`. The bound on `crev` follows from mvcc's reachable states
+(`txn.reach_crev`, through `rangeErrAt` and `rangeErrReply`). The distributed server uses
+`etcdRangeSpecV_M` in `etcd_rangeRunNRV` (`KvNRRangeLinked.lean`), which supplies the Range
+entry of `Serve_dist.kvNRim_law_of` (`ServeKvNRLinked.lean`). -/
 def etcdRangeSpecV (γk : KVNames) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
       (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ →
-        ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ → Ψe d) ∗
+        ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ → ⌜d ∉ kvRefusalDescs⌝ → Ψe d) ∗
       ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
         (((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗
             Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
@@ -3610,7 +3613,7 @@ theorem rangePre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : K
   isplitr
   · iintro -; imodintro; iintro %_; itrivial
   isplitr
-  · imodintro; iintro %_ - -; itrivial
+  · imodintro; iintro %_ - - -; itrivial
   iexists Q
   isplitl [Hu]
   · iapply (rangeUpdK_V γ o Q) $$ Hu
