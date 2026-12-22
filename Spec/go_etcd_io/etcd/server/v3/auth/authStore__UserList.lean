@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.Reads
+public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
 
 @[expose] public section
 
@@ -27,14 +28,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- **`as.UserList(r)`**, with the admin side's authority at `hs`: the backend's `GetAllUsers` (a
 read transaction: the hook does not run) and the latest state's users' names (`userListOut`); the
-authority and the write resource kept. -/
+authority and the write resource
+(`authWRxB`: the caller's own flag, cached state and backend, so what it lent or tied comes back) kept. -/
 abbrev auth.authStore.UserList.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (r : Loc) (BL : Loc → backend.RView → IProp GF),
+    (hs : List AuthState) (r : Loc) (BL : Loc → backend.RView → IProp GF)
+    (bf : Bool) (sc : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authOwn M hs ∗ authWR st M P f T Wb (BL := BL) }}
+      authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserList")) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL ∗
       ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userListOut sta resp err }}
 
 end spec

@@ -28,12 +28,12 @@ variable [sem : go.Semantics]
 
 /-- **`UserGet`'s reply** for the user `name` of the state `sta`: `ErrUserNotFound` and no response
 if the state has no such user; else no error and a response whose `Roles` hold the user's roles
-(a copy, owned). -/
+(a copy, owned). Like every reply of these methods, it has no unknown fields (Go builds it). -/
 def userGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
   match sta.users.lookup name with
   | none => iprop(⌜resp = null⌝ ∗ authErrOf .userNotFound err)
   | some roles => iprop(⌜err = GoInterface.nil⌝ ∗
-      ∃ v : etcdserverpb.AuthUserGetResponse, resp ↦ v ∗ v.Roles' ↦* roles)
+      ∃ v : etcdserverpb.AuthUserGetResponse, resp ↦ v ∗ v.Roles' ↦* roles ∗ ⌜v.unknownFields' = slice.nil⌝)
 
 /-- **`RoleGet`'s reply** for the role `name` of the state `sta`: `ErrRoleNotFound` and no response
 if the state has no such role; else no error and a response which, for a role other than `root`,
@@ -43,7 +43,7 @@ def roleGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterfa
   match sta.roles.lookup name with
   | none => iprop(⌜resp = null⌝ ∗ authErrOf .roleNotFound err)
   | some ps => iprop(⌜err = GoInterface.nil⌝ ∗
-      ∃ v : etcdserverpb.AuthRoleGetResponse, resp ↦ v ∗
+      ∃ v : etcdserverpb.AuthRoleGetResponse, resp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
         (⌜name = rootRole⌝ ∨ ∃ (pl : List Loc) (ws : List PermW), v.Perm' ↦* pl ∗
           ⌜pl.length = ws.length ∧ ({ name := name, perms := ws } : RoleRec).toRole = ps⌝ ∗
           [∗list] x ∈ pl.zip ws, ownPermW x.1 x.2))
@@ -52,14 +52,15 @@ def roleGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterfa
 state's users' names, each once (in no promised order). -/
 def userListOut (sta : AuthState) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∗ ∃ (v : etcdserverpb.AuthUserListResponse) (names : List GoString),
-    resp ↦ v ∗ v.Users' ↦* names ∗
+    resp ↦ v ∗ v.Users' ↦* names ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
     ⌜names.Nodup ∧ ∀ n, n ∈ names ↔ (sta.users.lookup n).isSome⌝)
 
 /-- **`RoleList`'s reply** of the state `sta`: as `userListOut`, the state's roles' names
 (`rolesListed`: every listed role when fewer than `2 ^ 63 - 1` are listed; A6 (R-c), 2026-11-19). -/
 def roleListOut (sta : AuthState) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∗ ∃ (v : etcdserverpb.AuthRoleListResponse) (names : List GoString),
-    resp ↦ v ∗ v.Roles' ↦* names ∗ ⌜rolesListed names sta⌝)
+    resp ↦ v ∗ v.Roles' ↦* names ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
+    ⌜rolesListed names sta⌝)
 
 /-- **`CheckPassword`'s answer** for `username` in the mode `M`: an error, one of the package's
 (`authErrOf`; C1's A4, 2026-10-29: the server returns it as its own); or no error, auth

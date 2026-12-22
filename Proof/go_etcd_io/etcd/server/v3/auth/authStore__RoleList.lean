@@ -29,10 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 theorem auth.authStore.RoleList.wp_proof :
     auth.authStore.RoleList.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r BL
+  intro st R M P f T Wb hs Pre Q Post r BL bf sc be
   wp_start as ⟨#Hinv, Hown, HWR, Hw1, Hw2, Hcs⟩
-  iunfold authWR at HWR
-  icases HWR with ⟨⟨%be, Hbe, #Hbeok⟩, HT, Hen, Hca⟩
+  iunfold authWRxB at HWR
+  icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen⟩
   ihave #Hbeok' := Hbeok
   iunfold authWBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, -, -, #HRds⟩
@@ -120,8 +120,8 @@ theorem auth.authStore.RoleList.wp_proof :
   (try wp_auto)
   iapply HΦ
   iframe HPost Hown
-  isplitl [Hbe HT Hen Hca]
-  · iunfold authWR; iframe HT Hen Hca; iexists (GoInterface.ok bi); iframe Hbe Hbeok
+  isplitl [Hbe HT Hen]
+  · iunfold authWRxB; iframe HT Hen Hbe Hbeok
   iexists sta
   isplitr
   · ipureintro; exact Hl
@@ -132,6 +132,8 @@ theorem auth.authStore.RoleList.wp_proof :
   iframe
   rw [Hdone, Hlen, List.take_length, Nat.sub_self, List.replicate_zero, List.append_nil]
   iframe
+  isplitr
+  · ipureintro; trivial
   ipureintro
   exact Hrl
 

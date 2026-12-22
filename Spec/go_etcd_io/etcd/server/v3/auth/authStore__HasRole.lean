@@ -6,6 +6,7 @@ write side's contracts) and `Steps.lean` (the model's steps).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
+public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
 
 @[expose] public section
 
@@ -29,15 +30,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 transaction's lock, `Lock`'s contract, and two write-back tokens `Wb`, spent by its `Unlock`,
 auth-schema-fix F1): whether the latest state's user `user` has the role
 `role` (false for a user the state lacks); the hook's post `Post` (the lock ran it), the
-authority and the write resource kept. -/
+authority and the write resource
+(`authWRxB`: the caller's own flag, cached state and backend, so what it lent or tied comes back) kept. -/
 abbrev auth.authStore.HasRole.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (Pre Q Post : IProp GF) (user role : GoString) (BL : Loc → backend.RView → IProp GF),
+    (hs : List AuthState) (Pre Q Post : IProp GF) (user role : GoString) (BL : Loc → backend.RView → IProp GF)
+    (bf : Bool) (sc : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL }}
+      authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL }}
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"HasRole")) (Val #user))
       (Val #role))
-  {{ (b : Bool), RET #b; Post ∗ authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗
+  {{ (b : Bool), RET #b; Post ∗ authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL ∗
       ⌜∃ sta : AuthState, histLast M hs sta ∧
         (b = true ↔ ∃ u : User, sta.users !! user = some u ∧ role ∈ u)⌝ }}
 
