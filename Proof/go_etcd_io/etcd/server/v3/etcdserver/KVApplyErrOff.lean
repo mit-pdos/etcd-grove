@@ -160,7 +160,7 @@ theorem appliedErrM_kvApplyErrAt (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ :
   icases H with ⟨%ar, %v, %L, #Hv, %He, #HL, Hr, #HQ, #HaT⟩
   imod kvFold_disabled_of_lb ρ.raft ρ.kv L hau $$ Hkv HrI HL with %hen
   iunfold resultIsM at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, Hc, Hm, #Ht⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, Hc, Hm, #Ht, #HrP⟩
   have Hstep := apply.applyStep_of_Cl (apply.not_claimSkips_claim0 h0) Hs.1
   obtain ⟨st, lt, hf, htie⟩ := Hs.2.2.2
   have hst : st.enabled = false := by rw [hf] at hen; exact hen
@@ -171,7 +171,7 @@ theorem appliedErrM_kvApplyErrAt (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ :
   · iframe Hv Hres
   imodintro
   isplitl
-  · iapply (appliedErrM_intro false E ρ _ F err Q ar v L y y' out He Hnn Hs Hao) $$ HL Hv Hres Hc Hm Ht HQ HaT
+  · iapply (appliedErrM_intro false E ρ _ F err Q ar v L y y' out He Hnn Hs Hao) $$ HL Hv Hres Hc Hm Ht HrP HQ HaT
   iunfold kvApplyErrAt
   iintro !> -
   iexact Hk

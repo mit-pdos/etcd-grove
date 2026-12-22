@@ -50,7 +50,7 @@ theorem kVClient.Put.wp_proof
   imod pbPutRequest_send_intro (GF := GF) inp req k v Hsz.1 Hsz.2 $$ [Hin] with Hsend
   · iframe Hin Hk Hv
   ihave Hblank := pbPutResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
-  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdO wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbPutRequestT, pbPutResponseT] at hI
   rw [show (pbPutRequest (GF := GF)).ty = etcdserverpb.PutRequest.ty from rfl,

@@ -106,7 +106,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iapply HΦ
     iframe HSe Hnr
     simp only [kvOut, srvKVAnsNR, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hrc, Hpe, Hrr, #Hps⟩, -⟩, #Hgo0⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hrc, Hpe, Hrr, #Hps, -⟩, -⟩, #Hgo0⟩)
     · ileft; iexact Hok
     ihave #Hgo := grpcErrOut_mono _ (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs)
       (fun m h => h.1) e err _ $$ Hgo0
