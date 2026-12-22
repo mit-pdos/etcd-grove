@@ -395,7 +395,7 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
       |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨HΨc, -, %Q, #Hq, Hf, Hk⟩
+  iintro ⟨HΨc, #HΨo, %Q, #Hq, Hf, Hk⟩
   ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
   · iunfold rangeUpdKV at Hq
     icases Hq with (%h | ⟨%h, -⟩)
@@ -421,6 +421,8 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
   isplitl [HΨc]
   · iexact HΨc
+  isplitr
+  · iintro !> %d %h1 %h2 -; iapply HΨo $$ %d %h1 %h2
   isplitl [Hf]
   · isplit
     · iintro #Hr

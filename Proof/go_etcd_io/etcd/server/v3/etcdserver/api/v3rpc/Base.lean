@@ -502,22 +502,21 @@ instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] :
 
 /-- **A description that is no handler's** (k8s etcd3 7c-2 part 2, S7): neither
 `togRPCError`'s future-revision nor its compacted one, nor (kvscw, #84, 2026-12-05) one of the KV
-refusals' (`kvRefusalDescs`): the handlers' descriptions (`handlerDescs`). -/
+refusals' (`kvRefusalDescs`), nor (#101 item 6, 2026-12-22) the denial's or a refusal's: the handlers' descriptions
+(`handlerDescs`). -/
 abbrev notReadDesc (err : GoInterface) : IProp GF :=
-  go_etcd_io.etcd.cache.v3.notDescIn [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
+  go_etcd_io.etcd.cache.v3.notDescIn ([go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
     go_etcd_io.etcd.cache.v3.keyNotFoundDesc, go_etcd_io.etcd.cache.v3.dupKeyDesc,
-    go_etcd_io.etcd.cache.v3.tooManyOpsDesc, go_etcd_io.etcd.cache.v3.authNotEnabledDesc] err
+    go_etcd_io.etcd.cache.v3.tooManyOpsDesc, go_etcd_io.etcd.cache.v3.authNotEnabledDesc,
+    go_etcd_io.etcd.cache.v3.permissionDeniedDesc] ++ go_etcd_io.etcd.cache.v3.refusalDescs) err
 
 /-- **The interceptor's errors are neither read error** (k8s etcd3 7c-2 part 2, S7):
-`ErrGRPCNotCapable`, `ErrGRPCNotSupportedForLearner`, `ErrGRPCInvalidClientAPIVersion` and
-`ErrGRPCNoLeader`, by their descriptions (`rpctypes`' package facts). -/
+`ErrGRPCNotCapable`, `ErrGRPCInvalidClientAPIVersion` and `ErrGRPCNoLeader` (not
+`ErrGRPCNotSupportedForLearner`, a refusal: the interceptor of a voter does not return it), by their descriptions (`rpctypes`' package facts). -/
 theorem interceptorErrsNotRead :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
       (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotCapable ↦□
           GoInterface.ok e ∗ notReadDesc (GoInterface.ok e)) ∗
-        (∃ e : GoInterfaceOk,
-          globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotSupportedForLearner ↦□
-            GoInterface.ok e ∗ notReadDesc (GoInterface.ok e)) ∗
         (∃ e : GoInterfaceOk,
           globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidClientAPIVersion ↦□
             GoInterface.ok e ∗ notReadDesc (GoInterface.ok e)) ∗
@@ -526,31 +525,25 @@ theorem interceptorErrsNotRead :
   iintro #Hp
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
-  icases Hri with ⟨-, -, -, -, -, -, -, -, ⟨%e8, #H8, -, #D8, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     ⟨%e40, #H40, #D40⟩, -, -, ⟨%e43, #H43, #D43⟩, ⟨%e44, #H44, #D44⟩, -⟩
   isplitl []
   · iexists e44; iframe H44
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D44; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
-  isplitl []
-  · iexists e8; iframe H8
-    unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
-    isplitr
-    · ipureintro; exact nofun
-    iexists _; iframe D8; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
+    iexists _; iframe D44; ipureintro; decide
   isplitl []
   · iexists e40; iframe H40
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D40; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
+    iexists _; iframe D40; ipureintro; decide
   · iexists e43; iframe H43
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D43; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
+    iexists _; iframe D43; ipureintro; decide
 
 end go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 
