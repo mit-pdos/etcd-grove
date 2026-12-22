@@ -266,20 +266,37 @@ theorem authNotEnabled_of_grpcErrOut [_root_.Perennial.context.Assumptions] (X :
     isplitr
     · ipureintro; exact Hd.2
     iintro !> %h; exact absurd h Hd.1
-  · ihave ⟨%mv, #Dv, %Hv, -, -⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk_valKV $$ HMA %Hmap
-    iexists mv
-    iframe Dv
-    isplitr
-    · -- the map's value at `e0` has a denial's or an empty user's text only at those two variables:
-      -- needs `grpcErrMapAuthOk` to say so (`ew/w4/map.diff`, asked), then `authnErrIs_not`
-      sorry
-    iintro !> %hm
-    have hk := Hv.2.2 hm
-    subst hk
+  · ihave ⟨%mv, #Dv, %Hv, #HvP, #HvU⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk_valAuthn $$ HMA %Hmap
     obtain ⟨ei, rfl⟩ : ∃ ei, e0 = GoInterface.ok ei := by
       cases e0 with
       | nil => exact absurd rfl hne
       | ok ei => exact ⟨ei, rfl⟩
+    iexists mv
+    iframe Dv
+    isplitr
+    · -- a denial's or an empty user's text is only those variables', which `e0` is not
+      by_cases h1 : mv = go_etcd_io.etcd.cache.v3.permissionDeniedDesc
+      · iexfalso
+        ihave #Hg := HvP $$ %h1
+        iapply authnErrIs_not .permissionDenied (Or.inl rfl) (GoInterface.ok ei) $$ Pr Pa Pe Ha
+        iunfold auth.authErrOf
+        iexists ei
+        simp only [auth.AuthErr.var]
+        iframe Hg
+      by_cases h2 : mv = go_etcd_io.etcd.cache.v3.userEmptyDesc
+      · iexfalso
+        ihave #Hg := HvU $$ %h2
+        iapply authnErrIs_not .userEmpty (Or.inr rfl) (GoInterface.ok ei) $$ Pr Pa Pe Ha
+        iunfold auth.authErrOf
+        iexists ei
+        simp only [auth.AuthErr.var]
+        iframe Hg
+      ipureintro
+      simp only [authnNeverDescs, List.mem_cons, List.not_mem_nil, or_false]
+      exact fun h => h.elim h1 h2
+    iintro !> %hm
+    have hk := Hv hm
+    subst hk
     iapply HnE
     iunfold auth.authErrOf
     iexists ei

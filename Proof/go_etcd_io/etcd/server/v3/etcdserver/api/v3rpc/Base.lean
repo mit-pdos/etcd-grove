@@ -177,7 +177,9 @@ def grpcErrMapAuthOk (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface)
         ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧ (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc) ∧
           (mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka)⌝ ∗
         ⌜mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
-        (⌜mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k)) ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k) ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.permissionDeniedDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied ↦□ k) ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ k)) ∗
       (∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ ∗
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
@@ -309,7 +311,28 @@ theorem grpcErrMapAuthOk_valKV {M : GMap GoInterface GoInterface} {kf kc ka k v 
   unfold grpcErrMapAuthOk
   iintro #H %hk
   ihave ⟨H1, -⟩ := H $$ %k %v %hk
-  iexact H1
+  icases H1 with ⟨%mv, #D, %a, %b, #c, -⟩
+  iexists mv
+  iframe D c
+  ipureintro
+  exact ⟨a, b⟩
+
+/-- **A value of the gRPC error map that is a denial's or an empty user's text** is `ErrPermissionDenied`'s or
+`ErrUserEmpty`'s (`util.go:78,85`; error reasons, 2026-12-22), beside `authNotEnabledDesc` only at `ka`: of one
+description. -/
+theorem grpcErrMapAuthOk_valAuthn {M : GMap GoInterface GoInterface} {kf kc ka k v : GoInterface} :
+    grpcErrMapAuthOk (GF := GF) M kf kc ka ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        ⌜mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka⌝ ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.permissionDeniedDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied ↦□ k) ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.auth.ErrUserEmpty ↦□ k) := by
+  unfold grpcErrMapAuthOk
+  iintro #H %hk
+  ihave ⟨⟨%mv, #D, %a, -, -, #P, #U⟩, -⟩ := H $$ %k %v %hk
+  iexists mv
+  iframe D P U
+  ipureintro
+  exact a.2.2
 
 /-- **A key of the gRPC error map, all its description facts at once** (#84 part 2 F1): neither read
 error's nor `authNotEnabledDesc`, no duplicate-key or too-many-ops one, and key-not-found's only for
