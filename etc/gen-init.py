@@ -173,6 +173,9 @@ ROOTS.append('go_etcd_io.etcd.client.v3.ordering')
 # root's program imports them: no package variables, their facts `True` (`Base.lean`)
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.endpoints')
 ROOTS.append('go_etcd_io.etcd.client.v3.naming.resolver')
+# (#102 item 8, 2026-12-22) the prefix syncer (`client/v3/mirror`), until a root's program imports it
+# (etcd_robust's mirror workload): no package variables, its fact `True` (`mirror/Base.lean`)
+ROOTS.append('go_etcd_io.etcd.client.v3.mirror')
 # (2026-11-19) Kubernetes' conditional authorization's driver (examples/k8s/authz), for its closed
 # theorem: it brings in `authorization/{authorizer,union}` (`SPECIAL` below), `authentication/user`
 # and `util/validation` (names only, facts `True`, `authorizer/Base.lean`)
