@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StateOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchPos
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RangeStreamSpec
 
 @[expose] public section
 
@@ -25,7 +26,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_dist_client
 
-open etcd_dist
+open etcd_dist EtcdPb
 
 section pure
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -99,6 +100,95 @@ theorem stateAt_later (σ₀ σn σ : KVState) (X M : mvcc.Log) (lt : LeaseTable
   have hrn : r ≤ σn.rev := by rw [hn, kvStateOf_rev]; omega
   rw [← KVExt.at_eq hen he hp r hrn, hn, kvStateOf_at_kvs M r (by omega)]
   exact (stateAt_cmp (Or.inl hXM) r hr (by omega)).symm
+
+/-- What the chunks `P` received so far, merged into `acc`, satisfy (`chunks_merge`): `acc`'s key-values are the
+chunks', a prefix of the result `SK`; before a last chunk no header, `Count` `0`, `More` `false`; after one a
+header, the range's `Count` `N` and `More` `MO`, and all of the result. -/
+def chunksInv (SK : List EtcdKv) (len : Nat) (N : w64) (MO : Bool) (P : List RangeStreamRespC)
+    (acc : RangeRespC) : Prop :=
+  acc.kvs.map kvOfC = rsKvs P ∧ rsKvs P = SK.take (rsKvsLen P) ∧
+    ((acc.header = none ∧ acc.count = W64 0 ∧ acc.more = false ∧ rsKvsLen P ≤ len) ∨
+      (acc.header ≠ none ∧ acc.count = N ∧ acc.more = MO ∧ rsKvsLen P = len))
+
+/-- The merge of one received chunk. -/
+abbrev chunkMerge (acc : RangeRespC) (m : RangeStreamRespC) : RangeRespC :=
+  rangeRespMergeC acc (m.resp.getD rangeRespEmpty)
+
+theorem chunksInv_step (o : OpFull) (S : List EtcdKv) (hco : o.base.countOnly = false)
+    (P : List RangeStreamRespC) (acc : RangeRespC) (m : RangeStreamRespC) (c : RangeChunkM) (cid mid : w64)
+    (sv : RangeRead) (hS : sv.st = S) (hm : rangeChunkMsgOk c cid mid m)
+    (hc : rangeChunkAt o sv (rsKvsLen P) c)
+    (hI : chunksInv (rstream.streamKvs o S) (rstream.streamLen o S) (txn.srvCount o S true)
+      (txn.srvMore o (rangeIn S o)) P acc) :
+    chunksInv (rstream.streamKvs o S) (rstream.streamLen o S) (txn.srvCount o S true)
+      (txn.srvMore o (rangeIn S o)) (P ++ [m]) (chunkMerge acc m) := by
+  obtain ⟨hk, hp, hst⟩ := hI
+  have hmk := rsMsgKvs_of_ok c cid mid m hm
+  obtain ⟨r, rfl, -, hrk, -, hfin⟩ := hm
+  unfold rangeChunkAt at hc
+  simp only [hco, Bool.false_eq_true, ↓reduceIte] at hc
+  obtain ⟨hsl, hcf⟩ := hc
+  subst hS
+  have hstep := rsKvs_step o sv P ⟨some r, []⟩ c hmk hp hsl
+  have hlen : rsKvsLen (P ++ [⟨some r, []⟩]) = rsKvsLen P + c.kvs.length := by
+    unfold rsKvsLen; rw [rsKvs_snoc, hmk, List.length_append]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [chunkMerge, rangeRespMergeC, Option.getD_some, List.map_append, hk, rsKvs_snoc]
+    unfold rsMsgKvs; simp only
+  · rw [hlen]; exact hstep
+  · simp only [chunkMerge, Option.getD_some, rangeRespMergeC]
+    rw [hlen]
+    rcases hf : c.fin with _ | ⟨h, n, mo⟩
+    · rw [hf] at hfin hcf
+      obtain ⟨hh, hmo, hn⟩ := hfin
+      rw [hh, hmo, hn]
+      rcases hst with ⟨h0, h1, h2, -⟩ | ⟨-, -, -, h3⟩
+      · left
+        refine ⟨h0, ?_, by simp [h2], by omega⟩
+        simp [h1]
+      · exfalso; omega
+    · rw [hf] at hfin hcf
+      obtain ⟨⟨t, l, hh⟩, hmo, hn⟩ := hfin
+      obtain ⟨hl, -, hN, hM⟩ := hcf
+      rw [hh, hmo, hn]
+      right
+      refine ⟨by simp, ?_, ?_, by omega⟩
+      · by_cases hz : n = 0
+        · rw [if_pos hz]
+          rcases hst with ⟨-, h1, -, -⟩ | ⟨-, h1, -, -⟩
+          · rw [h1, ← hN, hz]; rfl
+          · exact h1
+        · rw [if_neg hz]; exact hN
+      · rcases hst with ⟨-, -, h2, -⟩ | ⟨-, -, h2, -⟩
+        · rw [h2, hM]; simp
+        · rw [h2, hM]; simp
+
+/-- **The received chunks, merged** (`GetStreamToGetResponse`'s fold; see the file header): if every chunk is the
+stream's at a read of the state `S` (its offset the key-values before it) and the merge has a header, the merge's
+key-values are the first `streamLen` of the result, its `Count` and `More` the range's. -/
+theorem chunks_merge (o : OpFull) (S : List EtcdKv) (hco : o.base.countOnly = false) :
+    ∀ (Q P : List RangeStreamRespC) (acc : RangeRespC),
+      chunksInv (rstream.streamKvs o S) (rstream.streamLen o S) (txn.srvCount o S true)
+        (txn.srvMore o (rangeIn S o)) P acc →
+      (∀ (P' : List RangeStreamRespC) (m : RangeStreamRespC) (Q' : List RangeStreamRespC),
+        P ++ Q = P' ++ m :: Q' → ∃ (c : RangeChunkM) (cid mid : w64) (sv : RangeRead),
+          sv.st = S ∧ rangeChunkMsgOk c cid mid m ∧ rangeChunkAt o sv (rsKvsLen P') c) →
+      chunksInv (rstream.streamKvs o S) (rstream.streamLen o S) (txn.srvCount o S true)
+        (txn.srvMore o (rangeIn S o)) (P ++ Q) (Q.foldl chunkMerge acc)
+  | [], P, acc, hI, _ => by simpa using hI
+  | m :: Q, P, acc, hI, hall => by
+    obtain ⟨c, cid, mid, sv, hS, hm, hc⟩ := hall P m Q rfl
+    have hI' := chunksInv_step o S hco P acc m c cid mid sv hS hm hc hI
+    have := chunks_merge o S hco Q (P ++ [m]) (chunkMerge acc m) hI' (by
+      intro P' m' Q' he
+      exact hall P' m' Q' (by simpa using he))
+    simpa using this
+
+/-- The empty merge, before any chunk. -/
+theorem chunksInv_nil (SK : List EtcdKv) (len : Nat) (N : w64) (MO : Bool) :
+    chunksInv SK len N MO [] rangeRespEmpty := by
+  unfold chunksInv
+  refine ⟨rfl, rfl, Or.inl ⟨rfl, rfl, rfl, by simp [rsKvsLen, rsKvs]⟩⟩
 
 end pure
 
