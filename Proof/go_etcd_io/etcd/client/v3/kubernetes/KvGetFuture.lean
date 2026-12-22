@@ -66,7 +66,7 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
       exact absurd hc' hc
   isplitr
   · imodintro
-    iintro %d %hd %hd2
+    iintro %d %hd %hd2 -
     unfold futureΨ
     isplitl []
     · imodintro

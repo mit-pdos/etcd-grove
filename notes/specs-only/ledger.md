@@ -66065,3 +66065,33 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `verProtoOk` asks for `405` and `200` only at `versionsBodyOk` bodies. `peerMembersProtoOk` asks for `400` only at
   `versionsBodyOk` bodies, since its `400` covers every path but `/members`. Both ask less of the protocol, so the
   handlers' specs are stronger; no axiom's text changes.
+### 2026-12-22, #101 item 5, errors of a preliminary read
+
+A valid leasing guard read can fail before the user's transaction starts.
+The old generic error case of `etcdRangeSpecV` permitted the descriptions
+for a missing key, duplicate keys or too many operations. The client could
+therefore mistake a failed guard read for a refusal of the transaction.
+The distributed Range handler already proves the exclusion for valid reads
+through `etcdRangeSpecV_M` and `etcd_rangeRunNRV`. Require
+`d ∉ kvRefusalDescs` in the generic case. The failed request check still
+accepts every description. The future and compacted cases keep their
+revision evidence. The Kubernetes reader discards the extra premise.
+
+The generic Get proof also discarded the context error witness supplied
+by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
+`kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
+
+### 2026-12-22, #102 item 1, gRPC proxy request conversion
+
+The proxy builds a fresh client operation from the wire request. The existing
+client constructor proofs start at the option slice. A proxy caller instead
+has the fields that the server decoder checks. `DelRequestToOp.spec` and
+`PutRequestToOp.spec` take the same decoded request predicates as the
+member and return an `opFullAt` for the same operation. In particular the
+delete proof preserves an unbounded range end, and put preserves the lease
+and both ignore flags. Request validity remains a separate server check.
+
+Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
+both proofs to the client library. These are internal specs with package
+initialization as a precondition. Neither needs a cache behavior or an
+assumption that the proxy metrics register successfully.
