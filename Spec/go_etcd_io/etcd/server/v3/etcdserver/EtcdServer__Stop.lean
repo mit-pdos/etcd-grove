@@ -12,6 +12,16 @@ stopped member's image is the instance `Img := srvDiskImage γ ρ id dd`, `SR :=
 which `Start` gives, and two reader slots, given back. The request side is at names `ρq` of its own:
 `Start` gives it at `{ ρ with wait := w }` and the stop right at `ρ`.
 
+**Who supplies the slots.** `srvLgReader s`: `Start` returns one. `srvTrReader s`: `Start` returns none by
+itself (`NewServer` puts one in `srvMonitorRes`, which `Start` gives to `adjustTicks`'s goroutine for good, and
+the others in `leadTimeMu`'s pairs, `srvLeadTimeReader`). The caller borrows one of those pairs from the
+revocation's built part with level 2 of its thread token and a later credit (`srvRevokeBuilt_innerBorrow`), and
+gives it back after the call (`srvRevokeInnerLoan_giveBack`), which is why the post returns the slot.
+`srvRevokeBuilt` is persistent, and a started member's owner has it either way: with `Start`'s `pool` in its post
+(`srvStartReaders`), without in the serving stocks it kept (`srvServeStock`), to be taken out before
+`srvStopReaders_intro` consumes them (as `memberUp_splitStop` does). No caller does this yet: the examples stop
+with `HardStop`.
+
 **What it does not say**: that leadership moved, or that this member was not the leader when it stopped
 (Go logs a failed transfer and stops anyway).
 
