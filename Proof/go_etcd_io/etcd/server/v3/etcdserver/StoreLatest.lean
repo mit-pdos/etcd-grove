@@ -262,9 +262,10 @@ P6.2, 2026-11-03): what the store's construction gives from the admin steps' spe
 `authApplyResB`'s hook facts at the new backend. (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) At any gate `G'`
 stronger than `G`, given the backend's `GetUser` on `bel` and, under `G'`, its write contract
 (`apply.isAuthStepsX_of_authInvTBU`). Keep the store invariant for the session-based
-methods on this same store. -/
+methods on this same store, whose reader ticket `RD` is (#102 item 5: the queries that lock,
+`authQueriesX_of_installPre`). -/
 def authStepsAny (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) (G : Prop := True) : IProp GF :=
-  iprop((∃ R : IProp GF, auth.authInv stl R (.on γa)) ∗
+  iprop((∃ R : IProp GF, ⌜RD = auth.authRd stl R (.on γa)⌝ ∗ auth.authInv stl R (.on γa)) ∗
     □ ∀ (G' : Prop) (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
     ⌜G' → G⌝ -∗ authGetUserAt bel (.on γa) T -∗ □ (⌜G'⌝ -∗ authWBackendAt bel (.on γa) Pk f T Wb) -∗
     apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))

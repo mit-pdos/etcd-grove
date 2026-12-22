@@ -55,7 +55,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
     iunfold authInstallPre at Hins
     icases Hins with ⟨-, -, #Hsteps, -⟩
     iunfold authStepsAny at Hsteps
-    icases Hsteps with ⟨⟨%R, #Hauth⟩, -⟩
+    icases Hsteps with ⟨⟨%R, -, #Hauth⟩, -⟩
     ihave ⟨#Hcall, %p, %opts, %hopt, #Hu⟩ := srvUberBase_call hD
       (apply.authApplierV3.Apply.wp_latest apply.wp_needAdminPermission) apply.applierV3backend.wp_Apply
       srv ua Ew Ch γa stl T hM (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) True $$ []
