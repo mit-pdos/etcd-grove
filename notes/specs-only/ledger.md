@@ -66057,6 +66057,19 @@ by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
   committed state's base and compaction revision, and a prefix of its changes. The leases are not said: a range's
   reply does not show them. The linearizable case is unchanged (its `□ Q σ` says more).
 - **Decision.** Proved from the server's existing witness, no axiom, no new ghost state. The naming lead's brief.
+### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
+
+- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
+  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
+  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
+  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
+- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
+  (`notes/axiom-review/resolver-build-error.md`).
+- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
+  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
+  is no longer reached and is kept.
+- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
 ### 2026-12-22, #102 item 1, gRPC proxy request conversion
 
 The proxy builds a fresh client operation from the wire request. The existing
