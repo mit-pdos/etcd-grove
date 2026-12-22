@@ -228,8 +228,11 @@ theorem grpc.NewClient.wp_proof
               iexists ii
               isplitr
               · ipureintro; exact Hrb
-              iintro !> %ccv %opts
-              iapply Hbuild
+              iintro !> %ccv %opts !> %Φ' Hpre HΦ'
+              wp_apply Hbuild $$ Hpre as %res %err Hb
+              iapply HΦ'
+              ileft
+              iexact Hb
             ipureintro
             refine ⟨Hrb, Hnao, ?_⟩
             rintro ⟨-, -, a, h | h⟩

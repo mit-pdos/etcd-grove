@@ -304,10 +304,13 @@ builder; until then an axiomatized predicate): for some state `S` of the builder
   r9's review): `NewClient` looks the target's scheme, as `url.Parse` gives it, up in the dial's
   resolvers by it;
 * `rb.Build(target, ccv, opts)`, given `S` and a resolver wrapper `ccv` that accepts states of
-  addresses among `addrs` (`grpcResolverCCOk`), returns a built resolver that gives `S` back when
-  closed (`grpcResolverBuilt`), or an error whose `Error()` returns (`fmt.stringMethodSpec e "Error"`: `exitIdleMode`
-  returns `"failed to start resolver: " + err.Error()`; #81 group D stage 2, 2026-12-03, until then
-  nothing about the error) and `S`; persistent: grpc builds the resolver again each
+  addresses among `addrs` (`grpcResolverCCOk`), does not fail: it returns no error and a built resolver
+  that gives `S` back when closed (`grpcResolverBuilt`). (2026-12-22, a soundness fix,
+  `notes/axiom-review/resolver-build-error.md`: until then it could also return any error whose `Error()`
+  returns. grpc-go v1.84.0 fails the RPCs with a failed `Build`'s error as it is, `status.Error(Unavailable,
+  err.Error())` with no prefix, or `err` itself if it is a status error, so the builder chose the
+  description of `ClientConn.Invoke`'s error, `handlerDescs`' included, and its dynamic type:
+  `examples/axiomcx/resolverbuild`.) Persistent: grpc builds the resolver again each
   time the connection leaves idleness (`exitIdleMode`, after an `enterIdleMode` closed it: the model
   may enter idleness after any call), each `Build` after the previous resolver's `Close`, both under
   the connection's `idleMu`.
@@ -322,8 +325,7 @@ def grpcResolverAt (rb : GoInterface) (scheme : GoString) (addrs : List GoString
       {{ S ∗ grpcResolverCCOk ccv addrs }}
         (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #tgt)) (Val #ccv)) (Val #opts))
       {{ (res err : GoInterface), RET (PairV #res #err);
-          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
-          (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e go!"Error" ∗ S) }}))
+          ⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S }}))
 
 /-- **The fields of grpc's `defaultDialOptions()` that `NewClient` reads** (pure; #81 group D stage 3,
 2026-12-03; `dialoptions.go:727-741`): no interceptor, no chained interceptors, no (de)compressor, not
