@@ -70,10 +70,10 @@ theorem downgradeReq_wireLen_lt (action : w32) (version : GoString) (h : strsSiz
   have h1 := varSize_le (W64 (sint.Z action))
   have h2 := lenSize_le version
   have h3 := strsSizeOk.lt_1 h
-  have h4 : varintSize version.length ≤ 10 := by
-    refine varintSize_le_of_lt128 9 _ (Nat.lt_of_lt_of_le (m := 2 ^ 32) ?_ (by decide))
-    unfold grpcMsgMax at h3; omega
-  unfold wireSlack at h3
+  have hl : version.length ≤ 2 ^ 30 := by simpa [strsSizeOk] using h
+  have h4 : varintSize version.length ≤ 10 :=
+    varintSize_le_of_lt128 9 _ (Nat.lt_of_le_of_lt hl (by decide))
+  have h5 : 22 ≤ wireSlack := by decide
   simp only [downgradeReqSize, List.length_nil]
   omega
 
