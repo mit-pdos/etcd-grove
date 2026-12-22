@@ -9,6 +9,7 @@ public import Code.go_etcd_io.etcd.client.v3
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import Perennial.Code.strconv
+public import Code.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import Code.google_golang_org.grpc.metadata
 public import Code.go_etcd_io.etcd.server.v3.lease
 public import Net.Code.net
@@ -218,6 +219,9 @@ noncomputable def aaGrant [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def aaGrantUser [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaGrantUser"
 
+noncomputable def aaPermitted [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaPermitted"
+
 noncomputable def aaUse [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaUse"
 
@@ -226,9 +230,6 @@ noncomputable def aaRevoked [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def aaPwRefused [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaPwRefused"
-
-noncomputable def aaOnceClient [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.aaOnceClient"
 
 noncomputable def RunAuthAdmin [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunAuthAdmin"
@@ -471,12 +472,13 @@ noncomputable def checkGet [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.checkGet"
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.strconv, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.strconv, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.net, pkg_id.sync, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.cache.v3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -517,6 +519,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.metadata.initialize') (Val #()))))))
   (App (Val doExecute)

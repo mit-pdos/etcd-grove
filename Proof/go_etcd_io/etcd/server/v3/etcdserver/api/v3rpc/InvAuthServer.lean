@@ -106,7 +106,108 @@ theorem authWrapOut_of_P (P : GoString → Prop) (L : GoInterface → Prop) (Q :
     · ipureintro; exact Hn
     iexists e0; iframe HQ; ipureintro; exact He0
 
+/-- **What a wrapper's caller is told of an error, `Qe`, is what `togRPCError` makes of the server's** (persistent;
+#101 item 6, 2026-12-22): of each server error `e0`, with `Q null e0`, the caller chooses the message property `Pm`
+and the hint `L` `togRPCError` takes (`togRPCError.spec`), and gets `Qe` of the error `e` it returns (`grpcErrOut`).
+Chosen per error: an error after which the caller's resource is given back needs no message, another only that its
+message is no refusal's. -/
+def authErrGives (Q : Loc → GoInterface → IProp GF) (Qe : GoInterface → IProp GF) : IProp GF :=
+  iprop(□ ∀ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ -∗ srvErrIs e0 -∗ Q null e0 -∗
+    ∃ (Pm : GoString → Prop) (L : Prop), errMsgUnlisted e0 Pm ∗ □ (⌜L⌝ -∗ notCtxTree e0) ∗
+      (∀ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ -∗ grpcErrOut Pm e0 e L -∗ Qe e))
+
+instance authErrGives_persistent (Q : Loc → GoInterface → IProp GF) (Qe : GoInterface → IProp GF) :
+    Persistent (authErrGives Q Qe) := by
+  unfold authErrGives; infer_instance
+
+/-- **A wrapper's outcome, told what its error gives** (#101 item 6, 2026-12-22): the server's response with
+`Q resp nil`, or `nil` and a non-nil error grpc's server handles (`srvErrOk`) with `Qe` of it (`authErrGives`).
+`authWrapOut` is the case that keeps only the server's error (`authWrapOut_of_W`). -/
+def authWrapOutW (Q : Loc → GoInterface → IProp GF) (Qe : GoInterface → IProp GF) (resp : Loc)
+    (err : GoInterface) : IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ Q resp GoInterface.nil) ∨
+    (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ Qe err))
+
+/-- What `authWrapOut` says of an error: some server error, with `Q null` of it. -/
+def authErrSome (Q : Loc → GoInterface → IProp GF) : IProp GF :=
+  iprop(∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ Q null e0)
+
+open Iris.ProofMode in
+/-- `authErrSome` asks nothing of the caller. -/
+theorem authErrGives_some (Q : Loc → GoInterface → IProp GF) :
+    ⊢ authErrGives Q (fun _ => authErrSome Q) := by
+  unfold authErrGives authErrSome
+  iintro !> %e0 %h0 #Hs HQ
+  iexists (fun _ => True), False
+  isplitr
+  · iapply errMsgUnlisted_of_srvErrIs_of e0 _ (fun _ => trivial) $$ Hs
+  isplitr
+  · iintro !> %hF; exact hF.elim
+  iintro %e - -
+  iexists e0
+  iframe HQ
+  ipureintro; exact h0
+
+open Iris.ProofMode in
+/-- `authWrapOutW` forgets to `authWrapOut`. -/
+theorem authWrapOut_of_W (Q : Loc → GoInterface → IProp GF) (Qe : GoInterface → IProp GF)
+    (h : ∀ e, Qe e ⊢ authErrSome Q) (resp : Loc) (err : GoInterface) :
+    authWrapOutW Q Qe resp err ⊢ authWrapOut Q resp err := by
+  iintro Hout
+  iunfold authWrapOutW at Hout
+  iunfold authWrapOut
+  icases Hout with (⟨%Hn, HQ⟩ | ⟨%Hn, #Hse, HQ⟩)
+  · ileft; iframe HQ; ipureintro; exact Hn
+  · iright; iframe Hse; isplitr
+    · ipureintro; exact Hn
+    ihave HQ := h err $$ HQ
+    iunfold authErrSome at HQ
+    iexact HQ
+
 end defs
+
+section specs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+/-- **The spec of the `*AuthServer`'s method `m`, told what its error gives** (#101 item 6, 2026-12-22): every
+`AuthServer.<M>.spec` that answers `authWrapOutW` is this at its name. -/
+abbrev authWrapSpecW (m : GoString) : Prop :=
+  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF)
+    (Qe : GoInterface → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      authServerIs p s ∗ P ∗ authInnerOk s m (GoInterface.ok ctx) r P Q ∗ authErrGives Q Qe }}
+    (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! m))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authWrapOutW Q Qe resp err }}
+
+/-- **The spec of the `*AuthServer`'s method `m` that keeps only the server's error** (`authWrapOut`). -/
+abbrev authWrapSpec (m : GoString) : Prop :=
+  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      authServerIs p s ∗ P ∗ authInnerOk s m (GoInterface.ok ctx) r P Q }}
+    (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! m))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authWrapOut Q resp err }}
+
+open Iris.ProofMode in
+/-- **`authWrapSpecW` implies `authWrapSpec`**: at the property that asks nothing (`authErrGives_some`). -/
+theorem authWrapSpec_of_W (m : GoString) (h : authWrapSpecW (GF := GF) (hG := hG) m) :
+    authWrapSpec (GF := GF) (hG := hG) m := by
+  intro p s ctx r P Q
+  iintro %Φ ⟨#Pv, #Has, HP, #Hin⟩ HΦ
+  ihave #Hg := authErrGives_some Q
+  iapply (h p s ctx r P Q (fun _ => authErrSome Q)) $$ [HP]
+  · iframe # HP
+  inext
+  iintro %resp %err Hout
+  iapply HΦ
+  iapply authWrapOut_of_W Q _ (fun _ => .rfl) resp err $$ Hout
+
+end specs
 
 end v3rpc
 end EtcdGrove

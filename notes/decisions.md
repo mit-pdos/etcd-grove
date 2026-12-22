@@ -45853,3 +45853,47 @@ that list them are not updated: the rows wait for review.
 **Alternative rejected.** Waiting on `AppliedIndex()` in the verified program: a workload change for a fact the server
 already establishes.
 
+
+## The admin entries give the caller's own resource back, the dist Put and Get say why they failed, and the authAdmin workload checks it (2026-12-22 · #101 item 6, S9's view entries, S12, S13 · branch `d4-errwhy-wl/2026-12-22`)
+
+**Context.** An auth administration call proposes a history update (`histAu1`) that must fire at most once. Until now
+the workload's root client was made with a retry bound of one attempt, so that the ordinary update was enough
+(`onceClient`), and a `Put` or `Get` that failed said nothing of why (`err ≠ nil ∧ resp = null`). The workload now uses
+etcd's default client, and panics if a permitted user is told "permission denied", or the client without a user is told
+that or "user name is empty".
+
+**S9, the view entries take the caller's resource `U`.** Each of the eleven `etcd<X>SpecV` takes `U` with
+`□ (U -∗ histAuV ..)`, and at a refusal gives `U` back, not the update. *Why not the update:* the update is stated at the
+attempt's token, and the client's retry after `ErrInvalidAuthToken` carries another one, so an update given back at the
+old token is of no use to the next attempt. The member-level entries take `U` too, with the header binding `G` chosen
+once for the whole request (`authHistAuR`): the server needs one `G` while it still holds `U`.
+
+**S12, the clients.**
+* The client's admin precondition (`adminPre`, `adminReqPre`) has a third case, `refundPre`: an ordinary precondition
+  given back after each refusal description, which is when the retry interceptor may send again. It holds on any
+  client, so the eleven `Auth_*_dist.specO` no longer take `onceClient`.
+* The error arm of `KV_PutOn_dist.spec` and `KV_GetOn_dist.spec` has `refusedD`: a "permission denied" comes with a
+  prefix of the requested log past the caller's `L₀` where auth is on and one where the store denies the principal a
+  permission the request needs; a "user name is empty" with one where auth is on. Only for a put with no lease and a
+  get with a valid sort option. *By description*, not by the identity of `rpctypes`' globals: the client builds a new
+  `EtcdError` from the status, and `EtcdError` is compared by value.
+* That arm also has `clientErr err` (added with S13): a caller compares the error with `==`, which panics in Go on an
+  uncomparable dynamic type.
+* Not claimed: that a *named* user with auth on is never told "user name is empty". The workload checks that error only
+  for the client without a user, at a state with auth off.
+
+**S13, the workload.**
+* `aaUse.spec` takes and returns the orchestrator's session `aaSess`, as `aaRevoked` does, with the pure premise that
+  every auth state the session may be at permits the probes to the client's principal (`aaOpen`: auth off, or a named
+  user whose roles cover the two probes). `aaSess_not_refused` refutes `refusedD` from it: between two of its requests
+  the orchestrator, the only writer of the history, knows the state of every log prefix past its bound.
+* `aaPermitted.spec` is pure: its error is not one of the two (`aaNotRefused`) and is comparable (`etcdErrTyped`).
+* The two globals' descriptions come from `rpctypes`' initializer: `rpctypesInit` gains the conjunct for
+  `ErrPermissionDenied` (its cell and description, as `ErrUserEmpty`'s), proved in the generated `InitLinked.lean`; no
+  new axiom. `rpctypesInit` is reached by axioms, so this is a change of their meaning, to be approved before it lands.
+* The set-up, root and probing clients all come from `newClient`/`newUserClient`; `aaOnceClient`, its spec and its proof
+  are gone, and `aaGrant`/`aaGrantUser` take no `onceClient`.
+
+**Left for the next stage.** The one-attempt mode has no user in the workload any more: `AttemptMode.once`, `onceClient`,
+`etcdConnOnce`, and the middle case of `adminPre`/`adminReqPre`. `New_user_dist.specO` still has one
+(`New_user_dist.wp_proof` is derived from it), which then takes its proof directly.

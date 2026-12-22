@@ -2,8 +2,8 @@
 
 # The admin calls of the `authAdmin` workload, linked (#101 item 6, option 2, stage (D), 2026-12-21)
 
-The eleven `Auth_<M>_dist.specO` (an admin call whose history update is persistent, or fired at most once on a
-one-attempt client) over the client's `authClient.<M>` proofs, and `New_user_dist.specO`/`New_anon_dist.specO` (the
+The eleven `Auth_<M>_dist.specO` (an admin call whose history update is fired at most once, on any client since S12,
+2026-12-22) over the client's `authClient.<M>` proofs, and `New_user_dist.specO`/`New_anon_dist.specO` (the
 client and its retry bound) over `clientv3.New`'s: for `RunAuthAdmin`'s linking module.
 -/
 module

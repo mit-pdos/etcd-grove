@@ -2,9 +2,8 @@
 
 # The authAdmin workload's orchestrator, linked (#101 item 6)
 
-`RunAuthAdmin.spec` from `RunAuthAdmin.wp_proof`, over its helpers' proofs (`aaOnceClient` over zap's `NewNop`,
-grpc's `WithNoProxy` and the one-attempt `New_{user,anon}_dist.specO`; `aaReq` over `aaErr`; `aaGrant`,
-`aaGrantUser`, `aaUse`, `aaRevoked` over `aaReq`, the admin calls' `.specO` and the auth-on KV interim contracts),
+`RunAuthAdmin.spec` from `RunAuthAdmin.wp_proof`, over its helpers' proofs (`aaReq` over `aaErr`; `aaGrant`,
+`aaGrantUser`, `aaRevoked` over `aaReq`, `aaUse` over `aaErr` and `aaPermitted`, the admin calls' `.specO` and the auth-on KV interim contracts),
 `PrincipalsLinked`'s `wp_newClientA`/`wp_newUserClient`, `ended`, `strconv.Itoa`, and `AuthAdminDistLinked`'s
 `wp_Auth_<M>_distO`. `MainReady`'s authAdmin arm takes it (`DispatchLinked`).
 -/
@@ -24,7 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaP
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newUserClientF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDistF
 public import Proof.golang_org.x.crypto.bcrypt.NoCollision
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaOnceClient
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaPermitted
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPutOnDist
@@ -62,19 +61,22 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
 variable [NaInvG GF]
 
+/-- A request with its own timeout context and its error, linked. -/
+theorem wp_aaErrD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : aaErr.spec (GF := GF) (hG := hG) :=
+  aaErr.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
+
 /-- An administration request with its own timeout context, linked. -/
 theorem wp_aaReqD [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : aaReq.spec (GF := GF) (hG := hG) :=
-  aaReq.wp_proof (aaErr.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny)
+  aaReq.wp_proof wp_aaErrD
 
 /-- **The authAdmin workload's orchestrator, linked** (see the file header). -/
 theorem wp_RunAuthAdmin [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     RunAuthAdmin.spec (GF := GF) (hG := hG) :=
   RunAuthAdmin.wp_proof
-    (aaOnceClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy wp_New_user_distO wp_New_anon_distO)
     wp_aaReqD
     (aaGrant.wp_proof wp_aaReqD wp_Auth_RoleAdd_distO wp_Auth_RoleGrantPermission_distO)
     (aaGrantUser.wp_proof wp_aaReqD wp_Auth_UserGrantRole_distO)
-    (aaUse.wp_proof wp_aaReqD WithRange.wp_proof
+    (aaUse.wp_proof wp_aaErrD aaPermitted.wp_proof WithRange.wp_proof
       (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG)
       (etcd_dist.authd.KV_GetOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_GetG))
     (aaRevoked.wp_proof wp_aaReqD WithRange.wp_proof

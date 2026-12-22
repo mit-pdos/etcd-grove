@@ -29,15 +29,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- **`as.RoleDelete(ctx, r)`**: the server's `RoleDelete` (the interface value the `*AuthServer` holds is the
 server, `authServerIs`; the method as the contract `authInnerOk`, over the caller's `P` answering
-`Q`), then `togRPCError` on its error; the outcome `authWrapOut`: the server's response with
-`Q resp nil`, or `nil` and a non-nil error with `Q null` of the server's error. -/
+`Q`), then `togRPCError` on its error; the outcome `authWrapOutW`: the server's response with
+`Q resp nil`, or `nil` and a non-nil error `err` with `Qe err`, what the caller takes of `togRPCError`'s
+error from the server's (`authErrGives`; #101 item 6, 2026-12-22: until then only `Q null` of the server's
+error, `authWrapSpec`, which this gives: `RoleDelete.spec_forget`). -/
 abbrev v3rpc.AuthServer.RoleDelete.spec : Prop :=
-  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
+  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF)
+    (Qe : GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.authServerIs p s ∗ P ∗ v3rpc.authInnerOk s go!"RoleDelete" (GoInterface.ok ctx) r P Q }}
+      v3rpc.authServerIs p s ∗ P ∗ v3rpc.authInnerOk s go!"RoleDelete" (GoInterface.ok ctx) r P Q ∗
+      v3rpc.authErrGives Q Qe }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.AuthServer.ty @!! go!"RoleDelete"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); v3rpc.authWrapOut Q resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); v3rpc.authWrapOutW Q Qe resp err }}
 
 end spec
 

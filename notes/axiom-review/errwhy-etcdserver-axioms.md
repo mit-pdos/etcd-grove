@@ -100,3 +100,6 @@ auth off) is proved, and `newTokenProviderJWT.implOk` has postcondition `True`. 
 auth on and the JWT provider, so none relies on its `assign` meeting the contract above.
 
 **Approved:** coordinator-E, 2026-12-22: the eight rows (#101 7963370450), the mode baseline (#101 7963499715).
+
+`EtcdServer.monitorStorageVersion.implOk` was found false as stated for a reason unrelated to this change (an unknown enum in the log and a
+cluster version lowered to 3.7, #102 7964333324); the fix is on `p2-dgver/2026-12-22`.

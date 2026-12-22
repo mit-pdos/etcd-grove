@@ -32,7 +32,7 @@ abbrev retryAuthClient.UserDelete.spec : Prop :=
     (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthUserDeleteRequest (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
-      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserDelete" Spec ∗ metadata.outMD ctx om ∗ adminReqPre conn addr vs (attemptPre conn om Spec m (fun _ => Φ ())) ∗ ctxOk ctx cd ∗
+      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserDelete" Spec ∗ metadata.outMD ctx om ∗ adminReqPre conn addr vs (fun Ψ => attemptPre conn om Spec m (fun _ => Φ ()) Ψ) ∗ ctxOk ctx cd ∗
       (pbAuthUserDeleteRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
       ⌜(pbAuthUserDeleteRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!

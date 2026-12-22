@@ -535,7 +535,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | %Hperr)
+  icases Hp with (⟨%Hperr, %mp, %σp, -, Hf, %HpOk, -⟩ | ⟨%Hperr, -⟩)
   · icases Hf with (%Hmissing | Hf)
     · exact absurd ⟨hlz0, Hmissing⟩ HpOk.2.2.2
     iexfalso; iexact Hf
@@ -736,7 +736,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply Hgcancel
   (try wp_auto)
-  icases Hgo with (⟨%Hgerr, %mg, %σg, Hmg, #HQg, %Hs, -⟩ | %Hgerr)
+  icases Hgo with (⟨%Hgerr, %mg, %σg, Hmg, #HQg, %Hs, -⟩ | ⟨%Hgerr, -⟩)
   rotate_left
   · cases gerr with
     | nil => exact absurd rfl Hgerr.1
