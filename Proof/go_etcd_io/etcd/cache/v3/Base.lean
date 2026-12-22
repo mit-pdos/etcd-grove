@@ -96,6 +96,18 @@ def refusalDescs : List GoString :=
     go!"etcdserver: user name is empty", go!"etcdserver: rpc not supported for learner",
     go!"there is no address available", go!"there is no connection available"]
 
+/-- **`rpctypes.ErrGRPCPermissionDenied`'s description** (#101 item 6, error reasons, 2026-12-22): `togRPCError`'s
+of `auth.ErrPermissionDenied`, made only by the auth store's checks (`auth/store.go` at the pin `a6650bcb13a`):
+`isOpPermitted` (`:894,906`), of a principal that has a revision not behind the store's, and `IsAdminPermitted` (`:938`),
+which checks no revision. No refusal: the client does not send the call again. -/
+def permissionDeniedDesc : GoString := go!"etcdserver: permission denied"
+
+/-- **`rpctypes.ErrGRPCUserEmpty`'s description** (one of `refusalDescs`), of `auth.ErrUserEmpty`: `isOpPermitted` of a
+principal with revision `0`, no user given (`auth/store.go:876`); `IsAdminPermitted` of none or of an empty name (`:926`);
+`UserAdd` of an empty name (`:430`); and, before any proposal, the server's checks that a request carries a principal
+(`v3_server.go:586,618,714,767,1291`, `v3rpc/auth.go:202`: leases, members, maintenance; not `Put` or `Range`). -/
+def userEmptyDesc : GoString := go!"etcdserver: user name is empty"
+
 theorem mem_refusalDescs_balancer (d : GoString)
     (h : d = go!"there is no address available" ∨ d = go!"there is no connection available") :
     d ∈ refusalDescs := by

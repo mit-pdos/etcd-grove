@@ -47,7 +47,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 state** (see the file header): `Apply.spec`'s triple with the current chain the base one, the base
 applier's KV triples at the latest state (`applierKVL`) and the latest-state resource `L hs`; besides `Apply.spec`'s postcondition, `L hs` back and,
 for a dispatched and applied request, its outcome decided at the latest state for its principal
-(`kvOutL` at `principalOf rq`). (Strict M1, 2026-11-06: over `Apply.spec`'s restated resources,
+(`kvOutL` at `principalOf rq`); a put the auth layer rejected, why (`putWhyAr`). (Strict M1, 2026-11-06: over `Apply.spec`'s restated resources,
 `kvOwnPre` in place of `kvOwn ∗ storeWT ∗ cPre`, the floor `kvLogLb`, the thread's token in and
 back with a reader token of the backend.) (Lease timing S5 stage B, ledger 2026-12-07) `Apply.spec`'s claim half and
 lease-primary resource. -/
@@ -84,7 +84,8 @@ abbrev apply.uberApplier.Apply.kvSpecL (tracked : Bool := false) : Prop :=
       apply.applyAuthRes E.authMode x.chain rq v3 out ∗ L hs ∗
       ⌜∀ o, out = .dispatched o skip → v3 = true →
         apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
-      ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ }}
+      ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+      apply.putWhyAr E.authMode hs (auth.authInfoM (apply.principalOf rq)) rq ar out }}
 
 end defs
 
@@ -170,6 +171,7 @@ theorem apply.uberApplier.Apply.wp_proofKvLAt (tracked : Bool)
         apply.resTrace ar ∗ L hs ∗
         ⌜v3 = true → apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+        apply.putWhyAr E.authMode hs (auth.authInfoM (apply.principalOf rq)) rq ar (.dispatched o skip) ∗
         apply.dispatchResult rq v3 x.log skip ar o))
       [Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar Hpost
   · iframe Hww Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
@@ -188,7 +190,7 @@ theorem apply.uberApplier.Apply.wp_proofKvLAt (tracked : Bool)
     simp only []
     iframe Hcl Hlr Htt Hrt Hres HFS Hrv Hra
     iexact HB
-  icases Hpost with (⟨⟨Hcl, Hlr, Htt, Hrt, HFS, Hrv, Hra, %a', %c', %o, Ha', #Hs'', Hkv, HLt, HRO, HPP, %Hst, #Hcls, Htr, HL, %HXo, %HXe, Hres⟩, #Hadm⟩ |
+  icases Hpost with (⟨⟨Hcl, Hlr, Htt, Hrt, HFS, Hrv, Hra, %a', %c', %o, Ha', #Hs'', Hkv, HLt, HRO, HPP, %Hst, #Hcls, Htr, HL, %HXo, %HXe, #HpR, Hres⟩, #Hadm⟩ |
     ⟨%Hna, ⟨Ha, Hkv, Htt, HFS, -, HRO, HLt, Hrv, HL, Hcl, Hlr⟩, Hrej⟩)
   · obtain ⟨-, -, -, ha, hc⟩ := id Hst
     subst ha hc
@@ -223,11 +225,13 @@ theorem apply.uberApplier.Apply.wp_proofKvLAt (tracked : Bool)
       injection ho' with ho'
       subst ho'
       exact HXo hv
-    ipureintro
-    intro o' b ho' hv
-    injection ho' with ho'
-    subst ho'
-    exact HXe hv
+    isplitr
+    · ipureintro
+      intro o' b ho' hv
+      injection ho' with ho'
+      subst ho'
+      exact HXe hv
+    iexact HpR
   · iunfold apply.rejectResultIs at Hrej
     icases Hrej with ⟨%Harn, %v, Hv, %Hvf, #HeI⟩
     ipersist Hv
@@ -269,9 +273,11 @@ theorem apply.uberApplier.Apply.wp_proofKvLAt (tracked : Bool)
     · ipureintro
       intro o' ho'
       cases ho'
-    ipureintro
-    intro o' b ho'
-    cases ho'
+    isplitr
+    · ipureintro
+      intro o' b ho'
+      cases ho'
+    iapply (apply.putWhyAr_ne _ _ _ _ _ _ (fun _ h => by cases h))
 
 theorem apply.uberApplier.Apply.wp_kvL
     (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG)) :

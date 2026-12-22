@@ -122,22 +122,24 @@ def authnCallOut (Q : GoString → IProp GF) (resp : Loc) (err : GoInterface) : 
 
 /-- **`Authenticate` gives `u`'s tokens meeting `P`** at the endpoints `eps` (persistent): the
 method is registered there with a spec whose reply to `(u, pw)`, at any attempt, is a token
-meeting `P`. -/
+meeting `P`, and whose errors have none of the descriptions `Authenticate` never answers (`authnNeverDescs`; since
+2026-12-22, #101 item 6: a token refresh's error is told from an attempt's by it, `notRefreshDesc`). -/
 def authTokReg (eps : List GoString) (u pw : GoString) (P : GoString → IProp GF) : IProp GF :=
-  iprop(∃ Spec : GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse,
-    isGrpcRpcs eps authnMethod Spec ∗ □ ▷ Spec (u, pw) (fun t => iprop(□ P t)))
+  iprop(∃ Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse,
+    isGrpcRpcsMd eps authnMethod Spec ∗
+    □ ▷ ∀ md, Spec md (u, pw) (fun t => iprop(□ P t)) (fun d => iprop(⌜d ∉ authnNeverDescs⌝)))
 
 instance authTokReg_persistent (eps : List GoString) (u pw : GoString) (P : GoString → IProp GF) :
     Persistent (authTokReg eps u pw P) := by
   unfold authTokReg; infer_instance
 
-/-- `authnCallOut` with the call's error outcome at `ErrAuthNotEnabled` (`authOffOut`; #101 item 6, 2026-12-21). -/
+/-- `authnCallOut` with the call's error outcome at the descriptions no token refresh has (`directOut`; #101 item 6, 2026-12-21). -/
 def authnCallOutE (Q : GoString → IProp GF) (Ψe : GoString → IProp GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ t, pbAuthenticateResponse.recv resp t ∗ Q t) ∨
-    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err ∗ authOffOut Ψe err))
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err ∗ directOut Ψe err))
 
 /-- **The outcome of the `*authClient`'s `Authenticate`** (#101 item 6), whose error went through `ContextError`: it has a
-description `d`, at `ErrAuthNotEnabled`'s it is that variable's value (what `errors.Is` finds), and there the
+description `d`, at `ErrAuthNotEnabled`'s it is that variable's value (what `errors.Is` finds), and at one of `directDescs` the
 caller's outcome `Ψe d`. -/
 def authnApiOut (Q : GoString → IProp GF) (Ψe : GoString → IProp GF) (resp : Loc)
     (err : GoInterface) : IProp GF :=
@@ -145,17 +147,17 @@ def authnApiOut (Q : GoString → IProp GF) (Ψe : GoString → IProp GF) (resp 
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err ∗ errCellOk err ∗
       ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
         (⌜d ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ ∨ etcdErrorVarLaw err d) ∗
-        (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ Ψe d)))
+        (⌜d ∈ directDescs⌝ -∗ Ψe d)))
 
 /-- **`Authenticate` gives `F`** at the endpoints `eps` (persistent; #101 item 6): the method is registered there with a spec
-whose reply to `(u, pw)`, at any attempt, is a token meeting `P`, with `F`, and whose `ErrAuthNotEnabled` comes with `F` too:
+whose reply to `(u, pw)`, at any attempt, is a token meeting `P`, with `F`, and whose `ErrAuthNotEnabled` comes with `F` too, its errors as `authTokReg`'s:
 the fact a client built with these credentials rests on. (`F` for the old-password check: at a log extending the caller's
 prefix, auth is off or `pw` matches `u`'s stored hash.) -/
 def authTokRegF (eps : List GoString) (u pw : GoString) (P : GoString → IProp GF) (F : IProp GF) : IProp GF :=
   iprop(∃ Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse,
     isGrpcRpcsMd eps authnMethod Spec ∗
     □ ▷ ∀ md, Spec md (u, pw) (fun t => iprop(□ P t ∗ □ F))
-      (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ □ F)))
+      (fun d => iprop(⌜d ∉ authnNeverDescs⌝ ∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ □ F))))
 
 instance authTokRegF_persistent (eps : List GoString) (u pw : GoString) (P : GoString → IProp GF) (F : IProp GF) :
     Persistent (authTokRegF eps u pw P F) := by
@@ -387,7 +389,7 @@ contract on the original connection itself by Löb induction (`isEtcdConn_of_rea
 def etcdInterceptorOkG (c : Loc) (ic : GoFunc) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (eps : List GoString),
     clientReady c conn eps -∗ ▷ isEtcdConn conn eps -∗
-      etcdInterceptorOk ic ∗ etcdInterceptorOkW ic)
+      etcdInterceptorOk ic ∗ etcdInterceptorOkW ic ∗ etcdInterceptorOkR ic)
 
 instance etcdInterceptorOkG_persistent (c : Loc) (ic : GoFunc) :
     Persistent (etcdInterceptorOkG (GF := GF) c ic) := by
@@ -462,7 +464,7 @@ theorem isEtcdConn_of_ready (c conn : Loc) (eps : List GoString) (ic : GoFunc) :
   iloeb as IH
   ihave #Hr' := Hr
   iunfold etcdInterceptorOkG at Hok
-  ihave ⟨#H1, #H2⟩ := Hok $$ %conn %eps Hr IH
+  ihave ⟨#H1, #H2, #H3⟩ := Hok $$ %conn %eps Hr IH
   iclear IH
   iunfold clientReady at Hr'
   icases Hr' with ⟨%_, %_, -, -, -, #Hcs⟩
@@ -491,7 +493,7 @@ theorem isEtcdConnG_ready_other (c main conn : Loc) (eps addrs : List GoString) 
   icases Hm with ⟨%mic, #Hmg, #Hmok, -⟩
   icases Hc with ⟨%ic, #Hg, #Hok, #Hcs, -⟩
   iunfold etcdInterceptorOkG at Hok
-  ihave ⟨#H1, #H2⟩ := Hok $$ %main %eps Hr Hmain
+  ihave ⟨#H1, #H2, #H3⟩ := Hok $$ %main %eps Hr Hmain
   iunfold etcdConnStreamG at Hcs
   icases Hcs with ⟨%d, %si, #Hco, %Hsi, #Hgate⟩
   iunfold etcdStreamIcOkG at Hgate
@@ -504,7 +506,7 @@ theorem isEtcdConnG_ready_other (c main conn : Loc) (eps addrs : List GoString) 
   ihave #Hs := Hgate $$ %main %eps %mic Hr' Hmg' Hmok'
   unfold isEtcdConn
   iexists ic
-  iframe Hg H1 H2
+  iframe Hg H1 H2 H3
   unfold etcdConnStream
   iexists d, si
   iframe Hco Hs

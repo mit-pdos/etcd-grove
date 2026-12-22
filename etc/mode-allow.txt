@@ -33,6 +33,7 @@ match-mode model ::authnErrM::  # 2 (#84 part 2 (a5), 2026-12-06): the apply's v
 match-mode unmoved ::EtcdServer\.applyEntryNormal\.spec::
 match-mode unmoved ::adminRes::
 match-mode unmoved ::(authedWhy|adminWhy|permWhy|serialWhy|rangeWhy|txnWhy)::  # (auth-guard-completeness G0, G4, 2026-11-14) the guards' and the serializable read path's reasons, over `M` as adminRes/authedRes: the auth package's verdict vocabulary (`True` in `any`)
+match-mode unmoved ::permsRefusedL::  # 1 (#101 item 6, error reasons, 2026-12-22) why a permission check refused, over `M` as permWhy: a reason at `.on`, `True` at the other modes; coordinator-E, #101 7963499715; moved by milestone 7 (N4) of notes/nomode-n3.md
 match-mode unmoved ::applyBuiltNAM::
 match-mode unmoved ::authApplyRes::
 match-mode unmoved ::authApplyResAt::
@@ -92,6 +93,7 @@ lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap\.lean:
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyNormalOn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthnOn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate\.lean::  # 1
+lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(EtcdServer__Put\.lean::EtcdServer\.Put\.wp_proof|PutWhy\.lean::putWhy_of_appliedErrM)::appliedErrM  # 2 (#101 item 6, error reasons, 2026-12-22) why the apply refused a put, read off its verdict with auth on (`appliedErrM`), as AdminOn.lean does for an admin request; coordinator-E, #101 7963499715; moved by milestone 7 (N4) of notes/nomode-n3.md
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range\.lean::  # 1
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyEntryNormal\.lean::  # 4

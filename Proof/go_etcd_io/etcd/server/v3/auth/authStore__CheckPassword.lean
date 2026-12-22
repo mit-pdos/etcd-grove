@@ -30,7 +30,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-/-- `IsAuthEnabled` and `lockedReadTx` are read with the caller's lower bound (`wp_lb`, proved outright in
+/-- `IsAuthEnabled` and `lockedReadTx` are read with the caller's lower bound (`wp_proofLb`, proved outright in
 `Fresh.lean` and `ReadLb.lean`; not callee hypotheses, which the linker would give the bound-free specs). -/
 theorem auth.authStore.CheckPassword.wp_proof
     (h_Compare : bcrypt.CompareHashAndPassword.spec (GF := GF) (hG := hG))
@@ -65,6 +65,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     isplitr
     · ipureintro; simp
     iexists .authNotEnabled
+    isplitr
+    · ipureintro; decide
     iunfold authErrOf
     iexists eNE
     simp only [AuthErr.var]
@@ -113,6 +115,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     isplitr
     · ipureintro; simp
     iexists .authFailed
+    isplitr
+    · ipureintro; decide
     iunfold authErrOf
     iexists eAF
     simp only [AuthErr.var]
@@ -176,6 +180,8 @@ theorem auth.authStore.CheckPassword.wp_proof
       isplitr
       · ipureintro; simp
       iexists .authFailed
+      isplitr
+      · ipureintro; decide
       iunfold authErrOf
       iexists eAF
       simp only [AuthErr.var]
@@ -232,6 +238,8 @@ theorem auth.authStore.CheckPassword.wp_proof
       isplitr
       · ipureintro; simp
       iexists .noPasswordUser
+      isplitr
+      · ipureintro; decide
       iunfold authErrOf
       iexists eNP
       simp only [AuthErr.var]
@@ -282,6 +290,8 @@ theorem auth.authStore.CheckPassword.wp_proof
       isplitr
       · ipureintro; simp
       iexists .authFailed
+      isplitr
+      · ipureintro; decide
       iunfold authErrOf
       iexists eAF
       simp only [AuthErr.var]

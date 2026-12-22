@@ -760,7 +760,8 @@ theorem rangeErrReply_compactedV (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
 /-- **etcd's `Range` with the caller's error outcome** (the metadata form; k8s 7e-1, registration
 (A), 2026-11-10): `etcdRangeSpec`'s, and the error outcome at every description when the request's
 check refuses it (`v3rpc.rangeCheck`), at the future revision's and the compacted one's descriptions
-from the read's facts at the error (`rangeErrReply`). `KVServiceOn.etcdRangeSpecM false`'s, without
+from the read's facts at the error (`rangeErrReply`), and (#101 item 6, 2026-12-22) at every other description but the KV
+refusals' (`kvRefusalDescs`), no information. `KVServiceOn.etcdRangeSpecM false`'s, without
 its auth parts (`etcdRangeSpecE_M`, `etcdRangeSpecM_E`), which are trivial with auth off. -/
 def etcdRangeSpecEW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
@@ -769,6 +770,8 @@ def etcdRangeSpecEW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
       srvApi.kvLogLb E.γs F ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu γr.kv Q)) ∗
       (⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ → ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ →
+        ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
       ((rangeErrReply E γr c F o Q (rangeFutureAt o) -∗ Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
         (rangeErrReply E γr c F o Q (rangeCompactedAt o) -∗
           Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
@@ -804,6 +807,8 @@ theorem etcdRangeSpec_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
   iframe Hc HF Hq Hk
   isplitr
   · iintro -; iexact HΨe
+  isplitr
+  · iintro !> %d - - -; iapply HΨe
   isplit
   · iintro -; iapply HΨe
   · iintro -; iapply HΨe
@@ -1831,6 +1836,13 @@ theorem rangeSpecE_of (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : OpFul
     unfold rangeErrΨ
     iintro %h0
     exact absurd h0 hck
+  isplitr
+  · iintro !> %d %h1 %h2 -
+    unfold rangeErrΨ
+    iintro -
+    isplit
+    · iintro %hd; exact absurd hd h1
+    · iintro %hd; exact absurd hd h2
   isplitr
   · isplit
     · iintro #He
@@ -3824,7 +3836,7 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
       |==> etcdRangeSpecE E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecE etcdRangeSpecEW
-  iintro ⟨HΨc, -, %Q, #Hq, Hf, Hk⟩
+  iintro ⟨HΨc, #HΨo, %Q, #Hq, Hf, Hk⟩
   ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
   · iunfold rangeUpdKV at Hq
     icases Hq with (%h | ⟨%h, -⟩)
@@ -3847,6 +3859,8 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
   isplitl [HΨc]
   · iexact HΨc
+  isplitr
+  · iintro !> %d %h1 %h2 %h3; iapply HΨo $$ %d %h1 %h2 %h3
   isplitl [Hf]
   · isplit
     · iintro #Hr

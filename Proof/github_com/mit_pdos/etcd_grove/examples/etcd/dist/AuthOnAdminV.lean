@@ -84,11 +84,10 @@ theorem etcdUserAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
   isplitl []
   · iunfold srvReqLogLb; rw [hr]; iexact HL₀
   isplitl [Hau]
-  · iintro %um %hum
-    iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+  · iapply (authHistAuTF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
-    iapply Hau; ipureintro; exact hum
+    iexact Hau
   iintro Hr
   iunfold v3rpc.userAddReplied at Hr
   icases Hr with ⟨%um, %hum, #Hr⟩
@@ -333,11 +332,10 @@ theorem etcdUserChangePasswordSpecV_M (T : IProp GF) [Persistent T] (E : apply.A
   isplitl []
   · iunfold srvReqLogLb; rw [hr]; iexact HL₀
   isplitl [Hau]
-  · iintro %cm %hcm
-    iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+  · iapply (authHistAuTF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
-    iapply Hau; ipureintro; exact hcm
+    iexact Hau
   iintro %c Hr
   iunfold v3rpc.changePwReplied at Hr
   icases Hr with ⟨%cm, %hcm, #Hr⟩

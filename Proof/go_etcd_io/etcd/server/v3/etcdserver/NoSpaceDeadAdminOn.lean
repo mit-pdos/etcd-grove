@@ -170,10 +170,14 @@ theorem adminReqResult_authErrVarAnyIs (Own : auth.AuthNames → List auth.AuthS
     simp only [apply.AdminReq.result]
     icases H with ⟨Ho, Hout⟩
     iunfold apply.authnOut at Hout
-    icases Hout with (⟨%h, ⟨%e, #He⟩, #HnE⟩ | ⟨%h, Hrest⟩)
+    icases Hout with (⟨%h, ⟨%e, %Hx, #He⟩, #HnE⟩ | ⟨%h, Hrest⟩)
     · ihave #HA := apply.authErrOf_authErrVarAnyIs e err $$ Hpkg He
       iframe Ho HA
-      iunfold apply.authnOut; ileft; iframe He HnE; ipureintro; exact h
+      iunfold apply.authnOut; ileft
+      isplitr
+      · ipureintro; exact h
+      iframe HnE
+      iexists e; iframe He; ipureintro; exact Hx
     · subst h
       iframe Ho
       isplitl [Hrest]

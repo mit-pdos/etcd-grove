@@ -112,7 +112,9 @@ local macro "exit_nodep" : tactic => `(tactic| (
     iexists false
     simp only [Bool.false_eq_true, ↓reduceIte]
     itrivial
-  iexact HnA))
+  isplitr
+  · iexact HnA
+  ileft; iexact HpR))
 
 set_option hygiene false in
 /-- A return after the proposal: no result, the error (not nil), the proposal deposited. -/
@@ -135,7 +137,9 @@ local macro "exit_dep" : tactic => `(tactic| (
     iexists bs, ⟨id, hv.Username', hv.AuthRevision'⟩, rq'
     iframe Hdep
     ipureintro; exact ⟨Hdec, Hwire⟩
-  iexact HnA))
+  isplitr
+  · iexact HnA
+  ileft; iexact HpR))
 
 set_option hygiene false in
 /-- `exit_dep` at the joined `select` (its postcondition, before the deferred calls). -/
@@ -160,7 +164,9 @@ local macro "exit_dep_q" : tactic => `(tactic| (
     iexists bs, ⟨id, hv.Username', hv.AuthRevision'⟩, rq'
     iframe Hdep
     ipureintro; exact ⟨Hdec, Hwire⟩
-  iexact HnA))
+  isplitr
+  · iexact HnA
+  ileft; iexact HpR))
 
 set_option hygiene false in
 /-- The rest of the function from `getRequestType(r)` on (after the header is set, `Hhv : «$r0_ptr» ↦ hv`, `Hhvid : hv.ID' = id`). -/
@@ -196,7 +202,8 @@ local macro "piro_tail" : tactic => `(tactic| (
     (try wp_auto)
     ihave %Hbslen := ownSlice_len _ _ _ $$ Hbs
     wp_if_destruct
-    · ihave #HpF := propFailIs_rtl E.authMode _ $$ HeRTL
+    · ihave #HpR := propFailRestIs_rtl _ $$ HeRTL
+      ihave #HpF := propFailIs_of_rest E.authMode _ $$ HpR
       ihave #HnA := authNA_errVar rq go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eRTL $$ Pauth Perr HeRTL
       run_metrics
       exit_nodep
@@ -263,6 +270,8 @@ local macro "piro_tail" : tactic => `(tactic| (
     ihave #Hgb : □ (⌜on = true⌝ → stampedHeaderBound s E tok
         ⟨id, hv.Username', hv.AuthRevision'⟩) $$ []
     · iintro !> %hon; subst hon; iexact Hhb
+    ihave Hok : reqPropOkFor floor on ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh $$ [Hok]
+    · icases Hok with ⟨-, Hok⟩; iexact Hok
     imod kv_prop_au_for floor on ρ.raft ρ.kv bs (stampedHeaderBound s E tok) rq rq'
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
       (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq HauOn
@@ -307,7 +316,8 @@ local macro "piro_tail" : tactic => `(tactic| (
       · iright; ileft; iexists γh; iframe Hcons Hregd; ipureintro; rfl
       (try wp_auto)
       wp_apply Hcancel
-      ihave #HpF := propFailIs_raft E.authMode _ $$ HpI
+      ihave #HpR := propFailRestIs_raft _ $$ HpI
+      ihave #HpF := propFailIs_of_rest E.authMode _ $$ HpR
       ihave #HnA := authNA_raft rq _ $$ Pauth Praft HpI
       run_metrics
       exit_dep
@@ -327,7 +337,8 @@ local macro "piro_tail" : tactic => `(tactic| (
               ∃ L, srvRLogLb ρ.raft L ∗ resPostM on E ρ rq' F res L ∗ pubAfterM on E ρ rq' L ∗
                 □ Qh hm L ∗ hdrBoundM on s E tok hm) ∨
             ⌜res = null ∧ e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗ propErrIs e ∗ propFailIs E.authMode e ∗ srvMaybeDeposited ρ rq ∗
-              □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled e -∗ False))))
+              □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled e -∗ False) ∗
+              (propFailRestIs e ∨ P))))
         at (let: "$ch1" := _ in _) with [-HΦ defer reqType err]
       · ihave #Hcctx' := Hcctx
         iNamed Hcctx'
@@ -417,7 +428,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
               rw [htk]; iexact HleasePub
             iunfold resultIsWOn at Hri
-            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
+            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, #HrP, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
             isplitr
             · ipureintro; exact Hnn
@@ -435,6 +446,8 @@ local macro "piro_tail" : tactic => `(tactic| (
             simp only [adminTieM, authnArM]
             isplitr
             · itrivial
+            isplitr
+            · unfold kvAuth; rw [hlbw]; iexact HrP
             iframe Hr8
             isplitr
             · itrivial
@@ -489,7 +502,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               rw [htk]; iframe HleasePub
               rw [← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
-            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
+            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, #HrP, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
             isplitr
             · ipureintro; exact Hnn
@@ -508,6 +521,8 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitr
             · simp only [adminTieM, hlbw]
               iexact Hr6
+            isplitr
+            · unfold kvAuth; rw [hlbw]; iexact HrP
             -- (C1's A3) an `Authenticate`'s response
             iframe Hr7 Hr8
             ipureintro; first | exact Hr9 | exact Hr9.2
@@ -540,7 +555,8 @@ local macro "piro_tail" : tactic => `(tactic| (
               ipureintro; exact HauOnM
             iexact Hcerrv
           (try wp_auto)
-          ihave #HpF := propFailIs_ctx E.authMode _ $$ HcP
+          ihave #HpR := propFailRestIs_ctx _ $$ HcP
+          ihave #HpF := propFailIs_of_rest E.authMode _ $$ HpR
           ihave #HnA := authNA_ctxProp rq _ $$ Pauth Perr HcP
           exit_dep_q
         iapply BigAndL.bigAndL_cons.2
@@ -555,7 +571,8 @@ local macro "piro_tail" : tactic => `(tactic| (
           iapply broadcast_chan_receive _ _ _ _ _ $$ Hdn
           iintro ⟨-, -⟩
           (try wp_auto)
-          ihave #HpF := propFailIs_stop E.authMode _ $$ HeStop
+          ihave #HpR := propFailRestIs_stop _ $$ HeStop
+          ihave #HpF := propFailIs_of_rest E.authMode _ $$ HpR
           ihave #HnA := authNA_errVar rq go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eStop $$ Pauth Perr HeStop
           exit_dep_q
         iapply BigAndL.bigAndL_nil.2
@@ -571,8 +588,9 @@ local macro "piro_tail" : tactic => `(tactic| (
       iframe Hrd Hard Hpost
   · ihave #HpE := propErrIs_marshal _ HmIs $$ HmNc HmMsg
     rcases merr with mei | _
-    · ihave #HpF := propFailIs_marshal E.authMode _ HmIs $$ []
+    · ihave #HpR := propFailRestIs_marshal _ HmIs $$ []
       · iframe #
+      ihave #HpF := propFailIs_of_rest E.authMode _ $$ HpR
       ihave #HnA := authNA_marshal rq _ HmIs $$ Pauth
       run_metrics
       exit_nodep
@@ -598,7 +616,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     EtcdServer.processInternalRaftRequestOnce.specFloor (GF := GF) (hG := hG) floor := by
-  intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
+  intro s E ρ ctx cd tok p rq Qh P F Hid0 Hdpt
   -- the proof is over the mode as a variable `on` (it cases on it at the handoff's receipt)
   have hPE := hPE s E ρ
   generalize ρ.kv.au = on at hPE ⊢
@@ -677,12 +695,12 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
         (⌜v = executeVal⌝ ∗ ∃ hv : etcdserverpb.RequestHeader, «$r0_ptr» ↦ hv ∗ ⌜hv.ID' = id ∧ hv.unknownFields' = slice.nil⌝ ∗
           structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ «$r0_ptr» ∗ r_ptr ↦ p ∗
           E.RD ∗ hdrBoundM on s E tok ⟨id, hv.Username', hv.AuthRevision'⟩ ∗
-          «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
+          «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil ∗ (P ∧ reqPropOkFor floor on ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh)) ∨
         (∃ aei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗ E.RD ∗
           applyErrIs (GoInterface.ok aei) ∗ propErrIs (GoInterface.ok aei) ∗ propFailIs E.authMode (GoInterface.ok aei) ∗ authNA rq (GoInterface.ok aei) ∗
           «$res0_ptr» ↦ Loc.null ∗
-          «$res1_ptr» ↦ (GoInterface.ok aei : GoInterface))))
-      at next with [«$r0» Hhdr r Hard «$res0» «$res1»]
+          «$res1_ptr» ↦ (GoInterface.ok aei : GoInterface) ∗ P)))
+      at next with [«$r0» Hhdr r Hard «$res0» «$res1» Hok]
     · cases hau : rq.authenticate with
       | some am =>
         have hla : la ≠ null := fun h => by rw [Hlan.1 h] at hau; cases hau
@@ -692,10 +710,10 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
         ileft
         isplitr
         · ipureintro; rfl
-        iexists _; iframe «$r0» Hhdr r Hard «$res0» «$res1»
+        iexists _; iframe «$r0» Hhdr r Hard «$res0» «$res1» Hok
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
-        iapply hdrBoundM_empty _ _ _ _ _ rfl
+        iapply hdrBoundM_empty _ _ _ _ _ rfl rfl
       | none =>
         have hla : la = null := Hlan.2 hau
         (try wp_auto)
@@ -714,16 +732,20 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
             iexists aei
             isplitr
             · ipureintro; rfl
-            iframe Hard HaE HpE «$res0» «$res1»
-            iunfold authApplyErrIs at HaE0
-            icases HaE0 with ⟨-, #HaV⟩
+            ihave Hok : P $$ [Hok]
+            · icases Hok with ⟨Hok, -⟩; iexact Hok
+            iframe Hard HaE HpE «$res0» «$res1» Hok
             isplitr
             · -- (hServe G2) the store's error with why: the flag read `true`
-              iapply propFailIs_auth E.authMode _ $$ [$HaV]
+              have hne : (GoInterface.ok aei : GoInterface) ≠ GoInterface.nil := by intro h; cases h
+              ihave ⟨#Hinv, #Hon⟩ := HaWhy $$ %hne
+              ihave #HaV : authErrVarIs (GoInterface.ok aei) $$ []
+              · iunfold authApplyErrIs at HaE0
+                icases HaE0 with ⟨-, #H⟩; iexact H
+              iapply propFailIs_auth E.authMode _ $$ [$HaV $Hinv]
               iintro !> -
               iexists 0
-              iapply HaWhy
-              all_goals first | (intro h; cases h) | (ipureintro; intro h; cases h)
+              iexact Hon
             iapply (authNA_notAuthn (GF := GF) rq _ hau)
           | nil =>
             (try wp_auto)
@@ -734,7 +756,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
             · iexists _; iframe «$r0» Hhdr r
               isplitr
               · ipureintro; exact ⟨rfl, rfl⟩
-              iapply hdrBoundM_empty _ _ _ _ _ rfl
+              iapply hdrBoundM_empty _ _ _ _ _ rfl rfl
             · iunfold authInfoOpt at Hau
               icases Hau with (%Hn | ⟨%user, %rev, #Hai⟩)
               · exfalso; simp_all
@@ -748,10 +770,10 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
             ileft
             isplitr
             · ipureintro; rfl
-            iexists hv; iframe Hhv Hhdr r Hard Hhb «$res0» «$res1»; ipureintro; exact Hhvid
+            iexists hv; iframe Hhv Hhdr r Hard Hhb «$res0» «$res1» Hok; ipureintro; exact Hhvid
         · exact absurd hla Hif
-    iintro (⟨%Hv, %hv, Hhv, %Hhvid0, Hhdr, r, Hard, #Hhb, «$res0», «$res1»⟩ |
-      ⟨%aei, %Hv, Hard, #HaE, #HpE, #HpF, #HnA, «$res0», «$res1»⟩)
+    iintro (⟨%Hv, %hv, Hhv, %Hhvid0, Hhdr, r, Hard, #Hhb, «$res0», «$res1», Hok⟩ |
+      ⟨%aei, %Hv, Hard, #HaE, #HpE, #HpF, #HnA, «$res0», «$res1», Hok⟩)
     · subst Hv
       obtain ⟨Hhvid, Hhvu⟩ := Hhvid0
       (try wp_auto)
@@ -774,7 +796,9 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
         iexists false
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
-      iexact HnA
+      isplitr
+      · iexact HnA
+      iright; iexact Hok
   · (try wp_auto)
     iapply HΦ
     iframe Hrd Hard
@@ -785,14 +809,17 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
     · iexact HaTMR
     isplitr
     · iexact HpTMR
+    ihave #HpR := propFailRestIs_tmr _ $$ HeTMR
     isplitr
-    · iapply propFailIs_tmr E.authMode _ $$ HeTMR
+    · iapply propFailIs_of_rest E.authMode _ $$ HpR
     isplitr
     · iunfold srvMaybeDeposited
       iexists false
       simp only [Bool.false_eq_true, ↓reduceIte]
       itrivial
-    iapply (authNA_errVar rq go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eTMR) $$ Pauth Perr HeTMR
+    isplitr
+    · iapply (authNA_errVar rq go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eTMR) $$ Pauth Perr HeTMR
+    ileft; iexact HpR
 
 theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (hAI : EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG))
