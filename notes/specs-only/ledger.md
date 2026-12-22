@@ -8,6 +8,17 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
+
+- **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
+  (`aaSess`, `aaPend`, `aaInv`: also `aaPwFits`) and `aaRq 15` (also that the stored hash is of the new password).
+- **Defect.** Too weak: the workload's Go code now panics if `w`'s old password still logs in (`aaPwRefused`, approved by
+  zeldovich 2026-12-21), and `newUserClient.spec` drops what a login says of the password.
+- **Change.** The `specF` forms take a lower bound `L₀` of the requested log and give `loginFreshV Γ L₀ name pw` on success; the
+  session follows `w`'s stored password, and refutes a login with one that does not collide with the new one
+  (`aaSess_oldpw_refused`). The existing specs keep their statements; `RunAuthAdmin.spec` and the top-level ones too.
+- **Trust.** `bcrypt.noCollision_aaPw` (approved, #101 7932979271), used only in `RunAuthAdminLinked`.
+- **Decision.** zeldovich, 2026-12-21 ("prove it now").
 ## 2026-12-21: `clientv3.New`'s success says what `Authenticate` answered (#101 item 6's old-password check, the client end; zeldovich-proving-2, branch `p2-oldpw-client/2026-12-22`)
 
 - **Spec.** `errors.IsStatusErr.spec`, `rpctypes.Error.spec`, `ContextError.spec`, the retry interceptor's contract

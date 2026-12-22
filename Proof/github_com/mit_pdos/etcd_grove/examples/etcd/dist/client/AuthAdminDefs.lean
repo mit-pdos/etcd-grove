@@ -14,7 +14,8 @@ ends the workload. The history is kept exact, request by request:
   `Lc`) gives the session of `k+1` (the update fired: the reply's `Q`, or, if the reply says the entry was not
   recorded, the step at the exact current state, which changes it, `aa_moves`, a contradiction);
 - `aaSess_fixed`: between requests a requested log extending `Lc` has `Lc`'s auth state; the probes' refutations
-  (`aaSess_write_refused`, `aaSess_read_refused`) follow.
+  (`aaSess_write_refused`, `aaSess_read_refused`) follow, and so does that of a login with the old password after
+  the change (`aaSess_oldpw_refused`; `aaPwFits k` beside the view follows `w`'s stored password).
 - `aaKV`: the KV state in an invariant, from which every write's update is offered (`aaKV_writeAuD`).
 
 Lean-first (no Rocq counterpart).
@@ -23,6 +24,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthAdminModel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnceDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LoginFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.SetupInv
 
 @[expose] public section
@@ -160,7 +162,7 @@ def aaInv (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) : IProp GF :
   inv aaN iprop(∃ (hs H : List AuthState) (k : Nat), authHistView Γ.kv hs ∗
     ghostVar γp (1 : Qp).half (k, H) ∗
     (⌜hs = H⌝ ∨ ∃ (s : AuthState) (Lc : List EntryModel),
-      ⌜hs = H ++ [s] ∧ aaFits (aaV (k + 1)) s ∧ admStates Γ.kv Lc = H ++ [s]⌝ ∗
+      ⌜hs = H ++ [s] ∧ aaFits (aaV (k + 1)) s ∧ aaPwFits (k + 1) s ∧ admStates Γ.kv Lc = H ++ [s]⌝ ∗
       srvReqLogLb γR Lc ∗ ghostVar γp (1 : Qp).half.half (k, H) ∗ aaTok γf))
 
 instance aaInv_persistent (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) :
@@ -171,13 +173,13 @@ instance aaInv_persistent (Γ : DistView) (γR : ServerRaftNames) (γp γf : GNa
 def aaSess (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel) :
     IProp GF :=
   iprop(aaInv Γ γR γp γf ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR Lc ∗
-    ghostVar γp (1 : Qp).half (k, admStates Γ.kv Lc) ∗ aaTok γf ∗ ⌜aaFits (aaV k) (kvAuth Γ.kv Lc)⌝)
+    ghostVar γp (1 : Qp).half (k, admStates Γ.kv Lc) ∗ aaTok γf ∗ ⌜aaFits (aaV k) (kvAuth Γ.kv Lc) ∧ aaPwFits k (kvAuth Γ.kv Lc)⌝)
 
 /-- **The orchestrator's part while the `k`-th request is out.** -/
 def aaPend (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel) :
     IProp GF :=
   iprop(aaInv Γ γR γp γf ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR Lc ∗
-    ghostVar γp (1 : Qp).half.half (k, admStates Γ.kv Lc) ∗ ⌜aaFits (aaV k) (kvAuth Γ.kv Lc)⌝)
+    ghostVar γp (1 : Qp).half.half (k, admStates Γ.kv Lc) ∗ ⌜aaFits (aaV k) (kvAuth Γ.kv Lc) ∧ aaPwFits k (kvAuth Γ.kv Lc)⌝)
 
 /-- **The updates' result**: the history after the recorded entry is a lower bound. -/
 def aaQ (Γ : DistView) : List AuthState → IProp GF :=
@@ -225,7 +227,7 @@ theorem aaSess_alloc (Γ : DistView) (γR : ServerRaftNames) :
   imod (inv_alloc aaN ⊤ iprop(∃ (hs H : List AuthState) (k : Nat), authHistView Γ.kv hs ∗
     ghostVar γp (1 : Qp).half (k, H) ∗
     (⌜hs = H⌝ ∨ ∃ (s : AuthState) (Lc : List EntryModel),
-      ⌜hs = H ++ [s] ∧ aaFits (aaV (k + 1)) s ∧ admStates Γ.kv Lc = H ++ [s]⌝ ∗
+      ⌜hs = H ++ [s] ∧ aaFits (aaV (k + 1)) s ∧ aaPwFits (k + 1) s ∧ admStates Γ.kv Lc = H ++ [s]⌝ ∗
       srvReqLogLb γR Lc ∗ ghostVar γp (1 : Qp).half.half (k, H) ∗ aaTok γf))) $$ [Hv Hp1] with #Hi
   · inext
     iexists [srvAuthSt0], [srvAuthSt0], 0
@@ -238,13 +240,13 @@ theorem aaSess_alloc (Γ : DistView) (γR : ServerRaftNames) :
   rw [hadm, hka]
   iframe Hp2
   ipureintro
-  exact srvAuthSt0_fits
+  exact ⟨srvAuthSt0_fits, aaPwFits_early 0 _ (by omega)⟩
 
 /-- **The `k`-th request's update** (fired at most once), from the invariant, a quarter of the phase and the
 fire token. -/
 theorem aa_histAu1 (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc : List EntryModel)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (hq : aaRq k rq)
-    (hf : aaFits (aaV k) (kvAuth Γ.kv Lc)) :
+    (hf : aaFits (aaV k) (kvAuth Γ.kv Lc)) (hpw : aaPwFits k (kvAuth Γ.kv Lc)) :
     ⊢ aaInv (GF := GF) Γ γR γp γf -∗ ghostVar γp (1 : Qp).half.half (k, admStates Γ.kv Lc) -∗ aaTok γf -∗
       histAu1 γR Γ.kv Gb rq (aaQ Γ) := by
   iintro #Hi Hq Hf
@@ -281,6 +283,7 @@ theorem aa_histAu1 (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k 
     have hlast : (admStates Γ.kv Lc).getLastD srvAuthSt0 = kvAuth Γ.kv Lc := admStates_getLastD _ _ _
     rw [hlast] at hch hL' ⊢
     have hfit := aa_next k rq hq hm _ _ hf (etcd_auth.adminStateR_adminNext _ _ (by rw [← hlast]; exact hdet)) hch
+    have hfitP := aaPw_next k rq hq hm _ _ hpw (etcd_auth.adminStateR_adminNext _ _ (by rw [← hlast]; exact hdet)) hch
     ihave #Hlb := authHistView_lb Γ.kv _ $$ Hv
     imod Hclose $$ [Hv Hg Hq Hf] with -
     · inext
@@ -290,7 +293,7 @@ theorem aa_histAu1 (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k 
       iexists _, L ++ [e]
       iframe HLe Hq Hf
       ipureintro
-      exact ⟨rfl, hfit, hL'⟩
+      exact ⟨rfl, hfit, hfitP, hL'⟩
     imodintro; imodintro
     iunfold aaQ
     iexists _
@@ -318,7 +321,7 @@ theorem aaSess_call (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k
   iframe Hi Hkv HL Hp2
   isplitl
   · iintro %rq %hq
-    iapply (aa_histAu1 Γ γR γp γf k Lc Gb rq hq hf) $$ Hi Hp1 Hf
+    iapply (aa_histAu1 Γ γR γp γf k Lc Gb rq hq hf.1 hf.2) $$ Hi Hp1 Hf
   · ipureintro; exact hf
 
 /-- **The `k`-th request's success at the caller's lower bound `Lc` gives the session of `k+1`.** -/
@@ -367,9 +370,9 @@ theorem aaPend_done [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : Se
     · exfalso
       apply Hnr
       refine ⟨hok.1, ?_⟩
-      exact aa_moves k rq hq hm _ _ (by rw [hka]; exact hf) hok
+      exact aa_moves k rq hq hm _ _ (by rw [hka]; exact hf.1) hok
   · -- fired: the next session
-    obtain ⟨rfl, hfit, hadm⟩ := Hp
+    obtain ⟨rfl, hfit, hfitP, hadm⟩ := Hp
     ihave Hall : ghostVar γp (1 : Qp) (k, admStates Γ.kv Lc) $$ [Hg Hq Hq']
     · iapply (ghostVar_split_half (GF := GF) γp 1 _).2
       iframe Hg
@@ -388,7 +391,7 @@ theorem aaPend_done [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : Se
     iframe Hi Hkv HLc' Hs Hf'
     ipureintro
     rw [← admStates_getLastD Γ.kv Lc' srvAuthSt0, hadm, getLastD_snoc']
-    exact hfit
+    exact ⟨hfit, hfitP⟩
 
 /-- **Between requests, a requested log extending `Lc` has `Lc`'s auth state.** -/
 theorem aaSess_fixed (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (k : Nat) (Lc L : List EntryModel)
@@ -432,7 +435,7 @@ theorem aaSess_write_refused [NetProtoGS] (eps : List GoString) (Γ : DistView) 
   icases Hw with ⟨%mid, %hm, %L, -, #HL, -, %Hp⟩
   obtain ⟨hpre, hu, hg⟩ := Hp
   ihave %hf : ⌜aaFits (aaV k) (kvAuth Γ.kv Lc)⌝ $$ [Hs]
-  · iunfold aaSess at Hs; icases Hs with ⟨-, -, -, -, -, %h⟩; ipureintro; exact h
+  · iunfold aaSess at Hs; icases Hs with ⟨-, -, -, -, -, %h⟩; ipureintro; exact h.1
   imod (aaSess_fixed Γ γR γp γf k Lc L hpre) $$ Hs HL with ⟨-, %hka⟩
   exfalso
   apply aaShut_put P _ hm o (hs _ hf) hu
@@ -449,12 +452,29 @@ theorem aaSess_read_refused [NetProtoGS] (eps : List GoString) (Γ : DistView) (
   icases Hr with ⟨%mid, %info, %m, %L, -, %Hp, #HL, -⟩
   obtain ⟨-, user, e, rv, hu, hpre, -, hperm⟩ := Hp
   ihave %hf : ⌜aaFits (aaV k) (kvAuth Γ.kv Lc)⌝ $$ [Hs]
-  · iunfold aaSess at Hs; icases Hs with ⟨-, -, -, -, -, %h⟩; ipureintro; exact h
+  · iunfold aaSess at Hs; icases Hs with ⟨-, -, -, -, -, %h⟩; ipureintro; exact h.1
   imod (aaSess_fixed Γ γR γp γf k Lc L hpre) $$ Hs HL with ⟨-, %hka⟩
   exfalso
   apply aaShut_read P _ user rv o.key e .read (hs _ hf) hu
   rw [← hka]
   exact hperm
+
+/-- **After `w`'s password change, no login of `w` with a password that does not collide with the new one was good
+at a log extending the session's** (`loginFreshV`, what `clientv3.New`'s success gives, refuted): between requests
+the auth state is the session's, where auth is on and `w`'s stored bytes are a hash of the new password. -/
+theorem aaSess_oldpw_refused (Γ : DistView) (γR : ServerRaftNames) (γp γf : GName) (Lc : List EntryModel)
+    (p : GoString) (hγR : γR.raft.log = Γ.kv.rlog) (hn : bcrypt.NoCollision p go!"w-pw2") :
+    ⊢ aaSess (GF := GF) Γ γR γp γf 16 Lc -∗ authon.loginFreshV Γ Lc go!"w" p ={⊤}=∗ False := by
+  iintro Hs HF
+  ihave %hf : ⌜aaFits (aaV 16) (kvAuth Γ.kv Lc) ∧ aaPwFits 16 (kvAuth Γ.kv Lc)⌝ $$ [Hs]
+  · iunfold aaSess at Hs; icases Hs with ⟨-, -, -, -, -, %h⟩; ipureintro; exact h
+  icases (authon.loginFreshV_refused Γ Lc go!"w" p go!"w-pw2" hn) $$ HF with ⟨%L, %hpre, #HL, %hno⟩
+  imod (aaSess_fixed Γ γR γp γf 16 Lc L hpre) $$ Hs [HL] with ⟨-, %hka⟩
+  · iunfold srvReqLogLb; rw [hγR]; iexact HL
+  exfalso
+  apply hno
+  rw [hka]
+  exact ⟨hf.1.1, hf.2.2 rfl⟩
 
 /-- **The KV state's invariant**, from the orchestrator's half. -/
 theorem aaKV_alloc (Γ : DistView) (σ0 : KVState) :

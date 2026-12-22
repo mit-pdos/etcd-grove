@@ -6,11 +6,14 @@ users `""`, `root`, `w`, the role `rw`). Each request's successful step from a s
 state to one of view `aaV (k+1)` (`aa_next`, `aa_moves`), so the history the workload owns grows by exactly one
 state per request. After a revocation the principal concerned is refused (`aaShut`): a write's permission check
 (`kvGranted`) and a read's (`auth.permitted`) both fail for every header user the principal may be bound to
-(`aaShut_put`, `aaShut_read`). Lean-first (no Rocq counterpart).
+(`aaShut_put`, `aaShut_read`). Beside the view, `aaPwFits k` follows `w`'s stored password from its creation to
+its deletion: `w` has one, and after the change (request 15) it is a hash of the new password (`aaPw_next`).
+Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+public import Proof.go_etcd_io.etcd.server.v3.auth.PwAccepts
 
 @[expose] public section
 
@@ -86,7 +89,8 @@ def aaRq (k : Nat) (rq : apply.IRRModel) : Prop :=
   | 12 => rq = irrRoleAdd go!"rw"
   | 13 => rq = irrRoleGrantPermission go!"rw" (some aaPerm)
   | 14 => rq = irrUserGrantRole go!"w" go!"rw"
-  | 15 => ∃ cm : apply.ChangePasswordModel, rq = irrUserChangePassword cm ∧ cm.name = go!"w"
+  | 15 => ∃ cm : apply.ChangePasswordModel, rq = irrUserChangePassword cm ∧ cm.name = go!"w" ∧ cm.password = [] ∧
+      ∃ hs, cm.hashed = auth.stdB64Enc hs ∧ bcrypt.isHashOf hs go!"w-pw2"
   | 16 => rq = irrUserDelete go!"w"
   | 17 => rq = irrAuthDisable
   | 18 => rq = irrAuthEnable
@@ -614,6 +618,134 @@ theorem aa_moves (k : Nat) (rq : apply.IRRModel) (hq : aaRq k rq) (hm : apply.He
   rcases hg st o hf (hk.stO hm st o hO) with ⟨e, rfl⟩ | ⟨x, rfl, hx, -⟩
   · exact absurd rfl (hne e)
   · exact hx
+
+/-! ### `w`'s stored password -/
+
+/-- **What the workload knows of `w`'s password after the first `k` requests**: while `w` exists it is a user
+with a password, and after the password change its stored bytes are a hash of the new one. -/
+def aaPwFits (k : Nat) (st : AuthState) : Prop :=
+  (6 ≤ k → k ≤ 16 → st.noPw go!"w" = false) ∧
+    (k = 16 → ∃ h, st.pws !! go!"w" = some h ∧ bcrypt.isHashOf h go!"w-pw2")
+
+theorem aaPwFits_early (k : Nat) (st : AuthState) (h : k < 6 ∨ 16 < k) : aaPwFits k st :=
+  ⟨fun h1 h2 => by omega, fun h1 => by omega⟩
+
+theorem aaPwFits_keep (k : Nat) (st s : AuthState) (h1 : 6 ≤ k) (h2 : k < 15) (h : aaPwFits k st)
+    (hs : s.noPwUsers = st.noPwUsers) : aaPwFits (k + 1) s :=
+  ⟨fun _ _ => by unfold AuthState.noPw; rw [hs]; exact h.1 h1 (by omega), fun h1 => by omega⟩
+
+theorem ugr_noPw (u r : GoString) (st : AuthState) (o : Outcome) (h : userGrantRoleR u r st o) :
+    (outState st o).noPwUsers = st.noPwUsers := by
+  unfold userGrantRoleR at h
+  repeat' split at h
+  all_goals first
+    | (subst h; rfl)
+    | (obtain ⟨x', -, -, rfl⟩ := h; rfl)
+
+theorem rgp_noPw (n : GoString) (w : Option PermW) (st : AuthState) (o : Outcome)
+    (h : roleGrantPermissionR n w st o) : (outState st o).noPwUsers = st.noPwUsers := by
+  unfold roleGrantPermissionR at h
+  repeat' split at h
+  all_goals (subst h; rfl)
+
+theorem rrp_noPw (n k e : GoString) (st : AuthState) (o : Outcome)
+    (h : roleRevokePermissionR n k e st o) : (outState st o).noPwUsers = st.noPwUsers := by
+  unfold roleRevokePermissionR at h
+  repeat' split at h
+  all_goals (subst h; rfl)
+
+theorem urr_noPw (en : Bool) (n r : GoString) (st : AuthState) :
+    (outState st (userRevokeRoleF en n r st)).noPwUsers = st.noPwUsers := by
+  unfold userRevokeRoleF
+  repeat' split
+  all_goals rfl
+
+theorem roleDelete_noPw (en : Bool) (r : GoString) (st : AuthState) :
+    (outState st (roleDeleteF en r st)).noPwUsers = st.noPwUsers := by
+  unfold roleDeleteF
+  repeat' split
+  all_goals rfl
+
+theorem roleAdd_noPw (r : GoString) (st : AuthState) :
+    (outState st (roleAddF r st)).noPwUsers = st.noPwUsers := by
+  unfold roleAddF
+  repeat' split
+  all_goals rfl
+
+/-- **A recorded step of the `k`-th request keeps what is known of `w`'s password.** -/
+theorem aaPw_next (k : Nat) (rq : apply.IRRModel) (hq : aaRq k rq) (hm : apply.HeaderModel)
+    (st s : AuthState) (hp : aaPwFits k st) (hR : adminStateR (apply.withHeader rq hm) st s)
+    (hne : s ≠ st) : aaPwFits (k + 1) s := by
+  by_cases hk : k < 5 ∨ 15 < k
+  · exact aaPwFits_early _ _ (by omega)
+  have step : ∀ R : StepRel, KindStep rq R → ∃ o, R st o ∧ s = outState st o := fun R hks =>
+    (hks.stR hm st s hR).resolve_left hne
+  match k, hq, hk with
+  | 0, _, h => omega
+  | 1, _, h => omega
+  | 2, _, h => omega
+  | 3, _, h => omega
+  | 4, _, h => omega
+  | 5, h, _ =>
+    obtain ⟨um, rfl, hn, hnp⟩ := h
+    obtain ⟨o, ho, rfl⟩ := step _ (ks_userAdd um)
+    refine ⟨fun _ _ => ?_, fun h => by omega⟩
+    unfold stepOf at ho
+    subst ho
+    rw [hn, hnp] at hne ⊢
+    unfold userAddF at hne ⊢
+    rw [if_neg (by decide)] at hne ⊢
+    split at hne
+    · exact absurd rfl hne
+    · rename_i hs
+      rw [if_neg hs]
+      show ((setNoPw st.noPwUsers go!"w" false) !! go!"w").isSome = false
+      rw [setNoPw_lookup, if_pos rfl]
+  | 6, h, _ =>
+    subst h; obtain ⟨o, ho, rfl⟩ := step _ (ks_ugr _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (ugr_noPw _ _ _ _ ho)
+  | 7, h, _ =>
+    subst h; obtain ⟨o, ho, rfl⟩ := step _ (ks_rrp _ _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (rrp_noPw _ _ _ _ _ ho)
+  | 8, h, _ =>
+    subst h; obtain ⟨o, ho, rfl⟩ := step _ (ks_rgp _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (rgp_noPw _ _ _ _ ho)
+  | 9, h, _ =>
+    subst h; obtain ⟨o, rfl, rfl⟩ := step _ (ks_urr _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (urr_noPw _ _ _ _)
+  | 10, h, _ =>
+    subst h; obtain ⟨o, ho, rfl⟩ := step _ (ks_ugr _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (ugr_noPw _ _ _ _ ho)
+  | 11, h, _ =>
+    subst h; obtain ⟨o, rfl, rfl⟩ := step _ (ks_roleDelete _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (roleDelete_noPw _ _ _)
+  | 12, h, _ =>
+    subst h; obtain ⟨o, rfl, rfl⟩ := step _ (ks_roleAdd _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (roleAdd_noPw _ _)
+  | 13, h, _ =>
+    subst h; obtain ⟨o, ho, rfl⟩ := step _ (ks_rgp _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (rgp_noPw _ _ _ _ ho)
+  | 14, h, _ =>
+    subst h; obtain ⟨o, ho, rfl⟩ := step _ (ks_ugr _ _)
+    exact aaPwFits_keep _ _ _ (by omega) (by omega) hp (ugr_noPw _ _ _ _ ho)
+  | 15, h, _ =>
+    obtain ⟨cm, rfl, hn, hpw, hs, hhs, hh⟩ := h
+    obtain ⟨o, ho, rfl⟩ := step _ (ks_changePw cm)
+    have h0 : st.noPw go!"w" = false := hp.1 (by omega) (by omega)
+    unfold stepOf at ho
+    subst ho
+    rw [hn, hpw, hhs, selectPwBytes_enc] at hne ⊢
+    unfold userChangePasswordF at hne ⊢
+    split at hne
+    · exact absurd rfl hne
+    · split at hne
+      · rename_i hok
+        simp only [if_pos hok, h0, Bool.false_eq_true, if_false]
+        refine ⟨fun _ _ => h0, fun _ => ⟨hs, ?_, hh⟩⟩
+        show (setPw st.pws go!"w" (some hs)) !! go!"w" = some hs
+        rw [setPw_lookup, if_pos rfl]
+      · exact absurd rfl hne
+  | (n + 16), _, h => omega
 
 /-! ### The refusals -/
 
