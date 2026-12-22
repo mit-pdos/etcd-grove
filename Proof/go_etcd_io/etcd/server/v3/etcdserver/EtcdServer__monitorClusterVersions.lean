@@ -86,7 +86,7 @@ private theorem adapterServerOk
     iapply wp_fupd
     wp_apply hGDI va s vq.cluster $$ [] as %d Hd
     · iframe #
-    icases Hd with ⟨%tv, %en, Hd⟩
+    icases Hd with ⟨%tv, %en, Hd, %hten⟩
     ipersist Hd
     imodintro
     iapply HΦ
@@ -94,7 +94,7 @@ private theorem adapterServerOk
     iright
     iexists tv, en
     iframe Hd
-    sorry
+    ipureintro; exact hten
   isplitr
   · iintro !> %Φ !> HT HΦ
     wp_apply hGMV va s vq.cluster l U lid vq.electionTicks vq.tickMs $$ [] as %m Hm

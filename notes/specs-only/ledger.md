@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the cluster version's monitor holds what its body reads (#102 item 11; zeldovich-proving-2, branch `p2-vermon/2026-12-22`)
+
+- **Spec.** `EtcdServer.monitorClusterVersions.spec`, until now that of an axiom (`monitorClusterVersions.implOk`); `srvMonitorRes`,
+  `srvStartReaders` (`Start.spec`'s pre and post), `srvRevokeInnerPool`.
+- **Defect.** The precondition lacked what the body uses, so the axiom could not have been proved: `raftRequest`'s reader slots,
+  auth resource and id credit, the server's read view (`stopping`, its context, the log floor), the reader slot of `wgMu` that
+  `s.GoAttach` takes for each proposal, the first-commit notifier's slot, and the peers' round tripper. It named a plain-URL
+  fact (`srvPlainPeerUrls`) that `isServerReqM` already gives.
+- **Evidence.** The body: `server.go` `monitorClusterVersions`, `updateClusterVersionV3`; `adapters.go`; `cluster_util.go`.
+- **Change.** The spec takes `isServerReadM`, `srvRevokeBuilt`, `□ |==> idCred`, `srvVersionMonitorRes` (the round tripper and
+  the notifier's slot, which `NewServer` puts in `srvMonitorRes`) and `srvWgReaderAt`, and drops `srvPlainPeerUrls`. `Start`
+  gives the monitor one `wgMu` slot, so its post hands back one fewer. At a thread bound of at most 2 the proposing goroutine has
+  only level 1 to borrow with, so `srvRevokeInnerPool` is also a level-1 pool then.
+- **Trust.** The axiom is gone. New: `semver.StrictNewVersion.implOk`, a names-only parser over the opaque
+  `StrictNewVersion.impl` (what a member's `/version` answer is parsed with).
+- **Decision.** The task's lead, 2026-12-22; coordinator-E's review of the new axiom is pending.
 ## 2026-12-22: a set cluster version is never nil again, and an enabled downgrade's target is one the monitor may take (#102 item 11; zeldovich-proving-2, branch `p2-vermon-ver/2026-12-22`)
 
 - **Spec.** `RaftCluster.Version.spec`, `RaftCluster.SetVersion.spec`, `RaftCluster.Recover.spec`, `Recover.specFolded`;
