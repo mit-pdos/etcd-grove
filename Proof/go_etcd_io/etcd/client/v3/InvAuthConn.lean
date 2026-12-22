@@ -33,6 +33,11 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.server.v3.auth.Requests
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserAddResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGrantRoleResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleAddResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthEnableResponse
 
 @[expose] public section
 
@@ -211,14 +216,15 @@ def pbAuthEnableRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthEnableRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthUserAddResponse`** on the wire: nothing the client reads; the sender's is not `nil`
-(stage A of the per-type models: what a registered model's `RepSat` needs, `send null m ⊢ False`;
-etcd's handlers return a fresh response). -/
+/-- **A `*pb.AuthUserAddResponse`** on the wire: nothing the client reads. The sender's is the
+frozen reply, without unknown fields: grpc's `Marshal` reads the whole message after the handler returns, so a
+handler that keeps writing it must not meet this `send` (`⌜l ≠ null⌝`, until 2026-12-22, let it: a Go panic,
+`notes/axiom-review/send-weak.md`). -/
 def pbAuthUserAddResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserAddResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthUserAddResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
+  send l _ := iprop(∃ c : EtcdPb.AuthUserAddRespC, EtcdPb.authUserAddRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserAddResponse))
@@ -230,7 +236,7 @@ def pbAuthUserGrantRoleResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserGrantRoleResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthUserGrantRoleResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
+  send l _ := iprop(∃ c : EtcdPb.AuthUserGrantRoleRespC, EtcdPb.authUserGrantRoleRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthUserGrantRoleResponse))
@@ -242,7 +248,7 @@ def pbAuthRoleAddResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleAddResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthRoleAddResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
+  send l _ := iprop(∃ c : EtcdPb.AuthRoleAddRespC, EtcdPb.authRoleAddRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleAddResponse))
@@ -254,7 +260,7 @@ def pbAuthRoleGrantPermissionResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleGrantPermissionResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthRoleGrantPermissionResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
+  send l _ := iprop(∃ c : EtcdPb.AuthRoleGrantPermissionRespC, EtcdPb.authRoleGrantPermissionRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthRoleGrantPermissionResponse))
@@ -266,7 +272,7 @@ def pbAuthEnableResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthEnableResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthEnableResponse.ty
-  send l _ := iprop(⌜l ≠ null⌝)
+  send l _ := iprop(∃ c : EtcdPb.AuthEnableRespC, EtcdPb.authEnableRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthEnableResponse))

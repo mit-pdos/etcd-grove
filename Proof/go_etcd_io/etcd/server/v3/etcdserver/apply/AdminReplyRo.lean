@@ -91,9 +91,12 @@ open Iris.ProofMode in
 theorem apply.authEnableResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthEnableResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthEnableResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthEnableRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthEnableRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthEnableRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthEnableRespC_roC]
   iunfold authEnableRespRoC
   iunfold authEnableRespSubs
@@ -108,9 +111,12 @@ open Iris.ProofMode in
 theorem apply.authDisableResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthDisableResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthDisableResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthDisableRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthDisableRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthDisableRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthDisableRespC_roC]
   iunfold authDisableRespRoC
   iunfold authDisableRespSubs
@@ -125,9 +131,12 @@ open Iris.ProofMode in
 theorem apply.authUserAddResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthUserAddResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthUserAddResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthUserAddRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthUserAddRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthUserAddRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthUserAddRespC_roC]
   iunfold authUserAddRespRoC
   iunfold authUserAddRespSubs
@@ -142,9 +151,12 @@ open Iris.ProofMode in
 theorem apply.authRoleAddResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthRoleAddResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthRoleAddResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthRoleAddRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthRoleAddRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthRoleAddRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthRoleAddRespC_roC]
   iunfold authRoleAddRespRoC
   iunfold authRoleAddRespSubs
@@ -159,9 +171,12 @@ open Iris.ProofMode in
 theorem apply.authUserGrantRoleResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthUserGrantRoleResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthUserGrantRoleResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthUserGrantRoleRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthUserGrantRoleRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthUserGrantRoleRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthUserGrantRoleRespC_roC]
   iunfold authUserGrantRoleRespRoC
   iunfold authUserGrantRoleRespSubs
@@ -176,9 +191,12 @@ open Iris.ProofMode in
 theorem apply.authRoleGrantPermissionResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthRoleGrantPermissionResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthRoleGrantPermissionResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthRoleGrantPermissionRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthRoleGrantPermissionRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthRoleGrantPermissionRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthRoleGrantPermissionRespC_roC]
   iunfold authRoleGrantPermissionRespRoC
   iunfold authRoleGrantPermissionRespSubs
@@ -193,9 +211,12 @@ open Iris.ProofMode in
 theorem apply.authUserDeleteResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthUserDeleteResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthUserDeleteResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthUserDeleteRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthUserDeleteRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthUserDeleteRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthUserDeleteRespC_roC]
   iunfold authUserDeleteRespRoC
   iunfold authUserDeleteRespSubs
@@ -210,9 +231,12 @@ open Iris.ProofMode in
 theorem apply.authUserChangePasswordResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthUserChangePasswordResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthUserChangePasswordResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthUserChangePasswordRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthUserChangePasswordRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthUserChangePasswordRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthUserChangePasswordRespC_roC]
   iunfold authUserChangePasswordRespRoC
   iunfold authUserChangePasswordRespSubs
@@ -227,9 +251,12 @@ open Iris.ProofMode in
 theorem apply.authUserRevokeRoleResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthUserRevokeRoleResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthUserRevokeRoleResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthUserRevokeRoleRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthUserRevokeRoleRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthUserRevokeRoleRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthUserRevokeRoleRespC_roC]
   iunfold authUserRevokeRoleRespRoC
   iunfold authUserRevokeRoleRespSubs
@@ -244,9 +271,12 @@ open Iris.ProofMode in
 theorem apply.authRoleDeleteResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthRoleDeleteResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthRoleDeleteResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthRoleDeleteRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthRoleDeleteRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthRoleDeleteRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthRoleDeleteRespC_roC]
   iunfold authRoleDeleteRespRoC
   iunfold authRoleDeleteRespSubs
@@ -261,9 +291,12 @@ open Iris.ProofMode in
 theorem apply.authRoleRevokePermissionResp_roC (r h : Loc) (hc : HdrC) :
     (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthRoleRevokePermissionResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
       pbMsg etcdserverpb.AuthRoleRevokePermissionResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthRoleRevokePermissionRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthRoleRevokePermissionRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthRoleRevokePermissionRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #Hp⟩
   iexists ⟨some hc, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthRoleRevokePermissionRespC_roC]
   iunfold authRoleRevokePermissionRespRoC
   iunfold authRoleRevokePermissionRespSubs
@@ -299,9 +332,12 @@ theorem apply.authStatusResp_roC (r h : Loc) (hc : HdrC) (en : Bool) (rev : w64)
       r.[etcdserverpb.AuthStatusResponse, go!"Enabled"] ↦□ en ∗
       r.[etcdserverpb.AuthStatusResponse, go!"AuthRevision"] ↦□ rev ∗
       pbMsg etcdserverpb.AuthStatusResponse r [] : IProp GF) ⊢
-      ∃ c, (pbAuthStatusRespC (GF := GF)).data.roC r c := by
+      ∃ c, (pbAuthStatusRespC (GF := GF)).data.roC r c ∗ ⌜apply.topUfNil pbAuthStatusRespC c⌝ := by
   iintro ⟨%hn, #HH, #Hh, #HE, #HR, #Hp⟩
   iexists ⟨some hc, en, rev, []⟩
+  isplitr
+  rotate_left
+  · ipureintro; rfl
   rw [pbAuthStatusRespC_roC]
   iunfold authStatusRespRoC
   iunfold authStatusRespSubs

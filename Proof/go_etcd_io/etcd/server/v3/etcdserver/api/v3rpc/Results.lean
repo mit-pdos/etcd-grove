@@ -960,8 +960,10 @@ theorem authWrapOut_changePw_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (c
     ihave #Hro := v3rpc.adminOutOn_ro s E ρ tok (irrUserChangePassword cm) F _ _
       EtcdPb.pbAuthUserChangePasswordRespC resp rfl rfl $$ H
     ihave #Hro' := (show iprop(∃ c : EtcdPb.pbAuthUserChangePasswordRespC.data.C,
-        EtcdPb.pbAuthUserChangePasswordRespC.data.roC resp c) ⊢
-      iprop(∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) from .rfl) $$ Hro
+        EtcdPb.pbAuthUserChangePasswordRespC.data.roC resp c ∗
+          ⌜apply.topUfNil EtcdPb.pbAuthUserChangePasswordRespC c⌝) ⊢
+      iprop(∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) from
+        v3rpc.ro_of_topUf EtcdPb.pbAuthUserChangePasswordRespC resp) $$ Hro
     iintro %_
     iexact Hro'
   · iintro %He
@@ -1087,12 +1089,76 @@ theorem authWrapOut_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx :
       iintro %He
       exact absurd He Hr.2
 
-/-- **`AuthServer.UserAdd`'s answer is not `nil` without an error** (`adminOutOn_nn`). -/
-theorem authWrapOut_userAdd_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+/-- `AuthUserAdd`'s frozen reply, its unknown fields read off (what `pbAuthUserAddResponse.send` holds). -/
+theorem authUserAddReply_send (l : Loc) :
+    iprop(∃ c : (EtcdPb.pbAuthUserAddRespC (GF := GF)).data.C, (EtcdPb.pbAuthUserAddRespC (GF := GF)).data.roC l c ∗
+      ⌜apply.topUfNil EtcdPb.pbAuthUserAddRespC c⌝) ⊢
+      iprop(∃ c : EtcdPb.AuthUserAddRespC, EtcdPb.authUserAddRespRoC l c ∗ ⌜c.uf = []⌝) := by
+  rw [EtcdPb.pbAuthUserAddRespC_roC]
+  iintro ⟨%c, H, %h⟩
+  iexists c
+  iframe H
+  ipureintro
+  exact Option.some.inj h
+
+/-- `AuthUserGrantRole`'s frozen reply, its unknown fields read off (what `pbAuthUserGrantRoleResponse.send` holds). -/
+theorem authUserGrantRoleReply_send (l : Loc) :
+    iprop(∃ c : (EtcdPb.pbAuthUserGrantRoleRespC (GF := GF)).data.C, (EtcdPb.pbAuthUserGrantRoleRespC (GF := GF)).data.roC l c ∗
+      ⌜apply.topUfNil EtcdPb.pbAuthUserGrantRoleRespC c⌝) ⊢
+      iprop(∃ c : EtcdPb.AuthUserGrantRoleRespC, EtcdPb.authUserGrantRoleRespRoC l c ∗ ⌜c.uf = []⌝) := by
+  rw [EtcdPb.pbAuthUserGrantRoleRespC_roC]
+  iintro ⟨%c, H, %h⟩
+  iexists c
+  iframe H
+  ipureintro
+  exact Option.some.inj h
+
+/-- `AuthRoleAdd`'s frozen reply, its unknown fields read off (what `pbAuthRoleAddResponse.send` holds). -/
+theorem authRoleAddReply_send (l : Loc) :
+    iprop(∃ c : (EtcdPb.pbAuthRoleAddRespC (GF := GF)).data.C, (EtcdPb.pbAuthRoleAddRespC (GF := GF)).data.roC l c ∗
+      ⌜apply.topUfNil EtcdPb.pbAuthRoleAddRespC c⌝) ⊢
+      iprop(∃ c : EtcdPb.AuthRoleAddRespC, EtcdPb.authRoleAddRespRoC l c ∗ ⌜c.uf = []⌝) := by
+  rw [EtcdPb.pbAuthRoleAddRespC_roC]
+  iintro ⟨%c, H, %h⟩
+  iexists c
+  iframe H
+  ipureintro
+  exact Option.some.inj h
+
+/-- `AuthRoleGrantPermission`'s frozen reply, its unknown fields read off (what `pbAuthRoleGrantPermissionResponse.send` holds). -/
+theorem authRoleGrantPermissionReply_send (l : Loc) :
+    iprop(∃ c : (EtcdPb.pbAuthRoleGrantPermissionRespC (GF := GF)).data.C, (EtcdPb.pbAuthRoleGrantPermissionRespC (GF := GF)).data.roC l c ∗
+      ⌜apply.topUfNil EtcdPb.pbAuthRoleGrantPermissionRespC c⌝) ⊢
+      iprop(∃ c : EtcdPb.AuthRoleGrantPermissionRespC, EtcdPb.authRoleGrantPermissionRespRoC l c ∗ ⌜c.uf = []⌝) := by
+  rw [EtcdPb.pbAuthRoleGrantPermissionRespC_roC]
+  iintro ⟨%c, H, %h⟩
+  iexists c
+  iframe H
+  ipureintro
+  exact Option.some.inj h
+
+/-- `AuthEnable`'s frozen reply, its unknown fields read off (what `pbAuthEnableResponse.send` holds). -/
+theorem authEnableReply_send (l : Loc) :
+    iprop(∃ c : (EtcdPb.pbAuthEnableRespC (GF := GF)).data.C, (EtcdPb.pbAuthEnableRespC (GF := GF)).data.roC l c ∗
+      ⌜apply.topUfNil EtcdPb.pbAuthEnableRespC c⌝) ⊢
+      iprop(∃ c : EtcdPb.AuthEnableRespC, EtcdPb.authEnableRespRoC l c ∗ ⌜c.uf = []⌝) := by
+  rw [EtcdPb.pbAuthEnableRespC_roC]
+  iintro ⟨%c, H, %h⟩
+  iexists c
+  iframe H
+  ipureintro
+  exact Option.some.inj h
+
+/-- **`AuthServer.UserAdd`'s answer is, without an error, a sender's reply** (`send`: frozen, no unknown
+fields; `adminOutOn_ro`; the answer kept). -/
+theorem authWrapOut_userAdd_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name : GoString)
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (resp : Loc) (err : GoInterface) :
     v3rpc.authWrapOut (userAddAnsOn s E ρ ctx tok cd F name false Qa L₀) resp err ⊢
-      ⌜err = GoInterface.nil → resp ≠ null⌝ := by
+      v3rpc.authWrapOut (userAddAnsOn s E ρ ctx tok cd F name false Qa L₀) resp err ∗
+        iprop(∀ _ : err = GoInterface.nil,
+          ∃ c : EtcdPb.AuthUserAddRespC, EtcdPb.authUserAddRespRoC resp c ∗ ⌜c.uf = []⌝) := by
+  apply BI.persistent_entails_left
   iintro H
   iunfold v3rpc.authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
@@ -1102,9 +1168,13 @@ theorem authWrapOut_userAdd_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ct
     · exact absurd rfl Hc.2
     iunfold userAddOutOn at H
     icases H with ⟨%um, -, H⟩
-    ihave %Hn := v3rpc.adminOutOn_nn s E ρ tok (irrUserAdd um) F _ _ resp rfl $$ H
-    ipureintro; intro _; exact Hn
-  · ipureintro; intro He; exact absurd He Hr.2
+    ihave #Hro := v3rpc.adminOutOn_ro s E ρ tok (irrUserAdd um) F _ _
+      EtcdPb.pbAuthUserAddRespC resp rfl rfl $$ H
+    ihave #Hro' := authUserAddReply_send resp $$ Hro
+    iintro %_
+    iexact Hro'
+  · iintro %He
+    exact absurd He Hr.2
 
 /-- **`*AuthServer` implements `pb.AuthServer`** (a method-set fact, from the method sets goose
 emits; `RegisterAuthServer`'s `grpcImplements`). -/
@@ -1164,7 +1234,7 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := authWrapOut_userAdd_nn s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa L₀ resp err $$ Hout
+  ihave ⟨Hout, #Hro⟩ := authWrapOut_userAdd_ro s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa L₀ resp err $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_userAdd s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa L₀ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1172,9 +1242,10 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨%c, #Hc⟩ := Hro $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthUserAddResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthUserAddResponse]; iexists c; iexact Hc
   iapply Hk
   iapply Hrep
   ipureintro; exact He
@@ -1219,7 +1290,10 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleAdd m) _ [] _ resp err rfl $$ Hout
+  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleAdd m) _ [] _
+    EtcdPb.pbAuthRoleAddRespC EtcdPb.AuthRoleAddRespC
+    (fun l c => iprop(EtcdPb.authRoleAddRespRoC l c ∗ ⌜c.uf = []⌝)) resp err rfl rfl
+    (authRoleAddReply_send) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1227,9 +1301,10 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨%c, #Hc⟩ := Hro $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthRoleAddResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthRoleAddResponse]; iexists c; iexact Hc
   iapply Hk
   iapply Hrep
   ipureintro; exact He
@@ -1274,7 +1349,10 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) _ [] _ resp err rfl $$ Hout
+  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) _ [] _
+    EtcdPb.pbAuthUserGrantRoleRespC EtcdPb.AuthUserGrantRoleRespC
+    (fun l c => iprop(EtcdPb.authUserGrantRoleRespRoC l c ∗ ⌜c.uf = []⌝)) resp err rfl rfl
+    (authUserGrantRoleReply_send) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1282,9 +1360,10 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨%c, #Hc⟩ := Hro $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthUserGrantRoleResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthUserGrantRoleResponse]; iexists c; iexact Hc
   iapply Hk
   iapply Hrep
   ipureintro; exact He
@@ -1329,7 +1408,10 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) _ [] _ resp err rfl $$ Hout
+  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) _ [] _
+    EtcdPb.pbAuthRoleGrantPermissionRespC EtcdPb.AuthRoleGrantPermissionRespC
+    (fun l c => iprop(EtcdPb.authRoleGrantPermissionRespRoC l c ∗ ⌜c.uf = []⌝)) resp err rfl rfl
+    (authRoleGrantPermissionReply_send) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1337,9 +1419,10 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨%c, #Hc⟩ := Hro $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthRoleGrantPermissionResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthRoleGrantPermissionResponse]; iexists c; iexact Hc
   iapply Hk
   iapply Hrep
   ipureintro; exact He
@@ -1383,7 +1466,10 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) irrAuthEnable _ [] _ resp err rfl $$ Hout
+  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) irrAuthEnable _ [] _
+    EtcdPb.pbAuthEnableRespC EtcdPb.AuthEnableRespC
+    (fun l c => iprop(EtcdPb.authEnableRespRoC l c ∗ ⌜c.uf = []⌝)) resp err rfl rfl
+    (authEnableReply_send) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1391,9 +1477,10 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨%c, #Hc⟩ := Hro $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthEnableResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthEnableResponse]; iexists c; iexact Hc
   iapply Hk
   iapply Hrep
   ipureintro; exact He
@@ -1596,7 +1683,7 @@ theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) irrAuthDisable _ [] _
-    EtcdPb.pbAuthDisableRespC EtcdPb.AuthDisableRespC EtcdPb.authDisableRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
+    EtcdPb.pbAuthDisableRespC EtcdPb.AuthDisableRespC EtcdPb.authDisableRespRoC resp err rfl rfl (v3rpc.ro_of_topUf EtcdPb.pbAuthDisableRespC) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthDisable Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1649,7 +1736,7 @@ theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) _ [] _
-    EtcdPb.pbAuthUserDeleteRespC EtcdPb.AuthUserDeleteRespC EtcdPb.authUserDeleteRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
+    EtcdPb.pbAuthUserDeleteRespC EtcdPb.AuthUserDeleteRespC EtcdPb.authUserDeleteRespRoC resp err rfl rfl (v3rpc.ro_of_topUf EtcdPb.pbAuthUserDeleteRespC) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1702,7 +1789,7 @@ theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasEx
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) _ [] _
-    EtcdPb.pbAuthUserRevokeRoleRespC EtcdPb.AuthUserRevokeRoleRespC EtcdPb.authUserRevokeRoleRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
+    EtcdPb.pbAuthUserRevokeRoleRespC EtcdPb.AuthUserRevokeRoleRespC EtcdPb.authUserRevokeRoleRespRoC resp err rfl rfl (v3rpc.ro_of_topUf EtcdPb.pbAuthUserRevokeRoleRespC) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1755,7 +1842,7 @@ theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] 
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) _ [] _
-    EtcdPb.pbAuthRoleRevokePermissionRespC EtcdPb.AuthRoleRevokePermissionRespC EtcdPb.authRoleRevokePermissionRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
+    EtcdPb.pbAuthRoleRevokePermissionRespC EtcdPb.AuthRoleRevokePermissionRespC EtcdPb.authRoleRevokePermissionRespRoC resp err rfl rfl (v3rpc.ro_of_topUf EtcdPb.pbAuthRoleRevokePermissionRespC) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
@@ -1808,7 +1895,7 @@ theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) _ [] _
-    EtcdPb.pbAuthRoleDeleteRespC EtcdPb.AuthRoleDeleteRespC EtcdPb.authRoleDeleteRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
+    EtcdPb.pbAuthRoleDeleteRespC EtcdPb.AuthRoleDeleteRespC EtcdPb.authRoleDeleteRespRoC resp err rfl rfl (v3rpc.ro_of_topUf EtcdPb.pbAuthRoleDeleteRespC) $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa L₀ [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ

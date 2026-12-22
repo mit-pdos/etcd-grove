@@ -189,7 +189,7 @@ theorem warnRespOk_admin (hSz : proto.SizePb.spec (GF := GF) (hG := hG)) (I : Pb
   obtain ⟨hr, -⟩ := hrr
   subst hr
   iunfold adminRespRo at Hro
-  icases Hro with (%h | ⟨%c, #Hc⟩)
+  icases Hro with (%h | ⟨%c, #Hc, -⟩)
   · iapply warnRespOk_null T r _ h.2
   · iapply warnRespOk_roC hSz I hI T hT r c $$ Hc
 

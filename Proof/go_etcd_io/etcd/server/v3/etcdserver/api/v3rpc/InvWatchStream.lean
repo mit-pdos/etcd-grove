@@ -44,6 +44,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchMsgModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchRequest
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.google_golang_org.grpc.InvGrpcStream
@@ -248,7 +250,8 @@ def watchReqRecv (l : Loc) (m : WatchReqM) : IProp GF :=
 
 /-- **A `*pb.WatchResponse`** at `l` holding `m` (read-only), as its sender gives it up: its header
 frozen (protobuf's `EtcdPb.hdrRoC`, reading as `m.hdr`, no unknown fields), the flags, the reason, its own
-unknown fields nil, and its events, each an mvcc event (`mvcc.evIs`: protobuf's frozen `Event`, its runtime
+unknown fields nil and its runtime cells (`state`, `sizeCache`, which `Marshal` writes) in protobuf's invariant
+(`pbMsg`, 2026-12-22: `notes/axiom-review/send-weak.md`), and its events, each an mvcc event (`mvcc.evIs`: protobuf's frozen `Event`, its runtime
 cells in protobuf's invariant, no unknown fields, since D-W). The unknown fields are pinned to `[]` (C2b,
 coordinator-E #81 7445198853; the F10 class: a sender's unknown bytes would override what the client decodes),
 not merely to protobuf-valid ones (`ufWire`), only because watch replies are built locally by the server and
@@ -257,7 +260,7 @@ def watchRespMsg (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc) (hc : EtcdPb.HdrC),
     structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗ EtcdPb.hdrRoC h hc ∗
     ⌜hc.uf = [] ∧ watchHdrToM hc = m.hdr⌝ ∗
-    structFieldRef etcdserverpb.WatchResponse go!"unknownFields" l ↦□ slice.nil ∗
+    pbMsg etcdserverpb.WatchResponse l [] ∗
     structFieldRef etcdserverpb.WatchResponse go!"WatchId" l ↦□ m.watchId ∗
     structFieldRef etcdserverpb.WatchResponse go!"Created" l ↦□ m.created ∗
     structFieldRef etcdserverpb.WatchResponse go!"Canceled" l ↦□ m.canceled ∗
@@ -301,11 +304,11 @@ def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
     ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2)
 
 /-- **A create request's fields the client sends** at `cr` (`m`; read-only): the fields the
-server reads (`createReqOwn`'s), their contents, and its unknown fields nil (the F10 class: see
-`watchReqSend`). -/
+server reads (`createReqOwn`'s), their contents, its unknown fields nil and its runtime cells in
+protobuf's invariant (`pbMsg`; the F10 class: see `watchReqSend`). -/
 def createReqSend (cr : Loc) (c : CreateReqM) : IProp GF :=
   iprop(⌜cr ≠ null⌝ ∗
-    structFieldRef etcdserverpb.WatchCreateRequest go!"unknownFields" cr ↦□ slice.nil ∗
+    pbMsg etcdserverpb.WatchCreateRequest cr [] ∗
     ∃ ks es fs : GoSlice,
     structFieldRef etcdserverpb.WatchCreateRequest go!"Key" cr ↦□ ks ∗ ks ↦*□ c.key ∗
     structFieldRef etcdserverpb.WatchCreateRequest go!"RangeEnd" cr ↦□ es ∗ es ↦*□ c.rangeEnd ∗
@@ -324,7 +327,9 @@ receive limit, below `2 ^ 31` bytes). The message is not `nil` (stage A of the p
 2026-11-07: a registered model's `send null m ⊢ False`; every sender builds it fresh). An `other`
 request has no oneof: Go encodes a wrapper whose inner message is `nil` as an empty inner message,
 which decodes to a non-`nil` one, so a sent wrapper of `nil` is not an `other` on the wire (the
-stage A Freeze review, W1). The unknown fields are nil at every level (the outer message, and the
+stage A Freeze review, W1). Each level's runtime cells (`state`, `sizeCache`)
+are in protobuf's invariant with its unknown fields (`pbMsg`, 2026-12-22: `Marshal` writes them,
+`notes/axiom-review/send-weak.md`). The unknown fields are nil at every level (the outer message, and the
 create, cancel or progress member; #81 lead 12, coordinator-E's OK, the F10 class,
 `notes/axiom-review/f10-sweep.md`): a sender's unknown bytes holding a declared field's number would
 be decoded by the server as that field (a create becoming a cancel), and would be uncounted by
@@ -333,17 +338,17 @@ requests are built locally by the client (`watchReqLit`) and never relayed: if a
 grpcproxy's watch) is ever verified, the pin must become `ufWire`. -/
 def watchReqSend (l : Loc) (m : WatchReqM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗
-    structFieldRef etcdserverpb.WatchRequest go!"unknownFields" l ↦□ slice.nil ∗
+    pbMsg etcdserverpb.WatchRequest l [] ∗
     ∃ u : GoInterface, structFieldRef etcdserverpb.WatchRequest go!"RequestUnion" l ↦□ u ∗
     match m with
     | .create c => ∃ cr : Loc, oneofCreate u cr ∗ createReqSend cr c
     | .cancel id => ∃ cr : Loc, ⌜cr ≠ null⌝ ∗
         oneofCancel u cr ∗
-        structFieldRef etcdserverpb.WatchCancelRequest go!"unknownFields" cr ↦□ slice.nil ∗
+        pbMsg etcdserverpb.WatchCancelRequest cr [] ∗
         structFieldRef etcdserverpb.WatchCancelRequest go!"WatchId" cr ↦□ id
     | .progress => ∃ cr : Loc, ⌜cr ≠ null⌝ ∗
         oneofProgress u cr ∗
-        structFieldRef etcdserverpb.WatchProgressRequest go!"unknownFields" cr ↦□ slice.nil
+        pbMsg etcdserverpb.WatchProgressRequest cr []
     | .other => ⌜u = GoInterface.nil⌝)
 
 /-- **A bound on a `*pb.WatchRequest`'s encoding** (`pbWatchRequest.wireLen`; 2026-10-30): a

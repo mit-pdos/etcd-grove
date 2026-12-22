@@ -325,6 +325,11 @@ omit package_sem in
 view `dispatch`'s answer gives (`apply.dispatchAnswer`'s `adminRespRo`), for the kinds whose reply the
 service passes on frozen. -/
 def adminRespC : apply.ReqKind → Option (PbTypeC GF)
+  | .authEnable => some EtcdPb.pbAuthEnableRespC
+  | .authUserAdd => some EtcdPb.pbAuthUserAddRespC
+  | .authUserGrantRole => some EtcdPb.pbAuthUserGrantRoleRespC
+  | .authRoleAdd => some EtcdPb.pbAuthRoleAddRespC
+  | .authRoleGrantPermission => some EtcdPb.pbAuthRoleGrantPermissionRespC
   | .authDisable => some EtcdPb.pbAuthDisableRespC
   | .authUserDelete => some EtcdPb.pbAuthUserDeleteRespC
   | .authUserChangePassword => some EtcdPb.pbAuthUserChangePasswordRespC
@@ -334,14 +339,15 @@ def adminRespC : apply.ReqKind → Option (PbTypeC GF)
   | _ => none
 
 omit package_sem in
-/-- **Without an error, `dispatch`'s answer to such an admin request is its message, frozen**
+/-- **Without an error, `dispatch`'s answer to such an admin request is its message, frozen, without unknown
+fields**
 (`adminRespRo`'s success arm; #101 item 6). -/
 theorem dispatchAnswer_admin_ro (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool)
     (tr : Loc) (o : apply.Outcome) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
     apply.dispatchAnswer (GF := GF) rq log skip (interface.mkOk (go.GoType.PointerType T) #l)
-      GoInterface.nil tr o ⊢ ∃ c : I.data.C, I.data.roC l c := by
+      GoInterface.nil tr o ⊢ ∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝ := by
   unfold apply.dispatchAnswer
   revert hT hI
   cases apply.dispatchKind rq <;> intro hT hI <;> simp only [adminRespTy, adminRespC, reduceCtorEq] at hT hI <;>
@@ -351,20 +357,6 @@ theorem dispatchAnswer_admin_ro (rq : apply.IRRModel) (log : mvcc.Log) (skip : B
      icases Hro with (⟨%hc, -⟩ | Hro)
      · exact absurd rfl hc
      iexact Hro)
-
-omit package_sem in
-/-- **Without an error, `dispatch`'s answer to an admitted admin request is not `nil`** (a fresh
-response). -/
-theorem dispatchAnswer_admin_nn (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool)
-    (tr : Loc) (o : apply.Outcome) (T : go.GoType) (l : Loc)
-    (hT : adminRespTy (apply.dispatchKind rq) = some T) :
-    apply.dispatchAnswer (GF := GF) rq log skip (interface.mkOk (go.GoType.PointerType T) #l)
-      GoInterface.nil tr o ⊢ ⌜l ≠ null⌝ := by
-  unfold apply.dispatchAnswer
-  revert hT
-  cases apply.dispatchKind rq <;> intro hT <;> simp only [adminRespTy, reduceCtorEq] at hT <;>
-    (cases hT; iintro ⟨%r, %h, -⟩; ipureintro
-     rw [apply.mkOk_ptr_inj _ _ _ h.1]; exact h.2 rfl)
 
 /-- **The Auth entry points' contract, in the mode `on`** (see the file header): for an admitted
 admin request (`adminRespTy`, `adminPropOk`), `raftRequest.spec` with auth on is `authRaftOk` over

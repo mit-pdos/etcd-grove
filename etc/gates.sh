@@ -328,6 +328,9 @@ fail=0
 # the built .oleans, so only after a successful build
 # (its Lean runs are cached across worktrees by a content hash of their inputs; `--no-cache` to bypass)
 python3 etc/model-param-check.py || fail=1
+# every registered message model's `send` holds a cell of the message (etc/send-check.py, with its negative
+# tests; notes/axiom-review/send-weak.md: five that did not made Server.Serve's axiom false); under a minute
+python3 etc/send-check.py || fail=1
 # phase 7 S2 (O2): the specs a service table holds reach no HeapGS (etc/heapfree-check.py)
 python3 etc/heapfree-check.py || fail=1
 python3 etc/pbschema-check.py || fail=1
