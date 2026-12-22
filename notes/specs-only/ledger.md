@@ -32,20 +32,36 @@ One entry per defect, newest first, in this format:
 - **Change, the stringer.** `NewLoggableTxnRequest.spec` and its axiom `txnRequestStringer.String.implOk` take `txn.txnRequestIs0` instead of
   `txnRequestIs`, so the axiom claims more (`notes/axiom-review/log-unary-stringers.md`): the decoded request has no wire fact (a put with `IgnoreLease` and a lease is refused later), which formatting it
   does not read. `WarnOfExpensiveReadOnlyTxnRequest` has the stronger one.
-- **Premise `[HasExt Net.netExt]`** on `logUnaryRequestStats`, `newLogUnaryInterceptor`, `v3rpc.Server` and what is linked over them (the
-  in-process examples' `Main` triples): `peerInfo.Addr.String()` is `net.TCPAddr.String`.
+- **Premise `[HasExt Net.netExt]`** on `logUnaryRequestStats`, `newLogUnaryInterceptor` and `v3rpc.Server`: `peerInfo.Addr.String()` is
+  `net.TCPAddr.String`. The proofs that listen and serve (`etcdstart.Serve`, `ServeAt`, `cluster3.StartMember`) take
+  `∀ [HasExt Net.netExt], v3rpc.Server.spec` and have the instance from the address they listen at (`netAddrFree`, `netAddrLeft`), so nothing
+  above them takes it: 56 of the 58 exported theorems that did for a while are back to `lean`'s text. `etc/link_exts.py` gives a linked
+  theorem no binder for a result its proof takes in that form. Left with it: `CorruptionCheck.wp_Server_maintenance`, whose only user
+  (`wp_ServeAt_maintenance`) already had the instance, and `v3rpc.client_port_mediated`, which has no user.
+- **A handler or interceptor that says nothing of the response** (`api/v3/etcdserverpb/HandlerSrvErr.lean`, proved). The contracts of before the change
+  (`srvErrOk err` only) give the present ones: a handler's (`grpcHandler{Ok,OkMd,OwnOk,OwnOkMd,NRMd,OwnNRMd}_of_srvErr`) when its response is not one of
+  the KV service's four, an interceptor's (`srvInterceptor{Ok,NR}_of_srvErr`) at any type. So callers with those types owe nothing more: this covers 31 of the
+  47 exported theorems that now ask `srvOutOk` of a handler. They keep the new text. The other 16 are at the KV types, or are the quota wrappers'
+  generic lemmas; etcd's proved KV handlers supply it (`client.etcd_{put,range,delete,txn}Handler{M,NR}`).
 - **Exported theorems.** `v3rpc.client_port_mediated` is weaker, in more ways than the premise. Before: with no network hypothesis, the server's log
   interceptor is transparent and refuses nothing on any request (`∀ Q`), and each interceptor of the chain is so around any handler whose error is
   `srvErrOk`. Now: with `[HasExt Net.netExt]`, the log interceptor only on `learnerReqOk` requests (a KV request is frozen); etcd's own
   interceptor also at that stronger `learnerReqOk`; and all three only around handlers that return `srvOutOk` (a KV response is nil or
-  frozen). Every request with a wire model here and every generated handler proved here meets both. The premise also reaches the examples' `*_Main` triples;
-  the interceptors' part reaches no other theorem's conclusion, `clientPortTable_ok` included. `putRequestIs` has no order with
+  frozen). Every request with a wire model here and every generated handler proved here meets both. The interceptors'
+  part also reaches the conclusions of `CorruptionCheck.wp_Server_maintenance` and `wp_ServeAt_maintenance`; not `clientPortTable_ok`. `putRequestIs` has no order with
   its old form, and is in the put and transaction contracts of `client_port_mediated`, `clientPortTable_ok`, `put_handler`, `put_end_to_endM` and others. No
   `TopLevelRobustness` statement changes. Table: `notes/axiom-review/log-unary-stringers.md`, "What changed in exported theorems".
 - **Trust.** Out: `v3rpc.logUnaryRequestStats.implOk`. In: `DeleteRangeRequest.String.implOk`, `loggablePutRequest.String.implOk` (they
   return some string). Coordinator-E approved the rows at `53cd88d1628`
   with conditions (#102, 7968664276). `RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` stay known false for malformed unknown fields.
-- **Landing.** Waits for Upamanyu's answer on `client_port_mediated`.
+- **Coordinator-E's ruling on the stronger premises** (#102, 7971790982). A premise supplied by a reviewed, approved axiom counts as supplied. So the
+  eight KV handlers (the request's `recv` now has the frozen message), the three `client.{put,delete,txn}Req_learnerOk` lemmas and `putRequestIs` on a decoded
+  request need no sign-off from Upamanyu; the other groups pass on proved suppliers. **Condition:** when the branch lands, the rows of
+  `grpc.Server.Serve.wp_proof` and of the four KV request registrations (`pb{Put,Range,DeleteRange,Txn}RequestT_reg`) are already approved at their final
+  fingerprints; if they move again they go back to E first. `d4-deccx-fix` changes `Serve`, so they are recounted after it lands.
+- **Landing.** Waits for Upamanyu's answer on the 11 theorems of the `String` fix (branch `p2-as-strfix/2026-12-22`; coordinator-E recommends yes, which is not that answer).
+  Three of the 11 are weaker on this branch already, without that fix: `v3rpc.client_port_mediated`,
+  `CorruptionCheck.wp_Server_maintenance` and `CorruptionCheck.wp_ServeAt_maintenance`.
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
