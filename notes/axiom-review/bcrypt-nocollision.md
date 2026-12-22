@@ -46,6 +46,9 @@ key's fifth byte is `'1'`, else `"0"`) and bodies of the two functions over it.
   `errors.New` errors. Proved by the generated initializer.
 - **`crypto/rand.Reader`.** A failing reader makes `GenerateFromPassword` fail where the axiom says `nil`. Fixed:
   `isPkgInit crypto/rand`, whose fact pins the default reader, is a premise.
+- Re-check of the fix (same reviewer): both functions' axioms survive; `isPkgInit` of bcrypt forces both variables
+  non-nil and `crypto/rand`'s forces the default reader (proved); no other state a client can change matters
+  (`ErrHashTooShort` is not pinned: read only for hashes under 59 bytes, of which nothing is promised).
 - Survived: `noCollision_aaPw`; the witnesses at one model; `record` parses one way; arbitrary stored bytes (100,000),
   costs, lengths, aliasing. `rawHash` is compilable, so `native_decide` could refute `noCollision_aaPw`: native
   axioms are banned here.

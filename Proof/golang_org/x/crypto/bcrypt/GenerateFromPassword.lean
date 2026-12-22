@@ -70,7 +70,7 @@ theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.
     bcrypt.GenerateFromPassword.implSpec (GF := GF) (hG := hG) bcrypt.modelHash
       bcrypt.GenerateFromPassword.model := by
   intro pw p dp cost
-  wp_start as ⟨-, Hp⟩
+  wp_start as Hp
   ihave %Hlen := ownSlice_len _ _ _ $$ Hp
   wp_if_destruct
   · wp_alloc x as Hx
