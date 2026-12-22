@@ -33,7 +33,7 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
       (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
-  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K hA hlmN hlp _
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K wt hA hlmN hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have Hcg := Hcg.basic

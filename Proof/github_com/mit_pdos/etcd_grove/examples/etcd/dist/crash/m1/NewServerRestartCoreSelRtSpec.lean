@@ -116,7 +116,7 @@ def srvBuiltRCLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#HmetaSnap" ∷ MS ∗
     "HBr" ∷ srvBuiltRestartRLRt lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs Chan be TMh ∗
     "Hsend" ∷ Er.S ∗
-    "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
+    "Hrdone" ∷ rnWorkerStartTok Er.keep γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
     "#Hcv" ∷ clusterVersionOk s ∗
     "#Hcci" ∷ context.isClosedchanInit ∗
@@ -272,7 +272,7 @@ abbrev NewServer.specRCoreSelRt : Prop :=
           srvWatchBuilt srv E ∗
           srvBuiltRCLRt (some ((K.withTickets (tickets γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
-              (srvTrStopK γk))
+              (srvTrStopK γk) true)
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))
             (etcd_dist.Skel.writerLink (srvLink γ ρ.lw) ρ.rd γ.boot.length γil)
             (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls)

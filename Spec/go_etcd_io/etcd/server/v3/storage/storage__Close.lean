@@ -30,13 +30,17 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
 /-- **`st.Close()`** of the storage `p` over the WAL `w`, with the whole share of the WAL's handle: under
 `st.mux`'s write lock (its persistent guard is in `storageOver`: no reader token), `w.Close()`
-(`WAL.Close.spec`, its `shared` state). -/
+(`WAL.Close.spec`, its `shared` state), whose update is crash-aware (`notCrashed` lent to the update, and back at its
+commit), so that a caller whose crash-aware invariant holds the WAL's history opens it there; a plain update is one
+(`WAL.Close.au_nc`). -/
 abbrev storage.storage.Close.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (p ss : Loc) (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (γ : WalShN)
     (Q : WalDur → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ storageOver p w ss ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ walOpenWS Sio P Mr w dir γ 1 ∗ WalFs.walPurgeW w dir ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅ <{ WalFs.walDiskAtI dir γ.inc d, COMM Q d }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir γ.inc d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜walCov Sio → err = GoInterface.nil⌝ ∗ ∃ d : WalDur, Q d ∗

@@ -42,7 +42,8 @@ its committed entries, with no stop between).
 the records hold the durable state at every stop exit; `applyc` is synchronous, so the log the
 loop handed is the apply side's `A` (review M2). The image's order is at the backend's consistent
 index, which equals `|pre ++ A|` once every job ran and the backend's last commit saved the index:
-R2b-3c's. -/
+R2b-3c's. (#102 item 6, 2026-12-22) At the mode `E.keep` the stop takes no claim on the WAL and gives back the vacancy
+only: the durable state and the closed WAL's records stay in the durability invariant. -/
 abbrev raftNode.stop.spec : Prop :=
   ∀ (E : RNEnv GF) (γ : RNNames GF) (r : Loc) (A : List EntryModel) (Own : w64 → IProp GF) (Cb : Nat → IProp GF) (Hn : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗
@@ -51,11 +52,11 @@ abbrev raftNode.stop.spec : Prop :=
       rnWalTokA γ r (1 : Qp).half Own Cb Hn ∗ rnStopClaim γ ∗ rnApplyTok γ A ∗
       -- (G2 route (b), 2026-12-02) the stop's claim on the WAL, which it sends on `stopped` for `onStop`'s
       -- `Close` (`rnStopBag`): in process `run` keeps it from the loop's share (`rnWalTokL_keep`), in keep
-      -- mode the member's stop request brings it
-      token γ.wal.stop }}
+      -- mode the member's stop request brings it; (#102 item 6, 2026-12-22) at `E.keep` there is none (`rnStopTok`)
+      rnStopTok E.keep γ }}
     (App (Val (r @!! go.GoType.PointerType raftNode.ty @!! go!"stop")) (Val #()))
-  {{ RET #(); (∃ x, nodeVacantA γ.node.cl γ.id x) ∗
-      ∃ (S : RaftState) (σ : StorContents), raftState γ.node.cl γ.id S ∗ rnWalClosed γ r σ ∗
+  {{ RET #(); (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif E.keep then emp else
+      iprop(∃ (S : RaftState) (σ : StorContents), raftState γ.node.cl γ.id S ∗ rnWalClosed γ r σ ∗
         ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧
           -- (S1, r2db §4.1) the restart point's backend log at or below the stored commit (the
           -- loop's fact `commit0 ≤ p.Commit'` with the restart data's `|a0| ≤ commit0`)
@@ -66,7 +67,7 @@ abbrev raftNode.stop.spec : Prop :=
         walSnapCert γ.node.cl σ ∗
         -- (S1, r2db §4.1) a committed log reaching the records' base, which the durable state's log
         -- agrees with (`DurAgrees`): for the restart's `wal.restartOk` (S2)
-        (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) }}
+        (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) }}
 
 end spec
 

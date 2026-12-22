@@ -202,7 +202,7 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
           srvWatchBuilt srv E ∗ etcd_dist.server.srvLiveDf srv E ∗
           srvBuiltRCL (some ((K.withTickets (pinned γA ρw p key)).liveAt srv γrn.commit0 (slot key))) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
-              (srvTrStopK γk))
+              (srvTrStopK γk) true)
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))
             (etcd_dist.Skel.crLink ρ.rd ρ.lw γ.boot.length γil)
             (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls)
@@ -760,7 +760,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   -- (member-start lead 22) raft's node at the seam's snapshot hook `KL.Sd` (`specRCore`'s premise), the server's own
   -- snapshot evidence the same hook (the start mode's `Own`); the hook's evidence is the prover's, in the seam's `KL.Pr`
   wp_apply (hNS (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
-      (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
+      (srvTrStopK γk) true) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
       σ cs S (Membership.simple (srvMemIds (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A)) A
       (min (uint.nat i) γ.boot.length) KL.Sd)
     $$ [Hbv Hc Hrest Hpeers Hpr]
@@ -2250,7 +2250,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmK, -⟩
   -- the raft node, its transport installed
-  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
+  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true) γrn $$ []
   · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) γrn
       (by rw [Hrn1, hργ]) (by rw [Hrn6]; simp only [ReqNames.raft, HρRaft])
       (by rw [Hrn6]; simp [ReqNames.raft, HρRaft]) (by simp only [ReqNames.raft, HρRaft])
@@ -2273,11 +2273,11 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   · iexact Hreplay
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
-        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).S
-        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
-    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).S
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST $$ []
+    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).S = srvTrKey γn γk
         from rfl,
-        show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
+        show (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk) true).ST = srvTrStopK γk
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)

@@ -785,7 +785,7 @@ theorem create
 /-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
 (the facade's one row at every disk state, member-start lead 8), so `start_of_E` uses the startup proof
 carried by that member. -/
-theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
+theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i (wt := false) := by
   intro L γm ds lg _ _ _ hrb
   apply etcd_dist.server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩)
   exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ hrb
@@ -978,7 +978,7 @@ theorem hyps (Hd : d.WellFormed)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
-    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
+    (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i (wt := false))
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i a) c d bl i where
   specs := specs c d bl i a h

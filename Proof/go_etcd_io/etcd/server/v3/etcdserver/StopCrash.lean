@@ -65,16 +65,14 @@ theorem srvStop.image_inputsL (L : SrvLent GF) (s : Loc) (cfg : go_etcd_io.etcd.
 
 /-- **What a lent start's stop leaves** (option (b): the done-escrow's at the crash mode, piece 1's `srvStopImgL`'s
 `IL`, in place of the graceful `srvDiskImage`), at the read names `γr` and the raft wrapper's names `γrn`: the member's
-vacancy, its durable raft state `S` and the closed WAL's files holding `σ` (nothing purged, maybe torn: `walFilesRT`, at
-a WAL area in `dd`'s WAL directory, with the area's share), the storage registry's authority, the closed backend's inode
+vacancy, the share of the WAL area in `dd`'s WAL directory (#102 item 6, 2026-12-22: until then also raft's durable state
+and the closed WAL's files, which now stay in the durability invariant `rnDurInvK`, `RNEnv.keep`), the storage registry's authority, the closed backend's inode
 with `Close`'s commit witness at its data `D` (`bClosedM … (some i0)`: the file is in the commit invariant's stopped
 side), the path or live cell in directory `J`, the install's ticket `L.Tk γB i0 J g` at the stop's ghost
 applied index `g` (unopened, as the stop got it), and the directory row `L.RD`. Every row is one the stop holds; none is invented. -/
 def srvStopLeft (L : SrvLent GF) (γr : ReadNames) (γrn : RNNames GF) (dd : GoString) : IProp GF :=
   iprop((∃ x, nodeVacantA γr.raft.raft.cl γrn.id x) ∗
-    (∃ (S : RaftState) (σ : StorContents), raftState γr.raft.raft.cl γrn.id S ∗ ⌜StorageHoldsHF S σ⌝ ∗
-      ∃ (Hs : WalHist) (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesRT a γrn.id cid σ Hs ∗
-        (∃ qp, walAreaHeld a qp)) ∗
+    (∃ a : WalA GF, ⌜a.dir = srvWalDirOf dd⌝ ∗ ∃ qp, walAreaHeld a qp) ∗
     (letI : MemStorReg GF := ⟨γr.raft.raft.reg⟩; ∃ M : GMap Loc MemStorNamesRec, iprop(memStorRegAuth M ∗
         memStorCells M)) ∗
     (∃ (γB : backend.BNames) (i0 : Fs.Ino) (D : backend.Data) (J : Fs.Ino) (g : w64),
@@ -158,7 +156,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkS TMt Chan be TMht := by
   intro L K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
-    ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
+    -, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- the keep's cleanup rows: `Cleanup`'s and the census's parts, the registry, the WAL's directory and area, `L.RD`
   icases srvStop.image_inputsL L C.s cfg C.E C.rn dd $$ [Hrest Hdd] with
     ⟨Hclp, Hcsp, ⟨%M, HM, HMc⟩, ⟨%st', #Hst', %hwd⟩, Hwarea, HRD⟩
@@ -344,11 +342,6 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnEnvOk at Henv
   icases Henv with ⟨-, %hraft, -⟩
   have hγ : C.γr.raft.raft = C.rn.node := by rw [← hEr.2.1]; exact hraft.1
-  iunfold rnWalClosed at Hwc
-  icases Hwc with ⟨%st2, #Hst2, Hw⟩
-  iunfold rnWalClosedW at Hw
-  icases Hw with ⟨%cidw, %Hsw, Hw, ⟨%Hidx, %Hcl, %Hcm, %Hsp⟩, -⟩
-  ihave Hw := walFilesAt_walFilesRT _ _ _ _ _ Hidx Hcl Hcm Hsp $$ Hw
   -- the backend path's claim at the stop's data directory
   iunfold srvDataDir at Hdd
   icases Hdd with ⟨#Hdd1, -⟩
@@ -360,13 +353,9 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvStopLeft
   rw [hρ, hγ]
   iframe Hvac HRD
-  isplitl [Hrst Hw Hwarea]
-  · iexists S, σ
-    iframe Hrst
-    isplitr
-    · ipureintro; exact hσ.1
-    iexists Hsw, C.rn.wal.h.toWalA, cidw
-    iframe Hw Hwarea
+  isplitl [Hwarea]
+  · iexists C.rn.wal.h.toWalA
+    iframe Hwarea
     ipureintro; exact hwd
   isplitl [HM HMc]
   · iexists M; iframe HM HMc

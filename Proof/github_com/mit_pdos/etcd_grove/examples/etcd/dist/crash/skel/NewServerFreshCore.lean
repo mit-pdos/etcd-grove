@@ -540,7 +540,7 @@ theorem NewServer.wp_proofFreshCore
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
             (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
             SelG (fun gBoot =>
-              Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+              Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true)
                 γrn b (W64 0)
                 (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
                 (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)
@@ -784,7 +784,7 @@ theorem NewServer.wp_proofFreshCore
   -- (d4-hsc core) raft's lend, from `bootstrap`'s extra post (`Hlend`): `rnBootWal` at `some l`
   ihave Hwrec : rnBootWal γ cv.ID' hw (SdL L γf) (some ⟨x, Qr, Qa⟩) .fresh $$ [Hwrec]
   · simp only [rnBootWal]; rw [Hrid]; iexact Hwrec
-  wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
+  wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued
     (SdL L γf) (SdL L γf) (some ⟨x, Qr, Qa⟩))
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
@@ -2205,7 +2205,7 @@ theorem NewServer.wp_proofFreshCore
   -- (#99 boot5) `monitorKVHash`'s (`srvCorruptRaw`)
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmK, -⟩
   -- the raft node, its transport installed
-  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
+  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true) γrn $$ []
   · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) bootKVOn γrn
       (by rw [Hrn1, hργ]) (by rw [Hrn6]; simp only [ReqNames.raft, HρRaft])
       (by rw [Hrn6]; simp [ReqNames.raft, HρRaft]) (by simp only [ReqNames.raft, HρRaft])
@@ -2228,11 +2228,11 @@ theorem NewServer.wp_proofFreshCore
   · iexact Hreplay
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
-        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).S
-        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
-    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true).S
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true).ST $$ []
+    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true).S = srvTrKey γn γk
         from rfl,
-        show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
+        show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk) true).ST = srvTrStopK γk
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)

@@ -52,7 +52,7 @@ construction premise carries (`srvBuiltRestartR`: `P = []` at a first start, the
 prefix of the backend's log at a restart).
 (G2 keep mode, 2026-12-02) At either stop mode `K` (`run.spec`'s): the loop's share `rnWalTokLM K`, and
 the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
-before. (I-L) The caller selects the protocol link at the server's raft and late slot.
+before. (#102 item 6, 2026-12-22) At a lent start the requests are `srvStopReq` at either mode (`lent.isNone && K`). (I-L) The caller selects the protocol link at the server's raft and late slot.
 The same link stays in the apply invariant through startup and the run loop. -/
 abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
     (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
@@ -88,7 +88,7 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
       ∃ (γp : WTNames) (γg : GoNames), srvWTPool E γp ∗
         dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
         ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
-          (srvStopReqK K s E ρ dd γn.wal.stop) }}
+          (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop) }}
 
 end spec
 

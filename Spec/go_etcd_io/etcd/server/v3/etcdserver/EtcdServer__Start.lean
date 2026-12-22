@@ -43,7 +43,7 @@ request goroutines (`srvStartReaders`, the leader-change notifier's readers), an
 `start`'s right to stop the server (`srvStopRight`; a caller that never stops drops it).
 (G2 keep mode, 2026-12-02) At either stop mode `K` (`run.spec`'s): the loop's share `rnWalTokLM K`, and
 the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
-before. (I-L) The caller selects the protocol link at the server's raft and late slot.
+before. (#102 item 6, 2026-12-22) At a lent start the requests are `srvStopReq` at either mode (`lent.isNone && K`). (I-L) The caller selects the protocol link at the server's raft and late slot.
 The same link stays in the apply invariant through startup and the run loop. (#99 boot4, 2026-12-19) With
 `pool`, the caller hands the serving stocks in `srvMonitorsRun` and `Start` builds the gRPC run pool from them
 and its read-loop slots (the running hash monitors borrow from it); without, the checks are off and the
@@ -78,7 +78,7 @@ abbrev EtcdServer.Start.spec (lent : Option (SrvLent GF) := none)
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (),
         ∃ n : Loc, srvLeaderChangedAddr s ↦□ n ∗ notifyReader n) ∗
       ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
-          (srvStopReqK K s E ρ dd γn.wal.stop) }}
+          (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop) }}
 
 end spec
 

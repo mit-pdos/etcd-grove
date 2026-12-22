@@ -216,7 +216,7 @@ theorem startMember.wp_proof
   have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
-  simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
+  simp only [Option.isNone_none, Bool.true_and, srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   -- (#99 boot2) the hash monitors off: `Start`'s run configuration
   ihave HoffR := srvMonitorsRun_of_off srv E ρ.rd $$ Hoff
   wp_apply h' $$ [HoffR Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩

@@ -57,7 +57,8 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   /-- (6) `start` (K3, batch 3 L8; I-F, I-R, I-W, I-B; `etcdserver/server.go:531`): a crash-aware `EtcdServer.Start`
   from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
   the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/
-  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df
+  -- (#102 item 6, 2026-12-22) at `wt = false`: the image realization's start is lent, its stop request `srvStopReq`
+  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au lm df (wt := false)
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
 `imgR_restCrash` at the deployment's crash premise `etcdCQ`; (1) and (4) from the hypotheses. -/
@@ -71,7 +72,7 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     {au : Bool} {lm : lease.Mode} {Addr : IProp etcdDistGF}
     {df : Option (GooseLocalGS etcdDistGF → Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)}
     (h : ImgR.Hyps R c d bl i au lm Addr df) :
-    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df := by
+    Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm Addr df (wt := false) := by
   exact {
     first := imgR_first R c d bl i h.fr Addr
     firstNames := fun _ => imgR_first_names R c d bl i h.fr Addr

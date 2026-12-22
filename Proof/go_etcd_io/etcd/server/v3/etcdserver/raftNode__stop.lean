@@ -60,10 +60,15 @@ theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
     iapply broadcast_chan_receive dnc γ.done _ _ .Unknown $$ Hdnci
     iintro ⟨#Hesc, _⟩
     imod rn_esc_take E γ apc A $$ Hapci Hesc Hsc Happ Hlc5 Hlc6
-      with ⟨Hvac, %S, %σ, HrS, Hcl, %Hord, #Hbi, #Hσc, #Hl'⟩
+      with ⟨Hvac, Himg⟩
     wp_auto
     iapply HΦ
     iframe Hvac
+    cases hkp : E.keep with
+    | true => simp only [cond_true]; iempintro
+    | false => ?_
+    simp only [cond_false]
+    icases Himg with ⟨%S, %σ, HrS, Hcl, %Hord, #Hbi, #Hσc, #Hl'⟩
     iexists S, σ
     iframe HrS Hbi Hσc Hl'
     isplitl [Hcl]
@@ -82,10 +87,15 @@ theorem raftNode.stop.wp_proof : raftNode.stop.spec (GF := GF) (hG := hG) := by
     iapply broadcast_chan_receive dnc γ.done _ _ .Unknown $$ Hdnci
     iintro ⟨#Hesc, _⟩
     imod rn_esc_take E γ apc A $$ Hapci Hesc Hsc Happ Hlc3 Hlc4
-      with ⟨Hvac, %S, %σ, HrS, Hcl, %Hord, #Hbi, #Hσc, #Hl'⟩
+      with ⟨Hvac, Himg⟩
     wp_auto
     iapply HΦ
     iframe Hvac
+    cases hkp : E.keep with
+    | true => simp only [cond_true]; iempintro
+    | false => ?_
+    simp only [cond_false]
+    icases Himg with ⟨%S, %σ, HrS, Hcl, %Hord, #Hbi, #Hσc, #Hl'⟩
     iexists S, σ
     iframe HrS Hbi Hσc Hl'
     isplitl [Hcl]

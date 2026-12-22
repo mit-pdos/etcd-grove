@@ -427,7 +427,9 @@ abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent 
         srvDataDir C.s dd ∗ srvStopReaders C.E ∗
         srvBootApplied C.ρ ∗
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
-        (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
+        -- (#102 item 6, 2026-12-22) at a lent start nothing of raft's state or records: `raftNode.stop` left them in the
+        -- durability invariant (`RNEnv.keep`)
+        (bif lent.isSome then emp else iprop(∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
           rnWalClosed C.rn (srvRAddr C.s) σ ∗
           ⌜StorageHoldsHF S σ ∧ (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
           -- (R3-37, 2026-11-29) the records' base within the handed log, or its `.snap.db` saved
@@ -435,7 +437,7 @@ abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent 
           -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`raftNode.stop`'s)
           walSnapCert C.rn.node.cl σ ∗
           -- (restart S6) the committed log the durable state agrees with (`raftNode.stop`'s)
-          (∃ l', isCommittedLogLb C.rn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) ∗
+          (∃ l', isCommittedLogLb C.rn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))) ∗
         srvWTPool C.E C.wt ∗ isServerApplyAll C.s C.γr ∗ £ 2 ∗
         -- (H2, 2026-11-05) the budget's register at `GoAttach`'s receipts, and `Wait` returned
         dghostVar C.wt.reg DFrac.discard (some γg.run) ∗ goWaited γg }}
@@ -571,6 +573,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
       (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo CIPc HkS TMt Chan be := by
   intro K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hoff hEr hdisk
   rw [srvStop.restL_none, srvStopImgL_none]
+  simp only [Option.isSome_none, cond_false]
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`

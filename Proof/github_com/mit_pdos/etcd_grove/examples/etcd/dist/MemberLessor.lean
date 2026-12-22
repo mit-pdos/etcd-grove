@@ -125,10 +125,12 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **`memberUpL` at a run's keep mode `K`** (P4-8; moved here P4-9, `Serve_dist.specCanon`'s auth-off row): the stop
-right at `Start`'s request `srvStopReqK K … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
-`K = true` it is not (the stop right's channel carries `srvStopReq ∗ token w`). -/
+right at `Start`'s request `srvStopReqK (wt && K) … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
+`K = true` it is not (the stop right's channel carries `srvStopReq ∗ token w`). (#102 item 6, 2026-12-22) `wt`: whether
+the request carries the WAL's stop claim at `K = true`; `false` for a member started at a lent `NewServer` (its crash side
+keeps raft's records, `RNEnv.keep`): the right is then at exactly `srvStopReq s E ρ dd`, what `HardStop` sends. -/
 def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (m : lease.Mode) (γl : GName) (wt : Bool := true) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
@@ -143,8 +145,8 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     -- (restart walk G5, ledger 2026-12-11) at `K = true` the stop right at some escrow `Img`: a crash-mode `Start`
     -- escrows the stop's leftovers (`stopCleanupImage.specCrash`), not the stopped member's image
     (∃ (dd : GoString) (w : GName),
-      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
-      else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
+      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK (wt && K) s E ρ dd w))
+      else srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK (wt && K) s E ρ dd w)) ∗
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- At `K = false`, `memberUpLK` is `memberUpL`. -/
@@ -169,7 +171,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   · iexact Hcvo
   iframe Hreq Hrd Hlb Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd
-  simp only [srvStopReqK, Bool.cond_false]
+  simp only [srvStopReqK, Bool.and_false, Bool.cond_false]
   iexact Hright
 
 /-- `memberUpL` is `memberUpLK false` (the converse of `memberUpLK_false`; any `w`: the request at `false` names
@@ -195,15 +197,15 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   · iexact Hcvo
   iframe Hreq Hrd Hlb Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd, 0
-  simp only [srvStopReqK, Bool.cond_false]
+  simp only [srvStopReqK, Bool.and_false, Bool.cond_false]
   iexact Hright
 
 /-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`, with (#85 S2) the peer routes' footprint
 `srvPeerServeOk` at the same names, and the reader slot of `s.lgMu` lent (`NewPeerHandler_dist`'s, given back). -/
 theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
-      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+    (id : w64) (lm : lease.Mode) (γl : GName) (wt : Bool := true) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl wt ⊢
+      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl wt) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H
@@ -240,9 +242,9 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
 
 /-- `memberUpLK_req` with the request names' read names those of the row (`ρ'` is `ρ` up to its wait registry; #99 boot8). -/
 theorem memberUpLK_reqRd (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
-      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+    (id : w64) (lm : lease.Mode) (γl : GName) (wt : Bool := true) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl wt ⊢
+      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl wt) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H

@@ -63,7 +63,7 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     K.Qo γrn ∗ K.Qs i0 h ∗
     srvWatchBuilt srv E ∗
     srvBuiltRCL (some (mode γA srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
-      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
       (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo ∗
     srvServeBuilt srv E cfg ∗

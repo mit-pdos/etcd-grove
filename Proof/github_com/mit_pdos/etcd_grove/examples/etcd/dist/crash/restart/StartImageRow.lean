@@ -63,7 +63,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
     server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl links prs qo
-      (fun γA => (K.withTickets (T γA)).modeAt)) true lg γn idm .none := by
+      (fun γA => (K.withTickets (T γA)).modeAt)) true lg γn idm .none (wt := false) := by
   obtain ⟨hct, hcw, hmto, hcca⟩ := hcfg
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
@@ -81,12 +81,12 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   icases srvReadyCh_recv srv $$ Hrch with ⟨Hrch, #Hrr⟩
   -- the stop's slot at the seam's mode at the server and raft's restart commit, from the keep and G1
   have hslot : srvStop.keepL srv cfg E γrn γk K.RD ⊢ srvStop.slotL (some ((K.withTickets (T γA)).modeAt srv γrn.commit0)) srv E γrn
-      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk)) :=
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true) :=
     srvStop.slot_introL ((K.withTickets (T γA)).modeAt srv γrn.commit0) srv cfg E γrn γk
-      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk)) rfl ⟨rfl, rfl, hMem⟩
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true) rfl rfl ⟨rfl, rfl, hMem⟩
   ihave Hslot := hslot $$ Hkeep
   ihave Hsb : isServerBuiltCL (some ((K.withTickets (T γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
-      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
       (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
       $$ [Hsb Hslot]
@@ -95,13 +95,13 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     iframe Hsb Hslot
   -- (#85 h36) the server's `ClusterVersion()` contract
   icases isServerBuiltCL_cv (some ((K.withTickets (T γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
+    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
     (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
     $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #HexReady := srvExpiryReady_off srv E ρ (fun _ => hau)
   have h' := wp_Start γA srv γrn.commit0 true srv γA ci TM γa E ρ ρ.rd k0
-    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
+    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk) true)
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   iapply wp_fupd
   -- (#99 walx, 2026-12-19) the row's run configuration with the pool (`srvMonitorsRun … true`: the serving stock and
@@ -158,7 +158,8 @@ theorem startB_builtRF_of (K : RestartSeam GF)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
-    server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl) true lg γn idm .none :=
+    server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl) true lg γn idm .none
+      (wt := false) :=
   startB_builtRF K srvStopLeft (links := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs := fun _ _ _ _ => iprop(True)) (qo := none) (T := fun _ => K)
     (fun _ s c0 => wpL (K.modeAt s c0) (hok s c0)) Hrb48 cfg hcfg lg γn idm
@@ -185,7 +186,8 @@ theorem start_of_E (R : ImgR GF) (KS : RestartSeams GF)
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     receiptBound GF ≤ 2 ^ 48 →
     server.MainLogger.startB (hG := hG)
-      (fun srv ρ E₀ γl => (ImgR.IB R).built γm L ds srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+      (fun srv ρ E₀ γl => (ImgR.IB R).built γm L ds srv ρ E₀ lg γn idm .none γl) true lg γn idm .none
+      (wt := false) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   intro Hrb48 srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, Hb, Htok⟩ HΦ

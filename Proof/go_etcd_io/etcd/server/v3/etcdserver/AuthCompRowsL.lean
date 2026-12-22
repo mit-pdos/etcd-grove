@@ -106,7 +106,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "#HmetaSnap" ∷ MS ∗
     "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs Chan be TMh ∗
     "Hsend" ∷ Er.S ∗
-    "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
+    "Hrdone" ∷ rnWorkerStartTok Er.keep γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
     "#Hcv" ∷ clusterVersionOk s ∗
     "#Hcci" ∷ context.isClosedchanInit ∗
@@ -252,7 +252,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#Hkvf" ∷ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
     "#Hrf" ∷ srvRunFieldsAt s γr γg γcx v SP ∗
     "#Hrvk" ∷ srvRevokeCtx s E ρ γr γg ∗
-    "Hsend" ∷ Er.S ∗ "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
+    "Hsend" ∷ Er.S ∗ "Hrdone" ∷ rnWorkerStartTok Er.keep γn (srvRAddr s) ∗
     "Hcomm" ∷ (∃ c : w64, srvCommittedOwn γr c) ∗
     "Hdc" ∷ ownBroadcastChan v.done γd DQ .Pending ∗
     "Hclose" ∷ token γg.close ∗

@@ -223,7 +223,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
   have h' := wp_Start K s γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ c₀ x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
-  simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
+  simp only [isServerBuiltCL_none, srvStopImgL_none, Option.isNone_none, ← srvStopRight_eq_G] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
@@ -244,17 +244,17 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
     ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   icases srvStartReaders_onM s E ρ.rd $$ Hsr with ⟨Hrslots, ⟨#Hrp, #Hvp, #Hrvb⟩, -⟩
   ihave Hright : ∃ (dd : GoString) (w : GName),
-      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
-      else srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
+      bif K then iprop(∃ Img : IProp GF, srvStopRightG s E ρ dd Img (srvStopReqK (true && K) s E ρ dd w))
+      else srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK (true && K) s E ρ dd w) $$ [Hright]
   · iexists dd, γrn.wal.stop
     cases K
     · simp only [Bool.cond_false]
       iexact Hright
     · simp only [Bool.cond_true]
       iexists srvDiskImage ρ.rd.raft.raft ρ γrn.id dd
-      have hE : srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK true s E ρ dd γrn.wal.stop) ⊢
-          srvStopRightG s E ρ dd (srvDiskImage ρ.rd.raft.raft ρ γrn.id dd) (srvStopReqK true s E ρ dd γrn.wal.stop) := by
-        rw [srvStopRight_eq_G s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK true s E ρ dd γrn.wal.stop)]
+      have hE : srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK (true && true) s E ρ dd γrn.wal.stop) ⊢
+          srvStopRightG s E ρ dd (srvDiskImage ρ.rd.raft.raft ρ γrn.id dd) (srvStopReqK (true && true) s E ρ dd γrn.wal.stop) := by
+        rw [srvStopRight_eq_G s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK (true && true) s E ρ dd γrn.wal.stop)]
         all_goals exact .rfl
       iapply hE
       iexact Hright

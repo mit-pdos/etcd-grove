@@ -43,7 +43,6 @@ theorem storage.storage.Close.wp_proof (P : WalPbIn GF) (Mr : WalMarshal)
   wp_apply (wp_Close R jr r w dir (.shared γ) Q) $$ [Hws Hpw Hau] as %err Hpost
   · dsimp only
     iframe Harea Hws Hpw
-    iapply (go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.au_nc dir γ.inc Q)
     iexact Hau
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hrl HP]
   · inext; iunfold storagePw; iexact HP

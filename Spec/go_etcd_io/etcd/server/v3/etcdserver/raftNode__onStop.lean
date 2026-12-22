@@ -25,12 +25,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- `r.onStop()`, with the right to stop the transport (`E.ST`, which `<-r.stopped` gave; D43 M5c):
 stops the node, the ticker and the transport, closes the WAL (which succeeds, the WAL's I/O not failing,
 `storage.walCloseOk`: else `lg.Panic`) and then `done`, (2026-11-03, R2b-3b) with the stop's image
-escrowed (`rnDoneEsc`: the id vacant, the durable state, the WAL's files holding it). -/
+escrowed (`rnDoneEsc`: the id vacant, the durable state, the WAL's files holding it; (#102 item 6, 2026-12-22) at the
+mode `E.keep` the id vacant only). -/
 abbrev raftNode.onStop.spec : Prop :=
   ∀ (E : RNEnv GF) (γ : RNNames GF) (r : Loc),
   -- (wal-link L3, 2026-11-19: until then the premise `storage.walCloseOk`, `Close` not failing, which the
   -- run's no-I/O-error semantics now gives: `isWalStorage`'s `Close` law)
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗ rnDoneTok γ r ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isRaftNode E γ r ∗ rnDoneTok E.keep γ r ∗
       E.ST ∗
       -- (2026-10-30, the repair) the node's whole running token (the loop's half and the apply
       -- side's, `stopped`'s), which `node.Stop` takes
@@ -39,7 +40,9 @@ abbrev raftNode.onStop.spec : Prop :=
       -- `Close` takes; (2026-11-03, R2b-1 stage 6) the records, which `Close` also takes, from the
       -- durability invariant (`rnDur_take`): the stop's claim, the apply thread's token, the loop's
       -- view at no pending snapshot; and the metadata and the purge's right
-      rnWalTok γ r 1 ∗ token γ.wal.stop ∗ token γ.wal.app ∗
+      -- (#102 item 6, 2026-12-22) At `E.keep` no claim (`rnStopTok`): the WAL is closed in place, the records and raft's
+      -- durable state staying in `rnDurInvK` for a crash during or after the stop
+      rnWalTok γ r 1 ∗ rnStopTok E.keep γ ∗ token γ.wal.app ∗
       -- (2026-11-03, R2b-3b) the loop's view at the node's durable state `S` (no pending snapshot, the
       -- handed log `L`; P5, 2026-11-25: `S` itself, until then here, is the crash-aware durability's,
       -- `rnDurK_take.law`), and `applyc`'s producer token with `cum` at its count, for

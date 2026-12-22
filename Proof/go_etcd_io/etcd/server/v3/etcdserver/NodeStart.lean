@@ -148,8 +148,8 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
       rnFixed a rv ∗ rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' ∗
       rnLatestTickTsAddr a ↦ rv.latestTickTs' ∗ rnReplayTermsAddr a ↦ rv.raftNodeConfig'.initialReplayTerms' ∗
       rnReplayState γ rv.raftNodeConfig'.initialReplayTerms' γ.snap0 ∗ rv.tickMu' ↦ (zero_val sync.RWMutex) ∗
-      ownBroadcastChan rv.done' γ.done (rnDoneEsc γ) .Pending ⊢
-      |={⊤}=> isRaftNode E γ a ∗ rnWorkerStartTok γ a ∗
+      ownBroadcastChan rv.done' γ.done (rnDoneEsc E.keep γ) .Pending ⊢
+      |={⊤}=> isRaftNode E γ a ∗ rnWorkerStartTok E.keep γ a ∗
         rnNodeAddr a ↦□ rv.raftNodeConfig'.Node' ∗
         rnTransportAddr a ↦□ rv.raftNodeConfig'.transport' := by
   iintro ⟨#Hpkg, #Henv, #Hfits, #Hrsb, #Hrok, #Hreg, #Hni, #Hidri, %Hmsγ, #Hmsi, #Hsti, #Hdur, #Harm, #Hsd, #Htri, #Hparts,
@@ -946,7 +946,7 @@ abbrev NodeStartSpec : Prop :=
             isRNTransport E tr -∗ rv.tickMu' ↦ (zero_val sync.RWMutex) -∗
             -- (srvloops2, 2026-11-21) the bound `tickMu`'s pool of reader slots needs
             ⌜threadBound GF ≤ 2 ^ 29⌝ ={⊤}=∗
-            isRaftNode E γw a ∗ rnWorkerStartTok γw a ∗
+            isRaftNode E γw a ∗ rnWorkerStartTok E.keep γw a ∗
             rnNodeAddr a ↦□ rnNodeIface γw ∗ raftPropose E.γr.raft (rnNodeIface γw) ∗
             rnTransportAddr a ↦□ tr) ∗
           -- the receiver and (2026-11-05: until then kept, as the node API's `StartNode` did until
@@ -1077,7 +1077,7 @@ abbrev NodeStartSpecR : Prop :=
             isRNTransport E tr -∗ rv.tickMu' ↦ (zero_val sync.RWMutex) -∗
             -- (srvloops2, 2026-11-21) the bound `tickMu`'s pool of reader slots needs
             ⌜threadBound GF ≤ 2 ^ 29⌝ ={⊤}=∗
-            isRaftNode E γw a ∗ rnWorkerStartTok γw a ∗
+            isRaftNode E γw a ∗ rnWorkerStartTok E.keep γw a ∗
             rnNodeAddr a ↦□ rnNodeIface γw ∗ raftPropose E.γr.raft (rnNodeIface γw) ∗
             rnTransportAddr a ↦□ tr) ∗
           b ↦{dq} bv ∗ bv.peers' ↦*{dq} pv ∗

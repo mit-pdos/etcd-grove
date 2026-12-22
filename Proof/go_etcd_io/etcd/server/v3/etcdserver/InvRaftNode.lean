@@ -206,6 +206,11 @@ structure RNEnv (GF : BundledGFunctors) where
   `stopped` carries to the loop (for the static server `True`, its transport frozen; in the
   dynamic mode the transport's live right, which the apply thread hands over, M6). -/
   ST : IProp GF
+  /-- (#102 item 6, 2026-12-22) **Whether the crash side keeps raft's records at the stop** (`true` exactly at a lent
+  start, `srvStop.slotL`): then `onStop` closes the WAL in place, the records and raft's durable state staying in
+  `rnDurInvK`'s live body, and the stop neither takes the claim `token ν.stop` (`rnStopTok`) nor returns them
+  (`rnStopImage`). `false`: the stop takes them out, for the stopped member's image. -/
+  keep : Bool
 
 /-- A message the node handed out, as the wrapper reads and forwards it: its destination and
 type read-only, and `E.M m`. (2026-10-19, D21 stage M1: owned, no longer persistent, so that
@@ -2102,6 +2107,11 @@ def isUnitBag (c : Loc) : IProp GF :=
 instance isUnitBag_persistent (c : Loc) : Persistent (isUnitBag (GF := GF) c) := by
   unfold isUnitBag; infer_instance
 
+/-- (#102 item 6, 2026-12-22) **What the stop brings of the WAL's claim, at the mode `keep`** (`RNEnv.keep`): the
+stop's claim `token ν.stop`, with which `onStop` takes the records out of the durability invariant; nothing when the
+crash side keeps the records (the claim is in its keep, where it refutes the invariant's taken arm). -/
+def rnStopTok (keep : Bool) (γ : RNNames GF) : IProp GF := bif keep then iprop(emp) else token γ.wal.stop
+
 /-- `stopped` (D43 M5c): a unit channel each of whose values carries `E.ST`, the right to stop
 the transport, which the loop's `onStop` uses; and (2026-10-30, the repair) the apply side's half
 of the node's running token (`rnRunHalf`'s other half: `raftNode.stop` is called once the scheduler
@@ -2115,7 +2125,8 @@ def rnStopBag (E : RNEnv GF) (γ : RNNames GF) (c : Loc) : IProp GF :=
     -- (2026-11-03, R2b-1 stage 6; review M3) the apply thread's WAL token, with its half; (G2 route (b),
     -- 2026-12-02) and the stop's claim `token γ.wal.stop`, which the stopper brings (in keep mode the
     -- member's stop request carries it; in process `run` keeps it from the loop's share, `rnWalTokL_keep`)
-    (token γ.wal.app ∗ token γ.wal.stop))))
+    -- (#102 item 6, 2026-12-22) at `E.keep` no claim: the crash side has it (`rnStopTok`)
+    (token γ.wal.app ∗ rnStopTok E.keep γ))))
 
 instance rnStopBag_persistent (E : RNEnv GF) (γ : RNNames GF) (c : Loc) :
     Persistent (rnStopBag E γ c) := by
@@ -2652,10 +2663,11 @@ def rnWalClosed (γ : RNNames GF) (r : Loc) (σ : StorContents) : IProp GF :=
 its durable state `S`, the WAL closed with records `σ` holding it, between whose base and commit the
 log `L` handed to the apply thread ends; `applyc`'s producer token at the count `sent` of payloads,
 `cum` at it `L` (the stop's caller, the apply side, with its consumer token, learns that it
-received every payload, `sspsc_sync`, so that its log is `L`: review M2). -/
-def rnStopImage (γ : RNNames GF) : IProp GF :=
-  iprop((∃ x, nodeVacantA γ.node.cl γ.id x) ∗
-    ∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
+received every payload, `sspsc_sync`, so that its log is `L`: review M2). (#102 item 6, 2026-12-22) At the mode
+`keep` (`RNEnv.keep`) the vacancy only: raft's state and the records stayed in the durability invariant. -/
+def rnStopImage (keep : Bool) (γ : RNNames GF) : IProp GF :=
+  iprop((∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif keep then emp else
+    iprop(∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
       raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
       sspscProducer γ.ap sent ∗ monoListIdxOwn γ.cum sent.length L ∗
       ⌜StorageHoldsHF S σ ∧ (γ.pre ++ L).length ≤ σ.commit ∧
@@ -2668,15 +2680,15 @@ def rnStopImage (γ : RNNames GF) : IProp GF :=
       walSnapCert γ.node.cl σ ∗
       -- (S1, r2db §4.1) a committed log reaching the records' base, which their durable state's log
       -- agrees with (`rnDur_take`'s `DurAgrees`): for the restart's `wal.restartOk` (S2)
-      (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))
+      (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)))
 
 /-- **`done`'s close announces the stop's escrow** (persistent, R2b-3b; until then `True`): the stop
 image, or the claim (`rnStopClaim`) once its holder took the image. `onStop` allocates it with the
 image as it closes `done`. -/
-def rnDoneEsc (γ : RNNames GF) : IProp GF :=
-  inv rnStopN iprop(rnStopImage γ ∨ token γ.sc)
+def rnDoneEsc (keep : Bool) (γ : RNNames GF) : IProp GF :=
+  inv rnStopN iprop(rnStopImage keep γ ∨ token γ.sc)
 
-instance rnDoneEsc_persistent (γ : RNNames GF) : Persistent (rnDoneEsc (GF := GF) γ) := by
+instance rnDoneEsc_persistent (keep : Bool) (γ : RNNames GF) : Persistent (rnDoneEsc (GF := GF) keep γ) := by
   unfold rnDoneEsc; infer_instance
 
 /-- **The claim on the raft loop's stop escrow** (R2b-3b; until then an opaque draft): `newRaftNode`
@@ -2726,7 +2738,7 @@ def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
     "#Hstc" ∷ rnStoppedAddr r ↦□ stc ∗ "#Hstci" ∷ rnStopBag E γ stc ∗
     "#Hdnc" ∷ rnDoneAddr r ↦□ dnc ∗
     -- (2026-11-03, R2b-3b) its close announces the stop's escrow (until then `True`)
-    "#Hdnci" ∷ ownBroadcastChan dnc γ.done (rnDoneEsc γ) .Unknown ∗
+    "#Hdnci" ∷ ownBroadcastChan dnc γ.done (rnDoneEsc E.keep γ) .Unknown ∗
     -- (srvloops2, 2026-11-21) the node is raft's (`rnNodeIface`), and `tickMu`'s pool of reader slots
     "%Hnif" ∷ ⌜n = interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.node.ty) #γ.nl.loc⌝ ∗
     "#Htp" ∷ rnTickPool r mu)
@@ -2746,21 +2758,21 @@ instance isRaftNode_persistent (E : RNEnv GF) (γ : RNNames GF) (r : Loc) :
     ipureintro; exact Hnif
 
 /-- The right to close `done` (the loop's: its deferred `onStop`). -/
-def rnDoneTok (γ : RNNames GF) (r : Loc) : IProp GF :=
+def rnDoneTok (keep : Bool) (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(∃ (dnc : GoChan) (st : GoInterface), rnDoneAddr r ↦□ dnc ∗ rnStorageAddr r ↦□ st ∗
-    ownBroadcastChan dnc γ.done (rnDoneEsc γ) .Pending)
+    ownBroadcastChan dnc γ.done (rnDoneEsc keep γ) .Pending)
 
 /-- The worker takes the bootstrapped replay terms out of the config before its first Ready. -/
-def rnWorkerStartTok (γ : RNNames GF) (r : Loc) : IProp GF :=
-  iprop(rnDoneTok γ r ∗ ∃ terms : GoSlice, rnReplayTermsAddr r ↦ terms ∗ rnReplayState γ terms γ.snap0)
+def rnWorkerStartTok (keep : Bool) (γ : RNNames GF) (r : Loc) : IProp GF :=
+  iprop(rnDoneTok keep γ r ∗ ∃ terms : GoSlice, rnReplayTermsAddr r ↦ terms ∗ rnReplayState γ terms γ.snap0)
 
 
 /-- (2026-11-03, R2b-3b; review M2) **The stop's caller takes the image out of `done`'s escrow**: with
 the claim and the apply side's token at the log `A` it was handed, the image the loop left, its
 handed log `A` (the producer's and the consumer's tokens agree, `applyc` being synchronous,
 `sspsc_sync`: every payload sent was received). -/
-theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryModel) :
-    ⊢ isRNApplyc E γ c -∗ rnDoneEsc γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
+theorem rn_esc_takeI (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryModel) :
+    ⊢ isRNApplyc E γ c -∗ rnDoneEsc false γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ ∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
         ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
@@ -2777,6 +2789,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   imod Hclose $$ [Hsc] with -
   · inext; iright; iexact Hsc
   iunfold rnStopImage at Himg
+  simp only [cond_false]
   icases Himg with ⟨Hvac, %S, %σ, %sent, %L, HrS, Hcl, Hprod, #Hidx, %Hord, #Hbi, #Hσc, #Hl'⟩
   iunfold rnApplyTok at Happ
   icases Happ with ⟨%rcv, Hcons, #HidxA⟩
@@ -2790,6 +2803,45 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   iexists S, σ
   iframe HrS Hcl Hbi Hσc Hl'
   ipureintro; exact Hord
+
+/-- (#102 item 6, 2026-12-22) **The stop's caller takes the vacancy out of `done`'s escrow, at the mode `keep`**
+(`rn_esc_take`'s, at `true`): all the image holds there. -/
+theorem rn_esc_takeK (γ : RNNames GF) :
+    ⊢ rnDoneEsc (GF := GF) true γ -∗ rnStopClaim γ -∗ £ 1 ={⊤}=∗ ∃ x, nodeVacantA γ.node.cl γ.id x := by
+  iintro #Hesc Hsc Hlc1
+  iunfold rnStopClaim at Hsc
+  iunfold rnDoneEsc at Hesc
+  iinv Hesc with Hi Hclose
+  imod lc_fupd_elim_later (E := ⊤ \ ↑rnStopN) $$ Hlc1 Hi with Hi
+  icases Hi with (Himg | Htok)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Hsc Htok
+  imod Hclose $$ [Hsc] with -
+  · inext; iright; iexact Hsc
+  iunfold rnStopImage at Himg
+  icases Himg with ⟨Hvac, -⟩
+  imodintro
+  iexact Hvac
+
+/-- **The stop's caller takes the image out of `done`'s escrow, at the environment's mode** (`rn_esc_takeI`,
+`rn_esc_takeK`): `raftNode.stop`'s. -/
+theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryModel) :
+    ⊢ isRNApplyc E γ c -∗ rnDoneEsc E.keep γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
+      (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif E.keep then emp else iprop(∃ (S : RaftState) (σ : StorContents),
+        raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
+        ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
+        walBaseIn (γ.node.snapLoc γ.id) σ (γ.pre ++ A).length ∗ walSnapCert γ.node.cl σ ∗
+        (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) := by
+  cases hkp : E.keep with
+  | false =>
+    simp only [cond_false]
+    exact rn_esc_takeI E γ c A
+  | true =>
+    simp only [cond_true]
+    iintro - #Hesc Hsc - Hlc1 -
+    imod rn_esc_takeK γ $$ Hesc Hsc Hlc1 with Hvac
+    imodintro
+    iframe Hvac
 
 end defs
 

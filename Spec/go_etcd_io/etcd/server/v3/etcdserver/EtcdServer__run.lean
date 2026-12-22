@@ -99,7 +99,9 @@ until 2026-11-20 and 2026-12-04, theorems since; through
 (`start` forks it with `wp_fork_tok_body`): its expiry arm starts goroutines whose reader slots are
 backed by it (`isServerRunC`'s `#Hrvk`). (G2 keep mode, 2026-12-02) At either stop mode `K`: in keep mode
 (`K = true`) the stop requests carry the WAL stop's claim `token γn.wal.stop` (`srvStopReqK`) and the loop's share
-lacks it (`rnWalTokLM`); at `K = false`, the spec before. (I-L) The caller selects the protocol link at the server's raft and late slot.
+lacks it (`rnWalTokLM`); at `K = false`, the spec before. (#102 item 6, 2026-12-22) At a lent start they are
+`srvStopReq` at either mode (`lent.isNone && K`): the claim stays with the crash side, `r.stop` closing the WAL in
+place (`RNEnv.keep`, `srvStop.slotL`). (I-L) The caller selects the protocol link at the server's raft and late slot.
 The same link stays in the apply invariant through startup and the run loop. (Ledger "Amendment D1 run.spec",
 2026-12-14) Generic in the server's CI predicate `CIPc`, hook predicate `HkSp`, the batch lock's data family of each
 backend generation `TMt` (the server starts at the generation `tag0`; the meta-snapshot row is given at every
@@ -130,7 +132,7 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
       srvExpiryReady s E ρ ∗
-      isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
+      isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop)
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s))
         (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS Chan be TMht ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))

@@ -152,8 +152,9 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
     -- (etcd_safe P5, 2026-11-26) the crash-aware `Close`: the records stay where the caller keeps them
     □ (∀ (Q : IProp GF),
       {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
-          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-            <{ walHistH h Hs s, COMM Q }> }}
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+              <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }}))
 
@@ -229,8 +230,9 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }})
     (hCloseK : ∀ (Q : IProp GF), R ⊢
       {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
-          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-            <{ walHistH h Hs s, COMM Q }> }}
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+              <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }}) :
     R ⊢ isWalStorage st h ss := by
@@ -616,8 +618,9 @@ theorem walCloseK_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInter
     (hst : st = GoInterface.ok si) (Q : IProp GF) :
     isWalStorage (GF := GF) st h ss ⊢
       {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
-          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
-            <{ walHistH h Hs s, COMM Q }> }}
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+              <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }} := by
   unfold isWalStorage

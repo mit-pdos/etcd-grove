@@ -1863,7 +1863,19 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     iunfold srvStop.slotL at Hskeep
     icases Hskeep with ⟨%cfg, %γk, Hkeep, %hST⟩
     -- (G2 keep mode) the stop's claim: kept since `r.start` or, in keep mode, the request's
-    icases srvStopReqK_split K s E ρ dd γn.wal.stop $$ [$HSP $Hwstop] with ⟨HSP, Hwstop⟩
+    -- (#102 item 6, 2026-12-22) at a lent start neither: `r.stop` takes none (`Er.keep`)
+    obtain ⟨hST, hkeep⟩ := hST
+    ihave ⟨HSP, Hwstop⟩ : iprop(srvStopReq s E ρ dd ∗ rnStopTok Er.keep γn) $$ [HSP Hwstop]
+    · rw [hkeep]
+      cases lent with
+      | none =>
+        simp only [Option.isNone_none, Bool.true_and, Option.isSome_none, rnStopTok, cond_false]
+        iapply srvStopReqK_split K s E ρ dd γn.wal.stop
+        iframe HSP Hwstop
+      | some L =>
+        simp only [Option.isNone_some, Bool.false_and, srvStopReqK, Option.isSome_some, rnStopTok, cond_false,
+          cond_true]
+        iframe HSP
     iunfold srvStopReq at HSP
     icases HSP with ⟨#HSP, #Hsc, #Hdd, Hrds⟩
     iunfold srvStop.scope at Hsc
@@ -1927,16 +1939,22 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     rw [← hST]
     (try wp_auto)
     wp_apply hRStop Er γn (srvRAddr s) A (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly $Hwstop]
-      as ⟨Hvac, %S, %σ, HrS, Hwc, %Hsh, #Hbi, #Hwcert, #Hdag⟩
+      as ⟨Hvac, Hrimg⟩
     -- the records' commit at least the ghost log: `|A₀|` and `|A|` from `raftNode.stop` (S1: until
     -- then `|A₀|` from the restart data's false row 3, `rnRestartOk_commit`)
-    ihave Hrst : iprop(∃ (S : RaftState) (σ : StorContents), raftState γn.node.cl γn.id S ∗
+    ihave Hrst : iprop(bif lent.isSome then emp else iprop(∃ (S : RaftState) (σ : StorContents), raftState γn.node.cl γn.id S ∗
         rnWalClosed γn (srvRAddr s) σ ∗
         ⌜StorageHoldsHF S σ ∧ (γn.pre ++ ghostOf ⟨P.length, A₀⟩ A).length ≤ σ.commit⌝ ∗
         walBaseIn (γn.node.snapLoc γn.id) σ (γn.pre ++ A).length ∗
         walSnapCert γn.node.cl σ ∗
-        (∃ l', isCommittedLogLb γn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) $$ [HrS Hwc]
-    · iexists S, σ
+        (∃ l', isCommittedLogLb γn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))) $$ [Hrimg]
+    · rw [hkeep]
+      cases lent.isSome with
+      | true => simp only [cond_true]; iempintro
+      | false => ?_
+      simp only [cond_false]
+      icases Hrimg with ⟨%S, %σ, HrS, Hwc, %Hsh, #Hbi, #Hwcert, #Hdag⟩
+      iexists S, σ
       iframe HrS Hwc Hbi Hwcert Hdag
       ipureintro
       have hp0 : γn.pre = [] := Hc0a.2.1
