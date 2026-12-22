@@ -24,9 +24,21 @@ One entry per defect, newest first, in this format:
   directly or through a definition, and no top-level robustness statement does.
   Apart from `plainEndpoint`, translating `StrictNewVersion` gives semver's `isPkgInit` its seven error variables (it was `True`) and
   its `Assumptions` more code. The fingerprints of 20 axioms move with them, none by a change to its own text. In each, the two are
-  premises. `isPkgInit` is also inside what the four `bootstrap` axioms return (the WAL handle) and in the premises of the cluster's
-  method contracts that the two `leaseTimeToLive` axioms take; both kinds have `isPkgInit` of `etcdserver`, which includes it, as a premise.
-- **Decision.** Pending coordinator-E.
+  premises. `isPkgInit` is also inside what the four `bootstrap` axioms return (the WAL handle, `WalFs.walShPers`), at `+` in the
+  signed walk; they take `isPkgInit` of `etcdserver`, which includes it, as a premise, so they claim nothing new.
+  **Top-level statements** (signed walk over every `TopLevelRobustness` module):
+  - `k8s_robust_single_process.spec`: its hypotheses `Hprem₁` and `Hprem₂` get stronger by semver's seven package facts. Both are
+    `etcdstart.bootPremise` for each member (`k8s_etcd3N.premises`, `k8s_compactorN.premises`), so `bootstrapContract`, whose result
+    holds the WAL handle. The only top-level statement with semver's `isPkgInit` in it. **Needs Upamanyu's acceptance.**
+  - `bootstrapContract` returns initialization facts that its precondition doesn't ask for. That was so before this change (the WAL
+    package's own, `wal.walInit`); this change adds semver's seven. In a run they hold, since initialization precedes `main`, but the
+    contract doesn't say so. Possible fix, **not tried**: `isPkgInit` of `etcdserver` in its precondition (`etcdstart.bootPremise_of_spec`
+    derives the premise from it). It weakens the hypotheses, but changes the top-level statement, so it waits for a decision.
+  - The hypothesis `Assumptions` (the semantics runs the translated code) now covers the real bodies of `StrictNewVersion` and its
+    three helpers, until now an opaque body, in 12 statements: `etcd_robust`, `etcd_robust_nocrash`, `etcd_kv_safe_nocrash`,
+    `etcd_bootonly_robust`, `putget_safe`, `putgetK_safe`, `etcd_restart_robust_single_process`, `k8s_robust`, `k8s_robust_nocrash`,
+    `k8s_robust_single_process`, `mvccfull_robust`, `etcd_wal_safe`. As for any function moved from `trusted` to `translate`.
+- **Decision.** Pending: coordinator-E; Upamanyu for `k8s_robust_single_process`'s hypotheses.
 
 ## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
