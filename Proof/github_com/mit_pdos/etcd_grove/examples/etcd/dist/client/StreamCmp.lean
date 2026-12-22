@@ -171,18 +171,20 @@ theorem chunks_merge (o : OpFull) (S : List EtcdKv) (hco : o.base.countOnly = fa
     ∀ (Q P : List RangeStreamRespC) (acc : RangeRespC),
       chunksInv (rstream.streamKvs o S) (rstream.streamLen o S) (txn.srvCount o S true)
         (txn.srvMore o (rangeIn S o)) P acc →
-      (∀ (P' : List RangeStreamRespC) (m : RangeStreamRespC) (Q' : List RangeStreamRespC),
-        P ++ Q = P' ++ m :: Q' → ∃ (c : RangeChunkM) (cid mid : w64) (sv : RangeRead),
-          sv.st = S ∧ rangeChunkMsgOk c cid mid m ∧ rangeChunkAt o sv (rsKvsLen P') c) →
+      (∀ (j : Nat) (m : RangeStreamRespC), (P ++ Q)[j]? = some m → P.length ≤ j →
+        ∃ (c : RangeChunkM) (cid mid : w64) (sv : RangeRead),
+          sv.st = S ∧ rangeChunkMsgOk c cid mid m ∧ rangeChunkAt o sv (rsKvsLen ((P ++ Q).take j)) c) →
       chunksInv (rstream.streamKvs o S) (rstream.streamLen o S) (txn.srvCount o S true)
         (txn.srvMore o (rangeIn S o)) (P ++ Q) (Q.foldl chunkMerge acc)
   | [], P, acc, hI, _ => by simpa using hI
   | m :: Q, P, acc, hI, hall => by
-    obtain ⟨c, cid, mid, sv, hS, hm, hc⟩ := hall P m Q rfl
+    obtain ⟨c, cid, mid, sv, hS, hm, hc⟩ := hall P.length m (by simp) (Nat.le_refl _)
+    rw [show (P ++ m :: Q).take P.length = P by simp] at hc
     have hI' := chunksInv_step o S hco P acc m c cid mid sv hS hm hc hI
     have := chunks_merge o S hco Q (P ++ [m]) (chunkMerge acc m) hI' (by
-      intro P' m' Q' he
-      exact hall P' m' Q' (by simpa using he))
+      intro j m' hj hle
+      have h := hall j m' (by simpa using hj) (by simp at hle; omega)
+      simpa using h)
     simpa using this
 
 /-- The empty merge, before any chunk. -/
