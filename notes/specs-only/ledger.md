@@ -66130,6 +66130,17 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `verProtoOk` asks for `405` and `200` only at `versionsBodyOk` bodies. `peerMembersProtoOk` asks for `400` only at
   `versionsBodyOk` bodies, since its `400` covers every path but `/members`. Both ask less of the protocol, so the
   handlers' specs are stronger; no axiom's text changes.
+### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
+
+- **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
+- **Defect.** `handlerDescs` gains the auth store's denial and the refusals (`permissionDeniedDesc`, `refusalDescs`;
+  `notes/axiom-review/handlerdescs-permdenied-refusals.md`), so a `Range` handler that fails with one of them owes the
+  caller's outcome `Ψe` there. The two entries gave `Ψe` only at mvcc's two read errors and for a request the check refuses.
+- **Change.** Both also ask `Ψe d` of the caller at every description other than mvcc's two and the three KV refusals'
+  (`kvRefusalDescs`, which a read's handler never makes). It is a premise of the caller, with no information.
+  `etcdRangeSpecV` gets the same condition from codex-1's `f4bd5da9c21`.
+- **Decision.** The coordinator accepted it; whether any axiom reaches these entries is to be confirmed by the
+  fingerprint walk at the merged head.
 ### 2026-12-22, #101 item 5, errors of a preliminary read
 
 A valid leasing guard read can fail before the user's transaction starts.
@@ -66174,6 +66185,22 @@ both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
 
+### 2026-12-22, #102 item 10, the wire messages of Maintenance.Downgrade, and Status's downgrade record
+
+- **Specs.** New: `pbDowngradeRequest(T)`, `pbDowngradeResponse(T)` and their registrations `pbDowngradeRequestT_reg`,
+  `pbDowngradeResponseT_reg` (`Proof/.../examples/etcd/dist/MaintDowngradeMsg.lean`). Changed: `maintStatusRecv`
+  (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InvStatusMsg.lean`), the receive side of `pbStatusResponseT`.
+- **Why.** `Maintenance.Downgrade` had codecs for its messages but no registered models, so no client or server could be proved
+  against it. The decoded Status reply did not give `DowngradeInfo`, which the downgrade workload reads.
+- **Evidence.** The models are MoveLeader's in form. The request is sent from an owned struct with no unknown fields. The reply is
+  sent as `downgradeRespRoC`: every visible field, the header message and the hidden fields, frozen, so no goroutine can write the
+  reply while gRPC marshals it (`grpc.Server.Serve`'s axiom is false for a reply whose `send` allows that). It has no unknown
+  fields, as `Authenticate`'s. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
+  `Header` included. `pbDowngradeRequestT_reqSat`, `pbDowngradeResponseT_repSat` and `pbStatusResponseT_repSat` prove that the
+  decoder's store gives what `recv` says.
+- **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
+  read-only (`statusDowngradeAt`). So `pbStatusResponseT_reg` claims more.
+- **Decision.** Waiting for coordinator E.
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare

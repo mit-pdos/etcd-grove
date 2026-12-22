@@ -1052,7 +1052,8 @@ opaque Maintenance_Snapshot_FullMethodName [GooseExts] [GoGlobalContext] : val
 @[reducible] noncomputable def Maintenance_MoveLeader_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/MoveLeader")
 
-opaque Maintenance_Downgrade_FullMethodName [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def Maintenance_Downgrade_FullMethodName [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/etcdserverpb.Maintenance/Downgrade")
 
 @[reducible] noncomputable def Auth_AuthEnable_FullMethodName [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Auth/AuthEnable")

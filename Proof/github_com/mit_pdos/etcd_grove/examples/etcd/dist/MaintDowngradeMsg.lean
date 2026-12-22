@@ -21,7 +21,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **A `*pb.DowngradeRequest`** on the wire: the caller's literal, its action and version (no unknown fields). -/
+/-- **A `*pb.DowngradeRequest`** on the wire: the caller's literal, given up whole (the hidden fields included), its
+action and version, no unknown fields. The handler's copy is frozen, both kinds of fields (`downgradeReqRoC`). -/
 def pbDowngradeRequest : ProtoMsg GF where
   ty := etcdserverpb.DowngradeRequest.ty
   M := DowngradeReqC
@@ -48,12 +49,15 @@ instance downgradeRespRd_persistent (p : Loc) (m : DowngradeRespC) :
     Persistent (downgradeRespRd (GF := GF) p m) := by
   unfold downgradeRespRd; infer_instance
 
-/-- **A `*pb.DowngradeResponse`** on the wire: sent frozen; the client reads `downgradeRespRd`. -/
+/-- **A `*pb.DowngradeResponse`** on the wire. The sender's is frozen (`downgradeRespRoC`: its `Header` and the
+header's fields, its `Version`, read-only, both levels' hidden cells in protobuf's invariant) with no unknown
+fields, as `pbAuthenticateResponse`'s: a handler cannot write a reply it has returned while gRPC marshals it. The
+client reads `downgradeRespRd`. -/
 def pbDowngradeResponse : ProtoMsg GF where
   ty := etcdserverpb.DowngradeResponse.ty
   M := DowngradeRespC
   tree := downgradeRespTree
-  send := downgradeRespRoC
+  send p m := iprop(downgradeRespRoC p m ∗ ⌜m.uf = []⌝)
   recv := downgradeRespRd
   recv_persistent _ _ := inferInstance
   blank p := iprop(p ↦ (zero_val etcdserverpb.DowngradeResponse))
@@ -129,6 +133,11 @@ theorem pbDowngradeRequestT_reqSat : (pbDowngradeRequestT (GF := GF)).ReqSat := 
   iframe Hpb
   ipureintro; exact ufWire_nil _
 
+omit package_sem in
+theorem pbDowngradeRequestT_wireLen_ok :
+    ∃ m, (pbDowngradeRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨W32 0, [], []⟩, by change downgradeReqSize ⟨W32 0, [], []⟩ < grpcMsgMax; decide⟩
+
 theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat := by
   apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.DowngradeResponse, inferInstance, inferInstance,
@@ -139,9 +148,9 @@ theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat :
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    show downgradeRespRoC (GF := GF) null m ⊢ False
+    show iprop(downgradeRespRoC (GF := GF) null m ∗ ⌜m.uf = []⌝) ⊢ False
     unfold downgradeRespRoC
-    iintro ⟨%H, -⟩
+    iintro ⟨⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l (m : DowngradeRespC)
   simp only [pbDowngradeResponseT, pbDowngradeResponse]

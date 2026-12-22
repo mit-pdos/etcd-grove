@@ -35,13 +35,17 @@ theorem etcdAuthenticateSpecVF_client (Γ : DistView) (mid : w64) (md : GrpcMd) 
     (u pw : GoString) :
     monoListLbOwn Γ.kv.rlog L₀ ⊢ □ etcdAuthenticateSpecVF (GF := GF) Γ mid md (u, pw)
       (fun t => iprop(tokCmtV Γ.cl t u ∗ loginFreshV Γ L₀ u pw))
-      (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ loginFreshV Γ L₀ u pw)) := by
+      (fun d => iprop(⌜d ∉ authnNeverDescs⌝ ∗
+        (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ loginFreshV Γ L₀ u pw))) := by
   unfold etcdAuthenticateSpecVF etcdAuthenticateSpecV
   iintro #HL !>
   iexists L₀
   iframe HL
   isplitr
-  · iintro !> %d H %hd
+  · iintro !> %d %hn H
+    isplitr
+    · ipureintro; exact hn
+    iintro %hd
     ihave ⟨-, HF⟩ := H $$ %hd
     iexact HF
   · iintro %t Ht - HF
