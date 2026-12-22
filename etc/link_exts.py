@@ -114,6 +114,35 @@ def imported_needing(text, root, perennial, ext):
     return out
 
 
+_BINDER_HYP = re.compile(r"\((\w+) :\s*∀ (?:\[[^\]]*\] )*\[HasExt (?:[\w.]*\.)?(\w+)\]")
+
+
+def _self_supplied(text, root, ext):
+    """{full name of a proof: its hypotheses stated `∀ [HasExt ext], ...`} of the modules `text`
+    imports directly. Such a proof has the extension from its own precondition (`etcdstart.Serve`: from
+    the address it listens at, `netAddrFree`), so a result passed for the hypothesis needs no binder on
+    the linked theorem."""
+    out = {}
+    for mod in re.findall(r"^(?:public )?import (?:all )?(\S+)$", text, re.M):
+        f = _module_file(mod, root, None)
+        if not f or not os.path.exists(f):
+            continue
+        src = open(f).read()
+        if "∀ [" not in src:
+            continue
+        for n, s, e, stop in _decls(src):
+            hyps = {h for h, x in _BINDER_HYP.findall(src[s:stop]) if x == ext.split(".")[-1]}
+            if hyps:
+                stack = []
+                for kw, name in re.findall(r"^(namespace|section|end)\b *(\S*)", src[:s], re.M):
+                    if kw == "end":
+                        stack.pop()
+                    else:
+                        stack.append(name if kw == "namespace" else "")
+                out[".".join([x for x in stack if x] + [n])] = hyps
+    return out
+
+
 def add_ext_binders(text, root, perennial, force=(), exts=PROPAGATED):
     """`text` (a generated Link or initializer proof) with `[HasExt X]` (X in `exts`; the binders
     `BINDERS[X]` where given) on each
@@ -125,6 +154,7 @@ def add_ext_binders(text, root, perennial, force=(), exts=PROPAGATED):
         if not need:
             continue
         decls = _decls(text)
+        own = _self_supplied(text, root, ext)
         # (a token that is exactly the name of a theorem of the text names that theorem, as Lean
         # resolves it in the text's namespace, not an imported result it shadows: the etcdserver
         # Link's own `context.wp_WithValue` is not Perennial's, which takes `[HasExt reflectExt]`
@@ -133,7 +163,12 @@ def add_ext_binders(text, root, perennial, force=(), exts=PROPAGATED):
         toks = []
         for n, s, e, stop in decls:
             ts, ls = set(), set()
-            for t in re.findall(r"[\w.'«»]+", text[e:stop]):
+            names = re.findall(r"[\w.'«»]+", text[e:stop])
+            free = {h for full, hs in own.items() if any("." in t and ("." + full).endswith("." + t) for t in names)
+                    for h in hs}
+            for t in names:
+                if t.split(".")[-1] in free:
+                    continue
                 if t in local:
                     ls.add(t)
                 else:

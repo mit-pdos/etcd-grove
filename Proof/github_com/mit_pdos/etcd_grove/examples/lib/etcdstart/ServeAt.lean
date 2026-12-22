@@ -36,7 +36,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 
 theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp GF)
     (wp_KEP : grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG))
-    (wp_Server : ∀ [ThreadBoundLe GF (2 ^ 30)],
+    (wp_Server : ∀ [HasExt netExt] [ThreadBoundLe GF (2 ^ 30)],
       v3rpc.Server.withMaintenance (fun _ _ => iprop(True)) extra)
     (wp_ListenP : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_Serve : grpc.Server.Serve.spec (GF := GF) (hG := hG))
@@ -127,14 +127,14 @@ theorem Serve.wp_proofAtWith (extra : Loc → v3rpc.GrpcCfg GF → Loc → IProp
 
 theorem Serve.wp_proofAt
     (wp_KEP : grpc.KeepaliveEnforcementPolicy.spec (GF := GF) (hG := hG))
-    (wp_Server : v3rpc.Server.spec (GF := GF) (hG := hG))
+    (wp_Server : ∀ [HasExt Net.netExt], v3rpc.Server.spec (GF := GF) (hG := hG))
     (wp_ListenP : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_Serve : grpc.Server.Serve.spec (GF := GF) (hG := hG))
     (h_grpcCfgOk_of_startedM : client.grpcCfgOk_of_startedM.law (GF := GF) (hG := hG))
     (h_raftKV_serverM : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG)) :
     Serve.specAt (GF := GF) (hG := hG) := by
   refine Serve.wp_proofAtWith _ wp_KEP ?_ wp_ListenP wp_Serve h_grpcCfgOk_of_startedM h_raftKV_serverM
-  intro _ hms s C d gsl gvs hq hb
+  intro _ _ hms s C d gsl gvs hq hb
   iintro %Φ ⟨#Hp, ⟨-, #Hcfg⟩, Hpre⟩ HΦ
   iapply (wp_Server hms s C d gsl gvs hq hb) $$ [$Hp $Hcfg $Hpre]
   inext

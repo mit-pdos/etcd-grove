@@ -150,16 +150,19 @@ may still write, or about the chain around a handler that returns a KV response 
 the retired axiom, which gave no ownership of what the function reads, so it was not provable of the Go code.
 
 **The other exported theorems.**
-- **Way 1** also reaches 57 other exported theorems, 30 of them linked: 27 `Results` theorems (the examples' `*_Main` triples and `authkv_startServer`) and the linked
-  `Main`/`run`/`startCluster` triples under them. Each is weaker by that hypothesis.
+- **Way 1** also reaches one other exported theorem, `CorruptionCheck.wp_Server_maintenance`, whose only user (`wp_ServeAt_maintenance`) had the instance
+  before. Until the evening of 2026-12-22 it reached 57 others (the examples' `*_Main` triples, `authkv_startServer` and the linked triples under
+  them); 56 have `lean`'s text again, since the proofs that listen and serve get the extension from the address (`etcdstart.Serve`, `ServeAt`, `cluster3.StartMember`).
 - **Ways 2 to 4** weaken the interceptors that some other linked theorems conclude, all in `examples/etcd/dist`: `CorruptionCheck.wp_Server_maintenance`,
-  `CorruptionCheck.wp_ServeAt_maintenance`, `Serve_dist.wp_Serve_maintenance`, `Serve_dist.spec{CanonOffNone,OffN,Off}_of_kvNR`. In `Results`,
+  `CorruptionCheck.wp_ServeAt_maintenance`. `Serve_dist.wp_Serve_maintenance` and `Serve_dist.spec{CanonOffNone,OffN,Off}_of_kvNR` have them inside a
+  law they take as a hypothesis, which is proved (`leaseEntriesAtMember`, `Serve_dist.kvNRim_law_of`). In `Results`,
   `client_port_mediated` is the only one (this said "the only one" without the restriction until the run above). The
   `Serve_dist.servesOff_{maintenance,law_holds,law_holdsP,registered,with}` and `CorruptionCheck.{alarm,defrag,hash,moveLeader}Run_of_handler` have them on both sides. **`clientPortTable_ok` is not touched by them** (no row names an interceptor), nor by way 1; only way 5 reaches it.
 - The handler's side of way 4 (`srvOutOk` in `grpcHandlerOk`, `OkMd`, `OwnOk`, `OwnOkMd`): the `*HandlerOk`/`*HandlerM` theorems conclude it and claim
   more. The 20 `etcd_*MethodOk`/`MethodMd`/`MethodOkMd` theorems and `wp__Maintenance_{MoveLeader,Status}_Handler` take the handler's contract as
   a hypothesis, so they ask more of the handler, and in exchange ask less of the interceptors. So do 25 more, most of them in `*Linked` files: the five
-  `client.etcd_*MethodNRMd`, the quota wrappers, `CorruptionCheck`'s maintenance handlers and `grpcHandlerOwnOkMd_{frame,spec_mono}`.
+  `client.etcd_*MethodNRMd`, the quota wrappers, `CorruptionCheck`'s maintenance handlers and `grpcHandlerOwnOkMd_{frame,spec_mono}`. That is 47: for
+  31 the response is not a KV one, so the old contract gives the new one (`api/v3/etcdserverpb/HandlerSrvErr.lean`, proved); for the other 16, etcd's proved KV handlers supply it.
 - The four KV requests' `recv` now also has the frozen message, so the eight KV handler theorems (`client.etcd_{put,range,delete,txn}Handler{M,NR}`)
   ask that of the request they are called with; grpc's registrations give it.
 - `putReq_learnerOk`, `rangeReq_learnerOk`, `deleteReq_learnerOk`, `txnReq_learnerOk` (`client/v3/Results.lean`) held for any pointer (the range one from
@@ -167,6 +170,11 @@ the retired axiom, which gave no ownership of what the function reads, so it was
 - **Way 5** (`putRequestIs`) reaches most of the 205. It has no order: a theorem whose caller supplies the put request asks more of it (`put_handler`,
   `put_end_to_endM`, `put_end_to_endML`, the transaction ones, `clientPortTable_ok`'s put and transaction rows, `raftKV_serverM`), as
   the seven axioms of cause `putRequestIs` above.
+
+**Who supplies the stronger premises, and what needs a sign-off** (coordinator-E, #102, 7971790982: a reviewed, approved axiom counts as a supplier). A decoded request's
+frozen message comes from `grpc.Server.Serve.wp_proof` and the four `pb{Put,Range,DeleteRange,Txn}RequestT_reg`; their rows must be approved at their final fingerprints when
+this lands. What is left for Upamanyu is `client_port_mediated`, `CorruptionCheck.wp_Server_maintenance` and `CorruptionCheck.wp_ServeAt_maintenance`, which are among
+the 11 theorems of the `String` fix he has been asked about (no answer yet).
 
 Until this section was written, the ledger and the text sent to E named way 1 only. E found way 2 (#102, 7968664276); ways 3 to 5 were found when checking it.
 
@@ -187,8 +195,12 @@ review is `notes/axiom-review/string-unknown-fields.md` on that branch.
 A third axiom, `proto.MarshalIRR.coreOk`, is false for the same reason (a request with malformed unknown fields is proposed, and its entry does not
 decode at apply). Its fix is separate and not decided; the same note has it.
 
-## The reviewer's codec test
+## The reviewer's tests
 
-**Not here yet.** Coordinator-E's review tested that grpc v1.84's `CodecV2` decode of a nested `TxnRequest` copies: overwriting the wire buffer afterwards leaves the
-message unchanged, which is what the five registrations' frozen `recv` needs. E asked for that test (`c_test.go`) beside this
-note. Its place is `log-unary-stringers-gotest/codec_test.go.txt`; the file has not reached this branch, so nothing here reproduces that result.
+Coordinator-E's two test files are beside this note, in `log-unary-stringers-gotest/` (`go.mod`, `s_test.go`, `codec/c_test.go`; the only change is
+the `go.mod`: its module path, and the etcd API taken from the fork at the pin). E ran them against etcd `8c28a42`. Rerun 2026-12-22 against
+`7231ab3594cd`, the pin on `lean` that day (this branch's own is `a6650bcb13a0`), with `go test -race -count=1 -v ./...`: all pass.
+- `TestNoAlias` (`codec/`): grpc v1.84's `CodecV2` decode of a nested `TxnRequest` copies: overwriting the wire buffer afterwards leaves the message
+  unchanged, which is what the five registrations' frozen `recv` needs.
+- `TestDelRangeUfWire`: `DeleteRangeRequest.String` returns on well-formed unknown fields of every kind, 32 calls at once, and panics on five malformed ones.
+- `TestLoggablePut`: the loggable put's `String` returns, 32 calls at once.
