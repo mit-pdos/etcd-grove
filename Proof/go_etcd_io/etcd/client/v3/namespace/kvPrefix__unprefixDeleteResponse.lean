@@ -49,7 +49,7 @@ theorem kvPrefix.unprefixDeleteResponse.wp_proof :
       rw [unpfxUpTo_get _ _ _ (by omega)]; exact hv
     icases (BigSepL2.bigSepL2_insert_acc hp hv') $$ Hps with ⟨Hkv, Hback⟩
     iunfold kvIsK at Hkv
-    icases Hkv with ⟨%ksl, %vsl, HK, #Hk, #Hc, #Hm, #Hver, #Hval, #Hvs, #Hl, %Hpn⟩
+    icases Hkv with ⟨%ksl, %vsl, HK, #Hk, Hcap, #Hc, #Hm, #Hver, #Hval, #Hvs, #Hl, %Hpn⟩
     ihave %Hkl := ownSlice_len _ _ _ $$ Hk
     ihave %Hkw := ownSlice_wf _ _ _ $$ Hk
     ihave %Hsll := ownSlice_len _ _ _ $$ Hsl
@@ -80,12 +80,15 @@ theorem kvPrefix.unprefixDeleteResponse.wp_proof :
       rw [h1, ← Hkl.1]
       simp [subslice, EtcdKv.unpfx]
     rw [hsub]
-    ihave Hnew : kvIsK (GF := GF) p (v.unpfx q.length) $$ [HK]
+    ihave Hcap := (ownSliceCap_slice (V := w8) ksl (W64 (q.length : Int)) (DFrac.own 1)
+      ⟨Hsb.1, Hsb.2.1, Hsb.2.2⟩).1 $$ Hcap
+    ihave Hnew : kvIsK (GF := GF) p (v.unpfx q.length) $$ [HK Hcap]
     · iunfold kvIsK
       iexists (slice.slice ksl w8 (W64 (q.length : Int)) ksl.len), vsl
       simp only [EtcdKv.unpfx]
       isplitl [HK]
       · iexact HK
+      iframe Hcap
       iframe #
       ipureintro; exact Hpn
     ihave Hps := Hback $$ %p %(v.unpfx q.length) Hnew
