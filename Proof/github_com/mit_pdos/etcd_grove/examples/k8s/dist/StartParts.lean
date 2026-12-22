@@ -346,7 +346,8 @@ theorem nodes_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.c
 
 /-- The members' client endpoints are a sublist of the members' addresses. -/
 theorem eps_sublist (ms : List etcd_dist.Member) :
-    (ms.map etcd_dist.Member.client).Sublist (ms.flatMap (fun m => [m.peer, m.client])) := by
+    (ms.map etcd_dist.Member.client).Sublist (ms.flatMap etcd_dist.Member.addrs) := by
+  refine List.Sublist.trans ?_ (etcd_dist.memberAddrs_sublist ms)
   induction ms with
   | nil => simp
   | cons m ms ih => simpa using (ih.cons_cons m.client).cons m.peer

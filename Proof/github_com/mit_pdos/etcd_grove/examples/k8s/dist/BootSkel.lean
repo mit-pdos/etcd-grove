@@ -60,7 +60,7 @@ theorem Deployment.WellFormed.addrs {d : Deployment} (Hd : d.WellFormed) :
   refine ⟨Hd.2.2.2.2.2.2.2.2.2, fun a ha => ?_⟩
   rw [List.append_assoc, List.mem_append] at ha
   rcases ha with ha | ha
-  · exact Hd.1.addrs.2 a (List.mem_append_left _ ((etcd_dist.memberAddrs_sublist d.cluster.members).subset ha))
+  · exact Hd.1.addrs.2 a (List.mem_append_left _ ha)
   · exact (Hd.2.2.2.2.2.2.2.2.1 a ha).2
 
 /-- The statement's premises except the deployment's well-formedness, as one hypothesis's binders. -/
