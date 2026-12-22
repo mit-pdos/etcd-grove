@@ -13,7 +13,6 @@ Re-indexed by the cluster view (O1, option B, `notes/etcd-dist-plan.md` §18; th
 - `lessorAbsentStays_dist.law`: at a member of the view, a lease absent from the lessor's history after it was
   there stays absent (leaseexpiryN's `lease.lessorAt_absent_stays`, whose `lessorRdInv` is the member's heap);
   proved (`law_holds`) from the start's heap-free slot `lease.lessorSlot (Γ.ls mid)` (F2, 2026-11-26).
-- `clientCoreAt_of_new`: what `Client.Close` reads of a client, from `New`'s result.
 -/
 module
 
@@ -60,38 +59,6 @@ instance leaseMember_persistent (Γ : DistView) (a : GoString) :
   unfold leaseMember; infer_instance
 
 end member
-
-section core
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-/-- **What `Client.Close` reads of a client, from `New`'s result**: `retryClientOk` gives it non-nil
-with its logger, `clientKVAt` its connection and call options, `clientNoProxy` its configuration. -/
-theorem clientCoreAt_of_new [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    (cl : Loc) (eps : List GoString) (V : WEnv GF) :
-    isNewClient cl eps V ∗ clientNoProxy cl ⊢ clientCoreAt cl := by
-  iintro ⟨#Hnc, #Hnp⟩
-  iunfold isNewClient at Hnc
-  icases Hnc with ⟨#Hkv, #Hrc, -⟩
-  iunfold clientKVAt at Hkv
-  icases Hkv with ⟨%Hnn, %conn, %sl, #Hconn, -, #Hco, -⟩
-  iunfold retryClientOk at Hrc
-  icases Hrc with ⟨-, #Hlg, -⟩
-  iunfold clientNoProxy at Hnp
-  icases Hnp with ⟨%cfg, %n, -, #Hcfg, -⟩
-  iunfold clientCoreAt
-  iframe Hlg
-  isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iexists conn; iexact Hconn
-  isplitr
-  · iexists sl; iexact Hco
-  iexists cfg; iexact Hcfg
-
-end core
 
 section view
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]

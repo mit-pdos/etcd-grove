@@ -57,7 +57,7 @@ the opaques below too). It also has 12 trusted opaque definitions in the family 
 | 2 | `grpc.ClientConn.Invoke.wp_proof` | axiom | the chain over an invoker meeting `grpcInvokerOk`/`grpcInvokerDone` | `call.go`; `stream.go` `newClientStream`, `withRetry`, replay, `csAttempt.*`; `model_clientconn.go` `getTransportConn`/`dialAddr`; `model_transport.go` client stream, `reader`, `recvQueue`; `rpc_util.go` parser | C |
 | 3 | `grpc.ClientConn.NewStream.wp_proof` | axiom | interceptor dispatch over a streamer meeting `grpcStreamerOk`, `cliStreamIs` | `stream.go:255` and the stream branch of `newClientStream` (watcher goroutine), `cs.Context()` | St |
 | 4 | `grpc.NewClient.wp_proof` (quepaxa widens it) | axiom | a `grpcConn` at the target's addresses with the options' facts | `clientconn.go:122-190`, `initParsedTargetAndResolverBuilder`, `initAuthority`, the chain builders | D |
-| 5 | `grpc.ClientConn.Close.wp_proof` | axiom | returns; `grpcConnClosed` | `clientconn.go:633-658` (`closeStream` on each stream) | C |
+| 5 | `grpc.ClientConn.Close.wp_proof` | proved (2026-12-22, #102 item 12; `ClientConn__Close.lean`, `CloseLinked.lean`) | returns `nil` or `ErrClientConnClosing`; `grpcConnClosed` | `clientconn.go:633-658` (`closeStream` on each stream) | C |
 | 6 | `grpc.ClientConn.Target.wp_proof` | axiom | returns a string | `return cc.target` | D |
 | 7 | `grpc.WithKeepaliveParams.wp_proof` | axiom | an option of kind `.keepalive` | `dialoptions.go:583` (a `logger.Warningf` below the minimum) | L |
 | 8, 9 | `grpcConn`, `grpcConn_persistent` | axiom (IProp + law) | the ClientConn | the `ClientConn` struct, `cc.mu`, `idleMu`, the resolver wrapper | D |

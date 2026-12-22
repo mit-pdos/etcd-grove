@@ -905,6 +905,8 @@ for _m in ["--apply", "--server"]:
         "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked")
 # (#81 nc2, 2026-12-03) grpc's `NewClient`, proved (`=EtcdGrove.grpc.wp_NewClient`)
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
+# (#102 item 12, 2026-12-22) `Client.Close` over grpc's `ClientConn.Close`, proved, and a context's `Err()`
+EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.CloseLinked", "Proof.context.Link"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:

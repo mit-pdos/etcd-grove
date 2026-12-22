@@ -87,8 +87,7 @@ theorem leaseReadCheck.wp_proof
     wp_auto
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl [addr] (Classical.choice hV) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl [addr] (Classical.choice hV) $$ Hnc
   ihave #Hmc : memberCli cl addr (Classical.choice hV) Γ mid $$ []
   · iunfold memberCli; iframe #
   icases leaseClientV_of_memberCli cl addr (Classical.choice hV) Γ mid $$ Hmc with ⟨%lp, #Hlc⟩

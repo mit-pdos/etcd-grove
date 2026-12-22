@@ -285,7 +285,7 @@ theorem Client.wp_proof
     iintro %v %Hv
     subst Hv
     try wp_auto
-    wp_apply wp_Close conn [drvAddr] [] [] anyRes $$ [] as %e2 #Hclosed
+    wp_apply wp_Close conn [drvAddr] [] [] anyRes $$ [] as %e2 ⟨#Hclosed, -⟩
     · iexact Hconn
     try wp_auto
     wp_apply wp_Background

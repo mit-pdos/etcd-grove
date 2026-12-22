@@ -5,7 +5,7 @@ Proof of `Spec/.../dist/client/principalOp.lean` (#50 F7 S7). Lean-first (no Roc
 client `userCli cl a V cfg` of one of the members' addresses `a`, whose principal is `who`'s or none, which is
 `Work.spec_dist`'s client (`userClientAt_of_userCli`, `watchClient_of_userCli`; the members' fact at `a`,
 `membersAt_of_mem`), with the principals' environment `akDistEnv` the service hands over (`akDistEnv_eq_G`);
-`auth.Work` through it, the deferred `Close` (`clientCoreAt_of_new`), the answer `true`.
+`auth.Work` through it, the deferred `Close` (`isNewClient_close`), the answer `true`.
 -/
 module
 
@@ -104,9 +104,8 @@ theorem principalOp.wp_proof
   ihave #Hu' := Hu
   iunfold userCli at Hu'
   icases Hu' with ⟨#Hnc, #Hnp, -, -, -⟩
-  ihave #Hcore := clientCoreAt_of_new cl [a] { tableWEnv Γ [a] tg V with T := tblOn Γ γR Lset (mOf a) }
-    $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl [a] { tableWEnv Γ [a] tg V with T := tblOn Γ γR Lset (mOf a) }
+    $$ Hnc
   wp_apply wp_Close as %ce -
   · iframe #
   (try wp_auto)

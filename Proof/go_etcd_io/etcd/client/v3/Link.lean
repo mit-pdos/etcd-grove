@@ -238,6 +238,7 @@ public import Proof.go_etcd_io.etcd.client.v3.authClient__UserChangePassword
 public import Proof.go_etcd_io.etcd.client.v3.authClient__UserDelete
 public import Proof.go_etcd_io.etcd.client.v3.authClient__UserGrantRole
 public import Proof.go_etcd_io.etcd.client.v3.authClient__UserRevokeRole
+public import Proof.go_etcd_io.etcd.client.v3.lessor__Close
 public import Proof.go_etcd_io.etcd.client.v3.lessor__Grant
 public import Proof.go_etcd_io.etcd.client.v3.lessor__KeepAlive
 public import Proof.go_etcd_io.etcd.client.v3.lessor__KeepAliveOnce
@@ -304,6 +305,8 @@ public import Perennial.Proof.math.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.grpc.NewClientLinked
+public import Proof.google_golang_org.grpc.CloseLinked
+public import Proof.context.Link
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseCodecOkLinked
 
@@ -323,6 +326,22 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+theorem rpctypes.EtcdError.wp_Error :
+    EtcdGrove.rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.rpctypes.EtcdError.Error.wp_proof
+
+theorem status.wp_FromError [HasExt reflectExt] :
+    EtcdGrove.status.FromError.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.status.FromError.wp_proof rpctypes.EtcdError.wp_Error
+
+theorem rpctypes.wp_ErrorDesc [HasExt reflectExt] :
+    EtcdGrove.rpctypes.ErrorDesc.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.rpctypes.ErrorDesc.wp_proof status.wp_FromError
+
+theorem rpctypes.wp_Error [HasExt reflectExt] :
+    EtcdGrove.rpctypes.Error.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.rpctypes.Error.wp_proof rpctypes.wp_ErrorDesc status.wp_FromError rpctypes.EtcdError.wp_Error
 
 theorem rand.wp_Float64 :
     EtcdGrove.rand.Float64.spec (GF := GF) (hG := hG) :=
@@ -363,22 +382,6 @@ theorem strings.wp_ToLower :
 theorem metadata.MD.wp_Copy :
     EtcdGrove.metadata.MD.Copy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.metadata.MD.Copy.wp_proof
-
-theorem rpctypes.EtcdError.wp_Error :
-    EtcdGrove.rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.rpctypes.EtcdError.Error.wp_proof
-
-theorem status.wp_FromError [HasExt reflectExt] :
-    EtcdGrove.status.FromError.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.status.FromError.wp_proof rpctypes.EtcdError.wp_Error
-
-theorem rpctypes.wp_ErrorDesc [HasExt reflectExt] :
-    EtcdGrove.rpctypes.ErrorDesc.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.rpctypes.ErrorDesc.wp_proof status.wp_FromError
-
-theorem rpctypes.wp_Error [HasExt reflectExt] :
-    EtcdGrove.rpctypes.Error.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.rpctypes.Error.wp_proof rpctypes.wp_ErrorDesc status.wp_FromError rpctypes.EtcdError.wp_Error
 
 theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
@@ -579,9 +582,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem v3.Client.wp_Close :
+theorem v3.wp_ContextError [HasExt reflectExt] :
+    EtcdGrove.ContextError.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.ContextError.wp_proof rpctypes.wp_Error status.wp_FromError
+
+theorem v3.watchGRPCStream.wp_close [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.watchGRPCStream.close.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.watchGRPCStream.close.wp_proof v3.wp_ContextError
+
+theorem errors.wp_IsStatusErr :
+    EtcdGrove.errors.IsStatusErr.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.errors.IsStatusErr.wp_proof _root_.Perennial.errors.wp_Is
+
+theorem v3.watcher.wp_Close [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.watcher.Close.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.watcher.Close.wp_proof v3.watchGRPCStream.wp_close errors.wp_IsStatusErr
+
+theorem v3.lessor.wp_Close :
+    EtcdGrove.lessor.Close.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lessor.Close.wp_proof
+
+theorem v3.Client.wp_Close [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.Client.Close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.Close.wp_proof
+  EtcdGrove.Client.Close.wp_proof EtcdGrove.context.wp_ErrAny v3.wp_ContextError v3.watcher.wp_Close v3.lessor.wp_Close EtcdGrove.grpc.ClientConn.wp_Close
 
 theorem resolver.wp_New :
     EtcdGrove.resolver.New.spec (GF := GF) (hG := hG) :=
@@ -663,10 +686,6 @@ theorem v3.retryAuthClient.wp_Authenticate :
     EtcdGrove.retryAuthClient.Authenticate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.retryAuthClient.Authenticate.wp_proof etcdserverpb.authClient.wp_Authenticate
 
-theorem v3.wp_ContextError [HasExt reflectExt] :
-    EtcdGrove.ContextError.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.ContextError.wp_proof rpctypes.wp_Error status.wp_FromError
-
 theorem v3.authClient.wp_Authenticate [HasExt reflectExt] :
     EtcdGrove.authClient.Authenticate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.authClient.Authenticate.wp_proof v3.retryAuthClient.wp_Authenticate v3.wp_ContextError
@@ -678,10 +697,6 @@ theorem credentials.perRPCCredential.wp_UpdateAuthToken :
 theorem credentials.perRPCCredentialBundle.wp_UpdateAuthToken :
     EtcdGrove.credentials.perRPCCredentialBundle.UpdateAuthToken.spec (GF := GF) (hG := hG) :=
   EtcdGrove.credentials.perRPCCredentialBundle.UpdateAuthToken.wp_proof credentials.perRPCCredential.wp_UpdateAuthToken
-
-theorem errors.wp_IsStatusErr :
-    EtcdGrove.errors.IsStatusErr.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.errors.IsStatusErr.wp_proof _root_.Perennial.errors.wp_Is
 
 theorem v3.Client.wp_getToken [HasExt reflectExt] :
     EtcdGrove.Client.getToken.spec (GF := GF) (hG := hG) :=
@@ -1435,10 +1450,6 @@ theorem v3.watchGRPCStream.wp_broadcastResponse [go_etcd_io.etcd.server.v3.etcds
     EtcdGrove.watchGRPCStream.broadcastResponse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.watchGRPCStream.broadcastResponse.wp_proof
 
-theorem v3.watchGRPCStream.wp_close [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.watchGRPCStream.close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.close.wp_proof v3.wp_ContextError
-
 theorem v3.watchGRPCStream.wp_sendCloseSubstream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.sendCloseSubstream.spec (GF := GF) (hG := hG) :=
   EtcdGrove.watchGRPCStream.sendCloseSubstream.wp_proof
@@ -1510,10 +1521,6 @@ theorem v3.watcher.wp_closeStream [go_etcd_io.etcd.server.v3.etcdserver.api.v3rp
 theorem v3.watchGRPCStream.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.watchGRPCStream.run.wp_proof v3.watchGRPCStream.wp_newWatchClient v3.watchGRPCStream.wp_nextResume v3.watchGRPCStream.wp_dispatchEvent v3.watchGRPCStream.wp_addSubstream v3.watchGRPCStream.wp_closeSubstream v3.watchGRPCStream.wp_joinSubstreams v3.watchGRPCStream.wp_serveSubstream v3.watchGRPCStream.wp_newWatcherStreamBufLogger v3.watchRequest.wp_toPB v3.progressRequest.wp_toPB v3.watcher.wp_closeStream v3.wp_isHaltErr zap.Logger.wp_Debug zap.wp_Error zap.wp_Int64 v3.wp_ContextError errors.wp_IsStatusErr v3.watchGRPCStream.wp_backoffIfUnavailable
-
-theorem v3.watcher.wp_Close [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.watcher.Close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watcher.Close.wp_proof v3.watchGRPCStream.wp_close errors.wp_IsStatusErr
 
 theorem v3.watcher.wp_newWatcherGRPCStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG) :=

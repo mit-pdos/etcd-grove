@@ -54,7 +54,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 lease `id` (leaseexpiryN's `grantedAt`). -/
 def expiryAt [π : NetProtoGS] (Γ : DistView) (c : Loc) (id : w64)
     (b : Bool) : IProp GF :=
-  iprop(∃ (a : GoString) (V : WEnv GF) (mid : w64), memberCli c a V Γ mid ∗ clientCoreAt c ∗
+  iprop(∃ (a : GoString) (V : WEnv GF) (mid : w64), memberCli c a V Γ mid ∗ clientCloseAt c ∗
     (if b then ∃ (i : Nat) (σ : lease.LSnap), ⌜(σ.1.lookup id).isSome⌝ ∗ lease.lessorAt (Γ.ls mid) i σ
      else True))
 
@@ -183,8 +183,7 @@ theorem RunLeaseExpiry.wp_proof
       (try wp_auto)
       iapply HΦ; iframe Hlt
     subst Hcerr
-    ihave #Hcore := clientCoreAt_of_new cl [x] (Classical.choice hV) $$ [Hnc Hnp]
-    · iframe #
+    ihave #Hcore := isNewClient_close cl [x] (Classical.choice hV) $$ Hnc
     ihave #Hmc : memberCli cl x (Classical.choice hV) Γ mid $$ []
     · iunfold memberCli; iframe #
     (try wp_auto)

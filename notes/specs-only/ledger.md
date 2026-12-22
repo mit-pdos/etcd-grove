@@ -66013,3 +66013,23 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   unprefixing preserves them and `opRespMsgK_persist` can still discard write permission.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
+
+### 2026-12-22, #102 item 12 (cclose), `Client.Close` over its body: what closing a client needs
+
+- **Specs.** `Client.Close.spec` (premise), `watcher.Close.spec` and `watchGRPCStream.close.spec` (premises, weaker),
+  `NewLease.spec`/`NewLeaseFromLeaseClient.spec` (posts, stronger), `isNewClient` (one more conjunct), grpc's
+  `ClientConn.Close.spec` (post, stronger), `grpcInit` (one more fact); new `lessor.Close.spec`.
+- **Why.** `Client.Close.spec` took `clientCoreAt c` (non-nil, logger, connection, options, configuration), which says
+  nothing of the cancel function, the `Watcher` or the `Lease` the body uses: not provable over the body, only assumed
+  (`Client.Close.implOk`). `watcher.Close.spec` took the servers' facts (`isClientWatcherR`), which a client holder does
+  not have, though closing reads none. grpc's `Close` said nothing of the error it returns, which `ContextError` needs
+  (`clientErr`, `statusErrOk`).
+- **Change.** `Client.Close.spec` takes `clientCloseAt c` (`InvClientClose.lean`, persistent: concurrent and repeated
+  closes): context and cancel function, the watcher without servers' facts (`isClientWatcherCore`), the lessor
+  (`lessorCloseAt`), the connection (`grpcConn`). `newClient` proves it before the token fetch (where it closes a failed
+  client itself) and `isNewClient` carries it, so every caller has it from its client (`isNewClient_close`). A stream in
+  the watcher's lock is kept with `wgsCloseAt` beside its guarded invariants (`wgsGuard`; `wgsCloseAt_of`).
+  `ClientConn.Close` returns `nil` or `ErrClientConnClosing`'s value, and `grpcInit` says that value is one grpc's
+  `status` accepts (from `status.Error`'s post, in grpc's proved initializer).
+- **Discharged.** All callers of `Client.Close` (`newClient`; `examples/etcd/dist/client`'s and `examples/k8s/dist`'s
+  programs) hold `isNewClient`; none holds less. No caller or theorem statement of a program changes.

@@ -66,7 +66,7 @@ theorem wp_RunCompact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   RunCompact.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     checked.wp_proof ended.wp_proof wp_checkCompactRev EtcdGrove.strconv.Itoa.wp_proof
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
-    EtcdGrove.Client.Close.wp_proof WithRev.wp_proof _root_.Perennial.time.wp_AfterFunc
+    client.v3.Client.wp_Close WithRev.wp_proof _root_.Perennial.time.wp_AfterFunc
     _root_.Perennial.time.Timer.wp_Stop etcdstart.wp_Collect client.v3.kv.wp_Put client.v3.kv.wp_Get
     client.v3.kv.wp_Compact (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny)
 

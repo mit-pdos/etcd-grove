@@ -202,8 +202,7 @@ theorem RunCompact.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) $$ Hnc
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)

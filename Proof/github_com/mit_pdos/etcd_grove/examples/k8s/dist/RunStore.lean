@@ -56,29 +56,6 @@ instance storeDoOk_persistent (c : StoreCfg GF DObj) (g0 : HSt) (libState : link
     Persistent (storeDoOk c g0 libState E addrsL cd) := by
   unfold storeDoOk; infer_instance
 
-/-- `clientCoreAt_of_new` (`etcd/dist/client/LeaseDefs.lean`) without its `v3rpc.Assumptions`, which its
-proof does not use and `RunStore.spec` does not take. -/
-theorem clientCoreAt_of_new' (cl : Loc) (eps : List GoString) (V : WEnv GF) :
-    isNewClient cl eps V ∗ clientNoProxy cl ⊢ clientCoreAt cl := by
-  iintro ⟨#Hnc, #Hnp⟩
-  iunfold isNewClient at Hnc
-  icases Hnc with ⟨#Hkv, #Hrc, -⟩
-  iunfold clientKVAt at Hkv
-  icases Hkv with ⟨%Hnn, %conn, %sl, #Hconn, -, #Hco, -⟩
-  iunfold retryClientOk at Hrc
-  icases Hrc with ⟨-, #Hlg, -⟩
-  iunfold clientNoProxy at Hnp
-  icases Hnp with ⟨%cfg, %n, -, #Hcfg, -⟩
-  iunfold clientCoreAt
-  iframe Hlg
-  isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iexists conn; iexact Hconn
-  isplitr
-  · iexists sl; iexact Hco
-  iexists cfg; iexact Hcfg
-
 /-- The clock's invariant (`CounterClock`), apart from lintest's. -/
 abbrev k8sdistClockN : Namespace := nroot.@"k8sdistClock"
 
@@ -284,8 +261,7 @@ theorem RunStore.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new' cl epsL (Classical.choice hV) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl epsL (Classical.choice hV) $$ Hnc
   ihave ⟨%api, #Hkvc⟩ := kvClient_of_new cl epsL (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
   · iframe #
   wp_auto

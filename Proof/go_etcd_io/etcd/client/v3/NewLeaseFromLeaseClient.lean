@@ -67,6 +67,7 @@ theorem NewLeaseFromLeaseClient.wp_proof
     (try wp_auto)
     ipersist donec
     ipersist stopCtx
+    ipersist stopCancel
     ipersist lg
     ipersist firstKeepAliveTimeout
     ipersist remote
@@ -90,9 +91,16 @@ theorem NewLeaseFromLeaseClient.wp_proof
     iexists «$r0_ptr»
     isplitr
     · ipureintro; rfl
-    unfold lessorAtS
-    iexists dc, γd, sctx, _, lg, _, γr, rlc, sl
+    isplitl
+    · unfold lessorAtS
+      iexists dc, γd, sctx, _, lg, _, γr, rlc, sl
+      iframe #
+    unfold lessorCloseAt
+    iexists dc, γd, scancel
     iframe #
+    unfold cancelAny
+    iexists _
+    iexact Hscan
   · (try wp_auto)
     rw [decide_eq_false Hcnn]
     (try wp_auto)
@@ -114,6 +122,7 @@ theorem NewLeaseFromLeaseClient.wp_proof
     (try wp_auto)
     ipersist donec
     ipersist stopCtx
+    ipersist stopCancel
     ipersist lg
     ipersist firstKeepAliveTimeout
     ipersist remote
@@ -137,9 +146,16 @@ theorem NewLeaseFromLeaseClient.wp_proof
     iexists «$r0_ptr»
     isplitr
     · ipureintro; rfl
-    unfold lessorAtS
-    iexists dc, γd, sctx, _, lg, _, γr, rlc, sl
+    isplitl
+    · unfold lessorAtS
+      iexists dc, γd, sctx, _, lg, _, γr, rlc, sl
+      iframe #
+    unfold lessorCloseAt
+    iexists dc, γd, scancel
     iframe #
+    unfold cancelAny
+    iexists _
+    iexact Hscan
 
 end proof
 

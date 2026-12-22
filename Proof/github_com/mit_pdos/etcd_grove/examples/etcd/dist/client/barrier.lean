@@ -78,8 +78,7 @@ theorem barrier.wp_proof
   ihave #Hu' := Hu
   iunfold userCli at Hu'
   icases Hu' with ⟨#Hnc, #Hnp, -, -, -⟩
-  ihave #Hcore := clientCoreAt_of_new rcl [addr] V $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close rcl [addr] V $$ Hnc
   ihave #Huc' := Huc
   iunfold userClientAt at Huc'
   icases Huc' with ⟨#Hkc, -⟩

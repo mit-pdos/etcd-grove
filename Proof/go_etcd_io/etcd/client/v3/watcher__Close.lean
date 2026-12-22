@@ -43,8 +43,8 @@ theorem watcher.Close.wp_proof
   · iapply isCtxErr_descIs
     iapply _root_.Perennial.context.isCtxErr_of_Canceled $$ Pctx Hce
   ihave #Hw' := Hw
-  iunfold isClientWatcherR at Hw'
-  icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
+  iunfold isClientWatcherCore at Hw'
+  icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, -, #Hlgok, %Hlgb⟩
   wp_auto
   icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
@@ -81,9 +81,9 @@ theorem watcher.Close.wp_proof
       iintro %i %key %v ⟨%Hki, %Hmv⟩ ⟨%v0, %e, Hws, err, #Hse⟩
       wp_auto
       ihave ⟨%G, %HG, #HGg⟩ := BigSepM.bigSepM_lookup Hmv $$ HMs
-      ihave #HGw := wgsGuard_elim V G callSl $$ [$Hf $HGg]
+      ihave #HGw := wgsGuard_close V G callSl $$ HGg
       rw [← HG.1]
-      wp_apply wp_close V G callSl $$ [] as %werr #Hwe
+      wp_apply wp_close G $$ [] as %werr #Hwe
       · iframe #
       cases werr with
       | nil =>

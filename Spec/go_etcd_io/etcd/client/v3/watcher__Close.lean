@@ -3,7 +3,7 @@
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.InvWatch
+public import Proof.go_etcd_io.etcd.client.v3.InvWatcherCore
 
 @[expose] public section
 
@@ -27,13 +27,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `w.Close()`: closes the watcher (its streams map `nil`) and every stream (`close`); returns an
-error. -/
+error. (#102 item 12, 2026-12-22) It takes the watcher without the servers' facts (`isClientWatcherCore`, what a
+client keeps; `isClientWatcherCore_of_R`); until then `isClientWatcherR`. -/
 abbrev watcher.Close.spec : Prop :=
   ∀ (V : WEnv GF) (w : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.errors ∗ isPkgInit (PROP := IProp GF) pkg_id.context ∗
       (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗
-        ⌜_root_.Perennial.errors.IsPointerError e⌝) ∗ isClientWatcherR V w }}
+        ⌜_root_.Perennial.errors.IsPointerError e⌝) ∗ isClientWatcherCore V w }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
 

@@ -32,16 +32,10 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 theorem watchGRPCStream.close.wp_proof
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     watchGRPCStream.close.spec (GF := GF) (hG := hG) := by
-  intro V G callSl
+  intro G
   wp_start as #Hg
-  iunfold isWGS at Hg
-  icases Hg with ⟨%Hgnn, #Hcv, #Hsf, #Hlg', #Howner, #Hremote, #Hcallo, #Hctx, #Hckey, #Hcancel,
-    #Hreqc, #Hrespc, #Hdonec, #Herrc, #Hclosingc, #Hglg, #HisCtx, #Hcspec, #Hbreq, #Hberr, #Hbcl,
-    #Hbdone, -⟩
-  iunfold watchSrvFacts at Hsf
-  icases Hsf with ⟨-, #Hcf⟩
-  iunfold watchConnFacts at Hcf
-  icases Hcf with ⟨-, -, -, -, #Heof, -, #Hcea, -, -⟩
+  iunfold wgsCloseAt at Hg
+  icases Hg with ⟨%Hgnn, #Hctx, #Hcancel, #Hdonec, #Herrc, #HisCtx, #Hcspec, #Hberr, #Hbdone, #Heof, #Hcea⟩
   iunfold ctxErrClientAllW at Hcea
   ihave #Hce := Hcea $$ %G.ctx %G.cd HisCtx
   iunfold context.cancelSpec at Hcspec

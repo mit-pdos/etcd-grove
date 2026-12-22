@@ -236,6 +236,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   · subst Hderr
     wp_auto
     ipersist conn
+    ipersist cancel
     ihave #HconnG' := HconnG
     iunfold isEtcdConnG at HconnG'
     icases HconnG' with ⟨%ic, #Hgc, -, -⟩
@@ -258,7 +259,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iframe conn callOpts Hdslok
     wp_apply wp_NewCluster «$r0_ptr» $$ [$Hcore] as %vc -
     wp_apply wp_NewKV «$r0_ptr» conn $$ [$HkvS] as %vkv ⟨%api, %Hvkv, #HapiS⟩
-    wp_apply wp_NewLease «$r0_ptr» conn $$ [$Hcore $HkvS] as %vl ⟨%lp, %Hvl, #HlpS⟩
+    wp_apply wp_NewLease «$r0_ptr» conn $$ [$Hcore $HkvS] as %vl ⟨%lp, %Hvl, #HlpS, #HlpC⟩
     iunfold callOptsAt at Hdslok
     icases Hdslok with ⟨%cvs, #Hcvs, -, #Hcvok, -⟩
     wp_apply wp_NewWatcher { V.atEps eps with conn := conn, ics := [ic] } «$r0_ptr» dsl cvs
@@ -272,6 +273,32 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     ipersist Watcher
     ipersist Lease
     ipersist Auth
+    -- (#102 item 12) the client can be closed: by `newClient` when the token's fetch fails, and by its owner
+    ihave #Hclose : clientCloseAt (GF := GF) «$r0_ptr» $$ []
+    · iunfold clientCloseAt
+      isplitr
+      · ipureintro; exact Hcnn
+      isplitl []
+      · iexists cancel
+        iframe cancel
+        unfold cancelAny
+        iexists _
+        iexact Hcancel
+      isplitl []
+      · iexists ctx', _
+        iframe HcliCtx
+        iexact Hctx'
+      isplitl []
+      · iexists w, _
+        subst Hwi
+        iframe Watcher
+        iexact Hcw
+      isplitl []
+      · iexists lp
+        iframe Lease HlpC
+      iexists conn, _, _, _, _
+      iframe conn
+      iexact Hgc
     -- (C1) the client is ready: its `Auth` set, and what the token fetch needs
     ihave #Hca : clientAuthAt (GF := GF) «$r0_ptr» eps P $$ []
     · unfold clientAuthAt
@@ -363,7 +390,7 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     cases terr with
     | ok e =>
       wp_auto
-      wp_apply wp_Close «$r0_ptr» $$ [$Hcore] as %cerr -
+      wp_apply wp_Close «$r0_ptr» $$ [$Hclose] as %cerr -
       wp_bind (App (Val #cf) (Val #()))
       iapply Hcf
       inext
@@ -446,12 +473,14 @@ theorem newClient.wp_proofF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         iapply (onceClient_of «$r0_ptr» conn eps cfg' h1)
         iframe HkvS HconnG Hready Hcfg'
       -- (#101 item 6 D) its `Auth` over its `conn` field
-      iexists conn, ap
-      iunfold clientKVAtS at HkvS
-      icases HkvS with ⟨-, %slS, #HcS, -⟩
-      iframe HcS Auth
-      iapply authObjAtC_of
-      iframe HapS Hconn
+      isplitl []
+      · iexists conn, ap
+        iunfold clientKVAtS at HkvS
+        icases HkvS with ⟨-, %slS, #HcS, -⟩
+        iframe HcS Auth
+        iapply authObjAtC_of
+        iframe HapS Hconn
+      iexact Hclose
     isplitl []; rotate_left
     · iunfold clientMaintenance
       iintro !> %ep %Hep

@@ -461,6 +461,7 @@ theorem cliMdOk_nil : ⊢ cliMdOk (GF := GF) map.nil (∅ : GMap GoString GoSlic
   ipureintro
   exact ⟨rfl, GMap.map_size_empty⟩
 
+omit [HasExt netExt] π σs in
 /-- **`st.Err()` of a read-only status of a code other than `OK`** (`internal/status/status.go:125`:
 `&Error{s: s}`): a fresh `*status.Error` holding it (`status.grpcStatusIs`). What `closeStream`'s
 callers pass after `transportFailure`, `status.New`, `status.Newf`. -/

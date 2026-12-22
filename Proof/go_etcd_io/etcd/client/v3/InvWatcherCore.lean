@@ -84,6 +84,17 @@ theorem isClientWatcherR_of_core (V : WEnv GF) (w : Loc) :
   · ipureintro; exact Hw
   ipureintro; exact Hp
 
+/-- **The watcher's facts without the server's** (a projection; what `watcher.Close` takes). -/
+theorem isClientWatcherCore_of_R (V : WEnv GF) (w : Loc) :
+    isClientWatcherR V w ⊢ isClientWatcherCore V w := by
+  unfold isClientWatcherCore isClientWatcherR watchSrvFacts
+  iintro ⟨%callSl, %vs, %Hw, #H1, #H2, #H3, #H4, #H5, #H6, ⟨#Hst, -⟩, #Hlg, %Hp⟩
+  iexists callSl, vs
+  iframe #
+  isplitr
+  · ipureintro; exact Hw
+  ipureintro; exact Hp
+
 /-- **The watcher with the facts of its connection's server and the firing capability** is `isClientWatcher`. -/
 theorem isClientWatcher_of_core (V : WEnv GF) (w : Loc) :
     isClientWatcherCore V w ∗ watchConnFactsF V ⊢ isClientWatcher V w := by

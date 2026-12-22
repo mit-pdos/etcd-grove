@@ -91,7 +91,7 @@ theorem wp_RunMoveLeader_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt
   have ws : maintStatusCall R P :=
     wp_maintenance_Status_registered Member P
       (fun ep => by unfold Member moveLeaderMember; exact sep_elim_left)
-      hStatusRequest hStatusResponse grpc.ClientConn.Close.wp_proof
+      hStatusRequest hStatusResponse grpc.ClientConn.wp_Close
   have wm : moveLeaderCall R :=
     maintenance.MoveLeader.wp_proofDist Member
       (fun ep => by unfold Member moveLeaderMember; exact sep_elim_right)
@@ -105,7 +105,7 @@ theorem wp_RunMoveLeader_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (moveRound.wp_proof R P hAs (pickInt.wp_proof github_com.goose_lang.primitive.wp_RandomUint64)
       context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny ws wm
       ResponseHeader.GetMemberId.wp_proofStatus sync.Mutex.wp_Lock sync.Mutex.wp_Unlock)
-    ended.wp_proof Client.Close.wp_proof strconv.Itoa.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+    ended.wp_proof client.v3.Client.wp_Close strconv.Itoa.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
 
 open go_etcd_io.etcd.api.v3 EtcdPb in
 /-- The moveLeader workload with MoveLeader's two registrations linked; Status's stay premises. -/

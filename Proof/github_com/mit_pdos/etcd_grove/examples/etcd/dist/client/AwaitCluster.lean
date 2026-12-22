@@ -1,6 +1,6 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/AwaitCluster.lean`: the client
-(`newClient.spec`; on its failure, `false`), the deferred `Close` (`Client.Close.spec`, at `clientCoreAt_of_new`),
+(`newClient.spec`; on its failure, `false`), the deferred `Close` (`Client.Close.spec`, at `isNewClient_close`),
 then the loop of `readyTries` tries, each the request timeout's context (`client.wp_WithTimeout_bg`),
 `cli.Get(ctx, "dist/ready")` through the `KV` field by `kv.Get.spec` at the client's `isKv`
 (`kvClient_of_new`, `isKv_of_kvClientAt`), the cancel, and on `nil` `true`, else `time.Sleep`. A liveness wait:
@@ -74,8 +74,7 @@ theorem AwaitCluster.wp_proof
     wp_auto
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl epsL (Classical.choice hne) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl epsL (Classical.choice hne) $$ Hnc
   ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl epsL (Classical.choice hne) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hkc' := Hkc

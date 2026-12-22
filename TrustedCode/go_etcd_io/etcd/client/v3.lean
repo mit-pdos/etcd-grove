@@ -1,7 +1,8 @@
 /-
 Trusted code for `go.etcd.io/etcd/client/v3`, in namespace `go_etcd_io.etcd.client.v3` like the
-generated package (`Code/go_etcd_io/etcd/client/v3.toml`): its `init` function, `Client.Close` and
-`streamKeyFromCtx`, as `opaque` bodies (`WithRequireLeader` and `withVersion` translated since pinEb, 2026-12-16).
+generated package (`Code/go_etcd_io/etcd/client/v3.toml`): its `init` function and
+`streamKeyFromCtx`, as `opaque` bodies (`Client.Close` translated since 2026-12-22,
+#102 item 12; `WithRequireLeader` and `withVersion` translated since pinEb, 2026-12-16).
 -/
 module
 
@@ -47,17 +48,12 @@ read this constant as `λ: <>, #()` and it is the theorem `init_0_implOk_witness
 of whatever instance, which an instance binding it to a non-returning body refuted (etcd-grove#94). -/
 opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
-/-! ### The names-only functions and method etcd's axioms speak of (etcd-grove#94 N6, 2026-12-15)
+/-! ### The names-only function etcd's axioms speak of (etcd-grove#94 N6, 2026-12-15)
 
-Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
-`Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold (ptr Client)`). **An `opaque` body, not a
-model**: the claim made about each is its trust-boundary axiom `X.implOk`
+It is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
+`Assumptions` pin the table entry (`FuncUnfold`). **An `opaque` body, not a
+model**: the claim made about it is its trust-boundary axiom `X.implOk`
 (`Proof/go_etcd_io/etcd/client/v3/ImplOk.lean`). -/
-
-/-- `client.go:147-159` (etcd fork `8b012706e4ed`) `func (c *Client) Close() error`: `c.cancel()`; the
-`Watcher` and the `Lease` closed when non-nil; `ContextError(c.ctx, c.conn.Close())` when `c.conn` is
-non-nil, else `c.ctx.Err()`. Claim: `Client.Close.implOk`. -/
-opaque Client.Close.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `watch.go:1102-1107` (etcd fork `8b012706e4ed`) `func streamKeyFromCtx(ctx context.Context) string`:
 `fmt.Sprintf("%+v", map[string][]string(md))` of `metadata.FromOutgoingContext(ctx)`'s metadata when

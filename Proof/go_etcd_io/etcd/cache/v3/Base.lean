@@ -856,6 +856,129 @@ def grpcHttp2ErrCodeNames : List GoString :=
 
 theorem grpcHttp2ErrCodeNames_length : grpcHttp2ErrCodeNames.length = 14 := rfl
 
+/-- **The error value `e`'s `Error()` returns `m`, the same string on every call** (persistent;
+fromerror-stable, 2026-11-06): what `status.FromError` needs to take the string as the error's
+description (`errDesc`): it calls `Error()` on each call, so an `Error()` that reads mutable state
+(`examples/axiomcx/flipdesc`, `notes/axiom-review/invoker-filled.md`) has no one description.
+Stronger than `errorStringSpec` (`errorMsgIs_errorStringSpec`), which the printing paths keep.
+A partial-correctness WP: it says each call returns `m` *or does not return*, so it does not pin `m`
+against later divergence (an `Error()` that starts looping holds `errorMsgIs e m` for every `m` from
+then on). A pure fact about `m` may only come from a call made while it held, with `m` fixed before the
+call (a precondition), never from a wand applied to an `errorMsgIs` proved later (fromerror-wand,
+2026-11-18: `notes/fromerror-wand.md`, `examples/axiomcx/fromerrorflip`). -/
+def errorMsgIs (e : GoInterfaceOk) (m : GoString) : IProp GF :=
+  iprop(□ ∀ Φ : val → IProp GF, ▷ Φ #m -∗
+    WP (App (Val #(methods e.ty go!"Error" e.v)) (Val #())) {{ Φ }})
+
+instance errorMsgIs_persistent (e : GoInterfaceOk) (m : GoString) :
+    Persistent (errorMsgIs (GF := GF) e m) := by
+  unfold errorMsgIs; infer_instance
+
+/-- **The methods grpc's `status` and Go's `errors.Is` call on the error `e` return**
+(persistent; unit P3a), if `e`'s type has them (both are called through a type assertion):
+`GRPCStatus() *Status` (`status.FromError`/`Code`/`Convert`) and `Is(error) bool`
+(`errors.Is`, for any target). (fromerror-stable, 2026-11-06) `GRPCStatus()` returns one fixed
+status `s`, so the code and message `status.FromError` reads are the error's (`statusCode`,
+`errDesc`); and `Is` returns `true` only for a target with the same description
+(`errors.IsStatusErr`'s post: an `Is` that answered `true` regardless would refute it; errdesc stage 2b,
+2026-11-21: of descriptions `m`, `m'` the caller fixes, `descIs`, until then the pure `errDesc`).
+(k8s 7f-5a-P step 5, E1, approved by etcd-grove-81 2026-11-15) The status `s` is read-only: grpc's
+`*Status` is not immutable in Go (a whole-struct assignment `*s = *t` from any package copies its
+unexported fields); the fact is a guarantee of the producer that built `s` (with `status.New`/`Error`)
+and never writes it after, as grpc and etcd do (`examples/premisefix/grpcstatusro`;
+`notes/k8s-7f5a-draft.md` §11.2); a status may be shared (package-level `status.Error` values).
+(errdesc stage 2a, 2026-11-20) Read-only with some code `c` and message `m`, the per-run relation
+`status.statusAt s c m` (until then `grpcStatusRO s (statusCode e)`, the pure `statusCode`).
+(status-bodies, 2026-11-25, #24 7175612915) An error with `GRPCStatus() *Status` is a `*status.Error`
+holding that status (`status.grpcStatusIs`: its field `s`, read-only), not one whose `GRPCStatus()` has a
+WP returning it: one WP per fact, which no proof calling `GRPCStatus()` once can make agree
+(`status.FromError`'s code and message); the WP follows (`grpcStatusIs_wp`). True of grpc and of the
+code translated here, where `*status.Error` is the only type with that method.
+(pinE isclause, 2026-12-16, #94) The target's description `m'` is given only for a `*status.Error`
+target (one conjunctive premise `target = ok tii ∧ tii.ty = *status.Error`), so a non-`*status.Error`
+target must get `false`: true of every error this is proved of, `*status.Error` (grpc v1.84.0
+`internal/status/status.go:222-228`: `target.(*Error)` fails, `return false`; `status.wp_Error_Is`) and
+the errors without an `Is` method (`EtcdError`, `*errors.errorString`, the client and context errors:
+vacuous). Until then `descIs target m'` of any target, which put `methods target.ty "Error"` (through
+`descIs`'s `errorMsgIs`) of an untyped target in every statement reaching this.
+(pinE selfdesc, 2026-12-16, #94) An error with `Is` is a `*status.Error` (with `GRPCStatus`) holding a
+read-only status of message `m` (`status.grpcStatusIs`), which the clause gives, and `Is` answers `true`
+only for a `*status.Error` target whose status's message is `m` (the target's status, asked as
+`grpcStatusIs`, not `descIs`). Until then the clause took the error's own description `descIs e m` from
+the caller and the target's as `descIs target m'`: through `descIs`'s `errorMsgIs`, `methods e.ty
+"Error"` of an untyped `e`. True of every error this is proved of: `*status.Error` (grpc v1.84.0
+`internal/status/status.go:216-228`: its methods `GRPCStatus` and `Is`; `Is` is `false` unless the target
+is a `*Error`, then `proto.Equal` of the two statuses; `status.wp_Error_Is`), and vacuous for the errors
+without `Is` (etcd `api/v3rpc/rpctypes/error.go:248,252`; go1.27 `src/errors/errors.go:73`,
+`src/context/context.go:176-178`). -/
+def grpcErrMethodsOk (e : GoInterfaceOk) : IProp GF :=
+  iprop((⌜methodSet e.ty !! go!"GRPCStatus" =
+      some (go.Signature [] false
+        [go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty])⌝ →
+    ∃ (s : Loc) (c : w32) (m : GoString), EtcdGrove.status.grpcStatusIs e s c m) ∗
+    (⌜methodSet e.ty !! go!"Is" = some (go.Signature [go.error] false [go.bool])⌝ →
+    ⌜e.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ ∗
+    ⌜methodSet e.ty !! go!"GRPCStatus" = some (go.Signature [] false
+        [go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty])⌝ ∗
+    ∃ (s : Loc) (c : w32) (m : GoString), EtcdGrove.status.grpcStatusIs e s c m ∗
+    □ ∀ (target : GoInterface) (m' : GoString) (Φ : val → IProp GF),
+      (∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
+        tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
+        ∃ (s' : Loc) (c' : w32), EtcdGrove.status.grpcStatusIs tii s' c' m') -∗
+      ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
+      WP (App (Val #(methods e.ty go!"Is" e.v)) (Val #target)) {{ Φ }}))
+
+/-- **An error's value is of its dynamic type** (#45, 2026-11-25), for the three kinds of target
+`errors.IsStatusErr` compares an error with (`errors.ComparableErr`): an `rpctypes.EtcdError`
+holds an `EtcdError`, a `deadlineExceededError` its only value `deadlineExceededError{}`, and a
+pointer type a pointer. Go's typing makes it true of every Go interface value; the model does not
+type interface values, so the producers of errors say it. -/
+def stTypedErr (e : GoInterfaceOk) : Prop :=
+  (e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+    ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError, e.v = #x) ∧
+  (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
+    e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)) ∧
+  (∀ T, e.ty = go.PointerType T → ∃ l : Loc, e.v = #l)
+
+omit package_sem in
+/-- **The model's reflection on an error's dynamic type is defined, and the type has a Lean
+representation** (reflect-ext, 2026-11-28): what `errors.As`'s no-match needs of an error
+(Perennial's `asNoMatchLeaf`, `AsDecided`'s `asModelled`, and `errRepr`, item 1), which
+`status.FromError` checks against grpc's `interface{ GRPCStatus() *Status }`. Go's typing makes the
+representation exist for every dynamic type, and the model's reflection is defined on the types the
+verified programs' errors have (pointer types, `rpctypes.EtcdError`, `deadlineExceededError`); the
+model does not type interface values, so the producers of errors say it, as for `stTypedErr`. -/
+def errReflOk (e : GoInterfaceOk) : Prop :=
+  _root_.Perennial.errors.asModelled e.ty ∧
+    ∃ (W : Type) (_ : ZeroVal W) (_ : TypedPointsto (GF := GF) W),
+      Nonempty (IntoValTyped (GF := GF) W e.ty)
+
+/-- **An error grpc's `status` functions accept** (persistent; unit P3a): `nil`, or a leaf error
+(`errors.isLeafError`: no `Unwrap` or `As` method, so `status.FromError`'s and `errors.Is`'s walks
+of its error tree only check it) whose `Error()` returns one fixed string (`errorMsgIs`:
+`FromError` calls it unless the error is a status error; fromerror-stable, 2026-11-06: it was any
+string on each call, `errorStringSpec`) and whose `GRPCStatus()` and `Is`, if it has them, behave
+(`grpcErrMethodsOk`). What `status.FromError` (`Spec/google_golang_org/grpc/
+status/FromError.lean`), `status.Code`, `errors.Is` (`Spec/errors/IsStatusErr.lean`), and through
+them `rpctypes.Error` and the client's retry interceptor, need. No `Format` method
+(premise-fixes-4, 2026-11-10): `fmt` prints it with its `Error` (`fmt.argOk`); grpc's
+`*status.Error`, `rpctypes.EtcdError` and the context errors have none (`examples/premisefix/
+fmtarg`). Its `Error` is `Error() string` (`noArgStringSig`; fmt soundness 2, 2026-11-18: what
+`fmt.argOk` asks since; true of every non-nil Go `error` value's dynamic type). (#45, 2026-11-25)
+Its value is of its dynamic type, for the types `errors.Is` compares it with (`stTypedErr`: Go's
+typing, which the model does not have). (reflect-ext, 2026-11-28) The model's reflection on its
+dynamic type is defined and the type has a Lean representation (`errReflOk`: what `errors.As`'s
+no-match in `status.FromError` needs; the producers of errors say it, as for `stTypedErr`). -/
+def statusErrOk (err : GoInterface) : IProp GF :=
+  iprop(□ ∀ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ →
+    (∃ m : GoString, errorMsgIs e m) ∗ ⌜errors.isLeafError e⌝ ∗ grpcErrMethodsOk e ∗
+    ⌜methodSet e.ty !! go!"Format" = none ∧
+      methodSet e.ty !! go!"Error" = some EtcdGrove.noArgStringSig⌝ ∗
+    ⌜stTypedErr e⌝ ∗ ⌜errReflOk (GF := GF) e⌝)
+
+instance statusErrOk_persistent (err : GoInterface) : Persistent (statusErrOk (GF := GF) err) := by
+  unfold statusErrOk; infer_instance
+
 /-- grpc's package fact (k8s 7e-1, 2026-11-10): `EnableTracing` (`var EnableTracing bool`, `trace.go:33`
 at v1.84.0, no initializer) holds `false` for good. Go allocates it zero-valued before grpc's first
 initializer runs; grpc's generated `Init.lean` takes the cell from the trust-boundary axiom
@@ -898,7 +1021,8 @@ C, 2026-12-04, third) And `http2ErrCodeNames` holds its literal's names (`grpcHt
 `errCodeString` indexes (`handleRSTStream`). (#81 group C, 2026-12-04, fourth; ledger) And `errConnClosing` holds
 its `*errorString` (with its message field), and `ErrClientConnClosing` a non-nil `*status.Error` carrying a gRPC
 status (`status.Error(codes.Canceled, …)`), both translated initializers never written after them, which
-`ClientConn.exitIdleMode` and `onCallBegin` return. -/
+`ClientConn.exitIdleMode` and `onCallBegin` return; (#102 item 12, 2026-12-22) one grpc's `status` accepts
+(`statusErrOk`), as `ClientConn.Close` returns it to clientv3's `ContextError`. -/
 abbrev grpcInit : IProp GF :=
   iprop(globalAddr google_golang_org.grpc.EnableTracing ↦□ false ∗
     globalAddr google_golang_org.grpc.metadataFromOutgoingContextRaw ↦□
@@ -951,7 +1075,7 @@ abbrev grpcInit : IProp GF :=
       x.[_root_.Perennial.errors.errorString, go!"s"] ↦□ (go!"grpc: the connection is closing" : GoString)) ∗
     (∃ e : GoInterface, globalAddr google_golang_org.grpc.ErrClientConnClosing ↦□ e ∗
       ⌜e ≠ GoInterface.nil ∧ hasGRPCStatus e ∧ ∀ ii, e = GoInterface.ok ii →
-        ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝) ∗
+        ii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧ ∃ l : Loc, ii.v = #l⌝ ∗ statusErrOk e) ∗
     ∃ dso : google_golang_org.grpc.serverOptions,
       globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜grpcDefaultSrvOpts dso⌝)
 
@@ -1115,24 +1239,6 @@ def errorStringSpec (e : GoInterfaceOk) : IProp GF :=
 instance errorStringSpec_persistent (e : GoInterfaceOk) :
     Persistent (errorStringSpec (GF := GF) e) := by
   unfold errorStringSpec; infer_instance
-
-/-- **The error value `e`'s `Error()` returns `m`, the same string on every call** (persistent;
-fromerror-stable, 2026-11-06): what `status.FromError` needs to take the string as the error's
-description (`errDesc`): it calls `Error()` on each call, so an `Error()` that reads mutable state
-(`examples/axiomcx/flipdesc`, `notes/axiom-review/invoker-filled.md`) has no one description.
-Stronger than `errorStringSpec` (`errorMsgIs_errorStringSpec`), which the printing paths keep.
-A partial-correctness WP: it says each call returns `m` *or does not return*, so it does not pin `m`
-against later divergence (an `Error()` that starts looping holds `errorMsgIs e m` for every `m` from
-then on). A pure fact about `m` may only come from a call made while it held, with `m` fixed before the
-call (a precondition), never from a wand applied to an `errorMsgIs` proved later (fromerror-wand,
-2026-11-18: `notes/fromerror-wand.md`, `examples/axiomcx/fromerrorflip`). -/
-def errorMsgIs (e : GoInterfaceOk) (m : GoString) : IProp GF :=
-  iprop(□ ∀ Φ : val → IProp GF, ▷ Φ #m -∗
-    WP (App (Val #(methods e.ty go!"Error" e.v)) (Val #())) {{ Φ }})
-
-instance errorMsgIs_persistent (e : GoInterfaceOk) (m : GoString) :
-    Persistent (errorMsgIs (GF := GF) e m) := by
-  unfold errorMsgIs; infer_instance
 
 /-- **`err` is a context error** (persistent; incomingof Part B, 2026-11-18): of a context error's shape
 (`ctxErrShape`), and its `Error()` stably returns one of Go's two context messages (`ctxErrMsg`), as
@@ -1308,72 +1414,6 @@ theorem isCtxErr_descIs [_root_.Perennial.errors.Assumptions] [_root_.Perennial.
     iexists go!"context deadline exceeded"
     iapply descIs_deadlineZero
 
-/-- **The methods grpc's `status` and Go's `errors.Is` call on the error `e` return**
-(persistent; unit P3a), if `e`'s type has them (both are called through a type assertion):
-`GRPCStatus() *Status` (`status.FromError`/`Code`/`Convert`) and `Is(error) bool`
-(`errors.Is`, for any target). (fromerror-stable, 2026-11-06) `GRPCStatus()` returns one fixed
-status `s`, so the code and message `status.FromError` reads are the error's (`statusCode`,
-`errDesc`); and `Is` returns `true` only for a target with the same description
-(`errors.IsStatusErr`'s post: an `Is` that answered `true` regardless would refute it; errdesc stage 2b,
-2026-11-21: of descriptions `m`, `m'` the caller fixes, `descIs`, until then the pure `errDesc`).
-(k8s 7f-5a-P step 5, E1, approved by etcd-grove-81 2026-11-15) The status `s` is read-only: grpc's
-`*Status` is not immutable in Go (a whole-struct assignment `*s = *t` from any package copies its
-unexported fields); the fact is a guarantee of the producer that built `s` (with `status.New`/`Error`)
-and never writes it after, as grpc and etcd do (`examples/premisefix/grpcstatusro`;
-`notes/k8s-7f5a-draft.md` §11.2); a status may be shared (package-level `status.Error` values).
-(errdesc stage 2a, 2026-11-20) Read-only with some code `c` and message `m`, the per-run relation
-`status.statusAt s c m` (until then `grpcStatusRO s (statusCode e)`, the pure `statusCode`).
-(status-bodies, 2026-11-25, #24 7175612915) An error with `GRPCStatus() *Status` is a `*status.Error`
-holding that status (`status.grpcStatusIs`: its field `s`, read-only), not one whose `GRPCStatus()` has a
-WP returning it: one WP per fact, which no proof calling `GRPCStatus()` once can make agree
-(`status.FromError`'s code and message); the WP follows (`grpcStatusIs_wp`). True of grpc and of the
-code translated here, where `*status.Error` is the only type with that method.
-(pinE isclause, 2026-12-16, #94) The target's description `m'` is given only for a `*status.Error`
-target (one conjunctive premise `target = ok tii ∧ tii.ty = *status.Error`), so a non-`*status.Error`
-target must get `false`: true of every error this is proved of, `*status.Error` (grpc v1.84.0
-`internal/status/status.go:222-228`: `target.(*Error)` fails, `return false`; `status.wp_Error_Is`) and
-the errors without an `Is` method (`EtcdError`, `*errors.errorString`, the client and context errors:
-vacuous). Until then `descIs target m'` of any target, which put `methods target.ty "Error"` (through
-`descIs`'s `errorMsgIs`) of an untyped target in every statement reaching this.
-(pinE selfdesc, 2026-12-16, #94) An error with `Is` is a `*status.Error` (with `GRPCStatus`) holding a
-read-only status of message `m` (`status.grpcStatusIs`), which the clause gives, and `Is` answers `true`
-only for a `*status.Error` target whose status's message is `m` (the target's status, asked as
-`grpcStatusIs`, not `descIs`). Until then the clause took the error's own description `descIs e m` from
-the caller and the target's as `descIs target m'`: through `descIs`'s `errorMsgIs`, `methods e.ty
-"Error"` of an untyped `e`. True of every error this is proved of: `*status.Error` (grpc v1.84.0
-`internal/status/status.go:216-228`: its methods `GRPCStatus` and `Is`; `Is` is `false` unless the target
-is a `*Error`, then `proto.Equal` of the two statuses; `status.wp_Error_Is`), and vacuous for the errors
-without `Is` (etcd `api/v3rpc/rpctypes/error.go:248,252`; go1.27 `src/errors/errors.go:73`,
-`src/context/context.go:176-178`). -/
-def grpcErrMethodsOk (e : GoInterfaceOk) : IProp GF :=
-  iprop((⌜methodSet e.ty !! go!"GRPCStatus" =
-      some (go.Signature [] false
-        [go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty])⌝ →
-    ∃ (s : Loc) (c : w32) (m : GoString), EtcdGrove.status.grpcStatusIs e s c m) ∗
-    (⌜methodSet e.ty !! go!"Is" = some (go.Signature [go.error] false [go.bool])⌝ →
-    ⌜e.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ ∗
-    ⌜methodSet e.ty !! go!"GRPCStatus" = some (go.Signature [] false
-        [go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty])⌝ ∗
-    ∃ (s : Loc) (c : w32) (m : GoString), EtcdGrove.status.grpcStatusIs e s c m ∗
-    □ ∀ (target : GoInterface) (m' : GoString) (Φ : val → IProp GF),
-      (∀ tii : GoInterfaceOk, ⌜target = GoInterface.ok tii ∧
-        tii.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty⌝ -∗
-        ∃ (s' : Loc) (c' : w32), EtcdGrove.status.grpcStatusIs tii s' c' m') -∗
-      ▷ (∀ b : Bool, ⌜b = true → m = m'⌝ -∗ Φ #b) -∗
-      WP (App (Val #(methods e.ty go!"Is" e.v)) (Val #target)) {{ Φ }}))
-
-/-- **An error's value is of its dynamic type** (#45, 2026-11-25), for the three kinds of target
-`errors.IsStatusErr` compares an error with (`errors.ComparableErr`): an `rpctypes.EtcdError`
-holds an `EtcdError`, a `deadlineExceededError` its only value `deadlineExceededError{}`, and a
-pointer type a pointer. Go's typing makes it true of every Go interface value; the model does not
-type interface values, so the producers of errors say it. -/
-def stTypedErr (e : GoInterfaceOk) : Prop :=
-  (e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
-    ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError, e.v = #x) ∧
-  (e.ty = _root_.Perennial.context.deadlineExceededError.ty →
-    e.v = #(zero_val _root_.Perennial.context.deadlineExceededError)) ∧
-  (∀ T, e.ty = go.PointerType T → ∃ l : Loc, e.v = #l)
-
 /-- A pointer error is `stTypedErr`. -/
 theorem stTypedErr_ptr (e : GoInterfaceOk) (h : _root_.Perennial.errors.IsPointerError e) :
     stTypedErr e := by
@@ -1408,19 +1448,6 @@ theorem stTypedErr_of_ty (e : GoInterfaceOk)
     (h2 : e.ty ≠ _root_.Perennial.context.deadlineExceededError.ty)
     (h3 : ∀ T, e.ty ≠ go.PointerType T) : stTypedErr e :=
   ⟨fun h => absurd h h1, fun h => absurd h h2, fun T h => absurd h (h3 T)⟩
-
-omit package_sem in
-/-- **The model's reflection on an error's dynamic type is defined, and the type has a Lean
-representation** (reflect-ext, 2026-11-28): what `errors.As`'s no-match needs of an error
-(Perennial's `asNoMatchLeaf`, `AsDecided`'s `asModelled`, and `errRepr`, item 1), which
-`status.FromError` checks against grpc's `interface{ GRPCStatus() *Status }`. Go's typing makes the
-representation exist for every dynamic type, and the model's reflection is defined on the types the
-verified programs' errors have (pointer types, `rpctypes.EtcdError`, `deadlineExceededError`); the
-model does not type interface values, so the producers of errors say it, as for `stTypedErr`. -/
-def errReflOk (e : GoInterfaceOk) : Prop :=
-  _root_.Perennial.errors.asModelled e.ty ∧
-    ∃ (W : Type) (_ : ZeroVal W) (_ : TypedPointsto (GF := GF) W),
-      Nonempty (IntoValTyped (GF := GF) W e.ty)
 
 omit package_sem in
 /-- `errReflOk`'s representation is `errors.As`'s at any target (`errors.asTyRepr`). -/
@@ -1485,32 +1512,6 @@ theorem errReflOk_deadline [_root_.Perennial.context.Assumptions] (v : val) :
     unfold _root_.Perennial.context.deadlineExceededError.ty; decide
   refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 1, false, ?_⟩
   simp [reflect.directIfaceN, hu, hm]
-
-/-- **An error grpc's `status` functions accept** (persistent; unit P3a): `nil`, or a leaf error
-(`errors.isLeafError`: no `Unwrap` or `As` method, so `status.FromError`'s and `errors.Is`'s walks
-of its error tree only check it) whose `Error()` returns one fixed string (`errorMsgIs`:
-`FromError` calls it unless the error is a status error; fromerror-stable, 2026-11-06: it was any
-string on each call, `errorStringSpec`) and whose `GRPCStatus()` and `Is`, if it has them, behave
-(`grpcErrMethodsOk`). What `status.FromError` (`Spec/google_golang_org/grpc/
-status/FromError.lean`), `status.Code`, `errors.Is` (`Spec/errors/IsStatusErr.lean`), and through
-them `rpctypes.Error` and the client's retry interceptor, need. No `Format` method
-(premise-fixes-4, 2026-11-10): `fmt` prints it with its `Error` (`fmt.argOk`); grpc's
-`*status.Error`, `rpctypes.EtcdError` and the context errors have none (`examples/premisefix/
-fmtarg`). Its `Error` is `Error() string` (`noArgStringSig`; fmt soundness 2, 2026-11-18: what
-`fmt.argOk` asks since; true of every non-nil Go `error` value's dynamic type). (#45, 2026-11-25)
-Its value is of its dynamic type, for the types `errors.Is` compares it with (`stTypedErr`: Go's
-typing, which the model does not have). (reflect-ext, 2026-11-28) The model's reflection on its
-dynamic type is defined and the type has a Lean representation (`errReflOk`: what `errors.As`'s
-no-match in `status.FromError` needs; the producers of errors say it, as for `stTypedErr`). -/
-def statusErrOk (err : GoInterface) : IProp GF :=
-  iprop(□ ∀ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ →
-    (∃ m : GoString, errorMsgIs e m) ∗ ⌜errors.isLeafError e⌝ ∗ grpcErrMethodsOk e ∗
-    ⌜methodSet e.ty !! go!"Format" = none ∧
-      methodSet e.ty !! go!"Error" = some EtcdGrove.noArgStringSig⌝ ∗
-    ⌜stTypedErr e⌝ ∗ ⌜errReflOk (GF := GF) e⌝)
-
-instance statusErrOk_persistent (err : GoInterface) : Persistent (statusErrOk (GF := GF) err) := by
-  unfold statusErrOk; infer_instance
 
 /-- **The gRPC status code of `err` is `c`** (persistent; errdesc stage 2a, 2026-11-20: until then the
 pure `statusCode err`): what `status.FromError(err).Code()` and `status.Code(err)` return. `nil`:

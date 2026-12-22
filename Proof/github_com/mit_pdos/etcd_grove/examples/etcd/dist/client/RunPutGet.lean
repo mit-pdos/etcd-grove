@@ -107,8 +107,7 @@ theorem RunPutGet.wp_calls
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave #Hcore := clientCoreAt_of_new cl addrs (Classical.choice hV) $$ [Hnc Hnp]
-  · iframe #
+  ihave #Hcore := isNewClient_close cl addrs (Classical.choice hV) $$ Hnc
   ihave ⟨%api, #Hkc⟩ := kvCallsAt_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hnil := optsAt_nil (GF := GF)

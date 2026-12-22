@@ -315,6 +315,8 @@ v3_lessor__KeepAlive: context_WithValue v3_lessor__keepAliveCtxCloser v3_lessor_
 # #90 E3 (lease-timing): one keep-alive round trip, and its retry loop
 v3_lessor__keepAliveOnce: retryLeaseClient__LeaseKeepAlive LeaseKeepAliveResponse__GetHeader ContextError
 v3_lessor__KeepAliveOnce: v3_lessor__keepAliveOnce isHaltErr ContextError
+# (#102 item 12, 2026-12-22) `Close`: `donec` closed once, through `firstKeepAliveOnce`
+v3_lessor__Close:
 WithRequireLeader: metadata_FromOutgoingContext metadata_MD__Copy metadata_MD__Set metadata_Pairs metadata_NewOutgoingContext
 NewLeaseFromLeaseClient: WithRequireLeader Client__GetLogger
 # (#101 item 11, 2026-12-21) the watch options `WithFilterPut`, `WithFilterDelete`, `WithFragment` (op.go)
@@ -339,10 +341,10 @@ grpc_WithKeepaliveParams:
 grpc_WithResolvers:
 # (2026-10-25, the auth plan's E2d) a client with a user name and password: the token bundle
 # (`client/v3/credentials`, with bodies) as grpc's per-RPC credentials (an axiom), and `Close`
-# (names only, an axiom) when the token's fetch fails
+# (proved over its body since #102 item 12, 2026-12-22, until then an axiom) when the token's fetch fails
 grpc_WithPerRPCCredentials:
 credentials_NewPerRPCCredentialBundle:
-Client__Close:
+Client__Close: =EtcdGrove.context.wp_ErrAny ContextError watcher__Close v3_lessor__Close =EtcdGrove.grpc.ClientConn.wp_Close
 insecure_NewCredentials:
 resolver_New:
 resolver_EtcdManualResolver__SetEndpoints:
