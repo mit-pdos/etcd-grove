@@ -51,7 +51,10 @@ the auth info the request side gave (`permWhy`, at states no older than `n`), or
 revision re-check (`oldRevWhy`), or the error is the read index's or the read's own; with auth off
 or in the mode `any` the conjunct is `True` (`rangeWhyOut_off`). An auth error variable is the first
 case, or `rangeKeys`' wrapped context error, which Perennial's errorf model leaves opaque
-(`rangeWhy_of_authErr`). -/
+(`rangeWhy_of_authErr`). (error reasons, 2026-12-22) And if the error is `ErrUserEmpty` or
+`ErrPermissionDenied`, the refusal is the check's at states as fresh as a successful read's
+(`rangeRefuseWhy`): published, no older than `n`, and for a linearizable read no older than the auth state the
+committed log through the read index left (`authFloorAt`), so past every prefix the caller held before the call. -/
 abbrev EtcdServer.Range.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -73,7 +76,8 @@ abbrev EtcdServer.Range.spec : Prop :=
             (if o.base.serializable then iprop(True) else authFloorAt E.authMode γr c m)) ∗
           rangeReadOkM E γr c F o resp Q) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
-          rangeErrOut E γr c F o Q err ∗ rangeWhyOut s E.authMode n tok o err)) }}
+          rangeErrOut E γr c F o Q err ∗ rangeWhyOut s E.authMode n tok o err ∗
+          rangeRefuseWhy s E.authMode γr c n tok o err)) }}
 
 end spec
 

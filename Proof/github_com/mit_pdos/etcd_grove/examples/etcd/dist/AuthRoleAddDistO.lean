@@ -1,9 +1,8 @@
 /-
-`(*authClient).RoleAdd` across machines, auth on, its history update persistent or fired at most once on a one-attempt
-client (`Auth_RoleAdd_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
-`authClient.RoleAdd.spec`, as `AuthRoleAddDist.lean` for the persistent form, the update's once arm the call's ordinary
-precondition on the client's one-attempt connection (`adminPre_of_au`, `authClientAt_connO`), the reply above the
-caller's `L₀` (`etcdRoleAddSpecV_DattL`). Lean-first (no Rocq counterpart).
+`(*authClient).RoleAdd` across machines, auth on, its history update fired at most once
+(`Auth_RoleAdd_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
+`authClient.RoleAdd.spec`, the update the call's ordinary precondition,
+given back after a refusal (`adminPre_of_au`; S12, 2026-12-22), the reply above the caller's `L₀` (`etcdRoleAddSpecV_DattL`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -34,18 +33,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 open Iris.ProofMode authon in
 /-- **`Auth_RoleAdd_dist.specO`** (#101 item 6 D): the client's `authClient.RoleAdd` at the members' conjunction of
-`etcdSvcOn`'s `RoleAdd` entry, its precondition from the update (`adminPre_of_au`: persistent, or ordinary on the
-one-attempt connection `onceClient cl` gives), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
+`etcdSvcOn`'s `RoleAdd` entry, its precondition from the update (`adminPre_of_au`: ordinary, given back
+after a refusal), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
 theorem Auth_RoleAdd_dist.wp_proofO (wp_RoleAdd : authClient.RoleAdd.spec (GF := GF) (hG := hG)) :
     Auth_RoleAdd_dist.specO (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om name Q L₀ hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, #HL0, %Hp, Hau⟩ HΦ
-  ihave ⟨%conn, #Hobj, #Hat, #Hms, Hau⟩ := authClientAt_connO cl ap eps V Γ cfg
-    (iprop(histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-        (irrRoleAdd name) Q))
-    (iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-        (irrRoleAdd name) Q)) $$ [Hau]
-  · iframe Hac Hau
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
@@ -66,18 +60,12 @@ theorem Auth_RoleAdd_dist.wp_proofO (wp_RoleAdd : authClient.RoleAdd.spec (GF :=
         (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q L₀))
         (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q L₀))
         (iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-              (irrRoleAdd name) Q))
-        (iprop(histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-              (irrRoleAdd name) Q))
-        (histAu1_of_histAu _ _ _ _ _))
+              (irrRoleAdd name) Q)))
       isplitl []
       · iexact Hat
       isplitl []
       · iintro !> %md #Hmd HR
-        iapply (etcdRoleAddSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md name Q L₀
-          (fun _ => iprop(True)) Hp.2)
-        isplitl []
-        · iintro !> %_; itrivial
+        iapply (etcdRoleAddSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md name Q L₀ Hp.2)
         isplitl []
         · iexact Hmd
         isplitl []

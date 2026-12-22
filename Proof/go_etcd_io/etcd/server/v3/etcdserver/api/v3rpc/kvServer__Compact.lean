@@ -116,6 +116,8 @@ theorem v3rpc.kvServer.Compact.wp_proof
         · iPkgInit
         ihave ⟨#Hu, #Hh⟩ := v3rpc.cmpErrIs_unlisted E.authMode (GoInterface.ok ei)
           (by intro h; cases h) $$ Pr Pa Pe Pm HcE
+        ihave #Hu := errMsgUnlisted_mono _ _ (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (fun _ h => ⟨h.1.1, h.2⟩) $$ Hu
         wp_apply (hTog (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
             m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (proto.marshalErrIs (GoInterface.ok ei))
             (GoInterface.ok ei)) $$ [] as %e ⟨%He, #HSe, #Hgo⟩

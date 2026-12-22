@@ -42,11 +42,9 @@ theorem etcdRangeSpecVOn_mono (Γ : DistView) (mid : w64) :
     postMonoMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (etcdRangeSpecVOn (GF := GF) Γ mid) := by
   intro md o Φ Φ' Ψe
   unfold etcdRangeSpecVOn
-  iintro ⟨⟨#HΨ, %Q, %L₀, HL, Hu, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hu, Hk⟩, #Hw⟩
   iexists Q, L₀
-  iframe HL Hu
+  iframe HL HΨ Hu
   iintro %r H1 H2
   ihave Hr := Hk $$ H1 H2
   ispecialize Hw $$ %r Hr
@@ -74,17 +72,21 @@ continuation, which is under `|={⊤}=>`. -/
 theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (mid : w64) (md : GrpcMd) (o : OpFull) (hser : o.base.serializable = false) (L₀ : List EntryModel)
-    (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
-        (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu Γ.kv Q) ⊢
-      etcdRangeSpecVOn Γ mid md o (fun m => iprop(|={⊤}=> rangePostD eps Γ γR P L₀ o Q mid m)) Ψe := by
+    (Q : KVState → IProp GF) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗ (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu Γ.kv Q) ⊢
+      etcdRangeSpecVOn Γ mid md o (fun m => iprop(|={⊤}=> rangePostD eps Γ γR P L₀ o Q mid m))
+        (refusedΨ Γ γR P L₀ [(o.key, o.base.rangeEnd, .read)] True) := by
   unfold etcdRangeSpecVOn
-  iintro ⟨#HΨe, #Hat, #HL0, Hu⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#Hat, #HL0, Hu⟩
   iexists Q, L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d Hw
+    iapply (refusedΨ_of_V Γ γR hr P om ho conn md L₀ _ _ d)
+    iframe Hat
+    iintro -
+    iapply Hw; ipureintro; exact hser
   isplitl [Hu]
   · icases Hu with (%H | #Hau)
     · ileft; ipureintro; exact H

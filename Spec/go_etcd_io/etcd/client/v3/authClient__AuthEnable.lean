@@ -26,13 +26,13 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `auth.AuthEnable(ctx, ...)` on the client's `*authClient` over a connection to `addr`
 (`authObjAtC`): `auth.remote.AuthEnable(ctx, &pb.AuthEnableRequest{}, auth.callOpts...)`, the error through `ContextError`: the call's answer (`authCallOut`), for
 a spec `Spec` the server registered for the method and the caller's
-`adminPre conn addr (attemptPre conn om Spec m Q)` (persistent, or ordinary on a one-attempt connection) (`metadata.outMD ci om`) at the request's model `m`. -/
+`adminPre conn addr (fun Ψ => attemptPre conn om Spec m Q Ψ)` (persistent, or ordinary on a one-attempt connection or given back after a refusal) (`metadata.outMD ci om`) at the request's model `m`. -/
 abbrev authClient.AuthEnable.spec : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (Spec : GrpcSpecMd (GF := GF) pbAuthEnableRequest pbAuthEnableResponse) (Q : Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAtC api conn addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthEnable" Spec ∗
-      metadata.outMD ci om ∗ adminPre conn addr (attemptPre conn om Spec () Q)) }}
+      metadata.outMD ci om ∗ adminPre conn addr (fun Ψ => attemptPre conn om Spec () Q Ψ)) }}
     (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!! go!"AuthEnable")) (Val #(GoInterface.ok ci)))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (authCallOut Q resp err) }}
 

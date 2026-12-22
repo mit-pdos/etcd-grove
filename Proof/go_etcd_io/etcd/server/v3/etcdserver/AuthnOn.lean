@@ -212,17 +212,19 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     · ipureintro; exact Hre
     ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
-    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨-, #HpF, -, #HnA⟩)
+    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨-, #HpF, -, #HnA, -⟩)
     · have hk : apply.dispatchKind rq' = .authenticate := by
         rw [Hw]; exact dispatchKind_irrAuthenticate name pre hm
       have hn : apply.needAdminPermission rq' = false := by
         rw [Hw]; simp [apply.needAdminPermission, apply.withHeader, irrAuthenticate, apply.irrEmpty]
       ihave #HaT := authnErrM_of_appliedErrM true E ρ rq' F err $$ Happ
-      ihave ⟨⟨%e, #HaO⟩, #HnE⟩ := authnErrM_on E γa hγa rq' err hk hn $$ HaT
+      ihave ⟨⟨%e, %Hx, #HaO⟩, #HnE⟩ := authnErrM_on E γa hγa rq' err hk hn $$ HaT
       iframe HnE
       unfold authnErrIs
       iright; ileft
-      iapply apply.authErrOf_authErrVarAnyIs e err $$ Pauth HaO
+      isplitl []
+      · iapply apply.authErrOf_authErrVarAnyIs e err $$ Pauth HaO
+      iexists e; iframe HaO; ipureintro; exact Hx
     · isplitr
       · -- (a6)'s conjunct, its premise met by the request's `Authenticate`
         unfold auth.notEnabled

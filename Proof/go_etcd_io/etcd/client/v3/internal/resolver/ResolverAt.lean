@@ -83,7 +83,6 @@ theorem etcdResolver_grpc
     · iframe HS Hcc
       ipureintro; exact hpl
     iapply HΦ
-    ileft
     iframe Hb
     ipureintro; exact Herr
 

@@ -53,7 +53,8 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
           (σ.at (σ.readRev (rangeWireOf (opGetModel key gs)).base.rev)).kvs r.kvs r.more ∧
         r.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝ ∗
       readCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (rangeWireOf (opGetModel key gs))))
-    (fun _ => iprop(True))) $$ [Hlt Hom Hctx Hce Hopts HR Hsort] as %resp %err ⟨Hlt, -, HR, Hout⟩
+    (refusedΨ Γ γR (principalOf cfg) L₀ [((rangeWireOf (opGetModel key gs)).key,
+      (rangeWireOf (opGetModel key gs)).base.rangeEnd, .read)] True)) $$ [Hlt Hom Hctx Hce Hopts HR Hsort] as %resp %err ⟨Hlt, Hwhy, HR, Hout⟩
   · iframe Hlt Hobj Hom Hctx Hce Hopts HR Hsort
     (try iframe Pc)
     isplitl []
@@ -75,16 +76,15 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
               (σ.at (σ.readRev (rangeWireOf (opGetModel key gs)).base.rev)).kvs r.kvs r.more ∧
             r.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝ ∗
           readCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀ (rangeWireOf (opGetModel key gs))))
-        (fun _ => iprop(True))
+        (refusedΨ Γ γR (principalOf cfg) L₀ [((rangeWireOf (opGetModel key gs)).key,
+      (rangeWireOf (opGetModel key gs)).base.rangeEnd, .read)] True)
         (fun mid (r : RangeRespM) => iprop(|={⊤}=> rangePostD (ms.map Prod.fst) Γ γR (principalOf cfg) L₀
           (rangeWireOf (opGetModel key gs)) Q mid r)))
       isplitl []
       · imodintro
         iintro %mid %md #Hmd
         iapply (etcdRangeSpecVOn_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn mid md
-          (rangeWireOf (opGetModel key gs)) Hp.2.2 L₀ Q (fun _ => iprop(True)))
-        isplitl []
-        · imodintro; iintro %_; itrivial
+          (rangeWireOf (opGetModel key gs)) Hp.2.2 L₀ Q)
         isplitl []
         · iunfold attTokV; iframe Hat Hmd
         iframe HL0 Hu
@@ -112,11 +112,28 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
     iexists m, σ
     iframe Hm HQ Hc
     ipureintro; exact Hs
-  · imodintro
-    iapply HΦ
-    iframe Hlt HR
-    iright
-    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+  · by_cases hs : sortValid (opGetModel key gs) = true
+    · have hw := And.intro Herr.1 hs
+      ihave Hwhy := Hwhy $$ %hw
+      imod (refusedD_of_out Γ γR (principalOf cfg) L₀ _ _ _ _ err) $$ Hwhy with #Hwhy
+      imodintro
+      iapply HΦ
+      iframe Hlt HR
+      iright
+      isplit
+      · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+      iintro -
+      rw [show (rangeWireOf (opGetModel key gs)).key = (opGetModel key gs).key from rfl,
+        show (rangeWireOf (opGetModel key gs)).base.rangeEnd = (opGetModel key gs).base.rangeEnd from rfl]
+      iapply Hwhy; itrivial
+    · imodintro
+      iapply HΦ
+      iframe Hlt HR
+      iright
+      isplit
+      · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+      iintro %h
+      exact absurd h hs
 
 end proof
 

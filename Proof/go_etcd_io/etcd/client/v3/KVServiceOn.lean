@@ -68,6 +68,33 @@ def etcdPutSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid :
         ∀ m : PutRespM, putReplied E ρ.rd F o Q cid mid m -∗
           v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
 
+/-- **etcd's `Put` with auth on, a refusal with its reason** (error reasons, 2026-12-22): `etcdPutSpecOnW`, the
+error outcome told, at lease `0`, what the description says of the request (`v3rpc.putRefusedD`: why the auth store
+denied it, or that auth is on), at a prefix of the requested log past `L₁`, a lower bound the caller has (`[]`: none). -/
+def etcdPutSpecOnWhyW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
+    GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(∃ L₁ : List EntryModel, (⌜L₁ = []⌝ ∨ srvReqLogLb ρ.raft L₁) ∗
+      (□ ∀ d, (⌜o.leaseID = W64 0⌝ → v3rpc.putRefusedD T E.authMode ρ (auth.mdTokenOf md) o L₁ d) -∗ Ψe d) ∗
+      ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
+      ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ ρ.kv.lm = .revocable⌝ ∗
+        v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) (.put o) Q ∗
+        ∀ m : PutRespM, putReplied E ρ.rd F o Q cid mid m -∗
+          v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
+
+/-- A caller that ignores the error meets the entry with the reason. -/
+theorem etcdPutSpecOnWhyW_of (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecOnW (GF := GF) T E ρ cid mid md o Φ Ψe ⊢ etcdPutSpecOnWhyW T E ρ cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecOnW etcdPutSpecOnWhyW
+  iintro ⟨#HΨe, H⟩
+  iexists []
+  iframe H
+  isplitr
+  · ileft; ipureintro; rfl
+  iintro !> %d -
+  iapply HΨe
+
 end defsHF
 
 section defs
@@ -85,6 +112,11 @@ types). -/
 def etcdPutSpecOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
     GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
   etcdPutSpecOnW T E ρ cid mid
+
+/-- `etcdPutSpecOnWhyW` at the messages' models. -/
+def etcdPutSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
+    GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+  etcdPutSpecOnWhyW T E ρ cid mid
 
 end defs
 
@@ -149,6 +181,30 @@ def etcdRangeSpecOnW (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid m
       ∀ m : RangeRespM, rangeReplyOk E γr c F o cid mid Q m -∗
         v3rpc.rangeAuthed T E γr c n (auth.mdTokenOf md) o -∗ Φ m)
 
+/-- **etcd's `Range` with auth on, a refusal with its reason** (error reasons, 2026-12-22): `etcdRangeSpecOnW`, the
+error outcome told what the description says of the request (`v3rpc.rangeRefusedD`). -/
+def etcdRangeSpecOnWhyW (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
+    GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(∃ (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF) (n : Nat), committedAtLeast γr c ∗
+      srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
+      (□ ∀ d, v3rpc.rangeRefusedD T E.authMode γr c n (auth.mdTokenOf md) o d -∗ Ψe d) ∗
+      (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu γr.kv Q)) ∗
+      ∀ m : RangeRespM, rangeReplyOk E γr c F o cid mid Q m -∗
+        v3rpc.rangeAuthed T E γr c n (auth.mdTokenOf md) o -∗ Φ m)
+
+/-- A caller that ignores the error meets the entry with the reason. -/
+theorem etcdRangeSpecOnWhyW_of (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdRangeSpecOnW (GF := GF) T E γr cid mid md o Φ Ψe ⊢
+      etcdRangeSpecOnWhyW T E γr cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdRangeSpecOnW etcdRangeSpecOnWhyW
+  iintro ⟨#HΨe, %c, %F, %Q, %n, Hc, HF, Hn, Hq, Hk⟩
+  iexists c, F, Q, n
+  iframe Hc HF Hn Hq Hk
+  iintro !> %d -
+  iapply HΨe
+
 end defsHF
 
 section defs
@@ -166,6 +222,11 @@ message types). -/
 def etcdRangeSpecOn (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
   etcdRangeSpecOnW T E γr cid mid
+
+/-- `etcdRangeSpecOnWhyW` at the messages' models. -/
+def etcdRangeSpecOnWhy (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
+    GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
+  etcdRangeSpecOnWhyW T E γr cid mid
 
 -- (kvscw P4, #84) The nested transactions' shape (`opPutKeys`, ..., `txnNestOk`) moved to
 -- `TxnRefusal.lean`, the view spec's vocabulary.
@@ -391,11 +452,15 @@ revision's lower bound with auth off, with the put's grant with auth on. The err
 #84; T2's arms with auth off, T4's `□ ∀ d, Ψe d` with auth on): at every description but the KV
 refusals' (`kvRefusalDescs`); at key-not-found's only with the update fired at a state where the put
 is refused (`putRefusedAt`: a flagged put of a missing key, `ErrKeyNotFound` at the apply). The two
-outcomes, reply and refusal, are alternatives (`∧`). -/
+outcomes, reply and refusal, are alternatives (`∧`). (error reasons, 2026-12-22) With auth on, at lease `0`, the
+error outcome is told what the description says of the request (`v3rpc.putRefusedD`), at a prefix of the requested
+log past the caller's lower bound `L₁` (`[]`: none). -/
 def etcdPutSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
     GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+    iprop(∃ L₁ : List EntryModel, (⌜L₁ = []⌝ ∨ srvReqLogLb ρ.raft L₁) ∗
+      (□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ →
+        (⌜on = true ∧ o.leaseID = W64 0⌝ → v3rpc.putRefusedD T E.authMode ρ (auth.mdTokenOf md) o L₁ d) -∗ Ψe d) ∗
       ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
       ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ (on = true ∧ ρ.kv.lm = .revocable)⌝ ∗
         v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.put o) Q ∗
@@ -491,17 +556,20 @@ the reply with the read's check with auth on. (DRAFT, k8s etcd3 7c-2 part 2, S6:
 outcome at every description when the request's check refuses it, `v3rpc.rangeCheck`; at the
 future revision's and the compacted one's descriptions, from the read's facts at the error,
 `rangeErrReply`) (#101 item 6, 2026-12-22) Also at every other
-description but the KV refusals' (`kvRefusalDescs`), no information: the auth store's denial and the refusals are
-handlers' descriptions since (`handlerDescs`). -/
+description but the KV refusals' (`kvRefusalDescs`): the auth store's denial and the refusals are handlers'
+descriptions since (`handlerDescs`); with auth on, told what the description says of the request
+(`v3rpc.rangeRefusedD`; error reasons, 2026-12-22). The check's errors are neither a denial's nor an empty user's
+(`authnNeverDescs`). -/
 def etcdRangeSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop(∃ (c : w64) (F : mvcc.Log) (Q : KVState → IProp GF) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu γr.kv Q)) ∗
-      (⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, ⌜d ∉ authnNeverDescs⌝ → Ψe d) ∗
       (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ → ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ →
-        ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+        ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ →
+        (⌜on = true⌝ → v3rpc.rangeRefusedD T E.authMode γr c n (auth.mdTokenOf md) o d) -∗ Ψe d) ∗
       ((rangeErrReply E γr c F o Q (rangeFutureAt o) -∗ Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
         (rangeErrReply E γr c F o Q (rangeCompactedAt o) -∗
           Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
@@ -671,14 +739,19 @@ theorem kvOpAuM_of_on (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : Re
   iframe HL₀
   iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; first | rfl | trivial)) $$ Hau
 
-theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+theorem etcdPutSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :
-    ∀ md o Φ Ψe, etcdPutSpecOn (GF := GF) T E ρ cid mid md o Φ Ψe ⊢ etcdPutSpecM true T E ρ cid mid md o Φ Ψe := by
+    ∀ md o Φ Ψe, etcdPutSpecOnWhy (GF := GF) T E ρ cid mid md o Φ Ψe ⊢ etcdPutSpecM true T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
-  unfold etcdPutSpecOn etcdPutSpecOnW etcdPutSpecM etcdPutSpecMW
-  iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
+  unfold etcdPutSpecOnWhy etcdPutSpecOnWhyW etcdPutSpecM etcdPutSpecMW
+  iintro ⟨%L₁, #HL₁, #HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
+  iexists L₁
+  iframe HL₁
   isplitr
-  · iintro !> %d -; iapply HΨe
+  · iintro !> %d - Hw
+    iapply HΨe
+    iintro %hl
+    iapply Hw $$ %(And.intro rfl hl)
   iexists F
   iframe HF
   iexists Q
@@ -692,6 +765,13 @@ theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
     iapply Hg
     ipureintro; rfl
   · iintro -; iapply HΨe
+    iintro -
+    iapply v3rpc.putRefusedD_other (GF := GF) T E.authMode ρ (auth.mdTokenOf md) o L₁ _ (show go_etcd_io.etcd.cache.v3.keyNotFoundDesc ∉ authnNeverDescs by decide)
+
+theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecOn (GF := GF) T E ρ cid mid md o Φ Ψe ⊢ etcdPutSpecM true T E ρ cid mid md o Φ Ψe :=
+  fun md o Φ Ψe => (etcdPutSpecOnWhyW_of T E ρ cid mid md o Φ Ψe).trans (etcdPutSpecM_ofWhy T E ρ cid mid md o Φ Ψe)
 
 theorem etcdDeleteSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
@@ -711,27 +791,41 @@ theorem etcdDeleteSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   iapply Hg
   ipureintro; rfl
 
-theorem etcdRangeSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+theorem etcdRangeSpecM_ofWhy (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) :
-    ∀ md o Φ Ψe, etcdRangeSpecOn (GF := GF) T E γr cid mid md o Φ Ψe ⊢
+    ∀ md o Φ Ψe, etcdRangeSpecOnWhy (GF := GF) T E γr cid mid md o Φ Ψe ⊢
       etcdRangeSpecM true T E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
-  unfold etcdRangeSpecOn etcdRangeSpecOnW etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨#HΨe, %c, %F, %Q, %n, #Hc, #HF, #Hn, Hq, Hk⟩
+  unfold etcdRangeSpecOnWhy etcdRangeSpecOnWhyW etcdRangeSpecM etcdRangeSpecMW
+  iintro ⟨%c, %F, %Q, %n, #Hc, #HF, #Hn, #HΨe, Hq, Hk⟩
   iexists c, F, Q, n
   iframe Hc HF Hn Hq
   isplitr
-  · iintro -; iexact HΨe
+  · iintro - !> %d %hd
+    iapply HΨe
+    iapply v3rpc.rangeRefusedD_other (GF := GF) T E.authMode γr c n (auth.mdTokenOf md) o _ hd
   isplitr
-  · iintro !> %d - - -; iapply HΨe
+  · iintro !> %d - - - Hw
+    iapply HΨe
+    iapply Hw
+    ipureintro; rfl
   isplitr
   · isplit
     · iintro -; iapply HΨe
+      iapply v3rpc.rangeRefusedD_other (GF := GF) T E.authMode γr c n (auth.mdTokenOf md) o _ (show go_etcd_io.etcd.cache.v3.futureRevDesc ∉ authnNeverDescs by decide)
     · iintro -; iapply HΨe
+      iapply v3rpc.rangeRefusedD_other (GF := GF) T E.authMode γr c n (auth.mdTokenOf md) o _ (show go_etcd_io.etcd.cache.v3.compactedDesc ∉ authnNeverDescs by decide)
   iintro %m Hm Hg
   iapply Hk $$ Hm
   iapply Hg
   ipureintro; rfl
+
+theorem etcdRangeSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (γr : ReadNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdRangeSpecOn (GF := GF) T E γr cid mid md o Φ Ψe ⊢
+      etcdRangeSpecM true T E γr cid mid md o Φ Ψe :=
+  fun md o Φ Ψe => (etcdRangeSpecOnWhyW_of T E γr cid mid md o Φ Ψe).trans
+    (etcdRangeSpecM_ofWhy T E γr cid mid md o Φ Ψe)
 
 theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -799,8 +893,11 @@ theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   iintro ⟨⟨%F, #HF, %Q, %Hl, Hau, Hk⟩, #HΨe⟩
   imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
   imodintro
+  iexists []
   isplitr
-  · iintro !> %d -; iapply HΨe
+  · ileft; ipureintro; rfl
+  isplitr
+  · iintro !> %d - -; iapply HΨe
   iexists F
   iframe HF
   iexists Q
@@ -826,8 +923,11 @@ theorem etcdPutSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
   imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
   imodintro
+  iexists []
   isplitr
-  · iintro !> %d %hd
+  · ileft; ipureintro; rfl
+  isplitr
+  · iintro !> %d %hd -
     iapply HΨe
     ipureintro
     rcases hd with hd | hd
@@ -879,9 +979,9 @@ theorem etcdRangeSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] 
   iexists c, F, Q, 0
   iframe Hc HF Hn Hq
   isplitr
-  · iintro -; iexact HΨe
+  · iintro - !> %d -; iapply HΨe
   isplitr
-  · iintro !> %d - - -; iapply HΨe
+  · iintro !> %d - - - -; iapply HΨe
   isplitr
   · isplit
     · iintro -; iapply HΨe
@@ -897,11 +997,18 @@ theorem etcdRangeSpecE_M [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T :
       |==> etcdRangeSpecM false T E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecE etcdRangeSpecEW etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨%c, %F, %Q, #Hc, #HF, Hq, Hck, Ho, He, Hk⟩
+  iintro ⟨%c, %F, %Q, #Hc, #HF, Hq, Hck, #Ho, He, Hk⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   imodintro
   iexists c, F, Q, 0
-  iframe Hc HF Hn Hq Hck Ho He
+  iframe Hc HF Hn Hq He
+  isplitl [Hck]
+  · iintro %h
+    ihave #Hck := Hck $$ %h
+    iintro !> %d -; iapply Hck
+  isplitr
+  · iintro !> %d %h1 %h2 %h3 -
+    iapply Ho $$ %d %h1 %h2 %h3
   iintro %m Hm -
   iapply Hk $$ Hm
 
@@ -1296,8 +1403,16 @@ theorem etcdPutSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
     iprop(□ (T1 -∗ T2)) ∗ etcdPutSpecMW on T2 E ρ cid mid md o Φ Ψe ⊢
       etcdPutSpecMW on T1 E ρ cid mid md o Φ Ψe := by
   unfold etcdPutSpecMW
-  iintro ⟨#HT, He, %F, HF, %Q, %hl, Hau, Hk⟩
-  iframe He
+  iintro ⟨#HT, %L₁, HL₁, #He, %F, HF, %Q, %hl, Hau, Hk⟩
+  iexists L₁
+  iframe HL₁
+  isplitr
+  · iintro !> %d %hd Hw
+    iapply He $$ %d %hd
+    iintro %h
+    iapply v3rpc.putRefusedD_mono T1 T2
+    iframe HT
+    iapply Hw $$ %h
   iexists F
   iframe HF
   iexists Q
@@ -1344,9 +1459,16 @@ theorem etcdRangeSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) 
     iprop(□ (T1 -∗ T2)) ∗ etcdRangeSpecMW on T2 E γr cid mid md o Φ Ψe ⊢
       etcdRangeSpecMW on T1 E γr cid mid md o Φ Ψe := by
   unfold etcdRangeSpecMW
-  iintro ⟨#HT, %c, %F, %Q, %n, Hc, HF, Hp, HQ, He, Ho, Hf, Hk⟩
+  iintro ⟨#HT, %c, %F, %Q, %n, Hc, HF, Hp, HQ, He, #Ho, Hf, Hk⟩
   iexists c, F, Q, n
-  iframe Hc HF Hp HQ He Ho Hf
+  iframe Hc HF Hp HQ He Hf
+  isplitr
+  · iintro !> %d %h1 %h2 %h3 Hw
+    iapply Ho $$ %d %h1 %h2 %h3
+    iintro %h
+    iapply v3rpc.rangeRefusedD_mono T1 T2
+    iframe HT
+    iapply Hw $$ %h
   iintro %m Hr Ha
   iapply Hk $$ Hr
   iintro %h

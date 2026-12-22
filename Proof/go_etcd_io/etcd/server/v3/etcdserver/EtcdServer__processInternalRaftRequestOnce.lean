@@ -713,7 +713,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
         iexists _; iframe «$r0» Hhdr r Hard «$res0» «$res1» Hok
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
-        iapply hdrBoundM_empty _ _ _ _ _ rfl
+        iapply hdrBoundM_empty _ _ _ _ _ rfl rfl
       | none =>
         have hla : la = null := Hlan.2 hau
         (try wp_auto)
@@ -739,7 +739,9 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
             · -- (hServe G2) the store's error with why: the flag read `true`
               have hne : (GoInterface.ok aei : GoInterface) ≠ GoInterface.nil := by intro h; cases h
               ihave ⟨#Hinv, #Hon⟩ := HaWhy $$ %hne
-              ihave #HaV := authErrVarIs_of_authApplyErrIs _ $$ HaE0
+              ihave #HaV : authErrVarIs (GoInterface.ok aei) $$ []
+              · iunfold authApplyErrIs at HaE0
+                icases HaE0 with ⟨-, #H⟩; iexact H
               iapply propFailIs_auth E.authMode _ $$ [$HaV $Hinv]
               iintro !> -
               iexists 0
@@ -754,7 +756,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
             · iexists _; iframe «$r0» Hhdr r
               isplitr
               · ipureintro; exact ⟨rfl, rfl⟩
-              iapply hdrBoundM_empty _ _ _ _ _ rfl
+              iapply hdrBoundM_empty _ _ _ _ _ rfl rfl
             · iunfold authInfoOpt at Hau
               icases Hau with (%Hn | ⟨%user, %rev, #Hai⟩)
               · exfalso; simp_all

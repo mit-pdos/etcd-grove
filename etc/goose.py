@@ -837,6 +837,8 @@ PROJECTS = [
             # (#101 item 8, 2026-12-21) with bodies (client/v3/ordering.toml): the ordering KV etcd_safe's
             # kv workload wraps its clients' namespaced KV in
             "go.etcd.io/etcd/client/v3/ordering",
+            # #102 item 1. KV request conversions in the gRPC proxy.
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",

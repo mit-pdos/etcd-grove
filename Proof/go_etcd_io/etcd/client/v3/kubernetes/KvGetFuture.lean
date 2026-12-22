@@ -66,7 +66,7 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
       exact absurd hc' hc
   isplitr
   · imodintro
-    iintro %d %hd %hd2
+    iintro %d %hd %hd2 -
     unfold futureΨ
     isplitl []
     · imodintro
@@ -183,7 +183,8 @@ theorem kvGetFuture.law_of_specG (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) 
   ihave Heo := Heo $$ %(⟨Hne, sortValid_of_rangeCheck _ hc.1⟩)
   unfold k8s.rangeErrSound
   icases Heo with (Heo | %Hctxe)
-  · iunfold ifcErrOut at Heo
+  · ihave Heo := ifcErrOutA_out $$ Heo
+    iunfold ifcErrOut at Heo
     icases Heo with ⟨%d, #Hd, Heo⟩
     iexists d
     iframe Hd

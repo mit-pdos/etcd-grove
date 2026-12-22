@@ -6,6 +6,7 @@ written in. Lean-first (no Rocq counterpart).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.RefusedDist
 
 @[expose] public section
 
@@ -36,7 +37,9 @@ served it and its check (`readCheckedD`): its verdict at its published auth inde
 history's after a requested prefix `L ⊒ L₀` (the barrier's floor, `authFloorD`: a linearizable read's
 check is no older than its read index, which is at least every commit before the call), and the
 cluster-level `readAuthedD`). Serializable reads are not covered (no workload sends one with auth on):
-`serializable = false` is a premise.
+`serializable = false` is a premise. An error says why the read was refused (`refusedD`: "permission denied" and "user
+name is empty" only of an auth state past `L₀` that refuses it; #101 item 6, 2026-12-22), for a valid sort option (the
+client's `kv.Get.specG` gives an error's reason only there).
 
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review: done, `f9-auth-combined-review.md`, SOUND): `authFloorD` also says every state member `mid` records from the floor's index `i` on is the history's after a committed prefix `L' ⊒ L₀` (`srvReqLogLb γR L'`), the shape `readCheckedD` has after N1 (`f7-getOn-n1.md`'s R1 argument). **Strengthened before approval, again** (F7 S5 review `f7-s5-review.md`, 2026-11-26): that conjunct under an update at a mask holding `authTieReadMask` (§2.2: as a plain wand it was false in the logic), and `outTokOk` covering the `authorization` key too (§1: UNSOUND before, an anonymous caller could send root's token under it).
 
@@ -78,7 +81,10 @@ abbrev KV_GetOn_dist.spec : Prop :=
               (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧
             m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝ ∗
           readCheckedD eps Γ γR (principalOf cfg) L₀ (rangeWireOf (opGetModel key opts))) ∨
-        ⌜err ≠ GoInterface.nil ∧ resp = null⌝)) }}
+        (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗
+          (⌜sortValid (opGetModel key opts) = true⌝ →
+            refusedD Γ γR (principalOf cfg) L₀ [((rangeWireOf (opGetModel key opts)).key,
+              (rangeWireOf (opGetModel key opts)).base.rangeEnd, .read)] err)))) }}
 
 /-! ### Admin calls (sent by the set-up's anonymous client; stated for either auth mode of the history) -/
 

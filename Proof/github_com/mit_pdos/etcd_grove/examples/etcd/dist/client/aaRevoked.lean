@@ -89,7 +89,7 @@ theorem aaRevoked.wp_proof
       ipureintro
       exact opSizeOk_opPutModel (K := 2 ^ 28) (E := 0) (V := 2 ^ 28) (optsKeep_nil _ _ _)
         (by simp; omega) (by decide) (by decide)
-    icases Hr with (⟨%He, %m, %σ, -, -, -, #Hck⟩ | %He)
+    icases Hr with (⟨%He, %m, %σ, -, -, -, #Hck⟩ | ⟨%He, -⟩)
     · imod (aaSess_write_refused [addr] Γ γR γp γf k Lc (principalOf cfg) _ hshut) $$ Hs Hck with %Hf
       exact Hf.elim
     · imodintro
@@ -138,7 +138,7 @@ theorem aaRevoked.wp_proof
         ileft
         ipureintro; rfl
       ipureintro; exact aa_get_ok.2.2
-    icases Hr with (⟨%He, %m, %σ, -, -, -, Hck⟩ | %He)
+    icases Hr with (⟨%He, %m, %σ, -, -, -, Hck⟩ | ⟨%He, -⟩)
     · imod (aaSess_read_refused [addr] Γ γR γp γf k Lc (principalOf cfg) _ hshut) $$ Hs Hck with %Hf
       exact Hf.elim
     · imodintro

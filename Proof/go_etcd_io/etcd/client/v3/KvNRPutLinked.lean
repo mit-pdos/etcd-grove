@@ -66,7 +66,7 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) (fun _ => iprop(True)) err)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
@@ -106,9 +106,9 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iapply HΦ
     iframe HSe Hnr
     simp only [kvOut, srvKVAnsNR, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hrc, Hpe, Hrr, #Hps⟩, -⟩, #Hgo0⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hrc, Hpe, Hrr, #Hps, -⟩, -⟩, #Hgo0⟩)
     · ileft; iexact Hok
-    ihave #Hgo := grpcErrOut_mono _ (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs)
+    ihave #Hgo := grpcErrOut_mono _ kvMsgOk
       (fun m h => h.1) e err _ $$ Hgo0
     iright
     isplitr
@@ -121,7 +121,12 @@ theorem put_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     · iPkgInit
     ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
     · iPkgInit
-    iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pv Pr Pa Pe Hps Hrr Hgo
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    iapply putErrDesc_mono o (opDepQ d) (permDescOf e)
+    isplitl []
+    · iintro !> %m -; itrivial
+    iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pc Pr Pa Pe Hps Hrr Hgo
 
 end endToEnd
 
@@ -163,7 +168,7 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdPutSpecMWl, etcdPutSpecM, etcdPutSpecMW at Hspec
-  icases Hspec with ⟨%Hwl, #HΨe, %F, #HF, Hspec⟩
+  icases Hspec with ⟨%Hwl, %L₁, #HL₁, #HΨe, %F, #HF, Hspec⟩
   ihave ⟨%d, Hdep, %Hdp, %Hl0, Hk⟩ : iprop(∃ d : v3rpc.KVDep GF,
       v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
       ⌜v3rpc.kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗ ⌜ρ.kv.au = false → o.leaseID = W64 0⌝ ∗
@@ -242,8 +247,9 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       iexists e.desc
       iframe Hdesc
       iintro -
-      iapply HΨe
-      ipureintro; exact Or.inr (v3rpc.putCheck_desc hc)
+      iapply HΨe $$ %_ %(Or.inr (v3rpc.putCheck_desc hc))
+      iintro %ha
+      rw [hau] at ha; cases ha.1
     iapply HΨ
     iframe Hed HSe Hnr
     isplitl [Hlt Hc0]
@@ -328,16 +334,18 @@ theorem etcd_putHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       imodintro
       -- (kvscw P4, #84) key-not-found only for a refused put (`putErrDesc`)
       iunfold v3rpc.putErrDesc at Hpd
-      icases Hpd with ⟨%m, #Dm, Hm⟩
+      icases Hpd with ⟨%m, #Dm, Hm, #Wm⟩
       ihave Hed : iprop(handlerErrOut Ψe err) $$ [Hm Hk]
       · unfold handlerErrOut
         iexists m
         iframe Dm
         iintro -
         icases Hm with (%Hm | ⟨%Hm, Hr⟩)
-        · iapply HΨe; ipureintro; exact Or.inr Hm
+        · iapply HΨe $$ %_ %(Or.inr Hm)
+          iintro %ha; rw [hau] at ha; cases ha.1
         · by_cases hon : ρ.kv.au = true
-          · iapply HΨe; ipureintro; exact Or.inl hon
+          · iapply HΨe $$ %_ %(Or.inl hon)
+            iintro %ha; rw [hau] at ha; cases ha.1
           · ihave Hr := Hr $$ %(Hl0 (by simpa using hon))
             icases Hk with ⟨-, Hk⟩
             rw [Hm]

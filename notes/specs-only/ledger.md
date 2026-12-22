@@ -66013,3 +66013,58 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   unprefixing preserves them and `opRespMsgK_persist` can still discard write permission.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
+
+### 2026-12-22, #101 item 6 (error reasons), the `Range` entries' error outcome at the other handler descriptions
+
+- **Spec.** `client.etcdRangeSpecEW` and `etcdRangeSpecMW` (`KVService.lean`, `KVServiceOn.lean`).
+- **Defect.** `handlerDescs` gains the auth store's denial and the refusals (`permissionDeniedDesc`, `refusalDescs`;
+  `notes/axiom-review/handlerdescs-permdenied-refusals.md`), so a `Range` handler that fails with one of them owes the
+  caller's outcome `Ψe` there. The two entries gave `Ψe` only at mvcc's two read errors and for a request the check refuses.
+- **Change.** Both also ask `Ψe d` of the caller at every description other than mvcc's two and the three KV refusals'
+  (`kvRefusalDescs`, which a read's handler never makes). It is a premise of the caller, with no information.
+  `etcdRangeSpecV` gets the same condition from codex-1's `f4bd5da9c21`.
+- **Decision.** The coordinator accepted it; whether any axiom reaches these entries is to be confirmed by the
+  fingerprint walk at the merged head.
+### 2026-12-22, #101 item 5, errors of a preliminary read
+
+A valid leasing guard read can fail before the user's transaction starts.
+The old generic error case of `etcdRangeSpecV` permitted the descriptions
+for a missing key, duplicate keys or too many operations. The client could
+therefore mistake a failed guard read for a refusal of the transaction.
+The distributed Range handler already proves the exclusion for valid reads
+through `etcdRangeSpecV_M` and `etcd_rangeRunNRV`. Require
+`d ∉ kvRefusalDescs` in the generic case. The failed request check still
+accepts every description. The future and compacted cases keep their
+revision evidence. The Kubernetes reader discards the extra premise.
+
+The generic Get proof also discarded the context error witness supplied
+by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
+`kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
+
+### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
+
+- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
+  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
+  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
+  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
+- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
+  (`notes/axiom-review/resolver-build-error.md`).
+- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
+  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
+  is no longer reached and is kept.
+- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
+### 2026-12-22, #102 item 1, gRPC proxy request conversion
+
+The proxy builds a fresh client operation from the wire request. The existing
+client constructor proofs start at the option slice. A proxy caller instead
+has the fields that the server decoder checks. `DelRequestToOp.spec` and
+`PutRequestToOp.spec` take the same decoded request predicates as the
+member and return an `opFullAt` for the same operation. In particular the
+delete proof preserves an unbounded range end, and put preserves the lease
+and both ignore flags. Request validity remains a separate server check.
+
+Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
+both proofs to the client library. These are internal specs with package
+initialization as a precondition. Neither needs a cache behavior or an
+assumption that the proxy metrics register successfully.
