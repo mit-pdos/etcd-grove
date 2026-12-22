@@ -8,6 +8,21 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: the auth state keeps a changed password's stored bytes, and `Authenticate`'s entry says when the login was good (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp1/2026-12-22`)
+
+- **Spec.** `auth.AuthState` and the steps over it (`Steps.lean`: `userChangePasswordF`, `putUserRec`); the backend's
+  `UnsafePutUser` contract (`auth.authBatchTxLk`, `batchOps`) and what a user read gives (`auth.userOut`, `userOutX`);
+  the auth-on `Auth/Authenticate` entry (`authon.etcdAuthenticateSpecV`).
+- **Defect.** Too weak. The model says a password change bumps the revision and nothing else, so no fact about a login can
+  depend on which password is stored; the entry's success says only that the user exists at some recorded state, with no
+  relation to a prefix the caller knows.
+- **Evidence.** `auth/store.go:474-504` (the change stores the request's hash), `:336-368` (`CheckPassword` compares against the
+  stored one); `v3_server.go:510-540` (`Authenticate` reads after `linearizableReadNotify`).
+- **Change.** `AuthState.pws`: a user's stored bytes where the log fixes them (no entry says nothing). A put states what its
+  caller knows of the record's password (`pwKnown k ur`), and a read returns it. The entry takes a requested-log prefix `L₀` from
+  its caller and gives `loginFreshV Γ L₀ u pw` on success and at `authNotEnabledDesc` (`LoginFresh.lean`, `LoginFreshEntry.lean`).
+- **Decision.** Shape accepted with the sizing. `AuthState` is reached by six axioms: their polarity is checked before landing.
+
 ## 2026-12-21: the change-password request records whose hash it carries, and `selectPassword` the bytes it returns (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp2/2026-12-22`)
 
 - **Spec.** `EtcdServer.UserChangePassword.spec`, through `changePwProposed` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);

@@ -180,12 +180,12 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
       ⌜G⌝ -∗ {{ auth.userChangePasswordReqIs r name pw hpw ∗
           ⌜auth.userKeysOk M hs⌝ ∗ auth.authOwn M hs ∗ X hs ∗ W ∗ Wb ∗ Wb ∗
           srvApi.csContractA P f Pre Q Post ∗
-          ⌜auth.stepOk M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))⌝ ∗
-          auth.capNextM M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) }}
+          ⌜auth.stepOk M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw)))⌝ ∗
+          auth.capNextM M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) }}
         (App (Val #(methods ai.ty go!"UserChangePassword" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗
-          auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))
+          auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw)))
             auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name role : GoString),
       ⌜G⌝ -∗ {{ auth.userRevokeRoleReqIs r name role ∗ ⌜auth.userKeysOk M hs⌝ ∗
@@ -1459,12 +1459,12 @@ abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
     (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (name pw hpw : GoString),
     auth.userKeysOk E.authMode hs →
-    auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) →
+    auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) →
     G →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userChangePasswordReqIs r name pw hpw ∗
         auth.authOwn E.authMode hs ∗ X hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
-        auth.capNextM E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) ∗
+        auth.capNextM E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserChangePassword")) (Val #r))
@@ -1472,7 +1472,7 @@ abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
       apply.applyTok E ∗
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
-      auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err ∗
+      auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
         apply.adminRespRo EtcdPb.pbAuthUserChangePasswordRespC resp err }}
 
@@ -1605,7 +1605,7 @@ abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthStepsX E p X W G ∗ auth.userChangePasswordReqIs r name pw hpw ∗
         auth.authOwnFu γa hs ∗ X hs ∗ ⧗ 1 ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
-        auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) ∗
+        auth.capNextM (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserChangePassword")) (Val #r))
@@ -1613,7 +1613,7 @@ abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
       apply.applyTok E ∗
       apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
-      auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err ∗
+      auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
         apply.adminRespRo EtcdPb.pbAuthUserChangePasswordRespC resp err }}
 
@@ -2702,7 +2702,7 @@ theorem applierV3backend.UserChangePassword.wp_fuelX
     intro s hl n hn
     rw [hM] at hl
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
-  have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) :=
+  have hok : auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) :=
     hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name _) Hfk Hlt
   iapply (h G E Ch X W p r log Pre Q Post info hs name pw hpw hn hok hG) $$ [Hr Ho HX HW Hw1 Hw2 Htt Hpre]
   · rw [hM]; iframe; iframe #

@@ -162,13 +162,17 @@ abbrev User := List GoString
 
 /-- The auth store's state. `noPwUsers`: the users whose `Options.NoPassword` is set (a record
 without `Options` reads as not set), which decides whether `UserChangePassword` selects a password
-(nomode D3 follow-up (a), 2026-11-28; `AuthState.noPw`). -/
+(nomode D3 follow-up (a), 2026-11-28; `AuthState.noPw`). `pws` (#101 item 6, ledger 2026-12-22): what the
+log fixes of the users' stored password bytes (`authpb.User.Password`, a bcrypt hash): at `n`, the bytes the last
+`UserChangePassword` of `n` stored; no entry says nothing of them (a user whose password was never changed, a
+`NoPassword` user, or a change logged by an etcd older than 3.5, whose hash each member makes with its own salt). -/
 structure AuthState where
   enabled : Bool
   revision : Nat
   users : GMap GoString User
   roles : GMap GoString Role
   noPwUsers : GMap GoString Unit
+  pws : GMap GoString (List w8)
   deriving Inhabited
 
 /-- The user `n`'s `Options.NoPassword` (read only at a name with a user). -/
@@ -439,12 +443,13 @@ theorem Perm.dec_enc (p : Perm) : Perm.dec (Perm.enc p) = p := by
 instance Perm.countable : Pos.Countable Perm := countableOfLeftInverse Perm.enc Perm.dec Perm.dec_enc
 
 def AuthState.enc (st : AuthState) :
-    Bool × Nat × GMap GoString User × GMap GoString Role × GMap GoString Unit :=
-  (st.enabled, st.revision, st.users, st.roles, st.noPwUsers)
+    Bool × Nat × GMap GoString User × GMap GoString Role × GMap GoString Unit ×
+      GMap GoString (List w8) :=
+  (st.enabled, st.revision, st.users, st.roles, st.noPwUsers, st.pws)
 
-def AuthState.dec (x : Bool × Nat × GMap GoString User × GMap GoString Role × GMap GoString Unit) :
-    AuthState :=
-  ⟨x.1, x.2.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2⟩
+def AuthState.dec (x : Bool × Nat × GMap GoString User × GMap GoString Role × GMap GoString Unit ×
+      GMap GoString (List w8)) : AuthState :=
+  ⟨x.1, x.2.1, x.2.2.1, x.2.2.2.1, x.2.2.2.2.1, x.2.2.2.2.2⟩
 
 theorem AuthState.dec_enc (st : AuthState) : AuthState.dec (AuthState.enc st) = st := by
   cases st; rfl

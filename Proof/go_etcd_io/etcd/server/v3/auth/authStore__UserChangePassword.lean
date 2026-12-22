@@ -225,11 +225,11 @@ theorem auth.authStore.UserChangePassword.wp_tie
         exact GMap.insert_id _ _ _ Hur.1
       rw [hput]
       (try wp_auto)
-      have hstep : userChangePasswordF name (selectPwOk pw hpw) st0 = .next (bump st0) := by
+      have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st0) := by
         simp [userChangePasswordF, Hur.1, Hsel.1 rfl]
       obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
       have Hfit' := (Hfit _ _ rfl hstep).1
-      ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
+      ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw)) st0 (bump st0) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
       wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL (fun _ _ => iprop(True)))
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
@@ -349,11 +349,11 @@ theorem auth.authStore.UserChangePassword.wp_tie
     rw [hput]
     (try wp_auto)
     have hnp : st0.noPw name = true := by rw [← Hur.2.2.2]; simpa using Hif
-    have hstep : userChangePasswordF name (selectPwOk pw hpw) st0 = .next (bump st0) := by
+    have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st0) := by
       simp [userChangePasswordF, Hur.1, hnp]
     obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
     have Hfit' := (Hfit _ _ rfl hstep).1
-    ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
+    ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw)) st0 (bump st0) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
     wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL (fun _ _ => iprop(True)))
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
@@ -452,11 +452,11 @@ theorem auth.authStore.UserChangePassword.wp_batch
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
     (hs : List AuthState) (Pre Post : IProp GF) (r : Loc) (name pw hpw : GoString) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗ userChangePasswordReqIs r name pw hpw ∗ ⌜userKeysOk M hs⌝ ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Wb ∗ Wb ∗ tpAdmin st M ∗ adminBatchAt be M T Wb Pre Start X Post Close ∗
-      Pre ∗ Start ∗ finishStep M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) Close ∗
-      ⌜stepOk M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw)))⌝ ∗ capNextM M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) }}
+      Pre ∗ Start ∗ finishStep M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) Close ∗
+      ⌜stepOk M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw)))⌝ ∗ capNextM M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserChangePassword")) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ∃ (b : Bool) (sc : AuthState), tpAdmin st M ∗ (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ authWRxU st M T b sc be ∗
-      respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗ adminOutP M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
+      respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗ adminOutP M hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
   intro st R M T Wb Start X Close hs Pre Post r name pw hpw b0 sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hbatch, Hpre, Hstart, Hfinish, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
@@ -507,7 +507,7 @@ theorem auth.authStore.UserChangePassword.wp_batch
   wp_if_destruct
   · -- no such user
     ihave %Hnone := userOut_null st0 name $$ Hu
-    have hout : (stepOf (userChangePasswordF name (selectPwOk pw hpw))) st0 (.err .userNotFound) := by
+    have hout : (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) st0 (.err .userNotFound) := by
       simp [stepOf, userChangePasswordF, Hnone]
     ihave Hclose := Hfinish $$ %st0 %(.err .userNotFound) %st0 %(⟨Hl0, hout, Hl0⟩)
     wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
@@ -579,7 +579,7 @@ theorem auth.authStore.UserChangePassword.wp_batch
     | ok ei =>
       -- no password could be selected: `ErrNoPasswordUser`, the step's
       (try wp_auto)
-      have hout : (stepOf (userChangePasswordF name (selectPwOk pw hpw))) st0 (.err .noPasswordUser) := by
+      have hout : (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) st0 (.err .noPasswordUser) := by
         have hok : ¬ selectPwOk pw hpw := fun h => by cases Hsel.2 h
         have hnp : st0.noPw name = false := by rw [← Hur.2.2.2]; simpa using Hif
         simp [stepOf, userChangePasswordF, Hur.1, hnp, hok]
@@ -644,11 +644,11 @@ theorem auth.authStore.UserChangePassword.wp_batch
         exact GMap.insert_id _ _ _ Hur.1
       rw [hput]
       (try wp_auto)
-      have hstep : userChangePasswordF name (selectPwOk pw hpw) st0 = .next (bump st0) := by
+      have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st0) := by
         simp [userChangePasswordF, Hur.1, Hsel.1 rfl]
       obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
       have Hfit' := (Hfit _ _ rfl hstep).1
-      ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
+      ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw)) st0 (bump st0) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
       wp_apply Hcommit $$ %st %R %st0 %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
         as ⟨%rev, %Hrev, HL, Hown⟩
@@ -768,11 +768,11 @@ theorem auth.authStore.UserChangePassword.wp_batch
     rw [hput]
     (try wp_auto)
     have hnp : st0.noPw name = true := by rw [← Hur.2.2.2]; simpa using Hif
-    have hstep : userChangePasswordF name (selectPwOk pw hpw) st0 = .next (bump st0) := by
+    have hstep : userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw) st0 = .next (bump st0) := by
       simp [userChangePasswordF, Hur.1, hnp]
     obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
     have Hfit' := (Hfit _ _ rfl hstep).1
-    ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
+    ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw)) st0 (bump st0) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
     wp_apply Hcommit $$ %st %R %st0 %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
       as ⟨%rev, %Hrev, HL, Hown⟩
@@ -870,7 +870,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     auth.authStore.UserChangePassword.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be BL
   iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩ HΦ
-  icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (userChangePasswordF name (selectPwOk pw hpw))) b0 sc0
+  icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (userChangePasswordF name (selectPwOk pw hpw) (selectPwBytes pw hpw))) b0 sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
   iapply (auth.authStore.UserChangePassword.wp_batch h_refresh h_selectPassword h_String h_Strings h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))

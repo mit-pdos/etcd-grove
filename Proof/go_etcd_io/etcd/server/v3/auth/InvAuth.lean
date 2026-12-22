@@ -1807,12 +1807,13 @@ def authBatchTxLk (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc
       {{ RET #(); ∃ st : AuthState, Lk st Post ∗ Sw AuthSess.init ∗ authOwnF M hs ∗
           ⌜histLast M hs st⌝ }}) ∗
     □ (∀ X : IProp GF, authReaderOk ti (fun st => Lk st X)) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess),
+    □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess)
+        (k : Option (List w8)),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
-          ⌜w.users ≠ .dels ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
+          ⌜w.users ≠ .dels ∧ pwKnown k ur ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
             ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
-      {{ RET #(); Lk (putUserRec st ur) X ∗ Sw { w with users := .puts } ∗
+      {{ RET #(); Lk (putUserRec st ur k) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA st (.delUser name) ∗ ⌜w.users ≠ .puts⌝ }}
@@ -1871,12 +1872,13 @@ def authBatchTxLkR (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFun
         (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
       {{ RET #(); ∃ st : AuthState, Lk st Post ∗ Sw AuthSess.init ∗ authLockI M st }}) ∗
     □ (∀ X : IProp GF, authReaderOk ti (fun st => Lk st X)) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess),
+    □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess)
+        (k : Option (List w8)),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
-          ⌜w.users ≠ .dels ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
+          ⌜w.users ≠ .dels ∧ pwKnown k ur ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
             ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
-      {{ RET #(); Lk (putUserRec st ur) X ∗ Sw { w with users := .puts } ∗
+      {{ RET #(); Lk (putUserRec st ur k) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
       {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA st (.delUser name) ∗ ⌜w.users ≠ .puts⌝ }}

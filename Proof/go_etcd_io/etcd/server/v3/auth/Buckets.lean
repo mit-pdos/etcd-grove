@@ -409,7 +409,7 @@ def userOut (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   | none => iprop(⌜u = null⌝)
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name⌝ ∗ ownUser u ur)
+        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur⌝ ∗ ownUser u ur)
 
 /-- What `UnsafeGetRole(name)` returns of the state `st`: nil if `st` has no such role, else a
 message holding a record of that name whose permissions of a known type are the state's, which are
@@ -428,7 +428,7 @@ def userOutX (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   | none => iprop(⌜u = null⌝)
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt ∧
-        ur.noPassword = st.noPw name⌝ ∗ ownUserX u ur)
+        ur.noPassword = st.noPw name ∧ pwKnown (st.pws !! name) ur⌝ ∗ ownUserX u ur)
 
 /-- `roleOut` with the message as `proto.Unmarshal` returns it (`ownRoleX`). -/
 def roleOutX (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=

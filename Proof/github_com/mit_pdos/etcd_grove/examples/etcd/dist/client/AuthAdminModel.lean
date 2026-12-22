@@ -291,7 +291,7 @@ theorem ks_roleDelete (r : GoString) :
 
 theorem ks_changePw (cm : apply.ChangePasswordModel) :
     KindStep (irrUserChangePassword cm)
-      (stepOf (userChangePasswordF cm.name (selectPwOk cm.password cm.hashed))) := by
+      (stepOf (userChangePasswordF cm.name (selectPwOk cm.password cm.hashed) (selectPwBytes cm.password cm.hashed))) := by
   have hk : apply.dispatchKind (irrUserChangePassword cm) = .authUserChangePassword := by
     simp [apply.dispatchKind, irrUserChangePassword, apply.irrEmpty]
   refine ⟨fun hm st s h => ?_, fun hm st o h => ?_⟩

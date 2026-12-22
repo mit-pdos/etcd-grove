@@ -278,7 +278,7 @@ theorem writerUserChangePassword_adminCall [HasExt reflectExt]
   have hkeys : auth.userKeysOk (.on γa) hs := by
     intro s hl n hn
     exact (auth.fuelOk_last γa hs k s Hfk hl).2.names n hn
-  have hok : auth.stepOk (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) :=
+  have hok : auth.stepOk (.on γa) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))) :=
     auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_userChangePassword name (auth.selectPwOk pw hpw)) Hfk Hlt
   writer_store
   wp_apply (authReal.userChangePassword_session auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword

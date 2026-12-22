@@ -329,7 +329,7 @@ def apply.AdminReq.capRel : apply.AdminReq → auth.StepRel
   | .authenticate _ _ => fun _ _ => False
   | .authDisable => auth.ownFlagR auth.authDisableF
   | .userDelete n => auth.ownFlagR (fun en => auth.userDeleteF en n)
-  | .userChangePassword n pw hpw => auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw))
+  | .userChangePassword n pw hpw => auth.stepOf (auth.userChangePasswordF n (auth.selectPwOk pw hpw) (auth.selectPwBytes pw hpw))
   | .userRevokeRole n ro => auth.ownFlagR (fun en => auth.userRevokeRoleF en n ro)
   | .roleDelete ro => auth.ownFlagR (fun en => auth.roleDeleteF en ro)
   | .roleRevokePermission ro k e => auth.roleRevokePermissionR ro k e
