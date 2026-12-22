@@ -66154,3 +66154,17 @@ member turns `fl n` into a floor of its store before it runs the handler, holdin
   auth and lease ones.
 - **Trust.** None: no axiom, trusted model or top-level statement mentions these.
 - **Decision.** Taken (untrusted).
+
+### 2026-12-22, #102 item 9, the health workload's dispatch and the store's revision in `kvHalfInv` (untrusted; branch `p3-health-client/2026-12-22`, RECORD before the edit)
+
+- **Specs.** `MainReady.spec`, `MainReady.specKv`, `MainReadyAuth.spec`, `MainDeployment`'s callees (`examples/etcd/dist/client`);
+  `orchShareF` (`client/Shares.lean`); `kvHalfInv` and its laws (`etcdserver/LeaseReqOn.lean`).
+- **Defect.** `MainReady` takes the members' health addresses `heps` (the approved Go text of #102 item 9), which its specs do not
+  have, and workload kind 17 had no share. `RunHealth`'s first read must leave a witness that the store's later states have at least
+  its revision; `kvHalfInv` keeps the clients' half of the KV with nothing about its revision.
+- **Evidence.** `examples/etcd/dist/client/health.go`'s `freshCheck` panics if a member's revision is below one read before.
+- **Change.** The three specs take `heps ↦*□ hepsL`; kind 17's share is `healthShare` (the members' endpoints and health addresses
+  over one KV, and a read update whose result is that the revision only grows). `kvHalfInv` also keeps a monotone counter at the
+  state's revision; its laws' statements do not change, and a new one gives the read update.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted; the health lead).
