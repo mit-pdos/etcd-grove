@@ -66038,3 +66038,18 @@ revision evidence. The Kubernetes reader discards the extra premise.
 The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
+
+### 2026-12-22, #102 item 1, gRPC proxy request conversion
+
+The proxy builds a fresh client operation from the wire request. The existing
+client constructor proofs start at the option slice. A proxy caller instead
+has the fields that the server decoder checks. `DelRequestToOp.spec` and
+`PutRequestToOp.spec` take the same decoded request predicates as the
+member and return an `opFullAt` for the same operation. In particular the
+delete proof preserves an unbounded range end, and put preserves the lease
+and both ignore flags. Request validity remains a separate server check.
+
+Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
+both proofs to the client library. These are internal specs with package
+initialization as a precondition. Neither needs a cache behavior or an
+assumption that the proxy metrics register successfully.
