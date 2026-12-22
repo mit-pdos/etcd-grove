@@ -140,7 +140,9 @@ theorem EtcdServer.UserChangePassword.wp_proof
     wp_apply wp_string_to_bytes pw as %psl ⟨Hpsl, -⟩
     (try wp_auto)
     wp_apply Hcost as %c -
-    wp_apply h_gen $$ [$Hpsl] as %h %err ⟨Hpsl, Hor⟩
+    ihave #HrandI : isPkgInit (PROP := IProp GF) pkg_id.crypto.rand $$ []
+    · iPkgInit
+    wp_apply h_gen $$ [$HrandI $Hpsl] as %h %err ⟨Hpsl, Hor⟩
     (try wp_auto)
     rcases err with ei | _
     · wp_auto

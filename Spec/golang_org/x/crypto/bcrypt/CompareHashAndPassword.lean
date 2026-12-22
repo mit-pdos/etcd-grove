@@ -28,7 +28,8 @@ the password matches the hash), reading both slices and keeping them. **The answ
 (`bcrypt.verdictBy`, 2026-12-21, #101): on a stored hash of bcrypt's form, `nil` iff the password's hash at
 the stored cost and salt is the stored one; on any other bytes nothing is promised. It does not say that
 another password is refused: that takes `bcrypt.NoCollision` of the two (until then nothing was promised of
-any answer, D-AU6). Faithful to the Go code: it
+any answer, D-AU6). The package fact (`bcryptInit`) keeps the
+error variable the function returns from being reassigned to `nil`. Faithful to the Go code: it
 parses the hash (`newFromHash`, an error for a hash shorter than `minHashSize` or with a bad
 version or cost; the slicing after that is within the checked length), runs `bcrypt` (an error
 from `expensiveBlowfishSetup` for a bad salt) and compares in constant time, with no panic and

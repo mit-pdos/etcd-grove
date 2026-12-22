@@ -33,6 +33,7 @@ public import Proof.encoding.base64.Base
 public import Perennial.Proof.context
 public import Perennial.Proof.errors
 public import Proof.errors.NewVarCell
+public import Proof.errors.NewVar
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
 
 @[expose] public section
@@ -58,8 +59,19 @@ variable [sem : go.Semantics]
 -- names only but for the cost bounds `NewAuthStore` reads (the auth plan's E2a, 2026-10-25)
 namespace golang_org.x.crypto.bcrypt
 
+/-- What bcrypt's initialization gives: the two exported error variables its verified functions return hold,
+for good, their non-nil `errors.New` errors. Without it a program that sets one to `nil` refutes the
+functions' axioms (`notes/axiom-review/bcrypt-nocollision.md`, P1, 2026-12-21; until then `True`). -/
+def bcryptInit : IProp GF :=
+  iprop(EtcdGrove.errorsNewVar ErrMismatchedHashAndPassword
+      go!"crypto/bcrypt: hashedPassword is not the hash of the given password" ∗
+    EtcdGrove.errorsNewVar ErrPasswordTooLong go!"bcrypt: password length exceeds 72 bytes")
+
+instance bcryptInit_persistent : Persistent (bcryptInit (GF := GF)) := by
+  unfold bcryptInit; infer_instance
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.golang_org.x.crypto.bcrypt :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init bcryptInit
 instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.golang_org.x.crypto.bcrypt :=
   build_get_is_pkg_init_wf
 

@@ -2282,7 +2282,8 @@ two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBI
 # `bcEncoding = base64.NewEncoding(alphabet)` over `NewEncoding`'s spec (the alphabet's validity by
 # `decide`), the three `errors.New` errors and the byte-slice literal `magicCipherData`
 SPECIAL['golang_org.x.crypto.bcrypt'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes its imports and runs
+    doc='''Its fact (`bcryptInit`, `auth/Base.lean`): `ErrMismatchedHashAndPassword` and `ErrPasswordTooLong`
+hold their `errors.New` errors for good (`errorsNewVar`, 2026-12-21). Its initializer allocates its variables, initializes its imports and runs
 their translated initializers (`bcrypt.go`, `base64.go`; prove-authcrypto, 2026-11-21: until then the
 trust-boundary axiom `opaqueInitsOk`): `bcEncoding = base64.NewEncoding(alphabet)`
 (`NewEncoding.wp_proof`: the alphabet is 64 distinct symbols, neither `\\n` nor `\\r`), three
@@ -2298,7 +2299,10 @@ trust-boundary axiom `opaqueInitsOk`): `bcEncoding = base64.NewEncoding(alphabet
                 'wp_apply (wp_slice_literal (V := w8) (l := _)); isplitr; (· ipureintro; rfl); iintro %sMC ⟨SMC, -⟩',
                 'try wp_auto'],
             '$end': ['try wp_auto']},
-    finish=FIN_PRE[:6]), ['ErrMismatchedHashAndPassword', 'ErrHashTooShort', 'ErrPasswordTooLong'])
+    finish=['ipersist HErrMismatchedHashAndPassword', 'ipersist HErrPasswordTooLong'] + FIN_PRE + [
+            'unfold golang_org.x.crypto.bcrypt.bcryptInit EtcdGrove.errorsNewVar', 'isplit',
+            '· iexists _; iframe HErrMismatchedHashAndPassword; iexact MErrMismatchedHashAndPassword',
+            '· iexists _; iframe HErrPasswordTooLong; iexact MErrPasswordTooLong']), ['ErrMismatchedHashAndPassword', 'ErrHashTooShort', 'ErrPasswordTooLong'])
 
 SPECIAL['k8s_io.apiserver.pkg.storage'] = dict(
     doc='''Its fact (`storageInit`, `storage/etcd3/Base.lean`): `RequestWatchProgress` and

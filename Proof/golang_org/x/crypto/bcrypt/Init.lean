@@ -4,7 +4,8 @@ Package initialization of `golang_org.x.crypto.bcrypt`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer allocates its variables, initializes its imports and runs
+Its fact (`bcryptInit`, `auth/Base.lean`): `ErrMismatchedHashAndPassword` and `ErrPasswordTooLong`
+hold their `errors.New` errors for good (`errorsNewVar`, 2026-12-21). Its initializer allocates its variables, initializes its imports and runs
 their translated initializers (`bcrypt.go`, `base64.go`; prove-authcrypto, 2026-11-21: until then the
 trust-boundary axiom `opaqueInitsOk`): `bcEncoding = base64.NewEncoding(alphabet)`
 (`NewEncoding.wp_proof`: the alphabet is 64 distinct symbols, neither `\n` nor `\r`), three

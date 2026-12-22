@@ -36,6 +36,20 @@ key's fifth byte is `'1'`, else `"0"`) and bodies of the two functions over it.
 `GenerateFromPassword.implOk_witness`, `CompareHashAndPassword.implOk_witness` and
 `noCollision_aaPw_witness` are the axioms' statements at that hash function and those bodies, proved.
 
+## Review (`axiom` skill, 2026-12-21): one hole, fixed
+
+- **P1, reassigned variables.** `ErrPasswordTooLong` and `ErrMismatchedHashAndPassword` are exported and assignable,
+  and the package fact was `True`: a program that sets one to `nil` panics where the axioms prove it does not
+  (goose-translated and proved without `sorry` by the reviewer, for `GenerateFromPassword` on a 73-byte password,
+  which predates this change, and for `CompareHashAndPassword`, which is new with it). Fixed: bcrypt's package
+  fact is now `bcryptInit` (`auth/Base.lean`), both variables `errorsNewVar`: read-only for good, holding their
+  `errors.New` errors. Proved by the generated initializer.
+- **`crypto/rand.Reader`.** A failing reader makes `GenerateFromPassword` fail where the axiom says `nil`. Fixed:
+  `isPkgInit crypto/rand`, whose fact pins the default reader, is a premise.
+- Survived: `noCollision_aaPw`; the witnesses at one model; `record` parses one way; arbitrary stored bytes (100,000),
+  costs, lengths, aliasing. `rawHash` is compilable, so `native_decide` could refute `noCollision_aaPw`: native
+  axioms are banned here.
+
 ## Evidence
 
 `examples/premisefix/bcryptkey` (x/crypto v0.57.0): `TestAcceptedIffSameKey` (3200 pairs, chosen to have

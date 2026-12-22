@@ -34,7 +34,8 @@ variable [sem : go.Semantics]
 in place of the table entry, and a hash function `H` in place of `bcrypt.rawHash`. -/
 abbrev bcrypt.GenerateFromPassword.implSpec (H : Nat → List w8 → List w8 → List w8) (impl : val) : Prop :=
   ∀ (pw : GoSlice) (p : List w8) (dp : DFrac) (cost : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗ pw ↦*{dp} p }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗
+      isPkgInit (PROP := IProp GF) pkg_id.crypto.rand ∗ pw ↦*{dp} p }}
     (App (App (Val impl) (Val #pw)) (Val #cost))
   {{ (h : GoSlice) (err : GoInterface), RET (PairV #h #err);
       pw ↦*{dp} p ∗
@@ -69,7 +70,7 @@ theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.
     bcrypt.GenerateFromPassword.implSpec (GF := GF) (hG := hG) bcrypt.modelHash
       bcrypt.GenerateFromPassword.model := by
   intro pw p dp cost
-  wp_start as Hp
+  wp_start as ⟨-, Hp⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hp
   wp_if_destruct
   · wp_alloc x as Hx
