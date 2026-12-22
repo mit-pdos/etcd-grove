@@ -56,6 +56,9 @@ variable [hG : HeapGS HasLC.hasLC GF]
 abbrev floorStart (γ : GName) (k : KVNames) (H : List EntryModel) : IProp GF :=
   floor.start floorN (member γ k) (covers k) H
 abbrev floorCrash (γ : GName) (k : KVNames) : IProp GF := floor.crash floorN (member γ k) (covers k)
+/-- The generation whose store is `l` has claimed the floor, found at `H` (`floor.claimed`). -/
+abbrev floorClaimed (γ : GName) (k : KVNames) (H : List EntryModel) (l : GName) : IProp GF :=
+  floor.claimed floorN (member γ k) (covers k) H l
 abbrev floorLive (γ : GName) (k : KVNames) (l : GName) : IProp GF :=
   floor.live floorN (member γ k) (covers k) l
 
@@ -68,24 +71,29 @@ theorem memberFloor_alloc (γ : GName) (k : KVNames) (H : List EntryModel) :
   iapply floor.alloc
   iunfold member; iframe Ha HL
 
-/-- **A log the serving store has reached is a floor**: `L` committed, its KV log reached by the store `l`. -/
-theorem observe (γ : GName) (k : KVNames) (l : GName) (L : List EntryModel) (E : CoPset) (hE : ↑floorN ⊆ E) :
-    floorLive (GF := GF) γ k l ∗ notCrashed ∗ monoListLbOwn k.rlog L ∗ monoListLbOwn l (kvModel k L) ⊢
+/-- **A log the claiming store has reached is a floor**, whether or not the member serves its clients yet: `L`
+committed, its KV log reached by the store `l`. -/
+theorem observe (γ : GName) (k : KVNames) (H₀ : List EntryModel) (l : GName) (L : List EntryModel) (E : CoPset)
+    (hE : ↑floorN ⊆ E) :
+    floorClaimed (GF := GF) γ k H₀ l ∗ notCrashed ∗ monoListLbOwn k.rlog L ∗ monoListLbOwn l (kvModel k L) ⊢
       |={E}=> notCrashed ∗ seen γ (kvModel k L).length := by
-  iintro ⟨#Hlive, Hnc, #HL, #Hl⟩
-  iapply floor.access floorN (member γ k) (covers k) l E hE
-  iframe Hlive Hnc
-  iintro %H ⟨Hf, #HC⟩
+  iintro ⟨#Hc, Hnc, #HL, #Hl⟩
+  iapply floor.raise floorN (member γ k) (covers k) H₀ l E hE
+  iframe Hc Hnc
+  iintro %H Hf
   iunfold member at Hf
   icases Hf with ⟨Ha, #HH⟩
   ihave %hc := mono_list_lb_valid k.rlog H L $$ HH HL
   rcases hc with h | h
   · imod mono_nat_own_update (kvModel k L).length (kvModel_prefix k H L h).length_le $$ Ha with ⟨Ha, #Hs⟩
     imodintro; iexists L
-    iunfold member; iunfold covers; iunfold seen; iframe Ha HL Hl Hs
+    iunfold member; iunfold seen; iframe Ha HL Hs
+    iright; iunfold covers; iexact Hl
   · ihave #Hs := monoNatLbOwn_get γ 1 _ $$ Ha
     imodintro; iexists H
-    iunfold member; iunfold seen; iframe Ha HH HC
+    iunfold member; iunfold seen; iframe Ha HH
+    isplitr
+    · ileft; ipureintro; rfl
     iapply monoNatLbOwn_le _ (kvModel_prefix k L H h).length_le $$ Hs
 
 /-- **Every read of the serving store is at a log as long as the floor.** -/

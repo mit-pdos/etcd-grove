@@ -158,11 +158,21 @@ theorem memberLeaseRest_crash (Γ : DistView) (mid : w64) :
   · iframe Hstop Hcr
   imodintro; iframe Hhist H
 
-/-- The right to begin serving at the KV floor `g`, from the log `H`. -/
+/-- The right to claim the KV floor `g`, found at the log `H`. -/
 def startKvLink (g : Option GName) (Γ : DistView) (H : List EntryModel) : IProp GF :=
   match g with
   | none => iprop(True)
   | some γ => kvfloor.floorStart γ Γ.kv H
+
+/-- The generation of the store `E` has claimed the KV floor `g`, found at `H`: a log it has reached is a floor from now
+on (`kvfloor.observe`), even before the member is ready. -/
+def claimKvLink (g : Option GName) (Γ : DistView) (E : apply.AEnv GF) (H : List EntryModel) : IProp GF :=
+  match g with
+  | none => iprop(True)
+  | some γ => kvfloor.floorClaimed γ Γ.kv H E.γs.slog
+
+instance claimKvLink_persistent (g : Option GName) (Γ : DistView) (E : apply.AEnv GF) (H : List EntryModel) :
+    Persistent (claimKvLink g Γ E H) := by unfold claimKvLink; split <;> infer_instance
 
 /-- The right to take the KV floor `g` back after the crash. -/
 def stopKvLink (g : Option GName) (Γ : DistView) : IProp GF :=
@@ -210,10 +220,34 @@ theorem rangeFloorOk_of_live (g : Option GName) (Γ : DistView) (E : apply.AEnv 
   iunfold kvfloor.seen
   iframe Hlive Hnc Hs
 
-/-- What the boot hands to `Serve`: each floor's right to begin serving, from a log the publication is past. -/
+/-- What the boot hands to the member's start: each floor's right to begin serving, from a log the publication is
+past. -/
 def startBoth (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) (high : List EntryModel) : IProp GF :=
   iprop(∃ Ha Hl Hk : List EntryModel, ⌜Ha <+: high ∧ Hl <+: high ∧ Hk <+: high⌝ ∗
     startAuthLink au Γ mid Ha ∗ startLeaseLink Γ mid Hl ∗ startKvLink g Γ Hk)
+
+/-- What it hands to `Serve` once the member's store `E` exists: `startBoth` with the KV floor claimed. -/
+def startClaimed (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) (high : List EntryModel)
+    (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ Ha Hl Hk : List EntryModel, ⌜Ha <+: high ∧ Hl <+: high ∧ Hk <+: high⌝ ∗
+    startAuthLink au Γ mid Ha ∗ startLeaseLink Γ mid Hl ∗ claimKvLink g Γ E Hk)
+
+theorem startBoth_claim (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) (high : List EntryModel)
+    (E : apply.AEnv GF) :
+    startBoth au g Γ mid high ∗ notCrashed ⊢ |={⊤}=> notCrashed ∗ startClaimed au g Γ mid high E ∗
+      ∃ H, claimKvLink g Γ E H := by
+  unfold startBoth startClaimed
+  iintro ⟨⟨%A, %L, %B, %hp, Ha, Hl, Hk⟩, Hnc⟩
+  ihave Hc : iprop(|={⊤}=> notCrashed ∗ claimKvLink g Γ E B) $$ [Hk Hnc]
+  · cases g <;> simp only [startKvLink, claimKvLink]
+    · imodintro; iframe Hnc
+    · iapply floor.claim
+      iframe Hk Hnc
+  imod Hc with ⟨Hnc, #Hc⟩
+  imodintro; iframe Hnc
+  isplitl [Ha Hl]
+  · iexists A, L, B; iframe Ha Hl Hc; ipureintro; exact hp
+  · iexists B; iexact Hc
 
 /-- Two committed logs have a longest. -/
 theorem rlog_longest (γ : GName) (A B : List EntryModel) :
@@ -357,18 +391,19 @@ theorem lease_live_of_publish [HasExt idIssueExt] (s : Loc) (ρ : ReqNames) (E :
 /-- The publication puts the serving store past the KV floor's log. -/
 theorem kv_live_of_publish [HasExt idIssueExt] (s : Loc) (ρ : ReqNames) (E : apply.AEnv GF)
     (g : Option GName) (Γ : DistView) (H : List EntryModel) (hcg : kvCongr ρ.rd.kv Γ.kv) :
-    isServerReadM ρ.kv.au s E ρ.rd ∗ readyPublished E ρ H ∗ startKvLink g Γ H ∗ notCrashed ⊢
-      |={⊤}=> notCrashed ∗ serveKvLink g Γ E := by
-  cases g <;> simp only [startKvLink, serveKvLink]
-  · iintro ⟨-, -, -, Hnc⟩; imodintro; iframe Hnc
-  iintro ⟨#Hrd, #Hpub, Hstart, Hnc⟩
+    isServerReadM ρ.kv.au s E ρ.rd ∗ readyPublished E ρ H ∗ claimKvLink g Γ E H ⊢
+      |={⊤}=> serveKvLink g Γ E := by
+  cases g <;> simp only [claimKvLink, serveKvLink]
+  · iintro -; imodintro; itrivial
+  iintro ⟨#Hrd, #Hpub, #Hclaim⟩
   ihave ⟨#Hrl, #Hkv, -⟩ := leaseReadFacts s E ρ $$ Hrd
   imod kvInvOn_c0 ρ.raft ρ.kv ⊤ (fun _ _ => CoPset.mem_full) $$ Hkv with %hc
   imod readyPublished_kv E ρ H hc $$ [$Hrl $Hpub] with ⟨%L, %hp, -, #HL⟩
   have hle : kvModel ρ.kv L = kvModel Γ.kv L := kvModel_kvCongr hcg L
   rw [hle]
+  imodintro
   iapply floor.serve
-  iframe Hstart Hnc
+  iframe Hclaim
   iunfold kvfloor.covers
   iunfold srvApi.kvLogLb at HL
   iapply monoListLbOwn_le _ (kvModel_prefix Γ.kv H L hp) $$ HL
@@ -389,7 +424,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     (mid : w64) (lm : lease.Mode) (γl : GName) (g : Option GName) (Γ : DistView) (high : List EntryModel)
     (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) (pub := server.needPub lm g) ∗ startBoth au g Γ mid high ∗ notCrashed ⊢
+    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) (pub := server.needPub lm g) ∗ startClaimed au g Γ mid high E₀ ∗ notCrashed ⊢
       |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au g Γ mid) df
         (server.needPub lm g) := by
   iintro ⟨Hup, Hstart, Hnc⟩
@@ -398,7 +433,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     obtain ⟨rfl, hq⟩ := hq
     imodintro; iframe Hnc
     simp only [server.memberUpAt, hq, Bool.cond_false]; iexact Hup
-  iunfold startBoth at Hstart
+  iunfold startClaimed at Hstart
   icases Hstart with ⟨%A, %L, %B, %hp, Ha, Hl, Hk⟩
   iunfold server.memberUpAt at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
@@ -421,7 +456,10 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   ihave #Hlr : server.memberLeaseReady s E ρ.rd Γ.kv.lm $$ []
   · rw [hlm]; iexact Hlrd
   imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hpl $Hl $Hlr $Hnc] with ⟨Hnc, #Hlease⟩
-  imod kv_live_of_publish s ρ E g Γ B hcg $$ [$Hrd $Hpk $Hk $Hnc] with ⟨Hnc, #Hkvl⟩
+  ihave Hk : claimKvLink g Γ E B $$ [Hk]
+  · have he : E.γs = E₀.γs := HE.1.1
+    unfold claimKvLink; rw [he]; iexact Hk
+  imod kv_live_of_publish s ρ E g Γ B hcg $$ [$Hrd $Hpk $Hk] with #Hkvl
   ihave Hal : iprop(|={⊤}=> notCrashed ∗ (bif au then serveAuthLink Γ mid E else iprop(True))) $$ [Ha Hnc]
   · cases au <;> simp only [startAuthLink, Bool.cond_true, Bool.cond_false]
     · imodintro; iframe Hnc
