@@ -36,7 +36,7 @@ abbrev Client.refreshToken.spec : Prop :=
       go!"refreshToken")) (Val #(GoInterface.ok ctx)))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ (clientErrOk err ∗
       -- (#101 item 6, 2026-12-21) as `getToken`'s
-      notAuthOffErr err) }}
+      notRefreshDesc err) }}
 
 end spec
 

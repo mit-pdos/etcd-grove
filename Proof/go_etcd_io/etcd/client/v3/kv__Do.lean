@@ -218,7 +218,7 @@ theorem kv.Do.wp_generic
       | ok ei =>
         wp_auto
         ihave Heo1 := Heo $$ %(by simp)
-        iunfold ifcErrOut at Heo1
+        iunfold ifcErrOutA at Heo1
         icases Heo1 with ⟨%d, #Hd, Heo1⟩
         wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
         · iframe #; ipureintro; exact fun _ => Hce'
@@ -232,7 +232,7 @@ theorem kv.Do.wp_generic
             iright
             isplitl [Heo1]
             · iintro -
-              iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+              iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
             · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
           · ileft; iexact hctx
         unfold doOut
@@ -299,7 +299,7 @@ theorem kv.Do.wp_generic
       | ok ei =>
         wp_auto
         ihave Heo1 := Heo $$ %(by simp)
-        iunfold ifcErrOut at Heo1
+        iunfold ifcErrOutA at Heo1
         icases Heo1 with ⟨%d, #Hd, Heo1⟩
         wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
         · iframe #; ipureintro; exact fun _ => Hce'
@@ -315,7 +315,7 @@ theorem kv.Do.wp_generic
             · iintro %h; exfalso
               first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
             · iintro -
-              iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+              iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
           · ileft; iexact hctx
         unfold doOut
         rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
@@ -599,7 +599,7 @@ theorem kv.Do.wp_proof
   iapply (kv.Do.wp_generic wp_IsSortOptionValid wp_toRangeRequest wp_retry_Range wp_retry_Put
     wp_retry_DeleteRange wp_ContextError wp_toTxnRequest wp_retry_Txn api conn addrs ci om cd opv o
     (etcdPutSpecVW γ wl) (putStOk γ (putWireOf o) Q)
-    (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
+    (etcdRangeSpecV γ) (rangeStOk γ (rangeWireOf o) Q)
     (etcdDeleteSpecVW γ wl) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))
     (putErrV (putWireOf o) Q) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) (fun _ => iprop(True))
     W) $$ [Hlt Hat Hrun]
@@ -658,6 +658,7 @@ theorem kv.Do.wp_proof
   obtain ⟨ht, hdup, hne⟩ := h
   subst hdup
   ihave Hp := Hp $$ %(⟨ht, hne⟩)
+  ihave Hp := ifcErrOutA_out $$ Hp
   iunfold ifcErrOut at Hp
   icases Hp with ⟨%d, #Hd, Hp⟩
   iexists d

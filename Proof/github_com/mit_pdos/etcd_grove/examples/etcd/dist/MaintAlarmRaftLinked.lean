@@ -142,8 +142,9 @@ theorem alarmListRaft (hRR : EtcdServer.raftRequest.spec (GF := GF))
   imod Hid with Hcred
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave Hperm := hprop true tok
+  ihave Hperm := and_intro (PROP := IProp GF) true_intro .rfl $$ Hperm
   iapply wp_fupd
-  wp_apply hRR s E ρ ci cd tok p alarmListRQ (fun _ _ => iprop(True)) [] rfl
+  wp_apply hRR s E ρ ci cd tok p alarmListRQ (fun _ _ => iprop(True)) iprop(True) [] rfl
     (apply.irrDepthOk_of_txn_none rfl) $$ [Hrd Hard Hcred Hirr Hh Hperm]
       as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe # Hrd Hard Hcred Hirr Hh

@@ -48,7 +48,7 @@ THE SUBSET (accepted):
   - a type with its own MarshalJSON and/or UnmarshalJSON method (OWN METHODS below);
   - `any` (the empty interface) as a field or element type: encoded by its dynamic type
     (v2_encode.go:175-176), which must be one of the codec's types, a pointer to one, or a basic
-    type above; decoding into it is not modelled (stuck);
+    type above; decoding into it is not modelled (stuck) but for null into a struct's nil `any` field;
   - encoding/json.RawMessage (a field, element or root).
   Struct fields: unexported fields are ignored (as encoding/json ignores them, `v2/fields.go`:427-433);
   an exported field's `json` tag is `-` (the field ignored, v2_encode.go:89), or a name followed by
@@ -210,7 +210,10 @@ error, the real InvalidUnmarshalError, v2_decode.go:24-26; anything else is stuc
     key decodes again, so the last wins); members matching no field skipped;
   - RawMessage: a copy of the value's bytes (without the whitespace around it), also for null
     (its UnmarshalJSON, `jsontext/value.go`:242-251, reusing the target's storage);
-  - `any`: stuck (not modelled: jsoncodec.Stuck);
+  - `any` (a struct's field): null into a nil interface leaves it nil (v2_decode.go:100-103;
+    `v2/arshal_default.go`:1893-1899, makeInterfaceArshaler); any other value, or null into a non-nil
+    interface (1874-1892: v1's merge semantics, by the dynamic value), is stuck (not modelled:
+    jsoncodec.Stuck), as is a non-empty array into a slice of `any`;
   - a pointer, a type with UnmarshalJSON: POINTERS, OWN METHODS.
 
 THE SAME-PACKAGE METHODS (`Schema(..., home=PATH)`, `pkgmodel_go`; mit-pdos/etcd-grove#24, J3). The
@@ -1079,7 +1082,9 @@ def dec_value(S, i, quoted, target, ptr=None):
     if inline_scalar(S, i):
         return scalar_dec(S, i, quoted, target)
     if k == "interface":
-        return [nm("decoding into an interface (any)")]
+        # null into a nil interface: it stays nil (makeInterfaceArshaler); anything else is not modelled
+        return ["j, c := jsoncodec.At(b, i)", f"if c != 'n' || {target} != nil {{",
+                "\t" + nm("decoding into an interface (any): not null into a nil one"), "}", "k = j + 4"]
     if k == "raw":
         return [f"k = jdecRaw(b, i, {addr})"]
     return [f"k = jdec_{S.idents[i]}(b, i, {addr}, e)"]
@@ -1141,9 +1146,6 @@ def gen_decoder(S, i):
             for f in fs:
                 cond = (f"key == {go_str(f.json)}" if mode == "exact"
                         else f"jsoncodec.FoldEq(key, {go_str(f.json)})")
-                if S.kind(f.typ) == "interface":
-                    out += [f"\tif {cond} {{", "\t\t" + nm("decoding into an interface (any)"), "\t}"]
-                    continue
                 out += [f"\tif {cond} {{"]
                 for n, s in enumerate(f.steps):
                     if s.kind == "eptr":

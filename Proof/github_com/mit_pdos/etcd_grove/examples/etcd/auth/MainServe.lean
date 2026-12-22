@@ -96,7 +96,7 @@ theorem ak_served_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       |={⊤}=> grpcServeTok gs lis addr (grpcStartSvc [il, im, iu] regs etcdTys sms) ∗
         ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
         akKVOn addr s E ρ cid mid ∗ setupAuthServed addr s E ρ ∗
-        isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+        isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hpa, #HBF, #Hil, #Him, #Hiu, Hgs,
     Hlis, Hleft, #Hb, #Hrp, #Hsms⟩

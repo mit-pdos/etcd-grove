@@ -59,7 +59,7 @@ theorem authClient.Authenticate.wp_proof
     iframe
     ipureintro; rfl
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
-    iunfold authOffOut at Ho
+    iunfold directOut at Ho
     icases Ho with ⟨%mC, #HmC, Ho⟩
     wp_apply wp_ContextError ci cd err mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, #Hk, -, #Hlaw⟩
     · iframe #; ipureintro; exact fun _ => Hce'
@@ -73,9 +73,9 @@ theorem authClient.Authenticate.wp_proof
     isplitr
     · ipureintro
       exact ⟨Hne', Hce1, Hnull⟩
-    -- a context's error is never `ErrAuthNotEnabled`
+    -- a context's error is none of `directDescs`
     ihave #Hcx : iprop(□ (go_etcd_io.etcd.cache.v3.ctxErrIs err' -∗ ∃ d : GoString,
-        go_etcd_io.etcd.cache.v3.descIs err' d ∗ ⌜d ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝)) $$ []
+        go_etcd_io.etcd.cache.v3.descIs err' d ∗ ⌜d ∉ directDescs⌝)) $$ []
     · iintro !> #Hc
       iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hc
       icases Hc with ⟨%e, %m, %H, #Hm⟩
@@ -97,14 +97,14 @@ theorem authClient.Authenticate.wp_proof
         iexists d
         iframe Hd'
         isplitr
-        · ileft; ipureintro; exact hd
+        · ileft; ipureintro; intro h; exact hd (h ▸ by simp [directDescs])
         iintro %h
         exact absurd h hd
     · ihave ⟨%d, #Hd', %hd⟩ := Hcx $$ Hc
       iexists d
       iframe Hd'
       isplitr
-      · ileft; ipureintro; exact hd
+      · ileft; ipureintro; intro h; exact hd (h ▸ by simp [directDescs])
       iintro %h
       exact absurd h hd
 

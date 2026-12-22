@@ -273,6 +273,7 @@ abbrev EtcdServer.AuthEnable.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Q L₀)
+        (adminHistAu s E ρ tok irrAuthEnable Q L₀)
         etcdserverpb.AuthEnableResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -284,11 +285,13 @@ theorem EtcdServer.AuthEnable.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok irrAuthEnable Qa L₀
   wp_start_folded as ⟨%Hr, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx irrAuthEnable etcdserverpb.AuthEnableResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty) $$ []
+      (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
+        (adminHistAu s E ρ tok irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd irrAuthEnable F _ _ Qa L₀ _ rfl rfl adminPropOk_authEnable
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
+        (adminHistAu s E ρ tok irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
     ipureintro; exact Hr
   iapply HΦ
@@ -342,9 +345,8 @@ theorem EtcdServer.UserAdd.spec_on
       (adminPropOk_userAdd m (Hmn ▸ Hn) Hms) rfl
       (by
         unfold userAddHistAu
-        iintro Hu
-        iapply Hu
-        ipureintro; exact ⟨Hmn, Hmb, Hms⟩)
+        exact adminHistAuF_restore s E ρ tok
+          (fun m : apply.UserAddModel => m.name = name ∧ m.noPassword = b ∧ m.pwSure) irrUserAdd Qa L₀ m ⟨Hmn, Hmb, Hms⟩)
     iintro %l %err H
     iunfold userAddOutOn
     iexists m
@@ -377,6 +379,7 @@ abbrev EtcdServer.RoleAdd.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Q L₀)
+        (adminHistAu s E ρ tok (irrRoleAdd name) Q L₀)
         etcdserverpb.AuthRoleAddResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -388,11 +391,13 @@ theorem EtcdServer.RoleAdd.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleAdd name) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, %Hn, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleAdd name) etcdserverpb.AuthRoleAddResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleAdd name) F _ _ Qa L₀ _ rfl rfl (adminPropOk_roleAdd name Hn)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r name (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
   iapply HΦ
   iexact H
@@ -416,6 +421,7 @@ abbrev EtcdServer.UserGrantRole.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Q L₀)
+        (adminHistAu s E ρ tok (irrUserGrantRole user role) Q L₀)
         etcdserverpb.AuthUserGrantRoleResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -427,11 +433,13 @@ theorem EtcdServer.UserGrantRole.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrUserGrantRole user role) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrUserGrantRole user role) etcdserverpb.AuthUserGrantRoleResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
+        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserGrantRole user role) F _ _ Qa L₀ _ rfl rfl (adminPropOk_userGrantRole user role)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r user role (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
+        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
   iapply HΦ
   iexact H
@@ -455,6 +463,7 @@ abbrev EtcdServer.RoleGrantPermission.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Q L₀)
+        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Q L₀)
         etcdserverpb.AuthRoleGrantPermissionResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -466,11 +475,13 @@ theorem EtcdServer.RoleGrantPermission.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleGrantPermission name w) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleGrantPermission name w) etcdserverpb.AuthRoleGrantPermissionResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleGrantPermission name w) F _ _ Qa L₀ _ rfl rfl (adminPropOk_roleGrantPermission name w)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r name w (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
   iapply HΦ
   iexact H
@@ -490,6 +501,7 @@ abbrev EtcdServer.AuthDisable.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Q L₀)
+        (adminHistAu s E ρ tok irrAuthDisable Q L₀)
         etcdserverpb.AuthDisableResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -501,11 +513,13 @@ theorem EtcdServer.AuthDisable.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok irrAuthDisable Qa L₀
   wp_start_folded as ⟨%Hr, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx irrAuthDisable etcdserverpb.AuthDisableResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty) $$ []
+      (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀)
+        (adminHistAu s E ρ tok irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd irrAuthDisable F _ _ Qa L₀ _ rfl rfl adminPropOk_authDisable
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀)
+        (adminHistAu s E ρ tok irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
     try (ipureintro; assumption)
   iapply HΦ
@@ -526,6 +540,7 @@ abbrev EtcdServer.UserDelete.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Q L₀)
+        (adminHistAu s E ρ tok (irrUserDelete name) Q L₀)
         etcdserverpb.AuthUserDeleteResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -537,11 +552,13 @@ theorem EtcdServer.UserDelete.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrUserDelete name) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrUserDelete name) etcdserverpb.AuthUserDeleteResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀)
+        (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserDelete name) F _ _ Qa L₀ _ rfl rfl (adminPropOk_userDelete name)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r name (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀)
+        (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
     try (ipureintro; assumption)
   iapply HΦ
@@ -562,6 +579,7 @@ abbrev EtcdServer.UserRevokeRole.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Q L₀)
+        (adminHistAu s E ρ tok (irrUserRevokeRole name role) Q L₀)
         etcdserverpb.AuthUserRevokeRoleResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -573,11 +591,13 @@ theorem EtcdServer.UserRevokeRole.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrUserRevokeRole name role) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrUserRevokeRole name role) etcdserverpb.AuthUserRevokeRoleResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀)
+        (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserRevokeRole name role) F _ _ Qa L₀ _ rfl rfl (adminPropOk_userRevokeRole name role)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r name role (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀)
+        (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
     try (ipureintro; assumption)
   iapply HΦ
@@ -598,6 +618,7 @@ abbrev EtcdServer.RoleRevokePermission.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Q L₀)
+        (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Q L₀)
         etcdserverpb.AuthRoleRevokePermissionResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -609,11 +630,13 @@ theorem EtcdServer.RoleRevokePermission.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleRevokePermission role key rangeEnd) etcdserverpb.AuthRoleRevokePermissionResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleRevokePermission role key rangeEnd) F _ _ Qa L₀ _ rfl rfl (adminPropOk_roleRevokePermission role key rangeEnd)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r role key rangeEnd (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
     try (ipureintro; assumption)
   iapply HΦ
@@ -634,6 +657,7 @@ abbrev EtcdServer.RoleDelete.specOn : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Q L₀)
+        (adminHistAu s E ρ tok (irrRoleDelete role) Q L₀)
         etcdserverpb.AuthRoleDeleteResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
@@ -645,16 +669,24 @@ theorem EtcdServer.RoleDelete.spec_on
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleDelete role) Qa L₀
   wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleDelete role) etcdserverpb.AuthRoleDeleteResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty) $$ []
+      (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleDelete role) F _ _ Qa L₀ _ rfl rfl (adminPropOk_roleDelete role)
-      rfl .rfl (fun _ _ => .rfl)
+      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
   wp_apply h s ctx r role (adminPreOn s E ρ ctx tok cd F Hh)
-      (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty) $$ [HP] as %resp %err H
+      (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀)
+        (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
     try (ipureintro; assumption)
   iapply HΦ
   iexact H
 
+
+/-- **A mode-`on` `UserChangePassword`'s client update of the auth history** (#101 item 6; as `userAddHistAu`):
+`adminHistAu` for every model of the request the handler may propose. -/
+def changePwHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (name pw hpw : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
+  adminHistAuF s E ρ tok (changePwProposed name pw hpw) irrUserChangePassword Q L₀
 
 /-- **What a mode-`on` `UserChangePassword` of `(name, pw, hpw)` answers** (#101 item 6; as `userAddOutOn`):
 `adminOutOn` for the request the handler proposed, some model `m` of it (`changePwProposed name pw hpw`). -/
@@ -662,14 +694,8 @@ def changePwOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option Go
     (name pw hpw : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (l : Loc) (err : GoInterface) : IProp GF :=
   iprop(∃ m : apply.ChangePasswordModel, ⌜changePwProposed name pw hpw m⌝ ∗
     adminOutOn s E ρ tok (irrUserChangePassword m) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserChangePassword m) Q L₀)
+        (changePwHistAu s E ρ tok name pw hpw Q L₀)
       etcdserverpb.AuthUserChangePasswordResponse.ty l err)
-
-/-- **A mode-`on` `UserChangePassword`'s client update of the auth history** (#101 item 6; as `userAddHistAu`):
-`adminHistAu` for every model of the request the handler may propose. -/
-def changePwHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (name pw hpw : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
-  iprop(∀ m : apply.ChangePasswordModel, ⌜changePwProposed name pw hpw m⌝ →
-    adminHistAu s E ρ tok (irrUserChangePassword m) Q L₀)
 
 /-- **`s.UserChangePassword(ctx, r)` with auth on** (#101 item 6, 2026-12-21; as `UserAdd.specOn`): `spec` with
 its contract `raftRequest.spec` with auth on's (`authRaftOk_on`, for every model of the request it may
@@ -711,9 +737,7 @@ theorem EtcdServer.UserChangePassword.spec_on
       (adminPropOk_userChangePassword m) rfl
       (by
         unfold changePwHistAu
-        iintro Hu
-        iapply Hu
-        ipureintro; exact Hm)
+        exact adminHistAuF_restore s E ρ tok (changePwProposed name pw hpw) irrUserChangePassword Qa L₀ m Hm)
     iintro %l %err H
     iunfold changePwOutOn
     iexists m

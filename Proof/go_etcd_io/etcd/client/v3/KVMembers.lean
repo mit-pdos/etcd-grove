@@ -213,7 +213,7 @@ def doRunTxnGen (api conn : Loc) (addr : List GoString) (om : GrpcMd) (W : TxnMo
 /-- **`kv.Do(ctx, op)` for any specs registered at the connection** (`doRunGen`, the transport's
 terms; the auth plan's E3zc: what the members' calls in either auth mode instantiate,
 `kv.Do.wp_members` at the plain specs): `doOut`, and a failed range with a valid sort option, or a
-failed put (kvscw, #84, 2026-12-06), the caller's error outcome (`ifcErrOut`; k8s 7e-1), unless the error is the context's (`ctxErrIs`;
+failed put (kvscw, #84, 2026-12-06), the caller's error outcome (`ifcErrOutA`; k8s 7e-1), unless the error is the context's (`ctxErrIs`;
 incomingof Part B, 2026-11-18: stated outside the condition, so that `kv.Get` can fix the context
 message at its own `ContextError` call). The request fits a gRPC message (`opSizeOk`;
 2026-10-30, `grpcInvokerOk`). (#101 item 8, 2026-12-21) A transaction (`o.t = 4`): the `Op` the tree of
@@ -241,14 +241,14 @@ abbrev kv.Do.specG : Prop :=
         txnCallOut Qt r.txn' err
       else ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
           ((⌜o.t = W64 1 ∧ err ≠ GoInterface.nil ∧ sortValid o = true⌝ -∗
-            ifcErrOut go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
-          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
+            ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err) ∗
+          (⌜o.t = W64 2 ∧ err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err))) ∗
         doOut o Qp Qr Qd r err)) }}
 
 /-- **`kv.Put(ctx, key, val, opts...)` for any spec registered for `Put` at the connection** (the
 auth plan's E3zc; `kv.Put.specM`'s, in the transport's terms: the caller's request precondition at
 every attempt's metadata, `attemptPre`, its answer `Qp`): `putCallOut Qp`, an error with the caller's
-error outcome `Ψp` (`ifcErrOut`; kvscw, #84, 2026-12-06: a refusal's description, as `kv.Get.specG`'s),
+error outcome `Ψp` (`ifcErrOutA`; kvscw, #84, 2026-12-06: a refusal's description, as `kv.Get.specG`'s),
 or the context's error (`ctxErrIs`: its message a context message, no handler's). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`). -/
 abbrev kv.Put.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
@@ -265,12 +265,12 @@ abbrev kv.Put.specG : Prop :=
     (App (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Put")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #val)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil⌝ -∗
-        (ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
+        (ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψp err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err)) ∗
       putCallOut Qp resp err) }}
 
 /-- **`kv.Get(ctx, key, opts...)` for any spec registered for `Range` at the connection** (the
 auth plan's E3zc; `kv.Get.specM`'s, in the transport's terms): `R` back, `rangeCallOut Qr`, an error
-of a valid sort option with the caller's error outcome `Ψr` (`ifcErrOut`; k8s 7e-1), or the context's
+of a valid sort option with the caller's error outcome `Ψr` (`ifcErrOutA`; k8s 7e-1), or the context's
 error (incomingof Part B). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`). -/
 abbrev kv.Get.specG : Prop :=
   ∀ (api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
@@ -288,7 +288,7 @@ abbrev kv.Get.specG : Prop :=
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((⌜err ≠ GoInterface.nil ∧ sortValid (opGetModel key gs) = true⌝ -∗
-        (ifcErrOut go!"/etcdserverpb.KV/Range" addr Ψr err ∨
+        (ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψr err ∨
           ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝)) ∗
       R ∗ rangeCallOut Qr resp err) }}
 

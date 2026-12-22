@@ -227,6 +227,92 @@ theorem cacheVerdictP_true (stl : AuthState) (user k e : GoString)
 
 end pure
 
+/-! ## Why a check refused, at the latest state (error reasons, 2026-12-22) -/
+
+section refusal
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **Why `isOpPermitted` refused the principal `ai` the permission `op` on `[key, rangeEnd)` at the state `st`**
+(persistent; `auth/store.go:868-906` at the pin, in its order): auth is on, and the error is `ErrUserEmpty` at the
+revision `0`; `ErrAuthOldRevision` at a revision below the store's; or `ErrPermissionDenied` at a current revision, the
+user absent, or without the root role and refused by Go's verdict (`coversX`). -/
+def permRefusedAt (st : AuthState) (ai : AuthInfoM) (key rangeEnd : GoString) (op : PermType)
+    (err : GoInterface) : IProp GF :=
+  iprop(⌜st.enabled = true⌝ ∗
+    ((authErrOf .userEmpty err ∗ ⌜ai.rev = 0⌝) ∨
+     (authErrOf .authOldRevision err ∗ ⌜ai.rev ≠ 0 ∧ ai.rev < st.revision⌝) ∨
+     (authErrOf .permissionDenied err ∗ ⌜ai.rev ≠ 0 ∧ st.revision ≤ ai.rev ∧
+        ∀ u, st.users !! ai.user = some u → ¬ isRoot u ∧ coversX st u op key rangeEnd = false⌝)))
+
+instance permRefusedAt_persistent (st : AuthState) (ai : AuthInfoM) (key rangeEnd : GoString) (op : PermType)
+    (err : GoInterface) : Persistent (permRefusedAt (GF := GF) st ai key rangeEnd op err) := by
+  unfold permRefusedAt; infer_instance
+
+/-- **The refusal half of a check's verdict at the latest state** of `hs` (`permVerdictL`'s, the error named;
+persistent): in `on γa`, an error is the store's refusal at the latest state (`permRefusedAt`). -/
+def permRefusalL (M : AuthMode) (hs : List AuthState) (ai : AuthInfoM) (key rangeEnd : GoString)
+    (op : PermType) (err : GoInterface) : IProp GF :=
+  match M with
+  | .on _ => iprop(□ ∀ stl : AuthState, ⌜hs.getLast? = some stl ∧ err ≠ GoInterface.nil⌝ →
+      permRefusedAt stl ai key rangeEnd op err)
+  | _ => iprop(True)
+
+instance permRefusalL_persistent (M : AuthMode) (hs : List AuthState) (ai : AuthInfoM) (key rangeEnd : GoString)
+    (op : PermType) (err : GoInterface) : Persistent (permRefusalL (GF := GF) M hs ai key rangeEnd op err) := by
+  unfold permRefusalL; cases M <;> infer_instance
+
+/-- A check that passed has no error to explain. -/
+theorem permRefusalL_nil (M : AuthMode) (hs : List AuthState) (ai : AuthInfoM) (key rangeEnd : GoString)
+    (op : PermType) : ⊢ permRefusalL (GF := GF) M hs ai key rangeEnd op GoInterface.nil := by
+  cases M with
+  | on γa => unfold permRefusalL; iintro !> %stl %h; exact absurd rfl h.2
+  | _ => unfold permRefusalL; itrivial
+
+theorem permRefusalL_userEmpty (M : AuthMode) (hs : List AuthState) (sc : AuthState) (ai : AuthInfoM)
+    (key rangeEnd : GoString) (op : PermType) (err : GoInterface) (ht : latestTie M hs true sc)
+    (h0 : ai.rev = 0) : authErrOf .userEmpty err ⊢ permRefusalL (GF := GF) M hs ai key rangeEnd op err := by
+  cases M with
+  | on γa =>
+    unfold permRefusalL permRefusedAt
+    iintro #He !> %stl %h
+    isplitr
+    · ipureintro; exact (ht stl h.1).1.symm
+    · ileft; iframe He; ipureintro; exact h0
+  | _ => unfold permRefusalL; iintro -; itrivial
+
+theorem permRefusalL_oldRev (M : AuthMode) (hs : List AuthState) (sc : AuthState) (ai : AuthInfoM)
+    (key rangeEnd : GoString) (op : PermType) (err : GoInterface) (ht : latestTie M hs true sc)
+    (hr : ∀ γa, M = .on γa → ∀ stl, hs.getLast? = some stl → ai.rev ≠ 0 ∧ ai.rev < stl.revision) :
+    authErrOf .authOldRevision err ⊢ permRefusalL (GF := GF) M hs ai key rangeEnd op err := by
+  cases M with
+  | on γa =>
+    unfold permRefusalL permRefusedAt
+    iintro #He !> %stl %h
+    isplitr
+    · ipureintro; exact (ht stl h.1).1.symm
+    · iright; ileft; iframe He; ipureintro; exact hr γa rfl stl h.1
+  | _ => unfold permRefusalL; iintro -; itrivial
+
+theorem permRefusalL_denied (M : AuthMode) (hs : List AuthState) (sc : AuthState) (ai : AuthInfoM)
+    (key rangeEnd : GoString) (op : PermType) (err : GoInterface) (ht : latestTie M hs true sc)
+    (hd : ∀ γa, M = .on γa → ∀ stl, hs.getLast? = some stl → sc = stl → ai.rev ≠ 0 ∧ stl.revision ≤ ai.rev ∧
+      ∀ u, stl.users !! ai.user = some u → ¬ isRoot u ∧ coversX stl u op key rangeEnd = false) :
+    authErrOf .permissionDenied err ⊢ permRefusalL (GF := GF) M hs ai key rangeEnd op err := by
+  cases M with
+  | on γa =>
+    unfold permRefusalL permRefusedAt
+    iintro #He !> %stl %h
+    isplitr
+    · ipureintro; exact (ht stl h.1).1.symm
+    · iright; iright; iframe He; ipureintro
+      exact hd γa rfl stl h.1 ((ht stl h.1).2.1 rfl)
+  | _ => unfold permRefusalL; iintro -; itrivial
+
+end refusal
+
 end auth
 
 /-! ## The checks' specs at the latest state -/
@@ -278,7 +364,8 @@ abbrev auth.authStore.isOpPermitted.specL : Prop :=
       (Val #info.Username')) (Val #info.Revision')) (Val #key)) (Val #re)) (Val #pt))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
       authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
-      ⌜permVerdictL M hs (authInfoM info) k e (permOp pt) err⌝ }}
+      ⌜permVerdictL M hs (authInfoM info) k e (permOp pt) err⌝ ∗
+      permRefusalL M hs (authInfoM info) k e (permOp pt) err }}
 
 end spec
 
@@ -463,6 +550,12 @@ theorem auth.authStore.isOpPermitted.wp_latest
   ihave #HeOR' := HeOR
   iunfold authErrVar at HeOR'
   icases HeOR' with ⟨%eOR, #HeORa, -⟩
+  ihave #HoUE : authErrOf (GF := GF) .userEmpty (GoInterface.ok eUE) $$ []
+  · iunfold authErrOf; iexists eUE; simp only [AuthErr.var]; iframe HeUEa
+  ihave #HoPD : authErrOf (GF := GF) .permissionDenied (GoInterface.ok ePD) $$ []
+  · iunfold authErrOf; iexists ePD; simp only [AuthErr.var]; iframe HePDa
+  ihave #HoOR : authErrOf (GF := GF) .authOldRevision (GoInterface.ok eOR) $$ []
+  · iunfold authErrOf; iexists eOR; simp only [AuthErr.var]; iframe HeORa
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, -, -, -⟩
@@ -478,13 +571,15 @@ theorem auth.authStore.isOpPermitted.wp_latest
     iframe
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
-    ipureintro
-    cases M with
-    | on γa =>
-      exact permVerdictL_on_disabled γa hs sc _ _ _ _ Htie
-        (fun stl hl => Hkeys stl hl rfl (by nofun))
-    | offN _ => rfl
-    | any => trivial
+    isplitl []
+    · ipureintro
+      cases M with
+      | on γa =>
+        exact permVerdictL_on_disabled γa hs sc _ _ _ _ Htie
+          (fun stl hl => Hkeys stl hl rfl (by nofun))
+      | offN _ => rfl
+      | any => trivial
+    · iapply (permRefusalL_nil M hs (authInfoM info) k e (permOp pt))
   ihave %Hnoff := enabledVerdict_true_ne_off M $$ Hev
   wp_auto
   wp_if_destruct
@@ -497,15 +592,18 @@ theorem auth.authStore.isOpPermitted.wp_latest
       iexists ErrUserEmpty, eUE
       iframe HeUEa
       ipureintro; simp
-    ipureintro
-    cases M with
-    | on γa =>
-      refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
-        (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
-      intro stl _ _
-      left; unfold authInfoM; simp only; rw [Hif]; rfl
-    | offN _ => cases Hnoff
-    | any => trivial
+    isplitl []
+    · ipureintro
+      cases M with
+      | on γa =>
+        refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
+          (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
+        intro stl _ _
+        left; unfold authInfoM; simp only; rw [Hif]; rfl
+      | offN _ => cases Hnoff
+      | any => trivial
+    · iapply (permRefusalL_userEmpty M hs sc (authInfoM info) k e (permOp pt) (GoInterface.ok eUE) Htie
+        (by unfold authInfoM; simp only; rw [Hif]; rfl)) $$ HoUE
   have h0 : uint.nat info.Revision' ≠ 0 := fun h => Hif (by word)
   wp_apply (h_Revision st R M (some hs)) $$ [$Hinv Hown] as %cur ⟨Hown, -, %Hcur⟩
   · iunfold authOwnOpt; iexact Hown
@@ -534,18 +632,26 @@ theorem auth.authStore.isOpPermitted.wp_latest
       iexists ErrAuthOldRevision, eOR
       iframe HeORa
       ipureintro; simp
-    ipureintro
-    cases M with
-    | on γa =>
-      refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
-        (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
-      intro stl hl _
-      right; left
+    isplitl []
+    · ipureintro
+      cases M with
+      | on γa =>
+        refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
+          (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
+        intro stl hl _
+        right; left
+        have hc := Hcur hs stl rfl hl (by nofun)
+        unfold authInfoM; simp only
+        rw [← hc]; word
+      | offN _ => cases Hnoff
+      | any => trivial
+    · iapply (permRefusalL_oldRev M hs sc (authInfoM info) k e (permOp pt) (GoInterface.ok eOR) Htie ?_) $$ HoOR
+      intro γa hM stl hl
+      subst hM
       have hc := Hcur hs stl rfl hl (by nofun)
+      refine ⟨h0, ?_⟩
       unfold authInfoM; simp only
       rw [← hc]; word
-    | offN _ => cases Hnoff
-    | any => trivial
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
   wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw] as %tx ⟨Hbr, Htx, Hown, Hw⟩
   · ipureintro; exact Hnoff
@@ -589,20 +695,30 @@ theorem auth.authStore.isOpPermitted.wp_latest
       iexists ErrPermissionDenied, ePD
       iframe HePDa
       ipureintro; simp
-    ipureintro
-    cases M with
-    | on γa =>
-      refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
-        (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
-      intro stl hl _
-      right; right
+    isplitl []
+    · ipureintro
+      cases M with
+      | on γa =>
+        refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
+          (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
+        intro stl hl _
+        right; right
+        have hsl := histLast_on_unique γa hs sta stl Hsta hl
+        subst hsl
+        intro u hu
+        have hu' : sta.users !! info.Username' = some u := hu
+        rw [Hnone] at hu'; cases hu'
+      | offN _ => cases Hnoff
+      | any => trivial
+    · iapply (permRefusalL_denied M hs sc (authInfoM info) k e (permOp pt) (GoInterface.ok ePD) Htie ?_) $$ HoPD
+      intro γa hM stl hl _
+      subst hM
+      have hc := Hcur hs stl rfl hl (by nofun)
       have hsl := histLast_on_unique γa hs sta stl Hsta hl
       subst hsl
-      intro u hu
+      refine ⟨h0, by show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur, fun u hu => ?_⟩
       have hu' : sta.users !! info.Username' = some u := hu
       rw [Hnone] at hu'; cases hu'
-    | offN _ => cases Hnoff
-    | any => trivial
   ihave Hu' := userOut_some u sta info.Username' Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
   wp_apply h_hasRootRole $$ [$Hu] as %root ⟨Hu, %Hroot⟩
@@ -629,23 +745,35 @@ theorem auth.authStore.isOpPermitted.wp_latest
         iexists ErrPermissionDenied, ePD
         iframe HePDa
         ipureintro; simp
-      ipureintro
-      cases M with
-      | on γa =>
-        refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
-          (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
-        intro stl hl hsc
+      isplitl []
+      · ipureintro
+        cases M with
+        | on γa =>
+          refine permVerdictL_on_refused γa hs sc _ _ _ _ _ (fun h => by cases h) Htie
+            (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
+          intro stl hl hsc
+          subst hsc
+          have hsl := histLast_on_unique γa hs sta sc Hsta hl
+          subst hsl
+          right; right
+          intro u' hu'
+          have hu'' : sta.users !! info.Username' = some u' := hu'
+          rw [Hur.1] at hu''; cases hu''
+          refine ⟨hn, fun u2 hu2 => ?_⟩
+          exact cacheVerdictP_false sta info.Username' k e pt Hcv u2 hu2
+        | offN _ => cases Hnoff
+        | any => trivial
+      · iapply (permRefusalL_denied M hs sc (authInfoM info) k e (permOp pt) (GoInterface.ok ePD) Htie ?_) $$ HoPD
+        intro γa hM stl hl hsc
+        subst hM
+        have hc := Hcur hs stl rfl hl (by nofun)
         subst hsc
         have hsl := histLast_on_unique γa hs sta sc Hsta hl
         subst hsl
-        right; right
-        intro u' hu'
+        refine ⟨h0, by show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur, fun u' hu' => ?_⟩
         have hu'' : sta.users !! info.Username' = some u' := hu'
         rw [Hur.1] at hu''; cases hu''
-        refine ⟨hn, fun u2 hu2 => ?_⟩
-        exact cacheVerdictP_false sta info.Username' k e pt Hcv u2 hu2
-      | offN _ => cases Hnoff
-      | any => trivial
+        exact ⟨hn, cacheVerdictP_false sta info.Username' k e pt Hcv _ Hur.1⟩
     · (try wp_auto)
       wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
       iapply HRU $$ Htok
@@ -657,21 +785,23 @@ theorem auth.authStore.isOpPermitted.wp_latest
       iframe
       isplitl []
       · iunfold authErrIs; ileft; ipureintro; rfl
-      ipureintro
-      cases M with
-      | on γa =>
-        refine permVerdictL_on_pass γa hs sc _ _ _ _ Htie
-          (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
-        intro stl hl hsc
-        subst hsc
-        have hsl := histLast_on_unique γa hs sta sc Hsta hl
-        subst hsl
-        have hc := Hcur hs sta rfl Hsta (by nofun)
-        refine ⟨h0, ?_, roles, Hur.1, Or.inr ?_⟩
-        · show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur
-        · exact cacheVerdictP_true sta info.Username' k e pt Hcv roles Hur.1
-      | offN _ => cases Hnoff
-      | any => trivial
+      isplitl []
+      · ipureintro
+        cases M with
+        | on γa =>
+          refine permVerdictL_on_pass γa hs sc _ _ _ _ Htie
+            (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
+          intro stl hl hsc
+          subst hsc
+          have hsl := histLast_on_unique γa hs sta sc Hsta hl
+          subst hsl
+          have hc := Hcur hs sta rfl Hsta (by nofun)
+          refine ⟨h0, ?_, roles, Hur.1, Or.inr ?_⟩
+          · show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur
+          · exact cacheVerdictP_true sta info.Username' k e pt Hcv roles Hur.1
+        | offN _ => cases Hnoff
+        | any => trivial
+      · iapply (permRefusalL_nil M hs (authInfoM info) k e (permOp pt))
   · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
     (try wp_auto)
     wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
@@ -684,19 +814,21 @@ theorem auth.authStore.isOpPermitted.wp_latest
     iframe
     isplitl []
     · iunfold authErrIs; ileft; ipureintro; rfl
-    ipureintro
-    cases M with
-    | on γa =>
-      refine permVerdictL_on_pass γa hs sc _ _ _ _ Htie
-        (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
-      intro stl hl hsc
-      have hsl := histLast_on_unique γa hs sta stl Hsta hl
-      subst hsl
-      have hc := Hcur hs sta rfl Hsta (by nofun)
-      refine ⟨h0, ?_, roles, Hur.1, Or.inl hroot⟩
-      show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur
-    | offN _ => cases Hnoff
-    | any => trivial
+    isplitl []
+    · ipureintro
+      cases M with
+      | on γa =>
+        refine permVerdictL_on_pass γa hs sc _ _ _ _ Htie
+          (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
+        intro stl hl hsc
+        have hsl := histLast_on_unique γa hs sta stl Hsta hl
+        subst hsl
+        have hc := Hcur hs sta rfl Hsta (by nofun)
+        refine ⟨h0, ?_, roles, Hur.1, Or.inl hroot⟩
+        show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur
+      | offN _ => cases Hnoff
+      | any => trivial
+    · iapply (permRefusalL_nil M hs (authInfoM info) k e (permOp pt))
 
 end proof
 
@@ -749,7 +881,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.IsPutPermitted(authInfo, key)` on the apply thread: the latest state's verdict on the
-write (`isOpPermitted.specL`). -/
+write (`isOpPermitted.specL`), an error named (`permRefusalL`). -/
 abbrev auth.authStore.IsPutPermitted.specL : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (hs : List auth.AuthState) (γw : auth.AuthBkNames) (b : Bool)
     (sc : auth.AuthState) (a : Loc) (info : AuthInfo) (dq : DFrac) (key : GoSlice) (k : List w8)
@@ -760,7 +892,8 @@ abbrev auth.authStore.IsPutPermitted.specL : Prop :=
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsPutPermitted")) (Val #a)) (Val #key))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗ authErrIs err ∗
       authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
-      ⌜permVerdictL M hs (authInfoM info) k [] .write err⌝ }}
+      ⌜permVerdictL M hs (authInfoM info) k [] .write err⌝ ∗
+      permRefusalL M hs (authInfoM info) k [] .write err }}
 
 /-- `as.IsRangePermitted(authInfo, key, rangeEnd)` on the apply thread: the latest state's verdict
 on the read. -/
@@ -774,7 +907,8 @@ abbrev auth.authStore.IsRangePermitted.specL : Prop :=
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
       re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
-      ⌜permVerdictL M hs (authInfoM info) k e .read err⌝ }}
+      ⌜permVerdictL M hs (authInfoM info) k e .read err⌝ ∗
+      permRefusalL M hs (authInfoM info) k e .read err }}
 
 /-- `as.IsDeleteRangePermitted(authInfo, key, rangeEnd)` on the apply thread: the latest state's
 verdict on the write. -/
@@ -788,7 +922,8 @@ abbrev auth.authStore.IsDeleteRangePermitted.specL : Prop :=
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsDeleteRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
       re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
-      ⌜permVerdictL M hs (authInfoM info) k e .write err⌝ }}
+      ⌜permVerdictL M hs (authInfoM info) k e .write err⌝ ∗
+      permRefusalL M hs (authInfoM info) k e .write err }}
 
 end spec
 
@@ -808,7 +943,7 @@ theorem auth.authStore.IsPutPermitted.wp_latest
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M hs γw b sc info key slice.nil k [] dk (DFrac.own 1)
-      (W32 1)) $$ [$Hinv $Hrd $Hk $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, -, Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, -, Herr, Hown, Hw, Hfl, Hca, %Hv, #Hwhy⟩
   · isplitl
     · iapply ownSlice_nil (V := w8) (DFrac.own 1)
     ipureintro; exact ⟨by simp [permTypOk], Hlen, Htie⟩
@@ -818,7 +953,10 @@ theorem auth.authStore.IsPutPermitted.wp_latest
     iframe
   iapply HΦ
   iframe
-  ipureintro; exact auth.permVerdictL_permOp M hs _ k [] (W32 1) .write err (by simp [permOp]) Hv
+  isplitl []
+  · ipureintro; exact auth.permVerdictL_permOp M hs _ k [] (W32 1) .write err (by simp [permOp]) Hv
+  · iExactEq Hwhy
+    all_goals simp [permOp]
 
 theorem auth.authStore.IsRangePermitted.wp_latest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
@@ -829,7 +967,7 @@ theorem auth.authStore.IsRangePermitted.wp_latest
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M hs γw b sc info key re k e dk de
-      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+      (W32 0)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Hfl, Hca, %Hv, #Hwhy⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen, Htie⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
@@ -837,7 +975,10 @@ theorem auth.authStore.IsRangePermitted.wp_latest
     iframe
   iapply HΦ
   iframe
-  ipureintro; exact auth.permVerdictL_permOp M hs _ k e (W32 0) .read err (by simp [permOp]) Hv
+  isplitl []
+  · ipureintro; exact auth.permVerdictL_permOp M hs _ k e (W32 0) .read err (by simp [permOp]) Hv
+  · iExactEq Hwhy
+    all_goals simp [permOp]
 
 theorem auth.authStore.IsDeleteRangePermitted.wp_latest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
@@ -848,7 +989,7 @@ theorem auth.authStore.IsDeleteRangePermitted.wp_latest
   iStructNamed Ha
   wp_auto
   wp_apply (h_isOpPermitted st R M hs γw b sc info key re k e dk de
-      (W32 1)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Hfl, Hca, %Hv⟩
+      (W32 1)) $$ [$Hinv $Hrd $Hk $He $Hown $Hw $Hfl $Hca] as %err ⟨Hrd, Hk, He, Herr, Hown, Hw, Hfl, Hca, %Hv, #Hwhy⟩
   · ipureintro; exact ⟨by simp [permTypOk], Hlen, Htie⟩
   ihave Ha : a ↦{dq} info $$ [Username Revision]
   · iapply typedPointsto_combine a info dq Hann
@@ -856,7 +997,10 @@ theorem auth.authStore.IsDeleteRangePermitted.wp_latest
     iframe
   iapply HΦ
   iframe
-  ipureintro; exact auth.permVerdictL_permOp M hs _ k e (W32 1) .write err (by simp [permOp]) Hv
+  isplitl []
+  · ipureintro; exact auth.permVerdictL_permOp M hs _ k e (W32 1) .write err (by simp [permOp]) Hv
+  · iExactEq Hwhy
+    all_goals simp [permOp]
 
 end proof
 

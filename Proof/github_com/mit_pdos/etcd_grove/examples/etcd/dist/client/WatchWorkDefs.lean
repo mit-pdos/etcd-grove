@@ -43,6 +43,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchDist
 public import Proof.go_etcd_io.etcd.client.v3.KMWatchDefs
+public import Proof.go_etcd_io.etcd.client.v3.KVWatcher
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWkKV
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesKM
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesF
@@ -101,29 +102,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
-
-/-- **A watcher of the KV `γk`** (persistent; see the file header): `Watch_dist`'s triple at the
-`*watcher` `w` and `γk`, the client facts and the packages' initializations dropped. -/
-def kvWatcherW (w : Loc) (γk : KVNames) : IProp GF :=
-  iprop(□ ∀ (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd)
-      (key : GoString) (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (rev : w64)
-      (Q : KVState → IProp GF),
-    {{ EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
-        ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
-          1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
-        □ (AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-          <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) }}
-      (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
-          go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
-    {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-        isSpsc γw.spsc ch (watchStateElemPD γk γw (opWatchModel key opts).watchNorm Q iprop(True))
-          (fun _ => iprop(True)) ∗
-        spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
-        monoListIdxOwn γw.cur 0 (rev - W64 1) }})
-
-instance kvWatcherW_persistent (w : Loc) (γk : KVNames) :
-    Persistent (kvWatcherW (GF := GF) w γk) := by
-  unfold kvWatcherW; infer_instance
 
 /-- **A watch client of the view watches the cluster's KV**, by the interim contract `Watch_dist`
 (a hypothesis). -/

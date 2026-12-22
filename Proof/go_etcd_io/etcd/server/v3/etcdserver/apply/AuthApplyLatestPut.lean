@@ -70,7 +70,8 @@ abbrev apply.checkLeasePuts.specL : Prop :=
 
 /-- **`checkPutAuth` on the apply thread**: `checkPutAuth.spec`'s over the lease owner's resource
 (auth-lease S2: until then the lessor finding no lease), the verdict of the put's permissions and its
-lease at the latest state. -/
+lease at the latest state; (error reasons, 2026-12-22) of a put whose lease attaches no key (`0`'s, always), an
+error is the store's refusal of one of the put's permissions there (`permsRefusedL`). -/
 abbrev apply.checkPutAuth.specL : Prop :=
   ∀ (st le : GoInterface) (RD : IProp GF) (on : auth.AuthMode) (Lf : List auth.AuthState → IProp GF)
     (hs : List auth.AuthState) (γl : GName) (L : List w64)
@@ -88,12 +89,14 @@ abbrev apply.checkPutAuth.specL : Prop :=
       ⌜(err = GoInterface.nil → apply.passedL on hs (auth.authInfoM info) (apply.putPerms o) ∧
           apply.leasePassedL on hs (auth.authInfoM info) I o.leaseID) ∧
         (err ≠ GoInterface.nil → apply.refusedL on hs (auth.authInfoM info) (apply.putPerms o) ∨
-          apply.leaseRefusedL on hs (auth.authInfoM info) I o.leaseID)⌝ }}
+          apply.leaseRefusedL on hs (auth.authInfoM info) I o.leaseID)⌝ ∗
+      □ (⌜err ≠ GoInterface.nil ∧ ∀ k : GoString, I.lookup ⟨k⟩ ≠ some o.leaseID⌝ →
+        apply.permsRefusedL on hs (auth.authInfoM info) (apply.putPerms o) err) }}
 
 /-- **`Put` on the apply thread**: `Put.spec`'s, the outcome decided at the latest state for the put's
 permissions and its lease at the owner's item map of the log's state (`authOutLL`; auth-lease S2: until
 then the lessor finding no lease, `authOutL` over `putPerms`); the certificates asked only of the
-outcomes that verdict admits (`putPreW`, E3f). -/
+outcomes that verdict admits (`putPreW`, E3f); a rejected put's error, why (`putRejWhy`). -/
 abbrev apply.authApplierV3.Put.specL : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel)
     (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
@@ -108,7 +111,8 @@ abbrev apply.authApplierV3.Put.specL : Prop :=
     (App (Val (p @!! go.GoType.PointerType authApplierV3.ty @!! go!"Put")) (Val #r))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       apply.kvPostFL E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq log F
-        (apply.putAnswerIs log o resp err) Pre Post
+        (fun oc => iprop(apply.putAnswerIs log o resp err oc ∗
+          apply.putRejWhy E.authMode hs (auth.authInfoM info) o err oc)) Pre Post
         (apply.authOutLL E.authMode hs (auth.authInfoM info) c rq log (apply.putPerms o)
           (mvcc.leaseItemsOf (mvcc.stateAfter log)) [o.leaseID]) ∗
       L hs ∗ apply.traceRes trace ∗ apply.applyTok E }}
@@ -239,7 +243,7 @@ theorem apply.checkLeasePutsKeys.wp_latest (hK : lease.Lease.Keys.spec (GF := GF
     wp_apply wp_string_to_bytes kx as %bsl ⟨Hb, -⟩
     ihave %Hbl := ownSlice_len _ _ _ $$ Hb
     have hkxI : I.lookup ⟨kx⟩ = some id := (Hkall kx).1 (List.mem_of_getElem? Hkx)
-    wp_apply HPut $$ [$Hai $Hb $Hrd $HLf] as %err ⟨Hai, -, Hrd, HLf, #HeI2, %Hv2L, #Hv2⟩
+    wp_apply HPut $$ [$Hai $Hb $Hrd $HLf] as %err ⟨Hai, -, Hrd, HLf, #HeI2, %Hv2L, #Hv2, -⟩
     · ipureintro
       have h1 := Hksb kx (List.mem_of_getElem? Hkx)
       rw [Hbl.1] at h1
@@ -388,7 +392,7 @@ theorem apply.checkPutAuth.wp_latest
   subst Ho
   wp_auto
   rw [Hsti]
-  wp_apply HPut $$ [$Hai $Hk $Hrd $HLr] as %err ⟨Hai, -, Hrd, HLr, #HeI1, %Hv1, #Hpv1⟩
+  wp_apply HPut $$ [$Hai $Hk $Hrd $HLr] as %err ⟨Hai, -, Hrd, HLr, #HeI1, %Hv1, #Hpv1, #Hw1⟩
   · ipureintro; exact Hkb
   have Hone1 := apply.verdictL_one _ _ _ _ _ _ _ Hv1
   have Hoff1 := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv1
@@ -400,11 +404,15 @@ theorem apply.checkPutAuth.wp_latest
     · ipureintro; intro h; exact Hoff1 h
     isplitl []
     · iintro %h; cases h
-    ipureintro
-    refine ⟨(fun h => by cases h), fun _ => Or.inl ?_⟩
-    simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base]
-    exact apply.refusedL_append_left _ _ _ [(k, [], .write)] (if pk then [(k, [], .read)] else [])
-      (Hone1.2 (fun h => by cases h))
+    isplitl []
+    · ipureintro
+      refine ⟨(fun h => by cases h), fun _ => Or.inl ?_⟩
+      simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base]
+      exact apply.refusedL_append_left _ _ _ [(k, [], .write)] (if pk then [(k, [], .read)] else [])
+        (Hone1.2 (fun h => by cases h))
+    iintro !> %_
+    iapply (apply.permsRefusedL_of on hs (auth.authInfoM info) _ k [] .write (GoInterface.ok e)
+      (by simp [apply.putPerms]) (fun h => by cases h)) $$ Hw1
   | nil =>
   wp_auto
   rw [← Hsti]
@@ -418,9 +426,13 @@ theorem apply.checkPutAuth.wp_latest
     · ipureintro; intro h; exact Hoff2 h
     isplitl []
     · iintro %h; cases h
-    ipureintro
-    refine ⟨(fun h => by cases h), fun _ => Or.inr ?_⟩
-    simpa [txn.putOpOf] using Hvl.2 (fun h => by cases h)
+    have Hlr : apply.leaseRefusedL on hs (auth.authInfoM info) I (txn.putOpOf k v lease pk iv il).leaseID := by
+      simpa [txn.putOpOf] using Hvl.2 (fun h => by cases h)
+    isplitl []
+    · ipureintro
+      exact ⟨(fun h => by cases h), fun _ => Or.inr Hlr⟩
+    iintro !> %hn
+    iapply (apply.permsRefusedL_of_lease on hs (auth.authInfoM info) _ (GoInterface.ok e2) I _ hn.2 Hlr)
   | nil =>
   have Hlp : apply.leasePassedL on hs (auth.authInfoM info) I (txn.putOpOf k v lease pk iv il).leaseID := by
     simpa [txn.putOpOf] using Hvl.1 rfl
@@ -439,15 +451,18 @@ theorem apply.checkPutAuth.wp_latest
       · simp only [apply.putClass, apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
         iapply (apply.classRes_of_permVerdict on info k [] .write) $$ Hpv1
       · simp only [txn.putOpOf]; iexact Hlc
-    ipureintro
-    refine ⟨fun _ => ⟨?_, Hlp⟩, fun h => absurd rfl h⟩
-    simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
-    exact Hone1.1 rfl
+    isplitl []
+    · ipureintro
+      refine ⟨fun _ => ⟨?_, Hlp⟩, fun h => absurd rfl h⟩
+      simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
+      exact Hone1.1 rfl
+    iintro !> %hn
+    exact absurd rfl hn.1
   wp_auto
   ihave Hnil' := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   rw [Hsti]
   wp_apply HRange $$ %ai %info %dq %ksl %slice.nil %k %([] : List w8) %DFrac.discard %(DFrac.own 1) %hs [Hai Hnil' Hrd HLr]
-    as %err ⟨Hai, -, -, Hrd, HLr, #HeI3, %Hv3, #Hpv3⟩
+    as %err ⟨Hai, -, -, Hrd, HLr, #HeI3, %Hv3, #Hpv3, #Hw3⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
   have Hone3 := apply.verdictL_one _ _ _ _ _ _ _ Hv3
   have Hoff3 := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv3
@@ -459,11 +474,15 @@ theorem apply.checkPutAuth.wp_latest
     · ipureintro; intro h; exact Hoff3 h
     isplitl []
     · iintro %h; cases h
-    ipureintro
-    refine ⟨(fun h => by cases h), fun _ => Or.inl ?_⟩
-    simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]
-    exact apply.refusedL_append_right _ _ _ [(k, [], .write)] [(k, [], .read)]
-      (Hone3.2 (fun h => by cases h))
+    isplitl []
+    · ipureintro
+      refine ⟨(fun h => by cases h), fun _ => Or.inl ?_⟩
+      simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]
+      exact apply.refusedL_append_right _ _ _ [(k, [], .write)] [(k, [], .read)]
+        (Hone3.2 (fun h => by cases h))
+    iintro !> %_
+    iapply (apply.permsRefusedL_of on hs (auth.authInfoM info) _ k [] .read (GoInterface.ok e)
+      (by simp [apply.putPerms]) (fun h => by cases h)) $$ Hw3
   | nil =>
     wp_auto
     iapply HΦ; iframe Hu Hai Hrd HLr
@@ -480,10 +499,13 @@ theorem apply.checkPutAuth.wp_latest
         · iapply (apply.classRes_of_permVerdict on info k [] .write) $$ Hpv1
         · iapply (apply.classRes_of_permVerdict on info k [] .read) $$ Hpv3
       · simp only [txn.putOpOf]; iexact Hlc
-    ipureintro
-    refine ⟨fun _ => ⟨?_, Hlp⟩, fun h => absurd rfl h⟩
-    simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]
-    exact apply.passedL_append _ _ _ [(k, [], .write)] [(k, [], .read)] (Hone1.1 rfl) (Hone3.1 rfl)
+    isplitl []
+    · ipureintro
+      refine ⟨fun _ => ⟨?_, Hlp⟩, fun h => absurd rfl h⟩
+      simp only [apply.putPerms, txn.putOpOf.proj_key, txn.putOpOf.proj_base, ↓reduceIte]
+      exact apply.passedL_append _ _ _ [(k, [], .write)] [(k, [], .read)] (Hone1.1 rfl) (Hone3.1 rfl)
+    iintro !> %hn
+    exact absurd rfl hn.1
 
 theorem apply.authApplierV3.Put.wp_latest
     (hPut : apply.checkPutAuth.specL (GF := GF) (hG := hG)) :
@@ -511,7 +533,7 @@ theorem apply.authApplierV3.Put.wp_latest
   wp_auto
   wp_apply (hPut st le E.RD E.authMode L hs (mvcc.api.mvccLeases E.γ) Lw
       (mvcc.leaseItemsOf (mvcc.stateAfter log)) _ info (DFrac.own 1) r o E.win)
-    $$ [$Hst $Htl $Hu $Hinfo $Hard $HL $Hr] as %err ⟨Hu, Hinfo, Hard, HL, #HeI, %Hoff, #Hcls, %Hvd⟩
+    $$ [$Hst $Htl $Hu $Hinfo $Hard $HL $Hr] as %err ⟨Hu, Hinfo, Hard, HL, #HeI, %Hoff, #Hcls, %Hvd, #Hwhy⟩
   ihave Hkv := Hkv $$ Hard Hu
   cases err with
   | ok e' =>
@@ -532,9 +554,15 @@ theorem apply.authApplierV3.Put.wp_latest
         · exact Or.inl h
         · exact Or.inr ⟨o.leaseID, List.mem_singleton.2 rfl, h⟩⟩) $$ Happ [] Hkv Hinfo Hres Hcs
     simp only [apply.putAnswerIs, apply.putOutcomeIs, apply.rejErrIs]
-    isplitr
-    · ipureintro; trivial
-    · iframe HeI; ipureintro; simp
+    isplitl []
+    · isplitr
+      · ipureintro; trivial
+      · iframe HeI; ipureintro; simp
+    iunfold apply.putRejWhy
+    iintro !> %h
+    iapply Hwhy
+    ipureintro
+    exact ⟨(fun h => by cases h), fun k => by rw [h.2.1]; exact mvcc.leaseItemsOf_ne_zero _ _⟩
   | nil =>
   wp_auto
   ihave ⟨#Hcls, #Hlk⟩ := Hcls $$ %rfl
@@ -568,6 +596,8 @@ theorem apply.authApplierV3.Put.wp_latest
   isplitr [Htrc]
   rotate_left
   · iexact Htrc
+  iapply (apply.kvPostFL_sep E _ _ _ _ _ _ _ _ _ _ _ _
+    (fun oc => apply.putRejWhy_passed E.authMode hs (auth.authInfoM info) o err oc (Hvd.1 rfl).1))
   iapply apply.auth_pass_kvPostFL E E.authOn c p (.ok bi) info info' rq log F _ Pre Post
     (apply.authOutLL E.authMode hs (auth.authInfoM info) c rq log (apply.putPerms o)
       (mvcc.leaseItemsOf (mvcc.stateAfter log)) [o.leaseID])

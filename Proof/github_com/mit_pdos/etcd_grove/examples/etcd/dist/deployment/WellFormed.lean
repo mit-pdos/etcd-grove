@@ -146,14 +146,11 @@ theorem kind_known (k : w64) (s : GoSlice) (h1 : ¬ sint.Z k < sint.Z (W64 0))
   have hlen := kindNameList_length
   have hlt : sint.nat k < 18 := by word
   unfold kindKnown
-  have hgap : ¬ (sint.nat k = 13 ∨ sint.nat k = 15 ∨ sint.nat k = 16) := by
-    intro he
-    have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 he
+  refine ⟨by word, by word, fun he => ?_⟩
+  · have hc := (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 (by word)
     simp only at hc
     rw [hc] at hx
     exact hne (Option.some.inj hx).symm
-  refine ⟨by word, by word, fun he => hgap (Or.inl (by word)), fun he => hgap (Or.inr (Or.inl (by word))),
-    fun he => hgap (Or.inr (Or.inr (by word)))⟩
 
 /-- The `addrs` map holds the addresses `ad` checked so far: valid, short, distinct. -/
 def addrsOk (mp : GMap GoString Bool) (ad : List GoString) : Prop :=
@@ -344,7 +341,7 @@ theorem WellFormed.wp_proof
         ihave %Hkl := ownSlice_len _ _ _ $$ Hknl
         wp_if_destruct
         · err_exit
-        · -- (#101 item 10) the kind's name is not empty (12 and 13 are other items' kinds)
+        · -- (#101 item 10) the kind's name is not empty (13 is another item's kind)
           have hlenIf := Hif
           wp_apply hNames as %knl2 Hknl2
           ihave %Hkl2 := ownSlice_len _ _ _ $$ Hknl2

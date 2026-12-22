@@ -133,6 +133,7 @@ kv__Do: Op__IsSortOptionValid Op__toRangeRequest retryKVClient__Range retryKVCli
 kv__Put: OpPut kv__Do ContextError
 kv__Compact: OpCompact CompactOp__toRequest retryKVClient__Compact ContextError
 kv__Get: NewOp kv__Do ContextError
+kv__GetStream: NewOp Op__toRangeRequest retryKVClient__RangeStream kVClient__RangeStream ContextError errors_Is
 kv__Delete: OpDelete kv__Do ContextError
 # the transaction builder (client/v3/txn.go; the operations' requests, op.go), unit V2
 kv__Txn:

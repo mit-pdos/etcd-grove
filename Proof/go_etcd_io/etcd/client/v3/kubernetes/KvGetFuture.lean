@@ -48,7 +48,7 @@ instance futureΨ_persistent (o : OpFull) (Q : KVState → IProp GF) (d : GoStri
 /-- `rangePre_V` at the error outcome `futureΨ`. -/
 theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
     rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequest) (Rep := pbRangeResponse) conn om
-      (etcdRangeSpecV γ) o (rangeStOk o Q) (futureΨ o Q) := by
+      (etcdRangeSpecV γ) o (rangeStOk γ o Q) (futureΨ o Q) := by
   iintro Hu
   unfold attemptPre etcdRangeSpecV
   iintro %md -
@@ -99,7 +99,7 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
         iintro - -
         iexact H
   iintro %m Hm
-  iapply (rangeStOkV_K o Q m) $$ Hm
+  iapply (rangeStOkV_K γ o Q m) $$ Hm
 
 /-- The server's check passes only a valid sort option. -/
 theorem sortValid_of_rangeCheck (o : OpFull) (h : v3rpc.rangeCheck (rangeWireOf o) = none) :
@@ -143,7 +143,7 @@ theorem kvGetFuture.law_of_specG (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) 
     · iapply (kvWriteNR_range addrs) $$ Hw
   ihave #Hu' := readAu_upd γ (rangeWireOf (opGetModel key gs)) Q $$ Hu
   iapply (wp_GetG api conn addrs ci om cd key sl gs R (etcdRangeSpecV γ)
-    (rangeStOk (rangeWireOf (opGetModel key gs)) Q) (futureΨ (rangeWireOf (opGetModel key gs)) Q))
+    (rangeStOk γ (rangeWireOf (opGetModel key gs)) Q) (futureΨ (rangeWireOf (opGetModel key gs)) Q))
     $$ [Hlt Hopts HR]
   · iframe #
     iframe Hlt Hopts HR
@@ -183,7 +183,8 @@ theorem kvGetFuture.law_of_specG (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) 
   ihave Heo := Heo $$ %(⟨Hne, sortValid_of_rangeCheck _ hc.1⟩)
   unfold k8s.rangeErrSound
   icases Heo with (Heo | %Hctxe)
-  · iunfold ifcErrOut at Heo
+  · ihave Heo := ifcErrOutA_out $$ Heo
+    iunfold ifcErrOut at Heo
     icases Heo with ⟨%d, #Hd, Heo⟩
     iexists d
     iframe Hd

@@ -6,7 +6,7 @@
 state's key-values under `p`. Its owner learns that nobody else changed them, but not that nobody else
 changed a key under `p` and changed it back (a put then a delete leaves the view equal), which an owner that
 accounts for every revision (the k8s store: `notes/k8s-dist-k8-scope.md` §1, `kInvD`'s catch-up over
-foreign revisions) needs. Here the ghost variable holds `pfxVH p σ`: the view and `pfxChs p σ`, the
+foreign revisions) needs. Here the ghost variable holds `pfxVH p σ` (`KVPfxDist`): the view and `pfxChs p σ`, the
 revisions with a change of a key under `p` and those changes. Another owner's update (`PfxLocal q`, `q`
 apart from `p`) appends no such change, so it keeps `pfxChs p`; equal `pfxChs` at two states, one's changes
 extending the other's, means no change under `p` in between (`pfxChs_same`).
@@ -37,87 +37,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section pure
 variable [GooseExts]
-
-/-- The changes of `cs` of a key under `p`. -/
-def pfxOf (p : GoString) (cs : List mvcc.Change) : List mvcc.Change :=
-  cs.filter (fun c => decide (p <+: c.key))
-
-/-- **The revisions of `l` with a change under `p`**, the first of `l` revision `n + 1`: each such
-revision with its changes under `p`. -/
-def chsFrom (p : GoString) : Nat → List (List mvcc.Change) → List (Nat × List mvcc.Change)
-  | _, [] => []
-  | n, cs :: l => (if pfxOf p cs = [] then [] else [(n + 1, pfxOf p cs)]) ++ chsFrom p (n + 1) l
-
-/-- **The prefix's history**: the state's revisions with a change of a key under `p`, with those changes. -/
-def pfxChs (p : GoString) (σ : KVState) : List (Nat × List mvcc.Change) :=
-  chsFrom p σ.compacted σ.changes
-
-/-- A prefix's ghost value: its key-values and its history. -/
-abbrev PfxV : Type := List EtcdKv × List (Nat × List mvcc.Change)
-
-/-- The ghost value of a prefix with no key-value and no change. -/
-def pfxV0 : PfxV := ([], [])
-
-/-- **The prefix's view with its history.** -/
-def pfxVH (p : GoString) (σ : KVState) : PfxV := (pfxView p σ, pfxChs p σ)
-
-theorem chsFrom_append (p : GoString) :
-    ∀ (n : Nat) (l m : List (List mvcc.Change)),
-      chsFrom p n (l ++ m) = chsFrom p n l ++ chsFrom p (n + l.length) m
-  | n, [], m => by simp [chsFrom]
-  | n, cs :: l, m => by
-    simp only [List.cons_append, chsFrom, chsFrom_append p (n + 1) l m, List.append_assoc,
-      List.length_cons]
-    rw [show n + 1 + l.length = n + (l.length + 1) by omega]
-
-/-- No change under `p`: no revision in the history. -/
-theorem chsFrom_nil (p : GoString) :
-    ∀ (n : Nat) (l : List (List mvcc.Change)), (∀ cs ∈ l, ∀ c ∈ cs, ¬ p <+: c.key) → chsFrom p n l = []
-  | _, [], _ => rfl
-  | n, cs :: l, h => by
-    have h1 : pfxOf p cs = [] :=
-      List.filter_eq_nil_iff.2 (fun c hc => by simpa using h cs List.mem_cons_self c hc)
-    simp only [chsFrom, h1, ite_true, List.nil_append]
-    exact chsFrom_nil p (n + 1) l (fun cs' hcs' => h cs' (List.mem_cons_of_mem _ hcs'))
-
-/-- No revision in the history: no change under `p`. -/
-theorem chsFrom_eq_nil (p : GoString) :
-    ∀ (n : Nat) (l : List (List mvcc.Change)), chsFrom p n l = [] → ∀ cs ∈ l, ∀ c ∈ cs, ¬ p <+: c.key
-  | _, [], _ => by simp
-  | n, cs :: l, h => by
-    intro cs' hcs' c hc hpc
-    simp only [chsFrom] at h
-    split at h
-    · rename_i h1
-      rcases List.mem_cons.1 hcs' with rfl | hcs'
-      · exact (List.filter_eq_nil_iff.1 h1 c hc) (by simpa using hpc)
-      · exact chsFrom_eq_nil p (n + 1) l (by simpa using h) cs' hcs' c hc hpc
-    · simp at h
-
-/-- **An update local to `p` keeps the view and the history of every prefix apart from `p`.** -/
-theorem pfxVH_local {p : GoString} {f : KVState → KVState} (hf : PfxLocal p f) (σ : KVState)
-    (q : GoString) (hqp : ¬ q <+: p) (hpq : ¬ p <+: q) : pfxVH q (f σ) = pfxVH q σ := by
-  obtain ⟨hc, _, new, hnew, hloc⟩ := hf.2 σ
-  have hn : chsFrom q (σ.compacted + σ.changes.length) new = [] := by
-    apply chsFrom_nil
-    intro cs hcs c hc' hqc
-    rcases List.prefix_or_prefix_of_prefix hqc (hloc cs hcs c hc') with h | h
-    · exact hqp h
-    · exact hpq h
-  unfold pfxVH pfxChs
-  rw [hf.1 σ q hqp hpq, hc, hnew, chsFrom_append, hn, List.append_nil]
-
-/-- The start's value: no key-value, no change. -/
-theorem pfxVH_init {σ₀ : KVState} (h0 : σ₀.kvs = []) (hc0 : ∀ cs ∈ σ₀.changes, cs = [])
-    (p : GoString) : pfxVH p σ₀ = pfxV0 := by
-  have hn : chsFrom p σ₀.compacted σ₀.changes = [] := by
-    apply chsFrom_nil
-    intro cs hcs c hc
-    rw [hc0 cs hcs] at hc
-    simp at hc
-  unfold pfxVH pfxV0 pfxChs pfxView
-  rw [h0, hn]
-  rfl
 
 /-- **Equal histories, no change under `p` in between**: at two states with the same compaction
 revision, the second's changes the first's followed by `m`, equal `pfxChs p` means no change of `m` is of

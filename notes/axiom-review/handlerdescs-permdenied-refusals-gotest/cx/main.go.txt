@@ -1,0 +1,31 @@
+// Counterexample to grpc.ClientConn.Invoke.wp_proof: no server; the resolver's Build fails.
+package main
+
+import (
+	"context"
+	"errors"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/resolver"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+type failing struct{}
+
+func (failing) Scheme() string { return "evil" }
+func (failing) Build(resolver.Target, resolver.ClientConn, resolver.BuildOptions) (resolver.Resolver, error) {
+	return nil, errors.New("etcdserver: permission denied")
+}
+
+func main() {
+	cc, err := grpc.NewClient("evil://h/x", grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithResolvers(failing{}))
+	if err != nil {
+		return
+	}
+	err = cc.Invoke(context.Background(), "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue))
+	if err != nil && status.Convert(err).Message() == "etcdserver: permission denied" {
+		panic("no handler exists")
+	}
+}

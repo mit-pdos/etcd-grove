@@ -12,8 +12,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/(Results|MainLinked)\.lean$
-axiom EtcdServer.monitorClusterVersions.implOk 9350719497980352246
-axiom EtcdServer.monitorStorageVersion.implOk 14066314415603288302
+axiom EtcdServer.monitorClusterVersions.implOk 7093801696248194822
+axiom EtcdServer.monitorStorageVersion.implOk 10970731253554818537
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -41,7 +41,7 @@ axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom RangeRequest.String.implOk 17144563519916173032
 axiom addrClaim 2856782305012976628
 axiom addrUnclaimed 2113359852581772199
-axiom auth.authStore.AuthInfoFromTLS.implOk 18308401345854032333
+axiom auth.authStore.AuthInfoFromTLS.implOk 17231260542726013029
 axiom auth.newTokenProviderJWT.implOk 9276683022422590119
 axiom auth.redactToken.implOk 9022978937365021701
 axiom auth.tokenSimple.genTokenPrefix.implOk 17703676024185528723

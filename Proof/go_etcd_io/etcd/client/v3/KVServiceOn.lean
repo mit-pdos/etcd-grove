@@ -490,7 +490,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 the reply with the read's check with auth on. (DRAFT, k8s etcd3 7c-2 part 2, S6: the error
 outcome at every description when the request's check refuses it, `v3rpc.rangeCheck`; at the
 future revision's and the compacted one's descriptions, from the read's facts at the error,
-`rangeErrReply`) -/
+`rangeErrReply`) (#101 item 6, 2026-12-22) Also at every other
+description but the KV refusals' (`kvRefusalDescs`), no information: the auth store's denial and the refusals are
+handlers' descriptions since (`handlerDescs`). -/
 def etcdRangeSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
@@ -498,6 +500,8 @@ def etcdRangeSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNa
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu γr.kv Q)) ∗
       (⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ → ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ →
+        ⌜d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
       ((rangeErrReply E γr c F o Q (rangeFutureAt o) -∗ Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
         (rangeErrReply E γr c F o Q (rangeCompactedAt o) -∗
           Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
@@ -719,6 +723,8 @@ theorem etcdRangeSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   isplitr
   · iintro -; iexact HΨe
   isplitr
+  · iintro !> %d - - -; iapply HΨe
+  isplitr
   · isplit
     · iintro -; iapply HΨe
     · iintro -; iapply HΨe
@@ -875,6 +881,8 @@ theorem etcdRangeSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] 
   isplitr
   · iintro -; iexact HΨe
   isplitr
+  · iintro !> %d - - -; iapply HΨe
+  isplitr
   · isplit
     · iintro -; iapply HΨe
     · iintro -; iapply HΨe
@@ -889,11 +897,11 @@ theorem etcdRangeSpecE_M [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T :
       |==> etcdRangeSpecM false T E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecE etcdRangeSpecEW etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨%c, %F, %Q, #Hc, #HF, Hq, Hck, He, Hk⟩
+  iintro ⟨%c, %F, %Q, #Hc, #HF, Hq, Hck, Ho, He, Hk⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   imodintro
   iexists c, F, Q, 0
-  iframe Hc HF Hn Hq Hck He
+  iframe Hc HF Hn Hq Hck Ho He
   iintro %m Hm -
   iapply Hk $$ Hm
 
@@ -1336,9 +1344,9 @@ theorem etcdRangeSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) 
     iprop(□ (T1 -∗ T2)) ∗ etcdRangeSpecMW on T2 E γr cid mid md o Φ Ψe ⊢
       etcdRangeSpecMW on T1 E γr cid mid md o Φ Ψe := by
   unfold etcdRangeSpecMW
-  iintro ⟨#HT, %c, %F, %Q, %n, Hc, HF, Hp, HQ, He, Hf, Hk⟩
+  iintro ⟨#HT, %c, %F, %Q, %n, Hc, HF, Hp, HQ, He, Ho, Hf, Hk⟩
   iexists c, F, Q, n
-  iframe Hc HF Hp HQ He Hf
+  iframe Hc HF Hp HQ He Ho Hf
   iintro %m Hr Ha
   iapply Hk $$ Hr
   iintro %h

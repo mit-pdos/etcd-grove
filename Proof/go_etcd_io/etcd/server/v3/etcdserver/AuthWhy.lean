@@ -431,6 +431,70 @@ theorem auth.permRefusalFrom_mono (γa : auth.AuthNames) (n n' : Nat) (h : n ≤
   · iright; iright; iframe He; iexists j, ju, jc, sr, su, sc; iframe Hsr Hsu Hsc; ipureintro
     exact ⟨Nat.le_trans h Hj.1, Nat.le_trans h Hj.2.1, Nat.le_trans h Hj.2.2.1, Hj.2.2.2⟩
 
+/-! A reason at a later lower bound is one at an earlier (error reasons, 2026-12-22). -/
+
+theorem auth.enabledVerdictFrom_mono (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n') (b : Bool) :
+    auth.enabledVerdictFrom (GF := GF) M n' b ⊢ auth.enabledVerdictFrom M n b := by
+  unfold auth.enabledVerdictFrom
+  cases M with
+  | on γa =>
+    iintro ⟨%j, %st, #Hst, %Hj⟩
+    iexists j, st; iframe Hst; ipureintro; exact ⟨Nat.le_trans h Hj.1, Hj.2⟩
+  | _ => iintro H; iexact H
+
+theorem auth.noPrincipalFrom_mono (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n') (tok : Option GoString) :
+    auth.noPrincipalFrom (GF := GF) M n' tok ⊢ auth.noPrincipalFrom M n tok := by
+  unfold auth.noPrincipalFrom
+  iintro (⟨#H, %Ht⟩ | #H)
+  · ileft; isplitr
+    · iapply auth.enabledVerdictFrom_mono M n n' h $$ H
+    · ipureintro; exact Ht
+  · iright; iapply auth.enabledVerdictFrom_mono M n n' h $$ H
+
+theorem reqSideWhy_mono (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n') (tok : Option GoString)
+    (err : GoInterface) : reqSideWhy (GF := GF) M n' tok err ⊢ reqSideWhy M n tok err := by
+  unfold reqSideWhy
+  iintro ⟨#Hv, H⟩
+  isplitr
+  · iapply auth.enabledVerdictFrom_mono M n n' h $$ Hv
+  icases H with (⟨#He, #Hn⟩ | ⟨#He, #Ht⟩)
+  · ileft; iframe He; iapply auth.noPrincipalFrom_mono M n n' h $$ Hn
+  · iright; iframe He; unfold auth.tokRefusedFrom; iexact Ht
+
+theorem permWhy_mono (s : Loc) (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n') (tok : Option GoString)
+    (err : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString)
+    (op : auth.PermType) :
+    permWhy (GF := GF) s M n' tok err info key rangeEnd op ⊢ permWhy s M n tok err info key rangeEnd op := by
+  cases M with
+  | on γa =>
+    unfold permWhy
+    iintro (#H | ⟨Hi, #Hr⟩)
+    · ileft; iapply reqSideWhy_mono _ n n' h $$ H
+    iright
+    isplitl
+    · icases Hi with (⟨%Hz, #Hn⟩ | #Hb)
+      · ileft; isplitr
+        · ipureintro; exact Hz
+        · iapply auth.noPrincipalFrom_mono _ n n' h $$ Hn
+      · iright; iexact Hb
+    · iapply auth.permRefusalFrom_mono γa n n' h $$ Hr
+  | _ => unfold permWhy; iintro -; itrivial
+
+theorem oldRevWhy_mono (s : Loc) (γa : auth.AuthNames) (n n' : Nat) (h : n ≤ n') (tok : Option GoString)
+    (err : GoInterface) : oldRevWhy (GF := GF) s γa n' tok err ⊢ oldRevWhy s γa n tok err := by
+  unfold oldRevWhy
+  iintro ⟨#He, %info, %Hi, #Hb, Hv, %j, %sr, #Hsr, %Hj⟩
+  iframe He
+  iexists info
+  iframe Hb
+  isplitr
+  · ipureintro; exact Hi
+  isplitl
+  · icases Hv with (#Hv | #Ht)
+    · ileft; iapply auth.enabledVerdictFrom_mono _ n n' h $$ Hv
+    · iright; iexact Ht
+  iexists j, sr; iframe Hsr; ipureintro; exact ⟨Nat.le_trans h Hj.1, Hj.2⟩
+
 /-- `permWhy` from the check's principal and its refusal at a later bound. -/
 theorem permWhy_of_infoWhy (s : Loc) (γa : auth.AuthNames) (n n' : Nat) (h : n ≤ n')
     (tok : Option GoString) (err : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString)
@@ -599,6 +663,100 @@ theorem errVarCell_authErrVarIs (X m : GoString) (err : GoInterface)
   icombine Hcell Hcy gives %Hmm
   exfalso; apply hm
   rw [← go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd, ← Hmm]; exact Hm
+
+/-- `errVarCell_authErrVarIs` for any of the auth package's variables. -/
+theorem errVarCell_authErrVarAnyIs (X m : GoString) (err : GoInterface)
+    (hm : m ∉ go_etcd_io.etcd.server.v3.auth.authErrTexts) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      EtcdGrove.errVarCell X m -∗ globalAddr X ↦□ err -∗ authErrVarAnyIs err -∗ False := by
+  iintro #Hpa #HcX #HX #Ha
+  ihave ⟨%x, %m', ⟨%Hx, %Hm⟩, #Hcell⟩ := authErrVarAnyIs_cell err hne $$ Hpa Ha
+  iunfold EtcdGrove.errVarCell at HcX
+  icases HcX with ⟨%y, #Hy, #Hcy⟩
+  icombine HX Hy gives %Heq
+  rw [Hx] at Heq
+  injection Heq with Heq
+  injection Heq with _ Hv
+  have hxy : x = y := go.intoVal_inj (V := Loc) Hv
+  subst hxy
+  iunfold EtcdGrove.errStrCell at Hcell Hcy
+  icombine Hcell Hcy gives %Hmm
+  exfalso; apply hm
+  rw [← go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd, ← Hmm]; exact Hm
+
+/-- **An `etcdserver/errors` variable is no auth error variable** (their messages, `etcdserver: ..` and `auth: ..`). -/
+theorem errorsVar_authErrVarAnyIs (X m : GoString)
+    (hX : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (hm : m ∉ go_etcd_io.etcd.server.v3.auth.authErrTexts) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      txn.errVarIs X err -∗ authErrVarAnyIs err -∗ False := by
+  iintro #Pa #Pe #Hx #Ha
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  ihave #CX := EtcdGrove.errVarCells_mem hX $$ Hcells
+  iunfold txn.errVarIs at Hx
+  icases Hx with ⟨%e, #He, %Hee⟩
+  subst Hee
+  iapply errVarCell_authErrVarAnyIs X m _ hm (by intro h; cases h) $$ Pa CX He Ha
+
+/-- **A permission error** (persistent; error reasons, 2026-12-22): `ErrUserEmpty`'s or `ErrPermissionDenied`'s value,
+the two errors `isOpPermitted` (`auth/store.go:868-906`) refuses a request with that its client does not retry. -/
+def permErrIs (err : GoInterface) : IProp GF :=
+  iprop(auth.authErrOf .userEmpty err ∨ auth.authErrOf .permissionDenied err)
+
+instance permErrIs_persistent (err : GoInterface) : Persistent (permErrIs (GF := GF) err) := by
+  unfold permErrIs; infer_instance
+
+theorem permErrIs_any (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢ permErrIs err -∗ authErrVarAnyIs err := by
+  -- each of the two is one of the package's facts (`apply/AuthSteps.lean`'s `authErrVar_of_pkg`)
+  have key : ∀ e : auth.AuthErr, e = .userEmpty ∨ e = .permissionDenied →
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+        auth.authErrOf e err -∗ authErrVarAnyIs err) := by
+    intro e he
+    iintro #Pa #Ha
+    ihave #Hv : go_etcd_io.etcd.server.v3.auth.authErrVar (GF := GF) e.var $$ []
+    · ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+      · iapply isPkgInit_access $$ Pa
+      icases Hai with ⟨#V1, #V2, #V3, #V4, #V5, -, -, #V6, #V7, #V8, #V9, #V10, #V11, #V12, #V13,
+        #V14, #V15, #V16, #V17, #V18, -⟩
+      rcases he with rfl | rfl <;> simp only [auth.AuthErr.var] <;>
+        first | iexact V1 | iexact V2 | iexact V3 | iexact V4 | iexact V5 | iexact V6 | iexact V7 | iexact V8 | iexact V9 | iexact V10 | iexact V11 | iexact V12 | iexact V13 | iexact V14 | iexact V15 | iexact V16 | iexact V17 | iexact V18
+    iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at Hv
+    icases Hv with ⟨%e', #He', %Hl, -⟩
+    unfold auth.authErrOf
+    icases Ha with ⟨%ei, #Hei, %Herr⟩
+    icombine He' Hei gives %Heq
+    cases Heq
+    iunfold authErrVarAnyIs
+    iright
+    iexists e.var, e'
+    iframe He'
+    ipureintro
+    exact ⟨⟨by cases e <;> simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], Hl⟩, Herr⟩
+  unfold permErrIs
+  iintro #Pa (#H | #H)
+  · iapply (key .userEmpty (Or.inl rfl)) $$ Pa H
+  · iapply (key .permissionDenied (Or.inr rfl)) $$ Pa H
+
+/-- A permission error is not `ErrInvalidAuthToken` (the request side's, before the proposal). -/
+theorem permErrIs_not_invalidToken (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf .invalidAuthToken err -∗ permErrIs err -∗ False := by
+  unfold permErrIs
+  iintro #Pa #Hi (#H | #H)
+  · iapply (authErrOf_apart .invalidAuthToken .userEmpty go!"auth: invalid auth token"
+      go!"auth: user name is empty"
+      (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs])
+      (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs])
+      (by decide) err) $$ Pa Hi H
+  · iapply (authErrOf_apart .invalidAuthToken .permissionDenied go!"auth: invalid auth token"
+      go!"auth: permission denied"
+      (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs])
+      (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs])
+      (by decide) err) $$ Pa Hi H
 
 end apart
 

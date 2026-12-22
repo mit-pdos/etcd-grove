@@ -148,7 +148,7 @@ theorem compactResultIs_ofM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq 
     apply.resTrace (GF := GF) res ∗ resPostM on E ρ rq' F res L ⊢ compactResultIs res := by
   iintro ⟨Htr, Hp⟩
   iunfold resPostM at Hp
-  icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hch, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, Hr8, %Hr9, Hr6, Hr7⟩
+  icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hch, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, -, Hr8, %Hr9, Hr6, Hr7⟩
   iapply compactResultIs_of E ρ.rd rq rq' hm F res y.log _ hc hw
   iframe Htr
   iunfold resultIsW
@@ -467,10 +467,11 @@ theorem EtcdServer.Compact.wp_proof
         iexact Hreach
       ipureintro; exact hka
   ihave Hprop := reqPropOkMC_intro _ _ _ _ _ _ $$ Hprop
+  ihave Hprop := and_intro (PROP := IProp GF) true_intro .rfl $$ Hprop
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00
-  wp_apply hPIRRO0 s E ρ ctx2 _ (auth.mdTokenOf md) «$a1_ptr» (irrCompaction rv.Revision') (fun _ _ => iprop(True)) []
+  wp_apply hPIRRO0 s E ρ ctx2 _ (auth.mdTokenOf md) «$a1_ptr» (irrCompaction rv.Revision') (fun _ _ => iprop(True)) iprop(True) []
       rfl (irrDepthOk_of_compactPropOk hcp) $$ [Hlt Hrd Header Hprop] as %res %err ⟨Hlt, Hrd, Hres⟩
   · iframe # Hlt Hrd Hprop
     iexists _; iexact Header

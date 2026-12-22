@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 15 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 15", len(kinds))
+	if len(kinds) != 17 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 17", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -318,7 +318,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.MoveLeader + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.Health + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -327,13 +327,13 @@ func TestWellFormed(t *testing.T) {
 	}
 
 	// moveLeader writes no key: it runs beside every workload but the ones that run alone (and itself);
-	// the kind after it is refused, as are its negative bounds.
+	// the kind after mirror is refused, as are its negative bounds.
 	move := Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 5}
 	for _, x := range []Workload{
 		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
 		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Compact},
 		{Kind: deployment.PutGet}, {Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead},
-		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, maint,
+		{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseCatchup}, {Kind: deployment.Mirror}, maint,
 	} {
 		ws := []Workload{x, move}
 		if _, err := RandomDeployment("wfl", 3, addr, ws, testNodes(ws)); err != nil {
@@ -347,7 +347,7 @@ func TestWellFormed(t *testing.T) {
 		}
 	}
 	for _, w := range []Workload{
-		{Kind: deployment.MoveLeader + 1},
+		{Kind: deployment.Health + 1},
 		{Kind: deployment.MoveLeader, Clients: -1}, {Kind: deployment.MoveLeader, Ops: -1},
 	} {
 		one.Workloads = []Workload{w}
@@ -401,8 +401,52 @@ func TestWellFormed(t *testing.T) {
 	if deployment.Health.String() != "health" {
 		t.Error("health's name")
 	}
-	if deployment.MoveLeader.String() != "moveLeader" || (deployment.MoveLeader+1).String() != "unknown" {
-		t.Error("moveLeader's name")
+	if deployment.MoveLeader.String() != "moveLeader" || deployment.Naming.String() != "naming" || (deployment.Health+1).String() != "unknown" {
+		t.Error("moveLeader's or naming's name")
+	}
+	// naming writes keys of its own: beside the other workloads that do, not beside one that needs a sole
+	// writer or grants leases
+	naming := Workload{Kind: deployment.Naming}
+	for _, x := range []Workload{{Kind: deployment.Compact}, {Kind: deployment.PutGet},
+		{Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead}, {Kind: deployment.Mirror}, maint, move} {
+		ws := []Workload{x, naming}
+		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("naming beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, x := range []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Auth}, {Kind: deployment.LeaseExpiry}, naming} {
+		ws := []Workload{x, naming}
+		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("naming beside %v passed", x.Kind)
+		}
+	}
+}
+
+// TestWellFormedMirror: the mirror workload writes keys, but reads no revision as its own: it runs
+// beside compact, putget and durable, and beside no workload that needs the only writer or grants leases.
+func TestWellFormedMirror(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("127.0.0.1:%d", 20000+2*i), fmt.Sprintf("127.0.0.1:%d", 20001+2*i)
+	}
+	m := Workload{Kind: deployment.Mirror}
+	for _, c := range []struct {
+		w  Workload
+		ok bool
+	}{
+		{Workload{Kind: deployment.Compact}, true}, {Workload{Kind: deployment.PutGet}, true},
+		{Workload{Kind: deployment.Durable, Clients: 1}, true}, {Workload{Kind: deployment.LeaseRead}, true},
+		{Workload{Kind: deployment.KV, Clients: 2, Ops: 3}, false}, {Workload{Kind: deployment.Watch, Clients: 1, Ops: 3}, false},
+		{Workload{Kind: deployment.Cache, Clients: 1, Ops: 3}, false}, {Workload{Kind: deployment.LeaseCatchup}, false},
+		{Workload{Kind: deployment.LeaseExpiry}, false}, {Workload{Kind: deployment.Auth}, false}, {m, false},
+	} {
+		ws := []Workload{c.w, m}
+		if _, err := RandomDeployment("wfi", 3, addr, ws, testNodes(ws)); (err == nil) != c.ok {
+			t.Errorf("mirror beside %v: %v", c.w.Kind, err)
+		}
+	}
+	if m.Kind.String() != "mirror" {
+		t.Error("mirror's name")
 	}
 }
 
@@ -435,7 +479,7 @@ func TestWellFormedMaxMembers(t *testing.T) {
 				continue
 			}
 			low16[a], low15[b] = true, true
-			d.Members = append(d.Members, Member{Name: name, Peer: p, Client: c})
+			d.Members = append(d.Members, Member{Name: name, Peer: p, Client: c, Health: host + ":2378"})
 			found = true
 		}
 		if !found {

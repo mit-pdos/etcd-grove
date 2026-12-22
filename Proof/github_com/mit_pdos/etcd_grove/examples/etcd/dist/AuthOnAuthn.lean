@@ -70,7 +70,7 @@ def etcdAuthenticateSpecWLMd (γa : auth.AuthNames) (γr : ReadNames) :
     GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _md m Φ Ψe => iprop(
     |={⊤}=> ∃ c : w64, committedAtLeast γr c ∗
-    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
+    (□ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
         auth.enabledVerdict (.on γa) false ∗ loginFloorAt (.on γa) γr c m.1 m.2) -∗ Ψe d) ∗
     ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗
       ⌜auth.tokIdxPos t⌝ -∗ loginFloorAt (.on γa) γr c m.1 m.2 -∗ Φ t)
@@ -138,12 +138,12 @@ theorem etcdAuthenticateSpecV_M (Γ : DistView) (mid : w64) (s : Loc) (E : apply
   iexists c
   iframe Hc
   isplitr
-  · iintro !> %d Hver
+  · iintro !> %d %hn Hver
     by_cases h : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
     · ihave ⟨Hv, Hl⟩ := Hver $$ %h
       imod HFr $$ Hl with Hl
-      imodintro; iapply HΨ; iintro -; iframe Hv Hl
-    imodintro; iapply HΨ; iintro %hd; contradiction
+      imodintro; iapply HΨ $$ %d %hn; iintro -; iframe Hv Hl
+    imodintro; iapply HΨ $$ %d %hn; iintro %hd; contradiction
   iintro %t Hi ⟨%rev, Hp⟩ %hp Hl
   imod HFr $$ Hl with Hl
   imod HR $$ %⊤ %t %m.1 %CoPset.subseteq_top Hi %hp with Htok
@@ -160,15 +160,17 @@ theorem etcdAuthenticateSpecV_D (Γ : DistView) (mid : w64) (md : GrpcMd) (L₀ 
     monoListLbOwn Γ.kv.rlog L₀ ⊢ □ etcdAuthenticateSpecV (GF := GF) Γ mid md (u, pw)
       (fun t => iprop(tokCmtV Γ.cl t u ∗
         (∃ rev : w64, auth.passwordChecked (.on (Γ.au mid)) u rev GoInterface.nil) ∗ loginFreshV Γ L₀ u pw))
-      (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
-        auth.enabledVerdict (.on (Γ.au mid)) false ∗ loginFreshV Γ L₀ u pw)) := by
+      (fun d => iprop(⌜d ∉ authnNeverDescs⌝ ∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
+        auth.enabledVerdict (.on (Γ.au mid)) false ∗ loginFreshV Γ L₀ u pw))) := by
   unfold etcdAuthenticateSpecV
   iintro #HL !>
   iexists L₀
   iframe HL
   isplitr
-  · iintro !> %d H
-    iexact H
+  · iintro !> %d %hn H
+    isplitr
+    · ipureintro; exact hn
+    · iexact H
   · iintro %t H ⟨%rev, Hp⟩ HF
     isplitl [H]
     · iexact H

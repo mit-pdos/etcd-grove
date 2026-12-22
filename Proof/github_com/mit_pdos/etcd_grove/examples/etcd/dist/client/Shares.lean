@@ -24,6 +24,8 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | 17 `health` | `healthShare eps heps`, `heps` the members' health addresses (`client/HealthDefs.lean`; #102 item 9; |
   | | in `wlShareH`, not in `wlShare`: only it reads `heps`) |
   | 12 `authAdmin` | `authAdminShare eps` (`client/AuthShares.lean`; #101 item 6) |
+  | 15 `naming` | `namingShare eps` (`client/NamingRunDefs.lean`; #102 item 7) |
+  | 16 `mirror` | `mirrorShare eps` (`client/MirrorWorkDefs.lean`; #102 item 8) |
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
@@ -50,6 +52,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Wat
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MirrorWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingRunDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthShares
@@ -249,6 +253,8 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   -- table, which serves `Status` and `MoveLeader` too
   else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
+  else if w.kind = W64 16 then mirrorShare (Gg := Gg) eps
+  else if w.kind = W64 15 then namingShare (Gg := Gg) eps
   else iprop(True)
 
 /-- **Workload `w`'s orchestrator share at the members' health addresses `heps`** too (in the members' order; #102
@@ -329,9 +335,15 @@ theorem wlShare_authAdmin (h : w.kind = W64 12) :
     wlShare (Gg := Gg) w eps ns = authAdminShare (Gg := Gg) eps := by
   simp [wlShare, h]
 
+theorem wlShare_mirror (h : w.kind = W64 16) : wlShare (Gg := Gg) w eps ns = mirrorShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
+theorem wlShare_naming (h : w.kind = W64 15) : wlShare (Gg := Gg) w eps ns = namingShare (Gg := Gg) eps := by
+  simp [wlShare, h]
+
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 

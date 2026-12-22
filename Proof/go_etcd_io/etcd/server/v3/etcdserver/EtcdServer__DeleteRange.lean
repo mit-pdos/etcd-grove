@@ -173,11 +173,13 @@ theorem EtcdServer.DeleteRange.wp_proof
     have hRR := hRR s E ρ
     rw [hon] at hRR
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
-        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun _ L => kvRes γc Q (kvModelSt ρ.kv L)) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hnp]
-      · iapply reqPropOkMC_intro
+      · isplit
+        · itrivial
+        iapply reqPropOkMC_intro
         iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrDeleteRange op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]))
           (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
@@ -277,12 +279,15 @@ theorem EtcdServer.DeleteRange.wp_proof
       iapply HtokC; ipureintro; first | rfl | exact hon
     have hRR := hRR s E ρ
     rw [hon] at hRR
+    ihave ⟨%L₀, Hnp⟩ := deletePermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hnp
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
-        (deleteQhOn ρ.kv op γc Q) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (deleteQhOn ρ.raft.raft.log ρ.kv op γc Q L₀) iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hnp]
-      · iapply deletePermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hnp
+      · isplit
+        · itrivial
+        iexact Hnp
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
@@ -308,7 +313,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       rw [Hrq] at Hmo
       iunfold deleteQhOn at HQq
       icases HQq with ⟨#HQq, -⟩
-      icases grantedRes_applied ρ.kv _ γc Q Lq x.log log' skip
+      icases grantedRes_applied ρ.raft.raft.log ρ.kv _ γc Q L₀ Lq x.log log' skip
         (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) (by rfl) Hmo $$ HQq with ⟨%Hlt, #HQr⟩
       have Hga := grantedAt_of_applied ρ.kv _ Lq x.log log' skip
         (by rw [dispatchKind_withHeader, irrDeleteRange_kind]; rfl) (by rfl) Hmo

@@ -8,7 +8,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HashKVPeerDefs
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonQuoteRT
+public import Net.Proof.models_lab.jsoncodec.QuoteRT
 public import Net.Proof.models_lab.jsoncodec.DecBase
 
 @[expose] public section

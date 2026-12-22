@@ -125,6 +125,8 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
     (hmv2 : mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc)
     (hkk : mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc → X = go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound)
     (hkv : mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc → X = go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound)
+    (hpv : mv = go_etcd_io.etcd.cache.v3.permissionDeniedDesc → X = go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied)
+    (huv : mv = go_etcd_io.etcd.cache.v3.userEmptyDesc → X = go_etcd_io.etcd.server.v3.auth.ErrUserEmpty)
     (hmkA : mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
     (hmvA : mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka)
     (hr : mv ∉ go_etcd_io.etcd.cache.v3.refusalDescs ∨
@@ -183,7 +185,9 @@ theorem v3rpc.wp_errMapInsert [bc_sem : _root_.Perennial.golang_org.x.crypto.bcr
       · iexists mv; iframe Hdv
         isplitr; · ipureintro; exact ⟨hmv.1, hmv.2, hmvA⟩
         isplitr; · ipureintro; exact hmv2
-        iintro %h; rw [← hkv h]; iexact HX
+        isplitr; · iintro %h; rw [← hkv h]; iexact HX
+        isplitr; · iintro %h; rw [← hpv h]; iexact HX
+        iintro %h; rw [← huv h]; iexact HX
       · iexists mk; iframe Hdk
         isplitr; · ipureintro; exact ⟨hmk.1, hmk.2, hmkA⟩
         isplitr; · ipureintro; exact hmk2

@@ -1,0 +1,33 @@
+go version go1.27.3 linux/amd64
+=== RUN   TestBuildError
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: mvcc: required revision has been compacted; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: mvcc: required revision has been compacted; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: mvcc: required revision has been compacted; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: authentication is not enabled; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: authentication is not enabled; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: authentication is not enabled; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: permission denied; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: permission denied; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: permission denied; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: invalid auth token; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: invalid auth token; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: invalid auth token; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: revision of auth store is old; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: revision of auth store is old; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: revision of auth store is old; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: user name is empty; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: user name is empty; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: user name is empty; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = etcdserver: rpc not supported for learner; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = etcdserver: rpc not supported for learner; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own etcdserver: rpc not supported for learner; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = there is no address available; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = there is no address available; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own there is no address available; panicked=true
+    build_test.go:56: Build error *errors.errorString: Invoke error *status.Error rpc error: code = Unavailable desc = there is no connection available; panicked=true
+    build_test.go:56: Build error *status.Error: Invoke error *status.Error rpc error: code = PermissionDenied desc = there is no connection available; panicked=true
+    build_test.go:56: Build error axrevperm.own: Invoke error axrevperm.own there is no connection available; panicked=true
+    build_test.go:59: handler runs: 0
+--- PASS: TestBuildError (0.01s)
+PASS
+ok  	axrevperm	0.013s

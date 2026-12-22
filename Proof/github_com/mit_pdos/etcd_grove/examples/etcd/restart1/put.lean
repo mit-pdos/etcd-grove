@@ -157,8 +157,9 @@ theorem put.wp_proof
   -- `s.Put(ctx, &pb.PutRequest{Key: key(i), Value: value(i)})`
   ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; rw [hE] at h; cases h
+  imod srvReqLogLb_nil (GF := GF) ρ.raft with #HL₁
   wp_apply (wp_Put s E ρ none ctx cd none «$a1_ptr» (r1PutOp i)
-      (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HRD Hau]
+      (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) [] []) $$ [Hlt HRD Hau]
     as %resp %err ⟨Hlt, HRD, Hout⟩
   · iframe Hlt HRD
     iframe #

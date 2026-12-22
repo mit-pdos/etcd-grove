@@ -35,11 +35,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Authenticate` at the log binding and the login's freshness**: a caller that fixed the lower bound `L₀`
-gets, with a token, the binding and `loginFreshV`, and the latter also at `ErrAuthNotEnabled`'s description. -/
+gets, with a token, the binding and `loginFreshV`, and the latter also at `ErrAuthNotEnabled`'s description; no error is a denial or an empty user (`authnNeverDescs`). -/
 def authnFreshSpec (Γ : DistView) : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
   fun _ m Φ Ψe => iprop(∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
     (∀ t, tokCmtV Γ.cl t m.1 -∗ loginFreshV Γ L₀ m.1 m.2 -∗ Φ t) ∗
-    □ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ loginFreshV Γ L₀ m.1 m.2) -∗ Ψe d)
+    □ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ loginFreshV Γ L₀ m.1 m.2) -∗ Ψe d)
 
 theorem isGrpcRpcMd_authnFresh_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
     (hauth : Γ.auth = true) :
@@ -52,8 +52,8 @@ theorem isGrpcRpcMd_authnFresh_of_addr [π : NetProtoGS] (a : GoString) (Γ : Di
       iexists L₀
       iframe HL
       isplitl []
-      · iintro !> %d Hd
-        iapply HΨ
+      · iintro !> %d %hn Hd
+        iapply HΨ $$ %d %hn
         iintro %hd
         ihave ⟨-, HF⟩ := Hd $$ %hd
         iexact HF
@@ -88,7 +88,10 @@ theorem authTokRegF_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.aut
       isplitl [Ht]
       · iapply (hQ t) $$ Ht
       · iintro !>; iexact HF
-    · iintro !> %d Hd %hd
+    · iintro !> %d %hn Hd
+      isplitr
+      · ipureintro; exact hn
+      iintro %hd
       ihave #HF := Hd $$ %hd
       iintro !>; iexact HF
 

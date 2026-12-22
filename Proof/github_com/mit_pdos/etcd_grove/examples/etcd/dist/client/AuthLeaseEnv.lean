@@ -72,7 +72,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 /-- **`barrier.spec`'s precondition at `b`** (persistent), but the package and the logger. -/
 def barrierPre (b : BArgs GF) : IProp GF :=
   iprop(⌜plainEndpoint b.addr ∧ b.E.authMode = .on b.γa⌝ ∗
-    isGrpcRpc b.addr authnMethod (etcdAuthenticateSpec b.γa) ∗
+    isGrpcRpcMd b.addr authnMethod (etcdAuthenticateSpecMd b.γa) ∗
     akKVOn b.addr b.s b.E b.ρ b.cid b.mid ∗ isServerReadM b.E.authOn b.s b.E b.ρ.rd ∗
     authHistFrozen b.ρ.kv b.γz b.hs ∗ srvReqLogLb b.ρ.raft b.Lset ∗
     ⌜admStates b.ρ.kv b.Lset = b.hs ∧ kvAuth b.ρ.kv b.Lset = setupSt b.r⌝ ∗

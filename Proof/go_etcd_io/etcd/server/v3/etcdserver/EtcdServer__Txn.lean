@@ -782,11 +782,13 @@ theorem EtcdServer.Txn.wp_proof
       ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
       · iintro !> %h; cases h
       wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvModelSt ρ.kv L))
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
+          iprop(True) F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
-        · iapply reqPropOkMC_intro
+        · isplit
+          · itrivial
+          iapply reqPropOkMC_intro
           iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
             (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]))
             (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
@@ -1031,21 +1033,24 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
-      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (txnQhOn ρ.kv tw γc Q)
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
+      ihave Hau : txnPermitOn ρ.raft ρ.kv Gc tw.toModel Q $$ [Hau]
+      · iunfold txnPermitOn
+        isplitr
+        · ipureintro; exact Ht
+        iexact Hau
+      ihave ⟨%L₀, Hau⟩ := txnPermitOn_reqPropOk ρ.raft ρ.kv Gc Gc tw Q γc
+        (fun _ => BIBase.Entails.rfl) Htz $$ Hau
+      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (txnQhOn ρ.raft.raft.log ρ.kv tw γc Q L₀)
+          iprop(True) F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Header Hau] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitr
         · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
         isplitl [Hau]
-        · iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
-          iframe HGc
-          iapply txnPermitOn_reqPropOk ρ.raft ρ.kv Gc Gc tw Q γc
-            (fun _ => BIBase.Entails.rfl) Htz
-          iunfold txnPermitOn
-          isplitr
-          · ipureintro; exact Ht
-          iexact Hau
+        · isplit
+          · itrivial
+          iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
+          iframe HGc Hau
         iexists _; iexact Header
       (try wp_auto)
       icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
@@ -1076,7 +1081,7 @@ theorem EtcdServer.Txn.wp_proof
           ipureintro; exact Hn
         wp_auto_lc 1
         -- the transaction's result, with its token: granted at the state its entry met
-        icases txnQhOn_res ρ.kv tw γc Q hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
+        icases txnQhOn_res ρ.raft.raft.log ρ.kv tw γc Q L₀ hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
         -- (auth-lease S3b D7) a committed transaction's leases live at the model's table (`authTie`)
         have Hlive := fun hne => txnLeaseLive_of_tie _ x.log _ tw hm _ skip
           (modelOutM_true_table ρ.kv _ Lq x.log _ Hmo) hne
@@ -1130,7 +1135,7 @@ theorem EtcdServer.Txn.wp_proof
             imod appliedErrM_kvApplyErrAt _ s E ρ (irrTxn tw) hm F _ _ (Or.inr (Or.inr ⟨tw, rfl⟩))
                 (fun h => by cases h) $$ Hsrv Herr with ⟨Herr, #HkA⟩
             imod txnRefusedRes_intro true E ρ tw hro hm F _ _ γc Q
-                (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.kv tw γc Q hm L lb (.rejected .backend) skip
+                (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.raft.raft.log ρ.kv tw γc Q L₀ hm L lb (.rejected .backend) skip
                   (fun h => by cases h) hmo⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
             wp_apply HEnd

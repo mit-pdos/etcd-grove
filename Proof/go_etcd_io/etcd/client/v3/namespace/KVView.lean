@@ -168,10 +168,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **What a view's get returns**: on success, the reply `m` of the prefixed range (`rangeStOk` of
 its wire model) with its keys stripped (`rangeRespMsgK resp (m.unpfx pfx.length)`); or a client error. -/
-def getOutV (pfx : GoString) (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
+def getOutV (γ : KVNames) (pfx : GoString) (o : OpFull) (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : RangeRespM,
-      rangeRespMsgK resp (m.unpfx pfx.length) ∗ rangeStOk (rangeWireOf (o.pfx pfx)) Q m) ∨
+      rangeRespMsgK resp (m.unpfx pfx.length) ∗ rangeStOk γ (rangeWireOf (o.pfx pfx)) Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err))
 
 /-- **What a view's put returns** (`kv.Put.spec`'s post at the prefixed put, its previous key-value's key
@@ -200,13 +200,13 @@ def delOutV (pfx : GoString) (o : OpFull) (Q : KVState → IProp GF) (resp : Loc
 def doOutV (γ : KVNames) (dup : Bool) (pfx : GoString) (o : OpFull) (Q : KVState → IProp GF)
     (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface) : IProp GF :=
   iprop(⌜doOthersNil o r⌝ ∗
-    (if o.t = W64 1 then getOutV pfx o Q r.get' err
+    (if o.t = W64 1 then getOutV γ pfx o Q r.get' err
     else if o.t = W64 2 then putOutV γ dup pfx o Q r.put' err
     else delOutV pfx o Q r.del' err))
 
 theorem doOutV_get {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
     {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} (h : o.t = W64 1) :
-    doOutV γ dup pfx o Q r err ⊢ getOutV pfx o Q r.get' err := by
+    doOutV γ dup pfx o Q r err ⊢ getOutV γ pfx o Q r.get' err := by
   unfold doOutV; simp only [h, ↓reduceIte]
   iintro ⟨-, H⟩; iexact H
 
@@ -230,7 +230,7 @@ theorem doOutV_others {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} 
 
 theorem doOutV_intro_get {γ : KVNames} {dup : Bool} {pfx : GoString} {o : OpFull} {Q : KVState → IProp GF}
     {r : go_etcd_io.etcd.client.v3.OpResponse} {err : GoInterface} (h : o.t = W64 1) (hn : doOthersNil o r) :
-    getOutV pfx o Q r.get' err ⊢ doOutV γ dup pfx o Q r err := by
+    getOutV γ pfx o Q r.get' err ⊢ doOutV γ dup pfx o Q r err := by
   unfold doOutV; simp only [h, ↓reduceIte]
   iintro H
   isplitr
@@ -366,7 +366,7 @@ def kvViewGet (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option K
         (App (App (App (Val #(methods v.ty go!"Get" v.v)) (Val #(GoInterface.ok ctx))) (Val #key))
           (Val #opts_sl))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
-          getOutV pfx (opGetModel key opts) Q resp err }})
+          getOutV γ pfx (opGetModel key opts) Q resp err }})
 
 instance kvViewGet_persistent (v : GoInterfaceOk) (pfx : GoString) (γ : KVNames) (wl : Option KVWl)
     (dup : Bool) : Persistent (kvViewGet (GF := GF) v pfx γ wl dup) := by

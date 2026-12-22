@@ -130,6 +130,118 @@ def txnRoErrIs (err : GoInterface) : IProp GF :=
 instance txnRoErrIs_persistent (err : GoInterface) : Persistent (txnRoErrIs (GF := GF) err) := by
   unfold txnRoErrIs; infer_instance
 
+theorem rangeWhy_mono (s : Loc) (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n') (tok : Option GoString)
+    (o : OpFull) (err : GoInterface) : rangeWhy (GF := GF) s M n' tok o err ⊢ rangeWhy s M n tok o err := by
+  cases M with
+  | on γa =>
+    unfold rangeWhy
+    iintro (#H | ⟨%info, %e, %He, #H⟩ | #H)
+    · ileft; iapply reqSideWhy_mono _ n n' h $$ H
+    · iright; ileft; iexists info, e; isplitr
+      · ipureintro; exact He
+      · iapply permWhy_mono s _ n n' h $$ H
+    · iright; iright; iapply oldRevWhy_mono s γa n n' h $$ H
+  | _ => unfold rangeWhy; iintro -; itrivial
+
+/-- **Why a `Range` failed with a permission error, at states past the read's floor** (persistent; error reasons,
+2026-12-22; the refused read's `rangeAuthed`): if the error is `ErrUserEmpty`'s or `ErrPermissionDenied`'s
+(`permErrIs`), the check refused it (`rangeWhy`) at states recorded at an index `m` at least the caller's bound `n`,
+the store published through `m`, and, for a linearizable read, no older than the auth state the committed log through
+the read index `c` left (`authFloorAt`): `Range` waits for the read index before it checks (`v3_server.go:139-151`), so
+a permission granted at a prefix the caller held before the call is not missing from the state the check read. The
+errors of the read itself, and the read index's, are neither of the two. -/
+def rangeRefuseWhy (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c : w64) (n : Nat) (tok : Option GoString)
+    (o : OpFull) (err : GoInterface) : IProp GF :=
+  iprop(□ (permErrIs err -∗ ∃ m : Nat, ⌜n ≤ m⌝ ∗ auth.authPubLbM M m ∗
+    (if o.base.serializable then iprop(True) else authFloorAt M γr c m) ∗ rangeWhy s M m tok o err))
+
+instance rangeRefuseWhy_persistent (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c : w64) (n : Nat)
+    (tok : Option GoString) (o : OpFull) (err : GoInterface) :
+    Persistent (rangeRefuseWhy (GF := GF) s M γr c n tok o err) := by
+  unfold rangeRefuseWhy; infer_instance
+
+/-- A refusal's reason at `m`, past the floor. -/
+theorem rangeRefuseWhy_intro (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c : w64) (n m : Nat) (h : n ≤ m)
+    (tok : Option GoString) (o : OpFull) (err : GoInterface) :
+    □ auth.authPubLbM M m ∗ □ (if o.base.serializable then iprop(True) else authFloorAt M γr c m) ∗
+        rangeWhy s M m tok o err ⊢ rangeRefuseWhy (GF := GF) s M γr c n tok o err := by
+  unfold rangeRefuseWhy
+  iintro ⟨#Hp, #Hf, #Hw⟩ !> -
+  iexists m
+  iframe Hp Hf Hw
+  ipureintro; exact h
+
+/-- The read index's error is no permission error. -/
+theorem rangeRefuseWhy_read (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c : w64) (n : Nat)
+    (tok : Option GoString) (o : OpFull) (err : GoInterface) (herr : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      readErrIs err -∗ rangeRefuseWhy (GF := GF) s M γr c n tok o err := by
+  unfold rangeRefuseWhy
+  iintro ⟨#Pa, #Pe⟩ #Hr !> #Hp
+  ihave #Ha := permErrIs_any err $$ Pa Hp
+  ihave %h := readErrIs_authErrVarAnyIs err $$ [$Pa $Pe] Hr Ha
+  exact absurd h herr
+
+open Iris.ProofMode in
+/-- `rangeKeys`' wrapped context error is no auth error variable's: the model's `*errors.errorString` by its
+message (it begins `rangeKeys: `), Go's `*fmt.wrapError` by its `Unwrap` method. -/
+theorem rangeKeysErr_authErrVarAnyIs (err : GoInterface) (herr : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      mvcc.rangeKeysErr err -∗ authErrVarAnyIs err -∗ False := by
+  iintro #Pa #Hk #Ha
+  ihave ⟨%x, %m, ⟨%Hx, %Hm⟩, #Hcell⟩ := authErrVarAnyIs_cell err herr $$ Pa Ha
+  subst Hx
+  iunfold mvcc.rangeKeysErr at Hk
+  icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw, -⟩, -⟩
+  injection Hii with Hii
+  subst Hii
+  iunfold EtcdGrove.fmt.errorfWrapIs at Hw
+  icases Hw with (#HM | #HW)
+  · iunfold EtcdGrove.fmt.modelErrIs at HM
+    icases HM with ⟨%y, %Hy, %s, #Hc, -⟩
+    injection Hy with _ Hv
+    have hxy : x = y := go.intoVal_inj (V := Loc) Hv
+    subst hxy
+    ihave %Hne := EtcdGrove.errStrCell_ne x x _ _ (fun h => by
+      have hh : m.head? = some 97 := by
+        rw [go_etcd_io.etcd.server.v3.auth.authErrMsgs_snd] at Hm
+        exact (by decide : ∀ m ∈ go_etcd_io.etcd.server.v3.auth.authErrTexts, m.head? = some 97) m Hm
+      have := congrArg List.head? h
+      rw [hh] at this; simp at this) $$ Hc Hcell
+    exact absurd rfl Hne
+  iunfold EtcdGrove.fmt.wrapErrIs at HW
+  icases HW with ⟨%Hm', -, -⟩
+  exact absurd Hm'.2.1 (EtcdGrove.ErrorStringLeaf.leaf #x).2.1
+
+/-- The txn package's range read's error is no permission error. -/
+theorem rangeRefuseWhy_of_result (s : Loc) (M : auth.AuthMode) (γr : ReadNames) (c : w64) (n : Nat)
+    (tok : Option GoString) (o : OpFull) (resp : Loc) (ei : GoInterfaceOk) (log : mvcc.Log) (rev : w64)
+    (crev : Int) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ⊢
+      txn.rangeResult resp (GoInterface.ok ei) log rev crev o true -∗
+      rangeRefuseWhy (GF := GF) s M γr c n tok o (GoInterface.ok ei) := by
+  have herr : GoInterface.ok ei ≠ GoInterface.nil := by intro h; cases h
+  unfold rangeRefuseWhy
+  iintro ⟨#Pa, #Pm⟩ #Hres !> #Hp
+  ihave #Ha := permErrIs_any _ $$ Pa Hp
+  ihave Hmi : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pm
+  icases Hmi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, #C1, #C2, -⟩
+  iexfalso
+  iunfold txn.rangeResult at Hres
+  icases Hres with (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
+  · rw [He]
+    iapply errVarCell_authErrVarAnyIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev
+      go!"mvcc: required revision is a future revision" _ (by decide) (by intro h; cases h) $$ Pa C2 Hef Ha
+  · iapply rangeKeysErr_authErrVarAnyIs _ herr $$ Pa He Ha
+  · cases H.2.1
+  · rw [He]
+    iapply errVarCell_authErrVarAnyIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted
+      go!"mvcc: required revision has been compacted" _ (by decide) (by intro h; cases h) $$ Pa C1 Hec Ha
+
 /-! ### From `doSerialize`'s reason -/
 
 /-- `doSerialize`'s reason, its check the store's range check of `[o.key, e)` at a bound `n' ≥ n`

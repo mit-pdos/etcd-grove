@@ -243,12 +243,14 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2 HGe]
   · iapply (revokeEvOwn_some ρ.kv rq lid hx).2
     iframe Hlc2 HGe
-  wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
+  wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) iprop(True) [] rfl
       (apply.irrDepthOk_of_txnW_none rfl)
       $$ [Hltr HRD Hc Hctx Hlib Htk Hspan Hst Header Hev Hupdate] as %resp %err ⟨Hltr, HRD, Hres⟩
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
     isplitl [Hev Hupdate]
-    · iunfold reqPropOkMC
+    · isplit
+      · itrivial
+      iunfold reqPropOkMC
       iright
       isplitr
       · ipureintro; exact ⟨⟨⟨hlm, Hrk⟩, Hclaim0, Hshape⟩, rfl⟩

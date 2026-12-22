@@ -122,13 +122,14 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specFloor (floor : Bool) : Prop
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (p : Loc) (rq : apply.IRRModel)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (F : mvcc.Log),
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (P : IProp GF) (F : mvcc.Log),
   rq.id = W64 0 →
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗
+      (P ∧ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh) ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
@@ -139,20 +140,22 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specFloor (floor : Bool) : Prop
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM ρ.kv.au E ρ rq' F res L ∗
             pubAfterM ρ.kv.au E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM ρ.kv.au s E tok hm) ∨
        (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ rq ∗
-         □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))) }}
+         □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False) ∗
+         (propFailRestIs err ∨ P))) }}
 
 
 abbrev EtcdServer.raftRequest.specFloor (floor : Bool) : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (p : Loc) (rq : apply.IRRModel)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (F : mvcc.Log),
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (P : IProp GF) (F : mvcc.Log),
   rq.id = W64 0 →
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗
+      (P ∧ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh) ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
@@ -168,6 +171,7 @@ abbrev EtcdServer.raftRequest.specFloor (floor : Bool) : Prop :=
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM ρ.kv.au E ρ rq' F err (Qh hm) ∗
             hdrBoundM ρ.kv.au s E tok hm) ∨
           (propErrIs err ∗ propFailIs E.authMode err ∗ srvMaybeDeposited ρ rq ∗
-            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))))) }}
+            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False) ∗
+            (propFailRestIs err ∨ P))))) }}
 
 end Perennial.EtcdGrove

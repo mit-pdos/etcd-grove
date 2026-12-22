@@ -170,13 +170,29 @@ an attempt's error with one of them is the handler's own, with the handler's err
 refusals' (`kvRefusalDescs`: `togRPCError`'s of the apply's `ErrKeyNotFound`, `kvServer.Txn`'s
 duplicate-key and too-many-operations checks), and (#84 part 2 (a3), F1, 2026-12-06) `ErrAuthNotEnabled`'s
 (`authNotEnabledDesc`: `togRPCError`'s of the auth store's refusal, `auth/store.go:339,367`, which read the store's
-enabled flag; `notes/axiom-review/p2-authn-a3.md`). -/
+enabled flag; `notes/axiom-review/p2-authn-a3.md`), and (#101 item 6, error reasons, 2026-12-22) the auth store's
+denial's (`permissionDeniedDesc`) and the refusals' after which the client's interceptor sends a call again
+(`refusalDescs`: the auth store's invalid token, old revision and empty user, etcd's learner refusal, and grpc's old
+balancer's two, which grpc v1.84.0 never makes: neither string is in its sources). An interceptor of the server that
+fails without the handler must not make one either (`notHandlerErr`, `srvInterceptorOk`): etcd's learner refusal is
+unreachable on a voter (`newUnaryInterceptor.wp_proof`). -/
 def handlerDescs : List GoString :=
   [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
     go_etcd_io.etcd.cache.v3.keyNotFoundDesc,   -- "etcdserver: key not found"
     go_etcd_io.etcd.cache.v3.dupKeyDesc,        -- "etcdserver: duplicate key given in txn request"
     go_etcd_io.etcd.cache.v3.tooManyOpsDesc,    -- "etcdserver: too many operations in txn request"
-    go_etcd_io.etcd.cache.v3.authNotEnabledDesc] -- "etcdserver: authentication is not enabled"
+    go_etcd_io.etcd.cache.v3.authNotEnabledDesc, -- "etcdserver: authentication is not enabled"
+    go_etcd_io.etcd.cache.v3.permissionDeniedDesc] ++ -- "etcdserver: permission denied"
+  go_etcd_io.etcd.cache.v3.refusalDescs
+
+/-- A handler's description that is neither the denial's nor a refusal's is one of the first six (#101 item 6). -/
+theorem handlerDescs_cases {d : GoString} (h : d ∈ handlerDescs)
+    (hn : d ∉ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs) :
+    d = go_etcd_io.etcd.cache.v3.futureRevDesc ∨ d = go_etcd_io.etcd.cache.v3.compactedDesc ∨
+      d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc ∨ d = go_etcd_io.etcd.cache.v3.dupKeyDesc ∨
+      d = go_etcd_io.etcd.cache.v3.tooManyOpsDesc ∨ d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc := by
+  simp only [handlerDescs, List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false, not_or] at h hn
+  rcases h with (h | h | h | h | h | h | h) | h <;> simp_all
 
 /-- Go's two context messages are no handler's description (incomingof Part B, T2'). -/
 theorem ctxErrMsg_not_handler {m : GoString} (h : go_etcd_io.etcd.cache.v3.ctxErrMsg m) :

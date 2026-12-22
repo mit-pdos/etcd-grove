@@ -93,7 +93,7 @@ theorem kv.Put.wp_generic
         · iright
           iexact hctx
         · ileft
-          iapply ifcErrOut_notin
+          iapply ifcErrOutA_notin
           unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn
           isplitr
           · ipureintro; exact h
@@ -105,9 +105,9 @@ theorem kv.Put.wp_generic
       iframe #
       ipureintro
       exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
-    · -- the description `ContextError` keeps is the attempt's (`ifcErrOut`'s)
+    · -- the description `ContextError` keeps is the attempt's (`ifcErrOutA`'s)
       ihave Heo1 := Heo $$ %(⟨Ht, Hne⟩)
-      iunfold ifcErrOut at Heo1
+      iunfold ifcErrOutA at Heo1
       icases Heo1 with ⟨%d, #Hd, Heo1⟩
       wp_apply wp_ContextError ci cd err d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
       · iframe #; ipureintro; exact fun _ => Hce'
@@ -120,7 +120,7 @@ theorem kv.Put.wp_generic
         · icases Hd' with (%hd | #Hd2)
           · exact absurd hd Hne
           ileft
-          iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+          iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
         · iright
           iexact hctx
       unfold putCallOut

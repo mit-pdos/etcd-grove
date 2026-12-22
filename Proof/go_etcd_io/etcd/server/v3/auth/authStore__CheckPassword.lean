@@ -65,6 +65,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     isplitr
     · ipureintro; simp
     iexists .authNotEnabled
+    isplitr
+    · ipureintro; decide
     iunfold authErrOf
     iexists eNE
     simp only [AuthErr.var]
@@ -113,6 +115,8 @@ theorem auth.authStore.CheckPassword.wp_proof
     isplitr
     · ipureintro; simp
     iexists .authFailed
+    isplitr
+    · ipureintro; decide
     iunfold authErrOf
     iexists eAF
     simp only [AuthErr.var]
@@ -176,6 +180,8 @@ theorem auth.authStore.CheckPassword.wp_proof
       isplitr
       · ipureintro; simp
       iexists .authFailed
+      isplitr
+      · ipureintro; decide
       iunfold authErrOf
       iexists eAF
       simp only [AuthErr.var]
@@ -232,6 +238,8 @@ theorem auth.authStore.CheckPassword.wp_proof
       isplitr
       · ipureintro; simp
       iexists .noPasswordUser
+      isplitr
+      · ipureintro; decide
       iunfold authErrOf
       iexists eNP
       simp only [AuthErr.var]
@@ -282,6 +290,8 @@ theorem auth.authStore.CheckPassword.wp_proof
       isplitr
       · ipureintro; simp
       iexists .authFailed
+      isplitr
+      · ipureintro; decide
       iunfold authErrOf
       iexists eAF
       simp only [AuthErr.var]

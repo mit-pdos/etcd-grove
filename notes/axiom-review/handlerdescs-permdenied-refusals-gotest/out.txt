@@ -1,0 +1,57 @@
+go version go1.27.3 linux/amd64
+=== RUN   TestSources
+    descs_test.go:118: !handler status                    listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: !handler errors.New                listed=true  rpc error: code = Unknown desc = etcdserver: permission denied
+    descs_test.go:118: !SetTrailer details-bin            listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: SetHeader details-bin              listed=false rpc error: code = PermissionDenied desc = something else
+    descs_test.go:118: SetTrailer grpc-message            listed=false rpc error: code = PermissionDenied desc = something else
+    descs_test.go:118: unknown service                    listed=false rpc error: code = Unimplemented desc = unknown service etcdserver: permission denied
+    descs_test.go:118: unknown method                     listed=false rpc error: code = Unimplemented desc = unknown method etcdserver: permission denied for service s.S
+    descs_test.go:118: malformed method                   listed=false rpc error: code = Unimplemented desc = malformed method name: "etcdserver: permission denied"
+    descs_test.go:118: !InTapHandle                       listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: !UnknownServiceHandler             listed=true  rpc error: code = Unknown desc = etcdserver: permission denied
+    descs_test.go:118: !server interceptor                listed=true  rpc error: code = Unknown desc = etcdserver: permission denied
+    descs_test.go:118: codec marshal                      listed=false rpc error: code = Internal desc = grpc: error while marshaling: rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: client codec marshal               listed=false rpc error: code = Internal desc = grpc: error while marshaling: rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: codec unmarshal                    listed=false rpc error: code = Internal desc = grpc: failed to unmarshal the received message: rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: client codec unmarshal             listed=false rpc error: code = Internal desc = grpc: failed to unmarshal the received message: rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: request too large                  listed=false rpc error: code = ResourceExhausted desc = grpc: received message larger than max (31 vs. 4)
+    descs_test.go:118: reply too large                    listed=false rpc error: code = ResourceExhausted desc = trying to send message larger than max (31 vs. 4)
+    descs_test.go:118: cancel cause                       listed=false rpc error: code = Canceled desc = context canceled
+    descs_test.go:118: !custom ctx.Err()                  listed=true  rpc error: code = Unknown desc = etcdserver: permission denied
+    descs_test.go:118: closed conn                        listed=false rpc error: code = Canceled desc = grpc: the client connection is closing
+    descs_test.go:118: perRPC plain err                   listed=false rpc error: code = Unauthenticated desc = transport: per-RPC creds failed due to error: etcdserver: permission denied
+    descs_test.go:118: !perRPC status err                 listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: handshake                          listed=false connection error: desc = "transport: authentication handshake failed: rpc error: code = PermissionDenied desc = etcdserver: permission denied"
+    descs_test.go:118: dialer                             listed=false connection error: desc = "transport: Error while dialing: rpc error: code = PermissionDenied desc = etcdserver: permission denied"
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:281: resolver ReportError: unexpected for "etcdserver: permission denied": rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: !picker plain                      listed=true  rpc error: code = Unavailable desc = etcdserver: permission denied
+    descs_test.go:118: !picker status                     listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: server conn read error             listed=false rpc error: code = Unavailable desc = error reading from server: EOF
+    descs_test.go:299: dec never ran
+    descs_test.go:118: http 403 body                      listed=false rpc error: code = PermissionDenied desc = unexpected HTTP status code received from server: 403 (Forbidden); transport: received unexpected content-type "text/plain; charset=utf-8"
+        data: "etcdserver: permission denied\n"
+    descs_test.go:118: !raw h2 grpc-message               listed=true  rpc error: code = PermissionDenied desc = etcdserver: permission denied
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = etcdserver: invalid auth token
+    descs_test.go:281: resolver ReportError: unexpected for "etcdserver: invalid auth token": rpc error: code = PermissionDenied desc = etcdserver: invalid auth token
+    descs_test.go:299: dec never ran
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = etcdserver: revision of auth store is old
+    descs_test.go:281: resolver ReportError: unexpected for "etcdserver: revision of auth store is old": rpc error: code = PermissionDenied desc = etcdserver: revision of auth store is old
+    descs_test.go:299: dec never ran
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = etcdserver: user name is empty
+    descs_test.go:281: resolver ReportError: unexpected for "etcdserver: user name is empty": rpc error: code = PermissionDenied desc = etcdserver: user name is empty
+    descs_test.go:299: dec never ran
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = etcdserver: rpc not supported for learner
+    descs_test.go:281: resolver ReportError: unexpected for "etcdserver: rpc not supported for learner": rpc error: code = PermissionDenied desc = etcdserver: rpc not supported for learner
+    descs_test.go:299: dec never ran
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = there is no address available
+    descs_test.go:281: resolver ReportError: unexpected for "there is no address available": rpc error: code = PermissionDenied desc = there is no address available
+    descs_test.go:299: dec never ran
+    descs_test.go:118: resolver ReportError               listed=true  rpc error: code = PermissionDenied desc = there is no connection available
+    descs_test.go:281: resolver ReportError: unexpected for "there is no connection available": rpc error: code = PermissionDenied desc = there is no connection available
+    descs_test.go:299: dec never ran
+--- FAIL: TestSources (7.30s)
+FAIL
+FAIL	axrevperm	7.309s
+FAIL

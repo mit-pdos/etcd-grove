@@ -44,7 +44,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 open Iris.ProofMode in
 /-- **The interceptor's contracts from one over every mode** (the shape `unaryClientInterceptor`'s proof gives):
-the gated contracts of `.any` and `.write` (`etcdInterceptorOkG`) and, under `P`, of `.once`. -/
+the gated contracts of `.any`, `.write` and `.refund` (`etcdInterceptorOkG`) and, under `P`, of `.once`. -/
 theorem etcdInterceptorOk_combine (c : Loc) (f : GoFunc) (P : Prop) :
     (□ ∀ (cconn : Loc) (ceps : List GoString) (md : AttemptMode),
         clientReady c cconn ceps -∗ ▷ isEtcdConn cconn ceps -∗ ⌜md = .once → P⌝ -∗
@@ -188,9 +188,7 @@ theorem etcdConn_InvokeMdOnceE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := G
       · iright; iframe Hse Hcl
         isplitr
         · ipureintro; exact He
-        iunfold ifcErrOutA at Ho
-        icases Ho with ⟨Ho, -⟩
-        iexact Ho
+        iapply ifcErrOutA_out $$ Ho
   · iintro %v ⟨Htok, Hv⟩
     iapply Hv $$ Htok
 

@@ -397,7 +397,7 @@ theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
       |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
   intro F md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨#HF, HΨc, -, %Q, #Hq, Hf, Hk⟩
+  iintro ⟨#HF, HΨc, #HΨo, %Q, #Hq, Hf, Hk⟩
   ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
   · iunfold rangeUpdKV at Hq
     icases Hq with (%h | ⟨%h, -⟩)
@@ -423,6 +423,8 @@ theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
   isplitl [HΨc]
   · iexact HΨc
+  isplitr
+  · iintro !> %d %h1 %h2 %h3; iapply HΨo $$ %d %h1 %h2 %h3
   isplitl [Hf]
   · isplit
     · iintro #Hr
@@ -443,8 +445,8 @@ theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
     have hle := hp.length_le
     rw [hr, hw]; omega
   iapply Hk $$ [] %hrev
-  iapply (rangeStOk_V o Q m)
-  iapply (rangeAns_st hrb [srvV E γr cid mid] (W64 0) F o Q m)
+  iapply (rangeStOk_V γk o Q m)
+  iapply (rangeAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) F o Q m)
   iunfold rangeAns
   iexists srvV E γr cid mid
   simp only [srvV]

@@ -120,7 +120,7 @@ abbrev etcdConn.InvokeMdE.spec : Prop :=
         (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
           ifcErrOut method addr Ψe err)) }}
 
-/-- `etcdConn.InvokeMdE.spec` with the auth-off outcome too (`ifcErrOutA`, #101 item 6). -/
+/-- `etcdConn.InvokeMdE.spec` with the direct outcome too (`ifcErrOutA`, #101 item 6). -/
 abbrev etcdConn.InvokeMdO.spec : Prop :=
   ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
     grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
@@ -130,6 +130,31 @@ abbrev etcdConn.InvokeMdO.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ isEtcdConn conn addr ∗
       isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
       reqPre conn method addr vs (attemptPre conn om Spec m Φ Ψe) ∗ ctxOk ctx cd ∗
+      Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ }}
+    (App (App (App (App (App
+      (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface)))
+      (Val #opts))
+  {{ (err : GoInterface), RET #err;
+      levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+          ifcErrOutA method addr Ψe err)) }}
+
+/-- **`conn.Invoke` for a call whose refusals are refunded** (`etcdConn.InvokeMdO.spec`'s, #101 item 6, 2026-12-22): the
+caller's ordinary `▷ attemptPre`, whatever the method, with scalar call options, and a persistent way to get it back from the
+caller's error outcome at a refusal (the interceptor's mode `.refund`, `modePre`). -/
+abbrev etcdConn.InvokeMdR.spec : Prop :=
+  ∀ (conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
+    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+  ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
+    (vs : List GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ isEtcdConn conn addr ∗
+      isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
+      modePre .refund method addr vs (attemptPre conn om Spec m Φ Ψe) Ψe ∗ ctxOk ctx cd ∗
       Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ }}
     (App (App (App (App (App
       (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
@@ -209,7 +234,7 @@ theorem etcdConn_InvokeMdO (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (
   intro conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
   iintro %Ψ ⟨#Hg, Htok, #Hconn0, #Hrpc, #Hom, Hpre, #Hctx, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
   iunfold isEtcdConn at Hconn0
-  icases Hconn0 with ⟨%ic, #Hgc, #Hic, #HicW, -⟩
+  icases Hconn0 with ⟨%ic, #Hgc, #Hic, #HicW, -, -⟩
   iapply wp_wand_r
   isplitl [Htok Hsend Hblank Hpre HΨ]
   · iapply (wp_Invoke conn addr [ic] [] clientRes (GoInterface.ok ctx) method
@@ -261,7 +286,46 @@ theorem etcdConn_InvokeMdO (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (
   · iintro %v ⟨Htok, Hv⟩
     iapply Hv $$ Htok
 
-/-- `etcdConn.InvokeMdE.spec`: `etcdConn_InvokeMdO` without the auth-off outcome. -/
+/-- **`Invoke` for a call whose refusals are refunded** (`etcdConn.InvokeMdR.spec`): as `etcdConn_InvokeMdO`, by the interceptor's
+contract in the mode `.refund`. -/
+theorem etcdConn_InvokeMdR (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    etcdConn.InvokeMdR.spec (GF := GF) (hG := hG) := by
+  intro conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
+  iintro %Ψ ⟨#Hg, Htok, #Hconn0, #Hrpc, #Hom, Hpre, #Hctx, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
+  iunfold isEtcdConn at Hconn0
+  icases Hconn0 with ⟨%ic, #Hgc, -, -, #HicR, -⟩
+  iapply wp_wand_r
+  isplitl [Htok Hsend Hblank Hpre HΨ]
+  · iapply (wp_Invoke conn addr [ic] [] clientRes (GoInterface.ok ctx) method
+      (interface.mkOk (go.GoType.PointerType Req.ty) #inp)
+      (interface.mkOk (go.GoType.PointerType Rep.ty) #out) opts vs (levelTok 0)
+      (fun v => iprop(levelTok 0 -∗ Ψ v)))
+    iframe #
+    iframe Htok
+    isplitr
+    · ipureintro; rfl
+    iintro %inv %opts' #Hinv #Hopts'
+    simp only [List.nil_append, chainWP]
+    iintro %inv' #Hinv' Htok
+    ihave #Hinv'' := grpcInvokerOk_of_chainRes conn addr inv inv' $$ [Hinv Hinv']
+    · iframe #
+    iunfold etcdInterceptorOkR at HicR
+    iunfold etcdInterceptorOkM at HicR
+    ihave Hic' := HicR $$ %conn %addr %([ic] : List GoFunc) %([] : List GoInterface) %inv' %method %Req
+      %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om %inp %out
+    iapply Hic' $$ [Htok Hsend Hblank Hpre] [HΨ]
+    · iframe #
+      iframe
+    · inext
+      iintro %err ⟨Htok, Hpost⟩
+      iframe Htok
+      iintro Htok
+      iapply HΨ
+      iframe
+  · iintro %v ⟨Htok, Hv⟩
+    iapply Hv $$ Htok
+
+/-- `etcdConn.InvokeMdE.spec`: `etcdConn_InvokeMdO` without the direct outcome. -/
 theorem etcdConn_InvokeMdE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     etcdConn.InvokeMdE.spec (GF := GF) (hG := hG) := by
   intro conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
@@ -276,9 +340,7 @@ theorem etcdConn_InvokeMdE (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (
   · iright; iframe Hse Hcl
     isplitr
     · ipureintro; exact He
-    iunfold ifcErrOutA at Ho
-    icases Ho with ⟨Ho, -⟩
-    iexact Ho
+    iapply ifcErrOutA_out $$ Ho
 
 /-- `etcdConn.InvokeMd.spec`: `etcdConn_InvokeMdE` at no error outcome. -/
 theorem etcdConn_InvokeMd (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :

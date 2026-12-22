@@ -62,7 +62,7 @@ def roleListOut (sta : AuthState) (resp : Loc) (err : GoInterface) : IProp GF :=
     resp ↦ v ∗ v.Roles' ↦* names ∗ ⌜rolesListed names sta⌝)
 
 /-- **`CheckPassword`'s answer** for `username` in the mode `M`: an error, one of the package's
-(`authErrOf`; C1's A4, 2026-10-29: the server returns it as its own); or no error, auth
+(`authErrOf`; C1's A4, 2026-10-29: the server returns it as its own), neither `ErrPermissionDenied` nor `ErrUserEmpty` (`auth/store.go:365-397`; error reasons, 2026-12-22); or no error, auth
 enabled at some recorded state (`enabledVerdict`), the user in a recorded state and `rev` the
 revision of a recorded state not earlier than it (the locked read transaction's view, `authViewSnap`:
 its users' bucket and its `auth` bucket; 2026-11-16, the second refutation's fix: until then one
@@ -72,7 +72,7 @@ Nothing about the password: bcrypt's answer is the trust boundary (`bcrypt.Compa
 D-AU6). -/
 def passwordChecked (M : AuthMode) (username : GoString) (rev : w64) (err : GoInterface) :
     IProp GF :=
-  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) ∨
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) ∨
     (⌜err = GoInterface.nil⌝ ∗ enabledVerdict M true ∗
     ∃ v : BkView, authViewSnap M v ∗
       ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup username).isSome⌝))

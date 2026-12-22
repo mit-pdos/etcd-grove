@@ -98,6 +98,8 @@ local macro "trig_on" : tactic => `(tactic| (
   isplitr [HAu]; rotate_left
   · isplitr
     · iexact HtA
+    isplitr
+    · iexact HpR
     iframe HAu
     ipureintro; exact Hwfl
   iunfold appliedWit
@@ -238,6 +240,7 @@ theorem Apply_revokeSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG) tru
         ⌜∀ o b, out = .dispatched o b → v3 = true →
           apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+        apply.putWhyAr E.authMode hs (auth.authInfoM (apply.principalOf rq)) rq ar out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
   fun lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot F rs ci L hs T cl => h lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot F rs ci L hs T cl
 
@@ -628,7 +631,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
           _ (.quota .backend) (auth.latestResC stl (.on γa) T) hs _
           (kvClaim γr.kv A) $$ [Hclh Hlro HKV Htt HRD HFSE HSpT HRS HLt Hrv HL] as %ar %id
             ⟨Hclh, Hlro, Htt, Hrt, HRD, HFS, Hrv, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HRS, HVr, %Hstep0,
-              HRes, -, HL, %HXo, -, #Hdel⟩
+              HRes, -, HL, %HXo, -, -, #Hdel⟩
       · simp only [↓reduceIte]
         iframe HUK Hwok' HRD He HKV Htt HcpW HFSE HSpT HRS HLt Hrv HL Hclh Hlro
         isplitr
@@ -665,6 +668,8 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
       have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
         authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
           (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
+      ihave #HpR : putRejTie ar rq sa out $$ []
+      · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
       · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
       iunfold auth.latestResC at HL

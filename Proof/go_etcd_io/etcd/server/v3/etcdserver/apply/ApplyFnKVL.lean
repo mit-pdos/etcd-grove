@@ -97,7 +97,8 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (
         apply.applyAuthRes E.authMode x.chain rq v3 out ∗ L hs ∗
         ⌜∀ o, out = .dispatched o skip → v3 = true →
           apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
-        ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ }})
+        ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+        apply.putWhyAr E.authMode hs (auth.authInfoM (apply.principalOf rq)) rq ar out }})
 
 instance apply.uberKVC_persistent (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) (tracked : Bool) : Persistent (apply.uberKVC ua E Ch ci L tracked) := by
@@ -150,6 +151,7 @@ abbrev apply.Apply.kvSpecL (tracked : Bool := false) : Prop :=
         ⌜∀ o b, out = .dispatched o b → v3 = true →
           apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+        apply.putWhyAr E.authMode hs (auth.authInfoM (apply.principalOf rq)) rq ar out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }}
 
 end defs
@@ -221,7 +223,8 @@ theorem apply.Apply.wp_kvLAt (tracked : Bool) (hA : apply.Apply.spec (GF := GF) 
         apply.applyAuthRes E.authMode x.chain rq v3 out ∗ L hh ∗
         ⌜∀ o, out = .dispatched o sk → v3 = true →
           apply.kvOutLCl E.authMode cl hh (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
-        ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝)))
+        ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+        apply.putWhyAr E.authMode hh (auth.authInfoM (apply.principalOf rq)) rq ar out)))
       $$ [HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar %id' ⟨HRD, %Hid', Hout⟩
   · iframe # HRD HK Hown Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
     isplitr
@@ -237,7 +240,7 @@ theorem apply.Apply.wp_kvLAt (tracked : Bool) (hA : apply.Apply.spec (GF := GF) 
       ipureintro; exact ⟨⟨Hrq, Hdk⟩, Hwin, Hskt, Hx⟩
     iapply HΦ; iexact HQ
   subst Hid'
-  icases Hout with (⟨%sk, ⟨Hcl, Hlr, Htt, Hrt, HFS, Hrv, %x', %out, Hown, Hkv, HPP, HLt, HRO, Hra, %Hst, Htr, Hres, #Hauth, HL, %HXo, %HXe⟩, Hwv⟩ |
+  icases Hout with (⟨%sk, ⟨Hcl, Hlr, Htt, Hrt, HFS, Hrv, %x', %out, Hown, Hkv, HPP, HLt, HRO, Hra, %Hst, Htr, Hres, #Hauth, HL, %HXo, %HXe, #HpR⟩, Hwv⟩ |
     ⟨%Hnil, HG, Hown, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL, Hcl, Hlr⟩)
   · ihave ⟨#Hok, Hres⟩ := apply.applyResultIs_resultErrOk rq v3 x.log ar out $$ Hres
     iapply HΦ
@@ -260,6 +263,8 @@ theorem apply.Apply.wp_kvLAt (tracked : Bool) (hA : apply.Apply.spec (GF := GF) 
       exact HXo o (apply.dispatched_skip Hst.2.1 hb) hv
     isplitr
     · ipureintro; exact HXe
+    isplitl []
+    · iexact HpR
     icases Hwv with (%Hsk | HG)
     · ileft; ipureintro
       rcases Hst.2.1 with h | ⟨o, h⟩ <;> subst h <;> simp [apply.ApplyOut.waived, Hsk]
@@ -300,6 +305,8 @@ theorem apply.Apply.wp_kvLAt (tracked : Bool) (hA : apply.Apply.spec (GF := GF) 
     · ipureintro; intro o b hb; cases hb
     isplitr
     · ipureintro; intro o b hb; cases hb
+    isplitl []
+    · iapply (apply.putWhyAr_ne _ _ _ _ _ _ (fun _ h => by cases h))
     iright; iexact HG
 
 theorem apply.Apply.wp_kvL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
