@@ -4,6 +4,7 @@ counterpart).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Election__observe
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Client
 public import Spec.go_etcd_io.etcd.client.v3.WithFirstCreate
@@ -12,6 +13,10 @@ public import Spec.go_etcd_io.etcd.client.v3.WithPrefix
 public import Spec.go_etcd_io.etcd.client.v3.WatchResponse__Err
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.7s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

@@ -6,6 +6,7 @@ decides, and a flagged failure fire the caller's update at whatever state).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Server__update
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Server__chance
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.copyObject
@@ -26,6 +27,10 @@ public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.9s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

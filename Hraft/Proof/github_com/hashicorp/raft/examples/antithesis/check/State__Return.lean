@@ -3,6 +3,7 @@ Lean-first (no Rocq counterpart). #68 H1 P2 (2026-11-29): the proof of `State.Re
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__Return
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__clone
 public import Hraft.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__idx
@@ -23,6 +24,10 @@ public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.Wi
 public import Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.ReplyLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.4s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

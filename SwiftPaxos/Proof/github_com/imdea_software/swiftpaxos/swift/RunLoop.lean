@@ -10,11 +10,16 @@ its callees' specs (`swift.RunArms`) over the loop invariant of `swift.RunLoopH`
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunLoopSpecs
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.Hyps
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.ReplyChanDefs
 import Perennial.Golang.Theory.FloatRound
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.9s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

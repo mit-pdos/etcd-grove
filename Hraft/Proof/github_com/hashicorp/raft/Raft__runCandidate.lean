@@ -8,6 +8,7 @@ counting distinct granted votes (`voteTally`) up to a quorum (`becomeLeader_upd`
 -/
 module
 
+public import Proof.AbstractBullets
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__runCandidate
 public import Hraft.Proof.github_com.hashicorp.raft.main.Respond
 public import Hraft.Spec.github_com.hashicorp.raft.Raft__electSelf
@@ -29,6 +30,10 @@ public import Hraft.Proof.github_com.hashicorp.raft.DurHelpers
 public import Hraft.Proof.github_com.hashicorp.raft.handlers.Base
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -9% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 set_option linter.deprecated false
 

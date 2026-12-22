@@ -11,6 +11,7 @@ follower's incarnation invariant: `σOf … v0.ops`, `histOkM` from `logOk_hist`
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__restore
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.RestoreLemmas
 public import Perennial.Spec.sync.atomic.Int64__Add
@@ -30,6 +31,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LessorApplyLaws
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.7s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

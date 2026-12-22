@@ -8,6 +8,7 @@ modes (`TracedNodeRun.lean`): `RawNode.Advance` and `raft.applyConfChange` by th
 (`termLB_rb`) and `RunTracedOk`. -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.raft.v3.InvAdvance
 public import Spec.go_etcd_io.raft.v3.node__run
 public import Spec.go_etcd_io.raft.v3.RawNode__HasReady
@@ -37,6 +38,10 @@ public import Proof.go_etcd_io.raft.v3.TracedNodeRun
 public import Proof.go_etcd_io.raft.v3.RawNodeAtLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -12% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.8s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

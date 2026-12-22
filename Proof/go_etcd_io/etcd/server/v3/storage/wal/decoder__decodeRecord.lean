@@ -3,6 +3,7 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/decoder__decodeRecord.l
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.decoder__decodeRecord
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.decoder__isTornEntry
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.readInt64
@@ -24,6 +25,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecTerm
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 noncomputable section
 

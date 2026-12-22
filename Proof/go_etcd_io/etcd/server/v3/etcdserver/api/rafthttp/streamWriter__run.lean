@@ -4,6 +4,7 @@ Lean-first; the writer's steps: `rafthttp/WriterRun.lean`.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__run
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__closeUnlocked
@@ -27,6 +28,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -10% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 2.1s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

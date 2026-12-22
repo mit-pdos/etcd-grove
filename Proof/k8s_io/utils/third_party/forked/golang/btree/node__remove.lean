@@ -1,4 +1,5 @@
 module
+public import Proof.AbstractBullets
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__remove
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__growChildAndRemove
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__find
@@ -10,6 +11,10 @@ public import Spec.k8s_io.utils.third_party.forked.golang.btree.copyOnWriteConte
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Lemmas.Remove
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 noncomputable section
 

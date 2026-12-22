@@ -3,6 +3,7 @@ Proof of `Spec/.../mvcc/watchableStore__syncWatchers.lean`. Lean-first (no Rocq 
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__syncWatchers
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__size
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__choose
@@ -17,6 +18,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.SyncModel
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.SyncCompactLemmas
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 
