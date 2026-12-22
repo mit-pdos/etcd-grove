@@ -7,6 +7,7 @@ tiers: a proof takes a linked lemma as a law").
   with a create's bound `0`) (`etcdWatchSvc γk mid`), from `v3rpc.etcd_watch_served_chain` and
   `ServeOffWatch.lean`'s member facts.
 * `kvEnts_served`: the five KV entries (`etcdKvSvc γk`), from `kvNR.law`'s `grpcRunNRMd`s at the registrations.
+* `rsEnt_served`: the KV `RangeStream` entry (#101 item 7), from `v3rpc.etcd_rs_served_chain` (`rangeDn_V`).
 * `leaseEnts_served`: the Lease entries (`etcdLeaseSvc γl lm`), from the member's lease run contracts in its mode
   (as `etcdstart.kv_lease_served`'s), weakened to the view's specs (`etcdLease*V_M`, `grpcRunOkMd_mono_with`).
 * `Serve_dist.servesOff_law_holds`: the law, the table's entries by kind, at the member id the process fact
@@ -223,6 +224,138 @@ theorem kaEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     · iright; iunfold kaKtV; itrivial
   iexact Hrun
 
+/-- The auth-off KV table's `RangeStream` entry (#101 item 7). -/
+theorem etcdKvSvcW_rs (γk : KVNames) (wl : Option KVWl) :
+    etcdKvSvcW (GF := GF) γk wl go!"/etcdserverpb.KV/RangeStream" =
+      some (.stream ⟨client.rangeReqWire, rangeStreamRespWire, fun _ _ => iprop(True),
+        fun _ => etcdRangeStreamDnUV γk, fun _ => etcdRangeStreamSpecV γk⟩) := by
+  unfold etcdKvSvcW
+  simp (config := { decide := true })
+
+/-- `v3rpc.Server` registers the range stream (`kvSReg`). -/
+theorem serverRegsOk_kvSReg {q pw ql pc pa pm : Loc} {regs sregs : List (GoString × GoFunc × GoInterface)}
+    (h : v3rpc.serverRegsOk q pw ql pc pa pm regs sregs) : v3rpc.kvSReg q ∈ sregs := by
+  obtain ⟨-, -, -, rfl, -, -⟩ := h
+  simp
+
+/-- **A member's range-stream message, at the view** (#101 item 7): the member's content `rangeDn` gives the view's
+`etcdRangeStreamDnUV` at KV names `γk` agreeing with the member's: the read's raft witness (`E.Nx`, `kvNxOn`) is
+the model of a committed raft log `A`, read on the cluster's requested-entry log (`srvReqLogLb_of_rlogLb`) as a
+lower bound `L₀` of `γk.rlog` (`kvInv`'s tie) at the same model (`kvModel_eqv`, `kvModel_congr`). -/
+theorem rangeDn_V (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γk : KVNames)
+    (hk : kvCongr γr.kv γk) (tok : Option GoString) (γs : StreamNames) (j : Nat) (m : EtcdPb.RangeStreamRespC) :
+    srvKVInvsU (GF := GF) s E γr ⊢ rangeDn au s E γs tok j m -∗ etcdRangeStreamDnUV γk γs j m := by
+  iintro #H Hd
+  ihave #H' := srvKVInvsM_true s E γr $$ H
+  iunfold srvKVInvs at H'
+  icases H' with ⟨#Hkv, -, #Hrl, -, -, -, %HNx, -⟩
+  iunfold rangeDn at Hd
+  icases Hd with ⟨%o, %L, %F, %sv, %c, %n, %cid, %mid, Hup, Hdn, Hrd, -, %Hp⟩
+  iunfold rangeStreamReadOk at Hrd
+  icases Hrd with ⟨-, Hnx, -, %Hw⟩
+  rw [HNx]
+  iunfold kvNxOn at Hnx
+  icases Hnx with ⟨%A, #HA, %hA⟩
+  haveI : Persistent (upAt (GF := GF) (Req := v3rpc.pbRangeRequestS) γs 0 o) :=
+    upAt_persistent (Req := v3rpc.pbRangeRequestS) γs 0 o
+  haveI : Persistent (downLb (GF := GF) (Rep := v3rpc.pbRangeStreamResponse) γs L) :=
+    downLb_persistent (Rep := v3rpc.pbRangeStreamResponse) γs L
+  icases Hup with #Hup
+  icases Hdn with #Hdn
+  iunfold etcdRangeStreamDnUV
+  iintro !>
+  imod (srvReqLogLb_of_rlogLb γr.raft ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hrl HA with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInv at Hkv
+  icases Hkv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L', HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L'; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  have hm := (kvModel_eqv γr.raft γr.kv A L₀ Heqv Hok.2.2.2.1).1
+  have hc : kvModel γk L₀ = kvModel γr.kv L₀ := by
+    unfold kvModel kvFold; rw [hk.2.1, hk.2.2.1, hk.2.2.2.1]
+  iunfold etcdRangeStreamDnV
+  iexists o, L, L₀, sv, c, cid, mid
+  isplitr
+  · iapply (show upAt (GF := GF) (Req := v3rpc.pbRangeRequestS) γs 0 o ⊢
+        monoListIdxOwn (GF := GF) γs.up 0 o from .rfl)
+    iexact Hup
+  isplitr
+  · iapply (show downLb (GF := GF) (Rep := v3rpc.pbRangeStreamResponse) γs L ⊢
+        monoListLbOwn (GF := GF) γs.down L from .rfl)
+    iexact Hdn
+  isplitr
+  · rw [← hk.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.1]; iunfold srvReqLogLb at HL0; iexact HL0
+  ipureintro
+  obtain ⟨hj, hmsg, hin, hex⟩ := Hp
+  obtain ⟨hwf, h2, h63, -, hrev, hrv⟩ := Hw
+  refine ⟨hj, hmsg, hin, ?_, hwf, h2, h63, hrev, hrv, hex⟩
+  rw [hc, ← hm]
+  exact hA.1.symm
+
+/-- **The `RangeStream` entry, served by a real member** (#101 item 7, 2026-12-22; as `kaEnt_served`): from
+`v3rpc.etcd_rs_served_chain` at the `*quotaKVServer` `q` registered with the stream (`kvSReg`), the client's content
+`True` the member's, and the member's content `rangeDn` giving the view's `etcdRangeStreamDnUV` (`rangeDn_V`). -/
+theorem rsEnt_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (q p s : Loc) (A : v3rpc.KVAns GF) (cid mid nt : w64) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γk : KVNames) (hk : kvCongr ρ.rd.kv γk) (ics : List GoFunc) (ims is : GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface))
+    (Hsreg : v3rpc.kvSReg q ∈ sregs) (Hnd : ((regs ++ sregs).map Prod.fst).Nodup)
+    (hany : E.authMode ≠ .any) (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        v3rpc.quotaKVServerAt q
+          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+        v3rpc.kvServerIs p s A cid mid nt ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+        srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+        srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
+      grpcServesEnt ics [ims, is] regs sregs go!"/etcdserverpb.KV/RangeStream"
+        (.stream ⟨client.rangeReqWire, rangeStreamRespWire, fun _ _ => iprop(True),
+          fun _ => etcdRangeStreamDnUV γk, fun _ => etcdRangeStreamSpecV γk⟩) := by
+  iintro ⟨#Pv3, #Psrv, #Hq, #Hkvs, #HreqM, #HrdM, #HaLb, #Hims, #His, #Hrev, #Hrp⟩
+  ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
+  · iPkgInit
+  ihave #Hrs := v3rpc.etcd_rs_served_chain q p s A cid mid nt E ρ ρ.rd ims is hany HL Hms.kv_impl $$ []
+  · iframe #
+  ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hrs
+  icases Hst with ⟨#Hrun, #Hspec⟩
+  ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ HrdM
+  unfold grpcServesEnt
+  isplitr
+  · ipureintro
+    intro h
+    have hw : (v3rpc.kvSReg q).1 ∈ sregs.map Prod.fst := List.mem_map_of_mem Hsreg
+    rw [List.map_append] at Hnd
+    exact (List.nodup_append.mp Hnd).2.2 _ h _ hw rfl
+  iintro %mh %srv %Hmem
+  have Hs' : (go!"/etcdserverpb.KV/RangeStream",
+      functions go_etcd_io.etcd.api.v3.etcdserverpb._KV_RangeStream_Handler [],
+      interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ sregs := Hsreg
+  obtain ⟨hmh, hsrv⟩ := grpc_sregs_unique regs sregs _ _ _ _ _ Hnd Hmem Hs'
+  subst hmh hsrv
+  try simp only [v3rpc.rsMethod] at *
+  iexists v3rpc.pbRangeRequestST, v3rpc.pbRangeStreamResponseT, (fun _ _ => iprop(True)),
+    (fun _ => etcdRangeStreamDnUV (GF := GF) γk), (fun _ => etcdRangeStreamSpecV (GF := GF) γk),
+    (fun _ _ => iprop(True)),
+    (fun md => v3rpc.rsSpec ρ.kv.au s E (auth.mdTokenOf md)),
+    (fun md γs => rangeDn ρ.kv.au s E γs (auth.mdTokenOf md))
+  isplitr
+  · ipureintro
+    exact ⟨v3rpc.pbRangeRequestST_reg, v3rpc.pbRangeStreamResponseT_reg, rfl⟩
+  isplitr
+  · iintro !> %i %o -
+    itrivial
+  isplitr
+  · iexact Hspec
+  isplitr
+  · iintro !> %md %γ %j %r Hd
+    iapply (rangeDn_V ρ.kv.au s E ρ.rd γk hk (auth.mdTokenOf md) γ j r) $$ Hkvi Hd
+  iexact Hrun
+
 /-- **A registered unary method that never refuses serves its entry** (flagged `nr`): its name is no stream's
 (the joint `Nodup`), every registration of the name is this one (`grpc_regs_unique`), at its registered models. -/
 theorem unaryNREnt_served (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -255,7 +388,8 @@ theorem unaryNREnt_served (ics sics : List GoFunc) (regs sregs : List (GoString 
 theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : GoFunc) (sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface)) (Hkv : ∀ x ∈ v3rpc.kvRegs q, x ∈ regs)
     (hnd : ((regs ++ sregs).map Prod.fst).Nodup) (name : GoString) (ent : GrpcSvcEntry GF)
-    (he : etcdKvSvcW (GF := GF) γk wl name = some ent) :
+    (he : etcdKvSvcW (GF := GF) γk wl name = some ent)
+    (hrs : name ≠ go!"/etcdserverpb.KV/RangeStream") :
     □ (grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -1082,7 +1216,16 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     rw [hkv] at he
     have he' := Option.some.inj he
     subst he'
-    iapply (kvEnts_served Γ.kv wl q il im iu [ims, is] regs sregs Hkv hnd name e hkv)
+    by_cases hrs : name = go!"/etcdserverpb.KV/RangeStream"
+    · -- the range stream (#101 item 7): served by the member's own store (`rsEnt_served`)
+      subst hrs
+      rw [etcdKvSvcW_rs Γ.kv wl] at hkv
+      cases hkv
+      have hany : E.authMode ≠ .any := by obtain ⟨γa, h⟩ := hM; rw [h]; intro h'; cases h'
+      iapply (rsEnt_served q p s C.A cid mid' C.n E ρ Γ.kv hk [il, im, iu] ims is regs sregs
+        (serverRegsOk_kvSReg Hregs) hnd hany HL Hms)
+      iframe #
+    iapply (kvEnts_served Γ.kv wl q il im iu [ims, is] regs sregs Hkv hnd name e hkv hrs)
     iexact Hkvr
   | none =>
     rw [hkv] at he

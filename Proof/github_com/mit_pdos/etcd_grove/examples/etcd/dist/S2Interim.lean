@@ -464,6 +464,7 @@ end watchsvc
 section rangestream
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [GoLocalContext] [go.Semantics]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
 open go_etcd_io.etcd.api.v3 EtcdPb
 
 /-- A `RangeStreamResponse`'s wire part (`v3rpc.pbRangeStreamResponse.wire`; #101 item 7). -/
