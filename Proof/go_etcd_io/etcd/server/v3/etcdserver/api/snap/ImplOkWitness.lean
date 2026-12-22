@@ -61,7 +61,7 @@ def snap.NewMessage.implModel : val :=
 theorem snap.NewMessage.implOk_witness :
     snap.NewMessage.implSpec (GF := GF) (hG := hG) snap.NewMessage.implModel := by
   intro ml st rc sz
-  wp_start as ⟨#Hml, #Hrc, %Hsz⟩
+  wp_start as ⟨#Hml, -, #Hrc, %Hsz⟩
   iapply wp_fupd
   wp_apply chan.wp_make2 (V := Bool) (W64 1) as %c %γc ⟨#Hch, %Hcap, Hoc⟩
   · ipureintro; word

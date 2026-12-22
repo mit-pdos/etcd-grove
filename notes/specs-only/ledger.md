@@ -8,6 +8,20 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: `snap.NewMessage` claims `0 ≤ TotalSize` for a message of any size (#102 item 12; zeldovich-proving-2, branch `p2-as-newmsg/2026-12-22`)
+
+- **Spec.** `snap.NewMessage.spec` and its trust-boundary axiom `snap.NewMessage.implOk` (`implSpec`).
+- **Defect.** False: the post, through `msgIs` (`msgRO`, `api/snap/Defs.lean`), says `0 ≤ TotalSize` for every raft message that
+  meets `msgOwn`. `TotalSize` is `int64(proto.Size(rs)) + rcSize` (`server/etcdserver/api/snap/message.go:41-48`), `proto.Size`
+  sums with Go's wrapping `int`, and `msgOwn` admits one large entry repeated many times, and says nothing of what the
+  responses point to, which `proto.Size` also reads (so it admitted a racy read too).
+- **Evidence.** `TestSnapNewMessageNegative` (`examples/axiomcx/protosizewrap`): the real `NewMessage`; the wrap of `proto.Size`
+  itself is `notes/axiom-review/proto-size-wrap.md`.
+- **Change.** The precondition also takes `msgSzC False ml st`: the message frozen at a content of `st`, its responses' contents
+  included, of `msgSize` below `2^47`. With `0 ≤ rcSize < 2^62`, already there: `0 ≤ TotalSize < 2^47 + 2^62 < 2^63`. The post
+  is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
+- **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
+
 ## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
 
 - **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
