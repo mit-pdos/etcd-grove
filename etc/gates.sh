@@ -303,7 +303,7 @@ else
 fi
 # the hand-written wire trees (`VTree`s, proto/Store.lean) have the fields of the generated Go structs,
 # by name, order and type (etc/pbtree-check.py, about 5 s; it fails on a tree it cannot parse). The
-# trees listed in etc/pbtree-known.txt differ, leaving fields out, and are not yet reviewed for soundness (#102)
+# trees listed in etc/pbtree-known.txt differ, leaving fields out (notes/axiom-review/wire-trees-trace.md)
 if python3 etc/pbtree-check.py > "$tmp/pbtree.log" 2>&1; then
   echo "$(tail -1 "$tmp/pbtree.log")"
 else

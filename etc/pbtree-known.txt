@@ -1,5 +1,5 @@
-# Trees that DIFFER from their Go struct (etc/pbtree-check.py), NOT YET REVIEWED FOR SOUNDNESS: see #102.
-# Listing one here only keeps the gate usable while that is open; it does not say that the tree is right.
+# Trees that DIFFER from their Go struct (etc/pbtree-check.py). Traced 2026-12-22: no axiom found false; see
+# notes/axiom-review/wire-trees-trace.md. Listing a tree here does not say that it is right.
 # `file | tree | mismatch`, as the check prints them. Listed when the check was added (2026-12-22), for
 # trees already on `lean`: all leave fields out, i.e. store the zero value; none has a wrong name, type or
 # order. The comments below report what each tree's source says about it. An entry that no longer occurs
