@@ -141,16 +141,17 @@ theorem healthRevUpd_of_pfx (γk : KVNames) (p : GoString) (γ : GName) (okp : m
     (σ₀ : KVState) : kvPfxH (GF := GF) γk p γ okp γh σ₀ ⊢ healthRevUpd γk := by
   iintro #H
   iunfold kvPfxH at H
-  icases H with ⟨%ps, %i, %ok, -, #Hinv⟩
+  icases H with ⟨%ps, %qs, %i, %ok, -, #Hinv⟩
   iunfold kvPfxInv at Hinv
   iapply (healthRevUpd_of_acc γk (fun σ => iprop(([∗list] _k ↦ e ∈ ps, ghostVar e.2 (1 : Qp).half (pfxView e.1 σ)) ∗
-      monoListAuthOwn γh 1 σ.changes ∗ ⌜KVExt σ₀ σ ∧ ∀ e ∈ ps, PfxChOk e.1 (ok e.1) σ.changes⌝))
+      ([∗list] _k ↦ e ∈ qs, ghostVar e.2 (1 : Qp).half (pfxVH e.1 σ)) ∗
+      monoListAuthOwn γh 1 σ.changes ∗ ⌜KVExt σ₀ σ ∧ ∀ e ∈ ps ++ qs, PfxChOk e.1 (ok e.1) σ.changes⌝))
     (fun σ => iprop(monoListLbOwn γh σ.changes ∗ ⌜KVExt σ₀ σ⌝)) (fun σ => ?_) (fun σ σ' => ?_))
-  · iintro ⟨-, Hh, %hσ⟩
+  · iintro ⟨-, -, Hh, %hσ⟩
     ihave #Hl := monoListLbOwn_get γh 1 σ.changes $$ Hh
     iframe Hl
     ipureintro; exact hσ.1
-  · iintro ⟨⟨#Hl, %h⟩, -, Hh, %h'⟩
+  · iintro ⟨⟨#Hl, %h⟩, -, -, Hh, %h'⟩
     ihave %hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ'.changes σ.changes $$ Hh Hl
     ipureintro
     rw [h.rev_eq, h'.1.rev_eq]

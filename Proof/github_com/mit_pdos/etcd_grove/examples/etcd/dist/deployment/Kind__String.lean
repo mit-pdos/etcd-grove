@@ -32,17 +32,14 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
   have hlen := kindNameList_length
   by_cases hk : kindKnown k
   · rw [show kindName k = kindNameList.getD (sint.nat k) [] from if_pos hk]
-    obtain ⟨hk0, hk1, hk13, hk15, hk16⟩ := hk
+    obtain ⟨hk0, hk1, hk13⟩ := hk
     have hlt : sint.nat k < kindNameList.length := by rw [hlen]; word
     obtain ⟨x, hx⟩ : ∃ x, kindNameList[sint.nat k]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
     have hxne : x ≠ ([] : GoString) := by
       intro he; subst he
       have := (kindNameList_empty_iff ⟨sint.nat k, by rw [← hlen]; exact hlt⟩).1 hx
       simp only at this
-      rcases this with h | h | h
-      · exact hk13 (by word)
-      · exact hk15 (by word)
-      · exact hk16 (by word)
+      exact hk13 (by word)
     wp_start
     wp_auto
     wp_if_destruct
