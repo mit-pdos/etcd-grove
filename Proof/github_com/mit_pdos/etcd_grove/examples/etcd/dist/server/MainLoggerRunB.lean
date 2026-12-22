@@ -263,7 +263,8 @@ of the name `g` (#102 item 9). With auth on it is always given. -/
 abbrev needPub (lm : lease.Mode) (g : Option GName) : Bool := g.isSome || decide (lm ≠ .none)
 
 /-- A started member keeps its own auth store through peer startup and the
-wait for readiness. The store belongs to this incarnation. With auth on, and with auth off at `pub`
+wait for readiness. The store belongs to this incarnation, and issues the internal
+root tokens of its own reads (`srvRootAuthAt`, #102 item 9). With auth on, and with auth off at `pub`
 (`needPub`), a ready member has its publication (`Ready`); without `pub` and with auth off the
 resource reduces to `memberUpLK` definitionally. -/
 def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -277,7 +278,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
     (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗
-      (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
+      srvRootAuthAt s E.authMode ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
       bif pub then iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))
       else srvAuthLb s E) ∗
     srvGoRes s ∗ srvLgReader s ∗
@@ -406,7 +407,8 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
     Hright, Hcca⟩
   simp only [Bool.cond_false]
   ihave ⟨#Hready, Hnext⟩ : iprop(srvReadyRecvAt s (readyPublished E ρ high) ∗ (readyPublished E ρ high -∗
-      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗ readyPublished E ρ high)
+      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗
+        srvRootAuthAt s E.authMode ∗ readyPublished E ρ high)
        else bif pub then iprop(srvAuthLb s E ∗ readyPublished E ρ high) else srvAuthLb s E))) $$ [Hauth]
   · cases au
     · have hp : pub = true := by
@@ -419,10 +421,10 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
       · iexact Hready
       iintro Hpub; iframe Hlb Hpub
     · simp only [Bool.cond_true]
-      icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hready⟩
+      icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hroot, #Hready⟩
       isplitr
       · iexact Hready
-      iintro Hpub; iframe Hlb Hstore Hreg Hpub
+      iintro Hpub; iframe Hlb Hstore Hreg Hroot Hpub
   wp_apply (EtcdServer.ReadyNotify.wp_at s (readyPublished E ρ high)) $$ [] as %rdc ⟨%γ, #Hc⟩
   · iexact Hready
   iapply HΦ

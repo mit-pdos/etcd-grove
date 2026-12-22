@@ -265,6 +265,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserGrantRole
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserList
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserRevokeRole
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__WithRoot
+public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__WithRootOn
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__authInfoFromToken
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__commitRevision
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__isOpPermitted
@@ -607,6 +608,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClust
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newClusterOptsNone
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMember
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
+public import Proof.google_golang_org.grpc.metadata.New
+public import Proof.google_golang_org.grpc.metadata.NewIncomingContext
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.monitorFileDescriptor
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__HashStorage
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.URLStringsEqual
@@ -4466,6 +4469,18 @@ theorem auth.authStore.wp_UserRevokeRole [ExtSemantics clockExt] [ClockSemOk] [H
     auth.authStore.UserRevokeRole.spec (GF := GF) (hG := hG) :=
   auth.authStore.UserRevokeRole.wp_proof auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error zap.Logger.wp_Info
 
+theorem metadata.wp_New :
+    metadata.New.spec (GF := GF) (hG := hG) :=
+  metadata.New.wp_proof strings.wp_ToLower
+
+theorem metadata.wp_NewIncomingContext [HasExt reflectExt] :
+    metadata.NewIncomingContext.spec (GF := GF) (hG := hG) :=
+  metadata.NewIncomingContext.wp_proof _root_.Perennial.context.wp_WithValue
+
+theorem auth.authStore.wp_WithRootOn [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    auth.authStore.WithRoot.specOn (GF := GF) (hG := hG) :=
+  auth.authStore.WithRoot.wp_proofOn auth.authStore.wp_Revision zap.wp_Error zap.Logger.wp_Error metadata.wp_New metadata.wp_NewIncomingContext _root_.Perennial.context.wp_WithValue
+
 theorem wp_walMetaAppendVarint :
     walMetaAppendVarint.spec (GF := GF) (hG := hG) :=
   walMetaAppendVarint.wp_proof
@@ -4720,11 +4735,11 @@ theorem etcdhttp.wp_checkLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 
 theorem etcdhttp.wp_checkAPI [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.checkAPI.spec (GF := GF) (hG := hG) :=
-  etcdhttp.checkAPI.wp_proof EtcdServer.wp_Range EtcdServer.wp_AuthStore auth.authStore.wp_WithRoot EtcdServer.wp_Config config.ServerConfig.wp_ReqTimeout _root_.Perennial.context.wp_WithTimeout _root_.Perennial.fmt.wp_Sprintf zap.wp_Error zap.Logger.wp_Warn zap.Logger.wp_Debug
+  etcdhttp.checkAPI.wp_proof EtcdServer.wp_Range EtcdServer.wp_AuthStore auth.authStore.wp_WithRoot auth.authStore.wp_WithRootOn EtcdServer.wp_Config config.ServerConfig.wp_ReqTimeout _root_.Perennial.context.wp_WithTimeout _root_.Perennial.fmt.wp_Sprintf zap.wp_Error zap.Logger.wp_Warn zap.Logger.wp_Debug
 
 theorem etcdhttp.wp_readCheck [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.readCheck.spec (GF := GF) (hG := hG) :=
-  etcdhttp.readCheck.wp_proof EtcdServer.wp_Range EtcdServer.wp_AuthStore auth.authStore.wp_WithRoot
+  etcdhttp.readCheck.wp_proof EtcdServer.wp_Range EtcdServer.wp_AuthStore auth.authStore.wp_WithRoot auth.authStore.wp_WithRootOn
 
 theorem etcdhttp.wp_installLivezEndpoints [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.installLivezEndpoints.spec (GF := GF) (hG := hG) :=

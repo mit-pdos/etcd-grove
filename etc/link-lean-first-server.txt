@@ -1742,8 +1742,11 @@ pool_Pool__Get:
 os_Exit: syscall_Exit
 syscall_Exit:
 # (#102 item 9, 2026-12-22) the health checks' reads (`etcdhttp/health.go`)
-etcdhttp_readCheck: EtcdServer__Range EtcdServer__AuthStore auth_authStore__WithRoot
-etcdhttp_checkAPI: EtcdServer__Range EtcdServer__AuthStore auth_authStore__WithRoot EtcdServer__Config config_ServerConfig__ReqTimeout =_root_.Perennial.context.wp_WithTimeout =_root_.Perennial.fmt.wp_Sprintf zap_Error zap_Logger__Warn zap_Logger__Debug
+metadata_New: strings_ToLower
+metadata_NewIncomingContext: =_root_.Perennial.context.wp_WithValue
+auth_authStore__WithRoot+On: auth_authStore__Revision zap_Error zap_Logger__Error metadata_New metadata_NewIncomingContext =_root_.Perennial.context.wp_WithValue
+etcdhttp_readCheck: EtcdServer__Range EtcdServer__AuthStore auth_authStore__WithRoot auth_authStore__WithRoot+On
+etcdhttp_checkAPI: EtcdServer__Range EtcdServer__AuthStore auth_authStore__WithRoot auth_authStore__WithRoot+On EtcdServer__Config config_ServerConfig__ReqTimeout =_root_.Perennial.context.wp_WithTimeout =_root_.Perennial.fmt.wp_Sprintf zap_Error zap_Logger__Warn zap_Logger__Debug
 # (#102 item 9, 2026-12-22) internal/godebug's settings, from the Go model, and net/url's query parsing over them
 godebug_modelSetting: =_root_.Perennial.internal.gomodel.wp_Choose
 godebug_Setting__Value: syscall_Getenv godebug_modelSetting

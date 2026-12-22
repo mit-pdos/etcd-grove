@@ -495,8 +495,8 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   have hau := HE.2.1
   obtain ⟨γa, hM⟩ := HE.2.2.1
   simp only [Bool.cond_true]
-  ihave ⟨Hauth, #Hpub⟩ : iprop((bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ server.memberRegistry E ρ.rd.raft)
-      else srvAuthLb s E) ∗ readyPublished E ρ high) $$ [Hauth]
+  ihave ⟨Hauth, #Hpub⟩ : iprop((bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ server.memberRegistry E ρ.rd.raft ∗
+      srvRootAuthAt s E.authMode) else srvAuthLb s E) ∗ readyPublished E ρ high) $$ [Hauth]
   · cases au <;> simp only [Bool.cond_true, Bool.cond_false]
     · have hp : server.needPub lm g = true := by
         cases h : server.needPub lm g
@@ -504,7 +504,7 @@ theorem memberUpAt_ready [HasExt idIssueExt]
         · rfl
       rw [hp, Bool.cond_true]
       icases Hauth with ⟨H1, H2⟩; iframe H1 H2
-    · icases Hauth with ⟨H1, H2, H3, H4⟩; iframe H1 H2 H3 H4
+    · icases Hauth with ⟨H1, H2, H3, H4, H5⟩; iframe H1 H2 H3 H4 H5
   ihave #Hpl := readyPublished_weaken E ρ hp.2.1 $$ Hpub
   ihave #Hpk := readyPublished_weaken E ρ hp.2.2 $$ Hpub
   ihave #Hlr : server.memberLeaseReady s E ρ.rd Γ.kv.lm $$ []
@@ -538,5 +538,5 @@ theorem memberUpAt_ready [HasExt idIssueExt]
       · rfl
     rw [hp, Bool.cond_true]
     iframe Hauth Hlease Hkvl
-  · icases Hauth with ⟨H1, H2, H3⟩
-    iframe H1 H2 H3 Hal Hlease Hkvl
+  · icases Hauth with ⟨H1, H2, H3, H4⟩
+    iframe H1 H2 H3 H4 Hal Hlease Hkvl

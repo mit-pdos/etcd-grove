@@ -29,7 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 /-- **The health endpoints of a started member**, on a mux with none of their patterns yet: `/health`, `/livez` and
 `/readyz` with their checks' endpoints, all registered. `/health`, `/readyz` and `/readyz/linearizable_read` answer
 `200` only with `Fr` of the request, from a linearizable read completed during it (`healthFreshAt`), and may answer
-`503`; the others never answer `503` (`healthSrv`: auth off, no alarm, voters only). Nothing is promised of a member
+`503`. The others never answer `503` with auth off (`healthSrv`: no alarm, voters only); with auth on, those that make a
+serializable read may (`healthAddrOk`, `healthSerPaths`), since it may be refused. Nothing is promised of a member
 that does not answer. The checks read the store: they rely on the backend never being closed while requests are served,
 which `healthSrv` (the store's handle in `healthReadSrv`) and each request's `srvRdCall` (a reader token of the store)
 carry. -/
@@ -38,7 +39,7 @@ abbrev etcdhttp.HandleHealth.spec : Prop :=
     (H : http.HttpNet GF) (a : GoString) (lg mux s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
     (Fr : GName → IProp GF) (regs : List (GoString × GoInterface)),
   (∀ p ∈ go!"/health" :: etcdhttp.livezPaths ++ etcdhttp.readyzPaths, p ∉ regs.map Prod.fst) →
-  etcdhttp.healthAddrOk (H.proto a) Fr →
+  etcdhttp.healthAddrOk (H.proto a) ρ.kv.au Fr →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗ zapLoggerOk lg ∗ etcdhttp.healthSrv s E ρ γr ∗
       etcdhttp.healthFreshAt E γr c Fr ∗ http.muxOwn mux regs }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealth)) (Val #lg)) (Val #mux)) (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #s)))

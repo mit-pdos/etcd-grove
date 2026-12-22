@@ -6,7 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.readCheck
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Range
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
-public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__WithRoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthRoot
 public import Proof.go_etcd_io.etcd.server.v3.auth.WhyDefs
 
 @[expose] public section
@@ -32,16 +32,18 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 theorem etcdhttp.readCheck.wp_proof
     (hRange : EtcdServer.Range.spec (GF := GF) (hG := hG))
     (hAuthStore : EtcdServer.AuthStore.spec (GF := GF) (hG := hG))
-    (hWithRoot : auth.authStore.WithRoot.spec (GF := GF) (hG := hG)) :
+    (hWithRoot : auth.authStore.WithRoot.spec (GF := GF) (hG := hG))
+    (hWithRootOn : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG)) :
     etcdhttp.readCheck.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr serializable
   wp_start as #Hs
   ihave #Hs' := Hs
   iunfold etcdhttp.healthReadSrv at Hs'
-  icases Hs' with ⟨%hau, #Hreq, #Hrd, #Halb, #Hcca, ⟨%stl, #Hast⟩⟩
-  ihave #HrdF : isServerReadM false s E γr $$ []
-  · rw [← hau]; iexact Hrd
-  ihave #HEn := v3rpc.readOff_isAuthEnabled s stl E γr $$ [$HrdF $Hast]
+  icases Hs' with ⟨#Hreq, #Hrd, #Halb, -, -, -⟩
+  ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
+  ihave ⟨%stl, #Hast, #HWR⟩ := etcdhttp.healthReadSrv_withRoot hWithRoot hWithRootOn s E ρ γr $$ []
+  · iframe #
   ihave %hon := isServerReadM_authOn _ s E γr $$ Hrd
   have hany : E.authMode ≠ .any := by obtain ⟨γa, h⟩ := hon; rw [h]; intro h'; cases h'
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -61,17 +63,18 @@ theorem etcdhttp.readCheck.wp_proof
   · iframe #
   (try wp_auto)
   ihave ⟨HRD, Hback⟩ := srvRdCall_rd s E γr c $$ Hcall
-  wp_apply hWithRoot stl E.RD (GoInterface.ok ctx) $$ [HRD] as HRD
-  · iframe HRD; iexact HEn
+  wp_apply HWR $$ %ctx [HRD] as %rctx ⟨HRD, #Hrctx⟩
+  · iframe HRD; iexact Hctx
   ihave Hcall := Hback $$ HRD
   (try wp_auto)
   imod etcdhttp.healthReqIs_alloc «$a1_ptr» _ serializable rfl $$ [$«$a1»] with #Hreqis
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
-  ihave ⟨⟨%cd1, #Hisc⟩, #Hlib, #Htr⟩ := etcdhttp.healthCtx_range ctx $$ []
+  ihave ⟨⟨%cd1, #Hisc⟩, #Hlib, #Htr⟩ := etcdhttp.healthCtx_range rctx $$ []
   · iframe #
-  ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
-  · iintro !> %h; rw [hau] at h; cases h
-  wp_apply (hRange s E ρ γr c ctx cd1 none «$a1_ptr» (etcdhttp.healthOp serializable) none false Q F 0 hany)
+  ihave ⟨%tok, #Htok⟩ := auth.ctxToken_of_libCtxOk rctx $$ Hlib
+  ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok rctx) tok) $$ []
+  · iintro !> -; iexact Htok
+  wp_apply (hRange s E ρ γr c rctx cd1 tok «$a1_ptr» (etcdhttp.healthOp serializable) none false Q F 0 hany)
       $$ [Hcall] as %resp %err ⟨Hcall, Hout⟩
   · iframe Hcall
     iframe Hreq Hrd Halb Hpub0 Hisc Hlib HtokN Htr Hreqis HF
@@ -88,12 +91,11 @@ theorem etcdhttp.readCheck.wp_proof
     ileft; iframe Hok'
     ipureintro; rfl
   · (try wp_auto)
-    imod etcdhttp.healthRead_err s E ρ γr 0 none serializable err $$ Hs Hw with ⟨%hb, #He⟩
+    imod etcdhttp.healthRead_err s E ρ γr 0 tok serializable err he $$ Hs Hw with #He
     imodintro
     iapply HΨ
     iframe Hcall
-    iright; iframe He
-    ipureintro; exact ⟨hb, he⟩
+    iright; iexact He
 
 end proof
 

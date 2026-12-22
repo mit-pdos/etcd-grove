@@ -31,22 +31,21 @@ theorem auth.authStore.WithRoot.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] 
     (hWV : _root_.Perennial.context.WithValue.spec (GF := GF) (hG := hG)) :
     auth.authStore.WithRoot.specOn (GF := GF) (hG := hG) := by
   intro st γa RD ctx cd
-  wp_start as ⟨HRD, #Hst, #Hsrc, #Hctx, #Hfrom, #HIE⟩
+  wp_start as ⟨HRD, #Hst, #Hsrc, #Hctx, #HIE⟩
   ihave #Hcp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Hmdp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.metadata $$ []
   · iPkgInit
   ihave #Hzp : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
-  ihave #Hbg := rootCtx_bg ctx cd $$ [$Hcp $Hctx $Hfrom]
   wp_method_call; wp_call
   (try wp_auto)
   wp_method_call
   wp_apply HIE $$ HRD as %b ⟨HRD, -⟩
   cases b
   · (try wp_auto)
-    iapply HΦ; iframe HRD; iexists none; iframe Hbg
-    ipureintro; left; rfl
+    iapply HΦ; iframe HRD; iframe Hctx
+    ileft; ipureintro; rfl
   iunfold rootStore at Hst
   icases Hst with ⟨⟨%R, #Hinv⟩, %p, %hp, #Htp, #Hsimple⟩
   (try wp_auto)
@@ -83,11 +82,12 @@ theorem auth.authStore.WithRoot.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] 
     (try wp_auto)
     wp_apply hIn ctx md as %q ⟨#Hf, #Hk, #Hv⟩
     (try wp_auto)
-    iapply HΦ; iframe HRD; iexists some (simpleTok pre (W64 0))
-    isplitl []
-    · iapply rootCtx_token ctx cd q _ _ ⟨pre, W64 0, rfl, hpre⟩
-      iframe Hcp Hctx Hfrom Hmd; iunfold rootFields; iframe Hf Hk Hv
-    ipureintro; right; exact ⟨pre, rfl⟩
+    iapply HΦ; iframe HRD
+    ihave ⟨#Hc', #Hch⟩ := rootChild_of_fields ctx cd q _ (simpleTok pre (W64 0)) $$ []
+    · iframe Hcp Hctx Hmd; iunfold rootFields; iframe Hf Hk Hv
+    iframe Hc'
+    iright; iexists pre; iframe Hch
+    ipureintro; exact hpre
   · cases err with
     | nil => exact (he rfl).elim
     | ok ei =>
@@ -103,7 +103,7 @@ theorem auth.authStore.WithRoot.wp_proofOn [ExtSemantics clockExt] [ClockSemOk] 
       (try wp_auto)
       wp_apply hLog lg $$ [$Hl]
       (try wp_auto)
-      iapply HΦ; iframe HRD; iexists none; iframe Hbg
-      ipureintro; left; rfl
+      iapply HΦ; iframe HRD; iframe Hctx
+      ileft; ipureintro; rfl
 
 end Perennial.EtcdGrove
