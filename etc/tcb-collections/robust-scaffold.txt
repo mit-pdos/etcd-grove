@@ -68,8 +68,8 @@ axiom etcd_dist.pbStatusRequestT_reg 7151537894457367441
 axiom etcd_dist.pbStatusResponseT_reg 17358597067819500366
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14650664928902965577
-axiom grpc.ClientConn.NewStream.wp_proof 8012530898865129124
+axiom grpc.ClientConn.Invoke.wp_proof 15184840975227922170
+axiom grpc.ClientConn.NewStream.wp_proof 10969878082146099559
 axiom grpc.WithKeepaliveParams.wp_proof 3991991151607945493
 axiom http.Error_implOk 10644262903027784340
 axiom http.Flush_implOk 9439776069645015378

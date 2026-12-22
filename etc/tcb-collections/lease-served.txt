@@ -15,8 +15,8 @@ roots \bclient\.(etcd_lease_served|etcd_kv_lease_served|client_lessor_isEtcdLeas
 axiom RangeRequest.String.implOk 9271723673157738753
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom grpc.ClientConn.Invoke.wp_proof 14650664928902965577
-axiom grpc.ClientConn.NewStream.wp_proof 8012530898865129124
+axiom grpc.ClientConn.Invoke.wp_proof 15184840975227922170
+axiom grpc.ClientConn.NewStream.wp_proof 10969878082146099559
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
