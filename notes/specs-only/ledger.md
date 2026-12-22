@@ -66162,6 +66162,22 @@ assumption that the proxy metrics register successfully.
 - **Trust.** The axiom's post claims more. Expected row: only `ReqContext_implOk` CHANGED, in the baseline and its nine collections.
 - **Decision.** Approved, coordinator-E, #102 7961746006, with a Go test: `examples/axiomcx/reqctx` `TestValuesHTTP1`,
   `TestValuesHTTP2`, control `TestValuesServerKeys`.
+### 2026-12-22, #102 item 10, the wire messages of Maintenance.Downgrade, and Status's downgrade record
+
+- **Specs.** New: `pbDowngradeRequest(T)`, `pbDowngradeResponse(T)` and their registrations `pbDowngradeRequestT_reg`,
+  `pbDowngradeResponseT_reg` (`Proof/.../examples/etcd/dist/MaintDowngradeMsg.lean`). Changed: `maintStatusRecv`
+  (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/InvStatusMsg.lean`), the receive side of `pbStatusResponseT`.
+- **Why.** `Maintenance.Downgrade` had codecs for its messages but no registered models, so no client or server could be proved
+  against it. The decoded Status reply did not give `DowngradeInfo`, which the downgrade workload reads.
+- **Evidence.** The models are MoveLeader's in form. The request is sent from an owned struct with no unknown fields. The reply is
+  sent as `downgradeRespRoC`: every visible field, the header message and the hidden fields, frozen, so no goroutine can write the
+  reply while gRPC marshals it (`grpc.Server.Serve`'s axiom is false for a reply whose `send` allows that). It has no unknown
+  fields, as `Authenticate`'s. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
+  `Header` included. `pbDowngradeRequestT_reqSat`, `pbDowngradeResponseT_repSat` and `pbStatusResponseT_repSat` prove that the
+  decoder's store gives what `recv` says.
+- **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
+  read-only (`statusDowngradeAt`). So `pbStatusResponseT_reg` claims more.
+- **Decision.** Approved by coordinator E (#102 7967014205).
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
