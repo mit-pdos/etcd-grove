@@ -132,11 +132,11 @@ theorem etcdhttp.CheckRegistry.runHealthChecks.wp_proof
     wp_apply (wp_map_lookup2 (K := GoString) (V := GoFunc) go.string) $$ Hm as -
     rw [hf]
     simp only [Option.getD_some, Option.isSome_some, decide_true]
-    wp_auto
+    wp_auto_lc 1
     wp_bind (App (Val #f) (Val _))
     ihave #Hf := Hchk $$ %k %f %hf
     iunfold etcdhttp.healthCheckOk at Hf
-    iapply Hf $$ %γk %ctx %_ Hctx HRs
+    iapply Hf $$ %γk %ctx %_ Hlc1 Hctx HRs
     iintro %err HRs Herr
     wp_auto
     icases Herr with (⟨%herr, #HV⟩ | ⟨%herr, #Hes, #HV⟩)

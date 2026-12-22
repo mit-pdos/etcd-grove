@@ -58,7 +58,7 @@ theorem etcdhttp.HandleHealth.wp_proof
   · iframe Hlg
     unfold etcdhttp.healthHfuncOk
     iintro !> %γk %ctx %ex %Φ' #Hctx Hex Hcall HΦ'
-    wp_auto
+    wp_auto_lc 1
     wp_apply hAlarms lg s ex ∅ (DFrac.own 1) (· = []) $$ [$Hex] as %h1 %l ⟨-, %hl⟩
     · iframe #
     obtain ⟨hl0, hl⟩ := hl
@@ -81,7 +81,7 @@ theorem etcdhttp.HandleHealth.wp_proof
     (try wp_auto)
     ihave #Hc := etcdhttp.healthCtx_of_srvReq ctx $$ Hctx
     iunfold etcdhttp.healthFreshAt at Hfr
-    ihave Hx := Hfr $$ %γk
+    ihave Hx := Hfr $$ %γk Hlc1
     iapply wp_ncfupd _ _ rfl
     iapply ncfupd_wand
     isplitl [Hx]; · iexact Hx

@@ -142,12 +142,12 @@ variable [sem : go.Semantics]
 variable [_root_.Perennial.net.http.Assumptions]
 
 /-- **A registered check `f`** (persistent): called on a request's context (`http.srvReqCtxOk`), any number of times,
-borrowing `Rs` each time, it returns `nil` with the persistent fact `V true`, or an error `fmt` prints by its `Error()`
+borrowing `Rs` each time (and with a later credit, for the client's invariants), it returns `nil` with the persistent fact `V true`, or an error `fmt` prints by its `Error()`
 with `V false`. The facts are about the request being answered, of the ticket `γk` (`http.Proto.resp`'s), which the code
 does not see: the check is proved for any. `Rs` is all a check has of the server: a check that reads the store relies on the backend never
 being closed while requests are served, and the resource that says so must be in its `Rs` (or in `f`'s contract). -/
 def etcdhttp.healthCheckOk (Rs : IProp GF) (V : GName → Bool → IProp GF) (f : GoFunc) : IProp GF :=
-  iprop(□ ∀ (γk : GName) (ctx : GoInterfaceOk) (Φ : val → IProp GF), http.srvReqCtxOk ctx -∗ Rs -∗
+  iprop(□ ∀ (γk : GName) (ctx : GoInterfaceOk) (Φ : val → IProp GF), £ 1 -∗ http.srvReqCtxOk ctx -∗ Rs -∗
     (∀ err : GoInterface, Rs -∗ ((⌜err = GoInterface.nil⌝ ∗ □ V γk true) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ □ V γk false)) -∗ Φ #err) -∗
     WP (App (Val #f) (Val #(GoInterface.ok ctx))) {{ Φ }})
