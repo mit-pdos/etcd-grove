@@ -91,14 +91,14 @@ theorem authnRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (s : Lo
   iexists c
   iframe Hc
   isplitr
-  · iintro !> %d Hver
+  · iintro !> %d %hn Hver
     by_cases h : d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc
     · ihave ⟨Hv, Hl⟩ := Hver $$ %h
       imod Hfresh $$ Hl with Hl
       imod enabled_live γa (Γ.au mid) Γ.kv false $$ [Hv] with Hv
       · iframe Hb Hv
-      imodintro; iapply He; iintro -; iframe Hv Hl
-    imodintro; iapply He; iintro %hd; contradiction
+      imodintro; iapply He $$ %d %hn; iintro -; iframe Hv Hl
+    imodintro; iapply He $$ %d %hn; iintro %hd; contradiction
   iintro %t Hi ⟨%rev, Hpw⟩ %hp Hl
   imod Hfresh $$ Hl with Hl
   iunfold R1Upd at HR

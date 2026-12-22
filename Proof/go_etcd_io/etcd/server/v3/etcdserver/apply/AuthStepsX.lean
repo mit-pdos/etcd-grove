@@ -155,7 +155,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           (Val #pw))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ RD ∗
           auth.authOwn M hs ∗ X hs ∗ W ∗ auth.authenticated M hs name resp err ∗
-          (⌜err = GoInterface.nil⌝ ∨ ∃ e : auth.AuthErr, auth.authErrOf e err) }}) ∗
+          (⌜err = GoInterface.nil⌝ ∨ ∃ e : auth.AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ auth.authErrOf e err) }}) ∗
     -- (nomode D3, 2026-11-28) the six other admin requests; the flag-reading four at the flag the
     -- store read (`flagR`), their cap at the state's own flag (`auth.ownFlagR`), as `AuthEnable`
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF),
@@ -1736,7 +1736,7 @@ no unknown fields, its token issued to `name` (`auth.tokIssued`) at a positive i
 (`auth.tokIdxPos`: `<prefix>.<x>`, `x ≥ 1`; #84 part 2 authnPos A′, 2026-12-08). (The margin: `x` is the
 entry's index - 1; no client needs it.) -/
 def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ (∃ e : auth.AuthErr, auth.authErrOf e err) ∗
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ (∃ e : auth.AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ auth.authErrOf e err) ∗
       auth.notEnabled (.on γa) err) ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
       EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
@@ -2287,7 +2287,7 @@ theorem applierV3backend.Authenticate.wp_specX
   ihave HPP : iprop(Post ∨ Pre) $$ [HPP]
   · iright; iexact HPP
   ihave #HeI : applyErrIs err $$ []
-  · icases He with (%He | ⟨%e, #He⟩)
+  · icases He with (%He | ⟨%e, -, #He⟩)
     · subst He; iapply applyErrIs_nil
     · ihave #Hapk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
       · iPkgInit

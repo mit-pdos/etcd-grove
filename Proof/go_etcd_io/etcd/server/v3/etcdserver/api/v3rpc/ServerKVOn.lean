@@ -32,6 +32,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKV
+public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdErrorVar
 
 @[expose] public section
 
@@ -929,33 +930,48 @@ theorem errMsgP_of_rangeErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
       (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide)
 
-/-- No `etcdserver/errors` message is `ErrAuthNotEnabled`'s gRPC description (#84 part 2 (S2)). -/
-theorem errorsMsgs_ne_authNotEnabledDesc :
-    ∀ p ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs,
-      p.2 ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc := by
-  exact errorsMsgs_ne_of _ (by simp only [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs,
-    go_etcd_io.etcd.cache.v3.authNotEnabledDesc, List.map_cons, List.map_nil]; decide)
+/-- **A message an `Authenticate` error can go out with** when `togRPCError` does not know it: neither
+`ErrAuthNotEnabled`'s gRPC description nor (error reasons, 2026-12-22) a denial's or an empty user's
+(`authnNeverDescs`). -/
+def authnMsgOk (m : GoString) : Prop :=
+  m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc ∧ m ∉ authnNeverDescs
+
+/-- `authnMsgOk`, by its three strings. -/
+theorem authnMsgOk_of (m : GoString) (h1 : m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
+    (h2 : m ≠ go_etcd_io.etcd.cache.v3.permissionDeniedDesc)
+    (h3 : m ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc) : authnMsgOk m :=
+  ⟨h1, by simp only [authnNeverDescs, List.mem_cons, List.not_mem_nil, or_false]; exact fun h => h.elim h2 h3⟩
+
+/-- No `etcdserver/errors` message is one of the three (#84 part 2 (S2)). -/
+theorem errorsMsgs_authnMsgOk :
+    ∀ p ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs, authnMsgOk p.2 := by
+  intro p hp
+  refine authnMsgOk_of _ (errorsMsgs_ne_of _ ?_ p hp) (errorsMsgs_ne_of _ ?_ p hp) (errorsMsgs_ne_of _ ?_ p hp) <;>
+    · simp only [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs,
+        go_etcd_io.etcd.cache.v3.authNotEnabledDesc, go_etcd_io.etcd.cache.v3.permissionDeniedDesc,
+        go_etcd_io.etcd.cache.v3.userEmptyDesc, List.map_cons, List.map_nil]
+      decide
 
 open Iris.ProofMode in
 /-- An `etcdserver/errors` variable's `Error()` is not `ErrAuthNotEnabled`'s gRPC description. -/
 theorem errMsgP_notAuthnDesc_var (X : GoString)
     (hX : X ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs.map Prod.fst) (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
-      globalAddr X ↦□ err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+      globalAddr X ↦□ err -∗ errMsgP err authnMsgOk := by
   obtain ⟨⟨X', msg⟩, hmem, rfl⟩ := List.mem_map.1 hX
   iintro #Pe #HX
   ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pe
   icases Hei with ⟨-, #Hev, -⟩
   ihave #Hnv := EtcdGrove.errorsNewVars_mem hmem $$ Hev
-  iapply errMsgP_of_newVar X' msg (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) (errorsMsgs_ne_authNotEnabledDesc _ hmem) $$ Hnv HX
+  iapply errMsgP_of_newVar X' msg authnMsgOk (errorsMsgs_authnMsgOk _ hmem) $$ Hnv HX
 
 open Iris.ProofMode in
 /-- An `etcdserver/errors` variable's error (`txn.errVarIs`), as `errMsgP_notAuthnDesc_var`. -/
 theorem errMsgP_notAuthnDesc_errVarIs (X : GoString)
     (hX : X ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs.map Prod.fst) (err : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
-      txn.errVarIs X err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+      txn.errVarIs X err -∗ errMsgP err authnMsgOk := by
   iintro #Pe #H
   unfold txn.errVarIs
   icases H with ⟨%e, #HX, %He⟩
@@ -967,7 +983,7 @@ open Iris.ProofMode in
 (`etcdserver: …`). -/
 theorem errMsgP_notAuthnDesc_authErrVarAnyIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      authErrVarAnyIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+      authErrVarAnyIs err -∗ errMsgP err authnMsgOk := by
   iintro #Pa #Hau
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
@@ -979,35 +995,39 @@ theorem errMsgP_notAuthnDesc_authErrVarAnyIs (err : GoInterface) (hne : err ≠ 
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
   ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
   ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
-  have hm1 : m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc := fun h =>
-    go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
-      (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) _ hmem h
-  iapply errMsgP_of_newVar g' m (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) hm1 $$ Hnv Hge
+  have hm1 : authnMsgOk m := authnMsgOk_of _
+    (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+      (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) _ hmem)
+    (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+      (by unfold go_etcd_io.etcd.cache.v3.permissionDeniedDesc; decide) _ hmem)
+    (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+      (by unfold go_etcd_io.etcd.cache.v3.userEmptyDesc; decide) _ hmem)
+  iapply errMsgP_of_newVar g' m authnMsgOk hm1 $$ Hnv Hge
 
 open Iris.ProofMode in
 theorem errMsgP_notAuthnDesc_authErrVarIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      authErrVarIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+      authErrVarIs err -∗ errMsgP err authnMsgOk := by
   iintro #Pa #Hau
   ihave #Hy := authErrVarAnyIs_of_authErrVarIs err $$ Hau
   iapply errMsgP_notAuthnDesc_authErrVarAnyIs err hne $$ Pa Hy
 
 open Iris.ProofMode in
 /-- **The `Error()` of each of `Authenticate`'s errors** (`authnErrIs`; #84 part 2 (S2), 2026-12-06) is
-not `ErrAuthNotEnabled`'s gRPC description (`"etcdserver: authentication is not enabled"`): the auth
+not `ErrAuthNotEnabled`'s gRPC description (`"etcdserver: authentication is not enabled"`), nor (error
+reasons, 2026-12-22) `ErrPermissionDenied`'s or `ErrUserEmpty`'s (`authnMsgOk`): the auth
 package's start with `auth: `, `etcdserver/errors`' are none of it, the context's are `context …`,
 raft's `raft: stopped` and `raft proposal dropped`, the marshal's `proto…` or `string field …`. -/
 theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
-      authnErrIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+      authnErrIs err -∗ errMsgP err authnMsgOk := by
   iintro #Pa #Pe #Pr #H
-  have hctx : (go!"context canceled" ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) ∧
-      (go!"context deadline exceeded" ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
-    unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
+  have hctx : authnMsgOk go!"context canceled" ∧ authnMsgOk go!"context deadline exceeded" := by
+    unfold authnMsgOk; decide
   unfold authnErrIs
-  icases H with (#Hrd | #Hau | ⟨%M, #Hpf⟩)
+  icases H with (#Hrd | ⟨#Hau, -⟩ | ⟨%M, #Hpf⟩)
   · iunfold readErrIs at Hrd
     icases Hrd with (%Hn | #Hc | #Hs | #Hl | #Ht)
     · exact absurd Hn hne
@@ -1026,11 +1046,13 @@ theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil
     · iapply errMsgP_notAuthnDesc_authErrVarIs err hne $$ Pa H2
     · unfold marshalErrIs
       icases H3 with ⟨-, -, -, #Hm⟩
-      have hP : ∀ m, proto.marshalErrMsg m → m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc := by
-        intro m hm heq
-        subst heq
-        unfold proto.marshalErrMsg go_etcd_io.etcd.cache.v3.authNotEnabledDesc at hm
-        rcases hm with h | h <;> revert h <;> decide
+      have hP : ∀ m, proto.marshalErrMsg m → authnMsgOk m := by
+        intro m hm
+        refine authnMsgOk_of _ ?_ ?_ ?_ <;>
+        · intro heq
+          subst heq
+          unfold proto.marshalErrMsg at hm
+          rcases hm with h | h <;> revert h <;> decide
       iapply errMsgP_mono err _ _ hP $$ Hm
     · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge
         (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe H4
@@ -1038,10 +1060,10 @@ theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil
       unfold raftPropErrIs
       icases H5 with (%Hn | #Hs | #Hd | #Hc)
       · exact absurd Hn hne
-      · iapply errMsgP_of_newVar go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
-          (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) $$ HnS Hs
-      · iapply errMsgP_of_newVar go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped" (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
-          (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) $$ HnP Hd
+      · iapply errMsgP_of_newVar go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" authnMsgOk
+          (by unfold authnMsgOk; decide) $$ HnS Hs
+      · iapply errMsgP_of_newVar go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped" authnMsgOk
+          (by unfold authnMsgOk; decide) $$ HnP Hd
       · iapply errMsgP_of_isCtxErr _ hctx $$ Hc
     · unfold ctxPropErrIs
       icases H6 with (#Ha | #Hb | #Hc | #Hd)
@@ -2824,7 +2846,7 @@ theorem authnPass_of_authnErrIs (e : GoInterface) :
     · iapply passSrcIs_of_propErrIs $$ Pr Pa Pe Hq
     · iapply marshalHint_of_propErrIs $$ Pr Pa Pe Hq
   iunfold authnErrIs at H
-  icases H with (#Hrd | #Hau | ⟨%M, #Hpf⟩)
+  icases H with (#Hrd | ⟨#Hau, -⟩ | ⟨%M, #Hpf⟩)
   · iunfold readErrIs at Hrd
     icases Hrd with (%Hn | #Hc | #Hs | #Hl | #Ht)
     · iapply Hp
@@ -2899,55 +2921,6 @@ theorem authnPass_of_authnErrIs (e : GoInterface) :
     · iapply Hp
       iapply propErrIs_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped
         (by unfold propErrVars; simp) _ $$ H7
-
-open Iris.ProofMode in
-/-- **What `togRPCError` made of an `Authenticate` error, at `ErrAuthNotEnabled`'s gRPC description**
-(#84 part 2 F1, `notes/p2-authn.md` §9.1): it has a description `m`, which is `authNotEnabledDesc` only if
-auth was off at some recorded state of the mode `M` (`enabledVerdict M false`). By `togRPCError`'s branch
-(`grpcErrOut`): passed through, a context error's description (`passedDesc`; a marshal error is not passed
-through, the hint `proto.marshalErrIs`); mapped, `authNotEnabledDesc` only at the key `ErrAuthNotEnabled`
-(`grpcErrMapAuthOk`), which says it (`auth.notEnabled`); the fallback's message is not it. -/
-theorem authNotEnabled_of_grpcErrOut (X : IProp GF) (e0 e : GoInterface) (hne : e0 ≠ GoInterface.nil) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
-      authnErrIs e0 -∗
-      grpcErrOut (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) e0 e (proto.marshalErrIs e0) -∗
-      □ (auth.authErrOf .authNotEnabled e0 -∗ X) -∗
-      ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗
-        □ (⌜m = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ X) := by
-  iintro #Pv #Pr #Pa #Pe #Ha #G #HnE
-  ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Pv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd, -⟩
-  iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M', %kf, %kc, %ka, -, -, -, -, -, #Hka, #HMA, #Hbr⟩
-  icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
-  · subst Hee
-    ihave ⟨#Hs, -⟩ := authnPass_of_authnErrIs _ $$ Pr Pa Pe Ha
-    ihave ⟨%md, #Dd, %Hd⟩ := passedDesc _ hne $$ Hs %HnL Hcd Hcp
-    iexists md
-    iframe Dd
-    iintro !> %h; exact absurd h Hd.2.2.2
-  · ihave ⟨%mv, #Dv, %Hv, -, -⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk_valKV $$ HMA %Hmap
-    iexists mv
-    iframe Dv
-    iintro !> %hm
-    have hk := Hv.2.2 hm
-    subst hk
-    obtain ⟨ei, rfl⟩ : ∃ ei, e0 = GoInterface.ok ei := by
-      cases e0 with
-      | nil => exact absurd rfl hne
-      | ok ei => exact ⟨ei, rfl⟩
-    iapply HnE
-    iunfold auth.authErrOf
-    iexists ei
-    simp only [auth.AuthErr.var]
-    iframe Hka
-  · iexists mfb
-    iframe Dfb
-    iintro !> %h; exact absurd h Hfb
 
 open Iris.ProofMode in
 /-- **What `togRPCError` made of a `Put` error** (kvscw P4, #84): its gRPC error has a description
