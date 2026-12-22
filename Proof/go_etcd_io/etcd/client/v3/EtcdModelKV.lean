@@ -32,6 +32,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLogOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVHalf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ClientLaws
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcd
 public import Perennial.Ghost.MonoList
@@ -487,27 +488,27 @@ theorem kmN_mask : (↑kmN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN := by
   exact ⟨⟨CoPset.mem_full, fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩,
     fun h => ndot_ne_disjoint nroot (by decide) p ⟨hp, h⟩⟩
 
-/-- **The adapter's invariant** (see the file header): the KV state's half, the list of its
-changes, the revisions' tokens minted (each at most the state's revision), and the application's
+/-- **The adapter's invariant** (see the file header): the KV state's shared half (`kvHalfAt`) and the
+right to step it, the list of its changes, the revisions' tokens minted (each at most the state's revision), and the application's
 property of the changes (`γ.W`). -/
 def kmInv (γ : KMNames) : IProp GF :=
-  inv kmN iprop(∃ (σ : KVState) (m : GMap Nat Unit), etcdKV γ.kv σ ∗
-    monoListAuthOwn γ.ch 1 σ.changes ∗ ghostMapAuth γ.tok 1 m ∗
-    ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ γ.W σ.changes⌝)
+  iprop(∃ γs : GName, kvHalfAt γ.kv γs ∗ inv kmN iprop(∃ (σ : KVState) (m : GMap Nat Unit),
+    ghostVar γs (1 : Qp).half σ ∗ monoListAuthOwn γ.ch 1 σ.changes ∗ ghostMapAuth γ.tok 1 m ∗
+    ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ γ.W σ.changes⌝))
 
 instance kmInv_persistent (γ : KMNames) : Persistent (kmInv (GF := GF) γ) := by
   unfold kmInv; infer_instance
 
-/-- **The adapter's start** from the KV state's half, with an application's property of its
-changes (`W`, true of the start's): its invariant, and the start's changes seen. -/
-theorem kmInv_alloc (γk : KVNames) (σ0 : KVState) (W : List (List Change) → Prop)
+/-- **The adapter's start** from the KV state's shared half and the right to step it, with an application's property
+of its changes (`W`, true of the start's): its invariant, and the start's changes seen. -/
+theorem kmInv_alloc_half (γk : KVNames) (γs : GName) (σ0 : KVState) (W : List (List Change) → Prop)
     (hW : W σ0.changes) :
-    etcdKV (GF := GF) γk σ0 ⊢ |={⊤}=> ∃ γ : KMNames, ⌜γ.kv = γk ∧ γ.W = W⌝ ∗ kmInv γ ∗
-      monoListLbOwn γ.ch σ0.changes := by
-  iintro Hσ
+    kvHalfAt (GF := GF) γk γs ∗ ghostVar γs (1 : Qp).half σ0 ⊢ |={⊤}=> ∃ γ : KMNames, ⌜γ.kv = γk ∧ γ.W = W⌝ ∗
+      kmInv γ ∗ monoListLbOwn γ.ch σ0.changes := by
+  iintro ⟨#Hh, Hσ⟩
   imod (mono_list_own_alloc (GF := GF) σ0.changes) with ⟨%γc, Hc, #Hlb⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit)) with ⟨%γt, Ht⟩
-  imod (inv_alloc kmN ⊤ iprop(∃ (σ : KVState) (m : GMap Nat Unit), etcdKV (GF := GF) γk σ ∗
+  imod (inv_alloc kmN ⊤ iprop(∃ (σ : KVState) (m : GMap Nat Unit), ghostVar (GF := GF) γs (1 : Qp).half σ ∗
       monoListAuthOwn γc 1 σ.changes ∗ ghostMapAuth γt 1 m ∗
       ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ W σ.changes⌝)) $$ [Hσ Hc Ht] with #Hinv
   · inext
@@ -521,7 +522,19 @@ theorem kmInv_alloc (γk : KVNames) (σ0 : KVState) (W : List (List Change) → 
   · ipureintro; exact ⟨rfl, rfl⟩
   iframe Hlb
   unfold kmInv
+  iexists γs
+  iframe Hh
   iexact Hinv
+
+/-- `kmInv_alloc_half` from the KV state's half itself. -/
+theorem kmInv_alloc (γk : KVNames) (σ0 : KVState) (W : List (List Change) → Prop)
+    (hW : W σ0.changes) :
+    etcdKV (GF := GF) γk σ0 ⊢ |={⊤}=> ∃ γ : KMNames, ⌜γ.kv = γk ∧ γ.W = W⌝ ∗ kmInv γ ∗
+      monoListLbOwn γ.ch σ0.changes := by
+  iintro Hσ
+  imod (kvHalfAt_allocH γk σ0 ⊤) $$ Hσ with ⟨%γs, #Hh, Hs⟩
+  iapply (kmInv_alloc_half γk γs σ0 W hW)
+  iframe Hh Hs
 
 /-- **A log the client saw has the application's property** (`γ.W`): it is a prefix of the
 changes of a state that satisfies it. -/
@@ -531,6 +544,7 @@ theorem kmLog_W (γ : KMNames) (L : Log) :
   unfold kmLog
   icases HL with ⟨%l, #Hlb, %Hl⟩
   unfold kmInv
+  icases Hinv with ⟨%γs, -, #Hinv⟩
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, %m, Hσ, Hc, Ht, %Hm⟩
   ihave %Hp := mono_list_auth_lb_valid γ.ch 1 σ.changes l $$ Hc Hlb
@@ -581,12 +595,13 @@ theorem km_read_au (γ : KMNames) (l0 : List (List Change)) :
   iauintro
   unfold atomic_acc
   iunfold kmInv at Hinv
+  icases Hinv with ⟨%γs, #Hh, #Hinv⟩
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, %m, Hσ, Hc, Ht, %Hm⟩
   ihave %Hp := mono_list_auth_lb_valid γ.ch 1 σ.changes l0 $$ Hc Hl0
   ihave #Hlb := monoListLbOwn_get γ.ch 1 σ.changes $$ Hc
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kmN from
-    Std.LawfulSet.empty_subset)
+  imod (kvHalfAt_accH γ.kv γs σ ((((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN) \ ↑kmN) (kvHalfN_mask_ne "client_kv_model" (by decide))) $$ [$Hh $Hσ] with ⟨Hσ, Hback⟩
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hclose2
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists σ
@@ -594,12 +609,16 @@ theorem km_read_au (γ : KMNames) (l0 : List (List Change)) :
   isplit
   · iintro Hσ
     imod Hclose2 with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hc Ht] with -
     · inext; iexists σ, m; iframe; ipureintro; exact Hm
     imodintro
     iempintro
   · iintro ⟨Hσ, -⟩
     imod Hclose2 with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hc Ht] with -
     · inext; iexists σ, m; iframe; ipureintro; exact Hm
     imodintro
@@ -620,8 +639,10 @@ theorem kmWAu (γ : client.KMNames) :
   iauintro
   unfold atomic_acc
   iunfold kmInv at Hinv
+  icases Hinv with ⟨%γs, #Hh, #Hinv⟩
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, %m, Hσ, Hch, Htok, %Hok⟩
+  imod (kvHalfAt_accH γ.kv γs σ ((((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN) \ ↑kmN) (kvHalfN_mask_ne "client_kv_model" (by decide))) $$ [$Hh $Hσ] with ⟨Hσ, Hback⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -630,12 +651,16 @@ theorem kmWAu (γ : client.KMNames) :
   isplit
   · iintro Hσ
     imod Hmask with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hch Htok] with -
     · inext; iexists σ, m; iframe Hσ Hch Htok; ipureintro; exact Hok
     imodintro
     itrivial
   · iintro ⟨Hσ, -⟩
     imod Hmask with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hch Htok] with -
     · inext; iexists σ, m; iframe Hσ Hch Htok; ipureintro; exact Hok
     imodintro
@@ -679,12 +704,13 @@ theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
   iauintro
   unfold atomic_acc
   iunfold kmInv at Hinv
+  icases Hinv with ⟨%γs, #Hh, #Hinv⟩
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%σ, %m, Hσ, Hc, Ht, %Hm⟩
   ihave %Hp := mono_list_auth_lb_valid γ.ch 1 σ.changes l0 $$ Hc Hl0
   ihave #Hlb := monoListLbOwn_get γ.ch 1 σ.changes $$ Hc
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kmN from
-    Std.LawfulSet.empty_subset)
+  imod (kvHalfAt_accH γ.kv γs σ ((((⊤ : CoPset) \ ↑srvRaftN) \ ↑kvN) \ ↑kmN) (kvHalfN_mask_ne "client_kv_model" (by decide))) $$ [$Hh $Hσ] with ⟨Hσ, Hback⟩
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hclose2
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists σ
@@ -692,12 +718,16 @@ theorem km_write_au (γ : KMNames) (l0 : List (List Change)) (op : KVOp)
   isplit
   · iintro Hσ
     imod Hclose2 with -
+    icases Hback with ⟨Hback, -⟩
+    imod Hback $$ Hσ with Hσ
     imod Hclose $$ [Hσ Hc Ht] with -
     · inext; iexists σ, m; iframe; ipureintro; exact Hm
     imodintro
     iempintro
   · iintro ⟨Hσ, -⟩
     imod Hclose2 with -
+    icases Hback with ⟨-, Hback⟩
+    imod Hback $$ %op Hσ with Hσ
     obtain ⟨cs, hc1, hc2⟩ := kvOpStep_commit op σ
     obtain ⟨hpre, hrev⟩ := commit_changes σ cs
     rw [← hc1] at hpre

@@ -98,7 +98,7 @@ theorem RunWatch.wp_proof
   intro π ρ eps nodes addrs ns nops ready hV Htb hpl H0 Hmul Hrb
   wp_start as ⟨Hlt, #Heps, #Hnodes, #Hready, Hsh⟩
   iunfold watchShare at Hsh
-  icases Hsh with ⟨%Γ, %σ₀, %Hσ0, %Hauth, #Hms, Hkv, HWS⟩
+  icases Hsh with ⟨%Γ, %σ₀, %Hσ0, %Hauth, #Hms, ⟨%γs, #Hhalf, Hkv⟩, HWS⟩
   ihave #Hcci : _root_.Perennial.context.isClosedchanInit (GF := GF) $$ []
   · iapply _root_.Perennial.context.isClosedchanInit_of_init
     iPkgInit
@@ -149,7 +149,7 @@ theorem RunWatch.wp_proof
   -- the clients' adapter over the cluster's KV, its property the plan's
   have hW0 : etcd_partition.wkW (trs.map pairOf) σ₀.changes := by
     rw [Hσ0]; exact etcd_partition.wkW_start _
-  imod (kmInv_alloc Γ.kv σ₀ (etcd_partition.wkW (trs.map pairOf)) hW0) $$ Hkv
+  imod (kmInv_alloc_half Γ.kv γs σ₀ (etcd_partition.wkW (trs.map pairOf)) hW0) $$ [$Hhalf $Hkv]
     with ⟨%γ, %Hγ, #Hkm, #Hlb0⟩
   obtain ⟨hγk, hγW⟩ := Hγ
   have hγeq : kmOf Γ (γ.ch, γ.tok, trs.map pairOf) = γ := by

@@ -185,9 +185,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **The clients' adapter's invariant at the global ghost state** (`client.kmInv`'s body: the writer
 service, the start's, is stated there; `kmInv_eq_G`). -/
 def kmInvG (γ : KMNames) : IProp GF :=
-  inv kmN iprop(∃ (σ : KVState) (m : GMap Nat Unit), etcdKV γ.kv σ ∗
-    monoListAuthOwn γ.ch 1 σ.changes ∗ ghostMapAuth γ.tok 1 m ∗
-    ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ γ.W σ.changes⌝)
+  iprop(∃ γs : GName, kvHalfAt γ.kv γs ∗ inv kmN iprop(∃ (σ : KVState) (m : GMap Nat Unit),
+    ghostVar γs (1 : Qp).half σ ∗ monoListAuthOwn γ.ch 1 σ.changes ∗ ghostMapAuth γ.tok 1 m ∗
+    ⌜(∀ n, m.lookup n ≠ none → n ≤ σ.rev) ∧ γ.W σ.changes⌝))
 
 instance kmInvG_persistent (γ : KMNames) : Persistent (kmInvG (Gg := Gg) γ) := by
   unfold kmInvG; infer_instance

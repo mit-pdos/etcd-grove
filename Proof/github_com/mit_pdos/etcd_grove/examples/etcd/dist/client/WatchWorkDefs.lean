@@ -7,10 +7,10 @@
 its writers on client machines of their own. The argument is the single-process one, over the
 cluster's KV `Γ.kv` instead of the members' server facts:
 
-* **The adapter at the cluster's KV.** The orchestrator's share holds the cluster's client half
-  `etcdKV Γ.kv σ₀` at the boot state (changes `[[]]`: revision `1`, nothing written), whole: the watch
+* **The adapter at the cluster's KV.** The orchestrator's share holds the cluster's client half,
+  shared from the start (`kvHalfAt Γ.kv γs`: a health workload reads it beside), and the right to step it, at the boot state (changes `[[]]`: revision `1`, nothing written), whole: the watch
   workload is its deployment's sole writer (`needsSoleWriter`, plan §23.4). After `GenAll` picks the
-  writers' Puts `trs`, it allocates the clients' adapter (`client.kmInv_alloc`) with the plan's
+  writers' Puts `trs`, it allocates the clients' adapter (`client.kmInv_alloc_half`) with the plan's
   property `etcd_partition.wkW (trs.map pairOf)` (every revision from `2` one Put of the plan): the
   invariant is persistent, so the orchestrator hands it to every writer with its Puts.
 * **The watcher** (`kvWatcherW w γk`): the triple of `Watch_dist` at the client's `*watcher` `w` and
@@ -293,11 +293,12 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 /-- **The watch workload's orchestrator share** at the endpoints `addrs` and the writer machines
 `ns` (see the file header): a view `Γ` of the cluster with auth off (stage B′: the client's KV calls need
 etcd's KV entries, which the table has for an auth-off view), every endpoint serving a member of it, the
-cluster's client half at a state with no change after the boot's, and the writer machines' share
+cluster's client half, shared (`kvHalfAt`), and the right to step it, at a state with no change after the boot's, and
+the writer machines' share
 `WS Γ ns`. -/
 def watchShare (WS : DistView → List GoString → IProp GF) (addrs ns : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (σ₀ : KVState), ⌜σ₀.changes = [[]]⌝ ∗ ⌜Γ.auth = false⌝ ∗ membersAt addrs Γ ∗
-    etcdKV Γ.kv σ₀ ∗ WS Γ ns)
+    (∃ γs : GName, kvHalfAt Γ.kv γs ∗ ghostVar γs (1 : Qp).half σ₀) ∗ WS Γ ns)
 
 end shares
 
