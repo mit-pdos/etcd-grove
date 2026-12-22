@@ -63,8 +63,6 @@ theorem healthRevUpd_of_pendCtx (G : InM → Prop) (γk : KVNames) (γr : GName)
   iintro Hmask
   iexists σ
   iframe Hσ Hrv
-  isplitl []
-  · itrivial
   iintro ⟨Hσ, Hrv, -⟩
   imod Hmask with -
   imod Hclose $$ [Hv Hσ Hrv Hmap] with -

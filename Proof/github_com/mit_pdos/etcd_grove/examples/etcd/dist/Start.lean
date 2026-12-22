@@ -707,8 +707,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   -- clients' KV half
   let reads := iprop((maintCalls (Gg := Gg) d ∗ healthCalls (Gg := Gg) d c.γk ∗ healthRevUpd c.γk) ∗
     [∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)
-  ihave #Hreads : iprop(healthRevUpd c.γk -∗ reads) $$ []
-  · unfold reads; iintro #Hru; iframe Hmaint Hhealth Hru Hlm
+  ihave #Hreads : iprop(□ (healthRevUpd c.γk -∗ reads)) $$ []
+  · unfold reads; iintro !> #Hru; iframe Hmaint Hhealth Hru Hlm
   have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → (w.kind = W64 11 ∨ w.kind = W64 14) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk

@@ -98,7 +98,7 @@ theorem freshCheck.wp_proof
     iapply HΦ; iframe Hlt
   -- healthy: the member's floor is past it
   icases Hw with ⟨Hfr, -⟩
-  ihave #Hfr' := Hfr $$ %(And.intro hp (by first | rfl | assumption))
+  ihave #Hfr' := Hfr $$ %(And.intro hp (by first | trivial | assumption))
   iunfold healthFr at Hfr'
   ihave #Hfl := Hfr' $$ %σ.rev Hel
   wp_apply wp_WithSerializable as %f #Hf
@@ -123,7 +123,9 @@ theorem freshCheck.wp_proof
   wp_apply (wp_revision member optsSl true γk (kvFloorSeen g) (σ.rev + 1) (fun _ => iprop(True)))
     $$ [$Hlt] as %after %ok3 ⟨Hlt, Ha⟩
   · iframe #
-    ileft; ipureintro; rfl
+    simp only [↓reduceIte]
+    iframe Hopts
+    ileft; ipureintro; trivial
   cases ok3
   · (try wp_auto)
     iapply HΦ; iframe Hlt
