@@ -214,7 +214,7 @@ theorem getMembersVersions.wp_proof
         wp_apply (hVer cl (some (γcv, true))) $$ [] as %v2 ⟨Hv2, -, %Hr2, -⟩
         · iframe #
         have hv2 : v2 ≠ null := fun h => by have := (Hr2 γcv true rfl).1 h; cases this
-        icases Hv2 with (%h2 | ⟨-, %x2, #Hx2⟩)
+        icases Hv2 with (%h2 | ⟨-, %x2, #Hx2, -⟩)
         · exact absurd h2 hv2
         wp_apply hVStr v2 _ x2 $$ [] as -
         · iframe #

@@ -61,7 +61,7 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   token of the backend (`rdTok`, with an open share): it returns, `c` not nil, the mutex free again,
   `c.members` a fresh map `ms'` at `mem'` (owned, every member whole) of at most
   `2^62` entries (until F12 F-1 also holding the local member), `c.removed` a fresh empty map, `c.version` nil or a read-only version whose rendering
-  parses, nil if (#102 item 11) the image holds none, `c.downgradeInfo` nil, the token and open share given back; the old maps and records dropped.
+  parses, to a version whose `major.minor` is `3.0` or this server's (`apply.clusterStrOk`, #102 item 10), nil if (#102 item 11) the image holds none, `c.downgradeInfo` nil, the token and open share given back; the old maps and records dropped.
 
   Why it is true of the Go code (`cluster.go:256-302`, `schema/membership.go` at the etcd pin): as
   `Recover.spec`'s docstring, without the lock invariant. `c.Lock()` takes `&c.Mutex` (so `c` is not nil:
@@ -138,7 +138,7 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
           membership.rcRemovedAddr c ↦ rp' ∗ rp' ↦$ (∅ : GMap w64 Bool) ∗
           membership.rcVersionAddr c ↦ vp' ∗
           (⌜vp' = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
-            vp' ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ∗ ⌜vp' ≠ null → apply.clusterVerIn r⌝ ∗
+            vp' ↦□ x ∗ ⌜apply.clusterStrOk (semver.render x)⌝) ∗ ⌜vp' ≠ null → apply.clusterVerIn r⌝ ∗
           structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster go!"downgradeInfo"
             c ↦ (null : Loc) }}
 

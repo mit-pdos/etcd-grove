@@ -34,13 +34,9 @@ theorem version.serverStrOk_of_decoded {s : GoString} (h : s = go!"3.8.0-alpha.0
   · rw [show strings.trimPrefix go!"3.8.0-alpha.0" go!"v" = apply.serverVersionStr by decide] at hx
     unfold semver.parseStrict at hx
     rw [if_pos (by decide)] at hx
-    have h2 : semver.parse apply.serverVersionStr =
-        some ⟨W64 3, W64 8, W64 0, go!"alpha.0", go!"", apply.serverVersionStr⟩ := by
-      unfold semver.parse
-      rw [show semver.parseFields apply.serverVersionStr = some (W64 3, W64 8, W64 0, go!"alpha.0", go!"") by decide]
-      rfl
+    have h2 := apply.parse_serverVersionStr
     obtain rfl := Option.some.inj (h2.symm.trans hx)
-    refine ⟨_, h2, fun o => ?_⟩
+    refine ⟨_, h2, fun o => ?_, Or.inr ⟨_, h2, rfl, rfl⟩⟩
     simp only [semver.lessThan, semver.compare, version.mm0]
     decide
   · unfold semver.parseStrict at hx

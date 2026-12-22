@@ -7,7 +7,8 @@ by `SetVersion` for a `v` with `semverValid v ∧ semverAtMostServer v`):
 - it parses (`ClusterVersionFromBackend`'s premise: its `MustParse` does not panic);
 - the version `x` it parses to is one this server accepts (`MustDetectDowngrade.spec`'s
   `svAccepts xs x`, `xs` the server version `MustParse(version.Version)` gives: fact 1);
-- `x`'s rendering parses (the version slot `rcVerSlot`'s `semverValid (render x)`: fact 2).
+- `x`'s rendering parses, to a version whose `major.minor` is `3.0` or this server's (the version slot `rcVerSlot`'s
+  `clusterStrOk (render x)`: fact 2; #102 item 10).
 
 From L1-L3 (`semver/v3/ParseLemmas.lean`). Lean-first.
 -/
@@ -31,16 +32,17 @@ theorem version.svAccepts_original (xs x : github_com.Masterminds.semver.v3.Vers
 /-- **The cluster version `memBucketsOk` allows loads** (facts 1 and 2): a string `s = semverNorm v`
 with `semverValid v ∧ semverAtMostServer v` (`memBucketsOk`'s cluster clause) parses, and the version
 it parses to is accepted by this server (`svAccepts xs x` for the version `xs` that
-`serverVersionStr`, `version.Version`, parses to) and renders to a string that parses. -/
+`serverVersionStr`, `version.Version`, parses to) and renders to a string that parses, to a version whose
+`major.minor` a cluster of this binary has (`clusterStrOk`). -/
 theorem apply.clusterVersion_load {s : GoString}
     (h : ∃ v, s = apply.semverNorm v ∧ apply.semverValid v ∧ apply.semverAtMostServer v) :
     (semver.parse s).isSome = true ∧
       ∀ x, semver.parse s = some x →
         (∀ xs, semver.parse apply.serverVersionStr = some xs → version.svAccepts xs x) ∧
-        apply.semverValid (semver.render x) := by
+        apply.clusterStrOk (semver.render x) := by
   obtain ⟨v, hs, -, hat⟩ := h
   unfold apply.semverAtMostServer at hat
-  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen⟩ := hat
+  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen, hmm⟩ := hat
   have hpr := semver.parse_render_of_parse hx0 hlen
   have hn : apply.semverNorm v = semver.render x0 := by
     simp [apply.semverNorm, hx0]
@@ -51,7 +53,7 @@ theorem apply.clusterVersion_load {s : GoString}
   · rw [hxs0] at hxs
     cases hxs
     exact (version.svAccepts_original xs0 x0 _).2 hacc
-  · exact apply.semverValid_of_parse hpr
+  · exact ⟨_, hpr, hmm⟩
 
 end
 

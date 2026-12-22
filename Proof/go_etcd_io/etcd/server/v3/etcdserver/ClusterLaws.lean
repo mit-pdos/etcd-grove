@@ -77,7 +77,7 @@ theorem clusterOk_of
   wp_apply hV c none $$ [] as %v Hv
   · iframe #; simp only [membership.rcVerTok]; itrivial
   iapply HΦ
-  icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -, -⟩
+  icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx, -⟩⟩), -, -, -⟩
   · ileft; ipureintro; exact Hn
   · iright; iexists x; iexact Hx
 
@@ -102,7 +102,7 @@ theorem isCluster_of
     wp_apply hV c none $$ [] as %v Hv
     · iframe #; simp only [membership.rcVerTok]; itrivial
     iapply HΦ
-    icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -, -⟩
+    icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx, -⟩⟩), -, -, -⟩
     · ileft; ipureintro; exact Hn
     · iright; iexists x; iexact Hx
   isplitr

@@ -285,7 +285,8 @@ until then the whole authority of a monotone counter, which `Recover` could not 
 (half of the field, #102 item 11, 2026-12-22: the apply thread holds the other, `clusterVerTie`),
 and the slot holds a share of the ghost variable `γcv` (`rcVerSh`), whether the version is known (`b`): either `vp` is nil
 and `b = false`, or `b = true` and `vp` points read-only to a version `x` whose rendering parses
-(`semverValid (semver.render x)`: `Version`'s `semver.MustParse(c.version.String())` does not panic). The
+(`Version`'s `semver.MustParse(c.version.String())` does not panic), to a version whose `major.minor` is `3.0` or
+this server's (`apply.clusterStrOk (semver.render x)`; #102 item 10, 2026-12-22). The
 apply thread holds the other share (`membership.rcVerAppAt`, in `clusterBeOn`): the two agree on `b`, so the
 apply thread knows whether `Version()` returns nil (`Version`'s spec, with the share), and only a holder
 of both moves it, from `false` to `true` only: the writers of `c.version`, under the lock, are `NewCluster`'s literal (nil,
@@ -296,7 +297,7 @@ def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
   iprop(∃ (vp : Loc) (b : Bool), membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp ∗
     membership.rcVerSh γcv b ∗
     (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version,
-      vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
+      vp ↦□ x ∗ ⌜apply.clusterStrOk (semver.render x)⌝))
 
 /-- **The cluster `c`'s downgrade slot** (#85 dgver, 2026-12-04, coordinator-E #85 7398828516 Q1;
 `notes/specs-only/ledger.md`): `c.downgradeInfo` is `dp`, nil or pointing read-only to a record. Its

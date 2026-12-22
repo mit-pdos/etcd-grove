@@ -204,7 +204,8 @@ until the version is known and non-`nil` from then on, the ghost witness `monoNa
 under the cluster's lock and returns `nil` or a fresh parse of it; `c.version` is written by
 `SetVersion` (non-`nil`) and by `Recover`/`UnsafeLoad` from the backend, both by the apply thread,
 which holds the share. `EtcdServer.ClusterVersion` (translated) turns it into `clusterVersionOk`. The
-name kept from the monotone contract. -/
+name kept from the monotone contract. (#102 item 10, 2026-12-22) The version's `major.minor` is `3.0` or this server's
+(`apply.clusterMMOk`), here and in `clusterVersionOk`. -/
 def clusterVersionMono (cl : Loc) : IProp GF :=
   iprop(⌜cl ≠ null⌝ ∗ □ (∀ h : Option (GName × Bool),
     {{ membership.rcVerTok cl h }}
@@ -212,7 +213,7 @@ def clusterVersionMono (cl : Loc) : IProp GF :=
         go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Version"))
         (Val #()))
     {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
-        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
+        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x ∗ ⌜apply.clusterMMOk x⌝) ∗
         membership.rcVerTok cl h ∗ ⌜membership.verRet v h⌝ }}))
 
 instance clusterVersionMono_persistent (cl : Loc) :
@@ -235,7 +236,7 @@ def clusterVersionOk (s : Loc) : IProp GF :=
     {{ membership.rcVerTok cl h }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ClusterVersion")) (Val #()))
     {{ (v : Loc), RET #v; (⌜v = null⌝ ∨
-        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x) ∗
+        ⌜v ≠ null⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version, v ↦□ x ∗ ⌜apply.clusterMMOk x⌝) ∗
         membership.rcVerTok cl h ∗ ⌜membership.verRet v h⌝ }}))
 
 instance clusterVersionOk_persistent (s : Loc) : Persistent (clusterVersionOk (GF := GF) s) := by

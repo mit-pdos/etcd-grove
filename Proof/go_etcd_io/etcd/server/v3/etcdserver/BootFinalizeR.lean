@@ -151,12 +151,12 @@ theorem newPostKMIn_to_bootNewPostIn (γ : backend.BNames) (P : backend.BParams)
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 HNM H12 HM
 
 /-- **The version slot of a loaded version**: `c.version` nil (the ghost variable at `false`) or a
-read-only version whose rendering parses (at `true`), at a fresh ghost variable; (AR-8) with the apply
+read-only version whose rendering is `clusterStrOk` (at `true`), at a fresh ghost variable; (AR-8) with the apply
 thread's share of it at the same value and (2026-12-22) its half of the field. -/
 theorem membership.rcVerSlot_recovered (c vp : Loc) :
     membership.rcVersionAddr c ↦ vp ∗
       (⌜vp = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
-        vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ⊢
+        vp ↦□ x ∗ ⌜apply.clusterStrOk (semver.render x)⌝) ⊢
     |==> ∃ (γcv : GName) (b : Bool),
       membership.rcVerSlot (GF := GF) c γcv ∗ membership.rcVerSh γcv b ∗
       membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp := by

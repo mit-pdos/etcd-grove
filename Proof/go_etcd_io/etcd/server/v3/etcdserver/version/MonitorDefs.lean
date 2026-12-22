@@ -34,9 +34,10 @@ variable [GooseExts]
 def version.mm0 (x : github_com.Masterminds.semver.v3.Version) : github_com.Masterminds.semver.v3.Version :=
   github_com.Masterminds.semver.v3.Version.mk x.major' x.minor' (W64 0) go!"" go!"" go!""
 
-/-- This server accepts `x`'s `major.minor.0` as the cluster's version. -/
+/-- This server accepts `x`'s `major.minor.0` as the cluster's version, and it is one a cluster of this binary has
+(`apply.clusterMMOk`: `3.0`, or this server's). -/
 def version.mmAtMost (x : github_com.Masterminds.semver.v3.Version) : Prop :=
-  ∃ xs, semver.parse apply.serverVersionStr = some xs ∧ version.svAccepts xs (version.mm0 x)
+  ∃ xs, semver.parse apply.serverVersionStr = some xs ∧ version.svAccepts xs (version.mm0 x) ∧ apply.clusterMMOk x
 
 /-- What a member may report as its server version: what `parseServerVersion` makes of it, if anything, is
 `mmAtMost`. -/
@@ -52,7 +53,7 @@ def version.targetOk (s : GoString) : Prop :=
 theorem version.render_mm0 {x : github_com.Masterminds.semver.v3.Version} (h : version.mmAtMost x) (o : GoString) :
     apply.semverValid (semver.render { version.mm0 x with original' := o }) ∧
       apply.semverAtMostServer (semver.render { version.mm0 x with original' := o }) := by
-  obtain ⟨xs, hxs, hacc⟩ := h
+  obtain ⟨xs, hxs, hacc, hmm⟩ := h
   have hd : ∀ n : w64, (_root_.Perennial.fmt.decimal (uint.Z n)).length ≤ 20 := by
     intro n
     rw [_root_.Perennial.fmt.decimal_of_nonneg (by word)]
@@ -66,7 +67,7 @@ theorem version.render_mm0 {x : github_com.Masterminds.semver.v3.Version} (h : v
     have h4 : (go!"." : GoString).length = 1 := rfl
     omega
   have hp := semver.parse_render { version.mm0 x with original' := o } (Or.inl rfl) (Or.inl rfl) (hlen o)
-  exact ⟨apply.semverValid_of_parse hp, _, xs, hp, hxs, fun o' => hacc o', hlen _⟩
+  exact ⟨apply.semverValid_of_parse hp, _, xs, hp, hxs, fun o' => hacc o', hlen _, hmm⟩
 
 /-- `MinClusterVersion` ("3.0.0") is `mmAtMost`. -/
 theorem version.mmAtMost_min {x : github_com.Masterminds.semver.v3.Version}
@@ -75,13 +76,8 @@ theorem version.mmAtMost_min {x : github_com.Masterminds.semver.v3.Version}
     unfold semver.parse
     rw [show semver.parseFields go!"3.0.0" = some (W64 3, W64 0, W64 0, go!"", go!"") by decide]
     rfl
-  have h2 : semver.parse apply.serverVersionStr =
-      some ⟨W64 3, W64 8, W64 0, go!"alpha.0", go!"", apply.serverVersionStr⟩ := by
-    unfold semver.parse
-    rw [show semver.parseFields apply.serverVersionStr = some (W64 3, W64 8, W64 0, go!"alpha.0", go!"") by decide]
-    rfl
   obtain rfl := Option.some.inj (h1.symm.trans h)
-  refine ⟨_, h2, fun o => ?_⟩
+  refine ⟨_, apply.parse_serverVersionStr, fun o => ?_, Or.inl ⟨rfl, rfl⟩⟩
   simp only [semver.lessThan, semver.compare, version.mm0]
   decide
 
@@ -96,7 +92,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.version.Assumptions
 
 /-- **The methods of a `Server`** the cluster version's monitor calls (persistent), on the interface value `sv`;
 `Tok` is what the monitor's goroutine holds for them.
-* `GetClusterVersion()`: `nil` or a version, read-only.
+* `GetClusterVersion()`: `nil` or a version, read-only, whose `major.minor` is `3.0` or this server's
+  (`apply.clusterMMOk`; #102 item 10).
 * `GetDowngradeInfo()`: `nil` or a downgrade record, whose target is `targetOk` when it is enabled.
 * `GetMembersVersions()`: a map of the members' versions, `nil` for a member that did not answer, whose server
   versions are `serverStrOk`.
@@ -105,7 +102,7 @@ def version.monitorServerOk (Tok : IProp GF) (sv : GoInterface) : IProp GF :=
   iprop(∃ (ty : go.GoType) (v : val), ⌜sv = interface.mkOk ty v⌝ ∗
     (□ {{ Tok }} (App (Val #(methods ty go!"GetClusterVersion" v)) (Val #()))
       {{ (cv : Loc), RET #cv; Tok ∗
-          (⌜cv = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, cv ↦□ x) }}) ∗
+          (⌜cv = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version, cv ↦□ x ∗ ⌜apply.clusterMMOk x⌝) }}) ∗
     (□ {{ Tok }} (App (Val #(methods ty go!"GetDowngradeInfo" v)) (Val #()))
       {{ (d : Loc), RET #d; Tok ∗
           (⌜d = null⌝ ∨ ∃ (tv : GoString) (en : Bool),
