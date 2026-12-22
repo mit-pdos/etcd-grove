@@ -1326,7 +1326,7 @@ theorem auth_role_revoke_permission_tie [ExtSemantics clockExt] [ClockSemOk] [Ha
 /-- The auth store's contracts the auth queries rest on (#102 item 5). -/
 theorem apply_auth_query_laws [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.authQueryLaws (GF := GF) (hG := hG) :=
-  ⟨auth.authStore.wp_UserGet, auth.authStore.wp_UserList, auth.authStore.wp_RoleList, auth.authStore.wp_HasRole,
+  ⟨auth.authStore.wp_UserGet, auth.authStore.wp_UserList, auth.authStore.wp_RoleGet, auth.authStore.wp_RoleList, auth.authStore.wp_HasRole,
     auth.authStore.IsAuthEnabled.wp_latest, auth.authStore.wp_Revision⟩
 
 /-- **The real store's five `SetUp` admin steps with the tie** (the auth plan's E2v,

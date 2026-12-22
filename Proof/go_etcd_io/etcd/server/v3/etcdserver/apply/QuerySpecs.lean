@@ -138,12 +138,12 @@ abbrev applierV3backend.UserList.querySpec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyTok E ∗ kvOwn E log ∗
       (auth.authOwnFu γa hs ∗ X hs) ∗ W ∗ queryRet .userList resp err (queryAns hs .userList resp err) }}
 
-/-- **`a.RoleGet`**: the role's permissions, with a header; for the roles there is a store contract for (`auth.AuthQuery.served`). -/
+/-- **`a.RoleGet`**: the role's permissions, with a header. -/
 abbrev applierV3backend.RoleGet.querySpec : Prop :=
   ∀ (G : mvcc.KBReal → Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF)
     (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (r : Loc) (role : GoString) (log : mvcc.Log) (hs : List auth.AuthState),
-  E.authMode = .on γa → (auth.AuthQuery.roleGet role).served →
+  E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ backendIs E Ch p ∗
       backendQueriesX E p X W G BLq ∗ auth.roleGetReqIs r role ∗ applyTok E ∗ kvOwn E log ∗
       (auth.authOwnFu γa hs ∗ X hs) ∗ W }}
@@ -185,7 +185,7 @@ abbrev authApplierV3.UserGet.querySpec : Prop :=
     (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (p : Loc) (r : Loc) (name : GoString) (log : mvcc.Log) (hs : List auth.AuthState)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  E.authMode = .on γa → 
+  E.authMode = .on γa →
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G BLq ∗ auth.userGetReqIs r name ∗
       applyTok E ∗ kvOwn E log ∗
@@ -201,7 +201,7 @@ abbrev authApplierV3.UserList.querySpec : Prop :=
     (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (p : Loc) (r : Loc) (log : mvcc.Log) (hs : List auth.AuthState)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  E.authMode = .on γa → 
+  E.authMode = .on γa →
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G BLq ∗
       applyTok E ∗ kvOwn E log ∗
@@ -218,7 +218,6 @@ abbrev authApplierV3.RoleGet.querySpec : Prop :=
     (L : List auth.AuthState → IProp GF) (p : Loc) (r : Loc) (role : GoString) (log : mvcc.Log) (hs : List auth.AuthState) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
   E.authMode = .on γa → (∀ B, E.BkTie B ⊢ ⌜G B⌝) →
-  (auth.AuthQuery.roleGet role).served →
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G BLq ∗ auth.roleGetReqIs r role ∗
       applyTok E ∗ mPreRest E log Pre Q Post BLq ∗ bkWTFor E ∗ bkWTFor E ∗
@@ -250,7 +249,7 @@ abbrev authApplierV3.AuthStatus.querySpec : Prop :=
     (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (p : Loc) (log : mvcc.Log) (hs : List auth.AuthState)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  E.authMode = .on γa → 
+  E.authMode = .on γa →
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G BLq ∗
       applyTok E ∗ kvOwn E log ∗

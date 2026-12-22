@@ -109,7 +109,7 @@ theorem adminCall_query
     (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) (a : GoInterface) (rq : IRRModel)
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (Pre Q Post : IProp GF)
-    (need : Bool) (hq : authQueryOf rq = some q) (hsv : q.served) (hAG : authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
+    (need : Bool) (hq : authQueryOf rq = some q) (hAG : authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       baseShape opts a ∗ baseAuth E Ch opts a ∗ backendOptsOk E Ch opts ∗
@@ -207,7 +207,7 @@ theorem adminCall_query
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
     ihave Hm := Hq
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out (.quota .backend) pa _ info $$ Hpa Hres
-    iapply (hRG G BLq E Ch γa X W L pa r n log hs Pre Q Post info hM (hAG trivial) hsv hsplit) $$ [Hr Htt Hm Hw1 Hw2 Hi Ho HX HW]
+    iapply (hRG G BLq E Ch γa X W L pa r n log hs Pre Q Post info hM (hAG trivial) hsplit) $$ [Hr Htt Hm Hw1 Hw2 Hi Ho HX HW]
     · iframe Hr Htt Hm Hw1 Hw2 Hi Ho HX HW
       iframe #
     inext
@@ -308,7 +308,7 @@ theorem adminReady_query
     (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) (p : Loc) (rq : IRRModel)
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (Pre Q Post R : IProp GF)
-    (hq : authQueryOf rq = some q) (hsv : q.served) (hAG : authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
+    (hq : authQueryOf rq = some q) (hAG : authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W))
     (hskip : R ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre) (hrun : R ⊢ bkRTOf E ∗ queryRes E log Pre Q Post BLq q) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
@@ -330,7 +330,7 @@ theorem adminReady_query
   icases Hu with ⟨-, #Hopts, -, -, -, %base, #Hbf, -, #Hsh, #Hba, -⟩
   iexists base
   iframe Hbf
-  iapply (adminCall_query hUG hUL hRG hRL hAS G AG BLq E Ch opts base rq q γa X W L hs log Pre Q Post _ hq hsv hAG hsplit)
+  iapply (adminCall_query hUG hUL hRG hRL hAS G AG BLq E Ch opts base rq q γa X W L hs log Pre Q Post _ hq hAG hsplit)
     $$ [Hq]
   iframe Hq
   iframe #
@@ -346,7 +346,7 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
     (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (opts : ApplierOptions) (p : Loc) (rq : IRRModel)
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (T : List w64)
-    (Pre Q Post : IProp GF) (hq : authQueryOf rq = some q) (hsv : q.served)
+    (Pre Q Post : IProp GF) (hq : authQueryOf rq = some q)
     (hAG : v3 = true → authQueryLocks q → ∀ B, E.BkTie B ⊢ ⌜G B⌝)
     (hbl : v3 = true → BLf = BLq ∨ ¬ authQueryLocks q)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) :
@@ -390,7 +390,7 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
       | authStatus => exact hnl
     iintro ⟨#Hpkg, #Hu, #HsL, #Hsx, H⟩
     iapply (adminReady_query hUG hUL hRG hRL hAS G AG BLq E Ch opts p rq q γa X W L hs log Pre Q Post
-      (kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf) hq hsv hAG hsplit hskip hrun) $$ [H]
+      (kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf) hq hAG hsplit hskip hrun) $$ [H]
     iframe H
     iframe #
     iapply rdLend_kvOwnPre1

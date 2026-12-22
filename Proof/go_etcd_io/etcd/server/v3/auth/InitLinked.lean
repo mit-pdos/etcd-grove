@@ -319,6 +319,10 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     unfold go_etcd_io.etcd.server.v3.auth.reportP
     iexists _; iframe HreportCurrentAuthRev
   ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP
+  have hrp0 : ∀ x : w8, List.replicate (go.arrayLiteralSize []).toNat x = [] := fun _ => rfl
+  simp only [hrp0]
+  imod rootPermOk_alloc ⊤ _ _ _ _ $$ [HrootPerm Srp0 Srp1] with #HrootOk
+  · iframe HrootPerm Srp0 Srp1
   iframe Hown
   imodintro
   isplitr

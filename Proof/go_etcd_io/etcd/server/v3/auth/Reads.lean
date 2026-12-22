@@ -37,16 +37,17 @@ def userGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterfa
 
 /-- **`RoleGet`'s reply** for the role `name` of the state `sta`: `ErrRoleNotFound` and no response
 if the state has no such role; else no error and a response which, for a role other than `root`,
-holds the role's permissions as stored (read-only messages whose permissions of a known type are
-the state's, in the state's order: by (key, range end), nomode X-a1; `root`'s reply is the package's `rootPerm`, whose contents the spec leaves open). -/
+holds the role's permissions as stored (in the state's order: by (key, range end), nomode X-a1; `root`'s reply is the
+package's `rootPerm`, whose contents the spec leaves open), each a frozen protobuf message (`EtcdPb.permRoC`), so that the
+reply can be frozen for gRPC (`EtcdPb.authRoleGetRespRoC`; #102 item 5). -/
 def roleGetOut (sta : AuthState) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
   match sta.roles.lookup name with
   | none => iprop(⌜resp = null⌝ ∗ authErrOf .roleNotFound err)
   | some ps => iprop(⌜err = GoInterface.nil⌝ ∗
-      ∃ v : etcdserverpb.AuthRoleGetResponse, resp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗
-        (⌜name = rootRole⌝ ∨ ∃ (pl : List Loc) (ws : List PermW), v.Perm' ↦* pl ∗
-          ⌜pl.length = ws.length ∧ ({ name := name, perms := ws } : RoleRec).toRole = ps⌝ ∗
-          [∗list] x ∈ pl.zip ws, ownPermW x.1 x.2))
+      ∃ (v : etcdserverpb.AuthRoleGetResponse) (pl : List Loc) (ks : List EtcdPb.PermC), resp ↦ v ∗
+        ⌜v.unknownFields' = slice.nil⌝ ∗ v.Perm' ↦* pl ∗
+        ⌜name = rootRole ∨ ps = ks.map (fun k => permOfWire ⟨k.permType, k.key, k.rangeEnd⟩)⌝ ∗
+        [∗list] p;k ∈ pl;ks, EtcdPb.permRoC p k)
 
 /-- **`UserList`'s reply** of the state `sta`: no error, and a response whose `Users` are the
 state's users' names, each once (in no promised order). -/

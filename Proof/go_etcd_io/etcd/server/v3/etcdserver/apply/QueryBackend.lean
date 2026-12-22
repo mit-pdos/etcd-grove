@@ -42,7 +42,7 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.userGet r name) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.userGet r name) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   · iexact Hr
@@ -138,7 +138,7 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.userList r) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.userList r) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
@@ -195,7 +195,7 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
 
 theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleGet.querySpec (GF := GF) (hG := hG) := by
-  intro G BLq E Ch γa X W p r role log hs hM hsv
+  intro G BLq E Ch γa X W p r role log hs hM
   wp_start as ⟨#Hb, #Hs, #Hr, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
   icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
@@ -208,7 +208,7 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleGet r role) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ hsv))
+  ihave #HRd := HQ $$ %(.roleGet r role) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   · iexact Hr
@@ -219,7 +219,7 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   rcases hcase with hcs | ⟨a0, hcs⟩
   · -- absent: an error and no response
     irevert Hout
-    simp only [roleGetOutFz, hcs]
+    simp only [auth.roleGetOut, hcs]
     iintro ⟨%Hr0, #He⟩
     subst Hr0
     icases authErrOf_ret _ err $$ [$Hpkg $He] with ⟨#HeI, #HeV, %Hen⟩
@@ -239,7 +239,7 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
     iunfold queryAns; ileft; iframe HeV; ipureintro; exact Hen
 
   irevert Hout
-  simp only [roleGetOutFz, hcs]
+  simp only [auth.roleGetOut, hcs]
   iintro ⟨%Herr, %v, %pl, %ks, Hrv, %Huf, Hrs, %Hpm, #Hps⟩
   subst Herr
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hrv
@@ -304,7 +304,7 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro (fun _ => hg) (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro (fun _ => hg) ⟨γa, hM⟩)
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW $Hw1 $Hw2 $Hcs] as %v ⟨HPP, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
@@ -376,9 +376,9 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HEn := HQ $$ %(.isAuthEnabled) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HEn := HQ $$ %(.isAuthEnabled) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HEn
-  ihave #HRv := HQ $$ %(.revision) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRv := HQ $$ %(.revision) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) ⟨γa, hM⟩)
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRv
   wp_apply HEn $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %en, %hv⟩
   obtain ⟨hv, Hen⟩ := hv

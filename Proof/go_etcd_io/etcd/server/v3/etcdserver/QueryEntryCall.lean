@@ -1,6 +1,6 @@
 /-
-**An auth query's application by the apply thread, from its call** (#102 item 5, 2026-12-22): `queryEntryOn.specOf`
-(`QueryEntryOn.lean`) for the queries the auth store has a contract for (`auth.AuthQuery.served`), over
+**An auth query's application by the apply thread, from its call** (#102 item 5, 2026-12-22): `queryEntryOn.spec`
+(`QueryEntryOn.lean`), over
 `apply.Apply.callSpecL`; and the same from any single-use provider of the method (`queryEntryCall.spec`), as
 `adminEntryCall.spec` for the admin steps, for an apply thread whose batch lock is a session of its own.
 Lean-first (no Rocq counterpart).
@@ -398,7 +398,7 @@ theorem apply_query_entry_call
   iapply queryEntryOn.finish ua v3 E Ch Pre Post x rq id RD G ot γa stl bel T Pk Wb st rs hs ar id'
     hM Hq Hl $$ Hpkg Hback HQ
 
-/-- **An auth query's application with auth on** (`queryEntryOn.specOf`), of the queries the store has a contract for. -/
+/-- **An auth query's application with auth on** (`queryEntryOn.spec`). -/
 theorem apply_query_entry_on
     (hAL : Perennial.EtcdGrove.apply.Apply.callSpecL (GF := GF) (hG := hG))
     (hUA : Perennial.EtcdGrove.apply.uberApplier.Apply.callSpecL (GF := GF) (hG := hG))
@@ -409,8 +409,8 @@ theorem apply_query_entry_on
     (hRG : Perennial.EtcdGrove.apply.authApplierV3.RoleGet.querySpec (GF := GF) (hG := hG))
     (hRL : Perennial.EtcdGrove.apply.authApplierV3.RoleList.querySpec (GF := GF) (hG := hG))
     (hAS : Perennial.EtcdGrove.apply.authApplierV3.AuthStatus.querySpec (GF := GF) (hG := hG)) :
-    queryEntryOn.specOf (GF := GF) (hG := hG) (fun q => q.served) := by
-  intro AG BLq lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hS
+    queryEntryOn.spec (GF := GF) (hG := hG) := by
+  intro AG BLq lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM
   iintro %Φ ⟨#Hpkg, #Hub, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
     Hau, HT, Htp, #Hro, HRO, Hrc, Hwb⟩ HΦ
   obtain ⟨Hdec, Hid, Hq, Hdk, Hrb, Hag, Hbl⟩ := Hprem
@@ -434,7 +434,7 @@ theorem apply_query_entry_on
   subst this
   ihave Hrdy := apply.adminReady_queryPre hUG hUL hRG hRL hAS AG True BLq v3 E Ch x.chain opts p rq q γa
     (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T) hs x.log TL
-    Pre Q Post hq (hS q hq) (fun hv => Hag hv q hq) (fun hv => (Hbl hv).imp (fun h => h) (fun h => h q hq))
+    Pre Q Post hq (fun hv => Hag hv q hq) (fun hv => (Hbl hv).imp (fun h => h) (fun h => h q hq))
     (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h) $$ [Hkp]
   · iframe Hkp; iframe #
   iapply (apply_query_entry_call hAL True lg e m ua w v3 E Ch Pre Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs hM)

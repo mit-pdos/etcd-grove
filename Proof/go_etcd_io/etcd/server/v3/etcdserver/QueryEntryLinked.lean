@@ -1,6 +1,6 @@
 /-
-**The auth queries' entry contracts, every callee linked** (#102 item 5): `queryEntryOn.specOf` and `queryEntryCall.spec`
-(`QueryEntryCall.lean`), for the queries the auth store has a contract for (`auth.AuthQuery.served`).
+**The auth queries' entry contracts, every callee linked** (#102 item 5): `queryEntryOn.spec` and `queryEntryCall.spec`
+(`QueryEntryCall.lean`).
 -/
 module
 
@@ -48,10 +48,9 @@ theorem server_query_methods [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
 theorem server_query_entry_call : queryEntryCall.spec (GF := GF) (hG := hG) :=
   apply_query_entry_call (apply.Apply.wp_callL Perennial.EtcdGrove.apply.wp_Apply)
 
-/-- **An auth query's application by the apply thread with auth on**, linked: every query but `RoleGet`, whose
-store contract is open (`auth.AuthQuery.served`). -/
+/-- **An auth query's application by the apply thread with auth on**, linked. -/
 theorem server_query_entry_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    queryEntryOn.specOf (GF := GF) (hG := hG) (fun q => q.served) :=
+    queryEntryOn.spec (GF := GF) (hG := hG) :=
   have hD := EtcdGrove.apply.uberApplier.dispatch.wp_callAt (GF := GF) (hG := hG) Perennial.EtcdGrove.apply.errors.wp_Is
     Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
     Perennial.EtcdGrove.apply.txn.wp_WarnOfFailedRequest EtcdGrove.apply.warnLend_law_holds
