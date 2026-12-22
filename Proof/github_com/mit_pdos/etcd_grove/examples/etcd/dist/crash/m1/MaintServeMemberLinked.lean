@@ -77,13 +77,19 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
   have hchain : ρ.rd.kv.ch0 = apply.alarmChain true false false := hk.2.2.1.trans hch
   have hc : apply.chainCompacts ρ.rd.kv.ch0 = true := by rw [hchain]; rfl
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hv, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hv, #Hrev, #Hcv, #HreqM, #HrdM, Hauth, Hgo, Hlg,
     Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlr, -, Hdf, #Hcca⟩
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Hdef := hdef s E $$ [$Psrv $Hdf]
+  -- (#102 item 10) the cluster's `Version()`, which Downgrade reads
+  ihave #Hver : etcdhttp.verSrvOk s $$ []
+  · iunfold clusterVersionOk at Hcv
+    icases Hcv with ⟨%clv, #Hclv, #Hcvm, -⟩
+    iunfold etcdhttp.verSrvOk
+    iexists clv; iframe #
   ihave #Hpin : kvWlIs ρ.rd.kv none $$ []
   · rw [kvWlIs_congr hk.wlg, ← kvWlIsM_false]; iExactEq HpinΓ; rfl
   ihave ⟨#Hlb, #Hlink⟩ : srvAuthLb s E ∗ serveLeaseLink c.view mid E $$ [Hauth]

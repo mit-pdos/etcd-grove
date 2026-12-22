@@ -49,7 +49,7 @@ theorem v3rpc.maintenanceServer.Defragment.wp_proof
   intro ms s A cid mid ctx r hn P
   wp_start as ⟨#Hms, #Hhn, #Hhdr, HR, HP, Hcall⟩
   iunfold v3rpc.maintFields at Hms
-  icases Hms with ⟨%lg, #Hlg, #Hok, #Hdf, -, #Hnot, -, -⟩
+  icases Hms with ⟨%lg, #Hlg, #Hok, #Hdf, -, #Hnot, -, -, -⟩
   iunfold v3rpc.healthNotifierIs at Hhn
   icases Hhn with ⟨%hc, %hs, %lg', %b, %he, #Hhs, #Hh, #Hl, #HlOk, #Hb⟩
   subst hn

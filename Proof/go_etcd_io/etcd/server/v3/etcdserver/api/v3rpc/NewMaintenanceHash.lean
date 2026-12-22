@@ -82,6 +82,7 @@ theorem v3rpc.NewMaintenanceServer.wp_hash
     ipersist rg; ipersist bg; ipersist cs; ipersist cg; ipersist vs
     ipersist rg
     ipersist lt
+    ipersist d
     iStructNamed hdr
     ipersist clusterID
     ipersist memberID

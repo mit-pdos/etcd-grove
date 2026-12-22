@@ -71,12 +71,12 @@ theorem etcd_dist.Serve_dist.wp_Serve_maintenance
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) }}
+      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ etcdhttp.verSrvOk s }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
   iintro %Φ ⟨#Hpkg, Hz, ⟨%Htos, %Hwpi, %Hany, %Hmto⟩, #Ha, #Hpin, #Hreq, #Hread, #Hlb,
-    #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef⟩ HΦ
+    #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef, #Hver⟩ HΦ
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []

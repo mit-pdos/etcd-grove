@@ -1,4 +1,4 @@
-/- The four concrete Maintenance methods run through the same registered
+/- The concrete Maintenance methods run through the same registered
 receiver, interceptor chain and server pools. -/
 module
 
@@ -6,6 +6,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintAlarm
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDefragDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMoveLeaderDispatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDowngradeDispatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusCalleeLinked
 
 @[expose] public section
@@ -32,7 +33,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 /-- All the Maintenance entries of the distributed workload. The hash
 method gets its committed answer from the server's state. The two GET
 premises concern the request and apply protocols. The backend contract
-has the live reader loan for precisely the span of the defrag call. -/
+has the live reader loan for precisely the span of the defrag call. Downgrade reads
+the cluster version (`etcdhttp.verSrvOk`). -/
 theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     (γ : ServerRaftNames) (γk : KVNames) (ρ : ReqNames) (hm : v3rpc.memberOf γ γk ρ.rd)
@@ -49,9 +51,9 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
       (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
-      srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ⊢
+      srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ etcdhttp.verSrvOk s ⊢
     grpcServes (etcdMaintSvc (hashAnswerOk γ γk)) [il, im, iu] sics regs sregs := by
-  iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv⟩
+  iintro ⟨#Hp, #Hreq, #Hread, #Hid, #Hcall, #Hm, #Hil, #Him, #Hiu, #Hb, #Hr, #Hv, #Hver⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   -- (d4-status-srv) Status's calls on the server, from the reader's view
@@ -95,6 +97,14 @@ theorem maintenance_served_at [ErrorStringLeaf] [ExtSemantics clockExt] [ClockSe
       subst name
       cases h
       ihave H := moveLeader_served_at ρ s pm C E wl hA hE il im iu sics regs sregs
+        q pw ql pc pa hregs HL $$ []
+      · iframe #
+      iExactEq H; rfl
+  split at h
+  · next hn =>
+      subst name
+      cases h
+      ihave H := downgrade_served_at ρ s pm C E wl hA hE il im iu sics regs sregs
         q pw ql pc pa hregs HL $$ []
       · iframe #
       iExactEq H; rfl

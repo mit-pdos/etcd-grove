@@ -137,7 +137,7 @@ theorem moveLeaderHandler_of_registered [ErrorStringLeaf]
     iframe #
     ipureintro; exact haa
   iunfold v3rpc.maintFields at Hfields
-  icases Hfields with ⟨%lg, -, -, -, -, -, #Hrg, #Hlt⟩
+  icases Hfields with ⟨%lg, -, -, -, -, -, #Hrg, #Hlt, -⟩
   unfold moveLeaderHandler grpcHandlerOkMd
   iintro %q %Φ %Ψ %ci %cd %r !> %R ⟨⟨Hpin, HD⟩, #Hctx, #Hrc, #Hq, Hpre⟩ HR
   iunfold grpcSpecAt at Hpre

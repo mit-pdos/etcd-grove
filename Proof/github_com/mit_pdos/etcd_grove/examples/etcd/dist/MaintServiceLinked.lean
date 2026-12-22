@@ -1,5 +1,5 @@
 /- Serving one address for KV, Lease, Watch and Maintenance, and
-extracting the three Maintenance calls (and, #101 item 10, MoveLeader) from this same address. -/
+extracting the three Maintenance calls (and MoveLeader, #101 item 10, and Downgrade and Status, #102 item 10) from this same address. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
@@ -7,6 +7,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintEndpoint
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MoveLeaderEndpoint
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.DowngradeEndpoint
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 @[expose] public section
 
@@ -66,6 +68,32 @@ theorem moveLeaderService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistVie
     a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd etcdMoveLeaderSpecV) false
     (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/MoveLeader" _ rfl)) $$ Ha
 
+/-- The same address protocol gives the client Downgrade's RPC (#102 item 10), a predicate of its own as
+`moveLeaderService`. -/
+theorem downgradeService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+    (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H ⊢
+      etcd_dist_client.downgradeService a := by
+  iintro #Haddr
+  iunfold etcdAddrAtMaintW at Haddr
+  icases Haddr with ⟨%σ, #Ha⟩
+  iunfold etcd_dist_client.downgradeService
+  simp only [isGrpcRpcsMd]
+  iapply (isGrpcRpcMd_of_addr (Req := pbDowngradeRequest) (Rep := pbDowngradeResponse)
+    a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd etcdDowngradeSpecV) false
+    (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/Downgrade" _ rfl)) $$ Ha
+
+/-- What the downgrade workload needs of a member's address: Status with no downgrade enabled, and Downgrade. -/
+theorem downgradeMember_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+    (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H ⊢
+      etcd_dist_client.downgradeMember a := by
+  iintro #Haddr
+  iunfold etcd_dist_client.downgradeMember
+  isplitl []
+  · iapply (statusRpcs_of_addr a Γ wl mid H ha) $$ Haddr
+  · iapply (downgradeService_of_addr a Γ wl mid H ha) $$ Haddr
+
 theorem serves_maint_of_both (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) (c : GrpcSrvCfg GF) :
     grpcServes (etcdSvcW Γ wl mid) c.ics c.sics c.regs c.sregs ∗
@@ -117,12 +145,12 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R maintenanceAt ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ={⊤}=∗
+      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ etcdhttp.verSrvOk s ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv)) c.ics c.sics c.regs c.sregs) := by
   iintro ⟨#Pv3, #Psrv, #Hpin, #Hreq, #Hread, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc,
-    Hup, #Hv, #Hdef⟩
+    Hup, #Hv, #Hdef, #Hver⟩
   -- (#98 Serve_dist lead, 2026-12-19) `servesOff_registered` takes only the peer control's process fact
   ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   imod Serve_dist.servesOff_registered h_kvNR Hms maintenanceAt s a ρ E cfg mid Γ wl γn
