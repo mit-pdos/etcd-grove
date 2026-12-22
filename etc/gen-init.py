@@ -651,11 +651,17 @@ SPECIAL['net.url'] = dict(
     doc='''Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
 `gen_encoding_table.go` computes, read-only for good. Its initializer allocates `table`, initializes
 `strings` and stores the table's literal (phase 7 S5, 2026-11-24: translated, with `shouldEscape`,
-`unescape`, `escape`, `EscapedPath`).''',
-    alloc_types={'table': 'GoArray w8 256'},
-    before={'table': ['try wp_auto']},
-    finish=['ipersist Htable'] + FIN_PRE + ['unfold urlInit', 'iexists _; iframe Htable',
-            'ipureintro', 'set_option maxRecDepth 100000 in decide'],
+`unescape`, `escape`, `EscapedPath`) and the two settings `godebug.New` makes (#102 item 9, 2026-12-22).''',
+    alloc_types={'table': 'GoArray w8 256', 'urlmaxqueryparams': 'Loc', 'urlstrictcolons': 'Loc'},
+    before={'table': ['try wp_auto'],
+            'urlstrictcolons': ['wp_func_call', 'wp_call', 'wp_auto', 'irename «$r0» => HcolonsSetting'],
+            'urlmaxqueryparams': ['wp_func_call', 'wp_call', 'wp_auto', 'irename «$r0» => HmaxSetting']},
+    finish=['ipersist Htable', 'ipersist Hurlmaxqueryparams', 'ipersist Hurlstrictcolons', 'ipersist HmaxSetting',
+            'ipersist HcolonsSetting'] + FIN_PRE + ['unfold urlInit urlSetting', 'isplitl []',
+            '· iexists _; iframe Htable', '  ipureintro', '  set_option maxRecDepth 100000 in decide',
+            'isplitl []',
+            '· iexists _; iframe Hurlmaxqueryparams; iStructNamed HmaxSetting; iexact name',
+            '· iexists _; iframe Hurlstrictcolons; iStructNamed HcolonsSetting; iexact name'],
 )
 
 
