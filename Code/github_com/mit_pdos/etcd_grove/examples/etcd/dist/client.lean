@@ -165,7 +165,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   aaUse_unfold : FuncUnfold aaUse [] aaUse.impl
   aaRevoked_unfold : FuncUnfold aaRevoked [] aaRevoked.impl
   aaPwRefused_unfold : FuncUnfold aaPwRefused [] aaPwRefused.impl
-  aaOnceClient_unfold : FuncUnfold aaOnceClient [] aaOnceClient.impl
   RunAuthAdmin_unfold : FuncUnfold RunAuthAdmin [] RunAuthAdmin.impl
   reqCtx_unfold : FuncUnfold reqCtx [] reqCtx.impl
   refused_unfold : FuncUnfold refused [] refused.impl
@@ -291,7 +290,6 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.aaUse_unfold
   Assumptions.aaRevoked_unfold
   Assumptions.aaPwRefused_unfold
-  Assumptions.aaOnceClient_unfold
   Assumptions.RunAuthAdmin_unfold
   Assumptions.reqCtx_unfold
   Assumptions.refused_unfold
