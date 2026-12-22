@@ -30,6 +30,14 @@ The three fields leave the whitelist, so an option that sets one has no kind and
 used them. There are no bounds yet: etcd's own `KeepaliveParams` call (`embed/etcd.go`, `Time` and `Timeout` only) will
 need a kind that asks for a `MaxConnectionAge` of 0 or at least 10ns, which the plan's `KeepaliveParams.spec` now does.
 
+## What the fix does not change
+
+It changes no trust-base row: no axiom reaches `srvOptsSameBut`. The narrowing works through `NewServer`, the only proved
+way to a server (`grpcSrvNew`), whose options must each have a kind. `Serve`'s own statement still covers a server whose
+three fields hold any value: `srvOptsIs`, its premise on the options, does not mention them. No Go program outside the
+grpc package can set them without an option. Saying in `srvOptsIs` that the three fields are the defaults would make the
+axiom's statement exclude those values itself; it would change `Serve`'s row, and is not done.
+
 ## The fields that stay
 
 Whether an extreme value can panic in `NewServer`, `Serve` or a connection's goroutine. Measured by

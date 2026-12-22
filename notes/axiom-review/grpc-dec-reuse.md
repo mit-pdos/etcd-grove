@@ -69,6 +69,36 @@ fails to write, the client's receive returns a bare `io.EOF` though no handler r
 new attempt could still be received after it. The contract puts that `io.EOF` in the error arm (`cliStreamErr`), which
 now gives no token, so nothing is claimed.
 
+## The trust-base rows
+
+Both fixes together, against `lean` `14234ac57ad`: three rows change, none is new or gone. Each is in the main baseline and
+in the collections listed.
+
+| axiom | fingerprint | changed definition | sign | claims |
+|---|---|---|---|---|
+| `grpc.Server.Serve.wp_proof` | 9493976061680487206 -> 16429933837285100206 | `grpcDecOk`, `srvRawStreamIs` | + | less |
+| `grpc.ClientConn.NewStream.wp_proof` | 13721529060228190949 -> 4791993692045096322 | `cliStreamIs` | + | less |
+| `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` | 8921077411718284990 -> 7197055948617682155 | `srvRawStreamIs` | + and - | mixed |
+
+Each changed definition is weaker than before (read, not proved in Lean): one use instead of any number, or an error case
+that gives less. The signs are from two polarity walks that agree, one walk per definition.
+
+The interceptor is given a stream and gives one to the handler. The one it gives promises less. The one it is given also
+promises less, so there the axiom claims more: that the interceptor works on a stream with no receive after an error. That
+holds, by reading: `monitoredServerStream.RecvMsg` (go-grpc-middleware v2.3.4, `interceptors/server.go`) calls the stream's
+`RecvMsg` once, reports the error and returns it, and the interceptor itself never receives.
+
+No row of the otelgrpc handlers, the stats handlers or the unary interceptor changes: none reaches a changed definition.
+
+Collections: `NewStream` in cache-client, client, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc,
+grpcdriver, k8s-all-single-process, k8s-dist, k8s-robust, lease, lease-served, robust-scaffold, watch; `Serve` in etcd-dist,
+etcd-robust, etcd-robust-stage1, grpc, grpcdriver, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, quepaxa; the
+interceptor in etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist,
+v3rpc.
+
+The statements of `etcd_robust`, `etcd_robust_nocrash` and `k8s_robust` reach the same definitions with the same hashes
+before and after (51036, 51037 and 58895 constants).
+
 ## The model
 
 `models/grpc` does not have this behaviour, as of this branch. `readData` (`models/grpc/model_wire.go:238-260`) drops an
