@@ -943,7 +943,7 @@ theorem aa_covers (st : AuthState) (u : User) (h : userPerms st u = [permOfWire 
 
 theorem aaOpen_of_fits_w (k : Nat) (st : AuthState) (hf : aaFits (aaV k) st)
     (hk : k = 7 ∨ k = 9 ∨ k = 11 ∨ k = 15 ∨ k = 16) : aaOpen false (some go!"w") st := by
-  obtain ⟨-, -, -, h4, h5⟩ := hf
+  obtain ⟨⟨-, -, -, h4, h5⟩, -⟩ := hf
   refine Or.inr ⟨rfl, go!"w", [go!"rw"], rfl, ?_, aa_covers st _ ?_⟩
   · rcases hk with rfl | rfl | rfl | rfl | rfl <;> exact h4
   · have h5' : st.roles !! go!"rw" = some [permOfWire aaPerm] := by
@@ -951,7 +951,7 @@ theorem aaOpen_of_fits_w (k : Nat) (st : AuthState) (hf : aaFits (aaV k) st)
     simp [userPerms, h5']
 
 theorem aaOpen_of_fits_anon (P : Option GoString) (st : AuthState) (hf : aaFits (aaV 18) st) : aaOpen true P st :=
-  Or.inl hf.1
+  Or.inl hf.1.1
 
 end pure
 

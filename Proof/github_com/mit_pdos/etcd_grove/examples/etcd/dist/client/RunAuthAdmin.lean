@@ -438,7 +438,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 7
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 7 L7 hAs hauth hγR aaV_7) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨true, true, true, true, true⟩ V Γ cfgQ γR γp γf 7 L7 hAs hauth hγR aaV_7) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -494,7 +494,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 8
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 8 L8 hAs hauth hγR aaV_8) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨true, true, true, false, true⟩ V Γ cfgQ γR γp γf 8 L8 hAs hauth hγR aaV_8) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -572,7 +572,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 10
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 10 L10 hAs hauth hγR aaV_10) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨true, false, true, true, true⟩ V Γ cfgQ γR γp γf 10 L10 hAs hauth hγR aaV_10) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -645,7 +645,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 12
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 12 L12 hAs hauth hγR aaV_12) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨true, false, false, false, true⟩ V Γ cfgQ γR γp γf 12 L12 hAs hauth hγR aaV_12) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -735,7 +735,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 16
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 16 L16 hAs hauth hγR aaV_16) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨true, true, true, true, true⟩ V Γ cfgQ γR γp γf 16 L16 hAs hauth hγR aaV_16) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -811,7 +811,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 17
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 17 L17 hAs hauth hγR aaV_17) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨false, false, true, true, true⟩ V Γ cfgQ γR γp γf 17 L17 hAs hauth hγR aaV_17) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -888,7 +888,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 18
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 18 L18 hAs hauth hγR aaV_18) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨false, false, true, true, false⟩ V Γ cfgQ γR γp γf 18 L18 hAs hauth hγR aaV_18) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
@@ -947,7 +947,7 @@ theorem RunAuthAdmin.wp_proof
     iexact Hs
   (try wp_auto)
   -- the auth queries at 19
-  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 19 L19 hAs hauth hγR aaV_19) $$ [$Hlt Hs]
+  wp_apply (wp_aaAnswers qcl a1 _ ⟨false, false, true, true, true⟩ V Γ cfgQ γR γp γf 19 L19 hAs hauth hγR aaV_19) $$ [$Hlt Hs]
     as %okq ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
