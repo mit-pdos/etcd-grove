@@ -251,7 +251,7 @@ theorem auth.authStore.UserAdd.wp_batch
   · -- the password selected
     (try wp_auto)
     ihave #Hbc := auth.authInv_bcryptCost _ _ _ $$ Hinv
-    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel⟩
+    wp_apply (h_selectPassword st pw hpw) as %pwsl %e ⟨%pwb, #Hpwsl, %Hsel, -⟩
     · isplitr
       · ipureintro; exact Hst
       iexact Hbc

@@ -28,6 +28,18 @@ One entry per defect, newest first, in this format:
   and code; until now some `EtcdError`), without which `errors.Is(err, ErrAuthNotEnabled)` says nothing. The initializer proves it;
   axioms that reach the fact get new fingerprints, so this needs coordinator-E's review before landing.
 - **Decision.** zeldovich, 2026-12-21 ("prove it now"); split with d4 on #101 (7935938898).
+## 2026-12-21: the change-password request records whose hash it carries, and `selectPassword` the bytes it returns (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp2/2026-12-22`)
+
+- **Spec.** `EtcdServer.UserChangePassword.spec`, through `changePwProposed` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `auth.authStore.selectPassword.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/`).
+- **Defect.** Both too weak. `changePwProposed` says the entry's `HashedPassword` encodes *some* bytes, and the proof drops
+  bcrypt's `isHashOf`. `selectPassword`'s post says when it succeeds and nothing of the hash it returns.
+- **Evidence.** `v3_server.go:916-925` (the entry's hash is `GenerateFromPassword` of the request's password);
+  `auth/store.go:420-426` (with a hash in the request, the result is its base64 decoding).
+- **Change.** `changePwProposed` gains `bcrypt.isHashOf hs pw`. `selectPassword`'s post gains: when the request fixes the bytes
+  (`auth.selectPwBytes`: every request but one with a password and no hash, which is hashed on the spot), the result is those bytes.
+  Both are strengthenings of facts already proved; no premise changes.
+- **Decision.** Lead's; no trusted text changes.
 ## 2026-12-21: `kvServer.RangeStream`'s post drops `srvErrOk` of its returned error (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
 - **Spec.** `v3rpc.kvServer.RangeStream.spec`'s post (`Spec/.../v3rpc/kvServer__RangeStream.lean`).
 - **Defect.** The method contract (`grpcSsMethodOk`) returns an error grpc's server takes (`srvErrOk`) on every

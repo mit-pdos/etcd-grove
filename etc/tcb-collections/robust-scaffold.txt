@@ -318,6 +318,7 @@ opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque backend.readerStreams
+opaque bcrypt.rawHash
 opaque context.madeCancelCtxRaw
 opaque grpcCliPI
 opaque grpcRepModelOf

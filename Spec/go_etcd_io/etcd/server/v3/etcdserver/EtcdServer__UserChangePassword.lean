@@ -8,6 +8,7 @@ base64-encoded in `r.HashedPassword` and `r.Password` cleared; then `raftRequest
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
+public import Spec.golang_org.x.crypto.bcrypt.Model
 
 @[expose] public section
 
@@ -32,11 +33,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The request `UserChangePassword` proposes for `(name, pw, hpw)`** (the request's `Name`,
 `Password` and `HashedPassword` when the handler is called): the name `name`, no password, and as
 the hash the request's own `hpw` when `pw` is empty (the handler hashes nothing), otherwise the
-standard base64 encoding of some bytes (bcrypt's hash, `encoding.base64.stdEnc`: the server's own
-form, which `selectPassword` decodes without an error). -/
+standard base64 encoding (`encoding.base64.stdEnc`: the server's own form, which `selectPassword`
+decodes to the same bytes) of a stored bcrypt hash of `pw` (`bcrypt.isHashOf`; #101 item 6, 2026-12-21,
+until then of some bytes). -/
 def changePwProposed (name pw hpw : GoString) (m : apply.ChangePasswordModel) : Prop :=
   m.name = name ∧ m.password = [] ∧ (pw = [] → m.hashed = hpw) ∧
-    (pw ≠ [] → ∃ hs : List w8, m.hashed = auth.stdB64Enc hs)
+    (pw ≠ [] → ∃ hs : List w8, m.hashed = auth.stdB64Enc hs ∧ bcrypt.isHashOf hs pw)
 
 /-- **`s.UserChangePassword(ctx, r)`** for the request `r` (not nil) with the name `name`, its
 passwords owned (the handler writes them), the server's auth store `ast` (its `authStore` field,

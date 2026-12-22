@@ -37,7 +37,8 @@ bytes or the cost over `MaxCost` (its axiom), and the store's cost is at most `M
 `sint.Z c ≤ 31`: `NewAuthStore` replaces a cost out of range by `DefaultCost`; callers have it from
 `authInv`, `authInv_bcryptCost`); otherwise `base64.StdEncoding.DecodeString(hashedPassword)`, which
 errs iff `stdDecOk` fails (proved, `Proof/encoding/base64/`). The pre has the store's read-only
-`bcryptCost` (prove-authcrypto, 2026-11-21; ledger 2026-11-21). -/
+`bcryptCost` (prove-authcrypto, 2026-11-21; ledger 2026-11-21). When the request fixes the bytes
+(`selectPwBytes`), the slice holds them (#101 item 6, ledger 2026-12-21). -/
 abbrev auth.authStore.selectPassword.spec : Prop :=
   ∀ (st : Loc) (password hashed : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ ⌜st ≠ null⌝ ∗
@@ -45,7 +46,8 @@ abbrev auth.authStore.selectPassword.spec : Prop :=
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"selectPassword"))
       (Val #password)) (Val #hashed))
   {{ (b : GoSlice) (err : GoInterface), RET (PairV #b #err); ∃ bs : GoString, b ↦*□ bs ∗
-      ⌜err = GoInterface.nil ↔ selectPwOk password hashed⌝ }}
+      ⌜(err = GoInterface.nil ↔ selectPwOk password hashed) ∧
+        ∀ h, selectPwBytes password hashed = some h → bs = h⌝ }}
 
 end spec
 
