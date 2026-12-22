@@ -70,6 +70,7 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
     show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
   imod hcs $$ Hreg [] Hm with ⟨%c, %Pc, %Hc, -, Hetcd, #Hcs, -, %Hwp, Hfirst⟩
   · iapply kvFloorsFresh_none d.members (memberIdD d.directPlan)
+  ihave #Hcs := withHealth_addrs d.directPlan noFloor (maintAddrAt (GF := etcdDistGF) noFloor) c (cmsD d) $$ Hcs
   ihave Hcap : authExpiryCap false c.γk $$ []
   · iunfold authExpiryCap
     iintro !> %h
