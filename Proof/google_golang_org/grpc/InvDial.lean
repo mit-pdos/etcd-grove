@@ -758,15 +758,15 @@ instance grpcConnOpts_persistent (conn : Loc) (d : GrpcConnOpts) :
 addresses among `addrs`** (persistent): `grpcResolverAt`'s `Build` contract at `pt`, for the builder's
 state `S` (held by `cc.idleMu`'s invariant while no resolver is built). `NewClient` gives it from the
 dial's resolver (`grpcResolverAt`, at any target) or proves it of grpc's `passthrough` builder (`S`
-empty, `addrs` the target's one address). -/
+empty, `addrs` the target's one address, not empty: the builder fails only on an empty endpoint). As
+`grpcResolverAt`'s since 2026-12-22, the build does not fail. -/
 def connBuilderOk (rb : GoInterface) (pt : Target) (addrs : List GoString) (S : IProp GF) : IProp GF :=
   iprop(∃ ii : GoInterfaceOk, ⌜rb = GoInterface.ok ii⌝ ∗
     □ ∀ (ccv : GoInterface) (opts : BuildOptions),
       {{ S ∗ grpcResolverCCOk ccv addrs }}
         (App (App (App (Val #(methods ii.ty go!"Build" ii.v)) (Val #pt)) (Val #ccv)) (Val #opts))
       {{ (res err : GoInterface), RET (PairV #res #err);
-          (⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S) ∨
-          (∃ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ ∗ fmt.stringMethodSpec e go!"Error" ∗ S) }})
+          ⌜err = GoInterface.nil⌝ ∗ grpcResolverBuilt res S }})
 
 /-- **The connectivity state manager `csm`** (persistent): its mutex guards its state and its
 notification channel, `nil` or a broadcast channel not closed yet (`updateState` closes it on a change;
