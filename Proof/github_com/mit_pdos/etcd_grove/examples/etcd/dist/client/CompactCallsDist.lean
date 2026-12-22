@@ -155,6 +155,69 @@ theorem wp_cliGetR_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   · iright
     ipureintro; exact Herr
 
+set_option maxHeartbeats 800000 in
+/-- **`cli.Get(ctx, key, opts...)` across machines**, linearizable, with a read update `Q` (`wp_cliGetR_at` with the reply's `Count`, #101 item 7): the answer is the
+server's selection at the revision asked of the state `Q` read, and the reply's revision the state's. -/
+theorem wp_cliGetRC_at (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
+    (cl api : Loc) (Γ : DistView)
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString)
+    (opts_sl : GoSlice) (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF)
+    (hp : ¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1)
+    (hser : (rangeWireOf (opGetModel key opts)).base.serializable = false)
+    (hsz : opSizeOk (opGetModel key opts)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+        kvCallsAt cl api Γ ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAtRes opts_sl opts R ∗ R ∗
+        sortNamesIf (opGetModel key opts).base.sortSet ∗ kvReadAu Γ.kv Q }}
+      (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
+          go!"Get")) (Val #(GoInterface.ok ci))) (Val #key)) (Val #opts_sl))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ R ∗
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : RangeRespM) (σ : KVState), rangeRespMsg resp m ∗ □ Q σ ∗
+            ⌜txn.srvRangeOk (rangeWireOf (opGetModel key opts))
+                (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧
+              m.count = txn.srvCount (rangeWireOf (opGetModel key opts))
+                (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs true ∧
+              m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev⌝) ∨
+          ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }} := by
+  iintro %Φ ⟨#Pc, Hlt, #Hkc, #Hctx, #Hce, #Hopts, HR, Hsort, #Hau⟩ HΦ
+  iunfold kvCallsAt at Hkc
+  icases Hkc with ⟨#Hkvf, #Hkv⟩
+  rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Get_unfold.method_unfold]
+  wp_pures
+  wp_auto
+  wp_apply (wp_Get api Γ.kv false ci cd key opts_sl opts R Q) $$ [Hlt HR Hsort]
+    as %resp %err ⟨Hlt, HR, Hout⟩
+  · (try iframe Hlt)
+    iframe HR Hsort
+    iframe #
+    isplitl []
+    · ipureintro; exact hp
+    isplitl []
+    · imodintro
+      iright
+      isplitl []
+      · ipureintro; exact hser
+      iunfold kvReadAu at Hau
+      iunfold kvAu at Hau
+      iexact Hau
+    ipureintro; exact hsz
+  iapply HΦ
+  iframe Hlt HR
+  icases Hout with (⟨%Herr, %m, %σ, #Hm, #HQ, %Hs⟩ | ⟨%Herr, -⟩)
+  · have hser' : (opGetModel key opts).base.serializable = false := by
+      first
+      | exact hser
+      | simpa [rangeWireOf] using hser
+    try isimp only [hser, hser', Bool.false_eq_true, ↓reduceIte] at HQ
+    ileft
+    isplitl []
+    · ipureintro; exact Herr
+    iexists m, σ
+    iframe Hm HQ
+    ipureintro
+    exact ⟨Hs.2.1, Hs.2.2.1, Hs.2.2.2.1, Hs.2.2.2.2.1⟩
+  · iright
+    ipureintro; exact Herr
+
 /-- Original member table specialization. -/
 theorem wp_cliGetR (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
     (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
