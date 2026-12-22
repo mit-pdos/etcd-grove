@@ -74,7 +74,7 @@ theorem auth.authStore.Authenticate.wp_core
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
   ihave #Hbeok' := Hbeok
   iunfold authGetUserOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HGetUser⟩
+  icases Hbeok' with ⟨%bi, %Hbi, #HGetUser, -⟩
   subst Hbi
   (try wp_auto)
   wp_apply (h_IsAuthEnabled st R M) $$ [$Hinv $Hen] as %en ⟨Hen, #Hev⟩

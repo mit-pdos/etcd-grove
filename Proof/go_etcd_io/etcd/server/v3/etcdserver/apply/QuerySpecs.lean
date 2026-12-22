@@ -14,6 +14,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthStepsX
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthQueryReq
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthLatest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.BaseAuth
 
 @[expose] public section
 
@@ -35,10 +36,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-/-- **The answer to the query `q`** (persistent) at the history `hs`: an error, or the latest state's, frozen. -/
+/-- **The answer to the query `q`** (persistent) at the history `hs`: an error, one of the auth package's, or no error
+and the latest state's, frozen. -/
 def queryAns (hs : List auth.AuthState) (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (sta : auth.AuthState) (a : q.Ans),
-    ⌜hs.getLast? = some sta ∧ auth.authQueryIs sta q a⌝ ∗ authQueryRespRo resp q a)
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ authErrVarAnyIs err) ∨ ∃ (sta : auth.AuthState) (a : q.Ans),
+    ⌜err = GoInterface.nil ∧ hs.getLast? = some sta ∧ auth.authQueryIs sta q a⌝ ∗ authQueryRespRo resp q a)
 
 instance queryAns_persistent (hs : List auth.AuthState) (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) :
     Persistent (queryAns (GF := GF) hs q resp err) := by
@@ -48,6 +50,10 @@ instance queryAns_persistent (hs : List auth.AuthState) (q : auth.AuthQuery) (re
 reply frozen for the deferred warnings. -/
 def queryRet (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) (Ans : IProp GF) : IProp GF :=
   iprop(applyErrIs err ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗ queryRespRo resp err q ∗ Ans)
+
+instance queryRet_persistent (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) (Ans : IProp GF) [Persistent Ans] :
+    Persistent (queryRet q resp err Ans) := by
+  unfold queryRet; infer_instance
 
 /-- **The base chain's auth applier `pa`** (persistent): over a quota and a backend applier with the options `opts`; its
 auth store and the backend's are one, with the check of the administrator at the latest state (`isAuthStoreL`, at the
@@ -68,13 +74,24 @@ instance queryBase_persistent (E : AEnv GF) (Ch : KChan GF) (pa : Loc) (X : List
     (W : IProp GF) (L : List auth.AuthState → IProp GF) (G : Prop) : Persistent (queryBase E Ch pa X W L G) := by
   unfold queryBase; infer_instance
 
+/-- **The uber-applier `ua` for the auth queries** (persistent): its base applier's auth layer (`uberBaseAuth`), whose
+store's check of the administrator and reads are at the latest state (`isAuthStoreL`, `isAuthStepsX`, under the gate `G`). -/
+def uberQueryC (ua : GoInterface) (E : AEnv GF) (Ch : KChan GF) (X : List auth.AuthState → IProp GF) (W : IProp GF)
+    (L : List auth.AuthState → IProp GF) (G : Prop) : IProp GF :=
+  iprop(∃ au le : GoInterface, uberBaseAuth ua E Ch au le ∗ isAuthStoreL au E.RD E.authMode L ∗
+    □ ∀ B : mvcc.KBReal, isAuthStepsX au (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD G)
+
+instance uberQueryC_persistent (ua : GoInterface) (E : AEnv GF) (Ch : KChan GF) (X : List auth.AuthState → IProp GF)
+    (W : IProp GF) (L : List auth.AuthState → IProp GF) (G : Prop) : Persistent (uberQueryC ua E Ch X W L G) := by
+  unfold uberQueryC; infer_instance
+
 /-! ### The backend applier's -/
 
 /-- **`a.UserGet`**: its query, `a.options.AuthStore.UserGet(r)` with a header. -/
 abbrev applierV3backend.UserGet.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (r : Loc) (name : GoString) (log : mvcc.Log) (hs : List auth.AuthState),
-  E.authMode = .on γa → G →
+  E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ backendIs E Ch p ∗
       backendAuthStepsX E p X W G ∗ auth.userGetReqIs r name ∗ applyTok E ∗ kvOwn E log ∗
       (auth.authOwnFu γa hs ∗ X hs) ∗ W }}
@@ -86,7 +103,7 @@ abbrev applierV3backend.UserGet.querySpec : Prop :=
 abbrev applierV3backend.UserList.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (r : Loc) (log : mvcc.Log) (hs : List auth.AuthState),
-  E.authMode = .on γa → G →
+  E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ backendIs E Ch p ∗
       backendAuthStepsX E p X W G ∗ applyTok E ∗ kvOwn E log ∗
       (auth.authOwnFu γa hs ∗ X hs) ∗ W }}
@@ -98,7 +115,7 @@ abbrev applierV3backend.UserList.querySpec : Prop :=
 abbrev applierV3backend.RoleGet.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (r : Loc) (role : GoString) (log : mvcc.Log) (hs : List auth.AuthState),
-  E.authMode = .on γa → G → (auth.AuthQuery.roleGet role).served →
+  E.authMode = .on γa → (auth.AuthQuery.roleGet role).served →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ backendIs E Ch p ∗
       backendAuthStepsX E p X W G ∗ auth.roleGetReqIs r role ∗ applyTok E ∗ kvOwn E log ∗
       (auth.authOwnFu γa hs ∗ X hs) ∗ W }}
@@ -122,7 +139,7 @@ abbrev applierV3backend.RoleList.querySpec : Prop :=
 abbrev applierV3backend.AuthStatus.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p : Loc) (log : mvcc.Log) (hs : List auth.AuthState),
-  E.authMode = .on γa → G →
+  E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ backendIs E Ch p ∗
       backendAuthStepsX E p X W G ∗ applyTok E ∗ kvOwn E log ∗
       (auth.authOwnFu γa hs ∗ X hs) ∗ W }}
@@ -137,7 +154,7 @@ abbrev authApplierV3.UserGet.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (p : Loc) (r : Loc) (name : GoString) (log : mvcc.Log) (hs : List auth.AuthState)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  E.authMode = .on γa → G →
+  E.authMode = .on γa → 
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G ∗ auth.userGetReqIs r name ∗
       applyTok E ∗ kvOwn E log ∗
@@ -152,7 +169,7 @@ abbrev authApplierV3.UserList.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (p : Loc) (r : Loc) (log : mvcc.Log) (hs : List auth.AuthState)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  E.authMode = .on γa → G →
+  E.authMode = .on γa → 
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G ∗
       applyTok E ∗ kvOwn E log ∗
@@ -198,7 +215,7 @@ abbrev authApplierV3.AuthStatus.querySpec : Prop :=
   ∀ (G : Prop) (E : AEnv GF) (Ch : KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (p : Loc) (log : mvcc.Log) (hs : List auth.AuthState)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  E.authMode = .on γa → G →
+  E.authMode = .on γa → 
   (∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ queryBase E Ch p X W L G ∗
       applyTok E ∗ kvOwn E log ∗

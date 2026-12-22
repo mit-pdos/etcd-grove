@@ -29,15 +29,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 /-- **`as.UserGet(r)`** for a request naming `name`, with the admin side's authority at `hs`: the
 backend's `GetUser` (a read transaction: the hook does not run) and the reply of the latest state
 (`userGetOut`); the authority and the write resource
-(`authWRxB`: the caller's own flag, cached state and backend, so what it lent or tied comes back) kept. -/
+(`authWRxU`, of whose backend it needs the read transactions alone: the caller's own flag, cached state and backend, so what it lent or tied comes back) kept. -/
 abbrev auth.authStore.UserGet.spec : Prop :=
-  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (r : Loc) (name : GoString) (BL : Loc → backend.RView → IProp GF)
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T : IProp GF)
+    (hs : List AuthState) (r : Loc) (name : GoString)
     (bf : Bool) (sc : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      userGetReqIs r name ∗ authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL }}
+      userGetReqIs r name ∗ authOwn M hs ∗ authWRxU st M T bf sc be }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserGet")) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); authOwn M hs ∗ authWRxU st M T bf sc be ∗
       ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userGetOut sta name resp err }}
 
 end spec

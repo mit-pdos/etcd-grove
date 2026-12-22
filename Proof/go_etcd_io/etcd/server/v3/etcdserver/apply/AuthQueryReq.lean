@@ -39,6 +39,12 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- **The queries whose application may take the backend's batch lock**, and so run the hook: `RoleList` (`GetAllRoles`,
+`schema/auth_roles.go`) and `RoleGet` (its check's `HasRole`). -/
+def apply.authQueryLocks : auth.AuthQuery → Prop
+  | .roleGet _ | .roleList => True
+  | _ => False
+
 /-- **A query's reply `resp` holding the answer `a`, frozen** (persistent; as `adminRespRo`'s): the backend completes it
 (`resp.Header = a.newHeader()`) and nothing writes it later. -/
 def apply.authQueryRespRo (resp : Loc) : (q : auth.AuthQuery) → q.Ans → IProp GF
@@ -67,18 +73,27 @@ instance apply.queryRespRo_persistent (resp : Loc) (err : GoInterface) (q : auth
     Persistent (apply.queryRespRo (GF := GF) resp err q) := by
   cases q <;> unfold apply.queryRespRo <;> infer_instance
 
-/-- **What an applier's method for the query `q` returns to `user`** (persistent) at the history `hs`: an error, or the
-answer of the latest state, frozen. That `user` may ask it is not said of the list queries, whose check is `Apply`'s,
+/-- **What an applier's method for the query `q` returns to `user`** (persistent) at the history `hs`: an error, one of
+the auth package's, or no error and the answer of the latest state, frozen. That `user` may ask it is not said of the list queries, whose check is `Apply`'s,
 before the dispatch (`adminPassL`). -/
 def apply.queryOut (hs : List auth.AuthState) (user : GoString) (q : auth.AuthQuery) (resp : Loc) (err : GoInterface) :
     IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (sta : auth.AuthState) (a : q.Ans),
-    ⌜hs.getLast? = some sta ∧ (¬ q.isList → auth.authQueryMay sta user q) ∧ auth.authQueryIs sta q a⌝ ∗
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ authErrVarAnyIs err) ∨ ∃ (sta : auth.AuthState) (a : q.Ans),
+    ⌜err = GoInterface.nil ∧ hs.getLast? = some sta ∧ (¬ q.isList → auth.authQueryMay sta user q) ∧ auth.authQueryIs sta q a⌝ ∗
     apply.authQueryRespRo resp q a)
 
 instance apply.queryOut_persistent (hs : List auth.AuthState) (user : GoString) (q : auth.AuthQuery) (resp : Loc)
     (err : GoInterface) : Persistent (apply.queryOut (GF := GF) hs user q resp err) := by
   unfold apply.queryOut; infer_instance
+
+open Iris.ProofMode in
+/-- A query's error is one of the auth package's, or none. -/
+theorem apply.queryOut_errVar (hs : List auth.AuthState) (user : GoString) (q : auth.AuthQuery) (resp : Loc)
+    (err : GoInterface) : apply.queryOut hs user q resp err ⊢ authErrVarAnyIs (GF := GF) err := by
+  unfold apply.queryOut
+  iintro (⟨-, H⟩ | ⟨%sta, %a, %h, -⟩)
+  · iexact H
+  · iunfold authErrVarAnyIs; ileft; ipureintro; exact h.1
 
 /-- **An auth query's result `ar`, at the auth state `st` its entry met** (persistent): read-only; without an error, its
 response is frozen and holds an answer of `st` to the request's principal (`auth.authQueryAns`). With an error, nothing: the

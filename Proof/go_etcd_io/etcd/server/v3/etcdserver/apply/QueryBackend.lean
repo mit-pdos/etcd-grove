@@ -5,7 +5,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QuerySpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QueryLemmas
 
 @[expose] public section
 
@@ -27,130 +27,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-/-- The reads among the auth store's steps. -/
-theorem isAuthStepsX_queries (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMode)
-    (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop) :
-    isAuthStepsX st P f M X W Wb RD G ⊢ ∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
-      isAuthQueriesX ai P f M X W Wb RD G := by
-  iintro H
-  iunfold isAuthStepsX at H
-  icases H with ⟨%ai, %h, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
-  iexists ai; iframe H; ipureintro; exact h
-
-/-- The KV resources taken apart for a read and `newHeader`: the auth reader's resource and the writer's half. -/
-theorem kvOwn_split (E : AEnv GF) (log : mvcc.Log) :
-    kvOwn E log ⊢ ∃ (cr : Int) (_ : mvcc.KBReal), E.RD ∗ srvApi.wStQ E.γs E.stq log cr ∗
-      (E.RD -∗ srvApi.wStQ E.γs E.stq log cr -∗ kvOwn E log) := by
-  iintro H
-  iunfold kvOwn at H
-  icases H with ⟨⟨%cr, Hsw⟩, Hbk, Hll, Hrd⟩
-  iunfold kvBk at Hbk
-  icases Hbk with ⟨%B, Hbk⟩
-  iexists cr, B
-  iframe Hrd Hsw
-  iintro Hrd Hsw
-  iunfold kvOwn
-  iframe Hll Hrd
-  isplitl [Hsw]
-  · iexists cr; iexact Hsw
-  iunfold kvBk; iexists B; iexact Hbk
-
-/-- The critical section's resources taken apart for a read under the batch lock, and `newHeader`. -/
-theorem mPreRest_split (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreRest E log Pre Q Post ⊢ ∃ (cr : Int) (B : mvcc.KBReal), E.RD ∗ srvApi.wStQ E.γs E.stq log cr ∗
-      srvApi.csContractA (E.Pk B) E.f Pre Q Post ∗
-      (E.RD -∗ srvApi.wStQ E.γs E.stq log cr -∗ kvOwn E log) := by
-  iintro H
-  iunfold mPreRest at H
-  icases H with ⟨⟨%cr, Hsw⟩, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
-  iexists cr, B
-  iframe Hrd Hsw Hcs
-  iintro Hrd Hsw
-  iunfold kvOwn
-  iframe Hll Hrd
-  isplitl [Hsw]
-  · iexists cr; iexact Hsw
-  iunfold kvBk; iexists B; iframe Hbk Htk Hhk Htie
-
-/-- A variable of the auth package's errors is an error the apply layer knows, and no `nil`. -/
-theorem authErrOf_ret (e : auth.AuthErr) (err : GoInterface) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ auth.authErrOf e err ⊢
-      applyErrIs err ∗ ⌜err ≠ GoInterface.nil⌝ := by
-  iintro ⟨#Hpkg, #He⟩
-  isplitr
-  · ihave #Hapk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
-    · iPkgInit
-    iapply authErrOf_applyErrIs e err $$ [Hapk He]
-    iframe #
-  iunfold auth.authErrOf at He
-  icases He with ⟨%ei, -, %h⟩
-  ipureintro; rw [h]; intro h'; cases h'
-
-/-- **A refused principal's reply**, `&pb.AuthUserGetResponse{}` frozen. -/
-theorem userGetResp_empty (l : Loc) :
-    l ↦ (zero_val etcdserverpb.AuthUserGetResponse) ⊢ |={⊤}=> ⌜l ≠ null⌝ ∗
-      ∃ c, (EtcdPb.pbAuthUserGetRespC (GF := GF)).data.roC l c := by
-  iintro Hl
-  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
-  iStructNamedPrefix Hl "R"
-  imod adminResp_pbMsg etcdserverpb.AuthUserGetResponse l _ _ _ $$ [Rstate RsizeCache RunknownFields] with #Hpb
-  · iframe
-  ipersist RHeader
-  ipersist RRoles
-  imodintro
-  isplitr
-  · ipureintro; exact Hnn
-  iexists ⟨none, [], []⟩
-  rw [EtcdPb.pbAuthUserGetRespC_roC]
-  iunfold EtcdPb.authUserGetRespRoC
-  iunfold EtcdPb.authUserGetRespSubs
-  isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iexists null, slice.nil
-    iframe RHeader RRoles
-    isplitr
-    · iapply ownSlice_nil
-    simp only [EtcdPb.optHdr]; ipureintro; rfl
-  iframe Hpb; ipureintro; exact ufWire_nil _
-
-/-- **A refused principal's reply**, `&pb.AuthRoleGetResponse{}` frozen. -/
-theorem roleGetResp_empty (l : Loc) :
-    l ↦ (zero_val etcdserverpb.AuthRoleGetResponse) ⊢ |={⊤}=> ⌜l ≠ null⌝ ∗
-      ∃ c, (EtcdPb.pbAuthRoleGetRespC (GF := GF)).data.roC l c := by
-  iintro Hl
-  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
-  iStructNamedPrefix Hl "R"
-  imod adminResp_pbMsg etcdserverpb.AuthRoleGetResponse l _ _ _ $$ [Rstate RsizeCache RunknownFields] with #Hpb
-  · iframe
-  ipersist RHeader
-  ipersist RPerm
-  imodintro
-  isplitr
-  · ipureintro; exact Hnn
-  iexists ⟨none, [], []⟩
-  rw [EtcdPb.pbAuthRoleGetRespC_roC]
-  iunfold EtcdPb.authRoleGetRespRoC
-  iunfold EtcdPb.authRoleGetRespSubs
-  isplitr
-  · ipureintro; exact Hnn
-  isplitr
-  · iexists null, slice.nil, []
-    iframe RHeader RPerm
-    isplitr
-    · iapply ownSlice_nil
-    isplitr
-    · simp only [EtcdPb.optHdr]; ipureintro; rfl
-    iapply BigSepL2.bigSepL2_nil
-  iframe Hpb; ipureintro; exact ufWire_nil _
-
 theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserGet.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r name log hs hM hG
+  intro G E Ch γa X W p r name log hs hM
   wp_start as ⟨#Hb, #Hs, #Hr, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
-  iunfold auth.authOwnFu at Hfu
-  icases Hfu with ⟨Ho, Hfuel⟩
-  rw [← hM]
+  icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
   iunfold backendAuthStepsX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
@@ -160,11 +41,12 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.userGet r name) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro hG (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.userGet r name) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   · iexact Hr
   subst hv
+  wp_auto
   have hcase : (sta.users.lookup name) = none ∨ ∃ a, (sta.users.lookup name) = some a := by
     cases (sta.users.lookup name) <;> simp
   rcases hcase with hcs | ⟨a0, hcs⟩
@@ -173,18 +55,21 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
     simp only [auth.userGetOut, hcs]
     iintro ⟨%Hr0, #He⟩
     subst Hr0
-    icases authErrOf_ret _ err $$ [$Hpkg $He] with ⟨#HeI, %Hen⟩
-    wp_auto
+    icases authErrOf_ret _ err $$ [$Hpkg $He] with ⟨#HeI, #HeV, %Hen⟩
+    wp_if_destruct
+    rotate_left
+    · exact absurd rfl Hif
     ihave Hkv := Hkv $$ HRD Hsw
+    ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
     iapply HΦ
-    iframe Htt Hkv Ho Hfuel HX HW
+    iframe Htt Hkv Hfu HX HW
     iunfold queryRet
     iframe HeI
     isplitr
     · ipureintro; intro h; exact absurd h Hen
     isplitr
     · iunfold queryRespRo; iunfold adminRespRo; ileft; ipureintro; exact ⟨Hen, rfl⟩
-    iunfold queryAns; ileft; ipureintro; exact Hen
+    iunfold queryAns; ileft; iframe HeV; ipureintro; exact Hen
 
   irevert Hout
   simp only [auth.userGetOut, hcs]
@@ -215,8 +100,9 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
       iexists _; iframe RHeader RRoles Hrs; simp only [EtcdPb.optHdr]; iexact Hhc
     iframe Hrpb; ipureintro; exact ufWire_nil _
   imodintro
+  ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
   iapply HΦ
-  iframe Htt Hkv Ho Hfuel HX HW
+  iframe Htt Hkv Hfu HX HW
   iunfold queryRet
   isplitr
   · iapply applyErrIs_nil
@@ -228,7 +114,7 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iright
   iexists sta, a0
   isplitr
-  · ipureintro; exact ⟨Hl, hcs⟩
+  · ipureintro; exact ⟨rfl, Hl, hcs⟩
   iunfold authQueryRespRo
   iexists ⟨some hc, a0, []⟩
   iframe Hro
@@ -236,11 +122,9 @@ theorem applierV3backend.UserGet.wp_proofQuery (hHdr : applierV3backend.newHeade
 
 theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserList.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r log hs hM hG
+  intro G E Ch γa X W p r log hs hM
   wp_start as ⟨#Hb, #Hs, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
-  iunfold auth.authOwnFu at Hfu
-  icases Hfu with ⟨Ho, Hfuel⟩
-  rw [← hM]
+  icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
   iunfold backendAuthStepsX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
@@ -250,10 +134,11 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.userList r) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro hG (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.userList r) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
+  wp_auto
   iunfold auth.userListOut at Hout
   icases Hout with ⟨%Herr, %v, %names, Hrv, Hrs, %Huf, %Hnm⟩
   subst Herr
@@ -282,8 +167,9 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
       iexists _; iframe RHeader RUsers Hrs; simp only [EtcdPb.optHdr]; iexact Hhc
     iframe Hrpb; ipureintro; exact ufWire_nil _
   imodintro
+  ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
   iapply HΦ
-  iframe Htt Hkv Ho Hfuel HX HW
+  iframe Htt Hkv Hfu HX HW
   iunfold queryRet
   isplitr
   · iapply applyErrIs_nil
@@ -295,7 +181,7 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
   iright
   iexists sta, names
   isplitr
-  · ipureintro; exact ⟨Hl, Hnm⟩
+  · ipureintro; exact ⟨rfl, Hl, Hnm⟩
   iunfold authQueryRespRo
   iexists ⟨some hc, names, []⟩
   iframe Hro
@@ -303,11 +189,9 @@ theorem applierV3backend.UserList.wp_proofQuery (hHdr : applierV3backend.newHead
 
 theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleGet.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p r role log hs hM hG hsv
+  intro G E Ch γa X W p r role log hs hM hsv
   wp_start as ⟨#Hb, #Hs, #Hr, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
-  iunfold auth.authOwnFu at Hfu
-  icases Hfu with ⟨Ho, Hfuel⟩
-  rw [← hM]
+  icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
   iunfold backendAuthStepsX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
@@ -317,11 +201,12 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleGet r role) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro hG (And.intro ⟨γa, hM⟩ hsv))
+  ihave #HRd := HQ $$ %(.roleGet r role) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ hsv))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   · iexact Hr
   subst hv
+  wp_auto
   have hcase : (sta.roles.lookup role) = none ∨ ∃ a, (sta.roles.lookup role) = some a := by
     cases (sta.roles.lookup role) <;> simp
   rcases hcase with hcs | ⟨a0, hcs⟩
@@ -330,18 +215,21 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
     simp only [roleGetOutFz, hcs]
     iintro ⟨%Hr0, #He⟩
     subst Hr0
-    icases authErrOf_ret _ err $$ [$Hpkg $He] with ⟨#HeI, %Hen⟩
-    wp_auto
+    icases authErrOf_ret _ err $$ [$Hpkg $He] with ⟨#HeI, #HeV, %Hen⟩
+    wp_if_destruct
+    rotate_left
+    · exact absurd rfl Hif
     ihave Hkv := Hkv $$ HRD Hsw
+    ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
     iapply HΦ
-    iframe Htt Hkv Ho Hfuel HX HW
+    iframe Htt Hkv Hfu HX HW
     iunfold queryRet
     iframe HeI
     isplitr
     · ipureintro; intro h; exact absurd h Hen
     isplitr
     · iunfold queryRespRo; iunfold adminRespRo; ileft; ipureintro; exact ⟨Hen, rfl⟩
-    iunfold queryAns; ileft; ipureintro; exact Hen
+    iunfold queryAns; ileft; iframe HeV; ipureintro; exact Hen
 
   irevert Hout
   simp only [roleGetOutFz, hcs]
@@ -372,8 +260,9 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
       iexists _, pl; iframe RHeader RPerm Hrs Hps; simp only [EtcdPb.optHdr]; iexact Hhc
     iframe Hrpb; ipureintro; exact ufWire_nil _
   imodintro
+  ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
   iapply HΦ
-  iframe Htt Hkv Ho Hfuel HX HW
+  iframe Htt Hkv Hfu HX HW
   iunfold queryRet
   isplitr
   · iapply applyErrIs_nil
@@ -385,7 +274,7 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
   iright
   iexists sta, (ks.map (fun k => (⟨k.permType, k.key, k.rangeEnd⟩ : auth.PermW)))
   isplitr
-  · ipureintro; exact ⟨Hl, ⟨a0, hcs, Hpm.imp id (fun h => by rw [h, List.map_map]; rfl)⟩⟩
+  · ipureintro; exact ⟨rfl, Hl, ⟨a0, hcs, Hpm.imp id (fun h => by rw [h, List.map_map]; rfl)⟩⟩
   iunfold authQueryRespRo
   iexists ⟨some hc, ks, []⟩
   iframe Hro
@@ -394,10 +283,8 @@ theorem applierV3backend.RoleGet.wp_proofQuery (hHdr : applierV3backend.newHeade
 theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.RoleList.querySpec (GF := GF) (hG := hG) := by
   intro G E Ch γa X W p r log hs Pre Q Post hM hG
-  wp_start as ⟨#Hb, #Hs, Htt, ⟨Hm, Hw1, Hw2⟩, ⟨Hfu, HX⟩, HW⟩
-  iunfold auth.authOwnFu at Hfu
-  icases Hfu with ⟨Ho, Hfuel⟩
-  rw [← hM]
+  wp_start as ⟨#Hb, #Hs, Htt, Hm, Hw1, Hw2, ⟨Hfu, HX⟩, HW⟩
+  icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases mPreRest_split E log Pre Q Post $$ Hm with ⟨%cr, %B, HRD, Hsw, Hcs, Hkv⟩
   iunfold backendAuthStepsX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
@@ -407,10 +294,11 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro hG (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRd := HQ $$ %(.roleList r) %hs %Pre %Q %Post %(And.intro (fun _ => hG) (And.intro ⟨γa, hM⟩ trivial))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRd
   wp_apply HRd $$ [$HRD $Ho $HX $HW $Hw1 $Hw2 $Hcs] as %v ⟨HPP, HRD, Ho, HX, HW, %sta, %Hl, %resp, %err, %hv, Hout⟩
   subst hv
+  wp_auto
   iunfold auth.roleListOut at Hout
   icases Hout with ⟨%Herr, %v, %names, Hrv, Hrs, %Huf, %Hnm⟩
   subst Herr
@@ -439,8 +327,9 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
       iexists _; iframe RHeader RRoles Hrs; simp only [EtcdPb.optHdr]; iexact Hhc
     iframe Hrpb; ipureintro; exact ufWire_nil _
   imodintro
+  ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
   iapply HΦ
-  iframe Htt Hkv Ho Hfuel HX HW
+  iframe Htt Hkv Hfu HX HW
   isplitl [HPP]
   · ileft; iexact HPP
   iunfold queryRet
@@ -454,7 +343,7 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
   iright
   iexists sta, names
   isplitr
-  · ipureintro; exact ⟨Hl, Hnm⟩
+  · ipureintro; exact ⟨rfl, Hl, Hnm⟩
   iunfold authQueryRespRo
   iexists ⟨some hc, names, []⟩
   iframe Hro
@@ -462,11 +351,9 @@ theorem applierV3backend.RoleList.wp_proofQuery (hHdr : applierV3backend.newHead
 
 theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.AuthStatus.querySpec (GF := GF) (hG := hG) := by
-  intro G E Ch γa X W p log hs hM hG
+  intro G E Ch γa X W p log hs hM
   wp_start as ⟨#Hb, #Hs, Htt, Hkv, ⟨Hfu, HX⟩, HW⟩
-  iunfold auth.authOwnFu at Hfu
-  icases Hfu with ⟨Ho, Hfuel⟩
-  rw [← hM]
+  icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
   icases kvOwn_split E log $$ Hkv with ⟨%cr, %B, HRD, Hsw, Hkv⟩
   iunfold backendAuthStepsX at Hs
   icases Hs with ⟨%opts, #Hopts, #Hst⟩
@@ -476,16 +363,18 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  ihave #HEn := HQ $$ %(.isAuthEnabled) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro hG (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HEn := HQ $$ %(.isAuthEnabled) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HEn
-  ihave #HRv := HQ $$ %(.revision) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro hG (And.intro ⟨γa, hM⟩ trivial))
+  ihave #HRv := HQ $$ %(.revision) %hs %(iprop(True)) %(iprop(True)) %(iprop(True)) %(And.intro (fun h => Bool.noConfusion h) (And.intro ⟨γa, hM⟩ trivial))
   isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte] at HRv
   wp_apply HEn $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta, %Hl, %en, %hv⟩
   obtain ⟨hv, Hen⟩ := hv
   subst hv
+  wp_auto
   wp_apply HRv $$ [$HRD $Ho $HX $HW] as %v ⟨-, HRD, Ho, HX, HW, %sta', %Hl', %rev, %hv⟩
   obtain ⟨hv, Hrv⟩ := hv
   subst hv
+  wp_auto
   obtain rfl : sta = sta' := Option.some.inj (Hl.symm.trans Hl')
   iapply wp_fupd
   wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
@@ -510,8 +399,9 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
     · iexists h; iframe RHeader REnabled RAuthRevision; simp only [EtcdPb.optHdr]; iexact Hhc
     iframe Hrpb; ipureintro; exact ufWire_nil _
   imodintro
+  ihave Hfu := (authOwnFu_mode _ hs hM).2 $$ [$Ho $Hfuel]
   iapply HΦ
-  iframe Htt Hkv Ho Hfuel HX HW
+  iframe Htt Hkv Hfu HX HW
   iunfold queryRet
   isplitr
   · iapply applyErrIs_nil
@@ -523,7 +413,7 @@ theorem applierV3backend.AuthStatus.wp_proofQuery (hHdr : applierV3backend.newHe
   iright
   iexists sta, (en, rev)
   isplitr
-  · ipureintro; exact ⟨Hl, Hen, Hrv⟩
+  · ipureintro; exact ⟨rfl, Hl, Hen, Hrv⟩
   iunfold authQueryRespRo
   iexists ⟨some hc, en, rev, []⟩
   iframe Hro

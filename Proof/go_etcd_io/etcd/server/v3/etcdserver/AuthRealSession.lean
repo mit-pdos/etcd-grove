@@ -276,14 +276,22 @@ theorem real_wAtHook
   · iintro !> %W %Pk %Pr #Hb
     iunfold authGetUserAt
     iintro !> %abl %lg #Habl
-    ihave ⟨#Hgu, -, -⟩ := real_reads3 hRT hRL hRU hURr hFEr hID hName hSafe hGUb hGRb hGAb
+    ihave ⟨#Hgu, -, #Hga⟩ := real_reads3 hRT hRL hRU hURr hFEr hID hName hSafe hGUb hGRb hGAb
       γ d s0 q0 W Pk hP iprop(emp) abl lg (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv $Habl]
     iunfold auth.authGetUserOk
     iexists (ablIface abl)
     isplitr
     · ipureintro; rfl
-    iintro !> %hs %name %Φ !> ⟨HT, Ho⟩ HΦ
-    iapply Hgu $$ %hs %name [HT Ho]
+    isplitr
+    · iintro !> %hs %name %Φ !> ⟨HT, Ho⟩ HΦ
+      iapply Hgu $$ %hs %name [HT Ho]
+      · iframe HT Ho
+      inext
+      iintro %u ⟨⟨HT, -⟩, Ho, Hu⟩
+      iapply HΦ
+      iframe HT Ho Hu
+    iintro !> %hs %Φ !> ⟨HT, Ho⟩ HΦ
+    iapply Hga $$ %hs [HT Ho]
     · iframe HT Ho
     inext
     iintro %u ⟨⟨HT, -⟩, Ho, Hu⟩

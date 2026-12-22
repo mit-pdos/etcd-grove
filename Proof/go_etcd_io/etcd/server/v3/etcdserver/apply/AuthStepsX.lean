@@ -348,7 +348,7 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
     iframe
   · iapply (isAuthQueriesX_wIso ai P f M X W iprop(W ∗ Y) Wb RD (G := G) (G' := G) id)
     iframe H13
-    iintro !> - ⟨HW, HY⟩
+    iintro !> ⟨HW, HY⟩
     iframe HW
     iintro HW; iframe
 
@@ -402,7 +402,7 @@ theorem isAuthStepsX_gate (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
     iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %(h hG)
   · iapply (isAuthQueriesX_wIso ai P f M X W W Wb RD h)
     iframe H13
-    iintro !> - HW
+    iintro !> HW
     iframe HW
     iintro HW; iexact HW
 
@@ -676,7 +676,7 @@ theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
     iframe
   · iapply (isAuthQueriesX_wIso ai P f M X W W' Wb RD (G := G) (G' := G) id)
     iframe H13
-    iintro !> - HW
+    iintro !> HW
     ihave HW := Hb $$ HW
     iframe HW
     iexact Ha
@@ -982,7 +982,17 @@ theorem isAuthStepsX_of_authInvTB
     isplitl [Hbe HT]
     · iexists be; iframe Hbe HT HΨ
     iexact Hout
-  · iapply (isAuthQueriesX_of_authInvTB hQueries st R M P f T Wb Ψ) $$ [$Hpkg $Hinv]
+  · iapply (isAuthQueriesX_of_authInv hQueries st R M P f T _ Wb)
+    iframe Hpkg Hinv
+    iintro !> ⟨⟨%be, ⟨⟨Hbe, #Hok⟩, HT⟩, #HΨ⟩, HA⟩
+    iexists be
+    iframe Hbe HT
+    isplitr
+    · iintro !>; iapply (auth.authGetUserOk_of_wbackendOk _ M P f T Wb _ _) $$ Hok
+    isplitr
+    · iintro !> -; iexact Hok
+    iintro Hbe HT
+    iframe HA; iexists be; iframe Hbe Hok HT HΨ
 
 /-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`isAuthStepsX` of the real store, with the write contract outside
 the write resource and under the gate**: as `isAuthStepsX_of_authInvTB`, at the write resource without the contract
@@ -1156,14 +1166,17 @@ theorem isAuthStepsX_of_authInvTBU
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
-  · iapply (isAuthQueriesX_wIso _ P f M (auth.tieRes st M) _ _ Wb (auth.authRd st R M) (G := G) (G' := G) id)
+  · iapply (isAuthQueriesX_of_authInv hQueries st R M P f T _ Wb)
+    iframe Hpkg Hinv
+    iintro !> ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩
+    iexists be
+    iframe Hbe HT
     isplitr
-    rotate_left
-    · iexact H13
-    iintro !> %hG HW
-    ihave HW := Hb $$ %hG HW
-    iframe HW
-    iexact Ha
+    · iintro !>; iapply Hgu $$ %be HΨ
+    isplitr
+    · iintro !> %hG; iapply Hwr $$ %hG %be HΨ
+    iintro Hbe HT
+    iframe HA; iexists be; iframe Hbe HT HΨ
 
 /-- **`isAuthStepsX` of the real store** at `st`, with `X = auth.tieRes st M` and the write
 resource but the halves (`auth.authWB`) with the provider's admin share: `isAuthStepsX_of_authInvTB`
