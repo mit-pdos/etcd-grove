@@ -59,7 +59,7 @@ theorem srvDgAllowed_iff (v : GoString) :
     · right; rw [h, h1, h2]; rfl
   · rintro (h | h)
     · exact ⟨⟨W64 3, W64 0, W64 0, go!"", go!"", go!""⟩, Or.inl ⟨rfl, rfl⟩, h⟩
-    · exact ⟨⟨W64 3, W64 8, W64 0, go!"", go!"", go!""⟩, Or.inr ⟨_, apply.parse_serverVersionStr, rfl, rfl⟩, h⟩
+    · exact ⟨⟨W64 3, W64 8, W64 0, go!"", go!"", go!""⟩, Or.inr ⟨_, apply.parse_serverVersionStr, rfl, rfl⟩, h.trans (by show some (W64 3, W64 7) = some (W64 3, W64 8 - W64 1); decide)⟩
 
 theorem version.dgVersion_36 : version.dgVersion go!"3.6" = some (W64 3, W64 6) := by
   unfold version.dgVersion semver.parse
@@ -143,7 +143,7 @@ theorem srvDgView_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (
     iexists rv.cluster; iframe #
   iexists v.read
   iframe Hr
-  iexact Hrn
+  iExactEq Hrn; rfl
 
 end defs
 

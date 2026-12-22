@@ -58,34 +58,34 @@ theorem v3rpc.maintenanceServer.Downgrade.wp_proof
     iStructNamed Hl
     imod pbMsg_alloc_frac etcdserverpb.DowngradeResponse resp st _ us [] du ⊤
       (by show ufWire (pbSchemaOf etcdserverpb.DowngradeResponse.ty) []
-          rw [pbSchemaOf_downgradeResp]; exact hu0) $$ [state sizeCache unknownFields HUs] with #Hpb
+          rw [pbSchemaOf_downgradeResp]; exact ufWire_nilSchema hu0) $$ [state sizeCache unknownFields HUs] with #Hpb
     · iframe
     wp_auto
-    ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v0»
-    iStructNamed «$v0»
+    ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$r0»
+    iStructNamed «$r0»
     ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
     · iapply ownSlice_nil
-    imod pbMsg_alloc etcdserverpb.ResponseHeader «$v0_ptr» _ _ slice.nil [] ⊤ (ufWire_nil _)
+    imod pbMsg_alloc etcdserverpb.ResponseHeader «$r0_ptr» _ _ slice.nil [] ⊤ (ufWire_nil _)
       $$ [state sizeCache unknownFields Hnil] with #Hpbh
     · iframe
-    ihave Hwh : v3rpc.hdrW «$v0_ptr» $$ [ClusterId MemberId RaftTerm LeaderId]
+    ihave Hwh : v3rpc.hdrW «$r0_ptr» $$ [ClusterId MemberId RaftTerm LeaderId]
     · iunfold v3rpc.hdrW
       isplitr
       · ipureintro; exact Hvn
       iexists _, _, _, _
       iframe
-    imod (v3rpc.hdrRev_in ⊤ A.revR «$v0_ptr» _) $$ [Revision HR] with ⟨Hin, Hkeep⟩
+    imod (v3rpc.hdrRev_in ⊤ A.revR «$r0_ptr» _) $$ [Revision HR] with ⟨Hin, Hkeep⟩
     · iframe
-    wp_apply (hFill _ s A cid mid «$v0_ptr» _) $$ [Hwh Hin] as ⟨Hfl, %r', Hout⟩
+    wp_apply (hFill _ s A cid mid «$r0_ptr» _) $$ [Hwh Hin] as ⟨Hfl, %r', Hout⟩
     · iframe; iframe #
-    ihave ⟨HR, %dqr, Hrev, -⟩ := v3rpc.hdrRev_out A.revR «$v0_ptr» _ r' $$ [Hkeep Hout]
+    ihave ⟨HR, %dqr, Hrev, -⟩ := v3rpc.hdrRev_out A.revR «$r0_ptr» _ r' $$ [Hkeep Hout]
     · iframe
     -- the header frozen, then the response's visible fields
     iunfold v3rpc.hdrFilled at Hfl
     icases Hfl with ⟨-, %ht, %hl, Hcid, Hmid, Hrft, Hldr⟩
     ipersist Hcid; ipersist Hmid; ipersist Hrft; ipersist Hldr; ipersist Hrev
-    ihave #Hhdr2 : EtcdPb.hdrRoC «$v0_ptr» ⟨cid, mid, r', ht, hl, []⟩ $$ []
-    · iapply (EtcdPb.hdrRoC_of_frozen «$v0_ptr» _ rfl)
+    ihave #Hhdr2 : EtcdPb.hdrRoC «$r0_ptr» ⟨cid, mid, r', ht, hl, []⟩ $$ []
+    · iapply (EtcdPb.hdrRoC_of_frozen «$r0_ptr» _ rfl)
       isplitr
       · ipureintro; exact Hvn
       unfold EtcdPb.hdrFields
@@ -107,7 +107,7 @@ theorem v3rpc.maintenanceServer.Downgrade.wp_proof
     · ipureintro; exact Hl0
     isplitr
     · iunfold downgradeRespSubs
-      iexists «$v0_ptr»
+      iexists «$r0_ptr»
       iframe #
       iExactEq Hhdr2; rfl
     iframe Hpb

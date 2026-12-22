@@ -54,14 +54,14 @@ theorem version.allowedFrom_iff (cv : github_com.Masterminds.semver.v3.Version) 
   have hs : ∀ a : w64, semver.cmpSeg a a = W64 0 := fun a => version.cmpSeg_zero.2 rfl
   by_cases h1 : ma = cv.major'
   · subst h1
-    rw [if_neg (not_not.2 (hs _))]
+    rw [ite_eq_right (fun h => h (hs _))]
     by_cases h2 : mi = cv.minor' - W64 1
     · subst h2
-      rw [if_neg (not_not.2 (hs _)), if_neg (not_not.2 (hs _)), if_pos ⟨rfl, rfl⟩]
+      rw [ite_eq_right (fun h => h (hs _)), ite_eq_right (fun h => h (hs _)), ite_eq_left ⟨rfl, rfl⟩]
       exact ⟨fun _ => ⟨rfl, rfl⟩, fun _ => rfl⟩
-    · rw [if_pos (mt version.cmpSeg_zero.1 h2)]
+    · rw [ite_eq_left (mt version.cmpSeg_zero.1 h2)]
       exact ⟨fun h => absurd (version.cmpSeg_zero.1 h) h2, fun h => absurd h.2 h2⟩
-  · rw [if_pos (mt version.cmpSeg_zero.1 h1)]
+  · rw [ite_eq_left (mt version.cmpSeg_zero.1 h1)]
     exact ⟨fun h => absurd (version.cmpSeg_zero.1 h) h1, fun h => absurd h.1 h1⟩
 
 end pure
