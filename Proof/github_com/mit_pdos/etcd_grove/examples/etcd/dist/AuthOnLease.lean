@@ -58,28 +58,6 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The lease check: both directions -/
 
-/-- The reply update binds the member's principal at the view's committed log. -/
-theorem principalBindV_of_T (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
-    (u : GoString) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ∗
-        ((∃ token : GoString, ⌜tok = some token⌝ ∗ auth.tokOk (.on γa) token u) ∨ T) ⊢
-      |={⊤}=> principalBindV cl tok u := by
-  unfold principalBindV R1Upd
-  simp only [auth.tokOk]
-  iintro ⟨⟨#HT, #HR⟩, (⟨%tk, %ht, #Hk⟩ | HTt)⟩
-  · ihave %Hsh := auth.tokIssued_shape γa tk u $$ Hk
-    by_cases hpos : auth.tokIdxPos tk
-    · imod HR $$ %⊤ %tk %u %CoPset.subseteq_top Hk %hpos with #Hc
-      imodintro; iexists tk
-      isplitr
-      · ipureintro; exact ht
-      iright; iexact Hc
-    imodintro; iexists tk
-    isplitr
-    · ipureintro; exact ht
-    ileft; ipureintro; exact ⟨Hsh, hpos⟩
-  · iexfalso; iapply HT $$ HTt
-
 /-- **A member's passed lease check gives the view's**, at a member whose auth mode is `.on γa`. -/
 theorem leaseCheckV_M (T : IProp GF) (E : apply.AEnv GF) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
     (cl : Option Cluster) (tok : Option GoString) (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :

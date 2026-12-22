@@ -125,7 +125,7 @@ theorem grpcCfgOk_of_startedM_law_holds : grpcCfgOk_of_startedM.law (GF := GF) (
   grpcCfgOk_of_startedM
 
 theorem raftKV_serverM_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG) :=
-  v3rpc.raftKV_serverM
+  fun s E ρ γr wl c F d na tok => v3rpc.raftKV_serverM s E ρ γr wl c F d na tok
 
 end start
 

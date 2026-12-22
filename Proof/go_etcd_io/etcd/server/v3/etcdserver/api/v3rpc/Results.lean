@@ -165,22 +165,24 @@ open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 /-- **The server's contract in its auth mode, discharged** (`raftKV_of_serverM` at the linked
 results; the auth component's stage 4). -/
 theorem raftKV_serverM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
-    (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) (tok : Option GoString) :
+    (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) (tok : Option GoString)
+    (L₁ : List EntryModel := []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ⊢
-      raftKV s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) :=
+      raftKV s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok L₁) :=
   raftKV_of_serverM EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
     EtcdServer.wp_Txn EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     EtcdServer.wp_Cluster
     membership.RaftCluster.wp_ID EtcdServer.wp_MemberID EtcdServer.wp_Term EtcdServer.wp_Leader
-    s E ρ γr wl c F d na tok
+    s E ρ γr wl c F d na tok L₁
 
 /-- **`put_end_to_end` in the server's auth mode** (the auth component's stage 4; `srvKVAnsM` at the
 caller's token): the handler's answer, and with auth on the grant (`writeGrantOn`). Leases admitted with auth on at the
 revocable lease mode (`kvDepPreML`; auth-lease S4 item 5). -/
 theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
-    (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) :
+    (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat)
+    (L₁ : List EntryModel := []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
@@ -188,7 +190,7 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIsU r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM ρ.kv.au ρ.kv wl }}
+        kvWlIsM ρ.kv.au ρ.kv wl ∗ (match L₁ with | [] => iprop(True) | _ :: _ => srvReqLogLb ρ.raft L₁) }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Put")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -201,14 +203,18 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d)
+              (fun m => iprop(⌜ρ.kv.au = true ∧ o.leaseID = W64 0⌝ →
+              putRefusedD (srvTLSId s) E.authMode ρ tok o L₁ m)) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
-  ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, HL₁⟩ HΦ
+  ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok L₁ $$ []
   · iframe #; ipureintro; exact Hany
+  rw [kvServerAt_revR p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok)
+    (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok L₁) cid mid n rfl]
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Put p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
+  iapply (kvServer.wp_Put p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok L₁) cid mid n ctx r o) $$ [Hc Hc0 Hdep HL₁]
+  · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin HL₁; ipureintro
     first | exact ⟨trivial, Hpre⟩ | exact ⟨fun _ => rfl, trivial, Hpre⟩ | exact ⟨trivial, trivial, Hpre⟩ | exact ⟨fun _ => trivial, trivial, Hpre⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
@@ -217,11 +223,11 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   cases hc : putCheck o with
   | some e =>
     simp only [hc, srvKVAnsM]
-    icases Hpost with ⟨Hco, Hc, Hc0, Hdep', -, -⟩
+    icases Hpost with ⟨Hco, Hc, Hc0, Hdep', -⟩
     iframe
   | none =>
     simp only [hc, kvOut, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hrc, Hpe, Hrr, #Hps, -⟩, #Hgo⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hrc, Hpe, Hrr, #Hps, #Hwy⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
@@ -235,7 +241,13 @@ theorem put_end_to_endML [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     · iPkgInit
     ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
     · iPkgInit
-    iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pv Pr Pa Pe Hps Hrr Hgo
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    iapply putErrDesc_mono o (opDepQ d) (permDescOf e)
+    isplitl []
+    · iintro !> %m #Hm %ha
+      iapply putRefusedD_of_why s E ρ tok o L₁ e m ha.2 ha.1 $$ Pa Hwy Hm
+    iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pc Pr Pa Pe Hps Hrr Hgo
 
 /-- `put_end_to_endML`'s at a request of `kvDepPreM` (no lease, plain transactions). -/
 theorem put_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
@@ -260,7 +272,9 @@ theorem put_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d)
+              (fun m => iprop(⌜ρ.kv.au = true ∧ o.leaseID = W64 0⌝ →
+              putRefusedD (srvTLSId s) E.authMode ρ tok o [] m)) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, %Hwl⟩ HΦ
   iapply (put_end_to_endML p s E ρ γr wl c cid mid n ctx tok r o F d na) $$ [Hc Hc0 Hdep] HΦ
@@ -346,7 +360,8 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
               (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
             srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) err)) ∗
+            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d)
+              (rangeRefusedD (srvTLSId s) E.authMode γr c na tok o) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
@@ -366,7 +381,7 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     iframe
   | none =>
     simp only [hc, kvOut, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hcr, Hid, Hlt, #HrO, -⟩, #Hgo⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hcr, Hid, Hlt, #HrO, #Hwy⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
@@ -379,7 +394,13 @@ theorem range_end_to_endM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     · iPkgInit
     ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
     · iPkgInit
-    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pv Pm Pa Pe HrO Hgo
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    iapply rangeErrDesc_mono _ _ _ _ _ _ (permDescOf e)
+    isplitl []
+    · iintro !> %m #Hm
+      iapply rangeRefusedD_of_why s E.authMode γr c na tok o e m $$ Pa Hwy Hm
+    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pc Pm Pa Pe HrO Hgo
 
 /-- **`txn_end_to_end` in the server's auth mode** (the auth component's stage 4): at the mode's
 model (`txnReadAnsM`), with auth on a read-only transaction's checks (`txnAuthed`) and a writing

@@ -333,17 +333,16 @@ theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
           ¬ σ.leaseMissing o.leaseID)) Ψe := by
   unfold etcdPutSpecVOn writeAuD
   iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
-  isplitr
-  · iexact HΨe
   iexists (fun σ => iprop(Q σ ∗
-    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ))
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ)), L₀
+  isplitr
+  · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitr
   · ipureintro; exact hl
   isplitl []
-  · iexists L₀
-    isplitr
-    · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
-    iapply (kvAu1G_of_Datt Γ P om ho conn md _ _ L₀ Q)
+  · iapply (kvAu1G_of_Datt Γ P om ho conn md _ _ L₀ Q)
     iframe Ha
     simp only [opGrantD]
     iexact Hau
@@ -437,11 +436,9 @@ theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView)
 theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (Rep := pbPutResponse) (etcdPutSpecVOn (GF := GF) Γ) := by
   intro md o Φ Φ' Ψe
   unfold etcdPutSpecVOn
-  iintro ⟨⟨#HΨ, %Q, Hl, HL, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
-  iexists Q
-  iframe Hl HL
+  iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hl, Hu, Hk⟩, #Hw⟩
+  iexists Q, L₀
+  iframe HL HΨ Hl Hu
   iintro %r H1 H2
   ihave Hr := Hk $$ H1 H2
   ispecialize Hw $$ %r Hr

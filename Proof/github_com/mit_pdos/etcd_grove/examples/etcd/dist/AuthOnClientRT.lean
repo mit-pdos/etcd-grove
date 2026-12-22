@@ -42,11 +42,9 @@ theorem etcdRangeSpecVOn_mono (Γ : DistView) (mid : w64) :
     postMonoMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (etcdRangeSpecVOn (GF := GF) Γ mid) := by
   intro md o Φ Φ' Ψe
   unfold etcdRangeSpecVOn
-  iintro ⟨⟨#HΨ, %Q, %L₀, HL, Hu, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hu, Hk⟩, #Hw⟩
   iexists Q, L₀
-  iframe HL Hu
+  iframe HL HΨ Hu
   iintro %r H1 H2
   ihave Hr := Hk $$ H1 H2
   ispecialize Hw $$ %r Hr
@@ -80,11 +78,11 @@ theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView)
       etcdRangeSpecVOn Γ mid md o (fun m => iprop(|={⊤}=> rangePostD eps Γ γR P L₀ o Q mid m)) Ψe := by
   unfold etcdRangeSpecVOn
   iintro ⟨#HΨe, #Hat, #HL0, Hu⟩
-  isplitr
-  · iexact HΨe
   iexists Q, L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitl [Hu]
   · icases Hu with (%H | #Hau)
     · ileft; ipureintro; exact H
