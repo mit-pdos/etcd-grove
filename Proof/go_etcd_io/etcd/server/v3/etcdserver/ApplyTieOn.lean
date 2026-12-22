@@ -310,7 +310,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         refine ⟨ha, o', ?_, h3 hn, rfl⟩
         unfold adminStepO
         rw [hkd]
@@ -341,7 +341,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         refine ⟨ha, o', ?_, h3 hn, rfl⟩
         unfold adminStepO
         rw [hkd]
@@ -372,7 +372,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         refine ⟨ha, o', ?_, h3 hn, rfl⟩
         unfold adminStepO
         rw [hkd]
@@ -403,7 +403,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         refine ⟨ha, o', ?_, h3 hn, rfl⟩
         unfold adminStepO
         rw [hkd]
@@ -413,7 +413,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
       simp only [apply.AdminReq.result]
       icases Hres with ⟨%en, -, Hx, -, %hk⟩
       ihave ⟨%st1, %o', %h, Ho⟩ := adminOutX_on_noExtraE γa (Own γa) hs _ _ $$ Hx
-      obtain ⟨h1, h2, h3, -⟩ := h
+      obtain ⟨h1, h2, h3, h4⟩ := h
       rw [hl] at h1; cases h1
       iexists histAfter hs o', outState st o'
       iframe Ho
@@ -432,7 +432,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
       iexists v
       iframe Hv
       ipureintro
-      intro hn
+      refine ⟨fun hn => ?_, h4⟩
       refine ⟨ha, o', ?_, h3 hn, rfl⟩
       unfold adminStepO
       rw [hkd]
@@ -448,7 +448,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
       simp only [apply.AdminReq.result]
       icases Hres with ⟨%en, -, Hx, -, %hk⟩
       ihave ⟨%st1, %o', %h, Ho⟩ := adminOutX_on_noExtraE γa (Own γa) hs _ _ $$ Hx
-      obtain ⟨h1, h2, h3, -⟩ := h
+      obtain ⟨h1, h2, h3, h4⟩ := h
       rw [hl] at h1; cases h1
       have hO : adminStepO rq st o' := by
         unfold adminStepO; rw [hkd]
@@ -470,7 +470,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
       iexists v
       iframe Hv
       ipureintro
-      intro hn
+      refine ⟨fun hn => ?_, h4⟩
       exact ⟨ha, o', hO, h3 hn, rfl⟩
     · -- `UserDelete` (nomode D3)
       cases hm : rq.authUserDelete with
@@ -499,7 +499,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         exact ⟨ha, o', hO, h3 hn, rfl⟩
     · -- `UserChangePassword` (nomode D3)
       cases hm : rq.authUserChangePassword with
@@ -528,7 +528,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         exact ⟨ha, o', hO, h3 hn, rfl⟩
     · -- `UserRevokeRole` (nomode D3)
       cases hm : rq.authUserRevokeRole with
@@ -557,7 +557,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         exact ⟨ha, o', hO, h3 hn, rfl⟩
     · -- `RoleDelete` (nomode D3)
       cases hm : rq.authRoleDelete with
@@ -586,7 +586,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         exact ⟨ha, o', hO, h3 hn, rfl⟩
     · -- `RoleRevokePermission` (nomode D3)
       cases hm : rq.authRoleRevokePermission with
@@ -615,7 +615,7 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         iexists v
         iframe Hv
         ipureintro
-        intro hn
+        refine ⟨fun hn => ?_, h4⟩
         exact ⟨ha, o', hO, h3 hn, rfl⟩
     · cases had
 

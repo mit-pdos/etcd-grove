@@ -93,13 +93,12 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   -- (k8s etcd3 7c-2 part 2, S7) none of them is a read error
   ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
   · iPkgInit
-  ihave ⟨⟨%aNC, #HaNC, #DNC⟩, ⟨%aNL, #HaNL, #DNL⟩, ⟨%aIV, #HaIV, #DIV⟩, ⟨%aNoL, #HaNoL, #DNoL⟩⟩ :=
+  ihave ⟨⟨%aNC, #HaNC, #DNC⟩, ⟨%aIV, #HaIV, #DIV⟩, ⟨%aNoL, #HaNoL, #DNoL⟩⟩ :=
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.interceptorErrsNotRead $$ Prt
   icombine HeNC HaNC gives %QNC
-  icombine HeNL HaNL gives %QNL
   icombine HeIV HaIV gives %QIV
   icombine HeNoL HaNoL gives %QNoL
-  cases QNC; cases QNL; cases QIV; cases QNoL
+  cases QNC; cases QIV; cases QNoL
   -- (#84 (ii) S9, 2026-12-05) nor a refusal: their descriptions (S8's `errVarDescs`)
   icases Hed with ⟨-, -, -, -, -, -, -, -, #HdNC, #HdIV, #HdNoL⟩
   iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.errVarDesc at HdNC HdIV HdNoL
