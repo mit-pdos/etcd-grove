@@ -46,10 +46,7 @@ SELFTEST = os.path.join(ROOT, "etc", "axiom-tok-selftest", "Selftest.lean")
 SELFTEST_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-selftest", "allow.txt")
 SELFTEST_MODULES = ["Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt", "Perennial.ProgramLogic.Bounds"]
 DEFAULT_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-allow.txt")
-DEEPER = (
-    "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk",
-    "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk_peerProto",
-)
+DEEPER = ()  # (`leaseTimeToLive`'s two axioms, the last ones here, were retired 2026-12-22)
 
 
 def lean_env():

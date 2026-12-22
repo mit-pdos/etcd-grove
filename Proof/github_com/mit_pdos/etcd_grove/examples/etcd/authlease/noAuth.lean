@@ -120,7 +120,7 @@ theorem noAuth.wp_proof
   · unfold akOut; iexact Hout0
   (try wp_auto)
   ihave #Hnil := leaseOptsAt_nil (GF := GF)
-  wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
+  wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
       ci (akOut who) cd id slice.nil []) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
     iapply (ttl_attempt_refuted s E (mvcc.api.mvccLeases E.γ) γa who conn _ n ml _ _ hout)
@@ -150,7 +150,7 @@ theorem noAuth.wp_proof
   ihave #Hopts := leaseOptsAt_one (GF := GF) _ f (fun _ => true) $$ [Hslo Hf]
   · iframe #
   (try wp_auto)
-  wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
+  wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) (fun _ => iprop(|={⊤}=> False))
       ci (akOut who) cd id _ [fun _ => true]) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
     iapply (ttl_attempt_refuted s E (mvcc.api.mvccLeases E.γ) γa who conn _ n ml _ _ hout)

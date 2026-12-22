@@ -35,7 +35,7 @@ Perennial.EtcdGrove.etcdLeaseLeasesSpecLiveW
 Perennial.EtcdGrove.etcdLeaseLeasesSpecAnyW
 Perennial.EtcdGrove.etcdLeaseTTLSpecW
 Perennial.EtcdGrove.client.etcdAuthenticateSpecW
-# auth on (O2, 2026-11-23): the TLS fact `T` and the lease-TTL row fact `R` are parameters
+# auth on (O2, 2026-11-23): the TLS fact `T` is a parameter
 Perennial.EtcdGrove.client.etcdPutSpecOnW
 Perennial.EtcdGrove.client.etcdDeleteSpecOnW
 Perennial.EtcdGrove.client.etcdRangeSpecOnW
@@ -61,7 +61,7 @@ Perennial.EtcdGrove.kvCpOk
 neg Perennial.EtcdGrove.client.etcdPutSpec
 neg Perennial.EtcdGrove.pbPutRequest
 neg Perennial.EtcdGrove.srvTLSId
-neg Perennial.EtcdGrove.leaseTTLRow
+neg Perennial.EtcdGrove.leaseTTLRowR
 neg Perennial.EtcdGrove.client.etcdPutSpecOn
 # etcd-dist D7 (d), 2026-11-23: the cluster's ghost state the distributed start allocates
 # (`notes/etcd-dist-plan.md`, "D7"); since the idutil split (`d7-idsplit`) the claims too, and

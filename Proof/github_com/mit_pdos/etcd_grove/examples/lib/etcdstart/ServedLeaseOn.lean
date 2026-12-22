@@ -53,7 +53,7 @@ def etcdLeaseServedOn (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqN
       (client.etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseRevoke" (client.etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseTimeToLive"
-      (client.etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) ∗
+      (client.etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseLeases"
       (client.etcdLeaseLeasesSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)))
 

@@ -49,7 +49,7 @@ abbrev localLeaseRuns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ql : Loc) (
     grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
       (@! etcdserverpb._Lease_LeaseTimeToLive_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (client.etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)))
+      ics (client.etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)))
 
 /-- **`localLeaseRuns_of_server` from the lessor's reader side** (#98 srvd-on2, 2026-12-19): all it reads of the
 member's lease readiness (`srvLessorRd`, `lessorRdPool`), which the no-crash member's `srvLeaseRdN` holds. Over a TTL
@@ -334,12 +334,12 @@ theorem etcdLeaseLeasesSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   imodintro; iframe Hnc
   iapply Hk $$ %r %hnd Hchk
 
-theorem etcdLeaseTTLSpecVOn_live (T R : IProp GF) [Persistent T] (s : Loc)
+theorem etcdLeaseTTLSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (hM : E.authMode = .on γa) (hau : ρ.kv.au = true)
     (hk : kvCongr ρ.kv Γ.kv) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md req Φ Ψe, leaseReadMember T s E ρ.rd Γ mid γa ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
-      |NC={⊤}=> client.etcdLeaseTTLSpecMdW T R E (mvcc.api.mvccLeases E.γ) md req
+      |NC={⊤}=> client.etcdLeaseTTLSpecMdW T E (mvcc.api.mvccLeases E.γ) md req
         (fun m => iprop(|NC={⊤}=> Φ m)) Ψe := by
   intro md req Φ Ψe
   unfold leaseReadMember readMember etcdLeaseTTLSpecVOn
@@ -353,7 +353,7 @@ theorem etcdLeaseTTLSpecVOn_live (T R : IProp GF) [Persistent T] (s : Loc)
   iunfold client.etcdLeaseTTLSpecMdW
   rw [hM]; simp only [auth.authPubLbM]
   iframe HΨe; iexists n, j; iframe Hn' Hj
-  iintro %r %hid - Hchk Hkeys Hnc
+  iintro %r %hid Hchk Hkeys Hnc
   imod leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk] with Hchk
   · isplitr [Hchk]
     · iExactEq Hw; rfl
@@ -409,8 +409,7 @@ theorem authLeaseRuns_of_convP [HasExt reflectExt]
         grpcRunOkMd (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) mh srv ics
           (etcdLeaseLeasesSpecVOn Γ mid))
     (hTl : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
-      P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd (srvTLSId s)
-          (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) ⊢
+      P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) ⊢
         grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
           (etcdLeaseTTLSpecVOn Γ mid)) :
     P ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvPeerRt s ∗ srvAuthLb s E ∗
@@ -464,8 +463,7 @@ theorem authLeaseRuns_of_conv [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.KVA
         grpcRunOkMd (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) mh srv ics
           (etcdLeaseLeasesSpecVOn Γ mid))
     (hTl : ∀ (mh : val) (srv : GoInterface) (ics : List GoFunc),
-      P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd (srvTLSId s)
-          (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ)) ⊢
+      P ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ)) ⊢
         grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
           (etcdLeaseTTLSpecVOn Γ mid)) :
     P ∗ srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) ∗ srvPeerRt s ∗ srvAuthLb s E ∗
@@ -534,7 +532,7 @@ theorem authLeaseRuns_of_server [HasExt reflectExt] (ql pl s : Loc) (A : v3rpc.K
     (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) _ _ _ _ _ _
       (etcdLeaseLeasesSpecVOn_live T s E ρ Γ mid γa hM hau hk hr))
     (fun _ _ _ => grpcRunOkMd_lease (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) _ _ _ _ _ _
-      (etcdLeaseTTLSpecVOn_live T (leaseTTLRow s γl) s E ρ Γ mid γa hM hau hk hr)))
+      (etcdLeaseTTLSpecVOn_live T s E ρ Γ mid γa hM hau hk hr)))
   isplitr
   · iexact Hread
   isplitr

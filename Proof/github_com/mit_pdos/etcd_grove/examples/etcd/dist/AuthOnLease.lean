@@ -20,7 +20,7 @@ names (the auth mode `.on (Γ.au mid)`), its check `leaseCheckV`, the reply's co
   token fact give the entry's precondition; its reply gives the axiom's post (`leasesPostD`).
 
 **`Lease/LeaseTimeToLive`** (`etcdLeaseTTLSpecVOn Γ mid`, #84 part 2 TTL, 2026-12-07): the same for
-`client.etcdLeaseTTLSpecMdW` (the TTL row's fact dropped), both directions: `etcdLeaseTTLSpecVOn_M`, and
+`client.etcdLeaseTTLSpecMdW`, both directions: `etcdLeaseTTLSpecVOn_M`, and
 `etcdLeaseTTLSpecVOn_D` to `Lease_TimeToLiveOn_dist`'s post (`ttlPostD`), with keys the reply's keys' check too.
 -/
 module
@@ -202,12 +202,12 @@ theorem etcdLeaseLeasesSpecVOn_D (Γ : DistView) (mid : w64) (P : Option GoStrin
 /-! ## `Lease/LeaseTimeToLive` (#84 part 2 TTL, 2026-12-07) -/
 
 /-- **Server side of `LeaseTimeToLive`**: a caller of the entry meets the member's spec, at a member whose auth mode is
-`.on (Γ.au mid)`, at any TTL row `R` (the entry drops its fact) and any lessor `γl` of which the member has a lower
+`.on (Γ.au mid)`, at any lessor `γl` of which the member has a lower
 bound (as `etcdLeaseLeasesSpecVOn_M`). -/
-theorem etcdLeaseTTLSpecVOn_M (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName) (Γ : DistView)
+theorem etcdLeaseTTLSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName) (Γ : DistView)
     (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (m : Nat) :
     ∀ md req Φ Ψe, memberWV T Γ mid ∗ lease.lessorLb γl m ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
-      etcdLeaseTTLSpecMdW T R E γl md req (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
+      etcdLeaseTTLSpecMdW T E γl md req (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md req Φ Ψe
   obtain ⟨id, b⟩ := req
   unfold etcdLeaseTTLSpecVOn etcdLeaseTTLSpecMdW
@@ -217,7 +217,7 @@ theorem etcdLeaseTTLSpecVOn_M (T R : IProp GF) [Persistent T] (E : apply.AEnv GF
   · iexact HΨe
   iexists n, m
   iframe Hn Hm
-  iintro %r %Hid - Hc Hkv
+  iintro %r %Hid Hc Hkv
   imod leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [$HM $Hc] with Hc
   ihave Hc := leaseCheckV_true _ _ _ _ _ $$ Hc
   cases b

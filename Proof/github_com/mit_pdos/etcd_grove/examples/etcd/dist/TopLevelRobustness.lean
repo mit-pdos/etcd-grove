@@ -3,8 +3,8 @@ Keep the old boot helpers for deployments using the original service table
 and the members-only boot used by Kubernetes.
 The network model is closed-world: only the deployment's programs listen at its peer addresses (the net extension's
 one protocol per address). Since narrow R1 (2026-12-21) the no-crash member's `Serve` (`Serve_dist.wp_proof`, over
-`EtcdServer.leaseTimeToLive.implOk_peerProto`) rests on that instead of `EtcdEnv.leasePeers`; the premise stays in
-the statements for the crash line's lease reads (`implOk`). -/
+`EtcdServer.leaseTimeToLive.specPeer`) rests on that instead of `EtcdEnv.leasePeers`; the premise stays in
+the statements for the crash line's lease reads (`leaseTimeToLive.spec`). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NoCrashTransfer

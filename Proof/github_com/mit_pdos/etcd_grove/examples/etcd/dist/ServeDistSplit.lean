@@ -4,7 +4,7 @@
 `leasePeersOk`) and `Serve_dist.specOn` (auth on) give `Serve_dist.spec` under `leasePeersOk`. Both halves are
 proved since 2026-12-19 (at `specN`'s slots: `specN_of_split`, `Serve_dist.wp_proof` in `ServeOnNCLinked.lean`); since
 narrow R1 (2026-12-21) the auth-off half is `specOffNP`, without `leasePeersOk`, over the TTL contract
-`leaseTimeToLive.specPeer` (`implOk_peerProto`), so `Serve_dist.wp_proof` takes no premise.
+`leaseTimeToLive.specPeer`, so `Serve_dist.wp_proof` takes no premise.
 -/
 module
 

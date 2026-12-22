@@ -149,10 +149,10 @@ theorem leaseLeasesRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl
     (Iris.fupd_mono (Iris.BI.exists_elim fun j => etcdLeaseLeasesSpecVOn_M T E γl Γ mid hM j md u Φ Ψe))
 
 /-- LeaseTimeToLive: `etcdLeaseTTLSpecVOn_M` at the view, at a lessor lower bound of the reader's invariant. -/
-theorem leaseTTLRun_NC (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName)
+theorem leaseTTLRun_NC (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName)
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid))
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
-    iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd T R E γl) ⊢
+    iprop(memberWV T Γ mid ∗ lease.lessorRdInv γl) ∗ grpcRunOkMd mh srv ics (client.etcdLeaseTTLSpecMd T E γl) ⊢
       grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) mh srv ics
         (etcdLeaseTTLSpecVOn Γ mid) := by
   exact grpcRunOkMd_reply mh srv ics _ _ _ false fun md req Φ Ψe =>
@@ -163,7 +163,7 @@ theorem leaseTTLRun_NC (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl 
       imodintro
       iexists j
       iframe Hw Hj H).trans
-    (Iris.fupd_mono (Iris.BI.exists_elim fun j => etcdLeaseTTLSpecVOn_M T R E γl Γ mid hM j md req Φ Ψe))
+    (Iris.fupd_mono (Iris.BI.exists_elim fun j => etcdLeaseTTLSpecVOn_M T E γl Γ mid hM j md req Φ Ψe))
 
 /-- Authenticate: `etcdAuthenticateSpecV_M`, at a member whose auth names are the view's (no bridge). -/
 theorem authnRun_NC (Γ : DistView) (mid : w64) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
@@ -279,7 +279,7 @@ theorem Serve_dist.servesOnNC [HasExt reflectExt]
       (fun mh srv ics => (Iris.BI.sep_mono_left (by iintro ⟨#H, -⟩; iexact H)).trans
         (leaseRevokeRun_NC T E ρ Γ mid hM hk hh hr mh srv ics))
       (fun mh srv ics => leaseLeasesRun_NC T E γl Γ mid hM mh srv ics)
-      (fun mh srv ics => leaseTTLRun_NC T (leaseTTLRow s γl) E γl Γ mid hM mh srv ics) $$ []
+      (fun mh srv ics => leaseTTLRun_NC T E γl Γ mid hM mh srv ics) $$ []
   · isplitr
     · iframe Hmw Hri
     iframe #
@@ -403,9 +403,9 @@ theorem Serve_dist.specOnN_holds [HasExt reflectExt] [_root_.Perennial.net.Assum
 
 /-- **`etcdstart.Serve` on a member machine, proved** (#98 Serve_dist lead, 2026-12-19): `Serve_dist.specN` from its
 two halves `specOnNP_holds` and `specOffNP_holds`, at the linked TTL contract `EtcdServer.wp_leaseTimeToLivePeer`
-(`leaseTimeToLive.specPeer`, from the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto`). A theorem
+(`leaseTimeToLive.specPeer`, proved over its body since 2026-12-22). A theorem
 since 2026-12-19, under the deployment premise `leasePeersOk` until narrow R1 (2026-12-21), which replaced it by
-`implOk_peerProto` (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
+the trust-boundary axiom `implOk_peerProto`, retired since (the member's peer URLs answer raft's peer protocol, which `isServerReqM` already carries); until
 2026-12-19 the trust-boundary axiom of the same name (`Proof/.../etcd/dist/ServeDist.lean`, deleted; its docstring, in
 git history, says why each entry of the table is true of Go), whose text lacked `leasePeersOk` (coordinator-E #92
 7587499593: false of Go without it, a follower's `LeaseTimeToLive` forwarding to the leader's peer URLs,

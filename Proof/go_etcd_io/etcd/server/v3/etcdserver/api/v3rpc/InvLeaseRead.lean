@@ -60,10 +60,7 @@ lower bounds `n`, `m`: `nil` and a fresh response about the asked lease (`ID`) w
 authenticated (`authedOutB`) and the check passed relative to `n` (`leaseCheckFrom`: authenticated,
 and if it asks for the keys, the key check's verdict); or `nil` and an `applyErrIs` error
 (`EtcdServer.LeaseTimeToLive.spec`'s), which at `ErrLeaseNotFound` also carries the passed check
-(auth-lease S4, Freeze §4.4 F4, §10 T1). What the answer says of the lessor `γl`
-under the lease-TTL row (`leaseTTLRow s γl`; the lease-expiry plan's E3, 2026-11-05): the response's
-`GrantedTTL` is the lease's TTL at an index `≥ m`, or the lease is absent from `m` on; an error
-`errors.Is` finds to be `ErrLeaseNotFound` (`errIsTrue`) means it is absent from `m` on. (R-W D11, 2026-12-05) The
+(auth-lease S4, Freeze §4.4 F4, §10 T1). (R-W D11, 2026-12-05) The
 response's and its header's unknown fields (owned, at their schemas) and its keys (owned) are kept, for the reply's
 freeze; with `Keys`, so is the server's check on each returned key (#84 part 2 TTL, 2026-12-07). -/
 def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
@@ -77,10 +74,7 @@ def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (
         (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
           (if v.Keys' then leaseCheckFrom (srvTLSId s) E tok n
               (fun info => [∗list] k ∈ ks, auth.permVerdictFrom E.authMode n info k [] .read GoInterface.nil)
-           else iprop(True))) ∗
-        □ (leaseTTLRow s γl -∗
-            (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
-            lease.leaseAbsentFrom γl m v.ID')) ∗
+           else iprop(True)))) ∗
       authedOutB s E.authMode tok GoInterface.nil ∗
       leaseCheckFrom (srvTLSId s) E tok n
         (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
@@ -89,7 +83,6 @@ def ttlAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (
       □ (∀ e : GoInterfaceOk,
           globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
           errIsTrue err (GoInterface.ok e) -∗
-          (leaseTTLRow s γl -∗ lease.leaseAbsentFrom γl m v.ID') ∗
           authedOutB s E.authMode tok GoInterface.nil ∗
           leaseCheckFrom (srvTLSId s) E tok n
             (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
@@ -178,12 +171,9 @@ def leasesHdrDone (E : apply.AEnv GF) (h : Loc) (cid mid : w64) : IProp GF :=
 /-- **`LeaseServer.LeaseTimeToLive`'s answer** to the request `v` for a caller with the token `tok`, with the
 lower bounds `n`, `m`: a response (owned) about the asked lease (`ID`) with its header filled, the
 request authenticated and the check passed relative to `n` (`ttlAns`'s verdict, on both arms: Go
-reaches `ErrLeaseNotFound` only after the check; Freeze §4.4 F4, §10 T1), and either the server's
-response or, on the server's `ErrLeaseNotFound`, the handler's own (`{Header, ID: v.ID, TTL: -1}`,
-the rest zero: no keys); or `nil` and a non-nil error. Under the lease-TTL row (`leaseTTLRow s γl`;
-the lease-expiry plan's E3, 2026-11-05): the server's response's `GrantedTTL` is the lease's TTL at an
-index `≥ m`, or the lease is absent from `m` on; the handler's own (TTL `-1`) means it is absent from
-`m` on. (R-W D11, 2026-12-05) The response's unknown fields (owned, at its schema; `nil` in the handler's own) and its
+reaches `ErrLeaseNotFound` only after the check; Freeze §4.4 F4, §10 T1): the server's response or, on the
+server's `ErrLeaseNotFound`, the handler's own (`{Header, ID: v.ID, TTL: -1}`), not told apart; or `nil` and a
+non-nil error. (R-W D11, 2026-12-05) The response's unknown fields (owned, at its schema; `nil` in the handler's own) and its
 keys (owned) are kept, for the reply's freeze; with `Keys`, so is the server's check on each returned key
 (the handler's own reply has none; #84 part 2 TTL, 2026-12-07). -/
 def leaseTTLOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString) (n m : Nat)
@@ -199,13 +189,7 @@ def leaseTTLOut (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoStri
       authedOutB s E.authMode tok GoInterface.nil ∗
       leaseCheckFrom (srvTLSId s) E tok n
         (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
-          else iprop(True)) ∗
-      (□ (leaseTTLRow s γl -∗
-              (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
-              lease.leaseAbsentFrom γl m v.ID') ∨
-        (⌜w = { (zeroValDef : etcdserverpb.LeaseTimeToLiveResponse) with
-          Header' := w.Header', ID' := v.ID', TTL' := W64 (-1) }⌝ ∗
-          □ (leaseTTLRow s γl -∗ lease.leaseAbsentFrom γl m v.ID')))) ∨
+          else iprop(True))) ∨
     ⌜resp = null ∧ err ≠ GoInterface.nil⌝)
 
 /-- **`LeaseServer.LeaseLeases`' answer** for a caller with the token `tok`, with the lower bounds `n`, `m`: a

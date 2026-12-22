@@ -522,9 +522,9 @@ EtcdServer__promoteMember: EtcdServer__checkMembershipOperationPermission raftpb
 EtcdServer__checkLeaseRenew: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore lease_lessor__Lookup lease_Lease__Keys
 EtcdServer__checkLeaseTimeToLive: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore lease_lessor__Lookup lease_Lease__Keys
 # The lease read entry points (the lease-read plan, 2026-10-31). The trust boundary:
-# `leaseTimeToLive` (names-only, a contract: the leader's re-lookup and the follower's forwarding).
+# `leaseTimeToLive`: the leader's re-lookup (`leaseTimeToLiveAsPrimary`) and the follower's forwarding.
 EtcdServer__leaseTimeToLive: EtcdServer__leaseTimeToLiveAsPrimary EtcdServer__waitLeader EtcdServer__isLeader leasehttp_TimeToLiveHTTP config_ServerConfig__ReqTimeout errors_Is errors_IsCtxErr errors_IsStatusErr
-# Its contract without `leasePeersOk` (narrow R1, 2026-12-21: `implOk_peerProto`), for `Serve_dist.wp_proof`.
+# Its contract without `leasePeersOk` (narrow R1, 2026-12-21), for `Serve_dist.wp_proof`.
 EtcdServer__leaseTimeToLive+Peer: EtcdServer__leaseTimeToLiveAsPrimary EtcdServer__waitLeader EtcdServer__isLeader leasehttp_TimeToLiveHTTP config_ServerConfig__ReqTimeout errors_Is errors_IsCtxErr errors_IsStatusErr
 EtcdServer__checkLeaseTimeToLiveKeys: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeaseTimeToLive EtcdServer__leaseTimeToLive EtcdServer__checkLeaseTimeToLiveKeys EtcdServer__AuthStore
@@ -547,8 +547,7 @@ EtcdServer__MoveLeader: membership_RaftCluster__Member EtcdServer__Logger EtcdSe
 proto_UnmarshalKeepAliveResp: proto_modelOfTyped =LeaseKeepAliveResponse.wp_PbModelUnmarshal pbcodec_Error__Error
 leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalKeepAliveResp =pbLeaseKeepAliveReqC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain fmt_ErrorfPlainB fmt_ErrorfErrsNotB
 # (T5(b), 2026-12-05) `TimeToLiveHTTP` proved at its host's protocol (`notes/ttlhttp-plan.md`), over `ClientDo`
-# and `bytes.NewReader` (trust boundary) and `readResponse`: an exported result until `leaseTimeToLive`'s
-# follower arm uses it
+# and `bytes.NewReader` (trust boundary) and `readResponse`; `leaseTimeToLive`'s follower arm uses it
 bytes_NewReader:
 leasehttp_ClientDo:
 leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClose_ok httputil_GracefulClose =_root_.Perennial.io.wp_ReadAll fmt_ErrorfPlain

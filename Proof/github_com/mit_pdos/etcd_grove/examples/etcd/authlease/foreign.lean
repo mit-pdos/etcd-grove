@@ -105,7 +105,7 @@ theorem foreign.wp_proof
   ihave #Hopts := leaseOptsAt_one (GF := GF) _ f (fun _ => true) $$ [Hslo Hf]
   · iframe #
   (try wp_auto)
-  wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) E (mvcc.api.mvccLeases E.γ))
+  wp_apply (wp_TimeToLive lp conn [addr] (etcdLeaseTTLSpecMd (srvTLSId s) E (mvcc.api.mvccLeases E.γ))
       (fun r => iprop(∃ tok : Option GoString, (|={⊤}=> akTokSeen γa who tok) ∗
         leaseCheckFrom (srvTLSId s) E tok n (fun info =>
           [∗list] j ∈ r.keys, auth.permVerdictFrom E.authMode n info j [] .read GoInterface.nil)))

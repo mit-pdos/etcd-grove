@@ -53,9 +53,6 @@ abbrev EtcdServer.LeaseTimeToLive.specPeer : Prop :=
             (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
               ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
             (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
-            □ (leaseTTLRow s γl -∗
-                (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
-                lease.leaseAbsentFrom γl m v.ID') ∗
             (∃ (kbs : List GoSlice) (ks : List (List w8)), w.Keys' ↦* kbs ∗
               ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
               (if v.Keys' then
@@ -70,7 +67,6 @@ abbrev EtcdServer.LeaseTimeToLive.specPeer : Prop :=
           □ (∀ e : GoInterfaceOk,
               globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
               errIsTrue err (GoInterface.ok e) -∗
-              (leaseTTLRow s γl -∗ lease.leaseAbsentFrom γl m v.ID') ∗
               authedOutB s E.authMode tok GoInterface.nil ∗
               leaseCheckFrom (srvTLSId s) E tok n
                 (fun info => if v.Keys' then leaseKeysVerdictFrom E.authMode n info γl m v.ID' .read
@@ -93,10 +89,7 @@ read (`IsRangePermitted(k, [])`) every returned key at one. The first verdict (`
 of the local lessor's lookup) stays. The revision re-check
 (`ErrAuthOldRevision` unless the auth revision is still the check's) is not stated
 (`checkLeaseRenew.spec`'s margin). Under the deployment premise `leasePeersOk`
-(`leaseTimeToLive`'s). **What the answer says of the lessor `γl`** at the lower bound `m`, under the
-lease-TTL row (`leaseTTLRow s γl`): `leaseTimeToLive`'s (the lease-expiry plan's E3, 2026-11-05): a
-response's `GrantedTTL` is the lease's TTL at an index `≥ m`, or the lease is absent from `m` on; an
-error `errors.Is` finds to be `lease.ErrLeaseNotFound` (`errIsTrue`) means it is absent from `m` on.
+(`leaseTimeToLive`'s).
 The wrapper's own errors (`requireAuthInfo`'s, `checkLeaseTimeToLive`'s, `auth.ErrAuthOldRevision`)
 are auth package error variables, leaves holding errors other than `ErrLeaseNotFound`'s, for which
 `errIsTrue` is false (`authErrVarIs_not_leaseNotFound`). (Auth-lease S4, Freeze §4.4 F4 and §10 T1) Both

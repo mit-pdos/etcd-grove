@@ -321,8 +321,7 @@ def etcdLeaseLeasesSpecVOn (Γ : DistView) (mid : w64) :
 /-- **The auth-on `Lease/LeaseTimeToLive` entry of `Γ` at member `mid`** (`client.etcdLeaseTTLSpecMdW` at the view,
 #84 part 2 TTL, 2026-12-07): the reply's lease is the request's; the check passed at the token (with keys, read on every
 key the lease holds from `m` on, until #84 7728922654, 2026-12-15: now no fact at the view's lessor); with keys, the
-check passed on each key the reply returns. The TTL row's fact is left
-out (`R` is not heap-free; `Lease_TimeToLiveOn_dist` claims nothing of TTL or GrantedTTL). -/
+check passed on each key the reply returns. Nothing is said of TTL or GrantedTTL. -/
 def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>

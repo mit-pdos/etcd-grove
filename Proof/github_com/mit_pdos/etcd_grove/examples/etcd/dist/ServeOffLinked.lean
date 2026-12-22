@@ -562,14 +562,14 @@ theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : 
     iframe #
   · cases he -- the keep-alive branch is gone: `split` decided `name = KA` false from `hka`
 
-theorem leaseEnts_rev_at [EM : EtcdModel GF] (γl localL : GName) (R : IProp GF) (ql : Loc) (ics sics : List GoFunc)
+theorem leaseEnts_rev_at [EM : EtcdModel GF] (γl localL : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (name : GoString) (ent : GrpcSvcEntry GF)
     (γk γk' : KVNames) (hk : kvCongr γk' γk)
     (he : etcdLeaseSvc (GF := GF) γl γk .revocable name = some ent)
     (hka : name ≠ go!"/etcdserverpb.Lease/LeaseKeepAlive") :
-    □ (lease.lessorLb γl 0 ∗ lease.lessorLb localL 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive localL R)) ∗
+    □ (lease.lessorLb γl 0 ∗ lease.lessorLb localL 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive localL)) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
         grantRun ql ics (leaseSpecMd (etcdLeaseGrantSpecLiveV γl γk))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
@@ -602,30 +602,30 @@ theorem leaseEnts_rev_at [EM : EtcdModel GF] (γl localL : GName) (R : IProp GF)
     simp only [Option.some.injEq] at he
     subst he
     refine .trans ?_ (ttlEnt_served localL ql ics sics regs sregs HLr hnd _ (leaseSpecMd_mono (Rq := pbLeaseTimeToLiveRequest) (Rp := pbLeaseTimeToLiveResponse) _
-      etcdLeaseTTLSpecV (etcdLeaseTTLSpecLive localL R)
+      etcdLeaseTTLSpecV (etcdLeaseTTLSpecLive localL)
       (fun m Φ => by
         unfold etcdLeaseTTLSpecLive
         iintro ⟨#Hlb, H⟩
-        iapply (etcdLeaseTTLSpecV_M localL R 0 m Φ) $$ [Hlb H]
+        iapply (etcdLeaseTTLSpecV_M localL 0 m Φ) $$ [Hlb H]
         iframe #
         iexact H)))
     iintro #⟨-, #Hlb, #H, -, -⟩
     iframe #
   · cases he -- the keep-alive branch is gone: `split` decided `name = KA` false from `hka`
 
-theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc) (ics sics : List GoFunc)
+theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (name : GoString) (ent : GrpcSvcEntry GF)
     (γk γk' : KVNames) (hk : kvCongr γk' γk)
     (he : etcdLeaseSvc (GF := GF) γl γk .revocable name = some ent)
     (hka : name ≠ go!"/etcdserverpb.Lease/LeaseKeepAlive") :
-    □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl R)) ∗
+    □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl)) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
         grantRun ql ics (leaseSpecMd (etcdLeaseGrantSpecLiveV γl γk))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
   iintro #⟨#Hlb, #HT, #HL, #HG⟩
-  iapply leaseEnts_rev_at (EM := EM) γl γl R ql ics sics regs sregs HLr hnd name ent γk γk' hk he hka
+  iapply leaseEnts_rev_at (EM := EM) γl γl ql ics sics regs sregs HLr hnd name ent γk γk' hk he hka
   imodintro; iframe #
 
 -- END LEASE
@@ -867,7 +867,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
     iintro !> %name %ent %he
     obtain ⟨he, hka⟩ := he
     iapply (leaseEnts_rev (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ)
-      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent γk γr.kv
+      ql [il, im, iu] sics regs sregs HLr hnd name ent γk γr.kv
       (by rw [← hρ]; exact hk) he hka)
     imodintro
     iframe #

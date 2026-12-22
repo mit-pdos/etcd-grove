@@ -128,7 +128,7 @@ local macro "ttl_err" Herr:ident : tactic => `(tactic| (
 
 set_option maxHeartbeats 4000000 in
 /-- **`leaseTimeToLive` over its body.** -/
-theorem EtcdServer.leaseTimeToLive.wp_proofBody
+theorem EtcdServer.leaseTimeToLive.wp_proofPeer
     (hPrim : EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG))
     (hWl : EtcdServer.waitLeader.spec (GF := GF) (hG := hG))
     (hIsL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
@@ -137,7 +137,7 @@ theorem EtcdServer.leaseTimeToLive.wp_proofBody
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hIsC : errors.IsCtxErr.spec (GF := GF) (hG := hG))
     (hIsS : errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
-    EtcdServer.leaseTimeToLive.specBody (GF := GF) (hG := hG) := by
+    EtcdServer.leaseTimeToLive.specPeer (GF := GF) (hG := hG) := by
   intro s E ρ γr γl ctx cd r dq v
   wp_start as ⟨#Hq, #Hrdm, #Hlr, #Hprt, #Hctx, #Hnet, #Hcause, #Hpool, Htok, %Hbound, Hetok, Hrrd, Hr⟩
   iunfold srvPeerRt at Hprt
@@ -423,6 +423,19 @@ theorem EtcdServer.leaseTimeToLive.wp_proofBody
     try simp only [_root_.decide_true, ↓reduceIte]
     wp_for_post
     iframe
+
+/-- `leaseTimeToLive.spec`: `wp_proofPeer` under `leasePeersOk`. -/
+theorem EtcdServer.leaseTimeToLive.wp_proof
+    (hPrim : EtcdServer.leaseTimeToLiveAsPrimary.spec (GF := GF) (hG := hG))
+    (hWl : EtcdServer.waitLeader.spec (GF := GF) (hG := hG))
+    (hIsL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
+    (hHttp : leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG))
+    (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
+    (hIs : errors.Is.spec (GF := GF) (hG := hG))
+    (hIsC : errors.IsCtxErr.spec (GF := GF) (hG := hG))
+    (hIsS : errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
+    EtcdServer.leaseTimeToLive.spec (GF := GF) (hG := hG) := fun _ =>
+  EtcdServer.leaseTimeToLive.wp_proofPeer hPrim hWl hIsL hHttp hReqT hIs hIsC hIsS
 
 end proof
 

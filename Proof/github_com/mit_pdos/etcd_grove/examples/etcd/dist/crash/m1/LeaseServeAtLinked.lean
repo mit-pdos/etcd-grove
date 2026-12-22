@@ -224,7 +224,7 @@ theorem leaseEnts_active_at [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (�
     iintro !> %name %ent %he
     obtain ⟨he, hka⟩ := he
     iapply (leaseEnts_rev_at (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) (mvcc.api.mvccLeases E.γ)
-      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he hka)
+      ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he hka)
     imodintro
     iframe HlbS Hlb0 HL2
     isplitr

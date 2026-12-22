@@ -67,12 +67,12 @@ theorem raftLeaseRead_of_serverP
     iapply HΦ
     iframe
     iunfold ttlAns
-    icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, #Hf, ⟨%kbs, %ks, Hks, Hkbs, Hkv⟩⟩, #Hout, #Hcf⟩ | Herr)
+    icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, %ks, Hks, Hkbs, Hkv⟩⟩, #Hout, #Hcf⟩ | Herr)
     · ileft
       iframe Hout Hcf
       isplitr
       · ipureintro; exact He
-      iexists w; iframe Hw Hhv Huf Hf
+      iexists w; iframe Hw Hhv Huf
       isplitr
       · ipureintro; exact Hh
       isplitr

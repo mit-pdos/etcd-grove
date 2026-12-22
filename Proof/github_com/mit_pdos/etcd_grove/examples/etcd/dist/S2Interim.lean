@@ -324,15 +324,15 @@ theorem etcdLeaseLeasesSpecLiveV_M (γl : GName) (n : Nat) (u : Unit) (Φ : Leas
       iapply H $$ %resp %Hσ.1
 
 /-- The revocable member meets the `LeaseTimeToLive` view entry, with a lower bound of its own lessor. -/
-theorem etcdLeaseTTLSpecV_M (γl : GName) (R : IProp GF) (n : Nat) (req : w64 × Bool)
+theorem etcdLeaseTTLSpecV_M (γl : GName) (n : Nat) (req : w64 × Bool)
     (Φ : LeaseTTLRespM → IProp GF) :
-    lease.lessorLb γl n ∗ etcdLeaseTTLSpecV req Φ ⊢ etcdLeaseTTLSpecLiveW γl R req Φ := by
+    lease.lessorLb γl n ∗ etcdLeaseTTLSpecV req Φ ⊢ etcdLeaseTTLSpecLiveW γl req Φ := by
   unfold etcdLeaseTTLSpecV etcdLeaseTTLSpecLiveW
   iintro ⟨Hlb, H⟩
   iexists n
   isplitl [Hlb]
   · iexact Hlb
-  · iintro %resp %hid _
+  · iintro %resp %hid
     iapply H $$ %resp %hid
 
 end leasespecs

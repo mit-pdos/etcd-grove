@@ -66055,9 +66055,23 @@ by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
   gave it none of `srvPeerRt s`, `srvReadReader s γr`, `http.netCtxOkC ctx` (they had `netCtxOk`) and
   `levelTok v3rpc.ctxErrLvl` (`wp_WithTimeout_parent` borrows it). `TimeToLiveHTTP`'s post was too weak: it did not own the
   decoded reply's header, keys and unknown fields, which `leaseTimeToLive`'s caller fills and freezes.
-- **Evidence.** The proof `EtcdServer.leaseTimeToLive.wp_proofBody`; `EtcdServer.LeaseRenew.spec` takes the same four.
+- **Evidence.** The proof `EtcdServer.leaseTimeToLive.wp_proofPeer`; `EtcdServer.LeaseRenew.spec` takes the same four.
 - **Change.** The four premises added (the reader and the token returned). Discharged: `srvPeerRt`, `srvReadReader` from the
   server's facts, `netCtxOkC` from `grpcRunCtx` (the entry above), the token from the server's level-4 pool, lent to each run
   beside level 0's (`grpcRunOkMd_of_pools`, `srvRunBundle`, `etcdKVSlot`). `TimeToLiveHTTP`'s nil arm owns the decoded reply
   (`leaseIntRespDecSt`), its keys shorter than `2 ^ 63 - 1`.
 - **Decision.** Untrusted. The premises on the lease results of `v3rpc/Results.lean` await upamanyus's answer (#102 7960163101).
+
+### 2026-12-22: the lease-TTL row's claim dropped from the lease reads (#102, awaiting upamanyus)
+
+- **Spec.** `EtcdServer.{leaseTimeToLive,LeaseTimeToLive}.spec`/`specPeer`, `v3rpc.{ttlAns,leaseTTLOut}`, and the client's
+  `etcdLeaseTTLSpecLiveW` and `etcdLeaseTTLSpecMdW` (their parameter `R`).
+- **Defect.** Under `leaseTTLRow` (a sole voter in its first start) the specs claimed that `GrantedTTL` is the lease's at an
+  index `≥ m`, and that `ErrLeaseNotFound` means the lease is absent from `m` on. The leader's path gives it; a forwarded
+  answer needs that such a member has applied no lease while `isLeader()` is false, which no predicate of the server gives.
+- **Evidence.** The proof of the body. The row is satisfiable: `leaseTTLRow_intro` built it from `NewServer`'s first start.
+  No remaining proof used the claim; its one user was `examples/etcd/leaseexpiry` (deleted, #102).
+- **Change.** The clauses, `leaseTTLRow`, `leaseTTLRow_intro` and the parameter `R` deleted; `leaseTimeToLive` loses `m` and
+  its `lessorLb γl m`, which only the claim used. `leaseTTLOut` no longer tells the handler's own TTL `-1` reply apart.
+  `leaseTTLRowR` stays (the first start's raft facts).
+- **Decision.** coordinator-E recommends it (#102 7960031235); upamanyus's answer is pending. Not to land without it.

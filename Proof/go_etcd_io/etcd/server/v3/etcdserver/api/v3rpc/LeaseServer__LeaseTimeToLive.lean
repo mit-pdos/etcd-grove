@@ -59,7 +59,7 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
   wp_apply HT $$ %ci %tok %cd %r %dq %v %n %m [HS HR Hr] as %resp %err ⟨HS, HR, Hr, Hans⟩
   · iframe; iframe #
   iunfold v3rpc.ttlAns at Hans
-  icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, ⟨%hv, Hhv, %uh, Huh, %Huhw⟩, Huf, Hks, #Hf⟩, #Hauth, #Hchk⟩ |
+  icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, ⟨%hv, Hhv, %uh, Huh, %Huhw⟩, Huf, Hks⟩, #Hauth, #Hchk⟩ |
     ⟨%Hn, #Hae, #Hnf⟩)
   · subst He
     wp_auto
@@ -115,8 +115,6 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
       iframe Hpbm
       ipureintro; exact Huhw
     iframe Huf Hks Hauth Hchk
-    ileft
-    iexact Hf
   · obtain ⟨rfl, Hen⟩ := Hn
     cases err with
     | nil => exact absurd rfl Hen
@@ -168,7 +166,7 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
             iexists S', I', U'
             iframe Htree
             ipureintro; exact ⟨HS.1, HS.2.2, Hw1 (by simp) (by simp)⟩
-          ihave ⟨-, #Hauth, #Hchk⟩ := Hnf $$ %eNF HNF Hit
+          ihave ⟨#Hauth, #Hchk⟩ := Hnf $$ %eNF HNF Hit
           ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v0»
           iStructNamed «$v0»
           -- the literal header's runtime cells into protobuf's invariant (R-W D11)
@@ -235,17 +233,6 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
                 iapply (BigSepL.bigSepL_nil_intro (PROP := IProp GF) (P := iprop(True)))
                 itrivial
           iframe Hauth Hchk
-          iright
-          isplitr
-          · ipureintro; rfl
-          iintro !> #Hrow
-          ihave Hit2 : errIsTrue (GF := GF) (GoInterface.ok ei) (GoInterface.ok eNF) $$ []
-          · iunfold errIsTrue
-            iexists S', I', U'
-            iframe Htree
-            ipureintro; exact ⟨HS.1, HS.2.2, Hw1 (by simp) (by simp)⟩
-          ihave ⟨Hab, -, -⟩ := Hnf $$ %eNF HNF Hit2
-          iapply Hab $$ Hrow
 
 end proof
 

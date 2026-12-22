@@ -51,20 +51,16 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- (Auth-lease S4, Freeze §4.1, rev 2's R1/R2) **etcd's `LeaseTimeToLive` at the lessor `γl`, metadata-indexed**
-(new; the one spec of the handler, any auth mode): a reply's lease is the request's; its TTL row fact
-(`etcdLeaseTTLSpecLive`'s, kept so that this text subsumes `etcdLeaseTTLSpec`/`…Live`); the check passed
+(new; the one spec of the handler, any auth mode): a reply's lease is the request's; the check passed
 at the token (`leaseCheckFrom`: auth off at `≥ n`, or a principal bound to the token that is an admin or,
 with keys, has read on every key the lease holds from `m` on; without keys, `True`: `requireAuthInfo`'s
 authentication alone, R1); with keys, the check passed at the token on each key the reply returns
 (`checkLeaseTimeToLiveKeys`' second check: #84 part 2 TTL, 2026-12-07). An error carries nothing. -/
-def etcdLeaseTTLSpecMdW (T R : IProp GF) (E : apply.AEnv GF) (γl : GName) :
+def etcdLeaseTTLSpecMdW (T : IProp GF) (E : apply.AEnv GF) (γl : GName) :
     GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       ∀ r : LeaseTTLRespM, ⌜r.id = req.1⌝ -∗
-        □ (R -∗
-            (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i r.id r.grantedTtl) ∨
-            lease.leaseAbsentFrom γl m r.id) -∗
         leaseCheckFrom T E (auth.mdTokenOf md) n
           (fun info => if req.2 then leaseKeysVerdictFrom E.authMode n info γl m req.1 .read
             else iprop(True)) -∗
@@ -86,9 +82,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`etcdLeaseTTLSpecMdW` at the messages' models** (S2, heap-free vocabulary, 2026-11-23: the
 spec is `etcdLeaseTTLSpecMdW`, over the models alone, what a service table holds; this is its form
 at the message types). -/
-def etcdLeaseTTLSpecMd (T R : IProp GF) (E : apply.AEnv GF) (γl : GName) :
+def etcdLeaseTTLSpecMd (T : IProp GF) (E : apply.AEnv GF) (γl : GName) :
     GrpcSpecMd (GF := GF) pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse :=
-  etcdLeaseTTLSpecMdW T R E γl
+  etcdLeaseTTLSpecMdW T E γl
 
 end specsMd
 
@@ -275,28 +271,23 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-! ### O2: monotonicity in the TLS and lease-TTL row facts (2026-11-23)
+/-! ### O2: monotonicity in the TLS fact (2026-11-23)
 
-Each lease table spec is antitone in `T` and monotone in `R`: a registration at the server's
-(`srvTLSId s`, `leaseTTLRow s γl`) serves a caller at the table's (`⌜tls = true⌝`, `⌜row = true⌝`)
-when `□ (T1 -∗ T2)` and `□ (R2 -∗ R1)`. -/
+Each lease table spec is antitone in `T`: a registration at the server's (`srvTLSId s`) serves a caller at the
+table's (`⌜tls = true⌝`) when `□ (T1 -∗ T2)`. -/
 
 open Iris.ProofMode in
-theorem etcdLeaseTTLSpecMdW_mono (T1 T2 R1 R2 : IProp GF) (E : apply.AEnv GF) (γl : GName)
+theorem etcdLeaseTTLSpecMdW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (γl : GName)
     (md : GrpcMd) (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) :
-    iprop(□ (T1 -∗ T2)) ∗ iprop(□ (R2 -∗ R1)) ∗ etcdLeaseTTLSpecMdW T2 R2 E γl md req Φ Ψe ⊢
-      etcdLeaseTTLSpecMdW T1 R1 E γl md req Φ Ψe := by
+    iprop(□ (T1 -∗ T2)) ∗ etcdLeaseTTLSpecMdW T2 E γl md req Φ Ψe ⊢
+      etcdLeaseTTLSpecMdW T1 E γl md req Φ Ψe := by
   unfold etcdLeaseTTLSpecMdW
-  iintro ⟨#HT, #HR, He, %n, %m, Hp, Hl, Hk⟩
+  iintro ⟨#HT, He, %n, %m, Hp, Hl, Hk⟩
   iframe He
   iexists n, m
   iframe Hp Hl
-  iintro %r %h #Hrow Hc Hkv
-  iapply Hk $$ %r %h [] [Hc] [Hkv]
-  · imodintro
-    iintro Hr2
-    iapply Hrow
-    iapply HR $$ Hr2
+  iintro %r %h Hc Hkv
+  iapply Hk $$ %r %h [Hc] [Hkv]
   · iapply leaseCheckFrom_monoT T1 T2
     iframe HT Hc
   · obtain ⟨id, b⟩ := req
