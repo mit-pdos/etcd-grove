@@ -26,7 +26,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 theorem etcdhttp.listToStringSet.wp_proof :
     etcdhttp.listToStringSet.spec (GF := GF) (hG := hG) := by

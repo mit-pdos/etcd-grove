@@ -27,7 +27,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 attribute [-instance] pure_wp_slice_for_range in
 theorem etcdhttp.checkAlarms.wp_proof
