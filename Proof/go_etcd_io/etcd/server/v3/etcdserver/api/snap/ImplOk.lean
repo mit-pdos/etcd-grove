@@ -38,7 +38,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 /-- `snap.NewMessage.spec` of the body `impl` in place of the table entry (etcd-grove#94 N4). -/
 abbrev snap.NewMessage.implSpec (impl : val) : Prop :=
   ∀ (ml : Loc) (st : MsgSt) (rc : GoInterface) (sz : w64),
-  {{ msgOwn (GF := GF) ml DFrac.discard st ∗ io.rcCloseOk rc ∗
+  {{ msgOwn (GF := GF) ml DFrac.discard st ∗ msgSzC False ml st ∗ io.rcCloseOk rc ∗
       ⌜0 ≤ sint.Z sz ∧ sint.Z sz < 2 ^ 62⌝ }}
     (App (App (App (Val impl) (Val #ml)) (Val #rc)) (Val #sz))
   {{ (m : Loc), RET #m;

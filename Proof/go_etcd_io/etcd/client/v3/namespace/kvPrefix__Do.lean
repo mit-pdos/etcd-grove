@@ -111,7 +111,7 @@ theorem kvPrefix.Do.wp_proof
       icases Hout with (⟨%Herr, %m, Hm, Hst⟩ | ⟨%Herr, #Hke⟩)
       · subst Herr
         try wp_auto
-        icases (rangeStOk_keys (GF := GF) (p ++ q) o Q m) $$ Hst with ⟨Hst, %Hkeys⟩
+        icases (rangeStOk_keys (GF := GF) γ (p ++ q) o Q m) $$ Hst with ⟨Hst, %Hkeys⟩
         iunfold rangeRespMsgK at Hm
         icases Hm with ⟨#Hrecv, %ksl, %ps, #Hkf, #Hsl, Hks⟩
         ihave %Hnn : ⌜r.get' ≠ null⌝ $$ [Hrecv]

@@ -78,7 +78,7 @@ theorem kvOrdering.Get.wp_proof
     ipureintro; exact ⟨Hkey, Hsz⟩
   try simp only [ht4, ↓reduceIte]
   ihave Hout := (doOutV_get (GF := GF) Ht) $$ Hout
-  ihave ⟨Hout, #Hseen⟩ := getOutV_ordQ p (opGetModel key opts) R V (sint.Z prev) Q r.get' err Hser $$ Hout
+  ihave ⟨Hout, #Hseen⟩ := getOutV_ordQ γ p (opGetModel key opts) R V (sint.Z prev) Q r.get' err Hser $$ Hout
   try wp_auto
   cases err with
   | ok e =>

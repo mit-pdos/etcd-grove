@@ -234,6 +234,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       have : ∀ l, Persistent (E.Nx l) := Hew.1
       icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
       imod readM_keys ρ.kv.au s E γr log $$ Hsrd Hcok with %Hkeys
+      imod kvPastLog_of_readM ρ.kv.au s E γr log $$ Hsrd Hcok with #Hpast
       ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q o.base.serializable log Hdd $$ HQl
       icases Hres with ⟨%crev, Hres⟩
       iunfold txn.rangeResult at Hres
@@ -273,6 +274,11 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
         ihave #HQl2 := HQl'
+        ihave #Hrl2 : (if o.base.serializable then kvPastLog γr.kv log else readLogOk γr c log) $$ []
+        · cases hsr : o.base.serializable
+          · isimp only [hsr, Bool.false_eq_true, ↓reduceIte] at Hrl
+            simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hrl
+          · simp only [↓reduceIte]; iexact Hpast
         iexists log
         iframe #
         isplitr

@@ -19,6 +19,7 @@ model may still decode, but these functions claim nothing (`none`, and the specs
 module
 
 public import Net.Proof.models_lab.jsoncodec.Scan.Lits
+public import Net.Proof.models_lab.jsoncodec.FlatObj
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.MemberModel
 
 @[expose] public section
@@ -30,42 +31,6 @@ namespace EtcdGrove
 
 open Classical
 
-/-- A JSON member's value, in the decoded subset. -/
-inductive membership.JVal where
-  | num (n : Nat)
-  | str (s : List w8)
-  | bool (b : Bool)
-  | null
-  | arr (xs : List (List w8))
-
-/-- A plain string's JSON: its bytes between quotes. -/
-def membership.jquoted (s : List w8) : List w8 := 34#8 :: (s ++ [34#8])
-
-/-- Plain strings' JSON, separated by `,`. -/
-def membership.jstrs : List (List w8) → List w8
-  | [] => []
-  | [x] => membership.jquoted x
-  | x :: xs => membership.jquoted x ++ 44#8 :: membership.jstrs xs
-
-/-- A value's JSON. -/
-def membership.JVal.json : membership.JVal → List w8
-  | .num n => JsonScan.decN n
-  | .str s => membership.jquoted s
-  | .bool true => go!"true"
-  | .bool false => go!"false"
-  | .null => go!"null"
-  | .arr xs => 91#8 :: (membership.jstrs xs ++ [93#8])
-
-/-- An object's members' JSON (`"key":value`, separated by `,`). -/
-def membership.jmembers : List (List w8 × membership.JVal) → List w8
-  | [] => []
-  | [(k, v)] => membership.jquoted k ++ 58#8 :: v.json
-  | (k, v) :: ms => membership.jquoted k ++ 58#8 :: (v.json ++ 44#8 :: membership.jmembers ms)
-
-/-- An object's JSON. -/
-def membership.jobj (ms : List (List w8 × membership.JVal)) : List w8 :=
-  123#8 :: (membership.jmembers ms ++ [125#8])
-
 /-- A decoded `ConfigChangeContext`: its member and `IsPromote`. -/
 structure membership.CcM where
   m : apply.MemberM
@@ -74,9 +39,6 @@ structure membership.CcM where
 /-- The zero `ConfigChangeContext` (what `new(ConfigChangeContext)` holds). -/
 def membership.ccZero : membership.CcM :=
   ⟨⟨W64 0, [], false, [], [], true⟩, false⟩
-
-/-- Plain strings (`JsonScan.okB` bytes). -/
-def membership.plainStr (s : List w8) : Prop := ∀ c ∈ s, JsonScan.okB c
 
 /-- The value `null` (a URL list decoded from it is the nil slice). -/
 def membership.JVal.isNull : membership.JVal → Bool
@@ -171,17 +133,6 @@ theorem membership.ccContextOf_some {bs : List w8} {id : w64} {prom : Bool}
     rw [hd] at h
     simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
     exact ⟨r, rfl, h.1, h.2, by unfold membership.ccMemberOf; rw [hd]; rfl⟩
-
-theorem membership.jstrs_cons (x : List w8) (xs : List (List w8)) :
-    membership.jstrs (x :: xs) =
-      membership.jquoted x ++ (if xs = [] then [] else 44#8 :: membership.jstrs xs) := by
-  cases xs <;> simp [membership.jstrs]
-
-theorem membership.jmembers_cons (k : List w8) (v : membership.JVal)
-    (ms : List (List w8 × membership.JVal)) :
-    membership.jmembers ((k, v) :: ms) =
-      membership.jquoted k ++ 58#8 :: (v.json ++ (if ms = [] then [] else 44#8 :: membership.jmembers ms)) := by
-  cases ms <;> simp [membership.jmembers]
 
 /-- A member `ccSet` decodes has a plain key (one of the six field names). -/
 theorem membership.ccSet_key_plain {k : List w8} {v : membership.JVal} {r r' : membership.CcM}

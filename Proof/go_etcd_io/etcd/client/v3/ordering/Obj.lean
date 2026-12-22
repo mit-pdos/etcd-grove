@@ -133,11 +133,11 @@ instance ordSeen_persistent (hp : Loc) (R : Int → IProp GF) (V : IProp GF) (pr
 
 /-- **A get's answer at the checked update** (`ordQ` at the answer's revision, a linearizable read): the answer
 at the caller's `Q`, and on success what `Get` reads of it (`ordSeen`). -/
-theorem getOutV_ordQ (pfx : GoString) (o : OpFull) (R : Int → IProp GF) (V : IProp GF) (prev : Int)
+theorem getOutV_ordQ (γ : KVNames) (pfx : GoString) (o : OpFull) (R : Int → IProp GF) (V : IProp GF) (prev : Int)
     (Q : KVState → IProp GF) (resp : Loc) (err : GoInterface)
     (hser : (rangeWireOf (o.pfx pfx)).base.serializable = false) :
-    getOutV pfx o (ordQ R V prev (fun σ => (σ.rev : Int)) Q) resp err ⊢
-      getOutV pfx o Q resp err ∗
+    getOutV γ pfx o (ordQ R V prev (fun σ => (σ.rev : Int)) Q) resp err ⊢
+      getOutV γ pfx o Q resp err ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ordSeen (structFieldRef etcdserverpb.RangeResponse go!"Header" resp) R V prev) := by
   unfold getOutV rangeStOk
   simp only [hser, Bool.false_eq_true, ↓reduceIte]
