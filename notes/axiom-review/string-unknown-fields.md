@@ -41,3 +41,19 @@ So the premise `ufWire` is what a decoded request meets.
 - `klog.Verbose.InfoS.implOk`: no gap. `klog.infoSArgOk` admits `string`, `int`, `time.Duration` and `schema.GroupResource` only.
 - `zap.Stringer`: no over-claim. `zapLoggerOk` is a `zap.NewNop()` logger only, which writes no entry, so the field's `String()` never runs; and with
   a real core zap recovers the panic and logs `PANIC=...` (`TestZapStringer`).
+
+## Which exported theorems the fix changes
+
+Polarity walk (`p2-as-stats/2026-12-22` at `5d57dfbc1cd`, before any edit) of where each statement has `kvRangeOk`/`kvTxnOk`, the server's `Range` and `Txn`
+contracts inside `raftKV`, which would gain the premise.
+
+| Theorem | Position | With the fix |
+|---|---|---|
+| the eight of the ledger entry | their own caller supplies the request | ask more |
+| `v3rpc.raftKV_serverM` | conclusion only | **claims less: the ninth**. It is false of Go today for the same reason, so no fix leaves it as it is |
+| `etcd_rsMethodOk`, `etcd_rs_served`, `etcd_rs_served_chain` | hypothesis only (`kvServerIs`) | assume less, so claim no less |
+| `put_handler`, `deleteRange_handler`, `client.kvServerAt_of_is` | hypothesis only (`kvServerIs`) | assume less, so claim no less |
+| `wp_NewMaintenanceServer_hash_handler` | hypothesis (`raftKV` in its precondition; read, not walked) | assumes less, so claims no less |
+
+No `TopLevelRobustness` statement reaches these contracts. `raftKV_serverM` is used inside the four `*_end_to_endM{,L}` theorems, `client/v3`'s
+`Results.lean` and `KvNRCompactLinked.lean`, and, as the hypothesis `raftKV_serverM.law`, by `examples/lib/{etcdstart,cluster3}`.

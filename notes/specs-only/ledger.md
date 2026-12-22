@@ -19,7 +19,8 @@ One entry per defect, newest first, in this format:
   level). The handlers get it from the decoder: the `recv` of `pbRangeRequest`/`pbTxnRequest` as branch `p2-as-stats/2026-12-22` has it, so this
   depends on that branch's registrations being approved. The programs that allocate their request (`examples/etcd/restart{,1,N}`) prove it.
 - **Exported statements that gain the premise.** In `v3rpc/Results.lean`: `clientPortTable_ok` and `client_port_mediated` (the Range and Txn rows),
-  `range_handler`, `range_end_to_endM`, `txn_end_to_endM`, `txn_end_to_endML`. Linked: `range_end_to_endNR`, `txn_end_to_endNRL`. No
+  `range_handler`, `range_end_to_endM`, `txn_end_to_endM`, `txn_end_to_endML`. Linked: `range_end_to_endNR`, `txn_end_to_endNRL`. **A ninth loses a
+  claim:** `raftKV_serverM` concludes `raftKV`, whose `Range` and `Txn` contracts (`kvRangeOk`, `kvTxnOk`) gain the premise (polarity walk). No
   `TopLevelRobustness` statement reaches these specs or the request predicates.
 - **Related, not in the proposed change.** `proto.MarshalIRR.coreOk` is false for the same reason: a write with malformed unknown fields is proposed,
   and its entry does not decode, so `EtcdServer.Put.spec` is false of Go too. Its fix is `ufWire` in `apply.irrMarshalExtraIs`, which
