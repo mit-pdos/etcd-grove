@@ -3090,6 +3090,39 @@ def etcdRangeSpecV (γk : KVNames) :
             Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
         ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
 
+theorem etcdRangeSpecV_mono (γk : KVNames) (md : GrpcMd) (o : OpFull) (Φ Φ' : RangeRespM → IProp GF)
+    (Ψe : GoString → IProp GF) :
+    ⊢ (∀ m, Φ m -∗ Φ' m) -∗ etcdRangeSpecV γk md o Φ Ψe -∗ etcdRangeSpecV γk md o Φ' Ψe := by
+  unfold etcdRangeSpecV
+  iintro Hw ⟨H1, H2, %Q, H3, H4, H5⟩
+  iframe H1 H2
+  iexists Q
+  iframe H3 H4
+  iintro %m Hm
+  iapply Hw
+  iapply H5 $$ Hm
+
+/-- **etcd's `Range` at the view, of a member with the floor `fl`** (#102 item 9, 2026-12-22): `etcdRangeSpecV`'s,
+where a caller that knows `fl n` (the member has served a KV log of `n` entries, in this run of its process or an
+earlier one) also learns that the reply's revision is at least that log's, `n - 1`. It matters for a serializable
+read, whose state is otherwise any the member's store has held: nothing else bounds its age. -/
+def etcdRangeSpecVF (γk : KVNames) (fl : Nat → IProp GF) :
+    GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
+    iprop(∃ n : Nat, (⌜n = 0⌝ ∨ fl n) ∗
+      etcdRangeSpecV γk md o (fun m => iprop(⌜(n : Int) ≤ sint.Z m.hdr.revision + 1⌝ -∗ Φ m)) Ψe)
+
+theorem etcdRangeSpecV_VF (γk : KVNames) (fl : Nat → IProp GF) :
+    ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢ etcdRangeSpecVF γk fl md o Φ Ψe := by
+  intro md o Φ Ψe
+  iintro H
+  unfold etcdRangeSpecVF
+  iexists 0
+  isplitr
+  · ileft; ipureintro; rfl
+  iapply (etcdRangeSpecV_mono γk md o Φ _ Ψe) $$ [] H
+  iintro %m H -; iexact H
+
 /-- **etcd's `DeleteRange` at the view**: a caller asking a delete, with its update at `γk` fired at most once, gets a reply `m` with `delStOkV`; the error outcome at
 every description. -/
 def etcdDeleteSpecV (γk : KVNames) :

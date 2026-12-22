@@ -475,12 +475,14 @@ theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iexact Hmr'
 
 /-- **`etcd_rangeRunNRM` at the view spec** (`etcd_kvRunOksV`'s `Range` conjunct, at
-`grpcRunNRMd`): at KV names `γk` of the same KV as the member's read names, the receipts bounded. -/
+`grpcRunNRMd`): at KV names `γk` of the same KV as the member's read names, the receipts bounded. (#102 item 9,
+2026-12-22) At any floor `fl` the member keeps (`rangeFloorOk`), which the caller's `fl n` is turned into a lower
+bound of the store's log at, before the handler runs. -/
 theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
-    (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (hau : ρ.kv.au = false)
+    (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (fl : Nat → IProp GF) (hau : ρ.kv.au = false)
     (hk : kvSame γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF)) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+    rangeFloorOk E fl ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
         srvAuthLb s E ∗
@@ -495,15 +497,42 @@ theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
       □ grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdRangeSpecV (GF := GF) γk) := by
-  have hR : ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
-      |==> etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid md o Φ Ψe := by
-    exact etcdRangeSpecV_M ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb
-  iintro H
+          [il, im, iu] (etcdRangeSpecVF (GF := GF) γk fl) := by
+  iintro ⟨#Hfl, H⟩
   ihave #Hm := etcd_rangeRunNRM p q s E ρ γr wl cid mid n il im iu hau HL $$ H
   imodintro
-  iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _ _ hR)
-  iexact Hm
+  unfold grpcRunNRMd
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
+  iunfold grpcSpecAt at HSpec
+  icases HSpec with ⟨%md, #Hmd, Hspec⟩
+  ihave ⟨%k, Hk, Hspec⟩ : iprop(∃ n : Nat, (⌜n = 0⌝ ∨ fl n) ∗ etcdRangeSpecV γk md m
+      (fun r => iprop(⌜(n : Int) ≤ sint.Z r.hdr.revision + 1⌝ -∗ Φ r)) Ψe) $$ [Hspec]
+  · iExactEq Hspec; rfl
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  ihave Hk : iprop(|={⊤}=> notCrashed ∗ ∃ F : mvcc.Log, ⌜k ≤ F.length⌝ ∗ srvApi.kvLogLb E.γs F) $$ [Hk Hnc]
+  · icases Hk with (%hk0 | Hk)
+    · imod (srvStart_free (GF := GF) E γr) with ⟨-, #HF⟩
+      imodintro; iframe Hnc
+      iexists []; iframe HF
+      ipureintro; rw [hk0]; exact Nat.zero_le _
+    · iunfold rangeFloorOk at Hfl
+      iapply Hfl $$ Hk Hnc
+  imod Hk with ⟨Hnc, %F, %hF, #HF⟩
+  imod (etcdRangeSpecV_MF ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb F md m Φ Ψe) $$ [Hspec] with Hspec
+  · iframe HF
+    iapply (etcdRangeSpecV_mono γk md m _ _ Ψe) $$ [] Hspec
+    iintro %r Hr %hr
+    iapply Hr
+    ipureintro; omega
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [HT Hlc Hctx Hrc Hd Hch Hspec] HΨ
+  iframe HT Hlc Hctx Hrc Hd Hch
+  iunfold grpcSpecAt
+  iexists md
+  iframe Hmd Hspec
 
 end proofs
 

@@ -108,13 +108,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     -- (#99 walx, 2026-12-19) `CompactHashCheck`'s spec: `Start` with the pool runs `monitorCompactHash`'s checks
     (hCHC : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       corruptionChecker.CompactHashCheck.spec (GF := etcdDistGF))
-    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool := false) :
+    (Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48) (high : List EntryModel) (enabled : Bool := false)
+    (pub : Bool := decide (lm ≠ .none)) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
       iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗
         monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap dep.cfg.auth ρ.kv))
-      true lg γn idm lm high (df := if enabled then some etcd_dist.server.srvLiveDf else none) := by
+      true lg γn idm lm high (df := if enabled then some etcd_dist.server.srvLiveDf else none) (pub := pub) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro srv ρ E₀ γl
@@ -210,11 +211,9 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
     ihave #HrToken := etcd_dist.server.memberRegistry_intro E ρ.rd.raft γa hγa $$ HtokReg
     ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ etcd_dist.server.memberRegistry E ρ.rd.raft ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
-        if lm = .none then srvAuthLb srv E else
-          iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high))) $$ []
+          bif pub then iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else srvAuthLb srv E) $$ []
     · cases dep.cfg.auth
-      · simp only [Bool.cond_false]
-        split
+      · cases pub <;> simp only [Bool.cond_false, Bool.cond_true]
         · iexact Hlb
         · iframe Hlb Hready
       · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken Hready

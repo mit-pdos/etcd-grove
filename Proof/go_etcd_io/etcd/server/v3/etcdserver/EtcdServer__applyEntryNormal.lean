@@ -754,8 +754,10 @@ local macro "tail_on" sa':term:max lt':term:max hidS:term:max : tactic => `(tact
       rw [List.take_left' rfl, ← Hxl]
     have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
     rw [htk]; iframe HleasePub
-    rw [← Hafter]
-    iexact HpA
+    isplitl
+    · rw [← Hafter]
+      iexact HpA
+    unfold kvModel; rw [← Hafter]; iexact Hcert
   (try wp_auto)
   rw [Hwi]
   (try wp_auto)
@@ -1768,8 +1770,10 @@ local macro "tail_finishG" sa':term:max lt':term:max : tactic => `(tactic| (
       rw [List.take_left' rfl, ← Hxl]
     have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
     rw [htk]; iframe HleasePub
-    rw [← Hafter]
-    iexact HpA
+    isplitl
+    · rw [← Hafter]
+      iexact HpA
+    unfold kvModel; rw [← Hafter]; iexact Hcert
   (try wp_auto)
   rw [Hwi]
   (try wp_auto)
@@ -1916,8 +1920,10 @@ local macro "tail_onC" sa':term:max lt':term:max hidS:term:max : tactic => `(tac
       rw [List.take_left' rfl, ← Hxl]
     have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
     rw [htk]; iframe HleasePub
-    rw [← Hafter]
-    iexact HpA
+    isplitl
+    · rw [← Hafter]
+      iexact HpA
+    unfold kvModel; rw [← Hafter]; iexact Hcert
   (try wp_auto)
   rw [Hwi]
   (try wp_auto)
@@ -2445,8 +2451,10 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
             rw [List.take_left' rfl, ← Hxl]
           have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
           rw [htk]; iframe HleasePub
-          rw [← Hafter]
-          iexact HpA
+          isplitl
+          · rw [← Hafter]
+            iexact HpA
+          unfold kvModel; rw [← Hafter]; iexact Hcert
         (try wp_auto)
         rw [Hwi]
         (try wp_auto)

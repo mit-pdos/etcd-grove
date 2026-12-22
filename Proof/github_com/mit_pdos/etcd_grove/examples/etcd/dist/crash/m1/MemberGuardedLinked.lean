@@ -65,9 +65,10 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF))
     (Addr : IProp etcdDistGF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)))
     (enabled : Bool := false)
-    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr enabled) :
+    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth Addr enabled)
+    (pub : Bool := decide (lm ≠ .none)) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm Addr
-      (if enabled then some etcd_dist.server.liveDfAt else none) := by
+      (if enabled then some etcd_dist.server.liveDfAt else none) pub := by
   have hname := memberNameD_len d i Hd
   let R := member c d bl i (pinInputs a)
   let B := builtPinned c d bl i π a
@@ -87,7 +88,7 @@ theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl
     newServer := by
       have hns := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hCK Addr enabled hf
       cases enabled <;> exact hns
-    start := start_guarded c d bl i a lm hCK enabled }
+    start := start_guarded c d bl i a lm hCK enabled pub }
 
 /-- `hypsGuarded_lx` at the deployment's own lease mode. -/
 theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)

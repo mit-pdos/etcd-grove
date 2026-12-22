@@ -40,7 +40,7 @@ theorem maintKVNodePre [ρ : RemoteGS] (c : ClusterNames) (d : Deployment) (Hd :
     (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (G : InM → Prop) (i : w64) (a : GoString) (γr : GName) :
-    ([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) c n.client n.id) ∗
+    ([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) noFloor c n.client n.id) ∗
       remoteAddr (ρ := ρ) (kvRG (GF := GF) G (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a ⊢
     kvNodePreNs (Gg := Gg) G i a (rotateL (d.members.map Member.client) (sint.nat i)) := by
   iintro ⟨#Hreg, #Hr⟩
@@ -49,7 +49,7 @@ theorem maintKVNodePre [ρ : RemoteGS] (c : ClusterNames) (d : Deployment) (Hd :
   isplitr
   · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
   isplitl []
-  · ihave #Hm := maintClientsAt_rotate c d (sint.nat i) $$ Hreg
+  · ihave #Hm := maintClientsAt_rotate noFloor c d (sint.nat i) $$ Hreg
     iExactEq Hm; rfl
   iExactEq Hr; rfl
 
@@ -63,7 +63,7 @@ theorem maintKVStart (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed)
     (hoth : ∀ j' ns', d.nodes[j']? = some ns' → j' ≠ j → ns' = [])
     (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
-    ⊢ regCtx (Gg := Gg) -∗ ([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) c n.client n.id) -∗
+    ⊢ regCtx (Gg := Gg) -∗ ([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) noFloor c n.client n.id) -∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS,
@@ -90,19 +90,19 @@ theorem maintKVStart (c : ClusterNames) (d : Deployment) (Hd : d.WellFormed)
     isplitr
     · ipureintro; rfl
     isplitl []
-    · ihave #Hm := maintClientsAt_callers c d $$ Hcs
+    · ihave #Hm := maintClientsAt_callers noFloor c d $$ Hcs
       iExactEq Hm; rfl
     rw [show c.view.kv = c.γk from rfl]
     iexact Ho
   have hX : ∀ (i : Nat) (a : GoString), a ∈ ns →
-      ([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) c n.client n.id) ∗
+      ([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) noFloor c n.client n.id) ∗
         remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a ⊢
       wlNodeShare (Gg := Gg) (ρ := ρ) w (W64 i) a (d.members.map Member.client) := by
     intro i a _
     rw [wlNodeShare_kv hk]
     exact maintKVNodePre c d Hd hV hAs kvAll (W64 i) a γr
   have hnodes := nodes_of_sole (ρ := ρ) boot hj hns hoth
-    iprop([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) c n.client n.id)
+    iprop([∗list] n ∈ cmsD d, maintAddrAt (G := Gg) noFloor c n.client n.id)
     (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSysNs (Gg := Gg) c.γk γr gstOfNs) kvEop) a) hX
   simp only [startShares_node] at hnodes
   iapply hnodes

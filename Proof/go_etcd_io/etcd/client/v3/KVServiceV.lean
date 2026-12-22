@@ -385,26 +385,28 @@ theorem etcdPutSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   imod (etcdPutSpecV_E E ρ.rd cid mid γk hk hrb md o Φ Ψe) $$ H with H
   iapply (etcdPutSpecE_M T E ρ cid mid md o Φ Ψe) $$ H
 
-/-- **The view's `Range` meets a member's spec in either auth mode** (after an update): at names
-of the same KV, with the store's receipts bounded; the auth index's lower bound `0`
-(`authPubLbM_zero`), the reply's auth facts unused. -/
-theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+/-- **The view's `Range` meets a member's spec in either auth mode, at a floor `F` of the member's store** (after an
+update): at names of the same KV, with the store's receipts bounded; the auth index's lower bound `0`
+(`authPubLbM_zero`), the reply's auth facts unused. (#102 item 9, 2026-12-22) The state read is of a log extending
+`F`, so the reply's revision is at least `F`'s. -/
+theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hk : kvSame γr.kv γk)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
+    ∀ (F : mvcc.Log) md o Φ Ψe, srvApi.kvLogLb E.γs F ∗ etcdRangeSpecV (GF := GF) γk md o
+        (fun m => iprop(⌜(F.length : Int) ≤ sint.Z m.hdr.revision + 1⌝ -∗ Φ m)) Ψe ⊢
       |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
-  intro md o Φ Ψe
+  intro F md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨HΨc, -, %Q, #Hq, Hf, Hk⟩
+  iintro ⟨#HF, HΨc, -, %Q, #Hq, Hf, Hk⟩
   ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
   · iunfold rangeUpdKV at Hq
     icases Hq with (%h | ⟨%h, -⟩)
     · ipureintro; exact Or.inl h
     · ipureintro; exact Or.inr h
-  imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
+  imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, -⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   imodintro
-  iexists (W64 0), [], Q, 0
+  iexists (W64 0), F, Q, 0
   isplitr
   · iexact Hc
   isplitr
@@ -426,21 +428,58 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
     · iintro #Hr
       icases Hf with ⟨Hf, -⟩
       iapply Hf
-      iapply (rangeErrReply_futureV E γr (W64 0) [] o Q hq) $$ Hr
+      iapply (rangeErrReply_futureV E γr (W64 0) F o Q hq) $$ Hr
     · iintro #Hr
       icases Hf with ⟨-, Hf⟩
       iapply Hf
-      iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
+      iapply (rangeErrReply_compactedV E γr (W64 0) F o Q hq) $$ Hr
   iintro %m #Hm -
-  iapply Hk
+  ihave %hrev : ⌜(F.length : Int) ≤ sint.Z m.hdr.revision + 1⌝ $$ []
+  · iunfold rangeReplyOk at Hm
+    icases Hm with ⟨%l, -, -, %hl, -, -⟩
+    obtain ⟨h2, h3, hr, -, -, -, -, -, hp⟩ := hl
+    ipureintro
+    have hw : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
+    have hle := hp.length_le
+    rw [hr, hw]; omega
+  iapply Hk $$ [] %hrev
   iapply (rangeStOk_V o Q m)
-  iapply (rangeAns_st hrb [srvV E γr cid mid] (W64 0) [] o Q m)
+  iapply (rangeAns_st hrb [srvV E γr cid mid] (W64 0) F o Q m)
   iunfold rangeAns
   iexists srvV E γr cid mid
   simp only [srvV]
   isplitr
   · ipureintro; exact List.mem_singleton_self _
   iexact Hm
+
+/-- **The member of the store `E` keeps the floor `fl`** (persistent; #102 item 9): who shows `fl n`, while this
+generation of the member runs, learns that its store has a log of at least `n` entries. Of `fun _ => False` it holds
+of every member (`rangeFloorOk_none`). -/
+def rangeFloorOk (E : apply.AEnv GF) (fl : Nat → IProp GF) : IProp GF :=
+  iprop(□ ∀ n : Nat, fl n -∗ notCrashed ={⊤}=∗ notCrashed ∗
+    ∃ F : mvcc.Log, ⌜n ≤ F.length⌝ ∗ srvApi.kvLogLb E.γs F)
+
+instance rangeFloorOk_persistent (E : apply.AEnv GF) (fl : Nat → IProp GF) :
+    Persistent (rangeFloorOk E fl) := by unfold rangeFloorOk; infer_instance
+
+theorem rangeFloorOk_none (E : apply.AEnv GF) : ⊢ rangeFloorOk (GF := GF) E (fun _ => iprop(False)) := by
+  unfold rangeFloorOk
+  iintro !> %n Hf
+  iexfalso; iexact Hf
+
+/-- `etcdRangeSpecV_MF` with no floor. -/
+theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hk : kvSame γr.kv γk)
+    (hrb : receiptBound GF ≤ 2 ^ 62) :
+    ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
+      |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  iintro H
+  imod (srvStart_free (GF := GF) E γr) with ⟨-, #HF⟩
+  iapply (etcdRangeSpecV_MF on T E γr cid mid γk hk hrb [] md o Φ Ψe)
+  iframe HF
+  iapply (etcdRangeSpecV_mono γk md o Φ _ Ψe) $$ [] H
+  iintro %m H -; iexact H
 
 /-- **The view's `DeleteRange` meets a member's spec in the mode `on`** (after an update): in either
 mode (N1b-1: until then, with auth on, only for requests of the shape `auth.reqShape`); the reply's

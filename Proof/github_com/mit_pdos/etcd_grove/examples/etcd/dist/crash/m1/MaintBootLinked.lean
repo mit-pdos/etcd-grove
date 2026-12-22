@@ -58,15 +58,16 @@ theorem etcdBootC_maint :
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb (fun L => Skel.distCorruptLinks_law_holds L))
-    $$ Hreg Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod (clusterStartDCC_maint d d Hd ha (lm := lmOf d) (Or.inr rfl) boot Hbf Henv Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L))
+    $$ Hreg [] Hm with ⟨%c, %Pc, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  · iapply kvFloorsFresh_none d.members (memberIdD d)
   isimp only [ha] at Hcf
   isimp only [ha, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  ihave #Hmem := maintClientsAt_callers c d $$ Hcs
+  ihave #Hmem := maintClientsAt_callers noFloor c d $$ Hcs
   ihave #Hmem : membersAt (Gg := G) (d.members.map Member.client) c.view $$ [Hmem]
   · iExactEq Hmem; rfl
-  ihave #Hlm := maintClientsAt_lease c d Hd $$ [$Hcs $Hsl]
-  ihave #Hma := maintClientsAt_calls c d Hd $$ Hcs
+  ihave #Hlm := maintClientsAt_lease noFloor c d Hd $$ [$Hcs $Hsl]
+  ihave #Hma := maintClientsAt_calls noFloor c d Hd $$ Hcs
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c Hc)
     $$ Hreg Hcf Hetcd Hmem Hlm Hma Hn with ⟨%ρ, HO, HN⟩
   ihave #Hcap : authExpiryCap d.cfg.auth c.γk $$ []

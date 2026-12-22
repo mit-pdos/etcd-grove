@@ -37,10 +37,12 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
     {lm : lease.Mode} (hlx : leaseModeOk d lm) (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
+    -- (#102 item 9) each member's KV floor, `noFloor` for none
+    (kf : w64 → Option GName)
     -- (#99 boot9) the #99 premises, bundled: on the #99 branches until `corruptLinks_law_holds` (the landing gate)
     (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
-    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
+    letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] i ↦ _m ∈ d.members, kvFloorFresh (GF := etcdDistGF) (kf (memberIdD d i))) -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : ClusterNames) (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c d.cfg.auth ∗
@@ -49,7 +51,7 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
             etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
-        ([∗list] n ∈ cmsD d, maintAddrAt (GF := etcdDistGF) c n.client n.id) ∗
+        ([∗list] n ∈ cmsD d, maintAddrAt (GF := etcdDistGF) kf c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := etcdDistGF) (c.ls id)) ∗
         ⌜∀ (i : Nat) (m : Member) (env : GoString → GoString), d.members[i]? = some m →
           env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
@@ -63,22 +65,23 @@ theorem clusterStartDCC_maint [GoGlobalContext] [lctx : GoLocalContext] [sem : g
           ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L)) := by
   have hcs := clusterStartDCC_R_lx_at_input input d Hd hlx boot Hbf Henv Hfips Hmux Hrb
     (fun c i => Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i))
-    (maintAddrAt (GF := etcdDistGF)) maintClientsAt_start (some server.liveDfAt)
-    (fun c i hcret hprefix hs => Skel.Stage1.liveLaws c d boot i _ Hd hcret Hrb Henv hlx hprefix hs Hfips hCL)
+    kf (maintAddrAt (GF := etcdDistGF) kf) (maintClientsAt_start kf) (some server.liveDfAt)
+    (fun c i hcret hprefix hs => Skel.Stage1.liveLaws c d boot i _ Hd hcret Hrb Henv hlx hprefix hs Hfips hCL
+      (server.needPub lm (kf (memberIdD d i))))
     (fun c i m hm hs L => by
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       rw [ha]
       intro th rb
-      exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) c lm m.client (memberIdD d i)
+      exact Serve_dist.specAtMember_maint (hG := ⟨G, atCtx L⟩) kf c lm m.client (memberIdD d i)
         hs.1.2.2.2.2.2.1 server.srvLiveDf
         (fun {_ _} s E => maintDefrag_callee EtcdServer.wp_Defragment s E)
         (fun s E ρ hau _ _ => alarmListGet reqPropOk_alarmGet0 s E ρ hau)) hCL
-  iintro #Hreg Hs
-  imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  iintro #Hreg Hkvf Hs
+  imod hcs $$ Hreg Hkvf Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
   iexists c, (fun i => Robust.memberPcViewAt (GF := etcdDistGF)
-    (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i
-    (maintAddrAt c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
+    (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i (kf (memberIdD d i))
+    (maintAddrAt kf c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))))
   isplitr
   · ipureintro; exact Hc
   iframe Hcf Hetcd Hcs Hsl

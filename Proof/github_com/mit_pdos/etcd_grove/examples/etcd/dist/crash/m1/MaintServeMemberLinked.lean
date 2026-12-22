@@ -57,7 +57,7 @@ private theorem leaseEntriesAtMember (s : Loc) (E : apply.AEnv GF) (ρ : ReqName
 belongs to the environment chosen by this generation, and the Raft
 agreement ignores exactly its local storage registry. -/
 theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.net.Assumptions]
-    [ErrorStringLeaf] [π : NetProtoGS] (c : ClusterNames) (lm : lease.Mode) (a : GoString) (mid : w64)
+    [ErrorStringLeaf] [π : NetProtoGS] (kf : w64 → Option GName) (c : ClusterNames) (lm : lease.Mode) (a : GoString) (mid : w64)
     (hch : c.γk.ch0 = apply.alarmChain true false false)
     (D : Loc → apply.AEnv GF → IProp GF)
     (hdef : ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] (s : Loc) (E : apply.AEnv GF),
@@ -66,8 +66,8 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
     (hget : ∀ s (E : apply.AEnv GF) (ρ : ReqNames), ρ.kv.au = false → E.authMode ≠ .any →
       ρ.kv.ch0 = apply.alarmChain true false false →
       alarmListProposable s E ρ ∧ alarmListApplied E ρ) :
-    Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid
-      (maintAddrAt (G := hG.goose_globalGS) c a mid) (some D) := by
+    Serve_dist.specAtMember (GF := GF) (hG := hG) c false lm a mid (kf mid)
+      (maintAddrAt (G := hG.goose_globalGS) kf c a mid) (some D) := by
   intro hTB hRB s ρ E₀ lg γn γl _ hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
@@ -86,19 +86,24 @@ theorem Serve_dist.specAtMember_maint [ExtSemantics netExt] [_root_.Perennial.ne
   ihave #Hdef := hdef s E $$ [$Psrv $Hdf]
   ihave #Hpin : kvWlIs ρ.rd.kv none $$ []
   · rw [kvWlIs_congr hk.wlg, ← kvWlIsM_false]; iExactEq HpinΓ; rfl
-  ihave ⟨#Hlb, #Hlink⟩ : srvAuthLb s E ∗ serveLeaseLink c.view mid E $$ [Hauth]
-  · by_cases hn : c.view.kv.lm = .none
-    · simp only [Bool.cond_false, hn, ↓reduceIte, serveLeaseLink]
+  ihave ⟨#Hlb, #Hlink, #Hkvl⟩ : iprop(srvAuthLb s E ∗ serveLeaseLink c.view mid E ∗ serveKvLink (kf mid) c.view E) $$ [Hauth]
+  · simp only [Bool.cond_false, Bool.cond_true]
+    cases hpub : server.needPub c.view.kv.lm (kf mid)
+    · -- no publication was asked: no lease mode and no floor
+      obtain ⟨hg, hn⟩ := needPub_false hpub
+      simp only [Bool.cond_false, serveLeaseLink, serveKvLink, hg, hn, ↓reduceIte]
       iframe Hauth
-    simp only [Bool.cond_false, Bool.cond_true, hn, ↓reduceIte, serveLink]
-    icases Hauth with ⟨Hlb, -, Hlink⟩
-    iframe Hlb Hlink
+      isplitl <;> itrivial
+    simp only [Bool.cond_true, serveLink, Bool.cond_false]
+    icases Hauth with ⟨Hlb, -, Hlink, Hk⟩
+    iframe Hlb Hlink Hk
+  ihave #Hfl := rangeFloorOk_of_live (kf mid) c.view E $$ Hkvl
   subst Hlg'
   obtain ⟨hp, hap⟩ := hget s E {ρ with wait := γw} Hau Hany hchain
   have leases := leaseEntriesAtMember s E {ρ with wait := γw} c.view mid hk Hau hlp HL
   wp_apply (Serve_dist.wp_Serve_maintenance s a {ρ with wait := γw} E cfg mid c.view none γn rfl
     Hau hk HL Hms Hbuq Hfit _ leases
-    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc hp hap)
+    (kaReadyAt_memberLeaseReady s E {ρ with wait := γw} c.view mid) ⟨c.γ, [], W64 0⟩ hm hc hp hap (kvFloorSeen (kf mid)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo Hrr Hpc
     iframe #

@@ -66117,3 +66117,40 @@ assumption that the proxy metrics register successfully.
 - **Trust.** The axiom's post claims more. Expected row: only `ReqContext_implOk` CHANGED, in the baseline and its nine collections.
 - **Decision.** Approved, coordinator-E, #102 7961746006, with a Go test: `examples/axiomcx/reqctx` `TestValuesHTTP1`,
   `TestValuesHTTP2`, control `TestValuesServerKeys`.
+### 2026-12-22, #102 item 9, a finished request's KV log published (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The success post of `processInternalRaftRequestOnce` (`pubAfterM`, from `entryWitOn` at the apply thread) says what
+the auth store and the lessor of this generation have reached once the request's entry is applied, but nothing of
+the KV store. A restarted member's readiness (`readyPublished`: its `publishV3` finished) therefore bounds the auth
+and lease state a client can see there from below, and not the KV state. Item 9's check needs the KV one: a member
+that answered healthy never serves an older store afterwards, also after a crash. Both gain the conjunct
+`kvLogLb E.γs (kvModel ρ.kv (L ++ [e]))`: this generation's store has reached the model's log through the entry. The
+apply thread has it already (`applyKV_writer` at the log after, which the model's step says is `kvModel`). It
+strengthens posts only; `ReadyPublished.lean` gains `readyPublished_kv`, beside `readyPublished_auth`/`_lease`.
+
+### 2026-12-22, #102 item 9, a serializable `Range` at a member's floor (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The view's `Range` entry (`etcdRangeSpecV`) says nothing of how old a serializable read's state is, so no client
+can conclude that a member that caught up stays caught up. `rangeReplyOk` already carries a caller's floor `F` of the
+member's store, which the view drops (`F = []`): the store's names are fresh at every restart. The table's `Range`
+entry becomes `etcdRangeSpecVF γk fl`: the caller may present `fl n` (`fl` the member's floor, at a name that
+survives its crashes), and the reply's revision is then at least `n - 1` (`n` a KV log's length). With no floor it is
+`etcdRangeSpecV` (`etcdRangeSpecV_VF`, the pattern of `etcdPutSpecVW_none`), which every existing client keeps. The
+member turns `fl n` into a floor of its store before it runs the handler, holding `notCrashed`
+(`leasesRun_mono`'s step for the lease table). Auth-off table only: the health workload runs with auth off.
+
+### 2026-12-22, #102 item 9, a member's KV floor in the crash line's address and boot (untrusted; health lead)
+
+- **Specs.** `Serve_dist.kvNR.law`, `Serve_dist.kvNRim.law` (`Range`), `etcdSvcMaintW`/`maintAddrAt` (the crash line's service table),
+  `server.memberUpAt`, `serveLink`, `startBoth`, `Robust.memberPcViewAt`.
+- **Defect.** Too weak. A client that saw a member finish a quorum read learns nothing about that member's later serializable reads: the
+  member's bound (`etcdRangeSpecVF`) is at a name of one generation, and with auth and leases off a ready member's publication was
+  dropped (`memberUpAt` tested the lease mode).
+- **Evidence.** The health workload (#102 7961490329) checks a serializable read after a healthy answer against a revision read before.
+- **Change.** `Range`'s law is at any floor `fl` the member keeps (`rangeFloorOk E fl`); the old text is its instance at
+  `fun _ => False`. The table and address name the member's floor (`kf : w64 → Option GName`, `none`: no floor).
+  `memberUpAt` gives the publication when its boot needs it (`pub`, `needPub lm g`; default the old test, `lm ≠ .none`): the
+  default-row `Start` (`startB_builtLK`, `etcdBootCOff_viaSlot`) has none to give. The boot link carries the floor (`kvfloor`) across crashes beside the
+  auth and lease ones.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted).
