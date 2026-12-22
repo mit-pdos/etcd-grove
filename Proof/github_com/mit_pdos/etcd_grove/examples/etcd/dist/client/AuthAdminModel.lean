@@ -2,7 +2,7 @@
 **The authAdmin workload's auth states** (#101 item 6, `examples/etcd/dist/client/authadmin.go`; pure): the
 nineteen administration requests root (and the set-up's anonymous client) sends, in order (`aaRq k`), and what
 is known of the auth state after the first `k` of them (`aaV k`, read through `aaFits`: the enabled flag, the
-users `""`, `root`, `w`, the role `rw`). Each request's successful step from a state of view `aaV k` changes the
+users, `root` and `w` at most, the roles, `rw` at most). Each request's successful step from a state of view `aaV k` changes the
 state to one of view `aaV (k+1)` (`aa_next`, `aa_moves`), so the history the workload owns grows by exactly one
 state per request. After a revocation the principal concerned is refused (`aaShut`): a write's permission check
 (`kvGranted`) and a read's (`auth.permitted`) both fail for every header user the principal may be bound to
@@ -41,10 +41,57 @@ structure AAV where
 /-- The permission root grants role `rw`: `READWRITE` on `[au/, au0)`. -/
 def aaPerm : PermW := ⟨W32 2, go!"au/", go!"au0"⟩
 
-/-- **A state of view `v`.** -/
-def aaFits (v : AAV) (st : AuthState) : Prop :=
+/-- What the view `v` says of a state at the names it knows. -/
+def aaSees (v : AAV) (st : AuthState) : Prop :=
   st.enabled = v.en ∧ st.users !! ([] : GoString) = none ∧ st.users !! go!"root" = v.root ∧
     st.users !! go!"w" = v.w ∧ st.roles !! go!"rw" = v.rw
+
+/-- **No other names** (#102 item 5, 2026-12-22: what `UserList` and `RoleList` show): every user is `root` or `w`, every
+role is `rw` (`UserGrantRole root root` needs no role `root`, and makes none). -/
+def aaOnly (st : AuthState) : Prop :=
+  (∀ n, (st.users !! n).isSome → n = go!"root" ∨ n = go!"w") ∧ ∀ n, (st.roles !! n).isSome → n = go!"rw"
+
+/-- **A state of view `v`.** -/
+def aaFits (v : AAV) (st : AuthState) : Prop := aaSees v st ∧ aaOnly st
+
+theorem aaOnly_boot : aaOnly srvAuthSt0 := by
+  constructor <;> intro n h <;> simp [srvAuthSt0, bump, bootState] at h
+
+theorem aaOnly_putUser (st x : AuthState) (u : GoString) (rs : User) (h : aaOnly st)
+    (hu : u = go!"root" ∨ u = go!"w") (hx : x.users = GMap.insert u rs st.users) (hr : x.roles = st.roles) :
+    aaOnly x := by
+  refine ⟨fun n hn => ?_, by rw [hr]; exact h.2⟩
+  rw [hx] at hn
+  by_cases he : u = n
+  · exact he ▸ hu
+  · exact h.1 n (by simpa [he] using hn)
+
+theorem aaOnly_putRole (st x : AuthState) (ps : auth.Role) (h : aaOnly st) (hx : x.users = st.users)
+    (hr : x.roles = GMap.insert go!"rw" ps st.roles) : aaOnly x := by
+  refine ⟨by rw [hx]; exact h.1, fun n hn => ?_⟩
+  rw [hr] at hn
+  by_cases he : go!"rw" = n
+  · exact he.symm
+  · exact h.2 n (by simpa [he] using hn)
+
+theorem aaOnly_same (st x : AuthState) (h : aaOnly st) (hx : x.users = st.users) (hr : x.roles = st.roles) :
+    aaOnly x := by
+  unfold aaOnly; rw [hx, hr]; exact h
+
+theorem aaOnly_delUser (st : AuthState) (u : GoString) (h : aaOnly st) : aaOnly (bump (delUser st u)) := by
+  refine ⟨fun n hn => ?_, h.2⟩
+  change (GMap.delete u st.users !! n).isSome at hn
+  by_cases he : u = n
+  · simp [he] at hn
+  · exact h.1 n (by simpa [he] using hn)
+
+theorem aaOnly_delRole (st : AuthState) (r : GoString) (h : aaOnly st) : aaOnly (bump (delRole st r)) := by
+  refine ⟨fun n hn => h.1 n ?_, fun n hn => ?_⟩
+  · simpa [bump, delRole] using hn
+  · change (GMap.delete r st.roles !! n).isSome at hn
+    by_cases he : r = n
+    · simp [he] at hn
+    · exact h.2 n (by simpa [he] using hn)
 
 /-- **The view after the first `k` administration requests** (`authadmin.go`'s order). -/
 def aaV (k : Nat) : AAV :=
@@ -97,7 +144,7 @@ def aaRq (k : Nat) (rq : apply.IRRModel) : Prop :=
   | _ => False
 
 theorem srvAuthSt0_fits : aaFits (aaV 0) srvAuthSt0 := by
-  simp [aaFits, aaV, srvAuthSt0, bump, bootState]
+  exact ⟨by simp [aaSees, aaV, srvAuthSt0, bump, bootState], aaOnly_boot⟩
 
 /-! ### Each kind's step, as `adminStateR` and `adminStepO` give it -/
 
@@ -448,7 +495,7 @@ theorem enable_good (v v' : AAV) (hen : v.en = false)
     GoodStep (fun st o => o = authEnableF st.enabled st) v v' := by
   intro st o hf ho
   subst ho
-  have he : st.enabled = false := hf.1.trans hen
+  have he : st.enabled = false := hf.1.1.trans hen
   unfold authEnableF
   rw [he]
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -465,7 +512,7 @@ theorem disable_good (v v' : AAV) (hen : v.en = true)
     GoodStep (fun st o => o = authDisableF st.enabled st) v v' := by
   intro st o hf ho
   subst ho
-  have he : st.enabled = true := hf.1.trans hen
+  have he : st.enabled = true := hf.1.1.trans hen
   unfold authDisableF
   rw [he]
   simp only [↓reduceIte]
@@ -480,123 +527,159 @@ theorem aa_good (k : Nat) (rq : apply.IRRModel) (hq : aaRq k rq) :
     refine ⟨_, ks_userAdd um, ?_⟩
     rw [hn, hnp]
     refine userAdd_good _ _ _ (by decide) ?_
-    rintro st ⟨h1, h2, h3, h4, h5⟩ -
-    simp_all [aaFits, aaV, bump, addUser, putUser]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ -
+    refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, addUser, putUser]
   | 1, h =>
     subst h
     refine ⟨_, ks_ugr _ _, ugr_good _ _ _ _ ?_ ?_⟩
-    · rintro st ⟨-, -, h3, -, -⟩ x hx
+    · rintro st ⟨⟨-, -, h3, -, -⟩, -⟩ x hx
       simp [aaV] at h3; rw [h3] at hx; cases hx; simp
-    · rintro st x x' ⟨h1, h2, h3, h4, h5⟩ hx hp
+    · rintro st x x' ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hx hp
       simp [aaV] at h3; rw [h3] at hx; cases hx
       have : x' = [go!"root"] := List.perm_singleton.1 hp
       subst this
-      simp_all [aaFits, aaV, bump, putUser, rootRole]
+      refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+      clear hd
+      simp_all [aaSees, aaV, bump, putUser, rootRole]
   | 2, h =>
     subst h
     refine ⟨_, ks_enable, enable_good _ _ rfl ?_⟩
-    rintro st ⟨h1, h2, h3, h4, h5⟩
-    simp_all [aaFits, aaV]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩
+    refine ⟨?_, aaOnly_same st _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV]
   | 3, h =>
     subst h
     refine ⟨_, ks_roleAdd _, roleAdd_good _ _ _ (by decide) ?_⟩
-    rintro st ⟨h1, h2, h3, h4, h5⟩ -
-    simp_all [aaFits, aaV, bump, putRole]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ -
+    refine ⟨?_, aaOnly_putRole st _ _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putRole]
   | 4, h =>
     subst h
     refine ⟨_, ks_rgp _ _, rgp_good _ _ _ _ ?_⟩
-    rintro st ps ⟨h1, h2, h3, h4, h5⟩ hps
+    rintro st ps ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hps
     simp [aaV] at h5; rw [h5] at hps; cases hps
-    simp_all [aaFits, aaV, bump, putRole, grantPerms, permInsert]
+    refine ⟨?_, aaOnly_putRole st _ _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putRole, grantPerms, permInsert]
   | 5, h =>
     obtain ⟨um, rfl, hn, hnp⟩ := h
     refine ⟨_, ks_userAdd um, ?_⟩
     rw [hn, hnp]
     refine userAdd_good _ _ _ (by decide) ?_
-    rintro st ⟨h1, h2, h3, h4, h5⟩ -
-    simp_all [aaFits, aaV, bump, addUser, putUser]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ -
+    refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, addUser, putUser]
   | 6, h =>
     subst h
     refine ⟨_, ks_ugr _ _, ugr_good _ _ _ _ ?_ ?_⟩
-    · rintro st ⟨-, -, -, h4, -⟩ x hx
+    · rintro st ⟨⟨-, -, -, h4, -⟩, -⟩ x hx
       simp [aaV] at h4; rw [h4] at hx; cases hx; simp
-    · rintro st x x' ⟨h1, h2, h3, h4, h5⟩ hx hp
+    · rintro st x x' ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hx hp
       simp [aaV] at h4; rw [h4] at hx; cases hx
       have : x' = [go!"rw"] := List.perm_singleton.1 hp
       subst this
-      simp_all [aaFits, aaV, bump, putUser]
+      refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+      clear hd
+      simp_all [aaSees, aaV, bump, putUser]
   | 7, h =>
     subst h
     refine ⟨_, ks_rrp _ _ _, rrp_good _ _ _ _ _ ?_⟩
-    rintro st ps ⟨h1, h2, h3, h4, h5⟩ hps
+    rintro st ps ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hps
     simp [aaV] at h5; rw [h5] at hps; cases hps
-    simp_all [aaFits, aaV, bump, putRole, permAt, aaPerm, permOfWire]
+    refine ⟨?_, aaOnly_putRole st _ _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putRole, permAt, aaPerm, permOfWire]
   | 8, h =>
     subst h
     refine ⟨_, ks_rgp _ _, rgp_good _ _ _ _ ?_⟩
-    rintro st ps ⟨h1, h2, h3, h4, h5⟩ hps
+    rintro st ps ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hps
     simp [aaV] at h5; rw [h5] at hps; cases hps
-    simp_all [aaFits, aaV, bump, putRole, grantPerms, permInsert]
+    refine ⟨?_, aaOnly_putRole st _ _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putRole, grantPerms, permInsert]
   | 9, h =>
     subst h
     refine ⟨_, ks_urr _ _, urr_good _ _ _ _ ?_⟩
-    rintro st x ⟨h1, h2, h3, h4, h5⟩ hx
+    rintro st x ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hx
     simp [aaV] at h4; rw [h4] at hx; cases hx
-    simp_all [aaFits, aaV, bump, putUser]
+    refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putUser]
   | 10, h =>
     subst h
     refine ⟨_, ks_ugr _ _, ugr_good _ _ _ _ ?_ ?_⟩
-    · rintro st ⟨-, -, -, h4, -⟩ x hx
+    · rintro st ⟨⟨-, -, -, h4, -⟩, -⟩ x hx
       simp [aaV] at h4; rw [h4] at hx; cases hx; simp
-    · rintro st x x' ⟨h1, h2, h3, h4, h5⟩ hx hp
+    · rintro st x x' ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hx hp
       simp [aaV] at h4; rw [h4] at hx; cases hx
       have : x' = [go!"rw"] := List.perm_singleton.1 hp
       subst this
-      simp_all [aaFits, aaV, bump, putUser]
+      refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+      clear hd
+      simp_all [aaSees, aaV, bump, putUser]
   | 11, h =>
     subst h
     refine ⟨_, ks_roleDelete _, roleDelete_good _ _ _ ?_⟩
-    rintro st ps ⟨h1, h2, h3, h4, h5⟩ -
-    simp_all [aaFits, aaV, bump, delRole, rootRole]
+    rintro st ps ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ -
+    refine ⟨?_, aaOnly_delRole _ _ hd⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, delRole, rootRole]
   | 12, h =>
     subst h
     refine ⟨_, ks_roleAdd _, roleAdd_good _ _ _ (by decide) ?_⟩
-    rintro st ⟨h1, h2, h3, h4, h5⟩ -
-    simp_all [aaFits, aaV, bump, putRole]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ -
+    refine ⟨?_, aaOnly_putRole st _ _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putRole]
   | 13, h =>
     subst h
     refine ⟨_, ks_rgp _ _, rgp_good _ _ _ _ ?_⟩
-    rintro st ps ⟨h1, h2, h3, h4, h5⟩ hps
+    rintro st ps ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hps
     simp [aaV] at h5; rw [h5] at hps; cases hps
-    simp_all [aaFits, aaV, bump, putRole, grantPerms, permInsert]
+    refine ⟨?_, aaOnly_putRole st _ _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, putRole, grantPerms, permInsert]
   | 14, h =>
     subst h
     refine ⟨_, ks_ugr _ _, ugr_good _ _ _ _ ?_ ?_⟩
-    · rintro st ⟨-, -, -, h4, -⟩ x hx
+    · rintro st ⟨⟨-, -, -, h4, -⟩, -⟩ x hx
       simp [aaV] at h4; rw [h4] at hx; cases hx; simp
-    · rintro st x x' ⟨h1, h2, h3, h4, h5⟩ hx hp
+    · rintro st x x' ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ hx hp
       simp [aaV] at h4; rw [h4] at hx; cases hx
       have : x' = [go!"rw"] := List.perm_singleton.1 hp
       subst this
-      simp_all [aaFits, aaV, bump, putUser]
+      refine ⟨?_, aaOnly_putUser st _ _ _ hd (by decide) rfl rfl⟩
+      clear hd
+      simp_all [aaSees, aaV, bump, putUser]
   | 15, h =>
     obtain ⟨cm, rfl, -⟩ := h
     exact ⟨_, ks_changePw cm, changePw_good _ _ _ _⟩
   | 16, h =>
     subst h
     refine ⟨_, ks_userDelete _, userDelete_good _ _ _ ?_⟩
-    rintro st x ⟨h1, h2, h3, h4, h5⟩ -
-    simp_all [aaFits, aaV, bump, delUser]
+    rintro st x ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩ -
+    refine ⟨?_, aaOnly_delUser _ _ hd⟩
+    clear hd
+    simp_all [aaSees, aaV, bump, delUser]
   | 17, h =>
     subst h
     refine ⟨_, ks_disable, disable_good _ _ rfl ?_⟩
-    rintro st ⟨h1, h2, h3, h4, h5⟩
-    simp_all [aaFits, aaV, bump]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩
+    refine ⟨?_, aaOnly_same st _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV, bump]
   | 18, h =>
     subst h
     refine ⟨_, ks_enable, enable_good _ _ rfl ?_⟩
-    rintro st ⟨h1, h2, h3, h4, h5⟩
-    simp_all [aaFits, aaV]
+    rintro st ⟨⟨h1, h2, h3, h4, h5⟩, hd⟩
+    refine ⟨?_, aaOnly_same st _ hd rfl rfl⟩
+    clear hd
+    simp_all [aaSees, aaV]
 
 /-- **A recorded step of the `k`-th request** (the state changed) leads to a state of view `aaV (k+1)`. -/
 theorem aa_next (k : Nat) (rq : apply.IRRModel) (hq : aaRq k rq) (hm : apply.HeaderModel)
@@ -803,13 +886,13 @@ theorem aaShut_read (P : Option GoString) (st : AuthState) (user : GoString) (rv
 
 theorem aaShut_of_fits_w (k : Nat) (st : AuthState) (hf : aaFits (aaV k) st)
     (hk : k = 8 ∨ k = 10 ∨ k = 12 ∨ k = 17) : aaShut (some go!"w") st := by
-  obtain ⟨h1, h2, -, h4, h5⟩ := hf
+  obtain ⟨⟨h1, h2, -, h4, h5⟩, -⟩ := hf
   rcases hk with rfl | rfl | rfl | rfl <;> simp [aaV] at h1 h4 h5 <;>
     refine ⟨h1, h2, Or.inr ⟨rfl, fun u hu => ?_⟩⟩ <;> rw [h4] at hu <;> cases hu <;>
     simp [isRoot, rootRole, userPerms, h5]
 
 theorem aaShut_of_fits_anon (st : AuthState) (hf : aaFits (aaV 19) st) : aaShut none st := by
-  obtain ⟨h1, h2, -, -, -⟩ := hf
+  obtain ⟨⟨h1, h2, -, -, -⟩, -⟩ := hf
   exact ⟨h1, h2, Or.inl rfl⟩
 
 end pure
