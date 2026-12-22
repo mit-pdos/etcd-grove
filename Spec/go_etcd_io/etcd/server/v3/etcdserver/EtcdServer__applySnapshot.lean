@@ -312,7 +312,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- bundle (`srvSnapRO`) has it (until then `snapTakenLb γt`, its first disjunct); (restart
            -- S6a) the member's removal counter `γt` (`snapRmM`), its authority at most the index plus one
            snapDirInvH (config.snapDirOf cfg.DataDir') γd img (snapRmM γt) ∗
-           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗
+           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
            srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
            membership.isRaftCluster cl ∗
            -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
@@ -337,7 +337,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- and the image's committed log)
            snapAuthResM E.authMode s ast E.RD γr A' ∗
            -- (S8d's named premises, S-j1's: `NewServer`'s contracts of the stores on whichever backend)
-           alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+           alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
            lease.lessorCfg lp ∗
            -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`,
            -- `srvLpFix`), for the new applier's `isApplyLessor`
@@ -566,7 +566,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- bundle (`srvSnapRO`) has it (until then `snapTakenLb γt`, its first disjunct); (restart
            -- S6a) the member's removal counter `γt` (`snapRmM`), its authority at most the index plus one
            -- (M6b-6) the snapshot directory is the store's (`srvLiveTaken`'s `snapDirInvH … (dataImgG …) (dataRmG …)`)
-           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗
+           srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
            srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
            membership.isRaftCluster cl ∗
            -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
@@ -592,7 +592,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- and the image's committed log)
            snapAuthResM E.authMode s ast E.RD γr A' ∗
            -- (S8d's named premises, S-j1's: `NewServer`'s contracts of the stores on whichever backend)
-           alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
+           alarmApplyOk al (· = []) ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
            lease.lessorCfg lp ∗
            -- (#90 pg57 (3), ledger 2026-12-11 pg57) the lessor's minimum TTL, the cluster's (`srvSnapRO`'s at `E.mt`,
            -- `srvLpFix`), for the new applier's `isApplyLessor`

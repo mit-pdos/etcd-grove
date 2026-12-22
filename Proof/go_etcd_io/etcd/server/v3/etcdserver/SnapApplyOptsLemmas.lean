@@ -148,9 +148,10 @@ theorem snap_isAlarmStoreNoRW
     {secured : Bool} {M : auth.AuthMode} {γB : backend.BNames}
     {ast lp cl be : Loc} {U : w64 → Option (List GoString)}
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null)
-    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) :
+    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (PA : AlarmSet → Prop) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      EtcdGrove.isAlarmStore a ⊢ apply.isAlarmStore a Pk f BT iprop(False)
+      EtcdGrove.isAlarmStore a PA ⊢ apply.isAlarmStore a Pk f BT iprop(False)
         (srvRestOwnAtH secured M γB cl (srvObjsOn a ast lp cl be U)) := by
   iintro ⟨#Hpkg, #Hst⟩
   iunfold apply.isAlarmStore
@@ -158,7 +159,7 @@ theorem snap_isAlarmStoreNoRW
   · ipureintro; exact hann
   isplitr
   · iintro !> %at' %Φ !> - HΦ
-    iapply hGet a at' none $$ [] [HΦ]
+    iapply hGet a PA at' none $$ [] [HΦ]
     · iframe #
       (try itrivial)
     inext
@@ -175,7 +176,7 @@ theorem snap_isAlarmStoreNoRW
     iunfold srvRestOwnAtH at Hro
     iunfold srvObjsOn at Hro
     icases Hro with ⟨Hrs, Hem, Hrest⟩
-    iapply hGet a at' (some (be, [])) $$ [Hem] [Hrs Hrest HΦ]
+    iapply hGet a PA at' (some (be, [])) $$ [Hem] [Hrs Hrest HΦ]
     · iframe #; iunfold alarmEmpty at Hem; iexact Hem
     inext
     iintro %sl ⟨Hem, %ps, %l, Hsl, Hps, %Hl⟩
@@ -198,12 +199,13 @@ theorem snap_isAlarmStoreRaw
     {M : auth.AuthMode} {γB : backend.BNames}
     {ast lp cl be : Loc} {U : w64 → Option (List GoString)}
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null)
-    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) :
+    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (PA : AlarmSet → Prop) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      EtcdGrove.isAlarmStore a ⊢ apply.isAlarmStore a Pk f BT iprop(False)
+      EtcdGrove.isAlarmStore a PA ⊢ apply.isAlarmStore a Pk f BT iprop(False)
         (srvRestOwnH M γB cl (srvObjsOn a ast lp cl be U)) := by
   rw [← srvRestOwnAtH_false]
-  exact snap_isAlarmStoreNoRW hGet a hann Pk f BT
+  exact snap_isAlarmStoreNoRW hGet a hann Pk f BT PA
 
 theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF) (d' : mvcc.KBReal)
     {U : w64 → Option (List GoString)}

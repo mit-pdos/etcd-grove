@@ -5,8 +5,9 @@ Rocq counterpart).
 
 An `AlarmStore` keeps its alarms in `a.types`, a map from an alarm type to the set of the
 members that raised it (an `alarmSet`, a map from a member id to its `*AlarmMember`), under the
-mutex `a.mu`. `isAlarmStore a` (persistent) is that mutex with its lock invariant
-`alarmLockInv a`: the map `a.types` and every set in it, owned (`Activate`/`Deactivate`, out of
+mutex `a.mu`. `isAlarmStore a PA` (persistent) is that mutex with its lock invariant
+`alarmLockInv a PA` (`PA` holds of the store's set at all times, #102 item 9): the map `a.types` and
+every set in it, owned (`Activate`/`Deactivate`, out of
 scope, change them under the lock), and (D22 receiver epochs, S7c, 2026-10-23) half of the
 store's backend `a.be`, whose other half is its user's (`alarmBeOn a d`: the server's apply
 thread, the only caller of `Activate`, `Deactivate` and `Recover`): `Recover` (since the fork's
@@ -141,11 +142,12 @@ def alarmMapAt (q : DFrac) (tm : GoMap) (S : AlarmSet) : IProp GF :=
 
 /-- The lock invariant of `a.mu`: half of `a.types` and half of the map it holds, at the set `S` (the
 other half is the store's user's, `alarmSt`: 2026-11-01, J8a-5, the map; #89 step 4, 2026-12-10, every set
-in it too, until then owned here whole), and half of `a.be` (S7c). -/
-def alarmLockInv (a : Loc) : IProp GF :=
+in it too, until then owned here whole), and half of `a.be` (S7c). (#102 item 9, 2026-12-22) `S` satisfies
+`PA`, which whoever makes or changes the set keeps: what a goroutine that has only the lock knows of the alarms. -/
+def alarmLockInv (a : Loc) (PA : AlarmSet → Prop) : IProp GF :=
   iprop(∃ (tm : GoMap) (S : AlarmSet) (ab : GoInterface),
     alarmTypesAddr a ↦{DFrac.own (1 : Qp).half} tm ∗ alarmMapAt (DFrac.own (1 : Qp).half) tm S ∗
-    alarmBeAddr a ↦{DFrac.own (1 : Qp).half} ab)
+    alarmBeAddr a ↦{DFrac.own (1 : Qp).half} ab ∗ ⌜PA S⌝)
 
 /-- The schema alarm backend `*alarmBackend` `abl` as an interface value. -/
 abbrev alarmBkIface (abl : Loc) : GoInterface :=
@@ -431,6 +433,27 @@ theorem alarmSt_beOn (a be : Loc) (S : AlarmSet) : alarmSt (GF := GF) a be S ⊢
   iexact H
 
 open Iris.ProofMode in
+/-- The alarms of a list of pairs are each of some pair. -/
+theorem alarmMemAts_pairs (ps : List Loc) (l : AlarmSet) :
+    ([∗list] p; x ∈ ps; l, alarmMemAt (GF := GF) p x.1 x.2) ⊢
+      [∗list] p ∈ ps, ∃ (j : w64) (k : w32), alarmMemAt p j k := by
+  induction ps generalizing l with
+  | nil => iintro -; iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons p ps ih =>
+    cases l with
+    | nil =>
+      iintro H
+      ihave %h := BigSepL2.bigSepL2_length $$ H
+      cases h
+    | cons x l =>
+      iintro H
+      icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hp, H⟩
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hp]
+      · iexists x.1, x.2; iexact Hp
+      · iapply ih l $$ H
+
+open Iris.ProofMode in
 theorem alarmSt_perm (a be : Loc) {S S' : AlarmSet} (h : S.Perm S') :
     alarmSt (GF := GF) a be S ⊢ alarmSt a be S' := by
   iintro H0
@@ -445,11 +468,13 @@ theorem alarmSt_perm (a be : Loc) {S S' : AlarmSet} (h : S.Perm S') :
 theorem alarmEmpty_beOn (a be : Loc) : alarmEmpty (GF := GF) a be ⊢ alarmBeOn a be :=
   alarmSt_beOn a be []
 
-/-- `a` is an alarm store (persistent): its mutex, with the lock invariant. -/
-def isAlarmStore (a : Loc) : IProp GF :=
-  iprop(∃ γm, sync.isMutex γm (alarmMuAddr a) (alarmLockInv a))
+/-- `a` is an alarm store whose set of alarms satisfies `PA` at all times (persistent): its mutex, with the lock
+invariant. (`PA` of a store whose alarms may be raised is always true; of one in a deployment that raises none,
+`(· = [])`.) -/
+def isAlarmStore (a : Loc) (PA : AlarmSet → Prop) : IProp GF :=
+  iprop(∃ γm, sync.isMutex γm (alarmMuAddr a) (alarmLockInv a PA))
 
-instance isAlarmStore_persistent (a : Loc) : Persistent (isAlarmStore (GF := GF) a) := by
+instance isAlarmStore_persistent (a : Loc) (PA : AlarmSet → Prop) : Persistent (isAlarmStore (GF := GF) a PA) := by
   unfold isAlarmStore; infer_instance
 
 end defs

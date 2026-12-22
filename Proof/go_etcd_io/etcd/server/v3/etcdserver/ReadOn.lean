@@ -70,7 +70,7 @@ whole configuration read-only (`Config()` returns `s.Cfg`, a load of the whole s
 store with its lock (`Alarms()`, `server.go:2494`), and the cluster (`IsLearner()`, `GetDowngradeInfo()`). -/
 def srvStatusRO (s : Loc) : IProp GF :=
   iprop((∃ cfg : go_etcd_io.etcd.server.v3.config.ServerConfig, srvCfgAddr s ↦□ cfg) ∗
-    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al) ∗
+    (∃ al : Loc, srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = [])) ∗
     (∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl))
 
 instance srvStatusRO_persistent (s : Loc) : Persistent (srvStatusRO (GF := GF) s) := by
