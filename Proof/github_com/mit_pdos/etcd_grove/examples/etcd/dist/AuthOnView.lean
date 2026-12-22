@@ -298,15 +298,13 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
 
 /-! ## Client side: the view's facts give `authd`'s -/
 
-/-- **A header bound at the view is the principal's user or the empty one**, for an attempt whose token the
-client knows (`tokAttV`: bound to the principal `P`'s user) and a context sending no issued
-token (`outTokOk`). -/
-theorem userOk_of_bindV (cl : Option Cluster) (P : Option GoString)
-    (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (hm : apply.HeaderModel) :
-    tokAttV (GF := GF) cl P om tok ∗ hdrBindV cl tok hm ⊢ (⌜userOk P hm.username⌝ : IProp GF) := by
-  unfold tokAttV hdrBindV userTokP
-  iintro ⟨Ha, (%h | ⟨%tk, %htk, Hb⟩)⟩
-  · ipureintro; exact Or.inl h
+/-- **A user the view binds an attempt's token to is the principal's**, for an attempt whose token the client knows
+(`tokAttV`: bound to the principal `P`'s user) and a context sending no issued token (`outTokOk`). -/
+theorem principal_of_bindV (cl : Option Cluster) (P : Option GoString)
+    (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (user : GoString) :
+    tokAttV (GF := GF) cl P om tok ∗ principalBindV cl tok user ⊢ (⌜P = some user⌝ : IProp GF) := by
+  unfold tokAttV principalBindV userTokP
+  iintro ⟨Ha, %tk, %htk, Hb⟩
   icases Ha with (⟨%t, %ht, %u, %hPu, #HL⟩ | %ht)
   · ihave %Hs := tokShape_of_tokCmtV cl t u $$ HL
     rw [auth.tokShape_trimBearer t Hs, htk] at ht
@@ -314,15 +312,29 @@ theorem userOk_of_bindV (cl : Option Cluster) (P : Option GoString)
     icases Hb with (%Hn | #Hb)
     · ihave %Hp := tokIdxPos_of_tokCmtV cl tk u $$ HL
       exact absurd Hp Hn.2
-    · ihave %Heq := tokCmtV_agree cl tk hm.username u $$ [Hb HL]
+    · ihave %Heq := tokCmtV_agree cl tk user u $$ [Hb HL]
       · iframe Hb HL
-      ipureintro; right; rw [Heq]; exact hPu
+      ipureintro; rw [Heq]; exact hPu
   · rw [htk] at ht
     obtain ⟨-, hns⟩ := mdTokenOf_outTokOk P om ho tk ht.symm
     icases Hb with (%Hn | #Hb)
     · exact absurd Hn.1 hns
-    · ihave %Hs := tokShape_of_tokCmtV cl tk hm.username $$ Hb
+    · ihave %Hs := tokShape_of_tokCmtV cl tk user $$ Hb
       exact absurd Hs hns
+
+/-- **A header bound at the view is the principal's user or the empty one**, for an attempt whose token the
+client knows (`principal_of_bindV`). -/
+theorem userOk_of_bindV (cl : Option Cluster) (P : Option GoString)
+    (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (hm : apply.HeaderModel) :
+    tokAttV (GF := GF) cl P om tok ∗ hdrBindV cl tok hm ⊢ (⌜userOk P hm.username⌝ : IProp GF) := by
+  unfold hdrBindV
+  iintro ⟨Ha, (%h | Hb)⟩
+  · ipureintro; exact Or.inl h
+  ihave %h := principal_of_bindV cl P om ho tok hm.username $$ [Ha Hb]
+  · iframe Ha
+    unfold principalBindV
+    iexact Hb
+  ipureintro; exact Or.inr h
 
 /-- **The client's history update meets the view's**, at an attempt whose token the client knows: the
 client's update (`authd`'s premise, told `userOk P`) is one told the view's binding. -/

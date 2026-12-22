@@ -6,6 +6,7 @@ written in. Lean-first (no Rocq counterpart).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.RefusedDist
 
 @[expose] public section
 
@@ -34,8 +35,9 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `client.client_put_on` at the cluster: `etcdPutSpecOn`'s registration replaced by `kvClientAt` at `Γ`, the
 member's floor `F` dropped, the update persistent (`writeAuD`: a write is resent after
 `ErrInvalidAuthToken`'s token refresh, `isSafeRetryMutableRPC` does not apply), the token's binding replaced
-by the principal of `cfg`; a success tells the member and its grant, `writeCheckedD`; the error arm claims
-nothing). A lease `0`, or the revocable lease mode, as `etcdPutSpecOn`'s filter: this is also F2's
+by the principal of `cfg`; a success tells the member and its grant, `writeCheckedD`; the error arm says why
+a put with no lease was refused, `refusedD`: "permission denied" and "user name is empty" only of an auth state past `L₀`
+that refuses it, #101 item 6, 2026-12-22; of a put with a lease or another error nothing). A lease `0`, or the revocable lease mode, as `etcdPutSpecOn`'s filter: this is also F2's
 `KV_PutLease_dist` row (`Put` with `WithLease(id)`, auth on), at `leaseID ≠ 0`; the lease's attach is
 `kvOpStep`'s (the update's `Q` sees it), a missing lease leaves the state unchanged and excludes success.
 No revision lower bound: the in-process `etcdPutSpecMW` gives one only with auth off; the bound was dropped
@@ -64,7 +66,9 @@ abbrev KV_PutOn_dist.spec : Prop :=
         ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
         ¬ σ.leaseMissing (putWireOf (opPutModel key val opts)).leaseID⌝ ∗
         writeCheckedD eps Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val opts))) L₀) ∨
-      ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
+      (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗
+        (⌜(putWireOf (opPutModel key val opts)).leaseID = W64 0⌝ →
+          refusedD Γ γR (principalOf cfg) L₀ (apply.putPerms (putWireOf (opPutModel key val opts))) err))) }}
 
 end spec
 
