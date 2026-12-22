@@ -66067,7 +66067,8 @@ assumption that the proxy metrics register successfully.
   against it. The decoded Status reply did not give `DowngradeInfo`, which the downgrade workload reads.
 - **Evidence.** The models are MoveLeader's in form. The request is sent from an owned struct with no unknown fields. The reply is
   sent as `downgradeRespRoC`: every visible field, the header message and the hidden fields, frozen, so no goroutine can write the
-  reply while gRPC marshals it. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
+  reply while gRPC marshals it (`grpc.Server.Serve`'s axiom is false for a reply whose `send` allows that). It has no unknown
+  fields, as `Authenticate`'s. A decoded reply gives `Version` only. Both trees hold every field of the Go struct, the reply's
   `Header` included. `pbDowngradeRequestT_reqSat`, `pbDowngradeResponseT_repSat` and `pbStatusResponseT_repSat` prove that the
   decoder's store gives what `recv` says.
 - **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
