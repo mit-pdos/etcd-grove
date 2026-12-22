@@ -66055,3 +66055,14 @@ that answered healthy never serves an older store afterwards, also after a crash
 `kvLogLb E.γs (kvModel ρ.kv (L ++ [e]))`: this generation's store has reached the model's log through the entry. The
 apply thread has it already (`applyKV_writer` at the log after, which the model's step says is `kvModel`). It
 strengthens posts only; `ReadyPublished.lean` gains `readyPublished_kv`, beside `readyPublished_auth`/`_lease`.
+
+### 2026-12-22, #102 item 9, a serializable `Range` at a member's floor (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The view's `Range` entry (`etcdRangeSpecV`) says nothing of how old a serializable read's state is, so no client
+can conclude that a member that caught up stays caught up. `rangeReplyOk` already carries a caller's floor `F` of the
+member's store, which the view drops (`F = []`): the store's names are fresh at every restart. The table's `Range`
+entry becomes `etcdRangeSpecVF γk fl`: the caller may present `fl n` (`fl` the member's floor, at a name that
+survives its crashes), and the reply's revision is then at least `n - 1` (`n` a KV log's length). With no floor it is
+`etcdRangeSpecV` (`etcdRangeSpecV_VF`, the pattern of `etcdPutSpecVW_none`), which every existing client keeps. The
+member turns `fl n` into a floor of its store before it runs the handler, holding `notCrashed`
+(`leasesRun_mono`'s step for the lease table). Auth-off table only: the health workload runs with auth off.
