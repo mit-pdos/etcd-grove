@@ -63,7 +63,7 @@ theorem keepsRestE_query {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W3
     have h := hq.1
     unfold apply.authQueryOf at h
     rw [hk] at h
-    exact absurd h (by decide)
+    simp at h
 
 /-- (I-L) **The steps of a normal entry at a link** (the installed writer's in `m1/WriterNormalLinked.lean`): the
 entry's KV target read at the link (`srvNxT_entry`'s), and, for an entry that leaves the rest image alone

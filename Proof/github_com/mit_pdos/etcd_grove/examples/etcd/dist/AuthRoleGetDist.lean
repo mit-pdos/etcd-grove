@@ -48,7 +48,7 @@ theorem Auth_RoleGet_dist.wp_proof (wp_RoleGet : authClient.RoleGet.spec (GF := 
     isplitl []
     · iapply (isGrpcRpcsMd_on_any (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse)
         go!"/etcdserverpb.Auth/RoleGet" Γ hauth (fun _ => etcdAuthQuerySpecV (GF := GF) authQRoleGet Γ) false
-        (fun mid => by unfold etcdSvcOn; simp (config := { decide := true }); rfl) ms)
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
     · iapply (authQuery_attemptPre (Req := pbAuthRoleGetRequest) (Rep := pbAuthRoleGetResponse) authQRoleGet Γ γR hr (principalOf cfg) om ho

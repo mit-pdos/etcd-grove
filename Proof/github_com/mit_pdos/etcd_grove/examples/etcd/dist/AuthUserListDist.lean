@@ -48,7 +48,7 @@ theorem Auth_UserList_dist.wp_proof (wp_UserList : authClient.UserList.spec (GF 
     isplitl []
     · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse)
         go!"/etcdserverpb.Auth/UserList" Γ hauth (fun _ => etcdAuthQuerySpecV (GF := GF) authQUserList Γ) false
-        (fun mid => by unfold etcdSvcOn; simp (config := { decide := true }); rfl) ms)
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     iapply (authQuery_attemptPre (Req := pbAuthUserListRequest) (Rep := pbAuthUserListResponse) authQUserList Γ γR hr (principalOf cfg) om ho
       conn ms (⟨[]⟩ : EtcdPb.AuthUserListReqC) L₀)

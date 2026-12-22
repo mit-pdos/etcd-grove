@@ -48,7 +48,7 @@ theorem Auth_RoleList_dist.wp_proof (wp_RoleList : authClient.RoleList.spec (GF 
     isplitl []
     · iapply (isGrpcRpcsMd_on_any (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse)
         go!"/etcdserverpb.Auth/RoleList" Γ hauth (fun _ => etcdAuthQuerySpecV (GF := GF) authQRoleList Γ) false
-        (fun mid => by unfold etcdSvcOn; simp (config := { decide := true }); rfl) ms)
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     iapply (authQuery_attemptPre (Req := pbAuthRoleListRequest) (Rep := pbAuthRoleListResponse) authQRoleList Γ γR hr (principalOf cfg) om ho
       conn ms (⟨[]⟩ : EtcdPb.AuthRoleListReqC) L₀)

@@ -48,7 +48,7 @@ theorem Auth_UserGet_dist.wp_proof (wp_UserGet : authClient.UserGet.spec (GF := 
     isplitl []
     · iapply (isGrpcRpcsMd_on_any (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse)
         go!"/etcdserverpb.Auth/UserGet" Γ hauth (fun _ => etcdAuthQuerySpecV (GF := GF) authQUserGet Γ) false
-        (fun mid => by unfold etcdSvcOn; simp (config := { decide := true }); rfl) ms)
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     isplitl []
     · iapply (authQuery_attemptPre (Req := pbAuthUserGetRequest) (Rep := pbAuthUserGetResponse) authQUserGet Γ γR hr (principalOf cfg) om ho
