@@ -3,7 +3,9 @@ carry no facts about the state of the operation at the member. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsg
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDowngradeMsg
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
 
 @[expose] public section
 
@@ -45,6 +47,35 @@ def moveLeaderCallOut (Q : MoveLeaderRespC → IProp GF) (resp : Loc) (err : GoI
     IProp GF :=
   iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : MoveLeaderRespC, ⌜resp ≠ null⌝ ∗ Q m) ∨
     (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err))
+
+/-- Downgrade's reply carries the cluster version at the member, which the caller can read. -/
+def downgradeCallOut (Q : DowngradeRespC → IProp GF) (resp : Loc) (err : GoInterface) :
+    IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ ∃ m : DowngradeRespC, downgradeRespRd resp m ∗ Q m) ∨
+    (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗ statusErrOk err))
+
+/-- **The downgrade actions the client knows**, `clientv3.DowngradeValidate`, `DowngradeEnable` and
+`DowngradeCancel`: the protobuf enum's `VALIDATE` (0), `ENABLE` (1) and `CANCEL` (2), so that a known
+action goes on the wire unchanged. -/
+def downgradeActionOk (action : w32) : Prop :=
+  action = W32 0 ∨ action = W32 1 ∨ action = W32 2
+
+instance (action : w32) : Decidable (downgradeActionOk action) := by
+  unfold downgradeActionOk; infer_instance
+
+/-- A Downgrade request with a version within `strsSizeOk` is below gRPC's bound. -/
+theorem downgradeReq_wireLen_lt (action : w32) (version : GoString) (h : strsSizeOk [version]) :
+    (pbDowngradeRequest (GF := GF)).wireLen ⟨action, version, []⟩ < grpcMsgMax := by
+  change downgradeReqSize ⟨action, version, []⟩ < grpcMsgMax
+  have h1 := varSize_le (W64 (sint.Z action))
+  have h2 := EtcdPb.lenSize_le version
+  have h3 := strsSizeOk.lt_1 h
+  have hl : version.length ≤ 2 ^ 30 := by simpa [strsSizeOk] using h
+  have h4 : varintSize version.length ≤ 10 :=
+    varintSize_le_of_lt128 9 _ (Nat.lt_of_le_of_lt hl (by decide))
+  have h5 : 22 ≤ wireSlack := by decide
+  simp only [downgradeReqSize, List.length_nil]
+  omega
 
 def alarmCallOut (Q : AlarmRespC → IProp GF) (resp : Loc) (err : GoInterface) :
     IProp GF :=

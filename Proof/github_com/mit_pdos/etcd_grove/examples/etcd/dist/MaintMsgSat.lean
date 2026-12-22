@@ -235,7 +235,7 @@ theorem pbAlarmRequestT_wireLen_ok :
 
 /-- Every header tree materializes a pointer. None of the three methods
 inspects the header, including HashKV, which reads HashRevision. -/
-private theorem treeWp_maintHeader (h : Option HdrC) (Φ : val → IProp GF) :
+theorem treeWp_maintHeader (h : Option HdrC) (Φ : val → IProp GF) :
     (∀ p : Loc, Φ #p) ⊢ treeWp (optHdrTree h) Φ := by
   iintro H
   cases h with
@@ -623,12 +623,13 @@ private theorem treeWp_statusHeader (h : Option HdrC) (Φ : val → IProp GF) :
     ipureintro; exact Hnn
 
 private theorem treeWp_statusDowngrade (h : Option DowngradeInfoC) (Φ : val → IProp GF) :
-    (∀ p : Loc, Φ #p) ⊢ treeWp (optDowngradeInfoTree h) Φ := by
+    (∀ p : Loc, statusDowngradeAt p h -∗ Φ #p) ⊢ treeWp (optDowngradeInfoTree h) Φ := by
   iintro H
   cases h with
   | none =>
     simp only [optDowngradeInfoTree, treeWp]
     iapply H
+    simp only [statusDowngradeAt]; ipureintro; trivial
   | some h =>
     simp only [optDowngradeInfoTree, EtcdPb.downgradeInfoTree]
     iapply (treeWp_ptr_fupd (V := etcdserverpb.DowngradeInfo))
@@ -639,9 +640,17 @@ private theorem treeWp_statusDowngrade (h : Option DowngradeInfoC) (Φ : val →
     iexists _
     isplitr
     · ipureintro; rfl
-    iintro %p -
+    iintro %p Hp
+    ihave %Hnn := typedPointsto_not_null $$ Hp
+    icases typedPointsto_split _ _ _ $$ Hp with Hp
+    simp only [TypedPointsto.typedPointstoDef]
+    icases Hp with ⟨-, Hen, -, -, -, -⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hen with #Hen
     imodintro
     iapply H
+    simp only [statusDowngradeAt]
+    iframe Hen
+    ipureintro; exact Hnn
 
 set_option maxHeartbeats 2400000 in
 theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
@@ -672,7 +681,7 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
   iintro %sl - - -
   repeat (isplitr; · ipureintro; simp)
   iapply treeWp_statusDowngrade
-  iintro %di
+  iintro %di #Hdg
   isplitr
   · ipureintro; exact isPanic_intoVal di
   simp [litBody, strctKes, kesσ, envσ]
@@ -685,17 +694,18 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, Hh, -, -, Hlead, -, -, -, -, -, Hlearn, -, -, -, -, -, -⟩
+  icases Hl with ⟨-, Hh, -, -, Hlead, -, -, -, -, -, Hlearn, -, -, Hdi, -, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hh with #Hh
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hlead with #Hlead
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hlearn with #Hlearn
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hdi with #Hdi
   imodintro
   iframe Hs
   iunfold maintStatusRecv
   isplitr
   · ipureintro; exact Hnn
-  iexists h
-  iframe Hh Hid Hlead Hlearn
+  iexists h, di
+  iframe Hh Hid Hlead Hlearn Hdi Hdg
 
 /-! ## Maintenance registrations (#98, 7859090166 and 7859126737)
 

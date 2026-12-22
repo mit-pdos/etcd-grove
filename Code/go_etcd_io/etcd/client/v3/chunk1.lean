@@ -484,6 +484,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Defragment"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Delete_unfold : MethodUnfold Client.ty go!"Delete" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Delete"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
+  Downgrade_unfold : MethodUnfold Client.ty go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Downgrade"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Get_unfold : MethodUnfold Client.ty go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   GetStream_unfold : MethodUnfold Client.ty go!"GetStream" (LamV "$r"
@@ -517,6 +519,8 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Delete_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Delete" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Delete"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Dial_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Dial" Client.Dial.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"Downgrade"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_Endpoints_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Endpoints" Client.Endpoints.impl
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
@@ -602,6 +606,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.Compact_unfold
   Client.TypeAssumptions.Defragment_unfold
   Client.TypeAssumptions.Delete_unfold
+  Client.TypeAssumptions.Downgrade_unfold
   Client.TypeAssumptions.Get_unfold
   Client.TypeAssumptions.GetStream_unfold
   Client.TypeAssumptions.Grant_unfold
@@ -620,6 +625,7 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Defragment_unfold
   Client.TypeAssumptions.ptr_Delete_unfold
   Client.TypeAssumptions.ptr_Dial_unfold
+  Client.TypeAssumptions.ptr_Downgrade_unfold
   Client.TypeAssumptions.ptr_Endpoints_unfold
   Client.TypeAssumptions.ptr_Get_unfold
   Client.TypeAssumptions.ptr_GetLogger_unfold
