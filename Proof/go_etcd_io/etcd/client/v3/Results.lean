@@ -1091,7 +1091,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdPutSpecMWl, etcdPutSpecM, etcdPutSpecMW at Hspec
-  icases Hspec with ⟨%Hwl, #HΨe, %F, #HF, Hspec⟩
+  icases Hspec with ⟨%Hwl, %L₁, #HL₁, #HΨe, %F, #HF, Hspec⟩
   ihave ⟨%d, Hdep, %Hdp, %Hl0, Hk⟩ : iprop(∃ d : v3rpc.KVDep GF,
       v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
       ⌜v3rpc.kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗ ⌜ρ.kv.au = false → o.leaseID = W64 0⌝ ∗
@@ -1135,7 +1135,7 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     iexact H0
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hna
   iapply wp_fupd
-  iapply (v3rpc.put_end_to_endML p s E ρ γr wl (W64 0) cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F d 0) $$
+  iapply (v3rpc.put_end_to_endML p s E ρ γr wl (W64 0) cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F d 0 L₁) $$
     [Hlt Hsr Hlg Hrd Hard Hid Hdep]
   · iframe #
     unfold v3rpc.srvCall srvRdCall
@@ -1148,7 +1148,11 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       ipureintro; rfl
     iframe
     iframe HcA
-    ipureintro; exact Hdp
+    isplitl []
+    · ipureintro; exact Hdp
+    cases L₁ with
+    | nil => itrivial
+    | cons e L => icases HL₁ with (%h | #H); exact absurd h (List.cons_ne_nil e L); iexact H
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : v3rpc.putCheck o with
@@ -1170,8 +1174,9 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iexists e.desc
       iframe Hdesc
       iintro -
-      iapply HΨe
-      ipureintro; exact Or.inr (v3rpc.putCheck_desc hc)
+      iapply HΨe $$ %_ %(Or.inr (v3rpc.putCheck_desc hc))
+      iintro %ha
+      iapply v3rpc.putRefusedD_other _ _ _ _ _ _ _ (v3rpc.checkErr_descNever e)
     iapply HΨ
     iframe Hed HSe
     isplitl [Hlt Hc0]
@@ -1256,16 +1261,18 @@ theorem etcd_putHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       imodintro
       -- (kvscw P4, #84) key-not-found only for a refused put (`putErrDesc`)
       iunfold v3rpc.putErrDesc at Hpd
-      icases Hpd with ⟨%m, #Dm, Hm⟩
+      icases Hpd with ⟨%m, #Dm, Hm, #Wm⟩
       ihave Hed : iprop(handlerErrOut Ψe err) $$ [Hm Hk]
       · unfold handlerErrOut
         iexists m
         iframe Dm
         iintro -
         icases Hm with (%Hm | ⟨%Hm, Hr⟩)
-        · iapply HΨe; ipureintro; exact Or.inr Hm
+        · iapply HΨe $$ %_ %(Or.inr Hm)
+          iexact Wm
         · by_cases hon : ρ.kv.au = true
-          · iapply HΨe; ipureintro; exact Or.inl hon
+          · iapply HΨe $$ %_ %(Or.inl hon)
+            iexact Wm
           · ihave Hr := Hr $$ %(Hl0 (by simpa using hon))
             icases Hk with ⟨-, Hk⟩
             rw [Hm]
@@ -1354,11 +1361,20 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
     icases Hco with ⟨-, #Hev⟩
+    ihave #Hev0 := Hev
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
-    ihave HΨa := HΨc $$ %(by simp)
-    ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨa HSe
+    ihave #HΨa := HΨc $$ %(by simp)
+    ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+    · iPkgInit
+    ihave #Hdesc := v3rpc.checkErr_descIs e err $$ Prt Hev0
+    ihave Hed : iprop(handlerErrOut Ψe err) $$ []
+    · unfold handlerErrOut
+      iexists e.desc
+      iframe Hdesc
+      iintro -
+      iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e)
     iapply HΨ
     iframe Hed HSe
     isplitl [Hlt Hcr]
@@ -1422,21 +1438,22 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         exact ⟨Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
     · ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
       iunfold rangeErrDesc at HrD
-      icases HrD with ⟨%md, #Hmd, Hfu, Hcp, %Hkv⟩
+      icases HrD with ⟨%md', #Hmd', Hfu, Hcp, %Hkv, #Wm⟩
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hfu with Hfu
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hcp with Hcp
       imodintro
       ihave Hed : iprop(handlerErrOut Ψe err) $$ [HΨr Hfu Hcp]
       · unfold handlerErrOut
-        iexists md
-        iframe Hmd
+        iexists md'
+        iframe Hmd'
         iintro %Hm
-        -- (#101 item 6) the denial's or a refusal's description: no information
-        by_cases hnew : md ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
+        -- (#101 item 6) the denial's or a refusal's description, with what it says (`v3rpc.rangeRefusedD`)
+        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
         · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs,
               x ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ x ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
                 x ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by decide
-          iapply HΨo $$ %md %(hall md hnew).1 %(hall md hnew).2.1 %(hall md hnew).2.2
+          iapply HΨo $$ %md' %(hall md' hnew).1 %(hall md' hnew).2.1 %(hall md' hnew).2.2
+          iintro -; iexact Wm
         have hm := handlerDescs_cases Hm.2 hnew
         rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2

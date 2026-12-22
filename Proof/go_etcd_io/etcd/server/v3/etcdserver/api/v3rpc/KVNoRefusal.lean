@@ -153,26 +153,6 @@ theorem notAuthKey_of_ty (ei : GoInterfaceOk)
   subst he
   rfl
 
-/-- **An `errors.New` error's description is its message** (its `Error()` reads the cell). -/
-theorem descIs_of_cell (y : Loc) (m : GoString) :
-    EtcdGrove.errStrCell (GF := GF) y m ⊢ go_etcd_io.etcd.cache.v3.descIs
-      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #y) m := by
-  iintro #Hy
-  have hl := EtcdGrove.errorString_errLeaf y
-  iapply go_etcd_io.etcd.cache.v3.descIs_of_msg
-    ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #y⟩ m
-    (go_etcd_io.etcd.cache.v3.ptrTy_ne_etcdError _)
-    (by
-      show methodSet (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) !!
-        go!"GRPCStatus" ≠ _
-      rw [hl.2.2.2.1]; simp)
-  iunfold go_etcd_io.etcd.cache.v3.errorMsgIs
-  iintro !> %Φ HΦ
-  iunfold EtcdGrove.errStrCell at Hy
-  rw [method_unfold]
-  wp_auto
-  iexact HΦ
-
 /-- **An `errors.New` error whose message is neither an auth refusal variable's nor a refusal's
 gives no refusal.** -/
 theorem nrErr_of_cell (y : Loc) (m : GoString) (hm1 : m ∉ authRefusalMsgs)
