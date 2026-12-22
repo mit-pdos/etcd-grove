@@ -14,7 +14,8 @@ message's fields (and its sub-messages') and stores the sizes in their size cach
 stores (protobuf-go's `sizecache`). The cases:
 
 * a put request (`proto.Size(p)`, `Put`'s and `executeTxn`'s trace fields): the request's fields
-  read-only and its size cache in the invariant `putRequestIs` holds it in;
+  read-only, its unknown fields too, and its size cache and `state` in protobuf's invariant
+  (`pbCacheInv`, which `putRequestIs` holds);
 * a range response (unit P4, 2026-10-14: `txn.WarnOfExpensiveReadOnlyRangeRequest`, of the
   server's `Range`): its fields read-only (`rangeResponseIs`: the header's revision, the
   key-values, `More`, `Count`) and its header's id fields, owned by the request's goroutine
@@ -23,7 +24,7 @@ stores (protobuf-go's `sizecache`). The cases:
   `txn.WarnOfExpensiveReadOnlyTxnRequest`, of the server's read-only `Txn`): its fields and its
   range responses read-only (`roTxnRespRd`), its header's id fields lent (`respHdrOwn`).
 
-Not modelled: the messages' internal fields (`state`, `unknownFields`), which `Size` also reads
+Not modelled: the responses' internal fields (`state`, `unknownFields`), which `Size` also reads
 (nothing writes them after decoding or allocation); the responses' size caches, which it writes
 atomically: no proof keeps them (the responses' allocations drop them), so `Size` needs no
 resource for them; and the id fields of the headers of the range responses nested in a

@@ -61,7 +61,8 @@ theorem putRequestIs_intro (p : Loc) (o : OpFull) :
       structFieldRef etcdserverpb.PutRequest go!"PrevKv" p ↦□ pk ∗
       structFieldRef etcdserverpb.PutRequest go!"IgnoreValue" p ↦□ iv ∗
       structFieldRef etcdserverpb.PutRequest go!"IgnoreLease" p ↦□ il ∗
-      (∃ (uf : List w8) (γ : GName), pbCacheInv etcdserverpb.PutRequest p uf γ) ∗
+      (∃ uf : List w8, (∃ γ : GName, pbCacheInv etcdserverpb.PutRequest p uf γ) ∗
+        EtcdPb.pbUfRo etcdserverpb.PutRequest p uf) ∗
       ⌜o = putOpOf k v lease pk iv il⌝ ∗ ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝) ⊢ putRequestIs (GF := GF) p o := by
   unfold putRequestIs; iintro H; iexact H
 
@@ -106,7 +107,7 @@ open Iris.ProofMode in
 /-- **A `PutRequest`'s fields and its owned hidden cells give its put** (the hidden cells go into protobuf's
 invariant, `pbCacheInv`). -/
 theorem putRequestIs_alloc (E : CoPset) (p : Loc) (o : OpFull) (ksl vsl : GoSlice) (k v : GoString) (lease : w64)
-    (pk iv il : Bool) (hp : p ≠ null) (ho : o = putOpOf k v lease pk iv il) (hk : sint.Z ksl.len < 2 ^ 63 - 1) :
+    (pk iv il : Bool) (uf : List w8) (hp : p ≠ null) (ho : o = putOpOf k v lease pk iv il) (hk : sint.Z ksl.len < 2 ^ 63 - 1) :
     structFieldRef etcdserverpb.PutRequest go!"Key" p ↦□ ksl ∗ ksl ↦*□ k ∗
       structFieldRef etcdserverpb.PutRequest go!"Value" p ↦□ vsl ∗ vsl ↦*□ v ∗
       structFieldRef etcdserverpb.PutRequest go!"Lease" p ↦□ lease ∗
@@ -115,10 +116,11 @@ theorem putRequestIs_alloc (E : CoPset) (p : Loc) (o : OpFull) (ksl vsl : GoSlic
       structFieldRef etcdserverpb.PutRequest go!"IgnoreLease" p ↦□ il ∗
       (∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
         structFieldRef etcdserverpb.PutRequest go!"state" p ↦ st ∗
-        structFieldRef etcdserverpb.PutRequest go!"sizeCache" p ↦ sc) ⊢
+        structFieldRef etcdserverpb.PutRequest go!"sizeCache" p ↦ sc) ∗
+      EtcdPb.pbUfRo etcdserverpb.PutRequest p uf ⊢
       |={E}=> putRequestIs (GF := GF) p o := by
-  iintro ⟨#A, #B, #C, #D, #F, #G, #H, #I, %st, %sc, Hst, Hsc⟩
-  imod pbCacheInv_alloc etcdserverpb.PutRequest p [] st sc E $$ Hst Hsc with ⟨%γ, #Hi⟩
+  iintro ⟨#A, #B, #C, #D, #F, #G, #H, #I, ⟨%st, %sc, Hst, Hsc⟩, #U⟩
+  imod pbCacheInv_alloc etcdserverpb.PutRequest p uf st sc E $$ Hst Hsc with ⟨%γ, #Hi⟩
   imodintro
   unfold putRequestIs
   isplitr
@@ -126,7 +128,7 @@ theorem putRequestIs_alloc (E : CoPset) (p : Loc) (o : OpFull) (ksl vsl : GoSlic
   iexists ksl, vsl, k, v, lease, pk, iv, il
   iframe A B C D F G H I
   isplitr
-  · iexists [], γ; iexact Hi
+  · iexists uf; iframe U; iexists γ; iexact Hi
   ipureintro; exact ⟨ho, hk⟩
 
 open Iris.ProofMode in

@@ -127,8 +127,8 @@ theorem putReqDecSt_is (l : Loc) (r : PutReqC) (hk : keyFits r.key) (E : CoPset)
     #IgnoreValue, #IgnoreLease⟩
   ihave %Hkl := ownSlice_len _ _ _ $$ Hk
   imod (txn.putRequestIs_alloc E l (putOfC r) ks vs r.key r.value r.lease r.prevKv r.ignoreValue r.ignoreLease
-    Hl0 (putOfC_eq r) (keyLen_ok Hkl hk)) $$ [Hsc] with HP
-  · iframe Key Hk Value Hv Lease PrevKv IgnoreValue IgnoreLease Hsc
+    r.uf Hl0 (putOfC_eq r) (keyLen_ok Hkl hk)) $$ [Hsc] with HP
+  · iframe Key Hk Value Hv Lease PrevKv IgnoreValue IgnoreLease Hsc HUf
   imodintro
   iframe HP HUf
 

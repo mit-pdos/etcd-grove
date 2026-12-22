@@ -733,7 +733,10 @@ theorem treeWp_put (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32) (Φ : va
   iexists ksl, vsl, (putOfOp op).key, (putOfOp op).val, _, _, _, _
   iframe HK Hks HV Hvs HL HP HIV HIL
   isplitr
-  · iexists [], γ; iexact Hinv
+  · iexists []
+    isplitr
+    · iexists γ; iexact Hinv
+    · iapply (pbMsg_ufRo etcdserverpb.PutRequest p []) $$ Hpu
   isplitr
   · ipureintro; refine (putOfOp_eq op).trans ?_; simp
   · ipureintro; exact len_bound ksl _ hk Hkl.1

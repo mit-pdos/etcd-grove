@@ -1,0 +1,59 @@
+=== RUN   TestDeleteRange
+    stringers_test.go:63: nil receiver: "<nil>"
+    stringers_test.go:64: zero: ""
+    stringers_test.go:65: empty non-nil bytes: ""
+    stringers_test.go:66: invalid UTF-8: "key:\"\\xff\\xfe\\x80\\x00\\n\\\"a\"  range_end:\"\\xff\\xfe\\x80\\x00\\n\\\"a\"  prev_kv:true"
+    stringers_test.go:67: 1 MiB key: "key:\"\\xff\\xfe\\x80\\x00\\n\\\"a\\xff\\xfe\\x80\\x00\\n\\\"a\\xff\\xfe\\x80\\x00\\n\\\"a\\xff\\xfe\\x80\\x00\\n\\\"a\\xff\\xfe\\x8... (2752518 bytes)"
+    stringers_test.go:76: unknown fields of every wire type: "key:\"k\"  100:9223372036854775808  101:0x7  102:0x7  103:\"\\xff\\xfe\\x80\\x00\\n\\\"a\"  100:{100:{100:{}}} ... (104 bytes)"
+    stringers_test.go:81: non-minimal varints in a group: "key:\"k\"  100:{1:1}"
+--- PASS: TestDeleteRange
+=== RUN   TestDeepGroups
+    stringers_test.go:89: depth 100: Unmarshal error: <nil>
+    stringers_test.go:93: decoded, depth 100: "100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{... (600 bytes)"
+    stringers_test.go:89: depth 9999: Unmarshal error: <nil>
+    stringers_test.go:93: decoded, depth 9999: "100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{... (59994 bytes)"
+    stringers_test.go:89: depth 10000: Unmarshal error: <nil>
+    stringers_test.go:93: decoded, depth 10000: "100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{... (60000 bytes)"
+    stringers_test.go:89: depth 10001: Unmarshal error: <nil>
+    stringers_test.go:93: decoded, depth 10001: "100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{100:{... (60006 bytes)"
+    stringers_test.go:89: depth 10002: Unmarshal error: proto: cannot parse invalid wire-format data
+--- PASS: TestDeepGroups
+=== RUN   TestExcludedUnknown
+    stringers_test.go:43: truncated tag: panics as expected: runtime error: slice bounds out of range [-1:]
+    stringers_test.go:43: wire type 6: panics as expected: prototext: error parsing unknown field wire type: 6
+    stringers_test.go:43: depth 10002: panics as expected: runtime error: slice bounds out of range [-6:]
+--- PASS: TestExcludedUnknown
+=== RUN   TestLoggablePut
+    stringers_test.go:107: nil receiver: "<nil>"
+    stringers_test.go:108: zero: ""
+    stringers_test.go:109: empty non-nil key: ""
+    stringers_test.go:110: all fields, invalid UTF-8 key: "key:\"\\377\\376\\200\\000\\n\\\"a\" value_size:7 lease:-1 prev_kv:true ignore_value:true ignore_lease:true "
+    stringers_test.go:112: 1 MiB key: "key:\"\\377\\376\\200\\000\\n\\\"a\\377\\376\\200\\000\\n\\\"a\\377\\376\\200\\000\\n\\\"a\\377\\376\\200\\000\\n\\\"a\\377\\376\\20... (2752519 bytes)"
+    stringers_test.go:116: source with malformed unknown fields: "key:\"k\" "
+--- PASS: TestLoggablePut
+=== RUN   TestFrozenConcurrent
+    stringers_test.go:151: 20 fresh processes, 64 goroutines each: no race, no panic
+--- PASS: TestFrozenConcurrent
+=== RUN   TestExcludedWriter
+    stringers_test.go:184: del: DATA RACE reported, as expected
+    stringers_test.go:184: put: DATA RACE reported, as expected
+--- PASS: TestExcludedWriter
+=== RUN   TestTxn
+    stringers_test.go:200: IgnoreLease with a lease: "compare:<> success:<request_put:<key:\"\\377\\376\\200\\000\\n\\\"a\" value_size:7 lease:7 ignore_lease:true ... (113 bytes)"
+    stringers_test.go:205: the same, nested 50 deep: "compare:<> success:<> failure:<request_txn:<compare:<> success:<> failure:<request_txn:<compare:<> s... (2494 bytes)"
+    stringers_test.go:206: every op and compare: "compare:<target:VALUE key:\"\\377\\376\\200\\000\\n\\\"a\" value_size:7  target:MOD  key:\"\\xff\\xfe\\x80\\x00\\n\\... (238 bytes)"
+--- PASS: TestTxn
+=== RUN   TestExcludedTxnNil
+    stringers_test.go:43: nil request: panics as expected: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:43: nil Compare: panics as expected: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:43: nil RequestOp: panics as expected: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:43: nil put: panics as expected: runtime error: invalid memory address or nil pointer dereference
+    stringers_test.go:43: nil nested txn: panics as expected: runtime error: invalid memory address or nil pointer dereference
+--- PASS: TestExcludedTxnNil
+=== RUN   TestOpenUnknown
+    stringers_test.go:43: RangeRequest.String: panics as expected: runtime error: slice bounds out of range [-1:]
+    stringers_test.go:43: txn, a Compare: panics as expected: runtime error: slice bounds out of range [-1:]
+    stringers_test.go:43: txn, a range op: panics as expected: runtime error: slice bounds out of range [-1:]
+--- PASS: TestOpenUnknown
+PASS
+ok  	stringerstest	40.387s

@@ -246,7 +246,8 @@ instance rangeRequestIs_persistent (r : Loc) (o : OpFull) :
 
 /-- The `*pb.PutRequest` `p` (not nil) denotes the put `o`: its fields, read-only. Its hidden cells
 (`state`, and `sizeCache`, which `proto.Size` stores atomically) are in protobuf's own invariant
-(`pbCacheInv`, as a frozen message's: `EtcdPb.putReqRoC`), so that `proto.Size(p)` keeps the request
+(`pbCacheInv`, as a frozen message's: `EtcdPb.putReqRoC`) at the message's own unknown fields
+(`pbUfRo`: the size it caches counts them), so that `proto.Size(p)` keeps the request
 persistent. (Until 2026-12-22 the size cache alone was in an invariant of this predicate, which no frozen
 message could share; `notes/specs-only/ledger.md`.) -/
 def putRequestIs (p : Loc) (o : OpFull) : IProp GF :=
@@ -257,7 +258,8 @@ def putRequestIs (p : Loc) (o : OpFull) : IProp GF :=
     structFieldRef etcdserverpb.PutRequest go!"PrevKv" p ↦□ pk ∗
     structFieldRef etcdserverpb.PutRequest go!"IgnoreValue" p ↦□ iv ∗
     structFieldRef etcdserverpb.PutRequest go!"IgnoreLease" p ↦□ il ∗
-    (∃ (uf : List w8) (γ : GName), pbCacheInv etcdserverpb.PutRequest p uf γ) ∗
+    (∃ uf : List w8, (∃ γ : GName, pbCacheInv etcdserverpb.PutRequest p uf γ) ∗
+      EtcdPb.pbUfRo etcdserverpb.PutRequest p uf) ∗
     ⌜o = putOpOf k v lease pk iv il⌝ ∗ ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
 
 instance putRequestIs_persistent (p : Loc) (o : OpFull) :

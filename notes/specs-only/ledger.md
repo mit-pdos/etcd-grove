@@ -23,14 +23,14 @@ One entry per defect, newest first, in this format:
   (`InvLog.lean`): a `Range`/`Put`/`DeleteRange`/`Txn` request is frozen. Discharged by the wire models: the `recv` of
   `pb{Range,Put,DeleteRange,Txn}Request` (`InvKVConn.lean`) also gives `EtcdPb.*ReqRoC`, the frozen message at its content, which the
   decoder's proofs already had (`PerType*.lean`). `txn.putRequestIs`'s size cache is now protobuf's own invariant
-  (`pbMsg`), so that `proto.Size` and the request's readers share it. `newLogUnaryInterceptor` and the four chain members' statements
+  (`pbCacheInv`, with the message's unknown fields read-only beside it), so that `proto.Size` and the request's readers share it. `newLogUnaryInterceptor` and the four chain members' statements
   say `srvInterceptorOk … learnerReqOk`, as the other etcd interceptors, instead of "any request predicate".
 - **Change, the response.** A unary handler's contract (`srvInterceptorOk`, `srvInterceptorNR`, `grpcHandlerOk` and its variants, the
   quota wrappers) returns `srvOutOk resp err` = `srvErrOk err ∗ srvRespShow resp` in place of `srvErrOk err`: a KV response is nil
   or frozen (`RespShow.lean`). Discharged by the KV handlers from their response models' `send`, and by every other handler because
   its type is not one of the four.
 - **Change, the stringer.** `NewLoggableTxnRequest.spec` and its axiom `txnRequestStringer.String.implOk` take `txn.txnRequestIs0` instead of
-  `txnRequestIs`: the decoded request has no wire fact (a put with `IgnoreLease` and a lease is refused later), which formatting it
+  `txnRequestIs`, so the axiom claims more (`notes/axiom-review/log-unary-stringers.md`): the decoded request has no wire fact (a put with `IgnoreLease` and a lease is refused later), which formatting it
   does not read. `WarnOfExpensiveReadOnlyTxnRequest` has the stronger one.
 - **Premise `[HasExt Net.netExt]`** on `logUnaryRequestStats`, `newLogUnaryInterceptor`, `v3rpc.Server` and what is linked over them (the
   in-process examples' `Main` triples): `peerInfo.Addr.String()` is `net.TCPAddr.String`. No closed theorem changes.

@@ -1,0 +1,235 @@
+// The inputs of notes/axiom-review/log-unary-stringers.md: DeleteRangeRequest.String,
+// loggablePutRequest.String (through NewLoggablePutRequest) and txnRequestStringer.String.
+// Run with -race. A subtest under "excluded" shows what a premise rules out.
+package t
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"os/exec"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+)
+
+func noPanic(t *testing.T, name string, f func() string) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Errorf("%s: PANIC: %v", name, r)
+		}
+	}()
+	s := f()
+	if len(s) > 100 {
+		s = fmt.Sprintf("%s... (%d bytes)", s[:100], len(s))
+	}
+	t.Logf("%s: %q", name, s)
+}
+
+func mustPanic(t *testing.T, name string, f func() string) {
+	t.Helper()
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Errorf("%s: no panic", name)
+			return
+		}
+		t.Logf("%s: panics as expected: %v", name, r)
+	}()
+	f()
+}
+
+var badUTF8 = []byte{0xff, 0xfe, 0x80, 0, '\n', '"', 'a'}
+
+// d nested groups, field 100 in each.
+func groups(d int) []byte {
+	b := bytes.Repeat(protowire.AppendTag(nil, 100, protowire.StartGroupType), d)
+	return append(b, bytes.Repeat(protowire.AppendTag(nil, 100, protowire.EndGroupType), d)...)
+}
+
+func delUF(uf []byte) *pb.DeleteRangeRequest {
+	r := &pb.DeleteRangeRequest{Key: []byte("k")}
+	r.ProtoReflect().SetUnknown(uf)
+	return r
+}
+
+func TestDeleteRange(t *testing.T) {
+	noPanic(t, "nil receiver", (*pb.DeleteRangeRequest)(nil).String)
+	noPanic(t, "zero", (&pb.DeleteRangeRequest{}).String)
+	noPanic(t, "empty non-nil bytes", (&pb.DeleteRangeRequest{Key: []byte{}, RangeEnd: []byte{}}).String)
+	noPanic(t, "invalid UTF-8", (&pb.DeleteRangeRequest{Key: badUTF8, RangeEnd: badUTF8, PrevKv: true}).String)
+	noPanic(t, "1 MiB key", (&pb.DeleteRangeRequest{Key: bytes.Repeat(badUTF8, 1<<17)}).String)
+
+	uf := protowire.AppendVarint(protowire.AppendTag(nil, 100, protowire.VarintType), 1<<63)
+	uf = protowire.AppendFixed32(protowire.AppendTag(uf, 101, protowire.Fixed32Type), 7)
+	uf = protowire.AppendFixed64(protowire.AppendTag(uf, 102, protowire.Fixed64Type), 7)
+	uf = protowire.AppendBytes(protowire.AppendTag(uf, 103, protowire.BytesType), badUTF8)
+	uf = append(uf, groups(3)...)
+	// a declared field (key, 1) of a wire type its decoder does not take
+	uf = protowire.AppendVarint(protowire.AppendTag(uf, 1, protowire.VarintType), 5)
+	noPanic(t, "unknown fields of every wire type", delUF(uf).String)
+	// non-minimal varints inside a group (the decoder keeps them verbatim)
+	nm := protowire.AppendTag(nil, 100, protowire.StartGroupType)
+	nm = append(nm, 0x88, 0x80, 0x00, 0x81, 0x80, 0x00) // field 1 varint, value 1
+	nm = append(nm, 0xa4, 0x86, 0x80, 0x00)             // end group 100
+	noPanic(t, "non-minimal varints in a group", delUF(nm).String)
+}
+
+// What the decoder accepts must also format: the deepest unknown groups ufWire allows (10001).
+func TestDeepGroups(t *testing.T) {
+	for _, d := range []int{100, 9999, 10000, 10001, 10002} {
+		var r pb.DeleteRangeRequest
+		err := proto.Unmarshal(groups(d), &r)
+		t.Logf("depth %d: Unmarshal error: %v", d, err)
+		if err != nil {
+			continue
+		}
+		noPanic(t, fmt.Sprintf("decoded, depth %d", d), r.String)
+	}
+}
+
+func TestExcludedUnknown(t *testing.T) {
+	mustPanic(t, "truncated tag", delUF([]byte{0x80}).String)
+	mustPanic(t, "wire type 6", delUF([]byte{0x0e}).String)
+	mustPanic(t, "depth 10002", delUF(groups(10002)).String)
+}
+
+func TestLoggablePut(t *testing.T) {
+	m := pb.NewLoggablePutRequest(&pb.PutRequest{})
+	typ := reflect.TypeOf(m)
+	str := func(v any) func() string { return v.(fmt.Stringer).String }
+	noPanic(t, "nil receiver", str(reflect.Zero(typ).Interface()))
+	noPanic(t, "zero", m.String)
+	noPanic(t, "empty non-nil key", pb.NewLoggablePutRequest(&pb.PutRequest{Key: []byte{}}).String)
+	noPanic(t, "all fields, invalid UTF-8 key", pb.NewLoggablePutRequest(&pb.PutRequest{
+		Key: badUTF8, Value: badUTF8, Lease: -1, PrevKv: true, IgnoreValue: true, IgnoreLease: true}).String)
+	noPanic(t, "1 MiB key", pb.NewLoggablePutRequest(&pb.PutRequest{Key: bytes.Repeat(badUTF8, 1<<17)}).String)
+	// the source's unknown fields are not copied: malformed ones are harmless
+	p := &pb.PutRequest{Key: []byte("k")}
+	p.ProtoReflect().SetUnknown([]byte{0x80})
+	noPanic(t, "source with malformed unknown fields", pb.NewLoggablePutRequest(p).String)
+}
+
+// Many goroutines format, size and marshal the same frozen messages; the first use of
+// loggablePutRequest's type derives its descriptor by reflection. Each run is a fresh process.
+func TestFrozenConcurrent(t *testing.T) {
+	if os.Getenv("STRINGERS_CHILD") == "1" {
+		d := &pb.DeleteRangeRequest{Key: badUTF8, RangeEnd: []byte("z")}
+		put := pb.NewLoggablePutRequest(&pb.PutRequest{Key: badUTF8, Value: []byte("v")})
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := 0; i < 64; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				for j := 0; j < 50; j++ {
+					_ = put.String()
+					_ = d.String()
+					_ = proto.Size(d)
+					_, _ = proto.Marshal(d)
+				}
+			}()
+		}
+		close(start)
+		wg.Wait()
+		return
+	}
+	for i := 0; i < 20; i++ {
+		c := exec.Command(os.Args[0], "-test.run=^TestFrozenConcurrent$")
+		c.Env = append(os.Environ(), "STRINGERS_CHILD=1")
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("run %d: %v\n%s", i, err, out)
+		}
+	}
+	t.Log("20 fresh processes, 64 goroutines each: no race, no panic")
+}
+
+// A writer of the key's bytes, which the read-only premises exclude: the detector must fire.
+func TestExcludedWriter(t *testing.T) {
+	if w := os.Getenv("STRINGERS_WRITER"); w != "" {
+		key := []byte("0123456789")
+		var f func() string
+		if w == "del" {
+			f = (&pb.DeleteRangeRequest{Key: key}).String
+		} else {
+			f = pb.NewLoggablePutRequest(&pb.PutRequest{Key: key}).String
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; i < 1000; i++ {
+				key[i%10]++
+			}
+		}()
+		for i := 0; i < 1000; i++ {
+			_ = f()
+		}
+		<-done
+		return
+	}
+	for _, w := range []string{"del", "put"} {
+		c := exec.Command(os.Args[0], "-test.run=^TestExcludedWriter$")
+		c.Env = append(os.Environ(), "STRINGERS_WRITER="+w)
+		out, err := c.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "DATA RACE") {
+			t.Errorf("%s: no race reported (run with -race?): %v", w, err)
+		} else {
+			t.Logf("%s: DATA RACE reported, as expected", w)
+		}
+	}
+}
+
+func putOp(p *pb.PutRequest) *pb.RequestOp {
+	return &pb.RequestOp{Request: &pb.RequestOp_RequestPut{RequestPut: p}}
+}
+
+func txnStr(r *pb.TxnRequest) func() string {
+	return func() string { return pb.NewLoggableTxnRequest(r).String() }
+}
+
+func TestTxn(t *testing.T) {
+	// What txnRequestIs0 allows and txnRequestIs does not: IgnoreLease with a lease.
+	bad := &pb.PutRequest{Key: badUTF8, Value: badUTF8, IgnoreLease: true, Lease: 7}
+	noPanic(t, "IgnoreLease with a lease", txnStr(&pb.TxnRequest{Success: []*pb.RequestOp{putOp(bad)}}))
+	in := &pb.TxnRequest{Success: []*pb.RequestOp{putOp(bad)}, Failure: []*pb.RequestOp{putOp(bad)}}
+	for i := 0; i < 50; i++ {
+		in = &pb.TxnRequest{Failure: []*pb.RequestOp{{Request: &pb.RequestOp_RequestTxn{RequestTxn: in}}}}
+	}
+	noPanic(t, "the same, nested 50 deep", txnStr(in))
+	noPanic(t, "every op and compare", txnStr(&pb.TxnRequest{
+		Compare: []*pb.Compare{
+			{Key: badUTF8, Target: pb.Compare_VALUE, TargetUnion: &pb.Compare_Value{Value: badUTF8}},
+			{Key: badUTF8, Target: pb.Compare_MOD, TargetUnion: &pb.Compare_ModRevision{ModRevision: 1}}, {}},
+		Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: badUTF8}}},
+			{Request: &pb.RequestOp_RequestDeleteRange{RequestDeleteRange: &pb.DeleteRangeRequest{Key: badUTF8}}}, {}},
+	}))
+}
+
+// Both txnRequestIs and txnRequestIs0 exclude these: every entry and payload is non-nil.
+func TestExcludedTxnNil(t *testing.T) {
+	mustPanic(t, "nil request", txnStr(nil))
+	mustPanic(t, "nil Compare", txnStr(&pb.TxnRequest{Compare: []*pb.Compare{nil}}))
+	mustPanic(t, "nil RequestOp", txnStr(&pb.TxnRequest{Success: []*pb.RequestOp{nil}}))
+	mustPanic(t, "nil put", txnStr(&pb.TxnRequest{Success: []*pb.RequestOp{putOp(nil)}}))
+	mustPanic(t, "nil nested txn", txnStr(&pb.TxnRequest{Success: []*pb.RequestOp{
+		{Request: &pb.RequestOp_RequestTxn{}}}}))
+}
+
+// OPEN, before and after this change: neither premise says anything of unknown fields.
+func TestOpenUnknown(t *testing.T) {
+	r := &pb.RangeRequest{Key: []byte("k")}
+	r.ProtoReflect().SetUnknown([]byte{0x80})
+	mustPanic(t, "RangeRequest.String", r.String)
+	c := &pb.Compare{Key: []byte("k"), TargetUnion: &pb.Compare_ModRevision{}}
+	c.ProtoReflect().SetUnknown([]byte{0x80})
+	mustPanic(t, "txn, a Compare", txnStr(&pb.TxnRequest{Compare: []*pb.Compare{c}}))
+	mustPanic(t, "txn, a range op", txnStr(&pb.TxnRequest{Success: []*pb.RequestOp{
+		{Request: &pb.RequestOp_RequestRange{RequestRange: r}}}}))
+}

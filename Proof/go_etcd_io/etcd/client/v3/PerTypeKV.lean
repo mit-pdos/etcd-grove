@@ -108,7 +108,7 @@ theorem pbPutRequestT_reqSat : (pbPutRequestT (GF := GF)).ReqSat := by
       req.IgnoreValue', req.IgnoreLease'
     iframe HK Hks HV Hvs HL HP HIV HIL
     isplitr
-    · iexists [], γ; iexact Hinv
+    · iexists []; iframe Hpu; iexists γ; iexact Hinv
     ipureintro
     refine ⟨by simp [putReqOp, txn.putOpOf], ?_⟩
     have : (putReqOp req k v).key.length < 2 ^ 32 := by
