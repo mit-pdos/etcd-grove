@@ -148,12 +148,13 @@ theorem statusCalleeAt_of_read [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.f
     iapply (serverVersionAdapter.wp_GetDowngradeInfo va s cl) $$ [] [HΦ HP]
     · iframe #
     inext
-    iintro %d ⟨%tv, %en, Hd, -⟩
+    iintro %d ⟨%tv, %en, Hd, %hen⟩
     iapply HΦ
     iframe HP
     iright
     iexists tv, en
-    iexact Hd
+    iframe Hd
+    ipureintro; exact hen
   · -- `Alarms`, with only the store's lock: frozen members, each with its `String()`
     iintro !> %Φ HP HΦ
     iapply (EtcdServer.wp_Alarms s al none) $$ [] [HΦ HP]

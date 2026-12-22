@@ -166,7 +166,7 @@ theorem version.Monitor.decideClusterVersion.wp_proof
       iframe Htok
       ileft; ipureintro; rfl
   | true =>
-    obtain ⟨xt, hxt, hmt⟩ := hen rfl
+    obtain ⟨xt, hxt, hmt⟩ := version.dgRecOk.target hen rfl
     (try wp_auto)
     wp_apply (hGT d tv true xt hxt) $$ [$Hd] as %t1 ⟨-, #Ht1⟩
     (try wp_auto)

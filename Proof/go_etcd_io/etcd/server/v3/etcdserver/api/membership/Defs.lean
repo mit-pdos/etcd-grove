@@ -304,13 +304,12 @@ def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
 writers, all under the lock, store nil or a fresh pointer nothing writes afterwards: `NewCluster`'s
 literal (`&version.DowngradeInfo{Enabled: false}`), `UnsafeLoad` from `Recover`
 (`DowngradeInfoFromBackend`: nil, or a fresh `&d` filled by `json.Unmarshal`) and `SetDowngradeInfo`
-(its argument, `DowngradeInfoSet`'s fresh `&d`). `DowngradeInfo()` reads it. (#102 item 11, 2026-12-22) An
-enabled record's target is one the version monitor may take (`version.targetOk`: it parses, and this server accepts
-its `major.minor.0`). -/
+(its argument, `DowngradeInfoSet`'s fresh `&d`). `DowngradeInfo()` reads it. (#102 item 10, 2026-12-22) The
+record is not enabled (`version.dgRecOk`, which says why and what admitting downgrades would change). -/
 def membership.rcDgSlot (c : Loc) : IProp GF :=
   iprop(∃ dp : Loc, membership.rcDowngradeInfoAddr c ↦ dp ∗
     (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d ∗
-      ⌜d.Enabled' = true → version.targetOk d.TargetVersion'⌝))
+      ⌜version.dgRecOk d.Enabled' d.TargetVersion'⌝))
 
 /-- **The members' peer URLs are `U`'s** (T4 of `notes/ttlhttp-plan.md`, 2026-12-05, coordinator-E #89
 7438601593; `notes/specs-only/ledger.md`): every member's peer URLs are what `U` gives its id. `U` is fixed
@@ -631,11 +630,11 @@ theorem membership.rcVerSlot_boot (c : Loc) :
   ileft
   ipureintro; exact ⟨rfl, rfl⟩
 
-/-- **The downgrade slot of a fresh record** (#85, 2026-12-04), whose target the version monitor may take if it is
-enabled: `NewCluster`'s literal `&DowngradeInfo{Enabled: false}`, made read-only. -/
+/-- **The downgrade slot of a fresh record** (#85, 2026-12-04), not enabled
+(`version.dgRecOk`): `NewCluster`'s literal `&DowngradeInfo{Enabled: false}`, made read-only. -/
 theorem membership.rcDgSlot_fresh (c dp : Loc)
     (d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo)
-    (hd : d.Enabled' = true → version.targetOk d.TargetVersion') :
+    (hd : version.dgRecOk d.Enabled' d.TargetVersion') :
     membership.rcDowngradeInfoAddr c ↦ dp ∗ dp ↦ d ⊢ |==> membership.rcDgSlot (GF := GF) c := by
   iintro ⟨Hf, Hd⟩
   ipersist Hd
