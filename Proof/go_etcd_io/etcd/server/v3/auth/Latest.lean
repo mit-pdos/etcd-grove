@@ -922,7 +922,8 @@ abbrev auth.authStore.IsDeleteRangePermitted.specL : Prop :=
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsDeleteRangePermitted")) (Val #a)) (Val #key)) (Val #re))
   {{ (err : GoInterface), RET #err; authRd st R M ∗ a ↦{dq} info ∗ key ↦*{dk} k ∗
       re ↦*{de} e ∗ authErrIs err ∗ authOwn M hs ∗ authWHeldM M γw ∗ flagAt st M b ∗ cacheAt st M sc ∗
-      ⌜permVerdictL M hs (authInfoM info) k e .write err⌝ }}
+      ⌜permVerdictL M hs (authInfoM info) k e .write err⌝ ∗
+      permRefusalL M hs (authInfoM info) k e .write err }}
 
 end spec
 
@@ -996,7 +997,10 @@ theorem auth.authStore.IsDeleteRangePermitted.wp_latest
     iframe
   iapply HΦ
   iframe
-  ipureintro; exact auth.permVerdictL_permOp M hs _ k e (W32 1) .write err (by simp [permOp]) Hv
+  isplitl []
+  · ipureintro; exact auth.permVerdictL_permOp M hs _ k e (W32 1) .write err (by simp [permOp]) Hv
+  · iExactEq Hwhy
+    all_goals simp [permOp]
 
 end proof
 
