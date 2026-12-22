@@ -48,14 +48,14 @@ axiom Perennial.gopkg_in.yaml_v2.init_0_implOk 7586914161508159571
 axiom Perennial.gopkg_in.yaml_v2.opaqueInitsOk 514133661526627991
 axiom Perennial.math.rand.Seed.implOk 2503930676610064553
 axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 4400766732684234556
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 13130841062827485238
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 4559887913378865553
-axiom Perennial.raxos.msg.pbEmptyT_repReg 463498686819965175
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 9545024601239644626
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 15056140953110729990
-axiom grpc.ClientConn.Invoke.wp_proof 6116677371531489454
-axiom grpc.Server.Serve.wp_proof 15939096656905852280
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 14972193494551549334
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 4162186421754252616
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 17736266936011020527
+axiom Perennial.raxos.msg.pbEmptyT_repReg 2894541899000587889
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 17371396103304723780
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 12391797468748856140
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
+axiom grpc.Server.Serve.wp_proof 9658265210958762895
 axiom grpcCliPI_preface 8398850085999165189
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom strings.ToLower.implOk 14179716517871294689
@@ -80,6 +80,8 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegex
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.gopkg_in.yaml_v2.init.«0».impl
+opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
+opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl

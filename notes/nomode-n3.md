@@ -404,6 +404,12 @@ Each its own branch off `lean`; the stop points are coordinator-E's conditions (
    (backed by 5's tie); `client_*_on` theorems at `specG`; the view specs mode-free; the etcdSvc KV entries at
    `nr = false` with no refusal from the fold's disabled state (decided (a)): dist texts → axiom review. Exit: mode
    count at most the post-N3 count.
+   **Also here: the error reasons' 11 mode places** (#101 item 6; the mode baseline went 201 → 212 with them on
+   2026-12-22, coordinator-E, #101 7963499715), which must go before the exit count is taken. Ten are a literal
+   `true`: `putWhy` and `putWhy_of_appliedErrM` (`PutWhy.lean`, 3), `EtcdServer.Put.wp_proof` (2), `adminHistAuF`,
+   `adminHistAuR`, `appliedErrM_refund` and `not_admRec_of_tieErr` (`AdminOn.lean`, 5). One is a `match`:
+   `apply.permsRefusedL` (`apply/AuthLatest.lean`), a reason at `.on` and `True` at the other modes; the two
+   `leaseTimeToLive` axioms reach it, so moving it changes their rows.
 
 **Collision.** Milestones 3-6 edit the files the etcd_safe keepfix integration (`etcd-safe-keepfix-integ-wip/
 2026-11-28`, not on `lean`) rewrites (30 of milestone 1's 121 files; the apply, applyAll, applyEntryNormal,

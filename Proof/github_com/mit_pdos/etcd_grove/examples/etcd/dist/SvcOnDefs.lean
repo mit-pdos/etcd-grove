@@ -284,7 +284,7 @@ def etcdRangeSpecVOn (Γ : DistView) (mid : w64) :
   fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu Γ.kv Q)) ∗
-      ∀ m : RangeRespM, rangeStOkV o Q m -∗ rangeAuthedV Γ mid L₀ (auth.mdTokenOf md) o -∗ Φ m)
+      ∀ m : RangeRespM, rangeStOkV Γ.kv o Q m -∗ rangeAuthedV Γ mid L₀ (auth.mdTokenOf md) o -∗ Φ m)
 
 /-! ### From `AuthOnLease` -/
 
@@ -386,11 +386,12 @@ AO2's entry (a reply's binding, every error allowed with no content) was refuted
 (`notes/axiom-review/p2-AO3.md`); this one adds the store's check on success (`passwordOkV`, `passwordChecked … nil`'s content) and the error
 clause at `ErrAuthNotEnabled`'s description (`authNotEnabledDesc` only under `enabledVerdict … false`).
 (#101 item 6, 2026-12-21) The caller holds a lower bound `L₀` of the requested log; a reply, and the description
-`authNotEnabledDesc`, each also say that the login was good at a requested log extending it (`loginFreshV`). -/
+`authNotEnabledDesc`, each also say that the login was good at a requested log extending it (`loginFreshV`).
+(#101 item 6, 2026-12-22) No error is a denial or an empty user (`authnNeverDescs`). -/
 def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
     GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _md m Φ Ψe => iprop(∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
-    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
+    (□ ∀ d, ⌜d ∉ authnNeverDescs⌝ -∗ (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
         auth.enabledVerdict (.on (Γ.au mid)) false ∗ loginFreshV Γ L₀ m.1 m.2) -∗ Ψe d) ∗
     ∀ t, tokCmtV Γ.cl t m.1 -∗ (∃ rev : w64, passwordOkV (Γ.au mid) m.1 rev) -∗
       loginFreshV Γ L₀ m.1 m.2 -∗ Φ t)

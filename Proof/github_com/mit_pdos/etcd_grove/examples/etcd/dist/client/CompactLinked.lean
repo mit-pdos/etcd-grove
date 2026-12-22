@@ -1,6 +1,6 @@
 /-
 **The compact workload of `examples/etcd/dist/client`, linked** (#50 F5, `notes/etcd-dist-plan.md` §26):
-`RunCompact.wp_proof` and `checkCompactRev.wp_proof` at their callees' linked results, the cross-machine
+`RunCompact.wp_proof`, `checkCompactRev.wp_proof` and (#101 item 7) `checkStream.wp_proof` (the client's linked `kv.wp_GetStream`, `wp_GetStreamToGetResponse`) at their callees' linked results, the cross-machine
 clientv3 calls at the client's linked `client.v3.kv.wp_Put`, `wp_Get`, `wp_Compact` (at the client's `isKv` of
 the auth-off view, stage B′) and
 `etcd_dist.Watch_dist.wp_proof` (N3's, reviewed: `notes/axiom-review/n3-watch-dist.md`, and under the
@@ -12,6 +12,11 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCompact
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkCompactRev
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkStream
+public import Proof.go_etcd_io.etcd.client.v3.WithLimit
+public import Proof.go_etcd_io.etcd.client.v3.WithPrefix
+public import Proof.go_etcd_io.etcd.client.v3.getPrefix
+public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
@@ -61,10 +66,16 @@ theorem wp_checkCompactRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithRev.wp_proof (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny)
     etcdstart.wp_CompactRev client.v3.kv.wp_Get
 
+/-- **compact's `checkStream`, linked** (#101 item 7). -/
+theorem wp_checkStream [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : checkStream.spec (GF := GF) (hG := hG) :=
+  checkStream.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+    github_com.goose_lang.primitive.wp_RandomUint64 EtcdGrove.WithLimit.wp_proof (EtcdGrove.WithPrefix.wp_proof EtcdGrove.getPrefix.wp_proof)
+    WithRev.wp_proof client.v3.kv.wp_GetStream client.v3.wp_GetStreamToGetResponse client.v3.kv.wp_Get
+
 /-- **compact's orchestrator, linked.** -/
 theorem wp_RunCompact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : RunCompact.spec (GF := GF) (hG := hG) :=
   RunCompact.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
-    checked.wp_proof ended.wp_proof wp_checkCompactRev EtcdGrove.strconv.Itoa.wp_proof
+    checked.wp_proof ended.wp_proof wp_checkCompactRev wp_checkStream EtcdGrove.strconv.Itoa.wp_proof
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
     EtcdGrove.Client.Close.wp_proof WithRev.wp_proof _root_.Perennial.time.wp_AfterFunc
     _root_.Perennial.time.Timer.wp_Stop etcdstart.wp_Collect client.v3.kv.wp_Put client.v3.kv.wp_Get

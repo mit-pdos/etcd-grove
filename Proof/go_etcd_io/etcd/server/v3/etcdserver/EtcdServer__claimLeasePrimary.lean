@@ -169,11 +169,13 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   imod Hidc with Hc
   -- `s.raftRequest(ctx, …)`: the claim, no KV effect, its result trivial
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» rq
-      (fun _ _ => iprop(True)) [] rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hltr HRD Hc Header]
+      (fun _ _ => iprop(True)) iprop(True) [] rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hltr HRD Hc Header]
     as %resp %err ⟨Hltr, HRD, -⟩
   · iframe # Hltr HRD Hc
     isplitr
-    · iapply reqPropOkMC_intro
+    · isplit
+      · itrivial
+      iapply reqPropOkMC_intro
       cases hon : ρ.kv.au
       · iunfold reqPropOkM
         try dsimp only

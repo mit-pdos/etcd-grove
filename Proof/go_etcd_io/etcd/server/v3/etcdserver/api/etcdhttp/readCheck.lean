@@ -78,7 +78,7 @@ theorem etcdhttp.readCheck.wp_proof
     isplitl []; · iunfold traceutil.ownTraceOpt; itrivial
     isplitl []; · ipureintro; exact etcdhttp.healthOp_sortTarget serializable
     iExactEq Hdep; rfl
-  icases Hout with (⟨⟨%he, -⟩, -, Hok⟩ | ⟨⟨-, %he⟩, -, -, -, #Hw⟩)
+  icases Hout with (⟨⟨%he, -⟩, -, Hok⟩ | ⟨⟨-, %he⟩, -, -, -, #Hw, -⟩)
   · subst he
     ihave #Hok' := etcdhttp.healthReadOk_of s E _ γr c F serializable resp Q $$ Hrd Hok
     (try wp_auto)

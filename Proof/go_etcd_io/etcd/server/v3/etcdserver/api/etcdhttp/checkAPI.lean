@@ -116,7 +116,7 @@ theorem etcdhttp.checkAPI.wp_proof
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hout with (⟨⟨%he, -⟩, -, Hok⟩ | ⟨⟨-, %he⟩, -, -, -, #Hw⟩)
+  icases Hout with (⟨⟨%he, -⟩, -, Hok⟩ | ⟨⟨-, %he⟩, -, -, -, #Hw, -⟩)
   · subst he
     ihave #Hok' := etcdhttp.healthReadOk_of s E _ γr c F serializable resp Q $$ Hrd Hok
     (try wp_auto)
