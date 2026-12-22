@@ -12,7 +12,8 @@ boundary. The old axiom gave the function no ownership of `req`/`resp`, which it
 | `txnRequestStringer.String.implOk` (weaker premise: claims MORE) | `txn.txnRequestIs0` for `txn.txnRequestIs` | unchanged | `raft_internal_stringer.go:85-113` |
 
 Each has a model witness (`*_witness`: the body returning `""`), so each alone is consistent; what follows is about truth.
-Verdict: the two new axioms survive the attacks below; `txnRequestStringer.String.implOk` keeps an older hole (last section).
+Verdict: the two new axioms survive the attacks below; `txnRequestStringer.String.implOk` is
+KNOWN FALSE for malformed unknown fields, as is `RangeRequest.String.implOk` ("The older hole"): approved for its change here only.
 
 ## The two new axioms
 
@@ -122,13 +123,64 @@ fields, not the message's. `proto.Size.wp_proof` was then false as a triple: und
 unknown fields, `Size` stores a size that breaks it. No Go client can reach that (the cells are unexported), but the
 premise now ties the two.
 
-## The older hole
+## What changed in exported theorems
 
-**Open, and older than this branch: F7's hole in two axioms this function also reaches.** `RangeRequest.String.implOk`
-(pre `txn.rangeRequestIs`) and `txnRequestStringer.String.implOk` (pre `txnRequestIs`, now `txnRequestIs0`) say nothing
-of `unknownFields`: a `RangeRequest`, or a transaction's `Compare` or `RequestOp`, with the unknown bytes `{0x80}` meets
+By a polarity walk of the 205 `Results`/`*Linked` theorems whose statement reaches a changed definition, at `5d57dfbc1cd`
+against `lean` `e574384a785` (the dump has only the `MainLinked` files among `*Linked`; the others were read in the source).
+No `TopLevelRobustness` statement changed: none of the 208 reaches a changed definition, and no such file is in the diff.
+
+**`v3rpc.client_port_mediated` is weaker, in more than one way (awaiting Upamanyu's sign-off).** It is
+`v3rpc.Server.spec ∧ (every registered method has a row of the table) ∧ (every proved row's specs hold)`. The second part's claim is the same.
+
+| | Before | Now | Direction |
+|---|---|---|---|
+| 1. hypothesis | none on the network | `[HasExt Net.netExt]`: the program runs with the network extension | less |
+| 2. log interceptor `il`, for which requests | `□ ∀ Q, srvInterceptorOk il (srvLgReader s) Q` and `□ ∀ Q, srvInterceptorNR il (srvLgReader s) Q`: transparent, and refusing nothing, on **any** request | the same two at `Q := v3rpc.learnerReqOk` only: a KV request must be frozen (`kvReqLogOk`) and a `*RangeRequest`'s `Serializable` readable; `nil` or a pointer of any other type meets it | less |
+| 3. etcd's interceptor `iu`, for which requests | `srvInterceptorOk`/`NR iu (levelTok 0) learnerReqOk`, where `learnerReqOk` was only the `Serializable` read | the same text, but `learnerReqOk` now also has `kvReqLogOk` | less |
+| 4. all three (`il`, `im`, `iu`), for which handlers | the wrapped handler returns `srvErrOk err` | it returns `srvOutOk resp err`: also `srvRespShow resp`, a KV response that is nil or frozen (any other type: a pointer or nil) | less |
+| 5. the put and transaction contracts (table rows; `kvServerIs`) | `txn.putRequestIs`: an invariant on `sizeCache` alone | protobuf's `pbCacheInv` (`state`, `sizeCache`, the size flag) and the unknown fields read-only | no order; a caller must own more |
+
+What it still promises: with 1, `Server` registers the same methods with the same chain, and for every request whose wire model is
+here (its `recv` gives `learnerReqOk`) and every generated handler proved here (each returns `srvOutOk`), each interceptor behaves as
+before. What it no longer promises: anything about the log interceptor on a KV request that someone
+may still write, or about the chain around a handler that returns a KV response it keeps writing. The old promise 2 rested on
+the retired axiom, which gave no ownership of what the function reads, so it was not provable of the Go code.
+
+**The other exported theorems.**
+- **Way 1** also reaches 27 other `Results` theorems (the examples' `*_Main` triples and `authkv_startServer`) and the linked
+  `Main`/`run`/`startCluster` triples under them. Each is weaker by that hypothesis.
+- **Ways 2 to 4** reach no other theorem's conclusion: `client_port_mediated` is the only one with `srvInterceptorOk`/`NR` at a positive
+  position. **`clientPortTable_ok` is not touched by them** (no row names an interceptor), nor by way 1; only way 5 reaches it.
+- The handler's side of way 4 (`srvOutOk` in `grpcHandlerOk`, `OkMd`, `OwnOk`, `OwnOkMd`): the `*HandlerOk`/`*HandlerM` theorems conclude it and claim
+  more. The 20 `etcd_*MethodOk`/`MethodMd`/`MethodOkMd` theorems and `wp__Maintenance_{MoveLeader,Status}_Handler` take the handler's contract as
+  a hypothesis, so they ask more of the handler, and in exchange ask less of the interceptors.
+- `putReq_learnerOk`, `rangeReq_learnerOk`, `deleteReq_learnerOk`, `txnReq_learnerOk` (`client/v3/Results.lean`) held for any pointer (the range one from
+  `rangeRequestIs`); they now take the request's `recv`, and conclude the stronger `learnerReqOk`.
+- **Way 5** (`putRequestIs`) reaches most of the 205. It has no order: a theorem whose caller supplies the put request asks more of it (`put_handler`,
+  `put_end_to_endM`, `put_end_to_endML`, the transaction ones, `clientPortTable_ok`'s put and transaction rows, `raftKV_serverM`), as
+  the seven axioms of cause `putRequestIs` above.
+
+Until this section was written, the ledger and the text sent to E named way 1 only. E found way 2 (#102, 7968664276); ways 3 to 5 were found when checking it.
+
+## The older hole: two axioms known false
+
+**`RangeRequest.String.implOk` and `txnRequestStringer.String.implOk` are KNOWN FALSE for malformed unknown fields.** Coordinator-E approved
+them for their change on this branch only (#102, 7968664276), not as true. They say nothing of `unknownFields` (pre `txn.rangeRequestIs`;
+pre `txnRequestIs`, now `txnRequestIs0`): a `RangeRequest`, or a transaction's `Compare` or `RequestOp`, with the unknown bytes `{0x80}` meets
 the premise, and prototext panics on it (tested at both entry points, `TestOpenUnknown`; first seen in
-`nonissues/etcd-internal-raft-stringer-nil-nested/`). Not an etcd bug: the decoder
-validates unknown fields. `logUnaryRequestStats` holds `rangeReqRoC`/`txnReqRoC`, which have `ufWire` at every level, but
-the other callers (`txn.WarnOfExpensiveReadOnly{Range,Txn}Request`, from `EtcdServer.Range`/`Txn`) do not. Fix, not
-done here: take the `RoC` form in both and carry it through the server's `Range`/`Txn` premises.
+`nonissues/etcd-internal-raft-stringer-nil-nested/`). The hole is older than this branch. Not an etcd bug: the decoder
+validates unknown fields.
+
+**To be fixed next**, on branch `p2-as-strfix/2026-12-22`: both take the frozen form, `∃ c, rangeReqRoC r c` and `∃ c, txnReqRoC r c` (`ufWire` at every
+level), which this branch's `recv` of `pbRangeRequest`/`pbTxnRequest` supplies. `logUnaryRequestStats` holds these forms already; the other callers
+(`txn.WarnOfExpensiveReadOnly{Range,Txn}Request`, from `EtcdServer.Range`/`Txn`) do not yet, so the premise goes through the server's specs. The
+review is `notes/axiom-review/string-unknown-fields.md` on that branch.
+
+A third axiom, `proto.MarshalIRR.coreOk`, is false for the same reason (a request with malformed unknown fields is proposed, and its entry does not
+decode at apply). Its fix is separate and not decided; the same note has it.
+
+## The reviewer's codec test
+
+**Not here yet.** Coordinator-E's review tested that grpc v1.84's `CodecV2` decode of a nested `TxnRequest` copies: overwriting the wire buffer afterwards leaves the
+message unchanged, which is what the five registrations' frozen `recv` needs. E asked for that test (`c_test.go`) beside this
+note. Its place is `log-unary-stringers-gotest/codec_test.go.txt`; the file has not reached this branch, so nothing here reproduces that result.
