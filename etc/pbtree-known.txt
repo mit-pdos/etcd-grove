@@ -1,0 +1,37 @@
+# The trees that differ from their Go struct on purpose (etc/pbtree-check.py): `file | tree | mismatch`,
+# as the check prints them. Listed when the check was added (2026-12-22), for trees already on `lean`:
+# all leave fields out, i.e. store the zero value; none has a wrong name, type or order. An entry that
+# no longer occurs fails the check. The trees of etcdserverpb/PbAuth*.lean, PbRespHeader*.lean and authpb
+# may not be listed.
+
+# A reply the client does not read: `emptyRepTree` (client/v3/InvAuthConn.lean) stores nothing, and its
+# docstring says so. The server sets Header, so a real decoded reply has one; the models' `recv` is
+# `True`, so they tell the client nothing about it.
+Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthEnableResponse: fields left out: Header
+Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthRoleAddResponse: fields left out: Header
+Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthRoleGrantPermissionResponse: fields left out: Header
+Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthUserAddResponse: fields left out: Header
+Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/S2Interim.lean | authEmptyRespWire via emptyRepTree | etcdserverpb.AuthUserGrantRoleResponse: fields left out: Header
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthEnableResponse via emptyRepTree | etcdserverpb.AuthEnableResponse: fields left out: Header
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthRoleAddResponse via emptyRepTree | etcdserverpb.AuthRoleAddResponse: fields left out: Header
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthRoleGrantPermissionResponse via emptyRepTree | etcdserverpb.AuthRoleGrantPermissionResponse: fields left out: Header
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthUserAddResponse via emptyRepTree | etcdserverpb.AuthUserAddResponse: fields left out: Header
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthUserGrantRoleResponse via emptyRepTree | etcdserverpb.AuthUserGrantRoleResponse: fields left out: Header
+
+# The Authenticate reply: its Token only (client/v3/InvClientAuth.lean); the server sets Header too.
+Proof/go_etcd_io/etcd/client/v3/InvClientAuth.lean | authenticateRepTree | etcdserverpb.AuthenticateResponse: fields left out: Header
+
+# The user addition as etcd's client sends it (client/v3/InvAuthConn.lean, documented there):
+# HashedPassword empty, Options' NoPassword false.
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | userAddReqTree | etcdserverpb.AuthUserAddRequest: fields left out: HashedPassword
+Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | userOptsTree | authpb.UserAddOptions: fields left out: NoPassword
+
+# The watch request with no union member (`.other`), whose interface field is nil.
+Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatchStream.lean | watchReqTree | etcdserverpb.WatchRequest: fields left out: RequestUnion
+
+# A oneof left unset: these trees store no interface field (their docstrings say so), so a model with a
+# member set has no `Sat` proof from them.
+Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbCompare.lean | cmpTree | etcdserverpb.Compare: fields left out: TargetUnion
+Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbTxnRequestOwn.lean | reqOpTree | etcdserverpb.RequestOp: fields left out: Request
+Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbTxnResponseOwn.lean | respOpTree | etcdserverpb.ResponseOp: fields left out: Response
+Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbWatchRequest.lean | watchReqTree | etcdserverpb.WatchRequest: fields left out: RequestUnion
