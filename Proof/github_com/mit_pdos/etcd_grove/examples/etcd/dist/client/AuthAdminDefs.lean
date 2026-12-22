@@ -474,7 +474,7 @@ theorem aaSess_oldpw_refused (Γ : DistView) (γR : ServerRaftNames) (γp γf : 
   exfalso
   apply hno
   rw [hka]
-  exact ⟨hf.1.1, hf.2.2 rfl⟩
+  exact ⟨hf.1.1.1, hf.2.2 rfl⟩
 
 /-- **The KV state's invariant**, from the orchestrator's half. -/
 theorem aaKV_alloc (Γ : DistView) (σ0 : KVState) :
