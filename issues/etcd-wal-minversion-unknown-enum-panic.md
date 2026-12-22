@@ -54,9 +54,12 @@ panics on any error. Nothing before it rejects the value:
 
 ## Proof
 
-yes: a panic of the version monitor on a request a client may send. `EtcdServer.monitorStorageVersion.implOk`
-assumes the monitor never panics, which is false for a downgrade over such a log; proving it over its body needs a fix
-on the fork or a premise on the logged requests (`storage.MinimalEtcdVersion`, #102 item 11).
+yes, until the cluster version's invariant excludes downgrades. `UnsafeMigrate` calls `MinimalEtcdVersion` only when
+the target is below the current storage version, and `UpdateStorageVersionIfNeeded` returns early at cluster version 3.0,
+so `EtcdServer.monitorStorageVersion.implOk` (it assumes the monitor never panics) is false only at a cluster version
+below the server's other than 3.0. The invariant of the cluster's lock allows such a version today; once it says "3.0 or
+the server's major.minor" (`apply.clusterStrOk`, #102 item 10), and the stored storage version is known to be at most the
+server's, the call is unreachable and this no longer blocks the proof. No verified workload enables a downgrade.
 
 ## Fix
 

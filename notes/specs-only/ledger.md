@@ -24,6 +24,26 @@ One entry per defect, newest first, in this format:
   computation, so a bump of etcd's version that changes this breaks the build.
 - **Decision.** The task's lead, 2026-12-22 (the shape, and no specs for the two adapter methods).
 
+## 2026-12-22: no downgrade record is enabled, and `Status` says so (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgrec/2026-12-22`)
+
+- **Spec.** `RaftCluster.DowngradeInfo.spec`, `EtcdServer.DowngradeInfo.spec`, `serverVersionAdapter.GetDowngradeInfo.spec`,
+  `RaftCluster.SetDowngradeInfo.spec`, `applierV3backend.DowngradeInfoSet.spec`, `v3rpc.maintenanceServer.Status.spec`.
+  Vocabulary: `membership.rcDgSlot`, `version.monitorServerOk`, `statusCallee`, the applier's contracts.
+- **Defect.** Too weak: a record could be enabled, with a target the monitor may take (`version.targetOk`), and `Status` said nothing of
+  its `DowngradeInfo`. The downgrade workload needs `Cancel` to find none enabled, and checks `Status`.
+- **Evidence.** `NewCluster` makes `{Enabled: false}`; `Recover` loads nil, the image holding no record (`clusterImageOk`,
+  `membershipBackend.DowngradeInfoFromBackend.spec`); `SetDowngradeInfo` runs only for a committed `DowngradeInfoSet`, and none is
+  proposed: `rqOk` is `False` of one, and each proposer proves `rqOk` of its own request.
+- **Change.** `version.dgRecOk en tv := en = false` in place of `en = true → version.targetOk tv`, at each of these places.
+  `Status`'s response has `downgradeInfo` absent or with `enabled = false`.
+- **Asks for more.** `SetDowngradeInfo` and `applierV3backend.DowngradeInfoSet` now cover only a record that is not enabled, and say
+  nothing of one that is. No caller loses anything: `dispatch` never gets there, by `rqOk`.
+- **To admit downgrades.** Widen `dgRecOk` (to `en = true →` the target's rule) and `apply.clusterMMOk` (the version becomes the
+  target), and drop `rqOk`'s clause. `EtcdServer.downgradeEnable` proposes a request only for a target one minor below the cluster's
+  version; its spec has to take as a premise that the target is not that one, which its caller proves of the workload's requests.
+- **Trust.** No axiom's text changes. The four `bootstrap.wp_proof*` axioms return the cluster's lock, so they claim more; the axioms
+  that take the lock claim less. No top-level statement changes.
+- **Decision.** The task's lead, 2026-12-22; coordinator-E approved it in principle (#102 7963972447), the rows are pending.
 ## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
 - **Spec.** `RaftCluster.Version.spec`, `EtcdServer.ClusterVersion.spec`, `serverVersionAdapter.GetClusterVersion.spec`,
@@ -66153,3 +66173,18 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
+
+### 2026-12-22, #102 item 8, `client/v3/mirror`
+
+- **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
+  capacity, `ownSliceCap w8 keySl (own 1)`. Evidence: `SyncBase` computes its next start key as
+  `append(resp.Kvs[n-1].Key, 0)`, which writes there. The decoder allocates each key for it alone
+  (`treeWp_bytes` already gave the capacity; `examples/axiomcx/respkvown` now writes it, under `-race`).
+  `rangeRespMsgO_freeze` splits a reply into its read-only message and the capacities.
+- **`WithSort.specRes`**: `WithSort` for every target and order. `WithSort.spec` excludes the ascending sort
+  by key, whose closure writes the `order` it captured; `SyncBase` passes exactly that.
+- **`syncer.SyncBase.spec`** describes the responses as pages of a copy: the error channel closed without an
+  error means that all pages together are the prefix's key-values at the syncer's revision (`mirrorBase`). The
+  pages may be answered by different members, so the caller's read must give states of one history
+  (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
+  request it makes, so it serves the single-process and the distributed watch.

@@ -23,14 +23,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.DowngradeInfo()`**, its `cluster` field `cl` (read-only) a cluster (`isRaftCluster`): a
-fresh `*DowngradeInfo`, owned, of some target version and some `Enabled`, an enabled one's target `version.targetOk` (#102 item 11, 2026-12-22). -/
+fresh `*DowngradeInfo`, owned, of some target version, not enabled (`version.dgRecOk`; #102 item 10,
+2026-12-22). -/
 abbrev EtcdServer.DowngradeInfo.spec : Prop :=
   ∀ (s cl : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"DowngradeInfo")) (Val #()))
   {{ (d : Loc), RET #d; ∃ (tv : GoString) (en : Bool),
-      d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗ ⌜en = true → version.targetOk tv⌝ }}
+      d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗ ⌜version.dgRecOk en tv⌝ }}
 
 end spec
 

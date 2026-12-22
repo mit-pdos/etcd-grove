@@ -47,7 +47,7 @@ theorem apply.applierV3backend.DowngradeInfoSet.wp_proof :
   all_goals
     wp_auto
     wp_apply HSD $$ [$Hcs $Hwt $Hrt $Htie $d $HRW] as ⟨HPP, Hrt, Htie, HRW⟩
-    · ipureintro; intro h; first | exact Hdt hen | exact absurd (show false = true from h) (by decide) | (simp [hen] at h)
+    · ipureintro; unfold version.dgRecOk at Hdt ⊢; first | rfl | exact absurd (hen.symm.trans Hdt) (by decide)
     iapply HΦ
     iapply (apply.mPostV_of _ _ _ _ _ _ _ _ B cr)
     iframe

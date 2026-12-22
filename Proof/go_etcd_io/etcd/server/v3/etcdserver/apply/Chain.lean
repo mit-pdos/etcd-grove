@@ -3026,8 +3026,8 @@ def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
 cluster-rows stage, 2026-11-02: of the rest state `rs` the applier contract's cluster row binds,
 `ClusterVersionSet`'s version not above the server's, `ClusterMemberAttrSet`'s member a member of
 `rs.mem`: the specs' premises; `dispatch` takes them from `rqOk` and `restReqOk`. #102 item 11, 2026-12-22: and,
-without `v3`, `rs` holding a cluster version; an enabled `DowngradeInfoSet`'s target one the version monitor may take,
-`version.targetOk`.) -/
+without `v3`, `rs` holding a cluster version; `DowngradeInfoSet`'s record not enabled,
+`version.dgRecOk`.) -/
 def clusterFacts (v3 : Bool) (E : AEnv GF) (m : GoString) (cr : ClusterReq) (r : Loc) (rs : RestM) : IProp GF :=
   match cr with
   | .ver v => iprop(⌜m = go!"ClusterVersionSet"⌝ ∗ clusterVersionSetIs r v ∗
@@ -3035,7 +3035,7 @@ def clusterFacts (v3 : Bool) (E : AEnv GF) (m : GoString) (cr : ClusterReq) (r :
   | .attr a => iprop(⌜m = go!"ClusterMemberAttrSet"⌝ ∗ memberAttrSetIs r a ∗
       ⌜(rs.mem.lookup a.memberID).isSome = true⌝)
   | .dg d => iprop(⌜m = go!"DowngradeInfoSet"⌝ ∗ downgradeInfoSetIs r d ∗
-      ⌜d.enabled = true → version.targetOk d.ver⌝ ∗ E.RW)
+      ⌜version.dgRecOk d.enabled d.ver⌝ ∗ E.RW)
 
 /-- The methods `(resp, err) = m(r)` that leave the log as it is (the lease checkpoint, the
 alarm, and the auth store's requests; the grant has its own triple since the lease-grant stage,
