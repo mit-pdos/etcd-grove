@@ -79,7 +79,7 @@ instance updsAt_persistent (sl : GoSlice) (us : List EpUp) : Persistent (updsAt 
 def epStep (γ : KVNames) (target : GoString) (σ₀ : KVState) (n c c' : Nat) (us : List EpUp) : IProp GF :=
   iprop(⌜n = 0 ∧ epKvs target σ₀.kvs ≠ [] ∧ us = (epKvs target σ₀.kvs).map epUpKv ∧ c' = c⌝ ∨
     (⌜n = 0 → epKvs target σ₀.kvs = []⌝ ∗ ∃ σ : KVState, kvPast γ σ ∗
-      ⌜kvLogOk σ ∧ epPast target σ ∧ c ≤ c' ∧ c' ≤ σ.rev ∧ us = (epEvs target σ (c + 1) (c' + 1)).map epUpOf⌝))
+      ⌜epPast target σ ∧ c ≤ c' ∧ c' ≤ σ.rev ∧ us = (epEvs target σ (c + 1) (c' + 1)).map epUpOf⌝))
 
 instance epStep_persistent (γ : KVNames) (target : GoString) (σ₀ : KVState) (n c c' : Nat) (us : List EpUp) :
     Persistent (epStep (GF := GF) γ target σ₀ n c c' us) := by
@@ -175,6 +175,35 @@ theorem epProducer_step (γ : KVNames) (target : GoString) (γn : EpChanNames) (
   refine ⟨by simp [Hn], by simp [Hcs.1], ?_⟩
   rw [List.getElem?_append_right (by omega)]; simp [Hcs.1]
 
+/-- **Sending the next value**: the updates of the step from `c` to `c'`. -/
+theorem wp_epChan_send (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c c' : Nat)
+    (us : List EpUp) (sl : GoSlice) :
+    {{ isEpChan ch γ target γn σ₀ ∗ epProducer γn n c ∗ updsAt (GF := GF) sl us ∗ epStep γ target σ₀ n c c' us }}
+      (App (App (Val (chan.send (go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)))) (Val #ch)) (Val #sl))
+    {{ RET #(); epProducer γn (n + 1) c' }} := by
+  iintro %Φ ⟨#Hc, Hp, #Hu, #Hs⟩ HΦ
+  imod epProducer_step γ target γn σ₀ n c c' us sl $$ [$Hp $Hu $Hs] with ⟨%sls, Hp, He, Hn⟩
+  iunfold isEpChan at Hc
+  wp_apply (wp_spsc_send (t := go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)) γn.spsc ch _ _ sls sl)
+    $$ [$Hc $Hp $He] as Hp
+  iapply HΦ
+  iapply Hn $$ Hp
+
+/-- **Closing the channel.** -/
+theorem wp_epChan_close (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c : Nat) :
+    {{ isEpChan (GF := GF) ch γ target γn σ₀ ∗ epProducer γn n c }}
+      (App (Val #(functions go.close
+        [go.GoType.ChannelType go.sendrecv (go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty))])) (Val #ch))
+    {{ RET #(); True }} := by
+  iintro %Φ ⟨#Hc, Hp⟩ HΦ
+  iunfold isEpChan at Hc
+  iunfold epProducer at Hp
+  icases Hp with ⟨%sls, %cs, Hp, -, -, -⟩
+  wp_apply (wp_spsc_close (t := go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)) γn.spsc ch _ _ sls)
+    $$ [$Hc $Hp]
+  iapply HΦ
+  itrivial
+
 /-- A new channel is the manager's. -/
 theorem epChan_alloc (ch : Loc) (γch : ChanNames) (γ : KVNames) (target : GoString) (σ₀ : KVState) :
     ⊢ isChan ch γch GoSlice -∗ ownChan (GF := GF) γch GoSlice (.Buffered []) ={⊤}=∗ ∃ γn : EpChanNames,
@@ -207,6 +236,113 @@ def epWatchCli (cl w : Loc) (γ : KVNames) : IProp GF :=
 
 instance epWatchCli_persistent (cl w : Loc) (γ : KVNames) : Persistent (epWatchCli (GF := GF) cl w γ) := by
   unfold epWatchCli; infer_instance
+
+/-- **The caller's read update of the watch** (persistent): each state read is one of the past. -/
+def epWatchAU (γ : KVNames) : IProp GF :=
+  iprop(□ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+    <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ kvPast γ σ }>))
+
+instance epWatchAU_persistent (γ : KVNames) : Persistent (epWatchAU (GF := GF) γ) := by
+  unfold epWatchAU; infer_instance
+
+/-- The watch's request fits a message. -/
+def epWatchSizeOk (target : GoString) : Prop :=
+  ∀ rev : w64, watchSizeOk (opWatchModel (epDir target) (epWatchOps rev))
+
+/-- **Nothing between the channel's revision `c` and the watch's `cw`** (persistent): the watch may be ahead by
+progress notifications, which the manager does not report. -/
+def epSkip (γ : KVNames) (target : GoString) (c cw : Nat) : IProp GF :=
+  iprop(⌜c = cw⌝ ∨ ∃ σ : KVState, kvPast γ σ ∗
+    ⌜c ≤ cw ∧ cw ≤ σ.rev ∧ epEvs target σ (c + 1) (cw + 1) = []⌝)
+
+instance epSkip_persistent (γ : KVNames) (target : GoString) (c cw : Nat) :
+    Persistent (epSkip (GF := GF) γ target c cw) := by
+  unfold epSkip; infer_instance
+
+/-- The events since the channel's revision are those since the watch's. -/
+theorem epSkip_step (γ : KVNames) (target : GoString) (c cw cw' : Nat) (σ : KVState) (h : cw ≤ cw')
+    (h' : cw' ≤ σ.rev) :
+    epSkip (GF := GF) γ target c cw ∗ kvPast γ σ ⊢
+      ⌜c ≤ cw' ∧ epEvs target σ (c + 1) (cw' + 1) = epEvs target σ (cw + 1) (cw' + 1)⌝ := by
+  iintro ⟨#Hs, #Hp⟩
+  iunfold epSkip at Hs
+  icases Hs with (%he | ⟨%σ1, #Hp1, %h1, %h2, %h3⟩)
+  · subst he; ipureintro; exact ⟨h, rfl⟩
+  ihave %ha := epEvs_past γ target σ1 σ $$ [$Hp1 $Hp]
+  ipureintro
+  refine ⟨by omega, ?_⟩
+  rw [epEvs_append target σ (a := c + 1) (b := cw + 1) (by omega) (by omega),
+    ← ha (c + 1) (cw + 1) (by omega) (by omega) (by omega), h3, List.nil_append]
+
+/-- **A response of the manager's watch, not an error**: its events are the service's since the channel's revision,
+at a state of the past, or it has none. -/
+theorem epWatch_elem (γ : KVNames) (target : GoString) (rev : w64) (γw : EtcdWatchNames) (R : IProp GF) (i c : Nat)
+    (cw : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (hv : ¬ watchErr v) :
+    watchStateElemPD γ γw (opWatchModel (epDir target) (epWatchOps rev)).watchNorm (kvPast γ) R (i : Int) v ∗
+      monoListIdxOwn γw.cur i cw ∗ epSkip γ target c (sint.nat cw) ⊢
+    ∃ (r : RespModel) (cw' : w64) (evs : List mvcc.EvM), respAt v r ∗ monoListIdxOwn γw.cur (i + 1) cw' ∗
+      eventsIs r.events evs ∗
+      ((⌜evs = []⌝ ∗ epSkip γ target c (sint.nat cw')) ∨
+        (⌜evs ≠ []⌝ ∗ ∃ σ : KVState, kvPast γ σ ∗ ⌜c ≤ sint.nat cw' ∧ sint.nat cw' ≤ σ.rev ∧
+          evs = epEvs target σ (c + 1) (sint.nat cw' + 1)⌝)) := by
+  iintro ⟨He, #Hi, #Hs⟩
+  unfold watchStateElemPD respAtP watchStateRespOkP
+  icases He with ⟨%r, %σ, %c0, %c1, ⟨#Hr, -⟩, #HQ, #H0, #H1, ⟨#Hok, -⟩, -, -⟩
+  rw [show ((i : Nat) : Int).toNat = i by omega]
+  ihave %h := mono_list_idx_agree _ _ _ _ $$ Hi H0
+  subst h
+  iunfold watchStateRespOk at Hok
+  icases Hok with (⟨%H, -⟩ | %H | %H | ⟨%H, #Hes⟩)
+  · exact absurd H.1 hv
+  · obtain ⟨-, hr, -, hc⟩ := H
+    subst hc
+    iexists r, c1, []
+    iframe Hr H1
+    isplitl []
+    · rw [hr]; iunfold eventsIs
+      isplitl []
+      · ipureintro; rfl
+      iintro !> %j %e %ev %hj; simp at hj
+    ileft
+    iframe Hs
+    ipureintro; rfl
+  · obtain ⟨-, hp, h0, h1, hc, hrv, hev, -⟩ := H
+    ihave #Hp : □ kvPast γ σ $$ []
+    · iapply HQ; ipureintro; exact ⟨hv, Or.inr hp⟩
+    subst hc
+    rw [epWatch_events] at hev
+    ihave %hs := epSkip_step γ target c (sint.nat cw) (sint.nat r.hdrRev) σ (by word) (by word) $$ [$Hs $Hp]
+    iexists r, r.hdrRev
+    iexists []
+    iframe Hr H1
+    isplitl []
+    · rw [isProgressNotify_events hp]; iunfold eventsIs
+      isplitl []
+      · ipureintro; rfl
+      iintro !> %j %e %ev %hj; simp at hj
+    ileft
+    isplitr
+    · ipureintro; rfl
+    iunfold epSkip
+    iright
+    iexists σ
+    iframe Hp
+    ipureintro; exact ⟨hs.1, by word, by rw [hs.2, hev]⟩
+  · obtain ⟨-, hre, h0, h1, hrv, -, -⟩ := H
+    ihave #Hp : □ kvPast γ σ $$ []
+    · iapply HQ; ipureintro; exact ⟨hv, Or.inl hre⟩
+    ihave %hs := epSkip_step γ target c (sint.nat cw) (sint.nat c1) σ (by word) (by word) $$ [$Hs $Hp]
+    ihave %hl : ⌜r.events.length = (σ.rangeEvents (opWatchModel (epDir target) (epWatchOps rev)).watchNorm
+        (sint.nat cw + 1) (sint.nat c1 + 1)).length⌝ $$ []
+    · iunfold eventsIs at Hes; icases Hes with ⟨%h, -⟩; ipureintro; exact h
+    iexists r, c1, _
+    iframe Hr H1 Hes
+    iright
+    isplitr
+    · ipureintro; intro h; rw [h] at hl; exact hre (List.length_eq_zero_iff.mp hl)
+    iexists σ
+    iframe Hp
+    ipureintro; exact ⟨hs.1, by word, by rw [hs.2, epWatch_events]⟩
 
 end defs
 
