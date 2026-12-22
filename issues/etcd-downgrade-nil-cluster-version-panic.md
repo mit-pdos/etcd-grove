@@ -31,7 +31,8 @@ go.etcd.io/etcd/server/v3/etcdserver.(*EtcdServer).downgradeCancel(...)
 ## Proof
 
 yes: a client of a deployment may send either request at any time, so a workload that does crashes a
-member. The proposed `downgrade` workload (`examples/etcd/dist/client/downgrade.go`,
-mit-pdos/etcd-grove#102 item 10) sends them only after a Validate through the same member has
-succeeded; without the fix in the fork, a spec of `downgradeEnable` and `downgradeCancel` needs the
-premise that the member knows the cluster version.
+member. Fixed in our fork by commit `7231ab359` (upstream's pull request 22589 on `a6650bcb1`; not
+pushed yet, and `etc/goose.py` does not pin it yet): `Manager.DowngradeValidate`, `downgradeEnable` and
+`downgradeCancel` return `ErrClusterVersionUnavailable`. With it the test above passes. The proposed
+`downgrade` workload (`examples/etcd/dist/client/downgrade.go`, mit-pdos/etcd-grove#102 item 10) needs
+the fix: its `TestDowngradeVersionUnset` crashes at the old pin.

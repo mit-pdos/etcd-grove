@@ -17,16 +17,18 @@ import (
 //
 // Each round is at one random member, through a client of that member alone:
 //
-//  1. Validate dgNext, the one version allowed. It checks nothing, and an error skips the round: until
-//     the leader's version monitor has set the cluster version to the members' own, dgNext is refused.
-//     No error means that the member knows the cluster version, now and whenever it serves clients
-//     later. Steps 3 and 4 need that: a member that does not know it yet crashes on Enable and Cancel
-//     (etcd-io/etcd#22574, issues/etcd-downgrade-nil-cluster-version-panic.md);
-//  2. Validate dgSame, the version the cluster has: a panic if it returns no error;
-//  3. Enable dgSkip, two minor versions down: a panic if it returns no error;
-//  4. Cancel, with nothing to cancel. It checks nothing: etcd reports success whether or not it
+//  1. Validate dgSame, the version the cluster has: a panic if it returns no error;
+//  2. Enable dgSkip, two minor versions down: a panic if it returns no error;
+//  3. Cancel, with nothing to cancel. It checks nothing: etcd reports success whether or not it
 //     cancelled (issues/etcd-downgrade-cancel-reports-success.md);
-//  5. Status: a panic if the member reports a downgrade enabled.
+//  4. Status: a panic if the member reports a downgrade enabled;
+//  5. Validate dgNext, the one version allowed. It checks nothing (until the leader's version monitor
+//     has set the cluster version to the members' own, dgNext is refused too); its successes are
+//     counted for the note.
+//
+// The rounds start at once, so a member of a new cluster gets requests before it knows the cluster
+// version, and must refuse them (the pinned etcd's fix of
+// issues/etcd-downgrade-nil-cluster-version-panic.md: it crashed).
 //
 // dgNext is never enabled: that would lower the cluster version and migrate every member's storage
 // under the other workloads, and no Cancel is certain to undo it (its reply says nothing).
@@ -50,16 +52,15 @@ func RunDowngrade(eps []string, rounds int) Result {
 	n := 0
 	for r := 0; r < rounds; r++ {
 		i := pickInt(len(eps))
-		if !dgReq(clis[i], clientv3.DowngradeValidate, dgNext) {
-			continue
-		}
 		dgRefused(clis[i], clientv3.DowngradeValidate, dgSame)
 		dgRefused(clis[i], clientv3.DowngradeEnable, dgSkip)
 		dgReq(clis[i], clientv3.DowngradeCancel, "")
 		dgNotEnabled(clis[i], eps[i])
-		n++
+		if dgReq(clis[i], clientv3.DowngradeValidate, dgNext) {
+			n++
+		}
 	}
-	return Result{Checked: true, Note: "rounds past Validate: " + strconv.Itoa(n)}
+	return Result{Checked: true, Note: "Validate accepted: " + strconv.Itoa(n)}
 }
 
 // dgReq sends one Downgrade request through cli and reports whether it returned with no error.
