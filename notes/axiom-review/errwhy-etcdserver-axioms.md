@@ -29,6 +29,22 @@ A `nil` trigger does not owe `resultIsWOn`: `Trigger`'s precondition has a disju
 This is by reading the Go, not proved in Lean. coordinator-E accepted it (#101 7959523635). **Recheck it if any of
 these bodies changes.**
 
+### The registry's mixed-sign facts
+
+What a waiting request is handed (`resultΨOn`) occurs at both signs in the four axioms. By the mechanical walk (PolVar on
+`entryWitOn`, #102 7971172388) it is reached only through `isServerReqM`, itself only in preconditions, and the wait that
+holds, `waitInvM` → `isWait`:
+
+- `-` (the axiom claims less): `Register`'s promise.
+- `+` (the axiom claims more): `waitTrig`, in the precondition of `Trigger`. The walk does not discharge this side; the table above does.
+
+| fact | what got stronger | `+` accepted by coordinator-E |
+|---|---|---|
+| `resultIsWOn` | `putRejTie`, `adminTieAr`, `authnOut` (#101 item 6) | #101 7959523635 |
+| `entryWitOn` | `srvApi.kvLogLb E.γs` of the model through the entry: this store's log has reached it (#102 item 9, the `health` workload, 2026-12-22) | #102 7971207627, on the table above (first posted as #101 7959487849) |
+
+The apply thread gives `entryWitOn`'s new conjunct with every result (`applyEntryNormal`, proved).
+
 ## `authnOut`: `Authenticate`'s error is neither of the two
 
 Besides `putRejTie`, `resultIsWOn` (`ReqOn.lean`) says more without a change of its own text: it contains
