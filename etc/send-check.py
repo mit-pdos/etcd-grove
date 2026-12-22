@@ -7,6 +7,10 @@ memory lets the sender keep writing it, which panics in Go and makes `Server.Ser
 header says what counts as holding a cell; a shape it cannot read is a failure, not a pass) on the modules
 declaring a registration, with its negative tests.
 
+**Not a full check.** It shows that each `send` holds at least one cell of the message, not that it holds all
+of them. A `send` that leaves out a field grpc reads, or a cell of a nested message, passes. The cases known
+on 2026-12-22 are in the note.
+
     etc/send-check.py [-v]
 
 Fails when a model's `send` holds no cell, when a negative test passes, or when the number of registrations
@@ -69,7 +73,7 @@ def main():
         for f in sorted(fails):
             print("  " + f)
         return 1
-    print(f"send: ok ({len(regs)} registered models' `send` each hold a cell of the message, {len(tests)} selftests)")
+    print(f"send: ok ({len(regs)} registered models' `send` each hold at least one cell of the message, not checked to hold all; {len(tests)} selftests)")
     return 0
 
 
