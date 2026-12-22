@@ -1865,7 +1865,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     -- (G2 keep mode) the stop's claim: kept since `r.start` or, in keep mode, the request's
     -- (#102 item 6, 2026-12-22) at a lent start neither: `r.stop` takes none (`Er.keep`)
     obtain ⟨hST, hkeep⟩ := hST
-    ihave ⟨HSP, Hwstop⟩ : iprop(srvStopReq s E ρ dd ∗ rnStopTok Er.keep γn) $$ [HSP Hwstop]
+    ihave ⟨HSP, Hwstop⟩ : iprop(srvStopReq s E ρ dd ∗ rnStopTok Er.keep γn.wal.stop) $$ [HSP Hwstop]
     · rw [hkeep]
       cases lent with
       | none =>

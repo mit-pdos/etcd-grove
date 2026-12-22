@@ -42,7 +42,7 @@ abbrev raftNode.onStop.spec : Prop :=
       -- view at no pending snapshot; and the metadata and the purge's right
       -- (#102 item 6, 2026-12-22) At `E.keep` no claim (`rnStopTok`): the WAL is closed in place, the records and raft's
       -- durable state staying in `rnDurInvK` for a crash during or after the stop
-      rnWalTok γ r 1 ∗ rnStopTok E.keep γ ∗ token γ.wal.app ∗
+      rnWalTok γ r 1 ∗ rnStopTok E.keep γ.wal.stop ∗ token γ.wal.app ∗
       -- (2026-11-03, R2b-3b) the loop's view at the node's durable state `S` (no pending snapshot, the
       -- handed log `L`; P5, 2026-11-25: `S` itself, until then here, is the crash-aware durability's,
       -- `rnDurK_take.law`), and `applyc`'s producer token with `cum` at its count, for

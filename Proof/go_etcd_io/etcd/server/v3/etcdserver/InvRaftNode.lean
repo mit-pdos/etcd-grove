@@ -2108,9 +2108,9 @@ instance isUnitBag_persistent (c : Loc) : Persistent (isUnitBag (GF := GF) c) :=
   unfold isUnitBag; infer_instance
 
 /-- (#102 item 6, 2026-12-22) **What the stop brings of the WAL's claim, at the mode `keep`** (`RNEnv.keep`): the
-stop's claim `token ν.stop`, with which `onStop` takes the records out of the durability invariant; nothing when the
+stop's claim `token w` (`w` the WAL's `ν.stop`), with which `onStop` takes the records out of the durability invariant; nothing when the
 crash side keeps the records (the claim is in its keep, where it refutes the invariant's taken arm). -/
-def rnStopTok (keep : Bool) (γ : RNNames GF) : IProp GF := bif keep then iprop(emp) else token γ.wal.stop
+def rnStopTok (keep : Bool) (w : GName) : IProp GF := bif keep then iprop(emp) else token w
 
 /-- `stopped` (D43 M5c): a unit channel each of whose values carries `E.ST`, the right to stop
 the transport, which the loop's `onStop` uses; and (2026-10-30, the repair) the apply side's half
@@ -2126,7 +2126,7 @@ def rnStopBag (E : RNEnv GF) (γ : RNNames GF) (c : Loc) : IProp GF :=
     -- 2026-12-02) and the stop's claim `token γ.wal.stop`, which the stopper brings (in keep mode the
     -- member's stop request carries it; in process `run` keeps it from the loop's share, `rnWalTokL_keep`)
     -- (#102 item 6, 2026-12-22) at `E.keep` no claim: the crash side has it (`rnStopTok`)
-    (token γ.wal.app ∗ rnStopTok E.keep γ))))
+    (token γ.wal.app ∗ rnStopTok E.keep γ.wal.stop))))
 
 instance rnStopBag_persistent (E : RNEnv GF) (γ : RNNames GF) (c : Loc) :
     Persistent (rnStopBag E γ c) := by

@@ -53,7 +53,7 @@ abbrev raftNode.stop.spec : Prop :=
       -- (G2 route (b), 2026-12-02) the stop's claim on the WAL, which it sends on `stopped` for `onStop`'s
       -- `Close` (`rnStopBag`): in process `run` keeps it from the loop's share (`rnWalTokL_keep`), in keep
       -- mode the member's stop request brings it; (#102 item 6, 2026-12-22) at `E.keep` there is none (`rnStopTok`)
-      rnStopTok E.keep γ }}
+      rnStopTok E.keep γ.wal.stop }}
     (App (Val (r @!! go.GoType.PointerType raftNode.ty @!! go!"stop")) (Val #()))
   {{ RET #(); (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif E.keep then emp else
       iprop(∃ (S : RaftState) (σ : StorContents), raftState γ.node.cl γ.id S ∗ rnWalClosed γ r σ ∗
