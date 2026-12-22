@@ -550,8 +550,8 @@ local macro "fin_kvL" : tactic => `(tactic| (
   · ipureintro; intro _; exact HXe
   isplitl []
   · first
-    | iapply (apply.putWhyAr_nonPut _ _ _ _ _ _ (by simp [hk]))
     | iapply (apply.putWhyAr_of E.authMode hh (auth.authInfoM info) rq _ x oc skip _ hs) $$ H0 HpR0
+    | iapply (apply.putWhyAr_nonPut _ _ _ _ _ _ (by simp [hk]))
   simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
   iframe %hn
   iexists _

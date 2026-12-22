@@ -592,7 +592,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
       have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
         authTie_nonAuthKV sa x.log _ rq out (by rw [hg.1]; rfl)
       ihave #HpR : putRejTie ar rq sa out $$ []
-      · exact putRejTie_nonPut ar rq sa out (by rw [hg.1]; decide)
+      · iapply (putRejTie_nonPut ar rq sa out (by rw [hg.1]; decide))
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
       · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
       ihave HFS : srvFS s $$ [HFS]

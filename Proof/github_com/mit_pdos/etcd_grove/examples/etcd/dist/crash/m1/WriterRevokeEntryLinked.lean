@@ -669,7 +669,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
         authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
           (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
       ihave #HpR : putRejTie ar rq sa out $$ []
-      · exact putRejTie_nonPut ar rq sa out (by rw [hk]; decide)
+      · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
       · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
       iunfold auth.latestResC at HL
