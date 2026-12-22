@@ -16,6 +16,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.KVNoRefusalOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CmpErrUnlisted
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PropNoRefusal
 
 @[expose] public section
 
@@ -33,18 +34,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-
-/-- **`err` gives no refusal, unless `togRPCError` was told `L`** (persistent; I-N, the serving
-path's answers; hServe kvNR, 2026-12-12): `nrErr`'s two halves, the passed-through half only where
-`togRPCError` may pass `err` through (`¬ L`, `grpcErrOut`'s first arm): protobuf's marshal errors, a
-put's or writing transaction's hint `L`, are never passed through, and have no description a user reads
-there. -/
-def nrErrL (L : Prop) (err : GoInterface) : IProp GF :=
-  iprop(notAuthKey err ∗ □ (ctxPassed err -∗ ⌜¬ L⌝ -∗ ∃ m : GoString,
-    go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝))
-
-instance nrErrL_persistent (L : Prop) (err : GoInterface) : Persistent (nrErrL (GF := GF) L err) := by
-  unfold nrErrL; infer_instance
 
 /-- **The server's answers with no refusal** (I-N): `srvKVAnsM`'s, a failed `Range`'s error giving no
 refusal (`nrErr`), a failed `Put`'s, `DeleteRange`'s or `Txn`'s at its pass-through hint (`nrErrL`), its
@@ -255,98 +244,6 @@ theorem errMsgUnlisted_of_txnRoErrIsNR (err : GoInterface) (hne : err ≠ GoInte
 
 local macro "p2_tac" : tactic => `(tactic| ((try unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
 
-/-- `nrErr` is `nrErrL` at every hint. -/
-theorem nrErrL_of_nrErr (L : Prop) (err : GoInterface) : nrErr (GF := GF) err ⊢ nrErrL L err := by
-  iintro #H
-  iunfold nrErr at H
-  icases H with ⟨#Hk, #Hd⟩
-  iunfold nrErrL
-  iframe Hk
-  iintro !> - -
-  iexact Hd
-
-/-- `nrErrL` is monotone in its hint. -/
-theorem nrErrL_mono (L L' : Prop) (h : L → L') (err : GoInterface) :
-    nrErrL (GF := GF) L err ⊢ nrErrL L' err := by
-  iintro #H
-  iunfold nrErrL at H
-  icases H with ⟨#Hk, #Hd⟩
-  iunfold nrErrL
-  iframe Hk
-  iintro !> #Hc %hn
-  iapply Hd $$ Hc %(fun hl => hn (h hl))
-
-/-- **What `togRPCError` made of an error giving no refusal at its hint `L`** has no refusal's
-description (`grpcErrOut_notDescIn`'s cases; the pass-through arm comes with `¬ L`). -/
-theorem grpcErrOut_nrL (P : GoString → Prop)
-    (hP : ∀ m, P m → m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (e err : GoInterface) (L : Prop)
-    (hne : err ≠ GoInterface.nil) :
-    grpcErrOut (GF := GF) P e err L ⊢ nrErrL L e -∗
-      go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err := by
-  iintro #G #Hn
-  iunfold nrErrL at Hn
-  icases Hn with ⟨#Hna, #Hct⟩
-  iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
-  iunfold go_etcd_io.etcd.cache.v3.notDescIn
-  isplitr
-  · ipureintro; exact hne
-  icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
-  · subst Hee
-    iapply Hct $$ Hcp %HnL
-  · ihave ⟨%mv, #Dv, Hr⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk_refusal $$ HM %Hmap
-    iexists mv
-    iframe Dv
-    icases Hr with (%Hr | ⟨%X, %HX, #Hk⟩)
-    · ipureintro; exact Hr
-    · iunfold notAuthKey at Hna
-      ihave %Hne := Hna $$ %X %e %HX Hk
-      exact absurd rfl Hne
-  · iexists mfb
-    iframe Dfb
-    ipureintro; exact hP _ Hfb
-
-/-- **An `etcdserver/errors` variable's error**, of a message no auth refusal variable's, no refusal's
-and no KV refusal's, gives no refusal and has that message. -/
-theorem nrU_errVarIs (X m : GoString) (err : GoInterface)
-    (hmem : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
-    (h1 : m ∉ authRefusalMsgs) (h2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
-    (h3 : kvMsgOk m) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
-      txn.errVarIs X err -∗
-      nrErr err ∗ errMsgUnlisted err (fun m => kvMsgOk m ∧
-        m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
-        □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
-  iintro #Pa #Pe #H
-  iunfold txn.errVarIs at H
-  icases H with ⟨%e, #Hx, %He⟩
-  rw [He]
-  ihave %hM := notMarshal_of_errorsVar X m hmem _ $$ Pe Hx
-  isplitl []
-  · iapply nrErr_errorsVar X m _ hmem h1 h2 $$ Pa Pe Hx
-  isplitl []
-  · ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
-    · iapply isPkgInit_access $$ Pe
-    icases Hei with ⟨-, #Hev, -⟩
-    ihave #Hnv := EtcdGrove.errorsNewVars_mem hmem $$ Hev
-    iapply errMsgUnlisted_of_errMsgP
-    iapply errMsgP_of_newVar _ _ _ ⟨h3, h2⟩ $$ Hnv Hx
-  iintro !> %h; exact absurd h hM
-
-/-- A protobuf marshal error is an interface value of another type than `*errors.errorString`. -/
-theorem marshal_okTy (err : GoInterface) (h : proto.marshalErrIs err) :
-    ∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧
-      ei.ty ≠ go.GoType.PointerType _root_.Perennial.errors.errorString.ty := by
-  rcases h with h | ⟨t, l, h, ht⟩
-  · simp only [interface.mkOk] at h
-    refine ⟨_, h, ?_⟩
-    unfold google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty
-    intro h'; cases h'
-  · simp only [interface.mkOk] at h
-    refine ⟨_, h, ?_⟩
-    intro h'; injection h' with h'; exact ht h'
-
 /-- **A KV write's apply error at an auth-off member** (`kvApplyErrIs`) gives no refusal and has a
 message no KV refusal's nor refusal's, unless a map key (all of them are). -/
 theorem nrU_kvApplyErrIs (err : GoInterface) :
@@ -419,11 +316,19 @@ theorem nrU_propFailIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E :
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pr #Pa #Pe #Pc #Hsrv #Hsrd #H
   iunfold propFailIs at H
-  icases H with (#H | ⟨#Hau, #Hwhy, -⟩ | #H | #H | #H | #H | #H)
-  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: too many requests" err
-      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
+  ihave H' : iprop(propFailRestIs err ∨ □ (⌜E.authMode.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom E.authMode n true)) $$ []
+  · iunfold propFailRestIs
+    icases H with (#H | ⟨-, #Hwhy, -⟩ | #H | #H | #H | #H | #H)
+    · ileft; ileft; iexact H
+    · iright; iexact Hwhy
+    · ileft; iright; ileft; iexact H
+    · ileft; iright; iright; ileft; iexact H
+    · ileft; iright; iright; iright; ileft; iexact H
+    · ileft; iright; iright; iright; iright; ileft; iexact H
+    · ileft; iright; iright; iright; iright; iright; iexact H
+  icases H' with (#Hr | #Hwhy)
+  · imodintro
+    iapply nrU_propFailRestIs err hne $$ Pr Pa Pe Pc Hr
   · iunfold isServerReqM at Hsrv
     icases Hsrv with ⟨-, ⟨-, %Hon⟩, -⟩
     ihave ⟨%n, #Hv⟩ := Hwhy $$ %Hon
@@ -433,90 +338,6 @@ theorem nrU_propFailIs_off [_root_.Perennial.context.Assumptions] (s : Loc) (E :
     · rw [← hγa]; iexact Hv
     imod (readOff_verdict s E γr γa n hγa) $$ Hsrd Hv' with HF
     iexfalso; iexact HF
-  · iunfold marshalErrIs at H
-    icases H with ⟨-, #Hnc, %hM, #HmP⟩
-    obtain ⟨ei, rfl, hty⟩ := marshal_okTy err hM
-    imodintro
-    isplitl []
-    · iunfold nrErrL
-      isplitl []
-      · iapply notAuthKey_of_ty ei hty $$ Pa
-      iintro !> - %hn
-      exact absurd hM hn
-    isplitl []; rotate_left
-    · iintro !> -; iexact Hnc
-    iapply errMsgUnlisted_of_errMsgP
-    iapply errMsgP_mono _ _ _ ?_ $$ HmP
-    intro m hm
-    rcases hm with rfl | ⟨s, rfl⟩
-    · exact ⟨by p2_tac, by p2_tac⟩
-    · exact ⟨kvMsgOk_of_prefix _ _ (by p2_tac), notMem_of_prefix _ _ _ (by p2_tac)⟩
-  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request is too large" err
-      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
-  · iunfold raftPropErrIs at H
-    icases H with (%Hn | #Hs | #Hd | #Hc)
-    · exact absurd Hn hne
-    · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
-      imodintro
-      isplitl []
-      · iapply nrErrL_of_nrErr
-        iapply nrErr_of_errVarCell _ _ err (by unfold authRefusalMsgs; decide) (by p2_tac) $$ Pa CS Hs
-      ihave %hM := notMarshal_of_cell _ _ _ $$ CS Hs
-      isplitl []; rotate_left
-      · iintro !> %h; exact absurd h hM
-      ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ CS
-      iapply errMsgUnlisted_of_errMsgP
-      iapply errMsgP_of_newVar _ _ _ ⟨by p2_tac, by p2_tac⟩ $$ Hnv Hs
-    · ihave ⟨-, #CD⟩ := raftPropErrCells $$ Pr
-      imodintro
-      isplitl []
-      · iapply nrErrL_of_nrErr
-        iapply nrErr_of_errVarCell _ _ err (by unfold authRefusalMsgs; decide) (by p2_tac) $$ Pa CD Hd
-      ihave %hM := notMarshal_of_cell _ _ _ $$ CD Hd
-      isplitl []; rotate_left
-      · iintro !> %h; exact absurd h hM
-      ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ CD
-      iapply errMsgUnlisted_of_errMsgP
-      iapply errMsgP_of_newVar _ _ _ ⟨by p2_tac, by p2_tac⟩ $$ Hnv Hd
-    · imodintro
-      isplitl []
-      · iapply nrErrL_of_nrErr
-        ihave #Hc' := Hc
-        iunfold context.isCtxErr at Hc'
-        icases Hc' with (⟨#HcV, -⟩ | ⟨#HdV, -⟩)
-        · iapply nrErr_ctxVar err $$ Pc Pa [HcV]; ileft; iexact HcV
-        · iapply nrErr_ctxVar err $$ Pc Pa [HdV]; iright; iexact HdV
-      ihave %hM := notMarshal_of_isCtxErr _ $$ Hc
-      isplitl []; rotate_left
-      · iintro !> %h; exact absurd h hM
-      iapply errMsgUnlisted_of_errMsgP
-      iapply errMsgP_of_isCtxErr _ ⟨⟨by p2_tac, by p2_tac⟩, ⟨by p2_tac, by p2_tac⟩⟩ $$ Hc
-  · iunfold ctxPropErrIs at H
-    icases H with (#H | #H | #H | #H)
-    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request cancelled" err
-        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
-    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request timed out" err
-        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
-    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _
-        go!"etcdserver: request timed out, possibly due to previous leader failure" err
-        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
-    · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _
-        go!"etcdserver: request timed out, possibly due to connection lost" err
-        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-        (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-      imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
-  · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: server stopped" err
-      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
-      (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
-    imodintro; iframe Hu Hh; iapply nrErrL_of_nrErr $$ Hn
 
 /-- **A failed compaction's error at an auth-off member gives no refusal** but at the marshal hint
 (hServe G4′, 2026-12-12; `kvServer.Compact.spec`'s server arm): the proposal's (`nrU_propFailIs_off`),

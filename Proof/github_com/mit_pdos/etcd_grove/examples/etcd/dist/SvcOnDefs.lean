@@ -438,95 +438,114 @@ def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
 
 /-! ### From `AuthOnAdminV` -/
 
-/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). -/
+/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). The
+update is back unspent after a refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
 def etcdUserAddSpecV (Γ : DistView) :
     GrpcMd → UserAddW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
       monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q) ∗
-      (userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m.name Q L₀ -∗ Φ ()))
+      ((userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m.name Q L₀ -∗ Φ ()) ∧
+        adminErrBack iprop(∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
+          histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q) Ψe))
 
-/-- **The auth-on `Auth/UserGrantRole` entry of `Γ`** (`v3rpc.etcdUserGrantRoleSpecW` at the view). -/
+/-- **The auth-on `Auth/UserGrantRole` entry of `Γ`** (`v3rpc.etcdUserGrantRoleSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdUserGrantRoleSpecV (Γ : DistView) :
     GrpcMd → GoString × GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (ur : GoString × GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜ur.1.length ≤ backend.maxKeySize⌝ ∗
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜ur.1.length ≤ backend.maxKeySize⌝ ∗
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserGrantRole ur.1 ur.2) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q L₀ -∗ Φ ()))
+      ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q L₀ -∗ Φ ()) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserGrantRole ur.1 ur.2) Q) Ψe))
 
-/-- **The auth-on `Auth/RoleAdd` entry of `Γ`** (`v3rpc.etcdRoleAddSpecW` at the view). -/
+/-- **The auth-on `Auth/RoleAdd` entry of `Γ`** (`v3rpc.etcdRoleAddSpecW` at the view): the caller's fire-once
+update, and its two outcomes (`∧`): the reply, or an error, with the update back unspent if the error's description
+is a refusal (`adminErrBack`; #101 item 6, 2026-12-22). -/
 def etcdRoleAddSpecV (Γ : DistView) :
     GrpcMd → GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (name : GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜name.length ≤ backend.maxKeySize⌝ ∗
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜name.length ≤ backend.maxKeySize⌝ ∗
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleAdd name) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q L₀ -∗ Φ ()))
+      ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q L₀ -∗ Φ ()) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleAdd name) Q) Ψe))
 
-/-- **The auth-on `Auth/RoleGrantPermission` entry of `Γ`** (`v3rpc.etcdRoleGrantPermissionSpecW` at the
-view). -/
+/-- **The auth-on `Auth/RoleGrantPermission` entry of `Γ`** (`v3rpc.etcdRoleGrantPermissionSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdRoleGrantPermissionSpecV (Γ : DistView) :
     GrpcMd → GoString × auth.PermW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (nw : GoString × auth.PermW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜nw.1.length ≤ backend.maxKeySize⌝ ∗
-      monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md))
-        (irrRoleGrantPermission nw.1 (some nw.2)) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀ -∗
-        Φ ()))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜nw.1.length ≤ backend.maxKeySize⌝ ∗
+      monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleGrantPermission nw.1 (some nw.2)) Q ∗
+      ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀ -∗ Φ ()) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleGrantPermission nw.1 (some nw.2)) Q) Ψe))
 
-/-- **The auth-on `Auth/AuthEnable` entry of `Γ`** (`v3rpc.etcdAuthEnableSpecW` at the view). -/
+/-- **The auth-on `Auth/AuthEnable` entry of `Γ`** (`v3rpc.etcdAuthEnableSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdAuthEnableSpecV (Γ : DistView) :
     GrpcMd → Unit → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_ : Unit) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthEnable Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthEnable Q L₀ -∗ Φ ()))
+      ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthEnable Q L₀ -∗ Φ ()) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthEnable Q) Ψe))
 
 /-! ### #101 item 6: the six further admin entries (the `authAdmin` workload)
 
 Each the member's `v3rpc.etcd<X>SpecW` (`AuthService.lean`) at the view, as `etcdRoleAddSpecV`: at the request's wire
 content `m` (`client/v3/InvAuthAdmin.lean`'s models), any reply content `c`. -/
 
-/-- **The auth-on `Auth/AuthDisable` entry of `Γ`** (#101 item 6; `v3rpc.etcdAuthDisableSpecW` at the view). -/
+/-- **The auth-on `Auth/AuthDisable` entry of `Γ`** (#101 item 6; `v3rpc.etcdAuthDisableSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdAuthDisableSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthDisableReqC → (EtcdPb.AuthDisableRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_m : EtcdPb.AuthDisableReqC) (Φ : EtcdPb.AuthDisableRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthDisable Q ∗
-      (∀ c : EtcdPb.AuthDisableRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthDisable Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthDisableRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthDisable Q L₀ -∗ Φ c) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthDisable Q) Ψe))
 
-/-- **The auth-on `Auth/UserDelete` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserDeleteSpecW` at the view). -/
+/-- **The auth-on `Auth/UserDelete` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserDeleteSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdUserDeleteSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthUserDeleteReqC → (EtcdPb.AuthUserDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthUserDeleteReqC) (Φ : EtcdPb.AuthUserDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserDelete m.name) Q ∗
-      (∀ c : EtcdPb.AuthUserDeleteRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserDelete m.name) Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthUserDeleteRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserDelete m.name) Q L₀ -∗ Φ c) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserDelete m.name) Q) Ψe))
 
-/-- **The auth-on `Auth/UserRevokeRole` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserRevokeRoleSpecW` at the view). -/
+/-- **The auth-on `Auth/UserRevokeRole` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserRevokeRoleSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdUserRevokeRoleSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthUserRevokeRoleReqC → (EtcdPb.AuthUserRevokeRoleRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthUserRevokeRoleReqC) (Φ : EtcdPb.AuthUserRevokeRoleRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserRevokeRole m.name m.role) Q ∗
-      (∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Q L₀ -∗ Φ c) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserRevokeRole m.name m.role) Q) Ψe))
 
-/-- **The auth-on `Auth/RoleRevokePermission` entry of `Γ`** (#101 item 6; `v3rpc.etcdRoleRevokePermissionSpecW` at the view). -/
+/-- **The auth-on `Auth/RoleRevokePermission` entry of `Γ`** (#101 item 6; `v3rpc.etcdRoleRevokePermissionSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdRoleRevokePermissionSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthRoleRevokePermissionReqC → (EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthRoleRevokePermissionReqC) (Φ : EtcdPb.AuthRoleRevokePermissionRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q ∗
-      (∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q L₀ -∗ Φ c) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleRevokePermission m.role m.key m.rangeEnd) Q) Ψe))
 
-/-- **The auth-on `Auth/RoleDelete` entry of `Γ`** (#101 item 6; `v3rpc.etcdRoleDeleteSpecW` at the view). -/
+/-- **The auth-on `Auth/RoleDelete` entry of `Γ`** (#101 item 6; `v3rpc.etcdRoleDeleteSpecW` at the view), in
+`etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
 def etcdRoleDeleteSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthRoleDeleteReqC → (EtcdPb.AuthRoleDeleteRespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthRoleDeleteReqC) (Φ : EtcdPb.AuthRoleDeleteRespC → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleDelete m.role) Q ∗
-      (∀ c : EtcdPb.AuthRoleDeleteRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleDelete m.role) Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthRoleDeleteRespC, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleDelete m.role) Q L₀ -∗ Φ c) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleDelete m.role) Q) Ψe))
 
 /-- **What a successful `UserChangePassword` of the wire request `m` tells the caller, at the view** (#101 item 6;
 `v3rpc.changePwReplied`'s). -/
@@ -537,18 +556,21 @@ def changePwRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : 
     adminRepliedV γl cl γk tok (irrUserChangePassword cm) Q L₀)
 
 /-- **The auth-on `Auth/UserChangePassword` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserChangePasswordSpecW` at the
-view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one. -/
+view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one.
+The update is back unspent after a refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
 def etcdUserChangePasswordSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthUserChangePasswordReqC → (EtcdPb.AuthUserChangePasswordRespC → IProp GF) →
       (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthUserChangePasswordReqC) (Φ : EtcdPb.AuthUserChangePasswordRespC → IProp GF)
       (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) ∗
-      (∀ c : EtcdPb.AuthUserChangePasswordRespC,
-        changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthUserChangePasswordRespC,
+        changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q L₀ -∗ Φ c) ∧
+        adminErrBack iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+          histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) Ψe))
 
 /-! ### From `AuthOnWatch` -/
 

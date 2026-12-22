@@ -39,88 +39,100 @@ theorem etcdAuthDisableSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthDisableRequest) (Rep := pbAuthDisableResponse) (etcdAuthDisableSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdAuthDisableSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdUserDeleteSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse) (etcdUserDeleteSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserDeleteSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdUserRevokeRoleSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserRevokeRoleRequest) (Rep := pbAuthUserRevokeRoleResponse)
       (etcdUserRevokeRoleSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserRevokeRoleSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdRoleRevokePermissionSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleRevokePermissionRequest) (Rep := pbAuthRoleRevokePermissionResponse)
       (etcdRoleRevokePermissionSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleRevokePermissionSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdRoleDeleteSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleDeleteRequest) (Rep := pbAuthRoleDeleteResponse) (etcdRoleDeleteSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleDeleteSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdUserChangePasswordSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserChangePasswordRequest) (Rep := pbAuthUserChangePasswordResponse)
       (etcdUserChangePasswordSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserChangePasswordSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 end client
 

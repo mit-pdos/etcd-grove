@@ -589,35 +589,46 @@ theorem deleteRange_end_to_end_model (op op' : OpFull) (hm : apply.HeaderModel)
 contract discharged by the server's `AuthEnable` with auth on (`server_auth_enable_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem authEnable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthEnable Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthEnable Qa L₀)
-          etcdserverpb.AuthEnableResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) Hh etcdserverpb.AuthEnableResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) Hh etcdserverpb.AuthEnableResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, #Huf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"AuthEnable" (GoInterface.ok ctx) r
       iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa L₀))
+        adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty) $$ []
+        Hh etcdserverpb.AuthEnableResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨%Hr', #Huf', HP'⟩ HΨ
-    iapply (server_auth_enable_on s E ρ ctx tok cd Qa L₀ r F) $$ [HP'] HΨ
+    iapply (server_auth_enable_on s E ρ ctx tok cd Qa L₀ r F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
+  ihave #Hg := authErrGives_admin s E ρ tok irrAuthEnable F
+    (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀) Hh U hU etcdserverpb.AuthEnableResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
   iapply (AuthServer.wp_AuthEnable p s ctx r iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa L₀))
+        adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthEnable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthEnable Qa L₀) etcdserverpb.AuthEnableResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthEnableResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -625,32 +636,45 @@ theorem authEnable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 contract discharged by the server's `RoleAdd` with auth on (`server_role_add_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem roleAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleAdd name) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) }}
+        v3rpc.authServerIs p s ∗ apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleAdd"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀)
-          etcdserverpb.AuthRoleAddResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
+        Hh etcdserverpb.AuthRoleAddResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
+        Hh etcdserverpb.AuthRoleAddResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, %Hn, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"RoleAdd" (GoInterface.ok ctx) r
-      iprop(apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀))
+      iprop(apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ []
+        Hh etcdserverpb.AuthRoleAddResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', %Hn', HP'⟩ HΨ
-    iapply (server_role_add_on s E ρ ctx tok cd Qa L₀ r name F) $$ [HP'] HΨ
+    iapply (server_role_add_on s E ρ ctx tok cd Qa L₀ r name F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_RoleAdd p s ctx r iprop(apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrRoleAdd name) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀) Hh U hU etcdserverpb.AuthRoleAddResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_RoleAdd p s ctx r iprop(apply.authRoleAddIs r name ∗ apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthRoleAddResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -658,32 +682,43 @@ theorem roleAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
 contract discharged by the server's `UserGrantRole` with auth on (`server_user_grant_role_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (user role : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (user role : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserGrantRole user role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) }}
+        v3rpc.authServerIs p s ∗ apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀)
-          etcdserverpb.AuthUserGrantRoleResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) Hh etcdserverpb.AuthUserGrantRoleResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) Hh etcdserverpb.AuthUserGrantRoleResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, %Hn, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"UserGrantRole" (GoInterface.ok ctx) r
-      iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀))
+      iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
+        Hh etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', %Hn', HP'⟩ HΨ
-    iapply (server_user_grant_role_on s E ρ ctx tok cd Qa L₀ r user role F) $$ [HP'] HΨ
+    iapply (server_user_grant_role_on s E ρ ctx tok cd Qa L₀ r user role F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_UserGrantRole p s ctx r iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrUserGrantRole user role) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀) Hh U hU etcdserverpb.AuthUserGrantRoleResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_UserGrantRole p s ctx r iprop(apply.authUserGrantRoleIs r (user, role) ∗ apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserGrantRole user role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserGrantRole user role) Qa L₀) etcdserverpb.AuthUserGrantRoleResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthUserGrantRoleResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -691,182 +726,253 @@ theorem userGrantRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt
 contract discharged by the server's `RoleGrantPermission` with auth on (`server_role_grant_permission_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
-or the proposal's (`authWrapOut`). -/
+or the proposal's (`authWrapOutW`), and with it the client's update back, held as `U`, unless the error is no
+refusal (`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem roleGrantPermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleGrantPermission name w) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) }}
+        v3rpc.authServerIs p s ∗ apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀)
-          etcdserverpb.AuthRoleGrantPermissionResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, %Hn, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"RoleGrantPermission" (GoInterface.ok ctx) r
-      iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀))
+      iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
+        Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', %Hn', HP'⟩ HΨ
-    iapply (server_role_grant_permission_on s E ρ ctx tok cd Qa L₀ r name w F) $$ [HP'] HΨ
+    iapply (server_role_grant_permission_on s E ρ ctx tok cd Qa L₀ r name w F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_RoleGrantPermission p s ctx r iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrRoleGrantPermission name w) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀) Hh U hU etcdserverpb.AuthRoleGrantPermissionResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_RoleGrantPermission p s ctx r iprop(apply.authRoleGrantPermissionIs r (name, w) ∗ apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleGrantPermission name w) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Qa L₀) etcdserverpb.AuthRoleGrantPermissionResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthRoleGrantPermissionResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
 /-- **`AuthServer.AuthDisable` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
-handler's contract discharged by the server's `AuthDisable` with auth on (`server_auth_disable_on`). -/
+handler's contract discharged by the server's `AuthDisable` with auth on (`server_auth_disable_on`). An
+error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
 theorem authDisable_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok irrAuthDisable Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthDisable Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthDisable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀) Hh etcdserverpb.AuthDisableResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀) Hh etcdserverpb.AuthDisableResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, #Hruf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"AuthDisable" (GoInterface.ok ctx) r
-      iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthDisable Qa L₀))
+      iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty) $$ []
+        Hh etcdserverpb.AuthDisableResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨%Hr', #Hruf', HP'⟩ HΨ
-    iapply (server_auth_disable_on s E ρ ctx tok cd Qa L₀ r F) $$ [HP'] HΨ
+    iapply (server_auth_disable_on s E ρ ctx tok cd Qa L₀ r F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_AuthDisable p s ctx r iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthDisable Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok irrAuthDisable F
+    (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀) Hh U hU etcdserverpb.AuthDisableResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_AuthDisable p s ctx r iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthDisableRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthDisable F (adminQhL ρ.raft.raft.log ρ.kv irrAuthDisable Qa L₀)
-        (adminHistAu s E ρ tok irrAuthDisable Qa L₀) etcdserverpb.AuthDisableResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthDisableResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
 /-- **`AuthServer.UserDelete` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
-handler's contract discharged by the server's `UserDelete` with auth on (`server_user_delete_on`). -/
+handler's contract discharged by the server's `UserDelete` with auth on (`server_user_delete_on`). An
+error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
 theorem userDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserDelete name) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ apply.authUserDeleteIs r name ∗ apply.ufRoIs etcdserverpb.AuthUserDeleteRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserDelete"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀) Hh etcdserverpb.AuthUserDeleteResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀) Hh etcdserverpb.AuthUserDeleteResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"UserDelete" (GoInterface.ok ctx) r
-      iprop(apply.authUserDeleteIs r name ∗ apply.ufRoIs etcdserverpb.AuthUserDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀))
+      iprop(apply.authUserDeleteIs r name ∗ apply.ufRoIs etcdserverpb.AuthUserDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty) $$ []
+        Hh etcdserverpb.AuthUserDeleteResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', HP'⟩ HΨ
-    iapply (server_user_delete_on s E ρ ctx tok cd Qa L₀ r name F) $$ [HP'] HΨ
+    iapply (server_user_delete_on s E ρ ctx tok cd Qa L₀ r name F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_UserDelete p s ctx r iprop(apply.authUserDeleteIs r name ∗ apply.ufRoIs etcdserverpb.AuthUserDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrUserDelete name) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀) Hh U hU etcdserverpb.AuthUserDeleteResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_UserDelete p s ctx r iprop(apply.authUserDeleteIs r name ∗ apply.ufRoIs etcdserverpb.AuthUserDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserDelete name) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserDelete name) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserDelete name) Qa L₀) etcdserverpb.AuthUserDeleteResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthUserDeleteResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
 /-- **`AuthServer.UserRevokeRole` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
-handler's contract discharged by the server's `UserRevokeRole` with auth on (`server_user_revoke_role_on`). -/
+handler's contract discharged by the server's `UserRevokeRole` with auth on (`server_user_revoke_role_on`). An
+error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
 theorem userRevokeRole_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name role : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name role : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrUserRevokeRole name role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ apply.authUserRevokeRoleIs r (name, role) ∗ apply.ufRoIs etcdserverpb.AuthUserRevokeRoleRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserRevokeRole"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀) Hh etcdserverpb.AuthUserRevokeRoleResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀) Hh etcdserverpb.AuthUserRevokeRoleResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"UserRevokeRole" (GoInterface.ok ctx) r
-      iprop(apply.authUserRevokeRoleIs r (name, role) ∗ apply.ufRoIs etcdserverpb.AuthUserRevokeRoleRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀))
+      iprop(apply.authUserRevokeRoleIs r (name, role) ∗ apply.ufRoIs etcdserverpb.AuthUserRevokeRoleRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty) $$ []
+        Hh etcdserverpb.AuthUserRevokeRoleResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', HP'⟩ HΨ
-    iapply (server_user_revoke_role_on s E ρ ctx tok cd Qa L₀ r name role F) $$ [HP'] HΨ
+    iapply (server_user_revoke_role_on s E ρ ctx tok cd Qa L₀ r name role F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_UserRevokeRole p s ctx r iprop(apply.authUserRevokeRoleIs r (name, role) ∗ apply.ufRoIs etcdserverpb.AuthUserRevokeRoleRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrUserRevokeRole name role) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀) Hh U hU etcdserverpb.AuthUserRevokeRoleResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_UserRevokeRole p s ctx r iprop(apply.authUserRevokeRoleIs r (name, role) ∗ apply.ufRoIs etcdserverpb.AuthUserRevokeRoleRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserRevokeRole name role) F (adminQhL ρ.raft.raft.log ρ.kv (irrUserRevokeRole name role) Qa L₀)
-        (adminHistAu s E ρ tok (irrUserRevokeRole name role) Qa L₀) etcdserverpb.AuthUserRevokeRoleResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthUserRevokeRoleResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
 /-- **`AuthServer.RoleRevokePermission` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
-handler's contract discharged by the server's `RoleRevokePermission` with auth on (`server_role_revoke_permission_on`). -/
+handler's contract discharged by the server's `RoleRevokePermission` with auth on (`server_role_revoke_permission_on`). An
+error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
 theorem roleRevokePermission_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (role key rangeEnd : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (role key rangeEnd : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleRevokePermission"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀) Hh etcdserverpb.AuthRoleRevokePermissionResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀) Hh etcdserverpb.AuthRoleRevokePermissionResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"RoleRevokePermission" (GoInterface.ok ctx) r
-      iprop(apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀))
+      iprop(apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty) $$ []
+        Hh etcdserverpb.AuthRoleRevokePermissionResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', HP'⟩ HΨ
-    iapply (server_role_revoke_permission_on s E ρ ctx tok cd Qa L₀ r role key rangeEnd F) $$ [HP'] HΨ
+    iapply (server_role_revoke_permission_on s E ρ ctx tok cd Qa L₀ r role key rangeEnd F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_RoleRevokePermission p s ctx r iprop(apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrRoleRevokePermission role key rangeEnd) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀) Hh U hU etcdserverpb.AuthRoleRevokePermissionResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_RoleRevokePermission p s ctx r iprop(apply.authRoleRevokePermissionIs r (role, key, rangeEnd) ∗ apply.ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleRevokePermission role key rangeEnd) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleRevokePermission role key rangeEnd) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleRevokePermission role key rangeEnd) Qa L₀) etcdserverpb.AuthRoleRevokePermissionResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthRoleRevokePermissionResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
 /-- **`AuthServer.RoleDelete` with auth on, end to end** (#101 item 6, 2026-12-21; as `roleAdd_end_to_end_on`): the
-handler's contract discharged by the server's `RoleDelete` with auth on (`server_role_delete_on`). -/
+handler's contract discharged by the server's `RoleDelete` with auth on (`server_role_delete_on`). An
+error gives the client's update back, held as `U`, unless it is no refusal (`authErrUQ`). -/
 theorem roleDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (role : GoString) (F : mvcc.Log) :
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (role : GoString) (F : mvcc.Log)
+    (Hh U : IProp GF) (hh : Hh ⊢ adminHistAuR s E ρ tok (irrRoleDelete role) Qa L₀ Hh) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ apply.authRoleDeleteIs r role ∗ apply.ufRoIs etcdserverpb.AuthRoleDeleteRequest r ∗
-        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleDelete"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty) resp err }} := by
+        v3rpc.authWrapOutW (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀) Hh etcdserverpb.AuthRoleDeleteResponse.ty)
+          (authErrUQ (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀) Hh etcdserverpb.AuthRoleDeleteResponse.ty)
+            (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hreq, #Hruf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"RoleDelete" (GoInterface.ok ctx) r
-      iprop(apply.authRoleDeleteIs r role ∗ apply.ufRoIs etcdserverpb.AuthRoleDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀))
+      iprop(apply.authRoleDeleteIs r role ∗ apply.ufRoIs etcdserverpb.AuthRoleDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty) $$ []
+        Hh etcdserverpb.AuthRoleDeleteResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨#Hreq', #Hruf', HP'⟩ HΨ
-    iapply (server_role_delete_on s E ρ ctx tok cd Qa L₀ r role F) $$ [HP'] HΨ
+    iapply (server_role_delete_on s E ρ ctx tok cd Qa L₀ r role F Hh hh) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_RoleDelete p s ctx r iprop(apply.authRoleDeleteIs r role ∗ apply.ufRoIs etcdserverpb.AuthRoleDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀))
+  ihave #Hg := authErrGives_admin s E ρ tok (irrRoleDelete role) F
+    (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀) Hh U hU etcdserverpb.AuthRoleDeleteResponse.ty $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
+  iapply (AuthServer.wp_RoleDelete p s ctx r iprop(apply.authRoleDeleteIs r role ∗ apply.ufRoIs etcdserverpb.AuthRoleDeleteRequest r ∗ adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleDelete role) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleDelete role) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleDelete role) Qa L₀) etcdserverpb.AuthRoleDeleteResponse.ty)) $$ [HP] HΦ
+        Hh etcdserverpb.AuthRoleDeleteResponse.ty) _) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
 
@@ -875,18 +981,44 @@ theorem roleDelete_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 error, nothing proposed (`adminPreOn` back), or the server's answer to the proposed request (`changePwOutOn`). -/
 def changePwAnsOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name pw hpw : GoString)
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (l : Loc) (err : GoInterface) : IProp GF :=
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Hh : IProp GF) (l : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜l = null ∧ err ≠ GoInterface.nil⌝ ∗
-      adminPreOn s E ρ ctx tok cd F (changePwHistAu s E ρ tok name pw hpw Qa L₀)) ∨
-    changePwOutOn s E ρ tok F name pw hpw Qa L₀ l err)
+      adminPreOn s E ρ ctx tok cd F Hh) ∨
+    changePwOutOn s E ρ tok F name pw hpw Qa L₀ Hh l err)
+
+/-- The run's resources given back before any proposal (`adminPreOn`): the slot and the client's update. -/
+theorem adminPreOn_back (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+    (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (Hh : IProp GF) :
+    adminPreOn s E ρ ctx tok cd F Hh ⊢ authSlot s E ∗ Hh := by
+  iintro HP
+  iunfold adminPreOn at HP
+  icases HP with ⟨-, -, Hlt, Hrd, -, -, -, -, -, -, -, HU⟩
+  unfold authSlot
+  iframe Hlt Hrd HU
+
+/-- What `AuthServer.UserChangePassword` tells of an error (`authErrGives_adminF`): the client's update back, held as `U`,
+unless the error is no refusal; the hashing's error, before any proposal, gives it back too. -/
+theorem authErrGives_userChangePassword [_root_.Perennial.context.Assumptions] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+    (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name pw hpw : GoString)
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Hh U : IProp GF) (hU : Hh ⊢ U) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+        isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      authErrGives (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀ Hh) (authErrUQ (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀ Hh) (authSlot s E) U) :=
+  authErrGives_adminF s E ρ tok (changePwProposed name pw hpw) irrUserChangePassword F
+    (fun m => adminQhL ρ.raft.raft.log ρ.kv (irrUserChangePassword m) Qa L₀) (adminPreOn s E ρ ctx tok cd F Hh) Hh U
+    (adminPreOn_back s E ρ ctx tok cd F Hh) hU _ _ (fun _ _ => rfl)
 
 /-- **`AuthServer.UserChangePassword` with auth on, end to end** (#101 item 6, 2026-12-21; as
 `userAdd_end_to_end_on`): the handler's contract discharged by the server's `UserChangePassword` with auth on
-(`server_user_change_password_on`). -/
+(`server_user_change_password_on`). An error gives the client's update back,
+held as `U`, unless it is no refusal (`authErrUQ`). -/
 theorem userChangePassword_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
-    (F : mvcc.Log) :
+    (F : mvcc.Log) (Hh U : IProp GF)
+    (hh : ∀ m : apply.ChangePasswordModel, changePwProposed name pw hpw m → (Hh ⊢ adminHistAuR s E ρ tok (irrUserChangePassword m) Qa L₀ Hh)) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗
@@ -895,20 +1027,21 @@ theorem userChangePassword_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [H
         apply.ufRoIs etcdserverpb.AuthUserChangePasswordRequest r ∗
         structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦ pw ∗
         structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦ hpw ∗
-        adminPreOn s E ρ ctx tok cd F (changePwHistAu s E ρ tok name pw hpw Qa L₀) }}
+        adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserChangePassword"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀) resp err }} := by
+        v3rpc.authWrapOutW (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀ Hh)
+          (authErrUQ (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀ Hh) (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hast, #Hcost, %Hr, #HN, #Hruf, Hpw, Hhpw, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"UserChangePassword" (GoInterface.ok ctx) r
       iprop(structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦ pw ∗
         structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦ hpw ∗
-        adminPreOn s E ρ ctx tok cd F (changePwHistAu s E ρ tok name pw hpw Qa L₀))
-      (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀) $$ []
+        adminPreOn s E ρ ctx tok cd F Hh)
+      (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀ Hh) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨Hpw', Hhpw', HP'⟩ HΨ
-    iapply (server_user_change_password_on s E ρ ctx tok cd Qa L₀ ast r name pw hpw F) $$ [Hpw' Hhpw' HP']
+    iapply (server_user_change_password_on s E ρ ctx tok cd Qa L₀ ast r name pw hpw F Hh hh) $$ [Hpw' Hhpw' HP']
     · iframe # Hpw' Hhpw' HP'
       try (ipureintro; first | assumption | exact Hr)
     inext
@@ -937,93 +1070,68 @@ theorem userChangePassword_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [H
         isplitr
         · ipureintro; exact Hre
         iright; iexact HQ
+  ihave #Hg := authErrGives_userChangePassword s E ρ ctx tok cd F name pw hpw Qa L₀ Hh U hU $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
   iapply (AuthServer.wp_UserChangePassword p s ctx r
       iprop(structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"Password" r ↦ pw ∗
         structFieldRef etcdserverpb.AuthUserChangePasswordRequest go!"HashedPassword" r ↦ hpw ∗
-        adminPreOn s E ρ ctx tok cd F (changePwHistAu s E ρ tok name pw hpw Qa L₀))
-      (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀)) $$ [Hpw Hhpw HP] HΦ
+        adminPreOn s E ρ ctx tok cd F Hh)
+      (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀ Hh) _) $$ [Hpw Hhpw HP] HΦ
   iframe # Hpw Hhpw HP
 
-/-- `UserChangePassword`'s answer (`authWrapOut` of `changePwAnsOn`; #101 item 6, as `authWrapOut_userAdd`): the
-run's slot back and, on `nil`, the reply (`changePwReplied`). -/
-theorem authWrapOut_changePw (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+/-- `UserChangePassword`'s answer without an error: the run's slot, its reply message, frozen, and the reply
+(`changePwReplied`). -/
+theorem changePwAnsOn_ok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log)
-    (m : EtcdPb.AuthUserChangePasswordReqC) (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (resp : Loc)
-    (err : GoInterface) :
-    v3rpc.authWrapOut (changePwAnsOn s E ρ ctx tok cd F m.name m.password m.hashedPassword Qa L₀) resp err ⊢
-      authSlot s E ∗
-        (⌜err = GoInterface.nil⌝ -∗ changePwReplied (srvTLSId s) E ρ tok m Qa L₀) := by
+    (m : EtcdPb.AuthUserChangePasswordReqC) (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
+    (Hh : IProp GF) (resp : Loc) :
+    changePwAnsOn s E ρ ctx tok cd F m.name m.password m.hashedPassword Qa L₀ Hh resp GoInterface.nil ⊢
+      authSlot s E ∗ (∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) ∗
+        changePwReplied (srvTLSId s) E ρ tok m Qa L₀ := by
   iintro H
-  iunfold v3rpc.authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -, %e0, %He0, H⟩)
-  · subst He
-    iunfold changePwAnsOn at H
-    icases H with (⟨%Hc, -⟩ | H)
-    · exact absurd rfl Hc.2
-    iunfold changePwOutOn at H
-    icases H with ⟨%cm, %Hcm, H⟩
-    ihave ⟨Hs, Hrep⟩ := adminOutOn_reply s E ρ tok (irrUserChangePassword cm) Qa L₀ F _ _ resp GoInterface.nil $$ H
-    iframe Hs
-    iintro -
-    unfold changePwReplied
-    iexists cm
-    isplitr
-    · ipureintro; exact Hcm
-    iapply Hrep
-    ipureintro; rfl
-  · iunfold changePwAnsOn at H
-    icases H with (⟨-, HP⟩ | H)
-    · iunfold adminPreOn at HP
-      icases HP with ⟨-, -, Hlt, Hrd, -⟩
-      unfold authSlot
-      iframe Hlt Hrd
-      iintro %He
-      exact absurd He Hr.2
-    · iunfold changePwOutOn at H
-      icases H with ⟨%cm, -, H⟩
-      ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok (irrUserChangePassword cm) Qa L₀ F _ _ null e0 $$ H
-      iframe Hs
-      iintro %He
-      exact absurd He Hr.2
-
-/-- **`AuthServer.UserChangePassword`'s answer is, without an error, its reply message, frozen** (#101 item 6;
-`adminOutOn_ro`; the answer kept). -/
-theorem authWrapOut_changePw_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
-    (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name pw hpw : GoString)
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (resp : Loc) (err : GoInterface) :
-    v3rpc.authWrapOut (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀) resp err ⊢
-      v3rpc.authWrapOut (changePwAnsOn s E ρ ctx tok cd F name pw hpw Qa L₀) resp err ∗
-        iprop(∀ _ : err = GoInterface.nil,
-          ∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) := by
-  apply BI.persistent_entails_left
-  iintro H
-  iunfold v3rpc.authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
-  · subst He
-    iunfold changePwAnsOn at H
-    icases H with (⟨%Hc, -⟩ | H)
-    · exact absurd rfl Hc.2
-    iunfold changePwOutOn at H
-    icases H with ⟨%cm, -, H⟩
-    ihave #Hro := v3rpc.adminOutOn_ro s E ρ tok (irrUserChangePassword cm) F _ _ _
-      EtcdPb.pbAuthUserChangePasswordRespC resp rfl rfl $$ H
-    ihave #Hro' := (show iprop(∃ c : EtcdPb.pbAuthUserChangePasswordRespC.data.C,
-        EtcdPb.pbAuthUserChangePasswordRespC.data.roC resp c) ⊢
-      iprop(∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) from .rfl) $$ Hro
-    iintro %_
-    iexact Hro'
-  · iintro %He
-    exact absurd He Hr.2
+  iunfold changePwAnsOn at H
+  icases H with (⟨%Hc, -⟩ | H)
+  · exact absurd rfl Hc.2
+  iunfold changePwOutOn at H
+  icases H with ⟨%cm, %Hcm, H⟩
+  ihave ⟨Hs, Hro, Hr⟩ := adminOutOn_okRo s E ρ tok (irrUserChangePassword cm) Qa L₀ F _ _
+    EtcdPb.pbAuthUserChangePasswordRespC EtcdPb.AuthUserChangePasswordRespC EtcdPb.authUserChangePasswordRespRoC resp
+    rfl rfl (fun _ => .rfl) $$ H
+  iframe Hs Hro
+  unfold changePwReplied
+  iexists cm
+  iframe Hr
+  ipureintro; exact Hcm
 
 /-- **What `AuthServer.UserAdd` with auth on answers** (the server's error and response, before
 `togRPCError`): the hashing's error, nothing proposed (`adminPreOn` back), or the server's answer to
 the proposed request (`userAddOutOn`). -/
 def userAddAnsOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name : GoString) (b : Bool)
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (l : Loc) (err : GoInterface) : IProp GF :=
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Hh : IProp GF) (l : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜l = null ∧ err ≠ GoInterface.nil⌝ ∗
-      adminPreOn s E ρ ctx tok cd F (userAddHistAu s E ρ tok name b Qa L₀)) ∨
-    userAddOutOn s E ρ tok F name b Qa L₀ l err)
+      adminPreOn s E ρ ctx tok cd F Hh) ∨
+    userAddOutOn s E ρ tok F name b Qa L₀ Hh l err)
+
+/-- What `AuthServer.UserAdd` tells of an error (`authErrGives_adminF`): the client's update back, held as `U`,
+unless the error is no refusal; the hashing's error, before any proposal, gives it back too. -/
+theorem authErrGives_userAdd [_root_.Perennial.context.Assumptions] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+    (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name : GoString) (b : Bool)
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Hh U : IProp GF) (hU : Hh ⊢ U) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+        isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      authErrGives (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀ Hh) (authErrUQ (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀ Hh) (authSlot s E) U) :=
+  authErrGives_adminF s E ρ tok (fun m : apply.UserAddModel => m.name = name ∧ m.noPassword = b ∧ m.pwSure) irrUserAdd F
+    (fun m => adminQhL ρ.raft.raft.log ρ.kv (irrUserAdd m) Qa L₀) (adminPreOn s E ρ ctx tok cd F Hh) Hh U
+    (adminPreOn_back s E ρ ctx tok cd F Hh) hU _ _ (fun _ _ => rfl)
 
 /-- **`AuthServer.UserAdd` with auth on, end to end** (the auth plan's E3y, 2026-10-27): the
 handler's contract discharged by the server's `UserAdd` with auth on (`server_user_add_on`), the
@@ -1031,11 +1139,13 @@ password hashed by `bcrypt` (whose error is one `togRPCError` takes, since E3y):
 some model of the request (its name `name`, its password choice `b`) applied at the committed
 prefix before its entry, its admin step succeeding there (`userAddOutOn`'s `appliedOkM true`,
 `adminDoneM`); an error is `togRPCError`'s of the hashing's (nothing proposed), the apply thread's
-or the proposal's (`authWrapOut`, `userAddAnsOn`). -/
+or the proposal's (`authWrapOutW`, `userAddAnsOn`), and with it the client's update back, held as `U`, unless the error is no refusal
+(`authErrUQ`; #101 item 6, 2026-12-22). -/
 theorem userAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF))
     (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (ast : GoInterfaceOk) (r : Loc) (name pw hpw : GoString)
-    (o : Loc) (b : Bool) (F : mvcc.Log) :
+    (o : Loc) (b : Bool) (F : mvcc.Log) (Hh U : IProp GF)
+    (hh : ∀ m : apply.UserAddModel, m.name = name ∧ m.noPassword = b ∧ m.pwSure → (Hh ⊢ adminHistAuR s E ρ tok (irrUserAdd m) Qa L₀ Hh)) (hU : Hh ⊢ U) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗
@@ -1045,20 +1155,21 @@ theorem userAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
         structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
         structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ auth.userOptsAt o b ∗
-        ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F (userAddHistAu s E ρ tok name b Qa L₀) }}
+        ⌜name.length ≤ backend.maxKeySize⌝ ∗ adminPreOn s E ρ ctx tok cd F Hh }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserAdd"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        v3rpc.authWrapOut (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀) resp err }} := by
+        v3rpc.authWrapOutW (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀ Hh)
+          (authErrUQ (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀ Hh) (authSlot s E) U) resp err }} := by
   iintro %Φ ⟨#Pv, #Ps, #Has, #Hast, #Hcost, %Hr, #HN, #Hruf, Hpw, Hhpw, #Ho, #Hopts, %Hn, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"UserAdd" (GoInterface.ok ctx) r
       iprop(structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
         structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
-        adminPreOn s E ρ ctx tok cd F (userAddHistAu s E ρ tok name b Qa L₀))
-      (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀) $$ []
+        adminPreOn s E ρ ctx tok cd F Hh)
+      (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀ Hh) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ ⟨Hpw', Hhpw', HP'⟩ HΨ
-    iapply (server_user_add_on s E ρ ctx tok cd Qa L₀ ast r name pw hpw o b F) $$ [Hpw' Hhpw' HP']
+    iapply (server_user_add_on s E ρ ctx tok cd Qa L₀ ast r name pw hpw o b F Hh hh) $$ [Hpw' Hhpw' HP']
     · iframe # Hpw' Hhpw' HP'
       try (ipureintro; first | assumption | exact ⟨Hr, Hn⟩)
     inext
@@ -1087,72 +1198,39 @@ theorem userAdd_end_to_end_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         isplitr
         · ipureintro; exact Hre
         iright; iexact HQ
+  ihave #Hg := authErrGives_userAdd s E ρ ctx tok cd F name b Qa L₀ Hh U hU $$ []
+  · isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    isplitl []
+    · iPkgInit
+    iPkgInit
   iapply (AuthServer.wp_UserAdd p s ctx r iprop(structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
         structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
-        adminPreOn s E ρ ctx tok cd F (userAddHistAu s E ρ tok name b Qa L₀))
-      (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀)) $$ [Hpw Hhpw HP] HΦ
+        adminPreOn s E ρ ctx tok cd F Hh)
+      (userAddAnsOn s E ρ ctx tok cd F name b Qa L₀ Hh) _) $$ [Hpw Hhpw HP] HΦ
   iframe # Hpw Hhpw HP
 
-/-- `UserAdd`'s answer (`authWrapOut` of `userAddAnsOn`, the password choice `false`): the run's
-slot back and, on `nil`, the reply (`userAddReplied`). -/
-theorem authWrapOut_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+/-- `UserAdd`'s answer without an error (the password choice `false`): the run's slot, a response that is not `nil`,
+and the reply (`userAddReplied`). -/
+theorem userAddAnsOn_ok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name : GoString)
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (resp : Loc)
-    (err : GoInterface) :
-    v3rpc.authWrapOut (userAddAnsOn s E ρ ctx tok cd F name false Qa L₀) resp err ⊢
-      authSlot s E ∗
-        (⌜err = GoInterface.nil⌝ -∗ userAddReplied (srvTLSId s) E ρ tok name Qa L₀) := by
+    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Hh : IProp GF) (resp : Loc) :
+    userAddAnsOn s E ρ ctx tok cd F name false Qa L₀ Hh resp GoInterface.nil ⊢
+      authSlot s E ∗ ⌜resp ≠ null⌝ ∗ userAddReplied (srvTLSId s) E ρ tok name Qa L₀ := by
   iintro H
-  iunfold v3rpc.authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -, %e0, %He0, H⟩)
-  · subst He
-    iunfold userAddAnsOn at H
-    icases H with (⟨%Hc, -⟩ | H)
-    · exact absurd rfl Hc.2
-    iunfold userAddOutOn at H
-    icases H with ⟨%um, %Hum, H⟩
-    ihave ⟨Hs, Hrep⟩ := adminOutOn_reply s E ρ tok (irrUserAdd um) Qa L₀ F _ _ resp GoInterface.nil $$ H
-    iframe Hs
-    iintro -
-    unfold userAddReplied
-    iexists um
-    isplitr
-    · ipureintro; exact Hum
-    iapply Hrep
-    ipureintro; rfl
-  · iunfold userAddAnsOn at H
-    icases H with (⟨-, HP⟩ | H)
-    · iunfold adminPreOn at HP
-      icases HP with ⟨-, -, Hlt, Hrd, -⟩
-      unfold authSlot
-      iframe Hlt Hrd
-      iintro %He
-      exact absurd He Hr.2
-    · iunfold userAddOutOn at H
-      icases H with ⟨%um, -, H⟩
-      ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok (irrUserAdd um) Qa L₀ F _ _ null e0 $$ H
-      iframe Hs
-      iintro %He
-      exact absurd He Hr.2
-
-/-- **`AuthServer.UserAdd`'s answer is not `nil` without an error** (`adminOutOn_nn`). -/
-theorem authWrapOut_userAdd_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
-    (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (name : GoString)
-    (Qa : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (resp : Loc) (err : GoInterface) :
-    v3rpc.authWrapOut (userAddAnsOn s E ρ ctx tok cd F name false Qa L₀) resp err ⊢
-      ⌜err = GoInterface.nil → resp ≠ null⌝ := by
-  iintro H
-  iunfold v3rpc.authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
-  · subst He
-    iunfold userAddAnsOn at H
-    icases H with (⟨%Hc, -⟩ | H)
-    · exact absurd rfl Hc.2
-    iunfold userAddOutOn at H
-    icases H with ⟨%um, -, H⟩
-    ihave %Hn := v3rpc.adminOutOn_nn s E ρ tok (irrUserAdd um) F _ _ _ resp rfl $$ H
-    ipureintro; intro _; exact Hn
-  · ipureintro; intro He; exact absurd He Hr.2
+  iunfold userAddAnsOn at H
+  icases H with (⟨%Hc, -⟩ | H)
+  · exact absurd rfl Hc.2
+  iunfold userAddOutOn at H
+  icases H with ⟨%um, %Hum, H⟩
+  ihave ⟨Hs, Hn, Hr⟩ := adminOutOn_okR s E ρ tok (irrUserAdd um) Qa L₀ F _ _ resp rfl $$ H
+  iframe Hs Hn
+  unfold userAddReplied
+  iexists um
+  iframe Hr
+  ipureintro; exact Hum
 
 /-- **`*AuthServer` implements `pb.AuthServer`** (a method-set fact, from the method sets goose
 emits; `RegisterAuthServer`'s `grpcImplements`). -/
@@ -1190,39 +1268,44 @@ theorem etcd_userAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserAddSpec, etcdUserAddSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, %Hn, #HL₀, Hu, Hk⟩
-  ihave Hu' : iprop(userAddHistAu s E ρ (auth.mdTokenOf md) m.name false Qa L₀) $$ [Hu]
-  · unfold userAddHistAu
-    iapply adminHistAuF_of_tok
-    iframe HL₀ Hu
+  icases Hspec with ⟨%Qa, %L₀, %U, %Hn, #HL₀, HU, #HR, Hk⟩
+  ihave Hu' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuRF (srvTLSId s) E ρ (auth.mdTokenOf md)
+        (fun um : apply.UserAddModel => um.name = m.name ∧ um.noPassword = false ∧ um.pwSure) irrUserAdd Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ ast r m.name m.pw [] o false []) $$
+  iapply (userAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ ast r m.name m.pw [] o false [] _ U
+    (fun um hum => adminHistAuRF_of_tok s E ρ (auth.mdTokenOf md)
+      (fun um : apply.UserAddModel => um.name = m.name ∧ um.noPassword = false ∧ um.pwSure) irrUserAdd Qa L₀ U um hum)
+    (sep_elim_right.trans sep_elim_left)) $$
     [Hpw Hhpw Hlt Hrd Hid Hu']
   · unfold adminPreOn
     iframe; iframe #
     try (ipureintro; exact ⟨Hrn, Hn⟩)
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := authWrapOut_userAdd_nn s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa L₀ resp err $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_userAdd s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa L₀ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ userAddReplied (srvTLSId s) E ρ (auth.mdTokenOf md) m.name Qa L₀)
+    iprop(userAddReplied (srvTLSId s) E ρ (auth.mdTokenOf md) m.name Qa L₀ -∗ Φ ()) Ψe resp err
+    (userAddAnsOn_ok s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa L₀ _ resp) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthUserAddResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthUserAddResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `RoleAdd`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
@@ -1247,37 +1330,42 @@ theorem etcd_roleAddHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleAddSpec, etcdRoleAddSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, %Hn, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, %Hn, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m []) $$ [Hlt Hrd Hid Hha']
+  iapply (roleAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authRoleAddIs, auth.roleAddReqIs, pbAuthRoleAddRequest]
     iframe; iframe #
     ipureintro; exact Hn
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleAdd m) _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthRoleAddResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthRoleAddResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `UserGrantRole`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
@@ -1302,37 +1390,42 @@ theorem etcd_userGrantRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserGrantRoleSpec, etcdUserGrantRoleSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, %Hn, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, %Hn, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 m.2 []) $$ [Hlt Hrd Hid Hha']
+  iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 m.2 [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authUserGrantRoleIs, pbAuthUserGrantRoleRequest]
     iframe; iframe #
     ipureintro; exact Hn
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthUserGrantRoleResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthUserGrantRoleResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `RoleGrantPermission`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
@@ -1357,37 +1450,42 @@ theorem etcd_roleGrantPermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] [
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleGrantPermissionSpec, etcdRoleGrantPermissionSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, %Hn, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, %Hn, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 (some m.2) []) $$ [Hlt Hrd Hid Hha']
+  iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.1 (some m.2) [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequest]
     iframe; iframe #
     ipureintro; exact Hn
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthRoleGrantPermissionResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthRoleGrantPermissionResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `AuthEnable`, as the service runs it** (as `etcd_userAddHandlerOk`; it does not write its
 request). -/
@@ -1409,9 +1507,10 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdAuthEnableSpec, etcdAuthEnableSpecW at Hk
-  icases Hk with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hk with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
@@ -1422,26 +1521,30 @@ theorem etcd_authEnableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   icases Hr with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
   ihave #Huf : apply.ufRoIs etcdserverpb.AuthEnableRequest r $$ []
   · unfold apply.ufRoIs EtcdPb.pbUfRo; iexists u, us; iframe Hu1 Hu2
-  iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r []) $$ [Hlt Hrd Hid Hha']
+  iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) irrAuthEnable _ [] _ _ resp err rfl $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop(⌜resp ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀)
+    iprop(adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ -∗ Φ ()) Ψe resp err
+    (adminOutOn_okR s E ρ (auth.mdTokenOf md) irrAuthEnable Qa L₀ [] _ _ resp rfl) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
+  ihave ⟨⟨%Hrn, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists ()
   isplitr
-  · simp only [pbAuthEnableResponse]; ipureintro; exact Hrn He
+  · simp only [pbAuthEnableResponse]; ipureintro; exact Hrn
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `UserAdd`, as grpc runs it** (`grpcMethodOk`; as `etcd_putMethodMd`): the generated
 `_Auth_UserAdd_Handler` on the `*AuthServer` `p` whose `UserAdd` meets etcd's spec, under a chain of
@@ -1624,38 +1727,42 @@ theorem etcd_authDisableHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdAuthDisableSpec, etcdAuthDisableSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthDisable Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (authDisable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r []) $$ [Hlt Hrd Hid Hha']
+  iapply (authDisable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) irrAuthDisable Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
     try (ipureintro; exact Hrn)
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) irrAuthDisable _ [] _ _
-    EtcdPb.pbAuthDisableRespC EtcdPb.AuthDisableRespC EtcdPb.authDisableRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthDisable Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop((∃ c : EtcdPb.AuthDisableRespC, EtcdPb.authDisableRespRoC resp c) ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthDisable Qa L₀)
+    iprop(∀ c : EtcdPb.AuthDisableRespC, adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) irrAuthDisable Qa L₀ -∗ Φ c) Ψe resp err
+    (adminOutOn_okRo s E ρ (auth.mdTokenOf md) irrAuthDisable Qa L₀ [] _ _
+      EtcdPb.pbAuthDisableRespC EtcdPb.AuthDisableRespC EtcdPb.authDisableRespRoC resp rfl rfl (fun _ => .rfl)) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
-  ihave ⟨%c, #Hc⟩ := Hro $$ %He
+  ihave ⟨⟨⟨%c, #Hc⟩, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists c
   isplitr
   · simp only [pbAuthDisableResponse]; iexact Hc
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `UserDelete`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
@@ -1678,37 +1785,41 @@ theorem etcd_userDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserDeleteSpec, etcdUserDeleteSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.name []) $$ [Hlt Hrd Hid Hha']
+  iapply (userDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.name [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) _ [] _ _
-    EtcdPb.pbAuthUserDeleteRespC EtcdPb.AuthUserDeleteRespC EtcdPb.authUserDeleteRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop((∃ c : EtcdPb.AuthUserDeleteRespC, EtcdPb.authUserDeleteRespRoC resp c) ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa L₀)
+    iprop(∀ c : EtcdPb.AuthUserDeleteRespC, adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa L₀ -∗ Φ c) Ψe resp err
+    (adminOutOn_okRo s E ρ (auth.mdTokenOf md) (irrUserDelete m.name) Qa L₀ [] _ _
+      EtcdPb.pbAuthUserDeleteRespC EtcdPb.AuthUserDeleteRespC EtcdPb.authUserDeleteRespRoC resp rfl rfl (fun _ => .rfl)) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
-  ihave ⟨%c, #Hc⟩ := Hro $$ %He
+  ihave ⟨⟨⟨%c, #Hc⟩, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists c
   isplitr
   · simp only [pbAuthUserDeleteResponse]; iexact Hc
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `UserRevokeRole`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
@@ -1731,37 +1842,41 @@ theorem etcd_userRevokeRoleHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasEx
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserRevokeRoleSpec, etcdUserRevokeRoleSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (userRevokeRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.name m.role []) $$ [Hlt Hrd Hid Hha']
+  iapply (userRevokeRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.name m.role [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) _ [] _ _
-    EtcdPb.pbAuthUserRevokeRoleRespC EtcdPb.AuthUserRevokeRoleRespC EtcdPb.authUserRevokeRoleRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop((∃ c : EtcdPb.AuthUserRevokeRoleRespC, EtcdPb.authUserRevokeRoleRespRoC resp c) ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa L₀)
+    iprop(∀ c : EtcdPb.AuthUserRevokeRoleRespC, adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa L₀ -∗ Φ c) Ψe resp err
+    (adminOutOn_okRo s E ρ (auth.mdTokenOf md) (irrUserRevokeRole m.name m.role) Qa L₀ [] _ _
+      EtcdPb.pbAuthUserRevokeRoleRespC EtcdPb.AuthUserRevokeRoleRespC EtcdPb.authUserRevokeRoleRespRoC resp rfl rfl (fun _ => .rfl)) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
-  ihave ⟨%c, #Hc⟩ := Hro $$ %He
+  ihave ⟨⟨⟨%c, #Hc⟩, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists c
   isplitr
   · simp only [pbAuthUserRevokeRoleResponse]; iexact Hc
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `RoleRevokePermission`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
@@ -1784,37 +1899,41 @@ theorem etcd_roleRevokePermissionHandlerOk [ExtSemantics clockExt] [ClockSemOk] 
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleRevokePermissionSpec, etcdRoleRevokePermissionSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleRevokePermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.role m.key m.rangeEnd []) $$ [Hlt Hrd Hid Hha']
+  iapply (roleRevokePermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.role m.key m.rangeEnd [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) _ [] _ _
-    EtcdPb.pbAuthRoleRevokePermissionRespC EtcdPb.AuthRoleRevokePermissionRespC EtcdPb.authRoleRevokePermissionRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop((∃ c : EtcdPb.AuthRoleRevokePermissionRespC, EtcdPb.authRoleRevokePermissionRespRoC resp c) ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa L₀)
+    iprop(∀ c : EtcdPb.AuthRoleRevokePermissionRespC, adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa L₀ -∗ Φ c) Ψe resp err
+    (adminOutOn_okRo s E ρ (auth.mdTokenOf md) (irrRoleRevokePermission m.role m.key m.rangeEnd) Qa L₀ [] _ _
+      EtcdPb.pbAuthRoleRevokePermissionRespC EtcdPb.AuthRoleRevokePermissionRespC EtcdPb.authRoleRevokePermissionRespRoC resp rfl rfl (fun _ => .rfl)) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
-  ihave ⟨%c, #Hc⟩ := Hro $$ %He
+  ihave ⟨⟨⟨%c, #Hc⟩, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists c
   isplitr
   · simp only [pbAuthRoleRevokePermissionResponse]; iexact Hc
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `RoleDelete`, as the service runs it** (#101 item 6; as `etcd_roleAddHandlerOk`, at the decoded request's
 frozen view: its reply the response message, frozen). -/
@@ -1837,37 +1956,41 @@ theorem etcd_roleDeleteHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRoleDeleteSpec, etcdRoleDeleteSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, #HL₀, Hha, Hk⟩
-  ihave Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa L₀ $$ [Hha]
-  · iframe HL₀ Hha
+  icases Hspec with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hha' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuR (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  iapply (roleDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.role []) $$ [Hlt Hrd Hid Hha']
+  iapply (roleDelete_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ r m.role [] _ U
+    (adminHistAuR_of_tok s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa L₀ U)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hlt Hrd Hid Hha']
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave ⟨Hout, #Hro⟩ := v3rpc.authWrapOut_admin_ro s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) _ [] _ _
-    EtcdPb.pbAuthRoleDeleteRespC EtcdPb.AuthRoleDeleteRespC EtcdPb.authRoleDeleteRespRoC resp err rfl rfl (fun _ => .rfl) $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa L₀ [] _ _ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop((∃ c : EtcdPb.AuthRoleDeleteRespC, EtcdPb.authRoleDeleteRespRoC resp c) ∗ adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa L₀)
+    iprop(∀ c : EtcdPb.AuthRoleDeleteRespC, adminReplied (srvTLSId s) E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa L₀ -∗ Φ c) Ψe resp err
+    (adminOutOn_okRo s E ρ (auth.mdTokenOf md) (irrRoleDelete m.role) Qa L₀ [] _ _
+      EtcdPb.pbAuthRoleDeleteRespC EtcdPb.AuthRoleDeleteRespC EtcdPb.authRoleDeleteRespRoC resp rfl rfl (fun _ => .rfl)) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
-  ihave ⟨%c, #Hc⟩ := Hro $$ %He
+  ihave ⟨⟨⟨%c, #Hc⟩, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists c
   isplitr
   · simp only [pbAuthRoleDeleteResponse]; iexact Hc
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `UserChangePassword`, as the service runs it** (#101 item 6; as `etcd_userAddHandlerOk`): the decoded
 request owned (`authUserChangePasswordReqOwnC`: the handler replaces the password by its hash), its reply the
@@ -1893,11 +2016,11 @@ theorem etcd_userChangePasswordHandlerOk [ExtSemantics clockExt] [ClockSemOk] [H
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdUserChangePasswordSpec, etcdUserChangePasswordSpecW at Hspec
-  icases Hspec with ⟨#HΨe, %Qa, %L₀, #HL₀, Hu, Hk⟩
-  ihave Hu' : iprop(changePwHistAu s E ρ (auth.mdTokenOf md) m.name m.password m.hashedPassword Qa L₀) $$ [Hu]
-  · unfold changePwHistAu
-    iapply adminHistAuF_of_tok
-    iframe HL₀ Hu
+  icases Hspec with ⟨%Qa, %L₀, %U, #HL₀, HU, #HR, Hk⟩
+  ihave Hu' : iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗
+      authHistAuRF (srvTLSId s) E ρ (auth.mdTokenOf md)
+        (changePwProposed m.name m.password m.hashedPassword) irrUserChangePassword Qa U) $$ [HU]
+  · iframe HL₀ HU HR
   ihave Hid0 := HNR
   imod Hid0 with Hid
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
@@ -1905,29 +2028,32 @@ theorem etcd_userChangePasswordHandlerOk [ExtSemantics clockExt] [ClockSemOk] [H
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   iapply (userChangePassword_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa L₀ ast r m.name m.password
-    m.hashedPassword []) $$ [Hpw Hhpw Hlt Hrd Hid Hu']
+    m.hashedPassword [] _ U
+    (fun um hum => adminHistAuRF_of_tok s E ρ (auth.mdTokenOf md)
+      (changePwProposed m.name m.password m.hashedPassword) irrUserChangePassword Qa L₀ U um hum)
+    (sep_elim_right.trans sep_elim_left)) $$ [Hpw Hhpw Hlt Hrd Hid Hu']
   · unfold adminPreOn
     iframe; iframe #
     try (ipureintro; exact Hrn)
   inext
   iintro %resp %err Hout
-  ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
-  ihave ⟨Hout, #Hro⟩ := authWrapOut_changePw_ro s E ρ ci (auth.mdTokenOf md) cd [] m.name m.password
-    m.hashedPassword Qa L₀ resp err $$ Hout
-  ihave ⟨Hs, Hrep⟩ := authWrapOut_changePw s E ρ ci (auth.mdTokenOf md) cd [] m Qa L₀ resp err $$ Hout
-  ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+  ihave ⟨#HSe, Hs, Hed, Hok⟩ := authWrapOutW_close _ _ (authSlot s E) U
+    iprop((∃ c : EtcdPb.AuthUserChangePasswordRespC, EtcdPb.authUserChangePasswordRespRoC resp c) ∗ changePwReplied (srvTLSId s) E ρ (auth.mdTokenOf md) m Qa L₀)
+    iprop(∀ c : EtcdPb.AuthUserChangePasswordRespC, changePwReplied (srvTLSId s) E ρ (auth.mdTokenOf md) m Qa L₀ -∗ Φ c) Ψe resp err
+    (changePwAnsOn_ok s E ρ ci (auth.mdTokenOf md) cd [] m Qa L₀ _ resp) (authErrU_of_UQ _ _ _)
+    $$ [Hout Hk]
+  · iframe Hout Hk
   iapply HΨ
   iframe Hed
   iframe Hs
   iframe HSe
   iintro %He
-  ihave ⟨%c, #Hc⟩ := Hro $$ %He
+  ihave ⟨⟨⟨%c, #Hc⟩, Hrep⟩, Hk⟩ := Hok $$ %He
   iexists c
   isplitr
   · simp only [pbAuthUserChangePasswordResponse]; iexact Hc
   iapply Hk
-  iapply Hrep
-  ipureintro; exact He
+  iexact Hrep
 
 /-- **etcd's `AuthDisable`, as grpc runs it** (#101 item 6; as `etcd_roleAddMethodOk`). -/
 theorem etcd_authDisableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthDisableRequest pbAuthDisableResponse)
