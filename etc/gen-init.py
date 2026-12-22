@@ -87,8 +87,6 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          # the closed lease example (2026-11-02, notes/lease-ex-plan.md)
          'github_com.mit_pdos.etcd_grove.examples.etcd.lease',
          # the closed lease-grant example (2026-11-02, notes/lease-grant-plan.md)
-         # the closed lease-expiry example (2026-11-04, notes/lease-expiry-plan.md, Part E)
-         'github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry',
          # the multi-member lease example (2026-11-06, notes/lease-mono3-plan.md)
          'github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putget3',

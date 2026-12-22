@@ -829,7 +829,7 @@ def srvBuilt_closers.spec : Prop := ∀ s γ id cfg,
 question A4's single-member alternative): the boot token of the only initial member `m` (a
 voter) and the whole right to reserve peer-URL sets give `soleMember γ`; the boot token is given
 back. Since every member addition takes a `urlsRight`, which only `urls_reserve` mints from a share
-of `urlsReserve γ`, no member is ever added (`examples/etcd/leaseexpiry`: `etcdstart.StartServer`
+of `urlsReserve γ`, no member is ever added (`etcdstart.StartServer`
 allocates one member and reserves no URL set). Its source: `cluster_alloc` gives `urlsReserve γ 1`
 and `urls_reserve` spends a share (repair3-boot). Realization: the reservation invariant's spent
 shares are empty (the whole share is outside), so no URL set is minted; `soleMember` is the

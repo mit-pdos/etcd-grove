@@ -36,7 +36,7 @@ recovers the worker's triple from `lease.runCfg` using `srvRevokeOpen_spec`. -/
 theorem srvRevokeOpen_spec :
     srvRevokeOpen (GF := GF) → EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) := id
 
-/-- (revoke-open, 2026-11-06) The open case, from a proof of the spec (`leaseexpiry`'s
+/-- (revoke-open, 2026-11-06) The open case, from a proof of the spec (`authlease`'s
 `MainLinked`). -/
 theorem srvRevokeOpen_intro (h : EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG)) :
     srvRevokeOpen (GF := GF) (hG := hG) := h

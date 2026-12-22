@@ -2122,19 +2122,6 @@ PROJECTS = [
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "etcd", "lease")],
     ),
     Project(
-        name="leaseexpiry",
-        # the closed lease-expiry example (2026-11-04, notes/lease-expiry-plan.md, Part E): one
-        # member started in-process, a client, a lease of the shortest TTL granted (`Grant`), its
-        # `TimeToLive` polled until not found, then listed (`Leases`), checked.
-        repo=None,
-        rev=None,
-        local=os.path.join("examples", "etcd", "leaseexpiry"),
-        lean_roots=["github.com/mit-pdos/etcd-grove=", "go.etcd.io/etcd=", "go.etcd.io/raft/v3=",
-                    "go.uber.org=", "google.golang.org=", "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "mime/multipart=", "net=Net"],
-        packages=["."],
-        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "etcd", "leaseexpiry")],
-    ),
-    Project(
         name="leasecatchup",
         # the multi-member lease example (2026-11-06, notes/lease-mono3-plan.md, lease-mono3 step 1):
         # three members started in-process (cluster3) in the monotone lease mode, a lease granted

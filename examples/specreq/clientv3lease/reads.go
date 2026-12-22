@@ -8,8 +8,7 @@ import (
 
 // REQ clientv3lease/ttl-about: TimeToLive answers about the lease asked for; an unknown lease is
 // TTL -1 with GrantedTTL 0 and no keys (not an error).
-// Users: examples/etcd/lease/leasekv.go:77-83 ("TimeToLive answered about another lease"),
-// examples/etcd/leaseexpiry (TTL == -1 && GrantedTTL == 0: gone).
+// Users: examples/etcd/lease/leasekv.go:77-83 ("TimeToLive answered about another lease").
 // Assumes: none.
 // Specs: lessor.TimeToLive.spec (leaseTTLReply), WithAttachedKeys.spec (W0).
 func ReqTimeToLiveAbout(ctx context.Context, cli *clientv3.Client, id clientv3.LeaseID) {

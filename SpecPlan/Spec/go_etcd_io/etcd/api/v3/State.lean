@@ -184,7 +184,7 @@ serving `ep` reflects table `i` or a later one, and answers its lease reads (`Le
 on the leader) from a table at least `i`. Produced by 1c's lease specs from the server (a grant
 answered through `ep` gives the table after it; a read answered through `ep` at table `j` gives
 `j`), consumed by them (a read through `ep` holding `leaseViewLb γ ep i` is answered at a table
-`≥ i`): what `examples/etcd/{leasegrant,leaseexpiry,leasecatchup}` carry. Realized by 2c/2d from
+`≥ i`): what `examples/etcd/{leasegrant,leasecatchup}` carry. Realized by 2c/2d from
 the member's applied index: `i = 0` (nothing known: every table index is `≥ 0`, and the cluster
 always has table `0`, `State.leaseTables` being nonempty), or `∃ id, srvEp γ ep id ∗` member
 `id`'s lessor view of `i`. -/

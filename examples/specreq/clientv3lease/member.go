@@ -36,8 +36,8 @@ func ReqGrantThenListOneMember(ctx context.Context, cli *clientv3.Client, ttl in
 // REQ clientv3lease/gone-not-listed: through a client of one endpoint, once Leases no longer lists a
 // lease it granted, a later Leases does not list it either (the member's lessor only moves
 // forward; unless the id is granted again).
-// Users: examples/etcd/leaseexpiry/leaseexpiry.go:79-102 (there the expiry is seen by TimeToLive:
-// see ReqTTLGoneNotListedSole, whose row needs soleMember γ ∗ peerLeaseServed γ; a TimeToLive
+// Users: examples/etcd/dist/client/lease.go (RunLeaseExpiry). An expiry seen by TimeToLive is another
+// matter (see ReqTTLGoneNotListedSole, whose row needs soleMember γ ∗ peerLeaseServed γ; a TimeToLive
 // through a member of a larger cluster gives no per-member fact, re-review N1).
 // Assumes: as above, and no principal grants the id again (the server chooses ids; the example
 // grants one lease).
@@ -72,8 +72,7 @@ func ReqGoneNotListed(ctx context.Context, cli *clientv3.Client, ttl int64) {
 
 // REQ clientv3lease/ttl-gone-not-listed-sole: in a single-member cluster, once TimeToLive reports a
 // lease unknown, a later Leases does not list it (unless its id is granted again).
-// Users: examples/etcd/leaseexpiry/leaseexpiry.go:79-102 ("Leases listed the lease after TimeToLive
-// found it gone"; one member). Its proof needs a starter that serves s.LeaseHandler() on the peer
+// Users: none in this repository (examples/etcd/leaseexpiry, deleted 2026-12-22, had one member). Its proof needs a starter that serves s.LeaseHandler() on the peer
 // address (etcd's newPeerHandler does; examples/lib/etcdstart serves only s.RaftHandler(), so there
 // a member not yet leader gets rafthttp's 404 for its own forwarded request, ErrLeaseNotFound for a
 // live lease, and this check is unproved).

@@ -107,7 +107,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   have HLv : srvLevels (GF := etcdDistGF) := by
     unfold srvLevels; rw [hT]; unfold etcdThreads srvLevelK srvRevokeK; omega
   -- the running server's lease premise at the start's mode (the revocable mode's open case by
-  -- `revokeExpiredLeases`' linked result, as leaseexpiry's `MainLinked`)
+  -- `revokeExpiredLeases`' linked result, as authlease's `MainLinked`)
   have Hrun : lease.runCfg (GF := etcdDistGF) lm lm := by
     cases lm with
     | none => exact lease.runCfg_none

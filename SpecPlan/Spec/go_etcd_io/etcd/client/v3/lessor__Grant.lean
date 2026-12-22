@@ -3,7 +3,7 @@
 
 Users: `concurrency.NewSession` (`session.go:50`: the session's lease, `resp.ID`), Kubernetes' lease
 manager (`lease_manager.go:109`: `lcr.ID` for the events' TTL keys), recipes and leasing through
-sessions, `examples/etcd/{leasegrant,leaseexpiry,leasecatchup}`; snippets `clientv3lease/grant.go`
+sessions, `examples/etcd/{leasegrant,leasecatchup}`; snippets `clientv3lease/grant.go`
 (`ReqGrantThenPut`, `ReqGrantTTL`), `clientv3lease/session.go`.
 
 Proof sketch: builds `&pb.LeaseGrantRequest{TTL: ttl}` (`reqOwn _ _ (.leaseGrant 0 ttl)`), calls

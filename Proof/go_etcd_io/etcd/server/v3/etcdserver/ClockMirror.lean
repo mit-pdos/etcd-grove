@@ -260,7 +260,7 @@ theorem clockTieX_intro (γk : KVNames) : clockTieInv (Gg := Gg) γk ⊢ clockTi
   exact (clockTieXc_intro γk.clk).trans (clockTieXc_kv γk γk.clk rfl)
 
 /-- (#90 pg26, S7a) **A revocable-capable start's guarded mirror**, at the instances in scope: a fresh clock name with
-its mirror, guarded (what `leaseexpiry`'s and `authlease`'s `Main` hand their start). -/
+its mirror, guarded (what `authlease`'s `Main` hands its start). -/
 theorem clockTieXc_alloc (lm : lease.Mode) (E : CoPset) :
     ⊢ |={E}=> ∃ c : GName, (⌜lm = .revocable⌝ -∗ clockTieXc (Gg := Gg) c) := by
   istart

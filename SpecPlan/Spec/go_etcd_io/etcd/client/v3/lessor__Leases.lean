@@ -1,7 +1,7 @@
 /-
 `(*clientv3.lessor).Leases` (`client/v3/lease.go`).
 
-Users: `examples/etcd/{lease,leasegrant,leaseexpiry,leasecatchup}` (an id listed once; through one
+Users: `examples/etcd/{lease,leasegrant,leasecatchup}` (an id listed once; through one
 member, a granted id listed: `LeaseRead.Triple`'s per-member view), snippets `clientv3lease/reads.go`
 (`ReqLeasesNoDup`), `clientv3lease/member.go` (`ReqGrantThenListOneMember`, `ReqGoneNotListed`).
 

@@ -1,7 +1,7 @@
 /-
 `(*clientv3.lessor).TimeToLive` (`client/v3/lease.go`).
 
-Users: `examples/etcd/{lease,leaseexpiry}` (`TTL == -1 && GrantedTTL == 0`: gone), snippet
+Users: `examples/etcd/lease`, snippet
 `clientv3lease/reads.go` (`ReqTimeToLiveNotFound`, `ReqTimeToLiveKeys`).
 
 Proof sketch: `toLeaseTimeToLiveRequest(id, opts...)` (W0's spec: `ID`, `Keys` the options' fold),
@@ -27,10 +27,10 @@ Changes: verify-round F1 (`verify/F-client-api.md`): the gated row needs `soleMe
 peerLeaseServed γ` (W0; 2e's `peerLeaseServed_intro`, under 4b's deployment premise `leasePeerURL`
 of the member's peer URLs: the starter serves `s.LeaseHandler()` on the peer address, as
 `etcdhttp.newPeerHandler` does; `examples/lib/etcdstart` does not, so a sole member asked before its
-first election forwards to its own peer URL and gets rafthttp's `404`). **Users:**
-`examples/etcd/leaseexpiry`'s "gone by `TimeToLive`, so not listed" check is proved from this row
-only with a starter that serves the lease handler on the peer address; under `etcdstart` it is
-unproved (a user decision, `verify/repair4-lease.md`). F2: a call without a view uses
+first election forwards to its own peer URL and gets rafthttp's `404`). **Users:** none
+now. The deleted `examples/etcd/leaseexpiry`'s "gone by `TimeToLive`, so not listed" check was provable from this row
+only with a starter that serves the lease handler on the peer address; under `etcdstart` it was
+not (a user decision, `verify/repair4-lease.md`). F2: a call without a view uses
 `via = some (ep, 0)` with W0's `leaseViewLb_zero`.
 
 Margin: none.

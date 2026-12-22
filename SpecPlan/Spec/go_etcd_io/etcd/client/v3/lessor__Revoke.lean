@@ -2,7 +2,7 @@
 `(*clientv3.lessor).Revoke` (`client/v3/lease.go`).
 
 Users: `concurrency.Session.Close` (`session.go:112`), snippet `clientv3lease/session.go`
-(`ReqSessionLifecycle`), `examples/etcd/leaseexpiry`'s `expire_revoke_test`.
+(`ReqSessionLifecycle`), `examples/etcd/leasegrant`'s `expire_revoke_test`.
 
 Proof sketch: builds `&pb.LeaseRevokeRequest{ID: id}`, `l.remote.LeaseRevoke` (repeatable: the
 update persistent), returns the reply converted (`(*LeaseRevokeResponse)(resp)`: `ansReply`'s

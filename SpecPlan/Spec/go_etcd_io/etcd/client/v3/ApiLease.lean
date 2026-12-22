@@ -27,12 +27,12 @@ context carries (`ctxPrin who ctx p`).
   `Lease` field calling through `c`: `leaseOf v c`), a grant answered `.ok` gives `leaseViewLb γ ep`
   of the table after it, and a `Leases` holding `leaseViewLb γ ep i` is answered from `ep`'s table
   `j ≥ i` and gives `leaseViewLb γ ep j` (`Lease.GrantTriple`'s and `LeaseRead.Triple`'s `via`,
-  `viaFact`): what `examples/etcd/{leasegrant,leaseexpiry,leasecatchup}` rely on. A `TimeToLive`
+  `viaFact`): what `examples/etcd/{leasegrant,leasecatchup}` rely on. A `TimeToLive`
   gives the same fact only in a single-member cluster (`soleMember γ`: a follower forwards it to
   the leader, `v3_server.go:636-676`; re-review N1, recheck RR-1), whose peer URLs serve its lease
   handler (`peerLeaseServed γ`, verify-round F1: a member not yet leader forwards to its own peer
-  URL, where `examples/lib/etcdstart` serves only rafthttp's mux): what `leaseexpiry`'s "gone by
-  `TimeToLive`, so not listed" rests on, with a starter serving `s.LeaseHandler()` there. A read
+  URL, where `examples/lib/etcdstart` serves only rafthttp's mux): what "gone by
+  `TimeToLive`, so not listed" rests on (`ReqTTLGoneNotListedSole`), with a starter serving `s.LeaseHandler()` there. A read
   with no view bound passes `i = 0` (`leaseViewLb_zero`, verify-round F2).
 * **`KeepAlive(ctx, id)`**: no update. **A keep-alive tells nothing about the lease's state**: the
   model's keep-alive step changes nothing and its answer is any TTL. What is still observable, and

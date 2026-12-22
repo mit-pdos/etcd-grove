@@ -1,10 +1,10 @@
-package leaseexpiry
+package leasegrant
 
 // The Test phase of revoke-open (notes/revoke-open-plan.md, "Test (2026-11-06)"): Go tests that the
 // claims and premises of the restated specs hold of etcd's real EtcdServer.revokeExpiredLeases (the
 // arm of run that receives the lessor's expired leases), of GoAttach, and of the goroutine
 // accounting the levels (srvRevokeLevels, threadBound >= 4) rest on. Each test starts one member of
-// its own (addresses 127.0.0.1:247xx, not Main's), with the lessor's expiry channel observed and,
+// its own (addresses 127.0.0.1:247xx), with the lessor's expiry channel observed and,
 // where said, its Revoke slowed (a slow apply, as on a slow disk); no etcd code is changed:
 //
 //   - TestRevokeBothArms: 40 leases of TTL 1 expire; every one is revoked, each delivered lease is
@@ -23,12 +23,7 @@ package leaseexpiry
 //     s.wg), while a plain `go` goroutine does not (the mutant: the check sees the difference); after
 //     Stop, GoAttach returns and f never runs.
 //
-// The file's name sorts before leaseexpiry_test.go on purpose (the Scope's Q11 called it
-// revoke_stats_test.go): go test runs a package's tests in the order of its files, and
-// TestMainRun leaves Main's member running with its relative DataDir in a temporary directory
-// removed when TestMainRun ends; that member's file purge (every 30s, purgeFileInterval) then fails
-// and calls zap's Fatal, which exits the test binary silently (Main's logger is a Nop) in whatever
-// test is running 30s after Main's start. Run first, these tests end before Main starts.
+// Moved here from examples/etcd/leaseexpiry when that example was deleted (2026-12-22).
 
 import (
 	"bufio"
@@ -68,6 +63,8 @@ const (
 	// maxPendingRevokes is etcdserver's constant (server.go), c's capacity
 	maxPendingRevokes = 16
 	nLeases           = 40
+	// grantTTL is the TTL asked for: 1, which the server raises to its minimum
+	grantTTL = 1
 )
 
 // field is the address of EtcdServer's unexported field name (a test-only abstraction function,
