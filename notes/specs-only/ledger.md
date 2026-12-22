@@ -66168,3 +66168,22 @@ member turns `fl n` into a floor of its store before it runs the handler, holdin
   state's revision; its laws' statements do not change, and a new one gives the read update.
 - **Trust.** None: no axiom, trusted model or top-level statement mentions these.
 - **Decision.** Taken (untrusted; the health lead).
+
+### 2026-12-22, #102 item 9, the clients' half of the KV shared from the start (untrusted; branch `p3-health-client/2026-12-22`, RECORD before the edit)
+
+- **Specs.** `kvHalfInv` (`etcdserver/LeaseReqOn.lean`, superseding the previous entry's form of it), `client.kmInv` and `kmInvG`
+  (`client/v3/EtcdModelKV.lean`, `dist/client/WriterWire.lean`), `watchShare` (`client/WatchWorkDefs.lean`), `etcd_start_stable`,
+  `Deployment.NoMaint` and its users (`dist/Start.lean`, `crash/m1/MaintBootLinked.lean`).
+- **Defect.** A health workload runs beside the watch workload, whose orchestrator is handed `etcdKV` itself and puts it into `kmInv`
+  only at run time (its property names the Puts the orchestrator draws): a health machine that reads before has no invariant to read
+  the revision from. `NoMaint` admits kind 17, whose members need a floor.
+- **Evidence.** `RunWatch.wp_proof` calls `kmInv_alloc` after `GenAll`; `class_authOff` allows kind 17 beside a sole writer.
+- **Change.** One definition, `kvHalfAt γk γs` (`etcdserver/KVHalf.lean`): an invariant, from the start on, that keeps the clients' half
+  at a state `σ`, a counter at its revision and half of a copy of `σ` at `γs`; whoever holds the copy's other half steps the store
+  (`kvHalfAt_acc`). `kvHalfInv` is it with that half in a second invariant; `kmInv` is it with that half where `etcdKV` was;
+  `watchShare` holds it and that half in place of `etcdKV`. The laws of `kvHalfInv` and `kmInv` keep their statements. `NoMaint`
+  excludes kind 17; `etcd_start_stable` takes the health share's persistent premise.
+- **Trust.** No axiom, trusted model or closed robustness theorem (`TopLevelRobustness`) mentions these. `kmInv` is in the
+  preconditions of the cache's and the recipes' linked results (`cache/v3/Results.lean`, `experimental/recipes/Results.lean`), whose
+  text does not change: `kmInv_alloc` still gives it from `etcdKV` alone.
+- **Decision.** Taken (untrusted; the health lead).
