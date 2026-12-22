@@ -102,32 +102,6 @@ theorem etcdUserAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
   · icases Hk with ⟨-, Hk⟩
     iexact Hk
 
-/-- The four admin entries of one request: their member→entry step. -/
-theorem adminSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
-    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
-    (hr : ρ.raft.raft.log = Γ.kv.rlog) (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Φ : Unit → IProp GF) :
-    memberAdmV T ρ Γ mid ∗ monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q ∗
-        (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv tok rq Q L₀ -∗ Φ ()) ⊢
-      srvReqLogLb ρ.raft L₀ ∗ v3rpc.authHistAuT T E ρ tok rq Q ∗
-        (v3rpc.adminReplied T E ρ tok rq Q L₀ -∗ |={⊤}=> Φ ()) := by
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HL₀, Hau, Hk⟩
-  isplitl []
-  · iunfold srvReqLogLb; rw [hr]; iexact HL₀
-  isplitr [Hk]
-  · iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
-    isplitl []
-    · iframe HT HR
-    iexact Hau
-  iapply (adminCont_M T E ρ Γ mid hM hk hh hr hc tok rq Q L₀ Φ)
-  isplitl []
-  · isplitl []
-    · imodintro; iexact HT
-    isplitl []
-    · iexact HR
-    iexact Hinv
-  iexact Hk
-
 /-- An admin entry of one request, from its lower bound on: the member's from the view's, with the client's resource
 the view's update (#101 item 6, 2026-12-22). The error outcome is the view's own, `adminErrBack` at the same
 update. -/

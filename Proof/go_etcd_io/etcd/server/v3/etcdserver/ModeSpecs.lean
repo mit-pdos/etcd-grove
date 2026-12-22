@@ -369,7 +369,7 @@ the outcome `authEntryOut` of `adminOutOn`: on success, the request applied at t
 its step determinate there (`adminQh`), with (5b) the result `Q` of its client's update of the
 auth history (`histAu1`) if its entry is recorded; else the apply thread's error, or the request
 perhaps proposed. (#101 item 6, 2026-12-22) The client's update is held as any `Hh` that gives it and can be made
-again from it unspent (`adminHistAuR`; `adminHistAu` is one, `adminHistAu_restore`), and `Hh` is what an error gives
+again from it unspent (`adminHistAuR`), and `Hh` is what an error gives
 back. -/
 abbrev EtcdServer.RoleAdd.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
@@ -690,12 +690,6 @@ theorem EtcdServer.RoleDelete.spec_on
   iapply HΦ
   iexact H
 
-
-/-- **A mode-`on` `UserChangePassword`'s client update of the auth history** (#101 item 6; as `userAddHistAu`):
-`adminHistAu` for every model of the request the handler may propose. -/
-def changePwHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (name pw hpw : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
-  adminHistAuF s E ρ tok (changePwProposed name pw hpw) irrUserChangePassword Q L₀
 
 /-- **What a mode-`on` `UserChangePassword` of `(name, pw, hpw)` answers** (#101 item 6; as `userAddOutOn`):
 `adminOutOn` for the request the handler proposed, some model `m` of it (`changePwProposed name pw hpw`). `Hh` is the client's update as the proposal

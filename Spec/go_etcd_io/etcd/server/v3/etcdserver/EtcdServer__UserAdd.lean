@@ -71,12 +71,6 @@ abbrev EtcdServer.UserAdd.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ P) ∨ (applyErrIs err ∗ authEntryOut Q resp err) }}
 
-/-- **A mode-`on` `UserAdd`'s client update of the auth history** (5b): `histAu` for every model of
-the request the handler may propose (the name `name`, the password choice `b`, sure). -/
-def userAddHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (name : GoString) (b : Bool) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
-  adminHistAuF s E ρ tok (fun m : apply.UserAddModel => m.name = name ∧ m.noPassword = b ∧ m.pwSure) irrUserAdd Q L₀
-
 /-- **What a mode-`on` `UserAdd` of `name` answers** (`adminOutOn` for the request the handler
 proposed, some model `m` of it with the name `name`, the password choice `b` and a password choice
 that cannot fail). `Hh` is the client's update as the proposal

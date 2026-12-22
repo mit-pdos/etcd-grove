@@ -182,68 +182,16 @@ def adminPreOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceO
     trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
     srvApi.kvLogLb E.γs F ∗ Hh)
 
-/-- **An admin request's client update of the auth history, at the server's header bound for the
-token `tok`** (5b; ordinary since #101 item 6, 2026-12-21): `histAu1` with `Gb` the bound the server stamps a header under
-(`hdrBoundM true`); and (#101 item 6, S2) the caller's lower bound `L₀` of the requested log, which the reply's
-prefix extends (`adminQhL`). -/
-def adminHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
-  iprop(srvReqLogLb ρ.raft L₀ ∗
-    ∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundM true s E tok) G ∗ histAu1 ρ.raft ρ.kv G rq Q)
-
 /-- **An admin request's update, held as `U`, from which the caller's permission `Hh` can be made again** (at most
-once on the default client, #101 item 6, 2026-12-22): `adminHistAu` with its update as an opaque `U`, which gives
-it, or gives `Hh` back if it was never fired (`authRaftOk_on`'s error outcome). -/
+once on the default client, #101 item 6, 2026-12-22), at the server's header bound for the token `tok`: an opaque `U`
+which gives `histAu1` at a binding `G` the bound the server stamps a header under (`hdrBoundM true`) converts to, or
+gives `Hh` back if it was never fired (`authRaftOk_on`'s error outcome); and (S2) the caller's lower bound `L₀` of the
+requested log, which the reply's prefix extends (`adminQhL`). -/
 def adminHistAuR (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Hh : IProp GF) : IProp GF :=
   iprop(srvReqLogLb ρ.raft L₀ ∗
     ∃ (G : apply.HeaderModel → IProp GF) (U : IProp GF), grantConv (hdrBoundM true s E tok) G ∗ U ∗
       □ (U -∗ histAu1 ρ.raft ρ.kv G rq Q) ∗ □ (U -∗ Hh))
-
-/-- **`adminHistAu` for any of the requests `rq m` a handler may propose** (`UserAdd`'s and `UserChangePassword`'s,
-whose model has the hash the handler computes; 2026-12-22: the header's binding `G` chosen once for all of them, so
-that the unspent update can be given back). -/
-def adminHistAuF {M : Type} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) : IProp GF :=
-  iprop(srvReqLogLb ρ.raft L₀ ∗
-    ∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundM true s E tok) G ∗
-      ∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q)
-
-/-- `adminHistAuF` gives itself back, at any of its requests. -/
-theorem adminHistAuF_restore {M : Type} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (m : M) (hm : C m) :
-    adminHistAuF (GF := GF) s E ρ tok C rq Q L₀ ⊢
-      adminHistAuR s E ρ tok (rq m) Q L₀ (adminHistAuF s E ρ tok C rq Q L₀) := by
-  unfold adminHistAuR adminHistAuF
-  iintro ⟨#HL₀, %G, #Hc, Hau⟩
-  isplitr
-  · iexact HL₀
-  iexists G, iprop(∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q)
-  iframe Hc Hau
-  isplitl
-  · iintro !> H; iapply H; ipureintro; exact hm
-  iintro !> H
-  iframe HL₀
-  iexists G
-  iframe Hc H
-
-/-- `adminHistAu` gives itself back. -/
-theorem adminHistAu_restore (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
-    adminHistAu (GF := GF) s E ρ tok rq Q L₀ ⊢ adminHistAuR s E ρ tok rq Q L₀ (adminHistAu s E ρ tok rq Q L₀) := by
-  unfold adminHistAuR adminHistAu
-  iintro ⟨#HL₀, %G, #Hc, Hau⟩
-  isplitr
-  · iexact HL₀
-  iexists G, (histAu1 ρ.raft ρ.kv G rq Q)
-  iframe Hc Hau
-  isplitl
-  · iintro !> H; iexact H
-  iintro !> H
-  iframe HL₀
-  iexists G
-  iframe Hc H
 
 end defs
 

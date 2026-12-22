@@ -397,8 +397,8 @@ def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
 
 /-! ### From `AuthOnAdminV` -/
 
-/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). The update is back unspent after a
-refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
+/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). The
+update is back unspent after a refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
 def etcdUserAddSpecV (Γ : DistView) :
     GrpcMd → UserAddW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
@@ -515,8 +515,8 @@ def changePwRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : 
     adminRepliedV γl cl γk tok (irrUserChangePassword cm) Q L₀)
 
 /-- **The auth-on `Auth/UserChangePassword` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserChangePasswordSpecW` at the
-view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one. The update is back unspent after a
-refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
+view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one.
+The update is back unspent after a refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
 def etcdUserChangePasswordSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthUserChangePasswordReqC → (EtcdPb.AuthUserChangePasswordRespC → IProp GF) →
       (GoString → IProp GF) → IProp GF :=

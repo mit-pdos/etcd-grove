@@ -16,9 +16,11 @@ password choice `false` (the client sends no options) and a password that cannot
 (`userAddReplied`).
 
 **The specs** (metadata-indexed: the auth-mode merge's 5b, 2026-10-29) ask the client for its
-update of the auth history (`histAu`, at the header bound to the attempt's token; for `UserAdd`,
-at every model of the request), the names' bound the server's admission needs (`maxKeySize`), and
-the caller's postcondition from the reply. The server holds the rest: per run
+update of the auth history, as a resource `U` of its own that gives it (`authHistAuR`: `histAu1`, fired at most
+once, at the header bound to the attempt's token; for `UserAdd` and `UserChangePassword`, at every model of the
+request the handler may propose, `authHistAuRF`), the names' bound the server's admission needs (`maxKeySize`), and
+the caller's postcondition from the reply, or, on an error, its error outcome, `U` back unspent if the error's
+description is a refusal (`adminErrBack`; #101 item 6, 2026-12-22). The server holds the rest: per run
 its slot (`authSlot`: a reader slot of `s.leadTimeMu` and the apply environment's `E.RD`, both
 back on every answer), the id budget and the index certificate (minted, `idxCert_nil`).
 -/
@@ -86,22 +88,6 @@ instance userAddReplied_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv
     (tok : Option GoString) (name : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
     Persistent (userAddReplied T E ρ tok name Q L₀) := by
   unfold userAddReplied; infer_instance
-
-/-- **A client's update of the auth history by `rq`, at the token `tok`** (5b; ordinary since #101 item 6,
-2026-12-21: `histAu1`, fired at most once, where until then the persistent `histAu`; a persistent one gives it,
-`authHistAuT_intro`): `histAu1` at a binding `G` the header's binding to `tok` (`hdrBoundT`) converts to (`grantConv`, #92
-7730059901: an auth-on bridge's view binding; `G := hdrBoundT …`, `authHistAuT_intro`, is today's form). -/
-def authHistAuT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗ histAu1 ρ.raft ρ.kv G rq Q)
-
-/-- **`authHistAuT` for any of the requests `rq m` a handler may propose** (`C`; `UserAdd`'s and
-`UserChangePassword`'s, whose model has the hash the handler computes; #101 item 6, 2026-12-22): the header's binding
-`G` is chosen once for all of them, so that the unspent update can be given back (`adminHistAuF_restore`). -/
-def authHistAuTF {M : Type} (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
-    ∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q)
 
 /-- **A client's resource `U` is its update of the auth history by `rq`, at the token `tok`** (persistent; #101 item
 6, 2026-12-22): `U` gives `histAu1`, fired at most once, at a binding `G` the header's binding to `tok` (`hdrBoundT`)
@@ -552,54 +538,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The server's update from the client's** at the call's token: the bound the server
-stamps a header under (`hdrBoundM true`) is `hdrBoundT`'s (`hdrBoundM_tok`). -/
-theorem adminHistAu_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
-    srvReqLogLb ρ.raft L₀ ∗ authHistAuT (GF := GF) (srvTLSId s) E ρ tok rq Q ⊢
-      adminHistAu s E ρ tok rq Q L₀ := by
-  unfold authHistAuT adminHistAu
-  iintro ⟨#HL₀, %G, #Hc, H⟩
-  iframe HL₀
-  iexists G
-  iframe H
-  iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
-
-/-- `adminHistAu_of_tok` for any of the requests `rq m`. -/
-theorem adminHistAuF_of_tok {M : Type} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
-    srvReqLogLb ρ.raft L₀ ∗ authHistAuTF (GF := GF) (srvTLSId s) E ρ tok C rq Q ⊢
-      adminHistAuF s E ρ tok C rq Q L₀ := by
-  unfold authHistAuTF adminHistAuF
-  iintro ⟨#HL₀, %G, #Hc, H⟩
-  isplitr
-  · iexact HL₀
-  iexists G
-  isplitr
-  · iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
-  iexact H
-
-/-- **Today's update is one** (`G := hdrBoundT …`; #92 7730059901). -/
-theorem authHistAuT_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    histAu ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q ⊢ authHistAuT (GF := GF) T E ρ tok rq Q := by
-  unfold authHistAuT
-  iintro #H
-  iexists (hdrBoundT T E.authMode tok)
-  isplitr
-  · iapply grantConv_refl
-  iapply histAu1_of_histAu $$ H
-
-/-- **An update fired at most once is one** (`G := hdrBoundT …`; #101 item 6, 2026-12-21). -/
-theorem authHistAuT_intro1 (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    histAu1 ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q ⊢ authHistAuT (GF := GF) T E ρ tok rq Q := by
-  unfold authHistAuT
-  iintro H
-  iexists (hdrBoundT T E.authMode tok)
-  iframe H
-  iapply grantConv_refl
-
 /-- **What the server's `raftRequest` asks of the client's update, from `authHistAuR`** (`authRaftOk_on`'s `hh`): held
 as `U` with the caller's lower bound `L₀`, given back as such after an error. -/
 theorem adminHistAuR_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
@@ -956,24 +894,6 @@ theorem adminOutOn_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Op
     iintro %He'
     exact absurd He' He
 
-/-- **The `AuthServer`'s answer to an admin request** (`authWrapOut` over `adminOutOn`): the slot
-back and, on `nil`, the reply. -/
-theorem authWrapOut_admin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (resp : Loc) (err : GoInterface) :
-    authWrapOut (adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T) resp err ⊢
-      authSlot s E ∗
-        (⌜err = GoInterface.nil⌝ -∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀) := by
-  iintro H
-  iunfold authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -, %e0, %He0, H⟩)
-  · subst He
-    iapply (adminOutOn_reply s E ρ tok rq Q L₀ F U T resp GoInterface.nil) $$ H
-  · ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F U T null e0 $$ H
-    iframe Hs
-    iintro %He
-    exact absurd He Hr.2
-
 /-- **An admin request's answer without an error is a response, not `nil`** (`adminOutOn`'s
 `appliedOkM`, `dispatchAnswer_admin_nn`). -/
 theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
@@ -1006,21 +926,6 @@ theorem adminOutOn_okR (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Opti
   · ipureintro; exact Hn
   iapply Hr
   ipureintro; rfl
-
-/-- **The `AuthServer`'s answer to an admin request is not `nil` without an error.** -/
-theorem authWrapOut_admin_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (resp : Loc) (err : GoInterface)
-    (hT : adminRespTy (apply.dispatchKind rq) = some T) :
-    authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
-      ⌜err = GoInterface.nil → resp ≠ null⌝ := by
-  iintro H
-  iunfold authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
-  · subst He
-    ihave %Hn := adminOutOn_nn s E ρ tok rq F Qh U T resp hT $$ H
-    ipureintro; intro _; exact Hn
-  · ipureintro; intro He; exact absurd He Hr.2
 
 /-- **An admin request's answer without an error is its reply message, frozen** (#101 item 6: `adminOutOn`'s
 `appliedOkM`, `dispatchAnswer_admin_ro`). -/
@@ -1058,30 +963,6 @@ theorem adminOutOn_okRo (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Opt
   iapply Hr
   ipureintro; rfl
 
-/-- **The `AuthServer`'s answer to such an admin request is, without an error, its reply message, frozen**
-(#101 item 6; the answer kept). -/
-theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
-    [∀ l c, Persistent (roC l c)] (resp : Loc) (err : GoInterface)
-    (hT : adminRespTy (apply.dispatchKind rq) = some T)
-    (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I)
-    (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c) ⊢ iprop(∃ c : C, roC l c)) :
-    authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
-      authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ∗
-        iprop(∀ _ : err = GoInterface.nil, ∃ c : C, roC resp c) := by
-  apply BI.persistent_entails_left
-  iintro H
-  iunfold authWrapOut at H
-  icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
-  · subst He
-    ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh U T I resp hT hI $$ H
-    ihave #Hro' := hro resp $$ Hro
-    iintro %_
-    iexact Hro'
-  · iintro %He
-    exact absurd He Hr.2
-
 section monoT
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -1118,33 +999,6 @@ theorem userAddReplied_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqName
 
 open Iris.ProofMode in
 /-- A caller's update told the header bound at `T2` is one told it at `T1`. -/
-theorem authHistAuT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    iprop(□ (T1 -∗ T2)) ∗ authHistAuT T2 E ρ tok rq Q ⊢ authHistAuT T1 E ρ tok rq Q := by
-  unfold authHistAuT
-  iintro ⟨#HT, %G, #Hc, H⟩
-  iexists G
-  iframe H
-  iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
-    (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
-  iframe HT Hc
-
-open Iris.ProofMode in
-/-- `authHistAuT_mono` for any of the requests `rq m`. -/
-theorem authHistAuTF_mono {M : Type} (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    iprop(□ (T1 -∗ T2)) ∗ authHistAuTF T2 E ρ tok C rq Q ⊢ authHistAuTF T1 E ρ tok C rq Q := by
-  unfold authHistAuTF
-  iintro ⟨#HT, %G, #Hc, H⟩
-  iexists G
-  isplitr
-  · iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
-      (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
-    iframe HT Hc
-  iexact H
-
-open Iris.ProofMode in
-/-- `authHistAuT_mono` for `authHistAuR`. -/
 theorem authHistAuR_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ authHistAuR T2 E ρ tok rq Q U ⊢ authHistAuR T1 E ρ tok rq Q U := by

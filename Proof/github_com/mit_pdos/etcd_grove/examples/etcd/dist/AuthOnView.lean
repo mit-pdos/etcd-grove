@@ -18,7 +18,7 @@ The bridges, each taking the member fact it needs as a NAMED hypothesis (never a
 chosen name):
 
 - **Server side** (member ⊢ view) uses `hdrBindV_of_R1Upd` to look up the issued token before commit,
-  `authHistAuT_of_V`; `adminReplied_V` (also
+  `authHistAuR_of_V`; `adminReplied_V` (also
   `srvRaftLogInv`: the member's committed log converted to the requested one, `srvReqLogLb_of_rlogLb`, so an
   update; and the start's index bound `hc`).
 - **Client side** (view ⊢ `authd`'s posts): `userOk_of_bindV` (from `tokAttV` and `outTokOk`), `histAuV_of_D`,
@@ -225,41 +225,9 @@ theorem hdrBindV_conv_of_R1Upd (T : IProp GF) (M : auth.AuthMode) (γa : auth.Au
   imod hdrBindV_of_R1Upd T γa cl tok hm ⊤ CoPset.subseteq_top $$ [$HT $HR $Hb] with #H
   imodintro; iintro !>; iexact H
 
-/-- **The view's history update gives the member's** (`v3rpc.authHistAuT`), for a member whose auth mode is
-`.on γa` (`hM`), whose KV names are congruent to the view's `γk` with its history (`hk`, `hh`), whose requested
-log is the view's (`hr`), under `memberUpOn`'s `□ (T -∗ False)` and R1. -/
-theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
-    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
-    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ histAuV γk.rlog γk (hdrBindV cl tok) rq Q ⊢
-      v3rpc.authHistAuT T E ρ tok rq Q := by
-  unfold v3rpc.authHistAuT
-  iintro ⟨#HM, H⟩
-  iexists (hdrBindV cl tok)
-  isplitr
-  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
-  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
-  iexact H
-
-/-- `authHistAuT_of_V` for any of the requests `rq m` (`v3rpc.authHistAuTF`). -/
-theorem authHistAuTF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
-    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
-    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ (∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) ⊢
-      v3rpc.authHistAuTF T E ρ tok C rq Q := by
-  unfold v3rpc.authHistAuTF
-  iintro ⟨#HM, H⟩
-  iexists (hdrBindV cl tok)
-  isplitr
-  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
-  iintro %m %hm
-  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
-  iapply H; ipureintro; exact hm
-
 /-- **The view's history update is the member's, as the client's resource** (`v3rpc.authHistAuR`; #101 item 6,
-2026-12-22), under the hypotheses of `authHistAuT_of_V`: at the binding `hdrBindV cl tok`, chosen before the update is
+2026-12-22), for a member whose auth mode is `.on γa` (`hM`), whose KV names are congruent to the view's `γk` with its
+history (`hk`, `hh`), whose requested log is the view's (`hr`), under `memberUpOn`'s `□ (T -∗ False)` and R1: at the binding `hdrBindV cl tok`, chosen before the update is
 given up. -/
 theorem authHistAuR_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
@@ -293,7 +261,7 @@ theorem authHistAuRF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AE
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iapply H; ipureintro; exact hm
 
-/-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuT_of_V`:
+/-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuR_of_V`:
 at the reply's prefix of the requested log above the caller's `L₀` (`reqLbRes`, #101 item 6 S2, 2026-12-21;
 until then the member's committed prefix converted to the requested one, `srvReqLogLb_of_rlogLb`, at the member's
 `srvRaftLogInv` and the start's index bound `hc`, which the statement keeps). -/
