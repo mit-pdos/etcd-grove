@@ -845,6 +845,8 @@ PROJECTS = [
             "go.etcd.io/etcd/client/v3/naming/endpoints",
             "go.etcd.io/etcd/client/v3/naming/endpoints/internal",
             "go.etcd.io/etcd/client/v3/naming/resolver",
+            # #102 item 1. KV request conversions in the gRPC proxy.
+            "go.etcd.io/etcd/server/v3/proxy/grpcproxy",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",

@@ -66044,3 +66044,17 @@ by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
   committed state's base and compaction revision, and a prefix of its changes. The leases are not said: a range's
   reply does not show them. The linearizable case is unchanged (its `□ Q σ` says more).
 - **Decision.** Proved from the server's existing witness, no axiom, no new ghost state. The naming lead's brief.
+### 2026-12-22, #102 item 1, gRPC proxy request conversion
+
+The proxy builds a fresh client operation from the wire request. The existing
+client constructor proofs start at the option slice. A proxy caller instead
+has the fields that the server decoder checks. `DelRequestToOp.spec` and
+`PutRequestToOp.spec` take the same decoded request predicates as the
+member and return an `opFullAt` for the same operation. In particular the
+delete proof preserves an unbounded range end, and put preserves the lease
+and both ignore flags. Request validity remains a separate server check.
+
+Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
+both proofs to the client library. These are internal specs with package
+initialization as a precondition. Neither needs a cache behavior or an
+assumption that the proxy metrics register successfully.
