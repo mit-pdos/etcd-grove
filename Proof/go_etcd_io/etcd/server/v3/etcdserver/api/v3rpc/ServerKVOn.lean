@@ -675,7 +675,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
   simp only [srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, #HL₁⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, -⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
   subst Hci
@@ -3253,12 +3253,12 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
   simp only [srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, #HL₁⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin, HL₁⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, -, Hcred, Hrd⟩
   subst Hci
   ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  ihave HL₁' : iprop(|==> srvReqLogLb ρ.raft L₁) $$ []
+  ihave HL₁' : iprop(|==> srvReqLogLb ρ.raft L₁) $$ [HL₁]
   · cases L₁ with
     | nil => iapply srvReqLogLb_nil
     | cons e L => imodintro; iexact HL₁
@@ -3979,7 +3979,7 @@ theorem raftKV_srvKVAnsM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       · iapply (kvDepOwnM_true s E ρ γr tok d).2 $$ Hdep
       isplitr
       · iintro !> -; iexact Ht
-      iunfold kvWlIsM; ipureintro; rfl)
+      iunfold kvWlIsM; ipureintro; exact ⟨rfl, trivial⟩)
     (fun q h => ⟨h.1, kvDepPreML_of_on _ none d q h.2 (kvReqInWO_none q)⟩)
     (fun q resp h r => by
       cases q with
