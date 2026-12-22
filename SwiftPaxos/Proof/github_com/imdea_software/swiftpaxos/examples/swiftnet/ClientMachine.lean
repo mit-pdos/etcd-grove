@@ -306,7 +306,7 @@ theorem clientNode.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) 
   wp_auto
   rw [← hsv']
   wp_apply (wp_Codec (sysK γk) swEop) as %cd #Hcd
-  wp_apply wp_callTime as %d -
+  wp_apply callTime.wp_proof as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (swRK γk)) _ _ _ _ cd d
     (fun sys => iprop(⌜sys = sysV s⌝)) $$ [] as ⟨⟩
   iframe #

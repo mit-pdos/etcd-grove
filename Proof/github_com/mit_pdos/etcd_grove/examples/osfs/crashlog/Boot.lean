@@ -187,7 +187,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.Assumptions]
 
-theorem wp_dataOk (sl : GoSlice) (dq : DFrac) (vs : List w8) (h : vs.take 8 = dataC) :
+theorem dataOk.wp_proof (sl : GoSlice) (dq : DFrac) (vs : List w8) (h : vs.take 8 = dataC) :
     {{ (sl ↦*{dq} vs : IProp GF) }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.dataOk)) (Val #sl))
     {{ RET #true; sl ↦*{dq} vs }} := by
@@ -248,7 +248,7 @@ theorem wp_dataOk (sl : GoSlice) (dq : DFrac) (vs : List w8) (h : vs.take 8 = da
   iapply HΦ
   iframe
 
-theorem wp_newData :
+theorem newData.wp_proof :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.newData)) (Val #()))
     {{ (sl : GoSlice), RET #sl; sl ↦* dataC }} := by
@@ -299,7 +299,7 @@ theorem cfOwn_idle (p : GoString) (R : Roots) (γ : GName) (i : Ino) (m : OsMeta
 
 variable [os.Assumptions]
 
-theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
+theorem check.wp_proof (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (f : Loc) (fd : w64) (p : GoString) (R : Roots) (γ : GName) (i : Ino) (m : OsMeta)
     (bs : List ByteG)
     (hsz : 8 < m.size) (hv : ∀ k < 8, (bs[k]?).map Prod.fst = dataC[k]?) :
@@ -335,7 +335,7 @@ theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
       apply take8_of; intro k hk
       rw [hvs', List.getElem?_map, List.getElem?_take_of_lt hk]
       exact hv k hk
-    wp_apply wp_dataOk buf (DFrac.own 1) vs' hd $$ [Hbuf] as Hbuf
+    wp_apply dataOk.wp_proof buf (DFrac.own 1) vs' hd $$ [Hbuf] as Hbuf
     · iframe
     (try wp_auto)
     iapply HΦ
@@ -358,7 +358,7 @@ theorem logN_disjS : ↑osShN ⊆ (⊤ : CoPset) \ ↑logN :=
 
 variable [syscall.Assumptions]
 
-theorem wp_commit (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
+theorem commit.wp_proof (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_WriteAtC : os.File.WriteAt.specCrash (GF := GF) (hG := hG))
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_FdatasyncC : syscall.Fdatasync.specCrash (GF := GF) (hG := hG))
@@ -380,7 +380,7 @@ theorem wp_commit (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
   have hlen : bs.length = m.size := Hwf.1
   wp_auto
   -- the data at 0
-  wp_apply wp_newData as %sl Hsl
+  wp_apply newData.wp_proof as %sl Hsl
   (try wp_auto)
   wp_apply wp_WriteAtC f fd p (DFrac.own 1) sl dataC (DFrac.own 1) (W64 0) (DFrac.own 1)
       ⟨i, true, true, none, none⟩ logN p R γ Good m bs rfl (by decide) (Nat.zero_le _) (by decide)
@@ -515,7 +515,7 @@ theorem wp_commit (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
   have hd : vs'.take 8 = dataC := by
     apply take8_of; intro k hk
     rw [hvs k (by omega)]; exact hv3' k hk
-  wp_apply wp_dataOk buf (DFrac.own 1) vs' hd $$ [Hbuf] as Hbuf
+  wp_apply dataOk.wp_proof buf (DFrac.own 1) vs' hd $$ [Hbuf] as Hbuf
   · iframe
   (try wp_auto)
   ihave %Hbl := ownSlice_len $$ Hbuf
@@ -533,7 +533,7 @@ theorem wp_commit (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
   iframe Hf Hfd
   iexists _; iexact Hown
 
-theorem wp_run (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
+theorem run.wp_proof (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_WriteAtC : os.File.WriteAt.specCrash (GF := GF) (hG := hG))
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_FdatasyncC : syscall.Fdatasync.specCrash (GF := GF) (hG := hG))
@@ -631,7 +631,7 @@ theorem wp_run (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
         rw [List.getElem?_eq_getElem hb8]
         have := hcl 8 bs[8] (List.getElem?_eq_getElem hb8)
         rw [this, hz]; rfl
-      wp_apply wp_commit wp_ReadAt wp_WriteAtC wp_Fd wp_FdatasyncC f fd p R γ i m bs hhi hbd
+      wp_apply commit.wp_proof wp_ReadAt wp_WriteAtC wp_Fd wp_FdatasyncC f fd p R γ i m bs hhi hbd
           (.inr hcl8) $$ [Hos Hinv Hf Hfd Hown] as ⟨Hf, Hfd, Hown⟩
       · iframe; iframe #
       (try wp_auto)
@@ -644,7 +644,7 @@ theorem wp_run (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
         rw [← ht, List.getElem?_take_of_lt hk, List.getElem?_map]
       rw [decide_eq_false hz]
       (try wp_auto)
-      wp_apply wp_check wp_ReadAt f fd p R γ i m bs (by omega) hv $$ [Hos Hf Hfd Hown]
+      wp_apply check.wp_proof wp_ReadAt f fd p R γ i m bs (by omega) hv $$ [Hos Hf Hfd Hown]
         as ⟨Hf, Hfd, Hown⟩
       · iframe; iframe #
       (try wp_auto)
@@ -655,7 +655,7 @@ theorem wp_run (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (try wp_auto)
     ihave Hown := (cfOwn_idle _ _ _ _ _ _).2 $$ [Hv Hm Hb Ht]
     · iframe; ipureintro; exact Hwf
-    wp_apply wp_commit wp_ReadAt wp_WriteAtC wp_Fd wp_FdatasyncC f fd p R γ i m bs hhi hbd
+    wp_apply commit.wp_proof wp_ReadAt wp_WriteAtC wp_Fd wp_FdatasyncC f fd p R γ i m bs hhi hbd
         (.inl (by omega)) $$ [Hos Hinv Hf Hfd Hown] as ⟨Hf, Hfd, Hown⟩
     · iframe; iframe #
     (try wp_auto)
@@ -664,7 +664,7 @@ theorem wp_run (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
 
 /-- `Boot(dir)`, `dir` the directory `j` (in the roots `R`), the file at `dir/log` in its crash
 invariant, from a start `StartOk`: it does not panic. -/
-theorem wp_Boot (wp_OpenFileC : os.OpenFile.specCrash (GF := GF) (hG := hG))
+theorem Boot.wp_proof (wp_OpenFileC : os.OpenFile.specCrash (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_WriteAtC : os.File.WriteAt.specCrash (GF := GF) (hG := hG))
@@ -702,7 +702,7 @@ theorem wp_Boot (wp_OpenFileC : os.OpenFile.specCrash (GF := GF) (hG := hG))
   (try wp_auto)
   obtain ⟨m, bs, hst, hhi, hbd, hcl, hgi⟩ := open_facts i s hs hi
   rw [hst]
-  wp_apply wp_run wp_ReadAt wp_WriteAtC wp_Fd wp_FdatasyncC wp_Stat wp_Size f fd _ R γ i m bs
+  wp_apply run.wp_proof wp_ReadAt wp_WriteAtC wp_Fd wp_FdatasyncC wp_Stat wp_Size f fd _ R γ i m bs
       hhi hbd hcl hgi $$ [Hos Hinv Hf Hfd Hown] as ⟨Hf, Hfd, -⟩
   · iframe; iframe #
   (try wp_auto)

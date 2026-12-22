@@ -1,0 +1,46 @@
+# The functions linked in `Proof/go_etcd_io/etcd/client/v3/naming/Link.lean` (all Lean-first:
+# no Rocq counterpart; #102 item 7), read by `etc/gen-link.py --naming`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`. The results are in the namespace
+# `naming` (`naming.endpointManager.wp_List`); a clientv3 function's has the prefix `v3.`.
+#
+# Functions linked in clientv3's Link.
+OpPut: @
+OpDelete: @
+kv__Get: @
+kv__Txn: @
+txn__Then: @
+txn__Commit: @
+Client__GetLogger: @
+WatchResponse__Err: @
+# clientv3 functions clientv3's Link does not link.
+getPrefix:
+WithPrefix: getPrefix
+WithRev:
+WithSerializable:
+# The endpoint's JSON (client/v3/naming/endpoints/internal, over the codec model's helpers).
+internal_jencAny: =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+internal_jenc_Update: =_root_.Perennial.models_lab.jsoncodec.AppendString.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp internal_jencAny
+internal_jdecMember_Update: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Uint.wp
+internal_jdec_Update: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp internal_jdecMember_Update
+Update__JSONModelMarshalPtr: internal_jenc_Update
+Update__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp internal_jdec_Update
+json_MarshalUpdatePtr: =_root_.Perennial.encoding.json.Marshal.wp Update__JSONModelMarshalPtr
+json_UnmarshalUpdatePtr: =_root_.Perennial.encoding.json.Unmarshal.wp Update__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
+# The endpoint manager (client/v3/naming/endpoints).
+endpoints_NewManager:
+NewAddUpdateOpts:
+NewDeleteUpdateOpts:
+endpointManager__Update: json_MarshalUpdatePtr =_root_.Perennial.strings.wp_HasPrefix OpPut OpDelete kv__Txn txn__Then txn__Commit
+endpointManager__AddEndpoint: NewAddUpdateOpts endpointManager__Update
+endpointManager__DeleteEndpoint: NewDeleteUpdateOpts endpointManager__Update
+endpointManager__List: WithPrefix WithSerializable kv__Get json_UnmarshalUpdatePtr
+endpointManager__watch: WithPrefix WithRev Client__GetLogger WatchResponse__Err =client.zap.Logger.wp_Warn =client.zap.wp_String =client.zap.wp_Error json_UnmarshalUpdatePtr
+endpointManager__NewWatchChannel: WithPrefix WithSerializable kv__Get Client__GetLogger json_UnmarshalUpdatePtr endpointManager__watch
+# The gRPC resolver (client/v3/naming/resolver).
+resolver_NewBuilder:
+builder__Scheme:
+builder__Build: =_root_.Perennial.strings.wp_TrimPrefix endpoints_NewManager endpointManager__NewWatchChannel =(EtcdGrove.status.Errorf.wp_proof_args _root_.Perennial.fmt.wp_Sprintf client.status.wp_Error) resolver__watch
+convertToGRPCEndpoint:
+resolver__watch: convertToGRPCEndpoint
+resolver__ResolveNow:
+resolver__Close:

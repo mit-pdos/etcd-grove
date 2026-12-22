@@ -73,7 +73,7 @@ theorem DB.freepages.wp_proof
     wp_bind (App (Val wrapDefer) _)
     wp_apply wp_with_defer as %d2 d2
     try wp_auto
-    wp_apply wp_HexKVStringer
+    wp_apply HexKVStringer.wp_proof
     try wp_auto
     rw [show structFieldRef Tx go!"root" tx = txRoot (GF := GF) tx from rfl]
     wp_apply wp_check K tx PairSrc.spare 1 _ _ rm fm ch $$ [Hrd Hrm Hfm] as ⟨Hrd, HM, Hfm⟩

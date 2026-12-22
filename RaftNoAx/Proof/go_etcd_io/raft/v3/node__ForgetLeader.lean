@@ -71,7 +71,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 is `&pb.Message{Type: pb.MsgForgetLeader.Enum()}`, built into `msgIn` by
 `msgIn_of_scalar_struct`; `MsgForgetLeader.Enum()` is a new callee. Stage R7a: any `nodeCtx`, the
 error `nodeErr`.) -/
-private theorem node.ForgetLeader.wp_raw
+private theorem node.ForgetLeader.wp_proofRaw
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.ForgetLeader.specRaw (GF := GF) (hG := hG) := by
@@ -147,7 +147,7 @@ theorem node.ForgetLeader.wp_proof
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.ForgetLeader.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_ForgetLeader_impl (node.ForgetLeader.wp_raw wp_node_step wp_MessageType_Enum)
+  ApiImpl.node.wp_ForgetLeader_impl (node.ForgetLeader.wp_proofRaw wp_node_step wp_MessageType_Enum)
 
 end proof
 

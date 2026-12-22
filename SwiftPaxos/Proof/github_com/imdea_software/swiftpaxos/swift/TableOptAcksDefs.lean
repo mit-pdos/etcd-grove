@@ -96,7 +96,7 @@ variable [swift.Assumptions] [io.Assumptions] [errors.Assumptions]
 set_option goose.wp.extras true
 
 omit [io.Assumptions] [errors.Assumptions] [bufio.Assumptions] in
-theorem wp_New_MOptAcks (o : Loc) :
+theorem MOptAcks.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MOptAcks.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MOptAcks.ty) #l);

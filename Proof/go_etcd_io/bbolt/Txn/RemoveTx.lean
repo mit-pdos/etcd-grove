@@ -41,7 +41,7 @@ its read lock and registry key (`k`, the view `v`), its view's cells and mapping
 `statlock` token and the exclusive part's `done` half, its meta copy. Its `mmaplock` reader token
 comes back, the transaction is done (`txDone`, its `done` half `true`) and the invariant's quarter
 of `tx.db` comes out. -/
-theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
+theorem DB.removeTx.wp_proof (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
     (wp_RemoveRO : internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG))
     (K : BC) (tx : Loc) (r : TxReg) (v : View) (mv : Meta) (k : Nat) (m : Loc) (l : Nat)
     (fx : Option (Nat × List w8)) (hdb : r.db = K.db) (htxid : mv.txid'.toNat = v.txid)
@@ -189,7 +189,7 @@ theorem wp_removeTx (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := 
       wp_auto
       icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hspn⟩
       iStructNamed Hs
-      wp_apply wp_TxStats_add _ _ _ _ DFrac.discard $$ [TxStats Hst] as ⟨⟨%ts, Hts⟩, -⟩
+      wp_apply TxStats.add.wp_proof _ _ _ _ DFrac.discard $$ [TxStats Hst] as ⟨⟨%ts, Hts⟩, -⟩
       · iframe; iframe #
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hsw Hts FreePageN PendingPageN FreeAlloc
         FreelistInuse TxN OpenTxN]

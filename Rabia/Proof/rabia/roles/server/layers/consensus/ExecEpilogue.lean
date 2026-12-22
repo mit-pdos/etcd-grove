@@ -72,7 +72,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS] [math.rand.Hyps GF]
 
-theorem wp_putBackMyProposal_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
+theorem Consensus.putBackMyProposal.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
     (γc : ConsNames) (ch : SrvChans) (c : Loc) (s : Nat) (e : SlotV) (pv : PrivSt)
     (hs : s < lenLedger) :
     {{ exPre (GF := GF) γ cf ∗ consRO γ cf k γl γc ch c ∗ ⌜γl.slots[s]? = some e⌝ ∗ slotPriv e.loc pv ∗
@@ -83,7 +83,7 @@ theorem wp_putBackMyProposal_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat
   wp_start as ⟨⟨#Hpkg, #Hconf, #Hsh, #Hcfg⟩, #Hro, %he, Hpriv, Hpend⟩
   have hs' : (W32 (s : Int)).toNat < lenLedger := by unfold lenLedger at *; word
   wp_auto
-  wp_apply (wp_PanicTermNotMatched γ k γl γc ch c (W32 (s : Int)) hs') $$ [$Hconf $Hro]
+  wp_apply (Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 (s : Int)) hs') $$ [$Hconf $Hro]
   ihave ⟨%ps, #HConf⟩ := confRO_val $$ Hconf
   ihave Hro2 := Hro
   unfold consRO
@@ -110,7 +110,7 @@ theorem wp_putBackMyProposal_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat
   wp_auto
   ihave #HroF : consRO γ cf k γl γc ch c $$ []
   · unfold consRO ledgerRO; iexact Hro
-  wp_apply (wp_QPush D.push γ k γl γc ch c mpv pv.myProp) $$ [$HroF $Hmpo $Hpend]
+  wp_apply (Consensus.QPush.wp_proof D.push γ k γl γc ch c mpv pv.myProp) $$ [$HroF $Hmpo $Hpend]
   ihave Hpriv := Hpcl $$ %pv.phase %pv.round %mpv [Hph Hrnd Hmpf HRr]
   · iframe Hph Hrnd Hmpf HRr; iexact Hmpo
   have hpveq : ({ pv with phase := pv.phase, round := pv.round } : PrivSt) = pv := rfl
@@ -143,7 +143,7 @@ theorem blockLen_le {c : RCfg} (hc : c.Ok) : 1 ≤ c.blockLen ∧ c.blockLen ≤
   | 2, _ => decide
   | 3, _ => decide
 
-theorem wp_epilogue_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
+theorem Consensus.epilogue.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
     (γc : ConsNames) (ch : SrvChans) (c : Loc)
     (σ : ExSt) (x : ExSlot) (d : DVal) (o : ObjV) (v : ConsensusObj)
     (hd : FKey.mydec k σ.t ∈ σ.Ke) :
@@ -165,7 +165,7 @@ theorem wp_epilogue_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : 
     Hfresh⟩
   have hs' : (W32 (σ.t : Int)).toNat < lenLedger := by unfold lenLedger at *; word
   wp_auto
-  wp_apply (wp_PanicTermNotMatched γ k γl γc ch c (W32 (σ.t : Int)) hs') $$ [$Hconf $Hro]
+  wp_apply (Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 (σ.t : Int)) hs') $$ [$Hconf $Hro]
   ihave #HroF : consRO γ cf k γl γc ch c $$ []
   · iexact Hro
   ihave ⟨%ps, #HConf⟩ := confRO_val $$ Hconf
@@ -235,7 +235,7 @@ theorem wp_epilogue_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : 
       · rw [hmy]; iexact Hpend
       ihave #HroG : consRO γ cf k γl γc ch c $$ []
       · unfold consRO ledgerRO statInv; iexact HroF
-      wp_apply (wp_putBackMyProposal_proof D γ k γl γc ch c σ.t e x.pv hs3) $$
+      wp_apply (Consensus.putBackMyProposal.wp_proof D γ k γl γc ch c σ.t e x.pv hs3) $$
         [$Hpriv $Hpend $HroG] as Hpriv
       · isplitl []
         · isplitl []
@@ -299,7 +299,7 @@ theorem wp_epilogue_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : 
         · rw [hmy]; iexact Hpend
         ihave #HroG : consRO γ cf k γl γc ch c $$ []
         · unfold consRO ledgerRO statInv; iexact HroF
-        wp_apply (wp_putBackMyProposal_proof D γ k γl γc ch c σ.t e x.pv hs3) $$
+        wp_apply (Consensus.putBackMyProposal.wp_proof D γ k γl γc ch c σ.t e x.pv hs3) $$
           [$Hpriv $Hpend $HroG] as Hpriv
         · isplitl []
           · isplitl []
@@ -310,7 +310,7 @@ theorem wp_epilogue_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : 
             · iexact Hsh
             · iexact Hcfg
           · ipureintro; exact he
-        wp_apply wp_idSeqKey dec_ptr v $$ [$Hpkg $dec] as %key dec
+        wp_apply idSeqKey.wp_proof dec_ptr v $$ [$Hpkg $dec] as %key dec
         wp_apply wp_mapInsert go.uint64 mp dm key true $$ [$Hmap] as Hmap
         unfold statInv
         iframe

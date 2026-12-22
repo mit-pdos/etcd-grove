@@ -91,7 +91,7 @@ theorem bigSepL_take_snoc (Φ : Nat → Rep → IProp GF) (rs : List Rep) (n : N
   simp only [List.length_take, Nat.min_eq_left (Nat.le_of_lt hn)]
   exact .rfl
 
-theorem wp_updateAll (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (skip : w64)
+theorem coordinator.Coordinator.updateAll.wp_proof (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (skip : w64)
     (hskip : 0 ≤ sint.Z skip ∧ sint.nat skip + 1 = rs.length)
     (hbound : rs.length < 2 ^ 31 - 1) (hch : ∀ r ∈ rs, r.addr ∈ cfg.chain) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
@@ -193,7 +193,7 @@ theorem wp_updateAll (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (sk
         have hmn : (metaOf rs (sint.nat k)).next = addrAt rs (sint.nat k + 1) := by
           simp only [metaOf]; rw [if_pos ⟨by omega, hnl⟩]
         cases hc : rk.conn
-        · wp_apply wp_updateNode cfg c sl rs (DFrac.own q.half) k rk false (false, go!"") Hk.1
+        · wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl rs (DFrac.own q.half) k rk false (false, go!"") Hk.1
             Hrk_lookup hch $$ [HrepA HslA Hconn] as %err ⟨HrepA, HslA, %b', Hconn, Hpost⟩
           · iframe; iframe Hnfs; unfold sendPre; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
           unfold sendPost
@@ -206,7 +206,7 @@ theorem wp_updateAll (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (sk
           itrivial
         · simp only [↓reduceIte]
           icases Hrole with ⟨%x, Hrole⟩
-          wp_apply wp_updateNode cfg c sl rs (DFrac.own q.half) k rk true (false, x) Hk.1
+          wp_apply coordinator.Coordinator.updateNode.wp_proof cfg c sl rs (DFrac.own q.half) k rk true (false, x) Hk.1
             Hrk_lookup hch $$ [HrepA HslA Hconn Hrole] as %err ⟨HrepA, HslA, %b', Hconn, Hpost⟩
           · iframe; iframe Hnfs; unfold sendPre; simp only [↓reduceIte]; iframe
             unfold updDep; rw [hmt]; simp only [Bool.false_eq_true, false_and, ↓reduceIte]; itrivial

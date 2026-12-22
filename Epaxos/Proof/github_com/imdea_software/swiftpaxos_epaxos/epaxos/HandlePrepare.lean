@@ -1,7 +1,7 @@
 /-
 `(*Replica).handlePrepare` against the model's `hPrepare`: the instance (created if nil), the
 ballot joined, the reply (`replyPrepare` → `SendMsg`, the outbox `[reply]` emptied). Also the
-replies' shared lemmas (`outsOk_send`, `wp_replyPrepare`, `wp_replyAccept`).
+replies' shared lemmas (`outsOk_send`, `Replica.replyPrepare.wp_proof`, `wp_replyAccept`).
 -/
 module
 
@@ -136,7 +136,7 @@ theorem outsOk_send (γ : EpNames) (i : Nat) (evs : List Out) (t : Nat) (m : Msg
 
 /-- `replyPrepare(t, reply)`: `SendMsg(t, prepareReplyRPC, reply)` (the outbox `[reply]`
 emptied). -/
-theorem wp_replyPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.replyPrepare.wp_proof (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (t : Nat)
     (q : w32) (hqt : W32 (t : Int) = q)
     (lr : Loc) (m : PrepareReply) (dq : DFrac) (h : t < nR ∧ t ≠ i)
@@ -175,7 +175,7 @@ theorem wp_replyPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
   iexact Ho
 
 /-- `replyAccept(t, reply)`: `SendMsg(t, acceptReplyRPC, reply)`. -/
-theorem wp_replyAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.replyAccept.wp_proof (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (t : Nat)
     (q : w32) (hqt : W32 (t : Int) = q)
     (lr : Loc) (m : AcceptReply) (dq : DFrac) (h : t < nR ∧ t ≠ i) :
@@ -225,7 +225,7 @@ set_option maxHeartbeats 4000000 in
 /-- **`handlePrepare(prepare)`**: from the instance lock's contents, the message, and the ghost
 step's outputs (the fragment at the model's result, the reply in its outbox), the handler ends
 in the lock's invariant shape. -/
-theorem wp_handlePrepare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.handlePrepare.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (l : Loc) (m : Prepare) (hw : PrepWf i σ ord m) :
     {{ hdCtx (GF := GF) γ i r rr L p Rext ord ∗ ownRep γ i r σ ∗ ownPrepare l m (DFrac.own 1) ∗
@@ -291,7 +291,7 @@ theorem wp_handlePrepare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       icases Hx with ⟨%y, Hy, -⟩
       ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hy
       exact (Hnn rfl).elim
-    wp_apply wp_newInstanceDefault as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
+    wp_apply Replica.newInstanceDefault.wp_proof as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
     ipersist Hid
     simp only [h1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
@@ -342,7 +342,7 @@ theorem wp_handlePrepare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply (wp_ep_Printf dlog_Printf_ok γ r rr i L p) $$ [$Hrr $Hfro]
+    wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
     wp_join_done
     have hb : (prepW1 σ m).bal = y.bal' := by
       rw [prepW1_bal, Hyf.1, if_neg]
@@ -359,7 +359,7 @@ theorem wp_handlePrepare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       · ipureintro; rfl
       iintro %_ ⟨-, -⟩
       wp_auto
-      wp_apply (wp_ep_Printf dlog_Printf_ok γ r rr i L p) $$ [$Hrr $Hfro]
+      wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
       try wp_auto
       wp_join_done
       have hb : (prepW1 σ m).bal = m.ballot := by
@@ -398,7 +398,7 @@ theorem wp_handlePrepare [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     rw [hPrepare_eq]; rfl
   rw [houts]
   icases outsOk_send γ i [] _ _ (fun o ho => by simp at ho) hlt.1 $$ Houts with ⟨Ho, Hidle⟩
-  wp_apply (wp_replyPrepare hS γ i r rr L p Rext ord (toN m.leaderId) m.leaderId hlid «$r0_ptr»
+  wp_apply (Replica.replyPrepare.wp_proof hS γ i r rr L p Rext ord (toN m.leaderId) m.leaderId hlid «$r0_ptr»
     (prepReply σ m) DFrac.discard hlt hwfr) $$ [Ho Hmsg] as Ho
   · iframe
     unfold hdCtx; iexact Hctx0

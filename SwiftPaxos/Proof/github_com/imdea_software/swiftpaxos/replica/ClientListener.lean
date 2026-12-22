@@ -190,7 +190,7 @@ theorem replica.Replica.clientListener.wp_proof
   wp_apply wp_RemoteAddr cl0 cid true $$ [$Hown] as %ad2 %Had2
   obtain ⟨xa, rfl⟩ := Had2
   try wp_auto
-  wp_apply net.wp_TCPAddr_String xa as %str -
+  wp_apply net.TCPAddr.String.wp_proofCore xa as %str -
   try wp_auto
   wp_apply wp_Split str [58#8] (by simp) as %spl ⟨Hspl, -⟩
   ihave %Hsplen := ownSlice_len _ _ _ $$ Hspl

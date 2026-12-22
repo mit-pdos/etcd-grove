@@ -54,7 +54,7 @@ theorem csPts_of_struct_uf (p : Loc) (v : raftpb.ConfState) (c : ConfStateM) (al
 
 /-- **`CloneConfState` of a conf state**, at any `al`: a fresh owned conf state holding the same
 record, its `AutoLeave` set if the original's was. -/
-theorem wp_CloneConfState_al (p : Loc) (dq : DFrac) (c : ConfStateM) (al : Bool) :
+theorem CloneConfState.wp_proofAl (p : Loc) (dq : DFrac) (c : ConfStateM) (al : Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ csPts p dq c al }}
       (App (Val #(functions raftpb.CloneConfState [])) (Val #p))
     {{ (p' : Loc), RET #p'; csPts p dq c al ∗ csPts p' (DFrac.own 1) c al }} := by
@@ -67,12 +67,12 @@ theorem wp_CloneConfState_al (p : Loc) (dq : DFrac) (c : ConfStateM) (al : Bool)
   wp_auto
   wp_if_destruct
   · exact absurd rfl Hnn
-  wp_apply wp_cloneUint64s sv dq c.Voters' $$ [$Hv] as %sv' ⟨Hv, Hv'⟩
-  wp_apply wp_cloneUint64s sl dq c.Learners' $$ [$Hl] as %sl' ⟨Hl, Hl'⟩
-  wp_apply wp_cloneUint64s so dq c.VotersOutgoing' $$ [$Ho] as %so' ⟨Ho, Ho'⟩
-  wp_apply wp_cloneUint64s sn dq c.LearnersNext' $$ [$Hn] as %sn' ⟨Hn, Hn'⟩
-  wp_apply wp_cloneBool pa oa $$ [$Hoa] as %pa' #Hoa'
-  wp_apply wp_cloneUnknown us [] $$ [$Hub] as %us' Hus'
+  wp_apply cloneUint64s.wp_proof sv dq c.Voters' $$ [$Hv] as %sv' ⟨Hv, Hv'⟩
+  wp_apply cloneUint64s.wp_proof sl dq c.Learners' $$ [$Hl] as %sl' ⟨Hl, Hl'⟩
+  wp_apply cloneUint64s.wp_proof so dq c.VotersOutgoing' $$ [$Ho] as %so' ⟨Ho, Ho'⟩
+  wp_apply cloneUint64s.wp_proof sn dq c.LearnersNext' $$ [$Hn] as %sn' ⟨Hn, Hn'⟩
+  wp_apply cloneBool.wp_proof pa oa $$ [$Hoa] as %pa' #Hoa'
+  wp_apply cloneUnknown.wp_proof us [] $$ [$Hub] as %us' Hus'
   ihave %Hpa' := optCell_null _ _ $$ Hoa'
   ihave #cA' : cellRO pa' c.AutoLeave' $$ []
   · rw [Hoa]; iapply nx_optCell_cellRO; iexact Hoa'
@@ -93,7 +93,7 @@ theorem wp_CloneConfState_al (p : Loc) (dq : DFrac) (c : ConfStateM) (al : Bool)
   ipureintro; exact Hal
 
 /-- `CloneConfState(nil)` is `nil`. -/
-theorem wp_CloneConfState_nil :
+theorem CloneConfState.wp_proofNil :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb }}
       (App (Val #(functions raftpb.CloneConfState [])) (Val #(null : Loc)))
     {{ RET #(null : Loc); True }} := by

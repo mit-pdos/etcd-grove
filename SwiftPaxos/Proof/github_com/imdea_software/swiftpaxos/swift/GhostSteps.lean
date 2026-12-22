@@ -91,7 +91,7 @@ theorem swift.bal_wf (b : w32) : sp.PEvWf (.newBallot (sp.bal b)) := by
   show sp.bal b < 2 ^ 64; have := swift.bal_lt b; omega
 
 /-- `ghostNewBallot(b)`. -/
-theorem swift.wp_ghostNewBallot (γ : sp.Names) (k : Nat) (b : w32) (Q : IProp netDistGF) :
+theorem swift.ghostNewBallot.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
       client.nodeGhostOk γ (sp.PNode.rep k) ∗ ⌜0 ≤ sint.Z b⌝ ∗
@@ -120,7 +120,7 @@ theorem swift.wp_ghostNewBallot (γ : sp.Names) (k : Nat) (b : w32) (Q : IProp n
   iexact HQ
 
 /-- `ghostTakeSync(b)`. -/
-theorem swift.wp_ghostTakeSync (γ : sp.Names) (k : Nat) (b : w32) (Q : IProp netDistGF) :
+theorem swift.ghostTakeSync.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
       client.nodeGhostOk γ (sp.PNode.rep k) ∗ ⌜0 ≤ sint.Z b⌝ ∗
@@ -150,7 +150,7 @@ theorem swift.wp_ghostTakeSync (γ : sp.Names) (k : Nat) (b : w32) (Q : IProp ne
   iexact HQ
 
 /-- `ghostAccept(b, id)`. -/
-theorem swift.wp_ghostAccept (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
+theorem swift.ghostAccept.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
     (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -181,7 +181,7 @@ theorem swift.wp_ghostAccept (γ : sp.Names) (k : Nat) (b : w32) (x : swift.Comm
   iexact HQ
 
 /-- `ghostCommit(b, id)`. -/
-theorem swift.wp_ghostCommit (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
+theorem swift.ghostCommit.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
     (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -212,7 +212,7 @@ theorem swift.wp_ghostCommit (γ : sp.Names) (k : Nat) (b : w32) (x : swift.Comm
   iexact HQ
 
 /-- `ghostId(ws, id)`: the id's two words appended. -/
-theorem swift.wp_ghostId (sl : GoSlice) (l : List w64) (x : swift.CommandId) :
+theorem swift.ghostId.wp_proof (sl : GoSlice) (l : List w64) (x : swift.CommandId) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       sl ↦* l ∗ ownSliceCap w64 sl (DFrac.own 1) }}
     (App (App (Val (@! swift.ghostId)) (Val #sl)) (Val #x))
@@ -235,7 +235,7 @@ theorem swift.wp_ghostId (sl : GoSlice) (l : List w64) (x : swift.CommandId) :
   iframe
 
 /-- `ghostIds(ws, ids)`: the list's length, then each id's words. -/
-theorem swift.wp_ghostIds (sl : GoSlice) (l : List w64) (isl : GoSlice) (L : List swift.CommandId)
+theorem swift.ghostIds.wp_proof (sl : GoSlice) (l : List w64) (isl : GoSlice) (L : List swift.CommandId)
     (dq : DFrac) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       sl ↦* l ∗ ownSliceCap w64 sl (DFrac.own 1) ∗ isl ↦*{dq} L }}
@@ -278,7 +278,7 @@ theorem swift.wp_ghostIds (sl : GoSlice) (l : List w64) (isl : GoSlice) (L : Lis
     rw [ite_eq_left ⟨Hn.1, hlt⟩]
     wp_apply wp_load_slice_index isl (sint.Z n) L dq y Hn.1 $$ [Hisl] as Hisl
     · iframe; ipureintro; exact Hy
-    wp_apply swift.wp_ghostId $$ [Hs Hc] as %s3 ⟨Hs, Hc⟩
+    wp_apply swift.ghostId.wp_proof $$ [Hs Hc] as %s3 ⟨Hs, Hc⟩
     · iframe
     wp_for_post
     iframe
@@ -308,7 +308,7 @@ theorem swift.encP_preaccept (b : Nat) (x : sp.CmdId) (D : List sp.CmdId) :
   simp [sp.encP]
 
 /-- `ghostPreaccept(b, id, dep)`. -/
-theorem swift.wp_ghostPreaccept (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
+theorem swift.ghostPreaccept.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
     (dsl : GoSlice) (D : List swift.CommandId) (dq : DFrac) (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -330,10 +330,10 @@ theorem swift.wp_ghostPreaccept (γ : sp.Names) (k : Nat) (b : w32) (x : swift.C
     rfl
   iintro %lp ⟨Hl, Hc⟩
   try wp_auto
-  wp_apply swift.wp_ghostId $$ [Hl Hc] as %s1 ⟨Hs, Hc⟩
+  wp_apply swift.ghostId.wp_proof $$ [Hl Hc] as %s1 ⟨Hs, Hc⟩
   · iframe
   try wp_auto
-  wp_apply swift.wp_ghostIds $$ [Hs Hc Hd] as %s2 ⟨Hs, Hc, Hd⟩
+  wp_apply swift.ghostIds.wp_proof $$ [Hs Hc Hd] as %s2 ⟨Hs, Hc, Hd⟩
   · iframe
   try wp_auto
   wp_bind (App (Val (@! client.GhostStep)) (Val _))
@@ -347,7 +347,7 @@ theorem swift.wp_ghostPreaccept (γ : sp.Names) (k : Nat) (b : w32) (x : swift.C
   iframe
 
 /-- `ghostCmd(ws, c)`: the command's op, key, value length and bytes appended. -/
-theorem swift.wp_ghostCmd (sl : GoSlice) (l : List w64) (c : sp.Cmd) (vs : GoSlice) (dq : DFrac) :
+theorem swift.ghostCmd.wp_proof (sl : GoSlice) (l : List w64) (c : sp.Cmd) (vs : GoSlice) (dq : DFrac) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       sl ↦* l ∗ ownSliceCap w64 sl (DFrac.own 1) ∗ vs ↦*{dq} c.val }}
     (App (App (Val (@! swift.ghostCmd)) (Val #sl)) (Val #(state.Command.mk c.op c.key vs)))
@@ -429,7 +429,7 @@ theorem swift.encP_handle (b : Nat) (x : sp.CmdId) (c : sp.Cmd) :
   simp [sp.encP]
 
 /-- `ghostHandle(b, id, c)`. -/
-theorem swift.wp_ghostHandle (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
+theorem swift.ghostHandle.wp_proof (γ : sp.Names) (k : Nat) (b : w32) (x : swift.CommandId)
     (c : sp.Cmd) (vs : GoSlice) (dq : DFrac) (Q : IProp netDistGF) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
@@ -452,10 +452,10 @@ theorem swift.wp_ghostHandle (γ : sp.Names) (k : Nat) (b : w32) (x : swift.Comm
     rfl
   iintro %lp ⟨Hl, Hc⟩
   try wp_auto
-  wp_apply swift.wp_ghostId $$ [Hl Hc] as %s1 ⟨Hs, Hc⟩
+  wp_apply swift.ghostId.wp_proof $$ [Hl Hc] as %s1 ⟨Hs, Hc⟩
   · iframe
   try wp_auto
-  wp_apply swift.wp_ghostCmd $$ [Hs Hc Hv] as %s2 ⟨Hs, Hc, Hv⟩
+  wp_apply swift.ghostCmd.wp_proof $$ [Hs Hc Hv] as %s2 ⟨Hs, Hc, Hv⟩
   · iframe
   try wp_auto
   wp_bind (App (Val (@! client.GhostStep)) (Val _))

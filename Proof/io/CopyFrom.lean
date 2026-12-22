@@ -61,7 +61,7 @@ theorem io.cpG_cpS (bf f ind ins : Loc) (i : Ino) (o : Nat) (bs : List ByteG) (j
 
 /-- `wrapSyscallError(name, errnoErr e)` (Go's, `os/error.go`): `nil` for `e = 0`, else a fresh
 `*SyscallError` (`NewSyscallError`). -/
-theorem os.wp_wrapSyscallError_errno (name : GoString) (e : w64) :
+theorem os.wrapSyscallError.wp_proofErrno (name : GoString) (e : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! os.wrapSyscallError)) (Val #name)) (Val #(errnoErr e)))
     {{ (err : GoInterface), RET #err; ⌜(e = 0 → err = interface.nil) ∧
@@ -84,7 +84,7 @@ theorem os.wp_wrapSyscallError_errno (name : GoString) (e : w64) :
     ipureintro; exact ⟨fun h => absurd h he, fun _ => ⟨_, rfl⟩⟩
 
 /-- **`bf.ReadFrom(fileWithoutWriteTo{f})`** (see the file header). -/
-theorem os.wp_ReadFrom_cp (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG := hG))
+theorem os.File.ReadFrom.wp_proofCp (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG := hG))
     (bf f : Loc) (fdd fds : w64) (nd ns : GoString) (dd ds : OsFd) (m : OsMeta) (qm qb : DFrac)
     (bs : List ByteG) (o j : Nat)
     (hfdd : 0 ≤ fdd.toInt) (hfds : 0 ≤ fds.toInt) (hwr : dd.writable = true) (hrd : ds.readable = true)
@@ -151,7 +151,7 @@ theorem os.wp_ReadFrom_cp (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG 
   cases h
   · -- not handled: `spliceToFile`, then `genericReadFrom`
     try wp_auto
-    wp_apply os.wp_wrapSyscallError_errno as %err0 %-
+    wp_apply os.wrapSyscallError.wp_proofErrno as %err0 %-
     try wp_auto
     wp_method_call
     wp_call
@@ -206,7 +206,7 @@ theorem os.wp_ReadFrom_cp (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG 
     iframe
   · -- handled: `wrapSyscallError`, then `wrapErr`
     try wp_auto
-    wp_apply os.wp_wrapSyscallError_errno as %err0 %hw
+    wp_apply os.wrapSyscallError.wp_proofErrno as %err0 %hw
     by_cases he0 : e0 = 0
     · -- `nil`: the copy reached the source's end
       rw [hw.1 he0]

@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__SaveSnapshotPreNE.lean`'s
-`WAL.SaveSnapshot.specPreNE` (`wal.Create.specNE`'s): `WAL__SaveSnapshot.lean`'s `wp_pre` over a writer called
+`WAL.SaveSnapshot.specPreNE` (`wal.Create.specNE`'s): `WAL__SaveSnapshot.lean`'s `wp_proofPre` over a writer called
 only with bytes (`encoder.encode.specGNE`) and `WAL.sync.specPreL` at no old locks (`walPreInL … [] …`, which is
 `walPreIn` unfolded), keeping the fdatasync's witness `¬ FsNoErrIno`.
 -/
@@ -37,7 +37,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **`specPreNES`**: the proof, over any snapshot predicate `Sv` meeting `WalSnapArgOk` (`SnapArg.lean`). -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
     (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
@@ -242,7 +242,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNE (GF := GF) Mr := by
   intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
-  have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES Mr wp_sync wp_encode
+  have h := go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES Mr wp_sync wp_encode
     (walSnapAt Mr) (walSnapArgOk_frozen Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
     w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
   iintro #Hw
@@ -253,7 +253,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNE
   iapply HΦ
   iexact Hpost
 
-/-- **`specPreNEOwned`** (2026-12-12, pbfrac): `wp_preNES` at the owned `walSnapOwnAt`. -/
+/-- **`specPreNEOwned`** (2026-12-12, pbfrac): `wp_proofPreNES` at the owned `walSnapOwnAt`. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwned
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
@@ -268,11 +268,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwne
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNEOwned (GF := GF) Mr := by
   intro w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
-  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES Mr wp_sync wp_encode
+  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES Mr wp_sync wp_encode
     (walSnapOwnAt Mr) (walSnapArgOk_owned Mr wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
     w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
 
-/-- **`specPreNEOwnedAt`** (2026-12-12, pinsnap; ledger 2026-12-12 G8): `wp_preNES` at `walSnapOwnAtP Mr pc`. -/
+/-- **`specPreNEOwnedAt`** (2026-12-12, pinsnap; ledger 2026-12-12 G8): `wp_proofPreNES` at `walSnapOwnAtP Mr pc`. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwnedAt
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
@@ -287,7 +287,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNEOwne
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specPreNEOwnedAt (GF := GF) Mr := by
   intro pc w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
-  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_preNES Mr wp_sync wp_encode
+  exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proofPreNES Mr wp_sync wp_encode
     (walSnapOwnAtP Mr pc) (walSnapArgOk_ownedAt Mr pc wp_Validate wp_GetIndex wp_Marshal) wp_Lock wp_Unlock wp_tail
     w lg dir mds md e lt f snapi enti W B S lim out pend c sp sm al cs hcs hlim hlim47 hsync hseek
 

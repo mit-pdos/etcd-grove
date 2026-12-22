@@ -1,6 +1,6 @@
 /-
 Proof of `RaftNoAx/Spec/go_etcd_io/raft/v3/raftpb/CloneConfState.lean`: the part's own (raft without
-hand-written axioms, `notes/raft-noax-part.md`, "Stage 3a"): `wp_CloneConfState_al`
+hand-written axioms, `notes/raft-noax-part.md`, "Stage 3a"): `CloneConfState.wp_proofAl`
 (`CloneCS.lean`) at `al = false`.
 -/
 module
@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem raftpb.CloneConfState.wp_proof : raftpb.CloneConfState.spec (GF := GF) (hG := hG) :=
-  ⟨fun p dq c => wp_CloneConfState_al p dq c false, wp_CloneConfState_nil⟩
+  ⟨fun p dq c => CloneConfState.wp_proofAl p dq c false, CloneConfState.wp_proofNil⟩
 
 end proof
 

@@ -843,7 +843,7 @@ def gen_copy_proof(q):
     out.append(f"    (App (Val (i @!! go.GoType.PointerType {T}.ty @!! go!\"DeepCopyInto\")) (Val #o))")
     out.append(f"  {{{{ (v' : {T}), RET #(); i ↦{{dq}} v ∗ {n}.own v dq d ∗ o ↦ v' ∗ {n}.own v' (DFrac.own 1) d }}}}")
     out.append("")
-    out.append(f"theorem {n}.wp_DeepCopyInto : {n}.DeepCopyInto.spec (GF := GF) (hG := hG) := by")
+    out.append(f"theorem {n}.DeepCopyInto.wp_proof : {n}.DeepCopyInto.spec (GF := GF) (hG := hG) := by")
     out.append("  intro i o v w dq d")
     out.append("  wp_start as ⟨Hi, Hown, Ho⟩")
     out.append("  icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩")
@@ -870,11 +870,11 @@ def gen_copy_proof(q):
             out.append(f"  icases deepFree_dup _ _ dq (DFrac.own 1) _ $$ {p} with ⟨{p}, {p}'⟩")
         elif k == "time":
             out.append("  try wp_auto")
-            out.append(f"  wp_apply metav1Time.wp_DeepCopyInto $$ [i{sname(p)} o{sname(p)}] as ⟨i{sname(p)}, o{sname(p)}⟩")
+            out.append(f"  wp_apply metav1Time.DeepCopyInto.wp_proof $$ [i{sname(p)} o{sname(p)}] as ⟨i{sname(p)}, o{sname(p)}⟩")
             out.append("  · iframe")
         elif k == "into":
             out.append("  try wp_auto")
-            out.append(f"  wp_apply {kd_name(c)}.wp_DeepCopyInto $$ [i{sname(p)} {p} o{sname(p)}] as %x{p} ⟨i{sname(p)}, {p}, o{sname(p)}, {p}'⟩")
+            out.append(f"  wp_apply {kd_name(c)}.DeepCopyInto.wp_proof $$ [i{sname(p)} {p} o{sname(p)}] as %x{p} ⟨i{sname(p)}, {p}, o{sname(p)}, {p}'⟩")
             out.append("  · iframe")
             news.append((p, f"x{p}"))
         elif k in ("ptr_basic", "ptr_shallow", "ptr_into", "ptr_time"):
@@ -894,12 +894,12 @@ def gen_copy_proof(q):
                 out.append("      icases deepFree_dup _ x dq (DFrac.own 1) e $$ Hx with ⟨Hx, Hx'⟩")
             elif k == "ptr_into":
                 out.append("      try wp_auto")
-                out.append(f"      wp_apply {kd_name(c)}.wp_DeepCopyInto $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩")
+                out.append(f"      wp_apply {kd_name(c)}.DeepCopyInto.wp_proof $$ [Hp Hx «$r0»] as %x' ⟨Hp, Hx, «$r0», Hx'⟩")
                 out.append("      · iframe")
                 out.append("      try wp_auto")
             elif k == "ptr_time":
                 out.append("      try wp_auto")
-                out.append("      wp_apply metav1Time.wp_DeepCopy $$ [Hp] as %t' ⟨Hp, Ht'⟩")
+                out.append("      wp_apply metav1Time.DeepCopy.wp_proof $$ [Hp] as %t' ⟨Hp, Ht'⟩")
                 out.append("      · iframe")
                 out.append("      try wp_auto")
                 out.append("      icases deepFree_dup _ x dq (DFrac.own 1) e $$ Hx with ⟨Hx, Hx'⟩")
@@ -1017,7 +1017,7 @@ def gen_copy_proof(q):
             out.append("          constructor <;> word")
             out.append("        simp only [hb'.1, hb'.2, and_self, ↓reduceIte]")
             out.append("        wp_auto")
-            out.append(f"        wp_apply (wp_slice_elem_deepcopy {ety} {ein} {kd_name(c)}.wp_DeepCopyInto v.{p}' s' vs d.{p}' dq")
+            out.append(f"        wp_apply (wp_slice_elem_deepcopy {ety} {ein} {kd_name(c)}.DeepCopyInto.wp_proof v.{p}' s' vs d.{p}' dq")
             out.append(f"            (sint.nat v.{p}'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩")
             out.append("        · iframe")
             out.append("        try wp_auto")
@@ -1265,7 +1265,7 @@ variable [sem : go.Semantics]
 variable [package_sem : {ns}.Assumptions]
 
 /-- `x.DeepCopy()` of a non-nil `*{R}`: a new `*{R}`, owned whole with the same deep value. -/
-theorem {n}.wp_DeepCopy (l : Loc) (v : {T}) (dq : DFrac) (d : {n}) :
+theorem {n}.DeepCopy.wp_proof (l : Loc) (v : {T}) (dq : DFrac) (d : {n}) :
     {{{{ (l ↦{{dq}} v : IProp GF) ∗ {n}.own v dq d }}}}
       (App (Val (l @!! go.GoType.PointerType {T}.ty @!! go!"DeepCopy")) (Val #()))
     {{{{ (l' : Loc) (v' : {T}), RET #l'; l ↦{{dq}} v ∗ {n}.own v dq d ∗ l' ↦ v' ∗
@@ -1276,7 +1276,7 @@ theorem {n}.wp_DeepCopy (l : Loc) (v : {T}) (dq : DFrac) (d : {n}) :
   wp_if_destruct
   · exact absurd rfl Hlnn
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hnn⟩
-  wp_apply {n}.wp_DeepCopyInto $$ [Hl Hown «$r0»] as %v' ⟨Hl, Hown, «$r0», Hown'⟩
+  wp_apply {n}.DeepCopyInto.wp_proof $$ [Hl Hown «$r0»] as %v' ⟨Hl, Hown, «$r0», Hown'⟩
   · iframe
   try wp_auto
   iapply HΦ
@@ -1287,7 +1287,7 @@ theorem {R}.DeepCopyObject.wp_proof : {R}.DeepCopyObject.spec (GF := GF) (hG := 
   intro l v dq d
   wp_start as ⟨Hl, Hown⟩
   wp_auto
-  wp_apply {n}.wp_DeepCopy $$ [Hl Hown] as %l' %v' ⟨Hl, Hown, Hl', Hown', %Hl'nn⟩
+  wp_apply {n}.DeepCopy.wp_proof $$ [Hl Hown] as %l' %v' ⟨Hl, Hown, Hl', Hown', %Hl'nn⟩
   · iframe
   try wp_auto
   wp_if_destruct

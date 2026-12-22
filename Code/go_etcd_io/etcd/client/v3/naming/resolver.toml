@@ -1,0 +1,13 @@
+# go.etcd.io/etcd/client/v3/naming/resolver (#102 item 7, 2026-12-22): the gRPC resolver of a service's
+# endpoints, with bodies.
+translate = [
+  "!*",
+  "builder", "NewBuilder", "builder.Build", "builder.Scheme",
+  "resolver", "resolver.watch", "resolver.ResolveNow", "resolver.Close", "convertToGRPCEndpoint",
+]
+imports = ["!*", "context", "strings", "sync", "net/url", "google.golang.org/grpc/codes",
+  "google.golang.org/grpc/resolver", "google.golang.org/grpc/status", "go.etcd.io/etcd/client/v3",
+  "go.etcd.io/etcd/client/v3/naming/endpoints"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

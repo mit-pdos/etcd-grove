@@ -41,7 +41,7 @@ variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 
 set_option maxRecDepth 20000 in
 /-- `parsePattern(p)` of a literal pattern. -/
-theorem wp_parsePattern_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
+theorem parsePattern.wp_proofLit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (p : List w8) (hp : litPat p) :
@@ -186,7 +186,7 @@ theorem wp_parsePattern_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG 
         rw [internal.bytealg.indexByte_eq_neg t (W8 123)
           (getElem?_ne_of_pathByte t htb (W8 123) (by decide))]
         try wp_auto
-        wp_apply wp_pathUnescape wp_PathUnescape t
+        wp_apply pathUnescape.wp_proof wp_PathUnescape t
           (fun b hb => pathByte_ne_pct b (htb b hb)) $$ [$Hpkg2]
         try wp_auto
         wp_apply wp_slice_literal (V := net.http.segment) [segVal (.lit t)]
@@ -226,7 +226,7 @@ theorem wp_parsePattern_lit (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG 
         rw [internal.bytealg.indexByte_eq_neg (t.take i) (W8 123)
           (getElem?_ne_of_pathByte _ htb' (W8 123) (by decide))]
         try wp_auto
-        wp_apply wp_pathUnescape wp_PathUnescape (t.take i)
+        wp_apply pathUnescape.wp_proof wp_PathUnescape (t.take i)
           (fun b hb => pathByte_ne_pct b (htb' b hb)) $$ [$Hpkg2]
         try wp_auto
         wp_apply wp_slice_literal (V := net.http.segment) [segVal (.lit (t.take i))]

@@ -83,9 +83,9 @@ theorem errStrCell_of_struct (x : Loc) (msg : GoString) :
 variable [errors_sem : _root_.Perennial.errors.Assumptions]
 
 open Iris.ProgramLogic Iris.Std Iris.ProofMode in
-/-- **`errors.New(msg)`, its `errorString` read-only** (`EtcdGrove.wp_New_errorString_cell`'s
+/-- **`errors.New(msg)`, its `errorString` read-only** (`EtcdGrove.errors.New.wp_proofErrorStringCell`'s
 proof, keeping the whole struct). -/
-theorem wp_New_errorString_struct (msg : GoString) :
+theorem errors.New.wp_proofErrorStringStruct (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! _root_.Perennial.errors.New)) (Val #msg))
     {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x);

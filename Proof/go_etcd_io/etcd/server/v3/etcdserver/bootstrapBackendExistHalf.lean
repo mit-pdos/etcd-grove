@@ -1,8 +1,8 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistHalf.lean` (hNS H7, N4 T4 rev. 4 (G3),
 2026-12-09): `fileutil.Exist(p)` at code's fraction of a claim holding the name's last component. At the program's
-file-extension instances (`backend.theFs`; the claim is `False` without them): no entry, `os.Stat.wp_absentS` (an
-error, any fraction); a file, `os.Stat.wp_fileAnySW`, which fails only where `theFs`'s `FsNoErrAll` allows
+file-extension instances (`backend.theFs`; the claim is `False` without them): no entry, `os.Stat.wp_proofAbsentS` (an
+error, any fraction); a file, `os.Stat.wp_proofFileAnySW`, which fails only where `theFs`'s `FsNoErrAll` allows
 (`fsNoErrAt_of_all`), so `Exist` answers `true`; `Exist.spec` (the WAL Link's `fileutil.wp_Exist`) gives the answer.
 As `bootstrapBackendExistNamed.wp_proof`. Lean-first.
 -/
@@ -58,13 +58,13 @@ theorem bootstrapBackendExistHalf.wp_proofIff
           ⌜err ≠ interface.nil ↔ h.cur !! b = none⌝ }} := by
     iintro %Ψ Hpre HΨ
     rcases hcur : h.cur !! b with _ | n
-    · wp_apply os.Stat.wp_absentS d b R j N dq (DFrac.own q) h qc hb hN hcur $$ Hpre
+    · wp_apply os.Stat.wp_proofAbsentS d b R j N dq (DFrac.own q) h qc hb hN hcur $$ Hpre
         as %fi %err ⟨Hp, Hn, Hperm, %he⟩
       iapply HΨ
       iframe
       ipureintro; simp [he]
     · rcases n with i | J
-      · wp_apply os.Stat.wp_fileAnySW d b R j i N dq (DFrac.own q) h qc hb hN hcur $$ Hpre
+      · wp_apply os.Stat.wp_proofFileAnySW d b R j i N dq (DFrac.own q) h qc hb hN hcur $$ Hpre
           as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
         iapply HΨ
         iframe

@@ -37,7 +37,7 @@ theorem commitRevision_session
   ihave Hops := Hops $$ %Q
   iunfold batchOps at Hops
   icases Hops with ⟨-, -, -, -, -, -, #Hsave, -⟩
-  iapply (auth.authStore.commitRevision.wp_save auth.authStore.Revision.wp_proof st R (.on γa) ti (Lk Q) pending iprop(True)
+  iapply (auth.authStore.commitRevision.wp_proofSave auth.authStore.Revision.wp_proof st R (.on γa) ti (Lk Q) pending iprop(True)
     hs before (fun _ _ => iprop(True))) $$ %Φ [$Hpkg $Hinv $Hlk $Hown $Hcap]
   · isplitr
     · iunfold saveRevisionOp; iexact Hsave

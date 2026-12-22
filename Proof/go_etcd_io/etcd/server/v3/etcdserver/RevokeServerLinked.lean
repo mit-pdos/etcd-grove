@@ -32,8 +32,8 @@ theorem apply_apply_revoke_latest :
 
 theorem apply_uber_revoke_latest :
     apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) true :=
-  apply.uberApplier.Apply.wp_kvLAt true
-    (apply.uberApplier.dispatch.wp_kvLAt true apply.errors.wp_Is txn.wp_ApplySecObserve
+  apply.uberApplier.Apply.wp_proofKvLAt true
+    (apply.uberApplier.dispatch.wp_proofKvLAt true apply.errors.wp_Is txn.wp_ApplySecObserve
       apply.txn.wp_WarnOfExpensiveRequest apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds)
 
 /-- Use the same checks as the ordinary auth applier. Only its delegated
@@ -46,12 +46,12 @@ theorem apply.applierKVL_revoke (E : apply.AEnv GF) (ci : apply.Chain) (inner : 
     apply.applierKVL E Ch (.auth E.authOn ci) ci
       (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) L true := by
   iintro ⟨#Hpkg, #Ha, #HaL, #Hin, #Hclose⟩
-  have hLP := apply.checkLeasePuts.wp_latest (GF := GF) (hG := hG)
-    (apply.checkLeasePutsKeys.wp_latest lease.Lease.Keys.wp_proof)
-  have hPut := apply.checkPutAuth.wp_latest hLP
-  ihave #Hkv := apply.applierKVL_auth apply.authApplierV3.Range.wp_latest
-    apply.authApplierV3.DeleteRange.wp_latest (apply.authApplierV3.Put.wp_latest hPut)
-    (apply.authApplierV3.Txn.wp_latest (apply.CheckTxnAuth.wp_latest (apply.checkTxnPermission.wp_latest hPut)))
+  have hLP := apply.checkLeasePuts.wp_proofLatest (GF := GF) (hG := hG)
+    (apply.checkLeasePutsKeys.wp_proofLatest lease.Lease.Keys.wp_proof)
+  have hPut := apply.checkPutAuth.wp_proofLatest hLP
+  ihave #Hkv := apply.applierKVL_auth apply.authApplierV3.Range.wp_proofLatest
+    apply.authApplierV3.DeleteRange.wp_proofLatest (apply.authApplierV3.Put.wp_proofLatest hPut)
+    (apply.authApplierV3.Txn.wp_proofLatest (apply.CheckTxnAuth.wp_proofLatest (apply.checkTxnPermission.wp_proofLatest hPut)))
     (apply.authApplierV3.LeaseRevoke.wp_latest hLP) E ci inner p L $$ [$Hpkg $Ha $HaL $Hin]
   iunfold apply.applierKVL at Hkv
   icases Hkv with ⟨%ai, %hai, #HP, #HD, #HR, #HT, -⟩
@@ -63,7 +63,7 @@ theorem apply.applierKVL_revoke (E : apply.AEnv GF) (ci : apply.Chain) (inner : 
   · ipureintro; rfl
   iframe HP HD HR HT
   iintro !> %r %rq %id %log %T %rs %Pre %Q %Post %info %hs !> %Φ ⟨Hpre, HL, Htt⟩ HΦ
-  iapply (apply.authApplierV3.LeaseRevoke.wp_latestAt true hLP
+  iapply (apply.authApplierV3.LeaseRevoke.wp_proofLatestAt true hLP
     E Ch ci inner p r rq id log T rs Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ
   simp only [↓reduceIte]
   iframe Hpkg Ha HaL Hclose Htt Hpre HL

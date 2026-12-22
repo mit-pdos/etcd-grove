@@ -1,6 +1,6 @@
 /- **`RawNode.Advance` in both modes** (2026-11-12, trace-check step 4, `hAdv`): the proof of
 `RawNode.Advance.spec` (since step 5 step 4's statement for both modes, until then
-`RawNode.Advance.tracedSpec`, `TracedRunSpecs.lean`), `RawNode.Advance.tracedSpec_proof`, which
+`RawNode.Advance.tracedSpec`, `TracedRunSpecs.lean`), `RawNode.Advance.wp_proofTraced`, which
 `RawNode.Advance.wp_proof` (`RawNode__Advance.lean`) is: one proof. Until then this was `RawNode__Advance.lean`'s proof, untraced only; moved here so that the
 proof file exposes only `wp_proof`. What step 4 changed:
 
@@ -1613,7 +1613,7 @@ private theorem snapack_mode_eq {mode : RNMode} {j : Nat} {c1 c2 : CCState} {fp 
 
 -- (raft-final phase 2) the loop's re-established invariant, past the default budget
 set_option maxHeartbeats 800000 in
-theorem RawNode.Advance.tracedSpec_proof
+theorem RawNode.Advance.wp_proofTraced
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)) :
     RawNode.Advance.spec (GF := GF) (hG := hG) := by
   intro γ rn id rs rd Hunp0 Hunst0 Hbpd HtrT

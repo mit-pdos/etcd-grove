@@ -411,7 +411,7 @@ theorem openStorage.wp_proof
         -- the conf state, non-`nil` (`ownSnapS`), read-only
         wp_apply wp_Snapshot_GetMetadata_S sp DFrac.discard f.snap $$ [$Hsnap] as %pm3 ⟨#Hsm3, -⟩
         iNamed Hsm3
-        wp_apply wp_SnapshotMetadata_GetConfState_field pm3 pc DFrac.discard Hnn.1 $$ [$HC] as -
+        wp_apply raftpb.SnapshotMetadata.GetConfState.wp_proofField pm3 pc DFrac.discard Hnn.1 $$ [$HC] as -
         ihave #Hcs : ownCSM pc DFrac.discard f.snap.Metadata'.ConfState' $$ []
         · iunfold csSet at Hc
           icases Hc with (#Hc | #Hc) <;> iapply csPts_weaken _ _ _ _ $$ Hc

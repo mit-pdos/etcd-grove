@@ -83,7 +83,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 once the context is done (`nodeDone_recv_clause`), and the call returns. (Raft v3.7, stage R5: the message is
 `&pb.Message{Type: pb.MsgTransferLeader.Enum(), From: new(transferee), To: new(lead)}`, built
 into `msgIn` by `msgIn_of_scalar_struct`; `MsgTransferLeader.Enum()` is a new callee.) -/
-private theorem node.TransferLeadership.wp_raw
+private theorem node.TransferLeadership.wp_proofRaw
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.TransferLeadership.specRaw (GF := GF) (hG := hG) := by
   intro γ id n lead transferee ctx cd Htr
@@ -195,7 +195,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 theorem node.TransferLeadership.wp_proof
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.TransferLeadership.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_TransferLeadership_impl (node.TransferLeadership.wp_raw wp_MessageType_Enum)
+  ApiImpl.node.wp_TransferLeadership_impl (node.TransferLeadership.wp_proofRaw wp_MessageType_Enum)
 
 end proof
 

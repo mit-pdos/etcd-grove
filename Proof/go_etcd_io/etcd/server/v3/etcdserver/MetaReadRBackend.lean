@@ -6,8 +6,8 @@
    `schema.raftTermKeyBytes`, proves `metaRangeSpecR` (`MetaReadR.lean`) pinned to
    `ViewR := fun x => ⌜x = metaRaftTermOf D⌝`, handling `none`, 16-byte values (`u64Be_beToU64`),
    and non-16-byte values without any well-formedness assumption on `D`.
-2. `readMembersFromBackend_slot`, `MustReadMembersFromBackend_slot`, and
-   `buildConfStateFromV3store_slot`: proves `buildConfStateFromV3store(lg, be)` directly over a
+2. `schema.membershipBackend.readMembersFromBackend.wp_proofSlot`, `schema.membershipBackend.MustReadMembersFromBackend.wp_proofSlot`, and
+   `buildConfStateFromV3store.wp_proofSlot`: proves `buildConfStateFromV3store(lg, be)` directly over a
    **single reader slot** `metaSlot d.γB d.P d.be` (`rdTok ∗ bOpen rdOpen`), `rbOwnIn`, and
    `rbClaimToks` (returned intact), eliminating BOTH the `threadTok` / `bkRPool` requirement and
    the `rbNoClaim` requirement during `catchUpWithBackend` (which runs before `cluster.Finalize`).
@@ -178,7 +178,7 @@ set_option maxHeartbeats 2000000 in
 /-- **`readMembersFromBackend` over a single reader slot** (I-B, I-CU, W68):
 replaces `bkRPool ∗ threadTok ∗ rbNoClaim` with `rdTok ∗ bOpen qo ∗ rbClaimToks`, returning ALL of
 them intact. Uses `readTx.RLock` / `RUnlock` directly and `rtHeldN_rbOwnIn_idle`. -/
-theorem readMembersFromBackend_slot
+theorem schema.membershipBackend.readMembersFromBackend.wp_proofSlot
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
@@ -364,7 +364,7 @@ theorem readMembersFromBackend_slot
     iframe HRBm HRBr
 
 /-- **`MustReadMembersFromBackend` over a single reader slot** (I-B, I-CU, W68). -/
-theorem MustReadMembersFromBackend_slot
+theorem schema.membershipBackend.MustReadMembersFromBackend.wp_proofSlot
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
@@ -397,7 +397,7 @@ theorem MustReadMembersFromBackend_slot
         rp ↦$ (membership.membersOfBk bk).2 }} := by
   wp_start as ⟨#Hbe, #Hlgf, %Hlg, #HB, Hrd, Ho, Hcl, HRB⟩
   wp_auto
-  wp_apply (readMembersFromBackend_slot hRT hRL hRU hFE hURM hP hID hName hSafe
+  wp_apply (schema.membershipBackend.readMembersFromBackend.wp_proofSlot hRT hRL hRU hFE hURM hP hID hName hSafe
       mb lg d W Pk qo bk hdec hm hmr Pr) $$ [Hrd Ho Hcl HRB]
     as %mp %rp %err ⟨%Herr, Hrd, Ho, Hcl, HRB, Hmr, Hrm⟩
   · iframe Hrd Ho Hcl HRB; iframe #
@@ -412,7 +412,7 @@ theorem MustReadMembersFromBackend_slot
 matches `Robust.bcsBuild.law`'s exact postcondition (`v3ConfStateIs D c`, fresh `Voters'`/`Learners'`
 slices, other fields zero), requiring ONLY `rdTok ∗ bOpen qo ∗ rbClaimToks ∗ rbOwnIn` (NO `threadTok`,
 NO `bkRPool`, NO `rbNoClaim` consumption!). -/
-theorem buildConfStateFromV3store_slot
+theorem buildConfStateFromV3store.wp_proofSlot
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
@@ -451,13 +451,13 @@ theorem buildConfStateFromV3store_slot
   (try wp_auto)
   wp_apply hNMB as %mbl ⟨#Hmblg, #Hmblb⟩
   (try wp_auto)
-  wp_apply (MustReadMembersFromBackend_slot hRT hRL hRU hFE hURM hP hID hName hSafe
+  wp_apply (schema.membershipBackend.MustReadMembersFromBackend.wp_proofSlot hRT hRL hRU hFE hURM hP hID hName hSafe
       mbl lg d W Pk qo bk hdec hm hmr Pr) $$ [Hrd Ho Hcl Hrb] as %mp %rp ⟨Hrd, Ho, Hcl, Hrb, Hmr, -⟩
   · iframe #; iframe; ipureintro; exact hlg
   ihave Hmr := membership.membersReadT_read mp bk $$ Hmr
   imod membersRead_persist mp bk $$ Hmr with ⟨%ml, Hmp, %hdom, #Hmembers⟩
   (try wp_auto)
-  wp_apply wp_confStateFromMembers mp ml (DFrac.own 1) id (membership.learnerOfBk bk)
+  wp_apply confStateFromMembers.wp_proof mp ml (DFrac.own 1) id (membership.learnerOfBk bk)
     $$ [$Hmp $Hmembers] as %cs ⟨-, %keys, %hk, Hv, Hl⟩
   obtain ⟨hkeys, hnodup, hshape⟩ := hk
   (try wp_auto)

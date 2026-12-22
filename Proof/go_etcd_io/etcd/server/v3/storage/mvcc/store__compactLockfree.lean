@@ -43,7 +43,7 @@ private theorem mvcc.wr_share_restoring_excl (γ : mvcc.StoreNames) (q : Qp) :
   ihave %Hv := ghostVar_valid_2 γ.wr () 1 () 1 $$ H1 H2
   exact absurd Hv.1 (Qp_one_add_not_le _)
 
-theorem mvcc.store.compactLockfree.wp_atShare (q : Qp)
+theorem mvcc.store.compactLockfree.wp_proofAtShare (q : Qp)
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
     (h1 : mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG))
     (h2 : traceutil.TODO.spec (GF := GF) (hG := hG))
@@ -100,7 +100,7 @@ theorem mvcc.store.compactLockfree.wp_proof
     (h2 : traceutil.TODO.spec (GF := GF) (hG := hG))
     (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
     mvcc.store.compactLockfree.spec (GF := GF) (hG := hG) := by
-  exact mvcc.store.compactLockfree.wp_atShare 1 h0 h1 h2 h3
+  exact mvcc.store.compactLockfree.wp_proofAtShare 1 h0 h1 h2 h3
 
 end proof
 

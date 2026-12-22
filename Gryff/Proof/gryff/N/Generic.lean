@@ -31,7 +31,7 @@ set_option goose.wp.extras true
 
 /-- `ShouldDelayNextRPC(q, code)` with no delay set (`delayRPC[q]` holds only `false`): `false`,
 the map now also holding `false` at `code`. -/
-theorem wp_ShouldDelayNextRPC (gR : Loc) (dS : GoSlice) (dms : List Loc) (q : Nat) (mp : Loc)
+theorem genericsmr.Replica.ShouldDelayNextRPC.wp_proof (gR : Loc) (dS : GoSlice) (dms : List Loc) (q : Nat) (mp : Loc)
     (M : GMap w8 Bool) (code : w8) (hq : dms[q]? = some mp) (hq3 : q < 3)
     (hM : ∀ c b, M !! c = some b → b = false) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗
@@ -174,7 +174,7 @@ theorem sendmsg_final (X e s1 p1 s2 p2 D : List w8) (c : w8) (e1 e2 e3 : GoInter
     refine ⟨by rw [hk', List.drop_length], ?_⟩
     rw [hk', List.take_length, h2, h2n he2, List.take_length, hY]
 
-theorem wp_SendMsg_gen (gR : Loc) (q : Nat) (hq3 : q < 3) (code : w8) (T : go.GoType) (pm : Loc)
+theorem genericsmr.Replica.SendMsg.wp_proofGen (gR : Loc) (q : Nat) (hq3 : q < 3) (code : w8) (T : go.GoType) (pm : Loc)
     (dS : GoSlice) (dms : List Loc) (mp : Loc) (M : GMap w8 Bool) (hq : dms[q]? = some mp)
     (hM : ∀ c b, M !! c = some b → b = false) (pwS : GoSlice) (pws : List Loc) (w : Loc)
     (hw : pws[q]? = some w) (myId : w32) (wr : wire.WSt GF) (J Q : List w8 → IProp GF)
@@ -194,12 +194,12 @@ theorem wp_SendMsg_gen (gR : Loc) (q : Nat) (hq3 : q < 3) (code : w8) (T : go.Go
   wp_auto
   have hqZ : W64 (sint.Z (W32 (q : Int))) = W64 (q : Int) := by word
   rw [hqZ]
-  wp_apply wp_ShouldDelayNextRPC gR dS dms q mp M code hq hq3 hM $$ [$Hd $HdS $Hmp] as Hmp
+  wp_apply genericsmr.Replica.ShouldDelayNextRPC.wp_proof gR dS dms q mp M code hq hq3 hM $$ [$Hd $HdS $Hmp] as Hmp
   wp_apply wp_slice_literal (V := GoInterface) _
   isplitr
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   ihave %Hlen := ownSlice_len _ _ _ $$ HpwS
   have hql := (List.getElem?_eq_some_iff.1 hw).1
   have hqZ2 : sint.Z (W64 (sint.Z (W32 (q : Int)))) = q := by word

@@ -1,10 +1,10 @@
 /-
 `(*OpError).Error()` over Go's own code (`OpError.Error.impl`, `net.go`), under `opErrOk` (D2,
 precondition approved by the project lead): a message of Go's form, its operation, some string (the network
-and the addresses), `": "`, the error's message (`opErrMsg`, `wp_OpError_Error`). The callees are
+and the addresses), `": "`, the error's message (`opErrMsg`, `OpError.Error.wp_proof`). The callees are
 translated Go but for `TCPAddr.String` (the model's arbitrary string) and `syscall.Errno.Error`
 (translated: some string, given `syscall`'s package fact, `errno_stringMethodSpecLe`; so
-`errStr` is conditional on `syscall.errnoOk`, and so is `wp_OpError_Error`).
+`errStr` is conditional on `syscall.errnoOk`, and so is `OpError.Error.wp_proof`).
 -/
 module
 
@@ -68,7 +68,7 @@ private theorem wp_Errno_Error (n : w64) (Φ : val → IProp GF) :
   iapply HΦ
 
 /-- `TCPAddr.String`'s model: some string. -/
-private theorem wp_TCPAddr_String (p : Loc) (Φ : val → IProp GF) :
+private theorem TCPAddr.String.wp_proof (p : Loc) (Φ : val → IProp GF) :
     (∀ s : GoString, Φ #s) -∗
     WP (App (Val #(methods (go.GoType.PointerType TCPAddr.ty) go!"String" #p)) (Val #())) {{ Φ }} := by
   iintro HΦ
@@ -152,7 +152,7 @@ theorem opErrOk_opErrMsgOk (v : net.OpError) : opErrOk (GF := GF) v ⊢ opErrMsg
 set_option maxHeartbeats 2000000 in
 /-- `e.Error()` on an `*OpError` `pe` whose `Err` has an `Error()` and whose addresses net made
 (`opErrMsgOk`; `opErrOk` gives it): a message of Go's form (`opErrMsg`) for its `Op`. -/
-theorem wp_OpError_Error (pe : Loc) (v : net.OpError) (Φ : val → IProp GF) :
+theorem OpError.Error.wp_proof (pe : Loc) (v : net.OpError) (Φ : val → IProp GF) :
     (pe ↦□ v : IProp GF) -∗ opErrMsgOk v -∗ syscall.errnoOk (GF := GF) -∗
       ▷ (∀ msg : GoString, ⌜opErrMsg v.Op' msg⌝ -∗ Φ #msg) -∗
     WP (App (Val #(methods (go.GoType.PointerType OpError.ty) go!"Error" #pe)) (Val #()))
@@ -174,7 +174,7 @@ theorem wp_OpError_Error (pe : Loc) (v : net.OpError) (Φ : val → IProp GF) :
   icases Hs with (%hs | ⟨%ps, %vs, %hs, #Hps⟩) <;> rw [hs] <;>
   icases Ha with (%ha | ⟨%pa, %aa, %ha, #Hpa⟩) <;> rw [ha]
   all_goals
-    repeat' (first | (wp_if_destruct) | (wp_apply wp_TCPAddr_String as %ts) |
+    repeat' (first | (wp_if_destruct) | (wp_apply TCPAddr.String.wp_proof as %ts) |
       (wp_apply wp_errStr $$ He as %es) | (wp_method_call) |
       (wp_func_call; wp_call) | (wp_auto) | (dsimp only))
   all_goals
@@ -202,7 +202,7 @@ theorem resErr_errStr (k : NetErr) (op : GoString) (src addr : GoInterface)
   rw [_root_.Perennial.fmt.stringMethodSpec_unfold]
   imodintro
   iintro %Φ HΦ
-  iapply wp_OpError_Error $$ Hpe Hok Hsys
+  iapply OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg -
   iapply HΦ

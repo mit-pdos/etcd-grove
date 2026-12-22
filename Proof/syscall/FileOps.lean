@@ -38,7 +38,7 @@ the mapped cells over the bytes it grows the file over: a resize to `tg := max s
 (`Falloc.lean`), its change number `n`. On success the file is grown to `tg`, the new bytes zeros
 (`rsDone`); on failure nothing landed (`rsUndone`) or a prefix of the growth did (`rsDone` at its
 end), and the error witnessed: the file system can fail on an inode, or `tg` is past `maxBytes`. -/
-theorem syscall.Fallocate.wp_grow [go.BasicIntoValInj] (fd off len : w64) (dq : DFrac) (d : OsFd)
+theorem syscall.Fallocate.wp_proofGrow [go.BasicIntoValInj] (fd off len : w64) (dq : DFrac) (d : OsFd)
     (m : OsMeta) (hwr : d.writable = true) (hoff : 0 ≤ off.toInt) (hlen : 0 < len.toInt) :
     {{ osInv (GF := GF) ∗ osFd (GF := GF) fd dq d ∗ osMeta (GF := GF) d.ino (DFrac.own 1) m ∗
         mcellsAny (GF := GF) m.maps m.size (max m.size (off.toNat + len.toNat)) }}
@@ -59,7 +59,7 @@ theorem syscall.Fallocate.wp_grow [go.BasicIntoValInj] (fd off len : w64) (dq : 
   wp_apply wp_osFallocFinishW t d.ino _ m n (Nat.le_max_left _ _) CoPset.subseteq_top
     $$ Hinv Ht as %e Hr %hw
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd
@@ -68,7 +68,7 @@ theorem syscall.Fallocate.wp_grow [go.BasicIntoValInj] (fd off len : w64) (dq : 
   ipureintro; exact hw
 
 /-- `syscall.Fallocate(fd, FALLOC_FL_KEEP_SIZE, off, len)`: no visible change, any errno. -/
-theorem syscall.Fallocate.wp_keep (fd off len : w64) (dq : DFrac) (d : OsFd)
+theorem syscall.Fallocate.wp_proofKeep (fd off len : w64) (dq : DFrac) (d : OsFd)
     (hwr : d.writable = true) (hoff : 0 ≤ off.toInt) (hlen : 0 < len.toInt) :
     {{ osInv (GF := GF) ∗ osFd (GF := GF) fd dq d }}
       (App (App (App (App (Val (@! syscall.Fallocate)) (Val #fd)) (Val #(W32 1)))
@@ -79,7 +79,7 @@ theorem syscall.Fallocate.wp_keep (fd off len : w64) (dq : DFrac) (d : OsFd)
   wp_stub syscall.fsFallocKeep.impl
   wp_apply wp_osFallocKeep fd off len dq d CoPset.subseteq_top hwr hoff hlen $$ Hinv Hfd as %e Hfd
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe
@@ -88,7 +88,7 @@ theorem syscall.Fallocate.wp_keep (fd off len : w64) (dq : DFrac) (d : OsFd)
 description `*lk` (`Whence`, `Start`, `Len`, `Pid` all 0) of type `F_RDLCK`, `F_WRLCK` or `F_UNLCK`
 (`ofdReq`: the request `req`): the extension's OFD lock (`wp_osOfdLockW`), `*lk` read only; a blocking
 request's error witnessed (`¬ FsNoErrIno`). -/
-theorem syscall.FcntlFlock.wp_lock (fd cmd : w64) (lk : Loc) (v : syscall.Flock_t)
+theorem syscall.FcntlFlock.wp_proofLock (fd cmd : w64) (lk : Loc) (v : syscall.Flock_t)
     (d : OsFd) (req : Option Bool) (hcmd : cmd = W64 37 ∨ cmd = W64 38)
     (hwh : v.Whence' = 0) (hst : v.Start' = 0) (hln : v.Len' = 0) (hpid : v.Pid' = 0)
     (hreq : ofdReq v.Type'.toNat = some req) (hw : req = some true → d.writable = true)
@@ -113,7 +113,7 @@ theorem syscall.FcntlFlock.wp_lock (fd cmd : w64) (lk : Loc) (v : syscall.Flock_
       wp_apply wp_osOfdLockW fd _ _ d req CoPset.subseteq_top (by decide) (hreq' _ (by rw [h0]; rfl))
         hw hr hfree $$ Hinv Hfd Ht as %e %hW Hout
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe
@@ -123,7 +123,7 @@ theorem syscall.FcntlFlock.wp_lock (fd cmd : w64) (lk : Loc) (v : syscall.Flock_
 /-- `syscall.FcntlFlock(fd, F_OFD_GETLK, lk)` on any fd (fileutil's package initializer, on fd 0):
 no extension step; `*lk` whole for the call. On success (`e = 0`) its lock description is
 arbitrary, its padding as it was; on failure it is unchanged. -/
-theorem syscall.FcntlFlock.wp_getlk (fd : w64) (lk : Loc) (v : syscall.Flock_t) :
+theorem syscall.FcntlFlock.wp_proofGetlk (fd : w64) (lk : Loc) (v : syscall.Flock_t) :
     {{ (lk ↦ v : IProp GF) }}
       (App (App (App (Val (@! syscall.FcntlFlock)) (Val #fd)) (Val #(W64 36))) (Val #lk))
     {{ (e : w64), RET #(errnoErr e); ∃ v' : syscall.Flock_t, lk ↦ v' ∗
@@ -154,7 +154,7 @@ theorem syscall.FcntlFlock.wp_getlk (fd : w64) (lk : Loc) (v : syscall.Flock_t) 
     exact ⟨rfl, rfl, fun h => absurd rfl h⟩
   · rw [decide_eq_false (show e ≠ W64 0 from he)]
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ
     iexists v

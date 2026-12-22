@@ -230,8 +230,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of restoreChunkKeys))
   -- translated initializer of defaultCompactionBatchLimit))
   wp_apply _root_.Perennial.context.wp_New_errorString as %xRNF ⟨-, #MRNF⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xCP ⟨#MCP, #CCP⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xFR ⟨#MFR, #CFR⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xCP ⟨#MCP, #CCP⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xFR ⟨#MFR, #CFR⟩
   -- translated initializer of defaultCompactionSleepInterval))
   -- translated initializer of rangeCounter))
   wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %crangeCounter ⟨#CrangeCounter, #NrangeCounter⟩
@@ -371,8 +371,8 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of ErrEmptyWatcherRange))
   -- translated initializer of ErrWatcherDuplicateID))
   -- translated initializer of watchBatchMaxRevs))
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xWNE ⟨#MWNE, #CWNE⟩
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xEWR ⟨#MEWR, #CEWR⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xWNE ⟨#MWNE, #CWNE⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xEWR ⟨#MEWR, #CEWR⟩
   wp_apply _root_.Perennial.context.wp_New_errorString as %xWDI ⟨-, #MWDI⟩
   -- the translated init.«0»
   wp_func_call

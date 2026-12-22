@@ -38,7 +38,7 @@ theorem userAdd_session
   ihave HB := adminBatchAt_session be (.on γa) P f T Wb Pre Q Post Pr BL $$ Hbatch
   ihave Hfinish := session_finish γa hs (stepOf (userAddF name nob)) P Q Post Pr final
     (fun x o hx ho => by rw [show o = _ from ho]; exact Hfinal x hx) $$ Hclose
-  iapply (auth.authStore.UserAdd.wp_batch h_refresh h_selectPassword h_String h_Info
+  iapply (auth.authStore.UserAdd.wp_proofBatch h_refresh h_selectPassword h_String h_Info
     st R (.on γa) T Wb (mvcc.api.hookRun P f Pre Q BL) iprop(True) (sessionClose P Q Post Pr)
     hs Pre Post r name nob b0 sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hsure $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hrun $Hfinish $Hcap] HΦ

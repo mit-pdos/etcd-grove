@@ -1,5 +1,5 @@
 /-
-`node.dereference.spec`, its lemmas and `node.dereference.wp_aux` (the proof over the node's
+`node.dereference.spec`, its lemmas and `node.dereference.wp_proofAux` (the proof over the node's
 cached children, by its callees' specs), out of `NodeDeref.lean` so that `BucketDeref.lean` imports
 them without the proof (import tiers, 2026-11-18).
 -/
@@ -69,7 +69,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem node.dereference.wp_aux (hK : internal.common.Inode.Key.spec (GF := GF) (hG := hG))
+theorem node.dereference.wp_proofAux (hK : internal.common.Inode.Key.spec (GF := GF) (hG := hG))
     (hV : internal.common.Inode.Value.spec (GF := GF) (hG := hG))
     (hSK : internal.common.Inode.SetKey.spec (GF := GF) (hG := hG))
     (hSV : internal.common.Inode.SetValue.spec (GF := GF) (hG := hG))

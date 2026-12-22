@@ -184,7 +184,7 @@ theorem confVal_eq (cf : RCfg) (hc : cf.Ok) (ps : GoSlice) :
   rfl
 
 set_option goose.wp.extras true in
-theorem wp_configure (D : ConfNetDeps (GF := GF)) (ps : GoSlice) (cf : RCfg) (hc : cf.Ok) :
+theorem configure.wp_proofCore (D : ConfNetDeps (GF := GF)) (ps : GoSlice) (cf : RCfg) (hc : cf.Ok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.examples.rabianet ∗
         (globalAddr rabia.internal.config.Conf ↦ (zeroValDef : rabia.internal.config.Config)) }}
       (App (App (App (Val (@! rabia.examples.rabianet.configure)) (Val #ps)) (Val #(confV cf)))
@@ -357,7 +357,7 @@ theorem configure.wp_proof (D : ConfNetDeps (GF := GF)) : configure.spec (GF := 
   intro ps cf
   iintro %Φ ⟨#Hpkg, %hc, HC, #Hps⟩ HΦ
   iapply wp_fupd
-  wp_apply wp_configure D ps cf hc $$ [$Hpkg $HC] as HC
+  wp_apply configure.wp_proofCore D ps cf hc $$ [$Hpkg $HC] as HC
   ipersist HC
   imodintro
   iapply HΦ

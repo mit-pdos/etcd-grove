@@ -94,9 +94,9 @@ theorem putRespMsgK_eq (l : Loc) (m : PutRespM) :
   cases prev <;> rfl
 
 /-- **A prefixed range's reply holds keys with the prefix**. -/
-theorem rangeStOk_keys (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
-    rangeStOk (rangeWireOf (o.pfx P)) Q m ⊢
-      rangeStOk (rangeWireOf (o.pfx P)) Q m ∗ ⌜∀ v ∈ m.kvs, P <+: v.key⌝ := by
+theorem rangeStOk_keys (γ : KVNames) (P : GoString) (o : OpFull) (Q : KVState → IProp GF) (m : RangeRespM) :
+    rangeStOk γ (rangeWireOf (o.pfx P)) Q m ⊢
+      rangeStOk γ (rangeWireOf (o.pfx P)) Q m ∗ ⌜∀ v ∈ m.kvs, P <+: v.key⌝ := by
   iintro H
   iunfold rangeStOk at H
   icases H with ⟨%σ, HQ, %h⟩

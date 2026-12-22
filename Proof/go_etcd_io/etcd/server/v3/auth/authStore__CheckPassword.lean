@@ -30,15 +30,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-/-- `IsAuthEnabled` and `lockedReadTx` are read with the caller's lower bound (`wp_lb`, proved outright in
+/-- `IsAuthEnabled` and `lockedReadTx` are read with the caller's lower bound (`wp_proofLb`, proved outright in
 `Fresh.lean` and `ReadLb.lean`; not callee hypotheses, which the linker would give the bound-free specs). -/
 theorem auth.authStore.CheckPassword.wp_proof
     (h_Compare : bcrypt.CompareHashAndPassword.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.CheckPassword.spec (GF := GF) (hG := hG) := by
-  have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_lb (GF := GF) (hG := hG)
-  have h_lockedReadTx := auth.authStore.lockedReadTx.wp_lb (GF := GF) (hG := hG)
+  have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_proofLb (GF := GF) (hG := hG)
+  have h_lockedReadTx := auth.authStore.lockedReadTx.wp_proofLb (GF := GF) (hG := hG)
   intro st R M username password i
   wp_start as ⟨#Hinv, Hen, Hbr, HR, #Hlb⟩
   icases authErrVar_of_init .authNotEnabled $$ Hpkg with ⟨%eNE, #HeNE⟩

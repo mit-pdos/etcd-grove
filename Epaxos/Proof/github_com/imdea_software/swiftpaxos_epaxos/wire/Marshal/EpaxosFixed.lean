@@ -28,7 +28,7 @@ variable [EpBufioDeps GF]
 
 set_option goose.wp.extras true
 
-theorem epaxos.Prepare.Marshal.wp (l : Loc) (dq : DFrac) (m : model.Prepare) :
+theorem epaxos.Prepare.Marshal.wp_proof (l : Loc) (dq : DFrac) (m : model.Prepare) :
     marshalTriple (pkgInit_epaxos (GF := GF)) (l @!! go.GoType.PointerType epaxos.Prepare.ty @!! go!"Marshal")
       (ownPrepare l m dq) (model.encPrepare m) := by
   intro bw wr sent pend err
@@ -53,7 +53,7 @@ theorem epaxos.Prepare.Marshal.wp (l : Loc) (dq : DFrac) (m : model.Prepare) :
     iframe LeaderId Replica Instance Ballot
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encPrepare]) $$ Hw
 
-theorem epaxos.AcceptReply.Marshal.wp (l : Loc) (dq : DFrac) (m : model.AcceptReply) :
+theorem epaxos.AcceptReply.Marshal.wp_proof (l : Loc) (dq : DFrac) (m : model.AcceptReply) :
     marshalTriple (pkgInit_epaxos (GF := GF))
       (l @!! go.GoType.PointerType epaxos.AcceptReply.ty @!! go!"Marshal")
       (ownAcceptReply l m dq) (model.encAcceptReply m) := by
@@ -79,7 +79,7 @@ theorem epaxos.AcceptReply.Marshal.wp (l : Loc) (dq : DFrac) (m : model.AcceptRe
     iframe Replica Instance Ballot
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encAcceptReply]) $$ Hw
 
-theorem epaxos.TryPreAcceptReply.Marshal.wp (l : Loc) (dq : DFrac) (m : model.TryPreAcceptReply) :
+theorem epaxos.TryPreAcceptReply.Marshal.wp_proof (l : Loc) (dq : DFrac) (m : model.TryPreAcceptReply) :
     marshalTriple (pkgInit_epaxos (GF := GF))
       (l @!! go.GoType.PointerType epaxos.TryPreAcceptReply.ty @!! go!"Marshal")
       (ownTryPreAcceptReply l m dq) (model.encTryPreAcceptReply m) := by
@@ -345,17 +345,17 @@ theorem epaxos.New.spec_all : ∀ k, epaxos.New.spec (GF := GF) k := by
 theorem epaxos.Marshal.spec_prepare : epaxos.Marshal.spec (GF := GF) MsgKind.prepare := by
   intro l dq _ _ m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.Prepare.Marshal.wp l dq _
+  exact epaxos.Prepare.Marshal.wp_proof l dq _
 
 theorem epaxos.Marshal.spec_acceptReply : epaxos.Marshal.spec (GF := GF) MsgKind.acceptReply := by
   intro l dq _ _ m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.AcceptReply.Marshal.wp l dq _
+  exact epaxos.AcceptReply.Marshal.wp_proof l dq _
 
 theorem epaxos.Marshal.spec_tryPreAcceptReply : epaxos.Marshal.spec (GF := GF) MsgKind.tryPreAcceptReply := by
   intro l dq _ _ m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.TryPreAcceptReply.Marshal.wp l dq _
+  exact epaxos.TryPreAcceptReply.Marshal.wp_proof l dq _
 
 end heap
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos

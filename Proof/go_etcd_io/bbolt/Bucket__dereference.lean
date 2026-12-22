@@ -62,7 +62,7 @@ theorem Bucket.dereference.wp_proof (hRoot : node.root.spec (GF := GF) (hG := hG
     rw [← Hrl]; exact (Hpre.2.2.1 X.rl B (by rw [Hrl]; exact HB)).1
   have Hp : X.t.bs !! tx.[Tx, go!"root"] = some B ∧ tx.[Tx, go!"root"] ∈ X.liveB ∧ derefPre X ∧
     liveFresh X := ⟨HB, Hlive, Hpre, Hfresh⟩
-  iapply (Bucket.dereference.wp_aux hRoot hND) $$ %K %tx %r %m %X %(tx.[Tx, go!"root"]) %B %Hp Hw
+  iapply (Bucket.dereference.wp_proofAux hRoot hND) $$ %K %tx %r %m %X %(tx.[Tx, go!"root"]) %B %Hp Hw
   inext
   iintro %X' ⟨Hw, %HX'⟩
   iapply HΦ

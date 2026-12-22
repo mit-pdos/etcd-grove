@@ -59,7 +59,7 @@ theorem os.Remove.wp_proofDirS : os.Remove.specDirS (GF := GF) (hG := hG) := by
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d b ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
       osNames j (.only [b]) (DFrac.own 1) h)
     (fun e => iprop(⌜e ≠ W64 0⌝ ∗ name_ptr ↦ child d b ∗ osPathS R d (DFrac.own qd) j ∗
@@ -84,7 +84,7 @@ theorem os.Remove.wp_proofDirS : os.Remove.specDirS (GF := GF) (hG := hG) := by
     wp_apply +noauto wp_osUnlinkSN_none R d b j (.only [b]) (DFrac.own qd) (DFrac.own 1) h t s0 1 hb hbN hnf
       CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk as %e %he Hperm Hp Hn
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     try dsimp only
@@ -103,7 +103,7 @@ theorem os.Remove.wp_proofDirS : os.Remove.specDirS (GF := GF) (hG := hG) := by
   try wp_auto
   rw [recv_eq_func_mk]
   -- the rmdir loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d b ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
       osNames J (.except []) (DFrac.own 1) hJ ∗ os.rmDirSt j b h hJ)
     (fun e1 => iprop(name_ptr ↦ child d b ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
@@ -146,7 +146,7 @@ theorem os.Remove.wp_proofDirS : os.Remove.specDirS (GF := GF) (hG := hG) := by
         · iframe
         rw [Qp.half_add_half qd]
         try wp_auto
-        wp_apply wp_errnoErr
+        wp_apply errnoErr.wp_proof
         try wp_auto
         iapply HΦ'
         try dsimp only
@@ -172,7 +172,7 @@ theorem os.Remove.wp_proofDirS : os.Remove.specDirS (GF := GF) (hG := hG) := by
           CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn HJ Hk1
           as %e1 Hperm Hp HJ Hres
         try wp_auto
-        wp_apply wp_errnoErr
+        wp_apply errnoErr.wp_proof
         try wp_auto
         iapply HΦ'
         try dsimp only
@@ -212,7 +212,7 @@ theorem os.Remove.wp_proofDirS : os.Remove.specDirS (GF := GF) (hG := hG) := by
       wp_apply +noauto wp_osRmdirSN_none R d b j (.only [b]) (DFrac.own qd) (DFrac.own 1) h' t1 s1 1 hb hbN hnd
         CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk1 as %e1 %he1 Hperm Hp Hn
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only

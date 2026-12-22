@@ -3,7 +3,7 @@ Port of `election_proof/proof_RawNode__Advance.v` (857d09190).
 
 (#33 S4, P-raft-3) **From the strengthened triple**: `RawNode.Advance.wp_absProof`
 (`RawNode__AdvanceAbs.lean`), whose triple outside the harness's scope is the old one (`spec_of_abs`, `RawNodeSpecOfAbs.lean`).
-Its proof outside the scope is `RawNode.Advance.tracedSpec_proof` (`TracedRawNodeAdvance.lean`, the
+Its proof outside the scope is `RawNode.Advance.wp_proofTraced` (`TracedRawNodeAdvance.lean`, the
 proof for both modes since 2026-11-12, trace-check step 4), unchanged.
 -/
 module

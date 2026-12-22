@@ -73,7 +73,7 @@ theorem watcher.Compact.wp_proof : watcher.Compact.spec (GF := GF) (hG := hG) :=
   | opened =>
     simp only [watcherAt, WatcherPhase.cancelAfter]
     unfold watcherClosePub
-    wp_apply Once.wp_Do_frame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
+    wp_apply Once.Do.wp_proofFrame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
       iprop(∃ sc c, watcherClosed γ sc c) (watcherOpen γ sent)
       (watcherClosed γ sent (some compactRev)) _ $$ [$Honce $Hph] as ⟨#HQ, HR⟩
     · unfold onceFrameSpec
@@ -98,7 +98,7 @@ theorem watcher.Compact.wp_proof : watcher.Compact.spec (GF := GF) (hG := hG) :=
   | closed c =>
     simp only [watcherAt, WatcherPhase.cancelAfter]
     ihave #Hcl := Hph
-    wp_apply Once.wp_Do_frame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
+    wp_apply Once.Do.wp_proofFrame (watcherStopOnceAddr w) (watcherOnceP (hG := hG) w γ)
       iprop(∃ sc c, watcherClosed γ sc c) emp emp _ $$ [$Honce] as -
     · -- the closure cannot run: the right to close is gone
       isplitr

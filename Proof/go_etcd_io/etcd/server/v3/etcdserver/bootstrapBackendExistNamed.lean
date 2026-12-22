@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistNamed.lean` (B4-R R4 task 4, 2026-12-06):
 `fileutil.Exist(p)` of a name naming the file `i`, at code's fraction of its claim, answers `true`. At the program's
-file-extension instances (`backend.theFs`; the claim is `False` without them): `os.Stat.wp_fileAnySW` (any fraction of
+file-extension instances (`backend.theFs`; the claim is `False` without them): `os.Stat.wp_proofFileAnySW` (any fraction of
 the entry's claim) fails only where the file system may fail, which `theFs`'s `FsNoErrAll` excludes on the fitting path
 (`fsNoErrAt_of_all`), so `Stat` succeeds and `Exist.spec` (the WAL Link's `fileutil.wp_Exist`) answers `true`.
 `bootstrapBackendExistHolds.wp_proof`'s file case at a fraction. Lean-first.
@@ -54,7 +54,7 @@ theorem bootstrapBackendExistNamed.wp_proof
       {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R d dq J ∗
           osNames J (.only [b]) (DFrac.own q) h ∗ osCallPerm (callKey R d) qc ∗ ⌜err = interface.nil⌝ }} := by
     iintro %Ψ Hpre HΨ
-    wp_apply os.Stat.wp_fileAnySW d b R J i (.only [b]) dq (DFrac.own q) h qc hb
+    wp_apply os.Stat.wp_proofFileAnySW d b R J i (.only [b]) dq (DFrac.own q) h qc hb
       (by simp [NameSet.Mem]) hi $$ Hpre as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
     iapply HΨ
     iframe

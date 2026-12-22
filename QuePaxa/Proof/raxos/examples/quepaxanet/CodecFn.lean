@@ -36,7 +36,7 @@ variable [bvi : go.BasicIntoValInj]
 set_option goose.wp.extras true
 
 /-- `DecOut` on nothing fails. -/
-theorem wp_DecOut_nil (b : GoSlice) (dq : DFrac) :
+theorem DecOut.wp_proofNil (b : GoSlice) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet ∗ b ↦*{dq} ([] : List w8) }}
       (App (Val (@! raxos.examples.quepaxanet.DecOut)) (Val #b))
     {{ (x : Out), RET (PairV #x #false); True }} := by
@@ -49,7 +49,7 @@ theorem wp_DecOut_nil (b : GoSlice) (dq : DFrac) :
   · exfalso; revert Hif; have := Hbl.1; simp only [List.length_nil] at this; word
 
 /-- **`Codec()` meets `codecOk`** of the kit's store. -/
-theorem codec_proof : Codec.spec (GF := GF) (hG := hG) := by
+theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
   intro γ
   wp_start
   wp_auto
@@ -64,7 +64,7 @@ theorem codec_proof : Codec.spec (GF := GF) (hG := hG) := by
     iintro %i
     iintro !> %Φ' - HΦ'
     wp_auto
-    wp_apply wp_EncIn as %b Hb
+    wp_apply EncIn.wp_proof as %b Hb
     iapply HΦ'
     rw [show kin (In.mk i.1.put i.1.k i.1.v) = i.1 from rfl]
     iexact Hb
@@ -73,7 +73,7 @@ theorem codec_proof : Codec.spec (GF := GF) (hG := hG) := by
     iintro %i %b %dq
     iintro !> %Φ' Hb HΦ'
     wp_auto
-    wp_apply wp_DecIn i.1 b dq $$ [Hb]
+    wp_apply DecIn.wp_proof i.1 b dq $$ [Hb]
     · iexact Hb
     iapply HΦ'
     ipureintro
@@ -88,7 +88,7 @@ theorem codec_proof : Codec.spec (GF := GF) (hG := hG) := by
       · exact ⟨_, _, _, h⟩
     iintro !> %Φ' - HΦ'
     wp_auto
-    wp_apply wp_EncOut as %b Hb
+    wp_apply EncOut.wp_proof as %b Hb
     ihave %Hbl := ownSlice_len _ _ _ $$ Hb
     have hlt : (encOutB u f w).length < 2 ^ 63 := by
       have := Hbl.1; simp only at this; rw [this]; word
@@ -106,7 +106,7 @@ theorem codec_proof : Codec.spec (GF := GF) (hG := hG) := by
     by_cases hlt : (encOutB u f w).length < 2 ^ 63
     · rw [encOutV_outV u f w hlt]
       wp_auto
-      wp_apply wp_DecOut u f w b dq $$ [Hb]
+      wp_apply DecOut.wp_proof u f w b dq $$ [Hb]
       · iexact Hb
       iapply HΦ'
       ipureintro
@@ -123,7 +123,7 @@ theorem codec_proof : Codec.spec (GF := GF) (hG := hG) := by
         exact hlt hpl
       rw [he]
       wp_auto
-      wp_apply wp_DecOut_nil b dq $$ [Hb] as %x -
+      wp_apply DecOut.wp_proofNil b dq $$ [Hb] as %x -
       · iexact Hb
       iapply HΦ'
       ipureintro

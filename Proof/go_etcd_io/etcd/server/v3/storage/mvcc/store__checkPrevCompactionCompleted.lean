@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.store.checkPrevCompactionCompleted.wp_ordinary
+theorem mvcc.store.checkPrevCompactionCompleted.wp_proofOrdinary
     (h0 : mvcc.UnsafeReadScheduledCompact.spec (GF := GF) (hG := hG))
     (h1 : mvcc.UnsafeReadFinishedCompact.spec (GF := GF) (hG := hG)) :
     mvcc.store.checkPrevCompactionCompleted.ordinary (GF := GF) (hG := hG) := by
@@ -73,7 +73,7 @@ theorem mvcc.store.checkPrevCompactionCompleted.wp_ordinary
     iframe HRTok
     iapply Hfclose; iunfold mvcc.storeFields; simp only [named]; iframe
 
-theorem mvcc.store.checkPrevCompactionCompleted.wp_resume
+theorem mvcc.store.checkPrevCompactionCompleted.wp_proofResume
     (h0 : mvcc.UnsafeReadScheduledCompact.spec (GF := GF) (hG := hG))
     (h1 : mvcc.UnsafeReadFinishedCompact.spec (GF := GF) (hG := hG)) :
     mvcc.store.checkPrevCompactionCompleted.resume (GF := GF) (hG := hG) := by
@@ -116,8 +116,8 @@ theorem mvcc.store.checkPrevCompactionCompleted.wp_proof
     (h0 : mvcc.UnsafeReadScheduledCompact.spec (GF := GF) (hG := hG))
     (h1 : mvcc.UnsafeReadFinishedCompact.spec (GF := GF) (hG := hG)) :
     mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG) := by
-  exact ⟨mvcc.store.checkPrevCompactionCompleted.wp_ordinary h0 h1,
-    mvcc.store.checkPrevCompactionCompleted.wp_resume h0 h1⟩
+  exact ⟨mvcc.store.checkPrevCompactionCompleted.wp_proofOrdinary h0 h1,
+    mvcc.store.checkPrevCompactionCompleted.wp_proofResume h0 h1⟩
 
 end proof
 

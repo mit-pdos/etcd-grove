@@ -54,7 +54,7 @@ local macro "freele_unchanged" : tactic => `(tactic| (
 two cases so that `word`/`omega` can use it. An occupied slot `idx` (i.e. `i < count`)
 is inside the buffer by `InflightsOk`'s last conjunct: either the occupied range does
 not wrap and ends inside the buffer, or the buffer is the whole ring. -/
-private theorem wp_Inflights_FreeLE_internal (l : Loc) (r : InflightsRing) (to : w64) :
+private theorem Inflights.FreeLE.wp_proofInternal (l : Loc) (r : InflightsRing) (to : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.tracker ∗
         "Hin" ∷ ownInflightsRaw l r }}
       (App (Val (l @!! go.GoType.PointerType tracker.Inflights.ty @!! go!"FreeLE")) (Val #to))
@@ -164,7 +164,7 @@ theorem tracker.Inflights.FreeLE.wp_proof :
   ihave Hin : iprop(∃ r, ownInflightsRaw l r ∗ ⌜r.win = i⌝) $$ [Hin]
   · unfold ownInflights; simp only [named]; iexact Hin
   icases Hin with ⟨%r, Hin, %Hiabs⟩
-  iapply wp_Inflights_FreeLE_internal $$ [$Hinit $Hin]
+  iapply Inflights.FreeLE.wp_proofInternal $$ [$Hinit $Hin]
   inext
   iintro %r' ⟨Hin, %Hfreed⟩
   iapply HΦ

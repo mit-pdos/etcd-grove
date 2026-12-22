@@ -244,7 +244,7 @@ theorem swift.Replica.handleMsg.wp_proofSync (RC : Loc → w32 → IProp netDist
   · iPkgInit
   try wp_auto
   wp_bind (App (App (Val (@! swift.ghostCommit)) (Val _)) (Val _))
-  iapply (swift.wp_ghostCommit c.γ c.k bw x iprop(swift.epochTok c.γe qe (b, b) ∗
+  iapply (swift.ghostCommit.wp_proof c.γ c.k bw x iprop(swift.epochTok c.γe qe (b, b) ∗
     swift.rowTok c.γo b (toCmdId x) (swift.rvSync.1, swift.rvSync.2.1, swift.rvSync.2.2.1, true) ∗
     sp.committed c.γ c.r b (toCmdId x))) $$ [Het Htok]
   · iframe #

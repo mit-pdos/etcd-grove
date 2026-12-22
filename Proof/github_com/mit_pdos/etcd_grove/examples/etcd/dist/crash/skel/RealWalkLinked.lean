@@ -274,7 +274,7 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   robust's twin `btfTornOpen.law`). -/
   bh : ∀ cfg, R.cfgOk cfg → walU.backendHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) (R.FD L) cfg
   /-- (G1) `bootstrapWALFromSnapshot` at a torn first `Save` does not return. T1's: the torn arm over the store's lent
-  rows (`wp_tornLentG`, as `Robust.walHaveTornW`), the hard-stop arm (`walDecStopI`) awaiting a lent lemma. -/
+  rows (`wp_proofTornLentG`, as `Robust.walHaveTornW`), the hard-stop arm (`walDecStopI`) awaiting a lent lemma. -/
   oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
 
 /-- I-F, I-B, I-S. The remaining open born-store operation at `FDB` (G2's `dataU.serverRows.law`). Every other `DataUI`

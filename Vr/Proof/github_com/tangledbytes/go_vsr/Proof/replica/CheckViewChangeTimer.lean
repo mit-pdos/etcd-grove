@@ -37,7 +37,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- The timers' third check. -/
-theorem replica.wp_checkViewChangeTimer (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
+theorem replica.Replica.checkViewChangeTimer.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp }}
       (App (Val (rp @!! go.GoType.PointerType replica.Replica.ty @!! go!"checkViewChangeTimer")) (Val #()))
@@ -48,7 +48,7 @@ theorem replica.wp_checkViewChangeTimer (H : replica.Hyps (GF := GF) (hG := hG))
   unfold replica.repInv
   iNamed Hinv
   wp_auto
-  wp_apply (replica.wp_potentialPrimary rp v ms n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.potentialPrimary.wp_proof rp v ms n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   try wp_auto
   wp_if_destruct

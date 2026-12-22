@@ -108,7 +108,7 @@ theorem dialErr_errStr (x e err et ed : GoInterface) :
   rw [_root_.Perennial.fmt.stringMethodSpec_unfold]
   imodintro
   iintro %Φ HΦ
-  iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+  iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg -
   iapply HΦ
