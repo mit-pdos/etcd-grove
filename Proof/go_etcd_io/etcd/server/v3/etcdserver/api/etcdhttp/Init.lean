@@ -14,17 +14,25 @@ default registry (`MustRegister`), with the rights to their names.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
+public import Perennial.Proof.bytes.Link
+public import Perennial.Proof.context.Link
 public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.strings.Link
 public import Proof.encoding.json.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Init
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.version.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
+public import Proof.go_etcd_io.etcd.server.v3.auth.Init
+public import Proof.go_etcd_io.etcd.server.v3.config.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Init
+public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.net.http.Init
+public import Proof.path.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
 public import Proof.github_com.prometheus.client_golang.prometheus.VecOk
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
