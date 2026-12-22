@@ -100,7 +100,8 @@ puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the serv
 nil. -/
 def alarmApplyOk (a : Loc) (PA : AlarmSet → Prop) : IProp GF :=
   -- The pointer survives replacement independently of the installed backend writer.
-  iprop(⌜a ≠ null⌝ ∗ □ ∀ (_ : ∀ S p, PA (alarmRaise S p) ∧ PA (alarmClear S p)) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
+  iprop(⌜a ≠ null⌝ ∗ □ ∀ (_ : ∀ S p, PA (alarmRaise S p) ∧ PA (alarmClear S p))
+      (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
     apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)

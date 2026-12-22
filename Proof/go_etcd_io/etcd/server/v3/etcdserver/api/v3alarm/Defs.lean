@@ -6,7 +6,8 @@ Rocq counterpart).
 An `AlarmStore` keeps its alarms in `a.types`, a map from an alarm type to the set of the
 members that raised it (an `alarmSet`, a map from a member id to its `*AlarmMember`), under the
 mutex `a.mu`. `isAlarmStore a PA` (persistent) is that mutex with its lock invariant
-`alarmLockInv a PA` (`PA` holds of the store's set at all times, #102 item 9): the map `a.types` and every set in it, owned (`Activate`/`Deactivate`, out of
+`alarmLockInv a PA` (`PA` holds of the store's set at all times, #102 item 9): the map `a.types` and
+every set in it, owned (`Activate`/`Deactivate`, out of
 scope, change them under the lock), and (D22 receiver epochs, S7c, 2026-10-23) half of the
 store's backend `a.be`, whose other half is its user's (`alarmBeOn a d`: the server's apply
 thread, the only caller of `Activate`, `Deactivate` and `Recover`): `Recover` (since the fork's

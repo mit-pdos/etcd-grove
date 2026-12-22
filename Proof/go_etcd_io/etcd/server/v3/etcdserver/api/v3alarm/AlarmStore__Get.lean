@@ -96,6 +96,7 @@ theorem alarmUser_agree (a : Loc) (tm : GoMap) (S : AlarmSet) (ob : Option (Loc 
     ipureintro; intro x h; cases h
   | some x =>
     obtain ⟨be, S'⟩ := x
+    dsimp only
     iintro ⟨Hon, Ht, Hm⟩
     iunfold alarmSt at Hon
     icases Hon with ⟨%abl, %lg, %tm', %Hlg, Hbe', #Hb, #Hl, Ht', Hm'⟩
@@ -132,6 +133,7 @@ theorem alarmGet_post (a : Loc) (PA : AlarmSet → Prop) (aty : w32) (ob : Optio
     ipureintro; exact ⟨hPA, hl⟩
   | some x =>
     obtain ⟨be, S'⟩ := x
+    dsimp only
     iintro ⟨Hon, %ps, %l, Hsl, Hps, %hl⟩
     iframe Hon
     iexists ps, l
@@ -300,7 +302,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
       ipureintro; exact hPA
     (try wp_auto)
     iapply HΦ
-    iapply alarmGet_post a PA aty ob S sl hPA hob
+    iapply alarmGet_post a PA _ ob S sl hPA hob
     iframe Hon
     iexists ps, l
     iframe Hsl Hps
