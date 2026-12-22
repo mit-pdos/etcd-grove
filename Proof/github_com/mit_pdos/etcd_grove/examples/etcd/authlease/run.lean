@@ -132,7 +132,7 @@ theorem serve_member_lease [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
             ⌜E.authMode = .on γa ∧ R.E = E ∧ R.s = s⌝ ∗ isServerReadM true s E ρ.rd ∗
             □ (srvTLSId s -∗ False) ∗ akKVOn addr s E { ρ with wait := γw } cid mid ∗
             setupAuthServed addr s E { ρ with wait := γw } ∗
-            isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+            isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa) ∗
             etcdstart.etcdLeaseServedOn addr s E { ρ with wait := γw }) }} := by
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ

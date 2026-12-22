@@ -47,8 +47,9 @@ abbrev Client.getToken.spec : Prop :=
       -- token and no user name returns at once
       □ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ ([] : GoString) -∗
         ⌜err = GoInterface.nil⌝) ∗
-      -- (#101 item 6, 2026-12-21) never `ErrAuthNotEnabled`, which it turns into `nil`
-      notAuthOffErr err) }}
+      -- (#101 item 6, 2026-12-21) never `ErrAuthNotEnabled`, which it turns into `nil`, nor (2026-12-22) a
+      -- denial or an empty user, which `Authenticate` never answers
+      notRefreshDesc err) }}
 
 /-- `Client.getToken.spec`, for a caller that asks for the fact `Authenticate` gives (#101 item 6, 2026-12-21): on a client
 with a user name, a password and no token whose `Authenticate` gives `F` with a token and with `ErrAuthNotEnabled`
@@ -63,7 +64,7 @@ abbrev Client.getToken.specF : Prop :=
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ (clientErrOk err ∗
       □ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" c ↦□ ([] : GoString) -∗
         ⌜err = GoInterface.nil⌝) ∗
-      notAuthOffErr err ∗ (⌜err = GoInterface.nil⌝ -∗ tokFact Fo)) }}
+      notRefreshDesc err ∗ (⌜err = GoInterface.nil⌝ -∗ tokFact Fo)) }}
 
 end spec
 
