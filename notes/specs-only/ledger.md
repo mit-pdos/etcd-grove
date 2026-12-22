@@ -8,6 +8,23 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the KV requests' `String()` needs well-formed unknown fields (AWAITING UPAMANYU'S SIGN-OFF, nothing edited; zeldovich-proving-2, branch `p2-as-strfix/2026-12-22`)
+
+- **Spec.** `RangeRequest.String.spec`, `txnRequestStringer.String.implOk` (`NewLoggableTxnRequest.spec`), and through them
+  `txn.WarnOfExpensiveReadOnlyTxnRequest.spec`, `EtcdServer.Range.spec`, `EtcdServer.Txn.spec`, `v3rpc.kvServer.Range.spec`, `v3rpc.kvServer.Txn.spec`.
+- **Defect.** False of Go: none asks that the request's unknown fields be well formed, and prototext's `marshalUnknown` panics on malformed
+  ones. The real `EtcdServer.Range` and read-only `EtcdServer.Txn` panic when the request is slow.
+- **Evidence.** `notes/axiom-review/string-unknown-fields.md` and its Go tests. gRPC's decoder refuses such a request, so no client reaches this.
+- **Proposed change.** One premise more: `∃ c, EtcdPb.rangeReqRoC r c` for a range, `∃ c, EtcdPb.txnReqRoC r c` for a transaction (`ufWire` at every
+  level). The handlers get it from the decoder: the `recv` of `pbRangeRequest`/`pbTxnRequest` as branch `p2-as-stats/2026-12-22` has it, so this
+  depends on that branch's registrations being approved. The programs that allocate their request (`examples/etcd/restart{,1,N}`) prove it.
+- **Exported statements that gain the premise.** In `v3rpc/Results.lean`: `clientPortTable_ok` and `client_port_mediated` (the Range and Txn rows),
+  `range_handler`, `range_end_to_endM`, `txn_end_to_endM`, `txn_end_to_endML`. Linked: `range_end_to_endNR`, `txn_end_to_endNRL`. No
+  `TopLevelRobustness` statement reaches these specs or the request predicates.
+- **Related, not in the proposed change.** `proto.MarshalIRR.coreOk` is false for the same reason: a write with malformed unknown fields is proposed,
+  and its entry does not decode, so `EtcdServer.Put.spec` is false of Go too. Its fix is `ufWire` in `apply.irrMarshalExtraIs`, which
+  reaches every proposer's spec.
+- **Decision.** Pending.
 ## 2026-12-22: `logUnaryRequestStats` reads the request and the response (its axiom retired; zeldovich-proving-2, branch `p2-as-stats/2026-12-22`)
 
 - **Spec.** `v3rpc.logUnaryRequestStats.spec` (an axiom's until now, `v3rpc.logUnaryRequestStats.implOk`): two premises
