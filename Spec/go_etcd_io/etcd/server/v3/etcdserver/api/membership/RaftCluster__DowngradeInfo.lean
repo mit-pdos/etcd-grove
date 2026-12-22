@@ -27,9 +27,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`c.DowngradeInfo()`** of the cluster `c` (its lock, `isRaftCluster`): a fresh
-`*DowngradeInfo`, owned, of some target version and some `Enabled` (`{Enabled: false}` when
-`c.downgradeInfo` is nil, else a copy of it, under `c`'s mutex); (#102 item 11, 2026-12-22) an enabled one's target
-is one the version monitor may take (`version.targetOk`). -/
+`*DowngradeInfo`, owned, of some target version, not enabled (`{Enabled: false}` when
+`c.downgradeInfo` is nil, else a copy of it, under `c`'s mutex); (#102 item 10, 2026-12-22) the copy is
+not enabled because no record of the cluster is (`version.dgRecOk`, `rcDgSlot`'s). -/
 abbrev membership.RaftCluster.DowngradeInfo.spec : Prop :=
   ∀ (c : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
@@ -38,7 +38,7 @@ abbrev membership.RaftCluster.DowngradeInfo.spec : Prop :=
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"DowngradeInfo"))
       (Val #()))
   {{ (d : Loc), RET #d; ∃ (tv : GoString) (en : Bool),
-      d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗ ⌜en = true → version.targetOk tv⌝ }}
+      d ↦ go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk tv en ∗ ⌜version.dgRecOk en tv⌝ }}
 
 end spec
 

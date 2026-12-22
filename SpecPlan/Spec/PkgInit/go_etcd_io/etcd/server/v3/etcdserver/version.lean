@@ -10,6 +10,7 @@ public import Perennial.Proof.errors.Base
 public import SpecPlan.Spec.PkgInit.models_lab.jsoncodec
 public import Perennial.Proof.context.Base
 public import Perennial.Proof.strings.Base
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.errors
 
 @[expose] public section
 noncomputable section

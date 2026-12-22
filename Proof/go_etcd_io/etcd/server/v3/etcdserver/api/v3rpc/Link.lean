@@ -158,6 +158,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Alarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Defragment
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Downgrade
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__HashKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__MoveLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.maintenanceServer__Status
@@ -1064,6 +1065,10 @@ theorem wp_togRPCErrorStorage :
 theorem maintenanceServer.wp_Defragment :
     EtcdGrove.v3rpc.maintenanceServer.Defragment.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.maintenanceServer.Defragment.wp_proof zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error healthNotifier.wp_defragStarted healthNotifier.wp_defragFinished header.wp_fill wp_togRPCErrorStorage
+
+theorem maintenanceServer.wp_Downgrade :
+    EtcdGrove.v3rpc.maintenanceServer.Downgrade.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.maintenanceServer.Downgrade.wp_proof header.wp_fill wp_togRPCError
 
 theorem maintenanceServer.wp_HashKV :
     EtcdGrove.v3rpc.maintenanceServer.HashKV.spec (GF := GF) (hG := hG) :=

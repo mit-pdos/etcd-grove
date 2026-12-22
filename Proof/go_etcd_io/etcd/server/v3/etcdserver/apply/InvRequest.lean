@@ -66,7 +66,8 @@ theorem not_semverValid_of_parse [GooseExts] {s : GoString} (h : semver.parse s 
 
 /-- **`x`'s `major.minor` is one a cluster of this binary has** (#102 item 10, 2026-12-22): that of `MinClusterVersion`
 (`3.0`), or that of this server (`serverVersionStr`, `3.8` at the fork pin). In particular never the version below this
-server's, which is a downgrade's only allowed target there: a change that admits downgrades has to widen this definition.
+server's, which is a downgrade's only allowed target there: a change that admits downgrades has to widen this definition
+as well as `version.dgRecOk` (`version/MonitorDefs.lean`).
 
 **A version bump needs this reviewed again.** The bound names `serverVersionStr`, which moves with etcd's `version.Version`, and
 is a fact only while every member runs this binary from a fresh start: a data directory written by another version may hold

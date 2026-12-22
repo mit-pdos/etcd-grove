@@ -101,7 +101,7 @@ theorem v3rpc.maintenanceServer.Downgrade.wp_proof
     iexists (⟨some ⟨cid, mid, r', ht, hl, []⟩, ver', []⟩ : DowngradeRespC)
     isplitl
     rotate_left
-    · ipureintro; exact hvs
+    · ipureintro; exact ⟨hvs, rfl⟩
     iunfold downgradeRespRoC
     isplitr
     · ipureintro; exact Hl0
