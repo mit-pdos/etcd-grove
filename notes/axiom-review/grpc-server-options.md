@@ -37,15 +37,25 @@ only because `NewServer` is the one proved way to a server. So `srvOptsIs`, the 
 says that the three fields are those of `grpc.defaultServerOptions` (`srvConnOptsAs`), the variable `NewServer` copies.
 `NewServer`'s proof gives it. No program in this repository sets one of the three fields on a server, outside the counterexample.
 
-It names the variable, not its values, because grpc's package fact does not state them. Stating them there would change the
+grpc's initializer sets both buffer sizes to 32768 and leaves the keepalive parameters zero. The proof of the translated
+initializer checks this in every build (`Proof/google_golang_org/grpc/InitLinked.lean`, its last lines, from
+`etc/gen-init.py`), without stating it. The variable is unexported, and grpc-go v1.84.0 names it twice: its declaration
+(`server.go:188`) and `NewServer`'s read (`:713`). So nothing writes it afterwards.
+
+`srvOptsIs` names the variable, not its values, because grpc's package fact does not state them. Stating them there would change the
 meaning of 31 more axioms, whose statements reach that fact. Naming the variable is meant to reach two: `Serve`, and
 `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`, which takes a server and gives it back.
 
-Checked in Lean, 2026-12-22, none of it in the build:
+For `InitializeMetrics` the premise says more and the result too. It holds, by reading: `InitializeMetrics`
+(`providers/prometheus` v1.1.0, `server_metrics.go:111-118`) uses the server only through `GetServiceInfo`
+(`server.go:839-870`), which reads the registered services' names, methods and metadata, and neither reads nor writes the
+options.
+
+Checked in Lean, 2026-12-22; only the first is in the build:
 
 | check | result |
 |---|---|
-| the translated initializer's literal has both buffers 32768 and the zero `ServerParameters` | proved, inside `InitLinked.lean`'s proof |
+| the translated initializer's literal has both buffers 32768 and the zero `ServerParameters` | proved, in `InitLinked.lean` |
 | a built server's three fields are those of any value the variable is known to hold | proved, `srvOptsIs_connOpts` in `grpc-dec-reuse/Weaker.lean` |
 | the new `srvOptsSameBut` and `srvOptsIs` imply the old ones | proved, same file |
 | the refutation on the present text | stops at `WriteBufferSize`, which is not neutral |
@@ -72,3 +82,16 @@ Whether an extreme value can panic in `NewServer`, `Serve` or a connection's gor
 
 `NumStreamWorkers(math.MaxUint32)` was not run: four billion goroutines run out of memory, which the semantics does not
 model, for this or any other program.
+
+## Open: for `NewStream`'s own axiom pass
+
+That pass comes after this branch. To cover:
+
+- **The client's buffer sizes.** `WithWriteBufferSize(math.MaxInt)` and `WithReadBufferSize(math.MaxInt)` panic in Go,
+  measured by the third axiom pass: `makeslice: len out of range`, in the same `newFramer` as the server's
+  (`internal/transport/http2_client.go:320-321,348`, `http_util.go:337,427-438`). `NewClient` does not accept these
+  options, so no proof reaches the panic. But the connection predicate (`connDialFactsOk`, `grpcConnCore` in
+  `InvDial.lean`) does not bound the two sizes, so the statements of the axioms on a connection still cover them. The
+  repair is the one made here for `Serve`: pin them to the defaults.
+- Coordinator-E's cases: a handler that panics; a handler's error with status OK; compression; interceptors;
+  `GracefulStop`.

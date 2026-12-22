@@ -91,7 +91,7 @@ axiom grpc_prometheus.NewServerMetrics.implOk [_root_.Perennial.github_com.grpc_
 include sem in
 /-- The trust boundary of `(*ServerMetrics).InitializeMetrics` (until etcd-grove#94 N5 the axiom
 `grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof`, over the table entry): it calls `gs.GetServiceInfo()`
-(which reads the server's registered services under its mutex, changing nothing) and initializes, for each method,
+(which reads the server's registered services, taking no lock and changing nothing) and initializes, for each method,
 the metrics' label values (counters at zero). -/
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] [_root_.Perennial.context.Assumptions]
     [_root_.Perennial.google_golang_org.grpc.Assumptions] :

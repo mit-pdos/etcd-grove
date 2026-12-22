@@ -451,6 +451,13 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iexists _; iframe HErrClientConnClosing; ipureintro; exact ⟨HneCCC, HgsCCC, fun ii h => ⟨HtyCCC ii h, HlCCC ii h⟩⟩
   iexists _; iframe HdefaultServerOptions
   ipureintro
+  -- its buffer sizes are 32 KiB and its keepalive parameters zero (what `srvOptsIs` relies on;
+  -- checked here, not stated by the package fact)
+  refine (fun (so : google_golang_org.grpc.serverOptions)
+      (h : _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts so ∧
+        so.writeBufferSize' = W64 32768 ∧ so.readBufferSize' = W64 32768 ∧
+        so.keepaliveParams' = zero_val _) => h.1) _ ?_
+  refine ⟨?_, rfl, rfl, rfl⟩
   unfold _root_.Perennial.go_etcd_io.etcd.cache.v3.grpcDefaultSrvOpts
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfl
 

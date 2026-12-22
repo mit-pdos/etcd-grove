@@ -485,11 +485,14 @@ interceptors theirs (`srvChainIs`), the stats handlers `hs` (`srvStatsIs`, with 
 wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form).
 
 The keepalive parameters and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
-until then unstated, so that `Serve`'s statement covered servers whose connections panic). `NewServer` copies that variable,
-which grpc's initializer sets and nothing else writes (`server.go:192-200`): buffers of 32 KiB and the
-zero `ServerParameters`, whose zero fields the transport replaces by its defaults, no maximum age among them
+until then unstated, so that `Serve`'s statement covered servers whose connections panic). `NewServer` copies
+that variable. grpc's initializer sets both buffer sizes to 32768 and leaves the keepalive parameters zero,
+which the proof of the translated initializer checks (`InitLinked.lean`, its last lines). The variable is
+unexported, and grpc-go v1.84.0 names it twice: its declaration (`server.go:188`) and `NewServer`'s read
+(`:713`), so nothing writes it afterwards. The transport replaces the zero keepalive fields by its defaults, no maximum age among them
 (`internal/transport/http2_server.go:226-245`). The variable is named rather than its values because
-grpc's package fact does not state them. `notes/axiom-review/grpc-server-options.md`. -/
+grpc's package fact does not state them, and stating them would change 31 more axioms.
+`notes/axiom-review/grpc-server-options.md`. -/
 def srvOptsIs (so : google_golang_org.grpc.serverOptions) (sh : GoInterface) (ics sics : List GoFunc) :
     IProp GF :=
   iprop(srvChainIs chainUnaryClosure so.unaryInt' so.chainUnaryInts' ics ∗
