@@ -4,8 +4,8 @@ The registered codec's encoders of a `log.Log` and a `[]log.Log` (`examples/vsrn
 `VsrJson.ser (VsrJson.logJV e)` and `VsrJson.ser (VsrJson.logsJV es)` (`log.encLogs es`), with no
 error (the nesting is far below the depth limits). Over the specs of `jsoncodec`'s `AppendRaw`,
 `AppendQuotedUint` and `AppendString` (plain subset). Ported from dsverify-lab's
-`examples/vr/proof/VsrProof/Proof/vsrnetjson/{EncFlat,EncLogs}.lean` (`wp_jenc_Log`,
-`wp_jenc_S_log_Log`; lab master 915f964; the depth arguments are new).
+`examples/vr/proof/VsrProof/Proof/vsrnetjson/{EncFlat,EncLogs}.lean` (`jenc_log_Log.wp_proofJencLog`,
+`jenc_S_log_Log.wp_proof`; lab master 915f964; the depth arguments are new).
 -/
 module
 
@@ -64,7 +64,7 @@ variable (wp_AppendString : models_lab.jsoncodec.AppendString.spec (GF := GF) (h
 set_option goose.wp.extras true
 
 include wp_AppendRaw wp_AppendQuotedUint wp_AppendString in
-theorem vsrnet.wp_jenc_Log (b : GoSlice) (bs : List w8) (x : pkg.log.Log) (d : w64)
+theorem vsrnet.jenc_log_Log.wp_proofJencLog (b : GoSlice) (bs : List w8) (x : pkg.log.Log) (d : w64)
     (hd : uint.nat d < 10000) (hop : PlainStr x.Data') :
     {{ (b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! vsrnet.jenc_log_Log)) (Val #b)) (Val #x)) (Val #d))
@@ -109,7 +109,7 @@ theorem vsrnet.wp_jenc_Log (b : GoSlice) (bs : List w8) (x : pkg.log.Log) (d : w
 
 
 include wp_AppendRaw wp_AppendQuotedUint wp_AppendString in
-theorem vsrnet.wp_jenc_S_log_Log (b : GoSlice) (bs : List w8) (sl : GoSlice) (dq : DFrac)
+theorem vsrnet.jenc_S_log_Log.wp_proof (b : GoSlice) (bs : List w8) (sl : GoSlice) (dq : DFrac)
     (es : List Entry) (d : w64) (hd : uint.nat d < 1000) (hes : ∀ e ∈ es, PlainStr e.op) :
     {{ (pkg.log.ownLogs sl dq es ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
       (App (App (App (Val (@! vsrnet.jenc_S_log_Log)) (Val #b)) (Val #sl)) (Val #d))
@@ -178,7 +178,7 @@ theorem vsrnet.wp_jenc_S_log_Log (b : GoSlice) (bs : List w8) (sl : GoSlice) (dq
       iintro %lit ⟨Hlit, -⟩
       wp_apply wp_slice_append (V := w8) _ _ _ _ _ $$ [$Hb $Hcap $Hlit] as %b' ⟨Hb, Hcap, -⟩
       try wp_auto
-      wp_apply (vsrnet.wp_jenc_Log wp_AppendRaw wp_AppendQuotedUint wp_AppendString _ _ xl _ (by word) hpl) $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
+      wp_apply (vsrnet.jenc_log_Log.wp_proofJencLog wp_AppendRaw wp_AppendQuotedUint wp_AppendString _ _ xl _ (by word) hpl) $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
       try wp_auto
       wp_for_post
       iframe
@@ -197,7 +197,7 @@ theorem vsrnet.wp_jenc_S_log_Log (b : GoSlice) (bs : List w8) (sl : GoSlice) (dq
       iframe
       ipureintro; word
     · try wp_auto
-      wp_apply (vsrnet.wp_jenc_Log wp_AppendRaw wp_AppendQuotedUint wp_AppendString _ _ xl _ (by word) hpl) $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
+      wp_apply (vsrnet.jenc_log_Log.wp_proofJencLog wp_AppendRaw wp_AppendQuotedUint wp_AppendString _ _ xl _ (by word) hpl) $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
       try wp_auto
       wp_for_post
       iframe

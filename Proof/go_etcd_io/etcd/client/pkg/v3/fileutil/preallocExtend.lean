@@ -36,7 +36,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proof
   wp_apply wp_Fd f fd name dqf $$ Hf as Hf
   have htg : max m.size ((W64 0).toNat + sz.toNat) = sz.toNat := by
     rw [show (W64 0).toNat = 0 from rfl]; omega
-  wp_apply syscall.Fallocate.wp_grow fd (W64 0) sz dq d m hwr (by decide) hsz0
+  wp_apply syscall.Fallocate.wp_proofGrow fd (W64 0) sz dq d m hwr (by decide) hsz0
     $$ [Hfd Hm] as %e ⟨Hfd, %n, Hr, %hwit⟩
   · iframe; iframe Hinv; rw [htg]; iapply mcellsAny_empty (GF := GF) _ hmaps
   have htg' : max m.size (0 + sz.toNat) = sz.toNat := by omega

@@ -128,7 +128,7 @@ local macro "join_ar" : tactic => `(tactic| (
 set_option maxHeartbeats 6000000 in
 /-- The active grant branch of dispatch. The installed applier accepts the
 write close, while the deferred warnings borrow the response and return it. -/
-theorem apply.uberApplier.dispatch.wp_grant
+theorem apply.uberApplier.dispatch.wp_proofGrant
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))

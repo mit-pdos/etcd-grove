@@ -3,7 +3,7 @@ Lean-first (no Rocq counterpart).
 
 The proof of `opOf`: by induction on the nesting (`msr`, as `opTL`'s recursion): a put, a delete or
 a range is the client's constructor with the operation's options (`OpPut`, `OpDelete`; `OpGet`
-over options needing the resource `rangeOpts` returns, `opGet_res`); a nested transaction is
+over options needing the resource `rangeOpts` returns, `OpGet.wp_proofRes`); a nested transaction is
 `OpTxn` of its node's comparisons (`cmpsFor`) and branches (`opsOf`'s loop, `opsOf_loop`, with the
 induction hypothesis at the node's place).
 -/
@@ -84,7 +84,7 @@ theorem opOf.wp_proof (wp_putOpts : putOpts.spec (GF := GF) (hG := hG))
   wp_if_destruct
   · wp_apply wp_rangeOpts $$ [] as %sl ⟨%R, HR, #Hsl⟩
     · iframe #
-    wp_apply (opGet_res wp_NewOp op.Key' sl (rangeOptsM op.End' op.Opt') R) $$ [$HR] as %o ⟨#Ho, -⟩
+    wp_apply (OpGet.wp_proofRes wp_NewOp op.Key' sl (rangeOptsM op.End' op.Opt') R) $$ [$HR] as %o ⟨#Ho, -⟩
     · iframe #; ipureintro; exact rangeOptsM_ok _ _
     (try wp_auto)
     iapply HΦ

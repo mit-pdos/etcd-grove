@@ -68,7 +68,7 @@ theorem amapRep_nil {n : Nat} {V : Type} (mR : Loc) (am : AMap n V) (R : Loc →
 
 /-- `gryffcommon.NewGryffParticipant(id, iparti, false)`: the participant at the initial state
 (no stored tag, no ongoing write). -/
-theorem NewGryffParticipant_wp (k : Fin nR) (ip : GoInterface) :
+theorem gryffcommon.NewGryffParticipant.wp_proof (k : Fin nR) (ip : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (Val (@! gryff.src.gryffcommon.NewGryffParticipant)) (Val #(rid32 k)))
         (Val #ip)) (Val #false))
@@ -104,7 +104,7 @@ theorem NewGryffParticipant_wp (k : Fin nR) (ip : GoInterface) :
 
 /-- `gryffcommon.NewGryffCoordinator(id, icoord, false, N, true, false, false)` (the kit's
 configuration): the coordinator at the initial state. -/
-theorem NewGryffCoordinator_wp (ρ : Repl2Names) (k : Fin nR) (ic : GoInterface) :
+theorem gryffcommon.NewGryffCoordinator.wp_proof (ρ : Repl2Names) (k : Fin nR) (ic : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon }}
       (App (App (App (App (App (App (App (Val (@! gryff.src.gryffcommon.NewGryffCoordinator))
         (Val #(rid32 k))) (Val #ic)) (Val #false)) (Val #(W64 nR))) (Val #true)) (Val #false))

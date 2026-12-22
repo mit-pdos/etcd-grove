@@ -153,7 +153,7 @@ theorem isMessage_stepdown (γ : RaftNames) (id : w64) (m : MessageM) :
   isMessage_free γ _ rfl
 
 set_option hygiene false in
-/-- Run `t`, which reads the type from `Hty : m.Type' = _`; in `wp_Step_MsgLocal`, where the type
+/-- Run `t`, which reads the type from `Hty : m.Type' = _`; in `raft.Step.wp_proofMsgLocal`, where the type
 is one of three (`Hty3`, no `Hty`), once per type. -/
 local macro "ty_cases " t:tacticSeq : tactic => `(tactic| first
   | ($t)
@@ -191,7 +191,7 @@ local macro "msg_pass" : tactic => `(tactic| first
      iapply msgInC_flag _ _ (fun h => by simpa [becomeFollower, resetTo, resetTo0] using h) $$ Hm))
 
 set_option hygiene false in
-/-- `wp_Step_MsgLocal` at a follower. -/
+/-- `raft.Step.wp_proofMsgLocal` at a follower. -/
 local macro "local_follower" : tactic => `(tactic| (
   wp_gets
   ihave #Hsrc0 : rcvSrc (GF := GF) s.gh.sn m.Type' sn $$ []
@@ -238,7 +238,7 @@ local macro "local_follower" : tactic => `(tactic| (
         (fun _ => StepFnEnd.follower Hrole Hres)⟩))
 
 set_option hygiene false in
-/-- `wp_Step_MsgLocal` at a candidate or pre-candidate: nothing. -/
+/-- `raft.Step.wp_proofMsgLocal` at a candidate or pre-candidate: nothing. -/
 local macro "local_candidate" : tactic => `(tactic| (
   wp_gets
   ihave #Hsrc0 : rcvSrc (GF := GF) s.gh.sn m.Type' sn $$ []
@@ -263,7 +263,7 @@ local macro "local_candidate" : tactic => `(tactic| (
   iapply HΦ $$ %interface.nil %s
   iframe Hphys HG
   ipureintro
-  -- (slice 27n) `wp_Step_MsgLocal`'s end state; the other callers' postconditions have none
+  -- (slice 27n) `raft.Step.wp_proofMsgLocal`'s end state; the other callers' postconditions have none
   first
   | exact ⟨Hwf, ⟨[], fun _ h => absurd h List.not_mem_nil,
       StepCD.frame (.refl _) (RFrame.refl _)⟩, rfl, NetFrame.refl _,
@@ -275,7 +275,7 @@ local macro "local_candidate" : tactic => `(tactic| (
       TermStep.refl _ _⟩))
 
 set_option hygiene false in
-/-- `wp_Step_MsgLocal` at a leader: `leaderStepResult_rest`. -/
+/-- `raft.Step.wp_proofMsgLocal` at a leader: `leaderStepResult_rest`. -/
 local macro "local_leader" : tactic => `(tactic| (
   wp_gets
   imod (preceipt_zero (GF := GF)) with #Hrc00
@@ -301,7 +301,7 @@ local macro "local_leader" : tactic => `(tactic| (
   iapply HΦ $$ %interface.nil %s'
   iframe Hphys HG
   ipureintro
-  -- (slice 27n) `wp_Step_MsgLocal`'s end state; the other callers' postconditions have none
+  -- (slice 27n) `raft.Step.wp_proofMsgLocal`'s end state; the other callers' postconditions have none
   first
   | exact ⟨Hwf', ⟨[], fun _ h => absurd h List.not_mem_nil, Hst⟩, rfl, NetFrame.of_logst Hl Hpv Hg,
       TermStep.of_term Ht (fun _ => by rw [Hl]; exact Int.le_refl _)
@@ -395,7 +395,7 @@ local macro "stale_cond" : tactic => `(tactic| (
 
 set_option maxHeartbeats 2000000 in
 /-- `MsgForgetLeader`, `MsgUnreachable`, `MsgSnapStatus`: local (`Term = 0`). -/
-theorem wp_Step_MsgLocal {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgLocal {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (R : StepG GF) :
@@ -485,7 +485,7 @@ theorem stepdown_rest (c : CfgM) (id : w64) (s : NState) (m : MessageM)
 
 set_option maxHeartbeats 2000000 in
 /-- `MsgTransferLeader`. -/
-theorem wp_Step_MsgTransferLeader {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgTransferLeader {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (R : StepG GF)
@@ -690,7 +690,7 @@ theorem wp_Step_MsgTransferLeader {nc : Bool} (_P : raft.Step.Postulates (GF := 
 
 set_option maxHeartbeats 2000000 in
 /-- `MsgTimeoutNow`. -/
-theorem wp_Step_MsgTimeoutNow {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgTimeoutNow {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (R : StepG GF) :

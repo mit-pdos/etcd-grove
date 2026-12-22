@@ -302,7 +302,7 @@ set_option maxHeartbeats 1000000 in
 instances it points to (`InstanceSpace[q][d].Seq`, through any slot predicate `P` that lets it
 read `Seq`: `SeqReadable`), `maxSeqPerKey`, `lastScan`/`lastPut` (fix S1); writes `deps` in
 place. -/
-theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
+theorem Replica.updateAttributes.wp_proof (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
     (σ : RState) (P : InstId → Loc → IProp GF) (hP : SeqReadable σ.inst P)
     (hconf : ConfWf σ) (hib : instBounds σ.inst)
     (cs : GoSlice) (cmds : List WCmd) (dq : DFrac) (seq : w32) (dsl : GoSlice) (deps : List w32)
@@ -834,7 +834,7 @@ theorem wp_updateAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoSt
 
 /-- `mergeAttributes(seq1, deps1, seq2, deps2)` on two distinct arrays (`deps1` written in
 place). -/
-theorem wp_mergeAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
+theorem Replica.mergeAttributes.wp_proof (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
     (seq1 seq2 : w32) (d1 d2 : GoSlice) (deps1 deps2 : List w32) (dq : DFrac)
     (h1 : deps1.length = nR) (h2 : deps2.length = nR) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p ∗ d1 ↦* deps1 ∗
@@ -933,7 +933,7 @@ theorem wp_mergeAttributes (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoStr
 
 /-- `mergeAttributes(seq1, d, seq2, d)` on one array (`handlePreAcceptReply` after
 `lb.deps = pareply.Deps`): nothing is written. -/
-theorem wp_mergeAttributes_self (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString)
+theorem Replica.mergeAttributes.wp_proofSelf (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString)
     (p : FwPtrs) (seq1 seq2 : w32) (d : GoSlice) (deps : List w32) (dq : DFrac)
     (h1 : deps.length = nR) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p ∗ d ↦*{dq} deps }}
@@ -986,7 +986,7 @@ theorem wp_mergeAttributes_self (γ : EpNames) (i : Nat) (r rr : Loc) (L : List 
     iapply HΦ; iframe
 
 /-- `equal(deps1, deps2)`. -/
-theorem wp_equal (d1 d2 : GoSlice) (deps1 deps2 : List w32) (dq1 dq2 : DFrac)
+theorem equal.wp_proof (d1 d2 : GoSlice) (deps1 deps2 : List w32) (dq1 dq2 : DFrac)
     (h : deps1.length ≤ deps2.length) :
     {{ pkgInit_epaxos (GF := GF) ∗ d1 ↦*{dq1} deps1 ∗ d2 ↦*{dq2} deps2 }}
       (App (App (Val (@! epaxos.equal)) (Val #d1)) (Val #d2))

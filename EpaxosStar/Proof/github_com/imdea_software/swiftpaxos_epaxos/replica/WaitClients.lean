@@ -33,7 +33,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [EpNetDeps GF]
 
-theorem replica.Replica.WaitForClientConnections.spec_holds (hSC : replica.Replica.serveConn.spec (GF := GF))
+theorem replica.Replica.WaitForClientConnections.wp_proofHolds (hSC : replica.Replica.serveConn.spec (GF := GF))
     (hPrintln : dlog.Logger.Println.spec (GF := GF)) : replica.Replica.WaitForClientConnections.spec (GF := GF) := by
   intro γ r id L p Rext
   wp_start as ⟨#Hfw, Hlis⟩

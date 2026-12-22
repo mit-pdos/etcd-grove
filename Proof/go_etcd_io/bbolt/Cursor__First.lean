@@ -34,7 +34,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Cursor.First.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Cursor.First.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hfirst : Cursor.first_r.spec (GF := GF) (hG := hG))
     (tx c : Loc) (γ : BoltName) (q : Qp) (T : TxView) (es : List BoltEnt) (pos : Option Nat)
@@ -109,7 +109,7 @@ theorem Cursor.First.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"First")) (Val #()))
   {{ (k v : GoSlice), RET (PairV #k #v); boltTx tx γ q T ∗
       boltCur tx γ c T es (some 0) ∗ curAt tx γ es 0 k v }} :=
-  Cursor.First.wp_writerW hA hfw tx c γ q T es pos hrw (gensOK_handle_bktLoc T)
+  Cursor.First.wp_proofWriterW hA hfw tx c γ q T es pos hrw (gensOK_handle_bktLoc T)
 
 theorem Cursor.First.wp_proof
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
@@ -119,7 +119,7 @@ theorem Cursor.First.wp_proof
   intro _ _ _ tx c γ q T es pos
   by_cases hrw : T.rw = true
   · exact Cursor.First.wp_writer hA hfw tx c γ q T es pos hrw
-  · exact Cursor.First.wp_reader hA hfirst tx c γ q T es pos (Bool.eq_false_iff.2 hrw)
+  · exact Cursor.First.wp_proofReader hA hfirst tx c γ q T es pos (Bool.eq_false_iff.2 hrw)
 
 end proof
 

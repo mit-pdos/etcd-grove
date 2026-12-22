@@ -247,7 +247,7 @@ theorem swift.epHaltedL_stopped (γ : sp.Names) (rp : Loc) (x : swift.RunX) (ev 
   iframe HFQ1 HFQ
 
 /-- **`stopDescs` at the descriptors' state** (round 22; task 3 of §27): `stopDescs.specI` with
-`EpH := descDSH` (the halted epoch with the descriptors' state), over `stopDescs.wp_specD`. -/
+`EpH := descDSH` (the halted epoch with the descriptors' state), over `stopDescs.wp_proofSpecD`. -/
 theorem swift.Replica.stopDescs.wp_specI (γ : sp.Names) (x : swift.RunX) (rp : Loc) :
     swift.Replica.stopDescs.specI (hG := hG) (fun _ => swift.descDSH γ x rp) γ x.syncN x.γe x.γd
       (fun b => swift.descDF (x.DR γ b)) (swift.stopPS x) x.rr rp := by
@@ -259,7 +259,7 @@ theorem swift.Replica.stopDescs.wp_specI (γ : sp.Names) (x : swift.RunX) (rp : 
   iunfold swift.descDSCtx at Hc
   icases Hc with ⟨#HcntL, #Hpool, -⟩
   iapply wp_fupd
-  iapply (swift.Replica.stopDescs.wp_specD γ rp x (x.DR γ g.ev.b) g x.dm x.d Hsq c0 RC Hso) $$ [Hs]
+  iapply (swift.Replica.stopDescs.wp_proofSpecD γ rp x (x.DR γ g.ev.b) g x.dm x.d Hsq c0 RC Hso) $$ [Hs]
   · iframe Hpkg HcntL Hs
   inext
   iintro Hdone

@@ -29,7 +29,7 @@ variable [EpBufioDeps GF]
 
 set_option goose.wp.extras true
 
-theorem epaxos.Prepare.Marshal.wp (l : Loc) (dq : DFrac) (m : wmsg.Prepare) :
+theorem epaxos.Prepare.Marshal.wp_proof (l : Loc) (dq : DFrac) (m : wmsg.Prepare) :
     marshalTriple (pkgInit_epaxos (GF := GF)) (l @!! go.GoType.PointerType epaxos.Prepare.ty @!! go!"Marshal")
       (ownPrepare l m dq) (wmsg.encPrepare m) := by
   intro bw wr sent pend err
@@ -54,7 +54,7 @@ theorem epaxos.Prepare.Marshal.wp (l : Loc) (dq : DFrac) (m : wmsg.Prepare) :
     iframe LeaderId Replica Instance Ballot
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encPrepare]) $$ Hw
 
-theorem epaxos.AcceptReply.Marshal.wp (l : Loc) (dq : DFrac) (m : wmsg.AcceptReply) :
+theorem epaxos.AcceptReply.Marshal.wp_proof (l : Loc) (dq : DFrac) (m : wmsg.AcceptReply) :
     marshalTriple (pkgInit_epaxos (GF := GF))
       (l @!! go.GoType.PointerType epaxos.AcceptReply.ty @!! go!"Marshal")
       (ownAcceptReply l m dq) (wmsg.encAcceptReply m) := by
@@ -80,7 +80,7 @@ theorem epaxos.AcceptReply.Marshal.wp (l : Loc) (dq : DFrac) (m : wmsg.AcceptRep
     iframe Replica Instance Ballot
   iapply wprog_finish _ _ _ _ _ _ _ (by simp [encAcceptReply]) $$ Hw
 
-theorem epaxos.Waiting.Marshal.wp (l : Loc) (dq : DFrac) (m : wmsg.Waiting) :
+theorem epaxos.Waiting.Marshal.wp_proof (l : Loc) (dq : DFrac) (m : wmsg.Waiting) :
     marshalTriple (pkgInit_epaxos (GF := GF))
       (l @!! go.GoType.PointerType epaxos.Waiting.ty @!! go!"Marshal")
       (ownWaiting l m dq) (wmsg.encWaiting m) := by
@@ -318,17 +318,17 @@ theorem epaxos.New.spec_all : ∀ k, epaxos.New.spec (GF := GF) k := by
 theorem epaxos.Marshal.spec_prepare : epaxos.Marshal.spec (GF := GF) MsgKind.prepare := by
   intro l dq _ _ m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.Prepare.Marshal.wp l dq _
+  exact epaxos.Prepare.Marshal.wp_proof l dq _
 
 theorem epaxos.Marshal.spec_acceptReply : epaxos.Marshal.spec (GF := GF) MsgKind.acceptReply := by
   intro l dq _ _ m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.AcceptReply.Marshal.wp l dq _
+  exact epaxos.AcceptReply.Marshal.wp_proof l dq _
 
 theorem epaxos.Marshal.spec_waiting : epaxos.Marshal.spec (GF := GF) MsgKind.waiting := by
   intro l dq _ _ m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.Waiting.Marshal.wp l dq _
+  exact epaxos.Waiting.Marshal.wp_proof l dq _
 
 end heap
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos

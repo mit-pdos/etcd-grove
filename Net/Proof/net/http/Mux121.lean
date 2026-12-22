@@ -8,7 +8,7 @@ sets `httpmuxgo121=1`): its state, registration and the dispatch of a registered
   `dq`: every pattern begins with `/` (so `hosts` stays `false`), an entry's pattern is its key,
   `es` sorted (`sortedDesc`).
 * `wp_mux121_match_found`, `wp_mux121_shouldRedirect_found` (the lock held at `dq`, a registered
-  path: its own entry, no redirect), `wp_appendSorted` (over `sort.Search`'s spec: the entry
+  path: its own entry, no redirect), `appendSorted.wp_proof` (over `sort.Search`'s spec: the entry
   inserted where the order puts it).
 * `mux121P γ mux q`: what the matcher's `RWMutex` guards (fractional, `mux121P_fractional`): the
   state (a ghost variable, the owner holding the other half), the routes (a ghost map, a pattern
@@ -228,7 +228,7 @@ theorem wp_mux121_shouldRedirect_found (mux : Loc) (dq : DFrac) (st : Mux121St)
   ipureintro; exact Hok
 
 /-- `appendSorted(es, e)`: `e` inserted where the order puts it. -/
-theorem wp_appendSorted (wp_Search : sort.Search.spec (GF := GF) (hG := hG)) (es : GoSlice)
+theorem appendSorted.wp_proof (wp_Search : sort.Search.spec (GF := GF) (hG := hG)) (es : GoSlice)
     (ents : List net.http.muxEntry) (e : net.http.muxEntry) (hs : sortedDesc ents) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗ es ↦* ents ∗
         ownSliceCap net.http.muxEntry es (DFrac.own 1) }}
@@ -462,7 +462,7 @@ local macro "mux121_rest " mt:term:max : tactic => `(tactic| (
   try wp_auto
   wp_if_destruct
   · try wp_auto
-    wp_apply wp_appendSorted wp_Search st.es st.ents { h' := GoInterface.ok hi, pattern' := p } Hok.2
+    wp_apply appendSorted.wp_proof wp_Search st.es st.ents { h' := GoInterface.ok hi, pattern' := p } Hok.2
       $$ [Hents Hcap] as %es' ⟨%i, %Hi, Hents, Hcap⟩
     · iframe
     try wp_auto

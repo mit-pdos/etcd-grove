@@ -6,7 +6,7 @@
 `durTmpOpen`: `os.OpenFile(tmp, O_RDWR|O_CREATE|O_TRUNC, perm)` with the handle's parts. If the
 temporary's name holds nothing, the create (`os.OpenFile.specCreateTruncSnc`, the update
 `durCreate_osAUnc` on the invariant's half of its claim); if a file (a failed attempt's, the handle
-holds it whole), the truncation (`os.OpenFile.wp_truncS`); never a directory (`DurOk.tmp`). After it
+holds it whole), the truncation (`os.OpenFile.wp_proofTruncS`); never a directory (`DurOk.tmp`). After it
 the temporary's claim is at some history `ht'` (the physical state's), and either the open failed
 (the temporary's file, if any, held as before, `tmpRes`) or it holds the file `i`, opened, empty and
 held whole (`trFile i True`).
@@ -193,7 +193,7 @@ theorem DurFs.durTmpOpen (wp_OpenCT : os.OpenFile.specCreateTruncSnc (GF := GF) 
     | dir J => exact absurd hx (hok.tmp J)
     | file i =>
       icases (tmpRes_file f p.ht i hx).1 $$ Htmp with Htmp
-      wp_apply os.OpenFile.wp_truncS f.d f.tb flag perm R f.J i (.only [f.tb]) (DFrac.own qd)
+      wp_apply os.OpenFile.wp_proofTruncS f.d f.tb flag perm R f.J i (.only [f.tb]) (DFrac.own qd)
         (DFrac.own (1 : Qp).half) p.ht qc hfl htr (os.CreatePermOk_of_perm _ hpm) htbn hNt hx $$ [Hinv Hsi Hpath Hnt Hperm Htmp]
         as %fl %err ⟨Hpath, Hnt, Hperm, Htr, Hres⟩
       · iframe; iframe #

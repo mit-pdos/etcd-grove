@@ -53,7 +53,7 @@ theorem nbrsOk_insert (cfg : Cfg GF) (nbrs : GMap w64 node.neighbor) (p : w64)
   iapply (BI.BigSepM.bigSepM_insert_elim (Φ := fun _ nb => nbrOk (hG := hG) cfg nb)) $$ H1 H2
 
 /-- `n.connectToNode(addr, pos)`: a new client of `addr` at `pos` (the old one closed). -/
-theorem wp_connectToNode (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName)
+theorem node.Node.connectToNode.wp_proof (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName)
     (nbM latM : Loc) (nbrs : GMap w64 node.neighbor) (addr : GoString) (pos : w64)
     (hpos : pos = W64 0 ∨ pos = W64 1 ∨ pos = W64 2) :
     ⊢ ∀ Φ : val → IProp GF,
@@ -132,7 +132,7 @@ theorem wp_connectToNode (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterfa
     iframe; iframe #
 
 /-- `n.resetNeighbor(pos)`: no neighbor at `pos` (the old one closed). -/
-theorem wp_resetNeighbor (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName)
+theorem node.Node.resetNeighbor.wp_proof (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName)
     (nbM latM : Loc) (nbrs : GMap w64 node.neighbor) (pos : w64) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node ∗

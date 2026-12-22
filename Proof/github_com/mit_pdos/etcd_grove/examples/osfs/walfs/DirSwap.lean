@@ -7,7 +7,7 @@ name a directory, of its `seg`); the program holds the other half (`dsHalf`), th
 `wal.tmp`, and what lies below `wal.tmp` (`tmpRes`). `Create` removes `wal.tmp/seg` and `wal.tmp`
 (`wp_rmAny`, `wp_rmNoDir`), makes `wal.tmp` (`wp_mkAny`), creates its `seg` (`specCreateS`, a hypothesis, with the
 trivial update), writes and syncs the data, deposits the file under the key (`ds_deposit`), merges
-the claims on `wal` and `wal.tmp` (`ds_merge`) and renames `wal.tmp` onto `wal` (`wp_osRenameWal`).
+the claims on `wal` and `wal.tmp` (`ds_merge`) and renames `wal.tmp` onto `wal` (`os.Rename.wp_proofOsWal`).
 The spine to `wal.tmp`'s directory is built from half the claim on `wal.tmp` (`osPathS_child`), and
 `Fs.osPathS_unchild` with `osNames_agree` gives that half back.
 -/
@@ -200,7 +200,7 @@ theorem wp_rmTmpSeg (R : Roots) (d : GoString) (j : Ino) (ht : NamesH) :
 
 /-- `Create(dir)`, `dir` the root of `j`, `wal` absent, with the program's half of the invariant's
 claims, the whole claim on `wal.tmp` and what lies below it: it does not panic. -/
-theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
+theorem Create.wp_proof (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
@@ -294,7 +294,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   rw [create_openFd]
   (try wp_auto)
   -- the data at 0
-  wp_apply wp_newData as %sl Hsl
+  wp_apply newData.wp_proof as %sl Hsl
   (try wp_auto)
   ihave Hb0 : osBytes (GF := GF) i' (W64 0).toNat (DFrac.own 1) [] $$ []
   · unfold osBytes; iapply (bytesG_nil _ _ _ _).2; iempintro
@@ -376,7 +376,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   imod osNames_histCoh R T sN _ _ CoPset.subseteq_top $$ Hsi Hs with ⟨Hs, %hcoh⟩
   -- `Rename(tmp, dir/wal)`
   try rw [show dir ++ go!"/wal" = child dir walB from rfl]
-  wp_apply wp_osRenameWal R dir j T i' hrj γ hw' _ hT' hA' hseg hcoh
+  wp_apply os.Rename.wp_proofOsWal R dir j T i' hrj γ hw' _ hT' hA' hseg hcoh
     $$ [Hperm Hh Hs] as %err Hperm
   · iframe; iframe #
   cases err with
@@ -387,7 +387,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   | nil =>
   (try wp_auto)
   -- the directory's sync
-  wp_apply wp_syncDir wp_SyncDirS R dir _ j 1 $$ [Hp Hperm] as %ok -
+  wp_apply syncDir.wp_proof wp_SyncDirS R dir _ j 1 $$ [Hp Hperm] as %ok -
   · iframe; iframe #
   (try wp_auto)
   iapply HΦ
@@ -396,7 +396,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
 /-- `checkDir(w)`, `w` the directory `J` (a spine to it), its `seg` the file `k` (a fraction of the
 claim on `J`'s `seg`), with half of the file's `OsMeta` and of its data, `CheckOk`: it does not
 panic. -/
-theorem wp_checkDir (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
+theorem checkDir.wp_proof (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (R : Roots) (w : GoString) (dq : DFrac) (J : Ino) (dqn : DFrac) (hs : NamesH) (qc : Qp) (k : Ino)
     (hk : hs.cur !! segB = some (.file k)) (m : OsMeta) (bs : List ByteG) (hok : CheckOk m bs) :
@@ -408,7 +408,7 @@ theorem wp_checkDir (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     {{ RET #(); True }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hm, Hb⟩
   (try wp_auto)
-  wp_apply wp_readNamesS w R J dq qc sN dqn hs $$ [Hp Hperm Hn] as %sl %ok ⟨Hp, Hperm, Hn, Hr⟩
+  wp_apply readNames.wp_proofS w R J dq qc sN dqn hs $$ [Hp Hperm Hn] as %sl %ok ⟨Hp, Hperm, Hn, Hr⟩
   · iframe; iframe #
   icases Hr with (%hok' | ⟨%names, %hn, Hsl⟩)
   · subst hok'
@@ -443,7 +443,7 @@ theorem wp_checkDir (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     · subst hbs
       rw [decide_eq_true (show segB = go!"seg" from rfl)]
       (try wp_auto)
-      wp_apply wp_check wp_ReadAt wp_Close R w dq J sN dqn hs qc k sN_seg hk m bs hok
+      wp_apply check.wp_proof wp_ReadAt wp_Close R w dq J sN dqn hs qc k sN_seg hk m bs hok
         $$ [Hp Hn Hperm Hm Hb]
       · iframe; iframe #
       (try wp_auto)
@@ -470,7 +470,7 @@ theorem wp_checkDir (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
 invariant's key `ko`: with what `ds_start` hands out (the program's half of the invariant's claims,
 the claim on `wal.tmp`, the claims of `wal.tmp`'s directory and of its `seg`'s) and the program's
 half of the key's file (`segRes`), it does not panic. -/
-theorem wp_BootDir (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
+theorem BootDir.wp_proof (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
     (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
@@ -491,7 +491,7 @@ theorem wp_BootDir (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   unfold dsHalf
   icases Hh with ⟨Hv, Hw, Hcl⟩
   (try wp_auto)
-  wp_apply wp_readNamesS dir R j _ 1 wO _ _ $$ [Hp Hperm Hw] as %sl %ok ⟨Hp, Hperm, Hw, Hr⟩
+  wp_apply readNames.wp_proofS dir R j _ 1 wO _ _ $$ [Hp Hperm Hw] as %sl %ok ⟨Hp, Hperm, Hw, Hr⟩
   · iframe; iframe #
   icases Hr with (%hok | ⟨%names, %hn, Hsl⟩)
   · subst hok
@@ -547,7 +547,7 @@ theorem wp_BootDir (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
       icases osCallPerm_child R dir walB _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
       ihave Hpc := osPathS_child R dir walB _ j J _ walB_ok (hwc.trans hWd) $$ Hp Hw
       try rw [show dir ++ go!"/wal" = child dir walB from rfl]
-      wp_apply wp_checkDir wp_ReadAt wp_Close R (child dir walB) _ J _ _ 1 k
+      wp_apply checkDir.wp_proof wp_ReadAt wp_Close R (child dir walB) _ J _ _ 1 k
           (by rw [init_cur _ _ _ _ sN_seg]; exact hk) mt bs hok
         $$ [Hpc Hperm Hcl Hm Hb]
       · iframe; iframe #
@@ -576,7 +576,7 @@ theorem wp_BootDir (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     ihave Htmp := tmpRes_init (L := hG.goose_localGS) m j $$ [HT HK]
     · iframe
     (try wp_auto)
-    wp_apply wp_Create wp_CreateS wp_SyncDirS wp_Close wp_WriteAt wp_Sync R dir j hrj γ ko (NamesH.init m j wO) _
+    wp_apply Create.wp_proof wp_CreateS wp_SyncDirS wp_Close wp_WriteAt wp_Sync R dir j hrj γ ko (NamesH.init m j wO) _
         (hwc.trans hWn) $$ [Hperm Hv Hw Hcl Ht Htmp]
     · iframe; iframe #
       unfold dsHalf; iframe

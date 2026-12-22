@@ -54,7 +54,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The already-proved callee specs needed by `buildConfStateFromV3store_slot`** (I-B, I-CU, W68;
+/-- **The already-proved callee specs needed by `buildConfStateFromV3store.wp_proofSlot`** (I-B, I-CU, W68;
 every field is already proved in `Link.lean`, zero `?` laws). -/
 structure bcsSlotCallees : Prop where
   hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG)
@@ -219,7 +219,7 @@ theorem bcsBuild_realAt [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assum
     rw [backend.rbData_lookup, ite_eq_left (schema.kb_RB d go!"members" (by decide))]
   have hbe' := Hbe
   rw [Hbe]
-  wp_apply (buildConfStateFromV3store_slot hC.hNMB hC.hRT hC.hRL hC.hRU hC.hFE hC.hURM hC.hP
+  wp_apply (buildConfStateFromV3store.wp_proofSlot hC.hNMB hC.hRT hC.hRL hC.hRU hC.hFE hC.hURM hC.hP
       hC.hID hC.hName hC.hSafe lg d W Pk backend.rdOpen D (backend.rbData d.P D) Hdec hDm Hm Hmr Pr)
     $$ [Hrd Ho Hcl Hrb] as %cs ⟨Hrd, Ho, Hcl, Hrb, Hpost⟩
   · iframe Hrd Ho Hcl Hrb HB
@@ -470,7 +470,7 @@ theorem bcsBuild_realAtQ [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assu
   have hDm : (D.lookup go!"members").getD ∅ = ((backend.rbData d.P D).lookup go!"members").getD ∅ := by
     rw [backend.rbData_lookup, ite_eq_left (schema.kb_RB d go!"members" (by decide))]
   rw [Hbe]
-  wp_apply (buildConfStateFromV3store_slot hC.hNMB hC.hRT hC.hRL hC.hRU hC.hFE hC.hURM hC.hP
+  wp_apply (buildConfStateFromV3store.wp_proofSlot hC.hNMB hC.hRT hC.hRL hC.hRU hC.hFE hC.hURM hC.hP
       hC.hID hC.hName hC.hSafe lg d W Pk backend.rdOpen D (backend.rbData d.P D) Hdec hDm Hm Hmr Pr)
     $$ [Hrd Ho Hcl Hrb] as %cs ⟨Hrd, Ho, Hcl, Hrb, Hpost⟩
   · iframe Hrd Ho Hcl Hrb HB

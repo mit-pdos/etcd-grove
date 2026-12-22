@@ -24,7 +24,7 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Session.Close.wp_revoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hO : Session.Orphan.spec (GF := GF) (hG := hG)) :
+theorem Session.Close.wp_proofRevoke [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hO : Session.Orphan.spec (GF := GF) (hG := hG)) :
     Session.Close.specRevoke (GF := GF) (hG := hG) := by
   intro s γ client id
   wp_start as ⟨Hlt, #Hs, #Hlease⟩
@@ -68,7 +68,7 @@ theorem Session.Close.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   icases Hlease with ⟨%l, #Hlf, #Hl⟩
   unfold isEtcdLease
   icases Hl with ⟨-, -, #HRev⟩
-  iapply Session.Close.wp_revoke hO s γ client id $$ [Hlt] HΦ
+  iapply Session.Close.wp_proofRevoke hO s γ client id $$ [Hlt] HΦ
   iframe P Hlt Hs
   unfold sessionRevokeClient
   iexists l

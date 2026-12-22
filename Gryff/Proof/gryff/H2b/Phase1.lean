@@ -88,7 +88,7 @@ variable [pD : GryffPartiDeps (GF := GF)]
 
 /-- `startPhase1(replica, instance, ballot, proposals, cmds, batchSize)`: the step `model.startPhase1`
 (the slot is free or holds an uncommitted copy, replaced; the commands are CAS on key 0). -/
-theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
+theorem EPaxosRMWHandler.startPhase1.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (t : List Ev) (s s' : RState) (outs rest : List Out) (replica islot ballot : w32)
     (psl : GoSlice) (prs : List Proposal) (csl : GoSlice) (cmds : List Cmd) (bs : w64)
     (hstep : model.startPhase1 s replica islot ballot prs cmds = .ok (s', outs))
@@ -197,11 +197,11 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   iStructNamed Hc0
   wp_apply (IntoValTyped.wp_load (t := src.state.Key.ty) _ _ _) $$ [$K] as -
   rw [hc0K]
-  wp_apply (wp_Replica_GetCurrentValue r gR s.val) $$ [$HgR $Hval] as Hval
+  wp_apply (Replica.GetCurrentValue.wp_proof r gR s.val) $$ [$HgR $Hval] as Hval
   rw [ite_eq_left hb0]
   wp_apply (IntoValTyped.wp_load (t := src.state.Key.ty) _ _ _) $$ [$K] as -
   try rw [hc0K]
-  wp_apply (wp_Replica_GetStoreMetadata r pa k s.tag s.ongoing)
+  wp_apply (Replica.GetStoreMetadata.wp_proof r pa k s.tag s.ongoing)
     $$ [$Hpa Hparti] as %md ⟨%tp, %gt, %Hgt, #Htp, Hmd, Hpclose⟩
   · iframe
   ihave Hparti := Hpclose $$ Hmd
@@ -339,9 +339,9 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     rwa [setInst_self _ _ _ _ hs'i]
   imod Hep
   rw [setInst_self _ _ _ _ hs'i]
-  wp_apply (wp_recordInstanceMetadata h r gR ptr2) $$ [$HR $HgR $HDur]
-  wp_apply (wp_recordCommands h r gR csl) $$ [$HR $HgR $HDur]
-  wp_apply (wp_sync h r gR) $$ [$HR $HgR $HDur]
+  wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR ptr2) $$ [$HR $HgR $HDur]
+  wp_apply (EPaxosRMWHandler.recordCommands.wp_proof h r gR csl) $$ [$HR $HgR $HDur]
+  wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR $HgR $HDur]
   -- `bcastPreAccept`
   have hid' : (model.updateConflicts (s.setInst replica islot c') (gs.map cmdOf) replica islot seq).id =
       rid32 k := by rw [updateConflicts_id, setInst_id, hid]
@@ -360,7 +360,7 @@ theorem startPhase1_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   icases epaxosOwn_rest ρ h r xs _ $$ Hep with ⟨Hrest, Hepc⟩
   ihave #Hcm : cmdsRep csl (gs.map cmdOf) $$ []
   · iapply (cmdsRep_open ..).2; iexists gs; iframe Hgs; ipureintro; exact ⟨rfl, HgsOk⟩
-  wp_apply (bcastPreAccept_wp γ ρ k r gR h t _ replica islot ballot seq csl (gs.map cmdOf) deps'
+  wp_apply (EPaxosRMWHandler.bcastPreAccept.wp_proof γ ρ k r gR h t _ replica islot ballot seq csl (gs.map cmdOf) deps'
     { V' := s.val, T' := gt } outs rest hid' hb') $$ [$Hbc $Hrest $Hcm $Hpend] as ⟨Hrest, Hpend⟩
   -- `cpcounter += batchSize`
   icases epaxosRest_cpcounter h $$ Hrest with ⟨%cpc, Hcpc, Hrestc⟩
@@ -390,7 +390,7 @@ theorem bcastAccept_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
   icases epaxosOwn_rest ρ h r xs s $$ Hep with ⟨Hrest, Hepc⟩
   ihave #Hc : cmdsRep sl (gs.map cmdOf) $$ []
   · iapply (cmdsRep_open ..).2; iexists gs; iframe Hsl; ipureintro; exact ⟨rfl, hok⟩
-  wp_apply bcastAccept_wp γ ρ k r gR h t s q i b seq sl (gs.map cmdOf) deps base outs rest hid hb
+  wp_apply EPaxosRMWHandler.bcastAccept.wp_proof γ ρ k r gR h t s q i b seq sl (gs.map cmdOf) deps base outs rest hid hb
     $$ [$Hfix $Hrest $Hc $Hpend] as ⟨Hrest, Hpend⟩
   iapply HΦ; iframe Hpend; iapply Hepc $$ Hrest
 
@@ -411,7 +411,7 @@ theorem bcastCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
   icases epaxosOwn_rest ρ h r xs s $$ Hep with ⟨Hrest, Hepc⟩
   ihave #Hc : cmdsRep sl (gs.map cmdOf) $$ []
   · iapply (cmdsRep_open ..).2; iexists gs; iframe Hsl; ipureintro; exact ⟨rfl, hok⟩
-  wp_apply bcastCommit_wp γ ρ k r gR h t s q i seq sl (gs.map cmdOf) deps base outs rest hid hb
+  wp_apply EPaxosRMWHandler.bcastCommit.wp_proof γ ρ k r gR h t s q i seq sl (gs.map cmdOf) deps base outs rest hid hb
     $$ [$Hfix $Hrest $Hc $Hpend] as ⟨Hrest, Hpend⟩
   iapply HΦ; iframe Hpend; iapply Hepc $$ Hrest
 

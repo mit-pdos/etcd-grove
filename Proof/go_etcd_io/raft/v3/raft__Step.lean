@@ -716,7 +716,7 @@ private theorem dispatch_Beat {nc : Bool} (P : raft.Step.Postulates (GF := GF) (
     · ipureintro; exact fun h => absurd h hl
   ihave %HLT := HLT_lem $$ Hghost
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgBeat P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hty Hterm Hwf HLT)
+  wp_apply (raft.Step.wp_proofMsgBeat P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hty Hterm Hwf HLT)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
   unfold ncfupd
   iintro Hnc
@@ -745,7 +745,7 @@ private theorem dispatch_CheckQuorum {nc : Bool} (P : raft.Step.Postulates (GF :
         {{ v, ncfupd ⊤ ⊤ (Φ v) }} := by
   iintro #Hinit Hphys Hghost Hrest Hmsg HG Hgates Hclose HΦ
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgCheckQuorum P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hty Hterm Hwf)
+  wp_apply (raft.Step.wp_proofMsgCheckQuorum P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hty Hterm Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
   unfold ncfupd
   iintro Hnc
@@ -913,7 +913,7 @@ private theorem dispatch_ReadIndex {nc : Bool} (P : raft.Step.Postulates (GF := 
     · ipureintro; exact fun h => absurd h hl
   ihave %Hlrd := Hlrd_lem $$ Hghost
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgReadIndex P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hty Hterm Hne Hlok Hlrd Hwf Hnors)
+  wp_apply (raft.Step.wp_proofMsgReadIndex P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hty Hterm Hne Hlok Hlrd Hwf Hnors)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
   obtain ⟨recv, Hrecv, Hlen, Hstep⟩ := Hst
   unfold ncfupd
@@ -976,7 +976,7 @@ private theorem dispatch_ReadIndexResp {nc : Bool} (P : raft.Step.Postulates (GF
   ihave %He := He_lem $$ Hm
   obtain ⟨e, rfl⟩ := He
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgReadIndexResp P Q c r id s ml m sn ctx rs e (ghostIn γ md c id s R) Hty Hto Hterm Hfid Hwf)
+  wp_apply (raft.Step.wp_proofMsgReadIndexResp P Q c r id s ml m sn ctx rs e (ghostIn γ md c id s R) Hty Hto Hterm Hfid Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
   obtain ⟨recv, Hrecv, Hstep⟩ := Hst
   unfold ncfupd
@@ -1117,7 +1117,7 @@ theorem raft.Step.wp_proof
           iempintro
         · iintro -; iexact Htks
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-    wp_apply (wp_Step_MsgProp P.traceReceiveMessage P.stepFollower P.stepCandidate P.stepLeader
+    wp_apply (raft.Step.wp_proofMsgProp P.traceReceiveMessage P.stepFollower P.stepCandidate P.stepLeader
       Q c r id s ml m sn ctx rs ents cs _ (ghostIn γ md c id s R) Hty Hterm Hne Hlen Hlok
       Hlnz Hwf HL (Hnors (.inl Hty)) (Hp3 Hty))
       $$ [$Hphys $Hmi $Hcc $Hrc0 $HG $Hgates HTp] as %err %s' %B ⟨Hphys, HGo, %HBb, Hrcb, %Hend, %Hwf', %Hfr, -, %Hpk, %Hlead, %Hst, Herr⟩
@@ -1248,7 +1248,7 @@ theorem raft.Step.wp_proof
         intro a b; have := Hstok a b; rw [Hsn] at this; exact this
       ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
       ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-      wp_apply (wp_Step_MsgStorageAppendResp_none (B := plogLastIndexZ (toPState s).base (toPState s).log) P Q c r id s ml m sn ctx rs ents
+      wp_apply (raft.Step.wp_proofMsgStorageAppendRespNone (B := plogLastIndexZ (toPState s).base (toPState s).log) P Q c r id s ml m sn ctx rs ents
           (ghostIn γ md c id s R) HtyA Hsn Hle Hstok' Hghoff Hwf)
         $$ [$Hphys $Hmi $HG $Hgates]
         as %err %s' ⟨Hphys, %Hwf', %Hfr, %Happ0, %Hpk, %Hst, %Herr, %Hack, HGo⟩
@@ -1307,7 +1307,7 @@ theorem raft.Step.wp_proof
       ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
       have Htr0 : s.gh.tr = none := Hsartr HtyA (by simp)
       ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-      wp_apply (wp_Step_MsgStorageAppendResp_snap P Q c r id s ml m sv ctx rs ents
+      wp_apply (raft.Step.wp_proofMsgStorageAppendRespSnap P Q c r id s ml m sv ctx rs ents
           (ghostIn γ md c id s R) HtyA Hhit Hle'
           Hrole Hvotes Hscope Hle Hstok Hghoff Hwf Hsxp Hkxp Htr0)
         $$ [$Hphys $Hmi $HG $Hgates] as %err ⟨Hphys, %Herr, HGo⟩
@@ -1399,7 +1399,7 @@ theorem raft.Step.wp_proof
     imod lastRec_receipt γ _ $$ Hlr with #Hrc0
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-    wp_apply (wp_Step_MsgStorageApplyResp P Q c r id s ml m sn ctx rs ents _ (ghostIn γ md c id s R)
+    wp_apply (raft.Step.wp_proofMsgStorageApplyResp P Q c r id s ml m sn ctx rs ents _ (ghostIn γ md c id s R)
         HtyB (Hsapr HtyB) (Happly HtyB) Hwf HlnzB HL (Hsaptr HtyB)) $$ [$Hphys $Hmi $Hrc0 $HG $Hgates]
       as %err %s' %B %recv ⟨Hphys, %Hwf', %Hfr, %Hpk, %Hrecv, %HBb, Hrcb, %Hst, %Happ', %Happ2,
         %Herr, %Hack, HGo⟩
@@ -1784,7 +1784,7 @@ theorem raft.Step.wp_proof
           .inl (by rw [hg])⟩,
         Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     ihave Hmi := msgInC_moves (by rw [HtyX]; decide) _ _ _ $$ Hmi
-    wp_apply (wp_Step_MsgTransferLeader (B := plogLastIndexZ (toPState s).base (toPState s).log) P PB c r id
+    wp_apply (raft.Step.wp_proofMsgTransferLeader (B := plogLastIndexZ (toPState s).base (toPState s).log) P PB c r id
       { s with gh := { s.gh with xw := X, xt := Y, xs := b, xsrc := Z } } ml m ents sn ctx rs (ghostIn γ md c id s R) Hxtr Hxsb
       (fun hl _ hne hmt => HYx hl hne hmt) HtyX Hent Hctx0 Hzf Hxo HZo Htr
       Hlok Hwf (Hnors (.inr (.inr HtyX))) HLT) $$ [$Hphys $Hmi $HG $Hgates]
@@ -2033,7 +2033,7 @@ theorem raft.Step.wp_proof
     obtain ⟨Hmterm, Hnowrap, Htc, Hfla⟩ := Hhup Hty
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-    wp_apply (wp_Step_MsgHup P PB c r id s ml m ents (ghostIn γ md c id s R) sn ctx rs Hty Hmterm Hnowrap Htc Hwf Hfla) $$ [$Hphys $Hmi $HG $Hgates]
+    wp_apply (raft.Step.wp_proofMsgHup P PB c r id s ml m ents (ghostIn γ md c id s R) sn ctx rs Hty Hmterm Hnowrap Htc Hwf Hfla) $$ [$Hphys $Hmi $HG $Hgates]
       as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
     unfold ncfupd
     iintro Hnc
@@ -2070,7 +2070,7 @@ theorem raft.Step.wp_proof
     -- (2026-11-11, slice 25b) the dynamic mode's facts at `s`, for a won election's whole step
     icases ghostRest_dynFacts γ md c id s $$ Hrest with ⟨%Hdyn0, Hrest⟩
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-    wp_apply (wp_Step_MsgVoteResp P PB c r id s ml m ents (ghostIn γ md c id s R) sn ctx rs _ Hty Hto Hterm Hwf HL)
+    wp_apply (raft.Step.wp_proofMsgVoteResp P PB c r id s ml m ents (ghostIn γ md c id s R) sn ctx rs _ Hty Hto Hterm Hwf HL)
       $$ [$Hphys $Hmi $Hrc0 $HG $Hgates]
       as %err %s' %B ⟨Hphys, %HBb, #Hrcb, %Hend, %Hwf', %Hst, %Herr, %Hresp, %Hfr, %Htm, HGo⟩
     · -- (2026-11-11, slice 25b) the loan to a win's `Replicate` gate: the raised receipt
@@ -2212,7 +2212,7 @@ theorem raft.Step.wp_proof
     have Hfv : s.role = .follower → s.votes = ∅ := followerVotesOk_phys s Hfv0
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-    wp_apply (wp_Step_MsgLocal P PB c r id s ml m ents sn ctx rs (ghostIn γ md c id s R) HtyL (Hloc HtyL) Hwf Hfv) $$ [$Hphys $Hmi $HG $Hgates]
+    wp_apply (raft.Step.wp_proofMsgLocal P PB c r id s ml m ents sn ctx rs (ghostIn γ md c id s R) HtyL (Hloc HtyL) Hwf Hfv) $$ [$Hphys $Hmi $HG $Hgates]
       as %err %s' ⟨Hphys, %Hwf', %Hst, %Herr, %Hfr, %Htm, %Hend, HGo⟩
     obtain ⟨recv, Hrecv, Hstep⟩ := Hst
     -- (slice 27n, Q27 (a)) the end state from the branch (`MsgUnreachable`'s)
@@ -2232,7 +2232,7 @@ theorem raft.Step.wp_proof
     obtain ⟨Hnw, Hnwm, Hfla⟩ := Htn Hty
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-    wp_apply (wp_Step_MsgTimeoutNow P PB c r id s ml m ents sn ctx rs (ghostIn γ md c id s R) Hty Hnw Hnwm Hwf Hfla) $$ [$Hphys $Hmi $HG $Hgates]
+    wp_apply (raft.Step.wp_proofMsgTimeoutNow P PB c r id s ml m ents sn ctx rs (ghostIn γ md c id s R) Hty Hnw Hnwm Hwf Hfla) $$ [$Hphys $Hmi $HG $Hgates]
       as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
     obtain ⟨recv, Hrecv, Hstep⟩ := Hst
     unfold ncfupd

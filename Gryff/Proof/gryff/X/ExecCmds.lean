@@ -19,7 +19,7 @@ namespace Perennial.gryff.X
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 open Perennial.gryff.model (RState Copy Msg Ev Out committedCopy executedB inBox depR)
 open Perennial.gryff.replica (XS Node TInv Post TState XClosed stackOwn euOwn stackOwn_open
-  euOwn_open stackElems stackOwn_intro rowOwn rowOwn_open rows_acc wp_dlog_Printf)
+  euOwn_open stackElems stackOwn_intro rowOwn rowOwn_open rows_acc dlog.Printf.wp_proof)
 open Perennial.gryff.replica2 (Repl2Names rid32 scFacts2)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
@@ -112,7 +112,7 @@ macro "reload_slot" : tactic => `(tactic| (
 
 set_option maxHeartbeats 8000000 in
 /-- `executeCommands()` (generic `GF`, internal: from a fresh search state). -/
-theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+theorem EPaxosRMWHandler.executeCommands.wp_proof (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
     (γm : internal.sync.LockNames) (xs : XS) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
         r.[src.gryff.Replica, go!"Shutdown"] ↦□ false ∗
@@ -387,7 +387,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                   · ipureintro; rfl
                   iintro %_ ⟨-, -⟩
                   wp_auto
-                  wp_apply wp_dlog_Printf $$ [$Hdlog]
+                  wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
                   wp_join_done
                   iframe
                   simp only [lbTimes]
@@ -397,7 +397,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
               ihave Hv : slotView ρ xs (stOf k t) (W32 (sint.Z qv)) iv pw $$ [Hc]
               · iapply (slotView_some_open hc).2; iframe; ipureintro; exact hnn
               ihave HLA := HLAc $$ Hrow Hv
-              wp_apply wp_executeCommand L gR mtx ex γm t xs (W32 (sint.Z qv)) iv $$ [Hown HLA Hpriv]
+              wp_apply Exec.executeCommand.wp_proof L gR mtx ex γm t xs (W32 (sint.Z qv)) iv $$ [Hown HLA Hpriv]
               · iframe; iframe #; ipureintro; exact ⟨hinv, hb⟩
               iintro %ok ⟨%t', %xs', Hown, HLA, Hpriv, %Hx⟩
               obtain ⟨-, -, hinv', hokx⟩ := Hx
@@ -568,7 +568,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
                     · ipureintro; rfl
                     iintro %_ ⟨-, -⟩
                     wp_auto
-                    wp_apply wp_dlog_Printf $$ [$Hdlog]
+                    wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
                     icases (bagAtG_open ..).1 $$ Hrec with ⟨%ch, #Hch, #Hbag⟩
                     ihave ⟨HLA, #Hlb⟩ := L.LA_crtLb t xs ⟨(sint.Z qv).toNat, toNat_lt_nat hq0 hq3'⟩ $$ HLA
                     wp_auto
@@ -652,7 +652,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
             · ipureintro; rfl
             iintro %_ ⟨-, -⟩
             wp_auto
-            wp_apply wp_dlog_Printf $$ [$Hdlog]
+            wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
             rw [ite_eq_left hqe]
             wp_apply wp_load_slice_index (t := go.int32) euS' (sint.Z qv) euv _ e1 hq0 $$ [$Heuv]
               as Heuv

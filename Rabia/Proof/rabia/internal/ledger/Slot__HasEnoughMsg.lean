@@ -69,7 +69,7 @@ theorem Slot.HasEnoughMsg.wp_proof_ok (cf : RCfg) (hc : cf.Ok) (s : Loc) (γ : G
   iNamed Hf
   have hl : st.bcT.length < 2 ^ 32 := by
     obtain ⟨-, -, -, -, -, -, h7, h8⟩ := Hwf; omega
-  wp_apply Slot.wp_recvBCMsgsT s ts st phase round hr hl $$ [$Hts $Htsl] as ⟨Hts, Htsl⟩
+  wp_apply Slot.recvBCMsgsT.wp_proof s ts st phase round hr hl $$ [$Hts $Htsl] as ⟨Hts, Htsl⟩
   ihave Hc2 := Hc
   iStructNamed Hc2
   wp_auto

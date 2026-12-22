@@ -137,7 +137,7 @@ theorem readyPublished_lease (E : apply.AEnv GF) (ρ : ReqNames) (H : List Entry
   · ipureintro; exact heq.1
   rw [← heq.2.2.2]; iexact Hs
 
-theorem EtcdServer.ReadyNotify.wp_at (s : Loc) (P : IProp GF) :
+theorem EtcdServer.ReadyNotify.wp_proofAt (s : Loc) (P : IProp GF) :
   {{ srvReadyRecvAt s P }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
   {{ (rdc : GoChan), RET #rdc; ∃ γ : ChanNames, ownBroadcastChan rdc γ iprop(|={⊤}=> P) .Unknown }} := by
@@ -159,7 +159,7 @@ theorem EtcdServer.ReadyNotify.wp_boot (s : Loc) (ρ : ReqNames) :
   iintro %Φ #Hr HΦ
   iunfold srvReadyBoot at Hr
   icases Hr with ⟨%P, #Hr, #HP⟩
-  wp_apply (EtcdServer.ReadyNotify.wp_at s P) $$ [] as %rdc ⟨%γ, #Hc⟩
+  wp_apply (EtcdServer.ReadyNotify.wp_proofAt s P) $$ [] as %rdc ⟨%γ, #Hc⟩
   · iexact Hr
   iapply HΦ
   iexists γ, iprop(|={⊤}=> P)

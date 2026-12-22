@@ -101,7 +101,7 @@ theorem stepLeader.wp_proof
     ispecialize Hgprep $$ %Hp %cs Hcc
     ispecialize Hgpack $$ %Hp %cs Hcc
     rw [flag_moves (by rw [Hp]; exact movesB_MsgProp)]
-    iapply wp_stepLeader_prop c wp_raft_bcastAppend wp_raft_appendEntry wp_raftLog_lastIndex
+    iapply stepLeader.wp_proofProp c wp_raft_bcastAppend wp_raft_appendEntry wp_raftLog_lastIndex
       wp_UnmarshalConfChange wp_UnmarshalConfChangeV2 wp_ConfChange_AsV2 wp_ConfChangeV2_AsV2
       wp_traceChangeConfEvent wp_GetType wp_Entry_GetType
       wp_Entry_GetData wp_EntryType_Enum r id s ml m ents sn ctx rs cs k0 Hp
@@ -167,7 +167,7 @@ theorem stepLeader.wp_proof
   · -- (2026-10-17) `MsgCheckQuorum`
     ihave Hm := msgInC_msgIn _ _ _ _ $$ Hm
     ispecialize Hgcq $$ %Hcq
-    iapply wp_stepLeader_checkQuorum c wp_ProgressTracker_QuorumActive wp_ProgressTracker_Visit
+    iapply stepLeader.wp_proofCheckQuorum c wp_ProgressTracker_QuorumActive wp_ProgressTracker_Visit
       wp_raft_becomeFollower wp_GetType r id s ml m ents ctx sn rs _ _ _ Hcq (G s.outbox) (G' s.outbox)
       $$ [Hphys Hm HG Hgcq]
     · iframe
@@ -223,7 +223,7 @@ theorem stepLeader.wp_proof
       · iright; iright
         iframe HG
         ipureintro; exact ⟨fun h => Hcq h.1, fun h => Hn h.2⟩
-    iapply wp_stepLeader_appresp c wp_raft_sendAppend wp_raft_maybeSendAppend
+    iapply stepLeader.wp_proofAppresp c wp_raft_sendAppend wp_raft_maybeSendAppend
       wp_raft_bcastAppend wp_raft_maybeCommit wp_releasePendingReadIndexMessages
       wp_Progress_MaybeUpdate wp_Progress_MaybeDecrTo wp_Progress_BecomeProbe
       wp_Progress_BecomeReplicate wp_Progress_CanBumpCommit wp_Inflights_FreeLE
@@ -258,7 +258,7 @@ theorem stepLeader.wp_proof
       if_neg Hp, flag_moves (by rw [Hrix]; exact movesB_MsgReadIndex)]
     ispecialize Hgriresp $$ %Hrix
     ihave #Hgr := Hgrihb $$ %Hrix
-    iapply wp_stepLeader_readindex c
+    iapply stepLeader.wp_proofReadindex c
       wp_raft_committedEntryInCurrentTerm wp_sendMsgReadIndexResponse wp_GetType
       r id s ml m ents ctx sn rs Hrix Hlead
       (Hrdnz (Or.inr (Or.inr Hrix))).2 (Hri Hrix) G $$ [Hphys Hm HG Hgriresp] HΦG
@@ -271,37 +271,37 @@ theorem stepLeader.wp_proof
   rotate_right 7
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inr (Or.inr (Or.inr Hty)))) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_rest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofRest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inl Hty) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_rest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofRest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr Hty) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_report c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
+    iapply stepLeader.wp_proofReport c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
       r id s ml m ents ctx sn rs _ _ _ (Or.inl Hty) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_report c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
+    iapply stepLeader.wp_proofReport c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
       r id s ml m ents ctx sn rs _ _ _ (Or.inr Hty) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   · ispecialize Hgtnow $$ %Hty
     ispecialize Hgxapp $$ %Hty
-    iapply wp_stepLeader_transfer c wp_raft_sendAppend wp_raft_sendTimeoutNow
+    iapply stepLeader.wp_proofTransfer c wp_raft_sendAppend wp_raft_sendTimeoutNow
       wp_raftLog_lastIndex wp_raft_abortLeaderTransfer wp_GetType wp_GetFrom
       r id s ml m ents ctx sn rs _ _ _ Hty Hlead Hsf (Htz (Or.inr Hty)) (Hxtr Hty) (Hxs Hty) (Hxtx Hty) G HiG
       $$ [Hphys Hm HG Hgtnow Hgxapp] HΦG
@@ -310,12 +310,12 @@ theorem stepLeader.wp_proof
   · exact absurd Hty Hcq
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inl Hty) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   · ihave #Hgb := Hgbeat $$ %Hty
-    iapply wp_stepLeader_beat c wp_raft_bcastHeartbeat wp_GetType r id s ml m ents ctx sn rs
+    iapply stepLeader.wp_proofBeat c wp_raft_bcastHeartbeat wp_GetType r id s ml m ents ctx sn rs
       _ _ _ Hty Hlead (Htz (Or.inl Hty)) G $$ [Hphys Hm HG] HΦG
     iframe
     iframe Hinit Hgb
@@ -323,7 +323,7 @@ theorem stepLeader.wp_proof
     -- (slice 9) the flow-control append's and the read-index responses' gates
     ispecialize Hgsapp $$ %(Or.inl Hty)
     ihave #Hgr := Hghresp $$ %Hty
-    iapply wp_stepLeader_hbresp c wp_raft_sendAppend wp_raftLog_lastIndex wp_readOnly_recvAck
+    iapply stepLeader.wp_proofHbresp c wp_raft_sendAppend wp_raftLog_lastIndex wp_readOnly_recvAck
       wp_readOnly_maybeAdvance wp_raft_responseToReadIndexReq wp_raft_send wp_GetType wp_GetFrom
       wp_GetContext wp_GetTo r id s ml m ents ctx sn rs _ _ _ Hty Hlead Hsf
       (Hrdnz (Or.inl Hty)).2
@@ -334,19 +334,19 @@ theorem stepLeader.wp_proof
   · exact absurd Hty Hp
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inl Hty)) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inr (Or.inl Hty))) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit
   ·
     -- an arm without a gate: `G` kept
-    iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+    iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inr (Or.inr (Or.inl Hty)))) G $$ [Hphys Hm HG] HΦG
     iframe
     iexact Hinit

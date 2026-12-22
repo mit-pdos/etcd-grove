@@ -41,7 +41,7 @@ theorem leaf_not_Aggregate (ii : GoInterfaceOk) (h : methodSet ii.ty !! go!"Erro
   rw [go.typeSetContains_underlying]
   simp [go.typeSetElemsContains_cons, go.typeSetElemContains, h]
 
-theorem aggregate.visit.wp_at (n : Nat)
+theorem aggregate.visit.wp_proofAt (n : Nat)
     (IHn : ∀ m, m < n → ∀ (sl : GoSlice) (ys : List GoInterface) (f : GoFunc) (I : IProp GF),
       {{ sl ↦*□ ys ∗ ([∗list] y ∈ ys, errTreeN m y) ∗ visitFnOk f I ∗ I }}
         (App (Val #(methods aggregate.ty go!"visit" #sl)) (Val #f))
@@ -135,7 +135,7 @@ theorem aggregate.visit.wp_at (n : Nat)
 theorem aggregate.visit.wp_proof : aggregate.visit.spec (GF := GF) (hG := hG) := by
   intro n
   induction n using Nat.strongRecOn with
-  | _ n ih => exact aggregate.visit.wp_at n (fun m hm => ih m hm)
+  | _ n ih => exact aggregate.visit.wp_proofAt n (fun m hm => ih m hm)
 
 end proof
 

@@ -60,7 +60,7 @@ theorem curAt_some_key [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltN
 
 /-- **A writer's `Seek`** at any fraction, over `seek_w` and `next_w` (`hD1`: `gensOK`'s third
 clause). -/
-theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Cursor.Seek.wp_proofWriterW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hseek : Cursor.seek_w.specQ (GF := GF) (hG := hG))
     (hnx : Cursor.next_w.specQ (GF := GF) (hG := hG))

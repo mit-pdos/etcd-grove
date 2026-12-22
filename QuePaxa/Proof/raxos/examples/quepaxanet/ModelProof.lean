@@ -35,7 +35,7 @@ local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 
 set_option goose.wp.extras true
 
-theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
+theorem push.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! raxos.examples.quepaxanet.push)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -60,7 +60,7 @@ theorem wp_push (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length 
   iapply HΦ
   iexact Hq
 
-theorem wp_has (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem has.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! raxos.examples.quepaxanet.has)) (Val #p)) (Val #v))
     {{ RET #(decide (v ∈ P)); True }} := by
@@ -124,7 +124,7 @@ theorem erase_take_succ (P : List GoString) (v x : GoString) (n : Nat) (hx : P[n
   · have hv := hf2 rfl
     simp [List.erase_append_left _ hv]
 
-theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
+theorem erase.wp_proof (p : GoSlice) (P : List GoString) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! raxos.examples.quepaxanet.erase)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* P.erase v }} := by
@@ -232,7 +232,7 @@ theorem wp_erase (p : GoSlice) (P : List GoString) (v : GoString) :
     · simp only [↓reduceIte]
       iexact Hq
 
-theorem wp_cat (p q : GoSlice) (P Q : List GoString) (hl : P.length + Q.length < 2 ^ 62) :
+theorem cat.wp_proof (p q : GoSlice) (P Q : List GoString) (hl : P.length + Q.length < 2 ^ 62) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P ∗ q ↦*□ Q }}
       (App (App (Val (@! raxos.examples.quepaxanet.cat)) (Val #p)) (Val #q))
     {{ (r : GoSlice), RET #r; r ↦* (P ++ Q) }} := by
@@ -296,7 +296,7 @@ theorem findIdx_lk_none (E : List KEnt) (k : GoString) (hpre : ∀ p ∈ E, p.1 
     obtain ⟨h1, h2⟩ := ih hpre.2
     simp [List.findIdx_cons, hpre.1, lk_cons, h1, h2]
 
-theorem wp_lookup (sl : State) (es : List Entry) (E : List KEnt) (k : GoString) :
+theorem lookup.wp_proof (sl : State) (es : List Entry) (E : List KEnt) (k : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ es ∗ □ ([∗list] e;p ∈ es;E, entRep e p) }}
       (App (App (Val (@! raxos.examples.quepaxanet.lookup')) (Val #sl)) (Val #k))
     {{ (i : w64) (e : Entry), RET (PairV #i #e);
@@ -374,7 +374,7 @@ theorem setL_eq (E : List KEnt) (k : GoString) (x : Ent) :
     setL E k x = if E.findIdx (fun p => decide (p.1 = k)) < E.length then
       E.set (E.findIdx (fun p => decide (p.1 = k))) (k, x) else E ++ [(k, x)] := rfl
 
-theorem wp_set (sl : State) (es : List Entry) (E : List KEnt) (k : GoString) (i : w64) (e : Entry)
+theorem set.wp_proof (sl : State) (es : List Entry) (E : List KEnt) (k : GoString) (i : w64) (e : Entry)
     (x : Ent) (hi : sint.nat i = E.findIdx (fun p => decide (p.1 = k))) (hi0 : 0 ≤ sint.Z i)
     (hl : E.length < 2 ^ 62) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ es ∗ □ ([∗list] e;p ∈ es;E, entRep e p) ∗
@@ -450,7 +450,7 @@ theorem wp_set (sl : State) (es : List Entry) (E : List KEnt) (k : GoString) (i 
     iapply Hw
     iexact He
 
-theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
+theorem stepE.wp_proof (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
     (hn : x.all.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ entRep e (k, x) }}
       (App (App (App (Val (@! raxos.examples.quepaxanet.stepE)) (Val #e)) (Val #inp)) (Val #o))
@@ -492,7 +492,7 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
           wp_auto
           simp only [h1b, _root_.decide_false]
           wp_auto
-          wp_apply +noauto wp_cat eold enew xold xnew (by omega) $$ [$Hold $Hnew] as %r Hr
+          wp_apply +noauto cat.wp_proof eold enew xold xnew (by omega) $$ [$Hold $Hnew] as %r Hr
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hr with #Hr
           imodintro
@@ -506,11 +506,11 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
             iframe Hold Hnew
             ipureintro; exact ⟨rfl, rfl, rfl⟩
           · wp_auto
-            wp_apply wp_has r (xold ++ xnew) ov $$ [$Hr]
+            wp_apply has.wp_proof r (xold ++ xnew) ov $$ [$Hr]
             by_cases h2 : ov ∈ xold ++ xnew
             · rw [decide_eq_true h2]
               wp_auto
-              wp_apply +noauto wp_erase r (xold ++ xnew) ov $$ [$Hr] as %q Hq
+              wp_apply +noauto erase.wp_proof r (xold ++ xnew) ov $$ [$Hr] as %q Hq
               iapply fupd_wp
               imod ownSlice_persist _ _ _ $$ Hq with #Hq
               imodintro
@@ -533,7 +533,7 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
               ipureintro; exact ⟨rfl, rfl, rfl⟩
         · simp only [h1a, _root_.decide_false]
           wp_auto
-          wp_apply +noauto wp_cat eold enew xold xnew (by omega) $$ [$Hold $Hnew] as %r Hr
+          wp_apply +noauto cat.wp_proof eold enew xold xnew (by omega) $$ [$Hold $Hnew] as %r Hr
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hr with #Hr
           imodintro
@@ -547,11 +547,11 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
             iframe Hold Hnew
             ipureintro; exact ⟨rfl, rfl, rfl⟩
           · wp_auto
-            wp_apply wp_has r (xold ++ xnew) ov $$ [$Hr]
+            wp_apply has.wp_proof r (xold ++ xnew) ov $$ [$Hr]
             by_cases h2 : ov ∈ xold ++ xnew
             · rw [decide_eq_true h2]
               wp_auto
-              wp_apply +noauto wp_erase r (xold ++ xnew) ov $$ [$Hr] as %q Hq
+              wp_apply +noauto erase.wp_proof r (xold ++ xnew) ov $$ [$Hr] as %q Hq
               iapply fupd_wp
               imod ownSlice_persist _ _ _ $$ Hq with #Hq
               imodintro
@@ -581,7 +581,7 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
         · subst hv
           simp only [decide_true, Bool.not_true]
           wp_auto
-          wp_apply +noauto wp_cat eold enew xold xnew (by omega) $$ [$Hold $Hnew] as %r Hr
+          wp_apply +noauto cat.wp_proof eold enew xold xnew (by omega) $$ [$Hold $Hnew] as %r Hr
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hr with #Hr
           imodintro
@@ -617,7 +617,7 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
       iframe Hold Hnew
       ipureintro; exact ⟨rfl, rfl, rfl⟩
     · wp_auto
-      wp_apply +noauto wp_push enew xnew iv (by omega) $$ [$Hnew] as %q Hq
+      wp_apply +noauto push.wp_proof enew xnew iv (by omega) $$ [$Hnew] as %q Hq
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hq with #Hq
       imodintro
@@ -628,7 +628,7 @@ theorem wp_stepE (e : Entry) (k : GoString) (x : Ent) (inp : In) (o : Out)
       iframe Hold Hq
       ipureintro; exact ⟨rfl, rfl, rfl⟩
 
-theorem wp_step (sl : State) (es : List Entry) (E : List KEnt) (inp : In) (o : Out) (n : Nat)
+theorem step.wp_proof (sl : State) (es : List Entry) (E : List KEnt) (inp : In) (o : Out) (n : Nat)
     (hl : E.length < 2 ^ 62) (ha : allLe n E) (hn : n < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ es ∗ □ ([∗list] e;p ∈ es;E, entRep e p) }}
       (App (App (App (Val (@! raxos.examples.quepaxanet.step)) (Val #sl)) (Val #inp)) (Val #o))
@@ -637,9 +637,9 @@ theorem wp_step (sl : State) (es : List Entry) (E : List KEnt) (inp : In) (o : O
         □ ([∗list] e;p ∈ es';(stepL E (kin inp) (kans o)).2, entRep e p) }} := by
   wp_start as ⟨#Hs, #HE⟩
   wp_auto
-  wp_apply wp_lookup sl es E inp.K' $$ [$Hs $HE] as %i %e ⟨%Hi, #He⟩
+  wp_apply lookup.wp_proof sl es E inp.K' $$ [$Hs $HE] as %i %e ⟨%Hi, #He⟩
   have hk : (kin inp).k = inp.K' := rfl
-  wp_apply wp_stepE e inp.K' (lk E inp.K') inp o
+  wp_apply stepE.wp_proof e inp.K' (lk E inp.K') inp o
     (by have := lk_all_le ha inp.K'; omega) $$ [$He] as %ok %e2 ⟨%Hok, #He2⟩
   cases ok
   · wp_auto
@@ -654,7 +654,7 @@ theorem wp_step (sl : State) (es : List Entry) (E : List KEnt) (inp : In) (o : O
     imodintro
     iexact HE
   · wp_auto
-    wp_apply wp_set sl es E inp.K' i e2 _ Hi.1 Hi.2 (by omega) $$ [$Hs $HE $He2] as %t ⟨%es', #Ht, #HE'⟩
+    wp_apply set.wp_proof sl es E inp.K' i e2 _ Hi.1 Hi.2 (by omega) $$ [$Hs $HE $He2] as %t ⟨%es', #Ht, #HE'⟩
     iapply HΦ
     unfold stepL
     rw [hk, ← Hok]
@@ -666,7 +666,7 @@ theorem wp_step (sl : State) (es : List Entry) (E : List KEnt) (inp : In) (o : O
     imodintro
     iexact HE'
 
-theorem wp_equalS (a b : GoSlice) (A B : List GoString) :
+theorem equalS.wp_proof (a b : GoSlice) (A B : List GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a ↦*□ A ∗ b ↦*□ B }}
       (App (App (Val (@! raxos.examples.quepaxanet.equalS)) (Val #a)) (Val #b))
     {{ (r : Bool), RET #r; ⌜r = true → A = B⌝ }} := by
@@ -730,7 +730,7 @@ theorem wp_equalS (a b : GoSlice) (A B : List GoString) :
     iapply HΦ
     ipureintro; intro _; exact e
 
-theorem wp_equalE (a b : Entry) (p q : KEnt) :
+theorem equalE.wp_proof (a b : Entry) (p q : KEnt) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ entRep a p ∗ entRep b q }}
       (App (App (Val (@! raxos.examples.quepaxanet.equalE)) (Val #a)) (Val #b))
     {{ (r : Bool), RET #r; ⌜r = true → p = q⌝ }} := by
@@ -774,18 +774,18 @@ theorem wp_equalE (a b : Entry) (p q : KEnt) :
   subst h3
   simp only [_root_.decide_true]
   wp_auto
-  wp_apply wp_equalS ao bo po qo $$ [$Hao $Hbo] as %r1 %Hr1
+  wp_apply equalS.wp_proof ao bo po qo $$ [$Hao $Hbo] as %r1 %Hr1
   cases r1
   · wp_auto
     iapply HΦ
     ipureintro; intro h; cases h
   · wp_auto
-    wp_apply wp_equalS an bn pn qn $$ [$Han $Hbn] as %r2 %Hr2
+    wp_apply equalS.wp_proof an bn pn qn $$ [$Han $Hbn] as %r2 %Hr2
     iapply HΦ
     ipureintro; intro h
     rw [Hr1 rfl, Hr2 h]
 
-theorem wp_equal (a b : State) (es fs : List Entry) (E F : List KEnt) :
+theorem equal.wp_proof (a b : State) (es fs : List Entry) (E F : List KEnt) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a ↦*□ es ∗ b ↦*□ fs ∗
         □ ([∗list] e;p ∈ es;E, entRep e p) ∗ □ ([∗list] e;p ∈ fs;F, entRep e p) }}
       (App (App (Val (@! raxos.examples.quepaxanet.equal)) (Val #a)) (Val #b))
@@ -829,7 +829,7 @@ theorem wp_equal (a b : State) (es fs : List Entry) (E F : List KEnt) :
     rw [ite_eq_left (show 0 ≤ sint.Z i ∧ sint.Z i < sint.Z b.len from ⟨Hi0, h3 ▸ hlt⟩)]
     wp_apply wp_load_slice_index b (sint.Z i) fs _ y Hi0 $$ [Hb] as -
     · iframe Hb; ipureintro; exact Hy_lookup
-    wp_apply wp_equalE x y p q $$ [$Hx $Hy] as %r %Hr
+    wp_apply equalE.wp_proof x y p q $$ [$Hx $Hy] as %r %Hr
     cases r
     · wp_auto
       wp_for_post
@@ -906,7 +906,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     icases Hrep with ⟨%sl, %es, %E, %Hr, #Hsl, #HE⟩
     obtain ⟨rfl, rfl, hall, hg, hE, hne, hl, ha⟩ := Hr
     wp_auto
-    wp_apply wp_step sl es E x y k (by omega) ha (by omega) $$ [$Hsl $HE] as %ok %t ⟨%Hok, %es', #Ht, #HE'⟩
+    wp_apply step.wp_proof sl es E x y k (by omega) ha (by omega) $$ [$Hsl $HE] as %ok %t ⟨%Hok, %es', #Ht, #HE'⟩
     have hpm := pM_step qB qDecQ (pre (mSet (lk E))) _ ⟨kin x, hx⟩ _ (qDecQ_box x y hx hy)
     have hout := pSeq_out_step (d := qOut0) qB_outInv hg ⟨kin x, hx⟩ (kansQ y hy)
     rw [ansVal_kansQ] at hout
@@ -952,7 +952,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     obtain ⟨rfl, rfl, hall, hg, hE, hne, hl, ha⟩ := Hr
     obtain ⟨rfl, rfl, hall', hg', hF, hne', hl', ha'⟩ := Hr'
     wp_auto
-    wp_apply wp_equal sl sl' es fs E F $$ [$Hsl $Hsl' $HE $HF] as %r %Hr
+    wp_apply equal.wp_proof sl sl' es fs E F $$ [$Hsl $Hsl' $HE $HF] as %r %Hr
     iapply HΦ'
     isplitr
     · iexists sl, es, E

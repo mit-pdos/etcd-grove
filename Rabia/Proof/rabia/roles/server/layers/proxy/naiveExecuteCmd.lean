@@ -28,7 +28,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.layers.proxy.Assumptions]
 
-theorem Proxy.wp_naiveExecuteCmd (cf : RCfg) (p : Loc) (kv : GoMap) (m : GMap GoString GoString) (s : KStore)
+theorem Proxy.naiveExecuteCmd.wp_proof (cf : RCfg) (p : Loc) (kv : GoMap) (m : GMap GoString GoString) (s : KStore)
     (cmd : GoString) (hlen : 1 + keyLen ≤ cmd.length) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.roles.server.layers.proxy ∗ confRO cf ∗
       structFieldRef Proxy go!"KVStore" p ↦□ kv ∗ ownMap kv (DFrac.own 1) m ∗ ⌜StoreRel m s⌝ }}

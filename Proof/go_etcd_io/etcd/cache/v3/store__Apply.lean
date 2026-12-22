@@ -294,7 +294,7 @@ theorem store.Apply.wp_proof
         ipureintro; exact ⟨Hpost, rfl⟩
   · -- canceled: `errors.New("canceled")`, nothing changes
     wp_auto
-    wp_apply wp_New_errStrOk as %e ⟨-, #HeNS⟩
+    wp_apply errors.New.wp_proofErrStrOk as %e ⟨-, #HeNS⟩
     iapply HΦ
     isplitl []
     · first | iapply errStrOk_nil | iexact HverrS | iexact HeA | iexact HeNS

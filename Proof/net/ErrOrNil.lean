@@ -26,7 +26,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [net.Assumptions]
 
 /-- A net operation's error (`net.resErr`) is an error result: `nil`, or an `*OpError` whose
-`Error()` returns some string (Go's `OpError.Error`, `wp_OpError_Error`, which needs `syscall`'s
+`Error()` returns some string (Go's `OpError.Error`, `OpError.Error.wp_proof`, which needs `syscall`'s
 error table, `syscall.errnoOk`: since the Go-model net, 2026-11-25, an `*OpError`'s message is
 Go's, built from its `Err`'s; `net.connAt_errnoOk` gives it from a connection). -/
 theorem resErr_errOrNil (res : Option NetErr) (op : GoString) (src addr : GoInterface)
@@ -56,7 +56,7 @@ theorem resErr_errOrNil (res : Option NetErr) (op : GoString) (src addr : GoInte
       · ipureintro; go_type_set
       imodintro
       iintro %Φ HΦ
-      iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+      iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
       inext
       iintro %msg -
       iapply HΦ

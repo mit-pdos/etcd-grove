@@ -54,9 +54,9 @@ theorem enc_AppendReq : encLaw (hraftCodec (GF := GF)) rpctransport.AppendReq.ty
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t3 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S2 $S5] as %b' ⟨Hb, Hcap, Hhid, Hhad, S2, S5⟩
+  wp_apply (rpcEnc_t3.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S2 $S5] as %b' ⟨Hb, Hcap, Hhid, Hhad, S2, S5⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encAEReq tagged
@@ -84,9 +84,9 @@ theorem enc_AppendResp : encLaw (hraftCodec (GF := GF)) rpctransport.AppendResp.
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t13 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
+  wp_apply (rpcEnc_t13.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encAEResp tagged
@@ -114,9 +114,9 @@ theorem enc_SnapReq : encLaw (hraftCodec (GF := GF)) rpctransport.SnapReq.ty sna
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t17 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S3 $S6 $S7 $S10] as %b' ⟨Hb, Hcap, Hhid, Hhad, S3, S6, S7, S10⟩
+  wp_apply (rpcEnc_t17.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S3 $S6 $S7 $S10] as %b' ⟨Hb, Hcap, Hhid, Hhad, S3, S6, S7, S10⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encSnapReq tagged
@@ -144,9 +144,9 @@ theorem enc_SnapResp : encLaw (hraftCodec (GF := GF)) rpctransport.SnapResp.ty s
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t21 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
+  wp_apply (rpcEnc_t21.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encSnapResp tagged
@@ -174,9 +174,9 @@ theorem enc_PreVoteReq : encLaw (hraftCodec (GF := GF)) rpctransport.PreVoteReq.
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t23 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
+  wp_apply (rpcEnc_t23.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encPreVoteReq tagged
@@ -204,9 +204,9 @@ theorem enc_PreVoteResp : encLaw (hraftCodec (GF := GF)) rpctransport.PreVoteRes
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t25 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
+  wp_apply (rpcEnc_t25.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encPreVoteResp tagged
@@ -234,9 +234,9 @@ theorem enc_VoteReq : encLaw (hraftCodec (GF := GF)) rpctransport.VoteReq.ty vot
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t27 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S2] as %b' ⟨Hb, Hcap, Hhid, Hhad, S2⟩
+  wp_apply (rpcEnc_t27.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S2] as %b' ⟨Hb, Hcap, Hhid, Hhad, S2⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encVoteReq tagged
@@ -264,9 +264,9 @@ theorem enc_VoteResp : encLaw (hraftCodec (GF := GF)) rpctransport.VoteResp.ty v
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t29 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S4] as %b' ⟨Hb, Hcap, Hhid, Hhad, S4⟩
+  wp_apply (rpcEnc_t29.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad $S4] as %b' ⟨Hb, Hcap, Hhid, Hhad, S4⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encVoteResp tagged
@@ -292,9 +292,9 @@ theorem enc_TimeoutReq : encLaw (hraftCodec (GF := GF)) rpctransport.TimeoutReq.
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t31 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
+  wp_apply (rpcEnc_t31.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encTimeoutReq tagged
@@ -322,9 +322,9 @@ theorem enc_TimeoutResp : encLaw (hraftCodec (GF := GF)) rpctransport.TimeoutRes
   wp_call
   wp_auto
   (try (rw [decide_eq_false Hnn]; wp_auto))
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply (wp_rpcEnc_t33 (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
+  wp_apply (rpcEnc_t33.wp_proof (dq := dq)) $$ [$Hb $Hcap $Hhid $Hhad] as %b' ⟨Hb, Hcap, Hhid, Hhad⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   unfold encTimeoutResp tagged
@@ -348,7 +348,7 @@ theorem dec_AppendReq : decLaw (hraftCodec (GF := GF)) rpctransport.AppendReq.ty
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encAEReq at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -359,7 +359,7 @@ theorem dec_AppendReq : decLaw (hraftCodec (GF := GF)) rpctransport.AppendReq.ty
   rw [zero_AppendReq]
   have e : strct [fStruct (encHdr v.hdr), fU64 v.term, fBytes v.leader, fU64 v.prev, fU64 v.prevTerm, fEnts v.ents, fU64 v.lci] = W8 1 :: (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fBytes v.leader ++ (fU64 v.prev ++ (fU64 v.prevTerm ++ (fEnts v.ents ++ (fU64 v.lci ++ []))))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t3_enc r dq p v.hdr v.term v.leader v.prev v.prevTerm v.ents v.lci []) $$ Hr Hp
+  wp_apply (rpcDec_t3.wp_proofEnc r dq p v.hdr v.term v.leader v.prev v.prevTerm v.ents v.lci []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -386,7 +386,7 @@ theorem dec_AppendResp : decLaw (hraftCodec (GF := GF)) rpctransport.AppendResp.
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encAEResp at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -397,7 +397,7 @@ theorem dec_AppendResp : decLaw (hraftCodec (GF := GF)) rpctransport.AppendResp.
   rw [zero_AppendResp]
   have e : strct [fBool v.failed, fStr v.err, fStruct (encHdr v.hdr), fU64 v.term, fU64 v.lastLog, fBool v.success, fBool v.noRetry] = W8 1 :: (fBool v.failed ++ (fStr v.err ++ (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fU64 v.lastLog ++ (fBool v.success ++ (fBool v.noRetry ++ []))))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t13_enc r dq p v.failed v.err v.hdr v.term v.lastLog v.success v.noRetry []) $$ Hr Hp
+  wp_apply (rpcDec_t13.wp_proofEnc r dq p v.failed v.err v.hdr v.term v.lastLog v.success v.noRetry []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -424,7 +424,7 @@ theorem dec_SnapReq : decLaw (hraftCodec (GF := GF)) rpctransport.SnapReq.ty sna
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encSnapReq at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -435,7 +435,7 @@ theorem dec_SnapReq : decLaw (hraftCodec (GF := GF)) rpctransport.SnapReq.ty sna
   rw [zero_SnapReq]
   have e : strct [fStruct (encHdr v.hdr), fU64 v.version, fU64 v.term, fBytes v.leader, fU64 v.lastIdx, fU64 v.lastTerm, fBytes v.peers, fBytes v.cfg, fU64 v.cfgIdx, fU64 v.size, fBytes v.data] = W8 1 :: (fStruct (encHdr v.hdr) ++ (fU64 v.version ++ (fU64 v.term ++ (fBytes v.leader ++ (fU64 v.lastIdx ++ (fU64 v.lastTerm ++ (fBytes v.peers ++ (fBytes v.cfg ++ (fU64 v.cfgIdx ++ (fU64 v.size ++ (fBytes v.data ++ []))))))))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t17_enc r dq p v.hdr v.version v.term v.leader v.lastIdx v.lastTerm v.peers v.cfg v.cfgIdx v.size v.data []) $$ Hr Hp
+  wp_apply (rpcDec_t17.wp_proofEnc r dq p v.hdr v.version v.term v.leader v.lastIdx v.lastTerm v.peers v.cfg v.cfgIdx v.size v.data []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -462,7 +462,7 @@ theorem dec_SnapResp : decLaw (hraftCodec (GF := GF)) rpctransport.SnapResp.ty s
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encSnapResp at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -473,7 +473,7 @@ theorem dec_SnapResp : decLaw (hraftCodec (GF := GF)) rpctransport.SnapResp.ty s
   rw [zero_SnapResp]
   have e : strct [fBool v.failed, fStr v.err, fStruct (encHdr v.hdr), fU64 v.term, fBool v.success] = W8 1 :: (fBool v.failed ++ (fStr v.err ++ (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fBool v.success ++ []))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t21_enc r dq p v.failed v.err v.hdr v.term v.success []) $$ Hr Hp
+  wp_apply (rpcDec_t21.wp_proofEnc r dq p v.failed v.err v.hdr v.term v.success []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -500,7 +500,7 @@ theorem dec_PreVoteReq : decLaw (hraftCodec (GF := GF)) rpctransport.PreVoteReq.
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encPreVoteReq at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -511,7 +511,7 @@ theorem dec_PreVoteReq : decLaw (hraftCodec (GF := GF)) rpctransport.PreVoteReq.
   rw [zero_PreVoteReq]
   have e : strct [fStruct (encHdr v.hdr), fU64 v.term, fU64 v.lastIdx, fU64 v.lastTerm] = W8 1 :: (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fU64 v.lastIdx ++ (fU64 v.lastTerm ++ [])))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t23_enc r dq p v.hdr v.term v.lastIdx v.lastTerm []) $$ Hr Hp
+  wp_apply (rpcDec_t23.wp_proofEnc r dq p v.hdr v.term v.lastIdx v.lastTerm []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -538,7 +538,7 @@ theorem dec_PreVoteResp : decLaw (hraftCodec (GF := GF)) rpctransport.PreVoteRes
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encPreVoteResp at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -549,7 +549,7 @@ theorem dec_PreVoteResp : decLaw (hraftCodec (GF := GF)) rpctransport.PreVoteRes
   rw [zero_PreVoteResp]
   have e : strct [fBool v.failed, fStr v.err, fStruct (encHdr v.hdr), fU64 v.term, fBool v.granted] = W8 1 :: (fBool v.failed ++ (fStr v.err ++ (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fBool v.granted ++ []))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t25_enc r dq p v.failed v.err v.hdr v.term v.granted []) $$ Hr Hp
+  wp_apply (rpcDec_t25.wp_proofEnc r dq p v.failed v.err v.hdr v.term v.granted []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -576,7 +576,7 @@ theorem dec_VoteReq : decLaw (hraftCodec (GF := GF)) rpctransport.VoteReq.ty vot
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encVoteReq at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -587,7 +587,7 @@ theorem dec_VoteReq : decLaw (hraftCodec (GF := GF)) rpctransport.VoteReq.ty vot
   rw [zero_VoteReq]
   have e : strct [fStruct (encHdr v.hdr), fU64 v.term, fBytes v.cand, fU64 v.lastIdx, fU64 v.lastTerm, fBool v.transfer] = W8 1 :: (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fBytes v.cand ++ (fU64 v.lastIdx ++ (fU64 v.lastTerm ++ (fBool v.transfer ++ [])))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t27_enc r dq p v.hdr v.term v.cand v.lastIdx v.lastTerm v.transfer []) $$ Hr Hp
+  wp_apply (rpcDec_t27.wp_proofEnc r dq p v.hdr v.term v.cand v.lastIdx v.lastTerm v.transfer []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -614,7 +614,7 @@ theorem dec_VoteResp : decLaw (hraftCodec (GF := GF)) rpctransport.VoteResp.ty v
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encVoteResp at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -625,7 +625,7 @@ theorem dec_VoteResp : decLaw (hraftCodec (GF := GF)) rpctransport.VoteResp.ty v
   rw [zero_VoteResp]
   have e : strct [fBool v.failed, fStr v.err, fStruct (encHdr v.hdr), fU64 v.term, fBytes v.peers, fBool v.granted] = W8 1 :: (fBool v.failed ++ (fStr v.err ++ (fStruct (encHdr v.hdr) ++ (fU64 v.term ++ (fBytes v.peers ++ (fBool v.granted ++ [])))))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t29_enc r dq p v.failed v.err v.hdr v.term v.peers v.granted []) $$ Hr Hp
+  wp_apply (rpcDec_t29.wp_proofEnc r dq p v.failed v.err v.hdr v.term v.peers v.granted []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -652,7 +652,7 @@ theorem dec_TimeoutReq : decLaw (hraftCodec (GF := GF)) rpctransport.TimeoutReq.
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encTimeoutReq at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -663,7 +663,7 @@ theorem dec_TimeoutReq : decLaw (hraftCodec (GF := GF)) rpctransport.TimeoutReq.
   rw [zero_TimeoutReq]
   have e : strct [fStruct (encHdr v)] = W8 1 :: (fStruct (encHdr v) ++ []) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t31_enc r dq p v []) $$ Hr Hp
+  wp_apply (rpcDec_t31.wp_proofEnc r dq p v []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -690,7 +690,7 @@ theorem dec_TimeoutResp : decLaw (hraftCodec (GF := GF)) rpctransport.TimeoutRes
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold encTimeoutResp at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -701,7 +701,7 @@ theorem dec_TimeoutResp : decLaw (hraftCodec (GF := GF)) rpctransport.TimeoutRes
   rw [zero_TimeoutResp]
   have e : strct [fBool v.failed, fStr v.err, fStruct (encHdr v.hdr)] = W8 1 :: (fBool v.failed ++ (fStr v.err ++ (fStruct (encHdr v.hdr) ++ []))) := rfl
   rw [e]
-  wp_apply (wp_rpcDec_t33_enc r dq p v.failed v.err v.hdr []) $$ Hr Hp
+  wp_apply (rpcDec_t33.wp_proofEnc r dq p v.failed v.err v.hdr []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto

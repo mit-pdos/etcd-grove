@@ -5,14 +5,14 @@ matchers (Go 1.22's `tree`/`index`, `Mux22.lean`, and `serveMux121`, `Mux121.lea
 
 * `muxSh m b γ` (persistent): `use121 ↦□ b`, and the chosen matcher's lock guard and reader-slot
   pool (`muxPoolN m`). Any mux, `DefaultServeMux` or one of the program's (`NewServeMux`; until
-  2026-11-25 it also held `DefaultServeMux ↦□ m`, which only `http.Handle` reads: `wp_Handle_lit` takes it).
+  2026-11-25 it also held `DefaultServeMux ↦□ m`, which only `http.Handle` reads: `Handle.wp_proofLit` takes it).
 * `muxOwnS m Ps` (the registering owner): `muxSh`, `maxSlice ↦□`, and the owner's half of the chosen
   matcher's state (for Go 1.22, its index too), whose patterns are `Ps`.
 * `muxRouteS m p h` (persistent): `muxSh`, and `p`'s route to `h` in the chosen matcher.
 * `muxOwnS_init`: from the zero `ServeMux` at `m` (owned) and the two variables, `muxOwnS m []`.
-* `wp_Handle_lit`: `http.Handle(p, h)` of a literal pattern not yet registered, by the owner
+* `Handle.wp_proofLit`: `http.Handle(p, h)` of a literal pattern not yet registered, by the owner
   (`DefaultServeMux ↦□ m`).
-* `wp_ServeMux_ServeHTTP_connect`: `mux.ServeHTTP(w, r)` of a `CONNECT` request for a registered
+* `ServeMux.ServeHTTP.wp_proofConnect`: `mux.ServeHTTP(w, r)` of a `CONNECT` request for a registered
   literal path (the request net/http's parser makes of `CONNECT p HTTP/1.x`): a reader slot from the
   chosen matcher's pool for the lookup (Go 1.22: `findHandler` → `matchOrRedirect` twice, an exact
   match, no redirect; Go 1.21: `wp_mux121_findHandler_connect`), `r.Pattern`/`pat`/`matches` written
@@ -140,7 +140,7 @@ variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 
 /-- `http.Handle(p, h)` by the owner, of a literal pattern not yet registered and a handler that
 `Handle` accepts (non-nil; a `HandlerFunc` a non-nil function): `p` registered for `h`. -/
-theorem wp_Handle_lit (wp_Search : sort.Search.spec (GF := GF) (hG := hG))
+theorem Handle.wp_proofLit (wp_Search : sort.Search.spec (GF := GF) (hG := hG))
     (wp_IndexAny : strings.IndexAny.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
@@ -167,7 +167,7 @@ theorem wp_Handle_lit (wp_Search : sort.Search.spec (GF := GF) (hG := hG))
     iintro ⟨#Hg, #Hp⟩ ⟨%S, Hv, Hidx, %HPs⟩
     subst HPs
     wp_auto
-    wp_apply (wp_register_lit wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf m γ.n22 S ms
+    wp_apply (ServeMux.register.wp_proofLit wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf m γ.n22 S ms
       p h hp hnew hh hfn) $$ [Hv Hidx] as ⟨%S', %pp, Hv, Hidx, #Hel, %HS'⟩
     · iframe; iframe #
     iapply HΦ
@@ -296,7 +296,7 @@ theorem escapedPathF_lit (p : List w8) (hp : litPat p) : net.url.escapedPathF []
 /-- `mux.matchOrRedirect("", m, p, u)` of a registered literal path, by a reader of the Go 1.22
 matcher (`meth` neither `""` nor `HEAD`): `p`'s node, no matches, no redirect; and the node's set
 fields and `*pattern` (persistent), which `findHandler` reads after the lock is released. -/
-theorem wp_matchOrRedirect_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+theorem ServeMux.matchOrRedirect.wp_proofFound (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_Count : strings.Count.spec (GF := GF) (hG := hG))
     (m : Loc) (γ : Mux22Names) (p : GoString) (h : GoInterface) (meth : GoString) (u : Loc)
@@ -322,7 +322,7 @@ theorem wp_matchOrRedirect_found (wp_PathUnescape : net.url.PathUnescape.spec (G
   wp_apply wp_tree_match_found wp_PathUnescape wp_IndexByte _ (muxRoot m) S HS.1 (p, pp, h) he meth hm
     hhead $$ [$Hrep] as Hrep
   try wp_auto
-  wp_apply wp_exactMatch_found wp_Count _ (muxRoot m) S HS.1 (p, pp, h) he $$ [$Hrep] as Hrep
+  wp_apply exactMatch.wp_proofFound wp_Count _ (muxRoot m) S HS.1 (p, pp, h) he $$ [$Hrep] as Hrep
   try wp_auto
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl Hv HA Hrep] as Hrw
   · iunfold mux22P; iexists S, Rt; iframe; ipureintro; exact HS
@@ -333,7 +333,7 @@ theorem wp_matchOrRedirect_found (wp_PathUnescape : net.url.PathUnescape.spec (G
   ipureintro; exact hn
 
 /-- `pp.String()` of a registered pattern: its string. -/
-theorem wp_pattern_String (pp : Loc) (p : List w8) :
+theorem pattern.String.wp_proof (pp : Loc) (p : List w8) :
     {{ patRep (GF := GF) (hG := hG) pp p }}
       (App (Val (pp @!! go.GoType.PointerType net.http.pattern.ty @!! go!"String")) (Val #()))
     {{ RET #p; True }} := by
@@ -374,11 +374,11 @@ theorem wp_findHandler22_connect (wp_PathUnescape : net.url.PathUnescape.spec (G
   wp_apply wp_EscapedPath u _ (connURL p) $$ [$Hu] as Hu
   rw [escapedPathF_lit p hp]
   try wp_auto
-  wp_apply wp_matchOrRedirect_found wp_PathUnescape wp_IndexByte wp_Count m γ p h go!"CONNECT" u
+  wp_apply ServeMux.matchOrRedirect.wp_proofFound wp_PathUnescape wp_IndexByte wp_Count m γ p h go!"CONNECT" u
     (by decide) (by decide) $$ [$Hrw $Hel] as %n ⟨%pp, Hrw, #Hfix, #Hpr, %hn⟩
   · iframe #
   try wp_auto
-  wp_apply wp_matchOrRedirect_found wp_PathUnescape wp_IndexByte wp_Count m γ p h go!"CONNECT" null
+  wp_apply ServeMux.matchOrRedirect.wp_proofFound wp_PathUnescape wp_IndexByte wp_Count m γ p h go!"CONNECT" null
     (by decide) (by decide) $$ [$Hrw $Hel] as %n2 ⟨%pp2, Hrw, #Hfix2, #Hpr2, %hn2⟩
   · iframe #
   try wp_auto
@@ -386,7 +386,7 @@ theorem wp_findHandler22_connect (wp_PathUnescape : net.url.PathUnescape.spec (G
   iunfold nodeFix at Hfix2
   icases Hfix2 with ⟨#Hfp, #Hfh⟩
   try wp_auto
-  wp_apply wp_pattern_String pp2 p $$ [$Hpr2]
+  wp_apply pattern.String.wp_proof pp2 p $$ [$Hpr2]
   try wp_auto
   iapply HΦ
   iframe
@@ -395,7 +395,7 @@ theorem wp_findHandler22_connect (wp_PathUnescape : net.url.PathUnescape.spec (G
 net/http's request parser leaves, `RequestURI` the path, `Host` empty), over either matcher: a
 reader slot borrowed from the matcher's pool for the lookup, then `p`'s handler `h` serves the
 request with the thread token. -/
-theorem wp_ServeMux_ServeHTTP_connect
+theorem ServeMux.ServeHTTP.wp_proofConnect
     (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (wp_Count : strings.Count.spec (GF := GF) (hG := hG))

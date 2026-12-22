@@ -1,6 +1,6 @@
 /-
 `fileutil.Exist(name)` (fileutil.go): `os.Stat(name)`, true iff it returns no error. Generic in the
-`Stat` spec (the part's `os.Stat.wp_dirS`, `wp_absentS`, `wp_fileS`): for every triple
+`Stat` spec (the part's `os.Stat.wp_proofDirS`, `wp_absentS`, `wp_fileS`): for every triple
 `{{ P }} os.Stat(name) {{ fi err, Q err }}`, `Exist` gives `Q err` for the `err` whose nil-ness
 it returns. Proved in `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/Exist.lean`. Lean-first.
 -/

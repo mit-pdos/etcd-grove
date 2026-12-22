@@ -120,7 +120,7 @@ theorem scan_pack (γ : EpNames) (i : Nat) (r e : Loc) (γl : internal.sync.Lock
     ipureintro; exact Hcap1
 
 set_option maxHeartbeats 4000000 in
-theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
+theorem Replica.executeCommands.wp_proof (hEx : state.Command.Execute.spec (GF := GF))
     (hRP : replica.Replica.ReplyProposeTS.spec (GF := GF)) : ExecuteCommandsSpecX (GF := GF) := by
   intro γ i r rr L p Rext e ch γc
   wp_start as ⟨#Hisr, #Hrr, #Hfw, #He, #Her, #Hch, #Hbag⟩
@@ -898,7 +898,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
               have hq' : 0 ≤ zz (W32 (k : Int)) ∧ zz (W32 (k : Int)) < nR := by
                 simp only [zz]; rw [hzk]; omega
               have hn' : 0 ≤ zz c ∧ toN c + 1 < MAX_INSTANCE := ⟨Hc, hcn⟩
-              wp_apply (wp_executeCommand γ i r e rr L p Rext (wp_strongconnect hEx hRP γ i r e rr L p Rext)
+              wp_apply (Exec.executeCommand.wp_proof γ i r e rr L p Rext (Exec.strongconnect.wp_proof hEx hRP γ i r e rr L p Rext)
                 σ' (W32 (k : Int)) c s1 xs1 Hok.1 Hib hi hq' hn')
                 $$ [$Hctx $Hins $Heut $Hstore $Hst $Hs $Hcap $Hfrag $Hpend $Hcur]
                 as %b ⟨%σ'', Hins, Heut, Hstore, Hstk, Hfrag, Hpend, Hcur, %Hpost⟩
@@ -1123,7 +1123,7 @@ theorem executeCommandsSpec_of (hEx : state.Command.Execute.spec (GF := GF))
   iintro %Φ ⟨Hctx, #He, #Her, #Hch, #Hbag⟩ HΦ
   unfold hctx
   icases Hctx with ⟨#Hpk, #Hisr, #Hrr, #Hfw, -⟩
-  iapply (wp_executeCommands hEx hRP γ i r rr L p Rext e ch γc) $$ [] HΦ
+  iapply (Replica.executeCommands.wp_proof hEx hRP γ i r rr L p Rext e ch γc) $$ [] HΦ
   iframe #
   unfold exRecoverReq recoverReq
   iexact Hbag

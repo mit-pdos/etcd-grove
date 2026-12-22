@@ -5,16 +5,16 @@ closes it (deferred), sorts the names (`sort.Strings`) and, with an extension, k
 whose `filepath.Ext` is it. The WAL's calls: `readWALNames` (no option) and `wal.Exist`
 (`WithExt(".wal")`).
 
-Over the part's shared-mode directory specs (`os.Open.wp_dirS`, `File.Readdirnames.wp_dirS`,
-`File.Close.wp_dirS`): `d` the directory `j` (`osPathS`), a fraction of a claim on names `N` of
+Over the part's shared-mode directory specs (`os.Open.wp_proofDirS`, `File.Readdirnames.wp_proofDirS`,
+`File.Close.wp_proofDirS`): `d` the directory `j` (`osPathS`), a fraction of a claim on names `N` of
 `j` (`osNames`, unchanged). On success the names read, `names`, are `Readdirnames`'s (valid; a name
 of `N` is among them iff `j` has it, at most once) and the result is `fileutil.ReadDirOut names ext`
 (sorted, filtered by the extension); on an error an error `fmt.Errorf` may wrap (`fmtErrorOkOrNil`:
 `readWALNames` wraps it with `%w`; 2026-11-13, `wal-read2`), on which `errors.Is` returns for every pointer
 target (`errTreeTerm`, its error tree since 2026-11-22: a `*PathError` of an errno, `errors.IsPathErrnoTerm.spec`; 2026-11-14, `wal-vsnap4`), and
 only where the file system may fail on `d` or on some inode, or `d` does not fit
-(`¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno)`: the open's error, `os.Open.wp_dirErrS`, or the
-read's, `File.Readdirnames.wp_dirS`, whose spine excludes `ENOENT`; hNS H7, N1-b). The option slice
+(`¬ (FsNoErrOn (· = d) ∧ PathFits d ∧ FsNoErrIno)`: the open's error, `os.Open.wp_proofDirErrS`, or the
+read's, `File.Readdirnames.wp_proofDirS`, whose spine excludes `ENOENT`; hNS H7, N1-b). The option slice
 and its closures are given back. Proved in `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean`.
 Lean-first.
 -/

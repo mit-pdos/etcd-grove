@@ -113,7 +113,7 @@ theorem wp_srvClose (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
   iapply HΦ
   itrivial
 
-theorem wp_serveConn
+theorem serveConn.wp_proof
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -276,7 +276,7 @@ theorem wp_serveConn
     iapply HΦ
     itrivial
 
-theorem wp_Serve
+theorem Serve.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -318,7 +318,7 @@ theorem wp_Serve
     · -- a connection: serve it
       subst Herr
       wp_auto
-      wp_apply wp_serveConn wp_Read wp_Write wp_Close γm c cn eof ed $$ [Hproto]
+      wp_apply serveConn.wp_proof wp_Read wp_Write wp_Close γm c cn eof ed $$ [Hproto]
       · iframe Hinvs Hc Hproto Heof Hed
       wp_for_post
       iframe
@@ -335,7 +335,7 @@ theorem wp_Serve
     iapply HΦ
     itrivial
 
-theorem wp_writeAll
+theorem writeAll.wp_proof
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (c : GoInterface) (cn : Nat) (γ : DupNames) (γw : GName) (ed : GoInterface) (n : Nat)
     (hn : n ≤ 64) :
@@ -413,7 +413,7 @@ theorem wp_writeAll
     iapply HΦ
     itrivial
 
-theorem wp_Call
+theorem Call.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -461,7 +461,7 @@ theorem wp_Call
     ihave #HdD := dup_dirInv_down γm cn γ $$ HsrvInv Hname
     wp_auto
     wp_apply wp_fork $$ [Hw]
-    · wp_apply wp_writeAll wp_Write _ cn γ γw ed n hn64 $$ [Hw]
+    · wp_apply writeAll.wp_proof wp_Write _ cn γ γw ed n hn64 $$ [Hw]
       · iframe Hcli HdU Hw Hed
         unfold net.isConn
         iexists t, la, ra

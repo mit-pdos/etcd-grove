@@ -162,7 +162,7 @@ theorem GryffCoordinator.HandleWrite1Reply.wp_proof (ρ : Repl2Names) (co : Loc)
     have hvv : gv.V' = m.vt.v := by rw [← hv]; rfl
     have hmt : tagOf gm.T' = w.maxValTag.t := by rw [← Hgmv]; rfl
     have hmv : gm.V' = w.maxValTag.v := by rw [← Hgmv]; rfl
-    wp_apply Tag.wp_GreaterThan $$ [$gvT] as -
+    wp_apply Tag.GreaterThan.wp_proofGreaterThan $$ [$gvT] as -
     rw [hvt, hmt]
     wp_join iprop(∃ (g' : src.gryffcommon.WriteOp) (gm' : src.gryffproto.ValTag),
         write_ptr ↦ p ∗ vt_ptr ↦ vp ∗ p ↦ g' ∗ g'.maxValTag' ↦□ gm' ∗
@@ -172,7 +172,7 @@ theorem GryffCoordinator.HandleWrite1Reply.wp_proof (ρ : Repl2Names) (co : Loc)
       with [write vt Hp] as ⟨%g', %gm', write, vt, Hp, #Hgm', %Hg'⟩
     · cases hgt : m.vt.t.gt w.maxValTag.t
       · wp_auto
-        wp_apply Tag.wp_Equals $$ [$gvT] as -
+        wp_apply Tag.Equals.wp_proof $$ [$gvT] as -
         rw [hvt, hmt]
         cases heq : m.vt.t.eqT w.maxValTag.t
         · wp_auto

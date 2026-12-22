@@ -36,7 +36,7 @@ variable (L : GooseLocalGS etcdDistGF)
 theorem applyAll_snapPinned [HasExt reflectExt] (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     applyAllPinnedLaw L fresh key :=
-  applyAll_snapPinned_of_snapshot L fresh key (applySnapshot_snapPinned L fresh key)
+  etcdserver.EtcdServer.applyAll.wp_proofSnapPinnedSnapshot L fresh key (applySnapshot_snapPinned L fresh key)
 
 end X04
 end memberPin

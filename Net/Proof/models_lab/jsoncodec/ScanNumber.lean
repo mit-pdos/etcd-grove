@@ -82,7 +82,7 @@ local macro "sn_join " jv:rcasesPat ", " hK:rcasesPat ", " hjl:rcasesPat : tacti
 
 set_option maxHeartbeats 4000000 in
 /-- `scanNumber(b, i, eof)`. -/
-theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof : Bool)
+theorem scanNumber.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof : Bool)
     (hi : uint.nat i < bs.length) :
     {{ (b ↦*{dq} bs : IProp GF) }}
       (App (App (App (Val (@! models_lab.jsoncodec.scanNumber)) (Val #b)) (Val #i))
@@ -109,7 +109,7 @@ theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
         rw [hneg, List.getElem?_eq_none (by word)]
       sn_ret e
     ldidx (i + W64 1), d, Hd
-    wp_apply wp_isDigit d
+    wp_apply isDigit.wp_proof d
     by_cases hdd : JsonScan.isDig d = false
     · simp only [hdd]
       wp_auto
@@ -135,7 +135,7 @@ theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
       rw [hK, JsonScan.intL_zero bs eof _ (by rw [Hc1]; rfl),
         show uint.nat (jv + W64 1) = uint.nat jv + 1 by word]
     sn_fall (jv + W64 1), ⟨hK2, by word⟩
-  · wp_apply wp_scanDigits b dq bs jv (by omega) $$ Hs as Hs
+  · wp_apply scanDigits.wp_proof b dq bs jv (by omega) $$ Hs as Hs
     rw [JsonScan.digitsL_drop]
     have hde := digEnd_le bs (uint.nat jv) (by omega)
     have hdz : uint.nat (W64 (JsonScan.digEnd bs (uint.nat jv) : Int)) =
@@ -165,7 +165,7 @@ theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
       sn_ret hK2
     ldidx (jv2 + W64 1), d2, Hd2
     rw [show uint.nat jv2 + 1 = uint.nat (jv2 + W64 1) by word, Hd2] at hK2
-    wp_apply wp_isDigit d2
+    wp_apply isDigit.wp_proof d2
     by_cases hd2 : JsonScan.isDig d2 = false
     · simp only [hd2]
       wp_auto
@@ -175,7 +175,7 @@ theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
     simp only [hd2]
     wp_auto
     simp only [hd2, Bool.not_true, Bool.false_eq_true, if_false, ite_false] at hK2
-    wp_apply wp_scanDigits b dq bs (jv2 + W64 1) (by word) $$ Hs as Hs
+    wp_apply scanDigits.wp_proof b dq bs (jv2 + W64 1) (by word) $$ Hs as Hs
     rw [JsonScan.digitsL_drop]
     have hde := digEnd_le bs (uint.nat (jv2 + W64 1)) (by word)
     have hdz : uint.nat (W64 (JsonScan.digEnd bs (uint.nat (jv2 + W64 1)) : Int)) =
@@ -250,7 +250,7 @@ theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
     ldidx jE, d3, Hd3
     rw [Hd3] at hK4
     simp only at hK4
-    wp_apply wp_isDigit d3
+    wp_apply isDigit.wp_proof d3
     by_cases hd3 : JsonScan.isDig d3 = false
     · simp only [hd3]
       wp_auto
@@ -260,7 +260,7 @@ theorem wp_scanNumber (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (eof :
     simp only [hd3]
     wp_auto
     simp only [hd3, Bool.not_true, Bool.false_eq_true, if_false, ite_false] at hK4
-    wp_apply wp_scanDigits b dq bs jE (by omega) $$ Hs as Hs
+    wp_apply scanDigits.wp_proof b dq bs jE (by omega) $$ Hs as Hs
     rw [JsonScan.digitsL_drop]
     have hde := digEnd_le bs (uint.nat jE) (by omega)
     wp_if_destruct

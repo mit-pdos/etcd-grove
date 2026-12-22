@@ -29,7 +29,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem dlog_Printf_ok : dlog.Logger.Printf.spec (GF := GF) := by
+theorem dlog.Logger.Printf.wp_proofDlog : dlog.Logger.Printf.spec (GF := GF) := by
   intro l lg fmt v
   wp_start as #Hl
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl

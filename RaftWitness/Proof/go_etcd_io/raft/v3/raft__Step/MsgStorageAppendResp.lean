@@ -46,7 +46,7 @@ set_option maxHeartbeats 1000000 in
   excluded by the premise.
 
 The log is re-split (`logStableTo`) and the protocol sees nothing: `StepC.refl`. -/
-theorem wp_Step_MsgStorageAppendResp (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgStorageAppendResp (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (ents : List EntryM) :

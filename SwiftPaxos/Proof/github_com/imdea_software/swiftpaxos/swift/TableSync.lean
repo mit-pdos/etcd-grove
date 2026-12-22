@@ -137,7 +137,7 @@ theorem unmarshalOk_sync (wp_ND : encoding.gob.NewDecoder.spec (GF := netDistGF)
     iright
     ipureintro; exact He
 
-theorem wp_New_MSync (o : Loc) :
+theorem MSync.New.wp_proof (o : Loc) :
     {{ (True : IProp netDistGF) }}
       (App (Val (o @!! go.GoType.PointerType swift.MSync.ty @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType swift.MSync.ty) #l);
@@ -154,7 +154,7 @@ theorem newOk_sync (wp_ND : encoding.gob.NewDecoder.spec (GF := netDistGF))
       (interface.mkOk (go.GoType.PointerType swift.MSync.ty) #o) := by
   apply newOk_of _ _ _ o ctxS (fun l => iprop(l ↦ (zero_val swift.MSync)))
   · iintro %Φ - HΦ
-    iapply wp_New_MSync o $$ [] HΦ
+    iapply MSync.New.wp_proof o $$ [] HΦ
     itrivial
   · intro l; exact unmarshalOk_sync wp_ND wp_Dec l
 

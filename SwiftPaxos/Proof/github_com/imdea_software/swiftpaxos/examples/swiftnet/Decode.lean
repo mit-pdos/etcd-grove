@@ -74,7 +74,7 @@ set_option goose.wp.extras true
 
 /-- `decode(b, n)` on a configuration message: the configuration, and whether it is one of `n`
 replicas; if so, its changes. -/
-theorem wp_decode (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (n : Nat)
+theorem decode.wp_proof (s : GoSlice) (dq : DFrac) (c : Conf) (cs : List Change) (n : Nat)
     (hn : n < 2 ^ 64) (hc : c.valid) (hcs : c.changesOk cs) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet ∗
         s ↦*{dq} c.encodeC cs }}

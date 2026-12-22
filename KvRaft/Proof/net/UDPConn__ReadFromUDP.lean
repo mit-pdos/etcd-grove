@@ -1,7 +1,7 @@
 -- The copy for the part `KvRaft/` of `Net/Proof/net/UDPConn__ReadFromUDP.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 The proof of `Net/Spec/net/UDPConn__ReadFromUDP.lean`: Go's `ReadFromUDP` and `readFromUDP` (`ok()`,
-the `*OpError` of a failure), over the model's `UDPConn.readFrom` (`wp_readFrom`: the UDP extension's
+the `*OpError` of a failure), over the model's `UDPConn.readFrom` (`UDPConn.readFrom.wp_proof`: the UDP extension's
 `Recv` takes the caller's update; the bytes are then copied into the buffer).
 -/
 module
@@ -46,7 +46,7 @@ theorem UDPConn.ReadFromUDP.wp_proof : UDPConn.ReadFromUDP.spec (GF := GF) (hG :
   wp_auto
   wp_apply wp_UDPConn_ok c fd Hfdn $$ Hcp
   (try wp_auto)
-  wp_apply wp_readFrom c s a b bs0 _ _ Q $$ Hc Hb [$] HAU
+  wp_apply UDPConn.readFrom.wp_proof c s a b bs0 _ _ Q $$ Hc Hb [$] HAU
   iintro %od %n %ra %e HQ Hod
   cases od with
   | none =>

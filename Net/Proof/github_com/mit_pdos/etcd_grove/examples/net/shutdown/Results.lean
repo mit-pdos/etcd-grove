@@ -195,7 +195,7 @@ theorem shutdown_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     iintro ⟨⟨%γm, #Hinvs⟩, #Hplan, Hgs⟩ _
     imodintro
     isplitl [Hgs]
-    · iapply wp_boot _ (cmd.node.wp_main net.Listen.wp_proof net.Listener.Accept.wp_proof
+    · iapply wp_boot _ (cmd.node.main.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof
         net.Listener.Close.wp_proof net.Dial.wp_proof net.Conn.Read.wp_proof
         net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
       iframe Hinvs Hplan

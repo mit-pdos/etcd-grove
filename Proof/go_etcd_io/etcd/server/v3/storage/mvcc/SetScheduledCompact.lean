@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.SetScheduledCompact.wp_loan
+theorem mvcc.SetScheduledCompact.wp_proofLoan
     (h0 : mvcc.UnsafeSetScheduledCompact.spec (GF := GF) (hG := hG)) :
     mvcc.SetScheduledCompact.loan (GF := GF) (hG := hG) := by
   intro bt View RT WT PutOk Del W Dep Locked P HF Rb MW HN hk value Pre Q Post Qi Ql BL SD Hv
@@ -169,7 +169,7 @@ theorem mvcc.SetScheduledCompact.of_loan (loan : mvcc.SetScheduledCompact.loan (
 theorem mvcc.SetScheduledCompact.wp_proof
     (h0 : mvcc.UnsafeSetScheduledCompact.spec (GF := GF) (hG := hG)) :
     mvcc.SetScheduledCompact.spec (GF := GF) (hG := hG) := by
-  have h := mvcc.SetScheduledCompact.wp_loan h0
+  have h := mvcc.SetScheduledCompact.wp_proofLoan h0
   exact ⟨mvcc.SetScheduledCompact.of_loan h, h⟩
 
 end proof

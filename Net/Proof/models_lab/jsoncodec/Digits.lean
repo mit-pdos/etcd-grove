@@ -73,7 +73,7 @@ theorem Digits.wp_proof  :
     have hcm : c ∈ ds := List.mem_of_getElem? hc
     ldidx kw, c', Hc'
     rw [hbc] at Hc'; cases Hc'
-    wp_apply wp_isDigit c
+    wp_apply isDigit.wp_proof c
     by_cases hcd : JsonScan.isDig c = true
     · simp only [hcd]
       wp_auto

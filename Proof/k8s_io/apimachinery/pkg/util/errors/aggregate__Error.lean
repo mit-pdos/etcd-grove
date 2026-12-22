@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.util.errors.Assumptions]
 
-theorem aggregate.Error.wp_at
+theorem aggregate.Error.wp_proofAt
     (wp_visit : aggregate.visit.spec (GF := GF) (hG := hG))
     (wp_New : EtcdGrove.sets.New.spec (GF := GF) (hG := hG))
     (wp_Has : EtcdGrove.sets.Set.Has.spec (GF := GF) (hG := hG))
@@ -108,7 +108,7 @@ theorem aggregate.Error.wp_at
     iintro %str
     wp_auto
     iapply HΦ; itrivial
-  wp_apply (sets.wp_NewString_nil_of wp_New) as %m Hm
+  wp_apply (sets.NewString.wp_proofNilOf wp_New) as %m Hm
   rw [method_unfold]
   wp_auto
   wp_apply (wp_visit n sl ys _ iprop(∃ (S : GMap GoString sets.Elem) (r : GoString),
@@ -168,7 +168,7 @@ theorem aggregate.Error.wp_proof
     aggregate.Error.spec (GF := GF) (hG := hG) := by
   intro n
   induction n using Nat.strongRecOn with
-  | _ n ih => exact aggregate.Error.wp_at wp_visit wp_New wp_Has wp_Insert n (fun m hm => ih m hm)
+  | _ n ih => exact aggregate.Error.wp_proofAt wp_visit wp_New wp_Has wp_Insert n (fun m hm => ih m hm)
 
 end proof
 

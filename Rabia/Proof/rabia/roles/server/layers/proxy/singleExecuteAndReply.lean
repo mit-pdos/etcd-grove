@@ -46,7 +46,7 @@ theorem take_succ_getElem {α : Type} (l : List α) (i : Nat) (x : α) (h : l[i]
 
 /-- `singleExecuteAndReply`: the decided object's requests `rs` (commands `bc`), executed in
 order on the store, each one's reply (`repOk`) sent to its client if connected here. -/
-theorem Proxy.wp_singleExecuteAndReply
+theorem Proxy.singleExecuteAndReply.wp_proof
     (hCSC : ProxyTCP.ClientSendChan.spec (GF := GF))
     (γ : Names) (cf : RCfg) (k : Nat) (p t : Loc) (kv : GoMap) (m : GMap GoString GoString)
     (cmds : List GoString) (dec : Loc) (v : ConsensusObj) (o : ObjV) (s : Nat) (id : ObjId)
@@ -151,7 +151,7 @@ theorem Proxy.wp_singleExecuteAndReply
       · rw [ite_eq_left (by rw [hd1]; decide)]
         wp_apply wp_load_slice_index _ _ _ _ cmd (by decide) $$ [$Hsub] as -
         · ipureintro; rfl
-        wp_apply Proxy.wp_naiveExecuteCmd cf p kv _ (stateOfCmds (cmds ++ bc.take i)) cmd hcl
+        wp_apply Proxy.naiveExecuteCmd.wp_proof cf p kv _ (stateOfCmds (cmds ++ bc.take i)) cmd hcl
           $$ [$Hm] as %m2 ⟨Hm, %Hm2⟩
         · iframe Hconf HKV; ipureintro; exact Hst
         rw [ite_eq_left (by rw [hres1]; decide)]

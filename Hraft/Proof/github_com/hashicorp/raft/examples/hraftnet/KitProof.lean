@@ -107,7 +107,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     rw [inV_inOf]
     unfold outVal
     wp_auto
-    wp_apply (wp_step lsl psl L P hb hAt x u f w) as %ok %s' Hpost
+    wp_apply (step.wp_proof lsl psl L P hb hAt x u f w) as %ok %s' Hpost
     · iframe #
     rw [← inV_inOf, show (interface.mkOk Out.ty #(Out.mk u f w.1) : GoInterface) = outVal u f w.1
       from rfl]
@@ -156,7 +156,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     ihave %HlL := ownSlice_len _ _ _ $$ Hl
     ihave %HlL' := ownSlice_len _ _ _ $$ Hl'
     wp_auto
-    wp_apply (wp_equal lsl psl lsl' psl' L L' (P.map pendG) (P'.map pendG)) as %b %Hb
+    wp_apply (equal.wp_proof lsl psl lsl' psl' L L' (P.map pendG) (P'.map pendG)) as %b %Hb
     · iframe #
     iapply HΦ'
     isplitr

@@ -33,7 +33,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 open Perennial.gryff.model (RState Copy Msg Ev Out committedCopy executedB inBox depR execGuard)
 open Perennial.gryff.replica (XS Node TInv LInv Post TState XClosed sccStep stackOwn euOwn keyLt
   stackOwn_open euOwn_open stackElems stackOwn_intro stackElems_push rowOwn rowOwn_open rows_acc
-  wp_load_inst_dep wp_dlog_Printf wp_Time_IsZero)
+  wp_load_inst_dep dlog.Printf.wp_proof time.Time.IsZero.wp_proofAny)
 open Perennial.gryff.replica2 (Repl2Names rid32 handlerIface scFacts2)
 open Perennial.gryff.pure (stOf)
 open github_com.goose_lang.primitive (ProphId)
@@ -130,7 +130,7 @@ macro "close_st" : tactic => `(tactic| (
 
 set_option maxHeartbeats 8000000 in
 /-- `strongconnect(v, index)` (generic `GF`, internal: with `SCF`). -/
-theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+theorem Exec.strongconnect.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
     (γm : internal.sync.LockNames) (t : List Ev) (xs : XS)
     (S : List Node) (idx : Nat) (G : List Node) (vn : Node) (v idxp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
@@ -166,7 +166,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply wp_dlog_Printf $$ [$Hdlog]
+  wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
   ihave HTH := L.th_deps t $$ [HTH]
   · iframe; iframe #
   imod HTH with ⟨HTH, %Hdeps⟩
@@ -991,7 +991,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
                 wp_method_call
                 wp_call
                 wp_auto
-                wp_apply wp_Time_IsZero as %bz _
+                wp_apply time.Time.IsZero.wp_proofAny as %bz _
                 cases bz
                 · wp_auto
                   wp_join_done
@@ -1015,7 +1015,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
             · ipureintro; rfl
             iintro %_ ⟨-, -⟩
             wp_auto
-            wp_apply wp_dlog_Printf $$ [$Hdlog]
+            wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
             ihave St : L.St γm mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
                 Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
             · close_st
@@ -1062,7 +1062,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
             wp_method_call
             wp_call
             wp_auto
-            wp_apply wp_Time_IsZero as %bz _
+            wp_apply time.Time.IsZero.wp_proofAny as %bz _
             cases bz
             · wp_auto
               wp_join_done
@@ -1086,7 +1086,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
         · ipureintro; rfl
         iintro %_ ⟨-, -⟩
         wp_auto
-        wp_apply wp_dlog_Printf $$ [$Hdlog]
+        wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
         ihave St : L.St γm mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
             Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
         · close_st
@@ -1185,7 +1185,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
       · ipureintro; rfl
       iintro %_ ⟨-, -⟩
       wp_auto
-      wp_apply wp_dlog_Printf $$ [$Hdlog]
+      wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
       -- the sorter: the component's pointers and the instance space
       have hSn : sint.nat s.len = S.length := by
         have := hSlen; simp only [sint.nat, sint.Z] at this ⊢; omega
@@ -1319,7 +1319,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
               wp_method_call
               wp_call
               wp_auto
-              wp_apply wp_Time_IsZero as %bz _
+              wp_apply time.Time.IsZero.wp_proofAny as %bz _
               cases bz
               · wp_auto
                 wp_method_call
@@ -1335,7 +1335,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
                 · ipureintro; rfl
                 iintro %_ ⟨-, -⟩
                 wp_auto
-                wp_apply wp_dlog_Printf $$ [$Hdlog]
+                wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
                 wp_join_done
                 iframe
                 simp only [lbTimes]
@@ -1350,7 +1350,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
                 · ipureintro; rfl
                 iintro %_ ⟨-, -⟩
                 wp_auto
-                wp_apply wp_dlog_Printf $$ [$Hdlog]
+                wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
                 wp_join_done
                 iframe
                 simp only [lbTimes]
@@ -1556,7 +1556,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
           iintro %_ ⟨-, -⟩
           wp_auto
           iapply wp_fupd
-          wp_apply wp_dlog_Printf $$ [$Hdlog]
+          wp_apply dlog.Printf.wp_proof $$ [$Hdlog]
           try wp_auto
           -- the new state: the instance executed, the search state, the lock's contents
           obtain ⟨pv, hs'eq⟩ := execRes_state hres

@@ -40,7 +40,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Cursor.Last.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hRP : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG))
     (hpn : Bucket.pageNode_r.spec (GF := GF) (hG := hG))
@@ -322,7 +322,7 @@ theorem Cursor.Last.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"Last")) (Val #()))
   {{ (k v : GoSlice), RET (PairV #k #v); boltTx tx γ q T ∗
       boltCur tx γ c T es (some (es.length - 1)) ∗ curAt tx γ es (es.length - 1) k v }} :=
-  Cursor.Last.wp_writerW hA hRP hpnw hCnt hlastw hprevw hkvw tx c γ q T es pos hrw
+  Cursor.Last.wp_proofWriterW hA hRP hpnw hCnt hlastw hprevw hkvw tx c γ q T es pos hrw
     (gensOK_handle_bktLoc T)
 
 theorem Cursor.Last.wp_proof
@@ -341,7 +341,7 @@ theorem Cursor.Last.wp_proof
   intro _ _ _ tx c γ q T es pos
   by_cases hrw : T.rw = true
   · exact Cursor.Last.wp_writer hA hRP hpnw hCnt hlastw hprevw hkvw tx c γ q T es pos hrw
-  · exact Cursor.Last.wp_reader hA hRP hpn hCnt hlast hkv hkv0 tx c γ q T es pos
+  · exact Cursor.Last.wp_proofReader hA hRP hpn hCnt hlast hkv hkv0 tx c γ q T es pos
       (Bool.eq_false_iff.2 hrw)
 
 end proof

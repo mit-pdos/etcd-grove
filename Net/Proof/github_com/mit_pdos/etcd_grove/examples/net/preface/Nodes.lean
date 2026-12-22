@@ -78,7 +78,7 @@ theorem client_check' (γm : GName) (cn : Nat) (ν : PfNames) (W resp : List w8)
       ={⊤}=∗ ⌜resp <+: W.drop preLen⌝ ∗ sentAll (Gg := hG.goose_globalGS) ν.up W :=
   client_check γm cn ν W resp
 
-theorem wp_serveConn
+theorem serveConn.wp_proof
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -219,7 +219,7 @@ theorem wp_serveConn
       itrivial
 
 
-theorem wp_Serve
+theorem Serve.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -264,7 +264,7 @@ theorem wp_Serve
     · -- a connection: serve it
       subst Herr
       wp_auto
-      wp_apply wp_serveConn wp_ReadFull wp_Write wp_Close wp_SetDeadline wp_Now wp_Add γm c cn eof
+      wp_apply serveConn.wp_proof wp_ReadFull wp_Write wp_Close wp_SetDeadline wp_Now wp_Add γm c cn eof
         ed $$ [Hproto]
       · iframe Hinvs Hc Hproto Heof Hed
       wp_for_post
@@ -283,7 +283,7 @@ theorem wp_Serve
     itrivial
 
 
-theorem wp_Call
+theorem Call.wp_proof
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -447,7 +447,7 @@ theorem wp_Call
     itrivial
 
 
-theorem wp_SendJunk
+theorem SendJunk.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))

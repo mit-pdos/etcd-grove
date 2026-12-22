@@ -4,8 +4,8 @@ W1-I): its own route, since the tail is in the truncate's window (`TailMetaT`: t
 resize's, so `NoRzW` fails and the writer past the size, which keeps `TailMetaW`, does not apply). `cut` flushed
 before it truncated, so nothing is pending (`h.pend = []`): the flush makes no `Write` (`encoder.flush.specPNE`
 over a writer that refuses any byte, `walTailWT_writer`), then the window's fdatasync over `TailMetaT`
-(`fileutil.Fdatasync.wp_tailW`/`wp_tailWNE`). `wp_coreCut`/`wp_coreCutNE` are `WAL__sync.lean`'s `wp_core` and
-`WAL__syncNoErr.lean`'s `wp_coreNE` with that flush. Lean-first.
+(`fileutil.Fdatasync.wp_proofTailW`/`wp_proofTailWNE`). `wp_proofCoreCut`/`wp_proofCoreCutNE` are `WAL__sync.lean`'s `wp_core` and
+`WAL__syncNoErr.lean`'s `wp_proofCoreNE` with that flush. Lean-first.
 -/
 module
 
@@ -44,7 +44,7 @@ variable [syscall_sem : syscall.Assumptions]
 variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
-/-- **The tail in the truncate's window, its stream `out0`** (the writer's state for `wp_coreCut`'s flush, nothing
+/-- **The tail in the truncate's window, its stream `out0`** (the writer's state for `wp_proofCoreCut`'s flush, nothing
 pending): `walTailWS`'s shape over `TailMetaT`, the stream pinned to `out0`. -/
 def walTailWT (f : Loc) (fd : w64) (name : GoString) (dir : GoString) (γ : GName) (i : Ino)
     (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz : Nat) (out0 out : List w8) :
@@ -70,9 +70,9 @@ theorem walTailWT_writer (f : Loc) (fd : w64) (name dir : GoString) (γ : GName)
 /-- **The core of `w.sync()`** (`sync.spec`, `specC`, `specCut`): what `sync` reads of the handle (the
 logger, `unsafeNoSync`, the encoder, the tail's writer state, the locks, the ghost handle), the pending
 bytes flushed past the size if need be (`wal.tailWriterW`) and the window's fdatasync
-(`fileutil.Fdatasync.wp_tailW`): the tail synced and durable (`TailMetaS`), its size below ext4's
+(`fileutil.Fdatasync.wp_proofTailW`): the tail synced and durable (`TailMetaS`), its size below ext4's
 maximum offset. *Error*: everything lost. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCut
     (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
@@ -163,7 +163,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
       walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0
       (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) TailMetaT by
     rw [List.length_append, Nat.add_assoc]) $$ Htw
-  wp_apply (fileutil.Fdatasync.wp_tailW wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
+  wp_apply (fileutil.Fdatasync.wp_proofTailW wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf]
       as %en ⟨Hcf, Hsy⟩
   · iframe Hil; iframe; iexact Harea
@@ -241,7 +241,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
 
 
 /-- **The core of `w.sync()` with no I/O error** (`wp_core`'s success arm, always). -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCutNE
     (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
     (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
@@ -329,7 +329,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
       walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0
       (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) TailMetaT by
     rw [List.length_append, Nat.add_assoc]) $$ Htw
-  wp_apply (fileutil.Fdatasync.wp_tailWNE hS0 wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
+  wp_apply (fileutil.Fdatasync.wp_proofTailWNE hS0 wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf]
       as ⟨Hcf, Htw, #HS⟩
   · iframe Hil; iframe; iexact Harea
@@ -378,7 +378,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
     ipureintro; exact hbx'
 
 
-/-- **`WAL.sync.specCut`**: `wp_coreCut`/`wp_coreCutNE` over the handle, its tail in the truncate's window
+/-- **`WAL.sync.specCut`**: `wp_proofCoreCut`/`wp_proofCoreCutNE` over the handle, its tail in the truncate's window
 (`TailMetaT`); the size after the flush is the stream's end (`cutSynced`), the window closed (`TailMetaS`
 weakened to `TailMeta`). -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
@@ -403,7 +403,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
     He, %Hen, Henc, Htw, Hdh, Hlocks, Hls, Hcap, %Hlt, Hlks, #Hltf, Hfp, Hpipe, #Henv, #Hcrc, #Hwpk, Hopen, %Hpure⟩
   obtain ⟨hsplit, hfd, hoff, hsz, hidx, hidx1⟩ := Hpure
   by_cases hcov : walCov Sio
-  · wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE hcov Mr wp_tail wp_flush wp_Fd
+  · wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCutNE hcov Mr wp_tail wp_flush wp_Fd
         wp_Now wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
         hsplit hoff hsz Hen Hlt hpend) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
     · iframe; iframe #
@@ -425,7 +425,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
     ipureintro
     refine ⟨Hen, Hlt, WalHS.split_flush hsplit, hfd, ?_, hbx, hidx, hidx1⟩
     simp only [List.length_append]; omega
-  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut Mr wp_tail wp_flush wp_Fd wp_Now
+  wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCoreCut Mr wp_tail wp_flush wp_Fd wp_Now
       wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
       hsplit hoff hsz Hen Hlt hpend) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
   · iframe; iframe #

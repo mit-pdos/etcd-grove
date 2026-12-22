@@ -29,7 +29,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.api.apps.v1.Assumptions]
 
 /-- `x.DeepCopy()` of a non-nil `*ControllerRevision`: a new `*ControllerRevision`, owned whole with the same deep value. -/
-theorem kd.apps.ControllerRevision.wp_DeepCopy (l : Loc) (v : k8s_io.api.apps.v1.ControllerRevision) (dq : DFrac) (d : kd.apps.ControllerRevision) :
+theorem kd.apps.ControllerRevision.DeepCopy.wp_proof (l : Loc) (v : k8s_io.api.apps.v1.ControllerRevision) (dq : DFrac) (d : kd.apps.ControllerRevision) :
     {{ (l ↦{dq} v : IProp GF) ∗ kd.apps.ControllerRevision.own v dq d }}
       (App (Val (l @!! go.GoType.PointerType k8s_io.api.apps.v1.ControllerRevision.ty @!! go!"DeepCopy")) (Val #()))
     {{ (l' : Loc) (v' : k8s_io.api.apps.v1.ControllerRevision), RET #l'; l ↦{dq} v ∗ kd.apps.ControllerRevision.own v dq d ∗ l' ↦ v' ∗
@@ -40,7 +40,7 @@ theorem kd.apps.ControllerRevision.wp_DeepCopy (l : Loc) (v : k8s_io.api.apps.v1
   wp_if_destruct
   · exact absurd rfl Hlnn
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hnn⟩
-  wp_apply kd.apps.ControllerRevision.wp_DeepCopyInto $$ [Hl Hown «$r0»] as %v' ⟨Hl, Hown, «$r0», Hown'⟩
+  wp_apply kd.apps.ControllerRevision.DeepCopyInto.wp_proof $$ [Hl Hown «$r0»] as %v' ⟨Hl, Hown, «$r0», Hown'⟩
   · iframe
   try wp_auto
   iapply HΦ
@@ -51,7 +51,7 @@ theorem ControllerRevision.DeepCopyObject.wp_proof : ControllerRevision.DeepCopy
   intro l v dq d
   wp_start as ⟨Hl, Hown⟩
   wp_auto
-  wp_apply kd.apps.ControllerRevision.wp_DeepCopy $$ [Hl Hown] as %l' %v' ⟨Hl, Hown, Hl', Hown', %Hl'nn⟩
+  wp_apply kd.apps.ControllerRevision.DeepCopy.wp_proof $$ [Hl Hown] as %l' %v' ⟨Hl, Hown, Hl', Hown', %Hl'nn⟩
   · iframe
   try wp_auto
   wp_if_destruct

@@ -1,8 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
-`absent.spec` proved, by what `b` holds: nothing (`os.Lstat.wp_absentErrS`: a `*PathError` of an
+`absent.spec` proved, by what `b` holds: nothing (`os.Lstat.wp_proofAbsentErrS`: a `*PathError` of an
 errno, at which `errors.Is(err, os.ErrNotExist)` answers, `errors.IsPathErrnoNotExist.spec`), a file
-(`wp_fileAnySW`) or a directory (`wp_childDirSW`), neither failing where the file system does not
+(`wp_proofFileAnySW`) or a directory (`wp_childDirSW`), neither failing where the file system does not
 (`FsNoErrAt`): `err == nil`, so `false` (`Proof/os/LstatAnyS.lean`).
 -/
 module
@@ -43,7 +43,7 @@ theorem absent.wp_proof
   have hN : NameSet.Mem (.only [b]) b := by simp [NameSet.Mem]
   cases hc : h.cur !! b with
   | none =>
-    wp_apply os.Lstat.wp_absentErrS d b R j (.only [b]) (DFrac.own qd) (DFrac.own 1) h qc hb hN hc
+    wp_apply os.Lstat.wp_proofAbsentErrS d b R j (.only [b]) (DFrac.own qd) (DFrac.own 1) h qc hb hN hc
       $$ [Hp Hn Hperm] as %fi %err ⟨Hp, Hn, Hperm, %e, %he, #Herr⟩
     · iframe; iframe #
     ihave #HisNE := wp_IsNE err e he $$ Hos Herr
@@ -64,7 +64,7 @@ theorem absent.wp_proof
   | some nd =>
     cases nd with
     | file i =>
-      wp_apply os.Lstat.wp_fileAnySW d b R j i (.only [b]) (DFrac.own qd) (DFrac.own 1) h qc hb hN hc
+      wp_apply os.Lstat.wp_proofFileAnySW d b R j i (.only [b]) (DFrac.own qd) (DFrac.own 1) h qc hb hN hc
         $$ [Hp Hn Hperm] as %fi %err ⟨Hp, Hn, Hperm, Hres⟩
       · iframe; iframe #
       icases Hres with (⟨%fs, %sz, %herr, -⟩ | %herr)

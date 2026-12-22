@@ -34,7 +34,7 @@ variable [package_sem : sync.Assumptions]
 
 /-- **`o.Do(f)` on an owned zero `Once`**: `f` runs once, from `P` to `Q`; `o` is lost (no later
 `Do` is covered). -/
-theorem Once.wp_Do_own (o : Loc) (P Q : IProp GF) (f : GoFunc) :
+theorem Once.Do.wp_proofOwn (o : Loc) (P Q : IProp GF) (f : GoFunc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ typedPointsto (GF := GF) o (zero_val sync.Once)
         (DFrac.own 1) ∗ P ∗ iprop({{ P }} (App (Val #f) (Val #())) {{ RET #(); Q }}) }}
       (App (Val (o @!! go.GoType.PointerType sync.Once.ty @!! go!"Do")) (Val #f))

@@ -1,6 +1,6 @@
 /-
 The lemmas of `os.OpenFile`'s truncating opens (`trFile_mono`, ..., `trFile_of_rsDone`) and the
-retry's spec `os.OpenFile.wp_truncS` (a name holding a file: truncated again), moved unchanged out of
+retry's spec `os.OpenFile.wp_proofTruncS` (a name holding a file: truncated again), moved unchanged out of
 the proof file `OpenFileTruncS.lean` (import tiers, 2026-11-19: the WAL's `PipeLemmas` and
 `durable`'s `WriteOpen` use them, and a proof file is imported by linking modules only).
 -/
@@ -99,7 +99,7 @@ holding the file `i` (a leftover `N.tmp`), with a fraction of a claim on names c
 the file whole (`trFile i False`: any size): nothing logged; on success a fresh fd on `i` and the
 file of size 0; on failure the file truncated or not (`trFile i False`). Each `EINTR` retry
 truncates again. A plain triple: no claim changes. -/
-theorem os.OpenFile.wp_truncS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
+theorem os.OpenFile.wp_proofTruncS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
@@ -203,9 +203,9 @@ theorem os.OpenFile.wp_truncS (d b : GoString) (flag : w64) (perm : w32) (R : Ro
       iapply IH $$ Hperm Hp Hn Hm HΦ [$] [$] [$] [$] [$]
     rw [decide_eq_false (show e ≠ W64 4 from he4)]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+    wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     iapply HΦ

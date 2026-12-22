@@ -150,7 +150,7 @@ theorem counter_remote_robust : counter_remote_robust.spec := by
       iintro ⟨⟨#H0, #H1, #Hs, #Hm, #Hp, #Hr⟩, Hl, Hb0, Hb1⟩ Hgs
       iapply wp_boot cmd.orch.initialize' cmd.orch.main _ cmd.orch.getIsPkgInit
           (cmd.orch.wp_initialize' _ cmd.orch.getIsPkgInit_wf) _
-          (cmd.orch.wp_main wp_Orch γs γp hrb) $$ [Hl Hb0 Hb1] Hgs
+          (cmd.orch.main.wp_proof wp_Orch γs γp hrb) $$ [Hl Hb0 Hb1] Hgs
       iframe #
       iframe Hl Hb0 Hb1
     | 1, hm =>
@@ -160,7 +160,7 @@ theorem counter_remote_robust : counter_remote_robust.spec := by
       iintro ⟨#H0, #H1, #Hs, #Hm, #Hp, #Hr⟩ Hgs
       iapply wp_boot cmd.client0.initialize' cmd.client0.main _ cmd.client0.getIsPkgInit
           (cmd.client0.wp_initialize' _ cmd.client0.getIsPkgInit_wf) _
-          (cmd.client0.wp_main wp_Client γs hsrv) $$ [] Hgs
+          (cmd.client0.main.wp_proof wp_Client γs hsrv) $$ [] Hgs
       iframe #
     | 2, hm =>
       cases hm
@@ -169,7 +169,7 @@ theorem counter_remote_robust : counter_remote_robust.spec := by
       iintro ⟨#H0, #H1, #Hs, #Hm, #Hp, #Hr⟩ Hgs
       iapply wp_boot cmd.client1.initialize' cmd.client1.main _ cmd.client1.getIsPkgInit
           (cmd.client1.wp_initialize' _ cmd.client1.getIsPkgInit_wf) _
-          (cmd.client1.wp_main wp_Client γs hsrv) $$ [] Hgs
+          (cmd.client1.main.wp_proof wp_Client γs hsrv) $$ [] Hgs
       iframe #
     | 3, hm =>
       cases hm
@@ -178,7 +178,7 @@ theorem counter_remote_robust : counter_remote_robust.spec := by
       iintro ⟨⟨#H0, #H1, #Hs, #Hm, #Hp, #Hr⟩, Hv⟩ Hgs
       iapply wp_boot cmd.server.initialize' cmd.server.main _ cmd.server.getIsPkgInit
           (cmd.server.wp_initialize' _ cmd.server.getIsPkgInit_wf) _
-          (cmd.server.wp_main wp_Server γs) $$ [Hv] Hgs
+          (cmd.server.main.wp_proof wp_Server γs) $$ [Hv] Hgs
       iframe #
       iframe Hv
   · simp only [system]

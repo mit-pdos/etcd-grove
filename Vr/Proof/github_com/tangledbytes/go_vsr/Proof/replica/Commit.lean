@@ -39,7 +39,7 @@ set_option goose.wp.extras true
 
 set_option maxHeartbeats 2000000 in
 /-- A valid Commit (received, or the internal Commit of a Prepare). -/
-theorem replica.wp_onCommit (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onCommit.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (c : events.Commit) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗ network.addrOk tcp src ∗
@@ -61,7 +61,7 @@ theorem replica.wp_onCommit (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) 
   · wp_log
     close_own
   have Hst0 := Hif
-  wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   wp_if_destruct
   · wp_log
@@ -203,7 +203,7 @@ theorem replica.wp_onCommit (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) 
       (uint.nat v.state'.ViewNumber') (uint.nat v.state'.ViewNumber')
       $$ Hlc1 Hsys HregI Hcom Hlin with ⟨#Hlin', #Hrep'⟩
     rw [hout, htk]
-    wp_apply (replica.wp_recordResult rp _ tbl' (W64 ex.cid) (W64 ex.req)
+    wp_apply (replica.Replica.recordResult.wp_proof rp _ tbl' (W64 ex.cid) (W64 ex.req)
       (handle (storeOf (lg.take (uint.nat le))) ex.op).2) $$ [Hr Htbl] as ⟨Hr, Htbl⟩
     · iframe Hr; iExactEq Htbl; rfl
     have hexb : ex ∈ lg := List.mem_of_getElem? Hex_lookup

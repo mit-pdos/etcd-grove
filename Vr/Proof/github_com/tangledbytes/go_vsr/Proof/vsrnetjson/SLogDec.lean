@@ -86,7 +86,7 @@ theorem vsrnet.wp_make_empty_logs :
 set_option maxHeartbeats 4000000 in
 include wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint in
 /-- `jdec_S_log_Log(b, i, p, e)`, `*p` nil, on a `[]Log`'s encoding at `i`. -/
-theorem vsrnet.wp_jdec_S_log_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.jdec_S_log_Log.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (es : List Entry) (R : List w8)
     (hes : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.logsJV es) ++ R) :
@@ -194,7 +194,7 @@ theorem vsrnet.wp_jdec_S_log_Log (b : GoSlice) (dq : DFrac) (bs : List w8) (i : 
         some (zero_val pkg.log.Log) := by
       rw [hidxm]; simp [hlsl]
     icases ownSlice_elem_acc (sint.Z (sl'.len - W64 1)) _ sl' _ _ hbnd.1 hlook $$ Hs0 with ⟨He, Hs0⟩
-    wp_apply (vsrnet.wp_jdec_Log wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint
+    wp_apply (vsrnet.jdec_log_Log.wp_proofJdecLog wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint
       b dq bs kw _ e _ em.op em.cid em.req _ hop hcid hreq (by rw [hbk])) $$ [Hs He] as ⟨Hs, He⟩
     · iframe
     ihave Hs0 := Hs0 $$ He
