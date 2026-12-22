@@ -125,8 +125,8 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   a connection made in a blackhole never carries a stream), then header blocks carrying grpc-go's own header fields (made by grpc-go's
   `createHeaderFields`, read by its `operateHeaders`, `writeStatus`, ...; `model_http_util.go` is
   `http_util.go`'s helpers verbatim), gRPC's length-prefixed messages (read by grpc-go's `parser`,
-  which checks the size limit before reading a message) and RST_STREAM codes. Not modelled, and not
-  observable by the program: multiplexing, flow control, HPACK, settings, pings, keepalive (a dead
+  which checks the size limit before reading a message) and RST_STREAM codes. Not modelled: flow control
+  (a known gap, below), and, not observable by the program, multiplexing, HPACK, settings, pings, keepalive (a dead
   connection is a cut, which the network may make at any time).
 - **The connection management** (`model_clientconn.go`), in place of the balancers, subchannels,
   picker and idleness manager: the program's resolver (built when the ClientConn leaves idleness,
@@ -228,7 +228,7 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `ccResolverWrapper.addrs` is nil until a state is reported. A wait-for-ready RPC that ends with its context
   says `latest balancer error: ...`, as grpc-go's. Known difference: with round_robin and no address grpc-go
   says `no children to pick from`, where the model gives pick_first's text. Evidence: `grpcdifftest`'s
-  `TestResolverErrors*`.
+  `TestResolverError*` (`Invoke` and `NewStream`; run on both sides by `run.sh`, in `etc/gates.sh`).
 
 - **A receive after a refused message** (2026-12-22; `readUnread`, `model_transport.go`): grpc-go refuses a
   message over the receive limit after reading its 5-byte header only (`rpc_util.go:796-798`), so the next
@@ -238,6 +238,18 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `dec` again, a server's and a client's stream, headers and messages cut by the end or running into the next
   message). The specs of the streams' `Read` and `ReadMessageHeader` do not cover such a receive (their
   premises say no message was refused); no proof uses them for one.
+
+- **Known gaps: flow control, compressed messages, round_robin's error text** (2026-12-22; known limitations, not `MODEL:` changes):
+  - *No flow control.* grpc-go's sender waits once the receiver's window is full and the receiver does not read;
+    the model's reader queues whatever arrives, so a peer that does not read never blocks a `SendMsg`. In
+    particular a refused message longer than the window is whole in the model's stream at once, where in grpc-go
+    its rest comes only as the receiver reads on. No test compares the two there.
+  - *round_robin with no address*: grpc-go's error says `no children to pick from`, the model's pick_first's text
+    (`TestResolverErrors`' `round_robin` cases, with an expected text for each).
+  - *Compressed messages, so compressed refused ones.* The model has no compression: a call with a compressor is
+    stuck ("Not modelled: stuck", above), so no proof covers one. What grpc-go does on a receive after refusing
+    one is measured by `TestRefusedCompressed`, skipped on the model. A refused uncompressed message whose bytes
+    are then taken for a compressed one is modelled: `TestRefusedFormat`.
 
 - **No proxy resolution** (2026-12-15, coordinator-E #94 7753660214; known limitation, not a `MODEL:`
   change): grpc-go v1.84.0's `ccResolverWrapper.start` (`resolver_wrapper.go:84-95`) builds the target's

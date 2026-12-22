@@ -51,7 +51,7 @@ func (o ownStatus) GRPCStatus() *status.Status { return status.New(o.c, o.d) }
 // with one (pick_first's "name resolver error: ").
 //
 // Each case makes a wait-for-ready RPC, which ends with its context if grpc-go's picker does not end
-// it, then a fail-fast one (the first RPC has let the balancer settle).
+// it, then a fail-fast one (the first RPC has let the balancer settle), by Invoke and then by NewStream.
 func TestResolverErrors(t *testing.T) {
 	zero := func(cc resolver.ClientConn) { cc.UpdateState(resolver.State{}) }
 	zeroNotNil := func(cc resolver.ClientConn) {
@@ -75,6 +75,7 @@ func TestResolverErrors(t *testing.T) {
 	plain := errors.New("evil")
 	st := status.Error(codes.PermissionDenied, "evil")
 	own := ownStatus{codes.PermissionDenied, "evil"}
+	ownOK := ownStatus{codes.OK, "evil"} // an error whose GRPCStatus says OK
 	const (
 		zeroDesc    = "name resolver error: produced zero addresses"
 		noChildren  = "no children to pick from"
@@ -92,6 +93,8 @@ func TestResolverErrors(t *testing.T) {
 		{name: "Build", r: errResolver{err: plain}, code: unavailable, desc: "evil"},
 		{name: "Build, status", r: errResolver{err: st}, same: st},
 		{name: "Build, own status", r: errResolver{err: own}, same: own},
+		{name: "Build, own OK status", r: errResolver{err: ownOK}, same: ownOK},
+		{name: "ReportError, own OK status", r: errResolver{report: report(ownOK)}, same: ownOK},
 		{name: "Build, restricted status", r: errResolver{err: status.Error(codes.NotFound, "evil")},
 			code: codes.Internal, desc: illegal + "rpc error: code = NotFound desc = evil"},
 		{name: "Build, own restricted status", r: errResolver{err: ownStatus{codes.NotFound, "evil"}},
@@ -124,9 +127,18 @@ func TestResolverErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer cc.Close()
-			for _, wait := range []bool{true, false} {
+			invoke := func(ctx context.Context, wait bool) error {
+				return cc.Invoke(ctx, "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue), grpc.WaitForReady(wait))
+			}
+			newStream := func(ctx context.Context, wait bool) error {
+				_, err := cc.NewStream(ctx, &grpc.StreamDesc{StreamName: "B", ClientStreams: true, ServerStreams: true},
+					"/s.S/B", grpc.WaitForReady(wait))
+				return err
+			}
+			for i, call := range []func(context.Context, bool) error{invoke, invoke, newStream, newStream} {
+				wait := i%2 == 0
 				ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-				err := cc.Invoke(ctx, "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue), grpc.WaitForReady(wait))
+				err := call(ctx, wait)
 				cancel()
 				code, desc := c.code, c.desc
 				if wait && code == unavailable {
@@ -134,10 +146,10 @@ func TestResolverErrors(t *testing.T) {
 				}
 				if c.same != nil {
 					if err != c.same {
-						t.Errorf("wait %v: %T %v, want %v itself", wait, err, err, c.same)
+						t.Errorf("call %d (wait %v): %T %v, want %v itself", i, wait, err, err, c.same)
 					}
 				} else if s := status.Convert(err); err == nil || s.Code() != code || s.Message() != desc {
-					t.Errorf("wait %v: %v, want code %v and description %q", wait, err, code, desc)
+					t.Errorf("call %d (wait %v): %v, want code %v and description %q", i, wait, err, code, desc)
 				}
 			}
 		})

@@ -7,6 +7,7 @@ package grpcdifftest_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"slices"
@@ -182,7 +183,65 @@ func TestRefusedClientStream(t *testing.T) {
 	}
 }
 
-func refusedDial(t *testing.T, srv *grpc.Server) *grpc.ClientConn {
+// sameCompressor is a compressor that changes nothing: a message sent with it is marked compressed (flag
+// 1), and its bytes, which the refused payload's reader takes for a header and a message, are known. It is
+// set by connection and server: a registered one would change every test's headers.
+type sameCompressor struct{}
+
+func (sameCompressor) Type() string                   { return "same" }
+func (sameCompressor) Do(w io.Writer, p []byte) error { _, err := w.Write(p); return err }
+
+type sameDecompressor struct{}
+
+func (sameDecompressor) Type() string                   { return "same" }
+func (sameDecompressor) Do(r io.Reader) ([]byte, error) { return io.ReadAll(r) }
+
+// TestRefusedFormat: what the refused payload is taken for says it is compressed, or in an unknown
+// format.
+func TestRefusedFormat(t *testing.T) {
+	refusedFormats(t, map[string]string{
+		"\x01": `Internal "grpc: compressed flag set with identity or empty encoding"`,
+		"\x02": `Internal "grpc: received unexpected payload format 2"`,
+	}, nil)
+}
+
+// TestRefusedCompressed: the refused message is itself compressed. Only against grpc-go: the model has
+// no compression, a call with a compressor is stuck (models/README.md, "Not modelled: stuck").
+func TestRefusedCompressed(t *testing.T) {
+	if model {
+		t.Skip("the model has no compression")
+	}
+	refusedFormats(t, map[string]string{
+		"\x00": smuggled,
+		"\x01": smuggled,
+		"\x02": `Internal "grpc: received unexpected payload format 2"`,
+	}, []grpc.ServerOption{grpc.RPCDecompressor(sameDecompressor{})}, grpc.WithCompressor(sameCompressor{}))
+}
+
+// refusedFormats sends a server, for each flag, refusedMsg with that flag in the inner message's header,
+// and checks the third receive.
+func refusedFormats(t *testing.T, third map[string]string, so []grpc.ServerOption, co ...grpc.DialOption) {
+	for flag, want3 := range third {
+		t.Run(fmt.Sprintf("%x", flag), func(t *testing.T) {
+			done := make(chan []string, 1)
+			srv := grpc.NewServer(append(so, grpc.MaxRecvMsgSize(10))...)
+			srv.RegisterService(refusedService(nil, func(_ any, ss grpc.ServerStream) error {
+				done <- receives(3, ss.RecvMsg)
+				return nil
+			}), struct{}{})
+			cs := refusedStreamOn(t, refusedDial(t, srv, co...))
+			if err := cs.SendMsg(wrapperspb.String("xxx" + flag + refusedMsg[4:])); err != nil {
+				t.Fatal(err)
+			}
+			want := []string{tooLarge, tooLarge2, want3}
+			if got := <-done; !slices.Equal(got, want) {
+				t.Fatalf("got  %q\nwant %q", got, want)
+			}
+		})
+	}
+}
+
+func refusedDial(t *testing.T, srv *grpc.Server, opts ...grpc.DialOption) *grpc.ClientConn {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -190,13 +249,18 @@ func refusedDial(t *testing.T, srv *grpc.Server) *grpc.ClientConn {
 	}
 	go srv.Serve(l)
 	t.Cleanup(srv.Stop)
-	cc, _ := dial(t, l.Addr().String())
+	cc, _ := dialOpts(t, l.Addr().String(), opts...)
 	return cc
 }
 
 func refusedStream(t *testing.T, srv *grpc.Server, opts ...grpc.CallOption) grpc.ClientStream {
 	t.Helper()
-	cs, err := refusedDial(t, srv).NewStream(ctx5(t),
+	return refusedStreamOn(t, refusedDial(t, srv), opts...)
+}
+
+func refusedStreamOn(t *testing.T, cc *grpc.ClientConn, opts ...grpc.CallOption) grpc.ClientStream {
+	t.Helper()
+	cs, err := cc.NewStream(ctx5(t),
 		&grpc.StreamDesc{StreamName: "Bidi", ClientStreams: true, ServerStreams: true}, "/Refused/Bidi", opts...)
 	if err != nil {
 		t.Fatal(err)
