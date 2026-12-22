@@ -74,6 +74,9 @@ translate = ["!*",
   "EtcdServer.purgeFile",
   # (the restart plan R2b-2, 2026-11-02) the stop: `HardStop` and the shutdown's `Cleanup`
   "EtcdServer.HardStop", "EtcdServer.Cleanup",
+  # (#102 item 6, 2026-12-22) the graceful stop: the leadership transfer it tries first, then `HardStop`
+  "EtcdServer.Stop", "EtcdServer.TryTransferLeadershipOnShutdown", "EtcdServer.hasMultipleVotingMembers",
+  "longestConnected",
   "EtcdServer.setCommittedIndex", "EtcdServer.setLead", "DefaultSnapshotCount",
   "DefaultSnapshotCatchUpEntries",
   # the proposal's error classification's connectivity queries (util.go; unit P1b, 2026-10-14)

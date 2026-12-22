@@ -93,10 +93,12 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleGrantPe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleList
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleRevokePermission
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Stop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Stopping
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StoppingNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__StorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Term
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__TryTransferLeadershipOnShutdown
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UpdateMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserAdd
@@ -131,6 +133,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getLead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getPeerHashKVs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTerm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTxPostLockInsideApplyHook
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__hasMultipleVotingMembers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isActive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__kickLeasePrimary
@@ -529,6 +532,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsInit
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelIsNil
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelSize
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelUnmarshal
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.longestConnected
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Proof.math.Ceil
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ClusterOptions__applyOpts
@@ -560,6 +564,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__UnsafeLoad
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__UnsafeLoadTok
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__VotingMemberIDs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__buildMembershipMetric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__genID
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.ValidateMaxLearnerConfig
@@ -2055,6 +2060,26 @@ theorem runtime.wp_FDLimit :
     runtime.FDLimit.spec (GF := GF) (hG := hG) :=
   runtime.FDLimit.wp_proof
 
+theorem types.IDSlice.wp_Len :
+    types.IDSlice.Len.spec (GF := GF) (hG := hG) :=
+  types.IDSlice.Len.wp_proof
+
+theorem types.IDSlice.wp_Less :
+    types.IDSlice.Less.spec (GF := GF) (hG := hG) :=
+  types.IDSlice.Less.wp_proof
+
+theorem types.IDSlice.wp_Swap :
+    types.IDSlice.Swap.spec (GF := GF) (hG := hG) :=
+  types.IDSlice.Swap.wp_proof
+
+theorem membership.RaftCluster.wp_VotingMemberIDs :
+    membership.RaftCluster.VotingMemberIDs.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.VotingMemberIDs.wp_proof sort.wp_Sort types.IDSlice.wp_Len types.IDSlice.wp_Less types.IDSlice.wp_Swap
+
+theorem wp_longestConnected :
+    longestConnected.spec (GF := GF) (hG := hG) :=
+  longestConnected.wp_proof time.Time.wp_IsZero
+
 theorem TxnRequest.wp_GetCompare :
     TxnRequest.GetCompare.spec (GF := GF) (hG := hG) :=
   TxnRequest.GetCompare.wp_proof
@@ -2346,18 +2371,6 @@ theorem membership.RaftCluster.wp_IDFrac :
 theorem config.ServerConfig.wp_WALDir :
     config.ServerConfig.WALDir.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.WALDir.wp_proof
-
-theorem types.IDSlice.wp_Len :
-    types.IDSlice.Len.spec (GF := GF) (hG := hG) :=
-  types.IDSlice.Len.wp_proof
-
-theorem types.IDSlice.wp_Less :
-    types.IDSlice.Less.spec (GF := GF) (hG := hG) :=
-  types.IDSlice.Less.wp_proof
-
-theorem types.IDSlice.wp_Swap :
-    types.IDSlice.Swap.spec (GF := GF) (hG := hG) :=
-  types.IDSlice.Swap.wp_proof
 
 theorem membership.RaftCluster.wp_MemberIDsMem :
     membership.RaftCluster.MemberIDs.specMem (GF := GF) (hG := hG) :=
@@ -4186,6 +4199,18 @@ theorem corruptionChecker.wp_PeriodicCheck [ExtSemantics clockExt] [ClockSemOk] 
 theorem EtcdServer.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=
   EtcdServer.Start.wp_proof EtcdServer.wp_start EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash EtcdServer.wp_monitorDowngrade EtcdServer.wp_leasePrimaryLoop corruptionChecker.wp_PeriodicCheck nofun
+
+theorem EtcdServer.wp_hasMultipleVotingMembers :
+    EtcdServer.hasMultipleVotingMembers.spec (GF := GF) (hG := hG) :=
+  EtcdServer.hasMultipleVotingMembers.wp_proof membership.RaftCluster.wp_VotingMemberIDs
+
+theorem EtcdServer.wp_TryTransferLeadershipOnShutdown [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.TryTransferLeadershipOnShutdown.spec (GF := GF) (hG := hG) :=
+  EtcdServer.TryTransferLeadershipOnShutdown.wp_proof EtcdServer.wp_Logger EtcdServer.wp_isLeader EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String EtcdServer.wp_Lead zap.Logger.wp_Info EtcdServer.wp_hasMultipleVotingMembers membership.RaftCluster.wp_VotingMemberIDs wp_longestConnected config.ServerConfig.wp_ReqTimeout EtcdServer.wp_MoveLeader
+
+theorem EtcdServer.wp_Stop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.Stop.spec (GF := GF) (hG := hG) :=
+  EtcdServer.Stop.wp_proof EtcdServer.wp_Logger EtcdServer.wp_TryTransferLeadershipOnShutdown EtcdServer.wp_MemberID types.ID.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Warn EtcdServer.HardStop.wp_proofG
 
 theorem EtcdServer.wp_StoppingNotify :
     EtcdServer.StoppingNotify.spec (GF := GF) (hG := hG) :=

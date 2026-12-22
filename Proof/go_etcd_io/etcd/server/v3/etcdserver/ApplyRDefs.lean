@@ -575,6 +575,21 @@ theorem srvBootPast_normal_inv (γ : ServerRaftNames) (k0 : Nat) (A : List Entry
     simp only [EntryModel.ofM, hty1] at ht
     exact absurd ht (by decide)
 
+/-- (#102 item 6, 2026-12-22) **A normal entry's index is past the bootstrap log** (`srvBootPast_normal_inv`, at the
+entry's index in the raft log): `appliedWit`'s last fact, at the apply thread's trigger. -/
+theorem boot_lt_index_inv (γ : ServerRaftNames) (A : List EntryModel) (m : EntryModel) (ht : m.typ = W32 0)
+    (hi : uint.Z m.index = uint.Z γ.ai0 + A.length + 1) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ (A ++ [m]) ⊢ ⌜γ.raft.boot.length < uint.nat m.index⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave %Hb := srvBootPast_normal_inv γ 0 A m ht $$ [Hinv HA]
+  · iframe Hinv HA
+  iunfold srvRaftLogInv at Hinv
+  icases Hinv with ⟨-, -, -, -, %Hpre, -, -⟩
+  ipureintro
+  unfold srvBootPast at Hb
+  rw [Hpre, List.nil_append, Nat.max_eq_right (Nat.zero_le _)] at Hb
+  word
+
 /-- (2026-12-12, restartwalk; ledger `d8152dcf9a`) **The entry that ends the boot log**: at a committed log `A ++ [m]`
 holding the boot log while `A` does not (`srvBootPast`, from the first `k0` boot members), `A ++ [m]` is the boot log
 and the members after it every boot member (`restModelAt_window`). -/

@@ -81,6 +81,7 @@ class RaftCluster.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_UpdateAttributes_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UpdateAttributes" RaftCluster.UpdateAttributes.impl
   ptr_ValidateConfigurationChange_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"ValidateConfigurationChange" RaftCluster.ValidateConfigurationChange.impl
   ptr_Version_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"Version" RaftCluster.Version.impl
+  ptr_VotingMemberIDs_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"VotingMemberIDs" RaftCluster.VotingMemberIDs.impl
   ptr_buildMembershipMetric_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"buildMembershipMetric" RaftCluster.buildMembershipMetric.impl
   ptr_genID_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"genID" RaftCluster.genID.impl
   ptr_updateMembershipMetric_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"updateMembershipMetric" RaftCluster.updateMembershipMetric.impl
@@ -136,6 +137,7 @@ attribute [instance] RaftCluster.TypeAssumptions.type_repr
   RaftCluster.TypeAssumptions.ptr_UpdateAttributes_unfold
   RaftCluster.TypeAssumptions.ptr_ValidateConfigurationChange_unfold
   RaftCluster.TypeAssumptions.ptr_Version_unfold
+  RaftCluster.TypeAssumptions.ptr_VotingMemberIDs_unfold
   RaftCluster.TypeAssumptions.ptr_buildMembershipMetric_unfold
   RaftCluster.TypeAssumptions.ptr_genID_unfold
   RaftCluster.TypeAssumptions.ptr_updateMembershipMetric_unfold

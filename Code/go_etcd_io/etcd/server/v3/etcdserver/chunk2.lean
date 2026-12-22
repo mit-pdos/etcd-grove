@@ -659,10 +659,12 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_RoleList_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RoleList" EtcdServer.RoleList.impl
   ptr_RoleRevokePermission_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RoleRevokePermission" EtcdServer.RoleRevokePermission.impl
   ptr_Start_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Start" EtcdServer.Start.impl
+  ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Stop" EtcdServer.Stop.impl
   ptr_Stopping_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Stopping" EtcdServer.Stopping.impl
   ptr_StoppingNotify_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"StoppingNotify" EtcdServer.StoppingNotify.impl
   ptr_StorageVersion_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion" EtcdServer.StorageVersion.impl
   ptr_Term_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Term" EtcdServer.Term.impl
+  ptr_TryTransferLeadershipOnShutdown_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"TryTransferLeadershipOnShutdown" EtcdServer.TryTransferLeadershipOnShutdown.impl
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Txn" EtcdServer.Txn.impl
   ptr_UpdateMember_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UpdateMember" EtcdServer.UpdateMember.impl
   ptr_UserAdd_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserAdd" EtcdServer.UserAdd.impl
@@ -697,6 +699,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_getPeerHashKVs_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getPeerHashKVs" EtcdServer.getPeerHashKVs.impl
   ptr_getTerm_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getTerm" EtcdServer.getTerm.impl
   ptr_getTxPostLockInsideApplyHook_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getTxPostLockInsideApplyHook" EtcdServer.getTxPostLockInsideApplyHook.impl
+  ptr_hasMultipleVotingMembers_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"hasMultipleVotingMembers" EtcdServer.hasMultipleVotingMembers.impl
   ptr_isActive_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"isActive" EtcdServer.isActive.impl
   ptr_isLeader_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"isLeader" EtcdServer.isLeader.impl
   ptr_kickLeasePrimary_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"kickLeasePrimary" EtcdServer.kickLeasePrimary.impl
@@ -923,10 +926,12 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_RoleList_unfold
   EtcdServer.TypeAssumptions.ptr_RoleRevokePermission_unfold
   EtcdServer.TypeAssumptions.ptr_Start_unfold
+  EtcdServer.TypeAssumptions.ptr_Stop_unfold
   EtcdServer.TypeAssumptions.ptr_Stopping_unfold
   EtcdServer.TypeAssumptions.ptr_StoppingNotify_unfold
   EtcdServer.TypeAssumptions.ptr_StorageVersion_unfold
   EtcdServer.TypeAssumptions.ptr_Term_unfold
+  EtcdServer.TypeAssumptions.ptr_TryTransferLeadershipOnShutdown_unfold
   EtcdServer.TypeAssumptions.ptr_Txn_unfold
   EtcdServer.TypeAssumptions.ptr_UpdateMember_unfold
   EtcdServer.TypeAssumptions.ptr_UserAdd_unfold
@@ -961,6 +966,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_getPeerHashKVs_unfold
   EtcdServer.TypeAssumptions.ptr_getTerm_unfold
   EtcdServer.TypeAssumptions.ptr_getTxPostLockInsideApplyHook_unfold
+  EtcdServer.TypeAssumptions.ptr_hasMultipleVotingMembers_unfold
   EtcdServer.TypeAssumptions.ptr_isActive_unfold
   EtcdServer.TypeAssumptions.ptr_isLeader_unfold
   EtcdServer.TypeAssumptions.ptr_kickLeasePrimary_unfold
