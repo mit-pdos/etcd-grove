@@ -187,6 +187,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Orchestrator_unfold : FuncUnfold Orchestrator [] Orchestrator.impl
   NodeDeployment_unfold : FuncUnfold NodeDeployment [] NodeDeployment.impl
   RunCompact_unfold : FuncUnfold RunCompact [] RunCompact.impl
+  checkStream_unfold : FuncUnfold checkStream [] checkStream.impl
   checkCompactRev_unfold : FuncUnfold checkCompactRev [] checkCompactRev.impl
   RunPutGet_unfold : FuncUnfold RunPutGet [] RunPutGet.impl
   durableKey_unfold : FuncUnfold durableKey [] durableKey.impl
@@ -254,9 +255,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
+  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
-  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
   import_enc_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Assumptions
   import_remote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions
@@ -307,6 +308,7 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.Orchestrator_unfold
   Assumptions.NodeDeployment_unfold
   Assumptions.RunCompact_unfold
+  Assumptions.checkStream_unfold
   Assumptions.checkCompactRev_unfold
   Assumptions.RunPutGet_unfold
   Assumptions.durableKey_unfold
@@ -374,9 +376,9 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
+  Assumptions.import_primitive_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
-  Assumptions.import_primitive_Assumption
   Assumptions.import_etcdserverpb_Assumption
   Assumptions.import_enc_Assumption
   Assumptions.import_remote_Assumption
