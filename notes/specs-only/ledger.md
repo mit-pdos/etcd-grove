@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the alarm store's lock keeps a predicate of its set (#102 item 9, `/health` and `/readyz`; zeldovich-proving-3, branch `p3-health-alarms/2026-12-22`)
+
+- **Spec.** `alarmLockInv`, `isAlarmStore`, `alarmApplyOk`, `srvStatusRO`; `v3alarm`'s `NewAlarmStore` (`spec`, `specObs`), `Get`,
+  `Activate`, `Deactivate`, `Recover` (`spec`, `specPr`); `EtcdServer.Alarms`, `EtcdServer.restoreAlarms` (`spec`, `specObs`).
+- **Defect.** Too weak: a goroutine other than the apply thread holds only the store's lock, whose invariant says "some set", so
+  `Get`/`Alarms` give it "alarms of some kind". The health checks answer 503 for a raised alarm, and in our deployments none is
+  ever raised; the fact exists where the store is made and recovered (`alarmEmpty`) and is dropped at the lock.
+- **Change.** `isAlarmStore a PA`: `PA : AlarmSet -> Prop` holds of the store's set whenever the lock is free, in every phase.
+  - Stronger premises: whoever makes or changes the set shows `PA` of the new one (`NewAlarmStore`, `Recover`:
+    `PA Sb`; `Activate`: `PA (alarmRaise S (id, at))`; `Deactivate`: `PA (alarmClear S (id, at))`), and `alarmApplyOk a PA`
+    promises the apply contract only for a `PA` that admits every such write. `PA` always true gives the old specs.
+  - Stronger posts: `Get`, `Alarms` with the lock only return exactly the alarms (of the type asked) of a set satisfying `PA`,
+    until now frozen alarms of some pairs. `restoreAlarms` (an empty bucket) gives the store at `(· = [])`.
+  - Every server predicate has its store at `(· = [])`: no server of ours admits a write (`srvEnvOk`'s write right is `False`).
+    So `alarmApplyOk` there says only that the store is not nil, which is all its users take from it.
+- **Trust.** `EtcdServer.leaseTimeToLive.implOk` and `implOk_peerProto` take `isServerReadM`, hence `srvStatusRO`, as a premise,
+  which gets stronger: they claim less. Needs coordinator-E's approval of the definitions' text before it lands.
+- **Decision.** The item's lead, 2026-12-22, to prove on the branch; landing waits for the approval above.
+
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
