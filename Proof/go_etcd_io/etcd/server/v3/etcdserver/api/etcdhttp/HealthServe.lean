@@ -6,12 +6,17 @@ thread token of its goroutine). No trusted text: definitions and proved lemmas. 
   goroutine's thread token: levels 1, 2 and 3, as `srvKaLoan` lends them to a keep-alive loop.
 * `healthMuxAnsOk P`: the protocol `P` admits the mux's own `404` and `307`.
 * `healthMux_handlerOk`: the mux is a handler of the address.
+* `healthServeAt s a`: what a member that serves its health endpoints at `a` has, from its start; `wp_HandleHealth_at`
+  and `wp_ServeHealth_at`: the two calls that serve them, `etcdhttp.HandleHealth(lg, mux, s)` on a new mux and
+  `http.Serve(l, mux)`.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealthDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunAdapt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealth
+public import Proof.net.http.Axioms
 public import Perennial.Proof.ThreadPool
 
 @[expose] public section
@@ -121,6 +126,69 @@ theorem etcdhttp.healthMux_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
   · ipureintro
     intro R loc _
     exact ⟨hAns.2.2.1 R, hAns.2.2.2 R loc⟩
+
+/-- **A member that serves the health endpoints of its server `s` at the address `a`** (persistent): the address's
+protocol `P`, which admits every answer they give and the mux's own; the server they check; what a completed
+linearizable read lets the member say of a request (`healthFreshAt`); and the pools its requests borrow from. -/
+def etcdhttp.healthServeAt (s : Loc) (a : GoString) : IProp GF :=
+  iprop(∃ (P : http.Proto GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (Fr : GName → IProp GF),
+    ⌜etcdhttp.healthAddrOk P Fr ∧ etcdhttp.healthMuxAnsOk P⌝ ∗
+    http.httpProtoAtG (Gg := hG.goose_globalGS) a P ∗
+    etcdhttp.healthSrv s E ρ γr ∗ etcdhttp.healthFreshAt E γr c Fr ∗
+    srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ committedAtLeast γr c)
+
+instance etcdhttp.healthServeAt_persistent (s : Loc) (a : GoString) :
+    Persistent (etcdhttp.healthServeAt (GF := GF) s a) := by
+  unfold etcdhttp.healthServeAt; infer_instance
+
+/-- **A mux with the health endpoints registered, for the address `a`** (persistent). -/
+def etcdhttp.healthMuxAt (mux : Loc) (a : GoString) : IProp GF :=
+  iprop(∃ P : http.Proto GF, http.httpProtoAtG (Gg := hG.goose_globalGS) a P ∗
+    http.handlerOk ⟨fun _ => P⟩ a iprop(True ∗ threadTok)
+      (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.ServeMux.ty) #mux))
+
+/-- `etcdhttp.HandleHealth(lg, mux, s)` on a new mux, at a member that serves them at `a`. -/
+theorem etcdhttp.wp_HandleHealth_at [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    (wp_HandleHealth : etcdhttp.HandleHealth.spec (GF := GF) (hG := hG)) (HLv : srvLevels (GF := GF))
+    (hgo : net.http.godebugHttpmuxgo121 ≠ go!"1") (lg mux s : Loc) (a : GoString) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗ zapLoggerOk lg ∗
+        etcdhttp.healthServeAt s a ∗ http.muxOwn mux [] }}
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealth)) (Val #lg)) (Val #mux)) (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #s)))
+    {{ RET #(); etcdhttp.healthMuxAt mux a }} := by
+  wp_start_folded as ⟨#Hpkg, #Hlg, #Hs, Hmux⟩
+  iunfold etcdhttp.healthServeAt at Hs
+  icases Hs with ⟨%P, %E, %ρ, %γr, %c, %Fr, %hP, #Ha, #Hsrv, #Hfr, #Hrv, #Hrp, #Hc⟩
+  wp_apply (wp_HandleHealth ⟨fun _ => P⟩ a lg mux s E ρ γr c Fr [] (fun p _ h => by simp at h) hP.1) $$ [Hmux]
+    as ⟨%hs, Hmux, -, #Hregs⟩
+  · iframe Hmux; iframe #
+  iapply HΦ
+  iunfold etcdhttp.healthMuxAt
+  iexists P
+  iframe Ha
+  iapply (etcdhttp.healthMux_handlerOk ⟨fun _ => P⟩ (http.mux_handlerOk_ok _) hgo a iprop(True ∗ threadTok)
+    (srvRdCall s E γr c) hP.2 mux hs)
+  rw [List.nil_append]
+  iframe Hmux Hregs
+  iapply (etcdhttp.srvRdCall_healthLends s E γr c iprop(True) HLv)
+  iframe #
+
+/-- `http.Serve(l, mux)`, on the goroutine a member serves its health endpoints from. -/
+theorem etcdhttp.wp_ServeHealth_at (l : GoInterface) (mux : Loc) (a : GoString) :
+    {{ netListenerOpen l a ∗ etcdhttp.healthMuxAt mux a }}
+      (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #(interface.mkOk (go.GoType.PointerType
+        _root_.Perennial.net.http.ServeMux.ty) #mux)))
+    {{ (err : GoInterface), RET #err; True }} := by
+  wp_start_folded as ⟨Hl, Hm⟩
+  iunfold etcdhttp.healthMuxAt at Hm
+  icases Hm with ⟨%P, #Ha, Hh⟩
+  wp_apply (http.Serve_ok ⟨fun _ => P⟩ l _ a iprop(True)) $$ [Hl Hh] as %err -
+  · iframe Hh
+    isplitl [Hl]
+    · iunfold http.httpListenerAt
+      iframe Hl Ha
+    iapply BigSepL.bigSepL_intro
+    iintro !> %i %x -; itrivial
+  iapply HΦ; itrivial
 
 end serve
 
