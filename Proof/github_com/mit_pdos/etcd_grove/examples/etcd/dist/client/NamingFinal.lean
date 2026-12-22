@@ -460,6 +460,12 @@ theorem NmNow.list_match (h : NmNow ops σ is) {σ' : KVState} (h' : KVExt σ' �
       rw [hv x hx]
       exact List.mem_map_of_mem hx
 
+/-- The history up to `last`, and its states. -/
+theorem NmNow.hist (h : NmNow ops σ is) {q m : Nat} (hq : is[q]? = some .last) (hm : m ≤ q) :
+    (nmHist (is.take (q + 1)) (is.take (q + 1)).length)[m]? = some ((nmLive (is.take m)).map NmAd.str) := by
+  have hlt := (List.getElem?_eq_some_iff.1 hq).1
+  rw [nmHist_getElem _ _ _ (by simp only [List.length_take]; omega), List.take_take, Nat.min_eq_left (by omega)]
+
 /-- A state without `last` is one of the first `q`. -/
 theorem NmNow.before (h : NmNow ops σ is) {q m : Nat} (hq : is[q]? = some .last) (hl : NmId.last ∉ is.take m) : m ≤ q := by
   by_cases hm : m ≤ q
@@ -488,6 +494,28 @@ theorem mem_last_ups {d : NmId} (h : nmAddUp .last ∈ d.ups) : d = .last := by
   · have : x = .last := nmKey_inj (congrArg EpUp.key he)
     subst this
     exact mem_adds.1 hx
+
+/-- **What the workload collected from its watch channel**, up to the registration of `last`, is the first updates,
+each whole. -/
+theorem NmNow.collected (h : NmNow ops σ is) {g : List EpUp} {u : EpUp} {m : Nat}
+    (hp : g ++ [u] <+: ((is.take m).map NmId.ups).flatten) (hu : u.key = nmKey .last) :
+    ∃ q, is[q]? = some .last ∧ g ++ [u] = ((is.take (q + 1)).map NmId.ups).flatten := by
+  have hmem : u ∈ ((is.take m).map NmId.ups).flatten := hp.subset (by simp)
+  have hul : u = nmAddUp .last := by
+    obtain ⟨l, hl, hm⟩ := List.mem_flatten.1 hmem
+    obtain ⟨d, -, rfl⟩ := List.mem_map.1 hl
+    simp only [NmId.ups, List.mem_append, List.mem_map] at hm
+    rcases hm with ⟨x, hx, rfl⟩ | ⟨x, -, rfl⟩
+    · have : x = .last := nmKey_inj hu
+      subst this
+      have := mem_dels.1 hx
+      simp [NmAd.deleter] at this
+    · have : x = .last := nmKey_inj hu
+      rw [this]
+  subst hul
+  refine nmLast_prefix h.run.seq.nodup (hp.trans ?_)
+  conv => rhs; rw [← List.take_append_drop m is, List.map_append, List.flatten_append]
+  exact List.prefix_append _ _
 
 theorem NmNow.ups_past (h : NmNow ops σ is) {σ' : KVState} (h' : KVExt σ' σ) :
     (nmUps nmDir σ').flatten = ((is.take (nmCut σ σ'.rev)).map NmId.ups).flatten := by
