@@ -105,7 +105,7 @@ theorem kvPrefix.Get.wp_proof
     try wp_auto
     wp_apply wp_RGet $$ [$r] as r
     try wp_auto
-    icases (rangeStOk_keys (GF := GF) (p ++ q) (opGetModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
+    icases (rangeStOk_keys (GF := GF) γ (p ++ q) (opGetModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
     iunfold rangeRespMsgK at Hm
     icases Hm with ⟨#Hrecv, %ksl, %ps, #Hkf, #Hsl, Hks⟩
     wp_apply wp_unprefix kv r.get' q ksl ps ((m.unpfx p.length).kvs) $$ [$Hq $Hkf $Hsl $Hks] as Hks

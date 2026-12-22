@@ -112,11 +112,12 @@ def module_root(d):
         d = up
 
 
-def derive(aliases, roots, outdir, env=None):
+def derive(aliases, roots, outdir, env=None, at=None):
     """The dump of the roots, by jsondesc run in OUTDIR's Go module (`env`: the go command's
-    environment; None: os.environ with GOWORK=off)."""
+    environment; None: os.environ with GOWORK=off). `at`, a (directory, import path): where the
+    throwaway main package goes, for roots in an `internal` package (default: the module's root)."""
     mod = module_root(outdir if os.path.isdir(outdir) else os.path.dirname(os.path.abspath(outdir)))
-    tmp = tempfile.mkdtemp(prefix="_jsongendump", dir=mod)
+    tmp = tempfile.mkdtemp(prefix="_jsongendump", dir=at[0] if at else mod)
     try:
         used = sorted({a for x in roots for a in re.findall(r"\b([A-Za-z_]\w*)\.", x)})
         with open(os.path.join(tmp, "main.go"), "w") as fh:
@@ -129,7 +130,7 @@ def derive(aliases, roots, outdir, env=None):
             fh.write("\t})\n}\n")
         # the CLI: the module alone; a caller's env (etc/goose.py: its workspace) as it is
         env = dict(os.environ, GOWORK="off") if env is None else dict(env)
-        r = subprocess.run(["go", "run", "./" + os.path.basename(tmp)], cwd=mod, env=env,
+        r = subprocess.run(["go", "run", (at[1] if at else ".") + "/" + os.path.basename(tmp)], cwd=mod, env=env,
                            capture_output=True, text=True)
         if r.returncode != 0:
             raise InputError(f"the dump failed (go run in {mod}):\n{r.stderr}")
@@ -145,7 +146,17 @@ def derive_home(home, names, moddir, env=None):
     env = dict(os.environ if env is None else env)
     if all(n[0].isupper() for n in names):
         # exported: nameable from a main package (no overlay, which Go refuses in the module cache)
-        return derive({"h": home}, ["h." + n for n in names], moddir, env)
+        at = None
+        parts = home.split("/")
+        if "internal" in parts:
+            # only a package below internal's parent directory may import it
+            d = subprocess.run(["go", "list", "-f", "{{.Dir}}", home], cwd=moddir, env=env,
+                               capture_output=True, text=True)
+            if d.returncode != 0:
+                raise InputError(f"go list {home} (in {moddir}) failed:\n{d.stderr}")
+            k = len(parts) - 1 - parts[::-1].index("internal")
+            at = (os.path.normpath(os.path.join(d.stdout.strip(), *[".."] * (len(parts) - k))), "/".join(parts[:k]))
+        return derive({"h": home}, ["h." + n for n in names], moddir, env, at)
     r = subprocess.run(["go", "list", "-f", "{{.Dir}} {{.Name}}", home], cwd=moddir, env=env,
                        capture_output=True, text=True)
     if r.returncode != 0:
