@@ -65882,7 +65882,7 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the entry `.stream ⟨client.rangeReqWire, rangeStreamRespWire, True, DnUV, SpecV⟩` after `Compact`. The auth-on
   table is unchanged.
 - **Decision.** Approved by coordinator-E (#101 7956014120) as posted; Frans to see the text before landing (via etcd-grove-03).
-- **Amendment (2026-12-22, RECORD before the edit; posted to E and etcd-grove-03 #101 7956488004).** `etcdRangeStreamDnV`
+- **Amendment (2026-12-22, RECORD before the edit; posted to E and etcd-grove-03 #101 7956488004; approved by E #101 7956556851).** `etcdRangeStreamDnV`
   gains `mvcc.logCh sv.log < 2 ^ 62` in its pure conjunct. The stream's promise is conditional on `rangeExact o sv`, whose
   `(rangeIn sv.st o).length < 2 ^ 62` no client can derive (`kvLogOk`'s `txn.LogSmall` is `≤ 2 ^ 62`); the member has it
   from its receipt `⧖ (mvcc.logCh sv.log)` and `receiptBound GF ≤ 2 ^ 62`.

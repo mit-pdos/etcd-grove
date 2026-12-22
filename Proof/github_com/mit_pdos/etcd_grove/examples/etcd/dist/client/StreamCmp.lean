@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StateOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchPos
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxDist
 
 @[expose] public section
 
@@ -23,6 +24,8 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 namespace etcd_dist_client
+
+open etcd_dist
 
 section pure
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -61,45 +64,41 @@ theorem take_streamLen (o : OpFull) (st : List EtcdKv) :
     · rw [Nat.min_eq_left h]
     · rw [Nat.min_eq_right h, List.take_of_length_le (by simp), List.take_of_length_le (by simp; omega)]
 
-/-- **A stream and a `Range` at one revision agree** (see the file header). -/
-theorem stream_get_agree (o : OpFull) (sv : RangeRead) (Y : mvcc.Log) (lt : LeaseTable)
+/-- **A stream and a `Range` at one revision agree** (see the file header): the stream's read `sv` at a positive
+revision of the request `o`, and a `Range` of `o` whose state `stG` is `sv`'s log's at that revision. -/
+theorem stream_get_agree (o : OpFull) (sv : RangeRead) (stG : List EtcdKv)
     (hx : rstream.exactOrd o) (hco : o.base.countOnly = false) (hr : 0 < sint.Z o.base.rev)
-    (hcmp : sv.log <+: Y ∨ Y <+: sv.log)
-    (hhdr : sint.Z o.base.rev ≤ sint.Z sv.hdr)
     (hrv : sv.rv = sint.nat (mvcc.rangeRev sv.hdr o.base.rev))
-    (hch : mvcc.logCh sv.log < 2 ^ 62) (h63 : sv.log.length + 3 ≤ 2 ^ 63) (h2 : 2 ≤ sv.log.length)
-    (hY : sint.Z o.base.rev ≤ ((kvStateOf Y lt).rev : Int))
-    (gk : List EtcdKv) (gm : Bool)
-    (hg : txn.srvRangeOk o ((kvStateOf Y lt).at ((kvStateOf Y lt).readRev o.base.rev)).kvs gk gm) :
+    (hch : mvcc.logCh sv.log < 2 ^ 62)
+    (hst : mvcc.stateAt sv.log (sint.nat o.base.rev) = stG)
+    (gk : List EtcdKv) (gm : Bool) (hg : txn.srvRangeOk o stG gk gm) :
     rangeExact o sv ∧
       (rstream.streamKvs o sv.st).take (rstream.streamLen o sv.st) = gk ∧
       txn.srvMore o (rangeIn sv.st o) = gm ∧
-      txn.srvCount o sv.st true =
-        txn.srvCount o ((kvStateOf Y lt).at ((kvStateOf Y lt).readRev o.base.rev)).kvs true := by
-  have hhz : sint.Z sv.hdr = (sv.log.length : Int) - 1 := by
-    unfold RangeRead.hdr; word
+      txn.srvCount o sv.st true = txn.srvCount o stG true := by
   have hrv' : sv.rv = sint.nat o.base.rev := by
     rw [hrv]; unfold mvcc.rangeRev
     simp only [show ¬ sint.Z o.base.rev ≤ 0 by omega, ↓reduceIte]
-  have hnat : ((sint.nat o.base.rev : Nat) : Int) = sint.Z o.base.rev := by
-    unfold sint.nat; word
-  rw [kvStateOf_rev] at hY
-  have hrr : (kvStateOf Y lt).readRev o.base.rev = sint.nat o.base.rev := by
-    unfold KVState.readRev
-    simp only [show ¬ sint.Z o.base.rev ≤ 0 by omega, ↓reduceIte]
-  have hYl : sint.nat o.base.rev ≤ Y.length - 1 := by omega
-  have hst : sv.st = ((kvStateOf Y lt).at ((kvStateOf Y lt).readRev o.base.rev)).kvs := by
-    rw [hrr, kvStateOf_at_kvs Y _ hYl]
-    unfold RangeRead.st
-    rw [hrv']
-    exact stateAt_cmp hcmp _ (by omega) (by omega)
+  have hst' : sv.st = stG := by unfold RangeRead.st; rw [hrv', hst]
   have hn : (rangeIn sv.st o).length < 2 ^ 62 := by
     unfold RangeRead.st; exact rangeIn_stateAt_lt _ _ _ hch
-  rw [← hst] at hg
+  rw [← hst'] at hg
   obtain ⟨hk, hm⟩ := rstream.srvRangeOk_exact o sv.st gk gm hx hco hn hg
-  refine ⟨⟨hx, by omega, hn⟩, ?_, ?_, by rw [hst]⟩
+  refine ⟨⟨hx, by omega, hn⟩, ?_, ?_, by rw [hst']⟩
   · rw [take_streamLen, hk]
   · rw [hm]; rfl
+
+/-- **A later state's revision agrees with the stream's read** (see the file header): `σn` the KV state when the
+read's log `X` was a prefix of `σn`'s (`kvStateOf M`), `σ` a later state extending `σn`'s changes, both from the
+start `σ₀`: at a revision of `X`, `σ` reads `X`'s state. -/
+theorem stateAt_later (σ₀ σn σ : KVState) (X M : mvcc.Log) (lt : LeaseTable)
+    (hn : σn = kvStateOf M lt) (hXM : X <+: M) (hen : KVExt σ₀ σn) (he : KVExt σ₀ σ)
+    (hp : σn.changes <+: σ.changes) (r : Nat) (hr : r < X.length) :
+    (σ.at r).kvs = mvcc.stateAt X r := by
+  have hlen := hXM.length_le
+  have hrn : r ≤ σn.rev := by rw [hn, kvStateOf_rev]; omega
+  rw [← KVExt.at_eq hen he hp r hrn, hn, kvStateOf_at_kvs M r (by omega)]
+  exact (stateAt_cmp (Or.inl hXM) r hr (by omega)).symm
 
 end pure
 
