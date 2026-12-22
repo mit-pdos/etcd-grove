@@ -29,6 +29,7 @@ Branch `p2-pinN1/2026-12-15`. Go: client_golang v1.24.1 (etcd's `server/go.mod`)
 | `NewCounter.implOk` | counter.go:87-102 | `V2.NewDesc` records errors and does not panic: the name is valid and there are no labels, so `err == nil`, and `id = xxhash(fqName ++ "\xff")` (`descId`). It returns `&counter{…}` with `init(result)`. `Inc`/`Add` are atomic (proved). |
 | `NewCounterVec.implOk` | counter.go:195-219 | `NewDesc` with variable labels (valid, distinct). It returns `&CounterVec{MetricVec: NewMetricVec(desc, …)}`, and `Describe` sends `desc` (vec.go:124, 328). |
 | `CounterVec.WithLabelValues.implOk` | counter.go:283-289 | `GetMetricWithLabelValues` errs only on the wrong count or invalid UTF-8 (premise `labelValuesOk`), so there is no panic. `newMetric` gives `&counter{…}`. |
+| `CounterVec.With.implOk` (2026-12-22, #102 item 9) | counter.go:295-301 | as `GaugeVec.With`: `GetMetricWith` (vec.go:240-250) errs only when the keys are not exactly the labels or a value is invalid (labels.go:148-164, vec.go:275-302; premise `labelMapOk`), so there is no panic; `&counter{…}`, as `CounterVec.WithLabelValues`'s |
 | `NewGauge.implOk` | gauge.go:78-94 | as `NewCounter`; `&gauge{…}` |
 | `NewGaugeVec.implOk` | gauge.go:153-177 | as `NewCounterVec` |
 | `GaugeVec.WithLabelValues.implOk` | gauge.go:237-243 | as `CounterVec`'s; `&gauge{…}` |

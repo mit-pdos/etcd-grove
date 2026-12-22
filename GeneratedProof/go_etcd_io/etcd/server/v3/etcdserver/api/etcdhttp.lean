@@ -18,6 +18,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import GeneratedProof.go_etcd_io.raft.v3
 public import GeneratedProof.go_uber_org.zap
+public import Net.GeneratedProof.models_lab.jsoncodec
 public import GeneratedProof.net.http
 public import GeneratedProof.path
 public import Perennial.GeneratedProof.strings

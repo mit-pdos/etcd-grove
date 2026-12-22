@@ -4,8 +4,9 @@ Package initialization of `go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (`health.go`, 2026-11-26; until then untranslated, `opaqueInitsOk`): the
+Its fact (`etcdhttpInit`, `Base.lean`; `True` until 2026-12-22, #102 item 9): its four health metrics,
+read-only, which the health handlers count and set. Its initializer initializes its imports, allocates its variables and
+runs their translated initializers (`health.go`, 2026-11-26; until then untranslated, `opaqueInitsOk`): the
 counters `healthSuccess` and `healthFailed` (over prometheus's `NewCounter` spec) and the vectors
 `healthCheckGauge` and `healthCheckCounter` (`NewGaugeVec`, `NewCounterVec`); then its translated `init`
 function (until then the trust-boundary axiom `initFuncsOk`), which registers the four with prometheus's
@@ -31,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Init
 public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.Init
+public import Proof.models_lab.jsoncodec.Init
 public import Proof.net.http.Init
 public import Proof.path.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
