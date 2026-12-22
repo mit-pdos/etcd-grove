@@ -26,8 +26,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom Client.Close.implOk 8970612689009520984
-axiom EtcdServer.monitorClusterVersions.implOk 14559568886488160488
-axiom EtcdServer.monitorStorageVersion.implOk 5261066895577688824
+axiom EtcdServer.monitorClusterVersions.implOk 1741608502674026392
+axiom EtcdServer.monitorStorageVersion.implOk 2460253884102004359
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -70,7 +70,7 @@ axiom etcd_dist.pbStatusResponseT_reg 17358597067819500366
 axiom fmt.ErrorfStrs.wp_proof 6407367232287488403
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Close.wp_proof 12264827333167999736
-axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
 axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom http.Error_implOk 10644262903027784340

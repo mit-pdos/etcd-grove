@@ -34,7 +34,6 @@ Perennial.EtcdGrove.etcdLeaseLeasesSpecW
 Perennial.EtcdGrove.etcdLeaseLeasesSpecLiveW
 Perennial.EtcdGrove.etcdLeaseLeasesSpecAnyW
 Perennial.EtcdGrove.etcdLeaseTTLSpecW
-Perennial.EtcdGrove.client.etcdAuthenticateSpecW
 # auth on (O2, 2026-11-23): the TLS fact `T` is a parameter
 Perennial.EtcdGrove.client.etcdPutSpecOnW
 Perennial.EtcdGrove.client.etcdDeleteSpecOnW

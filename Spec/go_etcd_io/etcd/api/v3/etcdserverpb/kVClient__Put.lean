@@ -28,7 +28,7 @@ plan's E3zc; a plain one is `GrpcSpec.md`) and the caller's `Φ` at every metada
 deliver (`attemptPre`): `Invoke` of
 `"/etcdserverpb.KV/Put"` with `grpc.StaticMethod()` before the options, into a new
 `*PutResponse`: the call's answer (`putCallOut`, the run's `Φ`), at an error the caller's error
-outcome `Ψe` (`ifcErrOut`; as `kVClient.Range`'s since kvscw, #84, 2026-12-06); the request comes back. The
+outcome `Ψe` (`ifcErrOutA`, whose direct part since 2026-12-22; as `kVClient.Range`'s since kvscw, #84, 2026-12-06); the request comes back. The
 request has no unknown fields (a struct literal) and its encoding is below `grpcMsgMax` (2026-10-30:
 grpc marshals before it checks a size, `grpcInvokerOk`). -/
 abbrev kVClient.Put.spec : Prop :=
@@ -44,7 +44,7 @@ abbrev kVClient.Put.spec : Prop :=
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Put"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.PutRequest, inp ↦ req') ∗ putCallOut Φ resp err ∗
-      (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψe err)) }}
+      (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Put" addr Ψe err)) }}
 
 end spec
 

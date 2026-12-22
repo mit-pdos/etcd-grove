@@ -119,7 +119,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
             ⌜E.authMode = .on γa ∧ R.E = E ∧ R.s = s⌝ ∗ isServerReadM true s E ρ.rd ∗
             □ (srvTLSId s -∗ False) ∗ akKVOn addr s E { ρ with wait := γw } cid mid ∗
             setupAuthServed addr s E { ρ with wait := γw } ∗
-            isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+            isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa)) }} := by
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
@@ -146,7 +146,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = s⌝ ∗
         akKVOn addr s E { ρ with wait := γw } cid mid ∗
         setupAuthServed addr s E { ρ with wait := γw } ∗
-        isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+        isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
         watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag E.authMode ∗ srvGoRes s)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #

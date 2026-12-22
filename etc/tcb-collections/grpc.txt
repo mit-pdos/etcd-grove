@@ -65,9 +65,9 @@ axiom etcd_dist.pbMoveLeaderResponseT_reg 15094090414567808162
 axiom etcd_dist.pbStatusRequestT_reg 7151537894457367441
 axiom etcd_dist.pbStatusResponseT_reg 17358597067819500366
 axiom grpc.ClientConn.Close.wp_proof 12264827333167999736
-axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
 axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
-axiom grpc.Server.Serve.wp_proof 12853187703104814622
+axiom grpc.Server.Serve.wp_proof 3326248661531722087
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom grpcCliPI_preface 8398850085999165189
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
