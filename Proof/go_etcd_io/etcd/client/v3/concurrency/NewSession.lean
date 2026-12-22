@@ -132,7 +132,7 @@ local macro "newsession_rest" sid:term:max lid:term:max : tactic => `(tactic| (
 
 /-- Start from the two lease operations used here. The optional revocation
 capability is passed through to the session for a later Close. -/
-theorem NewSession.wp_start_ops (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
+theorem NewSession.wp_proofStartOps (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
     (hCtx : Client.Ctx.spec (GF := GF) (hG := hG)) :
     ∀ (client : Loc) (cctx : GoInterface) (sl : GoSlice) (gs : List (SessionOpts → SessionOpts))
       (pctx : GoInterfaceOk) (pcs : context.ContextDesc (IProp GF)),
@@ -236,7 +236,7 @@ theorem NewSession.wp_proof (hGL : Client.GetLogger.spec (GF := GF) (hG := hG))
   ihave #Hstart := sessionStartClient_of_full client cctx $$ Hcl
   iunfold isEtcdSessionClient at Hcl
   icases Hcl with ⟨-, #Hlease, -⟩
-  iapply NewSession.wp_start_ops hGL hCtx client cctx sl gs pctx pcs $$ [Hlt] HΦ
+  iapply NewSession.wp_proofStartOps hGL hCtx client cctx sl gs pctx pcs $$ [Hlt] HΦ
   iframe Hlt
   iframe #
   isplitr

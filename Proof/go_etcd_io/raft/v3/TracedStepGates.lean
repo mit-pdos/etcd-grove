@@ -6,7 +6,7 @@ untraced instance need of its gates (`LemmasStepGates.lean`; `notes/decisions.md
   with the caller's gate (`HookGateOpt`, as `raft.send`'s) and the message as `Step` holds it (`msgIn`);
   raft's state and the message lent to the hook when traced (`raftLend_sep`, `msgLend_sep_some`);
 - the gates of an untraced node (`stepGates_none` and the bundles'), every resource one `X`, from the
-  struct's nil logger: `raft.Step.untraced` and `raft.appliedTo` (through `wp_Step_MsgProp`) use them.
+  struct's nil logger: `raft.Step.untraced` and `raft.appliedTo` (through `raft.Step.wp_proofMsgProp`) use them.
 -/
 module
 

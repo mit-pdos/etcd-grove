@@ -37,7 +37,7 @@ variable [os.Assumptions] [golang_org.x.sys.unix.Assumptions]
 /-- `lockFile(f)`: an OFD write lock on the whole file, without waiting (`unix.FcntlFlock`'s
 `F_OFD_SETLK`), on a writable fd with no OFD lock: on success the fd holds it, with its token; on an
 error nothing changed. -/
-theorem wp_lockFile (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
+theorem lockFile.wp_proof (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (d : OsFd) (hfree : d.ofd = none)
     (hw : d.writable = true) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ osFd (GF := GF) fd (DFrac.own 1) d }}
@@ -97,7 +97,7 @@ def segFile (i : Ino) : IProp GF :=
 /-- `Segment(dir/seg.log, rec)`, `dir` the root of inode `j`, `seg.log` absent, `rec` the 8 bytes
 of data: on success `seg.log` names a new file of a fresh inode `i`, `segSize` long, and the offset
 past `rec` is returned. -/
-theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
+theorem Segment.wp_proof (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
@@ -142,7 +142,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     iframe Hh
     iright; ipureintro; exact he
   (try wp_auto)
-  wp_apply wp_lockFile wp_Fd f fd (child dir logB) (DFrac.own 1) ⟨i, true, true, none, none⟩ rfl rfl
+  wp_apply lockFile.wp_proof wp_Fd f fd (child dir logB) (DFrac.own 1) ⟨i, true, true, none, none⟩ rfl rfl
     $$ [Hos Hf Hfd] as %err ⟨Hf, Hr⟩
   · iframe; iexact Hos
   icases Hr with (⟨%herr, Hfd, Hk⟩ | ⟨%herr, Hfd⟩)
@@ -157,7 +157,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     iapply hclose _ (by intro h; cases h) $$ HΦ Hh
   subst herr
   (try wp_auto)
-  wp_apply os.File.Seek.wp_end f fd (child dir logB) (DFrac.own 1) (W64 0) (DFrac.own 1)
+  wp_apply os.File.Seek.wp_proofEnd f fd (child dir logB) (DFrac.own 1) (W64 0) (DFrac.own 1)
     (DFrac.own 1) ⟨i, true, true, some true, none⟩ newMeta hfd0 (by decide) $$ [Hos Hf Ho Hfd Hm]
     as %e0 %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hos
@@ -196,7 +196,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   rw [show errnoErr 0 = interface.nil from if_pos rfl]
   dsimp only
   (try wp_auto)
-  wp_apply os.File.Seek.wp_start f fd (child dir logB) (DFrac.own 1) (W64 0) (W64 0) hfd0 (by decide)
+  wp_apply os.File.Seek.wp_proofStart f fd (child dir logB) (DFrac.own 1) (W64 0) (W64 0) hfd0 (by decide)
     (by decide) $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
   (try wp_auto)
@@ -226,7 +226,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
       ((W64 0).toNat + dataC.length) $$ []
   · unfold mcellsAny; rw [hmaps0]
     iapply BigSepM.bigSepM_empty.2; iempintro
-  wp_apply os.File.Write.wp_spec f fd (child dir logB) (DFrac.own 1) sl dataC dqs (W64 0)
+  wp_apply os.File.Write.wp_proofSpec f fd (child dir logB) (DFrac.own 1) sl dataC dqs (W64 0)
       (DFrac.own 1) ⟨i, true, true, some true, none⟩ (rsPost false newMeta 65536 65536) (List.replicate (min 8 65536) xb)
       hfd0 rfl (by decide) (by simp only [rsPost]; decide) (by decide) (by decide)
       (by rw [List.length_replicate]; simp only [rsPost]; decide) (by decide)
@@ -295,7 +295,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   rw [show errnoErr 0 = interface.nil from if_pos rfl]
   dsimp only
   (try wp_auto)
-  wp_apply os.File.Seek.wp_cur f fd (child dir logB) (DFrac.own 1) (W64 8) hfd0 (by decide)
+  wp_apply os.File.Seek.wp_proofCur f fd (child dir logB) (DFrac.own 1) (W64 8) hfd0 (by decide)
     (by decide) $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
   (try wp_auto)
@@ -320,7 +320,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
 
 /-- `ZeroToEnd(f)`, the offset 8, the file of inode `i` (no mapping, `segSize` bytes) whole: on
 success its first 8 bytes kept and its size at least 8; the offset stays some offset. -/
-theorem wp_ZeroToEnd (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
+theorem ZeroToEnd.wp_proof (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (f : Loc) (fd : w64) (name : GoString) (dqf dq : DFrac) (i : Ino) (m : OsMeta)
     (bs : List ByteG) (hfd0 : 0 ≤ fd.toInt) (hmaps : m.maps = ∅) (hsz : m.size = 0x10000)
@@ -336,10 +336,10 @@ theorem wp_ZeroToEnd (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
          ⌜err ≠ interface.nil⌝) }} := by
   wp_start as ⟨#Hos, Hf, Ho, Hfd, Hm, Hb⟩
   wp_auto
-  wp_apply os.File.Seek.wp_cur f fd name dqf (W64 8) hfd0 (by decide) (by decide) $$ [Hf Ho] as ⟨Hf, Ho⟩
+  wp_apply os.File.Seek.wp_proofCur f fd name dqf (W64 8) hfd0 (by decide) (by decide) $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
   (try wp_auto)
-  wp_apply os.File.Seek.wp_end f fd name dqf (W64 8) dq (DFrac.own 1) ⟨i, true, true, none, none⟩ m
+  wp_apply os.File.Seek.wp_proofEnd f fd name dqf (W64 8) dq (DFrac.own 1) ⟨i, true, true, none, none⟩ m
     hfd0 (by rw [hsz]; decide) $$ [Hos Hf Ho Hfd Hm] as %lenf %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hos
   icases Hr with (⟨%hr, Ho⟩ | ⟨%herr, Ho, -⟩)
@@ -409,7 +409,7 @@ theorem wp_ZeroToEnd (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
   rw [show errnoErr 0 = interface.nil from if_pos rfl]
   dsimp only
   (try wp_auto)
-  wp_apply os.File.Seek.wp_start f fd name dqf _ (W64 8) hfd0 (by decide) (by decide)
+  wp_apply os.File.Seek.wp_proofStart f fd name dqf _ (W64 8) hfd0 (by decide) (by decide)
     $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
   (try wp_auto)
@@ -430,7 +430,7 @@ theorem wp_ZeroToEnd (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
 
 /-- `readFull(f, buf)` at the offset `o` of a non-empty `buf` (at most `maxRW` bytes) inside the
 file, the bytes held at any fractions: `Read`s until it is full; any error is returned. -/
-theorem wp_readFull (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+theorem readFull.wp_proof (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (vs : List w8) (o : w64) (dq dqm dqb : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) (h0 : 0 ≤ o.toInt) (hn2 : vs.length ≤ 0x40000000)
     (hin : o.toNat + vs.length ≤ m.size) (hxl : xs.length = vs.length)
@@ -480,7 +480,7 @@ theorem wp_readFull (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : G
       rw [List.length_drop, List.length_drop, hus, hxl]
     have a6 : (o + nv).toInt + (us.drop (sint.nat nv)).length < 2 ^ 62 := by
       rw [List.length_drop, hus]; simp only [sint.nat, sint.Z] at hn0 hnat; word
-    wp_apply os.File.Read.wp_spec f fd name dqf (slice.slice sl w8 nv sl.len) (us.drop (sint.nat nv))
+    wp_apply os.File.Read.wp_proofSpec f fd name dqf (slice.slice sl w8 nv sl.len) (us.drop (sint.nat nv))
         (o + nv) dq dqm dqb d m (xs.drop (sint.nat nv)) hfd hrd a1 a2 a3 a4 a5 a6
       $$ [Hos Hf Ho Hs2 Hfd Hm Hb2] as %k %err ⟨Hf, Hfd, Hm, Hb2, %us', Hs2, %hul, Hr⟩
     · iframe; iexact Hos
@@ -522,7 +522,7 @@ theorem wp_readFull (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : G
 /-- `Reread(dir/seg.log, 8)`, `dir` the root of inode `j`, `seg.log` the file of inode `i` (a
 fraction of a claim on it), of size at least 8, its first 8 bytes held at any fractions: it does not
 panic. -/
-theorem wp_Reread (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
+theorem Reread.wp_proof (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (R : Roots) (dir : GoString) (j : Ino) (hrj : (dir, j) ∈ R) (dqn : DFrac) (qc : Qp)
     (h : NamesH) (i : Ino) (hk : h.cur !! logB = some (.file i)) (dqm dqb : DFrac)
     (m : OsMeta) (bs : List ByteG) (hsz : 8 ≤ m.size) (hbl : bs.length = 8) :
@@ -536,7 +536,7 @@ theorem wp_Reread (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   imod osPathS_root R dir j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
-  wp_apply os.OpenFile.wp_fileS dir logB (W64 0) (W32 0) R j i lN (DFrac.own 1) dqn h qc
+  wp_apply os.OpenFile.wp_proofFileS dir logB (W64 0) (W32 0) R j i lN (DFrac.own 1) dqn h qc
       (by rw [show W64 0 ||| W64 0x80000 = flRO from by decide]; exact flRO_ok) (by decide)
       (os.CreatePermOk_of_noCreat _ (by decide)) logB_ok lN_log hk $$ [Hos Hsi Hp Hn Hperm] as %f %err ⟨-, -, -, Hr⟩
   · iframe; iframe #
@@ -555,7 +555,7 @@ theorem wp_Reread (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
   wp_apply (wp_slice_make2 (V := w8) (W64 8)) as %buf ⟨Hbuf, -⟩
   · ipureintro; decide
   (try wp_auto)
-  wp_apply wp_readFull f fd (child dir logB) (DFrac.own 1) buf
+  wp_apply readFull.wp_proof f fd (child dir logB) (DFrac.own 1) buf
       (List.replicate (sint.nat (W64 8)) (zero_val w8)) (W64 0) (DFrac.own 1) dqm dqb
       ⟨i, true, false, none, none⟩ m bs hfdr rfl (by decide) (by decide)
       (by rw [List.length_replicate]; exact hsz) (by rw [List.length_replicate, hbl]; rfl)
@@ -579,7 +579,7 @@ theorem wp_Reread (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
 
 /-- `Run(dir)`, `dir` the root of inode `j`, with the whole claim on `seg.log` (and, if it names a
 directory, that directory's whole claim): it does not panic (nor is it stuck). -/
-theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
+theorem Run.wp_proof (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (wp_Truncate : os.File.Truncate.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
@@ -594,7 +594,7 @@ theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   unfold logRes
   icases Hh with ⟨Hperm, Hn⟩
   imod osPathS_root R dir j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
-  wp_apply wp_readNamesS dir R j (DFrac.own 1) 1 lN (DFrac.own 1) h0 $$ [Hp Hperm Hn]
+  wp_apply readNames.wp_proofS dir R j (DFrac.own 1) 1 lN (DFrac.own 1) h0 $$ [Hp Hperm Hn]
     as %sl %ok ⟨-, Hperm, Hn, Hr⟩
   · iframe; iframe #
   icases Hr with (%hok | ⟨%names, %hn, Hsl⟩)
@@ -680,11 +680,11 @@ theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
         | some x => exact absurd ((hmem logB lN_log).1 (by rw [hc]; rfl)) hm
     iclear Hsub
     (try wp_auto)
-    wp_apply wp_newData as %sl2 Hsl2
+    wp_apply newData.wp_proof as %sl2 Hsl2
     (try wp_auto)
     ihave Hh : logRes (GF := GF) R dir j h $$ [Hperm Hn]
     · unfold logRes; iframe
-    wp_apply wp_Segment wp_CreateS wp_Fd wp_Close wp_WriteAt wp_Fdatasync R dir j hrj h hn sl2 (DFrac.own 1)
+    wp_apply Segment.wp_proof wp_CreateS wp_Fd wp_Close wp_WriteAt wp_Fdatasync R dir j hrj h hn sl2 (DFrac.own 1)
       $$ [Hh Hsl2] as %e %err ⟨%V', Hh, Hr⟩
     · iframe; iframe #
     icases Hr with (⟨%hr, %k, %hk1, Hsf⟩ | %herr)
@@ -704,7 +704,7 @@ theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     unfold logRes
     icases Hh with ⟨Hperm, Hn⟩
     imod osPathS_root R dir j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
-    wp_apply os.OpenFile.wp_fileS dir logB (W64 66) (W32 384) R j k lN (DFrac.own 1) (DFrac.own 1) V' 1
+    wp_apply os.OpenFile.wp_proofFileS dir logB (W64 66) (W32 384) R j k lN (DFrac.own 1) (DFrac.own 1) V' 1
         createL_flag.1 createL_flag.2.2 (os.CreatePermOk_of_perm _ (by decide)) logB_ok lN_log hk1 $$ [Hp Hn Hperm]
       as %f %err ⟨-, Hn, Hperm, Hr⟩
     · iframe; iframe #
@@ -719,11 +719,11 @@ theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     obtain ⟨rfl, hfd0⟩ := herr
     rw [createL_openFd]
     (try wp_auto)
-    wp_apply os.File.Seek.wp_start f fd (child dir logB) (DFrac.own 1) (W64 0) (W64 8) hfd0
+    wp_apply os.File.Seek.wp_proofStart f fd (child dir logB) (DFrac.own 1) (W64 0) (W64 8) hfd0
       (by decide) (by decide) $$ [Hf Ho] as ⟨Hf, Ho⟩
     · iframe
     (try wp_auto)
-    wp_apply wp_ZeroToEnd wp_Truncate wp_Fd f fd (child dir logB) (DFrac.own 1) (DFrac.own 1) k m bs hfd0 hmaps
+    wp_apply ZeroToEnd.wp_proof wp_Truncate wp_Fd f fd (child dir logB) (DFrac.own 1) (DFrac.own 1) k m bs hfd0 hmaps
       hsz hbl $$ [Hos Hf Ho Hfd Hm Hb] as %err ⟨Hf, Hfd, -, Hr⟩
     · iframe; iexact Hos
     icases Hr with (⟨%herr, %m', %hm', Hm, Hb⟩ | %herr)
@@ -742,7 +742,7 @@ theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     wp_apply wp_Close f fd (child dir logB) ⟨k, true, true, none, none⟩ $$ [Hos Hf Hfd] as %e' -
     · iframe; isplitr; iexact Hos; iapply lockToks_unlocked <;> rfl
     (try wp_auto)
-    wp_apply wp_Reread wp_Close R dir j hrj (DFrac.own 1) 1 V' k hk1 (DFrac.own 1) (DFrac.own 1) m'
+    wp_apply Reread.wp_proof wp_Close R dir j hrj (DFrac.own 1) 1 V' k hk1 (DFrac.own 1) (DFrac.own 1) m'
       (bs.take 8) hm'.1 (by rw [List.length_take, hbl]; rfl) $$ [Hperm Hn Hm Hb] as %sl3 %err3 -
     · iframe; iframe #
     (try wp_auto)

@@ -5,7 +5,7 @@
 open). On success the tail synced and still lent, the token's recorded `|old|` the synced layout's (some
 `k'`; `walInvBody_syncPE`: `syncLay_anyE`'s layout, F-Z or `TailPend`), the program's halves exact
 (`TailMetaR`), every byte durable, the zeros known from the size on; on an error the tail as it was.
-Proved (`Fdatasync.wp_specWalLentE`, `FdatasyncLentE.lean`, over `os.File.Fd.spec`). Lean-first.
+Proved (`Fdatasync.wp_proofSpecWalLentE`, `FdatasyncLentE.lean`, over `os.File.Fd.spec`). Lean-first.
 -/
 module
 

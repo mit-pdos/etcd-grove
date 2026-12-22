@@ -179,7 +179,7 @@ set_option maxHeartbeats 800000 in
 /-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `rrCopyF`, the reader law
 `pbRecorderResponseT_recv_view` of the decoded reply) of the
 recorder's `record` event for the request, or the not-found reply; or an error. -/
-theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
+theorem consensusClient.ESP.wp_proof (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (m : PM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         l ↦□ (consensusClient.mk
@@ -242,7 +242,7 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
 
 set_option maxHeartbeats 800000 in
 /-- `c.FetchBatches(ctx, in)` on recorder `r`'s client: registered batches (shared), or an error. -/
-theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
+theorem consensusClient.FetchBatches.wp_proof (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (ids : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         l ↦□ (consensusClient.mk
@@ -310,7 +310,7 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
 
 set_option maxHeartbeats 800000 in
 /-- `c.InformDecision(ctx, in)` on recorder `r`'s client, for decided slots. -/
-theorem wp_InformDecision (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
+theorem consensusClient.InformDecision.wp_proof (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (ds : List DSlot) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         l ↦□ (consensusClient.mk

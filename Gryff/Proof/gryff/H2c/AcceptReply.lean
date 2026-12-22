@@ -56,7 +56,7 @@ theorem msgAt_acceptReply' (p : Loc) (mm : model.AcceptReplyM) :
   unfold msgAt; exact .rfl
 
 set_option maxHeartbeats 4000000 in
-theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handleAcceptReply.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.AcceptReplyM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.acceptReply m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -469,8 +469,8 @@ theorem handleAcceptReply_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
           · iexists pps; iframe # ∗; ipureintro; exact ⟨Hppl, Hpnil⟩
           · ipureintro; exact Hgbf3
     -- the tail: records, stats, the commit's broadcast
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_sync h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.sync.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     icases h2Fixed_stats k gR h $$ Hfix with ⟨%st, #HSt, #Hstats⟩
     wp_auto
     wp_apply StatsMap.Increment.wp' $$ [Hstats] as %_ -
@@ -577,7 +577,7 @@ theorem handleAcceptReply_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
     (m : model.AcceptReplyM) : epHandlerSpec γ ρ k r h go!"handleAcceptReply" (.acceptReply m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
-  iapply (handleAcceptReply_wp' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
+  iapply (EPaxosRMWHandler.handleAcceptReply.wp_proof' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
   iframe # ∗
 
 end

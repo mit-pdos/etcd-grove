@@ -218,7 +218,7 @@ theorem handlePrepareReply_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   obtain ⟨w, lb, hw⟩ := prWf_of_pre hpre hpo Hord (deliver_outsWf hpre hpo Hon)
   simp only [hMsg, ownMsg]
   ihave Hm := ownPrepareReply_nn $$ Hm
-  wp_apply (wp_handlePrepareReply hS hSQ hNoop γ i r rr L p Rext ord σ l x w lb hw)
+  wp_apply (Replica.handlePrepareReply.wp_proof hS hSQ hNoop γ i r rr L p Rext ord σ l x w lb hw)
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
@@ -268,7 +268,7 @@ theorem recover_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS 
   ihave #Hctx' := hdCtx_of_hctx $$ Hctx
   ihave %Hord := hdCtx_ord $$ Hctx'
   have hw : RecWf i σ ord x := recWf_of_pre hpre hq hx hpo Hord
-  wp_apply (wp_startRecoveryForInstance hS hP γ i r rr L p Rext ord σ x hw)
+  wp_apply (Replica.startRecoveryForInstance.wp_proof hS hP γ i r rr L p Rext ord σ x hw)
     $$ [$Hctx' $Hrep $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
@@ -280,7 +280,7 @@ theorem handlePrepare_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #Hctx' := hdCtx_of_hctx $$ Hctx
   ihave %Hon := hdCtx_ordNe $$ Hctx'
   simp only [hMsg, ownMsg]
-  wp_apply (wp_handlePrepare hS γ i r rr L p Rext ord σ l x (prepWf_of_pre hpre hne hpo Hon))
+  wp_apply (Replica.handlePrepare.wp_proof hS γ i r rr L p Rext ord σ l x (prepWf_of_pre hpre hne hpo Hon))
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
@@ -294,7 +294,7 @@ theorem handleAccept_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   unfold ownAccept
   icases Hm with ⟨%cs, %ds, Hm, Hcs, Hds⟩
   ihave %Hnn := ownCmds_nonnil _ _ _ (accept_cmds_ne hpre) $$ Hcs
-  wp_apply (wp_handleAccept hS γ i r rr L p Rext ord σ l x (accWf_of_pre hpre hne hpo))
+  wp_apply (Replica.handleAccept.wp_proof hS γ i r rr L p Rext ord σ l x (accWf_of_pre hpre hne hpo))
     $$ [$Hctx' $Hrep $Hf $Houts Hm Hcs Hds] as Hpost
   · unfold ownAcceptNN; iexists cs, ds; iframe; ipureintro; exact Hnn
   unfold repDone at *; iapply HΦ $$ Hpost
@@ -381,7 +381,7 @@ theorem handlePreAcceptReply_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   ihave %Hon := hdCtx_ordNe $$ Hctx'
   obtain ⟨w, lb, hw⟩ := parWf_of_pre hpre hpo Hord (deliver_outsWf hpre hpo Hon)
   simp only [hMsg, ownMsg]
-  wp_apply (wp_handlePreAcceptReply hS γ i r rr L p Rext ord σ l x w lb hw)
+  wp_apply (Replica.handlePreAcceptReply.wp_proof hS γ i r rr L p Rext ord σ l x w lb hw)
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 
@@ -395,7 +395,7 @@ theorem handleAcceptReply_spec [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   ihave %Hon := hdCtx_ordNe $$ Hctx'
   obtain ⟨w, lb, hw⟩ := arWf_of_pre hpre hpo Hord (deliver_outsWf hpre hpo Hon)
   simp only [hMsg, ownMsg]
-  wp_apply (wp_handleAcceptReply hS γ i r rr L p Rext ord σ l x w lb hw)
+  wp_apply (Replica.handleAcceptReply.wp_proof hS γ i r rr L p Rext ord σ l x w lb hw)
     $$ [$Hctx' $Hrep $Hm $Hf $Houts] as Hpost
   unfold repDone at *; iapply HΦ $$ Hpost
 

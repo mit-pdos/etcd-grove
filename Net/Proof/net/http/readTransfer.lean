@@ -4,7 +4,7 @@ The proof of `readTransfer` (`Net/Spec/net/http/readTransfer.lean`), on a header
 `shouldClose` (the header possibly without `Connection` after it, which keeps the other keys absent),
 no transfer encoding, no `Content-Length`, no trailer; the body is `NoBody` (`fixLength`'s `0`) or a
 `body` reading `r` to the connection's end (`-1`, which closes). A `*Request`: `fixLength`'s `0`, so
-`NoBody` (`reqNoBody`). `bodyAllowedForStatus` is proved here (`wp_bodyAllowedForStatus`),
+`NoBody` (`reqNoBody`). `bodyAllowedForStatus` is proved here (`bodyAllowedForStatus.wp_proof`),
 `noResponseBodyExpected` again (as in `fixLength.lean`: a proof file imports no proof).
 -/
 module
@@ -48,7 +48,7 @@ theorem wp_noResponseBodyExpected' (m : GoString) :
 theorem decide_true_eq_decide (P : Prop) [Decidable P] : decide (true = decide P) = decide P := by
   by_cases h : P <;> simp [h]
 
-theorem wp_bodyAllowedForStatus (st : w64) :
+theorem bodyAllowedForStatus.wp_proof (st : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! net.http.bodyAllowedForStatus)) (Val #st))
     {{ (b : Bool), RET #b; True }} := by
@@ -123,7 +123,7 @@ theorem readTransfer.wp_proof
       wp_apply wp_fixTrailer _ ms' $$ [Hh] as Hh
       · iframe; ipureintro; exact Htr
     all_goals repeat (first | iintro - | wp_if_destruct | wp_auto | wp_load |
-      wp_apply wp_bodyAllowedForStatus as %ba | wp_apply wp_noResponseBodyExpected' |
+      wp_apply bodyAllowedForStatus.wp_proof as %ba | wp_apply wp_noResponseBodyExpected' |
       wp_apply (IntoValTyped.wp_alloc (V := net.http.body) (t := net.http.body.ty)) as %lb Hlb)
     all_goals try simp only
     all_goals try wp_apply (IntoValTyped.wp_alloc (V := net.http.body) (t := net.http.body.ty)) as %lb Hlb

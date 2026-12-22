@@ -11,7 +11,7 @@ The three machines are the example's commands (`system`, `Results.lean`: `cmd/se
 allocates
 echo's own protocol (`echoInvs`, `Defs.lean`) rather than the net protocol library (a program may keep the
 network's resources in its own protocol), and each machine's boot program is safe by the same
-`wp_main` lemmas as `echo_crash_safety` (`Results.lean`).
+`main.wp_proof` lemmas as `echo_crash_safety` (`Results.lean`).
 
 The theorem without restarts is weaker than `echo_crash_robust` (every machine may crash and
 restart), from which it also follows by `Robust.of_all_crashing` (a run with no crashing machine is
@@ -75,7 +75,7 @@ theorem echo_dist_robust [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       rw [show boot_server = boot cmd.server.initialize' cmd.server.main from rfl]
       iapply wp_boot cmd.server.initialize' cmd.server.main _ cmd.server.getIsPkgInit
           (cmd.server.wp_initialize' _ cmd.server.getIsPkgInit_wf) _
-          (cmd.server.wp_main net.Listen.wp_proof net.Listener.Accept.wp_proof
+          (cmd.server.main.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof
             (wire.ReadFull.wp_proof net.Conn.Read.wp_proof) net.Conn.Write.wp_proof
             net.Conn.Close.wp_proof γm) $$ [] Hgs
       iframe Hinvs Hplan
@@ -86,7 +86,7 @@ theorem echo_dist_robust [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       rw [show boot_client = boot cmd.client.initialize' cmd.client.main from rfl]
       iapply wp_boot cmd.client.initialize' cmd.client.main _ cmd.client.getIsPkgInit
           (cmd.client.wp_initialize' _ cmd.client.getIsPkgInit_wf) _
-          (cmd.client.wp_main wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
+          (cmd.client.main.wp_proof wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
             net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
       iframe Hinvs Hplan
     | 2, hm =>
@@ -96,7 +96,7 @@ theorem echo_dist_robust [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
       rw [show boot_junk = boot cmd.junk.initialize' cmd.junk.main from rfl]
       iapply wp_boot cmd.junk.initialize' cmd.junk.main _ cmd.junk.getIsPkgInit
           (cmd.junk.wp_initialize' _ cmd.junk.getIsPkgInit_wf) _
-          (cmd.junk.wp_main wire.wp_RandomInt wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
+          (cmd.junk.main.wp_proof wire.wp_RandomInt wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
             net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
       iframe Hinvs Hplan
   · dsimp only

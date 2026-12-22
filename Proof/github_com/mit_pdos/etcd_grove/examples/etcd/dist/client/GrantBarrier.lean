@@ -43,7 +43,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 
 set_option maxHeartbeats 1400000 in
-theorem leaseGrant.wp_barrier
+theorem leaseGrant.wp_proofBarrier
     (wp_Background : context.Background.spec (GF := GF) (hG := hG))
     (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))

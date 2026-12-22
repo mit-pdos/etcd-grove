@@ -204,7 +204,7 @@ theorem swift.New.wp_proof (facts : swift.SrvPkgFacts)
   · iunfold rpc.tblOwn; iunfold rpc.isTable at HRPC; iexact HRPC
   wp_apply wp_initCs $$ [$Fcs $Htbl] as ⟨%csv, %M, Fcs, Htbl, Hchans, %Hcs⟩
   have hNr : 1 ≤ l.length ∧ l.length ≤ 34 := by omega
-  wp_apply (swift.Replica.wp_leader wp_Leader «$r0_ptr» rr _ _ l.length hNr) $$ [$Fballot $FReplica $RN] as Fballot
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader «$r0_ptr» rr _ _ l.length hNr) $$ [$Fballot $FReplica $RN] as Fballot
   ipersist RLogger
   ihave #Hlg' := Hlg
   wp_apply wp_slice_literal (V := GoInterface)

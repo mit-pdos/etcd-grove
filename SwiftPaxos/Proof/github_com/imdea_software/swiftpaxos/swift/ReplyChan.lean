@@ -160,7 +160,7 @@ theorem swift.NewReplyChan.wp_proof (wp_cc : swift.clientChecksum.specR (hG := h
         iframe
       wp_auto
       iunfold swift.replyRes at Hb
-      wp_apply swift.Replica.wp_leader wp_Leader rp rr b0 _ N hN $$ [$Hb $HReplica $HN] as Hb
+      wp_apply swift.Replica.leader.wp_proof wp_Leader rp rr b0 _ N hN $$ [$Hb $HReplica $HN] as Hb
       by_cases hld : me = BitVec.srem b0 (W32 (sint.Z (W64 (N : Int))))
       · isimp only [hld, _root_.decide_true]
         wp_auto

@@ -9,7 +9,7 @@ and `ClonePb`:
 - `o.modelMarshal(b, x)` with `UseCachedSize` and `AllowPartial` unset (`model.go`, protobuf-go's
   `MarshalOptions.marshal`): the size pass (`PbModelSize(false)`, `c`'s size and the cache witness),
   `b` grown as protobuf-go grows it when the encoding does not fit (`growcap`, `make`, `copy`; `growcap`'s
-proof is here, `proto.growcap_wp`, so that the entry points' proofs take no hypothesis), the
+proof is here, `proto.growcap.wp_proofCore`, so that the entry points' proofs take no hypothesis), the
   append (`PbModelAppend(b, true)`), the required-field check (`PbModelIsInit`, true for a message
   that marshals): `b`'s bytes and the encoding, in `b`'s array when they fit its capacity
   (`sliceKeep_fit`).
@@ -41,7 +41,7 @@ variable [google_golang_org.protobuf.proto.Assumptions]
 set_option goose.wp.extras true
 
 /-- **`modelOf(m)` of a `*T` whose type has the generated methods** (see the file header). -/
-theorem wp_modelOf_pb (I : PbTypeC GF)
+theorem modelOf.wp_proofPb (I : PbTypeC GF)
     (h : go.typeSetContains (go.GoType.PointerType I.data.ty)
       google_golang_org.protobuf.proto.pbModelMessage.ty = true) (l : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto }}
@@ -56,10 +56,10 @@ theorem wp_modelOf_pb (I : PbTypeC GF)
   itrivial
 
 /-- **`growcap`'s spec** (see the file header; the proof `proto.growcap.wp_proof` of
-`Proof/google_golang_org/protobuf/proto/growcap.lean` is this theorem, which `wp_modelMarshal_pb` uses
+`Proof/google_golang_org/protobuf/proto/growcap.lean` is this theorem, which `MarshalOptions.modelMarshal.wp_proofPb` uses
 too: so that `proto.MarshalPb`'s and `proto.MarshalAppendPb`'s proofs, which the linking modules and
 `RaftModel`'s laws apply as they are, take no hypothesis). -/
-theorem proto.growcap_wp : proto.growcap.spec (GF := GF) (hG := hG) := by
+theorem proto.growcap.wp_proofCore : proto.growcap.spec (GF := GF) (hG := hG) := by
   intro oc wc h0 h1
   wp_start as #Hinit
   wp_auto
@@ -112,7 +112,7 @@ theorem proto.growcap_wp : proto.growcap.spec (GF := GF) (hG := hG) := by
 
 /-- **`o.modelMarshal(b, x)` with `UseCachedSize` and `AllowPartial` unset, at a `PbCodecOk` type**
 (see the file header). -/
-theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_golang_org.protobuf.proto.MarshalOptions)
+theorem MarshalOptions.modelMarshal.wp_proofPb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_golang_org.protobuf.proto.MarshalOptions)
     (ho1 : o.UseCachedSize' = false) (ho2 : o.AllowPartial' = false)
     (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8)
     (hm : I.data.marshals (I.data.modelOf c)) (hs : xs.length + I.data.size c < 2 ^ 48) :
@@ -142,7 +142,7 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++
@@ -182,7 +182,7 @@ theorem wp_modelMarshal_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_gola
     exact Hk
 
 /-- **`o.modelMarshal(b, x)` with `UseCachedSize` set and `AllowPartial` unset, at a `PbCodecOk` type,
-of a fresh message** (`pbCacheFresh`): as `wp_modelMarshal_pb`, the size pass a cached
+of a fresh message** (`pbCacheFresh`): as `MarshalOptions.modelMarshal.wp_proofPb`, the size pass a cached
 `PbModelSize(true)`, which the witness makes the size; `b`'s array comes back untouched when the result
 does not fit it (`make` and `copy` only read it). -/
 theorem wp_modelMarshalCached_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : google_golang_org.protobuf.proto.MarshalOptions)
@@ -219,7 +219,7 @@ theorem wp_modelMarshalCached_pb (I : PbTypeC GF) (hok : PbCodecOk I) (o : googl
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++

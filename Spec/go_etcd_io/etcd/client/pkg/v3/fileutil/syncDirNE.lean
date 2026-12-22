@@ -3,7 +3,7 @@
 `fileutil.syncDir(p)` with no error (2026-12-11, for `fileutil.CreateDirAll.specNE`'s parent sync):
 `syncDir.spec` where the file system does not fail (`FsNoErr`) and `p` fits: `nil`, the log committed up to
 the caller's bound. `OpenDir` (`OpenDir.specNE`), `Fsync` (`Fsync.specDirS`: an error only without
-`FsNoErrIno`) and `Close` (`os.File.Close.wp_dirSNE`) cannot fail. Proved in
+`FsNoErrIno`) and `Close` (`os.File.Close.wp_proofDirSNE`) cannot fail. Proved in
 `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/syncDirNE.lean`.
 -/
 module

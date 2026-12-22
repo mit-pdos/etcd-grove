@@ -248,7 +248,7 @@ variable [swift.Assumptions]
 set_option goose.wp.extras true
 
 /-- `(*MLightSlowAck).Marshal(wire)`: its 16 bytes. -/
-theorem swift.MLightSlowAck.Marshal.wp (l : Loc) (dq : DFrac) (sa : swift.MLightSlowAck)
+theorem swift.MLightSlowAck.Marshal.wp_proof (l : Loc) (dq : DFrac) (sa : swift.MLightSlowAck)
     (s : sp.SlowAck) (hs : swift.slowAckRepr sa s)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
     {{ sinkOk wr S Q ∗ S W ∗ □ Q (W ++ s.enc) ∗ l ↦{dq} sa }}
@@ -309,12 +309,12 @@ theorem swift.MLightSlowAck.marshal_proof : swift.MLightSlowAck.marshalH (hG := 
   imodintro
   iintro %wr %S %Q %W %Φ Hl #Hsink HS #Hpc #HQ HΦ
   rw [show (sp.Msg.lightSlowAck s).body = s.enc from rfl]
-  wp_apply swift.MLightSlowAck.Marshal.wp l _ sa s hs wr S Q W $$ [$Hsink $HS $HQ $Hl]
+  wp_apply swift.MLightSlowAck.Marshal.wp_proof l _ sa s hs wr S Q W $$ [$Hsink $HS $HQ $Hl]
     as ⟨HS, Hl⟩
   iapply HΦ $$ Hl HS
 
 /-- `(*MNewLeader).Marshal(wire)`: its 8 bytes. -/
-theorem swift.MNewLeader.Marshal.wp (l : Loc) (dq : DFrac) (r b : w32)
+theorem swift.MNewLeader.Marshal.wp_proof (l : Loc) (dq : DFrac) (r b : w32)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
     {{ sinkOk wr S Q ∗ S W ∗ □ Q (W ++ (sp.le32 r ++ sp.le32 b)) ∗
         l ↦{dq} swift.MNewLeader.mk r b }}
@@ -358,7 +358,7 @@ theorem swift.MNewLeader.marshal_proof : swift.MNewLeader.marshalH (hG := hG) :=
   iintro %wr %S %Q %W %Φ #Hl #Hsink HS #Hpc #HQ HΦ
   rw [show W ++ (sp.Msg.newLeader r b).body = W ++ (sp.le32 r ++ sp.le32 b) by
     simp [sp.Msg.body]]
-  wp_apply swift.MNewLeader.Marshal.wp l _ r b wr S Q W $$ [$Hsink $HS $HQ $Hl] as ⟨HS, -⟩
+  wp_apply swift.MNewLeader.Marshal.wp_proof l _ r b wr S Q W $$ [$Hsink $HS $HQ $Hl] as ⟨HS, -⟩
   iapply HΦ $$ Hl HS
 
 end proofs

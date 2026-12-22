@@ -50,7 +50,7 @@ structure RestartHypsPreH
         snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 set_option maxHeartbeats 6000000 in
-theorem bootstrap.wp_restartWalkPreH [HasExt reflectExt]
+theorem bootstrap.wp_proofRestartWalkPreH [HasExt reflectExt]
     (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
@@ -373,7 +373,7 @@ theorem bootstrap.wp_restartWalkPreH [HasExt reflectExt]
       iframe Hk Hf
       iintro %Ir' %Q' %W %b #Hb Hsl
       iapply Hw $$ %(fun _ => iprop(True)) %(Ir γB) %(fun _ => iprop(True)) %W %b [] Hsl
-      ihave HbG := isBackendG_of_true $$ Hb
+      ihave HbG := EtcdGrove.backend.isBackendG_of_true $$ Hb
       iExactEq HbG; rfl
     ipureintro; exact Hbe
   wp_auto
@@ -389,7 +389,7 @@ theorem bootstrap.wp_restartWalkPreH [HasExt reflectExt]
   ihave Hnew : bootWalPreH (TMs r) PkhR N γA d Dn (some i0) PrR Hk $$ [Hnew]
   · iunfold bootWalPreH
     iexact Hnew
-  wp_apply (walFromSnapR_wpQSPreH R W WOc CR CU cfg id γ H.wOpen H.wToC hCU H.wRows hC.hBCSSlot hC.hInfo hC.hIDStrP hC.hStr
+  wp_apply (etcdserver.bootstrapWALFromSnapshot.wp_proofWalFromSnapRQSPreH R W WOc CR CU cfg id γ H.wOpen H.wToC hCU H.wRows hC.hBCSSlot hC.hInfo hC.hIDStrP hC.hStr
       hC.hUint64 hC.hGCh hC.hGTh hC.hSRT Hfnc Hns N bkl bk so γw γd γf r gBoot (TMs r) γA q cil d Dn i0
       (iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) Lk PkhR (rd := true)
       HbD Hm0eq (walkR.on_membersDecode d HI) Hshape HsoLe PrR Hk)

@@ -1,7 +1,7 @@
 /-
 `newFileEncoder(f, prevCrc)` (`server/storage/wal/encoder.go:58-64`): the encoder over the `*os.File`
 `f` (as an `io.Writer`, `wal.fileWi f`) at its current offset `o` (`f.Seek(0, io.SeekCurrent)`,
-`os.File.Seek.wp_cur`: an open fd, `0 ≤ o ≤` ext4's maximum), its CRC at `prevCrc`, nothing pending;
+`os.File.Seek.wp_proofCur`: an open fd, `0 ≤ o ≤` ext4's maximum), its CRC at `prevCrc`, nothing pending;
 `f`'s handle and offset are handed back (the client's stream predicate over the file, `W` of
 `io.writerStream`, holds the offset; `os.File.writerStream` is the bridge). Seek cannot fail there,
 so the error is `nil`; the encoder is a fresh allocation, `e ≠ null` (`w.encoder`'s, which `cut` and

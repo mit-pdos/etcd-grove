@@ -53,9 +53,9 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
     have := BitVec.toInt_eq_toNat_cond o; split at this <;> omega
   have ho1 : o.toInt ≤ 0xffffffff000 := by omega
   wp_auto
-  wp_apply os.File.Seek.wp_cur f fd name dqf o hfd ho0 ho1 $$ [Hf Ho] as ⟨Hf, Ho⟩
+  wp_apply os.File.Seek.wp_proofCur f fd name dqf o hfd ho0 ho1 $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
-  wp_apply os.File.Seek.wp_end f fd name dqf o dq (DFrac.own (1 : Qp).half) d m hfd hsz
+  wp_apply os.File.Seek.wp_proofEnd f fd name dqf o dq (DFrac.own (1 : Qp).half) d m hfd hsz
     $$ [Hf Ho Hfd Hm] as %n %err ⟨Hf, Hfd, Hm, Hr⟩
   · iframe; iexact Hinv
   icases Hr with (⟨%hn, Ho⟩ | ⟨%herr, Ho, #Hk⟩)
@@ -144,7 +144,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_proofAu
   by_cases he : err = interface.nil
   · subst he
     wp_auto
-    wp_apply os.File.Seek.wp_start f fd name dqf _ o hfd ho0 ho1 $$ [Hf Ho] as ⟨Hf, Ho⟩
+    wp_apply os.File.Seek.wp_proofStart f fd name dqf _ o hfd ho0 ho1 $$ [Hf Ho] as ⟨Hf, Ho⟩
     · iframe
     iapply HΦ
     iframe Hf Hfd HK

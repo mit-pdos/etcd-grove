@@ -49,7 +49,7 @@ theorem time.sint_add_nowrap (a b : w64) (hb : 0 ≤ sint.Z b) (h : sint.Z a < s
 `Perennial/Proof/time/Time__addSec.lean`, with one more post): from a `Time` with a monotonic reading and `d ≥ 0`,
 a result without one has positive seconds since year 1 (`stripMono`'s `t.sec()` plus `d`, saturated); (#90 r43) so
 does a negative `d` above `-wallToInternal`. -/
-theorem time.Time.addSec_strong (l : Loc) (tv : time.Time) (d : w64) :
+theorem time.Time.addSec.wp_proofStrong (l : Loc) (tv : time.Time) (d : w64) :
     {{ (l ↦ tv : IProp GF) }}
       (App (Val (l @!! go.GoType.PointerType time.Time.ty @!! go!"addSec")) (Val #d))
     {{ (tv' : time.Time), RET #(); l ↦ tv' ∗
@@ -214,7 +214,7 @@ theorem time.sdiv_second_lb (d : w64) :
 
 set_option maxHeartbeats 1600000 in
 /-- `time.Time.Add.monoSpec`, proved (it was an interim axiom). -/
-theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) (hG := hG) := by
+theorem time.Time.Add.wp_proofInterimMono : time.Time.Add.monoSpec (GF := GF) (hG := hG) := by
   intro t d
   wp_start
   wp_auto
@@ -228,7 +228,7 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
     exact Int.tmod_nonneg _ h
   wp_if_destruct
   · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) - W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) - W32 1000000000) < 2 ^ 30 := by word
-    wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4, %Ha5⟩
+    wp_apply time.Time.addSec.wp_proofStrong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4, %Ha5⟩
     rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3 Ha4
     rw [time.Time.nsecOf_setNsec t _ hn.1 hn.2] at Ha5
     rw [time.Time.wallSec_setNsec t _ hn.1 hn.2] at Ha2 Ha4
@@ -287,7 +287,7 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
         | (exfalso; word)
   · wp_if_destruct
     · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000))) + W32 1000000000) < 2 ^ 30 := by word
-      wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4, %Ha5⟩
+      wp_apply time.Time.addSec.wp_proofStrong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4, %Ha5⟩
       rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3 Ha4
       rw [time.Time.nsecOf_setNsec t _ hn.1 hn.2] at Ha5
       rw [time.Time.wallSec_setNsec t _ hn.1 hn.2] at Ha2 Ha4
@@ -345,7 +345,7 @@ theorem time.Time.Add.interim_mono_wp_proof : time.Time.Add.monoSpec (GF := GF) 
           | (exfalso; obtain ⟨-, he⟩ := Ha1 (by simp_all); simp only [he] at *; word)
           | (exfalso; word)
     · have hn : 0 ≤ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) ∧ sint.Z (t.nsecOf + W32 (sint.Z (BitVec.srem d (W64 1000000000)))) < 2 ^ 30 := by word
-      wp_apply time.Time.addSec_strong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4, %Ha5⟩
+      wp_apply time.Time.addSec.wp_proofStrong $$ [$t] as %tv' ⟨t, %Ha1, %Ha2, %Ha3, %Ha4, %Ha5⟩
       rw [time.Time.hasMono_setNsec t _ hn.1 hn.2] at Ha1 Ha2 Ha3 Ha4
       rw [time.Time.nsecOf_setNsec t _ hn.1 hn.2] at Ha5
       rw [time.Time.wallSec_setNsec t _ hn.1 hn.2] at Ha2 Ha4

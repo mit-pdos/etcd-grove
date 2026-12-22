@@ -109,7 +109,7 @@ theorem wp_extUdpRecv (s : w64) (a : GoString) (n : w64) (Φ : val → IProp GF)
 /-! ### The helpers -/
 
 /-- `udpSysErr(name)`: an `*os.SyscallError` around an arbitrary nonzero `Errno`. -/
-theorem wp_udpSysErr (name : GoString) (Φ : val → IProp GF) :
+theorem udpSysErr.wp_proof (name : GoString) (Φ : val → IProp GF) :
     (∀ e, sysErr (GF := GF) (fun _ => True) e -∗ Φ #e) -∗
     WP (App (Val (@! net.udpSysErr)) (Val #name)) {{ Φ }} := by
   iintro HΦ
@@ -127,7 +127,7 @@ theorem wp_udpSysErr (name : GoString) (Φ : val → IProp GF) :
   iexact Hp
 
 /-- `anyUDPAddr()`: a new `*UDPAddr` with arbitrary fields, read-only (as an `Addr`). -/
-theorem wp_anyUDPAddr (Φ : val → IProp GF) :
+theorem anyUDPAddr.wp_proof (Φ : val → IProp GF) :
     (∀ x, udpAddr (GF := GF) x -∗ Φ #x) -∗
     WP (App (Val (@! net.anyUDPAddr)) (Val #())) {{ Φ }} := by
   iintro HΦ
@@ -148,14 +148,14 @@ theorem wp_anyUDPAddr (Φ : val → IProp GF) :
   iexact Hp
 
 /-- `udpFD(id, "udp4")`: a new datagram `netFD` for the socket `id`, with a new local address. -/
-theorem wp_udpFD (id : w64) (Φ : val → IProp GF) :
+theorem udpFD.wp_proof (id : w64) (Φ : val → IProp GF) :
     (∀ (fd : Loc) (la : GoInterface), udpFdAt (GF := GF) fd id la -∗ udpAddr la -∗ Φ #fd) -∗
     WP (App (App (Val (@! net.udpFD)) (Val #id)) (Val #(go!"udp4"))) {{ Φ }} := by
   iintro HΦ
   iapply wp_fupd
   wp_func_call; wp_call
   wp_auto
-  wp_apply wp_anyUDPAddr as %la #Hla
+  wp_apply anyUDPAddr.wp_proof as %la #Hla
   (try wp_auto)
   ipersist «$r0»
   imodintro
@@ -187,7 +187,7 @@ theorem wp_UDPConn_ok (c fd : Loc) (hfd : fd ≠ null) (Φ : val → IProp GF) :
   iexact HΦ
 
 /-- `(*UDPAddr).opAddr()` on a non-nil `*UDPAddr`: the address as an `Addr`. -/
-theorem wp_UDPAddr_opAddr (p : Loc) (hp : p ≠ null) (Φ : val → IProp GF) :
+theorem UDPAddr.opAddr.wp_proof (p : Loc) (hp : p ≠ null) (Φ : val → IProp GF) :
     Φ #(interface.mkOk (go.GoType.PointerType UDPAddr.ty) #p) -∗
     WP (App (Val #(methods (go.GoType.PointerType UDPAddr.ty) go!"opAddr" #p)) (Val #())) {{ Φ }} := by
   iintro HΦ
@@ -199,7 +199,7 @@ theorem wp_UDPAddr_opAddr (p : Loc) (hp : p ≠ null) (Φ : val → IProp GF) :
   iexact HΦ
 
 /-- `(*UDPAddr).String()` (the model): an arbitrary string. -/
-theorem wp_UDPAddr_String (p : Loc) (Φ : val → IProp GF) :
+theorem UDPAddr.String.wp_proof (p : Loc) (Φ : val → IProp GF) :
     (∀ str : GoString, Φ #str) -∗
     WP (App (Val #(methods (go.GoType.PointerType UDPAddr.ty) go!"String" #p)) (Val #())) {{ Φ }} := by
   iintro HΦ
@@ -214,7 +214,7 @@ theorem wp_UDPAddr_String (p : Loc) (Φ : val → IProp GF) :
 /-- U1. `sl.listenUDP(ctx, laddr)` (the model) for the network `"udp4"` and a `*UDPAddr` whose `IP`
 and `Port` make the valid address `a`: a new socket bound to `a` (`udpConnAt`), or a nil
 `*UDPConn` and the system call's error, an `*os.SyscallError` or a bare nonzero `Errno`. -/
-theorem wp_listenUDP (sl : Loc) (lc : ListenConfig) (addr : GoString) (ctx : GoInterface) (p : Loc)
+theorem sysListener.listenUDP.wp_proof (sl : Loc) (lc : ListenConfig) (addr : GoString) (ctx : GoInterface) (p : Loc)
     (ip : List w8) (port : w64) (a : GoString) (Φ : val → IProp GF) :
     sl ↦ (sysListener.mk lc go!"udp4" addr) -∗ udpAddrAt (GF := GF) p ip port -∗
     ⌜ValidDest ip port a⌝ -∗
@@ -243,7 +243,7 @@ theorem wp_listenUDP (sl : Loc) (lc : ListenConfig) (addr : GoString) (ctx : GoI
     cases bb
     · wp_auto
       wp_apply wp_extUdpAnyString as %nm
-      wp_apply wp_udpSysErr nm as %e #He
+      wp_apply udpSysErr.wp_proof nm as %e #He
       (try wp_auto)
       icases HΦ with ⟨-, HΦ⟩
       iapply HΦ
@@ -258,7 +258,7 @@ theorem wp_listenUDP (sl : Loc) (lc : ListenConfig) (addr : GoString) (ctx : GoI
     iintro %s %hs0 #Hs
     iapply wp_fupd
     wp_auto
-    wp_apply wp_udpFD s as %fd %la #Hfd #Hla
+    wp_apply udpFD.wp_proof s as %fd %la #Hfd #Hla
     wp_func_call; wp_call
     (try wp_auto)
     ipersist «$r0»
@@ -297,7 +297,7 @@ theorem recv_copy (L n : w64) (bs0 d : List w8) (hL : bs0.length = sint.nat L)
 /-- U4, U5. `c.readFrom(b, addr)` (the model) on the socket `s` bound to `a`: the extension's `Recv`
 of `len(b)`, by the caller's atomic update over `a`'s datagrams; for `some d` the bytes copied into
 `b` (and `*addr` overwritten), for `none` the system call's error and a nil address. -/
-theorem wp_readFrom (c : Loc) (s : w64) (a : GoString) (b : GoSlice) (bs0 : List w8) (pa : Loc)
+theorem UDPConn.readFrom.wp_proof (c : Loc) (s : w64) (a : GoString) (b : GoSlice) (bs0 : List w8) (pa : Loc)
     (va : UDPAddr) (Q : Option (List w8) → IProp GF) (Φ : val → IProp GF) :
     udpConnAt (GF := GF) c s a -∗ b ↦* bs0 -∗ pa ↦ va -∗
     (|={⊤,∅}=> ∃ ms, udpSent UG a ms ∗
@@ -339,7 +339,7 @@ theorem wp_readFrom (c : Loc) (s : w64) (a : GoString) (b : GoSlice) (bs0 : List
   | none =>
     simp only [recvVal, recvRes]
     wp_auto
-    wp_apply wp_udpSysErr go!"recvfrom" as %e #He
+    wp_apply udpSysErr.wp_proof go!"recvfrom" as %e #He
     (try wp_auto)
     iapply HΦ $$ HQ
     dsimp only
@@ -370,7 +370,7 @@ theorem wp_readFrom (c : Loc) (s : w64) (a : GoString) (b : GoSlice) (bs0 : List
 /-- U2, U3. `c.writeTo(b, addr)` (the model) from the socket `s` to the `*UDPAddr` `p` whose `IP`
 and `Port` make the valid address `a`: the extension's `Send`, by the caller's atomic update over
 `a`'s datagrams; `(len(b), nil)` on success, else `0` and the system call's error. -/
-theorem wp_writeTo (c : Loc) (s : w64) (la : GoString) (b : GoSlice) (q : DFrac) (bs : List w8)
+theorem UDPConn.writeTo.wp_proof (c : Loc) (s : w64) (la : GoString) (b : GoSlice) (q : DFrac) (bs : List w8)
     (p : Loc) (ip : List w8) (port : w64) (a : GoString) (Q : Bool → IProp GF) (Φ : val → IProp GF) :
     udpConnAt (GF := GF) c s la -∗ b ↦*{q} bs -∗ udpAddrAt (GF := GF) p ip port -∗
     ⌜ValidDest ip port a⌝ -∗
@@ -428,7 +428,7 @@ theorem wp_writeTo (c : Loc) (s : w64) (la : GoString) (b : GoSlice) (q : DFrac)
     (try rw [decide_eq_false hr])
     (try simp only [hr, decide_false, ↓reduceIte, Bool.false_eq_true])
     (try wp_auto)
-    wp_apply wp_udpSysErr go!"sendto" as %e #He
+    wp_apply udpSysErr.wp_proof go!"sendto" as %e #He
     (try wp_auto)
     iapply HΦ $$ Hb HQ
     iright

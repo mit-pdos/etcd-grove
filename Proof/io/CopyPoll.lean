@@ -229,7 +229,7 @@ theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac
     subst he0
     have hkne : ¬ (W64 (k : Int)) = W64 0 := by
       intro h; have := congrArg BitVec.toNat h; simp at this; omega
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     wp_apply os.wp_modelHandleCFRErr as %hd %er %hh
     obtain ⟨rfl, rfl⟩ := hh.2.2 rfl hkne
     try wp_auto
@@ -246,7 +246,7 @@ theorem os.wp_pollCFR (ind ins : Loc) (fdd fds : w64) (dqd dqs dqfd dqfs : DFrac
     subst hk0
     rw [decide_eq_false (show ¬ sint.Z (W64 0) < sint.Z (W64 ((0 : Nat) : Int)) by decide)]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     wp_apply os.wp_modelHandleCFRErr as %hd %er %hh
     try wp_auto
     try rw [decide_eq_true (show W64 ((0 : Nat) : Int) = W64 0 from rfl)]

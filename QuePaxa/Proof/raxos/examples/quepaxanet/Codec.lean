@@ -115,7 +115,7 @@ local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 
 set_option goose.wp.extras true
 
-theorem wp_flag (x : Bool) :
+theorem flag.wp_proof (x : Bool) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.flag)) (Val #x))
     {{ RET #(flagB x); True }} := by
@@ -129,7 +129,7 @@ theorem wp_flag (x : Bool) :
     simp only [flagB, ↓reduceIte]
     iapply HΦ; itrivial
 
-theorem wp_appendStr (b : GoSlice) (vs : List w8) (s : GoString) :
+theorem appendStr.wp_proof (b : GoSlice) (vs : List w8) (s : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦* vs ∗ ownSliceCap w8 b (DFrac.own 1) }}
       (App (App (Val (@! raxos.examples.quepaxanet.appendStr)) (Val #b)) (Val #s))
     {{ (b' : GoSlice), RET #b'; b' ↦* (vs ++ strB s) ∗ ownSliceCap w8 b' (DFrac.own 1) }} := by
@@ -171,7 +171,7 @@ theorem wp_appendStr (b : GoSlice) (vs : List w8) (s : GoString) :
 
 /-- `takeStr` on `appendStr`'s bytes of `s` followed by `r`: `s`, the rest of the slice, `true`;
 the slice is given back. -/
-theorem wp_takeStr (b : GoSlice) (dq : DFrac) (s r : List w8) :
+theorem takeStr.wp_proof (b : GoSlice) (dq : DFrac) (s r : List w8) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦*{dq} (strB s ++ r) }}
       (App (Val (@! raxos.examples.quepaxanet.takeStr)) (Val #b))
     {{ RET (PairV (PairV #s #(slice.slice b w8 (W64 (8 + s.length)) b.len)) #true);
@@ -239,26 +239,26 @@ theorem wp_takeStr (b : GoSlice) (dq : DFrac) (s r : List w8) :
     rw [hsub]
     iframe
 
-theorem wp_EncIn (x : In) :
+theorem EncIn.wp_proof (x : In) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.EncIn)) (Val #x))
     {{ (b : GoSlice), RET #b; b ↦* encInB (kin x) }} := by
   wp_start
   wp_auto
-  wp_apply wp_flag
+  wp_apply flag.wp_proof
   wp_apply wp_slice_literal (V := w8) [_]
   isplitr
   · ipureintro; rfl
   iintro %lit ⟨Hlit, Hcap⟩
   wp_auto
-  wp_apply wp_appendStr $$ [$Hlit $Hcap] as %b1 ⟨Hb1, Hcap1⟩
-  wp_apply wp_appendStr $$ [$Hb1 $Hcap1] as %b2 ⟨Hb2, -⟩
+  wp_apply appendStr.wp_proof $$ [$Hlit $Hcap] as %b1 ⟨Hb1, Hcap1⟩
+  wp_apply appendStr.wp_proof $$ [$Hb1 $Hcap1] as %b2 ⟨Hb2, -⟩
   iapply HΦ
   rw [encInB, kin]
   simp only [List.singleton_append, List.cons_append, List.append_assoc, List.nil_append]
   iexact Hb2
 
-theorem wp_DecIn (i : KIn) (b : GoSlice) (dq : DFrac) :
+theorem DecIn.wp_proof (i : KIn) (b : GoSlice) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦*{dq} encInB i }}
       (App (Val (@! raxos.examples.quepaxanet.DecIn)) (Val #b))
     {{ RET (PairV #(In.mk i.put i.k i.v) #true); True }} := by
@@ -281,7 +281,7 @@ theorem wp_DecIn (i : KIn) (b : GoSlice) (dq : DFrac) :
   icases (ownSlice_split_all (W64 1) b dq _ h1).1 $$ Hb with ⟨Hb1, Hb2⟩
   have hd1 : (encInB i).drop (sint.nat (W64 1)) = strB i.k ++ strB i.v := rfl
   rw [hd1]
-  wp_apply wp_takeStr $$ [Hb2] as Hb2
+  wp_apply takeStr.wp_proof $$ [Hb2] as Hb2
   · iexact Hb2
   ihave %HlenP := ownSlice_len _ _ _ $$ Hb2
   have hPl : (strB i.k ++ strB i.v).length = 16 + i.k.length + i.v.length := by
@@ -298,7 +298,7 @@ theorem wp_DecIn (i : KIn) (b : GoSlice) (dq : DFrac) :
   have hPlen : (slice.slice b w8 (W64 1) b.len).len = b.len - W64 1 := by
     simp [slice.slice]
   rw [hPlen]
-  wp_apply wp_takeStr (slice.slice (slice.slice b w8 (W64 1) b.len) w8
+  wp_apply takeStr.wp_proof (slice.slice (slice.slice b w8 (W64 1) b.len) w8
       (W64 (8 + (i.k.length : Int))) (b.len - W64 1)) dq i.v [] $$ [Hk2] as Hk2
   · iexact Hk2
   have hbz : b.len - W64 1 - W64 (8 + (i.k.length : Int)) - W64 (8 + (i.v.length : Int)) = W64 0 := by
@@ -324,14 +324,14 @@ theorem wp_DecIn (i : KIn) (b : GoSlice) (dq : DFrac) :
     itrivial
   · exfalso; exact Hif hbz
 
-theorem wp_EncOut (o : Out) :
+theorem EncOut.wp_proof (o : Out) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.EncOut)) (Val #o))
     {{ (b : GoSlice), RET #b; b ↦* encOutB o.Unknown' o.Found' o.V' }} := by
   wp_start
   wp_auto
-  wp_apply wp_flag
-  wp_apply wp_flag
+  wp_apply flag.wp_proof
+  wp_apply flag.wp_proof
   wp_apply wp_slice_literal (V := w8) [_, _]
   isplitr
   · ipureintro; rfl
@@ -343,7 +343,7 @@ theorem wp_EncOut (o : Out) :
   rw [encOutB, show flagB o.Unknown' :: flagB o.Found' :: o.V' = [flagB o.Unknown', flagB o.Found'] ++ o.V' from rfl]
   iexact Hb2
 
-theorem wp_DecOut (u f : Bool) (w : GoString) (b : GoSlice) (dq : DFrac) :
+theorem DecOut.wp_proof (u f : Bool) (w : GoString) (b : GoSlice) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ b ↦*{dq} encOutB u f w }}
       (App (Val (@! raxos.examples.quepaxanet.DecOut)) (Val #b))
     {{ RET (PairV #(Out.mk u f w) #true); True }} := by

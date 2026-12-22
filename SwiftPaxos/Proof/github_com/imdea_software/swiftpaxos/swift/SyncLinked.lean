@@ -8,7 +8,7 @@ hypotheses still open are the linked theorems' own, each marked OPEN with its ow
 (notes/prove-swift.md §18 round 14): the epoch's machinery (sv-swb's descriptors (`freeDesc`
 proved, round 16): `stopDescs` (D16: no `propsBack`), `getCmdDesc` with a `*syncEntry`; sv-swc's
 reply channel and pool: `replyChan.stop`, `NewReplyChan.specIH` (GAP H-size), `EpS_start`),
-`MSync`'s marshaling (`swift.MSync.marshalHG`, proved: `swift.MSync.marshal_proofG`,
+`MSync`'s marshaling (`swift.MSync.marshalHG`, proved: `swift.MSync.Marshal.wp_proofG`,
 MarshalSync.lean; a hypothesis here, applied where gob's/net's instance assumptions are in scope).
 GAP C-wf is closed by `sp.cmdIs_wf` (change log C20, D15; round 15, sv-swb).
 Separate from Link.lean to keep that module's build under the memory cap; Link.lean imports it.
@@ -134,7 +134,7 @@ theorem swift.Replica.wp_handleSyncR [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (fun γ γc γm γl x c => sp.cmdIs_wf (γ := γ) (γc := γc) (γm := γm) (γl := γl) x c)
 
 /-- **`handleNewLeaderAckNs`, linked** (over the linked `handleSync`): the same hypotheses, and
-`MSync`'s marshaling `hmarsh` (round 18: proved, `swift.MSync.marshal_proofG` at the link's
+`MSync`'s marshaling `hmarsh` (round 18: proved, `swift.MSync.Marshal.wp_proofG` at the link's
 codec, MarshalSync.lean; the send is `SendToAllP`'s). -/
 theorem swift.Replica.wp_handleNewLeaderAckNs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : sp.Names) (γc γm : GName) (rp : Loc)
     (x : swift.RunX) (EpR EpH : GMap swift.CommandId Loc → IProp netDistGF)
@@ -148,7 +148,7 @@ theorem swift.Replica.wp_handleNewLeaderAckNs [ExtSemantics clockExt] [ClockSemO
     (wp_stop : swift.replyChan.stop.specI (hG := hG) EpR EpH rp)
     (wp_stopD : swift.Replica.stopDescs.specI (hG := hG) EpH γ x.syncN x.γe x.γd DF PS x.rr rp)
     (wp_getCD : swift.Replica.getCmdDesc.syncSpecI (hG := hG) EpS γ x.syncN.γcl x.syncN.γdl rp x.N)
-    -- proved: `swift.MSync.marshal_proofG` (MarshalSync.lean), at the link's codec
+    -- proved: `swift.MSync.Marshal.wp_proofG` (MarshalSync.lean), at the link's codec
     (hmarsh : swift.MSync.marshalHG (hG := hG)) :
     swift.Replica.handleNewLeaderAckNs.specI (hG := hG) EpR
       EpS DF PS γ γc γm x.γl x.γw x.γv x.γd x.γe x.γo x.syncN rp x.rr PC :=

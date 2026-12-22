@@ -63,7 +63,7 @@ theorem viewFrom.wp_proof
   unfold hviewOwn
   wp_start as #Hh
   wp_auto
-  wp_apply wp_max_u64 as %lo1 %Hlo1
+  wp_apply max.wp_proofU64 as %lo1 %Hlo1
   (try wp_auto)
   wp_apply wp_histLen $$ [$Hh]
   (try wp_auto)

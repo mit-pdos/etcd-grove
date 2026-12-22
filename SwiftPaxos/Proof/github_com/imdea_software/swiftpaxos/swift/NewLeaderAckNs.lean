@@ -9,7 +9,7 @@ its node state (`computeSync_stepD`: `syncIs`, its order's `locAt`s and row toke
 `swift.syncCands`, each with `msgOk (.sync m)`), and takes it itself (`handleSync`).
 
 * `MSync.Marshal`: the hypothesis `swift.MSync.marshalHG` (SyncFits.lean; proved:
-  `swift.MSync.marshal_proofG`, MarshalSync.lean), at gob's package and `codecSet` (a premise
+  `swift.MSync.Marshal.wp_proofG`, MarshalSync.lean), at gob's package and `codecSet` (a premise
   here); its size premise `swift.syncFits` from the reports' registrations (`swift.repsOk_inv2`:
   D13's bound and the values' `Cmd.wf`) and `sp.recoverSync_deps_sum` (round 18; etcd-grove#76: two ids per entry in all).
 * `swift.Replica.handleNewLeaderAckNs.specI` and its proof over the callees' specs.
@@ -105,7 +105,7 @@ theorem swift.Replica.handleNewLeaderAckNs.wp_proof (EpR : GMap swift.CommandId 
     show 0 ≤ v.ballot.toInt
     unfold sp.bal at this; omega
   wp_bind (App (App (Val (@! swift.ghostComputeSync)) (Val _)) (Val _))
-  iapply (swift.wp_ghostComputeSync γ k v.ballot msl DFrac.discard ms reps
+  iapply (swift.ghostComputeSync.wp_proof γ k v.ballot msl DFrac.discard ms reps
     iprop(ghostVar γv (1 : Qp).half (w.computed b' (sp.syncOrder (sp.recoverSync N reps))) ∗
       sp.syncIs γ b' (sp.recoverSync N reps) ∗
       ([∗list] i ↦ x ∈ sp.syncOrder (sp.recoverSync N reps), sp.locAt γ (sp.leaderOf N b') b' i x) ∗

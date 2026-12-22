@@ -91,7 +91,7 @@ message is `&pb.Message{Type: pb.MsgReadIndex.Enum(), Entries: []*pb.Entry{{Data
 entry allocated by the slice literal (`wp_slice_literal_ex`), holding the frozen bytes
 `rctx ↦*□ c` (D6), frozen, the entries' slice frozen; the message `msgIn ml □`;
 `MsgReadIndex.Enum()` is a new callee. Stage R7a: any `nodeCtx`, the error `nodeErr`.) -/
-private theorem node.ReadIndex.wp_raw
+private theorem node.ReadIndex.wp_proofRaw
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.ReadIndex.specRaw (GF := GF) (hG := hG) := by
@@ -268,7 +268,7 @@ theorem node.ReadIndex.wp_proof
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.ReadIndex.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_ReadIndex_impl (node.ReadIndex.wp_raw wp_node_step wp_MessageType_Enum)
+  ApiImpl.node.wp_ReadIndex_impl (node.ReadIndex.wp_proofRaw wp_node_step wp_MessageType_Enum)
 
 end proof
 

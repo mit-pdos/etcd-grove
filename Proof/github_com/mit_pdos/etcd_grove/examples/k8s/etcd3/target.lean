@@ -139,7 +139,7 @@ theorem target.wp_proof
       wp_if_destruct
       · have h4 : uint.nat w.Type' < 4 := h4iff.1 Hif
         (try wp_auto)
-        wp_apply wp_max_u64 as %m %Hm
+        wp_apply max.wp_proofU64 as %m %Hm
         (try wp_auto)
         wp_for_post
         iframe
@@ -187,8 +187,8 @@ theorem target.wp_proof
         · icases Hp with ⟨%he, %hm⟩
           subst he hm
           (try wp_auto)
-          wp_apply wp_max_u64 as %m1 %Hm1
-          wp_apply wp_max_u64 as %m2 %Hm2
+          wp_apply max.wp_proofU64 as %m1 %Hm1
+          wp_apply max.wp_proofU64 as %m2 %Hm2
           (try wp_auto)
           iapply HΦ; ipureintro
           simp only [k8s_dist.targetL, hk5, hF, hS, hd, h2, hsm, hp, Ht, ↓reduceIte]

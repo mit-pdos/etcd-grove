@@ -3,7 +3,7 @@
 of an empty `data`, for a name `b` holding the regular file `i`, in the tree's shared mode: what
 `fileutil.IsDirWriteable`'s probe meets when `dir/.touch` is a leftover (a crash between its create and
 its remove). `OpenFile(d/b, O_WRONLY|O_CREATE|O_TRUNC, perm)` of the existing file
-(`os.OpenFile.wp_truncS`: no claim changes, the file truncated, which needs its `OsMeta` and bytes,
+(`os.OpenFile.wp_proofTruncS`: no claim changes, the file truncated, which needs its `OsMeta` and bytes,
 `trFile`), the empty `Write` (no effect), `Close`.
 
 * `os.WriteFile.specTruncS`: a fraction of a claim on names containing `b`, the file held whole

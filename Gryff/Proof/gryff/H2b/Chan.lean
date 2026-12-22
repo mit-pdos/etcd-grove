@@ -40,7 +40,7 @@ set_option goose.wp.extras true
 
 set_option maxHeartbeats 800000 in
 /-- `ch.Len()` with the channel's logical state owned (buffered, contents `vs`). -/
-theorem wp_Len_own (ch : Loc) (γ : ChanNames) (vs : List V) :
+theorem channel.Channel.Len.wp_proofOwn (ch : Loc) (γ : ChanNames) (vs : List V) :
     {{ isChan (GF := GF) ch γ V ∗ ownChan γ V (.Buffered vs) }}
       (App (Val (ch @!! go.GoType.PointerType (channel.Channel.ty t) @!! go!"Len")) (Val #()))
     {{ RET #(W64 vs.length); ownChan γ V (.Buffered vs) }} := by

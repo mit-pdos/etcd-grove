@@ -1,7 +1,7 @@
 /-
-The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean`: `ReadDir.wp_core`
+The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDir.lean`: `ReadDir.wp_proofCore`
 (`ReadDirCore.lean`: the options loop, `sort.Strings`, the extension filter) over the shared-mode
-directory specs `os.Open.wp_dirErrS`, `File.Readdirnames.wp_dirS`, `File.Close.wp_dirS` (`NsS.lean`).
+directory specs `os.Open.wp_proofDirErrS`, `File.Readdirnames.wp_proofDirS`, `File.Close.wp_proofDirS` (`NsS.lean`).
 `sort.Strings`' bound (at most `2^62` names) is `Readdirnames`' (at most `2^44`: its trusted model
 assumes Go's `growslice` limit, `TrustedCode/os.lean`, pending the user's review).
 -/
@@ -60,7 +60,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
         WP (App (Val (@! os.Open)) (Val #d)) {{ Φ }} := by
     intro Φ
     iintro ⟨#Hosp0, #Hinv, #Hsi, Hp, Hperm, Hn⟩ HΦ
-    wp_apply os.Open.wp_dirErrS d R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
+    wp_apply os.Open.wp_proofDirErrS d R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     icases Hr with (⟨%fd, %herr, Hf, Hoff, Hfd⟩ | ⟨%e, %he, #Herr, %hno⟩)
     · iapply HΦ; ileft; iexists fd; iframe
@@ -84,7 +84,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
         {{ Φ }} := by
     intro f fd n Φ
     iintro %hn Hf ⟨Hoff, Hfd, #Hinv⟩ ⟨#Hsi, Hn, Hp, Hperm⟩ HΦ
-    wp_apply os.File.Readdirnames.wp_dirS f fd d (DFrac.own 1) R dq j N dqn h n hn
+    wp_apply os.File.Readdirnames.wp_proofDirS f fd d (DFrac.own 1) R dq j N dqn h n hn
       $$ [Hf Hoff Hfd Hn Hp] as %r %err ⟨Hf, Hn, Hp, Hr⟩
     · iframe; isplitl [] <;> iassumption
     icases Hr with (⟨%names, %hr, Hr, Hfd⟩ | ⟨⟨%e, %he, #Herr, %hno⟩, %r0, %rs, Hfd⟩)
@@ -111,10 +111,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
         WP (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #())) {{ Φ }} := by
     intro f fd Φ
     iintro Hf ⟨#Hinv, %ph, Hfd⟩ HΦ
-    wp_apply os.File.Close.wp_dirS f fd d j ph $$ [Hf Hfd] as %err -
+    wp_apply os.File.Close.wp_proofDirS f fd d j ph $$ [Hf Hfd] as %err -
     · iframe; iassumption
     iapply HΦ
-  wp_apply (fileutil.ReadDir.wp_core wp_Strings wp_Ext d sl gs es dqs _ _ _ _ _ OkN ErO ErR hlen hOk
+  wp_apply (fileutil.ReadDir.wp_proofCore wp_Strings wp_Ext d sl gs es dqs _ _ _ _ _ OkN ErO ErR hlen hOk
     wpOpen wpRead wpClose) $$ [Hp Hperm Hn Hsl] as %r %err ⟨Hsl, ⟨Hp, Hperm, Hn⟩, Hr⟩
   · ihave #Hosp1 : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
     · iPkgInit

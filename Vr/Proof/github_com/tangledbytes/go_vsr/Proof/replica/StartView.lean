@@ -39,7 +39,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- A valid StartView, its log read-only with its capacity. -/
-theorem replica.wp_onStartView (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onStartView.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (ev : events.StartView) (logs : List Entry) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗
@@ -222,11 +222,11 @@ theorem replica.wp_onStartView (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
     · iexact Hlogs
     iintro -
     wp_auto
-    wp_apply (replica.wp_recordRequest rp vf tbl2 (W64 ei.cid) (W64 ei.req)) $$ [Hr Htbl]
+    wp_apply (replica.Replica.recordRequest.wp_proof rp vf tbl2 (W64 ei.cid) (W64 ei.req)) $$ [Hr Htbl]
       as ⟨Hr, Htbl⟩
     · iframe
     wp_log
-    wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+    wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
     · iframe Hr Hms; ipureintro; exact Hmslen
     have hidx : 0 ≤ sint.Z (vf.state'.ViewNumber' % W64 n) ∧
         sint.Z (vf.state'.ViewNumber' % W64 n) < sint.Z vf.state'.ClusterMembers'.len := by
@@ -246,7 +246,7 @@ theorem replica.wp_onStartView (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
           (by rw [hrp]; exact hil)
         rw [hrp] at this; exact this)
       $$ Hsize Hsys Hrep Hnil with ⟨Hrep, #Hpok⟩
-    wp_apply (replica.wp_sendPrepareOKToPrimary H rp vf γ tcp C F pm i) $$ [Hr Hsender]
+    wp_apply (replica.Replica.sendPrepareOKToPrimary.wp_proof H rp vf γ tcp C F pm i) $$ [Hr Hsender]
       as %err ⟨Hr, Hsender, #Herr⟩
     · iframe Hr Hsender Hapm
       isplitl []
@@ -273,7 +273,7 @@ theorem replica.wp_onStartView (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
       refine ⟨by word, by word, Hcov⟩
     | ok ii =>
       wp_auto
-      wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+      wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
       · iframe Hr Hms; ipureintro; exact Hmslen
       rw [if_pos hidx]
       icases ownSlice_elem_acc (sint.Z (vf.state'.ViewNumber' % W64 n)) pm _ _ ms (by word)

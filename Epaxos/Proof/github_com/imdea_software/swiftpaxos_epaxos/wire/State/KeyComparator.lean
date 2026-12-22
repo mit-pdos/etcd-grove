@@ -30,7 +30,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
 
-theorem state.wp_KeyComparator (a b : w64) :
+theorem state.KeyComparator.wp_proof (a b : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state }}
     (App (App (Val (@! state.KeyComparator)) (Val #(keyIface a))) (Val #(keyIface b)))
   {{ RET #(keyCmp a b); True }} := by
@@ -57,7 +57,7 @@ theorem state.keyComparator_cmpOk :
   iintro #Hst
   iunfold github_com.emirpasic.gods.maps.treemap.cmpOk
   iintro !> %a %b %Φ HΦ
-  wp_apply state.wp_KeyComparator a b
+  wp_apply state.KeyComparator.wp_proof a b
   iapply HΦ
   ipureintro
   by_cases h1 : sint.Z b < sint.Z a

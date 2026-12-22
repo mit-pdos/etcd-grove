@@ -93,7 +93,7 @@ theorem client.Ghost.resolveField.wp (g : Loc) (p : proph_id) (pvs : List val) (
   iframe Hpr
   ipureintro; exact Hpvs
 
-theorem client.Ghost.resolveBytes.wp (g : Loc) (p : proph_id) (pvs : List val) (vsl : GoSlice)
+theorem client.Ghost.resolveBytes.wp_proof (g : Loc) (p : proph_id) (pvs : List val) (vsl : GoSlice)
     (bs : List w8) :
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.client ∗
       structFieldRef client.Ghost go!"p" g ↦□ p ∗ proph p pvs ∗ vsl ↦*□ bs }}

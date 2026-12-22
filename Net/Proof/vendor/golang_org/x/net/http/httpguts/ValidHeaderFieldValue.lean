@@ -34,7 +34,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : vendor.golang_org.x.net.http.httpguts.Assumptions]
 
-theorem wp_isCTL (b : w8) :
+theorem isCTL.wp_proof (b : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! vendor.golang_org.x.net.http.httpguts.isCTL)) (Val #b))
     {{ RET #(decide (b.toNat < 32 ∨ b.toNat = 127)); True }} := by
@@ -51,7 +51,7 @@ theorem wp_isCTL (b : w8) :
       · intro h; right; subst h; rfl
     rw [this]; iapply HΦ; itrivial
 
-theorem wp_isLWS (b : w8) :
+theorem isLWS.wp_proof (b : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! vendor.golang_org.x.net.http.httpguts.isLWS)) (Val #b))
     {{ RET #(decide (b = W8 32 ∨ b = W8 9)); True }} := by
@@ -102,11 +102,11 @@ theorem ValidHeaderFieldValue.wp_proof : ValidHeaderFieldValue.spec (GF := GF) (
     wp_auto
     rw [ite_eq_left_of_eq_true _ _ (eq_true Hi.1), hx]
     wp_auto
-    wp_apply wp_isCTL
+    wp_apply isCTL.wp_proof
     by_cases hc : x.toNat < 32 ∨ x.toNat = 127
     · rw [decide_eq_true hc]
       wp_auto
-      wp_apply wp_isLWS
+      wp_apply isLWS.wp_proof
       by_cases hw : x = W8 32 ∨ x = W8 9
       · rw [decide_eq_true hw]
         wp_auto

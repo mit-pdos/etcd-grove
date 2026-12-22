@@ -58,7 +58,7 @@ variable [epaxos.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem epaxos.putUvarint.spec_holds (buf : GoSlice) (bs : List w8) (x : w64) :
+theorem epaxos.putUvarint.wp_proofHolds (buf : GoSlice) (bs : List w8) (x : w64) :
   {{ pkgInit_epaxos (GF := GF) ∗ ⌜(uvarintEnc x.toNat).length ≤ bs.length⌝ ∗ buf ↦* bs }}
     (App (App (Val (@! epaxos.putUvarint)) (Val #buf)) (Val #x))
   {{ RET #(W64 (uvarintEnc x.toNat).length);

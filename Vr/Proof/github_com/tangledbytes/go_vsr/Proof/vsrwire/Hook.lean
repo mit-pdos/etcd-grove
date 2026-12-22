@@ -37,7 +37,7 @@ variable [encoding.json.Assumptions] [C : models_lab.jsoncodec.JsonCodec GF]
 set_option goose.wp.extras true
 
 /-- `vsrwire.decodeFrame.spec`, over the hypothesis `Decoder.Decode_frame.spec`. -/
-theorem examples.vsrwire.decodeFrame.wp'
+theorem examples.vsrwire.decodeFrame.wp_proof'
     (wp_Decode_frame : pkg.events.Decoder.Decode_frame.spec (GF := GF) (hG := hG)) :
     isPkgInit (PROP := IProp GF) pkg_id.encoding.json ⊢
       pkg.events.frameDecOk (functions examples.vsrwire.decodeFrame []) := by

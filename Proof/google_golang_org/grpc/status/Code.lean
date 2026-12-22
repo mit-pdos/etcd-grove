@@ -27,7 +27,7 @@ variable [status_sem : google_golang_org.grpc.status.Assumptions]
 
 /-- `status.Code(err)` (`status/status.go:139-146`): `OK` for `nil`, else `Convert(err).Code()`,
 `FromError`'s status's code. -/
-theorem status.Code.wp_triple (err : GoInterface) (c : w32)
+theorem status.Code.wp_proofTriple (err : GoInterface) (c : w32)
     (wp_FromError : ∀ m, status.FromError.triple (GF := GF) err m c) :
     status.Code.triple (GF := GF) err c := by
   wp_start as ⟨#Hok, #Hc⟩
@@ -54,13 +54,13 @@ theorem status.Code.wp_triple (err : GoInterface) (c : w32)
 theorem status.Code.wp_proof
     (wp_FromError : status.FromError.spec (GF := GF) (hG := hG)) :
     status.Code.spec (GF := GF) (hG := hG) :=
-  fun err c => status.Code.wp_triple err c (fun m => wp_FromError err m c)
+  fun err c => status.Code.wp_proofTriple err c (fun m => wp_FromError err m c)
 
 /-- `status.Code` of an error that is no `EtcdError` value, over `FromError.specNE`. -/
 theorem status.Code.wp_proofNE
     (wp_FromError : status.FromError.specNE (GF := GF) (hG := hG)) :
     status.Code.specNE (GF := GF) (hG := hG) :=
-  fun err c hne => status.Code.wp_triple err c (fun m => wp_FromError err m c hne)
+  fun err c hne => status.Code.wp_proofTriple err c (fun m => wp_FromError err m c hne)
 
 end proof
 

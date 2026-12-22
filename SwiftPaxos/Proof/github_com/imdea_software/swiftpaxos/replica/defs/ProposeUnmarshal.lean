@@ -209,7 +209,7 @@ theorem replica.defs.Propose.Unmarshal.wp_proof
   try wp_auto
   have hseq := leToU32_le [d0, d1, d2, d3] rfl
   have hcl := leToU32_le [d4, d5, d6, d7] rfl
-  wp_apply wp_Command_Unmarshal wp_ValueUnm _ _ rd I (R ++ [d0, d1, d2, d3, d4, d5, d6, d7]) $$
+  wp_apply state.Command.Unmarshal.wp_proof wp_ValueUnm _ _ rd I (R ++ [d0, d1, d2, d3, d4, d5, d6, d7]) $$
     [$Hpkg $Hpkg2 $Hrd $HI $Command] as %e2 ⟨%d2, HI, Hr2⟩
   icases Hr2 with (⟨%He2, %op, %k, %l0, %l1, %x, %y, %val, %vs, %Hd2, Command, Hvs⟩ | ⟨%He2, %c', Command⟩)
   rotate_left

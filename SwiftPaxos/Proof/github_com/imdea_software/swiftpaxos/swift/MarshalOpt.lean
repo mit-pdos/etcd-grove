@@ -31,7 +31,7 @@ set_option goose.wp.extras true
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- `(*MOptAcks).Marshal(wire)`: `.optAcks`' body (its entries through `(*Ack).Marshal`). -/
-theorem swift.MOptAcks.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.MOptAcks.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (l : Loc) (r b : w32) (asl : GoSlice) (ps : List (swift.Ack × sp.Ack))
     (hwf : sp.Msg.wf (.optAcks r b (ps.map Prod.snd)))
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
@@ -157,7 +157,7 @@ theorem swift.MOptAcks.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
     try wp_auto
     icases ownSlice_elem_acc (sint.Z (W64 (k : Int))) p.1 asl _ _ hk0 hp' $$ Has with ⟨He, Has⟩
     ihave #Hrp := BigSepL.bigSepL_lookup (Φ := fun _ p => swift.ackRepr p.1 p.2) hp $$ Hreps
-    wp_apply swift.Ack.Marshal.wp wp_pv _ _ p.1 p.2 hpwf _ S Q _ $$ [HS He] as ⟨HS, He⟩
+    wp_apply swift.Ack.Marshal.wp_proof wp_pv _ _ p.1 p.2 hpwf _ S Q _ $$ [HS He] as ⟨HS, He⟩
     · iframe Hsink0 HS He Hpc Hrp
       iapply Qp $$ Hpc HQ
       ipureintro
@@ -198,7 +198,7 @@ set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- `(*MAcks).Marshal(wire)`: `.acks`' body (the fast acks through `(*MFastAck).Marshal`, the
 light slow acks inline). -/
-theorem swift.MAcks.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.MAcks.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (l : Loc) (fsl ssl : GoSlice) (fps : List (swift.MFastAck × sp.FastAck))
     (sps : List (swift.MLightSlowAck × sp.SlowAck))
     (hwf : sp.Msg.wf (.acks (fps.map Prod.snd) (sps.map Prod.snd)))
@@ -303,7 +303,7 @@ theorem swift.MAcks.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
     try wp_auto
     icases ownSlice_elem_acc (sint.Z (W64 (k : Int))) p.1 fsl _ _ hk0 hp' $$ Hfs with ⟨He, Hfs⟩
     ihave #Hrp := BigSepL.bigSepL_lookup (Φ := fun _ p => swift.fastAckRepr p.1 p.2) hp $$ Hreps
-    wp_apply swift.MFastAck.Marshal.wp wp_pv _ _ p.1 p.2 hpwf _ S Q _ $$ [HS He] as ⟨HS, He⟩
+    wp_apply swift.MFastAck.Marshal.wp_proof wp_pv _ _ p.1 p.2 hpwf _ S Q _ $$ [HS He] as ⟨HS, He⟩
     · iframe Hsink0 HS He Hpc Hrp
       iapply Qp $$ Hpc HQ
       ipureintro
@@ -534,7 +534,7 @@ theorem swift.MOptAcks.marshal_proof (wp_pv : swift.PutVarint.specH (hG := hG)) 
   · ipureintro; rfl
   imodintro
   iintro %wr %S %Q %W %Φ ⟨Hl, Has, #Hreps⟩ #Hsink HS #Hpc #HQ HΦ
-  wp_apply swift.MOptAcks.Marshal.wp wp_pv l r b asl ps hwf wr S Q W $$
+  wp_apply swift.MOptAcks.Marshal.wp_proof wp_pv l r b asl ps hwf wr S Q W $$
     [$Hsink $HS $Hpc $HQ $Hl $Has $Hreps] as ⟨HS, Hl, Has⟩
   iapply HΦ $$ [$Hl $Has $Hreps] HS
 
@@ -548,7 +548,7 @@ theorem swift.MAcks.marshal_proof (wp_pv : swift.PutVarint.specH (hG := hG)) :
   · ipureintro; rfl
   imodintro
   iintro %wr %S %Q %W %Φ ⟨#Hl, Hfs, Hss, #Hreps⟩ #Hsink HS #Hpc #HQ HΦ
-  wp_apply swift.MAcks.Marshal.wp wp_pv l fsl ssl fps sps hwf hsr wr S Q W $$
+  wp_apply swift.MAcks.Marshal.wp_proof wp_pv l fsl ssl fps sps hwf hsr wr S Q W $$
     [$Hsink $HS $Hpc $HQ $Hl $Hfs $Hss $Hreps] as ⟨HS, Hfs, Hss⟩
   iapply HΦ $$ [$Hl $Hfs $Hss $Hreps] HS
 

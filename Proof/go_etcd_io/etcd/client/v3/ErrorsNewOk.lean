@@ -12,7 +12,7 @@ package's), of types other than `rpctypes.EtcdError` and without `GRPCStatus`
 ctx-leaf-fix, 2026-11-25).
 
 `errorsNewOk_of`: from Perennial's `errors.New` (a fresh `*errorString` whose `Error()` returns the
-message, `mvcc.wp_New_errorString`) and the method-set facts of `*errorString` (theorems of the
+message, `mvcc.errors.New.wp_proofErrorString`) and the method-set facts of `*errorString` (theorems of the
 method sets goose emits, `errorStringLeaf_inst`, `errorStringNoGRPCStatus_inst`): it is a
 leaf without `Is` (`ErrorStringLeaf`) and has no `GRPCStatus` method
 (`ErrorStringNoGRPCStatus`: Go's `errors` package defines only `Error`); and `rpctypes.EtcdError`
@@ -124,7 +124,7 @@ theorem errorsNewOk_of
     ⊢ errorsNewOk (GF := GF) := by
   unfold errorsNewOk
   iintro !> %msg %Φ HΦ
-  iapply (mvcc.wp_New_errorString (GF := GF) msg) $$ [] [HΦ]
+  iapply (mvcc.errors.New.wp_proofErrorString (GF := GF) msg) $$ [] [HΦ]
   · itrivial
   inext
   iintro %x #Herr

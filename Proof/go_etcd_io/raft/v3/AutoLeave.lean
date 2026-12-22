@@ -34,7 +34,7 @@ def leaveAbs : Msg := absMsg .propose leaveMsgM [leaveEntM] []
 /-- **What `appliedTo` did after moving `applied`** (2026-10-29, stage U5), from `s1` (the state at
 the new `applied`) to `s'`: nothing (`recv = []`, the bound `B` the log's last index), or -- a leader
 at a configuration it leaves automatically -- `r.Step` of its leave's proposal (`leaveMsgM`), the
-step `wp_Step_MsgProp` gives: the proposal received (`recv`) when appended, one `StepCD` step at the
+step `raft.Step.wp_proofMsgProp` gives: the proposal received (`recv`) when appended, one `StepCD` step at the
 bound `B` the appended entry is at, keeping the frame `RawNode` relies on (`LocalFrame`, `applying`,
 `applied`) and the role; with the room in the log a dropped proposal's indices need (`DynHyp`). -/
 def LeaveStep (c : CfgM) (id : w64) (s1 s' : NState) (B : Int) (recv : List Msg) : Prop :=

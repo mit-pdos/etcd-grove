@@ -37,7 +37,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- `r.isEventFromPrimary(ep)`: some bool. -/
-theorem replica.wp_isEventFromPrimary (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica) (ms : List ipv4port.IPv4Port)
+theorem replica.Replica.isEventFromPrimary.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica) (ms : List ipv4port.IPv4Port)
     (N : Nat) (hN : 0 < N) (ep : Loc) (ne : events.NetworkEvent) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v ∗ v.state'.ClusterMembers' ↦*□ ms ∗ ⌜ms.length = N⌝ ∗ ep ↦ ne ∗
@@ -58,7 +58,7 @@ theorem replica.wp_isEventFromPrimary (H : replica.Hyps (GF := GF) (hG := hG)) (
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_potentialPrimary rp v ms N hN) $$ [Hr] as Hr
+      wp_apply (replica.Replica.potentialPrimary.wp_proof rp v ms N hN) $$ [Hr] as Hr
       · iframe Hr Hms; ipureintro; exact Hlen
       iapply HΦ; iframe Hr Hep
     case commit =>
@@ -68,7 +68,7 @@ theorem replica.wp_isEventFromPrimary (H : replica.Hyps (GF := GF) (hG := hG)) (
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_potentialPrimary rp v ms N hN) $$ [Hr] as Hr
+      wp_apply (replica.Replica.potentialPrimary.wp_proof rp v ms N hN) $$ [Hr] as Hr
       · iframe Hr Hms; ipureintro; exact Hlen
       iapply HΦ; iframe Hr Hep
     case startView =>
@@ -78,7 +78,7 @@ theorem replica.wp_isEventFromPrimary (H : replica.Hyps (GF := GF) (hG := hG)) (
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_potentialPrimary rp v ms N hN) $$ [Hr] as Hr
+      wp_apply (replica.Replica.potentialPrimary.wp_proof rp v ms N hN) $$ [Hr] as Hr
       · iframe Hr Hms; ipureintro; exact Hlen
       iapply HΦ; iframe Hr Hep
     all_goals

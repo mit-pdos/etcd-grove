@@ -1,6 +1,6 @@
 /-
 `f.Read(b)` reading to the end of the file (W3/W5 of `notes/wal-fsext-plan.md`, branch `wal-read5`):
-`Off.lean`'s `os.File.Read.wp_spec` asks the read to lie inside the file; a stream reader
+`Off.lean`'s `os.File.Read.wp_proofSpec` asks the read to lie inside the file; a stream reader
 (`io.readerStream`, the WAL's decoder through `bufio`) reads past the end too. Here the client holds
 the whole file's bytes from 0 (any fractions) and its `OsMeta` (so the size is known): one `read(2)`
 (`EINTR` retried) of at most `min(len(b), 1 GiB)` bytes at the offset, so a short read, `0, io.EOF` at
@@ -123,7 +123,7 @@ local macro "read_rest " N:term:max hd:term:max : tactic => `(tactic| (
   rotate_left
   · simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %perr #Hep
+    wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %perr #Hep
     ihave #Hok := os.errnoPathErr_fmtErrorOk perr e he0 $$ Hsys Hep
     ihave #Hep2 := Hep
     iunfold os.errnoPathErr at Hep2
@@ -233,7 +233,7 @@ file: `|bs| = size`), any fractions, the read ending below `2^62`: it delivers t
 `k > 0` unless `b` is empty; `0, io.EOF` only at or past the end of the file; or `0` and a
 `*PathError` of a nonzero errno (`os.errnoPathErr`), which witnesses that the file system can fail on an
 inode (`¬ FsNoErrIno`, hNS H7 N1-e). -/
-theorem os.File.Read.wp_eof (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+theorem os.File.Read.wp_proofEof (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (vs : List w8) (o : w64) (dq dqm dqb : DFrac) (d : OsFd) (m : OsMeta) (bs : List ByteG)
     (eof : GoInterface)
     (hfd : 0 ≤ fd.toInt) (hrd : d.readable = true) (h0 : 0 ≤ o.toInt) (hbs : bs.length = m.size)

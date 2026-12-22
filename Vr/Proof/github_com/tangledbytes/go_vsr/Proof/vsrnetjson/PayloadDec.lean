@@ -220,7 +220,7 @@ theorem vsrnet.wp_jdec_logs (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoS
 
 
 /-- `jdecMember_events_Request(b, i, "id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Request_id (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Request.wp_proofId (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Request) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -234,7 +234,7 @@ theorem vsrnet.wp_jdecMember_Request_id (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Request(b, i, "client_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Request_cid (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Request.wp_proofCid (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Request) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -248,7 +248,7 @@ theorem vsrnet.wp_jdecMember_Request_cid (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Request(b, i, "op", p, e)` on a plain string at `i`. -/
-theorem vsrnet.wp_jdecMember_Request_op (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Request.wp_proofOp (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Request) (str rest : List w8) (hs : ∀ c ∈ str, JsonScan.okB c)
     (hb : bs.drop (uint.nat i) = 34#8 :: (str ++ 34#8 :: rest)) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -262,7 +262,7 @@ theorem vsrnet.wp_jdecMember_Request_op (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdec_events_Request(b, i, p, e)` on a request's encoding at `i`. -/
-theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_Request.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.Request) (id cid : Nat) (op rest : List w8) (hid : id < 2 ^ 64)
     (hcid : cid < 2 ^ 64) (hop : PlainStr op)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.reqJV id cid op) ++ rest) :
@@ -340,7 +340,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
         34#8 :: (JsonScan.decN id ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++
           (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_Request_id H b dq bs _ p e _ id _ hv hid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Request.wp_proofId H b dq bs _ p e _ id _ hv hid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int)) +
         (JsonScan.decN id).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length := by
@@ -364,7 +364,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN cid ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_Request_cid H b dq bs _ p e _ cid _ hv hcid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Request.wp_proofCid H b dq bs _ p e _ cid _ hv hcid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN cid).length + 2 : Nat) : Int)) =
@@ -390,7 +390,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op").length + 3 : Nat) : Int))) =
         34#8 :: (op ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_Request_op H b dq bs _ p e _ op _ hplain hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Request.wp_proofOp H b dq bs _ p e _ op _ hplain hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op").length + 3 : Nat) : Int)) +
         1 + op.length + 1 : Nat) : Int)) =
@@ -411,7 +411,7 @@ theorem vsrnet.wp_jdec_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
 
 
 /-- `jdecMember_events_Reply(b, i, "id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Reply_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Reply.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Reply) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -425,7 +425,7 @@ theorem vsrnet.wp_jdecMember_Reply_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Reply(b, i, "client_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Reply_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Reply.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Reply) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -439,7 +439,7 @@ theorem vsrnet.wp_jdecMember_Reply_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Reply(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Reply_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Reply.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Reply) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -453,7 +453,7 @@ theorem vsrnet.wp_jdecMember_Reply_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Reply(b, i, "result", p, e)` on a plain string at `i`. -/
-theorem vsrnet.wp_jdecMember_Reply_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Reply.wp_proof3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Reply) (str rest : List w8) (hs : ∀ c ∈ str, JsonScan.okB c)
     (hb : bs.drop (uint.nat i) = 34#8 :: (str ++ 34#8 :: rest)) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -467,7 +467,7 @@ theorem vsrnet.wp_jdecMember_Reply_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   iapply HΦ; iframe
 
 /-- `jdec_events_Reply(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_Reply.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.Reply) (id : Nat) (cid : Nat) (v : Nat) (res : List w8) (rest : List w8)
     (h_id : id < 2 ^ 64) (h_cid : cid < 2 ^ 64) (h_v : v < 2 ^ 64) (h_res : PlainStr res)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.reply id cid v res)) ++ rest) :
@@ -544,7 +544,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN id ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_Reply_0 H b dq bs _ p e _ id _ hv h_id) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Reply.wp_proof0 H b dq bs _ p e _ id _ hv h_id) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"id").length + 3 : Nat) : Int)) +
         (JsonScan.decN id).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length := by
@@ -566,7 +566,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN cid ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_Reply_1 H b dq bs _ p e _ cid _ hv h_cid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Reply.wp_proof1 H b dq bs _ p e _ cid _ hv h_cid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"client_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN cid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length := by
@@ -588,7 +588,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_Reply_2 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Reply.wp_proof2 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length := by
@@ -610,7 +610,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"result").length + 3 : Nat) : Int))) =
         34#8 :: (res ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb11, ← hV3]; simp
-    wp_apply (vsrnet.wp_jdecMember_Reply_3 H b dq bs _ p e _ res _ hpl_res hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Reply.wp_proof3 H b dq bs _ p e _ res _ hpl_res hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"result").length + 3 : Nat) : Int)) +
         1 + res.length + 1 : Nat) : Int)) = uint.nat i + 1 + 5 + V0.length + 1 + 12 + V1.length + 1 + 11 + V2.length + 1 + 9 + V3.length := by
@@ -627,7 +627,7 @@ theorem vsrnet.wp_jdec_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : Go
     iapply HΦ; iframe
 
 /-- `jdecMember_events_PrepareOK(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_PrepareOK_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_PrepareOK.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.PrepareOK) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -641,7 +641,7 @@ theorem vsrnet.wp_jdecMember_PrepareOK_0 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_PrepareOK(b, i, "op_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_PrepareOK_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_PrepareOK.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.PrepareOK) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -655,7 +655,7 @@ theorem vsrnet.wp_jdecMember_PrepareOK_1 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_PrepareOK(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_PrepareOK_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_PrepareOK.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.PrepareOK) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -669,7 +669,7 @@ theorem vsrnet.wp_jdecMember_PrepareOK_2 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdec_events_PrepareOK(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_PrepareOK.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.PrepareOK) (v : Nat) (k : Nat) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_k : k < 2 ^ 64) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.prepareOK v k rid)) ++ rest) :
@@ -738,7 +738,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_PrepareOK_0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_PrepareOK.wp_proof0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -760,7 +760,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN k ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_PrepareOK_1 H b dq bs _ p e _ k _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_PrepareOK.wp_proof1 H b dq bs _ p e _ k _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN k).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
@@ -782,7 +782,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_PrepareOK_2 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_PrepareOK.wp_proof2 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
@@ -799,7 +799,7 @@ theorem vsrnet.wp_jdec_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     iapply HΦ; iframe
 
 /-- `jdecMember_events_Commit(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Commit_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Commit.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Commit) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -813,7 +813,7 @@ theorem vsrnet.wp_jdecMember_Commit_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Commit(b, i, "commit_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Commit_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Commit.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Commit) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -827,7 +827,7 @@ theorem vsrnet.wp_jdecMember_Commit_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Commit(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Commit_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Commit.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Commit) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -841,7 +841,7 @@ theorem vsrnet.wp_jdecMember_Commit_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)
   iapply HΦ; iframe
 
 /-- `jdec_events_Commit(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_Commit.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.Commit) (v : Nat) (c : Nat) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_c : c < 2 ^ 64) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.commit v c rid)) ++ rest) :
@@ -910,7 +910,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_Commit_0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Commit.wp_proof0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -932,7 +932,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN c ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_Commit_1 H b dq bs _ p e _ c _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Commit.wp_proof1 H b dq bs _ p e _ c _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN c).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length := by
@@ -954,7 +954,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_Commit_2 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Commit.wp_proof2 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length + 1 + 13 + V2.length := by
@@ -971,7 +971,7 @@ theorem vsrnet.wp_jdec_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : G
     iapply HΦ; iframe
 
 /-- `jdecMember_events_StartViewChange(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_StartViewChange_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartViewChange.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -985,7 +985,7 @@ theorem vsrnet.wp_jdecMember_StartViewChange_0 (H : vsrnet.DecSpecs (GF := GF) (
   iapply HΦ; iframe
 
 /-- `jdecMember_events_StartViewChange(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_StartViewChange_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartViewChange.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -999,7 +999,7 @@ theorem vsrnet.wp_jdecMember_StartViewChange_1 (H : vsrnet.DecSpecs (GF := GF) (
   iapply HΦ; iframe
 
 /-- `jdec_events_StartViewChange(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_StartViewChange.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.StartViewChange) (v : Nat) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.startViewChange v rid)) ++ rest) :
@@ -1061,7 +1061,7 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_StartViewChange_0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_StartViewChange.wp_proof0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -1083,7 +1083,7 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_StartViewChange_1 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_StartViewChange.wp_proof1 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 13 + V1.length := by
@@ -1100,7 +1100,7 @@ theorem vsrnet.wp_jdec_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG
     iapply HΦ; iframe
 
 /-- `jdecMember_events_GetState(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_GetState_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_GetState.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.GetState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1114,7 +1114,7 @@ theorem vsrnet.wp_jdecMember_GetState_0 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_GetState(b, i, "op_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_GetState_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_GetState.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.GetState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1128,7 +1128,7 @@ theorem vsrnet.wp_jdecMember_GetState_1 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_GetState(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_GetState_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_GetState.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.GetState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1142,7 +1142,7 @@ theorem vsrnet.wp_jdecMember_GetState_2 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdec_events_GetState(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_GetState.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.GetState) (v : Nat) (k : Nat) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_k : k < 2 ^ 64) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.getState v k rid)) ++ rest) :
@@ -1211,7 +1211,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_GetState_0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_GetState.wp_proof0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -1233,7 +1233,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN k ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_GetState_1 H b dq bs _ p e _ k _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_GetState.wp_proof1 H b dq bs _ p e _ k _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN k).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
@@ -1255,7 +1255,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_GetState_2 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_GetState.wp_proof2 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
@@ -1274,7 +1274,7 @@ theorem vsrnet.wp_jdec_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
 
 
 /-- `jdec_events_Heartbeat(b, i, p, e)` on `{}` at `i`. -/
-theorem vsrnet.wp_jdec_Heartbeat (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_Heartbeat.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.Heartbeat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV .heartbeat) ++ rest) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1308,7 +1308,7 @@ theorem vsrnet.wp_jdec_Heartbeat (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Prepare(b, i, "request", p, e)` on a request's encoding at `i`. -/
-theorem vsrnet.wp_jdecMember_Prepare_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Prepare.wp_proof3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Prepare) (en : Entry) (rest : List w8)
     (h1 : en.req < 2 ^ 64) (h2 : en.cid < 2 ^ 64) (h3 : PlainStr en.op)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.reqJV en.req en.cid en.op) ++ rest) :
@@ -1321,7 +1321,7 @@ theorem vsrnet.wp_jdecMember_Prepare_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   wp_auto
   iStructNamed Hp
-  wp_apply (vsrnet.wp_jdec_Request H b dq bs i _ e _ en.req en.cid en.op rest h1 h2 h3 hb
+  wp_apply (vsrnet.events.jdec_Request.wp_proof H b dq bs i _ e _ en.req en.cid en.op rest h1 h2 h3 hb
    ) $$ [Hs Request] as ⟨Hs, Request⟩
   · iframe
   ihave Hp : (p ↦ { r with Request' := pkg.events.Request.mk (W64 en.req) (W64 en.cid) en.op } :
@@ -1333,7 +1333,7 @@ theorem vsrnet.wp_jdecMember_Prepare_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG
 
 
 /-- `jdecMember_events_Prepare(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Prepare_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Prepare.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Prepare) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1347,7 +1347,7 @@ theorem vsrnet.wp_jdecMember_Prepare_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Prepare(b, i, "op_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Prepare_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Prepare.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Prepare) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1361,7 +1361,7 @@ theorem vsrnet.wp_jdecMember_Prepare_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Prepare(b, i, "commit_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Prepare_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Prepare.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Prepare) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1375,7 +1375,7 @@ theorem vsrnet.wp_jdecMember_Prepare_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG
   iapply HΦ; iframe
 
 /-- `jdecMember_events_Prepare(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_Prepare_4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_Prepare.wp_proof4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.Prepare) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1389,7 +1389,7 @@ theorem vsrnet.wp_jdecMember_Prepare_4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG
   iapply HΦ; iframe
 
 /-- `jdec_events_Prepare(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_Prepare.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.Prepare) (v : Nat) (k : Nat) (c : Nat) (en : Entry) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_k : k < 2 ^ 64) (h_c : c < 2 ^ 64) (h_en1 : en.req < 2 ^ 64) (h_en2 : en.cid < 2 ^ 64) (h_en3 : PlainStr en.op) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.prepare v k c en rid)) ++ rest) :
@@ -1472,7 +1472,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN v ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_Prepare_0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Prepare.wp_proof0 H b dq bs _ p e _ v _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN v).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -1494,7 +1494,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN k ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_Prepare_1 H b dq bs _ p e _ k _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Prepare.wp_proof1 H b dq bs _ p e _ k _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN k).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
@@ -1516,7 +1516,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN c ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_Prepare_2 H b dq bs _ p e _ c _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Prepare.wp_proof2 H b dq bs _ p e _ c _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN c).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
@@ -1538,7 +1538,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"request").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.reqJV en.req en.cid en.op) ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))) := by
       rw [hvz, hb11, ← hV3]
-    wp_apply (vsrnet.wp_jdecMember_Prepare_3 H b dq bs _ p e _ en _ h_en1 h_en2 h_en3 hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Prepare.wp_proof3 H b dq bs _ p e _ en _ h_en1 h_en2 h_en3 hv) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"request").length + 3 : Nat) : Int)) +
         (VsrJson.ser (VsrJson.reqJV en.req en.cid en.op)).length : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length := by
@@ -1560,7 +1560,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN rid ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb14, ← hV4]; simp
-    wp_apply (vsrnet.wp_jdecMember_Prepare_4 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_Prepare.wp_proof4 H b dq bs _ p e _ rid _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN rid).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 10 + V3.length + 1 + 13 + V4.length := by
@@ -1580,7 +1580,7 @@ theorem vsrnet.wp_jdec_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : 
 
 
 /-- `jdecMember_events_DoViewChange(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_DoViewChange_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_DoViewChange.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.DoViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1594,7 +1594,7 @@ theorem vsrnet.wp_jdecMember_DoViewChange_0 (H : vsrnet.DecSpecs (GF := GF) (hG 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_DoViewChange(b, i, "logs", p, e)` on a `[]Log`'s encoding at `i`. -/
-theorem vsrnet.wp_jdecMember_DoViewChange_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_DoViewChange.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.DoViewChange) (es : List Entry) (R : List w8)
     (hes : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.logsJV es) ++ R) :
@@ -1621,7 +1621,7 @@ theorem vsrnet.wp_jdecMember_DoViewChange_1 (H : vsrnet.DecSpecs (GF := GF) (hG 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_DoViewChange(b, i, "last_stable_view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_DoViewChange_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_DoViewChange.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.DoViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1635,7 +1635,7 @@ theorem vsrnet.wp_jdecMember_DoViewChange_2 (H : vsrnet.DecSpecs (GF := GF) (hG 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_DoViewChange(b, i, "op_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_DoViewChange_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_DoViewChange.wp_proof3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.DoViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1649,7 +1649,7 @@ theorem vsrnet.wp_jdecMember_DoViewChange_3 (H : vsrnet.DecSpecs (GF := GF) (hG 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_DoViewChange(b, i, "commit_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_DoViewChange_4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_DoViewChange.wp_proof4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.DoViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1663,7 +1663,7 @@ theorem vsrnet.wp_jdecMember_DoViewChange_4 (H : vsrnet.DecSpecs (GF := GF) (hG 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_DoViewChange(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_DoViewChange_5 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_DoViewChange.wp_proof5 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.DoViewChange) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1677,7 +1677,7 @@ theorem vsrnet.wp_jdecMember_DoViewChange_5 (H : vsrnet.DecSpecs (GF := GF) (hG 
   iapply HΦ; iframe
 
 /-- `jdec_events_DoViewChange(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_DoViewChange.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.DoViewChange) (v : Nat) (es : List Entry) (lnv : Nat) (c : Nat) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_es : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op) (h_lnv : lnv < 2 ^ 64) (h_es_length : es.length < 2 ^ 64) (h_c : c < 2 ^ 64) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.doViewChange ⟨v, es, lnv, c, rid⟩)) ++ rest) :
@@ -1776,7 +1776,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (v) ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_DoViewChange_0 H b dq bs _ p e _ (v) _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_DoViewChange.wp_proof0 H b dq bs _ p e _ (v) _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (v)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -1802,7 +1802,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.logsJV es) ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))))) := by
       rw [hvz, hb5, ← hV1]
-    wp_apply (vsrnet.wp_jdecMember_DoViewChange_1 H b dq bs _ p e _ es _ h_es hv) $$ [Hs Hp]
+    wp_apply (vsrnet.events.jdecMember_DoViewChange.wp_proof1 H b dq bs _ p e _ es _ h_es hv) $$ [Hs Hp]
       as ⟨Hs, %sl', Hp, Hown, Hcap⟩
     · isplitr; · iexact Hset
       iframe
@@ -1831,7 +1831,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"last_stable_view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (lnv) ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_DoViewChange_2 H b dq bs _ p e _ (lnv) _ hv h_lnv) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_DoViewChange.wp_proof2 H b dq bs _ p e _ (lnv) _ hv h_lnv) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"last_stable_view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (lnv)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length := by
@@ -1857,7 +1857,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (es.length) ++ 34#8 :: ([44#8] ++ (M4 ++ (V4 ++ ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb11, ← hV3]; simp
-    wp_apply (vsrnet.wp_jdecMember_DoViewChange_3 H b dq bs _ p e _ (es.length) _ hv h_es_length) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_DoViewChange.wp_proof3 H b dq bs _ p e _ (es.length) _ hv h_es_length) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (es.length)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length := by
@@ -1883,7 +1883,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (c) ++ 34#8 :: ([44#8] ++ (M5 ++ (V5 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb14, ← hV4]; simp
-    wp_apply (vsrnet.wp_jdecMember_DoViewChange_4 H b dq bs _ p e _ (c) _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_DoViewChange.wp_proof4 H b dq bs _ p e _ (c) _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (c)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length := by
@@ -1909,7 +1909,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (rid) ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb17, ← hV5]; simp
-    wp_apply (vsrnet.wp_jdecMember_DoViewChange_5 H b dq bs _ p e _ (rid) _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_DoViewChange.wp_proof5 H b dq bs _ p e _ (rid) _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN (rid)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 23 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length + 1 + 13 + V5.length := by
@@ -1928,7 +1928,7 @@ theorem vsrnet.wp_jdec_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
     iapply HΦ; iframe
 
 /-- `jdecMember_events_StartView(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_StartView_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartView.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartView) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1942,7 +1942,7 @@ theorem vsrnet.wp_jdecMember_StartView_0 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_StartView(b, i, "op_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_StartView_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartView.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartView) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1956,7 +1956,7 @@ theorem vsrnet.wp_jdecMember_StartView_1 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_StartView(b, i, "commit_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_StartView_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartView.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartView) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -1970,7 +1970,7 @@ theorem vsrnet.wp_jdecMember_StartView_2 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_StartView(b, i, "logs", p, e)` on a `[]Log`'s encoding at `i`. -/
-theorem vsrnet.wp_jdecMember_StartView_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartView.wp_proof3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartView) (es : List Entry) (R : List w8)
     (hes : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.logsJV es) ++ R) :
@@ -1997,7 +1997,7 @@ theorem vsrnet.wp_jdecMember_StartView_3 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdecMember_events_StartView(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_StartView_4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_StartView.wp_proof4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.StartView) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -2011,7 +2011,7 @@ theorem vsrnet.wp_jdecMember_StartView_4 (H : vsrnet.DecSpecs (GF := GF) (hG := 
   iapply HΦ; iframe
 
 /-- `jdec_events_StartView(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_StartView.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.StartView) (v : Nat) (k : Nat) (c : Nat) (es : List Entry) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_k : k < 2 ^ 64) (h_c : c < 2 ^ 64) (h_es : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.startView v k c es rid)) ++ rest) :
@@ -2103,7 +2103,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (v) ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_StartView_0 H b dq bs _ p e _ (v) _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_StartView.wp_proof0 H b dq bs _ p e _ (v) _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (v)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -2129,7 +2129,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (k) ++ 34#8 :: ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))))))))) := by
       rw [hvz, hb5, ← hV1]; simp
-    wp_apply (vsrnet.wp_jdecMember_StartView_1 H b dq bs _ p e _ (k) _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_StartView.wp_proof1 H b dq bs _ p e _ (k) _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (k)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length := by
@@ -2155,7 +2155,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (c) ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_StartView_2 H b dq bs _ p e _ (c) _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_StartView.wp_proof2 H b dq bs _ p e _ (c) _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (c)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length := by
@@ -2181,7 +2181,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.logsJV es) ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))) := by
       rw [hvz, hb11, ← hV3]
-    wp_apply (vsrnet.wp_jdecMember_StartView_3 H b dq bs _ p e _ es _ h_es hv) $$ [Hs Hp]
+    wp_apply (vsrnet.events.jdecMember_StartView.wp_proof3 H b dq bs _ p e _ es _ h_es hv) $$ [Hs Hp]
       as ⟨Hs, %sl', Hp, Hown, Hcap⟩
     · isplitr; · iexact Hset
       iframe
@@ -2210,7 +2210,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (rid) ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb14, ← hV4]; simp
-    wp_apply (vsrnet.wp_jdecMember_StartView_4 H b dq bs _ p e _ (rid) _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_StartView.wp_proof4 H b dq bs _ p e _ (rid) _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN (rid)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 9 + V1.length + 1 + 13 + V2.length + 1 + 7 + V3.length + 1 + 13 + V4.length := by
@@ -2229,7 +2229,7 @@ theorem vsrnet.wp_jdec_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b 
     iapply HΦ; iframe
 
 /-- `jdecMember_events_NewState(b, i, "view_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_NewState_0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_NewState.wp_proof0 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.NewState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -2243,7 +2243,7 @@ theorem vsrnet.wp_jdecMember_NewState_0 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_NewState(b, i, "logs", p, e)` on a `[]Log`'s encoding at `i`. -/
-theorem vsrnet.wp_jdecMember_NewState_1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_NewState.wp_proof1 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.NewState) (es : List Entry) (R : List w8)
     (hes : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.logsJV es) ++ R) :
@@ -2270,7 +2270,7 @@ theorem vsrnet.wp_jdecMember_NewState_1 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_NewState(b, i, "commit_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_NewState_2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_NewState.wp_proof2 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.NewState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -2284,7 +2284,7 @@ theorem vsrnet.wp_jdecMember_NewState_2 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_NewState(b, i, "op_num", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_NewState_3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_NewState.wp_proof3 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.NewState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -2298,7 +2298,7 @@ theorem vsrnet.wp_jdecMember_NewState_3 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdecMember_events_NewState(b, i, "replica_id", p, e)` on `"n"` at `i`. -/
-theorem vsrnet.wp_jdecMember_NewState_4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem vsrnet.events.jdecMember_NewState.wp_proof4 (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (p e : Loc) (r : pkg.events.NewState) (n : Nat) (rest : List w8)
     (hb : bs.drop (uint.nat i) = 34#8 :: (JsonScan.decN n ++ 34#8 :: rest)) (hn : n < 2 ^ 64) :
     {{ (b ↦*{dq} bs ∗ p ↦ r : IProp GF) }}
@@ -2312,7 +2312,7 @@ theorem vsrnet.wp_jdecMember_NewState_4 (H : vsrnet.DecSpecs (GF := GF) (hG := h
   iapply HΦ; iframe
 
 /-- `jdec_events_NewState(b, i, p, e)` on the encoding at `i`. -/
-theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
+theorem vsrnet.events.jdec_NewState.wp_proof (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
     (r : pkg.events.NewState) (v : Nat) (es : List Entry) (c : Nat) (k : Nat) (rid : Nat) (rest : List w8)
     (h_v : v < 2 ^ 64) (h_es : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op) (h_c : c < 2 ^ 64) (h_k : k < 2 ^ 64) (h_rid : rid < 2 ^ 64)
     (hb : bs.drop (uint.nat i) = VsrJson.ser (VsrJson.payJV (.newState v es c k rid)) ++ rest) :
@@ -2404,7 +2404,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (v) ++ 34#8 :: ([44#8] ++ (M1 ++ (V1 ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))))))) := by
       rw [hvz, hb2, ← hV0]; simp
-    wp_apply (vsrnet.wp_jdecMember_NewState_0 H b dq bs _ p e _ (v) _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_NewState.wp_proof0 H b dq bs _ p e _ (v) _ hv h_v) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"view_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (v)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length := by
@@ -2430,7 +2430,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"logs").length + 3 : Nat) : Int))) =
         VsrJson.ser (VsrJson.logsJV es) ++ ([44#8] ++ (M2 ++ (V2 ++ ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))))) := by
       rw [hvz, hb5, ← hV1]
-    wp_apply (vsrnet.wp_jdecMember_NewState_1 H b dq bs _ p e _ es _ h_es hv) $$ [Hs Hp]
+    wp_apply (vsrnet.events.jdecMember_NewState.wp_proof1 H b dq bs _ p e _ es _ h_es hv) $$ [Hs Hp]
       as ⟨Hs, %sl', Hp, Hown, Hcap⟩
     · isplitr; · iexact Hset
       iframe
@@ -2459,7 +2459,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (c) ++ 34#8 :: ([44#8] ++ (M3 ++ (V3 ++ ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest)))))))) := by
       rw [hvz, hb8, ← hV2]; simp
-    wp_apply (vsrnet.wp_jdecMember_NewState_2 H b dq bs _ p e _ (c) _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_NewState.wp_proof2 H b dq bs _ p e _ (c) _ hv h_c) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"commit_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (c)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length := by
@@ -2485,7 +2485,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (k) ++ 34#8 :: ([44#8] ++ (M4 ++ (V4 ++ ([125#8] ++ rest))))) := by
       rw [hvz, hb11, ← hV3]; simp
-    wp_apply (vsrnet.wp_jdecMember_NewState_3 H b dq bs _ p e _ (k) _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_NewState.wp_proof3 H b dq bs _ p e _ (k) _ hv h_k) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"op_num").length + 3 : Nat) : Int)) +
         (JsonScan.decN (k)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length := by
@@ -2511,7 +2511,7 @@ theorem vsrnet.wp_jdec_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (b :
     have hv : bs.drop (uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int))) =
         34#8 :: (JsonScan.decN (rid) ++ 34#8 :: ([125#8] ++ rest)) := by
       rw [hvz, hb14, ← hV4]; simp
-    wp_apply (vsrnet.wp_jdecMember_NewState_4 H b dq bs _ p e _ (rid) _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
+    wp_apply (vsrnet.events.jdecMember_NewState.wp_proof4 H b dq bs _ p e _ (rid) _ hv h_rid) $$ [Hs Hp] as ⟨Hs, Hp⟩
     · iframe
     have hez : uint.nat (W64 ((uint.nat (W64 ((uint.nat kw + (go!"replica_id").length + 3 : Nat) : Int)) +
         (JsonScan.decN (rid)).length + 2 : Nat) : Int)) = uint.nat i + 1 + 11 + V0.length + 1 + 7 + V1.length + 1 + 13 + V2.length + 1 + 9 + V3.length + 1 + 13 + V4.length := by
@@ -2581,7 +2581,7 @@ theorem vsrnet.unmarshalOk_Request (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (
   wp_auto
   have hb0 : (pkg.events.encPayload (.request id cid op)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.reqJV id cid op) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_Request H data dq _ (W64 0) p err_ptr _ id cid op [] h1 h2 hm hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_Request.wp_proof H data dq _ (W64 0) p err_ptr _ id cid op [] h1 h2 hm hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -2646,7 +2646,7 @@ theorem vsrnet.unmarshalOk_Reply (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (l 
   wp_auto
   have hb0 : (pkg.events.encPayload (.reply id cid v res)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.reply id cid v res)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_Reply H data dq _ (W64 0) p err_ptr _ id cid v res [] h1 h2 h3 hm hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_Reply.wp_proof H data dq _ (W64 0) p err_ptr _ id cid v res [] h1 h2 h3 hm hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -2711,7 +2711,7 @@ theorem vsrnet.unmarshalOk_Prepare (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (
   wp_auto
   have hb0 : (pkg.events.encPayload (.prepare v k c en rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.prepare v k c en rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_Prepare H data dq _ (W64 0) p err_ptr _ v k c en rid [] h1 h2 h3 h5 h4 hm h6 hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_Prepare.wp_proof H data dq _ (W64 0) p err_ptr _ v k c en rid [] h1 h2 h3 h5 h4 hm h6 hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -2776,7 +2776,7 @@ theorem vsrnet.unmarshalOk_PrepareOK (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   wp_auto
   have hb0 : (pkg.events.encPayload (.prepareOK v k rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.prepareOK v k rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_PrepareOK H data dq _ (W64 0) p err_ptr _ v k rid [] h1 h2 h3 hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_PrepareOK.wp_proof H data dq _ (W64 0) p err_ptr _ v k rid [] h1 h2 h3 hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -2841,7 +2841,7 @@ theorem vsrnet.unmarshalOk_Commit (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) (l
   wp_auto
   have hb0 : (pkg.events.encPayload (.commit v c rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.commit v c rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_Commit H data dq _ (W64 0) p err_ptr _ v c rid [] h1 h2 h3 hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_Commit.wp_proof H data dq _ (W64 0) p err_ptr _ v c rid [] h1 h2 h3 hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -2906,7 +2906,7 @@ theorem vsrnet.unmarshalOk_StartViewChange (H : vsrnet.DecSpecs (GF := GF) (hG :
   wp_auto
   have hb0 : (pkg.events.encPayload (.startViewChange v rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.startViewChange v rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_StartViewChange H data dq _ (W64 0) p err_ptr _ v rid [] h1 h2 hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_StartViewChange.wp_proof H data dq _ (W64 0) p err_ptr _ v rid [] h1 h2 hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -2973,7 +2973,7 @@ theorem vsrnet.unmarshalOk_DoViewChange (H : vsrnet.DecSpecs (GF := GF) (hG := h
   have hb0 : (pkg.events.encPayload (.doViewChange ⟨v, es, lnv, c, rid⟩)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.doViewChange ⟨v, es, lnv, c, rid⟩)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
   ihave #Hroute := vsrnet.logsRoute_of H $$ Hset
-  wp_apply +noauto (vsrnet.wp_jdec_DoViewChange H data dq _ (W64 0) p err_ptr _ v es lnv c rid [] h1 (fun e he => ⟨(hbe e he).1, (hbe e he).2, hm e he⟩) h3 h2 h4 h5 hb0) $$ [Hd Hz]
+  wp_apply +noauto (vsrnet.events.jdec_DoViewChange.wp_proof H data dq _ (W64 0) p err_ptr _ v es lnv c rid [] h1 (fun e he => ⟨(hbe e he).1, (hbe e he).2, hm e he⟩) h3 h2 h4 h5 hb0) $$ [Hd Hz]
     as ⟨Hd, %sl, Hp, Hown, Hcap⟩
   · isplitr
     · iexact Hroute
@@ -3047,7 +3047,7 @@ theorem vsrnet.unmarshalOk_StartView (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   have hb0 : (pkg.events.encPayload (.startView v k c es rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.startView v k c es rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
   ihave #Hroute := vsrnet.logsRoute_of H $$ Hset
-  wp_apply +noauto (vsrnet.wp_jdec_StartView H data dq _ (W64 0) p err_ptr _ v k c es rid [] h1 h2 h3 (fun e he => ⟨(hbe e he).1, (hbe e he).2, hm e he⟩) h4 hb0) $$ [Hd Hz]
+  wp_apply +noauto (vsrnet.events.jdec_StartView.wp_proof H data dq _ (W64 0) p err_ptr _ v k c es rid [] h1 h2 h3 (fun e he => ⟨(hbe e he).1, (hbe e he).2, hm e he⟩) h4 hb0) $$ [Hd Hz]
     as ⟨Hd, %sl, Hp, Hown, Hcap⟩
   · isplitr
     · iexact Hroute
@@ -3120,7 +3120,7 @@ theorem vsrnet.unmarshalOk_GetState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
   wp_auto
   have hb0 : (pkg.events.encPayload (.getState v k rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.getState v k rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_GetState H data dq _ (W64 0) p err_ptr _ v k rid [] h1 h2 h3 hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_GetState.wp_proof H data dq _ (W64 0) p err_ptr _ v k rid [] h1 h2 h3 hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto
@@ -3186,7 +3186,7 @@ theorem vsrnet.unmarshalOk_NewState (H : vsrnet.DecSpecs (GF := GF) (hG := hG)) 
   have hb0 : (pkg.events.encPayload (.newState v es c k rid)).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV (.newState v es c k rid)) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
   ihave #Hroute := vsrnet.logsRoute_of H $$ Hset
-  wp_apply +noauto (vsrnet.wp_jdec_NewState H data dq _ (W64 0) p err_ptr _ v es c k rid [] h1 (fun e he => ⟨(hbe e he).1, (hbe e he).2, hm e he⟩) h2 h3 h4 hb0) $$ [Hd Hz]
+  wp_apply +noauto (vsrnet.events.jdec_NewState.wp_proof H data dq _ (W64 0) p err_ptr _ v es c k rid [] h1 (fun e he => ⟨(hbe e he).1, (hbe e he).2, hm e he⟩) h2 h3 h4 hb0) $$ [Hd Hz]
     as ⟨Hd, %sl, Hp, Hown, Hcap⟩
   · isplitr
     · iexact Hroute
@@ -3257,7 +3257,7 @@ theorem vsrnet.unmarshalOk_Heartbeat (H : vsrnet.DecSpecs (GF := GF) (hG := hG))
   wp_auto
   have hb0 : (pkg.events.encPayload .heartbeat).drop (uint.nat (W64 0)) = VsrJson.ser (VsrJson.payJV .heartbeat) ++ [] := by
     simp [pkg.events.encPayload, VsrJson.encPayload, VsrJson.payJV]
-  wp_apply (vsrnet.wp_jdec_Heartbeat H data dq _ (W64 0) p err_ptr _ [] hb0) $$ [Hd Hz]
+  wp_apply (vsrnet.events.jdec_Heartbeat.wp_proof H data dq _ (W64 0) p err_ptr _ [] hb0) $$ [Hd Hz]
     as ⟨Hd, Hp⟩
   · iframe
   try wp_auto

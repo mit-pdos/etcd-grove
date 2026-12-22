@@ -41,7 +41,7 @@ set_option maxHeartbeats 1000000 in
 /-- `m.Term < r.Term` for a `MsgAppResp` or `MsgHeartbeatResp`: with `checkQuorum` and
 `preVote` both off, and the type neither `MsgPreVote` nor `MsgStorageAppendResp`, the
 stale message is only logged, then `return nil`. `StepC.refl`, nothing received. -/
-theorem wp_Step_Resp_lt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofRespLt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc)

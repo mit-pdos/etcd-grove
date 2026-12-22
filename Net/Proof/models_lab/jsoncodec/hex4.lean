@@ -67,7 +67,7 @@ theorem hex4.wp_proof (wp_byteAt : byteAt.spec (GF := GF) (hG := hG))
     cases h1 : JsonScan.isHexB (bs.getD (uint.nat k + 1) (W8 0)) <;>
     cases h2 : JsonScan.isHexB (bs.getD (uint.nat k + 2) (W8 0)) <;>
     cases h3 : JsonScan.isHexB (bs.getD (uint.nat k + 3) (W8 0)) <;>
-    (repeat' (first | (wp_apply wp_isHex) | (wp_apply wp_hexVal) | (rw [h0]) | (rw [h1]) | (rw [h2]) | (rw [h3]) | wp_auto)) <;>
+    (repeat' (first | (wp_apply isHex.wp_proof) | (wp_apply wp_hexVal) | (rw [h0]) | (rw [h1]) | (rw [h2]) | (rw [h3]) | wp_auto)) <;>
     (simp only [Bool.and_true, Bool.and_false, Bool.true_and, Bool.false_and]
      iapply HΦ
      iexact Hs)

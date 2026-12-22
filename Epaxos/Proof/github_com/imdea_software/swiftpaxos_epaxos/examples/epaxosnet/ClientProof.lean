@@ -64,7 +64,7 @@ local notation "kpkg" => pkg_id.github_com.imdea_software.swiftpaxos_epaxos.exam
 set_option goose.wp.extras true
 
 /-- `attempt()`: some duration. -/
-theorem wp_attempt :
+theorem attempt.wp_proof :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.attempt))
         (Val #()))
@@ -151,7 +151,7 @@ theorem Orch.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 2) (by decide) as %x %Hx
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   have hnc' : EpCfg.cfgD.clients.length < 2 ^ 31 := by
     have := EpCfg.cfgWF.nc_le
@@ -255,7 +255,7 @@ theorem Client.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     simp only [epaxos_dist.Deployment.nr] at h1
     word
   wp_apply (wp_Codec γ) as %cd #Hcd
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (epR γ)) _ _ _ _ cd d
     (fun sys => iprop(⌜sys = interface.mkOk (go.GoType.SliceType go.string) #v.Replicas'⌝)) $$ [] as ⟨⟩
   iframe #

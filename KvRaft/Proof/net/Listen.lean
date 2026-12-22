@@ -31,14 +31,14 @@ theorem Listen.wp_proof : Listen.spec (GF := GF) (hG := hG) := by
   intro nw hnw a
   wp_start as ⟨%Hla, Htok⟩
   wp_auto
-  wp_apply wp_netOk nw hnw
+  wp_apply netOk.wp_proof nw hnw
   (try wp_auto)
   wp_apply wp_extListen a $$ %Hla Htok
   isplit
   · -- a failure
     unfold failV
     wp_auto
-    wp_apply wp_anyListenAddr as %x #Hx
+    wp_apply anyListenAddr.wp_proof as %x #Hx
     wp_apply wp_extAnyString as %nm
     wp_apply wp_kindErr (c := NetErr.sys.code) .sys none nm (fun _ => True) trivial rfl $$ [] as %e #He
     · unfold edAt; itrivial
@@ -56,9 +56,9 @@ theorem Listen.wp_proof : Listen.spec (GF := GF) (hG := hG) := by
   · -- a new listener
     iintro %lid %hl0 Hl #Hlat
     wp_auto
-    wp_apply wp_anyTCPAddr as %x #Hx
+    wp_apply anyTCPAddr.wp_proof as %x #Hx
     (try wp_auto)
-    wp_apply wp_modelFD $$ Hpkg as %fd #Hfd
+    wp_apply modelFD.wp_proof $$ Hpkg as %fd #Hfd
     (try wp_auto)
     wp_alloc tl as Htl
     ipersist Htl

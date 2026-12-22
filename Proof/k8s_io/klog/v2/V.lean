@@ -30,7 +30,7 @@ variable [package_sem : k8s_io.klog.v2.Assumptions]
 
 /-- `newVerbose(level, b)` with no global logger (`logging.logger` `nil`, klog's fact):
 `Verbose{b, nil}`, some `Verbose`. -/
-theorem klog.wp_newVerbose (lv : w32) (b : Bool) :
+theorem klog.newVerbose.wp_proof (lv : w32) (b : Bool) :
     {{ (k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"logger" ↦□ null : IProp GF) }}
       (App (App (Val (@! k8s_io.klog.v2.newVerbose)) (Val #lv)) (Val #b))
     {{ (v : k8s_io.klog.v2.Verbose), RET #v; True }} := by
@@ -72,7 +72,7 @@ theorem klog.V.wp_proof : klog.V.spec (GF := GF) (hG := hG) := by
   wp_auto
   wp_if_destruct
   · -- `-v` at least the level
-    wp_apply (klog.wp_newVerbose l true)
+    wp_apply (klog.newVerbose.wp_proof l true)
     · iexact Hlogger
     iintro %v -
     wp_auto
@@ -90,7 +90,7 @@ theorem klog.V.wp_proof : klog.V.spec (GF := GF) (hG := hG) := by
     imod Hmask with -
     imodintro
     wp_auto
-    wp_apply (klog.wp_newVerbose l false)
+    wp_apply (klog.newVerbose.wp_proof l false)
     · iexact Hlogger
     iintro %v -
     wp_auto

@@ -232,11 +232,11 @@ theorem acceptloop_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semant
     imodintro
     isplitl [Hgs]
     · rcases Hnode with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
-      · iapply wp_boot_server _ (cmd.server.wp_main net.Listen.wp_proof
+      · iapply wp_boot_server _ (cmd.server.main.wp_proof net.Listen.wp_proof
           net.Listener.Accept.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
           net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan
-      · iapply wp_boot_client _ (cmd.client.wp_main wire.wp_RandomInt net.Dial.wp_proof
+      · iapply wp_boot_client _ (cmd.client.main.wp_proof wire.wp_RandomInt net.Dial.wp_proof
           (wire.ReadFull.wp_proof net.Conn.Read.wp_proof) net.Conn.Write.wp_proof
           net.Conn.Close.wp_proof sync.WaitGroup.wp_Add sync.WaitGroup.wp_Done
           sync.WaitGroup.wp_Wait γm) $$ [] Hgs

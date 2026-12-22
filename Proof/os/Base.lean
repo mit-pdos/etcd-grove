@@ -102,7 +102,7 @@ def heldByte (rs : List (Nat × DFrac × List ByteG)) (i : Nat) (b : w8) : Prop 
 variable [syscall.Assumptions] in
 /-- `modelWrapErrno(op, inner, e)` (`f.wrapErr(op, Errno(e))`) for the file whose inner `file` is
 `inner`, `e ≠ 0`: a fresh `*PathError` as an `error`. -/
-theorem wp_wrapErrno (op : GoString) (inner : Loc) (name : GoString) (e : w64)
+theorem modelWrapErrno.wp_proof (op : GoString) (inner : Loc) (name : GoString) (e : w64)
     (Φ : val → IProp GF) :
     structFieldRef os.file go!"name" inner ↦□ name -∗
       (∀ pe : Loc, Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) -∗

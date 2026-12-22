@@ -33,7 +33,7 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 attribute [local instance] HeapGS.goose_globalGS
 
-theorem wp_applySMRLogic (pr bm : Loc) (st : pure.Store) (cs : GoSlice)
+theorem Proxy.applySMRLogic.wp_proof (pr bm : Loc) (st : pure.Store) (cs : GoSlice)
     (cbs : List raxos.proto.client.ClientBatch) (bs : List Batch)
     (hok : ∀ b ∈ bs, ∀ c ∈ b.cmds, cmdOk c) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ pr.[Proxy, go!"benchmark"] ↦□ bm ∗
@@ -46,11 +46,11 @@ theorem wp_applySMRLogic (pr bm : Loc) (st : pure.Store) (cs : GoSlice)
         ⌜∀ o ∈ outs, stateOk (clientMI 0) o.state'⌝ }} := by
   wp_start as ⟨#Hbm, Hkv, #Hcs, Hrep⟩
   wp_auto
-  wp_apply wp_Execute bm st cs cbs bs hok $$ [Hkv Hrep] as %rs %outs H
+  wp_apply Benchmark.Execute.wp_proof bm st cs cbs bs hok $$ [Hkv Hrep] as %rs %outs H
   · iframe Hkv Hrep Hcs
   wp_end
 
-theorem wp_executeClientBatches (γ : QNames) (γs : GName) (pr cb bm ebm : Loc) (sl : GoSlice)
+theorem Proxy.executeClientBatches.wp_proof (γ : QNames) (γs : GName) (pr cb bm ebm : Loc) (sl : GoSlice)
     (ids : List GoString) (Bm : GMap GoString Batch) (es : ExecSt) (E : GMap GoString Bool)
     (hE : doneRel E es.done) (hB : ∀ x ∈ ids, (Bm !! x).isSome)
     (hcmd : ∀ x b, Bm !! x = some b → b.sender ≠ -1 → ∀ c ∈ b.cmds, cmdOk c)
@@ -258,7 +258,7 @@ theorem wp_executeClientBatches (γ : QNames) (γs : GName) (pr cb bm ebm : Loc)
       rw [hb'] at hc
       simp only [liveB, hb', Option.getD_some, decide_eq_true_eq] at hxl
       exact hcmd x b' hb' hxl c hc
-    wp_apply wp_applySMRLogic pr bm es.store bsl cbv _ hok $$ [Hkv Hrep] as %rs %outs ⟨Hkv, Hrs, Houts, %Hst⟩
+    wp_apply Proxy.applySMRLogic.wp_proof pr bm es.store bsl cbv _ hok $$ [Hkv Hrep] as %rs %outs ⟨Hkv, Hrs, Houts, %Hst⟩
     · iframe Hbm Hkv Hbsl Hrep
     -- the slot's execution, as the Go code did it
     have Hcm : (((freshIds es.done ids).filter (liveB (fun x => Bm !! x))).map

@@ -69,7 +69,7 @@ abbrev DB.Snapshot.readerSpec : Prop :=
        ⌜err ≠ interface.nil⌝) }}
 
 set_option maxHeartbeats 4000000 in
-theorem DB.Snapshot.wp_reader (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
+theorem DB.Snapshot.wp_proofReader (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
     (wp_pageAt : pageAt.spec (GF := GF) (hG := hG))
     (wp_ReadAt : os.File.ReadAt.specRacy (GF := GF) (hG := hG)) :
     DB.Snapshot.readerSpec (GF := GF) (hG := hG) := by
@@ -451,7 +451,7 @@ theorem DB.Snapshot.wp_reader (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
           · iunfold dbReader; iexists f', fd', p; iframe; iframe #
           iframe Hoo; iright; ipureintro; intro h; cases h
 
-/-- `DB.Snapshot.wp_reader`, the reader slot borrowed from `isDB`'s pool with the thread token and
+/-- `DB.Snapshot.wp_proofReader`, the reader slot borrowed from `isDB`'s pool with the thread token and
 given back after. -/
 theorem DB.Snapshot.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
     (wp_pageAt : pageAt.spec (GF := GF) (hG := hG))
@@ -464,7 +464,7 @@ theorem DB.Snapshot.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
   imod dbReader_borrow γ db $$ [Htok] with ⟨Hrd, Hloan⟩
   · iframe; iframe #
   imodintro
-  wp_apply DB.Snapshot.wp_reader wp_meta wp_pageAt wp_ReadAt γ db t o $$ [$Hdb $Hrd $Hlast $Hoo]
+  wp_apply DB.Snapshot.wp_proofReader wp_meta wp_pageAt wp_ReadAt γ db t o $$ [$Hdb $Hrd $Hlast $Hoo]
     as %txid %v %has %err ⟨Hrd, Hoo, Hres⟩
   imod dbReader_giveBack γ db $$ [Hloan Hrd] with Htok
   · iframe

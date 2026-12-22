@@ -49,7 +49,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`bootstrapNewWAL(cfg, cl)` over the unborn WAL store** (I-W, I-F, I-S; `bootstrap.go:892-916`): the metadata
 (`marshalWALMetadata`: `walMetaEnc nodeID cid`), `wal.Create` in the configuration's WAL directory at the member
 (`walCreate_member`, which also hands over arm `U`'s `FU`, I-F), no `SetUnsafeNoFsync` (`cfg.UnsafeNoFsync` false), the record. -/
-theorem bootstrapNewWAL.wp_freshU
+theorem bootstrapNewWAL.wp_proofFreshU
     (hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG))
     (hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
@@ -109,8 +109,8 @@ theorem bootstrapNewWAL.wp_freshU
   iframe
 
 /-- **`bootstrapStorage(cfg, be, nil, cl)` over the unborn WAL store** (`bootstrap.go:231-240`): `bootstrapNewWAL`
-(`bootstrapNewWAL.wp_freshU`), then the record. -/
-theorem bootstrapStorage.wp_freshU
+(`bootstrapNewWAL.wp_proofFreshU`), then the record. -/
+theorem bootstrapStorage.wp_proofFreshU
     (hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG))
     (hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
@@ -130,7 +130,7 @@ theorem bootstrapStorage.wp_freshU
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
   wp_start as ⟨#Hzlg, Hc, Hcid, Hs, #Hmi, Hb⟩
   wp_auto
-  wp_apply (bootstrapNewWAL.wp_freshU hMeta hID hWALDir K RH RU FU cl id γw γd γc γt γa W cfg hS hmk hM c bc dq dqc
+  wp_apply (bootstrapNewWAL.wp_proofFreshU hMeta hID hWALDir K RH RU FU cl id γw γd γc γt γa W cfg hS hmk hM c bc dq dqc
       cid d0 hdb Hnf Hwne) $$ [Hc Hcid Hs Hb]
     as %w ⟨%bw, %h, Hw, %Hbw, Hh, Hwa, H0, Hfu, Hc, Hcid⟩
   · iframe Hc Hcid Hs Hb; iframe #

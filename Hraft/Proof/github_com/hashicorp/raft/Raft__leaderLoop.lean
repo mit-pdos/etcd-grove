@@ -1448,7 +1448,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         icases Hccv' with ⟨#Hss, %Hssok⟩
         iunfold cfgOpt at Hlat
         icases Hlat with ⟨%ss2, #Hss2, -⟩
-        wp_apply (configurations.wp_Clone wp_Clone _ ccfg cfg cidx li ss ss2 DFrac.discard
+        wp_apply (configurations.Clone.wp_proof wp_Clone _ ccfg cfg cidx li ss ss2 DFrac.discard
           DFrac.discard) $$ [$Hcfgs $Hss $Hss2] as %cf ⟨Hcfgs, -, -, Hcs, %Hci⟩
         ihave Hm := Hm $$ Hcfgs
         imod ownSlice_persist $$ Hcs with #Hcs

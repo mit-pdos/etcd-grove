@@ -35,7 +35,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : encoding.binary.Assumptions]
 
-theorem wp_littleEndian_PutUint16 (le : littleEndian) (b : GoSlice) (space rem : List w8)
+theorem littleEndian.PutUint16.wp_proof (le : littleEndian) (b : GoSlice) (space rem : List w8)
     (v : w16) (Hlen_space : space.length = 2) :
     {{ (b ↦* (space ++ rem) : IProp GF) }}
       (App (App (Val (le @!! littleEndian.ty @!! go!"PutUint16")) (Val #b)) (Val #v))
@@ -69,7 +69,7 @@ theorem wp_littleEndian_PutUint16 (le : littleEndian) (b : GoSlice) (space rem :
   simp only [u16Le, List.cons_append, List.nil_append, List.set_cons_succ, List.set_cons_zero]
   iexact Hb
 
-theorem wp_littleEndian_Uint16 (le : littleEndian) (b : GoSlice) (w0 w1 : w8) (rem : List w8)
+theorem littleEndian.Uint16.wp_proof (le : littleEndian) (b : GoSlice) (w0 w1 : w8) (rem : List w8)
     (dq : DFrac) :
     {{ (b ↦*{dq} ([w0, w1] ++ rem) : IProp GF) }}
       (App (Val (le @!! littleEndian.ty @!! go!"Uint16")) (Val #b))
@@ -116,7 +116,7 @@ theorem wp_LittleEndian_PutUint16 (b : GoSlice) (space rem : List w8) (v : w16)
   ihave #Hinit := isInit_access $$ Hpkg
   icases Hinit with ⟨#Hle, -⟩
   wp_auto
-  wp_apply wp_littleEndian_PutUint16 _ b space rem v Hlen $$ [$Hb] as Hb
+  wp_apply littleEndian.PutUint16.wp_proof _ b space rem v Hlen $$ [$Hb] as Hb
   iapply HΦ $$ Hb
 
 /-- `(*littleEndian).Uint16` on the global `LittleEndian`. -/
@@ -131,7 +131,7 @@ theorem wp_LittleEndian_Uint16 (b : GoSlice) (w0 w1 : w8) (rem : List w8) (dq : 
   ihave #Hinit := isInit_access $$ Hpkg
   icases Hinit with ⟨#Hle, -⟩
   wp_auto
-  wp_apply wp_littleEndian_Uint16 _ b w0 w1 rem dq $$ [$Hb] as %r ⟨%Hr, Hb⟩
+  wp_apply littleEndian.Uint16.wp_proof _ b w0 w1 rem dq $$ [$Hb] as %r ⟨%Hr, Hb⟩
   iapply HΦ
   iframe Hb; ipureintro; exact Hr
 

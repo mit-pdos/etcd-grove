@@ -45802,3 +45802,28 @@ request any more: unsound (#84 7554349777, the full sender table).
 `Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
+
+## Proof names: `<F>.wp_proof<Variant>`, checked on the proof terms (2026-12-22, branch `p2-wpnames/2026-12-22`)
+
+**Context.** The scripts that count verified Go (`etc/theorem-loc.py`, the paper's) credit a function when a theorem
+named `<F>.wp_proof...` proves it. The auth store's admin functions were proved as `authStore.UserDelete.wp_batch` and
+the like, so nobody counted them; a survey of the whole repository (the constants each theorem's term uses, from every
+root) found the same under many forms: `F.wp_x`, `wp_F`, `T.wp_F`, `F_wp`, `F_proof`, `F.spec_holds`, and names that do
+not name the function (`auth.keeper_run`). About 8,500 Go lines of bodies were stepped into with no counted name between
+them and the root, and about as many again were counted only as "inline" in a caller although a theorem of their own
+proves them.
+
+**Decision.** A theorem that steps into a function's body as its proof is `[Pkg.][T.]F.wp_proof` or
+`[Pkg.][T.]F.wp_proof<Variant>`, wherever it is declared; 2,722 theorems were renamed (copies included), no statement changed (every constant's type and every definition's value, compared by hash with the base build). The rule is
+checked on the proof terms, not the text: `etc/tcb-report.lean` lists each theorem that uses a body and has no counted
+name, `etc/proof-names-check.py` (in `etc/gates.sh`) refuses those named after the function in another form, and those
+some root reaches without passing a counted name. The exceptions (`etc/proof-names-baseline.txt`) are the misnamed ones left (its last section, to rename) and theorems about
+several one-line methods at once, about a program that never runs, or about a value.
+
+**What the rename needed.** The import tiers read a module with a `wp_proof` as one function's proof, which only a linking
+module may import. The lemma modules whose theorems were renamed stay defs modules: `etc/tier-defs.txt` lists them, and
+the `Link` generators do not link what they declare. A theorem's name opens namespaces in its own statement:
+`theorem Table.Get.wp_proofCore` makes `zero_val` the instance `Table.zero_val`; write `_root_.Perennial.zero_val`.
+
+**Not done.** A caller's proof that steps into its callee's body in place is not a naming matter (#86); neither is a
+`wp_proof` of a spec specialized to one instance, whose function is the generic one.

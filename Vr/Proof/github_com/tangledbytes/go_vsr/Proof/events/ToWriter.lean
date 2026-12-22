@@ -47,7 +47,7 @@ set_option goose.wp.extras true
 
 /-- `events.Event.ToWriter.spec`, for any codec instance `C` (unused: the driver's is used), over
 `NewEncoder.spec`, `Encoder.Encode_conn.spec` (the main tree's) and `vsrnet.codecOk`. -/
-theorem events.Event.ToWriter.wp'
+theorem events.Event.ToWriter.wp_proof'
     (wp_NewEncoder : encoding.json.NewEncoder.spec (GF := GF) (hG := hG))
     (wp_Encode : encoding.json.Encoder.Encode_conn.spec (GF := GF) (hG := hG))
     (codec_ok : examples.vsrnet.codecOk (GF := GF) (hG := hG)) :

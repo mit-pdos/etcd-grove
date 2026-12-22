@@ -32,7 +32,7 @@ theorem proto.ClonePb.wp_proof : proto.ClonePb.spec (GF := GF) (hG := hG) := by
   obtain ⟨hty, htyM, fresh, -, -, -, -, -, wp_Clone⟩ := hI
   wp_start as #Hro
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
+  wp_apply (modelOf.wp_proofPb I hty l)
   wp_apply (wp_Clone l c) $$ [$Hro] as %l' Hc
   simp only [htyM, ↓reduceIte]
   wp_auto

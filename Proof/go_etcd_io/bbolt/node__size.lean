@@ -40,7 +40,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 omit hos in
-private theorem node.pageElementSize.wp_spec (nl : Loc) (nv : node) (dq : DFrac) :
+private theorem node.pageElementSize.wp_proofSpec (nl : Loc) (nv : node) (dq : DFrac) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ nl ↦{dq} nv }}
     (App (Val (nl @!! go.GoType.PointerType node.ty @!! go!"pageElementSize")) (Val #()))
   {{ RET #(W64 16); nl ↦{dq} nv }} := by
@@ -66,7 +66,7 @@ theorem node.size.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF) (hG :
   ihave %Hsl := ownSlice_len _ _ _ $$ Hs
   icases typedPointsto_not_null_dup _ _ _ $$ Hn with ⟨Hn, %Hnn⟩
   wp_auto
-  wp_apply node.pageElementSize.wp_spec $$ [$Hn] as Hn
+  wp_apply node.pageElementSize.wp_proofSpec $$ [$Hn] as Hn
   try wp_auto
   try unfold internal.common.PageHeaderSize
   try wp_auto

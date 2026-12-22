@@ -39,7 +39,7 @@ theorem Conn.SetReadDeadline.wp_proof : Conn.SetReadDeadline.spec (GF := GF) (hG
   iStructNamed Hv
   (try wp_method_call)
   wp_auto
-  wp_apply wp_conn_ok _ fd Hfdn $$ conn
+  wp_apply conn.ok.wp_proof _ fd Hfdn $$ conn
   iStructNamed conn
   wp_auto
   wp_apply wp_fd_SetReadDeadline fd cn s a _ _ _ tm Q $$ Hfd Hat HAU as %res %e HQ #He

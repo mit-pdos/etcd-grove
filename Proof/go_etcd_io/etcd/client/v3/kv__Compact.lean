@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `kv.Compact` for any spec registered for `Compact` (`kv.Compact.specG`): `OpCompact`, its
 request, the retry client's `Compact` at the spec, the error through `ContextError`. -/
-theorem kv.Compact.wp_generic
+theorem kv.Compact.wp_proofGeneric
     (wp_OpCompact : OpCompact.spec (GF := GF) (hG := hG))
     (wp_toRequest : CompactOp.toRequest.spec (GF := GF) (hG := hG))
     (wp_retry_Compact : retryKVClient.Compact.spec (GF := GF) (hG := hG))
@@ -86,7 +86,7 @@ theorem kv.Compact.wp_generic
       ipureintro
       exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
 
-/-- `kv.Compact` on a `*kv` of etcd's KV `γ` (stage A, 2026-11-27): `kv.Compact.wp_generic` at the
+/-- `kv.Compact` on a `*kv` of etcd's KV `γ` (stage A, 2026-11-27): `kv.Compact.wp_proofGeneric` at the
 view spec its endpoints register on a compacting cluster (`isKv`, `kvRegsV_rpcCompact`), met by the
 caller's revision reached. -/
 theorem kv.Compact.wp_proof
@@ -103,7 +103,7 @@ theorem kv.Compact.wp_proof
   iunfold isKv at Hkv
   icases Hkv with ⟨%addrs, #Hobj, #Hregs, -⟩
   icases (kvObjAt_conn api addrs).1 $$ Hobj with ⟨%conn, #Hobj⟩
-  iapply (kv.Compact.wp_generic wp_OpCompact wp_toRequest wp_retry_Compact wp_ContextError api conn
+  iapply (kv.Compact.wp_proofGeneric wp_OpCompact wp_toRequest wp_retry_Compact wp_ContextError api conn
     addrs ci om cd rev (etcdCompactSpecV γ) (fun _ => iprop(True))) $$ [Hlt]
   · iframe #
     iframe Hlt

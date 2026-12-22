@@ -5,7 +5,7 @@
 Over a semantics whose steps satisfy the premise **no I/O error on chosen files**
 (`FsStepSat (NoIoErr S)`, every inode covered: `hS`), the tail's fdatasync succeeds: `wp_tailFsyncNE`
 (`wp_tailFsync` strengthened by `wp_ext_post`: its step returns 0), and the wrappers
-`syscall.Fdatasync.wp_tailNE`, `fileutil.Fdatasync.wp_tailNE`/`wp_tailWNE` (the proofs of
+`syscall.Fdatasync.wp_proofTailNE`, `fileutil.Fdatasync.wp_tailNE`/`wp_proofTailWNE` (the proofs of
 `TailFdatasync.lean` with the failure arm gone).
 -/
 module
@@ -57,8 +57,8 @@ theorem wp_tailFsyncNE (hS : ∀ st i, Sio.ino st i) (Mr : WalMarshal) (R : Root
   · iapply HΦ $$ Hfd Hk Hv Hcf Hm Hb Hs
   · exact absurd rfl h0.1
 
-/-- **`syscall.Fdatasync` of the tail with no error** (`syscall.Fdatasync.wp_tail`). -/
-theorem syscall.Fdatasync.wp_tailNE [syscall.Assumptions] (hS : ∀ st i, Sio.ino st i)
+/-- **`syscall.Fdatasync` of the tail with no error** (`syscall.Fdatasync.wp_proofTail`). -/
+theorem syscall.Fdatasync.wp_proofTailNE [syscall.Assumptions] (hS : ∀ st i, Sio.ino st i)
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
@@ -78,12 +78,12 @@ theorem syscall.Fdatasync.wp_tailNE [syscall.Assumptions] (hS : ∀ st i, Sio.in
   wp_apply wp_tailFsyncNE hS Mr R jr r dir γ H md cuts wr m bs fd dq d _ ic hm hwr
     $$ Harea Hil Hfd Hk Hv Hcf Hm Hb as Hfd Hk Hv Hcf Hm Hb Hs
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe
 
-/-- **`fileutil.Fdatasync` of the tail with no error** (`fileutil.Fdatasync.wp_tail`). -/
+/-- **`fileutil.Fdatasync` of the tail with no error** (`fileutil.Fdatasync.wp_proofTail`). -/
 theorem fileutil.Fdatasync.wp_tailNE [syscall.Assumptions]
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (hS : ∀ st i, Sio.ino st i)
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
@@ -103,7 +103,7 @@ theorem fileutil.Fdatasync.wp_tailNE [syscall.Assumptions]
   wp_apply wp_Fd f fd name (DFrac.own 1) $$ Hf as Hf
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
-  wp_apply syscall.Fdatasync.wp_tailNE hS Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
+  wp_apply syscall.Fdatasync.wp_proofTailNE hS Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
     (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1.win.winT hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as ⟨Hfd, Hk, Hv, Hcf, Hm, Hb, #Hs⟩
   · iframe Hil; iframe; iexact Harea
@@ -120,8 +120,8 @@ theorem fileutil.Fdatasync.wp_tailNE [syscall.Assumptions]
   · iapply tailVar_unfold $$ Hv
 
 /-- **`fileutil.Fdatasync` of the tail in a resize window with no error**
-(`fileutil.Fdatasync.wp_tailW`): the tail exact again, every byte durable. -/
-theorem fileutil.Fdatasync.wp_tailWNE [syscall.Assumptions]
+(`fileutil.Fdatasync.wp_proofTailW`): the tail exact again, every byte durable. -/
+theorem fileutil.Fdatasync.wp_proofTailWNE [syscall.Assumptions]
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (hS : ∀ st i, Sio.ino st i)
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64)
@@ -142,7 +142,7 @@ theorem fileutil.Fdatasync.wp_tailWNE [syscall.Assumptions]
   wp_apply wp_Fd f fd name (DFrac.own 1) $$ Hf as Hf
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
-  wp_apply syscall.Fdatasync.wp_tailNE hS Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
+  wp_apply syscall.Fdatasync.wp_proofTailNE hS Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
     (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1 hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as ⟨Hfd, Hk, Hv, Hcf, Hm, Hb, #Hs⟩
   · iframe Hil; iframe; iexact Harea

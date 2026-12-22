@@ -27,7 +27,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [EpBufioDeps GF]
 
-theorem replica.Replica.ReplyProposeTS.spec_holds
+theorem replica.Replica.ReplyProposeTS.wp_proofHolds
     (hM : replica.defs.ProposeReplyTS.Marshal.spec (GF := GF)) : replica.Replica.ReplyProposeTS.spec (GF := GF) := by
   intro γ r id L p Rext reply w mu cid o v vsl ts dq dq'
   wp_start as ⟨%Hv, #Hfw, Hrep, Hvsl, #Hcw, Hrt, #Hfired⟩

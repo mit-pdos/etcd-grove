@@ -2,7 +2,7 @@
 **A started member's store answers the trivial contract** (#99, helper "http", 2026-12-19): from the server's peer
 footprint (`srvPeerServeOk`, its read view's KV invariant), each `HashByRev` read's atomic update for the answer
 contract that claims nothing (`hkvAnsSrc E.γ (fun _ _ => True)`). The interim source the dist member's run
-(`MainLogger.wp_runC`, `wp_runB`) gives the peer hashKV route while the network's `hkv` claims nothing
+(`MainLogger.wp_proofRunC`, `wp_proofRunB`) gives the peer hashKV route while the network's `hkv` claims nothing
 (`memberNet`'s); the cluster's contract (`CorruptionCheck.hkvMemberAns`) has its source from
 `CorruptionCheck.hkvAnsSrc_of_store`, which needs the member's names to be the history's (`v3rpc.memberOf`).
 Untrusted: a proved lemma. Lean-first.
@@ -82,7 +82,7 @@ theorem hkvAnsSrc_trivial (hp : persistent.law (GF := GF)) (s : Loc) (E : apply.
     iintro !> %kh %cur %_
     itrivial
 
-/-- The default of the member run's `hkv` tie (`MainLogger.wp_runC`, `wp_runB`): at a network names `γn` equal to
+/-- The default of the member run's `hkv` tie (`MainLogger.wp_proofRunC`, `wp_proofRunB`): at a network names `γn` equal to
 `memberNet …` (whose `hkv` claims nothing), the trivial contract's content implies it. -/
 macro "hkv_tie_trivial" : tactic =>
   `(tactic| (intro R w; subst_vars; show _ ⊢ iprop(True); iintro -; ipureintro; trivial))

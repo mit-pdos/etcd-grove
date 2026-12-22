@@ -85,7 +85,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
   try wp_auto
   try rw [decide_eq_false (show child d b ≠ [] by simp [child])]
   try wp_auto
-  wp_apply os.wp_endsWithDot_child d b hb
+  wp_apply os.endsWithDot.wp_proofChild d b hb
   imod osLogLb_0 with #Hlb
   icases (os.osCallPerm_halves _ 1).2 $$ Hperm with ⟨Hg, Hperm⟩
   icases osCallPerm_child R d b _ _ _ $$ Hp Hg with ⟨Hp, Hg⟩
@@ -127,7 +127,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
           simp only [fmtErrorOkOrNil]; itrivial
       rw [decide_eq_false he22]
       try wp_auto
-      wp_apply os.wp_splitPath_child d b hb hd
+      wp_apply os.splitPath.wp_proofChild d b hb hd
       wp_apply os.model.wp_openLoop_spine d R j (DFrac.own qd) (1 : Qp).half $$ [Hp Hperm]
         as %fd %eo ⟨Hp, Hperm, Ho⟩
       · iframe; iframe #
@@ -141,9 +141,9 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
         try wp_auto
         simp only [decide_eq_false (show eo ≠ W64 0 from heo), Bool.not_false]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ eo heo $$ Hsys as %pe #Hok
+        wp_apply os.modelPathError.wp_proofOk _ _ eo heo $$ Hsys as %pe #Hok
         mk_outL hlo.1 hlw
         rm_finS (fun hg _ hne _ => hg hne)
           iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
@@ -219,7 +219,7 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
           simp only [fmtErrorOkOrNil]; itrivial
       rw [decide_eq_false he22]
       try wp_auto
-      wp_apply os.wp_splitPath_child d b hb hd
+      wp_apply os.splitPath.wp_proofChild d b hb hd
       wp_apply os.model.wp_openLoop_spineW d R j (DFrac.own qd) (1 : Qp).half $$ [Hp Hperm]
         as %fd %eo ⟨Hp, Hperm, Ho⟩
       · iframe; iframe #
@@ -230,9 +230,9 @@ theorem os.RemoveAll.wp_proofSubS : os.RemoveAll.specSubS (GF := GF) (hG := hG) 
         try wp_auto
         simp only [decide_eq_false (show eo ≠ W64 0 from heo.1), Bool.not_false]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ eo heo.1 $$ Hsys as %pe #Hok
+        wp_apply os.modelPathError.wp_proofOk _ _ eo heo.1 $$ Hsys as %pe #Hok
         icases os.fmtErrorOk_ne_nil _ $$ Hok with %hne0
         ihave Hst := os.rmAllOutP_true _ _ _ _ _ _ $$ Hst
         mk_outD True False (fun h0 => h0.elim)

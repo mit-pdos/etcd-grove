@@ -144,7 +144,7 @@ macro "request_tail" : tactic => `(tactic| (
   irename Hlogger => Hlogger0
   ihave #Hlogger : log.slog.isLogger vn.logger' $$ []
   · rw [hvnLg]; iexact Hlogger0
-  wp_apply (replica.wp_recordRequest rp vn tbl req.ClientID' req.ID') $$ [Hr Htbl]
+  wp_apply (replica.Replica.recordRequest.wp_proof rp vn tbl req.ClientID' req.ID') $$ [Hr Htbl]
     as ⟨Hr, Htbl⟩
   · iframe Hr; rw [hvnT]; iexact Htbl
   -- the Prepares
@@ -187,7 +187,7 @@ macro "request_tail" : tactic => `(tactic| (
     · iexact member
     wp_log
     ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
-    wp_apply (replica.wp_sendPrepareToBackup H rp vn γ tcp C F m req)
+    wp_apply (replica.Replica.sendPrepareToBackup.wp_proof H rp vn γ tcp C F m req)
       $$ [Hr Hsender] as %err ⟨Hr, Hsender, #Herr⟩
     · iframe Hr Hsender Ham Hprep2
       unfold replica.sendCtx
@@ -293,7 +293,7 @@ set_option goose.wp.extras true
 
 set_option maxHeartbeats 6000000 in
 /-- A client request (valid), from a source `Send` may be given. -/
-theorem replica.wp_onRequest (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onRequest.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (req : events.Request) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗ network.addrOk tcp src ∗
@@ -316,11 +316,11 @@ theorem replica.wp_onRequest (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc)
   · wp_log
     close_own
   have Hst0 := Hif
-  wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   wp_if_destruct
   rotate_left
-  · wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+  · wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
     · iframe Hr Hms; ipureintro; exact Hmslen
     wp_log
     close_own
@@ -359,7 +359,7 @@ theorem replica.wp_onRequest (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc)
             have h := hf _ (List.mem_singleton_self _)
             rw [heq] at h; exact h)
           $$ Hsize Hsys Hrep Hrf1 with ⟨Hrep, #Hrf2⟩
-        wp_apply (replica.wp_sendReplyToClient H rp v γ tcp C F src req.ClientID' req.ID'
+        wp_apply (replica.Replica.sendReplyToClient.wp_proof H rp v γ tcp C F src req.ClientID' req.ID'
             d.Result') $$ [Hr Hsender] as %err ⟨Hr, Hsender, #Herr⟩
         · iframe Hr Hsender Ha Hrf2
           unfold replica.sendCtx

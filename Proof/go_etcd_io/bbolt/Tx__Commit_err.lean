@@ -1,6 +1,6 @@
 /-
 The internal spec `Tx.Commit_err` (below) and its proof (U10g of `notes/bbolt-proof-plan.md`;
-design §3.11): the writer's `boltTx` opened as `Tx.Rollback.wp_writer` does (`boltTxDef_wtxW`,
+design §3.11): the writer's `boltTx` opened as `Tx.Rollback.wp_proofWriter` does (`boltTxDef_wtxW`,
 `txExcl_take`, `txExclWGap_holds`); the logger and its deferred line; `rebalance`, `spill`, the
 root's header, the old freelist page freed, `commitFreelist` (or `NoFreelistSync`), `grow`,
 `write`, `writeMeta` (the commit point `commitStep_commit`), `close`. Every error path ends at

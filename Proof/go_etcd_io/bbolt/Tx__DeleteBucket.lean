@@ -2,7 +2,7 @@
 The proof of `Spec/go_etcd_io/bbolt/Tx__DeleteBucket.lean` (U7m, `notes/bbolt-proof-plan.md`): over
 `wtxW` (`boltTxDef_wtxW`) with the exclusive part taken out (`Write/DelBktXcl.dbk_open`: mode
 `false`, the database side `wdbW` for `child.free()`), `tx.root.DeleteBucket(name)` by
-`Write.Bucket.DeleteBucket.wp_root` (`Write/DelBktWp`); the exclusive part put back and `boltTx`
+`Write.Bucket.DeleteBucket.wp_proofRoot` (`Write/DelBktWp`); the exclusive part put back and `boltTx`
 closed at `T` (an absent name) or `T.dropBkt n` (`dbk_close`, from `deleteOK`).
 
 The empty name in an empty root bucket returns `ErrIncompatibleValue` (U7m's finding; the triple's
@@ -76,7 +76,7 @@ theorem Tx.DeleteBucket.wp_proof
   icases Hxcl with ⟨Hrwl, Hcls, %w, %extra, Hwdb, Hshape, %Hxf⟩
   rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl, ← hrl]
   iapply wp_fupd
-  wp_apply Write.Bucket.DeleteBucket.wp_root hBw hCur hSeek hFeb hNode hDel hFree hClone hEq K tx r
+  wp_apply Write.Bucket.DeleteBucket.wp_proofRoot hBw hCur hSeek hFeb hNode hDel hFree hClone hEq K tx r
     X w T name n dq hok hcur' hgens hwr
     hwc Hxf.1 $$ [Hw Hwdb Hname] as %err ⟨Hname, Hres⟩
   · iframe

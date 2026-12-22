@@ -39,7 +39,7 @@ theorem nbrAt_insert_ne [GooseExts] (nbrs : GMap w64 node.neighbor) (p q : w64) 
   unfold nbrAt; rw [GMap.lookup_insert_ne _ _ h]
 
 /-- `n.connectToPredecessor(addr)` under the lock. -/
-theorem wp_connectToPredecessor (Hfwd : requestFwdPropagation.spec (GF := GF) (hG := hG))
+theorem node.Node.connectToPredecessor.wp_proof (Hfwd : requestFwdPropagation.spec (GF := GF) (hG := hG))
     (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName) (nbM latM : Loc)
     (h t : Bool) (nbrs : GMap w64 node.neighbor) (lat : GMap GoString w64) (S : StoreS)
     (addr : GoString) (haddr : addr ∈ go!"" :: cfg.chain) :
@@ -82,7 +82,7 @@ theorem wp_connectToPredecessor (Hfwd : requestFwdPropagation.spec (GF := GF) (h
     · -- no predecessor
       wp_logln [interface.mkOk go.string #(go!"Resetting predecessor")]
       · iapply argOks1; iapply argOk_string
-      wp_apply wp_resetNeighbor cfg n a st γs nbM latM nbrs (W64 0) $$ [$Hpkg $Hf $Hnbm $Hnbrs]
+      wp_apply node.Node.resetNeighbor.wp_proof cfg n a st γs nbM latM nbrs (W64 0) $$ [$Hpkg $Hf $Hnbm $Hnbrs]
         as ⟨Hnbm, #Hnbrs'⟩
       iapply HΦ $$ [Hh Ht Hnbm Hlatm HS Htail] []
       · iexists _, S
@@ -99,7 +99,7 @@ theorem wp_connectToPredecessor (Hfwd : requestFwdPropagation.spec (GF := GF) (h
         rcases List.mem_cons.1 haddr with h' | h'
         · exact absurd h' Hif
         · exact h'
-      wp_apply wp_connectToNode cfg n a st γs nbM latM nbrs addr (W64 0) (by simp)
+      wp_apply node.Node.connectToNode.wp_proof cfg n a st γs nbM latM nbrs addr (W64 0) (by simp)
         $$ [$Hpkg $Hf $Hnbm $Hnbrs] as %err Hres
       · ipureintro; exact haddr'
       icases Hres with (⟨%Herr, %c, Hnbm, #Hnbrs', #Hc⟩ | ⟨#Herr, Hnbm, -⟩)
@@ -130,7 +130,7 @@ theorem wp_connectToPredecessor (Hfwd : requestFwdPropagation.spec (GF := GF) (h
         iright; iexact Herr
 
 /-- `n.connectToSuccessor(addr)` under the lock. -/
-theorem wp_connectToSuccessor (HL : Laws (GF := GF))
+theorem node.Node.connectToSuccessor.wp_proof (HL : Laws (GF := GF))
     (Hback : requestBackPropagation.spec (GF := GF) (hG := hG))
     (cfg : Cfg GF) (n : Loc) (a : GoString) (st : GoInterface) (γs : GName) (nbM latM : Loc)
     (h t : Bool) (nbrs : GMap w64 node.neighbor) (lat : GMap GoString w64) (S : StoreS)
@@ -171,7 +171,7 @@ theorem wp_connectToSuccessor (HL : Laws (GF := GF))
     · -- no successor
       wp_logln [interface.mkOk go.string #(go!"Resetting successor")]
       · iapply argOks1; iapply argOk_string
-      wp_apply wp_resetNeighbor cfg n a st γs nbM latM nbrs (W64 1) $$ [$Hpkg $Hf $Hnbm $Hnbrs]
+      wp_apply node.Node.resetNeighbor.wp_proof cfg n a st γs nbM latM nbrs (W64 1) $$ [$Hpkg $Hf $Hnbm $Hnbrs]
         as ⟨Hnbm, #Hnbrs'⟩
       iapply HΦ $$ [Hh Ht Hnbm Hlatm HS Htail] []
       · iexists _, lat, S
@@ -189,7 +189,7 @@ theorem wp_connectToSuccessor (HL : Laws (GF := GF))
         rcases List.mem_cons.1 haddr with h' | h'
         · exact absurd h' Hif
         · exact h'
-      wp_apply wp_connectToNode cfg n a st γs nbM latM nbrs addr (W64 1) (by simp)
+      wp_apply node.Node.connectToNode.wp_proof cfg n a st γs nbM latM nbrs addr (W64 1) (by simp)
         $$ [$Hpkg $Hf $Hnbm $Hnbrs] as %err Hres
       · ipureintro; exact haddr'
       icases Hres with (⟨%Herr, %c, Hnbm, #Hnbrs', #Hc⟩ | ⟨#Herr, Hnbm, -⟩)

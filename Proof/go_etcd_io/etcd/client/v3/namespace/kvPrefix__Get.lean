@@ -53,7 +53,7 @@ theorem kvPrefix.Get.wp_proof
     apply decide_eq_false; intro h; word
   simp only [hk0]
   wp_auto
-  wp_apply (opGet_res wp_NewOp key sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
+  wp_apply (OpGet.wp_proofRes wp_NewOp key sl opts R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   try wp_auto
   wp_method_call
@@ -105,7 +105,7 @@ theorem kvPrefix.Get.wp_proof
     try wp_auto
     wp_apply wp_RGet $$ [$r] as r
     try wp_auto
-    icases (rangeStOk_keys (GF := GF) (p ++ q) (opGetModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
+    icases (rangeStOk_keys (GF := GF) γ (p ++ q) (opGetModel key opts) Q m) $$ Hst with ⟨Hst, %Hkeys⟩
     iunfold rangeRespMsgK at Hm
     icases Hm with ⟨#Hrecv, %ksl, %ps, #Hkf, #Hsl, Hks⟩
     wp_apply wp_unprefix kv r.get' q ksl ps ((m.unpfx p.length).kvs) $$ [$Hq $Hkf $Hsl $Hks] as Hks

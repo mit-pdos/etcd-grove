@@ -16,7 +16,7 @@ framed (after `io.Copy` it is the file's end).
   layout's `old`, `syncLayP`; P6: no F-Z past a pending run, so the token does not turn into the key, and
   `Repair` unregisters the tail by the token, `walInvBody_untailL`), the tail exact and synced
   (`TailMetaR`, the zeros known from the size on, every byte durable); on an error the file handle back,
-  the tail lost. Proved (`fileutil.Fsync.wp_specRepTail`, `RepairFsync.lean`, over `walInvBody_syncPE`).
+  the tail lost. Proved (`fileutil.Fsync.wp_proofSpecRepTail`, `RepairFsync.lean`, over `walInvBody_syncPE`).
 Lean-first.
 -/
 module

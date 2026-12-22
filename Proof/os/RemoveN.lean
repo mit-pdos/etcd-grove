@@ -1,5 +1,5 @@
 /-
-The proof of `Spec/os/RemoveN.lean`: `Proof/os/RemoveParts.lean`'s `os.Remove.wp_fileSncNFmt` (Go's
+The proof of `Spec/os/RemoveN.lean`: `Proof/os/RemoveParts.lean`'s `os.Remove.wp_proofFileSncNFmtCore` (Go's
 `os.Remove`; the proof of `specFileSnc` with the claim generalized), its post's `fmt` fact dropped.
 -/
 module
@@ -28,7 +28,7 @@ variable [os.Assumptions]
 theorem os.Remove.wp_proofFileSncN : os.Remove.specFileSncN (GF := GF) (hG := hG) := by
   intro d b j i N R dq h q r qc Q hb hbN hi hq
   iintro %Φ Hpre HΦ
-  iapply (os.Remove.wp_fileSncNFmt d b j i N R dq h q r qc Q hb hbN hi hq) $$ Hpre
+  iapply (os.Remove.wp_proofFileSncNFmtCore d b j i N R dq h q r qc Q hb hbN hi hq) $$ Hpre
   iintro %err
   inext
   iintro ⟨-, -, Hrest⟩
@@ -41,7 +41,7 @@ theorem os.Remove.wp_proofFileSncNFmt : os.Remove.specFileSncNFmt (GF := GF) (hG
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
-  wp_apply (os.Remove.wp_fileSncNFmt d b j i N R dq h q r qc Q hb hbN hi hq) $$ [Hp Hperm Hn Hau]
+  wp_apply (os.Remove.wp_proofFileSncNFmtCore d b j i N R dq h q r qc Q hb hbN hi hq) $$ [Hp Hperm Hn Hau]
     as %err ⟨#Hfe, Herr, Hp, Hperm, Hrest⟩
   · iframe; iframe #
   iapply HΦ

@@ -55,7 +55,7 @@ theorem ownQ_reqChan (γ : QNames) (cf : QConf) (k : Nat) (pr : Loc) (γq : GNam
     iexact Hch
   · iexact Hch
 
-theorem wp_Run
+theorem Proxy.Run.wp_proofCore
     (wp_hcb : handleClientBatch_spec (GF := GF) (hG := hG))
     (wp_pti : proposeToIndex_spec (GF := GF) (hG := hG))
     (wp_hpr : handleProposeResponse_spec (GF := GF) (hG := hG))

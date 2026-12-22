@@ -37,7 +37,7 @@ variable [sem : go.Semantics] [dlog_sem : gryff.src.dlog.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_dlog_Printf (f : GoString) (v : GoSlice) :
+theorem dlog.Printf.wp_proof (f : GoString) (v : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.dlog ∗
         globalAddr gryff.src.dlog.DLOG ↦□ false }}
       (App (App (Val (@! gryff.src.dlog.Printf)) (Val #f)) (Val #v))
@@ -47,7 +47,7 @@ theorem wp_dlog_Printf (f : GoString) (v : GoSlice) :
   wp_end
 
 /-- `t.IsZero()` (Perennial's translation). -/
-theorem wp_Time_IsZero [time.Assumptions] (t : time.Time) :
+theorem time.Time.IsZero.wp_proofAny [time.Assumptions] (t : time.Time) :
     {{ (True : IProp GF) }}
       (App (Val (t @!! time.Time.ty @!! go!"IsZero")) (Val #()))
     {{ (b : Bool), RET #b; True }} := by

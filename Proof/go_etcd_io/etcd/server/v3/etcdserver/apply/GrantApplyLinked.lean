@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
-theorem apply.uberApplier.Apply.wp_grant
+theorem apply.uberApplier.Apply.wp_proofGrant
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
@@ -120,7 +120,7 @@ theorem apply.uberApplier.Apply.wp_grant
       iframe
     imodintro
     iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hge⟩ HΦ'
-    iapply (apply.uberApplier.dispatch.wp_grant hIs hASO hWER hWFR hWL E Ch p opts x.chain (.ok ai) r rq g skip x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl hk hs hok) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge]
+    iapply (apply.uberApplier.dispatch.wp_proofGrant hIs hASO hWER hWFR hWL E Ch p opts x.chain (.ok ai) r rq g skip x.log F Pre Q Post rs (apply.principalOf rq) x.crev T U cl hk hs hok) $$ [Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge]
     · iframe #
       iframe Hres Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge
     inext
@@ -208,7 +208,7 @@ theorem apply.Apply.wp_grant
     · ipureintro; rfl
     iintro !> %r %sk
     wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkp, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, Hge⟩
-    wp_apply (apply.uberApplier.Apply.wp_grant hIs hASO hWER hWFR hWL E Ch p opts x r rq g sk F Pre Q Post rs T U cl base hk hs Hrq)
+    wp_apply (apply.uberApplier.Apply.wp_proofGrant hIs hASO hWER hWFR hWL E Ch p opts x r rq g sk F Pre Q Post rs T U cl base hk hs Hrq)
         $$ [Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge] as %ar HQ
     · iframe # Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge
       ipureintro; exact Hskt

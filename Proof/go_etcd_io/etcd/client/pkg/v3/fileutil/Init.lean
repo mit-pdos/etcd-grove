@@ -9,7 +9,7 @@ Its fact (`fileutilInit`, `PkgInit.lean`): the lock functions `linuxLockFile`/`l
 `Error()` returns), read-only for good. Its initializer stores `ErrLocked` (a translated `errors.New`),
 `wrlck` (a struct literal) and the `flock` functions, initializes its imports and runs its translated
 `init` function (lock_linux.go), which probes OFD locks with `F_OFD_GETLK` on fd 0 and switches both
-functions to OFD's on success: the probe's errno is any (`syscall.FcntlFlock.wp_getlk`), so either
+functions to OFD's on success: the probe's errno is any (`syscall.FcntlFlock.wp_proofGetlk`), so either
 outcome.
 -/
 module

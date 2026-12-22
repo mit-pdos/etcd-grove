@@ -160,7 +160,7 @@ over `Q`"; coordinator-E #94 7786436695): stated for every reading `Q` of the HT
 (`bootstrap.specDistQ`), with net/http's and transport's `Assumptions` (which pin the bodies the premises speak of to the
 table), the returned round tripper's fact `transport.peerRtOkP Q` (the `Prt` slot of `bootOk`) from the premise
 `bootstrap.rtQ Q` (`transport.NewTimeoutTransport.implOk`'s statement at `Q`; `rafthttp.NewRoundTripper`,
-`bootstrap.go:71`). Until then `bootstrap.specDist` itself, now the theorem `bootstrap.wp_proof_dist_lit`
+`bootstrap.go:71`). Until then `bootstrap.specDist` itself, now the theorem `bootstrap.wp_distLit`
 (`BootstrapLitLinked.lean`, the axiom at `Q := httpPredsLit`). Go lines at the etcd pin `319645612`.
 
 **`bootstrap` sends on `prt` here**, hence the premise `bootstrap.peerGetQ Q` (`Client.Get` at an `*http.Transport`,

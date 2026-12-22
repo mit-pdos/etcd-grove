@@ -43,7 +43,7 @@ theorem status.grpcStatusIs_wp (e : GoInterfaceOk) (s : Loc) (c : w32) (m : GoSt
 
 /-- **`s.Code()` of a read-only status returns its code** (`internal/status/status.go:107-112`:
 `codes.Code(s.s.Code)`, `s` and `s.s` non-nil). -/
-theorem wp_Status_Code_ro (s : Loc) (c : w32) (m : GoString) :
+theorem Status.Code.wp_proofRo (s : Loc) (c : w32) (m : GoString) :
     {{ status.statusAt (GF := GF) s c m }}
       (App (Val (s @!! go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty @!!
         go!"Code")) (Val #()))
@@ -60,7 +60,7 @@ theorem wp_Status_Code_ro (s : Loc) (c : w32) (m : GoString) :
   iclear «$res0»; itrivial
 
 /-- `s.Code()` of a `nil` status returns `OK`. -/
-theorem wp_Status_Code_nil :
+theorem Status.Code.wp_proofNil :
     {{ (True : IProp GF) }}
       (App (Val (null @!! go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty @!!
         go!"Code")) (Val #()))
@@ -71,7 +71,7 @@ theorem wp_Status_Code_nil :
   itrivial
 
 /-- **`s.Message()` of a read-only status returns its message** (`status.go:115-120`). -/
-theorem wp_Status_Message_ro (s : Loc) (c : w32) (m : GoString) :
+theorem Status.Message.wp_proofRo (s : Loc) (c : w32) (m : GoString) :
     {{ status.statusAt (GF := GF) s c m }}
       (App (Val (s @!! go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty @!!
         go!"Message")) (Val #()))
@@ -88,7 +88,7 @@ theorem wp_Status_Message_ro (s : Loc) (c : w32) (m : GoString) :
   iclear «$res0»; itrivial
 
 /-- `s.Message()` of a `nil` status returns `""`. -/
-theorem wp_Status_Message_nil :
+theorem Status.Message.wp_proofNil :
     {{ (True : IProp GF) }}
       (App (Val (null @!! go.GoType.PointerType google_golang_org.grpc.internal.status.Status.ty @!!
         go!"Message")) (Val #()))
@@ -138,7 +138,7 @@ theorem status.wp_internal_New (c : w32) (msg : GoString) :
   iapply BigSepL.bigSepL_nil.2; iempintro
 
 /-- grpc `status.New(c, msg)` is `internal/status.New(c, msg)` (`status/status.go:51-53`). -/
-theorem status.wp_New_statusAt [google_golang_org.grpc.status.Assumptions] (c : w32) (msg : GoString) :
+theorem status.New.wp_proofStatusAt [google_golang_org.grpc.status.Assumptions] (c : w32) (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! google_golang_org.grpc.status.New)) (Val #c)) (Val #msg))
     {{ (s : Loc), RET #s; status.statusAt s c msg }} := by

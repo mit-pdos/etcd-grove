@@ -41,7 +41,7 @@ theorem swift.runArm_getDescS (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : 
     {{ (d : Loc), RET #d; swift.runInv rp γ γc γm x }} := by
   iintro %Φ ⟨#Hpkg, Hinv⟩ HΦ
   ihave ⟨%Hstr, Hinv⟩ := BI.persistent_entails_right (swift.runInv_str rp γ γc γm x) $$ Hinv
-  iapply (swift.runArm_getDesc rp γ γc γm x (wp_core Hstr) xid s) $$ [Hinv] HΦ
+  iapply (swift.Replica.getCmdDesc.wp_proofRunArmGetDesc rp γ γc γm x (wp_core Hstr) xid s) $$ [Hinv] HΦ
   iframe Hpkg Hinv
 
 /-- The descriptor side's `slowDesc` arm at `x.str = cmdStr`. -/
@@ -58,7 +58,7 @@ theorem swift.runArm_slowDescS (rp : Loc) (γ : sp.Names) (γc γm : GName) (x :
     {{ (d : Loc), RET #d; swift.runInv rp γ γc γm x }} := by
   iintro %Φ ⟨#Hpkg, Hinv, #Hl, %Hrepr, #Hok⟩ HΦ
   ihave ⟨%Hstr, Hinv⟩ := BI.persistent_entails_right (swift.runInv_str rp γ γc γm x) $$ Hinv
-  iapply (swift.runArm_slowDesc rp γ γc γm x (wp_core Hstr) l sa s) $$ [Hinv] HΦ
+  iapply (swift.Replica.getCmdDesc.wp_proofRunArmSlowDesc rp γ γc γm x (wp_core Hstr) l sa s) $$ [Hinv] HΦ
   iframe Hpkg Hinv Hl Hok
   ipureintro; exact Hrepr
 
@@ -76,7 +76,7 @@ theorem swift.runArm_fastDescS (rp : Loc) (γ : sp.Names) (γc γm : GName) (x :
     {{ (d : Loc), RET #d; swift.runInv rp γ γc γm x }} := by
   iintro %Φ ⟨#Hpkg, Hinv, #Hl, #Hrepr, #Hw⟩ HΦ
   ihave ⟨%Hstr, Hinv⟩ := BI.persistent_entails_right (swift.runInv_str rp γ γc γm x) $$ Hinv
-  iapply (swift.runArm_fastDesc rp γ γc γm x (wp_core Hstr) l fa f sq) $$ [Hinv] HΦ
+  iapply (swift.Replica.getCmdDescSeq.wp_proofRunArmFastDesc rp γ γc γm x (wp_core Hstr) l fa f sq) $$ [Hinv] HΦ
   iframe Hpkg Hinv Hl Hrepr Hw
 
 end proof

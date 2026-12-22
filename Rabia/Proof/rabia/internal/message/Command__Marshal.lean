@@ -89,7 +89,7 @@ variable [IsPkgInit (IProp GF) pkg_id.rabia.internal.message]
 
 set_option maxHeartbeats 1000000 in
 /-- `(*Command).Size()`: the length of the encoding. -/
-theorem Command.Size.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
+theorem Command.Size.wp_proofBounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
     (hb : (encCmd c).length < 2 ^ 33) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
         isPkgInit (PROP := IProp GF) pkg_id.math.bits ∗ l ↦{dq} v ∗ cmdRep v c }}
@@ -126,7 +126,7 @@ theorem Command.Size.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
       "CliId" ∷ l.[Command, go!"CliId"] ↦{dq} v.CliId') with [n m CliId] as ⟨n, m, CliId⟩
   · rw [hp1] at Hif; rw [Hif, ← hsc0 0x08 (0)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp1] at Hif ⊢
     rw [hW, hsc 0x08 c.cliId (0) (by omega) Hif]
@@ -136,7 +136,7 @@ theorem Command.Size.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
       "CliSeq" ∷ l.[Command, go!"CliSeq"] ↦{dq} v.CliSeq') with [n m CliSeq] as ⟨n, m, CliSeq⟩
   · rw [hp2] at Hif; rw [Hif, ← hsc0 0x10 (0 + (encScalar 0x08 c.cliId.toNat).length)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp2] at Hif ⊢
     rw [hW, hsc 0x10 c.cliSeq (0 + (encScalar 0x08 c.cliId.toNat).length) (by omega) Hif]
@@ -146,7 +146,7 @@ theorem Command.Size.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
       "SvrSeq" ∷ l.[Command, go!"SvrSeq"] ↦{dq} v.SvrSeq') with [n m SvrSeq] as ⟨n, m, SvrSeq⟩
   · rw [hp3] at Hif; rw [Hif, ← hsc0 0x18 (0 + (encScalar 0x08 c.cliId.toNat).length + (encScalar 0x10 c.cliSeq.toNat).length)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp3] at Hif ⊢
     rw [hW, hsc 0x18 c.svrSeq (0 + (encScalar 0x08 c.cliId.toNat).length + (encScalar 0x10 c.cliSeq.toNat).length) (by omega) Hif]
@@ -177,7 +177,7 @@ theorem Command.Size.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
       · isplitl []; · iexact Hcmds
         ipureintro; rw [show (sint.Z i).toNat = sint.nat i by word]; exact Hcmd_lookup
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hslen
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       have hcmdi : c.commands[sint.nat i] = cmd := by
         rw [List.getElem?_eq_some_iff] at Hcmd_lookup; exact Hcmd_lookup.2
@@ -217,7 +217,7 @@ theorem Command.Size.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
 
 set_option maxHeartbeats 2000000 in
 /-- `(*Command).MarshalToSizedBuffer(dAtA)`: the encoding written at the end of `dAtA`. -/
-theorem Command.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
+theorem Command.MarshalToSizedBuffer.wp_proofBounded (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
     (sl : GoSlice) (bs : List w8) (hb : (encCmd c).length < 2 ^ 33)
     (hle : (encCmd c).length ≤ bs.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
@@ -325,7 +325,7 @@ theorem Command.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Command) (c : Cmd
         ipureintro; rw [show (sint.Z it).toNat = k' by word]; exact Hcmd_lookup
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
       have hWc : (W64 (cmd.length : Nat)).toNat = cmd.length := by word
-      wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv - cmd.length) ++ (cmd ++ E))
+      wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv - cmd.length) ++ (cmd ++ E))
         (iv - W64 (cmd.length : Nat)) (W64 (cmd.length : Nat))
         (by word) (by rw [hWc, hiv1]; omega)
         (by rw [hiv1]; simp only [List.length_append, List.length_take]; omega)) $$ [Hsl] as Hsl
@@ -392,7 +392,7 @@ theorem Command.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Command) (c : Cmd
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (c.commands.flatMap (encBytes 0x22))) iv (W64 (uint.Z c.svrSeq))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (c.commands.flatMap (encBytes 0x22))) iv (W64 (uint.Z c.svrSeq))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -443,7 +443,7 @@ theorem Command.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Command) (c : Cmd
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (encScalar 0x18 c.svrSeq.toNat ++ c.commands.flatMap (encBytes 0x22))) iv (W64 (uint.Z c.cliSeq))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (encScalar 0x18 c.svrSeq.toNat ++ c.commands.flatMap (encBytes 0x22))) iv (W64 (uint.Z c.cliSeq))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -494,7 +494,7 @@ theorem Command.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Command) (c : Cmd
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (encScalar 0x10 c.cliSeq.toNat ++ (encScalar 0x18 c.svrSeq.toNat ++ c.commands.flatMap (encBytes 0x22)))) iv (W64 (uint.Z c.cliId))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (encScalar 0x10 c.cliSeq.toNat ++ (encScalar 0x18 c.svrSeq.toNat ++ c.commands.flatMap (encBytes 0x22)))) iv (W64 (uint.Z c.cliId))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -531,7 +531,7 @@ theorem Command.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Command) (c : Cmd
 set_option maxHeartbeats 1000000 in
 /-- `(*Command).Marshal()`, generic in the package instance; the `isPkgInit` of `math/bits`
 taken as a premise. -/
-theorem Command.Marshal.wp_gen (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
+theorem Command.Marshal.wp_proofGen (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
     (hb : (encCmd c).length < 2 ^ 33) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
         isPkgInit (PROP := IProp GF) pkg_id.math.bits ∗ l ↦{dq} v ∗ cmdRep v c }}
@@ -539,7 +539,7 @@ theorem Command.Marshal.wp_gen (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
     {{ (sl : GoSlice), RET (PairV #sl #interface.nil); l ↦{dq} v ∗ sl ↦* encCmd c }} := by
   wp_start as ⟨Hl, #Hrep⟩
   wp_auto
-  wp_apply (Command.Size.wp_bounded l v c dq hb) $$ [Hl] as Hl
+  wp_apply (Command.Size.wp_proofBounded l v c dq hb) $$ [Hl] as Hl
   · iframe; iexact Hrep
   wp_apply (wp_slice_make2 (V := w8) (W64 ((encCmd c).length : Nat))) as %sl ⟨Hsl, -⟩
   · ipureintro; word
@@ -549,7 +549,7 @@ theorem Command.Marshal.wp_gen (l : Loc) (v : Command) (c : CmdV) (dq : DFrac)
     simp only [List.length_replicate] at Hsll; word
   rw [if_pos ⟨by word, by word, by word⟩, ← hsllen, ← slice_slice_trivial]
   wp_auto
-  wp_apply (Command.MarshalToSizedBuffer.wp_bounded l v c dq sl
+  wp_apply (Command.MarshalToSizedBuffer.wp_proofBounded l v c dq sl
     (List.replicate (sint.nat sl.len) (Perennial.zero_val w8)) hb
     (by rw [List.length_replicate, hsllen]; word)) $$ [Hl Hsl]
     as ⟨Hl, Hsl⟩

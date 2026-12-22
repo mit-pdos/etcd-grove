@@ -30,7 +30,7 @@ variable [go.BasicIntoValInj]
 
 /-- The server node's program: from echo's protocol and the plan's having `SrvAddr` at the node's
 own host (the network's plan, which `Listen` resolves against), it listens there and serves. -/
-theorem wp_main
+theorem main.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -53,7 +53,7 @@ theorem wp_main
   · iPkgInit
   icases wire.ed_init $$ Hwire with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply wp_Serve wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close γm eof ed $$ []
+  wp_apply Serve.wp_proof wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close γm eof ed $$ []
   · iframe Hinvs Heof Hed
     ipureintro; exact Hpl
   (try wp_auto)

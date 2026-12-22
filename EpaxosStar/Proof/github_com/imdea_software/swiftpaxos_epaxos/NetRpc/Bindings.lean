@@ -489,7 +489,7 @@ theorem epCodec_rcv_eq (rcvr : GoInterface) (Ψ : Loc → IProp GF) :
     epCodec.rcv rcvr Ψ = iprop(∀ Φ : val → IProp GF, ▷ (∀ rp : Loc, Ψ rp -∗ Φ #rp) -∗
       WP (App (Val #(functions examples.epaxosnet.rpcReceiver [])) (Val #rcvr)) {{ Φ }}) := rfl
 
-theorem masterRcv_holds (L : SrvCodecLaws (GF := GF)) (I : ArgFacts)
+theorem epaxosnet.rpcReceiver.wp_proofMasterRcv (L : SrvCodecLaws (GF := GF)) (I : ArgFacts)
     (Hlen : decLen.spec (GF := GF)) (γ : EpNames) (isM : Loc → IProp GF)
     [hM : ∀ m, Persistent (isM m)] (HReg : masterRegister.spec γ isM)
     (HGL : masterGetLeader.spec isM) (HGR : masterGetReplicaList.spec isM) :
@@ -551,7 +551,7 @@ theorem masterRcv_holds (L : SrvCodecLaws (GF := GF)) (I : ArgFacts)
   iapply BI.BigSepM.bigSepM_empty.2
   itrivial
 
-theorem replicaRcv_holds (L : SrvCodecLaws (GF := GF)) (isR : Loc → IProp GF)
+theorem epaxosnet.rpcReceiver.wp_proofReplicaRcv (L : SrvCodecLaws (GF := GF)) (isR : Loc → IProp GF)
     [hR : ∀ r, Persistent (isR r)] (HB : replicaBtl.spec isR) (HP : replicaPing.spec isR) :
     replicaRcv.spec isR := by
   intro r

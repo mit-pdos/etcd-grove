@@ -4,7 +4,7 @@ Proof of `RaftNoAx/Spec/go_etcd_io/raft/v3/raftpb/CloneSnapshot.lean`: the part'
 hand-written axioms, `notes/raft-noax-part.md`, "Stage 3a"). One core triple on a non-`nil`
 snapshot's fields, the metadata's clone abstracted as a triple (`R`/`Q`); each of the four
 ownership forms instantiates it with its metadata form's clone (`CloneSM.lean`), and `CloneConfState`
-is proved again inside (`wp_CloneConfState_al`, which keeps a set `AutoLeave` set, as `ownSnapS`
+is proved again inside (`CloneConfState.wp_proofAl`, which keeps a set `AutoLeave` set, as `ownSnapS`
 needs), not taken as a callee spec.
 -/
 module
@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **`CloneSnapshot` of a non-`nil` snapshot**, by its fields; the metadata's clone a triple. -/
-private theorem wp_CloneSnapshot_core (p : Loc) (ds : GoSlice) (pm : Loc) (dq : DFrac)
+private theorem CloneSnapshot.wp_proofCore (p : Loc) (ds : GoSlice) (pm : Loc) (dq : DFrac)
     (s : SnapshotM) (uf : List w8) (R : IProp GF) (Q : Loc → IProp GF)
     (hsm : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ R }}
       (App (Val #(functions raftpb.cloneSnapshotMetadata [])) (Val #pm))
@@ -51,9 +51,9 @@ private theorem wp_CloneSnapshot_core (p : Loc) (ds : GoSlice) (pm : Loc) (dq : 
   wp_auto
   wp_if_destruct
   · exact absurd rfl hp
-  wp_apply wp_cloneBytes ds dq s.Data' $$ [$Hd] as %ds' ⟨Hd, Hd', -⟩
+  wp_apply cloneBytes.wp_proof ds dq s.Data' $$ [$Hd] as %ds' ⟨Hd, Hd', -⟩
   wp_apply hsm $$ [$HR] as %pm' ⟨HR, HQ⟩
-  wp_apply wp_cloneUnknown us uf $$ [$Hub] as %us' Hus'
+  wp_apply cloneUnknown.wp_proof us uf $$ [$Hub] as %us' Hus'
   ihave %Hnn := typedPointsto_not_null $$ «$r0»
   icases typedPointsto_split _ _ _ $$ «$r0» with Hp
   simp only [TypedPointsto.typedPointstoDef]
@@ -73,7 +73,7 @@ theorem raftpb.CloneSnapshot.wp_proof : raftpb.CloneSnapshot.spec (GF := GF) (hG
   · intro p dq s
     iintro %Φ ⟨#Hi, Hs⟩ HΦ
     iNamed Hs
-    iapply wp_CloneSnapshot_core p ds pm dq s uf _ _ (wp_cloneSM_opt pm dq s.Metadata') Hnn
+    iapply CloneSnapshot.wp_proofCore p ds pm dq s uf _ _ (wp_cloneSM_opt pm dq s.Metadata') Hnn
       $$ [$Hi $HD $Hd $HM $Hm $Hpb]
     iintro %p'
     inext
@@ -96,7 +96,7 @@ theorem raftpb.CloneSnapshot.wp_proof : raftpb.CloneSnapshot.spec (GF := GF) (hG
   · intro p dq s
     iintro %Φ ⟨#Hi, Hs⟩ HΦ
     iNamed Hs
-    iapply wp_CloneSnapshot_core p ds pm dq s uf _ _ (wp_cloneSM_W pm dq s.Metadata') Hnn
+    iapply CloneSnapshot.wp_proofCore p ds pm dq s uf _ _ (wp_cloneSM_W pm dq s.Metadata') Hnn
       $$ [$Hi $HD $Hd $HM $Hm $Hpb]
     iintro %p'
     inext
@@ -116,7 +116,7 @@ theorem raftpb.CloneSnapshot.wp_proof : raftpb.CloneSnapshot.spec (GF := GF) (hG
   · intro p dq s
     iintro %Φ ⟨#Hi, Hs⟩ HΦ
     iNamed Hs
-    iapply wp_CloneSnapshot_core p ds pm dq s uf _ _ (wp_cloneSM_S pm dq s.Metadata') Hnn
+    iapply CloneSnapshot.wp_proofCore p ds pm dq s uf _ _ (wp_cloneSM_S pm dq s.Metadata') Hnn
       $$ [$Hi $HD $Hd $HM $Hm $Hpb]
     iintro %p'
     inext
@@ -136,7 +136,7 @@ theorem raftpb.CloneSnapshot.wp_proof : raftpb.CloneSnapshot.spec (GF := GF) (hG
   · intro p dq s
     iintro %Φ ⟨#Hi, Hs⟩ HΦ
     iNamed Hs
-    iapply wp_CloneSnapshot_core p ds pm dq s uf _ _ (wp_cloneSM_V pm dq s.Metadata') Hnn
+    iapply CloneSnapshot.wp_proofCore p ds pm dq s uf _ _ (wp_cloneSM_V pm dq s.Metadata') Hnn
       $$ [$Hi $HD $Hd $HM $Hm $Hpb]
     iintro %p'
     inext

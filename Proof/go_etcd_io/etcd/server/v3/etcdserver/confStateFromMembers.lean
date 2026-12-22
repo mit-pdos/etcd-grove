@@ -17,7 +17,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- Both output slices follow the same Go map enumeration, partitioned by the stored
 learner bit. The IDs are read from the members themselves. -/
-theorem wp_confStateFromMembers (mp : Loc) (ptrs : GMap w64 Loc) (dq : DFrac)
+theorem confStateFromMembers.wp_proof (mp : Loc) (ptrs : GMap w64 Loc) (dq : DFrac)
     (memberID : w64 → w64) (learner : w64 → Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ mp ↦${dq} ptrs ∗
       □ (∀ (key : w64) (p : Loc), ⌜ptrs !! key = some p⌝ -∗

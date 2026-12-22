@@ -70,7 +70,7 @@ theorem os.File.Sync.wp_proofDirS : os.File.Sync.specDirS (GF := GF) (hG := hG) 
     ipureintro; rfl
   · simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Hpe
+    wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %err #Hpe
     ihave #Hok := os.fmtErrorOk_of_errnoPathErr err e he0 $$ Hsys Hpe
     ihave #Hpe2 := Hpe
     iunfold os.errnoPathErr at Hpe2

@@ -173,7 +173,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **`RawNode.Tick`, strengthened** (`RawNode.Tick.absSpec`). -/
-theorem RawNode.Tick.wp_absProof
+theorem RawNode.Tick.wp_proofAbs
     (wp_tickElection : raft.tickElection.spec (GF := GF) (hG := hG))
     (wp_tickHeartbeat : raft.tickHeartbeat.spec (GF := GF) (hG := hG)) :
     RawNode.Tick.absSpec (GF := GF) (hG := hG) := by

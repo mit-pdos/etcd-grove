@@ -38,7 +38,7 @@ set_option goose.wp.extras true
 /-- The service implementation: the recorder's `GRPCConnection`. -/
 abbrev connIface (gc : Loc) : GoInterface := interface.mkOk (go.GoType.PointerType GRPCConnection.ty) #gc
 
-theorem wp_GRPCConnection_ESP (γ : QNames) (k : Nat) (gc re lin : Loc) (m : PM)
+theorem GRPCConnection.ESP.wp_proof (γ : QNames) (k : Nat) (gc re lin : Loc) (m : PM)
     (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗
@@ -49,7 +49,7 @@ theorem wp_GRPCConnection_ESP (γ : QNames) (k : Nat) (gc re lin : Loc) (m : PM)
         ∃ rr, (pbRecorderResponseT (GF := GF)).send resp rr ∗ espReply γ k m rr }} := by
   wp_start as ⟨#Hgc, #Hre, #Hreq, %Hok, #Hfacts⟩
   wp_auto
-  wp_apply wp_HandleESP γ k re lin m $$ [$Hre $Hreq $Hfacts] as %resp Hpost
+  wp_apply Recorder.HandleESP.wp_proof γ k re lin m $$ [$Hre $Hreq $Hfacts] as %resp Hpost
   · ipureintro; exact Hok
   icases Hpost with ⟨%rr, %Hnn, Hrr, Hrep⟩
   wp_if_destruct

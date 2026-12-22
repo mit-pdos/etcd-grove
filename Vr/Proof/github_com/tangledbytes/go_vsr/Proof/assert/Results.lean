@@ -25,7 +25,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : assert.Assumptions]
 
-theorem assert.Assert.wp : assert.Assert.spec (GF := GF) (hG := hG) := fun format args => by
+theorem assert.Assert.wp_proof : assert.Assert.spec (GF := GF) (hG := hG) := fun format args => by
   wp_start
   wp_auto
   wp_end

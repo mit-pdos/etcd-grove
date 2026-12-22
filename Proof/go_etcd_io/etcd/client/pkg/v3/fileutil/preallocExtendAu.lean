@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/preallocExtendAu.lean`:
-`preallocExtend.lean`'s, the growth by `syscall.Fallocate.wp_growAuW`, the fallback by
+`preallocExtend.lean`'s, the growth by `syscall.Fallocate.wp_proofGrowAuW`, the fallback by
 `preallocExtendTrunc.specAu`.
 -/
 module
@@ -40,7 +40,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.preallocExtend.wp_proofAu
   have htg : max m.size ((W64 0).toNat + sz.toNat) = sz.toNat := by
     rw [show (W64 0).toNat = 0 from rfl]; omega
   ihave Hau := Hfs $$ %m %hle %(hP m (Nat.le_refl _) hle) HK Hm
-  wp_apply syscall.Fallocate.wp_growAuW fd (W64 0) sz dq d m
+  wp_apply syscall.Fallocate.wp_proofGrowAuW fd (W64 0) sz dq d m
     (fun _ e => iprop(fallocOutH d.ino sz.toNat m e ∗ K)) hwr (by decide) hsz0 hmaps
     $$ [Hfd Hau] as %e ⟨Hfd, %n, Hr, HK⟩
   · iframe; iframe Hinv; rw [htg]; iexact Hau

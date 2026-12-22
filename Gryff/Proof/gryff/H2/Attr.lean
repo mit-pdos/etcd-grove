@@ -73,7 +73,7 @@ theorem wp_updateCommitted (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!! go!"updateCommitted"))
         (Val #q))
     {{ RET #(); epaxosOwn ρ h r xs s' }} :=
-  wp_updateCommitted' ρ k r gR h xs s s' q hq hres
+  EPaxosRMWHandler.updateCommitted.wp_proof' ρ k r gR h xs s s' q hq hres
 
 end
 

@@ -384,7 +384,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
       rotate_left
       · exact absurd rfl hfe
       try wp_auto
-      wp_apply os.File.Close.wp_dirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr0 -
+      wp_apply os.File.Close.wp_proofDirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr0 -
       · iframe; iframe #
       ihave Hperm := osCallPerm_congr _ (hkcR nm).symm $$ Hperm
       ihave Hperm := walPerm_toW hWRc (child r nm) _ $$ Hperm
@@ -427,7 +427,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     iclear Hhspec Hhs
     try wp_auto
     -- `dirCloser()`
-    wp_apply os.File.Close.wp_dirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr ⟨#Hpe, -⟩
+    wp_apply os.File.Close.wp_proofDirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr ⟨#Hpe, -⟩
     · iframe; iframe #
     by_cases hce : cerr = interface.nil
     rotate_left
@@ -848,7 +848,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     have hino : (⟨i, false, true, lo, lk⟩ : OsFd).ino = i := rfl
     ihave Hm : osMeta (⟨i, false, true, lo, lk⟩ : OsFd).ino (DFrac.own 1) Fs.newMeta $$ [Hm]
     · rw [hino]; iexact Hm
-    wp_apply (os.File.Seek.wp_end f fd _ (DFrac.own 1) (W64 0) (DFrac.own 1) (DFrac.own 1)
+    wp_apply (os.File.Seek.wp_proofEnd f fd _ (DFrac.own 1) (W64 0) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) Fs.newMeta hfi.1 hnsz) $$ [$Hf $Hoff $Hfd $Hm] as %n %err ⟨Hf, Hfd, Hm, Hsk⟩
     · iframe #
     icases Hsk with (⟨%hn, Hoff⟩ | ⟨%herr, Hoff, -⟩)

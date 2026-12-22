@@ -61,7 +61,7 @@ theorem cmS1_len (s : RState) (m : model.ECommitM) :
   · rfl
 
 set_option maxHeartbeats 4000000 in
-theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
+theorem EPaxosRMWHandler.handleCommit.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p : Loc)
     (m : model.ECommitM) (t : List Ev) (s s' : RState) (outs : List Out)
     (hstep : model.stepR k s (.msg (.commit m)) = .ok (s', outs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -248,8 +248,8 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     wp_apply wp_load_slice_index (t := go.GoType.PointerType src.gryff.Instance.ty)
       sq _ ptrs2 _ p2 (by rw [hiw]; omega) $$ [$Hrow2] as Hrow2
     · ipureintro; rw [hiw]; exact hp2
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_recordCommands h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordCommands.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     ihave Hep := Hback $$ Hrow2
     have hso : sameOut s s' :=
       sameOut_trans (cmS1_sameOut s _) (sameOut_trans (sameOut_setInst _ _ _ _)
@@ -515,8 +515,8 @@ theorem handleCommit_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     wp_apply wp_load_slice_index (t := go.GoType.PointerType src.gryff.Instance.ty)
       sq _ ptrs2 _ p2 (by rw [hiw]; omega) $$ [$Hrow2] as Hrow2
     · ipureintro; rw [hiw]; exact hp2
-    wp_apply (wp_recordInstanceMetadata h r gR) $$ [$HR' $HgR $HDur]
-    wp_apply (wp_recordCommands h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordInstanceMetadata.wp_proof h r gR) $$ [$HR' $HgR $HDur]
+    wp_apply (EPaxosRMWHandler.recordCommands.wp_proof h r gR) $$ [$HR' $HgR $HDur]
     ihave Hep := Hback $$ Hrow2
     have hso : sameOut { (cmS1 s (commitOf g)).setInst g.Replica g.Instance (cmCopy c (commitOf g)) with
         proposeQ := (cmS2 (cmS1 s (commitOf g)) c (commitOf g)).proposeQ } s' := by
@@ -543,7 +543,7 @@ theorem handleCommit_spec (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
     (m : model.ECommitM) : epHandlerSpec γ ρ k r h go!"handleCommit" (.commit m) := by
   intro p t s s' outs hstep
   iintro %Φ ⟨#Hpkg, #Hrep, Hown, Hpend, Hh, Hmsg⟩ HΦ
-  iapply (handleCommit_wp' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
+  iapply (EPaxosRMWHandler.handleCommit.wp_proof' γ ρ k r h p m t s s' outs hstep) $$ [Hown Hpend Hh Hmsg] HΦ
   iframe # ∗
 
 end

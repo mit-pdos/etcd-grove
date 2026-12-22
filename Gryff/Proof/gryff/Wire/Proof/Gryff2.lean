@@ -34,7 +34,7 @@ namespace gryffproto
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Read.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read) (br : Loc) (rd : RSt GF)
+theorem Read.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Read) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -73,7 +73,7 @@ theorem Read.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read) (br : Loc) 
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem ReadReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ReadReply) (br : Loc) (rd : RSt GF)
+theorem ReadReply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.ReadReply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -113,7 +113,7 @@ theorem ReadReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ReadReply) (
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Write.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write) (br : Loc) (rd : RSt GF)
+theorem Write.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Write) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -153,7 +153,7 @@ theorem Write.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write) (br : Loc
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem WriteReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.WriteReply) (br : Loc) (rd : RSt GF)
+theorem WriteReply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.WriteReply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -192,7 +192,7 @@ theorem WriteReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.WriteReply)
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem RMW.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.RMW) (br : Loc) (rd : RSt GF)
+theorem RMW.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.RMW) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -233,7 +233,7 @@ theorem RMW.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.RMW) (br : Loc) (r
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem RMWReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.RMWReply) (br : Loc) (rd : RSt GF)
+theorem RMWReply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.RMWReply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -272,7 +272,7 @@ theorem RMWReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.RMWReply) (br
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Read1Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read1Proxied) (br : Loc) (rd : RSt GF)
+theorem Read1Proxied.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Read1Proxied) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -313,7 +313,7 @@ theorem Read1Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read1Prox
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Read1Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read1Reply) (br : Loc) (rd : RSt GF)
+theorem Read1Reply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Read1Reply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -352,7 +352,7 @@ theorem Read1Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read1Reply)
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Read2Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read2Proxied) (br : Loc) (rd : RSt GF)
+theorem Read2Proxied.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Read2Proxied) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -393,7 +393,7 @@ theorem Read2Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read2Prox
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Read2Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read2Reply) (br : Loc) (rd : RSt GF)
+theorem Read2Reply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Read2Reply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -432,7 +432,7 @@ theorem Read2Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Read2Reply)
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Write1Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write1Proxied) (br : Loc) (rd : RSt GF)
+theorem Write1Proxied.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Write1Proxied) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -476,7 +476,7 @@ theorem Write1Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write1Pr
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Write1Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write1Reply) (br : Loc) (rd : RSt GF)
+theorem Write1Reply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Write1Reply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -515,7 +515,7 @@ theorem Write1Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write1Repl
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Write2Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write2Proxied) (br : Loc) (rd : RSt GF)
+theorem Write2Proxied.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Write2Proxied) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -556,7 +556,7 @@ theorem Write2Proxied.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write2Pr
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Write2Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write2Reply) (br : Loc) (rd : RSt GF)
+theorem Write2Reply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Write2Reply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -596,7 +596,7 @@ theorem Write2Reply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Write2Repl
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem PreAcceptReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PreAcceptReply) (br : Loc) (rd : RSt GF)
+theorem PreAcceptReply.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.PreAcceptReply) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -645,7 +645,7 @@ theorem PreAcceptReply.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.PreAcce
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Executed.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Executed) (br : Loc) (rd : RSt GF)
+theorem Executed.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Executed) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗

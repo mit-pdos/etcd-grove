@@ -165,7 +165,7 @@ theorem crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [packa
       ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
       · iPkgInit
       wp_pures
-      wp_apply wp_Boot os.File.Sync.wp_proofDirS os.File.ReadAt.wp_proof os.File.Close.wp_proof os.File.WriteAt.wp_proof
+      wp_apply Boot.wp_proof os.File.Sync.wp_proofDirS os.File.ReadAt.wp_proof os.File.Close.wp_proof os.File.WriteAt.wp_proof
           os.File.Fd.wp_proof syscall.Fdatasync.wp_proof R dir j hrj γ ko _ $$ [Hperm Hh Hs]
       · iframe; iframe #
       ipureintro; rfl

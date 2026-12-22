@@ -608,7 +608,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 /-- **`quotaKVServer.Txn` returns what its inner method returns** (`v3rpc.quotaKVServer.Txn.wp_proof`,
 reproved at `grpcHandlerNRMd`: the quota check never fails at a transaction, `quotaReqOk`). -/
-theorem quotaKVServer_TxnNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
+theorem v3rpc.quotaKVServer.Txn.wp_proofNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
     (kv : GoInterfaceOk) (S : IProp GF) (m : Req.M) (Φr : Rep.M → IProp GF)
     (Ψe : GoString → IProp GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -659,7 +659,7 @@ theorem quotaKV_txnHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Re
   unfold grpcHandlerNRMd
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, Hqr⟩, #Hctx, #Hrc, #Hr, HSpec⟩ HΨ
   ihave #Hquota := hreq r m $$ Hr
-  iapply (quotaKVServer_TxnNR Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
+  iapply (v3rpc.quotaKVServer.Txn.wp_proofNR Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
   · iframe; iframe #
     unfold grpcHandlerNRMd
     iexact Hh

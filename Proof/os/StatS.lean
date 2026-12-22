@@ -41,7 +41,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
 /-- `model.stat(op, p)` of the directory `J` (a spine to it): a `fileStat`, or an error. -/
-theorem os.model.wp_stat_dirS (op p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.model.modelStat.wp_proofStatDirS (op p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (App (Val (@! os.modelStat)) (Val #op)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
@@ -98,9 +98,9 @@ theorem os.model.wp_stat_dirS (op p : GoString) (R : Roots) (J : Ino) (dq : DFra
     wp_apply wp_osDirCloseS fd J .idle CoPset.subseteq_top $$ Hos Hfd as %e2
     iStructNamed «$r0»
     try wp_auto
-    wp_apply filepathlite.Base.wp_lex as %nm _
+    wp_apply filepathlite.Base.wp_proofLex as %nm _
     try wp_auto
-    wp_apply os.wp_modelMode as %x
+    wp_apply os.modelMode.wp_proof as %x
     ipersist name
     ipersist size
     ipersist mode
@@ -122,9 +122,9 @@ theorem os.model.wp_stat_dirS (op p : GoString) (R : Roots) (J : Ino) (dq : DFra
   · iclear Hfd
     rw [decide_eq_false he0]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError
+    wp_apply os.modelPathError.wp_proof
     iintro %pe
     try wp_auto
     wp_for_post
@@ -176,9 +176,9 @@ theorem os.model.wp_stat_absentS (op d b : GoString) (R : Roots) (j : Ino) (N : 
   try wp_auto
   rw [decide_eq_false (show e ≠ W64 0 from he)]
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   try wp_auto
-  wp_apply os.wp_modelPathError
+  wp_apply os.modelPathError.wp_proof
   iintro %pe
   try wp_auto
   wp_for_post
@@ -268,9 +268,9 @@ theorem os.model.wp_stat_fileS (op d b : GoString) (R : Roots) (j i : Ino) (N : 
       try wp_auto
       iStructNamed «$r0»
       try wp_auto
-      wp_apply filepathlite.Base.wp_lex as %nm _
+      wp_apply filepathlite.Base.wp_proofLex as %nm _
       try wp_auto
-      wp_apply os.wp_modelMode as %x
+      wp_apply os.modelMode.wp_proof as %x
       ipersist name
       ipersist size
       ipersist mode
@@ -291,9 +291,9 @@ theorem os.model.wp_stat_fileS (op d b : GoString) (R : Roots) (j i : Ino) (N : 
       iassumption
     · rw [decide_eq_false (show ez ≠ W64 0 from hz0)]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError
+      wp_apply os.modelPathError.wp_proof
       iintro %pe
       try wp_auto
       wp_for_post
@@ -304,9 +304,9 @@ theorem os.model.wp_stat_fileS (op d b : GoString) (R : Roots) (j i : Ino) (N : 
   · iclear Hfd
     rw [decide_eq_false he0]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError
+    wp_apply os.modelPathError.wp_proof
     iintro %pe
     try wp_auto
     wp_for_post
@@ -316,7 +316,7 @@ theorem os.model.wp_stat_fileS (op d b : GoString) (R : Roots) (j i : Ino) (N : 
     ipureintro; intro hc; cases hc
 
 /-- `os.Stat(p)` of the directory `J` (a spine to it): a `fileStat`, or an error. -/
-theorem os.Stat.wp_dirS (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Stat.wp_proofDirS (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Stat)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
@@ -327,13 +327,13 @@ theorem os.Stat.wp_dirS (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : 
          ⌜err ≠ interface.nil⌝) }} := by
   wp_start as Hpre
   try wp_auto
-  wp_apply os.model.wp_stat_dirS $$ Hpre as %fi %err Hpost
+  wp_apply os.model.modelStat.wp_proofStatDirS $$ Hpre as %fi %err Hpost
   try wp_auto
   iapply HΦ
   iexact Hpost
 
 /-- `os.Lstat(p)` of the directory `J` (a spine to it): a `fileStat`, or an error. -/
-theorem os.Lstat.wp_dirS (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Lstat.wp_proofDirS (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Lstat)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
@@ -344,14 +344,14 @@ theorem os.Lstat.wp_dirS (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc :
          ⌜err ≠ interface.nil⌝) }} := by
   wp_start as Hpre
   try wp_auto
-  wp_apply os.model.wp_stat_dirS $$ Hpre as %fi %err Hpost
+  wp_apply os.model.modelStat.wp_proofStatDirS $$ Hpre as %fi %err Hpost
   try wp_auto
   iapply HΦ
   iexact Hpost
 
 /-- `os.Stat(d/b)` of a name holding nothing (a fraction of a claim on names containing `b`): an
 error, no effect. -/
-theorem os.Stat.wp_absentS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) (dq dqn : DFrac)
+theorem os.Stat.wp_proofAbsentS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) (dq dqn : DFrac)
     (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
       (App (Val (@! os.Stat)) (Val #(child d b)))
@@ -365,7 +365,7 @@ theorem os.Stat.wp_absentS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) 
   iexact Hpost
 
 /-- `os.Lstat(d/b)` of a name holding nothing: an error, no effect. -/
-theorem os.Lstat.wp_absentS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) (dq dqn : DFrac)
+theorem os.Lstat.wp_proofAbsentS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) (dq dqn : DFrac)
     (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
       (App (Val (@! os.Lstat)) (Val #(child d b)))

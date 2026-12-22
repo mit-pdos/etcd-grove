@@ -117,7 +117,7 @@ variable [msg_sem : rabia.internal.message.Assumptions] [sync.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (p : Loc)
+theorem ProxyTCP.connect.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (p : Loc)
     (hk : k < cf.n) (li : GoInterface) (l : w64) (toProxy done : GoChan) (wg : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ confRO cf ∗ shared γ ∗ cfgIs γ.rab cf ∗
       proxyTcpRO γ k p ∗
@@ -171,7 +171,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
       ihave #Hcis := sendTok_connIs cn true (proxyQ γ k) [] $$ Hsend
       ihave #HQ0 : proxyQ γ k cn [] $$ []
       · unfold proxyQ; ileft; ipureintro; rfl
-      wp_apply wp_GetReaderWriter D cf conn_ptr cv cn true (proxyAddr k) (proxyP γ k) (proxyQ γ k) [] []
+      wp_apply GetReaderWriter.wp_proof D cf conn_ptr cv cn true (proxyAddr k) (proxyP γ k) (proxyQ γ k) [] []
           (proxyQ_closed γ k) $$ [$Hrecv $Hsend] as %br %bw ⟨Hbr, Hbw⟩
       · iframe #
       wp_apply (wp_slice_make2 (V := w8) _) as %sl ⟨Hsl, -⟩
@@ -281,14 +281,14 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
           icases wgToks_split wg 1 $$ Htoks with ⟨Htok1, Htoks⟩
           icases wgToks_split wg 0 $$ Htoks with ⟨Htok2, -⟩
           wp_apply wp_fork $$ [Hbw Htok1]
-          · wp_apply wp_ProxyTCP_sendLoop D γ k p c' nch γn bw cn done wg hc' $$ [$Hbw $Htok1]
+          · wp_apply ProxyTCP.sendLoop.wp_proof D γ k p c' nch γn bw cn done wg hc' $$ [$Hbw $Htok1]
             · iframe #
             itrivial
           ihave #Hrinv : inv (rcptN k c') (rcptBody γ k γl c') $$ []
           · unfold rcptInvs
             iapply (BigSepL.bigSepL_lookup (i := c') (by rw [List.getElem?_range hc'])) $$ Hrc
           wp_apply wp_fork $$ [Hbr Htok2 Hfresh]
-          · wp_apply wp_ProxyTCP_recvLoop D γ cf k γl p c' hc' hck' br cn toProxy wg
+          · wp_apply ProxyTCP.recvLoop.wp_proof D γ cf k γl p c' hc' hck' br cn toProxy wg
               $$ [$Hbr $Htok2 $Hfresh]
             · iframe #
             itrivial
@@ -338,14 +338,14 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
         icases wgToks_split wg 1 $$ Htoks with ⟨Htok1, Htoks⟩
         icases wgToks_split wg 0 $$ Htoks with ⟨Htok2, -⟩
         wp_apply wp_fork $$ [Hbw Htok1]
-        · wp_apply wp_ProxyTCP_sendLoop D γ k p c' nch γn bw cn done wg hc' $$ [$Hbw $Htok1]
+        · wp_apply ProxyTCP.sendLoop.wp_proof D γ k p c' nch γn bw cn done wg hc' $$ [$Hbw $Htok1]
           · iframe #
           itrivial
         ihave #Hrinv : inv (rcptN k c') (rcptBody γ k γl c') $$ []
         · unfold rcptInvs
           iapply (BigSepL.bigSepL_lookup (i := c') (by rw [List.getElem?_range hc'])) $$ Hrc
         wp_apply wp_fork $$ [Hbr Htok2 Hfresh]
-        · wp_apply wp_ProxyTCP_recvLoop D γ cf k γl p c' hc' hck' br cn toProxy wg
+        · wp_apply ProxyTCP.recvLoop.wp_proof D γ cf k γl p c' hc' hck' br cn toProxy wg
             $$ [$Hbr $Htok2 $Hfresh]
           · iframe #
           itrivial
@@ -390,7 +390,7 @@ theorem ProxyTCP.Connect.wp_proof (D : TcpDeps (GF := GF)) : ProxyTCP.Connect.sp
   wp_auto
   wp_apply wp_fork $$ [Hwg Hl p]
   · wp_auto
-    wp_apply wp_ProxyTCP_connect D γ cf k γl p hk li l toProxy done wg $$ [$Hwg $Hl]
+    wp_apply ProxyTCP.connect.wp_proof D γ cf k γl p hk li l toProxy done wg $$ [$Hwg $Hl]
     · iframe #
       unfold rcptInvs; iexact Hrc
     itrivial

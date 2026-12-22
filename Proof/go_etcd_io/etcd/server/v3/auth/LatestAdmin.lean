@@ -181,7 +181,7 @@ theorem adminVerdictL_on_refused (γa : AuthNames) (hs : List AuthState) (sc : A
     · rw [← he] at hd; cases hd
     · exact absurd hr (hwhy stl hl a u hai hne hu)
 
-theorem auth.authStore.IsAdminPermitted.wp_latest
+theorem auth.authStore.IsAdminPermitted.wp_proofLatest
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specL (GF := GF) (hG := hG))
     (h_lockedReadTx : auth.authStore.lockedReadTx.specL (GF := GF) (hG := hG))
     (h_hasRootRole : auth.hasRootRole.spec (GF := GF) (hG := hG)) :

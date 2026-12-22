@@ -36,7 +36,7 @@ theorem proto.UnmarshalPb.wp_proof : proto.UnmarshalPb.spec (GF := GF) (hG := hG
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
+  wp_apply (modelOf.wp_proofPb I hty l)
   wp_apply (wp_Unmarshal b bs dq l) $$ [$Hl $Hb] as %err Hr
   iapply HΦ
   iexact Hr

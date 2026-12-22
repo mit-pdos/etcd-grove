@@ -17,7 +17,7 @@ noncomputable section
 namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
-open github_com.mit_pdos.etcd_grove.examples.net.framed (framedInvs srvAddr wp_Serve eof_init)
+open github_com.mit_pdos.etcd_grove.examples.net.framed (framedInvs srvAddr Serve.wp_proof eof_init)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.framed.cmd.server
 
@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : Assumptions]
 variable [go.BasicIntoValInj]
 
-theorem wp_main
+theorem main.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_ReadFull : wire.ReadFull.spec (GF := GF) (hG := hG))
@@ -50,7 +50,7 @@ theorem wp_main
   · iPkgInit
   icases wire.ed_init $$ Hwi with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply wp_Serve wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close γm eof ed $$ []
+  wp_apply Serve.wp_proof wp_Listen wp_Accept wp_ReadFull wp_Write wp_Close γm eof ed $$ []
   · iframe Hinvs Heof Hed
     ipureintro; exact Hplan
   (try wp_auto)

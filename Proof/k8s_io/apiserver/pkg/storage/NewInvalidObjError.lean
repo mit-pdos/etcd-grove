@@ -2,7 +2,7 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `storage.NewInvalidObjError`: `errors.New` of the message (its struct
-read-only, `wp_New_errorString_ro`), the composite literal.
+read-only, `errors.New.wp_proofErrorStringRo`), the composite literal.
 -/
 module
 
@@ -32,7 +32,7 @@ theorem storage.NewInvalidObjError.wp_proof :
   intro key msg
   wp_start
   wp_auto
-  wp_apply (k8s.wp_New_errorString_ro msg) as %x #Hc
+  wp_apply (k8s.errors.New.wp_proofErrorStringRo msg) as %x #Hc
   irename «$r0» => He
   generalize «$r0_ptr» = p at *
   iapply HΦ

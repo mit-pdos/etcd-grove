@@ -87,7 +87,7 @@ local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 
 set_option goose.wp.extras true
 
-theorem wp_newClient (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
+theorem newClient.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
@@ -126,14 +126,14 @@ theorem wp_newClient (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
   wp_apply wp_fork $$ []
   · rw [hnsv]
     rw [← hmeF]
-    wp_apply wp_awaitConf_of wp_Listen wp_Accept wp_Read wp_Write wp_Close wp_ReadFull γ _ ch γc
+    wp_apply awaitConf.wp_proofOf wp_Listen wp_Accept wp_Read wp_Write wp_Close wp_ReadFull γ _ ch γc
       $$ [$Hpkg $Hpr $Hch]
     itrivial
   wp_apply (wp_bag_receive γc ch (confP γ)) $$ [$Hch] as %cv' Hv
   unfold confP
   icases Hv with ⟨%cf, ⟨%Hv, %hcf⟩, -⟩
   subst Hv
-  wp_apply wp_registerProto
+  wp_apply registerProto.wp_proof
   wp_apply (wp_map_make1 (K := GoString) (V := Loc) go.string _) as %wm Hwm
   wp_apply (wp_map_make1 (K := GoString) (V := Bool) go.string _) as %am Ham
   irename «$r0» => Hsys
@@ -268,7 +268,7 @@ theorem wp_newClient (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
         if_pos (by simp)]
       wp_auto
       wp_apply wp_fork $$ [Hl]
-      · wp_apply wp_accept wp_Accept wp_Read wp_Close wp_NewReader γ c «$r0_ptr» lv' lv $$ [Hl]
+      · wp_apply Sys.accept.wp_proof wp_Accept wp_Read wp_Close wp_NewReader γ c «$r0_ptr» lv' lv $$ [Hl]
         · iframe Hsys Hcp Hli Hl Hla
         itrivial
       ihave %Hrl := ownSlice_len _ _ _ $$ Hrsl
@@ -301,7 +301,7 @@ theorem wp_newClient (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
         ihave HI3 : ("Hrep" ∷ isReplica γ c ((sint.Z j).toNat + 1) rl : IProp GF) $$ []
         · iexact Hrep
         wp_for HI3
-        wp_apply wp_tryConnect wp_Dial wp_Write wp_Close γ c _ rl $$ [Hrep] as %ok -
+        wp_apply replica.tryConnect.wp_proof wp_Dial wp_Write wp_Close γ c _ rl $$ [Hrep] as %ok -
         · iframe Hrep
         cases ok
         · rw [if_pos (by simp)]

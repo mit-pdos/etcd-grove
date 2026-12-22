@@ -112,7 +112,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- RoleRevokePermission uses the same locked operations with either kind of close. -/
-theorem auth.authStore.RoleRevokePermission.wp_batch
+theorem auth.authStore.RoleRevokePermission.wp_proofBatch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
@@ -550,7 +550,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hrolelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
   icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (roleRevokePermissionR role key rangeEnd) b0 sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
-  iapply (auth.authStore.RoleRevokePermission.wp_batch h_refresh h_String h_Info
+  iapply (auth.authStore.RoleRevokePermission.wp_proofBatch h_refresh h_String h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
     hs Pre Post r role key rangeEnd b0 sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hstart $Hfinish $Hcap]

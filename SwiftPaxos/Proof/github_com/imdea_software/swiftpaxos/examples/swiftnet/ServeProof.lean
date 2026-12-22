@@ -273,7 +273,7 @@ theorem runMaster.wp_proof (γ : SwiftNames netDistGF)
   wp_apply wp_Register $$ [$Hcfr] as #Hcs
   wp_apply wp_port v.Master'.Addr' (by rw [Hmst.1]; exact masterAddr_ok)
   rw [Hmst.1]
-  wp_apply wp_nodeConfig as %cfgp %cv ⟨#Hcfg, #Hcv⟩
+  wp_apply nodeConfig.wp_proof as %cfgp %cv ⟨#Hcfg, #Hcv⟩
   have hcl := Conf.valid_lt Hcv
   try wp_auto
   ipersist «$a3»
@@ -414,8 +414,8 @@ theorem runReplica.wp_proof (D : SwNetDeps (hG := hG)) (γ : SwiftNames netDistG
   have hk : i < c.n := by rw [hcn]; exact hi
   wp_apply wp_Register $$ [$Hcfr] as #Hcs
   wp_apply wp_port s.addr hok
-  wp_apply wp_digits (W64 (i : Int)) as %dg -
-  wp_apply wp_nodeConfig as %cfgp %cv ⟨#Hcfg, #Hcv⟩
+  wp_apply digits.wp_proof (W64 (i : Int)) as %dg -
+  wp_apply nodeConfig.wp_proof as %cfgp %cv ⟨#Hcfg, #Hcv⟩
   wp_apply wp_host s.addr
   rw [Hmst.1]
   ihave #Hmh : rpcHttp γ.W masterAddr $$ []

@@ -76,7 +76,7 @@ theorem store.HashStorage.wp_answerH [ThreadBoundLe GF (2 ^ 30)] (h : hashByRevA
   · iapply hashStoreHashes_of hh s shs γ $$ [$Hs0 $Hhashes]
     iPkgInit
 
-theorem watchableStore.HashStorage.wp_answerH [ThreadBoundLe GF (2 ^ 30)]
+theorem watchableStore.HashStorage.wp_proofAnswerH [ThreadBoundLe GF (2 ^ 30)]
     (h : hashByRevAnswer (GF := GF)) (hh : mvcc.hashStorage.Hashes.spec (GF := GF) (hG := hG)) :
     watchableStore.HashStorage.answerH (GF := GF) := by
   intro s (γ : mvcc.StoreNames)

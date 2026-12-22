@@ -143,7 +143,7 @@ theorem os.File.Truncate.wp_proof : os.File.Truncate.spec (GF := GF) (hG := hG) 
       · have he0' : ¬ e = W64 0 := he
         rw [decide_eq_false he0']
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+        wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
         ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
@@ -220,7 +220,7 @@ theorem os.File.Truncate.wp_proof : os.File.Truncate.spec (GF := GF) (hG := hG) 
         ipureintro; rfl
       · rw [decide_eq_false he0]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+        wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hok
         ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ

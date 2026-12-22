@@ -1,7 +1,7 @@
 /- Port of election_proof/proof_raft__Step_helpers/proof_raft__Step_MsgAppResp.v.
 
-`Step`'s `MsgAppResp` branch. The three term cases are `wp_Step_Resp_gt`,
-`wp_Step_Resp_lt` (shared with `MsgHeartbeatResp`) and `wp_Step_MsgAppResp_eq`, each in
+`Step`'s `MsgAppResp` branch. The three term cases are `raft.Step.wp_proofRespGt`,
+`raft.Step.wp_proofRespLt` (shared with `MsgHeartbeatResp`) and `raft.Step.wp_proofMsgAppRespEq`, each in
 its own file so they check in parallel; this lemma only picks one. Proof structure, not
 specification: no `Module Type`, no `Parameter`; only `Proof/raft__Step.lean` may import
 this module.
@@ -75,7 +75,7 @@ theorem wp_Step_MsgAppResp (_P : raft.Step.Postulates (GF := GF) (hG := hG))
   intro Hty Hto Hterm Hfnz Hrej Hwf
   wp_start_folded as ⟨Hphys, Hm⟩
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · wp_apply (wp_Step_Resp_gt _P _Q c r id s ml m sn ctx rs ents .appResp (.inl ⟨Hty, rfl⟩) Hto Hterm Hgt Hwf)
+  · wp_apply (raft.Step.wp_proofRespGt _P _Q c r id s ml m sn ctx rs ents .appResp (.inl ⟨Hty, rfl⟩) Hto Hterm Hgt Hwf)
       $$ [$Hpkg $Hphys $Hm] as %err %s' ⟨Hphys, %Hwf', %Href, %Herr, %Hfr, %Htm⟩
     iapply HΦ $$ %err %s'
     iframe Hphys
@@ -83,10 +83,10 @@ theorem wp_Step_MsgAppResp (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     exact ⟨Hwf', Href, Herr, RespStep.of_fresh (by rw [Hty]; w32_ne) (Int.le_of_lt Hgt), Hfr,
       Htm⟩
   · by_cases Hlt : uint.Z m.Term' < uint.Z s.term
-    · iapply wp_Step_Resp_lt _P _Q c r id s ml m sn ctx rs ents .appResp (.inl Hty) Hterm Hlt Hwf
+    · iapply raft.Step.wp_proofRespLt _P _Q c r id s ml m sn ctx rs ents .appResp (.inl Hty) Hterm Hlt Hwf
         $$ [$Hpkg $Hphys $Hm] HΦ
     · have Hteq : m.Term' = s.term := by word
-      wp_apply (wp_Step_MsgAppResp_eq _P _Q c r id s ml m sn ctx rs ents Hlrd Hack Hty Hto Hterm Hteq Hfnz Hrej
+      wp_apply (raft.Step.wp_proofMsgAppRespEq _P _Q c r id s ml m sn ctx rs ents Hlrd Hack Hty Hto Hterm Hteq Hfnz Hrej
         Hwf)
         $$ [$Hpkg $Hphys $Hm] as %err %s' ⟨Hphys, %Hwf', %Href, %Herr, %Hfr, %Htm⟩
       iapply HΦ $$ %err %s'

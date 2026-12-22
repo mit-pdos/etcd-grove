@@ -4,7 +4,7 @@
 (translated: `File.WriteTo`, `writeTo`, `genericWriteTo`, `File.ReadFrom`, ...; trusted: `readFrom`,
 `copyFileRange`, `spliceToFile`, `model.copyFileRangeRound`, `TrustedCode/os.lean`) and the extension's
 read and write: the source's promoted `WriteTo` finds no `sendfile` destination (`bf`'s `rawConn` has no
-poll descriptor), `genericWriteTo` copies into `bf`'s `ReadFrom` (`os.wp_ReadFrom_cp`: `copy_file_range`
+poll descriptor), `genericWriteTo` copies into `bf`'s `ReadFrom` (`os.File.ReadFrom.wp_proofCp`: `copy_file_range`
 rounds, then `genericReadFrom`'s loop). Takes `File.WriteAt`'s spec of any length (the loop's `File.Write`).
 Lean-first.
 -/
@@ -139,7 +139,7 @@ theorem io.CopyFiles.wp_proof (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) 
     rw [show ((0 : Nat) : Int) = 0 from rfl]
     iframe
     ipureintro; omega
-  wp_apply (os.wp_ReadFrom_cp wp_WriteAt bf f fdd fds nd ns dd ds m qm qb bs o.toNat 0 hfdd hfds hwr hrd
+  wp_apply (os.File.ReadFrom.wp_proofCp wp_WriteAt bf f fdd fds nd ns dd ds m qm qb bs o.toNat 0 hfdd hfds hwr hrd
     hbs hm) $$ [Hdfd Hsfd Hfdd Hfds Hm Hbs HS] as %n %err ⟨Hbf, Hfdd, Hf, Hfds, Hm, Hbs, HF⟩
   · iunfold os.ownFile
     iframe; iframe #

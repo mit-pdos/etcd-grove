@@ -1,5 +1,5 @@
 /-
-The coordinator package's results: `coordinator.wp_New`, `coordinator.wp_Start`,
+The coordinator package's results: `coordinator.New.wp_proof`, `coordinator.Coordinator.Start.wp_proof`,
 `coordinator.coord_svc` (the latter from the protocol's `assign` and `collect`).
 -/
 module

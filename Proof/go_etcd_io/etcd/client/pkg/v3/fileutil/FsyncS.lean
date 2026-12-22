@@ -39,7 +39,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutS :
   intro f fd name dqf
   wp_start as Hpre
   wp_auto
-  wp_apply os.File.Sync.wp_outS f fd name dqf $$ Hpre as %err Hr
+  wp_apply os.File.Sync.wp_proofOutS f fd name dqf $$ Hpre as %err Hr
   iapply HΦ
   iexact Hr
 

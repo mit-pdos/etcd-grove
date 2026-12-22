@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `modelMode(ty)` returns some `FileMode`. -/
-theorem os.wp_modelMode (ty : w32) (Φ : val → IProp GF) :
+theorem os.modelMode.wp_proof (ty : w32) (Φ : val → IProp GF) :
     (∀ m : w32, Φ #m) ⊢ WP (App (Val (@! os.modelMode)) (Val #ty)) {{ Φ }} := by
   iintro HΦ
   wp_func_call; wp_call

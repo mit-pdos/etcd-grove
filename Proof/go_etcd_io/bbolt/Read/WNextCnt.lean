@@ -79,7 +79,7 @@ theorem wp_br_count
   · have hpl : x.page' = pageLoc X.v pid := ((hp.2.2.2 j x pid hx hpid).2.1 hnn).2 (by omega)
     ihave #Hsrc : srcLoc X.v x.page' Src.view pg $$ []
     · rw [hpl]; iapply srcLoc_view_page X.v pid pg hpg
-    wp_apply WFirst.wp_count_page hCnt K tx r m q X ptr x Src.view pg hnn (by omega)
+    wp_apply WFirst.elemRef.count.wp_proofPage hCnt K tx r m q X ptr x Src.view pg hnn (by omega)
       $$ [Hw He] as ⟨Hw, He⟩
     · iframe; iframe #
     iapply HΦ
@@ -111,7 +111,7 @@ theorem wp_br_count
     | false =>
       obtain ⟨-, pg1, hpg1, -, -, hlen, -⟩ := hbrn hl
       rw [hpg] at hpg1; cases hpg1
-      wp_apply WFirst.wp_count_node K tx r m q X bl B ptr x rn hB hnn hrn hlv $$ [Hw He]
+      wp_apply WFirst.elemRef.count.wp_proofNode K tx r m q X bl B ptr x rn hB hnn hrn hlv $$ [Hw He]
         as ⟨Hw, He⟩
       · iframe
       rw [hlen]

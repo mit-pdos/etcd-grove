@@ -63,7 +63,7 @@ theorem wp_loadClock (r : Loc) (X : GoString) (ch : GoChan) :
 
 set_option maxHeartbeats 1000000 in
 /-- A send on a nil channel blocks forever. -/
-theorem wp_send_nil (v : Bool) (Φ : val → IProp GF) :
+theorem channel.Channel.Send.wp_proofNil (v : Bool) (Φ : val → IProp GF) :
     ⊢ WP (App (App (Val (chan.send go.bool)) (Val #(null : Loc))) (Val #v)) {{ Φ }} := by
   unfold chan.send
   wp_call
@@ -75,7 +75,7 @@ theorem wp_send_nil (v : Bool) (Φ : val → IProp GF) :
   iframe
 
 /-- `r.slowClock()` (never returns): sends `true` on `slowClockChan` every 150 ms. -/
-theorem wp_slowClock (r rr : Loc) (ch : GoChan) :
+theorem Replica.slowClock.wp_proof (r rr : Loc) (ch : GoChan) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"Shutdown" ↦□ false ∗
         clockFld r go!"slowClockChan" ch }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"slowClock")) (Val #()))
@@ -88,7 +88,7 @@ theorem wp_slowClock (r rr : Loc) (ch : GoChan) :
   unfold epaxosClockChanOk
   icases Hok with (%Hnil | ⟨%γc, #Hbag⟩)
   · subst Hnil
-    wp_apply wp_send_nil
+    wp_apply channel.Channel.Send.wp_proofNil
   · wp_apply (wp_bag_send (V := Bool) γc ch true _) $$ [$Hbag]
     wp_for_post
     iframe

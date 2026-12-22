@@ -19,7 +19,7 @@ its host. The global setup allocates the protocol from the network's start resou
 pending set, empty, and the ghost state's plan, the network's); each node's first generation gets its precondition from its start
 resources (its host); a crash keeps the host (`net_crashStart`), and the rest is persistent, so
 every generation's proof guarantees the next one's precondition. Each command's `main` is proved
-from echo's bodies (`cmd/<node>/Main.lean`: `wp_main`).
+from echo's bodies (`cmd/<node>/Main.lean`: `main.wp_proof`).
 
 The conclusion, `echo_crash_safety`, mentions no ghost state and no bounds: in every execution of
 the system with crashes, no thread of any node is stuck and none has an unrecovered panic, so the
@@ -221,18 +221,18 @@ theorem echo_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
     · rcases Hnode with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
       · iapply wp_boot cmd.server.initialize' cmd.server.main _ cmd.server.getIsPkgInit
           (cmd.server.wp_initialize' _ cmd.server.getIsPkgInit_wf) _
-          (cmd.server.wp_main net.Listen.wp_proof net.Listener.Accept.wp_proof
+          (cmd.server.main.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof
             (wire.ReadFull.wp_proof net.Conn.Read.wp_proof) net.Conn.Write.wp_proof
             net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan
       · iapply wp_boot cmd.client.initialize' cmd.client.main _ cmd.client.getIsPkgInit
           (cmd.client.wp_initialize' _ cmd.client.getIsPkgInit_wf) _
-          (cmd.client.wp_main wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
+          (cmd.client.main.wp_proof wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
             net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan
       · iapply wp_boot cmd.junk.initialize' cmd.junk.main _ cmd.junk.getIsPkgInit
           (cmd.junk.wp_initialize' _ cmd.junk.getIsPkgInit_wf) _
-          (cmd.junk.wp_main wire.wp_RandomInt wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
+          (cmd.junk.main.wp_proof wire.wp_RandomInt wire.wp_RandomBytes net.Dial.wp_proof (wire.ReadFull.wp_proof net.Conn.Read.wp_proof)
             net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan
     · -- after a crash: everything is persistent

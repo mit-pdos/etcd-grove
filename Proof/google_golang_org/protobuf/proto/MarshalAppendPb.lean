@@ -2,7 +2,7 @@
 The proof of `Spec/google_golang_org/protobuf/proto/MarshalAppendPb.lean` (#37 S3c-generic, 2026-12-03;
 until then the trust-boundary axiom): `o.MarshalAppend(b, m)` with the zero options, of a non-nil
 interface, is `o.modelMarshal(b, modelOf(m))` (`models/protobuf-go/proto/encode.go`, `model.go`:
-`wp_modelMarshal_pb`, over `PbCodecOk`, the premise).
+`MarshalOptions.modelMarshal.wp_proofPb`, over `PbCodecOk`, the premise).
 -/
 module
 
@@ -36,11 +36,11 @@ theorem proto.MarshalAppendPb.wp_proof : proto.MarshalAppendPb.spec (GF := GF) (
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
+  wp_apply (modelOf.wp_proofPb I hty l)
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_modelMarshal_pb I hok _ rfl rfl l c b xs hm (by omega))
+  wp_apply (MarshalOptions.modelMarshal.wp_proofPb I hok _ rfl rfl l c b xs hm (by omega))
     $$ [$Hro $Hb $Hcap] as %b' ⟨Hb', Hcap', %Hk⟩
   iapply HΦ
   iframe

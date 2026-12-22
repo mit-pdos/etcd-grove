@@ -9,7 +9,7 @@ Lean-first (no Rocq counterpart).
   would (`hview__at.lean`: its post is `histAt`'s).
 - `histN_prefix`: the last store of a prefix `l ++ [s]` of `hs` is `hs`'s at revision `l.length + 1`
   (a node of the walk back from the newest is at its own revision).
-- `wp_max_u64`: the builtin `max` of two `uint64`s (moved here from `target.lean`), and
+- `max.wp_proofU64`: the builtin `max` of two `uint64`s (moved here from `target.lean`), and
   `eventsInL`'s lemmas (from `wantEvents.lean`): for the `*Idx` functions too.
 -/
 module
@@ -179,7 +179,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- The builtin `max` of two `uint64`s. -/
-theorem wp_max_u64 (a b : w64) :
+theorem max.wp_proofU64 (a b : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions go.max [go.uint64, go.uint64])) (Val #a)) (Val #b))
     {{ (m : w64), RET #m; ⌜uint.nat m = max (uint.nat a) (uint.nat b)⌝ }} := by

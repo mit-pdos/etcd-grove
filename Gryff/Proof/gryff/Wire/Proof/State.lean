@@ -33,7 +33,7 @@ variable [src.state.Assumptions]
 
 namespace state
 
-theorem Key.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Key.Msg) (bw : Loc) (wr : WSt GF)
+theorem Key.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Key.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -55,7 +55,7 @@ theorem Key.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Key.Msg) (bw : Loc) (wr :
   simp only [Key.enc]
   iframe
 
-theorem Command.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Command.Msg) (bw : Loc)
+theorem Command.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Command.Msg) (bw : Loc)
     (wr : WSt GF) (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface)
     (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state ∗
@@ -77,7 +77,7 @@ theorem Command.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Command.Msg) (bw : Lo
   u1_marshal_write
   u1_marshal_finish
 
-theorem Value.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Value.Msg) (bw : Loc) (wr : WSt GF)
+theorem Value.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Value.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -112,7 +112,7 @@ theorem Key.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Key.Msg) (bw : Loc) (wr
           sent <+: sent' ∧ (err' = interface.nil → k = (Key.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Key.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Key.wp_Marshal_gen
+  u1_marshal_frozen Key.Marshal.wp_proofGen
 
 theorem Value.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Value.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -127,7 +127,7 @@ theorem Value.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Value.Msg) (bw : Loc)
           sent <+: sent' ∧ (err' = interface.nil → k = (Value.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Value.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Value.wp_Marshal_gen
+  u1_marshal_frozen Value.Marshal.wp_proofGen
 
 theorem Command.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Command.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -142,7 +142,7 @@ theorem Command.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Command.Msg) (bw : 
           sent <+: sent' ∧ (err' = interface.nil → k = (Command.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Command.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Command.wp_Marshal_gen
+  u1_marshal_frozen Command.Marshal.wp_proofGen
 
 end state
 end proofs
@@ -157,7 +157,7 @@ variable [src.state.Assumptions]
 
 namespace state
 
-theorem Key.wp_Unmarshal_proof (t : Loc) (v0 : src.state.Key) (br : Loc) (rd : RSt GF)
+theorem Key.Unmarshal.wp_proof (t : Loc) (v0 : src.state.Key) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -204,7 +204,7 @@ theorem Key.wp_Unmarshal_proof (t : Loc) (v0 : src.state.Key) (br : Loc) (rd : R
       iframe Ht Hown
     · exact absurd rfl Hne
 
-theorem Value.wp_Unmarshal_proof (t : Loc) (v0 : src.state.Value) (br : Loc) (rd : RSt GF)
+theorem Value.Unmarshal.wp_proof (t : Loc) (v0 : src.state.Value) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -251,7 +251,7 @@ theorem Value.wp_Unmarshal_proof (t : Loc) (v0 : src.state.Value) (br : Loc) (rd
       iframe Ht Hown
     · exact absurd rfl Hne
 
-theorem Command.wp_Unmarshal_proof (t : Loc) (v0 : src.state.Command) (br : Loc) (rd : RSt GF)
+theorem Command.Unmarshal.wp_proof (t : Loc) (v0 : src.state.Command) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.state ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗

@@ -40,7 +40,7 @@ set_option goose.wp.extras true
 
 /-- **`drainRechecks`** over a loop invariant `I` with the recheck call's spec (see the file
 header). -/
-theorem swift.Replica.drainRechecks.wp_gen (rp : Loc) (γ : sp.Names) (r : Nat) (γa : GName)
+theorem swift.Replica.drainRechecks.wp_proofGen (rp : Loc) (γ : sp.Names) (r : Nat) (γa : GName)
     (I : IProp netDistGF)
     (hrc : ∀ xid : swift.CommandId,
       {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗ I }}
@@ -164,7 +164,7 @@ theorem swift.runArm_drain (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swi
   iintro %Φ ⟨#Hpkg, Hinv⟩ HΦ
   ihave ⟨⟨%r, %γa, #HacL⟩, Hinv⟩ :=
     BI.persistent_entails_right (swift.runInv_acceptL rp γ γc γm x) $$ Hinv
-  iapply (swift.Replica.drainRechecks.wp_gen rp γ r γa _ hrc) $$ [Hinv] HΦ
+  iapply (swift.Replica.drainRechecks.wp_proofGen rp γ r γa _ hrc) $$ [Hinv] HΦ
   iframe Hpkg Hinv HacL
 
 end proof

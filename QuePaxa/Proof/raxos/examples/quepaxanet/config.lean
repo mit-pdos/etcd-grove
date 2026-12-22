@@ -97,7 +97,7 @@ private theorem w64_succ (k : Nat) : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) 
   rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
 
 /-- **`config(d)`**, every address of `D` valid: QuePaxa's configuration of `D`. -/
-theorem wp_config (v : raxos.examples.quepaxanet.Deployment) (D : quepaxa_dist.Deployment)
+theorem config.wp_proof (v : raxos.examples.quepaxanet.Deployment) (D : quepaxa_dist.Deployment)
     (hok : ∀ a ∈ D.addrs, Net.addrOk a = true) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.examples.quepaxanet ∗ deployRepr v D }}
       (App (Val (@! raxos.examples.quepaxanet.config)) (Val #v))

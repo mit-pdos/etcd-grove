@@ -202,7 +202,7 @@ theorem ownSlice_8 (b : GoSlice) (dq : DFrac) (xs : List w8) (lo hi : w64) (hhi 
   iexact Hall
 
 /-- `attempt()`: some duration. -/
-theorem wp_attempt :
+theorem attempt.wp_proof :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! gryff.examples.gryffnet.attempt)) (Val #()))
     {{ (d : w64), RET #d; True }} := by
@@ -429,7 +429,7 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
     iintro %i
     iintro !> %Φ' - HΦ'
     wp_auto
-    wp_apply wp_isWrite i
+    wp_apply isWrite.wp_proof i
     rw [show (!isWriteG i) = (!casBK.isWrite i) from rfl]
     iapply HΦ'
     itrivial
@@ -464,7 +464,7 @@ instance gensOk_persistent (g : Loc) : Persistent (gensOk (GF := GF) g) := by
   unfold gensOk; infer_instance
 
 /-- `g.next(c)`: some input, boxed. -/
-theorem wp_gens_next (g : Loc) (c : w64) :
+theorem gens.next.wp_proof (g : Loc) (c : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ gensOk g }}
       (App (Val (g @!! go.GoType.PointerType gens.ty @!! go!"next")) (Val #c))
     {{ (x : In), RET #(inV x); True }} := by
@@ -542,7 +542,7 @@ theorem Orch.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_Model : Model.s
   ihave #Hrand : isPkgInit (PROP := IProp GF) pkg_id.math.rand $$ []
   · iPkgInit
   wp_apply math.rand.wp_Intn_pos (W64 4) (by decide) as %x %Hx
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   have hops : 0 ≤ sint.Z (W64 1 + x) ∧ sint.Z (W64 1 + x) ≤ 4 := by
     have : sint.Z (W64 4) = 4 := rfl
     word
@@ -566,7 +566,7 @@ theorem Orch.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_Model : Model.s
     iintro %id
     iintro !> %Φ' %Hid HΦ'
     wp_auto
-    wp_apply wp_gens_next «$r0_ptr» id $$ [Hgok] as %x -
+    wp_apply gens.next.wp_proof «$r0_ptr» id $$ [Hgok] as %x -
     · iframe #
     iapply HΦ'
     imodintro
@@ -585,7 +585,7 @@ instance clientTok_persistent [Perennial.gryff.model.GrN] [GryffCfg] (γ : Gryff
   unfold clientTok replicaLises; infer_instance
 
 /-- `Op(sys, in)`: client `c`'s operation, under `Sys.mu` (remote's `opMaybe`). -/
-theorem wp_Op [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : Nat)
+theorem Op.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF) (hG := hG)) (γ : GryffNames GF) (c : Nat)
     (hc : c < nClients)
     (a : GoString) :
     ⊢ opMaybe (hG := hG) (casR γ.proto) a (clientTok γ c)
@@ -623,7 +623,7 @@ theorem wp_Op [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF)
   · iright; ipureintro; exact Hu
 
 /-- `newSys(reps, nc, c)`: client `c`'s new `*Sys`. -/
-theorem wp_newSys (rs : GoSlice) (nc c : w64) :
+theorem newSys.wp_proof (rs : GoSlice) (nc c : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (App (Val (@! gryff.examples.gryffnet.newSys)) (Val #rs)) (Val #nc)) (Val #c))
     {{ (sp : Loc), RET #sp; ∃ mu cl : Loc,
@@ -695,7 +695,7 @@ theorem Client.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec 
   · exfalso; have := hclen; have := nClients_le; word
   have hlenW : v.Clients'.len = W64 (nClients : Int) := by have := hclen; word
   rw [hlenW]
-  wp_apply (wp_newSys v.Replicas' (W64 (nClients : Int)) (W64 c)) as %sp ⟨%mu, %cl, Hsp, Hmu, Hcl⟩
+  wp_apply (newSys.wp_proof v.Replicas' (W64 (nClients : Int)) (W64 c)) as %sp ⟨%mu, %cl, Hsp, Hmu, Hcl⟩
   iapply fupd_wp
   imod sys_init γ c sp mu cl v.Replicas' $$ [Hsp Hmu Hcl Hres] with ⟨#Hfix, #Hlk⟩
   · iframe Hsp Hmu Hcl Hres Hrs
@@ -718,7 +718,7 @@ theorem Client.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec 
   subst ha
   try wp_auto
   wp_apply (Codec.wp_proof γ.proto) as %cd #Hcd
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (casR γ.proto)) _ _ _ _ cd d
     (clientTok γ c) $$ [] as ⟨⟩
   iframe #
@@ -726,7 +726,7 @@ theorem Client.wp_proof [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec 
   · iapply codecOk_wireOk $$ Hcd
   isplit
   · iapply opMaybe_svcOp
-    iapply wp_Op wp_op γ c hc
+    iapply Op.wp_proof wp_op γ c hc
   · iintro %Φr HΦr
     wp_auto
     iapply HΦr

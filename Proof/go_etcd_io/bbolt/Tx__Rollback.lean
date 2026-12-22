@@ -87,7 +87,7 @@ private instance BC_core_persistent_rb [ExtSemantics fsExt] [FsSemOk] [HasExt fs
   unfold BC.core; infer_instance
 
 /-- **A writer's `Rollback`** (the public triple's write case), given `TxExclWGap`. -/
-theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hgap : TxExclWGap (GF := GF))
+theorem Tx.Rollback.wp_proofWriter [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hgap : TxExclWGap (GF := GF))
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG))
     (wp_Txid : internal.common.Meta.Txid.spec (GF := GF) (hG := hG))
     (wp_FlRollback : internal.freelist.Interface.Rollback.spec (GF := GF) (hG := hG))
@@ -230,7 +230,7 @@ theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hga
 
 /-- **A closed writer's `Rollback`** (`c = true`): `Assert(!tx.managed)`, then `tx.db == nil`: it returns
 `ErrTxClosed`. -/
-theorem Tx.Rollback.wp_closed [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Tx.Rollback.wp_proofClosed [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG)) (tx : Loc) :
     {{ txClosed (GF := GF) tx }}
       (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
@@ -267,7 +267,7 @@ theorem Tx.Rollback.wp_proof' (hgap : TxExclWGap (GF := GF))
   · simp only [Bool.false_eq_true, ↓reduceIte]
     by_cases hrw : T.rw = true
     · iintro %Φ Ht HΦ
-      iapply (Tx.Rollback.wp_writer hgap wp_Assert wp_Txid wp_FlRollback wp_close tx γ T rb hrw) $$ Ht
+      iapply (Tx.Rollback.wp_proofWriter hgap wp_Assert wp_Txid wp_FlRollback wp_close tx γ T rb hrw) $$ Ht
       inext; iintro Hp
       iapply HΦ; iframe Hp; ipureintro; rfl
     · cases rb
@@ -282,7 +282,7 @@ theorem Tx.Rollback.wp_proof' (hgap : TxExclWGap (GF := GF))
         ihave %h := boltTxRb_rw tx γ T $$ Ht
         exact absurd h hrw
   · simp only [↓reduceIte]
-    exact Tx.Rollback.wp_closed wp_Assert tx
+    exact Tx.Rollback.wp_proofClosed wp_Assert tx
 
 /-- **`TxExclWGap` holds** (batch 34: `txExcl`'s writer branch carries the closed flag's half,
 `ws = wLive X.v w.C`, `wdbOK w`, the mapping at the view's base and the view `w.C`'s). -/

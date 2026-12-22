@@ -1,6 +1,6 @@
 /-
 `os.OpenFile`/`os.Open` without `O_TRUNC` of a name holding a file, in the tree's shared mode, through
-a fraction of a claim on names containing it (`wp_fileSN`): a fresh `*os.File` at offset 0 on the file,
+a fraction of a claim on names containing it (`wp_proofFileSN`): a fresh `*os.File` at offset 0 on the file,
 or a `*PathError` of an errno other than `ENOENT` (the semantics' `ENOENT` rule,
 `GooseLang/Ext/Fs/Impl.lean`, 2026-11-14, pending review; the extension's `wp_osOpenFileSN'`). What
 `durable`'s `tryRead` needs to tell a present file from a missing one (`errors.Is(err,
@@ -34,7 +34,7 @@ variable [os.Assumptions] [go.BasicIntoValInj]
 /-- `os.OpenFile(d/b, flag, perm)`, `flag` without `O_TRUNC`, of the file `i` that `d/b` holds (a
 fraction of a claim on names of `d`'s directory containing `b`): a fresh `*os.File` on a fresh fd of
 `i`, at offset 0, or a `*PathError` of an errno other than `ENOENT`. -/
-theorem os.OpenFile.wp_fileSN (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
+theorem os.OpenFile.wp_proofFileSN (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j i : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0) (hpc : os.CreatePermOk flag perm) (hb : NameOk b) (hN : N.Mem b)
@@ -129,7 +129,7 @@ theorem os.OpenFile.wp_fileSN (d b : GoString) (flag : w64) (perm : w32) (R : Ro
       iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$] [$] [$]
     · rw [decide_eq_false he4]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.wp_pathError_errnoV as %err #Herr
       wp_for_post
@@ -141,7 +141,7 @@ theorem os.OpenFile.wp_fileSN (d b : GoString) (flag : w64) (perm : w32) (R : Ro
       ipureintro; exact ⟨he0, hne, rfl⟩
 
 /-- `os.Open(d/b)` of the file `i` that `d/b` holds: `OpenFile(d/b, O_RDONLY, 0)`. -/
-theorem os.Open.wp_fileSN (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
+theorem os.Open.wp_proofFileSN (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = some (.file i)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
@@ -160,7 +160,7 @@ theorem os.Open.wp_fileSN (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   try wp_auto
-  wp_apply os.OpenFile.wp_fileSN d b (W64 0) (W32 0) R j i N dq dqn h qc
+  wp_apply os.OpenFile.wp_proofFileSN d b (W64 0) (W32 0) R j i N dq dqn h qc
     (by rw [e]; exact flRO_ok) (by rw [e]; decide) (os.CreatePermOk_of_noCreat _ (by decide)) hb hN hi
     $$ [Hinv Hsi Hp Hn Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> iassumption

@@ -181,15 +181,15 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   -- translated initializer of errDeleteRejected))
   -- translated initializer of errUpdateRejected))
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.wp_New_errorString_struct as %xNO ⟨#MNO, #CNO⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errors.New.wp_proofErrorStringStruct as %xNO ⟨#MNO, #CNO⟩
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.wp_New_errorString_struct as %xBD ⟨#MBD, #CBD⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errors.New.wp_proofErrorStringStruct as %xBD ⟨#MBD, #CBD⟩
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.wp_New_errorString_struct as %xBR ⟨#MBR, #CBR⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errors.New.wp_proofErrorStringStruct as %xBR ⟨#MBR, #CBR⟩
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.wp_New_errorString_struct as %xDR ⟨#MDR, #CDR⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errors.New.wp_proofErrorStringStruct as %xDR ⟨#MDR, #CDR⟩
   try wp_auto
-  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.wp_New_errorString_struct as %xUR ⟨#MUR, #CUR⟩
+  wp_apply github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errors.New.wp_proofErrorStringStruct as %xUR ⟨#MUR, #CUR⟩
   try wp_auto
   ipersist HerrNotObj
   ipersist HerrBadData

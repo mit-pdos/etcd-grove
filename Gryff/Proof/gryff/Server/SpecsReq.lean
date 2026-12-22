@@ -5,7 +5,7 @@ lab master 915f964; notes/dsv-gryff.md).
 The server specs over the nodes' shares (`Shares.lean`): each is the internal spec with what a
 node's share gives (the rpc listeners' protocols `rpcLises`, hence each rpc address's `rpcAddrP`,
 `rpcLisP_addr`; the start's `masterStartRes` / `replicaRegRes`), proved from the internal specs
-(`wp_NewMaster'`, `wp_Master_Serve'`, `wp_RegisterWithMaster'`, `wp_Serve'`). Net's specs and the
+(`masterlib.NewMaster.wp_proof'`, `masterlib.Master.Serve.wp_proof'`, `serverlib.RegisterWithMaster.wp_proof'`, `serverlib.Serve.wp_proof'`). Net's specs and the
 codec's laws are premises (discharged at linking).
 -/
 module
@@ -66,7 +66,7 @@ theorem Master.Serve.wp_req (γ : GryffNames GF) (m : Loc) :
         (Val #()))
     {{ RET #(); True }} := by
   unfold masterOk
-  exact wp_Master_Serve' wp_Serve γ m
+  exact masterlib.Master.Serve.wp_proof' wp_Serve γ m
 
 include L RL wp_Call wp_DialHTTP wp_NewServer wp_SRegister wp_SHandleHTTP in
 theorem NewMaster.wp_req (γ : GryffNames GF) :
@@ -90,7 +90,7 @@ theorem NewMaster.wp_req (γ : GryffNames GF) :
   · unfold rpcLises; iintro; icases Hrl with ⟨#Hm, -⟩; iexact Hm
   unfold sharedInvs protoInvs
   icases Hinv with ⟨⟨#Hg, -⟩, -⟩
-  iapply (wp_NewMaster' L RL wp_Call wp_DialHTTP wp_NewServer wp_SRegister wp_SHandleHTTP γ)
+  iapply (masterlib.NewMaster.wp_proof' L RL wp_Call wp_DialHTTP wp_NewServer wp_SRegister wp_SHandleHTTP γ)
     $$ [Hmux Hreg]
   · iframe
     iframe #
@@ -120,7 +120,7 @@ theorem RegisterWithMaster.wp_req (γ : GryffNames GF) (k : Nat) (ws : List w64)
   ihave ⟨#Hra, -⟩ := rpcAddrs_of_share γ $$ Hrl
   have hW : γ.rpc.SS masterRpcAddr go!"Master" = some (masterSvc γ.deploy (regCarry γ.proto)) := by
     rw [Hw.1]; unfold rpcServicesDef; rw [if_pos ⟨masterRpcAddr_lis.1, rfl⟩]
-  iapply (wp_RegisterWithMaster' L wp_Call wp_DialHTTP γ k hk hW) $$ []
+  iapply (serverlib.RegisterWithMaster.wp_proof' L wp_Call wp_DialHTTP γ k hk hW) $$ []
   · iframe #
   inext
   iintro %id %sl %nodes ⟨Hsl, #Hr, #Hid, #Hps, #Hrp⟩
@@ -154,7 +154,7 @@ theorem Serve.wp_req (γ : GryffNames GF) (k : Nat) (port : w64) (γs : GName) (
     iapply (BigSepL.bigSepL_mem (Φ := fun k => RA.rpcLisP γ.rpc (replicaRpcLis k)
       (net.rpc.connectReq net.rpc.defaultRPCPath) net.rpc.connectAns)
       (List.mem_range.2 hk)) $$ Hrs
-  iapply (wp_Serve' wp_HandleHTTP wp_Serve γ k hk port hport γs) $$ [Hmux Htok]
+  iapply (serverlib.Serve.wp_proof' wp_HandleHTTP wp_Serve γ k hk port hport γs) $$ [Hmux Htok]
   · iframe
     iframe #
     ipureintro; exact ⟨Hw, Hth⟩

@@ -6,9 +6,9 @@ with `UseCachedSize` set and `AllowPartial` unset, at a type whose owned methods
 for the proofs of `proto.MarshalAppendCachedPbOwned` and `proto.MarshalCachedPbOwned`.
 
 `wp_modelMarshal_owned` (2026-12-12, pbfrac): the default marshal (`UseCachedSize` unset) of an owned message
-(`ownC`), as `wp_modelMarshal_pb` with `roC` replaced by `ownC`: its size pass `PbModelSize(false)` leaves
+(`ownC`), as `MarshalOptions.modelMarshal.wp_proofPb` with `roC` replaced by `ownC`: its size pass `PbModelSize(false)` leaves
 `ownCFresh`, on which the append pass and the required-field check run; the message comes back fresh. For
-the proof of `proto.MarshalPbOwned`. Over `PbOwnedMarshalOk` (`wp_modelMarshal_ownedM`, 2026-12-12, pinsnap: the
+the proof of `proto.MarshalPbOwned`. Over `PbOwnedMarshalOk` (`MarshalOptions.modelMarshal.wp_proofOwnedM`, 2026-12-12, pinsnap: the
 five conjuncts it uses), at a `PbOwnedOk` instance `wp_modelMarshal_owned`; `wp_marshalPbOwnedM` is
 `proto.Marshal` over it, the proof of both `proto.MarshalPbOwned` and `proto.MarshalPbOwnedM`.
 -/
@@ -69,7 +69,7 @@ theorem wp_modelMarshalCached_owned (I : PbTypeC GF) (O : PbOwned I) (hown : PbO
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++
@@ -113,7 +113,7 @@ theorem wp_modelMarshalCached_owned (I : PbTypeC GF) (O : PbOwned I) (hown : PbO
 
 /-- **`o.modelMarshal(b, x)` with `UseCachedSize` and `AllowPartial` unset, of an owned message** (see the
 file header): the encoding after `b`'s bytes, in `b`'s array when it fits; the message comes back fresh. -/
-theorem wp_modelMarshal_ownedM (I : PbTypeC GF) (O : PbOwned I) (hown : PbOwnedMarshalOk I O)
+theorem MarshalOptions.modelMarshal.wp_proofOwnedM (I : PbTypeC GF) (O : PbOwned I) (hown : PbOwnedMarshalOk I O)
     (o : google_golang_org.protobuf.proto.MarshalOptions)
     (ho1 : o.UseCachedSize' = false) (ho2 : o.AllowPartial' = false)
     (l : Loc) (c : I.data.C) (b : GoSlice) (xs : List w8)
@@ -143,7 +143,7 @@ theorem wp_modelMarshal_ownedM (I : PbTypeC GF) (O : PbOwned I) (hown : PbOwnedM
   by_cases hg : sint.Z b.cap < sint.Z (b.len + n)
   · rw [decide_eq_true hg]
     wp_auto
-    wp_apply (proto.growcap_wp b.cap (b.len + n) (by omega) hg) as %nc %Hnc
+    wp_apply (proto.growcap.wp_proofCore b.cap (b.len + n) (by omega) hg) as %nc %Hnc
     wp_apply (wp_slice_make3 (V := w8) b.len nc ⟨Hwf.1, by omega⟩) as %nb ⟨Hnb, Hnbcap, %Hnbc⟩
     wp_apply wp_slice_copy nb _ b xs (DFrac.own 1) $$ [$Hnb $Hb] as %k ⟨-, Hnb, Hb⟩
     have hx : List.take (List.replicate (sint.nat b.len) (zero_val w8)).length xs ++
@@ -182,7 +182,7 @@ theorem wp_modelMarshal_ownedM (I : PbTypeC GF) (O : PbOwned I) (hown : PbOwnedM
     intro _
     exact Hk
 
-/-- **`wp_modelMarshal_ownedM` at a `PbOwnedOk` instance.** -/
+/-- **`MarshalOptions.modelMarshal.wp_proofOwnedM` at a `PbOwnedOk` instance.** -/
 theorem wp_modelMarshal_owned (I : PbTypeC GF) (O : PbOwned I) (hown : PbOwnedOk I O)
     (o : google_golang_org.protobuf.proto.MarshalOptions)
     (ho1 : o.UseCachedSize' = false) (ho2 : o.AllowPartial' = false)
@@ -197,7 +197,7 @@ theorem wp_modelMarshal_owned (I : PbTypeC GF) (O : PbOwned I) (hown : PbOwnedOk
         O.ownCFresh l c ∗
         b' ↦* (xs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
         ⌜(xs ++ pbEncC I c).length ≤ uint.nat b.cap → b'.ptr = b.ptr ∧ b'.cap = b.cap⌝ }} :=
-  wp_modelMarshal_ownedM I O hown.marshalOk o ho1 ho2 l c b xs hm hs
+  MarshalOptions.modelMarshal.wp_proofOwnedM I O hown.marshalOk o ho1 ho2 l c b xs hm hs
 
 /-- **`proto.Marshal` of an owned message over `PbOwnedMarshalOk`** (the file header). -/
 theorem wp_marshalPbOwnedM : proto.MarshalPbOwnedM.spec (GF := GF) (hG := hG) := by
@@ -209,8 +209,8 @@ theorem wp_marshalPbOwnedM : proto.MarshalPbOwnedM.spec (GF := GF) (hG := hG) :=
   ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   ihave Hnilc := ownSliceCap_nil (V := w8) (GF := GF)
   wp_auto
-  wp_apply (wp_modelOf_pb I hty l)
-  wp_apply (wp_modelMarshal_ownedM I O hO _ rfl rfl l c slice.nil [] hm (by simpa using hs))
+  wp_apply (modelOf.wp_proofPb I hty l)
+  wp_apply (MarshalOptions.modelMarshal.wp_proofOwnedM I O hO _ rfl rfl l c slice.nil [] hm (by simpa using hs))
     $$ [$Hown $Hnil $Hnilc] as %out ⟨Hown, Hout, Hcap, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hout
   simp only [List.nil_append] at Hlen ⊢

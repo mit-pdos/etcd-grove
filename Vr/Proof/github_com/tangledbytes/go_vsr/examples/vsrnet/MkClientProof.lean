@@ -7,7 +7,7 @@ client's invariant (`ClientDefs.lean`).
 
 The library pieces `logger` needs, which no model gives yet (notes/dsv-vr.md, "Hypotheses"), are
 the callees' specs `log.slog.New.spec` and `log.slog.DiscardHandler.load_spec`
-(`Spec/log/slog/Logger.lean`; `wp_logger`, `KitLib.lean`).
+(`Spec/log/slog/Logger.lean`; `logger.wp_proof`, `KitLib.lean`).
 -/
 module
 
@@ -96,11 +96,11 @@ theorem mkClient.wp_proof (wp_NewTCP : pkg.network.NewTCP.spec (GF := GF) (hG :=
   rw [hma]
   wp_apply (wp_NewTCP vsrnet.scanF (meC c) γ (meC_mem c hc)) as %tcp ⟨#Htcp, Hsnd⟩
   · iframe #
-  wp_apply (wp_replicas v VsrWire.Cfg.cfgD) $$ [] as %ms Hms
+  wp_apply (replicas.wp_proof v VsrWire.Cfg.cfgD) $$ [] as %ms Hms
   · iframe #
   wp_apply wp_NewReal as %rl %Hrl
-  wp_apply (wp_requestMs (W64 (r : Int)) (by have := Hok.2.2; word)) as %rq -
-  wp_apply (wp_logger wp_New wp_Discard) as %lg #Hlg
+  wp_apply (requestMs.wp_proof (W64 (r : Int)) (by have := Hok.2.2; word)) as %rq -
+  wp_apply (logger.wp_proof wp_New wp_Discard) as %lg #Hlg
   have hlen : VsrWire.Cfg.cfgD.members.length = VsrWire.Cfg.cfgD.ns := by
     simp [vr_dist.Deployment.members]
   wp_apply (wp_clientNew vsrnet.scanF _ γ (DFrac.own 1) VsrWire.Cfg.cfgD.members

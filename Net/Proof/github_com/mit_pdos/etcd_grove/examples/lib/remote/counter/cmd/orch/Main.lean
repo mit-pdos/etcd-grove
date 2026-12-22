@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : cmd.orch.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-theorem wp_main (wp_Orch : counter.Orch.spec (GF := GF) (hG := hG)) (γs : GName)
+theorem main.wp_proof (wp_Orch : counter.Orch.spec (GF := GF) (hG := hG)) (γs : GName)
     (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
     {{ isPkgInit (PROP := IProp GF)
           pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.orch ∗

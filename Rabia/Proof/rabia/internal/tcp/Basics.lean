@@ -185,7 +185,7 @@ theorem sockopt_true (cn : Nat) (s : Bool) (v : Option Bool) :
   imodintro
   itrivial
 
-theorem wp_GetReaderWriter (D : TcpDeps (GF := GF)) (cf : RCfg) (cl : Loc) (cv : GoInterface) (cn : Nat) (s : Bool)
+theorem GetReaderWriter.wp_proof (D : TcpDeps (GF := GF)) (cf : RCfg) (cl : Loc) (cv : GoInterface) (cn : Nat) (s : Bool)
     (a : GoString) (Pin Pout : Proto GF) (R W : List w8) (hP : ProtoPrefixClosed Pout) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ confRO cf ∗ cl ↦□ cv ∗
         net.isConn cv cn s a ∗ recvTok (Gg := hG.goose_globalGS) cn s Pin R ∗

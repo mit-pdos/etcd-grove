@@ -113,7 +113,7 @@ theorem wp_inst_Base_GreaterThan (pw : Loc) (iw : src.gryff.Instance) (tb : src.
   iStructNamed Hp
   icases typedPointsto_not_null_dup _ _ _ $$ Base with ⟨Base, %Hnn2⟩
   iStructNamed Base
-  wp_apply wp_Tag_GreaterThan _ iw.Base'.T' tb $$ [$T] as T
+  wp_apply gryffproto.Tag.GreaterThan.wp_proof _ iw.Base'.T' tb $$ [$T] as T
   iapply HΦ
   ihave Base : pw.[src.gryff.Instance, go!"Base"] ↦ iw.Base' $$ [V T]
   · iapply typedPointsto_combine _ _ _ Hnn2

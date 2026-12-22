@@ -41,7 +41,7 @@ theorem mvcc.store.hashByRev.wp_answer
   iintro %Φ ⟨#Hpkg, #Hs, Hrd, Hau⟩ HΦ
   iunfold mvcc.api.hashSampleAU at Hau
   ihave Hcb := mvcc.api.readCbC_of_au γ Q $$ Hau
-  iapply (mvcc.store.hashByRev.wp_sample mvcc.treeIndex.wp_Keep mvcc.wp_unsafeHashByRev
+  iapply (mvcc.store.hashByRev.wp_proofSample mvcc.treeIndex.wp_Keep mvcc.wp_unsafeHashByRev
     time.Duration.wp_Seconds s γ rev (fun L c => iprop(∃ σ : mvcc.api.MvccState, Q σ ∗
       ⌜σ.log = L ∧ σ.crev = c ∧ mvcc.api.MvccReachable σ⌝))) $$ [$Hpkg $Hs $Hrd $Hcb]
   iintro !> %h %cur %err ⟨Hrd, Herr, %L, %c, ⟨%σ, HQ, %hs⟩, %ha⟩
@@ -69,11 +69,11 @@ theorem mvcc.hashStorage.HashByRev.wp_linked_answer [ThreadBoundLe GF (2 ^ 30)]
 
 theorem mvcc.api.store.HashStorage.wp_linked_answer [ThreadBoundLe GF (2 ^ 30)] :
     mvcc.api.store.HashStorage.answer (GF := GF) :=
-  mvcc.api.store.HashStorage.wp_answer mvcc.hashStorage.HashByRev.wp_linked_answer
+  mvcc.api.store.HashStorage.wp_proofAnswer mvcc.hashStorage.HashByRev.wp_linked_answer
 
 theorem mvcc.api.watchableStore.HashStorage.wp_linked_answer [ThreadBoundLe GF (2 ^ 30)] :
     mvcc.api.watchableStore.HashStorage.answer (GF := GF) :=
-  mvcc.api.watchableStore.HashStorage.wp_answer mvcc.hashStorage.HashByRev.wp_linked_answer
+  mvcc.api.watchableStore.HashStorage.wp_proofAnswer mvcc.hashStorage.HashByRev.wp_linked_answer
 
 end proof
 end EtcdGrove

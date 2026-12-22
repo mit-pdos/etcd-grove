@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistFree.lean` (B1 bridge, 2026-12-04):
 `fileutil.Exist(p)` of a free name answers `false`. At the program's file-extension instances (`backend.theFs`;
-`fileFree` is `False` without them), the free name's claim (`fileFreeF`) is `os.Stat.wp_absentS`'s premise, and
+`fileFree` is `False` without them), the free name's claim (`fileFreeF`) is `os.Stat.wp_proofAbsentS`'s premise, and
 `Exist.spec` (stated at every file-extension instance: the WAL Link's `fileutil.wp_Exist`) turns `Stat`'s error
 into `false`. Lean-first.
 -/
@@ -44,7 +44,7 @@ theorem bootstrapBackendExistFree.wp_proof
   icases H with ⟨%R, %d, %b, %dq, %j, %qc, %h, ⟨%hp, %hb, %hn, %hfit⟩, #Hinv, #Hsi, Hpath, Hperm, Hn⟩
   subst hp
   wp_apply (@hEx Sx okx hasx (child d b) _ _
-      (os.Stat.wp_absentS d b R j (.only [b]) dq (DFrac.own 1) h qc hb (by simp [NameSet.Mem]) hn))
+      (os.Stat.wp_proofAbsentS d b R j (.only [b]) dq (DFrac.own 1) h qc hb (by simp [NameSet.Mem]) hn))
     $$ [Hpath Hperm Hn] as %x ⟨%err, %hx, Hpath, Hn, Hperm, %herr⟩
   · iframe Hpath Hperm Hn; iframe #
   have hx' : x = false := by rw [hx]; exact decide_eq_false herr

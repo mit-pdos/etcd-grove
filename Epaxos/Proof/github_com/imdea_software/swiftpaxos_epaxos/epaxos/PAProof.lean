@@ -1,7 +1,7 @@
 /-
 `(*Replica).handlePreAccept` against the model's `hPreAccept` (`PAModel`): the proof, stated with
 `PAWf`'s fields (`HandlePreAccept.lean` states the spec). The reply goes through
-`wp_replyPreAccept_frac` (HUB handlers-6: its `Deps` are the instance's read-only array, its
+`Replica.replyPreAccept.wp_proofFrac` (HUB handlers-6: its `Deps` are the instance's read-only array, its
 `CommittedDeps` the live `r.CommittedUpTo`, so `msgObj` takes the slices at their own fractions;
 the struct is sent at half, the kept half identifies the returned slices).
 -/
@@ -48,7 +48,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- `replyPreAccept(t, reply)` with the reply's parts at their own fractions. -/
-theorem wp_replyPreAccept_frac (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
+theorem Replica.replyPreAccept.wp_proofFrac (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
     (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32)
     (t : Nat) (q : w32) (hqt : W32 (t : Int) = q) (lr : Loc) (m : PreAcceptReply)
     (ds cds : GoSlice) (dq1 dq2 : DFrac) (h : t < nR ∧ t ≠ i)
@@ -145,7 +145,7 @@ theorem seqReadable_pt (γ : EpNames) (i : Nat) (inst : InstId → Option InstRe
 
 set_option maxHeartbeats 8000000 in
 /-- `handlePreAccept(preAccept)`, with `PAWf`'s fields. -/
-theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
+theorem Replica.handlePreAccept.wp_proofCore [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat)
     (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32)
     (σ : RState) (l : Loc) (m : PreAccept) (hrep : RepWf i σ ord)
     (hq : 0 ≤ zz m.replica ∧ zz m.replica < nR) (hn : 0 ≤ zz m.inst ∧ toN m.inst + 1 < MAX_INSTANCE)
@@ -253,7 +253,7 @@ theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       icases Hx with ⟨%y, Hy, -⟩
       ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hy
       exact (Hnn rfl).elim
-    wp_apply wp_newInstanceDefault as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
+    wp_apply Replica.newInstanceDefault.wp_proof as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
     ipersist Hid
     simp only [h1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
@@ -367,10 +367,10 @@ theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       icases Hycmds with %Hcn
       rw [show decide (y.Cmds' = slice.nil) = true from decide_eq_true Hcn]
       wp_auto
-      wp_apply (wp_updateConflicts r σ cs m.command DFrac.discard m.replica m.inst m.seq hq)
+      wp_apply (Replica.updateConflicts.wp_proof r σ cs m.command DFrac.discard m.replica m.inst m.seq hq)
         $$ [$Hpe $Hcs $Hconf $Hmsk $HlS $HlP] as ⟨-, Hconf, Hmsk, HlS, HlP⟩
-      wp_apply wp_recordCommands $$ [$Hrr $HDur]
-      wp_apply wp_sync $$ [$Hrr $HDur]
+      wp_apply Replica.recordCommands.wp_proof $$ [$Hrr $HDur]
+      wp_apply Replica.sync.wp_proof $$ [$Hrr $HDur]
       wp_join_done
       iexists (epaxos.Instance.mk cs m.ballot y.vbal' y.Status' y.Seq' y.Deps' y.lb' y.Index' y.Lowlink' y.bfilter' y.proposeTime' y.id')
       iframe inst Hm
@@ -472,7 +472,7 @@ theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     · rw [show (paPre σ m).lastScan = σ.lastScan from rfl]; iexact HlS
     ihave HlP : repRowArr r go!"lastPut" (paPre σ m).lastPut $$ [HlP]
     · rw [show (paPre σ m).lastPut = σ.lastPut from rfl]; iexact HlP
-    wp_apply (wp_updateAttributes γ i r rr L p (paPre σ m) _ hSeq hconf' hib' cs m.command
+    wp_apply (Replica.updateAttributes.wp_proof γ i r rr L p (paPre σ m) _ hSeq hconf' hib' cs m.command
       DFrac.discard m.seq ds m.deps hdeps m.replica m.inst)
       $$ [$Hpe $Hrr $Hfro $Hins $Hconf $Hmsk $HlS $HlP $Hcs $Hds]
       as ⟨Hins, Hconf, Hmsk, HlS, HlP, -, Hds⟩
@@ -508,7 +508,7 @@ theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     · iexact HlS
     ihave HlP : repRowArr r go!"lastPut" σ.lastPut $$ [HlP]
     · iexact HlP
-    wp_apply (wp_updateConflicts r σ cs m.command DFrac.discard m.replica m.inst m.seq hq)
+    wp_apply (Replica.updateConflicts.wp_proof r σ cs m.command DFrac.discard m.replica m.inst m.seq hq)
       $$ [$Hpe $Hcs $Hconf $Hmsk $HlS $HlP] as ⟨-, Hconf, Hmsk, HlS, HlP⟩
     simp only [h1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
@@ -516,10 +516,10 @@ theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     simp only [h2, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index row _ ptrs2 _ p' h2.1 $$ [$Hptrs2] as Hptrs2
     · ipureintro; rw [e2, hne]; exact Hptr2.1
-    wp_apply wp_recordInstanceMetadata $$ [$Hrr $HDur]
-    wp_apply wp_recordCommands $$ [$Hrr $HDur]
+    wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $HDur]
+    wp_apply Replica.recordCommands.wp_proof $$ [$Hrr $HDur]
     imod ownSlice_persist $$ Hds with #Hds
-    wp_apply wp_sync $$ [$Hrr $HDur]
+    wp_apply Replica.sync.wp_proof $$ [$Hrr $HDur]
     wp_join_done
     have hW : paW2 σ m = { paW0 σ m with
         cmds := some m.command
@@ -605,7 +605,7 @@ theorem wp_handlePreAccept_core [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     iexact «$r0»
   ihave Hcutsl : cutsl ↦* (paReply σ m).committedDeps $$ [Hcutsl]
   · simp only [paReply]; rw [hcl]; iexact Hcutsl
-  wp_apply (wp_replyPreAccept_frac hS γ i r rr L p Rext ord (toN m.leaderId) m.leaderId hlid
+  wp_apply (Replica.replyPreAccept.wp_proofFrac hS γ i r rr L p Rext ord (toN m.leaderId) m.leaderId hlid
     «$r0_ptr» (paReply σ m) y'.Deps' cutsl DFrac.discard (DFrac.own 1) ⟨hlead.1, hlead.2.1⟩ hwfr)
     $$ [Ho Hr Hcutsl] as ⟨Ho, -, Hcutsl⟩
   · iframe Ho Hr Hcutsl

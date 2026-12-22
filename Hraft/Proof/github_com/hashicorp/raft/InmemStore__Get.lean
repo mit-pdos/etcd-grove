@@ -29,7 +29,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 open github_com.hashicorp.raft proto
 
 /-- `errors.New(msg)` returns a fresh `*errorString` holding `msg` (persistent points-to). -/
-theorem github_com.hashicorp.raft.wp_New_errorString_pt (msg : GoString) :
+theorem github_com.hashicorp.raft.errors.New.wp_proofErrorStringPt (msg : GoString) :
     {{ (True : IProp GF) }}
       (App (Val (@! errors.New)) (Val #msg))
     {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x);
@@ -95,7 +95,7 @@ theorem github_com.hashicorp.raft.InmemStore.Get.wp_proof :
         rw [Hvb'] at hvb; cases hvb
         apply List.eq_nil_of_length_eq_zero
         rw [Hl.1]; rfl
-    wp_apply (github_com.hashicorp.raft.wp_New_errorString_pt _) as %x #Hx
+    wp_apply (github_com.hashicorp.raft.errors.New.wp_proofErrorStringPt _) as %x #Hx
     wp_apply (sync.RWMutex.wp_RUnlock (i.[InmemStore, go!"l"]) (storeInv γs i))
       $$ [$Hrlocked Hgc Hlow Hhigh Hlogsf Hlogs Hkvf Hkv Hkvintf Hkvint Hgl Hgk] with Hown
     · inext

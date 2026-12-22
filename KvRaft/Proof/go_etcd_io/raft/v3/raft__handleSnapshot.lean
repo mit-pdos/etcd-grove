@@ -4,7 +4,7 @@ Port of election_proof/proof_raft__handleSnapshot.v.
 
 raft v3.7 (stage R4): the message (`msgIn`, taken) lends its snapshot (`GetSnapshot`: owned,
 `sn = some sv`); `pb.EnsureSnapshot` hands back the same pointer with its metadata set
-(`ownSnapE`), read by `GetMetadata`/`GetIndex`/`GetTerm` (`wp_Snapshot_GetMetadata_E`,
+(`ownSnapE`), read by `GetMetadata`/`GetIndex`/`GetTerm` (`raftpb.Snapshot.GetMetadata.wp_proofE`,
 `LemmasSendRB.lean`: R1's `GetMetadata` spec is on `ownSnapM`) and handed to `restore`. The
 reply `&pb.Message{To: m.From, Type: MsgAppResp.Enum(), Index: new(...)}` shares the request's
 `From` cell.

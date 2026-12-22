@@ -68,21 +68,21 @@ set_option goose.wp.extras true
 '''
 
 T_enc_mid = r'''/-- `rpcSent_t4`: a struct is always sent. -/
-theorem wp_rpcSent_t4 (h : Header) :
+theorem rpcSent_t4.wp_proof (h : Header) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t4)) (Val #h)) {{ RET #true; True }} := by
   wp_start
   wp_auto
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t9' (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
+theorem rpcSent_t9.wp_proof' (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
     {{ (entsOwn sl dq xes : IProp GF) }} (App (Val (@! rpcSent_t9)) (Val #sl))
     {{ RET #(decide (xes ≠ [])); entsOwn sl dq xes }} := by
   iintro %Φ Hes HΦ
   unfold entsOwn
   icases Hes with ⟨%egs, Hsl, HE⟩
   ihave %HlE := BigSepL2.bigSepL2_length $$ HE
-  wp_apply wp_rpcSent_t9 sl dq egs $$ [$Hsl] as Hsl
+  wp_apply rpcSent_t9.wp_proof sl dq egs $$ [$Hsl] as Hsl
   have e : (egs = []) ↔ (xes = []) := by
     rw [← List.length_eq_zero_iff, HlE, List.length_eq_zero_iff]
   have e2 : decide (egs ≠ []) = decide (xes ≠ []) := by simp only [ne_eq, e]
@@ -91,7 +91,7 @@ theorem wp_rpcSent_t9' (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
   iexists egs
   iframe
 
-theorem wp_rpcEnc_t9 (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
+theorem rpcEnc_t9.wp_proof (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
     encFn (GF := GF) rpcEnc_t9 #sl (encU64 (W64 xes.length) ++ (xes.map encEnt).flatten)
       (entsOwn sl dq xes) := by
   intro b bs
@@ -101,7 +101,7 @@ theorem wp_rpcEnc_t9 (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
   ihave %HlE := BigSepL2.bigSepL2_length $$ HE
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 xes.length := by rw [← HlE, Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : Entry),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -130,7 +130,7 @@ theorem wp_rpcEnc_t9 (sl : GoSlice) (dq : DFrac) (xes : List EntV) :
     icases Hent with ⟨%Hev, Hd, Hx⟩
     dsimp only at Hev
     obtain ⟨rfl, rfl, rfl⟩ := Hev
-    wp_apply wp_rpcEnc_t10 _ _ _ _ _ _ _ dq _ _ $$ [$Hb $Hcap $Hd $Hx] as %b2 ⟨Hb, Hcap, Hd, Hx⟩
+    wp_apply rpcEnc_t10.wp_proof _ _ _ _ _ _ _ dq _ _ $$ [$Hb $Hcap $Hd $Hx] as %b2 ⟨Hb, Hcap, Hd, Hx⟩
     ihave HE := HEback $$ [Hd Hx]
     · iframe; ipureintro; exact ⟨rfl, rfl, rfl⟩
     wp_for_post
@@ -211,13 +211,13 @@ theorem bytesO_zero (p : Loc) : (p ↦ slice.nil : IProp GF) ⊢ bytesO p [] := 
   iframe
   iapply ownSlice_nil
 
-theorem wp_rpcDec_t6 : decFn (GF := GF) rpcDec_t6 decBytes slice.nil bytesO := by
+theorem rpcDec_t6.wp_proof : decFn (GF := GF) rpcDec_t6 decBytes slice.nil bytesO := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decBytes
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -298,7 +298,7 @@ theorem wp_rpcDec_t6 : decFn (GF := GF) rpcDec_t6 decBytes slice.nil bytesO := b
           rw [show (sint.Z i).toNat = acc.length by word, hk]
           simp
         icases ownSlice_elem_acc (sint.Z i) (W8 0) sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-        wp_apply wp_rpcDec_t7 R cur dq _ $$ Hr He
+        wp_apply rpcDec_t7.wp_proof R cur dq _ $$ Hr He
         iintro %R2 %ok2 Hd
         rcases hd : decU8 cur with _ | ⟨v, cur2⟩
         · simp only [hd]
@@ -511,13 +511,13 @@ theorem entsO_zero (p : Loc) : (p ↦ slice.nil : IProp GF) ⊢ entsO p [] := by
 /-- The zero `Entry`. -/
 abbrev zEnt : rpctransport.Entry := rpctransport.Entry.mk (W64 0) (W64 0) (W8 0) slice.nil slice.nil
 
-theorem wp_rpcDec_t9 : decFn (GF := GF) rpcDec_t9 decEnts slice.nil entsO := by
+theorem rpcDec_t9.wp_proof : decFn (GF := GF) rpcDec_t9 decEnts slice.nil entsO := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decEnts
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -607,7 +607,7 @@ theorem wp_rpcDec_t9 : decFn (GF := GF) rpcDec_t9 decEnts slice.nil entsO := by
           rw [show (sint.Z i).toNat = es.length by word, hk]
           simp
         icases ownSlice_elem_acc (sint.Z i) zEnt sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-        wp_apply wp_rpcDec_t10 R cur dq _ $$ Hr He
+        wp_apply rpcDec_t10.wp_proof R cur dq _ $$ Hr He
         iintro %R2 %ok2 Hd
         rcases hd : decEntV cur with _ | ⟨v, cur2⟩
         · simp only [hd]
@@ -898,37 +898,37 @@ def field_info(i, f, kind, t):
     n = f'a{i}'
     if kind == 'u64':
         return dict(bind=[(f'{n}', 'w64')], go=n, fexp=f'fU64 {n}', res=[],
-                    sent=f'wp_apply wp_rpcSent_{t} {n}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof {n}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
     if kind == 'u8':
         return dict(bind=[(f'{n}', 'w8')], go=n, fexp=f'fU8 {n}', res=[],
-                    sent=f'wp_apply wp_rpcSent_{t} {n}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof {n}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
     if kind == 'bool':
         return dict(bind=[(f'{n}', 'Bool')], go=n, fexp=f'fBool {n}', res=[],
-                    sent=f'wp_apply wp_rpcSent_{t} {n}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof {n}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
     if kind == 'str':
         return dict(bind=[(f'{n}', 'GoString')], go=n, fexp=f'fStr {n}', res=[],
-                    sent=f'wp_apply wp_rpcSent_{t} {n}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof {n}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
     if kind == 'bytes':
         h = f'H{i}'
         return dict(bind=[(f'{n}', 'GoSlice'), (f'x{n}', 'List w8')], go=n, fexp=f'fBytes x{n}',
                     res=[(h, f'{n} ↦*{{dq}} x{n}')],
-                    sent=f'wp_apply wp_rpcSent_{t} {n} dq x{n} $$ [${h}] as {h}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ _ _ $$ [$Hb $Hcap ${h}] as %b3 ⟨Hb, Hcap, {h}⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof {n} dq x{n} $$ [${h}] as {h}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ _ _ $$ [$Hb $Hcap ${h}] as %b3 ⟨Hb, Hcap, {h}⟩')
     if kind == 'hdr':
         return dict(bind=[('hpv', 'w64'), ('hid', 'GoSlice'), ('had', 'GoSlice'), ('xhid', 'List w8'), ('xhad', 'List w8')],
                     go='(Header.mk hpv hid had)', fexp='fStruct (encHdr ⟨hpv, xhid, xhad⟩)',
                     res=[('Hhid', 'hid ↦*{dq} xhid'), ('Hhad', 'had ↦*{dq} xhad')],
-                    sent=f'wp_apply wp_rpcSent_{t} (Header.mk hpv hid had)',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ _ _ _ _ _ $$ [$Hb $Hcap $Hhid $Hhad] as %b3 ⟨Hb, Hcap, Hhid, Hhad⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof (Header.mk hpv hid had)',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ _ _ _ _ _ $$ [$Hb $Hcap $Hhid $Hhad] as %b3 ⟨Hb, Hcap, Hhid, Hhad⟩')
     if kind == 'ents':
         return dict(bind=[('es', 'GoSlice'), ('xes', 'List EntV')], go='es', fexp='fEnts xes',
                     res=[('Hes', 'entsOwn es dq xes')],
-                    sent=f'wp_apply wp_rpcSent_{t}\' es dq xes $$ [$Hes] as Hes',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ _ _ $$ [$Hb $Hcap $Hes] as %b3 ⟨Hb, Hcap, Hes⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof\' es dq xes $$ [$Hes] as Hes',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ _ _ $$ [$Hb $Hcap $Hes] as %b3 ⟨Hb, Hcap, Hes⟩')
     raise Exception(kind)
 
 def gen_enc_struct(tn, ty, fields):
@@ -940,7 +940,7 @@ def gen_enc_struct(tn, ty, fields):
     R = ' ∗ '.join(p for (_, p) in res) if res else 'True'
     resnames = [h for (h, _) in res]
     out = []
-    out.append(f'theorem wp_rpcEnc_{tn} {binds} (dq : DFrac) :')
+    out.append(f'theorem rpcEnc_{tn}.wp_proof {binds} (dq : DFrac) :')
     out.append(f'    encFn (GF := GF) rpcEnc_{tn} #({gov})')
     out.append(f'      (strct [{", ".join(fexps)}])')
     out.append(f'      iprop({R}) := by')
@@ -1060,7 +1060,7 @@ def gen_dec_generic(tn, ty, fields, asm_only=False):
     out.append('')
     if ty == 'Entry':
         out.append('set_option maxHeartbeats 2000000 in')
-    out.append(f'theorem wp_rpcDec_{tn} : decFn (GF := GF) rpcDec_{tn} {D} {zmk}')
+    out.append(f'theorem rpcDec_{tn}.wp_proof : decFn (GF := GF) rpcDec_{tn} {D} {zmk}')
     out.append(f'    (fun p v => iprop(∃ w, p ↦ w ∗ {own} w (DFrac.own 1) v)) := by')
     out.append('  intro b bs dq p Φ')
     out.append('  iintro Hb Hp HΦ')
@@ -1073,7 +1073,7 @@ def gen_dec_generic(tn, ty, fields, asm_only=False):
     for i, ((f, kind, t), k) in enumerate(zip(fields, ks)):
         F = f if f != 'Type' else 'FType'
         z = 'skip' if k['zero'] == 'skip' else f'(ihave {F} := {k["zero"]} _ $$ {F})'
-        out.append(f'  all_goals dec_fld wp_rpcDec_{t} {k["D"]} {F} {D} zero {z}')
+        out.append(f'  all_goals dec_fld rpcDec_{t}.wp_proof {k["D"]} {F} {D} zero {z}')
     out.append(f'  all_goals ((try wp_auto); dec_close {D} asm_{ty})')
     return '\n'.join(out)
 
@@ -1094,26 +1094,26 @@ def fk(kind, i, t):
     a = f'a{i}'
     if kind == 'u64':
         return dict(T='w64', f=f'fU64 {a}', zero=f'{a} = W64 0', body=f'u64Le {a}', E=f'getU64_enc {a} _',
-                    L=f'wp_rpcDec_{t}', O=None, ztac=None, split='by_cases')
+                    L=f'rpcDec_{t}.wp_proof', O=None, ztac=None, split='by_cases')
     if kind == 'u8':
         return dict(T='w8', f=f'fU8 {a}', zero=f'{a} = W8 0', body=f'u64Le (W64 (uint.Z {a}))', E=f'decU8_enc {a} _',
-                    L=f'wp_rpcDec_{t}', O=None, ztac=None, split='by_cases')
+                    L=f'rpcDec_{t}.wp_proof', O=None, ztac=None, split='by_cases')
     if kind == 'bool':
         return dict(T='Bool', f=f'fBool {a}', zero=f'{a} = false', body=f'encBool {a}', E='decBool_enc _ _',
-                    L=f'wp_rpcDec_{t}', O=None, ztac=None, split='by_cases')
+                    L=f'rpcDec_{t}.wp_proof', O=None, ztac=None, split='by_cases')
     if kind == 'str':
         return dict(T='GoString', f=f'fStr {a}', zero=f'{a} = []', body=f'rpctransport.encStr {a}',
-                    E=f'getTag_encStr {a} _ {SIDE}', L=f'wp_rpcDec_{t}', O=None, ztac=None, split='by_cases')
+                    E=f'getTag_encStr {a} _ {SIDE}', L=f'rpcDec_{t}.wp_proof', O=None, ztac=None, split='by_cases')
     if kind == 'bytes':
         return dict(T='List w8', f=f'fBytes {a}', zero=f'{a} = []', body=f'encBytes {a}',
-                    E=f'decBytes_enc {a} _ {SIDE}', L=f'wp_rpcDec_{t}', O='bytesO', ztac='bytesO_zero', split='by_cases')
+                    E=f'decBytes_enc {a} _ {SIDE}', L=f'rpcDec_{t}.wp_proof', O='bytesO', ztac='bytesO_zero', split='by_cases')
     if kind == 'ents':
         return dict(T='List EntV', f=f'fEnts {a}', zero=f'{a} = []',
                     body=f'(encU64 (W64 {a}.length) ++ ({a}.map encEnt).flatten)',
-                    E=f'decEnts_enc {a} _ {SIDE}', L=f'wp_rpcDec_{t}', O='entsO', ztac='entsO_zero', split='by_cases')
+                    E=f'decEnts_enc {a} _ {SIDE}', L=f'rpcDec_{t}.wp_proof', O='entsO', ztac='entsO_zero', split='by_cases')
     if kind == 'hdr':
         return dict(T='HdrV', f=f'fStruct (encHdr {a})', zero=None, body=f'encHdr {a}',
-                    E=f'decHeaderV_enc {a} _ {SIDE}', L=f'wp_rpcDec_{t}', O='hdrO', ztac=None, split=None)
+                    E=f'decHeaderV_enc {a} _ {SIDE}', L=f'rpcDec_{t}.wp_proof', O='hdrO', ztac=None, split=None)
     raise Exception(kind)
 
 def nest(fs, last='rest'):
@@ -1181,7 +1181,7 @@ def gen_dec_enc(tn, ty, fields):
     rec = 'a0' if ty == 'TimeoutReq' else '⟨' + ', '.join(f'a{i}' for i in range(len(fields))) + '⟩'
     binds = ' '.join(f'(a{i} : {k["T"]})' for i, k in enumerate(ks))
     out = []
-    out.append(f'theorem wp_rpcDec_{tn}_enc (b : GoSlice) (dq : DFrac) (p : Loc) {binds} (rest : List w8)')
+    out.append(f'theorem rpcDec_{tn}.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) {binds} (rest : List w8)')
     out.append(f'    (Φ : val → IProp GF) :')
     out.append(f'    b ↦*{{dq}} {BS} -∗ p ↦ {zmk} -∗')
     out.append(f'    ▷ (∀ r : GoSlice, r ↦*{{dq}} rest -∗ (r ↦*{{dq}} rest -∗ b ↦*{{dq}} {BS}) -∗')
@@ -1346,10 +1346,10 @@ def gen_enc(tn, ty, fields):
     out.append('  wp_call')
     out.append('  wp_auto')
     out.append('  (try (rw [decide_eq_false Hnn]; wp_auto))')
-    out.append('  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩')
+    out.append('  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩')
     out.append('  (try wp_auto)')
     allres = ([] if ty in SVC else ['Hhid', 'Hhad']) + res
-    out.append(f'  wp_apply (wp_rpcEnc_{tn} (dq := dq)) $$ [{" ".join(["$Hb", "$Hcap"] + ["$" + r for r in allres])}] as %b\' ⟨{", ".join(["Hb", "Hcap"] + (allres or ["-"]))}⟩')
+    out.append(f'  wp_apply (rpcEnc_{tn}.wp_proof (dq := dq)) $$ [{" ".join(["$Hb", "$Hcap"] + ["$" + r for r in allres])}] as %b\' ⟨{", ".join(["Hb", "Hcap"] + (allres or ["-"]))}⟩')
     out.append('  (try wp_auto)')
     out.append('  iapply HΦ $$ Hb Hcap')
     out.append(f'  unfold {ENC[ty]} tagged')
@@ -1379,7 +1379,7 @@ def gen_dec(tn, ty, fields):
     out.append('  wp_func_call')
     out.append('  wp_call')
     out.append('  wp_auto')
-    out.append('  wp_apply wp_rpcGetTag data _ dq $$ Hd')
+    out.append('  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd')
     out.append('  iintro %t %r %ok H')
     out.append(f'  unfold {ENC[ty]} at hl ⊢')
     out.append('  simp only [getTag_tagged _ _ hl]')
@@ -1390,7 +1390,7 @@ def gen_dec(tn, ty, fields):
     out.append(f'  rw [zero_{ty}]')
     out.append(f'  have e : strct [{", ".join(fs)}] = W8 1 :: {nest2(fs, "[]")} := rfl')
     out.append('  rw [e]')
-    out.append(f'  wp_apply (wp_rpcDec_{tn}_enc r dq p {args} []) $$ Hr Hp')
+    out.append(f'  wp_apply (rpcDec_{tn}.wp_proofEnc r dq p {args} []) $$ Hr Hp')
     out.append('  iintro %r2 Hr2 Hback2 Hown')
     out.append('  ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2')
     out.append('  wp_auto')
@@ -1624,7 +1624,7 @@ T_api_head = r'''/-
 The hraft kit's generated codec on the API service's structs (`rpc_gen.go`'s `rpcEnc_t37` `AdminArgs`, ...,
 `rpcEnc_t49` `StatusReply`, and their decoders) and its `*service.API` receiver, as `CodecEnc.lean`,
 `CodecDec.lean`, `CodecLawsProof.lean` and `CodecRcv.lean` for the transport's: the encoders append
-`ApiWire.lean`'s encodings, the decoders decode them (`wp_rpcDec_tN_enc`); both laws of every struct
+`ApiWire.lean`'s encodings, the decoders decode them (`rpcDec_tN.wp_proofEnc`); both laws of every struct
 (`enc_ApplyArgs`, `dec_ApplyArgs`, ...: the client encodes arguments and decodes replies, the server the
 reverse); `apiMeth.spec`, what the server needs of an `API` method, and `apiRcv`: `rpcReceiver` on a
 `*service.API` meets `rcvrIs hraftCodec _ S "API" false` (`Server.Register`'s premise), given
@@ -1989,19 +1989,19 @@ def field_info2(i, f, kind, t):
         T = {'u64': 'w64', 'int': 'w64', 'u32': 'w32', 'bool': 'Bool', 'str': 'GoString'}[kind]
         F = {'u64': 'fU64', 'int': 'fU64', 'u32': 'fU32', 'bool': 'fBool', 'str': 'fStr'}[kind]
         return dict(bind=[(n, T)], go=[n], fexp=f'{F} {n}', res=[],
-                    sent=f'wp_apply wp_rpcSent_{t} {n}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof {n}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ $$ [$Hb $Hcap] as %b3 ⟨Hb, Hcap, -⟩')
     h = f'H{i}'
     if kind == 'log':
         return dict(bind=[(n, 'GoSlice'), (f'v{i}', f'List {LE}')], go=[n], fexp=f'fLog v{i}',
                     res=[(h, f'logOwn {n} dq v{i}')],
-                    sent=f'wp_apply wp_rpcSent_{t}\' {n} dq v{i} $$ [${h}] as {h}',
-                    enc=f'wp_apply wp_rpcEnc_{t} _ _ _ _ _ $$ [$Hb $Hcap ${h}] as %b3 ⟨Hb, Hcap, {h}⟩')
+                    sent=f'wp_apply rpcSent_{t}.wp_proof\' {n} dq v{i} $$ [${h}] as {h}',
+                    enc=f'wp_apply rpcEnc_{t}.wp_proof _ _ _ _ _ $$ [$Hb $Hcap ${h}] as %b3 ⟨Hb, Hcap, {h}⟩')
     K = NK[skey(kind)]
     return dict(bind=[(n, K[2]), (f'v{i}', K[3])], go=[n], fexp=f'fStruct ({K[4]} v{i})',
                 res=[(h, f'{K[5]} {n} dq v{i}')],
-                sent=f'wp_apply wp_rpcSent_{t} {n}',
-                enc=f'wp_apply wp_rpcEnc_{t}\' {n} v{i} dq _ _ $$ [$Hb $Hcap ${h}] as %b3 ⟨Hb, Hcap, {h}⟩')
+                sent=f'wp_apply rpcSent_{t}.wp_proof {n}',
+                enc=f'wp_apply rpcEnc_{t}.wp_proof\' {n} v{i} dq _ _ $$ [$Hb $Hcap ${h}] as %b3 ⟨Hb, Hcap, {h}⟩')
 
 def gen_enc_go(key):
     tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
@@ -2013,7 +2013,7 @@ def gen_enc_go(key):
     R = ' ∗ '.join(p for (_, p) in res) if res else 'True'
     resnames = [h for (h, _) in res]
     out = []
-    out.append(f'theorem wp_rpcEnc_{tn}_go {binds} (dq : DFrac) :')
+    out.append(f'theorem rpcEnc_{tn}.wp_proofGo {binds} (dq : DFrac) :')
     out.append(f'    encFn (GF := GF) rpcEnc_{tn} #({gov})')
     out.append(f'      (strct [{", ".join(fexps)}])')
     out.append(f'      iprop({R}) := by')
@@ -2070,7 +2070,7 @@ def conj_pat(names):
 def gen_sent_struct(key):
     tn, _, GT = NK[key][:3]
     return f'''/-- `rpcSent_{tn}`: a struct is always sent. -/
-theorem wp_rpcSent_{tn} (g : {GT}) :
+theorem rpcSent_{tn}.wp_proof (g : {GT}) :
     {{{{ (True : IProp GF) }}}} (App (Val (@! rpcSent_{tn})) (Val #g)) {{{{ RET #true; True }}}} := by
   wp_start
   wp_auto
@@ -2079,14 +2079,14 @@ theorem wp_rpcSent_{tn} (g : {GT}) :
 '''
 
 def gen_enc_own(key):
-    """`wp_rpcEnc_tN'`: the encoder appends the encoding of the record the struct holds."""
+    """`rpcEnc_tN.wp_proof'`: the encoder appends the encoding of the record the struct holds."""
     tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
     n = len(fields)
     avs = ' '.join(f'a{i}' for i in range(n))
     rf = rel_fields(key)
     hs = [f'h{i}' for i, _ in rf]
     sp = [f'H{i}' for i, (f, k, t, l) in enumerate(fields) if spatial(k)]
-    out = [f'theorem wp_rpcEnc_{tn}\' (g : {GT}) (v : {LT}) (dq : DFrac) :',
+    out = [f'theorem rpcEnc_{tn}.wp_proof\' (g : {GT}) (v : {LT}) (dq : DFrac) :',
            f'    encFn (GF := GF) rpcEnc_{tn} #g ({enc} v) ({own} g dq v) := by',
            '  intro b bs',
            f'  rcases g with ⟨{", ".join(f"a{i}" for i in range(n))}⟩',
@@ -2108,7 +2108,7 @@ def gen_enc_own(key):
                 K = NK[skey(k)]
                 out.append(f'  ihave H{i} : ({K[5]} a{i} dq v.{l} : IProp GF) $$ []')
                 out.append(f'  · unfold {K[5]}; ipureintro; exact h{i}')
-    out.append(f'  wp_apply (wp_rpcEnc_{tn}_go {" ".join(args)} dq) $$ [{" ".join(["$Hb", "$Hcap"] + ["$" + r for r in res])}] as %b\' ⟨{", ".join(["Hb", "Hcap"] + (res or ["-"]))}⟩')
+    out.append(f'  wp_apply (rpcEnc_{tn}.wp_proofGo {" ".join(args)} dq) $$ [{" ".join(["$Hb", "$Hcap"] + ["$" + r for r in res])}] as %b\' ⟨{", ".join(["Hb", "Hcap"] + (res or ["-"]))}⟩')
     out.append('  iapply HΦ')
     infos = [field_info2(i, f, k, t) for i, (f, k, t, _) in enumerate(fields)]
     fx = []
@@ -2130,24 +2130,24 @@ def gen_enc_own(key):
 def fk2(kind, i, t):
     a = f'a{i}'
     if kind in ('u64', 'int'):
-        return dict(T='w64', f=f'fU64 {a}', zero=f'{a} = W64 0', E=f'getU64_enc {a} _', L=f'wp_rpcDec_{t}',
+        return dict(T='w64', f=f'fU64 {a}', zero=f'{a} = W64 0', E=f'getU64_enc {a} _', L=f'rpcDec_{t}.wp_proof',
                     O=None, ztac=None, split='by_cases', SPL='fU64_split', sub=None)
     if kind == 'u32':
-        return dict(T='w32', f=f'fU32 {a}', zero=f'{a} = W32 0', E=f'decU32_enc {a} _', L=f'wp_rpcDec_{t}',
+        return dict(T='w32', f=f'fU32 {a}', zero=f'{a} = W32 0', E=f'decU32_enc {a} _', L=f'rpcDec_{t}.wp_proof',
                     O=None, ztac=None, split='by_cases', SPL='fU32_split', sub=None)
     if kind == 'bool':
-        return dict(T='Bool', f=f'fBool {a}', zero=f'{a} = false', E='decBool_enc _ _', L=f'wp_rpcDec_{t}',
+        return dict(T='Bool', f=f'fBool {a}', zero=f'{a} = false', E='decBool_enc _ _', L=f'rpcDec_{t}.wp_proof',
                     O=None, ztac=None, split='by_cases', SPL='fBool_split', sub=None)
     if kind == 'str':
         return dict(T='GoString', f=f'fStr {a}', zero=f'{a} = []', E=f'getTag_encStr {a} _ {SIDE}',
-                    L=f'wp_rpcDec_{t}', O=None, ztac=None, split='by_cases', SPL='fStr_split', sub=None)
+                    L=f'rpcDec_{t}.wp_proof', O=None, ztac=None, split='by_cases', SPL='fStr_split', sub=None)
     if kind == 'log':
         return dict(T=f'List {LE}', W='wireLog', f=f'fLog {a}', zero=f'{a} = []', E=None, L=None, O='logO',
-                    ztac='logO_zero', split='by_cases', SPL='fLog_split', sub=f'wp_rpcDec_{t}_encR')
+                    ztac='logO_zero', split='by_cases', SPL='fLog_split', sub=f'rpcDec_{t}.wp_proofEncR')
     K = NK[skey(kind)]
     return dict(T=K[3], W=K[7], f=f'fStruct ({K[4]} {a})', zero=None, E=None, L=None,
                 O=f'(fun q x => iprop(∃ w, q ↦ w ∗ {K[5]} w (DFrac.own 1) x))', ztac=None, split=None,
-                SPL='fStruct_split', sub=f'wp_rpcDec_{t}_encR')
+                SPL='fStruct_split', sub=f'rpcDec_{t}.wp_proofEncR')
 
 STEP_SUB = '''(try simp only [_root_.decide_true])
 (try wp_auto)
@@ -2233,7 +2233,7 @@ def gen_dec_enc2(key):
         if k['sub']:
             binds.append(f'(hw{i} : {k["W"]} a{i})')
     out = []
-    out.append(f'theorem wp_rpcDec_{tn}_enc (b : GoSlice) (dq : DFrac) (p : Loc) {" ".join(binds)} (rest : List w8)')
+    out.append(f'theorem rpcDec_{tn}.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) {" ".join(binds)} (rest : List w8)')
     out.append(f'    (Φ : val → IProp GF) :')
     out.append(f'    b ↦*{{dq}} {BS} -∗ p ↦ {z} -∗')
     out.append(f'    ▷ (∀ r : GoSlice, r ↦*{{dq}} rest -∗ (r ↦*{{dq}} rest -∗ b ↦*{{dq}} {BS}) -∗')
@@ -2322,7 +2322,7 @@ def wire_fields(key):
     return [(i, fl) for i, fl in enumerate(NK[key][9]) if in_wire(fl[1])]
 
 def gen_dec_rec(key):
-    """`wp_rpcDec_tN_encR`: the decoder of a record's encoding (the record fitting its Go types)."""
+    """`rpcDec_tN.wp_proofEncR`: the decoder of a record's encoding (the record fitting its Go types)."""
     tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
     wf = wire_fields(key)
     ws = [f'w{i}' for i, _ in wf]
@@ -2339,7 +2339,7 @@ def gen_dec_rec(key):
     recv = '⟨' + ', '.join({'u32': f'(uint.nat (W32 (v.{l} : Int)))', 'int': f'(sint.Z (W64 v.{l}))'}.get(k, f'v.{l}')
                            for (f, k, t, l) in fields) + '⟩'
     bs = '(W8 1 :: ' + nest([substf(fk2(k, i, t)['f'], i, fields) for i, (f, k, t, l) in enumerate(fields)]) + ')'
-    return f'''theorem wp_rpcDec_{tn}_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : {LT}) (hw : {wire} v)
+    return f'''theorem rpcDec_{tn}.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (v : {LT}) (hw : {wire} v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{{dq}} ({enc} v ++ rest) -∗ p ↦ {zmk(key)} -∗
     ▷ (∀ r : GoSlice, r ↦*{{dq}} rest -∗ (r ↦*{{dq}} rest -∗ b ↦*{{dq}} ({enc} v ++ rest)) -∗
@@ -2357,7 +2357,7 @@ def gen_dec_rec(key):
     rw [{", ".join(rws)}]
   rw [e]
   iintro Hb Hp HΦ
-  iapply (wp_rpcDec_{tn}_enc b dq p {" ".join(args)} rest Φ) $$ Hb Hp
+  iapply (rpcDec_{tn}.wp_proofEnc b dq p {" ".join(args)} rest Φ) $$ Hb Hp
   rw [ev]
   iexact HΦ'''
 
@@ -2390,9 +2390,9 @@ def gen_enc_top(key):
            '  wp_call',
            '  wp_auto',
            '  (try (rw [decide_eq_false Hnn]; wp_auto))',
-           '  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩',
+           '  wp_apply rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩',
            '  (try wp_auto)',
-           f'  wp_apply (wp_rpcEnc_{tn}_go (dq := dq)) $$ [{" ".join(["$Hb", "$Hcap"] + ["$" + r for r in sp])}] as %b\' ⟨{", ".join(["Hb", "Hcap"] + (sp or ["-"]))}⟩',
+           f'  wp_apply (rpcEnc_{tn}.wp_proofGo (dq := dq)) $$ [{" ".join(["$Hb", "$Hcap"] + ["$" + r for r in sp])}] as %b\' ⟨{", ".join(["Hb", "Hcap"] + (sp or ["-"]))}⟩',
            '  (try wp_auto)',
            '  iapply HΦ $$ Hb Hcap',
            f'  unfold {enc} tagged',
@@ -2426,7 +2426,7 @@ def gen_dec_top(key):
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   unfold {enc} at hl ⊢
   simp only [getTag_tagged _ _ hl]
@@ -2437,7 +2437,7 @@ def gen_dec_top(key):
   rw [zero_{key}]
   have e : strct [{", ".join(fs)}] = W8 1 :: {nest2(fs, "[]")} := rfl
   rw [e]
-  wp_apply (wp_rpcDec_{tn}_enc r dq p {" ".join(args)} []) $$ Hr Hp
+  wp_apply (rpcDec_{tn}.wp_proofEnc r dq p {" ".join(args)} []) $$ Hr Hp
   iintro %r2 Hr2 Hback2 Hown
   ihave %Hl2 := ownSlice_len _ _ _ $$ Hr2
   wp_auto
@@ -2457,11 +2457,11 @@ The traced deployment's generated codec on the report service's structs (`rpc_ge
 `rpcEnc_t61` `check.Resp`, `rpcEnc_t54` `check.Event`, `rpcEnc_t53` `tracer.Report`, `rpcEnc_t63`
 `tracer.Ack`, and their decoders), over `ReportWire.lean`'s records and ownership:
 
-* each encoder appends the encoding of the record its struct holds (`wp_rpcEnc_tN'`, from
-  `wp_rpcEnc_tN_go`, over the struct's Go values; a field is joined after its `if`, so a proof is linear
+* each encoder appends the encoding of the record its struct holds (`rpcEnc_tN.wp_proof'`, from
+  `rpcEnc_tN.wp_proofGo`, over the struct's Go values; a field is joined after its `if`, so a proof is linear
   in its fields);
-* each decoder decodes a record's encoding into the zero struct (`wp_rpcDec_tN_enc`, over the fields'
-  Go values; `wp_rpcDec_tN_encR`, of a record fitting its Go types): only encodings are decoded (the
+* each decoder decodes a record's encoding into the zero struct (`rpcDec_tN.wp_proofEnc`, over the fields'
+  Go values; `rpcDec_tN.wp_proofEncR`, of a record fitting its Go types): only encodings are decoded (the
   receiver's deposits and the sender's answers are), so no pure decoder is needed;
 * the laws: a `*tracer.Report` encodes to its record's encoding and an `Ack`'s encoding decodes into a
   fresh `Ack` (the sender's: `enc_Report`, `dec_Ack`), and the reverse (the collector's: `dec_Report`,
@@ -2537,7 +2537,7 @@ abbrev decLawW {T V : Type} [TypedPointsto (GF := GF) T] [ZeroVal T] (C : net.rp
 
 /-! ## `[]check.Entry` (`t58`) -/
 
-theorem wp_rpcSent_t58 (sl : GoSlice) (dq : DFrac) (x : List check.Entry) :
+theorem rpcSent_t58.wp_proof (sl : GoSlice) (dq : DFrac) (x : List check.Entry) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! rpcSent_t58)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -2546,14 +2546,14 @@ theorem wp_rpcSent_t58 (sl : GoSlice) (dq : DFrac) (x : List check.Entry) :
   rw [sent_len sl x Hl]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcSent_t58' (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
+theorem rpcSent_t58.wp_proof' (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
     {{ (logOwn sl dq xes : IProp GF) }} (App (Val (@! rpcSent_t58)) (Val #sl))
     {{ RET #(decide (xes ≠ [])); logOwn sl dq xes }} := by
   iintro %Φ Hes HΦ
   unfold logOwn
   icases Hes with ⟨%egs, Hsl, HE⟩
   ihave %HlE := BigSepL2.bigSepL2_length $$ HE
-  wp_apply wp_rpcSent_t58 sl dq egs $$ [$Hsl] as Hsl
+  wp_apply rpcSent_t58.wp_proof sl dq egs $$ [$Hsl] as Hsl
   have e : (egs = []) ↔ (xes = []) := by
     rw [← List.length_eq_zero_iff, HlE, List.length_eq_zero_iff]
   have e2 : decide (egs ≠ []) = decide (xes ≠ []) := by simp only [ne_eq, e]
@@ -2564,7 +2564,7 @@ theorem wp_rpcSent_t58' (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftC
 
 '''
 
-T_rep_log_enc = r'''theorem wp_rpcEnc_t58 (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
+T_rep_log_enc = r'''theorem rpcEnc_t58.wp_proof (sl : GoSlice) (dq : DFrac) (xes : List EtcdGrove.HraftCheck.Entry) :
     encFn (GF := GF) rpcEnc_t58 #sl (encU64 (W64 xes.length) ++ (xes.map encCEntry).flatten)
       (logOwn sl dq xes) := by
   intro b bs
@@ -2574,7 +2574,7 @@ T_rep_log_enc = r'''theorem wp_rpcEnc_t58 (sl : GoSlice) (dq : DFrac) (xes : Lis
   ihave %HlE := BigSepL2.bigSepL2_length $$ HE
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 xes.length := by rw [← HlE, Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : check.Entry),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -2598,7 +2598,7 @@ T_rep_log_enc = r'''theorem wp_rpcEnc_t58 (sl : GoSlice) (dq : DFrac) (xes : Lis
     wp_apply wp_load_slice_index sl (sint.Z i) egs dq e Hi.1 $$ [Hsl] with Hsl
     · iframe; ipureintro; exact He
     icases BigSepL2.bigSepL2_lookup_acc He Hxe $$ HE with ⟨Hent, HEback⟩
-    wp_apply wp_rpcEnc_t59' e xe dq _ _ $$ [$Hb $Hcap $Hent] as %b2 ⟨Hb, Hcap, Hent⟩
+    wp_apply rpcEnc_t59.wp_proof' e xe dq _ _ $$ [$Hb $Hcap $Hent] as %b2 ⟨Hb, Hcap, Hent⟩
     ihave HE := HEback $$ Hent
     wp_for_post
     iframe
@@ -2642,8 +2642,8 @@ theorem logO_zero (p : Loc) : (p ↦ slice.nil : IProp GF) ⊢ logO p [] := by
 abbrev zCEntry : check.Entry := check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)
 
 /-- The decoder of a `[]check.Entry`'s encoding (its entries fitting their Go types), as the kit's
-`wp_rpcDec_t9`. -/
-theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGrove.HraftCheck.Entry)
+`rpcDec_t9.wp_proof`. -/
+theorem rpcDec_t58.wp_proofEncR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGrove.HraftCheck.Entry)
     (hw : wireLog l) (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encU64 (W64 l.length) ++ (l.map encCEntry).flatten ++ rest) -∗ p ↦ slice.nil -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗
@@ -2663,7 +2663,7 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b BS dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b BS dq $$ Hb
   iintro %x %r %ok H
   rw [hg]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -2749,7 +2749,7 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
         rw [show (sint.Z i).toNat = es.length by word, hkk]
         simp
       icases ownSlice_elem_acc (sint.Z i) zCEntry sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-      wp_apply (wp_rpcDec_t59_encR R dq _ xe hwe _) $$ Hr He
+      wp_apply (rpcDec_t59.wp_proofEncR R dq _ xe hwe _) $$ Hr He
       iintro %R2 Hr Hback2 ⟨%w, He, Hw⟩
       ihave Hs := Hs $$ He
       wp_auto
@@ -3032,29 +3032,29 @@ theorem collRcv (P : IProp GF) [Persistent P] (s : Loc) (S : net.rpc.MethodSpec 
 
 T_ant_prim_extra = r'''/-! ## The basic types the kit's codec does not have: `uint32` (`t55`), `int` (`t56`) -/
 
-theorem wp_rpcEnc_t56 (x : w64) : encFn (GF := GF) rpcEnc_t56 #x (encU64 x) iprop(True) := by
+theorem rpcEnc_t56.wp_proof (x : w64) : encFn (GF := GF) rpcEnc_t56 #x (encU64 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcEnc_t55 (x : w32) :
+theorem rpcEnc_t55.wp_proof (x : w32) :
     encFn (GF := GF) rpcEnc_t55 #x (encU64 (W64 (uint.Z x))) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcSent_t56 (x : w64) :
+theorem rpcSent_t56.wp_proof (x : w64) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t56)) (Val #x))
     {{ RET #(decide (x ≠ W64 0)); True }} := by
   sent_u64_proof
 
-theorem wp_rpcSent_t55 (x : w32) :
+theorem rpcSent_t55.wp_proof (x : w32) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t55)) (Val #x))
     {{ RET #(decide (x ≠ W32 0)); True }} := by
   wp_start
@@ -3063,16 +3063,16 @@ theorem wp_rpcSent_t55 (x : w32) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcDec_t56 : decFn (GF := GF) rpcDec_t56 getU64 (W64 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t56.wp_proof : decFn (GF := GF) rpcDec_t56 getU64 (W64 0) (fun p x => p ↦ x) := by
   dec_u64_proof
 
-theorem wp_rpcDec_t55 : decFn (GF := GF) rpcDec_t55 decU32 (W32 0) (fun p x => p ↦ x) := by
+theorem rpcDec_t55.wp_proof : decFn (GF := GF) rpcDec_t55 decU32 (W32 0) (fun p x => p ↦ x) := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
   · simp only [hg]

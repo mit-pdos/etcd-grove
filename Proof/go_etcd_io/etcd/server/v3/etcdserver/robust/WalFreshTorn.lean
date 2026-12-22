@@ -3,19 +3,19 @@
 **PROTOTYPE (issue #92, M1's WAL component; H7-discard2 task 3, 2026-12-09).** The fresh store's torn WAL, lent:
 WT-1's `haveWAL` path (`Unsaved`'s `(false, nil)` at a blank `.made` WAL, so at an incarnation `i` recorded torn,
 `walTornI`) runs `IsDirWriteable` and `bootstrapWALFromSnapshot` on the WAL the store's content holds. Their lent
-forms (`wp_tornLentG`, `wal.ValidSnapshotEntries.tornLawF.law`) take rows lent at a namespace (`srvFilesLent`); here
+forms (`wp_proofTornLentG`, `wal.ValidSnapshotEntries.tornLawF.law`) take rows lent at a namespace (`srvFilesLent`); here
 the store lends them:
 
 - `walTWt`/`walTRows`/`walTRowsP`: code's witness at the probed value `(i, [t], true, ic)` (`ic.1 ≠ 1`), the content
   with the store's name part and the torn record, nothing persistent;
 - `walPhC_tornView`, `walTRows_view`: the torn record refutes the clean arm (`walCleanI_not_torn`), so the content is
   area D's files (`walFilesKN`);
-- `walTRows_unl`, `walRowUnl_mono`: the lens facts `wp_tornLentG` and `tornLawF` take;
+- `walTRows_unl`, `walRowUnl_mono`: the lens facts `wp_proofTornLentG` and `tornLawF` take;
 - `walStoreLentF`: the store at `walStoreN` lends the rows (`srvFilesLent`);
 - `walTornAU`, `walDirWritableAU`: `IsDirWriteable` over the store's update (`bootstrapWalDirWriteable.wp_filesLent`'s
   proof, its update given, since area D's history is blank and `walRowAt` asks for one that is not);
 - `walAreaFreshAK_split`: the fresh area's pieces as the lent forms' `walFilesH ∗ walAreaHeld a 1`, and back;
-- `walTornBk`: `wp_tornLentG`'s backend part at the first start's empty contents (`walFresh`).
+- `walTornBk`: `wp_proofTornLentG`'s backend part at the first start's empty contents (`walFresh`).
 
 Defs tier: definitions and lemmas only.
 -/
@@ -370,7 +370,7 @@ theorem walRowUnl_mono {Ph : Type} (RowsT : Ph → IProp GF) (a : WalA GF) (iw :
   · ipureintro; exact h d hd
   iexact Hback
 
-/-- **The torn probe's rows read no `unl`** (`walRowUnl`, the lens `wp_tornLentG` and `tornLawF` take), at the ids
+/-- **The torn probe's rows read no `unl`** (`walRowUnl`, the lens `wp_proofTornLentG` and `tornLawF` take), at the ids
 the arm pins (`walTIds`) and a durable history that wrote nothing (`walNz Hz = []`: Saves of nothing, whose contents
 are the empty history's). -/
 theorem walTRows_unl (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
@@ -635,7 +635,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`bootstrapWALFromSnapshot.wp_tornLentG`'s backend part** at the record `bp` (H7-data2 2026-12-09, shrunk:
+/-- **`bootstrapWALFromSnapshot.wp_proofTornLentG`'s backend part** at the record `bp` (H7-data2 2026-12-09, shrunk:
 ledger "`walTornBk` shrunk to what precedes the Fatal"): the bootstrapped backend's record and its snapshot, all that
 `bootstrapWALFromSnapshot` reads before `openWALFromSnapshot` `Fatal`s on a torn incarnation. What the data side's
 frame after the directory probe gives (`walTornDataBridge.law`), from either success arm of the backend's open. -/

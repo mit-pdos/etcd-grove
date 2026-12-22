@@ -111,7 +111,7 @@ theorem replicaAddrs_split {a : GoString} (ha : a ∈ replicaAddrs) :
   exact ⟨gryff_dist.hostOf a, fmt.decimalNat (gryff_dist.portNat a), by
     rw [gryff_dist.colon_eq]; simpa using hs⟩
 
-theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.ConnectToPeers.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (wp_serve : serveClientSpec γ ρ k r gR)
     (wp_rfl : lib.io.ReadFull.specLt (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
@@ -153,7 +153,7 @@ theorem ConnectToPeers_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
     $$ Hch Hoc with #Hdone
   imodintro
   wp_apply wp_fork $$ [Hhigh Hlis]
-  · wp_apply waitForPeerConnections_wp γ ρ k r gR S pal nodes ip port ch γd ws Hn HmemK hS wp_serve wp_rfl
+  · wp_apply genericsmr.Replica.waitForPeerConnections.wp_proof γ ρ k r gR S pal nodes ip port ch γd ws Hn HmemK hS wp_serve wp_rfl
       $$ [Hhigh Hlis]
     · iframe; iframe #
     itrivial

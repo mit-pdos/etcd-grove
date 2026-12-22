@@ -74,7 +74,7 @@ theorem lkP_take_some (P : List Pair') (n : Nat) (k : GoString) (x : Pair') (hx 
   rw [e, lkP_append, take_succ_of P n x hx, lkP_append, h]
   simp [lkP, hk]
 
-theorem wp_lookup (p : GoSlice) (P : List Pair') (k : GoString) :
+theorem lookup.wp_proof (p : GoSlice) (P : List Pair') (k : GoString) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.lookup')) (Val #p)) (Val #k))
     {{ RET (PairV #((lkP P k).getD []) #(decide ((lkP P k).isSome))); True }} := by
@@ -128,7 +128,7 @@ theorem pair_eq_iff (e x : Pair') : (e.K' = x.K' ∧ e.V' = x.V') ↔ e = x := b
 
 instance Pair'.decEq : DecidableEq Pair' := fun a b => decidable_of_iff _ (pair_eq_iff a b)
 
-theorem wp_has (p : GoSlice) (P : List Pair') (x : Pair') :
+theorem has.wp_proof (p : GoSlice) (P : List Pair') (x : Pair') :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.has)) (Val #p)) (Val #x))
     {{ RET #(decide (x ∈ P)); True }} := by
@@ -186,7 +186,7 @@ theorem wp_has (p : GoSlice) (P : List Pair') (x : Pair') :
     iapply HΦ
     itrivial
 
-theorem wp_push (p : GoSlice) (P : List Pair') (x : Pair') (hP : P.length < 2 ^ 60) :
+theorem push.wp_proof (p : GoSlice) (P : List Pair') (x : Pair') (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.push)) (Val #p)) (Val #x))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [x]) }} := by
@@ -226,7 +226,7 @@ theorem erase_take_succ (P : List Pair') (v x : Pair') (n : Nat) (hx : P[n]? = s
   · have hv := hf2 rfl
     simp [List.erase_append_left _ hv]
 
-theorem wp_erase (p : GoSlice) (P : List Pair') (v : Pair') :
+theorem erase.wp_proof (p : GoSlice) (P : List Pair') (v : Pair') :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.erase)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* P.erase v }} := by
@@ -382,7 +382,7 @@ theorem map_setG_id (P : List Pair') (k v : GoString)
     simp only [List.any_cons, Bool.or_eq_false_iff, decide_eq_false_iff_not] at h
     simp [setG, h.1, ih h.2]
 
-theorem wp_set (p : GoSlice) (P : List Pair') (k v : GoString) (hP : P.length < 2 ^ 60) :
+theorem set.wp_proof (p : GoSlice) (P : List Pair') (k v : GoString) (hP : P.length < 2 ^ 60) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ p ↦*□ P }}
       (App (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.set)) (Val #p)) (Val #k))
         (Val #v))
@@ -468,7 +468,7 @@ theorem wp_set (p : GoSlice) (P : List Pair') (k v : GoString) (hP : P.length < 
       simp only [↓reduceIte]
       iexact Hq
 
-theorem wp_equalPairs (a b : GoSlice) (A B : List Pair') :
+theorem equalPairs.wp_proof (a b : GoSlice) (A B : List Pair') :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ a ↦*□ A ∗ b ↦*□ B }}
       (App (App (Val (@! github_com.tangledbytes.go_vsr.examples.vsrnet.equalPairs)) (Val #a))
         (Val #b))
@@ -606,7 +606,7 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
     | put k v =>
       simp only [ansFields, inFields]
       wp_auto
-      wp_apply +noauto wp_push pend (Pend.map pairK) (Pair'.mk k v) hpm $$ [$Hp] as %q Hq
+      wp_apply +noauto push.wp_proof pend (Pend.map pairK) (Pair'.mk k v) hpm $$ [$Hp] as %q Hq
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hq with #Hq
       imodintro
@@ -633,7 +633,7 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
       | done =>
         simp only [ansFields, inFields, outFields]
         wp_auto
-        wp_apply +noauto wp_set cur (pairsOf Cur) k v hcm $$ [$Hc] as %q Hq
+        wp_apply +noauto set.wp_proof cur (pairsOf Cur) k v hcm $$ [$Hc] as %q Hq
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hq with #Hq
         imodintro
@@ -668,7 +668,7 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
         | none =>
           simp only [ansFields, inFields, outFields]
           wp_auto
-          wp_apply wp_lookup cur (pairsOf Cur) k $$ [$Hc]
+          wp_apply lookup.wp_proof cur (pairsOf Cur) k $$ [$Hc]
           rw [lkP_pairsOf]
           iapply HΦ
           iexists cur, pend
@@ -679,7 +679,7 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
         | some w =>
           simp only [ansFields, inFields, outFields]
           wp_auto
-          wp_apply wp_lookup cur (pairsOf Cur) k $$ [$Hc]
+          wp_apply lookup.wp_proof cur (pairsOf Cur) k $$ [$Hc]
           rw [lkP_pairsOf]
           have hcase : (lk Cur k = some w) ∨ (lk Cur k ≠ some w) := Classical.em _
           rcases hcase with hl | hl
@@ -695,7 +695,7 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
             | none =>
               simp only [Option.isSome_none, decide_false, Bool.false_eq_true, Option.getD_none]
               wp_auto
-              wp_apply wp_has pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp]
+              wp_apply has.wp_proof pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp]
               have hst : lk Cur k = some w ↔ False := ⟨hl, False.elim⟩
               cases hf : Pend.find? (fun x => decide (x.1 = .put k w)) with
               | none =>
@@ -712,12 +712,12 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
                 have hm : Pair'.mk k w ∈ Pend.map pairK := (mem_pairK hP k w).2 (by rw [hf]; rfl)
                 rw [decide_eq_true hm]
                 wp_auto
-                wp_apply +noauto wp_set cur (pairsOf Cur) k w hcm $$ [$Hc] as %r Hr
+                wp_apply +noauto set.wp_proof cur (pairsOf Cur) k w hcm $$ [$Hc] as %r Hr
                 iapply fupd_wp
                 imod ownSlice_persist _ _ _ $$ Hr with #Hr
                 imodintro
                 wp_auto
-                wp_apply +noauto wp_erase pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp] as %q Hq
+                wp_apply +noauto erase.wp_proof pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp] as %q Hq
                 iapply fupd_wp
                 imod ownSlice_persist _ _ _ $$ Hq with #Hq
                 imodintro
@@ -734,7 +734,7 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
               wp_auto
               rw [decide_eq_false hvw]
               wp_auto
-              wp_apply wp_has pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp]
+              wp_apply has.wp_proof pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp]
               have hst : lk Cur k = some w ↔ False := ⟨hl, False.elim⟩
               cases hf : Pend.find? (fun x => decide (x.1 = .put k w)) with
               | none =>
@@ -751,12 +751,12 @@ theorem wp_stepGo (cur pend : GoSlice) (Cur : List (GoString × GoString)) (Pend
                 have hm : Pair'.mk k w ∈ Pend.map pairK := (mem_pairK hP k w).2 (by rw [hf]; rfl)
                 rw [decide_eq_true hm]
                 wp_auto
-                wp_apply +noauto wp_set cur (pairsOf Cur) k w hcm $$ [$Hc] as %r Hr
+                wp_apply +noauto set.wp_proof cur (pairsOf Cur) k w hcm $$ [$Hc] as %r Hr
                 iapply fupd_wp
                 imod ownSlice_persist _ _ _ $$ Hr with #Hr
                 imodintro
                 wp_auto
-                wp_apply +noauto wp_erase pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp] as %q Hq
+                wp_apply +noauto erase.wp_proof pend (Pend.map pairK) (Pair'.mk k w) $$ [$Hp] as %q Hq
                 iapply fupd_wp
                 imod ownSlice_persist _ _ _ $$ Hq with #Hq
                 imodintro

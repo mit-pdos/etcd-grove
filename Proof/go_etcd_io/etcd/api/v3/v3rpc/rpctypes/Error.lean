@@ -72,7 +72,7 @@ client-side errors `Err* = Error(ErrGRPC*)` call it before the package's `isPkgI
 (`InitLinked.lean`); `Error.wp_proof` is its instance at `rpctypes`' `isPkgInit`. (errdesc stage 2b,
 2026-11-21) Over the description `m` the caller fixes (`descIs err m`), the map's values each with its
 key as description. -/
-theorem rpctypes.Error.wp_gen (P : IProp GF) [Persistent P]
+theorem rpctypes.Error.wp_proofGen (P : IProp GF) [Persistent P]
     (hP : P ⊢ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status)
     (wp_ED : ∀ (err : GoError) (m : GoString),
       {{ P ∗ statusErrOk err ∗ descIs err m }}
@@ -226,7 +226,7 @@ theorem rpctypes.Error.wp_proof
       isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status := by
     iintro #Hrpc
     iPkgInit
-  wp_apply (rpctypes.Error.wp_gen _ hP wp_ErrorDesc wp_FromError wp_EErr mref M Hty err m)
+  wp_apply (rpctypes.Error.wp_proofGen _ hP wp_ErrorDesc wp_FromError wp_EErr mref M Hty err m)
     $$ [$Hrpc $Hmg $HM $Hmv $Hmd $Hok $Hm] as %err' ⟨%H1, #H2, %H3, #H4, #H5, %H6, %H7, #H8, -⟩
   · ipureintro; exact Hne
   iapply HΦ
@@ -237,7 +237,7 @@ theorem rpctypes.Error.wp_proof
 /-- **`Err* = Error(ErrGRPC*)` in `rpctypes`' initializer** (prove-rpcmap, 2026-11-20): `Error` of an
 error grpc's `status` accepts whose description `d` is a key of the map `errStringToError` (given by its
 facts, before the package's `isPkgInit` holds; `ErrorDesc`'s triple over grpc's `status`,
-`ErrorDesc.wp_init`) returns an `EtcdError` value with that description, whose `Error()` returns. -/
+`ErrorDesc.wp_proofInit`) returns an `EtcdError` value with that description, whose `Error()` returns. -/
 theorem rpctypes.Error.wp_initErr
     (wp_ED : ∀ (err : GoError) (m : GoString),
       {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status ∗ statusErrOk err ∗
@@ -264,7 +264,7 @@ theorem rpctypes.Error.wp_initErr
   wp_start_folded as ⟨#Hmg, #HM, #Hmv, #Hmd, #Hok, #Hd, %hk⟩
   ihave #Hst : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
   · iPkgInit
-  wp_apply (rpctypes.Error.wp_gen _ (by iintro #H; iexact H) wp_ED wp_FromError wp_EErr mref M Hty
+  wp_apply (rpctypes.Error.wp_proofGen _ (by iintro #H; iexact H) wp_ED wp_FromError wp_EErr mref M Hty
       (GoInterface.ok e) d) $$ [$Hst $Hmg $HM $Hmv $Hmd $Hok $Hd]
     as %err' ⟨-, #Hs', -, -, -, -, %Hx, -, #Hvar⟩
   · ipureintro; simp
@@ -305,7 +305,7 @@ theorem rpctypes.Error.wp_initAny
   ihave #Hst : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
   · iPkgInit
   ihave ⟨%m, #Hm⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hok
-  wp_apply (rpctypes.Error.wp_gen _ (by iintro #H; iexact H) wp_ED wp_FromError wp_EErr mref M Hty
+  wp_apply (rpctypes.Error.wp_proofGen _ (by iintro #H; iexact H) wp_ED wp_FromError wp_EErr mref M Hty
       (GoInterface.ok e) m) $$ [$Hst $Hmg $HM $Hmv $Hmd $Hok $Hm] as %err' -
   · ipureintro; simp
   iapply HΦ

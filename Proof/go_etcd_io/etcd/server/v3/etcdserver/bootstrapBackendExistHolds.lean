@@ -2,8 +2,8 @@
 The proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistHolds.lean` (B1 bridge, 2026-12-04):
 `fileutil.Exist(p)` of a name holding the database `D` answers `false` only when no file is there (`D = ∅`). At the
 program's file-extension instances (`backend.theFs`; `fileHolds` is `False` without them), by `nameHolds`' cases:
-on a file, `os.Stat.wp_fileAnySW` fails only where the file system may fail, which `theFs`'s `FsNoErrAll` excludes
-on the fitting path (`fsNoErrAt_of_all`), so `Exist` answers `true`; on no file, `os.Stat.wp_absentS` fails and
+on a file, `os.Stat.wp_proofFileAnySW` fails only where the file system may fail, which `theFs`'s `FsNoErrAll` excludes
+on the fitting path (`fsNoErrAt_of_all`), so `Exist` answers `true`; on no file, `os.Stat.wp_proofAbsentS` fails and
 `nameHolds` gives `D = ∅`. `Exist.spec` (stated at every file-extension instance: the WAL Link's `fileutil.wp_Exist`)
 turns `Stat`'s error into the answer. Lean-first.
 -/
@@ -58,7 +58,7 @@ theorem bootstrapBackendExistHolds.wp_proof
         {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R d dq j ∗
             osNames j (.only [b]) (DFrac.own 1) h ∗ osCallPerm (callKey R d) qc ∗ ⌜err = interface.nil⌝ }} := by
       iintro %Ψ Hpre HΨ
-      wp_apply os.Stat.wp_fileAnySW d b R j i (.only [b]) dq (DFrac.own 1) h qc hb
+      wp_apply os.Stat.wp_proofFileAnySW d b R j i (.only [b]) dq (DFrac.own 1) h qc hb
         (by simp [NameSet.Mem]) hi $$ Hpre as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
       iapply HΨ
       iframe
@@ -85,7 +85,7 @@ theorem bootstrapBackendExistHolds.wp_proof
       cases hf
   · -- no file: `Stat` fails, and the name holds the empty database
     wp_apply (@hEx Sx okx hasx (child d b) _ _
-        (os.Stat.wp_absentS d b R j (.only [b]) dq (DFrac.own 1) h qc hb (by simp [NameSet.Mem]) hnone.1))
+        (os.Stat.wp_proofAbsentS d b R j (.only [b]) dq (DFrac.own 1) h qc hb (by simp [NameSet.Mem]) hnone.1))
       $$ [Hpath Hperm Hn] as %x ⟨%err, %-, Hpath, Hn, Hperm, %-⟩
     · iframe Hpath Hperm Hn; iframe #
     iapply HΦ

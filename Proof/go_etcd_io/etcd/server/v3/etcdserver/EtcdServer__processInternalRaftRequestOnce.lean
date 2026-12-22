@@ -599,7 +599,7 @@ local macro "piro_tail" : tactic => `(tactic| (
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- Retain the requested-log bound when the caller supplies the publishing permission. -/
-theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
+theorem EtcdServer.processInternalRaftRequestOnce.wp_proofFloor (floor : Bool)
     (hAI : EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG))
     (hCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
     (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
@@ -838,7 +838,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) := by
-  exact EtcdServer.processInternalRaftRequestOnce.wp_floor false hAI hCI hFE hEx hNext hAuth hRT hM hTO hSp hPE hED hFB hSec hWL
+  exact EtcdServer.processInternalRaftRequestOnce.wp_proofFloor false hAI hCI hFE hEx hNext hAuth hRT hM hTO hSp hPE hED hFB hSec hWL
 
 end proof
 

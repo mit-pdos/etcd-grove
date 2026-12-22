@@ -266,7 +266,7 @@ theorem ledgerDeps : LedgerDeps (GF := GF) := by
   · iPkgInit
   · iPkgInit
 
-theorem Slot.wp_SortRecvProposals (wp_Lt : ProxySeqIdLessThan.spec (GF := GF) (hG := hG))
+theorem Slot.SortRecvProposals.wp_proof (wp_Lt : ProxySeqIdLessThan.spec (GF := GF) (hG := hG))
     (s : Loc) (ps : GoSlice) (xs : List (ObjV × Nat)) (hd : distinctIds xs)
     (hl : xs.length ≤ 2 ^ 62) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗

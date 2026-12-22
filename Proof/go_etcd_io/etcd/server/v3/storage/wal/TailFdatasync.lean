@@ -41,7 +41,7 @@ theorem TailMeta.synced {m : OsMeta} {bs : List ByteG} (h : TailMeta m bs) :
   ⟨by simp [OsMeta.synced, h.1], h.2.1, h.2.2.1.synced, rfl, rfl, PastZ.synced m, NoRzW.synced m⟩
 
 /-- **`syscall.Fdatasync` of the tail** (see the file header). -/
-theorem syscall.Fdatasync.wp_tail (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+theorem syscall.Fdatasync.wp_proofTail (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
     (hm : TailMetaT m bs) (hwr : wr = (tailStream Mr H md cuts).length) (ic : Nat) :
@@ -62,7 +62,7 @@ theorem syscall.Fdatasync.wp_tail (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : 
   wp_apply wp_tailFsync Mr R jr r dir γ H md cuts wr m bs fd dq d _ ic hm hwr
     $$ Harea Hil Hfd Hk Hv Hcf Hm Hb as %e Hfd Hk Hv Hcf Hr
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd Hk Hv Hcf
@@ -76,7 +76,7 @@ theorem tailVar_unfold (γ : GName) (tg : TailG) :
 
 /-- **`fileutil.Fdatasync` of the tail** (see the file header): over the writer state `walTailW`,
 every record flushed. -/
-theorem fileutil.Fdatasync.wp_tail (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
+theorem fileutil.Fdatasync.wp_proofTail (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64)
     (name dir : GoString) (γ : GName) (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (o0 sz : Nat) (out : List w8)
@@ -93,7 +93,7 @@ theorem fileutil.Fdatasync.wp_tail (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG
   wp_apply wp_Fd f fd name (DFrac.own 1) $$ Hf as Hf
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
-  wp_apply syscall.Fdatasync.wp_tail Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
+  wp_apply syscall.Fdatasync.wp_proofTail Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
     (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1.win.winT hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as %e ⟨Hfd, Hk, Hv, Hcf, Hr⟩
   · iframe Hil; iframe; iexact Harea
@@ -138,7 +138,7 @@ theorem TailMetaW.synced {m : OsMeta} {bs : List ByteG} (h : TailMetaW m bs) :
 
 /-- **`fileutil.Fdatasync` of the tail in a resize window** (`wp_tail` over `walTailW`'s `TailMetaT`): on
 success the tail is exact again and every byte durable (`TailMetaS` of the synced `OsMeta`, `TailMetaT.syncedS`). -/
-theorem fileutil.Fdatasync.wp_tailW (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
+theorem fileutil.Fdatasync.wp_proofTailW (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64)
     (name dir : GoString) (γ : GName) (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (o0 sz : Nat) (out : List w8)
@@ -158,7 +158,7 @@ theorem fileutil.Fdatasync.wp_tailW (wp_Fd : os.File.Fd.spec (GF := GF) (hG := h
   wp_apply wp_Fd f fd name (DFrac.own 1) $$ Hf as Hf
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
-  wp_apply syscall.Fdatasync.wp_tail Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
+  wp_apply syscall.Fdatasync.wp_proofTail Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
     (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1 hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as %e ⟨Hfd, Hk, Hv, Hcf, Hr⟩
   · iframe Hil; iframe; iexact Harea

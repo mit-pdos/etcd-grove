@@ -45,6 +45,7 @@ sys.dont_write_bytecode = True  # no etc/__pycache__
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402  (Perennial's checkout as Lake resolves it)
 import link_exts  # noqa: E402
+from tier_defs import is_tier_defs  # noqa: E402
 PERENNIAL = proof_roots.PERENNIAL
 EXT_SPECS = [("perennial", os.path.join(PERENNIAL, "Perennial", "Spec"), PERENNIAL),
              ("main", os.path.join(ROOT, "Spec"), ROOT)]
@@ -296,7 +297,8 @@ def generate():
     for pkg in PACKAGES:
         for path in pkg_files(PROOF, pkg):
             text = open(path, encoding="utf-8").read()
-            decls = list(PROOF_DECL.finditer(text))
+            # (a lemma module's `wp_proof`s are its importers' to apply, not linked)
+            decls = [] if is_tier_defs(path) else list(PROOF_DECL.finditer(text))
             if not decls:
                 continue
             if len(decls) != 1:
@@ -327,7 +329,7 @@ def generate():
     for pkg in PACKAGES:
         for path in lean_files(os.path.join(PROOF, pkg)):
             text = open(path, encoding="utf-8").read()
-            if PROOF_DECL.search(text) or os.path.basename(path) == "Link.lean":
+            if (PROOF_DECL.search(text) and not is_tier_defs(path)) or os.path.basename(path) == "Link.lean":
                 continue
             for a in AXIOM_DECL.findall(text):
                 trusted[a] = None  # an axiom: refused below

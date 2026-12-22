@@ -37,7 +37,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- An internal PrepareOK (valid), with its client's address. -/
-theorem replica.wp_onInternalPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onInternalPrepareOK.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (d : replica.InternalPrepareOKData) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗ network.addrOk tcp d.clientaddr' ∗
@@ -92,7 +92,7 @@ theorem replica.wp_onInternalPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) 
     split
     · iapply (BI.BigSepM.bigSepM_empty (PROP := IProp GF)).2; iempintro
     · itrivial
-  wp_apply (replica.wp_onPrepareOK H rp γ r tcp src d.pok') $$ [-HΦ] as Hown
+  wp_apply (replica.Replica.onPrepareOK.wp_proof H rp γ r tcp src d.pok') $$ [-HΦ] as Hown
   · iframe Hpf
     unfold replica.ownR
     iexists v

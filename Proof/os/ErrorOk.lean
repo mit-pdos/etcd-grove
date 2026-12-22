@@ -2,7 +2,7 @@
 The errors of `os`'s models (`TrustedCode/os.lean`) are ones Go's `fmt` formats by their
 `Error()` (`fmtErrorOk`, `Spec/fmt/ErrorOk.lean`): a `*PathError` whose fields are persistent and
 whose `Err` is `fmtErrorOk` (its `Error()`, translated, concatenates `Op`, `Path` and
-`Err.Error()`), and so `f.wrapErr(op, Errno(e))` for a nonzero `e` (`wp_wrapErrno_ok`).
+`Err.Error()`), and so `f.wrapErr(op, Errno(e))` for a nonzero `e` (`modelWrapErrno.wp_proofOk`).
 -/
 module
 
@@ -114,7 +114,7 @@ variable [sem : go.Semantics]
 variable [package_sem : os.Assumptions]
 
 /-- `modelErrno(e)` (syscall's `errnoErr` of an errno): `errnoErr e`. -/
-theorem wp_modelErrno (e : w64) (Φ : val → IProp GF) :
+theorem modelErrno.wp_proof (e : w64) (Φ : val → IProp GF) :
     Φ #(errnoErr e) ⊢ WP (App (Val (@! os.modelErrno)) (Val #e)) {{ Φ }} := by
   iintro HΦ
   wp_func_call; wp_call
@@ -128,7 +128,7 @@ theorem wp_modelErrno (e : w64) (Φ : val → IProp GF) :
     unfold errnoErr; rw [if_neg he]; iexact HΦ
 
 /-- `modelPathError(op, path, err)`: a fresh `*PathError` as an `error`. -/
-theorem wp_modelPathError (op path : GoString) (err : GoInterface) (Φ : val → IProp GF) :
+theorem modelPathError.wp_proof (op path : GoString) (err : GoInterface) (Φ : val → IProp GF) :
     (∀ pe : Loc, Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) ⊢
       WP (App (App (App (Val (@! os.modelPathError)) (Val #op)) (Val #path))
         (Val #err)) {{ Φ }} := by
@@ -141,7 +141,7 @@ theorem wp_modelPathError (op path : GoString) (err : GoInterface) (Φ : val →
 
 /-- `modelPathError(op, path, Errno(e))` for a nonzero errno `e`: a fresh `*PathError` as an
 `error`, one `fmt` formats (`fmtErrorOk`). -/
-theorem wp_modelPathError_ok (op path : GoString) (e : w64) (he : e ≠ 0) (Φ : val → IProp GF) :
+theorem modelPathError.wp_proofOk (op path : GoString) (e : w64) (he : e ≠ 0) (Φ : val → IProp GF) :
     syscall.errnoOk (GF := GF) -∗ (∀ pe : Loc, EtcdGrove.fmtErrorOk (GF := GF)
         (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) -∗
       Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) -∗
@@ -162,8 +162,8 @@ theorem wp_modelPathError_ok (op path : GoString) (e : w64) (he : e ≠ 0) (Φ :
   iapply (pathError_fmtErrorOk pe op path (errnoErr e)) $$ Op Path Err
   iapply (errnoErr_fmtErrorOk e he) $$ Hsys
 
-/-- `wp_modelPathError_ok` with the message bound: `op + " " + path + ": " + Errno(e).Error()`. -/
-theorem wp_modelPathError_okLe (op path : GoString) (e : w64) (he : e ≠ 0) (Φ : val → IProp GF) :
+/-- `modelPathError.wp_proofOk` with the message bound: `op + " " + path + ": " + Errno(e).Error()`. -/
+theorem modelPathError.wp_proofOkLe (op path : GoString) (e : w64) (he : e ≠ 0) (Φ : val → IProp GF) :
     syscall.errnoOk (GF := GF) -∗ (∀ pe : Loc, EtcdGrove.fmtErrorOkLe (GF := GF)
         (op.length + path.length + 3 + syscall.errnoMsgMax)
         (interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe) -∗
@@ -194,13 +194,13 @@ theorem wp_pathError_ok (op path : GoString) (e : w64) (he : e ≠ 0) (Φ : val 
       WP (App (App (App (Val (@! os.modelPathError)) (Val #op)) (Val #path))
         (App (Val (@! os.modelErrno)) (Val #e))) {{ Φ }} := by
   iintro #Hsys HΦ
-  wp_apply wp_modelErrno
-  wp_apply wp_modelPathError_ok op path e he $$ Hsys
+  wp_apply modelErrno.wp_proof
+  wp_apply modelPathError.wp_proofOk op path e he $$ Hsys
   iexact HΦ
 
 /-- `modelWrapErrno(op, inner, e)` (`f.wrapErr(op, Errno(e))`) for a nonzero errno `e`: a fresh
 `*PathError` as an `error`, one `fmt` formats (`fmtErrorOk`). -/
-theorem wp_wrapErrno_ok (op : GoString) (inner : Loc) (name : GoString) (e : w64) (he : e ≠ 0)
+theorem modelWrapErrno.wp_proofOk (op : GoString) (inner : Loc) (name : GoString) (e : w64) (he : e ≠ 0)
     (Φ : val → IProp GF) :
     structFieldRef os.file go!"name" inner ↦□ name -∗ syscall.errnoOk (GF := GF) -∗
       (∀ pe : Loc, EtcdGrove.fmtErrorOk (GF := GF)
@@ -210,14 +210,14 @@ theorem wp_wrapErrno_ok (op : GoString) (inner : Loc) (name : GoString) (e : w64
   iintro #Hn #Hsys HΦ
   wp_func_call; wp_call
   try wp_auto
-  wp_apply wp_modelErrno
+  wp_apply modelErrno.wp_proof
   try wp_auto
-  wp_apply wp_modelPathError_ok op name e he $$ Hsys
+  wp_apply modelPathError.wp_proofOk op name e he $$ Hsys
   iintro %pe #Hok
   try wp_auto
   iapply HΦ $$ Hok
 
-/-- `wp_wrapErrno_ok` with the message bound: `op + " " + name + ": " + Errno(e).Error()`. -/
+/-- `modelWrapErrno.wp_proofOk` with the message bound: `op + " " + name + ": " + Errno(e).Error()`. -/
 theorem wp_wrapErrno_okLe (op : GoString) (inner : Loc) (name : GoString) (e : w64) (he : e ≠ 0)
     (Φ : val → IProp GF) :
     structFieldRef os.file go!"name" inner ↦□ name -∗ syscall.errnoOk (GF := GF) -∗
@@ -229,9 +229,9 @@ theorem wp_wrapErrno_okLe (op : GoString) (inner : Loc) (name : GoString) (e : w
   iintro #Hn #Hsys HΦ
   wp_func_call; wp_call
   try wp_auto
-  wp_apply wp_modelErrno
+  wp_apply modelErrno.wp_proof
   try wp_auto
-  wp_apply wp_modelPathError_okLe op name e he $$ Hsys
+  wp_apply modelPathError.wp_proofOkLe op name e he $$ Hsys
   iintro %pe #Hok
   try wp_auto
   iapply HΦ $$ Hok

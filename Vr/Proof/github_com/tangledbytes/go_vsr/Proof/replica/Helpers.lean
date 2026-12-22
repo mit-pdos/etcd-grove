@@ -249,7 +249,7 @@ variable [package_sem : replica.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem replica.wp_primaryForView (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.primaryForView.wp_proof (rp : Loc) (v : replica.Replica)
     (ms : List ipv4port.IPv4Port) (N : Nat) (hN : 0 < N) (n : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v ∗ v.state'.ClusterMembers' ↦*□ ms ∗ ⌜ms.length = N⌝ }}
@@ -265,7 +265,7 @@ theorem replica.wp_primaryForView (rp : Loc) (v : replica.Replica)
   wp_auto
   wp_end
 
-theorem replica.wp_potentialPrimary (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.potentialPrimary.wp_proof (rp : Loc) (v : replica.Replica)
     (ms : List ipv4port.IPv4Port) (N : Nat) (hN : 0 < N) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v ∗ v.state'.ClusterMembers' ↦*□ ms ∗ ⌜ms.length = N⌝ }}
@@ -274,11 +274,11 @@ theorem replica.wp_potentialPrimary (rp : Loc) (v : replica.Replica)
     {{ RET #(v.state'.ViewNumber' % W64 N); rp ↦ v }} := by
   wp_start as ⟨Hr, #Hm, %Hl⟩
   wp_auto
-  wp_apply (replica.wp_primaryForView rp v ms N hN) $$ [Hr] as Hr
+  wp_apply (replica.Replica.primaryForView.wp_proof rp v ms N hN) $$ [Hr] as Hr
   · iframe Hr Hm; ipureintro; exact Hl
   wp_end
 
-theorem replica.wp_recordRequest (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.recordRequest.wp_proof (rp : Loc) (v : replica.Replica)
     (tbl : GMap w64 replica.ClientTableData) (c q : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v ∗ v.state'.ClientTable' ↦$ tbl }}
@@ -302,7 +302,7 @@ theorem replica.wp_recordRequest (rp : Loc) (v : replica.Replica)
     · wp_apply wp_mapInsert $$ Ht as Ht
       wp_end; simp only [show ¬ uint.Z q ≤ uint.Z e.RequestNumber' by word, ↓reduceIte]; iframe
 
-theorem replica.wp_recordResult (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.recordResult.wp_proof (rp : Loc) (v : replica.Replica)
     (tbl : GMap w64 replica.ClientTableData) (c q : w64) (res : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         rp ↦ v ∗ v.state'.ClientTable' ↦$ tbl }}

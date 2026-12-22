@@ -143,7 +143,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.osfs.walfs.Assumptions]
 variable [os.Assumptions]
 
-theorem wp_dataOk (sl : GoSlice) (dq : DFrac) (vs : List w8) (h : vs = dataC) :
+theorem dataOk.wp_proof (sl : GoSlice) (dq : DFrac) (vs : List w8) (h : vs = dataC) :
     {{ (sl ↦*{dq} vs : IProp GF) }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.osfs.walfs.dataOk)) (Val #sl))
     {{ RET #true; sl ↦*{dq} vs }} := by
@@ -204,7 +204,7 @@ theorem wp_dataOk (sl : GoSlice) (dq : DFrac) (vs : List w8) (h : vs = dataC) :
 /-- `check(w)`, `w` the directory `J` (a spine to it), `w/seg` the file `i` (a fraction of a
 claim on names of `J` containing `seg`), with half of its `OsMeta` and of its first 8 bytes, the
 data: it does not panic. -/
-theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
+theorem check.wp_proof (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (R : Roots) (w : GoString) (dq : DFrac) (J : Ino) (N : NameSet) (dqn : DFrac) (h : NamesH)
     (qc : Qp) (i : Ino) (hN : N.Mem segB) (hi : h.cur !! segB = some (.file i))
@@ -218,7 +218,7 @@ theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm, Hm, Hb⟩
   wp_auto
   rw [show w ++ go!"/seg" = child w segB from rfl]
-  wp_apply os.OpenFile.wp_fileS w segB (W64 0) (W32 0) R J i N dq dqn h qc
+  wp_apply os.OpenFile.wp_proofFileS w segB (W64 0) (W32 0) R J i N dq dqn h qc
       (by rw [show W64 0 ||| W64 0x80000 = flRO from by decide]; exact flRO_ok) (by decide)
       (os.CreatePermOk_of_noCreat _ (by decide)) segB_ok hN hi $$ [Hos Hsi Hp Hn Hperm] as %f %err ⟨Hp, Hn, Hperm, Hr⟩
   · iframe; isplitl [] <;> iassumption
@@ -252,7 +252,7 @@ theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
   · iframe; isplitr; iexact Hos; iapply lockToks_unlocked <;> rfl
   obtain ⟨hl', ⟨rfl, rfl, hvs'⟩ | hne⟩ := Hres
   · (try wp_auto)
-    wp_apply wp_dataOk buf (DFrac.own 1) vs' (by rw [hvs', hbv]) $$ [Hbuf] as Hbuf
+    wp_apply dataOk.wp_proof buf (DFrac.own 1) vs' (by rw [hvs', hbv]) $$ [Hbuf] as Hbuf
     · iframe
     (try wp_auto)
     iapply HΦ
@@ -266,14 +266,14 @@ theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
 
 /-- `syncDir(d)`, `d` the directory `j` (a spine to it), with a fraction of the call permission:
 any result. -/
-theorem wp_syncDir (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
+theorem syncDir.wp_proof (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
     (R : Roots) (d : GoString) (dq : DFrac) (j : Ino) (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.osfs.walfs.syncDir)) (Val #d))
     {{ (ok : Bool), RET #ok; osPathS R d dq j ∗ osCallPerm (callKey R d) qc }} := by
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
   (try wp_auto)
-  wp_apply os.Open.wp_dirS d R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
+  wp_apply os.Open.wp_proofDirS d R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; isplitl [] <;> iassumption
   icases Hr with (⟨%fd, %herr, Hf, -, Hfd⟩ | %herr)
   rotate_left
@@ -291,7 +291,7 @@ theorem wp_syncDir (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
     as %err ⟨Hf, Hfd, -⟩
   · iframe; iframe #
   (try wp_auto)
-  wp_apply os.File.Close.wp_dirS f fd d j _ $$ [Hinv Hf Hfd] as %e -
+  wp_apply os.File.Close.wp_proofDirS f fd d j _ $$ [Hinv Hf Hfd] as %e -
   · iframe; iexact Hinv
   cases err with
   | nil => (try wp_auto); iapply HΦ; iframe

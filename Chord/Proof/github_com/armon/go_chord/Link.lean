@@ -386,7 +386,7 @@ theorem wp_localVnode_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG
   iintro %Φ Hpre HΦ
   ihave #H := wp_localVnode_stabilizeL ok lv $$ []
   · inext
-    iapply (localVnode.scheduleI_holds sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_randStabilize
+    iapply (localVnode.schedule.wp_proofI sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_randStabilize
       wp_time_AfterFuncTok wp_localVnode_stabilizeL ok)
   iapply H $$ Hpre HΦ
 theorem wp_localVnode_leave : localVnode.leave.spec (GF := GF) (hG := hG) :=

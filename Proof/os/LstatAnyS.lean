@@ -1,9 +1,9 @@
 /-
 `os.Lstat(d/b)` of a name of a directory whose claim the caller holds, whatever the name holds (P3 of
 the pure-premise plan, 2026-11-24: the mvcc testers' `absent`, `Lstat` then `errors.Is(err,
-os.ErrNotExist)`): of a name holding nothing, a `*PathError` of a nonzero errno (`wp_absentErrS`, so
+os.ErrNotExist)`): of a name holding nothing, a `*PathError` of a nonzero errno (`wp_proofAbsentErrS`, so
 that `errors.Is` can be asked of it); of a regular file (no `OsMeta`) and of a directory (the whole
-claim on the name), no error where the file system does not fail (`FsNoErrAt`): `wp_fileAnySW`,
+claim on the name), no error where the file system does not fail (`FsNoErrAt`): `wp_proofFileAnySW`,
 `wp_childDirSW`. The first is `StatS.lean`'s `model.wp_stat_absentS` with the error made explicit, the others
 `StatNE.lean`'s `modelStat` specs at `Lstat` (and, for a directory, the spine of `MkdirAllDir.lean`'s `Lstat.wp_childDirS` through
 the claim). Lean-first.
@@ -74,7 +74,7 @@ theorem os.model.wp_stat_absentErrS (op d b : GoString) (R : Roots) (j : Ino) (N
   try wp_auto
   rw [decide_eq_false (show e ≠ W64 0 from he)]
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   try wp_auto
   wp_apply os.wp_pathError_errnoV as %err #Herr
   try wp_auto
@@ -86,7 +86,7 @@ theorem os.model.wp_stat_absentErrS (op d b : GoString) (R : Roots) (j : Ino) (N
   ipureintro; exact he
 
 /-- `os.Lstat(d/b)` of a name holding nothing: a `*PathError` of a nonzero errno. -/
-theorem os.Lstat.wp_absentErrS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) (dq dqn : DFrac)
+theorem os.Lstat.wp_proofAbsentErrS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet) (dq dqn : DFrac)
     (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b) (hi : h.cur !! b = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
       (App (Val (@! os.Lstat)) (Val #(child d b)))
@@ -102,7 +102,7 @@ theorem os.Lstat.wp_absentErrS (d b : GoString) (R : Roots) (j : Ino) (N : NameS
 
 /-- `os.Lstat(d/b)` of the regular file `i` (no `OsMeta`), an error only when the file system can
 fail on `d/b`. -/
-theorem os.Lstat.wp_fileAnySW (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
+theorem os.Lstat.wp_proofFileAnySW (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = some (.file i)) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
@@ -122,7 +122,7 @@ theorem os.Lstat.wp_fileAnySW (d b : GoString) (R : Roots) (j i : Ino) (N : Name
 
 /-- `os.Lstat(p)` of the directory `J` (a spine to it), an error only when the file system can fail
 on `p`. -/
-theorem os.Lstat.wp_dirSW (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Lstat.wp_proofDirSW (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Lstat)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
@@ -139,7 +139,7 @@ theorem os.Lstat.wp_dirSW (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc 
   iexact Hpost
 
 /-- `os.Lstat(d/b)` of the directory `J` at `b` (the whole claim on `b`, owned fractions), an error
-only when the file system can fail on `d/b` (`os.Lstat.wp_childDirS`'s spine, at `wp_dirSW`). -/
+only when the file system can fail on `d/b` (`os.Lstat.wp_childDirS`'s spine, at `wp_proofDirSW`). -/
 theorem os.Lstat.wp_childDirSW (d b : GoString) (R : Roots) (j J : Ino) (qd qn : Qp) (h : NamesH)
     (qc : Qp) (hb : NameOk b) (hJ : h.cur !! b = some (.dir J)) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗
@@ -158,7 +158,7 @@ theorem os.Lstat.wp_childDirSW (d b : GoString) (R : Roots) (j J : Ino) (qd qn :
   icases (osNames_frac j (.only [b]) ε b' h).1 $$ Hn with ⟨Hne, Hnb⟩
   ihave Hpc := osPathS_child R d b (DFrac.own ε) j J h hb hJ $$ Hpe Hne
   icases osCallPerm_child R d b _ j qc $$ Hpa Hperm with ⟨Hpa, Hperm⟩
-  wp_apply os.Lstat.wp_dirSW (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
+  wp_apply os.Lstat.wp_proofDirSW (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
     as %fi %err ⟨Hpc, Hperm, Hres⟩
   · iframe; iframe #
   icases Fs.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩

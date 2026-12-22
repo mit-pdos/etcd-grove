@@ -46,7 +46,7 @@ theorem Replica.serveClient.wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin m
         ⌜hs < peerMark⌝ }}
       (App (App (App (genM gR go!"serveClient") (Val #conn)) (Val #rd)) (Val #hs))
     {{ RET #(); True }} := by
-  exact serveClient_wp γ ρ k r gR conn rd hs
+  exact genericsmr.Replica.serveClient.wp_proof γ ρ k r gR conn rd hs
 
 /-- `WaitForClientConnections()` (`run`'s goroutine): each accepted connection to
 `clientListener`, whose handshake check hands it to `serveClient`. -/
@@ -56,7 +56,7 @@ theorem Replica.WaitForClientConnections.wp (γ : GryffNames GF) (ρ : Repl2Name
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ listenerOwn γ ρ k gR }}
       (App (genM gR go!"WaitForClientConnections") (Val #()))
     {{ RET #(); True }} := by
-  exact WaitForClientConnections_wp γ ρ k r gR
+  exact genericsmr.Replica.WaitForClientConnections.wp_proof γ ρ k r gR
 
 /-- `NewReplicaDurable(id, nodes, false, true, true, false, "", false)` (`gryff.NewReplica`). -/
 theorem NewReplicaDurable.wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
@@ -65,7 +65,7 @@ theorem NewReplicaDurable.wp (id : w64) (sl : GoSlice) (nodes : List GoString) :
         (Val #id)) (Val #sl)) (Val #false)) (Val #true)) (Val #true)) (Val #false))
         (Val #(go!""))) (Val #false))
     {{ (gR : Loc), RET #gR; genericBuilt gR id nodes [] [] }} := by
-  unfold genericBuilt; exact NewReplicaDurable_wp id sl nodes
+  unfold genericBuilt; exact genericsmr.NewReplicaDurable.wp_proof id sl nodes
 
 end specs
 

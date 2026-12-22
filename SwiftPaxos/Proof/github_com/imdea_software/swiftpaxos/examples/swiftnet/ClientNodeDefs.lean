@@ -246,7 +246,7 @@ variable [examples.swiftnet.Assumptions]
 set_option goose.wp.extras true
 
 /-- `callTime()`: some duration. -/
-theorem wp_callTime :
+theorem callTime.wp_proof :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet }}
       (App (Val (@! examples.swiftnet.callTime)) (Val #()))
     {{ (d : w64), RET #d; True }} := by

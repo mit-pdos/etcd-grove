@@ -3,7 +3,7 @@
 `d`'s directory `j` on names containing it), with any options (`WithExt`'s): `os.Open` fails, and the
 error comes back, a `*PathError` of a nonzero errno that is `ENOENT` when the file system does not fail
 on `d/b` (`FsNoErrAt`: `NoIoErr`'s `PathErrno`, its `open` case, the user's approval of 2026-11-23;
-`os.Open.wp_absentErrSW`, `Proof/os/OpenAbsentNE.lean`). What `wal.Exist` of an absent WAL directory
+`os.Open.wp_proofAbsentErrSW`, `Proof/os/OpenAbsentNE.lean`). What `wal.Exist` of an absent WAL directory
 needs to answer `false` (claim #34). Proved in
 `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDirAbsentErr.lean`. Lean-first.
 -/

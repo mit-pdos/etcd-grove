@@ -286,7 +286,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.tryWrite.wp_proof
   | nil =>
   (try wp_auto)
   -- the directory opened and synced
-  wp_apply os.Open.wp_dirS f.d R f.J (DFrac.own qd) qc $$ [Hinv Hsi Hpath Hperm]
+  wp_apply os.Open.wp_proofDirS f.d R f.J (DFrac.own qd) qc $$ [Hinv Hsi Hpath Hperm]
     as %dfl %e5 ⟨Hpath, Hperm, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%dfd, %he5, Hdf, -, Hdfd⟩ | ⟨%he5, -⟩)
@@ -316,7 +316,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.tryWrite.wp_proof
     | nil => exact absurd rfl he6.1
     | ok ie =>
     (try wp_auto)
-    wp_apply os.File.Close.wp_dirS dfl dfd f.d f.J .idle $$ [Hinv Hdf Hdfd] as %e7 -
+    wp_apply os.File.Close.wp_proofDirS dfl dfd f.d f.J .idle $$ [Hinv Hdf Hdfd] as %e7 -
     · iframe; iframe #
     (try wp_auto)
     iapply HΦ
@@ -340,7 +340,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.tryWrite.wp_proof
     (by simpa using hcoh) (by simp) $$ Hdi Hnc Hp Hclb Hsync with ⟨Hnc, Hp, HΨ⟩
   iframe Hnc
   imodintro
-  wp_apply os.File.Close.wp_dirS dfl dfd f.d f.J .idle $$ [Hinv Hdf Hdfd] as %e7 -
+  wp_apply os.File.Close.wp_proofDirS dfl dfd f.d f.J .idle $$ [Hinv Hdf Hdfd] as %e7 -
   · iframe; iframe #
   (try wp_auto)
   iapply HΦ

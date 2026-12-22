@@ -159,7 +159,7 @@ theorem stagger_pos : 0 < sint.Z (W64 (nC : Int) * W64 1000 + W64 1) := by
 theorem qIn_inputOk (i : QIn) : inputOk i.1 := i.2.1
 
 /-- **`Op(s, in)`**: remote's operation (see the file header). -/
-theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
+theorem Op.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_After : time.After.spec (GF := GF) (hG := hG))
@@ -236,7 +236,7 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       isplitl
       · iapply waitChans_insert $$ [$Hchs $Hent]
       · ipureintro; exact Hn'
-    wp_apply (lc := 3) wp_command
+    wp_apply (lc := 3) command.wp_proof
     irename Hlc1 => Hlc3; irename Hlc2 => Hlc4; irename Hlc3 => Hlc5
     wp_bind (App (Val (GoInstruction (CompositeLiteral _))) (Val (LiteralValueV _)))
     iapply wp_slice_literal_ex (V := Loc)
@@ -293,7 +293,7 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       icases BigSepL.bigSepL_cons.1 $$ Hts with ⟨Ht, Hts⟩
       icases r with ⟨%rl0, r⟩
       wp_auto
-      wp_apply wp_send wp_Dial wp_Write wp_Close γ ((sint.Z j).toNat + 1) rl «$r0_ptr»
+      wp_apply replica.send.wp_proof wp_Dial wp_Write wp_Close γ ((sint.Z j).toNat + 1) rl «$r0_ptr»
         _ c n $$ [$Hrep $HCB $Hreg Ht]
       · rw [show (sint.Z j).toNat = sint.nat j from rfl]
         iframe Ht
@@ -346,7 +346,7 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       have hok := qOutOk_of_ans i.1 (qIn_inputOk i) σ b (by rw [hbr.2.1, ho.1]) hbr.2.2
       rw [← ho.1] at hlen hres
       wp_auto
-      wp_apply wp_result i.1 p (DFrac.own 1) b r hbr.2.1 hlen $$ [HCBa]
+      wp_apply result.wp_proof i.1 p (DFrac.own 1) b r hbr.2.1 hlen $$ [HCBa]
       · iexact HCBa
       iapply HΦ
       ileft

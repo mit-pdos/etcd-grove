@@ -1,6 +1,6 @@
 /-
 The proof of `Server.ListenAndServe` (`Net/Spec/net/http/Server__ListenAndServe.lean`) over its
-body: `shuttingDown()` false (`wp_shuttingDown`, the server's `inShutdown`), the address read from
+body: `shuttingDown()` false (`Server.shuttingDown.wp_proof`, the server's `inShutdown`), the address read from
 `Addr` (not `""`: `listenOk`), `net.Listen("tcp", la)` (`net.Listen.spec`); its error returned, or
 the new listener shared (`lisInv_alloc`) and served by `s.Serve` (`Server.Serve.spec`).
 -/
@@ -44,7 +44,7 @@ theorem Server.ListenAndServe.wp_proof
     icases Hsc with ⟨-, -, #H, -, -⟩
     iexact H
   try wp_auto
-  wp_apply wp_shuttingDown $$ [$Hss $Hat]
+  wp_apply Server.shuttingDown.wp_proof $$ [$Hss $Hat]
   try wp_auto
   have hne : la ≠ go!"" := by
     rintro rfl

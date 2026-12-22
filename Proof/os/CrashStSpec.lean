@@ -54,7 +54,7 @@ abbrev syscall.Fdatasync.tripleCrashG : Prop :=
        (⌜e ≠ 0⌝ ∗
          csOwnG (GF := GF) Tok d.ino ⟨m, H ++ (F ++ T), fa, fb, .idle⟩)) }}
 
-theorem syscall.Fdatasync.wp_crashG [syscall.Assumptions] :
+theorem syscall.Fdatasync.wp_proofCrashG [syscall.Assumptions] :
     syscall.Fdatasync.tripleCrashG (GF := GF) (hG := hG) := by
   intro fd dq d N I _ Tok Ok hacc m H F T fa fb hH hF hFd hN hok
   wp_start as ⟨#Hos, #Hinv, Hfd, Hown⟩
@@ -64,7 +64,7 @@ theorem syscall.Fdatasync.wp_crashG [syscall.Assumptions] :
     $$ Hos Hinv Hfd Hown
     as %e Hr Hfd
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd
@@ -75,7 +75,7 @@ theorem syscall.Fdatasync.wp_crashG [syscall.Assumptions] :
 theorem syscall.Fdatasync.wp_proof_crashS [syscall.Assumptions] :
     syscall.Fdatasync.specCrashS (GF := GF) (hG := hG) := by
   intro fd dq d N P R γ Good Ok m H F T fa fb hH hF hFd hN hok
-  exact syscall.Fdatasync.wp_crashG fd dq d N (csInv (GF := GF) N P R γ Good Ok)
+  exact syscall.Fdatasync.wp_proofCrashG fd dq d N (csInv (GF := GF) N P R γ Good Ok)
     (fun s => ghostVar γ (1 : Qp).half (some (d.ino, s) : CState))
     (fun s => Ok (some (d.ino, s))) (cs_acc N P R γ Good Ok d.ino) m H F T fa fb hH hF hFd hN hok
 
@@ -83,7 +83,7 @@ theorem syscall.Fdatasync.wp_proof_crashI [syscall.Assumptions] :
     syscall.Fdatasync.specCrashI (GF := GF) (hG := hG) := by
   intro A _ fd dq d N i γ γa γc Ok a m H F T fa fb hi hH hF hFd hN hok
   subst hi
-  exact syscall.Fdatasync.wp_crashG fd dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
+  exact syscall.Fdatasync.wp_proofCrashG fd dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
     (csI_acc N d.ino γ γa γc Ok a) m H F T fa fb hH hF hFd hN hok
 
 variable [golang_org.x.sys.unix.Assumptions] in
@@ -241,7 +241,7 @@ abbrev os.File.Sync.tripleCrashG : Prop :=
        (⌜err ≠ interface.nil⌝ ∗
          csOwnG (GF := GF) Tok d.ino ⟨m, H ++ (F ++ T), fa, fb, .idle⟩)) }}
 
-theorem os.File.Sync.wp_crashG : os.File.Sync.tripleCrashG (GF := GF) (hG := hG) := by
+theorem os.File.Sync.wp_proofCrashG : os.File.Sync.tripleCrashG (GF := GF) (hG := hG) := by
   intro f fd name dqf dq d N I _ Tok Ok hacc m H F T fa fb hH hF hFd hN hok
   unfold os.ownFile
   wp_start as ⟨#Hos, #Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hown⟩
@@ -278,7 +278,7 @@ theorem os.File.Sync.wp_crashG : os.File.Sync.tripleCrashG (GF := GF) (hG := hG)
   · have he0' : ¬ e = W64 0 := he.1
     simp only [decide_eq_false he0', Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+    wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
     wp_for_post
     iapply HΦ
     iframe
@@ -290,14 +290,14 @@ theorem os.File.Sync.wp_crashG : os.File.Sync.tripleCrashG (GF := GF) (hG := hG)
 
 theorem os.File.Sync.wp_proof_crashS : os.File.Sync.specCrashS (GF := GF) (hG := hG) := by
   intro f fd name dqf dq d N P R γ Good Ok m H F T fa fb hH hF hFd hN hok
-  exact os.File.Sync.wp_crashG f fd name dqf dq d N (csInv (GF := GF) N P R γ Good Ok)
+  exact os.File.Sync.wp_proofCrashG f fd name dqf dq d N (csInv (GF := GF) N P R γ Good Ok)
     (fun s => ghostVar γ (1 : Qp).half (some (d.ino, s) : CState))
     (fun s => Ok (some (d.ino, s))) (cs_acc N P R γ Good Ok d.ino) m H F T fa fb hH hF hFd hN hok
 
 theorem os.File.Sync.wp_proof_crashI : os.File.Sync.specCrashI (GF := GF) (hG := hG) := by
   intro A _ f fd name dqf dq d N i γ γa γc Ok a m H F T fa fb hi hH hF hFd hN hok
   subst hi
-  exact os.File.Sync.wp_crashG f fd name dqf dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
+  exact os.File.Sync.wp_proofCrashG f fd name dqf dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
     (csI_acc N d.ino γ γa γc Ok a) m H F T fa fb hH hF hFd hN hok
 
 theorem os.OpenFile.wp_proof_crashS :
@@ -378,9 +378,9 @@ theorem os.OpenFile.wp_proof_crashS :
           iapply IH $$ %(csNew i) %(.inr ⟨i, rfl⟩) Hperm Hown HΦ [$] [$] [$] [$] [$]
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -453,9 +453,9 @@ theorem os.OpenFile.wp_proof_crashS :
         iapply IH $$ %_ %hm Hperm Hown HΦ [$] [$] [$] [$] [$]
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -499,7 +499,7 @@ abbrev os.File.WriteAt.tripleCrashG : Prop :=
            (n = W64 0 ∧ err ≠ interface.nil))⌝ ∗
         csOwnG (GF := GF) Tok d.ino ⟨m', bs', fa, fb, .idle⟩ }}
 
-theorem os.File.WriteAt.wp_crashG : os.File.WriteAt.tripleCrashG (GF := GF) (hG := hG) := by
+theorem os.File.WriteAt.wp_proofCrashG : os.File.WriteAt.tripleCrashG (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d N I _ Tok Ok hacc m bs fa fb hwr hoff hgap hbig hn hn2 hN hfz hW
   unfold os.ownFile
   wp_start as ⟨#Hos, #Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hsl, Hosfd, Hown, Hc⟩
@@ -654,7 +654,7 @@ theorem os.File.WriteAt.wp_crashG : os.File.WriteAt.tripleCrashG (GF := GF) (hG 
         try wp_auto
         simp only [decide_eq_false he0, Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -680,7 +680,7 @@ theorem os.File.WriteAt.wp_crashG : os.File.WriteAt.tripleCrashG (GF := GF) (hG 
       · rw [decide_eq_false he0]
         simp only [Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -691,14 +691,14 @@ theorem os.File.WriteAt.wp_crashG : os.File.WriteAt.tripleCrashG (GF := GF) (hG 
 
 theorem os.File.WriteAt.wp_proof_crashS : os.File.WriteAt.specCrashS (GF := GF) (hG := hG) := by
   intro f fd name dqf sl data dqs off dq d N P R γ Good Ok m bs fa fb hwr hoff hgap hbig hn hn2 hN hfz hW
-  exact os.File.WriteAt.wp_crashG f fd name dqf sl data dqs off dq d N (csInv (GF := GF) N P R γ Good Ok)
+  exact os.File.WriteAt.wp_proofCrashG f fd name dqf sl data dqs off dq d N (csInv (GF := GF) N P R γ Good Ok)
     (fun s => ghostVar γ (1 : Qp).half (some (d.ino, s) : CState))
     (fun s => Ok (some (d.ino, s))) (cs_acc N P R γ Good Ok d.ino) m bs fa fb hwr hoff hgap hbig hn hn2 hN hfz hW
 
 theorem os.File.WriteAt.wp_proof_crashI : os.File.WriteAt.specCrashI (GF := GF) (hG := hG) := by
   intro A _ f fd name dqf sl data dqs off dq d N i γ γa γc Ok a m bs fa fb hi hwr hoff hgap hbig hn hn2 hN hfz hW
   subst hi
-  exact os.File.WriteAt.wp_crashG f fd name dqf sl data dqs off dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
+  exact os.File.WriteAt.wp_proofCrashG f fd name dqf sl data dqs off dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
     (csI_acc N d.ino γ γa γc Ok a) m bs fa fb hwr hoff hgap hbig hn hn2 hN hfz hW
 
 /-- `os.File.Truncate.specCrashS` over any crash invariant with an accessor (`CsAcc`). -/
@@ -725,7 +725,7 @@ abbrev os.File.Truncate.tripleCrashG : Prop :=
               bs, fa, fb, .idle⟩ ∗
             mcellsAny m.maps m.size (rsHi true m.size sz.toNat))))) }}
 
-theorem os.File.Truncate.wp_crashG : os.File.Truncate.tripleCrashG (GF := GF) (hG := hG) := by
+theorem os.File.Truncate.wp_proofCrashG : os.File.Truncate.tripleCrashG (GF := GF) (hG := hG) := by
   intro f fd name dqf sz dq d N I _ Tok Ok hacc m bs fa fb hfd0 hwr hsz hgrow hN hT
   unfold os.ownFile
   wp_start as ⟨#Hos, #Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hown, Hc⟩
@@ -811,7 +811,7 @@ theorem os.File.Truncate.wp_crashG : os.File.Truncate.tripleCrashG (GF := GF) (h
       · have he0' : ¬ e = W64 0 := he
         rw [decide_eq_false he0']
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -923,7 +923,7 @@ theorem os.File.Truncate.wp_crashG : os.File.Truncate.tripleCrashG (GF := GF) (h
         iexists n0, m0; iframe; ipureintro; exact hm0
       · rw [decide_eq_false he0]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -935,14 +935,14 @@ theorem os.File.Truncate.wp_crashG : os.File.Truncate.tripleCrashG (GF := GF) (h
 
 theorem os.File.Truncate.wp_proof_crashS : os.File.Truncate.specCrashS (GF := GF) (hG := hG) := by
   intro f fd name dqf sz dq d N P R γ Good Ok m bs fa fb hfd0 hwr hsz hgrow hN hT
-  exact os.File.Truncate.wp_crashG f fd name dqf sz dq d N (csInv (GF := GF) N P R γ Good Ok)
+  exact os.File.Truncate.wp_proofCrashG f fd name dqf sz dq d N (csInv (GF := GF) N P R γ Good Ok)
     (fun s => ghostVar γ (1 : Qp).half (some (d.ino, s) : CState))
     (fun s => Ok (some (d.ino, s))) (cs_acc N P R γ Good Ok d.ino) m bs fa fb hfd0 hwr hsz hgrow hN hT
 
 theorem os.File.Truncate.wp_proof_crashI : os.File.Truncate.specCrashI (GF := GF) (hG := hG) := by
   intro A _ f fd name dqf sz dq d N i γ γa γc Ok a m bs fa fb hi hfd0 hwr hsz hgrow hN hT
   subst hi
-  exact os.File.Truncate.wp_crashG f fd name dqf sz dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
+  exact os.File.Truncate.wp_proofCrashG f fd name dqf sz dq d N (csInvI (GF := GF) N d.ino γ γa γc Ok) (csTokI γ γa a) (Ok a)
     (csI_acc N d.ino γ γa γc Ok a) m bs fa fb hfd0 hwr hsz hgrow hN hT
 
 end proof

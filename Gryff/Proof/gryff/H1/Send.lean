@@ -89,7 +89,7 @@ set_option goose.wp.extras true
 
 /-- `sendRead1To(q)`: the owed `Read1Proxied` (the scratch `r.read1`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendRead1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.sendRead1To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Read1ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read1 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -150,7 +150,7 @@ theorem wp_sendRead1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
 
 /-- `sendRead2To(q)`: the owed `Read2Proxied` (the scratch `r.read2`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendRead2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.sendRead2To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Read2ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.read2 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -212,7 +212,7 @@ theorem wp_sendRead2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
 
 /-- `sendWrite1To(q)`: the owed `Write1Proxied` (the scratch `r.write1`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendWrite1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.sendWrite1To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Write1ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write1 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -274,7 +274,7 @@ theorem wp_sendWrite1To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
 
 /-- `sendWrite2To(q)`: the owed `Write2Proxied` (the scratch `r.write2`) goes to `q` (itself: a copy
 on its channel). -/
-theorem wp_sendWrite2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem Replica.sendWrite2To.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (q : w32) (p : Loc) (mm : model.Write2ProxiedM) (o : Out)
     (outs : List Out) (ho : model.sendTo q (.write2 mm) = some o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r ∗
@@ -336,7 +336,7 @@ theorem wp_sendWrite2To (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- **`SendRead1(rop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
+theorem Replica.SendRead1.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (rop : Loc) (ro : ReadOp) (sl : GoSlice) (rs : List w32)
     (vt : model.ValTag) (outs o : List Out)
     (hs : sendsTo rs (.read1 (read1Msg k ro vt)) = some outs) :
@@ -368,7 +368,7 @@ theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
   rw [hkey]
   wp_apply (GryffPartiDeps.getStoreMetadata (GF := GF) (hG := hG) _ _ _ _ _) $$ [$Hpc $Hpo] as %md ⟨%tp, %gt, %Htag, #Htp, Hmd, Hback⟩
   try wp_auto
-  wp_apply wp_Replica_GetCurrentValue $$ [$Hpkg $HgR $HV] as HV
+  wp_apply Replica.GetCurrentValue.wp_proof $$ [$Hpkg $HgR $HV] as HV
   dsimp only
   ihave Hpo := Hback $$ Hmd
   ihave #Hdl : isPkgInit (PROP := IProp GF) pkg_id.gryff.src.dlog $$ []
@@ -376,7 +376,7 @@ theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
   ihave #Hdlog := replica.dlog_init_access $$ Hdl
   wp_lit_drop
   wp_auto
-  wp_apply wp_Replica_Printf $$ [$Hdlog]
+  wp_apply Replica.Printf.wp_proof $$ [$Hdlog]
   -- the message sent
   have hD : depOf v1.D' = model.dep0 := HD -- H1e-1 (`scratchOwn` keeps `D` zero)
   have hmm : read1Of (⟨op.RequestId', op.ClientId', W64 0, v1.D', rid32 k, ⟨vt.v, gt⟩⟩ :
@@ -409,7 +409,7 @@ theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
     wp_apply wp_load_slice_index sl (j : Int) rs (DFrac.own 1) rs[j] (by omega) $$ [Hsl] as Hsl
     · iframe Hsl; ipureintro; simp [hjl]
     rw [List.cons_append]
-    wp_apply (wp_sendRead1To γ ρ k r gR h t rs[j] p1 (read1Msg k ro vt) o1 (rest ++ o) hso) $$
+    wp_apply (Replica.sendRead1To.wp_proof γ ρ k r gR h t rs[j] p1 (read1Msg k ro vt) o1 (rest ++ o) hso) $$
       [$Hpkg $Hrep $HgR0 $HId $Hgen $Hfix $Hp1 $Hm $Hpend] as ⟨Hm, Hpend⟩
     wp_for_post
     iframe
@@ -447,7 +447,7 @@ theorem wp_Replica_SendRead1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
   done
 
 /-- **`SendRead2(rop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendRead2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
+theorem Replica.SendRead2.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (rop : Loc) (ro : ReadOp) (rv : model.ValTag) (sl : GoSlice)
     (rs : List w32) (vt : model.ValTag) (outs o : List Out) (hrv : ro.readValTag = some rv)
     (hs : sendsTo rs (.read2 (read2Msg k ro rv)) = some outs) :
@@ -505,7 +505,7 @@ theorem wp_Replica_SendRead2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mod
     wp_apply wp_load_slice_index sl (j : Int) rs (DFrac.own 1) rs[j] (by omega) $$ [Hsl] as Hsl
     · iframe Hsl; ipureintro; simp [hjl]
     rw [List.cons_append]
-    wp_apply (wp_sendRead2To γ ρ k r gR h t rs[j] p2 (read2Msg k ro rv) o1 (rest ++ o) hso) $$
+    wp_apply (Replica.sendRead2To.wp_proof γ ρ k r gR h t rs[j] p2 (read2Msg k ro rv) o1 (rest ++ o) hso) $$
       [$Hpkg $Hrep $HgR0 $HId $Hgen $Hfix $Hp2 $Hm $Hpend] as ⟨Hm, Hpend⟩
     wp_for_post
     iframe
@@ -562,7 +562,7 @@ theorem wp_load_maxAppliedTag (l co : Loc) (mat : src.gryffproto.Tag) :
 
 set_option maxHeartbeats 1600000 in
 /-- **`SendWrite1(wop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendWrite1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
+theorem Replica.SendWrite1.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (co wop : Loc) (wo : WriteOp) (mat : src.gryffproto.Tag)
     (sl : GoSlice) (rs : List w32) (vt : model.ValTag) (outs o : List Out)
     (hs : sendsTo rs (.write1 (write1Msg k wo)) = some outs) :
@@ -621,7 +621,7 @@ theorem wp_Replica_SendWrite1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     wp_apply wp_load_slice_index sl (j : Int) rs DFrac.discard rs[j] (by omega) $$ [Hsl] as -
     · iframe Hsl; ipureintro; simp [hjl]
     rw [List.cons_append]
-    wp_apply (wp_sendWrite1To γ ρ k r gR h t rs[j] p3 (write1Msg k wo) o1 (rest ++ o) hso) $$
+    wp_apply (Replica.sendWrite1To.wp_proof γ ρ k r gR h t rs[j] p3 (write1Msg k wo) o1 (rest ++ o) hso) $$
       [$Hpkg $Hrep $HgR0 $HId $Hgen $Hfix $Hp3 $Hm $Hpend] as ⟨Hm, Hpend⟩
     wp_for_post
     iframe
@@ -656,7 +656,7 @@ theorem wp_Replica_SendWrite1 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
 
 set_option maxHeartbeats 1600000 in
 /-- **`SendWrite2(wop, replicas)`** on `coordCtx`. -/
-theorem wp_Replica_SendWrite2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
+theorem Replica.SendWrite2.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r pa : Loc)
     (t : List Ev) (ong : AMap 32 w32) (co wop : Loc) (wo : WriteOp) (wt : model.Tag)
     (sl : GoSlice) (rs : List w32) (vt : model.ValTag) (outs o : List Out)
     (hwt : wo.writeTag = some wt)
@@ -714,7 +714,7 @@ theorem wp_Replica_SendWrite2 (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin mo
     wp_apply wp_load_slice_index sl (j : Int) rs DFrac.discard rs[j] (by omega) $$ [Hsl] as -
     · iframe Hsl; ipureintro; simp [hjl]
     rw [List.cons_append]
-    wp_apply (wp_sendWrite2To γ ρ k r gR h t rs[j] p4 (write2Msg k wo wt) o1 (rest ++ o) hso) $$
+    wp_apply (Replica.sendWrite2To.wp_proof γ ρ k r gR h t rs[j] p4 (write2Msg k wo wt) o1 (rest ++ o) hso) $$
       [$Hpkg $Hrep $HgR0 $HId $Hgen $Hfix $Hp4 $Hm $Hpend] as ⟨Hm, Hpend⟩
     wp_for_post
     iframe

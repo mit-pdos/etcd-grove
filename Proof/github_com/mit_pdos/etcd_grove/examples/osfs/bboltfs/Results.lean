@@ -9,13 +9,13 @@ A generation's precondition (`bootPre`) is the extension's invariant, the tree's
 starts with it (`startAt`: absent, or as on disk, `Good`), and the fresh package state. Each
 generation takes the claim on `db` from its start resources (`osShared_file`), puts the file and
 half of the claim in its crash invariant (`csInv_alloc`, `dbOk` of the start state: `start_okS`)
-and runs the package initializer and `BootMinibolt` (`wp_BootMinibolt`); after a crash, the crash
+and runs the package initializer and `BootMinibolt` (`BootMinibolt.wp_proof`); after a crash, the crash
 part opens the old generation's invariant and takes from it what the crash left at `dir/db`
 (`csInv_crash_keep`, over `crashRest_region'`): a `Good` file of the new generation, as on disk; the
 new generation's tree resources come from the restart (`crashRest_treeS'`). At the first boot the
 file is absent.
 
-The specs `wp_BootMinibolt` uses are linked to their proofs (`Open`, `Get`, `Close`, `Commit`, from
+The specs `BootMinibolt.wp_proof` uses are linked to their proofs (`Open`, `Get`, `Close`, `Commit`, from
 the crash-aware proofs of their callees, `Proof/os/CrashStSpec.lean`'s `*.wp_proof_crashS`, and the
 crash-free ones of `Link.lean`).
 
@@ -272,7 +272,7 @@ theorem bootCrashSafety_bounded [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
       · iPkgInit
       wp_pures
-      wp_apply wp_BootMinibolt wp_OpenC DB.wp_GetC DB.wp_CommitC DB.wp_CloseC dir R 1 γ s hst
+      wp_apply BootMinibolt.wp_proof wp_OpenC DB.wp_GetC DB.wp_CommitC DB.wp_CloseC dir R 1 γ s hst
         $$ [Hperm Hown Htok]
       · iframe; iframe #
       ipureintro; rfl

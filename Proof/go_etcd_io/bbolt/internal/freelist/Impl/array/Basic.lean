@@ -28,7 +28,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.internal.freelist.Assumptions]
 
-theorem arrayImpl_freeCount (a : Loc) : (arrayImpl (GF := GF) a).FreeCountSpec := by
+theorem array.FreeCount.wp_proof (a : Loc) : (arrayImpl (GF := GF) a).FreeCountSpec := by
   intro free
   dsimp only [arrayImpl]
   wp_start as ⟨%sl, Hf, Hids, Hcap⟩
@@ -39,7 +39,7 @@ theorem arrayImpl_freeCount (a : Loc) : (arrayImpl (GF := GF) a).FreeCountSpec :
   iexists sl
   iframe
 
-theorem arrayImpl_freePageIds (a : Loc) : (arrayImpl (GF := GF) a).FreePageIdsSpec := by
+theorem array.freePageIds.wp_proof (a : Loc) : (arrayImpl (GF := GF) a).FreePageIdsSpec := by
   intro free
   dsimp only [arrayImpl]
   wp_start as ⟨%sl, Hf, Hids, Hcap⟩
@@ -50,9 +50,9 @@ theorem arrayImpl_freePageIds (a : Loc) : (arrayImpl (GF := GF) a).FreePageIdsSp
   iexists sl
   iframe
 
-theorem arrayImpl_init (a : Loc) : (arrayImpl (GF := GF) a).InitSpec := by
+theorem array.Init.wp_proof (a : Loc) : (arrayImpl (GF := GF) a).InitSpec := by
   intro s fl ids xs Hwf _
-  have hR := shared.reindex.wp_proof (arrayImpl (GF := GF) a) (arrayImpl_freePageIds a)
+  have hR := shared.reindex.wp_proof (arrayImpl (GF := GF) a) (array.freePageIds.wp_proof a)
   dsimp only [arrayImpl]
   wp_start as ⟨#Hhdl, Hs, Hown, Hnew, Hnewcap⟩
   icases Hown with ⟨%sl, Hf, Hids, Hcap⟩

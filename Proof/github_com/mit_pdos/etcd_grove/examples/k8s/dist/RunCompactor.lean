@@ -194,7 +194,7 @@ theorem RunCompactor.wp_proof
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
   (try wp_auto)
   ipersist codec
-  wp_apply bufio.wp_max_int as %rounds %Hrounds
+  wp_apply bufio.max.wp_proofInt as %rounds %Hrounds
   (try wp_auto)
   obtain ⟨a0, ha0⟩ : ∃ a, addrsL[0]? = some a :=
     ⟨_, List.getElem?_eq_getElem (by have := Hal.1; rw [h5] at this; rw [this]; decide)⟩

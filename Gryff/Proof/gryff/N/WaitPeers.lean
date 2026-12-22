@@ -292,7 +292,7 @@ theorem clientConnIn_intro (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model
 
 set_option goose.wp.extras true
 
-theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
+theorem genericsmr.Replica.waitForPeerConnections.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     (r gR : Loc) (S : PeerSlices) (pal : GoSlice) (nodes : List GoString) (ip port : GoString)
     (ch : Loc) (γd : ChanNames) (ws : List w64)
     (hn : nodes.length = model.nR ∧ nodes[k.val]? = some (ip ++ go!":" ++ port))
@@ -546,13 +546,13 @@ theorem waitForPeerConnections_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fi
   wp_auto
   wp_apply (nS.remoteAddr tc cid true a _ _) $$ [$Hown]
   try wp_auto
-  wp_apply lib.wp_TCPAddr_String rap as %ras -
+  wp_apply lib.net.TCPAddr.String.wp_proof rap as %ras -
   generalize hra : interface.mkOk (go.GoType.PointerType Perennial.net.TCPAddr.ty) #rap = ra
   wp_apply wp_slice_literal (V := GoInterface) _
   isplitr
   · ipureintro; rfl
   iintro %sl4 ⟨-, -⟩
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   -- the handshake
   iunfold connEnd at Hend
   icases Hend with ⟨Hsend, Hrecv⟩

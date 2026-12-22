@@ -2,7 +2,7 @@
 `netN.StringsIndexHyp` (`Gryff/Proof/gryff/N/StrIndex.lean`) holds, without a new axiom:
 Perennial's `strings.Index` (translated with its body since Perennial `fce59af75`) on the one-byte
 path of `stringslite.Index`, over Perennial's proof of `stringslite.IndexByte` (pin-bump-fce59af75).
-`stringsIndexHyp_holds` discharges the class in `gryff_remote_robust`'s proof (the statement had it
+`strings.Index.wp_proofHyp` discharges the class in `gryff_remote_robust`'s proof (the statement had it
 as a premise until 2026-11-24); a defs module, moved out of `NonVacuityLinked.lean` (name unchanged)
 so that the proof needs no test-only module (CLAUDE.md, "Import tiers").
 -/
@@ -66,7 +66,7 @@ theorem indexByte_eq_indexOfByte (s : GoString) (c : w8) :
 
 /-- `stringslite.Index(s, string(c))`: its `n == 1` case, `IndexByte(s, c)`; no package variable is
 read before it. -/
-theorem wp_stringslite_Index_byte (s : GoString) (c : w8) :
+theorem stringslite.Index.wp_proofByte (s : GoString) (c : w8) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! _root_.Perennial.internal.stringslite.Index')) (Val #s))
         (Val #([c] : GoString)))
@@ -83,12 +83,12 @@ theorem wp_stringslite_Index_byte (s : GoString) (c : w8) :
     itrivial
   · exfalso; simp only [eq_comm (a := true), decide_eq_true_eq] at Hif; revert Hif; simp
 
-theorem stringsIndexHyp_holds : netN.StringsIndexHyp GF := by
+theorem strings.Index.wp_proofHyp : netN.StringsIndexHyp GF := by
   constructor
   intro s c
   wp_start
   wp_auto
-  wp_apply wp_stringslite_Index_byte
+  wp_apply stringslite.Index.wp_proofByte
   rw [indexByte_eq_indexOfByte]
   iapply HΦ
   itrivial

@@ -1,6 +1,6 @@
 /-
 `os.OpenFile`/`os.Open` read-only of a directory in the tree's shared mode (`NsS.lean`'s
-`wp_dirS`), with the error's `fmtErrorOkOrNil` (the `*PathError`'s `Error()`, `os.wp_pathError_ok`),
+`wp_proofDirS`), with the error's `fmtErrorOkOrNil` (the `*PathError`'s `Error()`, `os.wp_pathError_ok`),
 as `wp_fileS`'s error arm has it: for callers wrapping the error with `%w` (`wal.Open`'s
 `fileutil.OpenDir`, 2026-11-14). Lean-first (no Rocq counterpart).
 -/
@@ -39,7 +39,7 @@ theorem os.OpenFile.wp_dirSOk (p : GoString) (perm : w32) (R : Roots) (j : Ino) 
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
-  wp_apply os.OpenFile.wp_dirErrS p perm R j dq qc $$ [Hos Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
+  wp_apply os.OpenFile.wp_proofDirErrS p perm R j dq qc $$ [Hos Hsi Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   iapply HΦ
   iframe Hp Hperm
@@ -54,7 +54,7 @@ theorem os.OpenFile.wp_dirSOk (p : GoString) (perm : w32) (R : Roots) (j : Ino) 
     · iapply (osErrKnown_pathErr err e he.1) $$ Herr
 
 /-- `os.Open(p)` of the directory `j`: `OpenFile(p, O_RDONLY, 0)`. -/
-theorem os.Open.wp_dirSOk (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Open.wp_proofDirSOk (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Open)) (Val #p))
     {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗

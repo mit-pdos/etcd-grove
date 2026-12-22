@@ -114,7 +114,7 @@ structure AccWf (i : Nat) (σ : RState) (ord : List w32) (m : Accept) : Prop whe
 set_option maxHeartbeats 4000000 in
 /-- **`handleAccept(accept)`**: from the instance lock's contents, the message, and the ghost
 step's outputs, the handler ends in the lock's invariant shape. -/
-theorem wp_handleAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.handleAccept.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (l : Loc) (m : Accept) (hw : AccWf i σ ord m) :
     {{ hdCtx (GF := GF) γ i r rr L p Rext ord ∗ ownRep γ i r σ ∗ ownAcceptNN l m ∗
@@ -207,7 +207,7 @@ theorem wp_handleAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
       icases Hx with ⟨%y, Hy, -⟩
       ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hy
       exact (Hnn rfl).elim
-    wp_apply wp_newInstanceDefault as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
+    wp_apply Replica.newInstanceDefault.wp_proof as %p' ⟨%Hp'nn, %t, %idp, Hp', Hid⟩
     ipersist Hid
     simp only [h1, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index iss _ rows _ row h1.1 $$ [$Hrows] as -
@@ -251,7 +251,7 @@ theorem wp_handleAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply (wp_ep_Printf dlog_Printf_ok γ r rr i L p) $$ [$Hrr $Hfro]
+    wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
     have hlow : m.ballot.slt (accW0 σ m).bal = true :=
       (slt_iff _ _).mpr (by rw [← Hyf.1]; exact Hif)
     rw [hAccept_eq, if_pos hlow]
@@ -289,7 +289,7 @@ theorem wp_handleAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
       inst_ptr ↦ p' ∗ ownInst γ i ⟨toN m.replica, toN m.inst⟩ p' w' ∗ l ↦ epaxos.Accept.mk m.leaderId m.replica m.inst m.ballot cs m.seq ds ∗ row ↦* ptrs.set (toN m.inst) p')
     with [inst Hy Hycmds Hydeps Hylb Hm Hcs Hds Hptrs] as ⟨%w', %evs, %Heq, inst, Hx, Hm, Hptrs⟩
   · -- committed already
-    wp_apply (wp_ep_Printf dlog_Printf_ok γ r rr i L p) $$ [$Hrr $Hfro]
+    wp_apply (wp_ep_Printf dlog.Logger.Printf.wp_proofDlog γ r rr i L p) $$ [$Hrr $Hfro]
     wp_join_done
     have hc : stGe (accW0 σ m).status stCOMMITTED = true :=
       (stGe_iff _ _).mpr (by rw [← Hyf.2.2.1]; exact Hif)
@@ -314,10 +314,10 @@ theorem wp_handleAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     · ipureintro; rw [e2, hn']
       simp [show toN m.inst < ptrs.length by have := Hptr.2; omega]
     ihave #HDur := isReplicaFw_durable _ _ _ _ _ _ $$ Hfw
-    wp_apply wp_recordInstanceMetadata $$ [$Hrr $HDur]
-    wp_apply wp_recordCommands $$ [$Hrr $HDur]
+    wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $HDur]
+    wp_apply Replica.recordCommands.wp_proof $$ [$Hrr $HDur]
     imod ownCmds_persist _ _ _ $$ Hcs with #Hcs
-    wp_apply wp_sync $$ [$Hrr $HDur]
+    wp_apply Replica.sync.wp_proof $$ [$Hrr $HDur]
     wp_join_done
     have hc : stGe (accW0 σ m).status stCOMMITTED = false := by
       rcases h : stGe (accW0 σ m).status stCOMMITTED
@@ -372,7 +372,7 @@ theorem wp_handleAccept [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   · unfold ownAcceptReply accReply
     rw [← Hyf2.1]
     iexact «$r0»
-  wp_apply (wp_replyAccept hS γ i r rr L p Rext ord (toN m.leaderId) m.leaderId hlid «$r0_ptr»
+  wp_apply (Replica.replyAccept.wp_proof hS γ i r rr L p Rext ord (toN m.leaderId) m.leaderId hlid «$r0_ptr»
     (accReply m w') (DFrac.own 1) hlt) $$ [Ho Hmsg] as Ho
   · iframe
     unfold hdCtx; iexact Hctx0

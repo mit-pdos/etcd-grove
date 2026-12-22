@@ -41,7 +41,7 @@ rows. Its WAL calls are the lent forms (`Open`, `ReadAll`, `Repair` at the rows'
 `⟨.files true, b⟩`), then the handle step (here the hypothesis `hstep`). If it returns: the plain post with
 `walReopened` replaced by the read's fact (`walReadAllOk` at a state of the kept files), the witness at
 `⟨.handle, b⟩`, and the shot handle `h` with its tie and `wal.restartOkL`. -/
-theorem openWALFromSnapshot.wp_filesLentP
+theorem openWALFromSnapshot.wp_proofFilesLentP
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -424,7 +424,7 @@ theorem openWALFromSnapshot.wp_filesLentP
   ipureintro
   exact ⟨d2, hd2, hrd⟩
 
-/-- `wp_filesLentP` at the rows' kept files' facts (`P := walFilesFactsC id cid σ Hs ∧ cut = 0 ∧ pur = 0`). -/
+/-- `wp_proofFilesLentP` at the rows' kept files' facts (`P := walFilesFactsC id cid σ Hs ∧ cut = 0 ∧ pur = 0`). -/
 theorem openWALFromSnapshot.wp_filesLentG
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
@@ -490,7 +490,7 @@ theorem openWALFromSnapshot.wp_filesLentG
           ⌜∃ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) ∧
             WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut (snapPairOf (so.map SnapC.model)) σr⌝ ∗
           Post w }} :=
-  openWALFromSnapshot.wp_filesLentP hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm
+  openWALFromSnapshot.wp_proofFilesLentP hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm
     Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 Post Pt _ (fun _ hd => walFilesFactsC_commitMono hd.1) (fun _ _ h => h)
     hlent htor hrow ho (fun _ => hdrop) hPd hstep cfg sp dq so qp hNk hnf hdir hdne hia hca hpf
 
@@ -764,7 +764,7 @@ theorem walTornTrue_of (Sl : IProp GF) (a : WalA GF) (iw : Nat) :
 `ReadAll` of the incarnation fails (R1: `WAL.ReadAll.spec`'s success gives `Pt`), the one after `Repair` too (the token
 is persistent and `Repair` keeps the incarnation), so `openWALFromSnapshot` `Fatal`s before `catchUpWithBackend`: the
 backend is not read, so the pre holds only its record and snapshot. The post is `bootFirstG.haveTorn.law`'s. -/
-theorem bootstrapWALFromSnapshot.wp_tornLentG
+theorem bootstrapWALFromSnapshot.wp_proofTornLentG
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -825,7 +825,7 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
   icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
-  wp_apply (openWALFromSnapshot.wp_filesLentP hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
+  wp_apply (openWALFromSnapshot.wp_proofFilesLentP hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
       hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw EtcdGrove.walFresh [] o0 o0 (fun _ => iprop(False)) False P
       hPm (fun h => h.elim) hlent htor hrow (Std.IsPreorder.le_refl o0) (fun h => h.elim) .rfl (fun _ _ h => h.elim) cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
     $$ [Hsnap Hfh Hw Hheld]

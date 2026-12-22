@@ -44,7 +44,7 @@ abbrev kd.core.ContainerImage.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.ContainerImage.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.ContainerImage), RET #(); i ↦{dq} v ∗ kd.core.ContainerImage.own v dq d ∗ o ↦ v' ∗ kd.core.ContainerImage.own v' (DFrac.own 1) d }}
 
-theorem kd.core.ContainerImage.wp_DeepCopyInto : kd.core.ContainerImage.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.ContainerImage.DeepCopyInto.wp_proof : kd.core.ContainerImage.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -97,7 +97,7 @@ abbrev kd.core.NodeRuntimeHandlerFeatures.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.NodeRuntimeHandlerFeatures.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.NodeRuntimeHandlerFeatures), RET #(); i ↦{dq} v ∗ kd.core.NodeRuntimeHandlerFeatures.own v dq d ∗ o ↦ v' ∗ kd.core.NodeRuntimeHandlerFeatures.own v' (DFrac.own 1) d }}
 
-theorem kd.core.NodeRuntimeHandlerFeatures.wp_DeepCopyInto : kd.core.NodeRuntimeHandlerFeatures.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.NodeRuntimeHandlerFeatures.DeepCopyInto.wp_proof : kd.core.NodeRuntimeHandlerFeatures.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -160,7 +160,7 @@ abbrev kd.core.NodeFeatures.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.core.v1.NodeFeatures.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.core.v1.NodeFeatures), RET #(); i ↦{dq} v ∗ kd.core.NodeFeatures.own v dq d ∗ o ↦ v' ∗ kd.core.NodeFeatures.own v' (DFrac.own 1) d }}
 
-theorem kd.core.NodeFeatures.wp_DeepCopyInto : kd.core.NodeFeatures.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.core.NodeFeatures.DeepCopyInto.wp_proof : kd.core.NodeFeatures.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -205,7 +205,7 @@ abbrev kd.apps.DaemonSetCondition.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSetCondition.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.apps.v1.DaemonSetCondition), RET #(); i ↦{dq} v ∗ kd.apps.DaemonSetCondition.own v dq d ∗ o ↦ v' ∗ kd.apps.DaemonSetCondition.own v' (DFrac.own 1) d }}
 
-theorem kd.apps.DaemonSetCondition.wp_DeepCopyInto : kd.apps.DaemonSetCondition.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.apps.DaemonSetCondition.DeepCopyInto.wp_proof : kd.apps.DaemonSetCondition.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -216,7 +216,7 @@ theorem kd.apps.DaemonSetCondition.wp_DeepCopyInto : kd.apps.DaemonSetCondition.
   iNamed Hown
   -- LastTransitionTime (time)
   try wp_auto
-  wp_apply metav1Time.wp_DeepCopyInto $$ [iLastTransitionTime oLastTransitionTime] as ⟨iLastTransitionTime, oLastTransitionTime⟩
+  wp_apply metav1Time.DeepCopyInto.wp_proof $$ [iLastTransitionTime oLastTransitionTime] as ⟨iLastTransitionTime, oLastTransitionTime⟩
   · iframe
   icases Type_ with %hType
   icases Status with %hStatus

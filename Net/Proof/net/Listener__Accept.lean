@@ -39,9 +39,9 @@ theorem Listener.Accept.wp_proof : Listener.Accept.spec (GF := GF) (hG := hG) :=
   iStructNamed Ht2
   (try wp_method_call)
   wp_auto
-  wp_apply wp_TCPListener_ok t fd lc Hfdn $$ Ht
+  wp_apply TCPListener.ok.wp_proof t fd lc Hfdn $$ Ht
   (try wp_auto)
-  wp_apply wp_TCPListener_accept t l v.laddr' la $$ Hl Hon
+  wp_apply TCPListener.accept.wp_proof t l v.laddr' la $$ Hl Hon
   isplit
   · icases HAU with ⟨HAU, -⟩
     imod HAU with ⟨%o, Hlo, Hk⟩

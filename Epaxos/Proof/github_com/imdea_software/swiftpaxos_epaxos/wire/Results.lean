@@ -66,26 +66,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 section
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
   [TH : StateTreemap GF]
-theorem state.InitState.wp_proof : state.InitState.spec (GF := GF) := state.InitState.spec_holds
-theorem state.NIL.wp_proof : state.NIL.spec (GF := GF) := state.NIL.spec_holds
-theorem state.NOOP.wp_proof : state.NOOP.spec (GF := GF) := state.NOOP.spec_holds
+theorem state.InitState.wp_proof : state.InitState.spec (GF := GF) := state.InitState.wp_proofHolds
+theorem state.NIL.wp_proof : state.NIL.spec (GF := GF) := state.NIL.wp_proofHolds
+theorem state.NOOP.wp_proof : state.NOOP.spec (GF := GF) := state.NOOP.wp_proofHolds
 theorem state.Command.Execute.wp_proof : state.Command.Execute.spec (GF := GF) :=
   state.Command.Execute.spec_holds
-theorem state.Conflict.wp_proof : state.Conflict.spec (GF := GF) := state.Conflict.spec_holds
-theorem state.ConflictBatch.wp_proof : state.ConflictBatch.spec (GF := GF) := state.ConflictBatch.spec_holds
+theorem state.Conflict.wp_proof : state.Conflict.spec (GF := GF) := state.Conflict.wp_proofHolds
+theorem state.ConflictBatch.wp_proof : state.ConflictBatch.spec (GF := GF) := state.ConflictBatch.wp_proofHolds
 theorem state.Command.String.wp_proof : state.Command.String.spec (GF := GF) :=
-  state.Command.String.spec_holds
+  state.Command.String.wp_proofHolds
 end
 
 /-! ## `dlog`, `config` -/
 
 section
 variable [replica.Assumptions]
-theorem dlog.Logger.Println.wp_proof : dlog.Logger.Println.spec (GF := GF) := dlog.Logger.Println.spec_holds
-theorem dlog.Logger.Printf.wp_proof : dlog.Logger.Printf.spec (GF := GF) := dlog.Logger.Printf.spec_holds
-theorem dlog.Logger.Fatal.wp_proof : dlog.Logger.Fatal.spec (GF := GF) := dlog.Logger.Fatal.spec_holds
+theorem dlog.Logger.Println.wp_proof : dlog.Logger.Println.spec (GF := GF) := dlog.Logger.Println.wp_proofHolds
+theorem dlog.Logger.Printf.wp_proof : dlog.Logger.Printf.spec (GF := GF) := dlog.Logger.Printf.wp_proofHolds
+theorem dlog.Logger.Fatal.wp_proof : dlog.Logger.Fatal.spec (GF := GF) := dlog.Logger.Fatal.wp_proofHolds
 theorem config.ProxyInfo.IsProxy.wp_proof : config.ProxyInfo.IsProxy.spec (GF := GF) :=
-  config.ProxyInfo.IsProxy.spec_holds
+  config.ProxyInfo.IsProxy.wp_proofHolds
 end
 
 /-! ## Marshalers -/
@@ -110,39 +110,39 @@ theorem epBufioDeps_holds : EpBufioDeps GF where
 attribute [local instance] epBufioDeps_holds
 
 theorem state.Operation.Marshal.wp_proof : state.Operation.Marshal.spec (GF := GF) :=
-  state.Operation.Marshal.spec_holds
+  state.Operation.Marshal.wp_proofHolds
 theorem state.Operation.Unmarshal.wp_proof : state.Operation.Unmarshal.spec (GF := GF) :=
-  state.Operation.Unmarshal.spec_holds
-theorem state.Key.Marshal.wp_proof : state.Key.Marshal.spec (GF := GF) := state.Key.Marshal.spec_holds
-theorem state.Key.Unmarshal.wp_proof : state.Key.Unmarshal.spec (GF := GF) := state.Key.Unmarshal.spec_holds
-theorem state.Value.Marshal.wp_proof : state.Value.Marshal.spec (GF := GF) := state.Value.Marshal.spec_holds
+  state.Operation.Unmarshal.wp_proofHolds
+theorem state.Key.Marshal.wp_proof : state.Key.Marshal.spec (GF := GF) := state.Key.Marshal.wp_proofHolds
+theorem state.Key.Unmarshal.wp_proof : state.Key.Unmarshal.spec (GF := GF) := state.Key.Unmarshal.wp_proofHolds
+theorem state.Value.Marshal.wp_proof : state.Value.Marshal.spec (GF := GF) := state.Value.Marshal.wp_proofHolds
 theorem state.Value.Unmarshal.wp_proof : state.Value.Unmarshal.spec (GF := GF) :=
-  state.Value.Unmarshal.spec_holds
+  state.Value.Unmarshal.wp_proofHolds
 theorem state.Command.Marshal.wp_proof : state.Command.Marshal.spec (GF := GF) :=
-  state.Command.Marshal.spec_holds
+  state.Command.Marshal.wp_proofHolds
 theorem state.Command.Unmarshal.wp_proof : state.Command.Unmarshal.spec (GF := GF) :=
-  state.Command.Unmarshal.spec_holds
+  state.Command.Unmarshal.wp_proofHolds
 
 theorem replica.defs.Propose.Marshal.wp_proof : replica.defs.Propose.Marshal.spec (GF := GF) :=
-  replica.defs.Propose.Marshal.spec_holds
+  replica.defs.Propose.Marshal.wp_proofHolds
 theorem replica.defs.Propose.Unmarshal.wp_proof : replica.defs.Propose.Unmarshal.spec (GF := GF) :=
-  replica.defs.Propose.Unmarshal.spec_holds
+  replica.defs.Propose.Unmarshal.wp_proofHolds
 theorem replica.defs.ProposeReplyTS.Marshal.wp_proof : replica.defs.ProposeReplyTS.Marshal.spec (GF := GF) :=
-  replica.defs.ProposeReplyTS.Marshal.spec_holds
+  replica.defs.ProposeReplyTS.Marshal.wp_proofHolds
 theorem replica.defs.ProposeReplyTS.Unmarshal.wp_proof :
     replica.defs.ProposeReplyTS.Unmarshal.spec (GF := GF) :=
-  replica.defs.ProposeReplyTS.Unmarshal.spec_holds
+  replica.defs.ProposeReplyTS.Unmarshal.wp_proofHolds
 theorem replica.defs.Beacon.Marshal.wp_proof : replica.defs.Beacon.Marshal.spec (GF := GF) :=
-  replica.defs.Beacon.Marshal.spec_holds
+  replica.defs.Beacon.Marshal.wp_proofHolds
 theorem replica.defs.Beacon.Unmarshal.wp_proof : replica.defs.Beacon.Unmarshal.spec (GF := GF) :=
-  replica.defs.Beacon.Unmarshal.spec_holds
+  replica.defs.Beacon.Unmarshal.wp_proofHolds
 theorem replica.defs.BeaconReply.Marshal.wp_proof : replica.defs.BeaconReply.Marshal.spec (GF := GF) :=
-  replica.defs.BeaconReply.Marshal.spec_holds
+  replica.defs.BeaconReply.Marshal.wp_proofHolds
 theorem replica.defs.BeaconReply.Unmarshal.wp_proof : replica.defs.BeaconReply.Unmarshal.spec (GF := GF) :=
-  replica.defs.BeaconReply.Unmarshal.spec_holds
+  replica.defs.BeaconReply.Unmarshal.wp_proofHolds
 
-theorem epaxos.putVarint.wp_proof : epaxos.putVarint.spec (GF := GF) := epaxos.putVarint.spec_holds
-theorem epaxos.readVarint.wp_proof : epaxos.readVarint.spec (GF := GF) := epaxos.readVarint.spec_holds
+theorem epaxos.putVarint.wp_proof : epaxos.putVarint.spec (GF := GF) := epaxos.putVarint.wp_proofHolds
+theorem epaxos.readVarint.wp_proof : epaxos.readVarint.spec (GF := GF) := epaxos.readVarint.wp_proofHolds
 
 theorem epaxos.Marshal.wp_proof : ∀ k, epaxos.Marshal.spec (GF := GF) k := by
   intro k

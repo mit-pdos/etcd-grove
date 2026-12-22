@@ -307,7 +307,7 @@ theorem apply.applyNR_base (hApply : apply.applierV3backend.Apply.spec (GF := GF
   iapply apply.applyNR_quota .backend pq _ $$ [Hf Hb]
   iframe #
 
-theorem apply.authApplierV3.Apply.wp_latest
+theorem apply.authApplierV3.Apply.wp_proofLatest
     (hNA : apply.needAdminPermission.spec (GF := GF) (hG := hG)) :
     apply.authApplierV3.Apply.specL (GF := GF) (hG := hG) := by
   intro E c inner p r rq skip v3 af A B L hs
@@ -511,7 +511,7 @@ theorem apply.applierAdmL_cur (E : apply.AEnv GF) (p : Loc) (a : GoInterface)
   subst Ha1 Ha
   iexact Hkv
 
-theorem apply.uberApplier.Apply.wp_adminL
+theorem apply.uberApplier.Apply.wp_proofAdminL
     (hD : apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG)) :
     apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG) := by
   intro AG E Ch p opts x r rq skip v3 Pre Q Post W γa hs Own L T BLf cl hsplit

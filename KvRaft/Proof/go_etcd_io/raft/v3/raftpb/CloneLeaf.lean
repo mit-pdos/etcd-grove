@@ -60,7 +60,7 @@ theorem nx_optCell_cellRO {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (p
   | some v => simp only [optCell, Option.getD_some]; iintro #H; iright; iexact H
 
 /-- `cloneUint64(p)`: a fresh frozen cell holding what `p`'s holds, `nil` for `nil`. -/
-theorem wp_cloneUint64 (p : Loc) (o : Option w64) :
+theorem cloneUint64.wp_proof (p : Loc) (o : Option w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ optCell p o }}
       (App (Val #(functions raftpb.cloneUint64 [])) (Val #p))
     {{ (p' : Loc), RET #p'; optCell p' o }} := by
@@ -86,7 +86,7 @@ theorem wp_cloneUint64 (p : Loc) (o : Option w64) :
     iexact «$r0»
 
 /-- `cloneBool(p)`: as `cloneUint64`. -/
-theorem wp_cloneBool (p : Loc) (o : Option Bool) :
+theorem cloneBool.wp_proof (p : Loc) (o : Option Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ optCell p o }}
       (App (Val #(functions raftpb.cloneBool [])) (Val #p))
     {{ (p' : Loc), RET #p'; optCell p' o }} := by
@@ -114,7 +114,7 @@ theorem wp_cloneBool (p : Loc) (o : Option Bool) :
 /-! ## Slices -/
 
 /-- `cloneUint64s(s)` (`append([]uint64(nil), s...)`): a fresh slice holding `s`'s elements. -/
-theorem wp_cloneUint64s (s : GoSlice) (dq : DFrac) (vs : List w64) :
+theorem cloneUint64s.wp_proof (s : GoSlice) (dq : DFrac) (vs : List w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ s ↦*{dq} vs }}
       (App (Val #(functions raftpb.cloneUint64s [])) (Val #s))
     {{ (s' : GoSlice), RET #s'; s ↦*{dq} vs ∗ s' ↦* vs }} := by
@@ -132,7 +132,7 @@ theorem wp_cloneUint64s (s : GoSlice) (dq : DFrac) (vs : List w64) :
   iexact Hs'
 
 /-- `cloneUnknown(u)` (`append([]byte(nil), u...)`): a fresh slice holding the read-only bytes. -/
-theorem wp_cloneUnknown (u : GoSlice) (uf : List w8) :
+theorem cloneUnknown.wp_proof (u : GoSlice) (uf : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ u ↦*□ uf }}
       (App (Val #(functions raftpb.cloneUnknown [])) (Val #u))
     {{ (u' : GoSlice), RET #u'; u' ↦* uf }} := by
@@ -206,7 +206,7 @@ theorem wp_append_nonnil (p : Loc) (hp : p ≠ null) (sl2 : GoSlice) (vs : List 
     omega
 
 /-- `cloneBytes(b)`: `nil` for `nil`, else a fresh non-`nil` slice holding `b`'s bytes. -/
-theorem wp_cloneBytes (b : GoSlice) (dq : DFrac) (vs : List w8) :
+theorem cloneBytes.wp_proof (b : GoSlice) (dq : DFrac) (vs : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ b ↦*{dq} vs }}
       (App (Val #(functions raftpb.cloneBytes [])) (Val #b))
     {{ (b' : GoSlice), RET #b'; b ↦*{dq} vs ∗ b' ↦* vs ∗ ⌜b = slice.nil ↔ b' = slice.nil⌝ }} := by
@@ -251,7 +251,7 @@ theorem wp_cloneBytes_C (b : GoSlice) (o : Option (List w8)) :
     subst Hb
     ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
     · iapply ownSlice_nil
-    iapply wp_cloneBytes slice.nil (DFrac.own 1) [] $$ [Hnil]
+    iapply cloneBytes.wp_proof slice.nil (DFrac.own 1) [] $$ [Hnil]
     · iframe Hi Hnil
     iintro %b'
     inext
@@ -263,7 +263,7 @@ theorem wp_cloneBytes_C (b : GoSlice) (o : Option (List w8)) :
   | some bs =>
     simp only [bytesC]
     icases Hb with ⟨%Hn, #Hb⟩
-    iapply wp_cloneBytes b DFrac.discard bs $$ [Hb]
+    iapply cloneBytes.wp_proof b DFrac.discard bs $$ [Hb]
     · iframe Hi Hb
     iintro %b'
     inext

@@ -133,7 +133,7 @@ theorem isTxnWriteT_join (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Lo
 
 /-- A write transaction's `FirstRev`: its `firstRev` field, `0` (`storeTxnCommon`'s, read through the
 embedded write transaction). -/
-theorem metricsTxnWrite_FirstRevW (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
+theorem storeTxnCommon.FirstRev.wp_proofMetricsTxnWriteW (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     (pend : List Change) (puts deletes putSize : w64) (crev : Int) (Z : IProp GF) (ld : Bool)
     (Tr : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
@@ -197,7 +197,7 @@ theorem metricsTxnWrite.FirstRev.wp_api
     ihave %Hw := wrWrap_pm t0 _ s mw σ.log $$ Hwrap
     obtain ⟨hm, Hwq⟩ := Hw
     subst hm
-    iapply (metricsTxnWrite_FirstRevW t0 s (γ.withPhys p) trace σ.log pend puts deletes putSize σ.crev
+    iapply (storeTxnCommon.FirstRev.wp_proofMetricsTxnWriteW t0 s (γ.withPhys p) trace σ.log pend puts deletes putSize σ.crev
         iprop(True) false iprop(True)) $$ [Htx] [HΦ Hback]
     · iframe Hpkg Htx
     inext

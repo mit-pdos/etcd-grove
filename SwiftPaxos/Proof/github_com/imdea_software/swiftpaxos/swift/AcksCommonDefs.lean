@@ -121,7 +121,7 @@ macro "fastAdd" : tactic => `(tactic| (
   ihave ⟨HR, HdF⟩ := swift.setR_swap $$ [HR HdS]
   · iframe HR HdS
   ihave ⟨%qe', %bw', Hbal, HsF, HfF, %Hbw', HRb⟩ := swift.setR_open $$ HR
-  wp_apply (swift.Replica.wp_leader wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader c.rp c.rr bw' _ c.N hN) $$ [Hbal] as Hbal
   · iframe Hbal Hrr HN
   try wp_auto
   ihave HR := HRb $$ Hbal HsF HfF

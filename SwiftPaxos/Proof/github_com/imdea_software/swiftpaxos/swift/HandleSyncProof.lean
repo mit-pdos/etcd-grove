@@ -622,7 +622,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
     $$ []
   · iPkgInit
   wp_bind (App (Val (@! swift.ghostTakeSync)) (Val _))
-  iapply (swift.wp_ghostTakeSync γ k bl
+  iapply (swift.ghostTakeSync.wp_proof γ k bl
     iprop(ghostVar γv (1 : Qp).half (w.tookSync b' (sp.syncOrder M)) ∗
       swift.epochTok γe (1 : Qp).half (b', b') ∗
       ([∗list] i ↦ x ∈ sp.syncOrder M, sp.locAt γ r b' i x) ∗
@@ -1177,7 +1177,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   subst Hmeq
   have hN := (⟨Hcf3.2.2.2.1, Hcf3.2.2.2.2.1⟩ : 1 ≤ N ∧ N ≤ 34)
   wp_auto
-  wp_apply (swift.Replica.wp_leader wp_Leader rp rr bl _ N hN) $$ [$Hbal $Hrr $HN] as Hbal
+  wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr bl _ N hN) $$ [$Hbal $Hrr $HN] as Hbal
   try wp_auto
   -- a follower acknowledges each command of the order to its client (`MLightSlowAck`)
   wp_join iprop(order_ptr ↦ osl ∗ osl ↦* (sp.syncOrder M).map ofCmdId ∗

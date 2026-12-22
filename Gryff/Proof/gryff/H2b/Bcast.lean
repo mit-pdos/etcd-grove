@@ -134,7 +134,7 @@ theorem epaxosRest_ec (h : Loc) :
   iexists ms, lcp, lci, cS, cs, mskR, msk
   iframe
 
-theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.bcastPreAccept.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i b seq : w32) (sl : GoSlice) (cmds : List Cmd)
     (deps : GoArray w32 5) (base : src.gryffproto.ValTag) (outs rest : List Out)
     (hid : s.id = rid32 k)
@@ -229,7 +229,7 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
     wp_auto
     ihave #Hdlog : globalAddr gryff.src.dlog.DLOG ↦□ false $$ []
     · iapply replica.dlog_init_access; iPkgInit
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
     wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
@@ -275,7 +275,7 @@ theorem bcastPreAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
   · exfalso; apply Hif
     have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR]); word
 
-theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.bcastAccept.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i b seq : w32) (sl : GoSlice) (cmds : List Cmd)
     (deps : GoArray w32 5) (base : src.gryffproto.ValTag) (outs rest : List Out)
     (hid : s.id = rid32 k)
@@ -388,7 +388,7 @@ theorem bcastAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   · exfalso; apply Hif
     have := model.nR_le_three; have := model.nR_two_le; (try simp only [sint_nR_sub1, sint_W64_nR]); word
 
-theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.bcastCommit.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i seq : w32) (sl : GoSlice) (cmds : List Cmd)
     (deps : GoArray w32 5) (base : src.gryffproto.ValTag) (outs rest : List Out)
     (hid : s.id = rid32 k)
@@ -484,7 +484,7 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     wp_auto
     ihave #Hdlog : globalAddr gryff.src.dlog.DLOG ↦□ false $$ []
     · iapply replica.dlog_init_access; iPkgInit
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     simp only [hjw, hqw, ite_eq_left hb1, ite_eq_left hb2, ite_eq_left hb3]
     wp_apply wp_load_slice_index pS (j : Int) _ DFrac.discard _ (Int.natCast_nonneg j) $$ [HPOS] as -
     · iframe HPOS; ipureintro; exact hqel
@@ -522,7 +522,7 @@ theorem bcastCommit_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
     iapply Hrestc $$ Hec Hecs
 
 /-- `fastPathQuorum()`: `2 * (N / 2)` (not thrifty), the model's `FPQ`. -/
-theorem fastPathQuorum_wp (r gR h : Loc) :
+theorem EPaxosRMWHandler.fastPathQuorum.wp_proof (r gR h : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
         gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 (model.nR : Int) ∗
@@ -537,7 +537,7 @@ theorem fastPathQuorum_wp (r gR h : Loc) :
   wp_end
 
 /-- `replyAccept(q, reply)`: the reply to peer `q`. -/
-theorem replyAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.replyAccept.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.AcceptReplyM) (rest : List Out) (hq : q ≠ k)
     (x : w32) (hx : x = rid32 q) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ bcFixed γ ρ k r gR h ∗
@@ -561,7 +561,7 @@ theorem replyAccept_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.n
   iapply HΦ; iframe
 
 /-- `replyExecuted(q, reply)`: the reply to peer `q`. -/
-theorem replyExecuted_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.replyExecuted.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.ExecutedM) (rest : List Out) (hq : q ≠ k)
     (x : w32) (hx : x = rid32 q) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ bcFixed γ ρ k r gR h ∗

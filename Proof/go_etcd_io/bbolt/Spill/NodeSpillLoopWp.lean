@@ -2,7 +2,7 @@
 `node.spill`'s children's loop (U9k, `notes/bbolt-proof-plan.md`):
 `for i := 0; i < len(n.children); i++ { if err := n.children[i].spill(); err != nil { return err } }`
 as a wp lemma (`spill_loop_wp`) over the loop's invariant `spLoop` (`Spill/NodeSpillLoop`), taking
-the recursion's hypothesis (`spillIH`, the Löb hypothesis of `node__spill.lean`'s `wp_aux`, whose
+the recursion's hypothesis (`spillIH`, the Löb hypothesis of `node__spill.lean`'s `wp_proofAux`, whose
 `spillW` has the same body) later and persistent; and the loop over no children
 (`spill_loop_nil_wp`, a leaf).
 

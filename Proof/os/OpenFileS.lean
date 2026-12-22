@@ -31,7 +31,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm : w32) (R : Roots)
+private theorem os.OpenFile.wp_proofNoneCreateSnc (d b : GoString) (flag : w64) (perm : w32) (R : Roots)
     (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat) (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
     (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0) (hpm : perm &&& W32 0o600 = W32 0o600)
@@ -99,9 +99,9 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
           try wp_auto
           rw [decide_eq_false (show e ≠ W64 4 from he4)]
           try wp_auto
-          wp_apply os.wp_modelErrno
+          wp_apply os.modelErrno.wp_proof
           try wp_auto
-          wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+          wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
           try wp_auto
           wp_for_post
           iapply HΦ
@@ -175,9 +175,9 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
         try wp_auto
         rw [decide_eq_false (show e ≠ W64 4 from he4)]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -210,10 +210,10 @@ private abbrev os.OpenFile.tripleOldCreateSnc : Prop :=
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
          ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
 
-private theorem os.OpenFile.wp_oldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF := GF) (hG := hG) := by
+private theorem os.OpenFile.wp_proofOldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF := GF) (hG := hG) := by
   intro d b flag perm R j N dq h qo r qc Q hfl hcr htr hpm hb hN hnd hq
   rcases qo with _ | q
-  · exact os.OpenFile.wp_noneCreateSnc d b flag perm R j N dq h r qc Q hfl hcr htr hpm hb hN hnd hq
+  · exact os.OpenFile.wp_proofNoneCreateSnc d b flag perm R j N dq h r qc Q hfl hcr htr hpm hb hN hnd hq
   dsimp only [osCrOwn, osCrOutO, osCrSplit] at hq ⊢
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
@@ -277,9 +277,9 @@ private theorem os.OpenFile.wp_oldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF
           try wp_auto
           rw [decide_eq_false (show e ≠ W64 4 from he4)]
           try wp_auto
-          wp_apply os.wp_modelErrno
+          wp_apply os.modelErrno.wp_proof
           try wp_auto
-          wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+          wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
           try wp_auto
           wp_for_post
           iapply HΦ
@@ -354,9 +354,9 @@ private theorem os.OpenFile.wp_oldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF
           iright; iexists (x, s0, i); iframe
         rw [decide_eq_false (show e ≠ W64 4 from he4)]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -419,9 +419,9 @@ private theorem os.OpenFile.wp_oldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF
         try wp_auto
         rw [decide_eq_false (show e ≠ W64 4 from he4)]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -495,9 +495,9 @@ private theorem os.OpenFile.wp_oldCreateSnc : os.OpenFile.tripleOldCreateSnc (GF
         iright; iexists (x, sx, i); iframe
       rw [decide_eq_false (show e ≠ W64 4 from he4)]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -526,7 +526,7 @@ private abbrev os.OpenFile.tripleNECreateS : Prop :=
           os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
           osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000)) }}
 
-private theorem os.OpenFile.wp_noneNECreateS (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
+private theorem os.OpenFile.wp_proofNoneNECreateS (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
     (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
     (r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF)
     (hS : Sio.path (child d b) ∧ PathFits (child d b))
@@ -635,10 +635,10 @@ private theorem os.OpenFile.wp_noneNECreateS (Sio : IoSet) [FsStepSat (NoIoErr S
         inext
         iapply IH $$ Hperm Hp Hau HΦ [$] [$] [$] [$] [$]
       · exact absurd (hPe he.1) he4
-private theorem os.OpenFile.wp_NECreateS : os.OpenFile.tripleNECreateS (GF := GF) (hG := hG) := by
+private theorem os.OpenFile.wp_proofNECreateS : os.OpenFile.tripleNECreateS (GF := GF) (hG := hG) := by
   intro Sio _ _ d b flag perm R j N dq h qo r qc Q hS hfl hcr htr hpm hb hN hnd hq
   rcases qo with _ | q
-  · exact os.OpenFile.wp_noneNECreateS Sio d b flag perm R j N dq h r qc Q hS hfl hcr htr hpm hb hN hnd hq
+  · exact os.OpenFile.wp_proofNoneNECreateS Sio d b flag perm R j N dq h r qc Q hS hfl hcr htr hpm hb hN hnd hq
   dsimp only [osCrOwn, osCrOutO, osCrSplit] at hq ⊢
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
@@ -870,7 +870,7 @@ theorem os.OpenFile.wp_proofCreateSnc : os.OpenFile.specCreateSnc (GF := GF) (hG
   · obtain ⟨⟨Sio, hSio, hs1, hs2, hsp⟩, hfit⟩ := hne
     haveI := hs1
     haveI := hs2
-    iapply os.OpenFile.wp_NECreateS Sio d b flag perm R j N dq h q r qc Q ⟨hsp _, hfit⟩ hfl hcr htr hpm hb hN hnd hq
+    iapply os.OpenFile.wp_proofNECreateS Sio d b flag perm R j N dq h q r qc Q ⟨hsp _, hfit⟩ hfl hcr htr hpm hb hN hnd hq
       $$ Hpre
     inext
     iintro %f %err ⟨Hp, Hperm, %o, HQ, Hc, H⟩
@@ -879,7 +879,7 @@ theorem os.OpenFile.wp_proofCreateSnc : os.OpenFile.specCreateSnc (GF := GF) (hG
     iexists o
     iframe HQ Hc
     ileft; iexact H
-  · iapply os.OpenFile.wp_oldCreateSnc d b flag perm R j N dq h q r qc Q hfl hcr htr hpm hb hN hnd hq $$ Hpre
+  · iapply os.OpenFile.wp_proofOldCreateSnc d b flag perm R j N dq h q r qc Q hfl hcr htr hpm hb hN hnd hq $$ Hpre
     inext
     iintro %f %err ⟨Hp, Hperm, %o, HQ, Hc, H⟩
     iapply HΦ

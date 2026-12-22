@@ -5,7 +5,7 @@ Package initialization of `go_etcd_io.etcd.server.v3.etcdserver.errors`
 Its fact (`errorsInit`, `errors/Base.lean`): `ErrNoSpace` holds a pointer error, and every
 error variable its `errors.New` error (`errorsNewVars errorsMsgs`). Its initializer allocates its
 variables and runs their translated initializers, `errors.New` calls (`errors.go`; with their
-message cells, `EtcdGrove.wp_New_errorString_cell`; until 2026-11-19 the trust-boundary axiom
+message cells, `EtcdGrove.errors.New.wp_proofErrorStringCell`; until 2026-11-19 the trust-boundary axiom
 `errorsNewVarsInit`).
 -/
 module
@@ -80,70 +80,70 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrUnknownMethod))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUnknownMethod ⟨#MErrUnknownMethod, #CErrUnknownMethod⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrUnknownMethod ⟨#MErrUnknownMethod, #CErrUnknownMethod⟩
   -- translated initializer of ErrStopped))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrStopped ⟨#MErrStopped, #CErrStopped⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrStopped ⟨#MErrStopped, #CErrStopped⟩
   -- translated initializer of ErrCanceled))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrCanceled ⟨#MErrCanceled, #CErrCanceled⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrCanceled ⟨#MErrCanceled, #CErrCanceled⟩
   -- translated initializer of ErrTimeout))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrTimeout ⟨#MErrTimeout, #CErrTimeout⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrTimeout ⟨#MErrTimeout, #CErrTimeout⟩
   -- translated initializer of ErrTimeoutDueToLeaderFail))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrTimeoutDueToLeaderFail ⟨#MErrTimeoutDueToLeaderFail, #CErrTimeoutDueToLeaderFail⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrTimeoutDueToLeaderFail ⟨#MErrTimeoutDueToLeaderFail, #CErrTimeoutDueToLeaderFail⟩
   -- translated initializer of ErrTimeoutDueToConnectionLost))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrTimeoutDueToConnectionLost ⟨#MErrTimeoutDueToConnectionLost, #CErrTimeoutDueToConnectionLost⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrTimeoutDueToConnectionLost ⟨#MErrTimeoutDueToConnectionLost, #CErrTimeoutDueToConnectionLost⟩
   -- translated initializer of ErrTimeoutLeaderTransfer))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrTimeoutLeaderTransfer ⟨#MErrTimeoutLeaderTransfer, #CErrTimeoutLeaderTransfer⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrTimeoutLeaderTransfer ⟨#MErrTimeoutLeaderTransfer, #CErrTimeoutLeaderTransfer⟩
   -- translated initializer of ErrTimeoutWaitAppliedIndex))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrTimeoutWaitAppliedIndex ⟨#MErrTimeoutWaitAppliedIndex, #CErrTimeoutWaitAppliedIndex⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrTimeoutWaitAppliedIndex ⟨#MErrTimeoutWaitAppliedIndex, #CErrTimeoutWaitAppliedIndex⟩
   -- translated initializer of ErrLeaderChanged))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrLeaderChanged ⟨#MErrLeaderChanged, #CErrLeaderChanged⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrLeaderChanged ⟨#MErrLeaderChanged, #CErrLeaderChanged⟩
   -- translated initializer of ErrNotEnoughStartedMembers))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrNotEnoughStartedMembers ⟨#MErrNotEnoughStartedMembers, #CErrNotEnoughStartedMembers⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrNotEnoughStartedMembers ⟨#MErrNotEnoughStartedMembers, #CErrNotEnoughStartedMembers⟩
   -- translated initializer of ErrLearnerNotReady))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrLearnerNotReady ⟨#MErrLearnerNotReady, #CErrLearnerNotReady⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrLearnerNotReady ⟨#MErrLearnerNotReady, #CErrLearnerNotReady⟩
   -- translated initializer of ErrNoLeader))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrNoLeader ⟨#MErrNoLeader, #CErrNoLeader⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrNoLeader ⟨#MErrNoLeader, #CErrNoLeader⟩
   -- translated initializer of ErrNotLeader))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrNotLeader ⟨#MErrNotLeader, #CErrNotLeader⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrNotLeader ⟨#MErrNotLeader, #CErrNotLeader⟩
   -- translated initializer of ErrRequestTooLarge))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrRequestTooLarge ⟨#MErrRequestTooLarge, #CErrRequestTooLarge⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrRequestTooLarge ⟨#MErrRequestTooLarge, #CErrRequestTooLarge⟩
   -- translated initializer of ErrNoSpace))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrNoSpace ⟨#MErrNoSpace, #CErrNoSpace⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrNoSpace ⟨#MErrNoSpace, #CErrNoSpace⟩
   -- translated initializer of ErrTooManyRequests))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrTooManyRequests ⟨#MErrTooManyRequests, #CErrTooManyRequests⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrTooManyRequests ⟨#MErrTooManyRequests, #CErrTooManyRequests⟩
   -- translated initializer of ErrUnhealthy))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUnhealthy ⟨#MErrUnhealthy, #CErrUnhealthy⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrUnhealthy ⟨#MErrUnhealthy, #CErrUnhealthy⟩
   -- translated initializer of ErrCorrupt))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrCorrupt ⟨#MErrCorrupt, #CErrCorrupt⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrCorrupt ⟨#MErrCorrupt, #CErrCorrupt⟩
   -- translated initializer of ErrBadLeaderTransferee))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrBadLeaderTransferee ⟨#MErrBadLeaderTransferee, #CErrBadLeaderTransferee⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrBadLeaderTransferee ⟨#MErrBadLeaderTransferee, #CErrBadLeaderTransferee⟩
   -- translated initializer of ErrClusterVersionUnavailable))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrClusterVersionUnavailable ⟨#MErrClusterVersionUnavailable, #CErrClusterVersionUnavailable⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrClusterVersionUnavailable ⟨#MErrClusterVersionUnavailable, #CErrClusterVersionUnavailable⟩
   -- translated initializer of ErrWrongDowngradeVersionFormat))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrWrongDowngradeVersionFormat ⟨#MErrWrongDowngradeVersionFormat, #CErrWrongDowngradeVersionFormat⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrWrongDowngradeVersionFormat ⟨#MErrWrongDowngradeVersionFormat, #CErrWrongDowngradeVersionFormat⟩
   -- translated initializer of ErrKeyNotFound))
   try wp_auto
-  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrKeyNotFound ⟨#MErrKeyNotFound, #CErrKeyNotFound⟩
+  wp_apply EtcdGrove.errors.New.wp_proofErrorStringCell as %xErrKeyNotFound ⟨#MErrKeyNotFound, #CErrKeyNotFound⟩
   ipersist HErrUnknownMethod
   ipersist HErrStopped
   ipersist HErrCanceled

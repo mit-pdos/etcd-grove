@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS]
 variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
-theorem wp_sendMessage (γ : QNames) (pr och : Loc) (γo : ChanNames) (peer : w64)
+theorem Proxy.sendMessage.wp_proof (γ : QNames) (pr och : Loc) (γo : ChanNames) (peer : w64)
     (rp : raxos.common.RPCPair) (l : Loc) (c : Nat) (x r : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         pr.[Proxy, go!"outgoingMessageChan"] ↦□ och ∗ isChanBag γo och (outP γ) ∗
@@ -64,7 +64,7 @@ instance ansP_persistent (γ : QNames) (l : Loc) (o : raxos.proto.client.ClientB
     Persistent (ansP (GF := GF) γ l o) := by
   unfold ansP; infer_instance
 
-theorem wp_sendClientResponse (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs : GoSlice)
+theorem Proxy.sendClientResponse.wp_proof (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs : GoSlice)
     (outs : List raxos.proto.client.ClientBatch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         pr.[Proxy, go!"outgoingMessageChan"] ↦□ och ∗ isChanBag γo och (outP γ) ∗
@@ -106,7 +106,7 @@ theorem wp_sendClientResponse (γ : QNames) (pr och : Loc) (γo : ChanNames) (rs
       icases Ho with (%Hm1 | ⟨%cl, %x, %r, #Hov, #Hop, %Hok⟩)
       · exfalso; apply Hif; word
       repeat' (first | wp_auto | simp only [Hb, _root_.and_self, ↓reduceIte])
-      wp_apply wp_sendMessage γ pr och γo _ _ (sliceIndexRef raxos.proto.client.ClientBatch (sint.Z i) rs) cl x r
+      wp_apply Proxy.sendMessage.wp_proof γ pr och γo _ _ (sliceIndexRef raxos.proto.client.ClientBatch (sint.Z i) rs) cl x r
         $$ [Hbag Hoch Hov Hop]
       · iframe Hbag Hoch Hop Hov
         isplitr

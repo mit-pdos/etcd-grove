@@ -898,7 +898,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hoffb : lay.wr ≤ 0xffffffff000 := by
             have h1 := hgsz gl hglm; have h2 : Fs.maxBytes = 0xffffffff000 := rfl; omega
           obtain ⟨hso1, hso2⟩ := seekOff_ok lay.wr hoffb
-          wp_apply (os.File.Seek.wp_start fl fdl _ (DFrac.own 1) _ (W64 (lay.wr : Int)) hfdl hso1 hso2)
+          wp_apply (os.File.Seek.wp_proofStart fl fdl _ (DFrac.own 1) _ (W64 (lay.wr : Int)) hfdl hso1 hso2)
             $$ [$Hfl $Hoffl] as ⟨Hfl, Hoffl⟩
           (try wp_auto)
           -- `fileutil.ZeroToEnd(w.tail().File)`, on the registered tail
@@ -2584,7 +2584,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                 wp_method_call
                 wp_call
                 (try wp_auto)
-                wp_apply os.File.Name.wp_named f (child dir g.name) $$ Hfn
+                wp_apply os.File.Name.wp_proofNamed f (child dir g.name) $$ Hfn
                 (try wp_auto)
                 wp_apply wp_Base as %bn %hbn
                 (try wp_auto)

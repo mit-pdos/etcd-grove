@@ -918,7 +918,7 @@ theorem New.wp_proofT
   isplitl [HrevL]; · iunfold mvccRevLent; iexact HrevL
   iframe HLo Hrc Hres
   iexists rd; iframe Hro
-  iapply (mvccDeleter_of hTODO _ _ (watchableStore.Write.wp_api hWr ws) rd γw.st) $$ [$Hpkg $Hmv $Hrdc]
+  iapply (mvccDeleter_of hTODO _ _ (watchableStore.Write.wp_proofApi hWr ws) rd γw.st) $$ [$Hpkg $Hmv $Hrdc]
 
 end watchable_and_api
 

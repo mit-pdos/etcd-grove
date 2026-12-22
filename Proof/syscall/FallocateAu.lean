@@ -7,10 +7,10 @@ each open an update with the crash token (`osAUnc`). Lean-first (no Rocq counter
 The caller holds half of the file's `OsMeta`; the first update lends the other half at the start
 step and commits with the growth's token (`rsTok`), its commit giving the second update, which lends
 the token at the finish step and commits with what the step leaves (`rsOutF`, whole: the update's
-owner splits it), `Q n e` the caller's. `syscall.Fallocate.wp_grow` (`FileOps.lean`, whole
+owner splits it), `Q n e` the caller's. `syscall.Fallocate.wp_proofGrow` (`FileOps.lean`, whole
 resources) is the case of updates that own nothing.
 
-`wp_growAuW` is the form an invariant sharing the file can supply (`ResizeAuW.lean`): the caller
+`wp_proofGrowAuW` is the form an invariant sharing the file can supply (`ResizeAuW.lean`): the caller
 hands its half to the update (`fallocSup`, with its tie `K`), which lends the whole `OsMeta`; the
 caller's share of the outcome is `fallocOutH` (its halves of `rsOutF`) and `K`.
 -/
@@ -65,7 +65,7 @@ theorem syscall.Fallocate.wp_growAu (fd off len : w64) (dq : DFrac) (d : OsFd) (
     as %t %n Hfd Hau
   wp_apply wp_osFallocFinish_au t d.ino _ m n (Nat.le_max_left _ _) _ $$ Hinv Hau as %e HQ %-
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd
@@ -131,7 +131,7 @@ instance fallocSup_persistent (K : IProp GF) (i : Ino) (tg : Nat) (P : OsMeta �
 
 /-- **`syscall.Fallocate(fd, 0, off, len)`, the update lending the whole `OsMeta`** (see the file
 header): the caller holds none of the file's resources. -/
-theorem syscall.Fallocate.wp_growAuW (fd off len : w64) (dq : DFrac) (d : OsFd) (m : OsMeta)
+theorem syscall.Fallocate.wp_proofGrowAuW (fd off len : w64) (dq : DFrac) (d : OsFd) (m : OsMeta)
     (Q : Nat → w64 → IProp GF) (hwr : d.writable = true) (hoff : 0 ≤ off.toInt)
     (hlen : 0 < len.toInt) (hmaps : m.maps = ∅) :
     {{ osInv (GF := GF) ∗ osFd (GF := GF) fd dq d ∗
@@ -147,7 +147,7 @@ theorem syscall.Fallocate.wp_growAuW (fd off len : w64) (dq : DFrac) (d : OsFd) 
     as %t %n Hfd Hau
   wp_apply wp_osFallocFinish_au t d.ino _ m n (Nat.le_max_left _ _) _ $$ Hinv Hau as %e HQ %-
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd

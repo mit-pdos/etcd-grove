@@ -3,7 +3,7 @@
 from the server's peer footprint (`srvPeerServeOk`, its read view's KV invariant, as `etcd_dist.hkvAnsSrc_trivial`
 reads it), at request names whose read names are the cluster's history's (`v3rpc.memberOf γ γk`) on a chain that
 compacts, the source of the peer hashKV route's answer contract `CorruptionCheck.hkvMemberAns γ γk`
-(`CorruptionCheck.hkvAnsSrc_of_store`). What `MainLogger.wp_runC`'s `hSrc` is at the dist member's run (the
+(`CorruptionCheck.hkvAnsSrc_of_store`). What `MainLogger.wp_proofRunC`'s `hSrc` is at the dist member's run (the
 `NewServer` step's `ReqOK` carries the `memberOf`). Untrusted: a proved lemma. Lean-first. A defs module.
 -/
 module

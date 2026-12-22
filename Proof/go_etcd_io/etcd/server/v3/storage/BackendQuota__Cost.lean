@@ -33,7 +33,7 @@ variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 variable [pb_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- `costPut(r)` of a put request: `256 + len(Key) + len(Value)`, when it fits an `int`. -/
-theorem storage.costPut_wp (r : Loc) (o : OpFull) :
+theorem storage.costPut.wp_proof (r : Loc) (o : OpFull) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ txn.putRequestIs r o }}
       (App (Val (@! storage.costPut)) (Val #r))
     {{ (c : w64), RET #c; ⌜storage.putCost o < 2 ^ 63 → sint.Z c = storage.putCost o⌝ }} := by
@@ -55,7 +55,7 @@ theorem storage.costPut_wp (r : Loc) (o : OpFull) :
 
 /-- `costTxn(r)` of a transaction request with the fields `cs ts es` (as the wire has them): its cost,
 when it fits an `int`; by induction on the size of its operations (a nested transaction's are smaller). -/
-theorem storage.costTxn_wp
+theorem storage.costTxn.wp_proof
     (hPut : RequestOp.GetRequestPut.spec (GF := GF) (hG := hG))
     (hTxn : RequestOp.GetRequestTxn.spec (GF := GF) (hG := hG)) :
     ∀ (n : Nat) (r : Loc) (cs : List CmpModel) (ts es : List txn.TxnOpW),
@@ -87,7 +87,7 @@ theorem storage.costTxn_wp
       try wp_auto
       wp_if_destruct
       · exact absurd rfl Hnn
-      wp_apply (storage.costPut_wp rr o) $$ [] as %c %Hc
+      wp_apply (storage.costPut.wp_proof rr o) $$ [] as %c %Hc
       · iframe #
       try wp_auto
       iapply HΦ; ipureintro
@@ -274,7 +274,7 @@ theorem storage.BackendQuota.Cost.wp_proof
     icases Hq with ⟨%Ht, #Hr⟩
     subst Ht
     wp_auto
-    wp_apply (storage.costPut_wp r o) $$ [] as %c %Hc
+    wp_apply (storage.costPut.wp_proof r o) $$ [] as %c %Hc
     · iframe #
     try wp_auto
     iapply HΦ; ipureintro
@@ -287,7 +287,7 @@ theorem storage.BackendQuota.Cost.wp_proof
     subst Ht
     wp_auto
     obtain ⟨cs, ts, es⟩ := tw
-    wp_apply (storage.costTxn_wp hPut hTxn _ r cs ts es (Nat.lt_succ_self _)) $$ [] as %c %Hc
+    wp_apply (storage.costTxn.wp_proof hPut hTxn _ r cs ts es (Nat.lt_succ_self _)) $$ [] as %c %Hc
     · iframe #
     try wp_auto
     iapply HΦ; ipureintro

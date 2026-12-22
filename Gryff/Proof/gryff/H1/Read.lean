@@ -33,7 +33,7 @@ variable [binA : wire.BinaryVarintHyps GF]
 variable [strconvA : strconv.Assumptions] -- N-5
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleRead2_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
+theorem GryffParticipant.HandleRead2.wp_proofInt (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (gv : src.gryffproto.ValTag) (rid cid : w32) (uid : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffcommon ∗
@@ -49,9 +49,9 @@ theorem GryffParticipant.wp_HandleRead2_int (pa : Loc) (ip : GoInterface) (k : F
   wp_auto
   iStructNamedPrefix vt "vt"
   ipersist vtT
-  wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $vtT]
+  wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $vtT]
     as ⟨%sm', Hsm, Hst, HV, -⟩
-  wp_apply GryffParticipant.wp_GetStoreMetadata_int $$ [$Hfix $Hsm $Hst]
+  wp_apply GryffParticipant.GetStoreMetadata.wp_proofInt $$ [$Hfix $Hsm $Hst]
     as %md2 ⟨%tp2, %gt2, %Htag2, #Htp2, Hmd2, Hsm, Hback2, -, -⟩
   icases storeMeta_acc _ _ $$ Hmd2 with ⟨HmdT2, HmdB2⟩
   icases Hback2 $$ [HmdB2 HmdT2] with ⟨Hst, -⟩
@@ -66,7 +66,7 @@ def depVt (vt : model.ValTag) (gd : src.gryffproto.Dep) : model.ValTag :=
   if 0 ≤ sint.Z gd.Key' then ovw vt gd.Vt'.V' (tagOf gd.Vt'.T') else vt
 
 attribute [-instance] go.InterfaceSemantics.method_interface_ok in
-theorem GryffParticipant.wp_HandleRead1_int (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
+theorem GryffParticipant.HandleRead1.wp_proofInt (pa : Loc) (ip : GoInterface) (k : Fin model.nR)
     (smR owR : Loc) (sm : GMap w64 Loc) (V : w64 → IProp GF)
     (vt : model.ValTag) (dp vp : Loc) (gd : src.gryffproto.Dep) (gv : src.gryffproto.ValTag)
     (rid cid coord : w32) (hd : 0 ≤ sint.Z gd.Key' → gd.Key' = W64 0) :
@@ -96,7 +96,7 @@ theorem GryffParticipant.wp_HandleRead1_int (pa : Loc) (ip : GoInterface) (k : F
       as ⟨%sm1, Hsm, Hst, HV, dep, r⟩
   · have hk0 := hd (by simpa using Hif)
     rw [hk0]
-    wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $dvT]
+    wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $dvT]
       as ⟨%sm', Hsm, Hst, HV, -⟩
     isplitl []
     · ipureintro; rfl
@@ -110,9 +110,9 @@ theorem GryffParticipant.wp_HandleRead1_int (pa : Loc) (ip : GoInterface) (k : F
     rw [this]
     iexists sm
     iframe Hsm Hst HV dep r
-  wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $vT]
+  wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $vT]
     as ⟨%sm', Hsm, Hst, HV, -⟩
-  wp_apply GryffParticipant.wp_GetStoreMetadata_int $$ [$Hfix $Hsm $Hst]
+  wp_apply GryffParticipant.GetStoreMetadata.wp_proofInt $$ [$Hfix $Hsm $Hst]
     as %md2 ⟨%tp2, %gt2, %Htag2, #Htp2, Hmd2, Hsm, Hback2, -, -⟩
   wp_apply HGet $$ %_ [$HV] as %ret ⟨%Hret, HV⟩
   subst Hret

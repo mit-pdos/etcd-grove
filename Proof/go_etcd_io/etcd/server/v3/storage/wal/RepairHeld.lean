@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- See the file header. -/
-theorem wal.Repair.wp_specHeld
+theorem wal.Repair.wp_proofSpecHeld
     (wp_openLast : go_etcd_io.etcd.server.v3.storage.wal.openLast.specHeld (GF := GF) (hG := hG)) :
     wal.Repair.specHeld (GF := GF) (hG := hG) := by
   intro lg R dir j X hj segs gL qd dqn k fd hX hsn hino hnd hsort hnmf hgL hdl

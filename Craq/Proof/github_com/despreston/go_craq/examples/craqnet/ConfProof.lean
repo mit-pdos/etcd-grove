@@ -7,8 +7,8 @@ address-protocol laws of `GooseLang/Ext/Net/Proto.lean` (`dial_au`, `listen_au`,
 
 * The configuration addresses' protocol is trivial (`confProto`: the bytes mean nothing; a
   machine trusts only what `decode` checks).
-* `wp_rnd`, `wp_choose` (`confOk`), `wp_plan` (`planOk`), `wp_mine` (a sublist),
-  `wp_Conf_encode` (eight bytes), `wp_Conf_String`, `wp_decode` (`ok` only for a `msgOk`
+* `wp_rnd`, `wp_choose` (`confOk`), `plan.wp_proof` (`planOk`), `mine.wp_proof` (a sublist),
+  `Conf.encode.wp_proof` (eight bytes), `Conf.String.wp_proof`, `wp_decode` (`ok` only for a `msgOk`
   message);
 * `wp_sendConf`: `net.Dial`, `Write`, `io.ReadFull` of the one-byte answer, `Close`: some Boolean;
 * `wp_configure`: every client machine's and chain machine `2..N+1`'s configuration address, each
@@ -23,8 +23,8 @@ address-protocol laws of `GooseLang/Ext/Net/Proto.lean` (`dial_au`, `listen_au`,
 
 `io.ReadFull` over a connection: Perennial's `io.ReadFull.spec` (at the pin `7b2259a12`) asks the
 reader's condition of an empty read (`notes/perennial-changes.md`, 2026-11-23, "ReadAtLeast's
-premise"), which a connection's (`net.conn_readerOk`: `0 < len(p)`) refuses. `wp_ReadAtLeast_lt`
-and `wp_ReadFull_lt` here are Perennial's proofs of the translated `io.ReadAtLeast`/`io.ReadFull`
+premise"), which a connection's (`net.conn_readerOk`: `0 < len(p)`) refuses. `io.ReadAtLeast.wp_proofLt`
+and `io.ReadFull.wp_proofLt` here are Perennial's proofs of the translated `io.ReadAtLeast`/`io.ReadFull`
 with the premise asked only of the reads the loop makes (Perennial branch `readatleast-prefix`,
 `af905abba`, not landed): proofs of the code, no trust added; drop them on the pin bump.
 -/
@@ -76,7 +76,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.io.Assumptions]
 
-theorem wp_ReadAtLeast_lt :
+theorem io.ReadAtLeast.wp_proofLt :
   ∀ (ri : GoInterfaceOk) (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (r0 : List w8) (p : GoSlice) (xs : List w8)
     (min : w64) (eof ueof sb : GoInterface),
@@ -274,7 +274,7 @@ theorem wp_ReadAtLeast_lt :
       exact ⟨Hmin, by word, rfl⟩
     · exfalso; word
 
-theorem wp_ReadFull_lt :
+theorem io.ReadFull.wp_proofLt :
   ∀ (ri : GoInterfaceOk) (Pre : List w8 → Nat → Prop) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) (r0 : List w8) (p : GoSlice) (xs : List w8)
     (eof ueof : GoInterface),
@@ -295,7 +295,7 @@ theorem wp_ReadFull_lt :
   iunfold errors.newVar at HSB
   icases HSB with ⟨%xsb, #HSB, -⟩
   wp_auto
-  wp_apply wp_ReadAtLeast_lt ri Pre S E r0 p xs p.len eof ueof _ $$ [Hp HS]
+  wp_apply io.ReadAtLeast.wp_proofLt ri Pre S E r0 p xs p.len eof ueof _ $$ [Hp HS]
     as %n %err ⟨%ys, %Hys, Hp, HS, #Hres⟩
   · iframe Hr Heof Hueof HSB HS Hp
     ipureintro
@@ -341,7 +341,7 @@ local notation "kpkg" => pkg_id.github_com.despreston.go_craq.examples.craqnet
 set_option goose.wp.extras true
 
 /-- `rnd(n)` of `n ≠ 0`: a number below `n`. -/
-theorem wp_rnd (n : w64) (hn : n ≠ W64 0) :
+theorem rnd.wp_proof (n : w64) (hn : n ≠ W64 0) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.rnd)) (Val #n))
     {{ (r : w64), RET #r; ⌜uint.Z r < uint.Z n⌝ }} := by
@@ -357,22 +357,22 @@ theorem wp_rnd (n : w64) (hn : n ≠ W64 0) :
   word
 
 /-- `choose(n)` of `n ≥ 1`: a configuration `decode(b, n)` accepts. -/
-theorem wp_choose (n : w64) (hn : 1 ≤ uint.Z n) :
+theorem choose.wp_proof (n : w64) (hn : 1 ≤ uint.Z n) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.despreston.go_craq.examples.craqnet.choose)) (Val #n))
     {{ (conf : Conf), RET #conf; ⌜confOk (uint.nat n) conf⌝ }} := by
   wp_start
   wp_auto
   wp_if_destruct
-  · wp_apply wp_rnd n (by intro h; subst h; word) as %a %Ha
-    wp_apply wp_rnd (W64 2) (by decide) as %c %Hc
+  · wp_apply rnd.wp_proof n (by intro h; subst h; word) as %a %Ha
+    wp_apply rnd.wp_proof (W64 2) (by decide) as %c %Hc
     iapply HΦ
     ipureintro
     unfold confOk
     simp only
     refine ⟨by word, by word, by word, by word⟩
-  · wp_apply wp_rnd (W64 3) (by decide) as %a %Ha
-    wp_apply wp_rnd (W64 2) (by decide) as %c %Hc
+  · wp_apply rnd.wp_proof (W64 3) (by decide) as %a %Ha
+    wp_apply rnd.wp_proof (W64 2) (by decide) as %c %Hc
     iapply HΦ
     ipureintro
     unfold confOk
@@ -380,13 +380,13 @@ theorem wp_choose (n : w64) (hn : 1 ≤ uint.Z n) :
     refine ⟨by word, by word, by word, by word⟩
 
 /-- `plan(conf, nc)` of an accepted `conf` and `nc ≥ 1` clients: one or two removals, `planOk`. -/
-theorem wp_plan (n : Nat) (conf : Conf) (hok : confOk n conf) (nc : w64) (hnc : 1 ≤ uint.Z nc) :
+theorem plan.wp_proof (n : Nat) (conf : Conf) (hok : confOk n conf) (nc : w64) (hnc : 1 ≤ uint.Z nc) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.plan)) (Val #conf)) (Val #nc))
     {{ (rs : GoSlice), RET #rs; ∃ rl : List removal, rs ↦* rl ∗ ⌜planOk (uint.nat nc) conf rl⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_rnd (W64 2) (by decide) as %n %Hn
+  wp_apply rnd.wp_proof (W64 2) (by decide) as %n %Hn
   ihave HI : (∃ (j : w64) (rsl : GoSlice) (l : List removal),
       "i" ∷ i_ptr ↦ j ∗ "rs" ∷ rs_ptr ↦ rsl ∗ "Hrs" ∷ rsl ↦* l ∗
       "Hcap" ∷ ownSliceCap removal rsl (DFrac.own 1) ∗
@@ -401,9 +401,9 @@ theorem wp_plan (n : Nat) (conf : Conf) (hok : confOk n conf) (nc : w64) (hnc : 
   wp_for HI
   wp_if_destruct
   · have hN : conf.N' ≠ W64 0 := by intro h; unfold confOk at hok; rw [h] at hok; word
-    wp_apply wp_rnd nc (by intro h; subst h; word) as %rc %Hrc
-    wp_apply wp_rnd conf.N' hN as %rn %Hrn
-    wp_apply wp_rnd (W64 6 - W64 1) (by decide) as %ra %Hra
+    wp_apply rnd.wp_proof nc (by intro h; subst h; word) as %rc %Hrc
+    wp_apply rnd.wp_proof conf.N' hN as %rn %Hrn
+    wp_apply rnd.wp_proof (W64 6 - W64 1) (by decide) as %ra %Hra
     wp_apply wp_slice_literal (V := removal)
       (l := [({ Client' := rc, Node' := rn, After' := W64 1 + ra } : removal)])
     isplitr
@@ -432,7 +432,7 @@ theorem wp_plan (n : Nat) (conf : Conf) (hok : confOk n conf) (nc : w64) (hnc : 
     refine ⟨by rw [Hinv.1]; word, by rw [Hinv.1]; word, Hinv.2.2⟩
 
 /-- `mine(rs, c)`: a slice of some of `rs`'s removals, in order (a sublist). -/
-theorem wp_mine (rs : GoSlice) (rl : List removal) (dq : DFrac) (c : w64) :
+theorem mine.wp_proof (rs : GoSlice) (rl : List removal) (dq : DFrac) (c : w64) :
     {{ (rs ↦*{dq} rl : IProp GF) }}
       (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.mine)) (Val #rs)) (Val #c))
     {{ (m : GoSlice), RET #m; ∃ ml : List removal, m ↦* ml ∗ ⌜ml.Sublist rl⌝ ∗
@@ -494,7 +494,7 @@ theorem wp_mine (rs : GoSlice) (rl : List removal) (dq : DFrac) (c : w64) :
     exact Hj.2.2
 
 /-- `c.String()`: a string. -/
-theorem wp_Conf_String (conf : Conf) :
+theorem Conf.String.wp_proof (conf : Conf) :
     {{ (True : IProp GF) }}
       (App (Val #(methods Conf.ty go!"String" #conf)) (Val #()))
     {{ (s : GoString), RET #s; True }} := by
@@ -520,7 +520,7 @@ local macro "bstore" : tactic => `(tactic| (
   · iframe; ipureintro; (try simp only [List.length_set, List.length_replicate]); word))
 
 /-- `c.encode(rs)`, for at most two removals: an eight-byte message. -/
-theorem wp_Conf_encode (conf : Conf) (rs : GoSlice) (rl : List removal) (dq : DFrac)
+theorem Conf.encode.wp_proof (conf : Conf) (rs : GoSlice) (rl : List removal) (dq : DFrac)
     (hl : rl.length ≤ 2) :
     {{ (rs ↦*{dq} rl : IProp GF) }}
       (App (Val #(methods Conf.ty go!"encode" #conf)) (Val #rs))
@@ -539,15 +539,15 @@ theorem wp_Conf_encode (conf : Conf) (rs : GoSlice) (rl : List removal) (dq : DF
   bstore
   bstore
   bstore
-  have hbsl : (((((List.replicate 8 (zero_val w8)).set 0 (W8 (uint.Z conf.N'))).set 1
+  have hbsl : (((((List.replicate 8 (_root_.Perennial.zero_val w8)).set 0 (W8 (uint.Z conf.N'))).set 1
     (W8 (uint.Z conf.Late'))).set 2 (W8 (uint.Z conf.ReadTail'))).set 3
     (W8 (sint.Z rs.len))).length = 8 := by simp
-  generalize (((((List.replicate 8 (zero_val w8)).set 0 (W8 (uint.Z conf.N'))).set 1
+  generalize (((((List.replicate 8 (_root_.Perennial.zero_val w8)).set 0 (W8 (uint.Z conf.N'))).set 1
     (W8 (uint.Z conf.Late'))).set 2 (W8 (uint.Z conf.ReadTail'))).set 3 (W8 (sint.Z rs.len))) = bs
     at hbsl ⊢
   wp_auto
   rename_i ki_ptr
-  irename: (ki_ptr ↦ (zero_val w64) : IProp GF) => ki
+  irename: (ki_ptr ↦ (_root_.Perennial.zero_val w64) : IProp GF) => ki
   ihave %Hlen := ownSlice_len _ _ _ $$ Hrs
   ihave HI : (∃ (j kv : w64) (rv : removal) (bs : List w8),
       "i" ∷ i_ptr ↦ j ∗ "ki" ∷ ki_ptr ↦ kv ∗ "r" ∷ r_ptr ↦ rv ∗ "Hb" ∷ b ↦* bs ∗
@@ -583,7 +583,7 @@ theorem wp_Conf_String_ptr (l : Loc) (conf : Conf) (dq : DFrac) :
     {{ (s : GoString), RET #s; l ↦{dq} conf }} := by
   wp_start as Hl
   wp_auto
-  wp_apply wp_Conf_String conf as %s -
+  wp_apply Conf.String.wp_proof conf as %s -
   iapply HΦ $$ Hl
 
 /-- `c.encode(rs)` through a pointer. -/
@@ -595,7 +595,7 @@ theorem wp_Conf_encode_ptr (l : Loc) (conf : Conf) (dq' : DFrac) (rs : GoSlice)
         rs ↦*{dq} rl }} := by
   wp_start as ⟨Hl, Hrs⟩
   wp_auto
-  wp_apply wp_Conf_encode conf rs rl dq hl $$ [$Hrs] as %b ⟨%bs, Hb, %Hbl, Hrs⟩
+  wp_apply Conf.encode.wp_proof conf rs rl dq hl $$ [$Hrs] as %b ⟨%bs, Hb, %Hbl, Hrs⟩
   iapply HΦ
   iexists bs
   iframe
@@ -661,7 +661,7 @@ local macro "dec_body" iv:term:max bA:term:max bB:term:max : tactic => `(tactic|
 
 /-- `decode(b, n)` of eight bytes: `ok` only for a message whose configuration and removals meet
 `msgOk n`. -/
-theorem wp_decode (b : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 8) (n : w64) :
+theorem decode.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (hlen : bs.length = 8) (n : w64) :
     {{ (b ↦*{dq} bs : IProp GF) }}
       (App (App (Val (@! github_com.despreston.go_craq.examples.craqnet.decode)) (Val #b)) (Val #n))
     {{ (conf : Conf) (rs : GoSlice) (ok : Bool), RET (PairV (PairV #conf #rs) #ok);
@@ -791,7 +791,7 @@ local macro "send_close" : tactic => `(tactic| (
   iapply HΦ; iexact Hb))
 
 /-- `sendConf(addr, b)`: to an address with the configuration protocol, some answer. -/
-theorem wp_sendConf
+theorem sendConf.wp_proof
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -843,7 +843,7 @@ theorem wp_sendConf
     ihave HrL := recvTok_L cn false confProto [] $$ Hrecv
     rw [show interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t =
       GoInterface.ok (net.connIface t) from rfl]
-    wp_apply wp_ReadFull_lt (net.connIface t) _ _ _ [] _ _ eof ueof $$ [$Hrd $Hio $Heof $Hueof $HrL $Hsl]
+    wp_apply io.ReadFull.wp_proofLt (net.connIface t) _ _ _ [] _ _ eof ueof $$ [$Hrd $Hio $Heof $Hueof $HrL $Hsl]
       as %n2 %err2 ⟨%ys, %Hys, Hsl, HrL, #Hres⟩
     · ipureintro; intro ys hys; omega
     rcases err2 with ei | _
@@ -882,7 +882,7 @@ theorem cfgAddrs_node (D : craq_dist.Deployment) (i : Nat) (na : craq_dist.NodeA
 
 /-- `configure(d, conf, rs)` of an accepted configuration and at most two removals: every client
 machine's configuration address and every chain machine's, each until acknowledged. -/
-theorem wp_configure [LogSpecs GF]
+theorem configure.wp_proof [LogSpecs GF]
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -935,11 +935,11 @@ theorem wp_configure [LogSpecs GF]
     icases (ClientAddrs.ClientAddrs_access_load_Conf (GF := GF) _ ca.val DFrac.discard).access_strict
       $$ Hca with ⟨Hf, -⟩
     wp_auto
-    wp_apply wp_mine rs rl dq c $$ [$Hrs] as %m ⟨%ml, Hm, %Hml, Hrs⟩
+    wp_apply mine.wp_proof rs rl dq c $$ [$Hrs] as %m ⟨%ml, Hm, %Hml, Hrs⟩
     wp_apply wp_Conf_encode_ptr conf_ptr conf _ m ml _ (by have := Hml.length_le; omega)
       $$ [$conf $Hm] as %b ⟨%bs, Hb, -, conf, -⟩
     ihave #Hp := BigSepL.bigSepL_lookup (cfgAddrs_client D _ ca hca) $$ Hpr
-    wp_apply wp_sendConf wp_Dial wp_Write wp_Read wp_Close ca.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
+    wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Read wp_Close ca.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
     cases ok
     · simp only [Bool.not_false, decide_true, ↓reduceIte]
       wp_auto
@@ -975,7 +975,7 @@ theorem wp_configure [LogSpecs GF]
     wp_apply wp_Conf_encode_ptr conf_ptr conf _ slice.nil [] _ (by simp) $$ [$conf $Hnil]
       as %b ⟨%bs, Hb, -, conf, -⟩
     ihave #Hp := BigSepL.bigSepL_lookup (cfgAddrs_node D _ na hna) $$ Hpr
-    wp_apply wp_sendConf wp_Dial wp_Write wp_Read wp_Close na.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
+    wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Read wp_Close na.conf b bs _ $$ [$Hpkg $Hp $Hb] as %ok -
     cases ok
     · simp only [Bool.not_false, decide_true, ↓reduceIte]
       wp_auto
@@ -1023,7 +1023,7 @@ local macro "await_ack" : tactic => `(tactic| (
 /-- `awaitConf(addr, ch)` (at a client machine or a chain machine, `addr` its configuration
 address, with the configuration protocol): from a bag channel of `msgOk` messages, it sends only
 `msgOk` messages; it never returns. -/
-theorem wp_awaitConf
+theorem awaitConf.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
@@ -1134,7 +1134,7 @@ theorem wp_awaitConf
   ihave HrL := recvTok_L cn true confProto [] $$ Hrecv
   rw [show interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #tc =
     GoInterface.ok (net.connIface tc) from rfl]
-  wp_apply wp_ReadFull_lt (net.connIface tc) _ _ _ [] _ _ eof ueof $$ [$Hrd $Hio $Heof $Hueof $HrL $Hsl]
+  wp_apply io.ReadFull.wp_proofLt (net.connIface tc) _ _ _ [] _ _ eof ueof $$ [$Hrd $Hio $Heof $Hueof $HrL $Hsl]
     as %n2 %err2 ⟨%ys, %Hys, Hsl, HrL, #Hres⟩
   · ipureintro; intro ys hys; omega
   rcases err2 with ei | _
@@ -1146,7 +1146,7 @@ theorem wp_awaitConf
     have := Hys.2
     have h1 : (zero_val (GoArray w8 8)).arr.length = 8 := rfl
     simp only [List.length_append, List.length_drop, List.length_replicate, h1] at this ⊢; omega
-  wp_apply wp_decode _ _ _ hl8 n $$ [$Hsl] as %conf %rs %ok ⟨Hsl, Hm⟩
+  wp_apply decode.wp_proof _ _ _ hl8 n $$ [$Hsl] as %conf %rs %ok ⟨Hsl, Hm⟩
   cases ok
   · await_close
   icases Hm with (%Hf | Hm)

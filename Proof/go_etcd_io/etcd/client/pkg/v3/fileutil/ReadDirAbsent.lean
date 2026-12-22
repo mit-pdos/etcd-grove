@@ -43,7 +43,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proofAbsent
   ihave IH : iprop("i" ∷ i_ptr ↦ W64 0) $$ [i]
   · simp only [named]; iframe
   wp_for IH
-  wp_apply os.Open.wp_absentErrS d b R j N dq dqn h qc hb hN hi $$ [Hp Hn Hperm]
+  wp_apply os.Open.wp_proofAbsentErrS d b R j N dq dqn h qc hb hN hi $$ [Hp Hn Hperm]
     as %f %err ⟨Hp, Hn, Hperm, %e, %he, #Herr⟩
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   ihave %herr := os.errnoPathErr_ne err e $$ Herr

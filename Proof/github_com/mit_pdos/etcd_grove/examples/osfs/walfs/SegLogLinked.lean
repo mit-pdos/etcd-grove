@@ -110,7 +110,7 @@ theorem seglog_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
       ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
       · iPkgInit
       wp_pures
-      wp_apply wp_Run os.OpenFile.wp_proofCreateS os.File.Truncate.wp_proof os.File.Close.wp_proof
+      wp_apply Run.wp_proof os.OpenFile.wp_proofCreateS os.File.Truncate.wp_proof os.File.Close.wp_proof
           os.File.WriteAt.wp_proof os.File.Fd.wp_proof
           syscall.Fdatasync.wp_proof R dir j hrj _ $$ [Hh Hsub]
       · iframe; iframe #

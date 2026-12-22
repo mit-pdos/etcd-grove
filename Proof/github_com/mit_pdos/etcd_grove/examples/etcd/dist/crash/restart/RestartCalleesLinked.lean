@@ -19,7 +19,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-W. The opened WAL rules out the storage constructor's call to bootstrapNewWAL. -/
-theorem walkR.storage_linked : walkR.storage (GF := GF) (hG := hG) := by
+theorem bootstrapStorage.wp_proofWalkRLinked : walkR.storage (GF := GF) (hG := hG) := by
   intro cfg bkl wl c hw
   wp_start
   wp_auto
@@ -35,7 +35,7 @@ variable [MemStorReg GF]
 /-- I-F/I-R/I-CU. The post-open member probe is supplied by the running store.
 The WAL is open at both the cluster call and the storage call. -/
 theorem walkR.callees_linked [HasExt reflectExt] : walkR.callees (GF := GF) (hG := hG) := by
-  refine ⟨?_, bootstrapCluster.wp_run, walkR.storage_linked, bootstrappedCluster.wp_Finalize,
+  refine ⟨?_, bootstrapCluster.wp_proofRun, bootstrapStorage.wp_proofWalkRLinked, bootstrappedCluster.wp_Finalize,
     wp_buildConfStateFromV3store, raftpb.SnapshotMetadata.wp_GetIndexCC, raftpb.SnapshotMetadata.wp_GetTermCC,
     raftpb.ConfState.wp_String, wp_bootstrapRaft, wp_bootClusterRowsR, bootstrappedBackend.wp_Close,
     config.ServerConfig.wp_MemberDir, config.ServerConfig.wp_WALDir, config.ServerConfig.wp_PeerDialTimeout,
@@ -46,7 +46,7 @@ theorem walkR.callees_linked [HasExt reflectExt] : walkR.callees (GF := GF) (hG 
       backend.readTx.wp_UnsafeForEach, schema.wp_UnsafeReadMembers, schema.wp_mustParseMemberIDFromBytes,
       schema.bucket.wp_ID, schema.bucket.wp_Name, schema.bucket.wp_IsSafeRangeBucket⟩⟩
   intro cfg Q hProbe
-  exact bootstrapClusterWithWAL.wp_run cfg Q config.ServerConfig.wp_MemberDir hProbe fmt.wp_Errorf
+  exact bootstrapClusterWithWAL.wp_proofRun cfg Q config.ServerConfig.wp_MemberDir hProbe fmt.wp_Errorf
     config.ServerConfig.wp_ShouldDiscover config.ServerConfig.wp_WALDir zap.wp_String zap.Logger.wp_Warn
     membership.wp_WithMaxLearners membership.wp_NewCluster membership.RaftCluster.wp_MembersOwned
     membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_SetID

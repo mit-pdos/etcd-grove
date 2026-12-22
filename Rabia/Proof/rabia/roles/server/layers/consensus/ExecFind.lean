@@ -344,7 +344,7 @@ theorem wp_toNet_dec (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames) (
   unfold exAuth
   imod monoListAuthOwn_update (σ.L ++ [decMsg o σ.t]) (List.prefix_append _ _) $$ Hex
     with ⟨Hex, #Hlb⟩
-  wp_apply wp_toNet γ k γl γc ch c w σ.sent $$ [$Hpk $Hro $Hsp]
+  wp_apply Consensus.toNet.wp_proof γ k γl γc ch c w σ.sent $$ [$Hpk $Hro $Hsp]
   · unfold e2nP
     iexists decMsg o σ.t, σ.L ++ [decMsg o σ.t]
     iframe Hw
@@ -430,7 +430,7 @@ theorem wp_toNet_none (γ : Names) (k : Nat) (γl : SrvNames) (γc : ConsNames) 
   unfold exAuth
   imod monoListAuthOwn_update (σ.L ++ [m]) (List.prefix_append _ _) $$ Hex
     with ⟨Hex, #Hlb⟩
-  wp_apply wp_toNet γ k γl γc ch c w σ.sent $$ [$Hpk $Hro $Hsp]
+  wp_apply Consensus.toNet.wp_proof γ k γl γc ch c w σ.sent $$ [$Hpk $Hro $Hsp]
   · unfold e2nP
     iexists m, σ.L ++ [m]
     iframe Hw Hok
@@ -598,7 +598,7 @@ variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : N
 local macro "slice_index_if" : tactic =>
   `(tactic| (rw [ite_eq_left_of_eq_true _ _ (eq_true (by constructor <;> word))]))
 
-theorem wp_requestProposalAndWait_strong (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.requestProposalAndWait.wp_proofStrong (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n)
     (σ : ExSt) (x : ExSlot) (hq : FKey.preq k σ.t ∉ x.cur) :
     {{ exPre (GF := GF) γ cf ∗ exRun γ cf k γl γc ch c σ x }}
@@ -707,7 +707,7 @@ abbrev rpwSpec (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : ConsNa
 /-- `findReturnValue(t, pse, rod)` after a frozen round `2 pse + rod - 1` whose values' majority is
 `b`, with the evidence that a decision meaning `b` is justified (`bitEvW`): the decision object and
 its justification. -/
-theorem wp_findReturnValue_strong (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
+theorem Consensus.findReturnValue.wp_proofStrong (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
     (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc)
     (hRPW : rpwSpec (GF := GF) γ cf k γl γc ch c)
     (σ : ExSt) (x : ExSlot) (pse rod : w32) (hrod : rod = 1 ∨ rod = 2)
@@ -742,7 +742,7 @@ theorem wp_findReturnValue_strong (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
   have hts : (W32 σ.t).toNat = σ.t := by unfold lenLedger at ht; word
   have hs : (W32 σ.t).toNat < lenLedger := by rw [hts]; exact ht
   wp_auto
-  wp_apply wp_PanicTermNotMatched γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
+  wp_apply Consensus.PanicTermNotMatched.wp_proof γ k γl γc ch c (W32 σ.t) hs $$ [$Hconf $Hro]
   try wp_auto
   have hmod : W32 σ.t % W32 10000 = W32 σ.t := by unfold lenLedger at ht; word
   rw [hmod]

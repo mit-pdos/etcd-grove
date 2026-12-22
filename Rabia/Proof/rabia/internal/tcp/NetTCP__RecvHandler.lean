@@ -46,7 +46,7 @@ def recvSt (γ : Names) (k : Nat) (γl : SrvNames) (X : Nat) (γr : OrdNames) (b
     (∃ J : GMap Nat Unit, rcptAuth γl X J ∗ ⌜∀ x, J.lookup x ≠ none → x < (bcastPart l).length⌝) ∗
     ordProd γr X l.length)
 
-theorem wp_NetTCP_RecvHandler (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (t : Loc)
+theorem NetTCP.RecvHandler.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (t : Loc)
     (fr : w64) (X : Nat) (hX : sint.Z fr = X) (hXn : X < cf.n) (rc : GoChan) (γr : OrdNames) (wg : Loc)
     (rds : GoSlice) (rs : List Loc) (br : Loc) (cid : Nat) (hbr : rs[X]? = some br) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ shared γ ∗ confRO cf ∗ cfgIs γ.rab cf ∗

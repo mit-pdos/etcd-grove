@@ -1,7 +1,7 @@
 /-
 The proof of `textproto.CanonicalMIMEHeaderKey` (`Net/Spec/net/textproto/CanonicalMIMEHeaderKey.lean`):
 the quick check's loop, on a key it accepts as it is. `validHeaderFieldByte` (the 128-bit mask
-test) is proved here (`wp_validHeaderFieldByte`): it is `fieldByte`.
+test) is proved here (`validHeaderFieldByte.wp_proof`): it is `fieldByte`.
 -/
 module
 
@@ -41,7 +41,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.textproto.Assumptions]
 
-theorem wp_validHeaderFieldByte (c : w8) :
+theorem validHeaderFieldByte.wp_proof (c : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! net.textproto.validHeaderFieldByte)) (Val #c))
     {{ RET #(net.http.fieldByte c); True }} := by
@@ -96,7 +96,7 @@ theorem CanonicalMIMEHeaderKey.wp_proof :
     wp_auto
     rw [ite_eq_left_of_eq_true _ _ (eq_true Hi.1), hx]
     wp_auto
-    wp_apply wp_validHeaderFieldByte
+    wp_apply validHeaderFieldByte.wp_proof
     have hstep := canon_step s (sint.nat i) x u hx
     rw [Hi.2.2] at hstep
     by_cases hf : net.http.fieldByte x = false

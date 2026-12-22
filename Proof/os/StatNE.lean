@@ -32,7 +32,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
-/-- `wp_stat_dirS`, an error only when the file system can fail on `p`. -/
+/-- `modelStat.wp_proofStatDirS`, an error only when the file system can fail on `p`. -/
 theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (App (Val (@! os.modelStat)) (Val #op)) (Val #p))
@@ -90,9 +90,9 @@ theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFr
     wp_apply wp_osDirCloseS fd J .idle CoPset.subseteq_top $$ Hos Hfd as %e2
     iStructNamed «$r0»
     try wp_auto
-    wp_apply filepathlite.Base.wp_lex as %nm _
+    wp_apply filepathlite.Base.wp_proofLex as %nm _
     try wp_auto
-    wp_apply os.wp_modelMode as %x
+    wp_apply os.modelMode.wp_proof as %x
     ipersist name
     ipersist size
     ipersist mode
@@ -114,9 +114,9 @@ theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFr
   · iclear Hfd
     rw [decide_eq_false he0]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError
+    wp_apply os.modelPathError.wp_proof
     iintro %pe
     try wp_auto
     wp_for_post
@@ -207,9 +207,9 @@ theorem os.model.wp_stat_fileAnySW (op d b : GoString) (R : Roots) (j i : Ino) (
       try wp_auto
       iStructNamed «$r0»
       try wp_auto
-      wp_apply filepathlite.Base.wp_lex as %nm _
+      wp_apply filepathlite.Base.wp_proofLex as %nm _
       try wp_auto
-      wp_apply os.wp_modelMode as %x
+      wp_apply os.modelMode.wp_proof as %x
       ipersist name
       ipersist size
       ipersist mode
@@ -230,9 +230,9 @@ theorem os.model.wp_stat_fileAnySW (op d b : GoString) (R : Roots) (j i : Ino) (
       iassumption
     · rw [decide_eq_false (show ez ≠ W64 0 from hz0)]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError
+      wp_apply os.modelPathError.wp_proof
       iintro %pe
       try wp_auto
       wp_for_post
@@ -244,9 +244,9 @@ theorem os.model.wp_stat_fileAnySW (op d b : GoString) (R : Roots) (j i : Ino) (
   · iclear Hfd
     rw [decide_eq_false he0]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError
+    wp_apply os.modelPathError.wp_proof
     iintro %pe
     try wp_auto
     wp_for_post
@@ -261,7 +261,7 @@ theorem os.model.wp_stat_fileAnySW (op d b : GoString) (R : Roots) (j i : Ino) (
 
 /-- `os.Stat(p)` of the directory `J` (a spine to it), an error only when the file system can fail
 on `p`. -/
-theorem os.Stat.wp_dirSW (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+theorem os.Stat.wp_proofDirSW (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (Val (@! os.Stat)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
@@ -279,7 +279,7 @@ theorem os.Stat.wp_dirSW (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc :
 
 /-- `os.Stat(d/b)` of the regular file `i` (no `OsMeta`), an error only when the file system can fail
 on `d/b`. -/
-theorem os.Stat.wp_fileAnySW (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
+theorem os.Stat.wp_proofFileAnySW (d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = some (.file i)) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}

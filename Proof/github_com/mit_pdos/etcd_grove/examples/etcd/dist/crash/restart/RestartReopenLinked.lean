@@ -268,7 +268,7 @@ include walpb_sem raftpb_sem
 
 /-- I-W, I-CU. The Go loop of openWALFromSnapshot at the installed owner.
 Every retry returns the same code halves. Only the shared handle is new. -/
-private theorem reopen_body [HasExt reflectExt]
+private theorem etcdserver.openWALFromSnapshot.wp_proofReopenBody [HasExt reflectExt]
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -675,7 +675,7 @@ theorem restart_reopen [HasExt reflectExt] :
   ihave #Hacc := reopen_owner h γs γw c.γ.cl (memberIdD d i) sd B id cid (walLastRead w) hmd hread hclean
     $$ Hi Hgs Hinv Hlb
   iapply wp_fupd
-  wp_apply (reopen_body config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
+  wp_apply (etcdserver.openWALFromSnapshot.wp_proofReopenBody config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
       raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
       srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked
       wp_unmarshalWALMetadata (inj := h.inj) h.toWalA h.γ.inc id cid (walLastRead w)

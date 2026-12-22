@@ -5,7 +5,7 @@ the `*[]log.Log` one (`unmarshalsByCodec`: `*vsrwire.Frame` and the payloads `*e
 `JSONModelUnmarshal`, so the dispatch never sends them to the codec), which `jdec_S_log_Log`
 decodes (`SLogDec.lean`). Over the specs of `jsoncodec`'s decoding helpers (section hypotheses).
 Ported from dsverify-lab's `examples/vr/proof/VsrProof/Proof/vsrnetjson/{UnmarshalAll,CodecOk}.lean`
-(`wp_jsonUnmarshal_logs`, `vsrnet.unmarshalOk_proof`'s `[]Log` case; lab master 915f964).
+(`jsonUnmarshal.wp_proofLogs`, `vsrnet.unmarshalOk_proof`'s `[]Log` case; lab master 915f964).
 -/
 module
 
@@ -52,7 +52,7 @@ set_option goose.wp.extras true
 
 include wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint in
 /-- `jsonUnmarshal(data, p)`, `p` a `*[]log.Log` holding nil, on a `[]Log`'s encoding. -/
-theorem vsrnet.wp_jsonUnmarshal_logs (data : GoSlice) (dq : DFrac) (bs : List w8) (p : Loc)
+theorem vsrnet.jsonUnmarshal.wp_proofLogs (data : GoSlice) (dq : DFrac) (bs : List w8) (p : Loc)
     (es : List Entry) (hes : ∀ e ∈ es, e.cid < 2 ^ 64 ∧ e.req < 2 ^ 64 ∧ PlainStr e.op)
     (hb : bs = VsrJson.ser (VsrJson.logsJV es)) :
     {{ (data ↦*{dq} bs ∗ p ↦ (slice.nil : GoSlice) : IProp GF) }}
@@ -66,7 +66,7 @@ theorem vsrnet.wp_jsonUnmarshal_logs (data : GoSlice) (dq : DFrac) (bs : List w8
   wp_auto
   try rw [decide_eq_false Hpnn]
   try wp_auto
-  wp_apply (vsrnet.wp_jdec_S_log_Log wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint
+  wp_apply (vsrnet.jdec_S_log_Log.wp_proof wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint
     data dq bs (W64 0) p err_ptr es [] hes (by simp [hb])) $$ [Hs Hp] as ⟨Hs, %sl, Hp, Hl, Hcap⟩
   · iframe
   try wp_auto
@@ -101,7 +101,7 @@ theorem vsrnet.registeredUnmarshalOk :
     simp only [encoding.json.unmarshalsByCodec, interface.mkOk, vsrnet.payload_unmarshaler] at hby
     cases hby
   · subst hptr
-    wp_apply (vsrnet.wp_jsonUnmarshal_logs wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint
+    wp_apply (vsrnet.jsonUnmarshal.wp_proofLogs wp_At wp_Empty wp_Member wp_Next wp_String wp_QuotedUint
       data dq bs p es hes (by rw [hb]; rfl)) $$ [Hs Hp] as ⟨Hs, %sl, Hp, Hl, Hcap⟩
     · iframe
     iapply HΦ $$ %_ %true Hs

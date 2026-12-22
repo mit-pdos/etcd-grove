@@ -6,7 +6,7 @@ The program holds the whole claim on `seg.log` of its root `dir` with the root's
 what a generation starts with (`log_start`). Here: that start, and `os.OpenFile(dir/seg.log,
 O_RDWR|O_CREATE)` of the absent name (`wp_openLog`, over `specCreateS`, a hypothesis, with the trivial update), which also
 gives the `*File`'s offset (`os.ownOff`). The removal is `DS.wp_rmAny`, the opens of the existing file
-`os.OpenFile.wp_fileS`.
+`os.OpenFile.wp_proofFileS`.
 -/
 module
 

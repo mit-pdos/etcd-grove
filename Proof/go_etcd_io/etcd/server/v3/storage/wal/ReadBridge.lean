@@ -14,7 +14,7 @@ of the segment `g`'s `OsMeta` and bytes), satisfies the decoder's file contract 
 * the fd readable, of the segment's inode, non-negative;
 * `os.File.Stat`'s, `fileStat.Size`'s and `fileStat.Name`'s specs (the last a hypothesis the model
   cannot discharge: `Spec/os/fileStat__Name.lean`).
-`Read` is `os.File.Read.wp_eof` (`Proof/os/ReadEof.lean`): what it delivers is the bytes
+`Read` is `os.File.Read.wp_proofEof` (`Proof/os/ReadEof.lean`): what it delivers is the bytes
 from the offset on, and `io.EOF` comes only at the end.
 -/
 module
@@ -163,7 +163,7 @@ theorem walDecFile_ok
       simp only [BitVec.toNat_ofInt]; omega
     have hoi : (W64 (r.length : Int)).toInt = r.length := by
       rw [BitVec.toInt_eq_toNat_cond, hor]; split <;> omega
-    wp_apply os.File.Read.wp_eof f fd name (DFrac.own 1) p xs (W64 (r.length : Int)) (DFrac.own 1)
+    wp_apply os.File.Read.wp_proofEof f fd name (DFrac.own 1) p xs (W64 (r.length : Int)) (DFrac.own 1)
         (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) fl g.om g.bs eof hfd hrd
         (by rw [hoi]; omega) hsz.symm (by rw [hoi]; omega)
       $$ [Hf Hfd Hm Hbs Ho Hp] as %n %err ⟨Hf, Hfd, Hm, Hbs, %k, %Hk, Hp, Ho, Hcase⟩

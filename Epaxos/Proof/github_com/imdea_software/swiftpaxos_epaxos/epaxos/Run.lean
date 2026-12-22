@@ -79,7 +79,7 @@ theorem chans_open (Q : MsgKind → IProp GF) :
 set_option maxHeartbeats 4000000 in
 set_option pp.deepTerms true in
 set_option pp.deepTerms.threshold 1000 in
-theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : replica.Replica.ConnectToPeers.spec (GF := GF))
+theorem Replica.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : replica.Replica.ConnectToPeers.spec (GF := GF))
     (hCCP : replica.Replica.ComputeClosestPeers.spec (GF := GF))
     (hWC : replica.Replica.WaitForClientConnections.spec (GF := GF))
     (hP : dlog.Logger.Printf.spec (GF := GF)) (hS : CmdStringSpec (GF := GF)) (hH : HandlerSpecs (GF := GF))
@@ -132,7 +132,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
   · unfold clockFld epaxosClockChanOk; iframe Hscf; iright; iexists γs; iexact Hsbag
   iclear Hfcf Hscf
   wp_apply wp_fork
-  · wp_apply (wp_slowClock r rr sch) $$ [] as Hf
+  · wp_apply (Replica.slowClock.wp_proof r rr sch) $$ [] as Hf
     · iframe #
     iexfalso; iexact Hf
   wp_method_call

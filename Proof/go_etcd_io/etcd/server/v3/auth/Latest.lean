@@ -63,7 +63,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.lockedReadTx.wp_latest :
+theorem auth.authStore.lockedReadTx.wp_proofLatest :
     auth.authStore.lockedReadTx.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw
   wp_start as ⟨#Hinv, Hrd, HR, Hown, Hw, %HMon⟩
@@ -384,7 +384,7 @@ theorem enabledVerdict_true_ne_off (M : AuthMode) :
   | any => iintro -; ipureintro; rfl
   | on γa => iintro -; ipureintro; rfl
 
-theorem auth.authStore.IsAuthEnabled.wp_latest :
+theorem auth.authStore.IsAuthEnabled.wp_proofLatest :
     auth.authStore.IsAuthEnabled.specL (GF := GF) (hG := hG) := by
   intro st R M b
   wp_start as ⟨#Hinv, Hrd, Hfl⟩
@@ -409,7 +409,7 @@ theorem auth.authStore.IsAuthEnabled.wp_latest :
   iframe Hrd Hfl Hv
   ipureintro; rfl
 
-theorem auth.authStore.isRangeOpPermitted.wp_latest
+theorem auth.authStore.isRangeOpPermitted.wp_proofLatest
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_checkKeyInterval : auth.checkKeyInterval.spec (GF := GF) (hG := hG))
@@ -518,7 +518,7 @@ theorem histLast_on_unique (γa : AuthNames) (hs : List AuthState) (a b : AuthSt
   have h : hs.getLast? = some a := ha
   rw [h] at hb; cases hb; rfl
 
-theorem auth.authStore.isOpPermitted.wp_latest
+theorem auth.authStore.isOpPermitted.wp_proofLatest
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specL (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (h_Uint64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -934,7 +934,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.IsPutPermitted.wp_latest
+theorem auth.authStore.IsPutPermitted.wp_proofLatest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.IsPutPermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a info dq key k dk
@@ -958,7 +958,7 @@ theorem auth.authStore.IsPutPermitted.wp_latest
   · iExactEq Hwhy
     all_goals simp [permOp]
 
-theorem auth.authStore.IsRangePermitted.wp_latest
+theorem auth.authStore.IsRangePermitted.wp_proofLatest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.IsRangePermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a info dq key re k e dk de
@@ -980,7 +980,7 @@ theorem auth.authStore.IsRangePermitted.wp_latest
   · iExactEq Hwhy
     all_goals simp [permOp]
 
-theorem auth.authStore.IsDeleteRangePermitted.wp_latest
+theorem auth.authStore.IsDeleteRangePermitted.wp_proofLatest
     (h_isOpPermitted : auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG)) :
     auth.authStore.IsDeleteRangePermitted.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw b sc a info dq key re k e dk de

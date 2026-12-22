@@ -67,7 +67,7 @@ abbrev recFixed (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR 
     gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 (model.nR : Int) ∗
     □ h2Fixed k gR h ∗ □ prepCodes h ∗ □ genericOk γ ρ k r gR h)
 
-theorem bcastPrepare_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.bcastPrepare.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (s : RState) (q i b : w32) (outs rest : List Out) (hid : s.id = rid32 k)
     (hb : model.bcastPrepare s q i b = some outs) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ recFixed γ ρ k r gR h ∗
@@ -181,7 +181,7 @@ theorem bcastPrepare_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
     iapply HΦ $$ Hpend
 
 /-- `replyPrepare(q, reply)`: the reply to peer `q`. -/
-theorem replyPrepare_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
+theorem EPaxosRMWHandler.replyPrepare.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (r gR h : Loc)
     (t : List Ev) (pr : Loc) (rm : model.PrepareReplyM) (rest : List Out) (hq : q ≠ k)
     (x : w32) (hx : x = rid32 q) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ recFixed γ ρ k r gR h ∗

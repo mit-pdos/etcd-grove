@@ -6,7 +6,7 @@
 The constructors give the lessor `func() lease.TxnDelete { return s.Write(traceutil.TODO()) }`,
 which their internal specs state as `rdCalls rd ty v` (`RdCalls.lean`): `rd()` does what the
 handle's `Write` does at a fresh trace. `mvccDeleter rd γ` follows from it and
-`KV.Write.contract` at the handle's type (`store.Write.wp_api`, `watchableStore.Write.wp_api`,
+`KV.Write.contract` at the handle's type (`store.Write.wp_api`, `watchableStore.Write.wp_proofApi`,
 neither with a hypothesis): the deleter's triple is `Write`'s at the `TODO()` trace, the trace
 dropped.
 -/

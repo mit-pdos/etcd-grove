@@ -38,7 +38,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- Called by a replica that is not its view's primary unless it is changing views. -/
-theorem replica.wp_initiateStateTransfer (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.initiateStateTransfer.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (v : replica.Replica) (N : Nat)
     (nv no : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -149,7 +149,7 @@ theorem replica.wp_initiateStateTransfer (H : replica.Hyps (GF := GF) (hG := hG)
   have hv1M : v1.state'.ClusterMembers' = v.state'.ClusterMembers' := by rw [hv1]
   ihave #Hms1 : v1.state'.ClusterMembers' ↦*□ ms $$ []
   · rw [hv1M]; iexact Hms
-  wp_apply (replica.wp_primaryForView rp v1 ms N (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.primaryForView.wp_proof rp v1 ms N (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms1; ipureintro; exact Hmslen
   have hv1T : v1.internal'.getStateTimer' = v.internal'.getStateTimer' := by rw [hv1]
   wp_join iprop(∃ tgt : w64, targetReplica_ptr ↦ tgt ∗ ⌜uint.nat tgt < N⌝ ∗ rp ↦ v1 ∗
@@ -232,7 +232,7 @@ theorem replica.wp_initiateStateTransfer (H : replica.Hyps (GF := GF) (hG := hG)
     (.msg (.getState (uint.nat vf.state'.ViewNumber') (uint.nat vf.state'.OpNum')
       (uint.nat vf.state'.ID'))) (fun _ _ _ _ _ => trivial)
     $$ Hsize Hsys Hrep Hnil with ⟨Hrep, #Hgsf⟩
-  wp_apply (replica.wp_sendGetStateToReplica H rp vf γ tcp C F pm) $$ [Hr Hsender]
+  wp_apply (replica.Replica.sendGetStateToReplica.wp_proof H rp vf γ tcp C F pm) $$ [Hr Hsender]
     as %err ⟨Hr, Hsender, #Herr⟩
   · iframe Hr Hsender Hapm Hgsf
     unfold replica.sendCtx

@@ -97,7 +97,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `tm.deleteSimpleToken(token)`: the keeper's map, kept. -/
-theorem keeper_delete (k : Loc) (token : GoString) :
+theorem simpleTokenTTLKeeper.deleteSimpleToken.wp_proof (k : Loc) (token : GoString) :
     {{ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"deleteSimpleToken" #k))
         (Val #token))
@@ -113,7 +113,7 @@ theorem keeper_delete (k : Loc) (token : GoString) :
 
 /-- **`tm.stop()`**: it returns (a signal sent on `stopc`, or `donec` closed; then `donec`
 closed). -/
-theorem keeper_stop (k : Loc) :
+theorem simpleTokenTTLKeeper.stop.wp_proof (k : Loc) :
     {{ keeperStop (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"stop" #k)) (Val #()))
     {{ RET #(); True }} := by
@@ -165,7 +165,7 @@ theorem keeper_stop (k : Loc) :
 
 /-- **`t.disable()`**: the keeper stopped and the map emptied (the old map's tokens dropped: S5's
 issued map is keyed by (token, user), so a token string may be issued again). -/
-theorem tokenSimple_disable (p : Loc) (γt γf : GName) :
+theorem tokenSimple.disable.wp_proof (p : Loc) (γt γf : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk (GF := GF) p γt γf ∗
         simpleAdmin p }}
       (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"disable" #p)) (Val #()))
@@ -206,14 +206,14 @@ theorem tokenSimple_disable (p : Loc) (γt γf : GName) :
   (try wp_auto)
   icases Hkst with (%Hn | #Hst)
   · simp_all
-  wp_apply (keeper_stop ka) $$ [$Hst]
+  wp_apply (simpleTokenTTLKeeper.stop.wp_proof ka) $$ [$Hst]
   (try wp_auto)
   iapply HΦ
   iunfold simpleAdmin; iexists null; iframe Hka; ileft; ipureintro; rfl
 
 /-- **`t.invalidateUser(name)`**: the user's tokens removed from the map and from the keeper's (the
 map's other entries, and their issued elements and rights, kept). -/
-theorem tokenSimple_invalidateUser (p : Loc) (γt γf : GName) (user : GoString) :
+theorem tokenSimple.invalidateUser.wp_proof (p : Loc) (γt γf : GName) (user : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk (GF := GF) p γt γf ∗
         simpleAdmin p }}
       (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"invalidateUser" #p)) (Val #user))
@@ -265,7 +265,7 @@ theorem tokenSimple_invalidateUser (p : Loc) (γt γf : GName) (user : GoString)
     · (try wp_auto)
       wp_apply (wp_mapDelete mp m' key go.string go.string) $$ [$Hm] as Hm
       (try wp_auto)
-      wp_apply (keeper_delete ka key) $$ [$Hkp] as Hkp
+      wp_apply (simpleTokenTTLKeeper.deleteSimpleToken.wp_proof ka key) $$ [$Hkp] as Hkp
       (try wp_auto)
       unfold forMapPostcondition
       iright; ileft
@@ -320,7 +320,7 @@ theorem bc_pending_unknown (ch : Loc) (γ : ChanNames) (Q : IProp GF) :
   · iapply ownBroadcastChan_close _ _ _ _ γch; iframe #
 
 /-- **`t.enable()`**: a keeper created and its goroutine started (`RunSpec`), when none is set. -/
-theorem tokenSimple_enable (hRun : RunSpec (GF := GF) (hG := hG))
+theorem tokenSimple.enable.wp_proof (hRun : RunSpec (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG)) (p : Loc) (γt γf : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk (GF := GF) p γt γf ∗
@@ -494,15 +494,15 @@ theorem tokenSimple_okA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     iframe #; iexact HΦ
   isplitr
   · iintro !> %Φ !> HA HΦ
-    iapply (tokenSimple_enable hRun h_Debug h_String p γa.tok γa.fresh) $$ [HA] HΦ
+    iapply (tokenSimple.enable.wp_proof hRun h_Debug h_String p γa.tok γa.fresh) $$ [HA] HΦ
     iframe #; iexact HA
   isplitr
   · iintro !> %Φ !> HA HΦ
-    iapply (tokenSimple_disable p γa.tok γa.fresh) $$ [HA] HΦ
+    iapply (tokenSimple.disable.wp_proof p γa.tok γa.fresh) $$ [HA] HΦ
     iframe #; iexact HA
   isplitr
   · iintro !> %name %Φ !> HA HΦ
-    iapply (tokenSimple_invalidateUser p γa.tok γa.fresh name) $$ [HA] HΦ
+    iapply (tokenSimple.invalidateUser.wp_proof p γa.tok γa.fresh name) $$ [HA] HΦ
     iframe #; iexact HA
   isplitr
   · iintro !> %ctx %user %rev %Φ !> Hctx HΦ

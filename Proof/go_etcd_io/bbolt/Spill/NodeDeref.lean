@@ -50,7 +50,7 @@ theorem node.dereference.wp_proof (hK : internal.common.Inode.Key.spec (GF := GF
   have Hp : X.t.bs !! bl = some B ∧ (B.ns !! n).isSome ∧ n ∈ X.live ∧ derefPre X ∧
     liveFresh X := ⟨HB, Hn, Hl, Hpre, Hfresh⟩
   iintro %Φ Hw HΦ
-  iapply (node.dereference.wp_aux hK hV hSK hSV hA hInc) $$ %K %tx %r %m %X %bl %n %B %Hp Hw
+  iapply (node.dereference.wp_proofAux hK hV hSK hSV hA hInc) $$ %K %tx %r %m %X %bl %n %B %Hp Hw
   inext
   iintro %X' HX'
   iapply HΦ

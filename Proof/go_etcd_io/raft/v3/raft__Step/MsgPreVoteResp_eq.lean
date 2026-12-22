@@ -52,7 +52,7 @@ with `myVoteRespType = MsgPreVoteResp`: the tally, then `campaign(campaignElecti
 a win, `becomeFollower` on a loss); everyone else ignores it. Nothing is received by
 the protocol: `StepC.refl`, `StepC.abandon` or `StepC.campaign`
 (`stepC_prevoteRespResult`). -/
-theorem wp_Step_MsgPreVoteResp_eq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgPreVoteRespEq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

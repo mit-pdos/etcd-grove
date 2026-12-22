@@ -46,7 +46,7 @@ theorem opCmdOk_scan_len {c : WCmd} (h : OpCmdOk c) (hs : c.op = opSCAN) : 8 ≤
   · simp [hv, u64Le_length]
 
 set_option maxHeartbeats 4000000 in
-theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
+theorem Exec.strongconnect.wp_proof (hEx : state.Command.Execute.spec (GF := GF))
     (hRP : replica.Replica.ReplyProposeTS.spec (GF := GF)) (γ : EpNames) (i : Nat) (r e rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) :
     StrongconnectSpec (GF := GF) γ i r e rr L p Rext := by
@@ -669,7 +669,7 @@ theorem wp_strongconnect (hEx : state.Command.Execute.spec (GF := GF))
               · iexact Hcmds2
             rw [← hxw, upd_self _ _ _ rfl, upd_self _ _ _ rfl]
             icases Hstk with ⟨%s5, Hst5, Hs5, Hcap5, %Hc5⟩
-            wp_apply wp_inStack e s5 _ (ptrOf F ⟨toN qv, toN iv⟩) _ $$ [$Hst5 $Hs5] as ⟨Hst5, Hs5⟩
+            wp_apply Exec.inStack.wp_proof e s5 _ (ptrOf F ⟨toN qv, toN iv⟩) _ $$ [$Hst5 $Hs5] as ⟨Hst5, Hs5⟩
             rw [decide_eq_true (List.mem_map_of_mem hxS)]
             wp_auto
             -- `if w.Index < v.Lowlink { v.Lowlink = w.Index }`

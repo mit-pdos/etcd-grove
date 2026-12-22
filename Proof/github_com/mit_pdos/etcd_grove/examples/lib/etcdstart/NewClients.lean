@@ -33,7 +33,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 
 /-- Both clients send the same anonymous configuration. Keep the part of the
 constructor's result needed by the caller alongside the read-only configuration. -/
-private theorem NewClients.wp_at
+private theorem NewClients.wp_proofAt
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG))
     (eps : GoSlice) (addrs : List GoString) (lg : Loc) (V : client.WEnv GF)
     (Htb : threadBound GF ≤ 2 ^ 30) (Hplain : plainEndpoints addrs)
@@ -128,7 +128,7 @@ theorem NewClients.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG))
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
     NewClients.spec (GF := GF) (hG := hG) := by
   intro eps addrs lg V Htb Hplain
-  refine NewClients.wp_at wp_WithNoProxy eps addrs lg V Htb Hplain
+  refine NewClients.wp_proofAt wp_WithNoProxy eps addrs lg V Htb Hplain
     (fun cl cfg => iprop(isNewClient cl addrs V ∗ clientTokAt cl addrs (fun _ => iprop(False)) ∗
       clientF cl go!"cfg" ↦□ cfg)) _ (fun cfg =>
       wp_New cfg addrs V (fun _ => iprop(False))) ?_
@@ -145,7 +145,7 @@ theorem NewClients.wp_proofMaint (wp_New : clientv3.New.maintSpec (GF := GF) (hG
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
     NewClients.maintSpec (GF := GF) (hG := hG) := by
   intro Htb eps ep lg V Hplain Hp
-  refine NewClients.wp_at wp_WithNoProxy eps [ep] lg V (ThreadBoundLe.le (GF := GF) _) (plainEndpoints_singleton ep Hplain)
+  refine NewClients.wp_proofAt wp_WithNoProxy eps [ep] lg V (ThreadBoundLe.le (GF := GF) _) (plainEndpoints_singleton ep Hplain)
     (fun cl cfg => iprop(isNewClient cl [ep] V ∗ clientTokAt cl [ep] (fun _ => iprop(False)) ∗
       clientF cl go!"cfg" ↦□ cfg ∗ clientMaintenance cl [ep] cfg)) _
     (fun cfg => wp_New cfg [ep] V (fun _ => iprop(False))) ?_
@@ -163,7 +163,7 @@ theorem NewClients.wp_proofO (wp_New : clientv3.New.specO (GF := GF) (hG := hG))
     (wp_WithNoProxy : grpc.WithNoProxy.spec (GF := GF) (hG := hG)) :
     NewClients.specO (GF := GF) (hG := hG) := by
   intro eps addrs lg V Htb Hplain
-  refine NewClients.wp_at wp_WithNoProxy eps addrs lg V Htb Hplain
+  refine NewClients.wp_proofAt wp_WithNoProxy eps addrs lg V Htb Hplain
     (fun cl cfg => iprop(kvFieldO cl addrs iprop(isNewClient cl addrs V ∗
       clientTokAt cl addrs (fun _ => iprop(False)) ∗ clientMaintenance cl addrs cfg) ∗
       clientF cl go!"cfg" ↦□ cfg)) _ (fun cfg =>

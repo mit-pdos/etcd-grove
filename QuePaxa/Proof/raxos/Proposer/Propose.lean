@@ -235,7 +235,7 @@ macro "final_check" : tactic => `(tactic| (
     itrivial))
 
 set_option maxHeartbeats 16000000 in
-theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (msg : ProposeRequest) :
+theorem Proposer.handleProposeRequest.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (c : QConf) (k : Nat) (p : Loc) (msg : ProposeRequest) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ c k p ∗
         proposeReqD γ k msg }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleProposeRequest"))
@@ -255,9 +255,9 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   icases Hreq with ⟨%ids, %vs, %bs, #Hids, #Hvs, #Hbs, %Hreqf, #Hinit, #Hds⟩
   iStructNamed Hp
   wp_auto
-  wp_apply wp_getProposeClientBatches γ p msg.proposalBtch' vs bs $$ [] as %cb ⟨%bps, #Hcb, #Hbps⟩
+  wp_apply Proposer.getProposeClientBatches.wp_proof γ p msg.proposalBtch' vs bs $$ [] as %cb ⟨%bps, #Hcb, #Hbps⟩
   · iframe #
-  wp_apply wp_extractDecidedSlots γ p _ _ _ $$ [] as %dsl ⟨%ds0, #Hds0, %Hds0len, %Hds0ok⟩
+  wp_apply Proposer.extractDecidedSlots.wp_proof γ p _ _ _ $$ [] as %dsl ⟨%ds0, #Hds0, %Hds0len, %Hds0ok⟩
   · iframe #
   ipersist message
   ipersist prop
@@ -595,7 +595,7 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 (by simp) Hdsl.2
         rw [Hprc]
         wp_auto
-        wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
+        wp_apply consensusClient.ESP.wp_proof γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
             sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, []⟩,
             sint.Z Sw, ds'⟩ $$ []
           as %out %err Hres
@@ -664,7 +664,7 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 HPfit (by simp)
             rw [Hprc]
             wp_auto
-            wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
+            wp_apply consensusClient.ESP.wp_proof γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
                 sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩,
                 sint.Z Sw, []⟩ $$ []
               as %out %err Hres
@@ -735,7 +735,7 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         (by rw [← HPf.2.2]; exact i64Ok_sintC _) Hwire.2 HPfit Hdsl.2
       rw [Hprc]
       wp_auto
-      wp_apply wp_ESP γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
+      wp_apply consensusClient.ESP.wp_proof γ (sint.nat n + 1) lc cc ctx _ «$a1_ptr» ⟨sint.Z pv.name',
           sint.Z msg.instance', some ⟨sint.Z x.Priority', Pval.pid, Pval.tid, Pval.ids, bsP⟩,
           sint.Z Sw, ds'⟩ $$ []
         as %out %err Hres
@@ -1146,7 +1146,7 @@ theorem wp_handleProposeRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           wp_auto
           wp_apply wp_getMaxFromResponses_M γ p sl' R sts Hne $$ [] as %pr ⟨%Hprn, #Hpr⟩
           · iframe #
-          wp_apply wp_isEqualProposal γ p Pv pr Pval (maxOf RecSt.M sts) $$ [] as %b %Hb
+          wp_apply Proposer.isEqualProposal.wp_proof γ p Pv pr Pval (maxOf RecSt.M sts) $$ [] as %b %Hb
           · iframe #
             ipureintro; exact Hprn
           cases b

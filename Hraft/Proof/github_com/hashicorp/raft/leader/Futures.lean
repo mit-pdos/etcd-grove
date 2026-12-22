@@ -31,7 +31,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 open github_com.hashicorp.raft gprot proto
 
 /-- `deferError.respond`'s body on the `deferError` at `de` (whatever embeds it). -/
-theorem wp_respond_body (de : Loc) (Q : GoInterface → IProp GF) (err : GoInterface)
+theorem deferError.respond.wp_proofBody (de : Loc) (Q : GoInterface → IProp GF) (err : GoInterface)
     (Φ : val → IProp GF) :
     ((deferResp de Q ∗ Q err) ∨ deferDone de) -∗ ▷ (deferDone de -∗ Φ #()) -∗
     WP (App (Val (de @!! go.GoType.PointerType deferError.ty @!! go!"respond")) (Val #err)) {{ Φ }} := by
@@ -77,7 +77,7 @@ theorem wp_verifyFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : 
   wp_start_folded as Hpre
   wp_method_call
   wp_auto
-  iapply wp_respond_body $$ Hpre HΦ
+  iapply deferError.respond.wp_proofBody $$ Hpre HΦ
 
 /-- `respond(err)` on a `*leadershipTransferFuture` (promoted from its `deferError`). -/
 theorem wp_ltFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoInterface) :
@@ -89,11 +89,11 @@ theorem wp_ltFuture_respond (f : Loc) (Q : GoInterface → IProp GF) (err : GoIn
   wp_start_folded as Hpre
   wp_method_call
   wp_auto
-  iapply wp_respond_body $$ Hpre HΦ
+  iapply deferError.respond.wp_proofBody $$ Hpre HΦ
 
 /-- `init()` on a bare `*deferError` (the transfer goroutine's replication requests): makes the
 answer channel for an answer predicate `Q`, its producer and consumer sides. -/
-theorem wp_deferError_init (de : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
+theorem deferError.init.wp_proof (de : Loc) (Q : GoInterface → IProp GF) (ch0 : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
        de.[deferError, go!"errCh"] ↦ ch0 }}
       (App (Val (de @!! go.GoType.PointerType deferError.ty @!! go!"init")) (Val #()))

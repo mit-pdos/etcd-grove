@@ -108,7 +108,7 @@ theorem GryffParticipant.HandleOverwrite.wp_proof (pa : Loc) (ip : GoInterface) 
   simp only [partiM]
   wp_start_folded as ⟨Hp, #Hip, HV, #Htp⟩
   icases (partiOwn_open pa ip k vt.t ong).1 $$ Hp with ⟨%smR, %owR, %sm, %ow, #Hfix, Hsm, How, Hst, Hws⟩
-  wp_apply GryffParticipant.wp_HandleOverwrite_int $$ [$Hfix $Hsm $Hst $Hip $HV $Htp]
+  wp_apply GryffParticipant.HandleOverwrite.wp_proofInt $$ [$Hfix $Hsm $Hst $Hip $HV $Htp]
     as ⟨%sm', Hsm, Hst, HV, -⟩
   iapply HΦ
   iframe HV
@@ -136,7 +136,7 @@ theorem GryffParticipant.HandleWrite2.wp_proof (pa : Loc) (ip : GoInterface) (k 
   icases (partiOwn_open pa ip k s.tag s.ongoing).1 $$ Hp with
     ⟨%smR, %owR, %sm, %ow, #Hfix, Hsm, How, Hst, Hws⟩
   rw [show s.tag = s.storeVT.t from rfl, show s.val = s.storeVT.v from rfl]
-  wp_apply (GryffParticipant.wp_HandleWrite2_int pa ip k smR owR sm ow V s.storeVT s.ongoing gv
+  wp_apply (GryffParticipant.HandleWrite2.wp_proofInt pa ip k smR owR sm ow V s.storeVT s.ongoing gv
     m.requestId m.clientId) $$ [$Hfix $Hsm $Hst $How $Hws $Hip $HV]
     as %rp ⟨%sm', %ow', %gt, Hsm, Hst, How, Hws, HV, Hrp⟩
   iapply HΦ
@@ -172,7 +172,7 @@ theorem GryffParticipant.HandleRead2.wp_proof (pa : Loc) (ip : GoInterface) (k :
   icases (partiOwn_open pa ip k s.tag s.ongoing).1 $$ Hp with
     ⟨%smR, %owR, %sm, %ow, #Hfix, Hsm, How, Hst, Hws⟩
   rw [show s.tag = s.storeVT.t from rfl, show s.val = s.storeVT.v from rfl]
-  wp_apply (GryffParticipant.wp_HandleRead2_int pa ip k smR owR sm V s.storeVT gv
+  wp_apply (GryffParticipant.HandleRead2.wp_proofInt pa ip k smR owR sm V s.storeVT gv
     m.requestId m.clientId uid) $$ [$Hfix $Hsm $Hst $Hip $HV]
     as %rp ⟨%sm', %gt, Hsm, Hst, HV, Hrp⟩
   iapply HΦ
@@ -236,7 +236,7 @@ theorem GryffParticipant.HandleRead1.wp_proof (pa : Loc) (ip : GoInterface) (k :
   icases (partiOwn_open pa ip k s.tag s.ongoing).1 $$ Hp with
     ⟨%smR, %owR, %sm, %ow, #Hfix, Hsm, How, Hst, Hws⟩
   rw [show s.tag = s.storeVT.t from rfl, show s.val = s.storeVT.v from rfl]
-  wp_apply (GryffParticipant.wp_HandleRead1_int pa ip k smR owR sm V s.storeVT dp vp gd gv
+  wp_apply (GryffParticipant.HandleRead1.wp_proofInt pa ip k smR owR sm V s.storeVT dp vp gd gv
     m.requestId m.clientId m.replicaId hd') $$ [$Hfix $Hsm $Hst $Hip $HV $Hdp $Hvp]
     as %rp ⟨%sm', %gt, Hsm, Hst, HV, Hrp, %Hgt⟩
   iapply HΦ
@@ -295,7 +295,7 @@ theorem GryffParticipant.HandleWrite1.wp_proof (pa : Loc) (ip : GoInterface) (k 
   icases (partiOwn_open pa ip k s.tag s.ongoing).1 $$ Hp with
     ⟨%smR, %owR, %sm, %ow, #Hfix, Hsm, How, Hst, Hws⟩
   rw [show s.tag = s.storeVT.t from rfl, show s.val = s.storeVT.v from rfl]
-  wp_apply (GryffParticipant.wp_HandleWrite1_int pa ip k smR owR sm ow V s.storeVT s.ongoing val n
+  wp_apply (GryffParticipant.HandleWrite1.wp_proofInt pa ip k smR owR sm ow V s.storeVT s.ongoing val n
     dp mp gd gmt m.requestId m.clientId m.forceWrite m.replicaId hd' hfw')
     $$ [$Hfix $Hsm $Hst $How $Hws $Hip $HV $Hdp $Hmp] as %rp Hpost
   iapply HΦ

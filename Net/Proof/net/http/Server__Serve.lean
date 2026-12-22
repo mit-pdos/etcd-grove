@@ -1,14 +1,14 @@
 /-
 The proof of `Server.Serve` (`Net/Spec/net/http/Server__Serve.lean`) over its body: the listener
 wrapped in an `onceCloseListener` (closed by the deferred `Close`, `wp_oclClose`), HTTP/2 not
-configured (`wp_setupHTTP2_Serve`), the listener tracked (`wp_trackListener_add`/`_remove`), the base
+configured (`Server.setupHTTP2_Serve.wp_proof`), the listener tracked (`Server.trackListener.wp_proofAdd`/`_remove`), the base
 context `Background()` with the server under `ServerContextKey` (`context.WithValue.specPtr`); the
 loop's invariant is the tracking's `ownDone`, the deferred calls and the retry delay. Each `Accept`
 (through the `onceCloseListener`'s promoted method, `net.Listener.Accept.spec` with
 `accept_addrs_shared_rdl_au` at the address dialed) gives a connection, made (`wp_newConn`,
 `connNew_alloc`), marked `StateNew` (`wp_setState`) and served by `conn.serve` in a goroutine of its
 own (`wp_fork_tok_body`); or an error (an `*OpError`): `Temporary()` (`OpError.Temporary.spec`)
-true, it is logged (`wp_logf_argOk`) and the loop sleeps and retries; else `Serve` returns it.
+true, it is logged (`Server.logf.wp_proofArgOk`) and the loop sleeps and retries; else `Serve` returns it.
 -/
 module
 
@@ -71,11 +71,11 @@ theorem Server.Serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   try wp_auto
   iunfold srvServeRest at Hrest
   icases Hrest with ⟨#Htls, #Hbc, #Hcc, #Hel, Honce, Hnpe, Hlg⟩
-  wp_apply wp_setupHTTP2_Serve $$ [$Htls $Honce $Hnpe] as Hnpe
+  wp_apply Server.setupHTTP2_Serve.wp_proof $$ [$Htls $Honce $Hnpe] as Hnpe
   try wp_auto
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") _ $$ Hlg with ⟨%γwg, Hwg⟩
   imod sync.join.init _ γwg $$ Hwg with Hadd
-  wp_apply wp_trackListener_add $$ [$Hsc $Hss $Hadd] as Hdone
+  wp_apply Server.trackListener.wp_proofAdd $$ [$Hsc $Hss $Hadd] as Hdone
   try wp_auto
   wp_apply context.wp_Background
   try wp_auto
@@ -133,12 +133,12 @@ theorem Server.Serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     icases Hc with ⟨%t, %la', %ra, %Hct, #Hca⟩
     subst Hct
     try wp_auto
-    wp_apply wp_newConn s t as %cc ⟨%hcn, Hcv⟩
+    wp_apply Server.newConn.wp_proof s t as %cc ⟨%hcn, Hcv⟩
     imod connNew_alloc cc s t $$ Hcv with Hcn
     iunfold connNew at Hcn
     icases Hcn with ⟨#Hsrv, #Hrwc, Hccx, Hra, Htls', Hwerr, Hr, Hbr, Hbw, Hlm, Hcr, Hcs, Hmu, Hhj⟩
     try wp_auto
-    wp_apply wp_setState cc s _ (W64 0) ⟨by decide, by decide⟩ $$ [$Hsrv $Hsc $Hcs] as Hcs
+    wp_apply conn.setState.wp_proof cc s _ (W64 0) ⟨by decide, by decide⟩ $$ [$Hsrv $Hsc $Hcs] as Hcs
     try wp_auto
     ihave #Hsa := Haddrs $$ %a %Ha
     iunfold srvAddr at Hsa
@@ -173,7 +173,7 @@ theorem Server.Serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     subst Herr
     ihave #Hsys := net.lisAt_errnoOk _ _ _ $$ HlisAt
     try wp_auto
-    wp_apply wp_shuttingDown $$ [$Hss]
+    wp_apply Server.shuttingDown.wp_proof $$ [$Hss]
     try wp_auto
     have hne : go.typeSetContains (go.GoType.PointerType net.OpError.ty) net.Error.ty = true := by
       go_type_set
@@ -184,7 +184,7 @@ theorem Server.Serve.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · -- not temporary: `Serve` returns the error
       try wp_auto
       wp_for_post
-      wp_apply wp_trackListener_remove $$ [$Hsc $Hdone]
+      wp_apply Server.trackListener.wp_proofRemove $$ [$Hsc $Hdone]
       try wp_auto
       wp_apply wp_oclClose wp_Close oc tl l x la $$ [$Hocl $HocL $HlisAt $Hon $Hli] as %cerr -
       try wp_auto

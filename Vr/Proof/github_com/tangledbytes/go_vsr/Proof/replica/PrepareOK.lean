@@ -39,7 +39,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 set_option maxHeartbeats 1000000 in
-theorem replica.wp_onPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.onPrepareOK.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (src : ipv4port.IPv4Port) (x : events.PrepareOK) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗
@@ -63,11 +63,11 @@ theorem replica.wp_onPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
   rotate_left
   · wp_log
     close_own
-  wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+  wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
   · iframe Hr Hms; ipureintro; exact Hmslen
   wp_if_destruct
   rotate_left
-  · wp_apply (replica.wp_potentialPrimary _ _ _ n (by omega)) $$ [Hr] as Hr
+  · wp_apply (replica.Replica.potentialPrimary.wp_proof _ _ _ n (by omega)) $$ [Hr] as Hr
     · iframe Hr Hms; ipureintro; exact Hmslen
     wp_log
     close_own
@@ -306,7 +306,7 @@ theorem replica.wp_onPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
         iframe
         ipureintro; word
       ihave #Ham := BI.BigSepL.bigSepL_lookup Hm_lookup $$ Haddrs
-      wp_apply (replica.wp_sendCommitToBackup H rp (replica.withExec v i i) γ tcp C F m i)
+      wp_apply (replica.Replica.sendCommitToBackup.wp_proof H rp (replica.withExec v i i) γ tcp C F m i)
         $$ [Hr Hsender] as %err ⟨Hr, Hsender, #Herr⟩
       · iframe Hr Hsender Ham Hcmt
         unfold replica.sendCtx
@@ -358,7 +358,7 @@ theorem replica.wp_onPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
       (uint.nat v.state'.ViewNumber') (uint.nat v.state'.ViewNumber')
       $$ Hlc1 Hsys HregI Hcom Hlin with ⟨#Hlin', #Hrep'⟩
     rw [hout, htk]
-    wp_apply (replica.wp_recordResult rp _ tbl' (W64 ex.cid) (W64 ex.req)
+    wp_apply (replica.Replica.recordResult.wp_proof rp _ tbl' (W64 ex.cid) (W64 ex.req)
       (handle (storeOf (lg.take (uint.nat le))) ex.op).2) $$ [Hr Htbl] as ⟨Hr, Htbl⟩
     · iframe Hr; iExactEq Htbl; rfl
     have hexb : ex ∈ lg := List.mem_of_getElem? Hex_lookup
@@ -370,8 +370,8 @@ theorem replica.wp_onPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
       rw [show uint.nat (W64 ex.req) = ex.req by word, show uint.nat (W64 ex.cid) = ex.cid by word]
       iexact Hrep'
     -- the pending entry of op i: its client's address
-    ihave ⟨#Haddr, Hpks⟩ : ((network.addrOk tcp ((pk2 !! i).getD (zero_val _)).ClientAddr' ∨
-        ⌜((pk2 !! i).getD (zero_val replica.PendingPrepareOK)).ClientAddr'.str' = []⌝) ∗
+    ihave ⟨#Haddr, Hpks⟩ : ((network.addrOk tcp ((pk2 !! i).getD (_root_.Perennial.zero_val _)).ClientAddr' ∨
+        ⌜((pk2 !! i).getD (_root_.Perennial.zero_val replica.PendingPrepareOK)).ClientAddr'.str' = []⌝) ∗
         [∗map] k ↦ e ∈ Std.delete pk2 i, replica.pokOk γ n tcp v r k e) $$ [Hpks]
     · cases hpi : pk2 !! i with
       | none =>
@@ -402,7 +402,7 @@ theorem replica.wp_onPrepareOK (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Lo
           (handle (storeOf (lg.take (uint.nat le))) ex.op).2)) $$ []
       · rw [show uint.nat (W64 ex.req) = ex.req by word, show uint.nat (W64 ex.cid) = ex.cid by word]
         iexact Hrep'
-      wp_apply (replica.wp_sendReplyToClient H rp (replica.withExec v i i) γ tcp C F _
+      wp_apply (replica.Replica.sendReplyToClient.wp_proof H rp (replica.withExec v i i) γ tcp C F _
           (W64 ex.cid) (W64 ex.req) _) $$ [Hr Hsender]
         as %err ⟨Hr, Hsender, #Herr⟩
       · iframe Hr Hsender Hca2 Hrep2

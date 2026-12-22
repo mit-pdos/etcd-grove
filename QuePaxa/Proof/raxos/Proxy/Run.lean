@@ -39,11 +39,11 @@ theorem run_proof_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions] [hyp.AtoiSpec GF]
     (wp_calc : calculateSequence_spec (GF := GF) (hG := hG))
     (wp_uet : updateEpochTime_spec (GF := GF) (hG := hG)) : Proxy.Run.spec (GF := GF) (hG := hG) :=
-  wp_Run
-    (wp_handleClientBatch wp_NewTimerWithCancel wp_SetTimeoutFuntion wp_Start
-      wp_getLeaderSequence wp_getLeaderWait wp_handleDecisionNotification)
-    (wp_proposeToIndex (wp_proposePreviousEpochSummary wp_calc))
-    (wp_handleProposeResponse wp_uet) (wp_handleRecorderResponse wp_uet) wp_handleFetchResponse
+  Proxy.Run.wp_proofCore
+    (Proxy.handleClientBatch.wp_proof common.NewTimerWithCancel.wp_proof common.TimerWithCancel.SetTimeoutFuntion.wp_proof common.TimerWithCancel.Start.wp_proof
+      Proxy.getLeaderSequence.wp_proof Proxy.getLeaderWait.wp_proof Proxy.handleDecisionNotification.wp_proof)
+    (Proxy.proposeToIndex.wp_proof (Proxy.proposePreviousEpochSummary.wp_proof wp_calc))
+    (Proxy.handleProposeResponse.wp_proof wp_uet) (Proxy.handleRecorderResponse.wp_proof wp_uet) Proxy.handleFetchResponse.wp_proof
 
 end proofs
 

@@ -23,7 +23,7 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.bufio.Assumptions]
 
 /-- `b.readErr()`: the pending error, cleared. -/
-theorem bufio.wp_readErr_rb (b : Loc) (v : _root_.Perennial.bufio.Reader) :
+theorem bufio.Reader.readErr.wp_proofRb (b : Loc) (v : _root_.Perennial.bufio.Reader) :
     {{ (b ↦ v : IProp GF) }}
       (App (Val (b @!! go.GoType.PointerType _root_.Perennial.bufio.Reader.ty @!! go!"readErr"))
         (Val #()))
@@ -81,7 +81,7 @@ theorem bufio.Reader.ReadByte.wp_proofNE (wp_fill : bufio.Reader.fill.spec (GF :
     rcases hve : v.err' with e' | _
     · simp only []
       try wp_auto
-      wp_apply (bufio.wp_readErr_rb b v) $$ Hv as Hv
+      wp_apply (bufio.Reader.readErr.wp_proofRb b v) $$ Hv as Hv
       try wp_auto
       wp_for_post
       iapply HΦ

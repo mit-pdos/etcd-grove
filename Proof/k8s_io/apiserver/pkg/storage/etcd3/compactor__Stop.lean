@@ -2,7 +2,7 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `(*compactor).Stop`: `stopOnce.Do` (lending the closure the caller's `levelTok 0`,
-`wp_Once_Do_lend`) of the closure that calls `onClose` when it is
+`Once.Do.wp_proofLend`) of the closure that calls `onClose` when it is
 not `nil` (`closeOk`: it returns; Q1 (c), 2026-11-05), closes the
 `stop` channel and waits for the loop goroutine, with what `stopOnce` holds until its first run
 (the channel's closing right and the wait group's adder, `compactorStopOk`).
@@ -54,7 +54,7 @@ theorem compactor.Stop.wp_proof : compactor.Stop.spec (GF := GF) (hG := hG) := b
   icases Hch with ⟨#Hsc, #Hbc⟩
   (try wp_auto)
   ipersist c
-  wp_apply wp_Once_Do_lend _ _ _ (levelTok 0) $$ [$Honce $Hlt] as ⟨-, Hlt⟩
+  wp_apply Once.Do.wp_proofLend _ _ _ (levelTok 0) $$ [$Honce $Hlt] as ⟨-, Hlt⟩
   · iintro !> %Φ' ⟨⟨HP, %n, Hadd⟩, Hlt⟩ HΦ'
     (try wp_auto)
     -- `onClose`, when not `nil`

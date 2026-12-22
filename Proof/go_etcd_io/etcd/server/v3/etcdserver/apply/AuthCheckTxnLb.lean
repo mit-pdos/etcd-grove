@@ -474,7 +474,7 @@ theorem apply.isAuthStoreRangeLbR_of_authInv
 /-- **`checkTxnReqsPermission` of a read-only branch no older than a lower bound**: every
 operation a get, each get's read checked at states no older than `n`; a refusal with the range
 check's refusal predicate `W` (G4). -/
-theorem apply.checkTxnReqs_lbW :
+theorem apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW :
   ∀ (st le : GoInterface) (RD : IProp GF) (on : auth.AuthMode) (n : Nat)
     (W : auth.AuthInfo → GoString → GoString → GoInterface → IProp GF) (ai : Loc)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac) (reqs : GoSlice)
@@ -691,7 +691,7 @@ abbrev apply.CheckTxnAuth.specLbW : Prop :=
       (∀ _ : err ≠ GoInterface.nil, ∃ x : apply.Perm3, ⌜apply.txnMay t x⌝ ∗
         auth.permVerdictFrom on n info x.1 x.2.1 x.2.2 err ∗ W info x.1 x.2.1 err) }}
 
-theorem apply.checkTxnPermission.wp_lbW :
+theorem apply.checkTxnPermission.wp_proofLbW :
     apply.checkTxnPermission.specLbW (GF := GF) (hG := hG) := by
   intro st le RD on n W ai info dq rt t
   wp_start as ⟨#Hst, Hai, Hrd, #Hrt, %Hro⟩
@@ -796,7 +796,7 @@ theorem apply.checkTxnPermission.wp_lbW :
     Hro op (List.mem_append_left _ h)
   have hroe : ∀ op ∈ t.elseOps, apply.opW_isGet op = true := fun op h =>
     Hro op (List.mem_append_right _ h)
-  wp_apply (apply.checkTxnReqs_lbW _ le RD on n W ai info dq ssl sps t.thenOps)
+  wp_apply (apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW _ le RD on n W ai info dq ssl sps t.thenOps)
     $$ [$Hst $Hai $Hrd $Hssl $Hss] as %err ⟨Hai, Hrd, #HeI8, %Hof8, #Hcls8, #Hpass8, Href8⟩
   · ipureintro; exact hrot
   cases err with
@@ -816,7 +816,7 @@ theorem apply.checkTxnPermission.wp_lbW :
     ipureintro; exact Or.inr (Or.inl hx)
   | nil =>
   wp_auto
-  wp_apply (apply.checkTxnReqs_lbW _ le RD on n W ai info dq fsl fps t.elseOps)
+  wp_apply (apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW _ le RD on n W ai info dq fsl fps t.elseOps)
     $$ [$Hst $Hai $Hrd $Hfsl $Hfs] as %err ⟨Hai, Hrd, #HeI9, %Hof9, #Hcls9, #Hpass9, Href9⟩
   · ipureintro; exact hroe
   iapply HΦ; iframe Hai Hrd HeI9
@@ -856,7 +856,7 @@ theorem apply.checkTxnPermission.wp_lb :
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hst, Hai, Hrd, #Hrt, %Hro⟩
   ihave #HstW := apply.isAuthStoreRangeLbW_of_Lb st RD on n $$ Hst
-  iapply (apply.checkTxnPermission.wp_lbW st le RD on n (fun _ _ _ _ => iprop(True)) ai info dq rt t)
+  iapply (apply.checkTxnPermission.wp_proofLbW st le RD on n (fun _ _ _ _ => iprop(True)) ai info dq rt t)
     $$ %Φ [Hai Hrd]
   · iframe Hpkg HstW Hai Hrd Hrt; ipureintro; exact Hro
   inext
@@ -868,7 +868,7 @@ theorem apply.checkTxnPermission.wp_lb :
   ihave ⟨%x, %hx, #Hx, -⟩ := Hr $$ %herr
   iexists x; iframe Hx; ipureintro; exact hx
 
-theorem apply.CheckTxnAuth.wp_lb
+theorem apply.CheckTxnAuth.wp_proofLb
     (hTxn : apply.checkTxnPermission.specLb (GF := GF) (hG := hG)) :
     apply.CheckTxnAuth.specLb (GF := GF) (hG := hG) := by
   intro st le RD on n ai info dq rt t
@@ -880,9 +880,9 @@ theorem apply.CheckTxnAuth.wp_lb
 
 /-- `CheckTxnAuth.specLb`, linked (its only callee's proof is in this file). -/
 theorem apply.CheckTxnAuth.wp_lb_linked : apply.CheckTxnAuth.specLb (GF := GF) (hG := hG) :=
-  apply.CheckTxnAuth.wp_lb apply.checkTxnPermission.wp_lb
+  apply.CheckTxnAuth.wp_proofLb apply.checkTxnPermission.wp_lb
 
-theorem apply.CheckTxnAuth.wp_lbW
+theorem apply.CheckTxnAuth.wp_proofLbW
     (hTxn : apply.checkTxnPermission.specLbW (GF := GF) (hG := hG)) :
     apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG) := by
   intro st le RD on n W ai info dq rt t
@@ -894,7 +894,7 @@ theorem apply.CheckTxnAuth.wp_lbW
 
 /-- `CheckTxnAuth.specLbW`, linked. -/
 theorem apply.CheckTxnAuth.wp_lbW_linked : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG) :=
-  apply.CheckTxnAuth.wp_lbW apply.checkTxnPermission.wp_lbW
+  apply.CheckTxnAuth.wp_proofLbW apply.checkTxnPermission.wp_proofLbW
 
 end proof
 

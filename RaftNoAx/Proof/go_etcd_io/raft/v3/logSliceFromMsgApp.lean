@@ -43,7 +43,7 @@ theorem logSliceFromMsgApp.wp_proof
   wp_apply wp_Message_GetIndex.1 p _ _ _ _ $$ [$Hh] as Hh
   ihave Hm := Hback $$ Hh
   icases msgPtsCC_acc_entries p _ _ _ c $$ Hm with ⟨%es, %els, %Hnn, HEs, Hes, #Hents, Hcap, Hclose⟩
-  wp_apply wp_Message_GetEntries_field p _ es Hnn $$ [$HEs] as HEs
+  wp_apply raftpb.Message.GetEntries.wp_proofField p _ es Hnn $$ [$HEs] as HEs
   iapply HΦ $$ %es %els
   iframe Hes Hents Hcap
   iintro Hes

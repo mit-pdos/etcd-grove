@@ -47,13 +47,13 @@ theorem master.wp_GetLeader (γ : EpNames) : masterGetLeader.spec (GF := GF) (is
 
 theorem master.wp_GetReplicaList (γ : EpNames) :
     masterGetReplicaList.spec (GF := GF) (isMaster γ) :=
-  masterGetReplicaList.wp_proof dlog.Logger.Printf.spec_holds γ
+  masterGetReplicaList.wp_proof dlog.Logger.Printf.wp_proofHolds γ
 
 variable [log.Assumptions] [net.http.Assumptions] [RA : RpcHttpAddr GF] [RH : RpcHttpHyp GF]
 
 theorem master.wp_run (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (GF := GF))
     (γ : EpNames) (W : net.rpc.RpcWorld GF) : Master.run.specM (GF := GF) γ W :=
-  Master.run.wp_proof dlog.Logger.Printf.spec_holds dlog.Logger.Fatal.spec_holds
+  Master.run.wp_proof dlog.Logger.Printf.wp_proofHolds dlog.Logger.Fatal.wp_proofHolds
     replica.defs.NewBeTheLeaderReply.wp_proof replica.defs.UpdateBeTheLeaderReply.wp_proof
     hBtl hPing γ W
 
@@ -62,7 +62,7 @@ specs and net/rpc over HTTP (`RpcHttpHyp`) are its premises. -/
 theorem master.wp_Run (hBtl : btlCall.spec (GF := GF)) (hPing : pingCall.spec (GF := GF))
     (γ : EpNames) (W : net.rpc.RpcWorld GF) (hRcv : masterRcv.spec (GF := GF) γ (isMaster γ)) :
     Master.Run.specM (GF := GF) γ W :=
-  Master.Run.wp_proof dlog.Logger.Printf.spec_holds dlog.Logger.Fatal.spec_holds
+  Master.Run.wp_proof dlog.Logger.Printf.wp_proofHolds dlog.Logger.Fatal.wp_proofHolds
     net.Listen.wp_proof γ W hRcv (master.wp_run hBtl hPing γ W)
 
 end link

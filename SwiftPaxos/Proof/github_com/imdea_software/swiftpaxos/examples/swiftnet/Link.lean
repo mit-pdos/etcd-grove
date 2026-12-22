@@ -190,7 +190,7 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
           (fun rp γ γc γm x =>
             { recBal := fun nb =>
                 -- round 25: `recoveryBallot` over its callees' specs (QuorumOk.lean, AliveQuorum.lean)
-                swift.runArm_recBal replica.wp_MaxBallot
+                swift.Replica.recoveryBallot.wp_proofRunArmRecBal replica.wp_MaxBallot
                   (replica.QuorumSystem.SameHigherOk.wp_proof replica.wp_Leader replica.wp_MaxBallot)
                   (replica.NextBallotOfOk.wp_proof replica.wp_MaxBallot replica.wp_NextBallotOf)
                   (swift.Replica.aliveQuorumBallot.wp_proof replica.QuorumSystem.wp_NumAQ
@@ -199,7 +199,7 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                   rp γ γc γm x nb
               -- round 31: `reinitNewLeaderAckNs` (RunArmReinit.lean; the set `swift.nlSet` in
               -- `runFields`, its handler's spec stated by `handleNewLeaderAckN`'s caller)
-              reinit := fun b => swift.runArm_reinit replica.wp_NewMajorityOf
+              reinit := fun b => swift.Replica.reinitNewLeaderAckNs.wp_proofRunArmReinit replica.wp_NewMajorityOf
                 replica.mset.MsgSet.ReinitMsgSet.wp_proofD rp γ γc γm x b
               -- round N1 (Phase 4, sv-swc): `handleNewLeader` (NewLeaderProof.lean) over its callees;
               -- round N2: `fillNewLeaderAckN` over the descriptor side's N1-R1/N1-R2 (named
@@ -219,20 +219,20 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                     -- round N3: the set's handler, `handleNewLeaderAckNs` at the descriptors' state
                     (swift.Replica.wp_handleNewLeaderAckNsD γ γc γm rp x
                       (swift.wp_NewReplyChan swift.wp_clientChecksum swift.wp_MReply_marshal)
-                      (swift.Replica.getCmdDesc.syncSpecD γ γc γm x rp
-                        (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                      (swift.Replica.getCmdDesc.wp_proofSyncD γ γc γm x rp
+                        (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                           (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                           (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                           github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL
                           (swift.Replica.handleMsg.seqSpecD.wp_linked γ γc γm x hstr hDL)
                           (swift.Replica.newDesc.wp_linked x γ γc γm hstr)
                           (swift.Replica.handleDesc.wp_linked γ γc γm x hstr hDL)))
-                      (swift.MSync.marshal_proofG encoding.gob.NewEncoder.wp_hyp encoding.gob.Encoder.EncodeW.wp_hyp)))
+                      (swift.MSync.Marshal.wp_proofG encoding.gob.NewEncoder.wp_hyp encoding.gob.Encoder.EncodeW.wp_hyp)))
                   (swift.Replica.wp_handleSyncD γ γc γm rp x
                     (swift.wp_NewReplyChan swift.wp_clientChecksum swift.wp_MReply_marshal)
                     -- round 47 (sv-swb, task 3): the sync entries' `getCmdDesc` (DescArms.lean)
-                    (swift.Replica.getCmdDesc.syncSpecD γ γc γm x rp
-                      (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                    (swift.Replica.getCmdDesc.wp_proofSyncD γ γc γm x rp
+                      (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                         (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                         (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                         github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL
@@ -241,10 +241,10 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                         (swift.Replica.handleDesc.wp_linked γ γc γm x hstr hDL))))
                   replica.Sender.wp_SendTo (swift.MNewLeaderAckN.marshal_proofP swift.PutVarint.wp_proof)
                   swift.replyChan.stop.wp_proof) l r b
-              -- round 25: the descriptor side's arms (DescArms.lean) over `wp_coreD` at
+              -- round 25: the descriptor side's arms (DescArms.lean) over `wp_proofCoreD` at
               -- `x.str = cmdStr` (D22 (1), `runInv_str`)
               getDesc := fun xid s => swift.runArm_getDescS rp γ γc γm x
-                (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                   (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                   (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                   github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL
@@ -268,12 +268,12 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                     (swift.Replica.handleMsg.seqSpecD.wp_linked γ γc γm x hstr hDL)
                     (swift.Replica.handleDesc.wp_linked γ γc γm x hstr hDL))
                   replica.wp_Leader dlog.Logger.wp_Fatal) gp
-              leader := swift.runArm_leader replica.wp_Leader rp γ γc γm x
+              leader := swift.Replica.leader.wp_proofRunArm replica.wp_Leader rp γ γc γm x
               -- round 25: `leaderAckHash` → `recordLeaderHash.specT` (C22/M3; witness `runAckW_lead`)
-              ackHash := fun l fa f => swift.runArm_ackHash replica.wp_Leader
+              ackHash := fun l fa f => swift.Replica.leaderAckHash.wp_proofRunArmAckHash replica.wp_Leader
                 swift.Replica.wp_recordLeaderHash rp γ γc γm x l fa f
               fastDesc := fun l fa f sq => swift.runArm_fastDescS rp γ γc γm x
-                (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                   (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                   (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                   github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL
@@ -281,7 +281,7 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                   (swift.Replica.newDesc.wp_linked x γ γc γm hstr)
                   (swift.Replica.handleDesc.wp_linked γ γc γm x hstr hDL)) l fa f sq
               slowDesc := fun l sa sl => swift.runArm_slowDescS rp γ γc γm x
-                (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                   (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                   (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                   github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL
@@ -290,12 +290,12 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                   (swift.Replica.handleDesc.wp_linked γ γc γm x hstr hDL)) l sa sl
               -- round 33: `handleSync` over `runInv` (RunArmSync.lean) from SyncLinkD's
               -- `wp_handleSyncD` (`specI = specIR`, SW4 step 2)
-              sync := fun l m => swift.runArm_sync rp γ γc γm x
+              sync := fun l m => swift.Replica.handleSync.wp_proofRunArmSync rp γ γc γm x
                 (swift.Replica.wp_handleSyncD γ γc γm rp x
                   (swift.wp_NewReplyChan swift.wp_clientChecksum swift.wp_MReply_marshal)
                   -- round 47 (sv-swb, task 3): a committed command's descriptor (`*syncEntry`)
-                  (swift.Replica.getCmdDesc.syncSpecD γ γc γm x rp
-                    (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                  (swift.Replica.getCmdDesc.wp_proofSyncD γ γc γm x rp
+                    (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                       (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                       (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                       github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL
@@ -304,7 +304,7 @@ theorem wp_swiftNew [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : swi
                       (swift.Replica.handleDesc.wp_linked γ γc γm x hstr hDL)))) l m
               -- N2-loop: `drainRechecks` (DrainRechecks.lean) over the recheck arm
               drain := swift.runArm_drain rp γ γc γm x (fun xid => swift.runArm_getDescS rp γ γc γm x
-                (fun hstr => swift.Replica.getCmdDescWith.wp_coreD γ γc γm x
+                (fun hstr => swift.Replica.getCmdDescWith.wp_proofCoreD γ γc γm x
                   (by rw [hstr]; exact swift.CommandId.String.wp_proof)
                   (by rw [hstr]; exact swift.cmdStr_inj) swift.wp_cmapHasV
                   github_com.orcaman.concurrent_map.ConcurrentMap.wp_UpsertVL

@@ -135,7 +135,7 @@ set_option goose.wp.extras true
 
 /-! ## The ids -/
 
-theorem wp_netProposerId (c : w64) :
+theorem netProposerId.wp_proof (c : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (@! netProposerId)) (Val #c))
     {{ RET #(W64 1001 + c); True }} := by
@@ -143,7 +143,7 @@ theorem wp_netProposerId (c : w64) :
   wp_auto
   wp_end
 
-theorem wp_netLearnerId (j : w64) :
+theorem netLearnerId.wp_proof (j : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (@! netLearnerId)) (Val #j))
     {{ RET #(W64 2001 + j); True }} := by
@@ -151,7 +151,7 @@ theorem wp_netLearnerId (j : w64) :
   wp_auto
   wp_end
 
-theorem wp_netBoxId (c : w64) :
+theorem netBoxId.wp_proof (c : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (@! netBoxId)) (Val #c))
     {{ RET #(W64 3001 + c); True }} := by
@@ -180,7 +180,7 @@ end ghost
 
 /-! ## `acceptorIds`, `learnerIds` -/
 
-theorem wp_acceptorIds :
+theorem acceptorIds.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (@! acceptorIds)) (Val #(W64 (nA : Int))))
     {{ (sl : GoSlice), RET #sl; sl ↦* accIds }} := by
@@ -214,7 +214,7 @@ theorem wp_acceptorIds :
   rw [h4]
   wp_end
 
-theorem wp_learnerIds :
+theorem learnerIds.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (@! learnerIds)) (Val #(W64 (nL : Int))))
     {{ (sl : GoSlice), RET #sl; sl ↦* lrnIds }} := by
@@ -230,7 +230,7 @@ theorem wp_learnerIds :
     ipureintro; word
   wp_for HI
   wp_if_destruct
-  · wp_apply wp_netLearnerId
+  · wp_apply netLearnerId.wp_proof
     wp_apply wp_slice_literal
     isplitr
     · ipureintro; rfl
@@ -251,7 +251,7 @@ theorem wp_learnerIds :
 
 /-! ## `agentAddrs` -/
 
-theorem wp_agentAddrs (sl : GoSlice) (addrs : List GoString) (hal : addrs.length = nA + nL + nC) :
+theorem agentAddrs.wp_proof (sl : GoSlice) (addrs : List GoString) (hal : addrs.length = nA + nL + nC) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ sl ↦*□ addrs }}
       (App (App (App (App (Val (@! agentAddrs)) (Val #sl)) (Val #(W64 (nA : Int))))
         (Val #(W64 (nL : Int)))) (Val #(W64 (nC : Int))))
@@ -297,7 +297,7 @@ theorem wp_agentAddrs (sl : GoSlice) (addrs : List GoString) (hal : addrs.length
       $$ [$Hsl] with -
     · ipureintro; rw [show (sint.Z (W64 (nA : Int) + j)).toNat = nA + uint.nat j by word]
       exact Ha_lookup
-    wp_apply wp_netLearnerId
+    wp_apply netLearnerId.wp_proof
     wp_apply wp_mapInsert $$ Hm as Hm
     wp_for_post
     iframe
@@ -326,7 +326,7 @@ theorem wp_agentAddrs (sl : GoSlice) (addrs : List GoString) (hal : addrs.length
     · ipureintro
       rw [show (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)).toNat = nA + nL + uint.nat c by word]
       exact Ha_lookup
-    wp_apply wp_netProposerId
+    wp_apply netProposerId.wp_proof
     wp_apply wp_mapInsert $$ Hm as Hm
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)) addrs
@@ -334,7 +334,7 @@ theorem wp_agentAddrs (sl : GoSlice) (addrs : List GoString) (hal : addrs.length
     · ipureintro
       rw [show (sint.Z (W64 (nA : Int) + W64 (nL : Int) + c)).toNat = nA + nL + uint.nat c by word]
       exact Ha_lookup
-    wp_apply wp_netBoxId
+    wp_apply netBoxId.wp_proof
     wp_apply wp_mapInsert $$ Hm as Hm
     wp_for_post
     iframe
@@ -390,8 +390,8 @@ theorem NewNetCluster.wp_proof
   wp_start as ⟨#Hpx, #Hsl, #Hprotos, Htoks⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_netProposerId
-  wp_apply wp_netBoxId
+  wp_apply netProposerId.wp_proof
+  wp_apply netBoxId.wp_proof
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
@@ -399,7 +399,7 @@ theorem NewNetCluster.wp_proof
   rw [show ([W64 1001 + c, zero_val w64].set (sint.nat (W64 (0 + 1))) (W64 3001 + c)) = clientIds c
     from rfl]
   wp_auto
-  wp_apply wp_agentAddrs sl addrs hal $$ [$Hsl] as %am Ham
+  wp_apply agentAddrs.wp_proof sl addrs hal $$ [$Hsl] as %am Ham
   ihave #Hmap := allProtos_map Γ addrs (agentMap addrs) (agentMap_in hal) $$ Hprotos
   wp_apply wp_newTCPNode (msgOK Γ) am (agentMap addrs) _ (clientIds c) (DFrac.own 1)
     $$ [$Ham $Hlsl $Hmap] as %nd ⟨#Hnode, Hlsl⟩
@@ -415,7 +415,7 @@ theorem NewNetCluster.wp_proof
   ihave #Hp0 := allProtos_addr Γ addrs a (List.mem_of_getElem? Ha_lookup) $$ Hprotos
   wp_apply wp_serve (msgOK Γ) nd (agentMap addrs) (clientIds c) a (W64 50) $$ [$Hnode $Hp0]
     as %ok -
-  wp_apply wp_acceptorIds as %asl Hasl
+  wp_apply acceptorIds.wp_proof as %asl Hasl
   wp_apply +noauto (wp_slice_make2 (V := Bool) (W64 (nC : Int))) as %usl ⟨Husl, -⟩
   · ipureintro; word
   iapply fupd_wp
@@ -461,7 +461,7 @@ instance is_decision_persistent (Γ : Names) (dp : Loc) :
     Persistent (is_decision (GF := GF) Γ dp) := by
   unfold is_decision; infer_instance
 
-theorem wp_decision_set (Γ : Names) (dp : Loc) (v : GoString) :
+theorem decision.set.wp_proof (Γ : Names) (dp : Loc) (v : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ is_decision Γ dp ∗ chosenW Γ v ∗
         ⌜(v.length : Int) < 2 ^ 48⌝ }}
       (App (Val (dp @!! go.GoType.PointerType decision.ty @!! go!"set")) (Val #v))
@@ -483,7 +483,7 @@ theorem wp_decision_set (Γ : Names) (dp : Loc) (v : GoString) :
     · iexists _, _, _; iframe; simp only [↓reduceIte]; iframe Hch; ipureintro; exact Hv
     wp_end)
 
-theorem wp_decision_get (Γ : Names) (dp : Loc) :
+theorem decision.get.wp_proof (Γ : Names) (dp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ is_decision Γ dp }}
       (App (Val (dp @!! go.GoType.PointerType decision.ty @!! go!"get")) (Val #()))
     {{ (v : GoString) (k : Bool) (n : w64), RET (PairV (PairV #v #k) #n);
@@ -522,7 +522,7 @@ theorem own_net_me (nt : Loc) (Φ : message → IProp GF) (nd : Loc) (me : w64) 
     iframe
   · iexact H2
 
-theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ : Names)
+theorem announce.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ : Names)
     (nt nd : Loc) (amap : GMap w64 GoString) (ids : List w64) (dp : Loc) (meId : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ is_node nd (msgOK Γ) amap ids ∗
         own_net nt (msgOK Γ) nd meId ∗ is_decision Γ dp }}
@@ -536,7 +536,7 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
     $$ [sent ticks]
   · iexists _, _; iframe
   wp_for HI
-  wp_apply wp_decision_get Γ dp $$ [$Hd] as %v %k %n Hif
+  wp_apply decision.get.wp_proof Γ dp $$ [$Hd] as %v %k %n Hif
   cases k
   case false =>
     wp_auto
@@ -552,7 +552,7 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
       · iexists _; iframe; ipureintro; word
       wp_for HC
       wp_if_destruct
-      · wp_apply wp_netBoxId
+      · wp_apply netBoxId.wp_proof
         have hc4 : uint.nat c < nC := by have := nC_bounds; word
         wp_apply wp_send (msgOK Γ) nt nd amap ids meId _ $$ [$Hnode $Hnet] as Hnet
         · isplitr
@@ -575,7 +575,7 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
     · iexists _; iframe; ipureintro; word
     wp_for HC
     wp_if_destruct
-    · wp_apply wp_netBoxId
+    · wp_apply netBoxId.wp_proof
       have hc4 : uint.nat c < nC := by have := nC_bounds; word
       wp_apply wp_send (msgOK Γ) nt nd amap ids meId _ $$ [$Hnode $Hnet] as Hnet
       · isplitr
@@ -592,7 +592,7 @@ theorem wp_announce (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG)) (Γ :
     wp_for_post
     iframe; iexists _, _; iframe
 
-theorem wp_runLearner (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG))
+theorem runLearner.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG))
     (wp_learn : learner.learn.spec (GF := GF) (hG := hG)) (Γ : Names)
     (lp nt nd : Loc) (amap : GMap w64 GoString) (ids : List w64) (id : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ own_learner Γ lp id ∗ is_node nd (msgOK Γ) amap ids ∗
@@ -617,11 +617,11 @@ theorem wp_runLearner (wp_send : tcpNetwork.send.spec (GF := GF) (hG := hG))
   irename : (iprop("_" ∷ True) : IProp GF) => Hjunk
   iclear Hjunk
   wp_apply wp_fork $$ [Hnet]
-  · wp_apply wp_announce wp_send Γ nt nd amap ids «$r0_ptr» id $$ [$Hnode $Hnet $Hd] as %hf
+  · wp_apply announce.wp_proof wp_send Γ nt nd amap ids «$r0_ptr» id $$ [$Hnode $Hnet $Hd] as %hf
     exact hf.elim
   wp_for
   wp_apply wp_learn Γ lp id $$ [$Hl] as %v ⟨Hl, #Hch, %Hv⟩
-  wp_apply wp_decision_set Γ «$r0_ptr» v $$ [$Hd $Hch]
+  wp_apply decision.set.wp_proof Γ «$r0_ptr» v $$ [$Hd $Hch]
   · ipureintro; exact Hv
   wp_for_post
   iframe
@@ -642,7 +642,7 @@ theorem RunServer.wp_proof
   wp_start as ⟨#Hpx, #Hsl, #Hprotos, Hst⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_agentAddrs sl addrs hal $$ [$Hsl] as %am Ham
+  wp_apply agentAddrs.wp_proof sl addrs hal $$ [$Hsl] as %am Ham
   ihave #Hmap := allProtos_map Γ addrs (agentMap addrs) (agentMap_in hal) $$ Hprotos
   have hb : 0 ≤ sint.Z (me - W64 1) ∧ sint.Z (me - W64 1) < sint.Z sl.len := by word
   have ham : addrs[(sint.Z (me - W64 1)).toNat]? = some (addrs.getD (uint.nat me - 1) []) := by
@@ -678,7 +678,7 @@ theorem RunServer.wp_proof
     cleanup_bool_decide
     wp_auto
     wp_apply wp_network (msgOK Γ) nd (agentMap addrs) [me] me $$ [$Hnode] as %nt Hnt
-    wp_apply wp_learnerIds as %lsl Hlsl
+    wp_apply learnerIds.wp_proof as %lsl Hlsl
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hlsl with #Hlsl
     imodintro
@@ -696,7 +696,7 @@ theorem RunServer.wp_proof
   · wp_if_destruct
     · have hlid : W64 2001 + (me - W64 (nA : Int) - W64 1) ∈ lrnIds :=
         lrn_id_mem _ (by word)
-      wp_apply wp_netLearnerId
+      wp_apply netLearnerId.wp_proof
       generalize hl : W64 2001 + (me - W64 (nA : Int) - W64 1) = lid at hlid
       wp_apply wp_slice_literal
       isplitr
@@ -722,7 +722,7 @@ theorem RunServer.wp_proof
       cleanup_bool_decide
       wp_auto
       wp_apply wp_network (msgOK Γ) nd (agentMap addrs) [lid] lid $$ [$Hnode] as %nt Hnt
-      wp_apply wp_acceptorIds as %asl Hasl
+      wp_apply acceptorIds.wp_proof as %asl Hasl
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hasl with #Hasl
       imodintro
@@ -731,7 +731,7 @@ theorem RunServer.wp_proof
         iframe Hpx Hnode Hnt Hasl
         ipureintro; simp
       wp_apply wp_network (msgOK Γ) nd (agentMap addrs) [lid] lid $$ [$Hnode] as %nt2 Hnt2
-      wp_apply wp_runLearner wp_send wp_learn Γ lp nt2 nd (agentMap addrs) [lid] lid
+      wp_apply runLearner.wp_proof wp_send wp_learn Γ lp nt2 nd (agentMap addrs) [lid] lid
         $$ [$Hlp $Hnode $Hnt2] as %hf
       exact hf.elim
     · exfalso; word
@@ -784,7 +784,7 @@ theorem NetCluster.Propose.wp_proof
   unfold clientTok
   icases Htoks with ⟨Hrtok, Hptok, Hdtok⟩
   wp_auto
-  wp_apply wp_netBoxId
+  wp_apply netBoxId.wp_proof
   wp_apply wp_network (msgOK Γ) nd (agentMap addrs) (clientIds c) (W64 3001 + c) $$ [$Hnode] as %box Hbox
   have hbox : W64 3001 + c ∈ clientIds c := (box_ids c hc).2.2.2.2
   wp_for
@@ -797,8 +797,8 @@ theorem NetCluster.Propose.wp_proof
     iframe
   wp_auto
   wp_for_post
-  wp_apply wp_netProposerId
-  wp_apply wp_netProposerId
+  wp_apply netProposerId.wp_proof
+  wp_apply netProposerId.wp_proof
   wp_apply wp_network (msgOK Γ) nd (agentMap addrs) (clientIds c) (W64 1001 + c) $$ [$Hnode] as %nt Hnt
   obtain ⟨hpid, hpc⟩ := prop_ids c hc
   wp_apply wp_newProposer Γ (W64 1001 + c) v nt nd (agentMap addrs) (clientIds c) asl hpid hv

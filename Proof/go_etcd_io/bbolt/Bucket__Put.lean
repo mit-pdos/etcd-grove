@@ -36,7 +36,7 @@ theorem Bucket.Put_storage.wp_proof (hclone : cloneBytes.spec (GF := GF) (hG := 
     (hEq : bytes.Equal.spec (GF := GF) (hG := hG)) :
     Bucket.Put_storage.spec (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ T b n m key value kb vb dk dv
-  exact Write.Bucket.Put.wp_writer hclone hcur hseek hnode hput hEq tx γ T b n m key value kb vb dk dv
+  exact Write.Bucket.Put.wp_proofWriter hclone hcur hseek hnode hput hEq tx γ T b n m key value kb vb dk dv
     (fun X h => gensOK_handle_bktLoc T X h)
 
 theorem Bucket.Put_fmt.wp_proof (hPut : Bucket.Put_storage.spec (GF := GF) (hG := hG)) :

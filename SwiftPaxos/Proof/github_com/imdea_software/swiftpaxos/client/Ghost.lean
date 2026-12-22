@@ -74,7 +74,7 @@ theorem client.Ghost.Invoke.wp_proof : client.Ghost.Invoke.specG (hG := hG) := b
   wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv4 ⟨%Hpv4, Hpr⟩
   · iframe Hp Hpr
   wp_auto
-  wp_apply client.Ghost.resolveBytes.wp $$ [Hpr] as ⟨%pv5, %Hpv5, Hpr⟩
+  wp_apply client.Ghost.resolveBytes.wp_proof $$ [Hpr] as ⟨%pv5, %Hpv5, Hpr⟩
   · iframe Hp Hpr Hv
   have hpvs : pvs.map sp.valW = sp.encP (.inv x c) ++ pv5.map sp.valW := by
     have : pvs = sp.encV (.inv x c) ++ pv5 := by
@@ -120,7 +120,7 @@ theorem client.Ghost.Accept.wp_proof : client.Ghost.Accept.specG (hG := hG) := b
   wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv3 ⟨%Hpv3, Hpr⟩
   · iframe Hp Hpr
   wp_auto
-  wp_apply client.Ghost.resolveBytes.wp $$ [Hpr] as ⟨%pv4, %Hpv4, Hpr⟩
+  wp_apply client.Ghost.resolveBytes.wp_proof $$ [Hpr] as ⟨%pv4, %Hpv4, Hpr⟩
   · iframe Hp Hpr Hv
   ihave %Hlen := ownSlice_len $$ Hv
   have hv : v.length < 2 ^ 64 := by rw [Hlen.1]; word

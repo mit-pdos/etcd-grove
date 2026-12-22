@@ -229,7 +229,7 @@ theorem Coordinator.wp_proof [craq_dist.DeployCfg]
   rw [decide_eq_true hWF]
   (try iintro -)
   wp_auto
-  wp_apply wp_Register wp_SetCodec $$ [Hcf] as #Hcs
+  wp_apply Register.wp_proof wp_SetCodec $$ [Hcf] as #Hcs
   · iframe
   (try wp_auto)
   ihave #Hready : rpcReady $$ []
@@ -327,7 +327,7 @@ theorem rpcReady_env : rpcReady (hG := hG) ⊢ rpcEnv := by
   unfold rpcReady; iintro ⟨-, -, #H⟩; iexact H
 
 /-- `runNode(d, i, conf)`: chain machine `i`'s node at its address `a`. -/
-theorem wp_runNode [craq_dist.DeployCfg]
+theorem runNode.wp_proof [craq_dist.DeployCfg]
     (wp_RegisterName : net.rpc.RegisterName.spec_fresh (GF := GF) (hG := hG))
     (wp_HandleHTTP : net.rpc.HandleHTTP.spec (GF := GF) (hG := hG))
     (wp_kvNew : kv.wp_New.spec (GF := GF) (hG := hG))
@@ -478,7 +478,7 @@ theorem wp_runNode [craq_dist.DeployCfg]
   iapply HΦ $$ Htok
 
 /-- **A chain machine**, `Node(d, i)`: its codec registered, it waits for the configuration
-(`awaitConf` in a goroutine), runs its node (`wp_runNode`), then idles. The nodes' `errOk` (F3,
+(`awaitConf` in a goroutine), runs its node (`runNode.wp_proof`), then idles. The nodes' `errOk` (F3,
 `HE`; discharged by `nodeSpec_errOk`). -/
 theorem Node.wp_proof [craq_dist.DeployCfg]
     (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
@@ -524,7 +524,7 @@ theorem Node.wp_proof [craq_dist.DeployCfg]
   wp_auto
   wp_if_destruct
   · exfalso; word
-  wp_apply wp_Register wp_SetCodec $$ [Hcf] as #Hcs
+  wp_apply Register.wp_proof wp_SetCodec $$ [Hcf] as #Hcs
   · iframe
   wp_apply (wp_make_conf_chan (uint.nat (W64 (craq_dist.DeployCfg.cfgD.nodes.length : Int))))
     as %ch ⟨%γch, #Hbag⟩
@@ -547,7 +547,7 @@ theorem Node.wp_proof [craq_dist.DeployCfg]
   wp_apply wp_recv_msg _ γch ch $$ [] as %m Hm
   · iframe #
   (try wp_auto)
-  wp_apply wp_runNode wp_RegisterName wp_HandleHTTP wp_kvNew wp_nNew wp_nStart h_nsvc h_fact wp_NewCC
+  wp_apply runNode.wp_proof wp_RegisterName wp_HandleHTTP wp_kvNew wp_nNew wp_nStart h_nsvc h_fact wp_NewCC
       wp_LAS cfg v i na _ htb hcfg hna $$ [Hmux Hdsv Hres Htk Htok] as Htok
   · iframe Hmux Hdsv Hres Htk Htok
     iframe #

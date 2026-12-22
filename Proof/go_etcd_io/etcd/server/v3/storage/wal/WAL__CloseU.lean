@@ -52,7 +52,7 @@ theorem pipeTmp_memU (n : Nat) : pipeTmp n ∈ walTmps := by
   unfold pipeTmp walTmps; split <;> simp
 
 /-- See the file header. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofUnnamed
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
     (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_syncC : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specC (W := W) P Mr)
@@ -347,7 +347,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_unnamed
   imodintro
   iframe Hnc
   -- the directory's `Close`
-  wp_apply os.File.Close.wp_dirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 ⟨#Hek3, -⟩
+  wp_apply os.File.Close.wp_proofDirS df2 dfd2 dnm2 j ph $$ [Hdff Hdfd] as %err3 ⟨#Hek3, -⟩
   · iframe; iexact Hosinv
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]

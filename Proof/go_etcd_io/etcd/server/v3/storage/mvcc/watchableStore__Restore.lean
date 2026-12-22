@@ -239,7 +239,7 @@ theorem mvcc.rs_union_insert (Wu T : GMap Loc mvcc.WatchRange) (k : Loc) (r : mv
 /-- `s.Restore(b')` of the watchable store (`watchable_store.go:207-220`): `store.Restore`
 under the lock, every synced watcher moved to the unsynced group with its restore flag set, the
 synced group fresh; the lock's state the restored one (`WsState.restoreSt`). -/
-theorem mvcc.watchableStore.Restore.wp_with
+theorem mvcc.watchableStore.Restore.wp_proofWith
     (hNew : mvcc.newWatcherGroup.spec (GF := GF) (hG := hG))
     (hAdd : mvcc.watcherGroup.add.spec (GF := GF) (hG := hG))
     (s st : Loc) (γ : mvcc.WsNames) (b' : GoInterface) (d' : mvcc.KBReal) (γb' : GName)
@@ -500,7 +500,7 @@ theorem mvcc.watchableStore.Restore.wp_proof
     (hAdd : mvcc.watcherGroup.add.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.Restore.spec (GF := GF) (hG := hG) := by
   intro s st γ b' d' γb' P' R c r Ls Rr hkH dqh PreH QH PostH XH YH hR
-  exact mvcc.watchableStore.Restore.wp_with hNew hAdd
+  exact mvcc.watchableStore.Restore.wp_proofWith hNew hAdd
     s st γ b' d' γb' P' R c r Ls Rr hkH dqh PreH QH PostH XH YH
     (mvcc.restoreImageM d' γb' ([[], []] ++ R) r) Rr 1 (fun p => mvcc.writerFrag (γ.st.withPhys p))
     (fun L => hRestore st γ.st b' d' γb' P' L R c r Ls Rr hkH dqh PreH QH PostH XH YH hR)
@@ -511,7 +511,7 @@ theorem mvcc.watchableStore.Restore.wp_timer
     (hAdd : mvcc.watcherGroup.add.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.Restore.specT (GF := GF) (hG := hG) := by
   intro s st γ b' d' γb' P' R c r Ls Rr hkH dqh PreH QH PostH XH YH D M Z hR hon hd hM
-  exact mvcc.watchableStore.Restore.wp_with hNew hAdd
+  exact mvcc.watchableStore.Restore.wp_proofWith hNew hAdd
     s st γ b' d' γb' P' R c r Ls
     iprop(Rr ∗ mvcc.api.restoreTimerHandoff (mvcc.api.mvccNameOf γ.st) d' D M Z)
     hkH dqh PreH QH PostH XH YH

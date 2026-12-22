@@ -1,7 +1,7 @@
 /-
 `MainLogger`'s run, generic in the keep mode `K` and the lessor name `γl` (P4-11, moved here by P4-12 out of the
 proof module `MainLogger.lean` so that the defs-tier crash boot `crash/MemberCrashBoot.lean` can use it): the
-`NewServer` step `MainLogger.nsStepC`, the `Serve` step `MainLogger.serveStepC` and the run `MainLogger.wp_runC`.
+`NewServer` step `MainLogger.nsStepC`, the `Serve` step `MainLogger.serveStepC` and the run `MainLogger.wp_proofRunC`.
 `MainLogger.wp_proof`'s auth-off case is its instance `K = false`; the member's crash boot (P4) its instance
 `K = true` at a fresh lessor name.
 -/
@@ -57,7 +57,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **The `NewServer` step of `MainLogger.wp_runC`** (P4-11): given `serverConfig`'s post at the member's
+/-- **The `NewServer` step of `MainLogger.wp_proofRunC`** (P4-11): given `serverConfig`'s post at the member's
 configuration `cv` and peer list `pl`, `proxyEnvSet`'s `noProxyEnv` and the thread token, `NewServer` at that
 configuration either fails (the token back) or builds the member at keep mode `K` and some lessor name `γl`
 satisfying `Pl` (`memberBuiltLK K … γl`, not yet served; P4-33: `γl` existential, so that a restart can build at
@@ -69,7 +69,7 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γn : NetNames GF)
     (idm : w64) (lm : lease.Mode) (Γ : DistView)
     -- (#99 boot8, 2026-12-19) what the built row's request names satisfy (default: `kvCongr` to the view's; the dist
-    -- member's run adds `v3rpc.memberOf`, the source of the peer hashKV route's answer contract, `wp_runC`'s `hSrc`)
+    -- member's run adds `v3rpc.memberOf`, the source of the peer hashKV route's answer contract, `wp_proofRunC`'s `hSrc`)
     (ReqOK : ReqNames → Prop := fun ρ => kvCongr ρ.rd.kv Γ.kv) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
       (pu cu : GoSlice) (fgp : Loc) (bch : Bool) (Φe : val → IProp GF),
@@ -96,7 +96,7 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
       WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }}) -∗ Φe #rb) -∗
     WP (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir')) {{ Φe }})
 
-/-- **The `Serve` step of `MainLogger.wp_runC`** (P4-11): `etcdstart.Serve` at the member's client address, from
+/-- **The `Serve` step of `MainLogger.wp_proofRunC`** (P4-11): `etcdstart.Serve` at the member's client address, from
 the started member at keep mode `K` and lessor name `γl` (`memberUpLK K … γl`), its request names' KV names
 `kvCongr` to the view `Γ`'s. At `K = false` from `Serve_dist.spec`, at `K = true` from `Serve_dist.specCanon`. -/
 abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Loc) (m : Member) (idm : w64)
@@ -120,7 +120,7 @@ abstract (captured by the `NewServer` step `MainLogger.nsStepC`), the `Serve` st
 `holdForever`. The `Serve` step is taken at every lessor name `γl` satisfying `Pl`, since the `NewServer` step
 chooses it (P4-33). `MainLogger.wp_proof`'s auth-off case is the instance `K = false`, `Pl = (· = c.ls idm)`; the
 member's crash boot (P4) the instance `K = true`, `Pl = fun _ => True`. -/
-theorem MainLogger.wp_runC
+theorem MainLogger.wp_proofRunC
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))

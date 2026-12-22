@@ -174,7 +174,7 @@ theorem errNE_opErr (op : GoString) (src addr e err : GoInterface) :
   · ipureintro; exact opError_ptr_isError
   imodintro
   iintro %Φ HΦ
-  iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+  iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg %hmsg
   iapply HΦ; ipureintro; exact net.opErrMsg_ne _ _ hmsg
@@ -202,7 +202,7 @@ theorem errAny_opErrPtr (pe : Loc) (v : net.OpError) :
   · ipureintro; exact opError_ptr_isError
   imodintro
   iintro %Φ HΦ
-  iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+  iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg -
   iapply HΦ
@@ -339,7 +339,7 @@ theorem errSrv_resErr_read (k : NetErr) (src addr : GoInterface)
   · ipureintro; exact opError_ptr_isError
   imodintro
   iintro %Φ HΦ
-  iapply net.wp_OpError_Error $$ Hpe Hok Hsys
+  iapply net.OpError.Error.wp_proof $$ Hpe Hok Hsys
   inext
   iintro %msg %hmsg
   iapply HΦ; ipureintro

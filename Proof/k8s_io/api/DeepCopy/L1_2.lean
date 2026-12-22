@@ -45,7 +45,7 @@ abbrev kd.apps.DaemonSetStatus.DeepCopyInto.spec : Prop :=
     (App (Val (i @!! go.GoType.PointerType _root_.Perennial.k8s_io.api.apps.v1.DaemonSetStatus.ty @!! go!"DeepCopyInto")) (Val #o))
   {{ (v' : _root_.Perennial.k8s_io.api.apps.v1.DaemonSetStatus), RET #(); i ↦{dq} v ∗ kd.apps.DaemonSetStatus.own v dq d ∗ o ↦ v' ∗ kd.apps.DaemonSetStatus.own v' (DFrac.own 1) d }}
 
-theorem kd.apps.DaemonSetStatus.wp_DeepCopyInto : kd.apps.DaemonSetStatus.DeepCopyInto.spec (GF := GF) (hG := hG) := by
+theorem kd.apps.DaemonSetStatus.DeepCopyInto.wp_proof : kd.apps.DaemonSetStatus.DeepCopyInto.spec (GF := GF) (hG := hG) := by
   intro i o v w dq d
   wp_start as ⟨Hi, Hown, Ho⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Ho with ⟨Ho, %Honn⟩
@@ -107,7 +107,7 @@ theorem kd.apps.DaemonSetStatus.wp_DeepCopyInto : kd.apps.DaemonSetStatus.DeepCo
           constructor <;> word
         simp only [hb'.1, hb'.2, and_self, ↓reduceIte]
         wp_auto
-        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.apps.v1.DaemonSetCondition.ty kd.apps.DaemonSetCondition.own kd.apps.DaemonSetCondition.wp_DeepCopyInto v.Conditions' s' vs d.Conditions' dq
+        wp_apply (wp_slice_elem_deepcopy _root_.Perennial.k8s_io.api.apps.v1.DaemonSetCondition.ty kd.apps.DaemonSetCondition.own kd.apps.DaemonSetCondition.DeepCopyInto.wp_proof v.Conditions' s' vs d.Conditions' dq
             (sint.nat v.Conditions'.len) j x hx (by omega) (by word)) $$ [Hs Hl Hc] as ⟨Hs, Hl, Hc⟩
         · iframe
         try wp_auto

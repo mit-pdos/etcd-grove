@@ -1878,7 +1878,7 @@ theorem restartCommitLaw_rt_lc [HasExt reflectExt]
     iframe Hnext Ho Hpr
     iunfold restartPendingKB; iright; iframe HG HK
 
-/-! ### 8. Interval 1A pre-`NewServer` gate (`restartPreGate`, `onPreCommitUnsafe_wp_fk`, `hooks_rtHeldG`, `restartOpenGateInv`) -/
+/-! ### 8. Interval 1A pre-`NewServer` gate (`restartPreGate`, `storage.BackendHooks.OnPreCommitUnsafe.wp_proofFk`, `hooks_rtHeldG`, `restartOpenGateInv`) -/
 
 /-- Pure data-preservation relation across Interval 1A (open -> `CreateMetaBucket` -> `OnPreCommitUnsafe` ->
 `NewServer` `boot_storageRMP`): key-bucket view, compaction meta keys, and lease-primary claim key
@@ -1998,7 +1998,7 @@ instance saveReqFk_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t :
 /-- Local `OnPreCommitUnsafe` proof carrying `fkVals` and claim-key preservation from `saveReqFk`
 through the optional `confState` put (mirroring `BackendHooks__OnPreCommitUnsafe.wp_proofGH`
 without touching `storage/` or `Spec/`). -/
-theorem onPreCommitUnsafe_wp_fk
+theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proofFk
     (hCS : EtcdGrove.schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG))
     (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hID : EtcdGrove.schema.bucket.ID.spec (GF := GF) (hG := hG))
@@ -2193,7 +2193,7 @@ theorem hooks_rtHeldG
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
   isplitr; · ipureintro; exact ⟨rfl, Or.inl (by unfold go_etcd_io.etcd.server.v3.storage.BackendHooks.ty; rfl)⟩
   iintro !> %st %stop %m %u %Φ !> ⟨#HG, Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
-  iapply (onPreCommitUnsafe_wp_fk hCS hPut hID hName hSafe R γ P W Pk iprop(True) Pb Pr Hk b t bh ix lg st
+  iapply (storage.BackendHooks.OnPreCommitUnsafe.wp_proofFk hCS hPut hID hName hSafe R γ P W Pk iprop(True) Pb Pr Hk b t bh ix lg st
       Pk Pkh stop m u hH) $$ [Hl HPk HPr Hpay]
   · iframe Hspkg Hbpkg Hsch Hh Hs Hdirty Ht Hl HPk HPr Hpay
     ipureintro; exact Hpre

@@ -277,7 +277,7 @@ theorem errNotFound_of_init :
 
 /-- `s.lookup(key)`: the key's slice and whether it is present (a present key's slice is not
 empty). -/
-theorem wp_lookup (p mp : Loc) (m : GMap GoString GoSlice) (k : GoString) (ps : List Loc)
+theorem kv.KV.lookup.wp_proof (p mp : Loc) (m : GMap GoString GoSlice) (k : GoString) (ps : List Loc)
     (Hne : (m !! k).isSome → ps ≠ []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.store.kv ∗
         structFieldRef store.kv.KV go!"items" p ↦□ mp ∗ mp ↦$ m ∗

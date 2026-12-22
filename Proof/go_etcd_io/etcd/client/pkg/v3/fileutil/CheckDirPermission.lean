@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/CheckDirPermission.lean`, over
-`Exist`, `os.Stat.wp_dirS` and `fmt.ErrorfStrs.spec`. Lean-first (`wal-leaf5`).
+`Exist`, `os.Stat.wp_proofDirS` and `fmt.ErrorfStrs.spec`. Lean-first (`wal-leaf5`).
 -/
 module
 
@@ -34,7 +34,7 @@ theorem wp_statDir_err' (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : 
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
         osCallPerm (callKey R p) qc }} := by
   iintro %Φ Hpre HΦ
-  wp_apply os.Stat.wp_dirS p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
+  wp_apply os.Stat.wp_proofDirS p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
   iapply HΦ
   iframe
 
@@ -66,7 +66,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission.wp_proof
     iframe
   rw [decide_eq_true he]
   wp_auto
-  wp_apply os.Stat.wp_dirS p R J dq qc $$ [Hp Hperm] as %fi %err2 ⟨Hp, Hperm, Hres⟩
+  wp_apply os.Stat.wp_proofDirS p R J dq qc $$ [Hp Hperm] as %fi %err2 ⟨Hp, Hperm, Hres⟩
   · iframe; isplitl [] <;> iassumption
   icases Hres with (⟨%fs, %sz, ⟨%he2, %hfi⟩, Hfs⟩ | %he2)
   rotate_left

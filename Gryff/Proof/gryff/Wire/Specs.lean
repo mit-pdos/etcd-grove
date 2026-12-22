@@ -95,7 +95,7 @@ theorem Key.wp_Unmarshal (t : Loc) (v0 : src.state.Key) (br : Loc) (rd : RSt GF)
           Key.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Key.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.state.Key) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Key.wp_Unmarshal_proof t v0 br rd I R
+  exact Key.Unmarshal.wp_proof t v0 br rd I R
 
 end state
 
@@ -131,7 +131,7 @@ theorem Value.wp_Unmarshal (t : Loc) (v0 : src.state.Value) (br : Loc) (rd : RSt
           Value.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Value.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.state.Value) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Value.wp_Unmarshal_proof t v0 br rd I R
+  exact Value.Unmarshal.wp_proof t v0 br rd I R
 
 end state
 
@@ -167,7 +167,7 @@ theorem Command.wp_Unmarshal (t : Loc) (v0 : src.state.Command) (br : Loc) (rd :
           Command.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Command.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.state.Command) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Command.wp_Unmarshal_proof t v0 br rd I R
+  exact Command.Unmarshal.wp_proof t v0 br rd I R
 
 end state
 
@@ -239,7 +239,7 @@ theorem ValTag.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.ValTag) (br : Loc) (r
           ValTag.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ ValTag.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.ValTag) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact ValTag.wp_Unmarshal_proof t v0 br rd I R
+  exact ValTag.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -275,7 +275,7 @@ theorem Dep.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Dep) (br : Loc) (rd : RS
           Dep.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Dep.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Dep) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Dep.wp_Unmarshal_proof t v0 br rd I R
+  exact Dep.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -311,7 +311,7 @@ theorem Read.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Read) (br : Loc) (rd : 
           Read.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Read.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Read) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Read.wp_Unmarshal_proof t v0 br rd I R
+  exact Read.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -347,7 +347,7 @@ theorem ReadReply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.ReadReply) (br : L
           ReadReply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ ReadReply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.ReadReply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact ReadReply.wp_Unmarshal_proof t v0 br rd I R
+  exact ReadReply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -383,7 +383,7 @@ theorem Write.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Write) (br : Loc) (rd 
           Write.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Write.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Write) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Write.wp_Unmarshal_proof t v0 br rd I R
+  exact Write.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -419,7 +419,7 @@ theorem WriteReply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.WriteReply) (br :
           WriteReply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ WriteReply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.WriteReply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact WriteReply.wp_Unmarshal_proof t v0 br rd I R
+  exact WriteReply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -455,7 +455,7 @@ theorem RMW.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.RMW) (br : Loc) (rd : RS
           RMW.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ RMW.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.RMW) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact RMW.wp_Unmarshal_proof t v0 br rd I R
+  exact RMW.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -491,7 +491,7 @@ theorem RMWReply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.RMWReply) (br : Loc
           RMWReply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ RMWReply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.RMWReply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact RMWReply.wp_Unmarshal_proof t v0 br rd I R
+  exact RMWReply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -527,7 +527,7 @@ theorem Read1Proxied.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Read1Proxied) (
           Read1Proxied.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Read1Proxied.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Read1Proxied) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Read1Proxied.wp_Unmarshal_proof t v0 br rd I R
+  exact Read1Proxied.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -563,7 +563,7 @@ theorem Read1Reply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Read1Reply) (br :
           Read1Reply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Read1Reply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Read1Reply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Read1Reply.wp_Unmarshal_proof t v0 br rd I R
+  exact Read1Reply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -599,7 +599,7 @@ theorem Read2Proxied.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Read2Proxied) (
           Read2Proxied.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Read2Proxied.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Read2Proxied) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Read2Proxied.wp_Unmarshal_proof t v0 br rd I R
+  exact Read2Proxied.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -635,7 +635,7 @@ theorem Read2Reply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Read2Reply) (br :
           Read2Reply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Read2Reply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Read2Reply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Read2Reply.wp_Unmarshal_proof t v0 br rd I R
+  exact Read2Reply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -671,7 +671,7 @@ theorem Write1Proxied.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Write1Proxied)
           Write1Proxied.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Write1Proxied.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Write1Proxied) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Write1Proxied.wp_Unmarshal_proof t v0 br rd I R
+  exact Write1Proxied.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -707,7 +707,7 @@ theorem Write1Reply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Write1Reply) (br
           Write1Reply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Write1Reply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Write1Reply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Write1Reply.wp_Unmarshal_proof t v0 br rd I R
+  exact Write1Reply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -743,7 +743,7 @@ theorem Write2Proxied.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Write2Proxied)
           Write2Proxied.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Write2Proxied.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Write2Proxied) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Write2Proxied.wp_Unmarshal_proof t v0 br rd I R
+  exact Write2Proxied.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -779,7 +779,7 @@ theorem Write2Reply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Write2Reply) (br
           Write2Reply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Write2Reply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Write2Reply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Write2Reply.wp_Unmarshal_proof t v0 br rd I R
+  exact Write2Reply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -815,7 +815,7 @@ theorem PreAccept.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.PreAccept) (br : L
           PreAccept.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ PreAccept.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.PreAccept) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact PreAccept.wp_Unmarshal_proof t v0 br rd I R
+  exact PreAccept.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -851,7 +851,7 @@ theorem PreAcceptReply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.PreAcceptRepl
           PreAcceptReply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ PreAcceptReply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.PreAcceptReply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact PreAcceptReply.wp_Unmarshal_proof t v0 br rd I R
+  exact PreAcceptReply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -887,7 +887,7 @@ theorem EAccept.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.EAccept) (br : Loc) 
           EAccept.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ EAccept.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.EAccept) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact EAccept.wp_Unmarshal_proof t v0 br rd I R
+  exact EAccept.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -923,7 +923,7 @@ theorem ECommit.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.ECommit) (br : Loc) 
           ECommit.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ ECommit.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.ECommit) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact ECommit.wp_Unmarshal_proof t v0 br rd I R
+  exact ECommit.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -995,7 +995,7 @@ theorem PrepareReply.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.PrepareReply) (
           PrepareReply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ PrepareReply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.PrepareReply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact PrepareReply.wp_Unmarshal_proof t v0 br rd I R
+  exact PrepareReply.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -1031,7 +1031,7 @@ theorem Executed.wp_Unmarshal (t : Loc) (v0 : src.gryffproto.Executed) (br : Loc
           Executed.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Executed.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.gryffproto.Executed) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Executed.wp_Unmarshal_proof t v0 br rd I R
+  exact Executed.Unmarshal.wp_proof t v0 br rd I R
 
 end gryffproto
 
@@ -1139,7 +1139,7 @@ theorem Prepare.wp_Unmarshal (t : Loc) (v0 : src.epaxosproto.Prepare) (br : Loc)
           Prepare.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ Prepare.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.epaxosproto.Prepare) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact Prepare.wp_Unmarshal_proof t v0 br rd I R
+  exact Prepare.Unmarshal.wp_proof t v0 br rd I R
 
 end epaxosproto
 
@@ -1175,7 +1175,7 @@ theorem PreAcceptOK.wp_Unmarshal (t : Loc) (v0 : src.epaxosproto.PreAcceptOK) (b
           PreAcceptOK.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ PreAcceptOK.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.epaxosproto.PreAcceptOK) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact PreAcceptOK.wp_Unmarshal_proof t v0 br rd I R
+  exact PreAcceptOK.Unmarshal.wp_proof t v0 br rd I R
 
 end epaxosproto
 
@@ -1211,7 +1211,7 @@ theorem AcceptReply.wp_Unmarshal (t : Loc) (v0 : src.epaxosproto.AcceptReply) (b
           AcceptReply.own t (DFrac.own 1) m ∗ ownReader br rd I (R ++ AcceptReply.enc m)) ∨
         (⌜err ≠ interface.nil⌝ ∗ rdErr rd err ∗ ∃ (v : src.epaxosproto.AcceptReply) (R' : List w8),
           t ↦ v ∗ ownReader br rd I (R ++ R')) }} := by
-  exact AcceptReply.wp_Unmarshal_proof t v0 br rd I R
+  exact AcceptReply.Unmarshal.wp_proof t v0 br rd I R
 
 end epaxosproto
 

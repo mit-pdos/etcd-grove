@@ -67,7 +67,7 @@ theorem create_writes_touch (J i : Ino) (s0 : Nat) :
   · cases hw
 
 /-- See the file header: the open. -/
-theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (N : Namespace)
+theorem os.OpenFile.wp_proofSnapTouch (sd : GoString) (flag : w64) (perm : w32) (N : Namespace)
     (P : Ino → NamesH → IProp GF) (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac)
     (qc : Qp) (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
@@ -159,9 +159,9 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (N : 
           iexact Hto'
         rw [decide_eq_false (show e ≠ W64 4 from he4)]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+        wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
         try wp_auto
         wp_for_post
         iapply HΦ
@@ -240,9 +240,9 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (N : 
         iexact Hto'
       rw [decide_eq_false (show e ≠ W64 4 from he4)]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -362,9 +362,9 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (N : 
         iexact Hto'
       rw [decide_eq_false (show e ≠ W64 4 from he4)]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
-      wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+      wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
       try wp_auto
       wp_for_post
       iapply HΦ
@@ -417,9 +417,9 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (N : 
       iexact Hto'
     rw [decide_eq_false (show e ≠ W64 4 from he4)]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
-    wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+    wp_apply os.modelPathError.wp_proofOk _ _ e he0 $$ Hsys as %pe #Hok
     try wp_auto
     wp_for_post
     iapply HΦ
@@ -437,7 +437,7 @@ theorem os.OpenFile.wp_snapTouch (sd : GoString) (flag : w64) (perm : w32) (N : 
     iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
 
 /-- See the file header: `os.WriteFile(sd/.touch, "", perm)`. -/
-theorem os.WriteFile.wp_snapTouch (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) (sd : GoString)
+theorem os.WriteFile.wp_proofSnapTouch (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) (sd : GoString)
     (sl : GoSlice) (dqs : DFrac) (perm : w32) (N : Namespace) (P : Ino → NamesH → IProp GF)
     (hP : PinOpenLaw N sd P) (J : Ino) (h : NamesH) (R : Roots) (dq : DFrac) (qc : Qp)
     (hpm : perm &&& W32 0o600 = W32 0o600) :
@@ -450,7 +450,7 @@ theorem os.WriteFile.wp_snapTouch (wp_Close : os.File.Close.spec (GF := GF) (hG 
           ⌜err = interface.nil → ∃ i, hc.cur !! go!".touch" = some (.file i)⌝ }} := by
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hpin, #Hlb, Hto, Hsl⟩
   wp_auto
-  wp_apply os.OpenFile.wp_snapTouch sd (W64 1 ||| W64 64 ||| W64 512) perm N P hP J h R dq qc
+  wp_apply os.OpenFile.wp_proofSnapTouch sd (W64 1 ||| W64 64 ||| W64 512) perm N P hP J h R dq qc
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide) hpm
       $$ [Hp Hperm Hpin Hto] as %f %err ⟨Hp, Hperm, %hc, Hpin, #Hlbc, Hto, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption

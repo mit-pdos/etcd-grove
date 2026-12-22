@@ -68,7 +68,7 @@ local macro "rr_ok" : tactic => `(tactic| (
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- Retain the requested-log bound when the caller supplies the publishing permission. -/
-theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
+theorem EtcdServer.raftRequest.wp_proofFloor (floor : Bool)
     (hP : EtcdServer.processInternalRaftRequestOnce.specFloor (GF := GF) (hG := hG) floor)
     (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
     (hV : context.ValueStartTime.spec (GF := GF) (hG := hG))
@@ -235,7 +235,7 @@ theorem EtcdServer.raftRequest.wp_proof
     (hIS : traceutil.Trace.InsertStep.spec (GF := GF) (hG := hG))
     (hLL : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG)) :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) := by
-  exact EtcdServer.raftRequest.wp_floor false hP hSp hV hGS hSS hIS hLL
+  exact EtcdServer.raftRequest.wp_proofFloor false hP hSp hV hGS hSS hIS hLL
 
 end proof
 

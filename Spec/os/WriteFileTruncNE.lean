@@ -3,7 +3,7 @@
 `fileutil.IsDirWriteable.specNET`: a `.touch` left over by a crash between the probe's create and its remove):
 `Spec/os/WriteFileTrunc.lean`'s `specTruncS` where the file system does not fail (`FsNoErr`) and `d/b` fits: `nil`.
 Go opens with `O_WRONLY|O_CREATE|O_TRUNC`, so the existing file is truncated, not an error. Proved in
-`Proof/os/WriteFileTruncNE.lean` over the truncating open (`os.OpenFile.wp_truncS`, whose error arm is witnessed),
+`Proof/os/WriteFileTruncNE.lean` over the truncating open (`os.OpenFile.wp_proofTruncS`, whose error arm is witnessed),
 the empty `Write`'s no-error hypothesis (`os.File.Write.specEmptyNE`, #92 7629824180) and `Close`.
 -/
 module

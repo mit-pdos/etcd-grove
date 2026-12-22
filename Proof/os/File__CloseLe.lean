@@ -43,7 +43,7 @@ private abbrev os.File.Close.tripleNELe : Prop :=
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
   {{ RET #(interface.nil : GoInterface); os.ownFile f (-1 : w64) name (DFrac.own 1) }}
 
-private theorem os.File.Close.wp_oldLe : os.File.Close.tripleOldLe (GF := GF) (hG := hG) := by
+private theorem os.File.Close.wp_proofOldLe : os.File.Close.tripleOldLe (GF := GF) (hG := hG) := by
   intro f fd name d
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hlt⟩
@@ -86,7 +86,7 @@ private theorem os.File.Close.wp_oldLe : os.File.Close.tripleOldLe (GF := GF) (h
     simp only [show (go!"close" : GoString).length = 5 from rfl]
     omega
 
-private theorem os.File.Close.wp_NELe : os.File.Close.tripleNELe (GF := GF) (hG := hG) := by
+private theorem os.File.Close.wp_proofNELe : os.File.Close.tripleNELe (GF := GF) (hG := hG) := by
   intro Sio _ hS f fd name d
   unfold os.ownFile
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, Hosfd, Hlt⟩
@@ -119,7 +119,7 @@ theorem os.File.Close.wp_proofLe : os.File.Close.specLe (GF := GF) (hG := hG) :=
   by_cases hne : FsNoErr
   · obtain ⟨Sio, hSio, hs1, hs2, hsp⟩ := hne
     haveI := hs1
-    iapply os.File.Close.wp_NELe Sio hSio f fd name d $$ Hpre
+    iapply os.File.Close.wp_proofNELe Sio hSio f fd name d $$ Hpre
     inext
     iintro Hfo
     iapply HΦ
@@ -128,7 +128,7 @@ theorem os.File.Close.wp_proofLe : os.File.Close.specLe (GF := GF) (hG := hG) :=
     · ipureintro; left; rfl
     unfold fmtErrorOkOrNilLe
     itrivial
-  · iapply os.File.Close.wp_oldLe f fd name d $$ Hpre
+  · iapply os.File.Close.wp_proofOldLe f fd name d $$ Hpre
     inext
     iintro %err ⟨Hfo, #Hok⟩
     iapply HΦ

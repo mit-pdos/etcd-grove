@@ -39,7 +39,7 @@ set_option goose.wp.extras true
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem swift.MFastAckClient.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.MFastAckClient.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (l : Loc) (r b : w32) (x : swift.CommandId) (csl : GoSlice) (cs : List sp.Hash)
     (hwf : sp.hashesWf cs)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
@@ -256,13 +256,13 @@ theorem swift.MFastAckClient.marshal_proof (wp_pv : swift.PutVarint.specH (hG :=
   · ipureintro; rfl
   imodintro
   iintro %wr %S %Q %W %Φ ⟨Hl, Hcs⟩ #Hsink HS #Hpc #HQ HΦ
-  wp_apply swift.MFastAckClient.Marshal.wp wp_pv l r b x csl cs hwf wr S Q W $$
+  wp_apply swift.MFastAckClient.Marshal.wp_proof wp_pv l r b x csl cs hwf wr S Q W $$
     [$Hsink $HS $Hpc $HQ $Hl $Hcs] as ⟨HS, Hl, Hcs⟩
   iapply HΦ $$ [$Hl $Hcs] HS
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem swift.MReply.Marshal.wp (wp_pv : swift.PutVarint.specH (hG := hG))
+theorem swift.MReply.Marshal.wp_proof (wp_pv : swift.PutVarint.specH (hG := hG))
     (l : Loc) (r b : w32) (x : swift.CommandId) (csl vsl : GoSlice) (cs : List sp.Hash)
     (v : List w8) (hwf : sp.hashesWf cs ∧ v.length < 2 ^ 62)
     (wr : GoInterface) (S Q : List w8 → IProp netDistGF) (W : List w8) :
@@ -580,7 +580,7 @@ theorem swift.MReply.marshal_proof (wp_pv : swift.PutVarint.specH (hG := hG)) :
   · ipureintro; rfl
   imodintro
   iintro %wr %S %Q %W %Φ ⟨Hl, Hcs, #Hv⟩ #Hsink HS #Hpc #HQ HΦ
-  wp_apply swift.MReply.Marshal.wp wp_pv l r b x csl vsl cs v hwf wr S Q W $$
+  wp_apply swift.MReply.Marshal.wp_proof wp_pv l r b x csl vsl cs v hwf wr S Q W $$
     [$Hsink $HS $Hpc $HQ $Hl $Hcs $Hv] as ⟨HS, Hl, Hcs⟩
   iapply HΦ $$ [$Hl $Hcs $Hv] HS
 

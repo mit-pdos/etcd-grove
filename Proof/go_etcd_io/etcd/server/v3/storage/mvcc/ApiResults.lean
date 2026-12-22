@@ -71,7 +71,7 @@ theorem mvccApi_store_Close_wp_api : store.Close.spec (GF := GF) :=
     mvcc.store.wp_Close
 
 theorem mvccApi_watchableStore_Close_wp_api : watchableStore.Close.spec (GF := GF) :=
-  watchableStore.Close.wp_api
+  watchableStore.Close.wp_proofApi
     mvcc.store.wp_Close
 
 theorem mvccApi_store_Commit_wp_api : store.Commit.spec (GF := GF) :=
@@ -83,11 +83,11 @@ theorem mvccApi_watchableStore_Commit_wp_api : watchableStore.Commit.spec (GF :=
     mvcc.store.wp_Commit
 
 theorem mvccApi_store_HashStorage_wp_api : store.HashStorage.spec (GF := GF) :=
-  store.HashStorage.wp_api
+  store.HashStorage.wp_proofApi
     mvcc.hashStorage.wp_Store (fun h => mvcc.hashStorage.HashByRev.wp_proof h)
 
 theorem mvccApi_watchableStore_HashStorage_wp_api : watchableStore.HashStorage.spec (GF := GF) :=
-  watchableStore.HashStorage.wp_api
+  watchableStore.HashStorage.wp_proofApi
     mvcc.hashStorage.wp_Store (fun h => mvcc.hashStorage.HashByRev.wp_proof h)
 
 theorem mvccApi_hashByRev_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
@@ -183,7 +183,7 @@ theorem mvccApi_store_Restore_wp_api [ExtSemantics clockExt] [ClockSemOk] [HasEx
     mvcc.store.wp_Restore backend.readTx.wp_UnsafeForEach backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.readTx.wp_RLockBare backend.readTx.wp_RUnlockBare backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut
 
 theorem mvccApi_NewReadOnlyTxnWrite_wp_api : NewReadOnlyTxnWrite.spec (GF := GF) :=
-  NewReadOnlyTxnWrite.wp_api
+  NewReadOnlyTxnWrite.wp_proofApi
 
 theorem mvccApi_txnReadWrite_End_wp_api : txnReadWrite.End.spec (GF := GF) :=
   txnReadWrite.End.wp_api
@@ -299,7 +299,7 @@ theorem mvccApi_watchableStore_Read_wp_api : watchableStore.Read.spec (GF := GF)
     mvcc.store.wp_Read
 
 theorem mvccApi_watchableStore_Write_wp_api : watchableStore.Write.spec (GF := GF) :=
-  watchableStore.Write.wp_api
+  watchableStore.Write.wp_proofApi
     mvcc.store.wp_Write
 
 theorem mvccApi_watchableStoreTxnWrite_End_wp_api : watchableStoreTxnWrite.End.spec (GF := GF) :=

@@ -1,8 +1,8 @@
 /-
 The proofs of `Spec/go_etcd_io/etcd/server/v3/storage/wal/ExistCallees.lean`'s `ReadDir` specs,
-from `fileutil.ReadDir.wp_core` (`ReadDirCore.lean`) over the `os` layer's explicit-error specs
-(`NsChildS.lean`: `os.Open.wp_dirChildS`, `File.Readdirnames.wp_dirChildS`, `os.Open.wp_absentErrS`;
-`NsS.lean`: `File.Close.wp_dirS`; `specAbsentIs` from `ReadDir.specAbsentErr`, a callee spec, since 2026-11-23), given `errors.IsPathErrnoNotExist.spec` as a callee spec (proved
+from `fileutil.ReadDir.wp_proofCore` (`ReadDirCore.lean`) over the `os` layer's explicit-error specs
+(`NsChildS.lean`: `os.Open.wp_proofDirChildS`, `File.Readdirnames.wp_proofDirChildS`, `os.Open.wp_proofAbsentErrS`;
+`NsS.lean`: `File.Close.wp_proofDirS`; `specAbsentIs` from `ReadDir.specAbsentErr`, a callee spec, since 2026-11-23), given `errors.IsPathErrnoNotExist.spec` as a callee spec (proved
 since 2026-11-22, `Proof/errors/IsPathErrnoNotExist.lean`; the Link passes the proof). Lean-first.
 -/
 module
@@ -65,7 +65,7 @@ theorem fileutil.ReadDir.wp_specChildIs
         WP (App (Val (@! os.Open)) (Val #(child d b))) {{ Φ }} := by
     intro Φ
     iintro ⟨#Hinv, #Hsi, #Hos, Hp, Hnp, Hperm, Hn⟩ HΦ
-    wp_apply os.Open.wp_dirChildS d b R jp J Np dq dqp hp qc hb hNp hJ $$ [Hp Hnp Hperm]
+    wp_apply os.Open.wp_proofDirChildS d b R jp J Np dq dqp hp qc hb hNp hJ $$ [Hp Hnp Hperm]
       as %f %err ⟨Hp, Hnp, Hperm, Hr⟩
     · iframe; isplitl [] <;> iassumption
     icases Hr with (⟨%fd, %herr0, Hf, Hoff, Hfd⟩ | ⟨%e, %he, #Herr⟩)
@@ -92,7 +92,7 @@ theorem fileutil.ReadDir.wp_specChildIs
         {{ Φ }} := by
     intro f fd n Φ
     iintro %hn Hf ⟨Hoff, Hfd, #Hinv⟩ ⟨#Hsi, #Hos, Hn, Hp, Hnp, Hperm⟩ HΦ
-    wp_apply os.File.Readdirnames.wp_dirChildS f fd (child d b) (DFrac.own 1) R J N dqn h n hn
+    wp_apply os.File.Readdirnames.wp_proofDirChildS f fd (child d b) (DFrac.own 1) R J N dqn h n hn
       d b jp Np dq dqp hp hb hNp hJ $$ [Hf Hoff Hfd Hn Hp Hnp] as %r %err ⟨Hf, Hn, Hp, Hnp, Hr⟩
     · iframe; isplitl [] <;> iassumption
     icases Hr with (⟨%names, %hr, Hr, Hfd⟩ | ⟨⟨%e, %he, #Herr⟩, %r0, %rs, Hfd⟩)
@@ -118,10 +118,10 @@ theorem fileutil.ReadDir.wp_specChildIs
         WP (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #())) {{ Φ }} := by
     intro f fd Φ
     iintro Hf ⟨#Hinv, %ph, Hfd⟩ HΦ
-    wp_apply os.File.Close.wp_dirS f fd (child d b) J ph $$ [Hf Hfd] as %err -
+    wp_apply os.File.Close.wp_proofDirS f fd (child d b) J ph $$ [Hf Hfd] as %err -
     · iframe; iassumption
     iapply HΦ
-  wp_apply (fileutil.ReadDir.wp_core wp_Strings wp_Ext (child d b) sl gs es dqs _ _ _ _ _ OkN Er Er
+  wp_apply (fileutil.ReadDir.wp_proofCore wp_Strings wp_Ext (child d b) sl gs es dqs _ _ _ _ _ OkN Er Er
     hlen hOk wpOpen wpRead wpClose) $$ [Hp Hnp Hperm Hn Hsl]
     as %r %err ⟨Hsl, ⟨Hp, Hnp, Hperm, Hn⟩, Hr⟩
   · iframe

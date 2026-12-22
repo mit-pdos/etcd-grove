@@ -332,7 +332,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     subst hi
     try wp_auto
     -- the size: the high-water mark's pages
-    wp_apply (Tx.Size.wp_fields wp_Pgid tx m K.db mv _ _) $$ [Hme Hmv Hdb] as ⟨Hme, Hmv, Hdb⟩
+    wp_apply (Tx.Size.wp_proofFields wp_Pgid tx m K.db mv _ _) $$ [Hme Hmv Hdb] as ⟨Hme, Hmv, Hdb⟩
     · iframe; iframe #
     have hpg : mv.pgid'.toNat = C.hwm := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.2.2.1
     have h2 : 3 ≤ C.hwm := by

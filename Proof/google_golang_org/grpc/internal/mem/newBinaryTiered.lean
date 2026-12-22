@@ -27,7 +27,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- The builtin `max` of two `int`s: one of them, at least both. -/
-theorem grpc.internal.mem.wp_max_int (x y : w64) :
+theorem grpc.internal.mem.max.wp_proofInt (x y : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions go.max [go.int, go.int])) (Val #x)) (Val #y))
     {{ (m : w64), RET #m; ⌜(m = x ∨ m = y) ∧ sint.Z x ≤ sint.Z m ∧ sint.Z y ≤ sint.Z m⌝ }} := by
@@ -144,7 +144,7 @@ theorem grpc.internal.mem.newBinaryTiered.wp_proof
     ihave %Ha2l := ownSlice_len _ _ _ $$ Ha2
     have hix : 0 ≤ sint.Z (W64 (uint.Z e0)) ∧ sint.Z (W64 (uint.Z e0)) < sint.Z a1.len := ⟨by word, by word⟩
     have hix2 : 0 ≤ sint.Z (W64 (uint.Z e0)) ∧ sint.Z (W64 (uint.Z e0)) < sint.Z a2.len := ⟨by word, by word⟩
-    wp_apply grpc.internal.mem.wp_max_int as %m %Hm
+    wp_apply grpc.internal.mem.max.wp_proofInt as %m %Hm
     try wp_auto
     rw [ite_eq_left hix]
     wp_apply wp_store_slice_index a1 (sint.Z (W64 (uint.Z e0))) t1 n $$ [Ha1] as Ha1

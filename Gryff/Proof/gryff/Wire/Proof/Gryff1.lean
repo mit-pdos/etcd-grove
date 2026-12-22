@@ -59,7 +59,7 @@ theorem Tag.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Tag.Msg) (bw : Loc) (wr :
   simp only [TypedPointsto.typedPointstoDef]
   iframe
 
-theorem ValTag.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : ValTag.Msg) (bw : Loc) (wr : WSt GF)
+theorem ValTag.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : ValTag.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -80,7 +80,7 @@ theorem ValTag.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : ValTag.Msg) (bw : Loc)
     iframe
   u1_marshal_finish
 
-theorem Dep.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Dep.Msg) (bw : Loc) (wr : WSt GF)
+theorem Dep.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Dep.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -95,7 +95,7 @@ theorem Dep.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Dep.Msg) (bw : Loc) (wr :
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Read.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read.Msg) (bw : Loc) (wr : WSt GF)
+theorem Read.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Read.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -110,7 +110,7 @@ theorem Read.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read.Msg) (bw : Loc) (wr
   u1_marshal_auto
   u1_marshal_finish
 
-theorem ReadReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : ReadReply.Msg) (bw : Loc) (wr : WSt GF)
+theorem ReadReply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : ReadReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -144,7 +144,7 @@ theorem Dep.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Dep.Msg) (bw : Loc) (wr
           sent <+: sent' ∧ (err' = interface.nil → k = (Dep.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Dep.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Dep.wp_Marshal_gen
+  u1_marshal_frozen Dep.Marshal.wp_proofGen
 
 theorem Read.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -159,7 +159,7 @@ theorem Read.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read.Msg) (bw : Loc) (
           sent <+: sent' ∧ (err' = interface.nil → k = (Read.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Read.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Read.wp_Marshal_gen
+  u1_marshal_frozen Read.Marshal.wp_proofGen
 
 theorem ReadReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : ReadReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -174,10 +174,10 @@ theorem ReadReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : ReadReply.Msg) (b
           sent <+: sent' ∧ (err' = interface.nil → k = (ReadReply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         ReadReply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen ReadReply.wp_Marshal_gen
+  u1_marshal_frozen ReadReply.Marshal.wp_proofGen
 
 
-theorem Write.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write.Msg) (bw : Loc) (wr : WSt GF)
+theorem Write.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Write.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -192,7 +192,7 @@ theorem Write.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write.Msg) (bw : Loc) (
   u1_marshal_auto
   u1_marshal_finish
 
-theorem WriteReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : WriteReply.Msg) (bw : Loc) (wr : WSt GF)
+theorem WriteReply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : WriteReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -213,7 +213,7 @@ theorem WriteReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : WriteReply.Msg) (b
     iframe
   u1_marshal_finish
 
-theorem RMW.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : RMW.Msg) (bw : Loc) (wr : WSt GF)
+theorem RMW.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : RMW.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -228,7 +228,7 @@ theorem RMW.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : RMW.Msg) (bw : Loc) (wr :
   u1_marshal_auto
   u1_marshal_finish
 
-theorem RMWReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : RMWReply.Msg) (bw : Loc) (wr : WSt GF)
+theorem RMWReply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : RMWReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -243,7 +243,7 @@ theorem RMWReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : RMWReply.Msg) (bw : 
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Read1Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read1Proxied.Msg) (bw : Loc) (wr : WSt GF)
+theorem Read1Proxied.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Read1Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -258,7 +258,7 @@ theorem Read1Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read1Proxied.Msg
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Read1Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read1Reply.Msg) (bw : Loc) (wr : WSt GF)
+theorem Read1Reply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Read1Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -273,7 +273,7 @@ theorem Read1Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read1Reply.Msg) (b
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Read2Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read2Proxied.Msg) (bw : Loc) (wr : WSt GF)
+theorem Read2Proxied.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Read2Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -288,7 +288,7 @@ theorem Read2Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read2Proxied.Msg
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Read2Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read2Reply.Msg) (bw : Loc) (wr : WSt GF)
+theorem Read2Reply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Read2Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -309,7 +309,7 @@ theorem Read2Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Read2Reply.Msg) (b
     iframe
   u1_marshal_finish
 
-theorem Write1Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write1Proxied.Msg) (bw : Loc) (wr : WSt GF)
+theorem Write1Proxied.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Write1Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -330,7 +330,7 @@ theorem Write1Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write1Proxied.M
     iframe
   u1_marshal_finish
 
-theorem Write1Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write1Reply.Msg) (bw : Loc) (wr : WSt GF)
+theorem Write1Reply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Write1Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -345,7 +345,7 @@ theorem Write1Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write1Reply.Msg) 
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Write2Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write2Proxied.Msg) (bw : Loc) (wr : WSt GF)
+theorem Write2Proxied.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Write2Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -360,7 +360,7 @@ theorem Write2Proxied.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write2Proxied.M
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Write2Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write2Reply.Msg) (bw : Loc) (wr : WSt GF)
+theorem Write2Reply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Write2Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -383,7 +383,7 @@ theorem Write2Reply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Write2Reply.Msg) 
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem PreAcceptReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : PreAcceptReply.Msg) (bw : Loc) (wr : WSt GF)
+theorem PreAcceptReply.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : PreAcceptReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -398,7 +398,7 @@ theorem PreAcceptReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : PreAcceptReply
   u1_marshal_auto
   u1_marshal_finish
 
-theorem Executed.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : Executed.Msg) (bw : Loc) (wr : WSt GF)
+theorem Executed.Marshal.wp_proofGen (t : Loc) (dq : DFrac) (m : Executed.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) (E0 D : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ writerOk wr J Q ∗
@@ -456,7 +456,7 @@ theorem Write.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write.Msg) (bw : Loc)
           sent <+: sent' ∧ (err' = interface.nil → k = (Write.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Write.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Write.wp_Marshal_gen
+  u1_marshal_frozen Write.Marshal.wp_proofGen
 
 theorem WriteReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : WriteReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -471,7 +471,7 @@ theorem WriteReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : WriteReply.Msg) 
           sent <+: sent' ∧ (err' = interface.nil → k = (WriteReply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         WriteReply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen WriteReply.wp_Marshal_gen
+  u1_marshal_frozen WriteReply.Marshal.wp_proofGen
 
 theorem RMW.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : RMW.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -486,7 +486,7 @@ theorem RMW.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : RMW.Msg) (bw : Loc) (wr
           sent <+: sent' ∧ (err' = interface.nil → k = (RMW.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         RMW.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen RMW.wp_Marshal_gen
+  u1_marshal_frozen RMW.Marshal.wp_proofGen
 
 theorem RMWReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : RMWReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -501,7 +501,7 @@ theorem RMWReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : RMWReply.Msg) (bw 
           sent <+: sent' ∧ (err' = interface.nil → k = (RMWReply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         RMWReply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen RMWReply.wp_Marshal_gen
+  u1_marshal_frozen RMWReply.Marshal.wp_proofGen
 
 theorem Read1Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read1Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -516,7 +516,7 @@ theorem Read1Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read1Proxied.M
           sent <+: sent' ∧ (err' = interface.nil → k = (Read1Proxied.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Read1Proxied.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Read1Proxied.wp_Marshal_gen
+  u1_marshal_frozen Read1Proxied.Marshal.wp_proofGen
 
 theorem Read1Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read1Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -531,7 +531,7 @@ theorem Read1Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read1Reply.Msg) 
           sent <+: sent' ∧ (err' = interface.nil → k = (Read1Reply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Read1Reply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Read1Reply.wp_Marshal_gen
+  u1_marshal_frozen Read1Reply.Marshal.wp_proofGen
 
 theorem Read2Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read2Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -546,7 +546,7 @@ theorem Read2Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read2Proxied.M
           sent <+: sent' ∧ (err' = interface.nil → k = (Read2Proxied.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Read2Proxied.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Read2Proxied.wp_Marshal_gen
+  u1_marshal_frozen Read2Proxied.Marshal.wp_proofGen
 
 theorem Read2Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read2Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -561,7 +561,7 @@ theorem Read2Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Read2Reply.Msg) 
           sent <+: sent' ∧ (err' = interface.nil → k = (Read2Reply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Read2Reply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Read2Reply.wp_Marshal_gen
+  u1_marshal_frozen Read2Reply.Marshal.wp_proofGen
 
 theorem Write1Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write1Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -576,7 +576,7 @@ theorem Write1Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write1Proxied
           sent <+: sent' ∧ (err' = interface.nil → k = (Write1Proxied.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Write1Proxied.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Write1Proxied.wp_Marshal_gen
+  u1_marshal_frozen Write1Proxied.Marshal.wp_proofGen
 
 theorem Write1Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write1Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -591,7 +591,7 @@ theorem Write1Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write1Reply.Msg
           sent <+: sent' ∧ (err' = interface.nil → k = (Write1Reply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Write1Reply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Write1Reply.wp_Marshal_gen
+  u1_marshal_frozen Write1Reply.Marshal.wp_proofGen
 
 theorem Write2Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write2Proxied.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -606,7 +606,7 @@ theorem Write2Proxied.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write2Proxied
           sent <+: sent' ∧ (err' = interface.nil → k = (Write2Proxied.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Write2Proxied.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Write2Proxied.wp_Marshal_gen
+  u1_marshal_frozen Write2Proxied.Marshal.wp_proofGen
 
 theorem Write2Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write2Reply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -621,7 +621,7 @@ theorem Write2Reply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Write2Reply.Msg
           sent <+: sent' ∧ (err' = interface.nil → k = (Write2Reply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Write2Reply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Write2Reply.wp_Marshal_gen
+  u1_marshal_frozen Write2Reply.Marshal.wp_proofGen
 
 theorem PreAcceptReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : PreAcceptReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -636,7 +636,7 @@ theorem PreAcceptReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : PreAcceptRep
           sent <+: sent' ∧ (err' = interface.nil → k = (PreAcceptReply.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         PreAcceptReply.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen PreAcceptReply.wp_Marshal_gen
+  u1_marshal_frozen PreAcceptReply.Marshal.wp_proofGen
 
 theorem Executed.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Executed.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -651,7 +651,7 @@ theorem Executed.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : Executed.Msg) (bw 
           sent <+: sent' ∧ (err' = interface.nil → k = (Executed.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         Executed.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen Executed.wp_Marshal_gen
+  u1_marshal_frozen Executed.Marshal.wp_proofGen
 
 theorem PreAcceptOKReply.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : PreAcceptOKReply.Msg) (bw : Loc) (wr : WSt GF)
     (J Q : List w8 → IProp GF) (sent pend : List w8) (err : GoInterface) :
@@ -713,7 +713,7 @@ theorem ValTag.wp_Marshal_proof (t : Loc) (dq : DFrac) (m : ValTag.Msg) (bw : Lo
           sent <+: sent' ∧ (err' = interface.nil → k = (ValTag.enc m).length) ∧
           (err ≠ interface.nil → err' = err ∧ k = 0)⌝ ∗
         ValTag.own t dq m ∗ ownWriter bw wr J Q sent' pend' err' }} := by
-  u1_marshal_frozen ValTag.wp_Marshal_gen
+  u1_marshal_frozen ValTag.Marshal.wp_proofGen
 
 
 end gryffproto
@@ -774,7 +774,7 @@ theorem Tag.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Tag) (br : Loc) (r
       iframe Ht Hown
     · exact absurd rfl Hne
 
-theorem ValTag.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ValTag) (br : Loc)
+theorem ValTag.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.ValTag) (br : Loc)
     (rd : RSt GF) (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗
@@ -791,7 +791,7 @@ theorem ValTag.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ValTag) (br : L
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Ht
   iStructNamed Ht
   wp_auto
-  wp_apply state.Value.wp_Unmarshal_proof $$ [$Hrd $Hown $V] as %err
+  wp_apply state.Value.Unmarshal.wp_proof $$ [$Hrd $Hown $V] as %err
     (⟨%Hnil, %mv, -, HV, Hown⟩ | ⟨%Hne, #Ha, %vv, %R1, HV, Hown⟩)
   · iapply readNext_true; intro; trivial
   · subst Hnil
@@ -858,7 +858,7 @@ theorem ValTag.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.ValTag) (br : L
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem Dep.wp_Unmarshal_proof (t : Loc) (v0 : src.gryffproto.Dep) (br : Loc) (rd : RSt GF)
+theorem Dep.Unmarshal.wp_proof (t : Loc) (v0 : src.gryffproto.Dep) (br : Loc) (rd : RSt GF)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto ∗
         isPkgInit (PROP := IProp GF) pkg_id.bufio ∗ isPkgInit (PROP := IProp GF) pkg_id.io ∗

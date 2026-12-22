@@ -14,7 +14,7 @@ only the file's data.
 
 Proved in `Proof/os/OpenFileTruncS.lean`, over `wp_osOpenCreateS'` and `wp_osOpenTruncS`
 (`GooseLang/Ext/Fs/TreeSharedTrunc.lean`). The open of a name holding a file with `O_TRUNC` (a
-leftover `N.tmp`) changes no claim: a plain triple, `os.OpenFile.wp_truncS` in the same proof file.
+leftover `N.tmp`) changes no claim: a plain triple, `os.OpenFile.wp_proofTruncS` in the same proof file.
 Lean-first (no Rocq counterpart).
 -/
 module

@@ -83,7 +83,7 @@ theorem net.TCPConn.Close.labProof [github_com.imdea_software.swiftpaxos.SwiftNe
 
 /-- lab `Harness/Proof/net/Base.lean` `net.wp_TCPAddr_String`: an arbitrary string (`Net/`'s model,
 `models/net/model.go`'s `TCPAddr.String`: `extAnyString`). -/
-theorem net.wp_TCPAddr_String (x : Loc) :
+theorem net.TCPAddr.String.wp_proofCore (x : Loc) :
     {{ (True : IProp GF) }}
       (App (Val (x @!! go.GoType.PointerType net.TCPAddr.ty @!! go!"String")) (Val #()))
     {{ (s : GoString), RET #s; True }} := by

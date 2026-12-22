@@ -41,7 +41,7 @@ switch's default arm runs `r.step(m)`. `stepFollower` and `stepCandidate` have n
 for it (`StepC.refl`); `stepLeader` may `sendAppend` to the peer, which is
 `StepC.sendApps` (`leader_hbresp_step`). The empty `Context` is what keeps `stepLeader`
 out of the read-only code. -/
-theorem wp_Step_MsgHeartbeatResp_eq (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgHeartbeatRespEq (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc)

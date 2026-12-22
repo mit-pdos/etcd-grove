@@ -115,7 +115,7 @@ theorem Client.wp_proof
     simp [vr_dist.Deployment.serveAddrs, List.getD_eq_getElem?_getD, List.getElem?_map, hca]
   rw [hsa]
   wp_apply (wp_Codec γ.gn) as %cd #Hcd
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   wp_apply (wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (kvR γ.gn)) (W64 (c : Int))
     (VsrWire.Cfg.cfgD.serveAddrs.getD c []) _
     (functions github_com.tangledbytes.go_vsr.examples.vsrnet.Op []) cd d

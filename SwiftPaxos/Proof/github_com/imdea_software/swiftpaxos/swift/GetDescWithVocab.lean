@@ -78,7 +78,7 @@ variable [sync.Assumptions] [github_com.orcaman.concurrent_map.Assumptions] [hoo
 
 set_option goose.wp.extras true
 
-theorem swift.Replica.getCmdDescWith.wp_coreD (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX)
+theorem swift.Replica.getCmdDescWith.wp_proofCoreD (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_Str : swift.CommandId.String.specS x.str) (hinj : Function.Injective x.str)
     (wp_HasV : ∀ dm γdl, swift.cmapHasV.spec dm γdl)
     (wp_Upsert : github_com.orcaman.concurrent_map.ConcurrentMap.UpsertVL.spec (GF := netDistGF))

@@ -587,7 +587,7 @@ local macro "join_ar" : tactic => `(tactic| (
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 10000000 in
 /-- **`dispatch` on a KV request, the verdict at the latest state** (see the file header). -/
-theorem apply.uberApplier.dispatch.wp_kvLAt (tracked : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem apply.uberApplier.dispatch.wp_proofKvLAt (tracked : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
@@ -1350,7 +1350,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) :=
-  apply.uberApplier.dispatch.wp_kvLAt false hIs hASO hWER hWFR hWL
+  apply.uberApplier.dispatch.wp_proofKvLAt false hIs hASO hWER hWFR hWL
 
 end proof
 

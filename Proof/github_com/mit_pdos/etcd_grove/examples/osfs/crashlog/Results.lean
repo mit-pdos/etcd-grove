@@ -202,7 +202,7 @@ theorem crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics] [packa
       wp_apply (github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.wp_initialize' _
         github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.getIsPkgInit_wf) $$ Hown0 as ⟨-, #Hpkg⟩
       wp_pures
-      wp_apply wp_Boot os.OpenFile.wp_proof_crash os.File.Close.wp_proof os.File.ReadAt.wp_proof
+      wp_apply Boot.wp_proof os.OpenFile.wp_proof_crash os.File.Close.wp_proof os.File.ReadAt.wp_proof
           os.File.WriteAt.wp_proof_crash os.File.Fd.wp_proof syscall.Fdatasync.wp_proof_crash
           os.File.Stat.wp_proof os.fileStat.Size.wp_proof dir R 1 γ s hst $$ [Hperm Hown]
       · iframe; iframe #

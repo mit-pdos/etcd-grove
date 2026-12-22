@@ -26,7 +26,7 @@ variable [EpBufioDeps GF]
 
 set_option goose.wp.extras true
 
-theorem epaxos.ValidateOK.Marshal.wp (l : Loc) (dq dq1 dq2 : DFrac)
+theorem epaxos.ValidateOK.Marshal.wp_proof (l : Loc) (dq dq1 dq2 : DFrac)
     (m : wmsg.ValidateOK) :
     marshalTriple (pkgInit_epaxos (GF := GF)) (l @!! go.GoType.PointerType epaxos.ValidateOK.ty @!! go!"Marshal")
       (ownValidateOK l m dq dq1 dq2) (wmsg.encValidateOK m) := by
@@ -250,7 +250,7 @@ theorem epaxos.ValidateOK.Marshal.wp (l : Loc) (dq dq1 dq2 : DFrac)
 theorem epaxos.Marshal.spec_validateOK : epaxos.Marshal.spec (GF := GF) MsgKind.validateOK := by
   intro l dq dq1 dq2 m hk
   cases m <;> simp [Msg.kind] at hk
-  exact epaxos.ValidateOK.Marshal.wp l dq dq1 dq2 _
+  exact epaxos.ValidateOK.Marshal.wp_proof l dq dq1 dq2 _
 
 end heap
 end Perennial.github_com.imdea_software.swiftpaxos_epaxos

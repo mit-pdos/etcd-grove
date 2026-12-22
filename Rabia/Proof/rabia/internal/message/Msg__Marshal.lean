@@ -56,7 +56,7 @@ variable [IsPkgInit (IProp GF) pkg_id.rabia.internal.message]
 
 set_option maxHeartbeats 2000000 in
 /-- `(*Msg).Size()`: the length of the encoding. -/
-theorem Msg.Size.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
+theorem Msg.Size.wp_proofBounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
     (hb : (encMsg m).length < 2 ^ 32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
         isPkgInit (PROP := IProp GF) pkg_id.math.bits ∗ l ↦{dq} v ∗ msgRep v m }}
@@ -94,7 +94,7 @@ theorem Msg.Size.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
   · rw [hp1] at Hif; rw [Hif]
     rw [show encScalar 0x08 (enumNat (W32 0)) = [] from rfl]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp1] at Hif ⊢
     rw [W64_sint_enumNat]
@@ -109,7 +109,7 @@ theorem Msg.Size.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
       "Phase" ∷ l.[Msg, go!"Phase"] ↦{dq} v.Phase') with [n m Phase] as ⟨n, m, Phase⟩
   · rw [hp2] at Hif; rw [Hif, ← hsc0 0x10 (0 + (encScalar 0x08 (enumNat m.ty)).length)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp2] at Hif ⊢
     rw [hW, hsc 0x10 m.phase (0 + (encScalar 0x08 (enumNat m.ty)).length) (by omega) Hif]
@@ -119,7 +119,7 @@ theorem Msg.Size.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
       "Value" ∷ l.[Msg, go!"Value"] ↦{dq} v.Value') with [n m Value] as ⟨n, m, Value⟩
   · rw [hp3] at Hif; rw [Hif, ← hsc0 0x18 (0 + (encScalar 0x08 (enumNat m.ty)).length + (encScalar 0x10 m.phase.toNat).length)]
     iframe
-  · wp_apply wp_sovMessage
+  · wp_apply sovMessage.wp_proof
     · iexact Hpkg2
     rw [hp3] at Hif ⊢
     rw [hW, hsc 0x18 m.value (0 + (encScalar 0x08 (enumNat m.ty)).length + (encScalar 0x10 m.phase.toNat).length) (by omega) Hif]
@@ -150,10 +150,10 @@ theorem Msg.Size.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
       have hEB := encBytes_length 0x22 (encObj o)
       have hsegl := congrArg List.length hseg
       have hbo : (encObj o).length < 2 ^ 32 := by omega
-      wp_apply (ConsensusObj.Size.wp_bounded v.Obj' ov o DFrac.discard hbo) $$ [] as -
+      wp_apply (ConsensusObj.Size.wp_proofBounded v.Obj' ov o DFrac.discard hbo) $$ [] as -
       · iframe; isplitl []; · iexact Hov
         iexact HoRep
-      wp_apply wp_sovMessage
+      wp_apply sovMessage.wp_proof
       · iexact Hpkg2
       have hvl := varint_length_le (encObj o).length 5 (by omega) (by omega)
       rw [show (W64 (((encObj o).length : Nat) : Int)).toNat = (encObj o).length by word]
@@ -167,7 +167,7 @@ theorem Msg.Size.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
 
 set_option maxHeartbeats 4000000 in
 /-- `(*Msg).MarshalToSizedBuffer(dAtA)`: the encoding written at the end of `dAtA`. -/
-theorem Msg.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
+theorem Msg.MarshalToSizedBuffer.wp_proofBounded (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
     (sl : GoSlice) (bs : List w8) (hb : (encMsg m).length < 2 ^ 32)
     (hle : (encMsg m).length ≤ bs.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
@@ -220,14 +220,14 @@ theorem Msg.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq :
       ihave %Hwf := ownSlice_wf _ _ _ $$ Hsl
       rw [if_pos ⟨by word, by word, by word⟩, ← slice_slice_trivial]
       wp_auto
-      wp_apply (ConsensusObj.MarshalToSizedBuffer.wp_bounded v.Obj' ov o DFrac.discard sl bs hbo
+      wp_apply (ConsensusObj.MarshalToSizedBuffer.wp_proofBounded v.Obj' ov o DFrac.discard sl bs hbo
         (by omega)) $$ [Hsl] as ⟨-, Hsl⟩
       · iframe; isplitl []; · iexact Hov
         iexact HoRep
       have hiv0 : sint.nat (sl.len - W64 (((encObj o).length : Nat) : Int)) =
           bs.length - (encObj o).length := by word
       have hWc : (W64 (((encObj o).length : Nat) : Int)).toNat = (encObj o).length := by word
-      wp_apply (wp_encodeVarintMessage sl (bs.take (bs.length - (encObj o).length) ++ encObj o)
+      wp_apply (encodeVarintMessage.wp_proof sl (bs.take (bs.length - (encObj o).length) ++ encObj o)
         (sl.len - W64 (((encObj o).length : Nat) : Int)) (W64 (((encObj o).length : Nat) : Int))
         (by word) (by rw [hWc, hiv0]; omega)
         (by rw [hiv0]; simp only [List.length_append, List.length_take]; omega)) $$ [Hsl] as Hsl
@@ -281,7 +281,7 @@ theorem Msg.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq :
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (msgObjSeg m)) iv (W64 (uint.Z m.value))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (msgObjSeg m)) iv (W64 (uint.Z m.value))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -332,7 +332,7 @@ theorem Msg.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq :
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (encScalar 0x18 m.value.toNat ++ msgObjSeg m)) iv (W64 (uint.Z m.phase))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (encScalar 0x18 m.value.toNat ++ msgObjSeg m)) iv (W64 (uint.Z m.phase))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -383,7 +383,7 @@ theorem Msg.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq :
       have := Hiv.2
       try simp only [List.length_append] at this
       omega
-    wp_apply (wp_encodeVarintMessage sl (bs.take (sint.nat iv) ++ (encScalar 0x10 m.phase.toNat ++ (encScalar 0x18 m.value.toNat ++ msgObjSeg m))) iv (W64 (sint.Z m.ty))
+    wp_apply (encodeVarintMessage.wp_proof sl (bs.take (sint.nat iv) ++ (encScalar 0x10 m.phase.toNat ++ (encScalar 0x18 m.value.toNat ++ msgObjSeg m))) iv (W64 (sint.Z m.ty))
       Hiv.1 (by rw [hW']; omega) (by simp only [List.length_append, List.length_take]; omega))
       $$ [Hsl] as Hsl
     · iexact Hsl
@@ -419,7 +419,7 @@ theorem Msg.MarshalToSizedBuffer.wp_bounded (l : Loc) (v : Msg) (m : MsgV) (dq :
 set_option maxHeartbeats 1000000 in
 /-- `(*Msg).Marshal()`, generic in the package instance; the `isPkgInit` of `math/bits`
 taken as a premise. -/
-theorem Msg.Marshal.wp_gen (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
+theorem Msg.Marshal.wp_proofGen (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
     (hb : (encMsg m).length < 2 ^ 32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
         isPkgInit (PROP := IProp GF) pkg_id.math.bits ∗ l ↦{dq} v ∗ msgRep v m }}
@@ -427,7 +427,7 @@ theorem Msg.Marshal.wp_gen (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
     {{ (sl : GoSlice), RET (PairV #sl #interface.nil); l ↦{dq} v ∗ sl ↦* encMsg m }} := by
   wp_start as ⟨Hl, #Hrep⟩
   wp_auto
-  wp_apply (Msg.Size.wp_bounded l v m dq hb) $$ [Hl] as Hl
+  wp_apply (Msg.Size.wp_proofBounded l v m dq hb) $$ [Hl] as Hl
   · iframe; iexact Hrep
   wp_apply (wp_slice_make2 (V := w8) (W64 ((encMsg m).length : Nat))) as %sl ⟨Hsl, -⟩
   · ipureintro; word
@@ -437,7 +437,7 @@ theorem Msg.Marshal.wp_gen (l : Loc) (v : Msg) (m : MsgV) (dq : DFrac)
     simp only [List.length_replicate] at Hsll; word
   rw [if_pos ⟨by word, by word, by word⟩, ← hsllen, ← slice_slice_trivial]
   wp_auto
-  wp_apply (Msg.MarshalToSizedBuffer.wp_bounded l v m dq sl
+  wp_apply (Msg.MarshalToSizedBuffer.wp_proofBounded l v m dq sl
     (List.replicate (sint.nat sl.len) (Perennial.zero_val w8)) hb
     (by rw [List.length_replicate, hsllen]; word)) $$ [Hl Hsl]
     as ⟨Hl, Hsl⟩

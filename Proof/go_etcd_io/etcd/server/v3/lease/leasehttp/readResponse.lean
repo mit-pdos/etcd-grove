@@ -104,7 +104,7 @@ theorem leasehttp.readResponse.wp_proof
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe) := by
     intro ii T h _; cases h; exact ⟨xe, rfl⟩
   try wp_auto
-  wp_apply io.wp_LimitReader (GoInterface.ok ri) (W64 104857601) as %l Hl
+  wp_apply io.LimitReader.wp_proof (GoInterface.ok ri) (W64 104857601) as %l Hl
   ihave #Hbr := leasehttp.bodyReaderOk H (hRead H) ri R γk st
     (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe) $$ Heof
   ihave #Hlr := io.limReaderOk l ri (W64 104857601)

@@ -118,7 +118,7 @@ theorem unreachEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM} {ct
     all_goals unr_absurd
 
 /-- **`RawNode.ReportUnreachable`, strengthened** (`RawNode.ReportUnreachable.absSpec`). -/
-theorem RawNode.ReportUnreachable.wp_absProof
+theorem RawNode.ReportUnreachable.wp_proofAbs
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.ReportUnreachable.absSpec (GF := GF) (hG := hG) := by

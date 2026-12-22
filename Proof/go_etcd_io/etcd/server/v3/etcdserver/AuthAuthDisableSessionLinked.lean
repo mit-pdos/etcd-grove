@@ -37,7 +37,7 @@ theorem authDisable_session
   ihave HB := adminBatchAt_session be (.on γa) P f T Wb Pre Q Post Pr BL $$ Hbatch
   ihave Hfinish := session_finish γa hs (stepOf (authDisableF en)) P Q Post Pr final
     (fun x o hx ho => by rw [show o = _ from ho]; exact Hfinal x hx) $$ Hclose
-  iapply (auth.authStore.AuthDisable.wp_batch h_Info
+  iapply (auth.authStore.AuthDisable.wp_proofBatch h_Info
     st R (.on γa) T Wb (mvcc.api.hookRun P f Pre Q BL) iprop(True) (sessionClose P Q Post Pr)
     hs Pre Post en sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hown $HWR $Hw1 $Hw2 $Hw3 $Htpa $Hforce $HB $Hpre $Hrun $Hfinish $Hcap] HΦ

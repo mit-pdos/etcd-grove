@@ -1008,25 +1008,25 @@ set_option hygiene false in
 /-- A nested field's `Marshal` (its general form, `wp_Marshal_gen`), the field's points-to named
 after the field. -/
 macro "u1_mnest" : tactic => `(tactic| first
-  | (wp_apply (state.Key.wp_Marshal_gen (E0 := E0)) $$ [Hw K] as ⟨Hw, K⟩
+  | (wp_apply (state.Key.Marshal.wp_proofGen (E0 := E0)) $$ [Hw K] as ⟨Hw, K⟩
      iframe Hwr HQ Hw K; ipureintro; u1_prefix_tac)
-  | (wp_apply (state.Key.wp_Marshal_gen (E0 := E0)) $$ [Hw Key] as ⟨Hw, Key⟩
+  | (wp_apply (state.Key.Marshal.wp_proofGen (E0 := E0)) $$ [Hw Key] as ⟨Hw, Key⟩
      iframe Hwr HQ Hw Key; ipureintro; u1_prefix_tac)
-  | (wp_apply (state.Value.wp_Marshal_gen (E0 := E0)) $$ [Hw V] as ⟨Hw, V⟩
+  | (wp_apply (state.Value.Marshal.wp_proofGen (E0 := E0)) $$ [Hw V] as ⟨Hw, V⟩
      iframe Hwr HQ Hw V; ipureintro; u1_prefix_tac)
-  | (wp_apply (state.Value.wp_Marshal_gen (E0 := E0)) $$ [Hw OldValue] as ⟨Hw, OldValue⟩
+  | (wp_apply (state.Value.Marshal.wp_proofGen (E0 := E0)) $$ [Hw OldValue] as ⟨Hw, OldValue⟩
      iframe Hwr HQ Hw OldValue; ipureintro; u1_prefix_tac)
-  | (wp_apply (state.Value.wp_Marshal_gen (E0 := E0)) $$ [Hw NewValue] as ⟨Hw, NewValue⟩
+  | (wp_apply (state.Value.Marshal.wp_proofGen (E0 := E0)) $$ [Hw NewValue] as ⟨Hw, NewValue⟩
      iframe Hwr HQ Hw NewValue; ipureintro; u1_prefix_tac)
-  | (wp_apply (state.Value.wp_Marshal_gen (E0 := E0)) $$ [Hw Value] as ⟨Hw, Value⟩
+  | (wp_apply (state.Value.Marshal.wp_proofGen (E0 := E0)) $$ [Hw Value] as ⟨Hw, Value⟩
      iframe Hwr HQ Hw Value; ipureintro; u1_prefix_tac)
-  | (wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw Command] as ⟨Hw, Command⟩
+  | (wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw Command] as ⟨Hw, Command⟩
      iframe Hwr HQ Hw Command; ipureintro; u1_prefix_tac)
-  | (wp_apply (gryffproto.ValTag.wp_Marshal_gen (E0 := E0)) $$ [Hw Vt] as ⟨Hw, Vt⟩
+  | (wp_apply (gryffproto.ValTag.Marshal.wp_proofGen (E0 := E0)) $$ [Hw Vt] as ⟨Hw, Vt⟩
      iframe Hwr HQ Hw Vt; ipureintro; u1_prefix_tac)
-  | (wp_apply (gryffproto.ValTag.wp_Marshal_gen (E0 := E0)) $$ [Hw Base] as ⟨Hw, Base⟩
+  | (wp_apply (gryffproto.ValTag.Marshal.wp_proofGen (E0 := E0)) $$ [Hw Base] as ⟨Hw, Base⟩
      iframe Hwr HQ Hw Base; ipureintro; u1_prefix_tac)
-  | (wp_apply (gryffproto.Dep.wp_Marshal_gen (E0 := E0)) $$ [Hw D] as ⟨Hw, D⟩
+  | (wp_apply (gryffproto.Dep.Marshal.wp_proofGen (E0 := E0)) $$ [Hw D] as ⟨Hw, D⟩
      iframe Hwr HQ Hw D; ipureintro; u1_prefix_tac))
 
 set_option hygiene false in
@@ -1099,70 +1099,70 @@ macro "u1_wload_b" : tactic => `(tactic| (
 set_option hygiene false in
 /-- A nested field's `Unmarshal`, its error returned (the struct put back as `mk`). -/
 macro "u1_unest" mk:term : tactic => `(tactic| first
-  | (wp_apply state.Key.wp_Unmarshal_proof $$ [Hown K] as %err
+  | (wp_apply state.Key.Unmarshal.wp_proof $$ [Hown K] as %err
        (⟨%Hnil, %_, -, K, Hown⟩ | ⟨%Hne, #Ha, %_, %_, K, Hown⟩)
      (iframe Hrd Hown K; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply state.Key.wp_Unmarshal_proof $$ [Hown Key] as %err
+  | (wp_apply state.Key.Unmarshal.wp_proof $$ [Hown Key] as %err
        (⟨%Hnil, %_, -, Key, Hown⟩ | ⟨%Hne, #Ha, %_, %_, Key, Hown⟩)
      (iframe Hrd Hown Key; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply state.Value.wp_Unmarshal_proof $$ [Hown V] as %err
+  | (wp_apply state.Value.Unmarshal.wp_proof $$ [Hown V] as %err
        (⟨%Hnil, %_, -, V, Hown⟩ | ⟨%Hne, #Ha, %_, %_, V, Hown⟩)
      (iframe Hrd Hown V; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply state.Value.wp_Unmarshal_proof $$ [Hown OldValue] as %err
+  | (wp_apply state.Value.Unmarshal.wp_proof $$ [Hown OldValue] as %err
        (⟨%Hnil, %_, -, OldValue, Hown⟩ | ⟨%Hne, #Ha, %_, %_, OldValue, Hown⟩)
      (iframe Hrd Hown OldValue; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply state.Value.wp_Unmarshal_proof $$ [Hown NewValue] as %err
+  | (wp_apply state.Value.Unmarshal.wp_proof $$ [Hown NewValue] as %err
        (⟨%Hnil, %_, -, NewValue, Hown⟩ | ⟨%Hne, #Ha, %_, %_, NewValue, Hown⟩)
      (iframe Hrd Hown NewValue; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply state.Value.wp_Unmarshal_proof $$ [Hown Value] as %err
+  | (wp_apply state.Value.Unmarshal.wp_proof $$ [Hown Value] as %err
        (⟨%Hnil, %_, -, Value, Hown⟩ | ⟨%Hne, #Ha, %_, %_, Value, Hown⟩)
      (iframe Hrd Hown Value; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply state.Command.wp_Unmarshal_proof $$ [Hown Command] as %err
+  | (wp_apply state.Command.Unmarshal.wp_proof $$ [Hown Command] as %err
        (⟨%Hnil, %_, -, Command, Hown⟩ | ⟨%Hne, #Ha, %_, %_, Command, Hown⟩)
      (iframe Hrd Hown Command; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply gryffproto.ValTag.wp_Unmarshal_proof $$ [Hown Vt] as %err
+  | (wp_apply gryffproto.ValTag.Unmarshal.wp_proof $$ [Hown Vt] as %err
        (⟨%Hnil, %_, -, Vt, Hown⟩ | ⟨%Hne, #Ha, %_, %_, Vt, Hown⟩)
      (iframe Hrd Hown Vt; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply gryffproto.ValTag.wp_Unmarshal_proof $$ [Hown Base] as %err
+  | (wp_apply gryffproto.ValTag.Unmarshal.wp_proof $$ [Hown Base] as %err
        (⟨%Hnil, %_, -, Base, Hown⟩ | ⟨%Hne, #Ha, %_, %_, Base, Hown⟩)
      (iframe Hrd Hown Base; iapply readNext_true; intro; trivial)
      rotate_left
      u1_ret_err $mk
      subst Hnil
      try wp_auto)
-  | (wp_apply gryffproto.Dep.wp_Unmarshal_proof $$ [Hown D] as %err
+  | (wp_apply gryffproto.Dep.Unmarshal.wp_proof $$ [Hown D] as %err
        (⟨%Hnil, %_, -, D, Hown⟩ | ⟨%Hne, #Ha, %_, %_, D, Hown⟩)
      (iframe Hrd Hown D; iapply readNext_true; intro; trivial)
      rotate_left

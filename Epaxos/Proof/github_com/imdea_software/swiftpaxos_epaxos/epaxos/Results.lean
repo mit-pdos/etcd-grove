@@ -2,7 +2,7 @@
 The epaxos package closed (the part of dsverify-lab's `Interface/Epaxos.lean` that needs neither the
 kit's `Server` nor net/rpc): `epaxos.New`'s spec as the kit's `serve` calls it
 (`EpaxosNewSpecEp`, `epaxos/New.lean`; the lab's statement without its `addrTok`: in `Net/` the right to listen at
-a replica address is its `addrProto`'s, in `clientInvs`), from `wp_New_of` with the handlers'
+a replica address is its `addrProto`'s, in `clientInvs`), from `New.wp_proofOf` with the handlers'
 specs (`handlerSpecs_of`), the executor's (`executeCommandsSpec_of`), the replica package's
 (`replica/Link.lean`) and the wire package's (`wire/Link.lean`) results.
 -/
@@ -39,7 +39,7 @@ variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions
 /-- The handlers' specs as the run loop uses them. -/
 theorem handlerSpecs_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : HandlerSpecs (GF := GF) :=
   handlerSpecs_of replica.Replica.SendMsg.wp_proof replica.Replica.SlowQuorumSize.wp_proof
-    state.NOOP.wp_proof dlog_Printf_ok (wp_handlePropose replica.Replica.SendMsg.wp_proof)
+    state.NOOP.wp_proof dlog.Logger.Printf.wp_proofDlog (Replica.handlePropose.wp_proof replica.Replica.SendMsg.wp_proof)
 
 /-- The executor goroutine's spec. -/
 theorem executeCommandsSpec_holds : ExecuteCommandsSpec (GF := GF) :=
@@ -47,9 +47,9 @@ theorem executeCommandsSpec_holds : ExecuteCommandsSpec (GF := GF) :=
 
 theorem wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : EpaxosNewSpecEp (GF := GF) isReplica :=
   fun γ k i L sl cfg logger c =>
-    wp_New_of replica.New.wp_proof rpc.Table.Register.wp_proof
+    New.wp_proofOf replica.New.wp_proof rpc.Table.Register.wp_proof
       replica.Replica.ConnectToPeers.wp_proof replica.Replica.ComputeClosestPeers.wp_proof
-      replica.Replica.WaitForClientConnections.wp_proof dlog_Printf_ok
+      replica.Replica.WaitForClientConnections.wp_proof dlog.Logger.Printf.wp_proofDlog
       state.Command.String.wp_proof handlerSpecs_holds executeCommandsSpec_holds
       γ k i L sl cfg logger c
 

@@ -26,7 +26,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [store.kv.Assumptions] [store.Assumptions]
 
-theorem wp_ReadVersion (p : Loc) (γs : GName) (k : GoString) (v : w64) :
+theorem kv.KV.ReadVersion.wp_proof (p : Loc) (γs : GName) (k : GoString) (v : w64) :
     isKV (hG := hG) p γs ⊢
       <<{ ∀∀ (q : Qp) (S : StoreS), storeOwn γs q S }>>
         (App (App (Val #(methods (go.GoType.PointerType store.kv.KV.ty) go!"ReadVersion" #p))
@@ -54,7 +54,7 @@ theorem wp_ReadVersion (p : Loc) (γs : GName) (k : GoString) (v : w64) :
   icases map_take m S0 k Hnone $$ Hmap with ⟨⟨%l0, Hk, %Hl0⟩, Hrest⟩
   unfold keyOwn
   icases Hk with ⟨Hsl0, Hcap0, Hits⟩
-  wp_apply wp_lookup p mp m k (l0.map Prod.fst) (fun h => by simpa using Hl0.2.1 h)
+  wp_apply kv.KV.lookup.wp_proof p mp m k (l0.map Prod.fst) (fun h => by simpa using Hl0.2.1 h)
     $$ [$Hitems $Hm $Hsl0] as ⟨Hm, Hsl0⟩
   ihave #Herr' := Herr
   iunfold errNotFound at Herr

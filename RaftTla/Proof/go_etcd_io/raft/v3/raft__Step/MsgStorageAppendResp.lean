@@ -68,7 +68,7 @@ set_option maxHeartbeats 1000000 in
   excluded by the premise.
 
 The log is re-split (`logStableTo`) and the protocol sees nothing: `StepC.refl`. -/
-theorem wp_Step_MsgStorageAppendResp_none {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgStorageAppendRespNone {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) (ents : List EntryM) (R : StepG GF) :
@@ -445,7 +445,7 @@ absorbed (`sat` when it is the pending snapshot). By the term, as without a snap
 
 The log is `ackSnapLog`'s, the rest of the state kept but the tracker, rebuilt at the snapshot's
 configuration (2026-10-28, stage U0: `appliedSnap` switches to it); the protocol sees nothing. -/
-theorem wp_Step_MsgStorageAppendResp_snap {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgStorageAppendRespSnap {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (_Q : raft.Step.ReplPbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (sv : SnapshotM) (ctx : List w8) (rs : List Loc) (ents : List EntryM) (R : StepG GF) :

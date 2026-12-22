@@ -49,7 +49,7 @@ theorem bufio.Reader.Read.wp_proofE : bufio.Reader.Read.specE (GF := GF) (hG := 
       have : sint.Z p.len = 0 := by rw [Hif]; rfl
       omega)
     subst hps
-    wp_apply bufio.wp_Buffered $$ Hb as Hb
+    wp_apply bufio.Reader.Buffered.wp_proof $$ Hb as Hb
     wp_if_destruct
     · iapply HΦ
       iexists []
@@ -74,7 +74,7 @@ theorem bufio.Reader.Read.wp_proofE : bufio.Reader.Read.specE (GF := GF) (hG := 
         have h0 : sint.Z (W64 0) = 0 := rfl
         omega)
       subst hp
-      wp_apply bufio.wp_readErr $$ Hb as Hb
+      wp_apply bufio.Reader.readErr.wp_proof $$ Hb as Hb
       iapply HΦ
       iexists []
       simp only [List.append_nil, List.length_nil, List.drop_nil]
@@ -110,7 +110,7 @@ theorem bufio.Reader.Read.wp_proofE : bufio.Reader.Read.specE (GF := GF) (hG := 
   rcases perr with ep | _
   · -- a pending error: return it
     wp_auto
-    wp_apply bufio.wp_readErr $$ Hb as Hb
+    wp_apply bufio.Reader.readErr.wp_proof $$ Hb as Hb
     iapply HΦ
     iexists []
     simp only [List.append_nil, List.nil_append, List.length_nil, List.drop_zero]
@@ -159,7 +159,7 @@ theorem bufio.Reader.Read.wp_proofE : bufio.Reader.Read.specE (GF := GF) (hG := 
         rw [hi, show ((data.length : Int) - 1).toNat = data.length - 1 by omega,
           List.getElem?_append_left (by omega)]
         simp
-      wp_apply bufio.wp_readErr $$ Hb as Hb
+      wp_apply bufio.Reader.readErr.wp_proof $$ Hb as Hb
       iapply HΦ
       iexists data
       iframe Hp Herr2'
@@ -177,7 +177,7 @@ theorem bufio.Reader.Read.wp_proofE : bufio.Reader.Read.specE (GF := GF) (hG := 
         · ipureintro; exact ⟨Hr, Hr, Hpos, Hpre, _root_.Perennial.io.ptrTyped_nil⟩
         iapply bufio.errAt_nil'
       ipureintro; exact Hty2
-    · wp_apply bufio.wp_readErr $$ Hb as Hb
+    · wp_apply bufio.Reader.readErr.wp_proof $$ Hb as Hb
       iapply HΦ
       iexists data
       iframe Hp Herr2'
@@ -216,7 +216,7 @@ theorem bufio.Reader.Read.wp_proofE : bufio.Reader.Read.specE (GF := GF) (hG := 
     have hd : data = [] := List.eq_nil_of_length_eq_zero (by
       have := congrArg (fun x : w64 => sint.Z x) Hif; omega)
     subst hd
-    wp_apply bufio.wp_readErr $$ Hb as Hb
+    wp_apply bufio.Reader.readErr.wp_proof $$ Hb as Hb
     iapply HΦ
     iexists []
     simp only [List.nil_append, List.length_nil, List.drop_zero]

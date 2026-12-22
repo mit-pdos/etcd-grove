@@ -1,7 +1,7 @@
 /-
 The proof of `Net/Spec/net/ListenUDP.lean`: Go's `ListenUDP` (the network's switch, `laddr.String()`,
 `context.Background()`, the `*OpError` of a failure), over the model's `sysListener.listenUDP`
-(`wp_listenUDP`: the UDP extension's `Listen`, then a new `*UDPConn` over a datagram `netFD`).
+(`sysListener.listenUDP.wp_proof`: the UDP extension's `Listen`, then a new `*UDPConn` over a datagram `netFD`).
 -/
 module
 
@@ -38,12 +38,12 @@ theorem ListenUDP.wp_proof : ListenUDP.spec (GF := GF) (hG := hG) := by
   (try rw [decide_eq_false Hnn])
   (try simp only [Hnn, ↓reduceIte, decide_false, Bool.false_eq_true])
   (try wp_auto)
-  wp_apply wp_UDPAddr_String p as %str
+  wp_apply UDPAddr.String.wp_proof p as %str
   (try wp_auto)
   -- `context.Background()` (`backgroundCtx{}`)
   wp_func_call; wp_call
   wp_auto
-  wp_apply wp_listenUDP _ _ _ _ p ip port a $$ [$] Hp %Hv
+  wp_apply sysListener.listenUDP.wp_proof _ _ _ _ p ip port a $$ [$] Hp %Hv
   isplit
   · -- a new socket
     iintro %c #Hc
@@ -64,7 +64,7 @@ theorem ListenUDP.wp_proof : ListenUDP.spec (GF := GF) (hG := hG) := by
     obtain ⟨i, rfl⟩ := hok
     iapply wp_fupd
     wp_auto
-    wp_apply wp_UDPAddr_opAddr p Hnn
+    wp_apply UDPAddr.opAddr.wp_proof p Hnn
     (try wp_auto)
     wp_alloc po as Hpo
     wp_auto

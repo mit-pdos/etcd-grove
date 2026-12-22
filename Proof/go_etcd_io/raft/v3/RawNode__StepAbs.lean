@@ -612,7 +612,7 @@ local macro "prop_ne" : tactic => `(tactic| (intro Hc; rw [Hty] at Hc; simp [Msg
 
 set_option maxHeartbeats 1000000 in
 /-- **`RawNode.Step`, strengthened** (`RawNode.Step.absSpec`). -/
-theorem RawNode.Step.wp_absProof
+theorem RawNode.Step.wp_proofAbs
     (wp_IsResponseMsg : IsResponseMsg.spec (GF := GF) (hG := hG))
     (wp_IsLocalMsg : IsLocalMsg.spec (GF := GF) (hG := hG))
     (wp_IsLocalMsgTarget : IsLocalMsgTarget.spec (GF := GF) (hG := hG))

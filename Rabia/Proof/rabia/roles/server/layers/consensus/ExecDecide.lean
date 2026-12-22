@@ -104,7 +104,7 @@ def loopI (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : ConsNames) 
       (x'.ql.filterMap id).length = exRound x'.pv ∧ none ∉ x'.ql ∧
       x'.pv.phase.toNat < x'.pv.myBC.length ∧ CurOk k t x'.cur x'.ρs⌝)
 
-theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
+theorem Consensus.decideSlot.wp_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : SrvNames)
     (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n) (σ : ExSt) (x : ExSlot)
     (hx : x.pv.phase = 0 ∧ x.pv.round = 1 ∧ x.pv.myBC = [] ∧ x.recv = [] ∧ x.ql = [] ∧
       x.ρs = 0 ∧ x.cur = []) :
@@ -114,12 +114,12 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
   obtain ⟨hph, hrd, hbc, hrecv, hql, hρ, hcur⟩ := hx
   wp_start as ⟨#Hpre, Hrun⟩
   wp_auto
-  wp_apply (wp_phase0Round1BeforeWait_proof (cf := cf) D γ k γl γc ch c hk σ x ⟨hph, hrd, hρ, hcur⟩)
+  wp_apply (Consensus.phase0Round1BeforeWait.wp_proof (cf := cf) D γ k γl γc ch c hk σ x ⟨hph, hrd, hρ, hcur⟩)
     $$ [$Hpre $Hrun] as ⟨%σ1, %x1, Hrun, %h1, #Hprop⟩
   obtain ⟨⟨ht1, hH1, hc1, ho1, hr1, hq1⟩, hpv1, hρ1, hcur1⟩ := h1
-  have hEpi := fun σ x d o v hd => wp_epilogue_proof (cf := cf) D γ k γl γc ch c σ x d o v hd
-  have hGD := fun s v o => wp_genDecMsgType2_proof (cf := cf) (D := D) (γ := γ) (c := c) s v o
-  have hw := wp_wait_proof (cf := cf) D γ k γl γc ch c hk hEpi σ1 x1 (by rw [hpv1, hrd]; simp)
+  have hEpi := fun σ x d o v hd => Consensus.epilogue.wp_proof (cf := cf) D γ k γl γc ch c σ x d o v hd
+  have hGD := fun s v o => Consensus.genDecMsgType2.wp_proof (cf := cf) (D := D) (γ := γ) (c := c) s v o
+  have hw := Consensus.wait.wp_proof (cf := cf) D γ k γl γc ch c hk hEpi σ1 x1 (by rw [hpv1, hrd]; simp)
     (by rw [hρ1, hpv1]; simp [exRound, hph, hrd]) (by rw [hq1, hql]; simp [exRound, hpv1, hph, hrd])
     (by rw [hq1, hql]; simp)
   rw [ht1] at hw
@@ -134,7 +134,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
   obtain ⟨hpv2, hρ2, hcur2, ho2, hn2, hnone2⟩ := h2
   ihave ⟨Hrun, %hr2⟩ := exRun_ql γ k γl γc ch c σ1 x2 $$ Hrun
   wp_auto
-  have hA1 := wp_phase0Round1AfterWait_proof D γ k γl γc ch c hk σ1 x2
+  have hA1 := Consensus.phase0Round1AfterWait.wp_proof D γ k γl γc ch c hk σ1 x2
     ⟨by rw [hpv2, hpv1, hph], by rw [hpv2, hpv1, hrd], by rw [hρ2, hρ1]⟩
     (some_mem_of_range hr2.1 (by rw [hn2]; simp [exRound, hpv1, hph, hrd]))
     (by rw [hcur2, hcur1]; simp)
@@ -147,7 +147,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
     icases Hap with ⟨%σ', %x', %d, %o, Hrun, %hst, Hdw⟩
     obtain ⟨⟨ht', -, -, ho', -, -⟩, hmy'⟩ := hst
     wp_auto
-    have hE := wp_epilogue_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
+    have hE := Consensus.epilogue.wp_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
     rw [ht', ht1] at hE
     wp_apply hE $$ [$Hpre $Hrun Hdw] as ⟨%σ'', Hidle, %ht''⟩
     · isplitl [Hdw]
@@ -165,14 +165,14 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
     rw [hρ3, hρ2, hρ1]; simp [exRound, hx3ph, hx3rd]
   have hcur3' : CurOk k σ3.t x3.cur (exRound x3.pv) := by
     rw [hcur3, hcur2, hcur1, ht3, ht1]; intro key hm; simp at hm; exact Or.inl hm
-  have hB2 := wp_phase0Round2BeforeWait_proof (cf := cf) D γ k γl γc ch c σ3 x3 hx3ph hx3rd hx3ρ
+  have hB2 := Consensus.phase0Round2BeforeWait.wp_proof (cf := cf) D γ k γl γc ch c σ3 x3 hx3ph hx3rd hx3ρ
     (by have h := setMy_len x2.pv 0 2 bit; have h0 := hx3ph; rw [hpv3] at h0 ⊢; simp only at h0 ⊢; rw [h0]; simpa using h)
     (hcur3'.binKey_not (Or.inr hx3rd))
   rw [ht3, ht1] at hB2
   wp_apply hB2 $$ [$Hpre $Hrun] as ⟨%σ4, %x4, Hrun, %h4⟩
   · rw [hpv3, ← ht1]; iexact Hj3
   obtain ⟨⟨ht4, -, -, ho4, -, hq4⟩, hpv4, hρ4, hcur4⟩ := h4
-  have hw2 := wp_wait_proof (cf := cf) D γ k γl γc ch c hk hEpi σ4 x4 (by rw [hpv4, hx3rd]; simp)
+  have hw2 := Consensus.wait.wp_proof (cf := cf) D γ k γl γc ch c hk hEpi σ4 x4 (by rw [hpv4, hx3rd]; simp)
     (by rw [hρ4, hpv4, hx3ρ]) (by rw [hq4, hq3, hn2, hpv4]; simp [exRound, hx3ph, hx3rd, hpv1, hph, hrd])
     (by rw [hq4, hq3]; exact hnone2)
   rw [ht4, ht3, ht1] at hw2
@@ -206,7 +206,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
     icases Hap with ⟨%σ', %x', %d, %o, Hrun, %hst, Hdw⟩
     obtain ⟨⟨ht', -, -, ho', -, -⟩, hmy'⟩ := hst
     wp_auto
-    have hE := wp_epilogue_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
+    have hE := Consensus.epilogue.wp_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
     rw [ht', ht4, ht3, ht1] at hE
     wp_apply hE $$ [$Hpre $Hrun Hdw] as ⟨%σ'', Hidle, %ht''⟩
     · isplitl [Hdw]
@@ -238,13 +238,13 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
   unfold loopI
   icases HI with ⟨%σa, %xa, Hrun, #Hja, %ha⟩
   obtain ⟨hta, hoa, hrda, hpha, hρa, hna, hnonea, hpa, hcura⟩ := ha
-  have hBa := wp_phaseNRound1BeforeWait_proof (cf := cf) D γ k γl γc ch c σa xa hpha hrda hρa hpa
+  have hBa := Consensus.phaseNRound1BeforeWait.wp_proof (cf := cf) D γ k γl γc ch c σa xa hpha hrda hρa hpa
     (by rw [hta]; rw [hρa] at hcura; exact hcura.binKey_not (Or.inl hrda))
   rw [hta] at hBa
   wp_apply hBa $$ [$Hpre $Hrun] as ⟨%σb, %xb, Hrun, %hb⟩
   · iexact Hja
   obtain ⟨⟨htb, -, -, hob, -, hqb⟩, hpvb, hρb, hcurb⟩ := hb
-  have hwb := wp_wait_proof (cf := cf) D γ k γl γc ch c hk hEpi σb xb (by rw [hpvb, hrda]; simp)
+  have hwb := Consensus.wait.wp_proof (cf := cf) D γ k γl γc ch c hk hEpi σb xb (by rw [hpvb, hrda]; simp)
     (by rw [hρb, hpvb, hρa]) (by rw [hqb, hna, hpvb]) (by rw [hqb]; exact hnonea)
   rw [htb, hta] at hwb
   wp_apply hwb $$ [$Hpre $Hrun] as %b Hb
@@ -277,7 +277,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
     icases Hap with ⟨%σ', %x', %d, %o, Hrun, %hst, Hdw⟩
     obtain ⟨⟨ht', -, -, ho', -, -⟩, hmy'⟩ := hst
     wp_auto
-    have hE := wp_epilogue_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
+    have hE := Consensus.epilogue.wp_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
     rw [ht', htb, hta] at hE
     wp_apply hE $$ [$Hpre $Hrun Hdw] as ⟨%σ'', Hidle, %ht''⟩
     · isplitl [Hdw]
@@ -300,7 +300,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
     have h := hc0.cons_bin (Or.inl hrda)
     have e : exRound xd.pv = exRound xa.pv + 1 := by simp [exRound, hxdph, hxdrd, hrda]
     rw [hcurd, hcurc, hcurb, e]; exact h
-  have hBd := wp_phaseNRound2BeforeWait_proof (cf := cf) D γ k γl γc ch c σd xd hxdrd hxdρ
+  have hBd := Consensus.phaseNRound2BeforeWait.wp_proof (cf := cf) D γ k γl γc ch c σd xd hxdrd hxdρ
     (by have h := setMy_len xc.pv xc.pv.phase.toNat 2 bit; have h0 := hxdph
         rw [hpvd] at h0 ⊢; simpa using h)
     (by rw [htd, htb, hta]; exact hcurd'.binKey_not (Or.inr hxdrd))
@@ -309,7 +309,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
   · have eb : σb.t = σ.t := by rw [htb, hta]
     rw [hpvd, ← eb]; iexact Hjd
   obtain ⟨⟨hte, -, -, hoe, -, hqe⟩, hpve, hρe, hcure⟩ := he
-  have hwe := wp_wait_proof (cf := cf) D γ k γl γc ch c hk hEpi σe xe (by rw [hpve, hxdrd]; simp)
+  have hwe := Consensus.wait.wp_proof (cf := cf) D γ k γl γc ch c hk hEpi σe xe (by rw [hpve, hxdrd]; simp)
     (by rw [hρe, hpve, hxdρ]) (by rw [hqe, hqd, hnc, hpve, hpvb]; simp [exRound, hxdph, hxdrd, hrda])
     (by rw [hqe, hqd]; exact hnonec)
   rw [hte, htd, htb, hta] at hwe
@@ -343,7 +343,7 @@ theorem wp_decideSlot_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl 
     icases Hap with ⟨%σ', %x', %d, %o, Hrun, %hst, Hdw⟩
     obtain ⟨⟨ht', -, -, ho', -, -⟩, hmy'⟩ := hst
     wp_auto
-    have hE := wp_epilogue_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
+    have hE := Consensus.epilogue.wp_proof (cf := cf) D γ k γl γc ch c σ' x' d o v (by rw [ht']; exact hmy')
     rw [ht', hte, htd, htb, hta] at hE
     wp_apply hE $$ [$Hpre $Hrun Hdw] as ⟨%σ'', Hidle, %ht''⟩
     · isplitl [Hdw]

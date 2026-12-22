@@ -39,7 +39,7 @@ theorem depsEqual_iff (a b : Deps) :
   simp [model.depsEqual, List.all_eq_true]
 
 /-- `equal(&deps1, &deps2)`. -/
-theorem wp_equal (p1 p2 : Loc) (a b : GoArray w32 5) (dq1 dq2 : DFrac) :
+theorem equal.wp_proof (p1 p2 : Loc) (a b : GoArray w32 5) (dq1 dq2 : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ p1 ↦{dq1} a ∗ p2 ↦{dq2} b }}
       (App (App (Val (@! src.gryff.equal)) (Val #p1)) (Val #p2))
     {{ RET #(model.depsEqual (depsOf a) (depsOf b)); p1 ↦{dq1} a ∗ p2 ↦{dq2} b }} := by

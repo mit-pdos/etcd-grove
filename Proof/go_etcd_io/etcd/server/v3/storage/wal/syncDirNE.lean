@@ -2,7 +2,7 @@
 
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/syncDirNE.lean`, over `fileutil.OpenDir`'s no-error
 spec, `fileutil.Fsync`'s directory spec (its error needs `¬ FsNoErrIno`) and the close of a directory fd
-with no error (`os.File.Close.wp_dirSNE`): `storage.syncDir.wp_proof`'s text
+with no error (`os.File.Close.wp_proofDirSNE`): `storage.syncDir.wp_proof`'s text
 (`Proof/go_etcd_io/etcd/server/v3/storage/syncDir.lean`), the code being the same.
 -/
 module
@@ -53,7 +53,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.syncDir.wp_proofNE
   · exact (he.2 hino').elim
   subst he
   wp_auto
-  wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+  wp_apply os.File.Close.wp_proofDirSNE hino f fd p j .idle $$ [Hf Hfd]
   · iframe; iassumption
   iintro -
   wp_auto

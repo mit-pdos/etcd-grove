@@ -44,7 +44,7 @@ theorem wp_lockedName (wp_Name : os.File.Name.spec (GF := GF) (hG := hG)) (lf f 
   iapply HΦ $$ Hf
 
 /-- **`Seek(off, io.SeekStart)` of a `*LockedFile`**: its embedded `*os.File`'s
-(`os.File.Seek.wp_start`). -/
+(`os.File.Seek.wp_proofStart`). -/
 theorem wp_lockedSeekStart (lf f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o off : w64)
     (hfd : 0 ≤ fd.toInt) (h0 : 0 ≤ off.toInt) (hmax : off.toInt ≤ 0xffffffff000) :
     {{ fileutil.lockedFile (GF := GF) lf f ∗ os.ownFile f fd name dqf ∗ os.ownOff f o }}
@@ -57,7 +57,7 @@ theorem wp_lockedSeekStart (lf f : Loc) (fd : w64) (name : GoString) (dqf : DFra
   wp_method_call
   wp_call
   (try wp_auto)
-  wp_apply os.File.Seek.wp_start f fd name dqf o off hfd h0 hmax $$ [Hf Ho] as ⟨Hf, Ho⟩
+  wp_apply os.File.Seek.wp_proofStart f fd name dqf o off hfd h0 hmax $$ [Hf Ho] as ⟨Hf, Ho⟩
   · iframe
   iapply HΦ
   iframe

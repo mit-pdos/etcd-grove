@@ -104,7 +104,7 @@ theorem cb_errVars :
   icases Hei with ⟨%_, #-, %_, -, -, -, -, -, -, -, -, -, -, #Hx, #Hn, -, -, -, -, #Hi, -⟩
   iframe #
 
-theorem Bucket.CreateBucket.wp_root
+theorem Bucket.CreateBucket.wp_proofRoot
     (hBw : Bucket.Bucket_w.spec (GF := GF) (hG := hG))
     (hCur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hSeek : Cursor.seek_w.spec (GF := GF) (hG := hG))

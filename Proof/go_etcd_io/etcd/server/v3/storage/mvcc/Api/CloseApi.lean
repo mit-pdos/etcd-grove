@@ -8,7 +8,7 @@ tokens, 2026-11-06). Lean-first (no Rocq counterpart). Over the sealed definitio
   compaction mode (`storeCloserM_on`, by `openRest`'s mode); `mvccClosed` from the open token's
   retired readers, its two tickets (`openRest`) and `store.Close`'s post (the job's reader, the
   closer's part of the current names).
-* `watchableStore.Close.wp_api`: a watchable store's, as `watchableStore.Close.wp_proof` (its stop
+* `watchableStore.Close.wp_proofApi`: a watchable store's, as `watchableStore.Close.wp_proof` (its stop
   channel closed, the loops waited for, their readers taken, the inner store closed), with the
   watchable store's own closer from the open token's `openRest` (found through the inner store's read
   view, which points at the receiver) and the inner store's right as the plain store's; the loops'
@@ -130,7 +130,7 @@ theorem store.Close.wp_api (hClose : mvcc.store.Close.spec (GF := GF) (hG := hG)
   iexists R; iexact Hrk
 
 /-- **`KV.Close.contract` at `*watchableStore`.** -/
-theorem watchableStore.Close.wp_api (hClose : mvcc.store.Close.spec (GF := GF) (hG := hG)) :
+theorem watchableStore.Close.wp_proofApi (hClose : mvcc.store.Close.spec (GF := GF) (hG := hG)) :
     watchableStore.Close.spec (GF := GF) := by
   intro s (γ : mvcc.StoreNames)
   wp_start as ⟨Hmv, Hopen⟩
