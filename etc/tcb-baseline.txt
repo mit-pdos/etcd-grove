@@ -2,10 +2,10 @@
 axiom AlarmMember.String.implOk 17809441581308486218
 axiom Client.Close.implOk 619711346919817861
 axiom DescribeConfChange.wp_proof 9458903389260638110
-axiom EtcdServer.leaseTimeToLive.implOk 11271729158726172436
-axiom EtcdServer.leaseTimeToLive.implOk_peerProto 5939508633939531680
-axiom EtcdServer.monitorClusterVersions.implOk 3187203948359052157
-axiom EtcdServer.monitorStorageVersion.implOk 6033890039193467290
+axiom EtcdServer.leaseTimeToLive.implOk 4908590891500815576
+axiom EtcdServer.leaseTimeToLive.implOk_peerProto 14824767819842235660
+axiom EtcdServer.monitorClusterVersions.implOk 5108720400855570057
+axiom EtcdServer.monitorStorageVersion.implOk 7343111044920402830
 axiom Perennial.encoding.gob.Decoder.Decode.implOk 3711808155742290124
 axiom Perennial.encoding.gob.Encoder.EncodeW.implOk 4686629985992730027
 axiom Perennial.encoding.gob.NewDecoder.implOk 8880311021165707057
