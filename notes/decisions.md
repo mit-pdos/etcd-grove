@@ -45825,6 +45825,13 @@ the applied index's invariant. `publishV3.spec` takes the channel's close right 
 `readyPublished` carries it too, and the dist start laws (`startB`, `startBAt`) return `srvReadyBoot` for every auth
 setting and lease mode, so `readyForServe` gives `srvBootApplied` after `MainLogger`'s receive.
 
+**Trust base.** No new axiom. Four axioms' fingerprints move, their text unchanged: `leaseTimeToLive.implOk`,
+`leaseTimeToLive.implOk_peerProto`, `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk`. Each takes
+`isServerReqM` as a precondition, which reaches `appliedWit` through the wait registry (`waitInvM`, `resultIsWOn`): a
+received result says more, and triggering a waiter with a result asks for more. Only the apply thread triggers with a
+result (`server.go:2044`), never these functions; no postcondition reaches it. `etc/tcb-baseline.txt` and the 12 collections
+that list them are not updated: the rows wait for review.
+
 **Alternative rejected.** Waiting on `AppliedIndex()` in the verified program: a workload change for a fact the server
 already establishes.
 
