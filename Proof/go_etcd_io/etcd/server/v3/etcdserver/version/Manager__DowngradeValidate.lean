@@ -96,7 +96,7 @@ theorem version.Manager.DowngradeValidate.wp_proof
     ihave %hself : ⌜t = w → version.allowedFrom xc x⌝ $$ []
     · by_cases htw : t = w
       · subst htw
-        ihave %hx := typedPointsto_agree $$ Ht Hw
+        ihave %hx := typedPointsto_agree_wand _ _ _ _ _ $$ Ht Hw
         ipureintro
         intro _
         rw [hx]
@@ -111,7 +111,8 @@ theorem version.Manager.DowngradeValidate.wp_proof
       · exact hself htw
       · have := hb htw
         rw [hbt] at this
-        exact of_decide_eq_true this.symm
+        have h2 := of_decide_eq_true this.symm
+        exact h2
     cases b with
     | false =>
       (try wp_auto)

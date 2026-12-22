@@ -142,7 +142,12 @@ theorem EtcdServer.downgradeValidate.wp_proof
   iexists vs
   isplitr
   · ipureintro; exact hvs (semver.semverStr_render xc)
-  RESP
+  ihave Hown := downgradeRespOwnC_intro (GF := GF) «$r0_ptr» _ none (DFrac.own 1) [] (ufWire_nil _) $$ [«$r0»]
+  · iframe «$r0»
+    isplitl
+    · simp only [optHdr]; ipureintro; rfl
+    · iapply ownSlice_nil
+  iexact Hown
 
 end proof
 

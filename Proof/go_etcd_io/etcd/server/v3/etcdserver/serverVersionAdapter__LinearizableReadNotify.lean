@@ -39,7 +39,6 @@ theorem serverVersionAdapter.LinearizableReadNotify.wp_proof
   imod saved_pred_alloc (fun (_ : List EntryModel) => (iprop(True) : IProp GF)) DFrac.discard
     DFrac.valid_discard with ⟨%g, #Hg⟩
   imodintro
-  rw [method_unfold (t := go.GoType.PointerType serverVersionAdapter.ty) (m := go!"LinearizableReadNotify")]
   wp_auto
   wp_apply hLRN s rd γr ctx cd (W64 0) g (fun _ => iprop(True)) $$ [Hrr] as %err ⟨Hrr, #Hae, -, -⟩
   · iframe #; iframe Hrr

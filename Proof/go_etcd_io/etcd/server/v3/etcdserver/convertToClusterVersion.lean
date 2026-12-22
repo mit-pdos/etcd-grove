@@ -31,11 +31,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option hygiene false in
 /-- `semver.New(ver.Major(), ver.Minor(), 0, "", "")` of the parsed `x`, returned. -/
 local macro "conv_tail" : tactic => `(tactic| (
-  wp_apply (hMaj ver DFrac.discard x) $$ [$Hsp $Hx] as -
+  wp_apply (hMaj ver DFrac.discard x) $$ [] as -
+  · iframe #
   (try wp_auto)
-  wp_apply (hMin ver DFrac.discard x) $$ [$Hsp $Hx] as -
+  wp_apply (hMin ver DFrac.discard x) $$ [] as -
+  · iframe #
   (try wp_auto)
-  wp_apply (hNew x.major' x.minor' (W64 0) go!"" go!"") $$ [$Hsp] as %w ⟨-, %orig, #Hw⟩
+  wp_apply (hNew x.major' x.minor' (W64 0) go!"" go!"") $$ [] as %w ⟨-, %orig, #Hw⟩
   (try wp_auto)
   iapply HΦ
   ileft
