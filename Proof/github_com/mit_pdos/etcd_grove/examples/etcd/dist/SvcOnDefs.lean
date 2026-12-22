@@ -397,15 +397,18 @@ def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
 
 /-! ### From `AuthOnAdminV` -/
 
-/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). -/
+/-- **The auth-on `Auth/UserAdd` entry of `Γ`** (`v3rpc.etcdUserAddSpecW` at the view). The update is back unspent after a
+refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
 def etcdUserAddSpecV (Γ : DistView) :
     GrpcMd → UserAddW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
       monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q) ∗
-      (userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m.name Q L₀ -∗ Φ ()))
+      ((userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m.name Q L₀ -∗ Φ ()) ∧
+        adminErrBack iprop(∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
+          histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q) Ψe))
 
 /-- **The auth-on `Auth/UserGrantRole` entry of `Γ`** (`v3rpc.etcdUserGrantRoleSpecW` at the view), in
 `etcdRoleAddSpecV`'s form: the caller's fire-once update back unspent after a refusal (`adminErrBack`). -/
@@ -512,18 +515,21 @@ def changePwRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : 
     adminRepliedV γl cl γk tok (irrUserChangePassword cm) Q L₀)
 
 /-- **The auth-on `Auth/UserChangePassword` entry of `Γ`** (#101 item 6; `v3rpc.etcdUserChangePasswordSpecW` at the
-view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one. -/
+view): the update for every request the member may propose from `m` (`changePwProposed`), the reply for one. The update is back unspent after a
+refusal (`adminErrBack`), as `etcdRoleAddSpecV`'s. -/
 def etcdUserChangePasswordSpecV (Γ : DistView) :
     GrpcMd → EtcdPb.AuthUserChangePasswordReqC → (EtcdPb.AuthUserChangePasswordRespC → IProp GF) →
       (GoString → IProp GF) → IProp GF :=
   fun md (m : EtcdPb.AuthUserChangePasswordReqC) (Φ : EtcdPb.AuthUserChangePasswordRespC → IProp GF)
       (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) ∗
-      (∀ c : EtcdPb.AuthUserChangePasswordRespC,
-        changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q L₀ -∗ Φ c))
+      ((∀ c : EtcdPb.AuthUserChangePasswordRespC,
+        changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q L₀ -∗ Φ c) ∧
+        adminErrBack iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+          histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) Ψe))
 
 /-! ### From `AuthOnWatch` -/
 

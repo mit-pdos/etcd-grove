@@ -15,6 +15,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__Us
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__UserRevokeRole
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__RoleRevokePermission
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__RoleDelete
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__UserAdd
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer__UserChangePassword
 
 @[expose] public section
 
@@ -75,6 +77,16 @@ theorem v3rpc.AuthServer.RoleRevokePermission.spec_forget
 theorem v3rpc.AuthServer.RoleDelete.spec_forget
     (h : v3rpc.AuthServer.RoleDelete.spec (GF := GF) (hG := hG)) :
     v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"RoleDelete" :=
+  v3rpc.authWrapSpec_of_W _ h
+
+theorem v3rpc.AuthServer.UserAdd.spec_forget
+    (h : v3rpc.AuthServer.UserAdd.spec (GF := GF) (hG := hG)) :
+    v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"UserAdd" :=
+  v3rpc.authWrapSpec_of_W _ h
+
+theorem v3rpc.AuthServer.UserChangePassword.spec_forget
+    (h : v3rpc.AuthServer.UserChangePassword.spec (GF := GF) (hG := hG)) :
+    v3rpc.authWrapSpec (GF := GF) (hG := hG) go!"UserChangePassword" :=
   v3rpc.authWrapSpec_of_W _ h
 
 end forget

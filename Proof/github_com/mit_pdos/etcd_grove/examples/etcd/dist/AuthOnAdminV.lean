@@ -75,30 +75,32 @@ theorem etcdUserAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
       v3rpc.etcdUserAddSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdUserAddSpecV v3rpc.etcdUserAddSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, %L₀, %Hl, #HL₀, Hau, Hk⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, %Q, %L₀, %Hl, #HL₀, Hau, Hk⟩
+  iexists Q, L₀, iprop(∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
+        histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q)
   isplitr
   · ipureintro; exact Hl
   isplitl []
   · iunfold srvReqLogLb; rw [hr]; iexact HL₀
-  isplitl [Hau]
-  · iapply (authHistAuTF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
-    isplitl []
-    · iframe HT HR
-    iexact Hau
-  iintro Hr
-  iunfold v3rpc.userAddReplied at Hr
-  icases Hr with ⟨%um, %hum, #Hr⟩
-  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q L₀) $$ [Hr] with #Hr
-  · iframe HT HR Hinv Hr
-  imodintro
-  iapply Hk
-  unfold userAddRepliedV
-  iexists um
-  iframe Hr
-  ipureintro; exact hum
+  iframe Hau
+  isplitl []
+  · iapply (authHistAuRF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    iframe HT HR
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    iunfold v3rpc.userAddReplied at Hr
+    icases Hr with ⟨%um, %hum, #Hr⟩
+    imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q L₀) $$ [Hr] with #Hr
+    · iframe HT HR Hinv Hr
+    imodintro
+    iapply Hk
+    unfold userAddRepliedV
+    iexists um
+    iframe Hr
+    ipureintro; exact hum
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 /-- The four admin entries of one request: their member→entry step. -/
 theorem adminSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
@@ -325,28 +327,30 @@ theorem etcdUserChangePasswordSpecV_M (T : IProp GF) [Persistent T] (E : apply.A
       v3rpc.etcdUserChangePasswordSpecW T E ρ md m (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md m Φ Ψe
   unfold etcdUserChangePasswordSpecV v3rpc.etcdUserChangePasswordSpecW
-  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HΨe, %Q, %L₀, #HL₀, Hau, Hk⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, %Q, %L₀, #HL₀, Hau, Hk⟩
+  iexists Q, L₀, iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
+        histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q)
   isplitl []
   · iunfold srvReqLogLb; rw [hr]; iexact HL₀
-  isplitl [Hau]
-  · iapply (authHistAuTF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
-    isplitl []
-    · iframe HT HR
-    iexact Hau
-  iintro %c Hr
-  iunfold v3rpc.changePwReplied at Hr
-  icases Hr with ⟨%cm, %hcm, #Hr⟩
-  imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q L₀) $$ [Hr] with #Hr
-  · iframe HT HR Hinv Hr
-  imodintro
-  iapply Hk $$ %c
-  unfold changePwRepliedV
-  iexists cm
-  iframe Hr
-  ipureintro; exact hcm
+  iframe Hau
+  isplitl []
+  · iapply (authHistAuRF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    iframe HT HR
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    iunfold v3rpc.changePwReplied at Hr
+    icases Hr with ⟨%cm, %hcm, #Hr⟩
+    imod (adminReplied_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr hc Γ.cl _ _ Q L₀) $$ [Hr] with #Hr
+    · iframe HT HR Hinv Hr
+    imodintro
+    iapply Hk $$ %c
+    unfold changePwRepliedV
+    iexists cm
+    iframe Hr
+    ipureintro; exact hcm
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 /-! ## Client side: an `authd` axiom's premises give the entry's precondition, its reply the axiom's post -/
 
@@ -381,8 +385,6 @@ theorem etcdUserAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
           adminRepliedD eps Γ γR P (irrUserAdd um) Q)) Ψe := by
   unfold etcdUserAddSpecV
   iintro ⟨#HΨe, #Ha, #HL₀, #Hau⟩
-  isplitr
-  · iexact HΨe
   iexists Q, L₀
   isplitr
   · ipureintro; exact hl
@@ -393,9 +395,12 @@ theorem etcdUserAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
     iapply (histAuV_of_D γR Γ.kv hr P om ho Γ.cl _ _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact ⟨hum.1, hum.2.1⟩
-  iintro #Hr %mid Hs
-  iapply (userAddRepliedD_of_V eps Γ γR hr P om ho mid _ m.name Q L₀)
-  iframe Hs Ha Hr
+  iapply adminErrBack_of_all
+  isplitr
+  · iintro #Hr %mid Hs
+    iapply (userAddRepliedD_of_V eps Γ γR hr P om ho mid _ m.name Q L₀)
+    iframe Hs Ha Hr
+  iexact HΨe
 
 /-- The four admin entries of one request: their client step. -/
 theorem adminSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)

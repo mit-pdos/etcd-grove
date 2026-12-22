@@ -143,8 +143,6 @@ theorem etcdUserAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView
           adminRepliedDL eps Γ γR P (irrUserAdd um) Q L₀)) Ψe := by
   unfold etcdUserAddSpecV
   iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
   iexists Q, L₀
   isplitr
   · ipureintro; exact hl
@@ -155,19 +153,22 @@ theorem etcdUserAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView
     iapply (histAuV_of_Datt1 γR Γ.kv hr P om ho Γ.cl conn md _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact ⟨hum.1, hum.2.1⟩
-  iintro #Hr
-  iunfold attTokV at Ha
-  imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Ha] with #Ht
-  · iexact Ha
-  imodintro
-  iintro %mid #Hs
-  iunfold userAddRepliedV at Hr
-  icases Hr with ⟨%um, %Hum, #Hr⟩
-  iexists um
+  iapply adminErrBack_of_all
   isplitr
-  · ipureintro; exact Hum
-  iapply (adminRepliedDL_of_V eps Γ γR hr P om ho mid _ (irrUserAdd um) Q L₀)
-  iframe Hs Ht Hr
+  · iintro #Hr
+    iunfold attTokV at Ha
+    imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Ha] with #Ht
+    · iexact Ha
+    imodintro
+    iintro %mid #Hs
+    iunfold userAddRepliedV at Hr
+    icases Hr with ⟨%um, %Hum, #Hr⟩
+    iexists um
+    isplitr
+    · ipureintro; exact Hum
+    iapply (adminRepliedDL_of_V eps Γ γR hr P om ho mid _ (irrUserAdd um) Q L₀)
+    iframe Hs Ht Hr
+  iexact HΨe
 
 theorem etcdUserGrantRoleSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
@@ -346,8 +347,6 @@ theorem etcdUserChangePasswordSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ
   unfold etcdUserChangePasswordSpecV changePwRepliedV
   dsimp only
   iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
   iexists Q, L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL₀; iexact HL₀
@@ -356,18 +355,21 @@ theorem etcdUserChangePasswordSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ
     iapply (histAuV_of_Datt1 γR Γ.kv hr P om ho Γ.cl conn md _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact hcm
-  iintro %_ Hr
-  icases Hr with ⟨%cm, %hcm, #Hr⟩
-  iunfold attTokV at Ha
-  imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Ha] with #Ht
-  · iexact Ha
-  imodintro
-  iintro %mid #Hs
-  iexists cm
+  iapply adminErrBack_of_all
   isplitr
-  · ipureintro; exact hcm
-  iapply (adminRepliedDL_of_V eps Γ γR hr P om ho mid _ _ Q L₀)
-  iframe Hs Ht Hr
+  · iintro %_ Hr
+    icases Hr with ⟨%cm, %hcm, #Hr⟩
+    iunfold attTokV at Ha
+    imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Ha] with #Ht
+    · iexact Ha
+    imodintro
+    iintro %mid #Hs
+    iexists cm
+    isplitr
+    · ipureintro; exact hcm
+    iapply (adminRepliedDL_of_V eps Γ γR hr P om ho mid _ _ Q L₀)
+    iframe Hs Ht Hr
+  iexact HΨe
 
 /-! ## An admin call's precondition at every member, from its update -/
 

@@ -40,15 +40,17 @@ theorem etcdUserAddSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) (etcdUserAddSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserAddSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe Hl HL₀ Hau
-  iintro Hr
-  ihave Hr := Hk $$ Hr
-  ispecialize Hw $$ %(() : Unit) Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    ihave Hr := Hk $$ Hr
+    ispecialize Hw $$ %(() : Unit) Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse)

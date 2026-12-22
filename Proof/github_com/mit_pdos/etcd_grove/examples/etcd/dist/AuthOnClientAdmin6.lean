@@ -122,15 +122,17 @@ theorem etcdUserChangePasswordSpecV_mono (Γ : DistView) :
       (etcdUserChangePasswordSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserChangePasswordSpecV
-  iintro ⟨⟨#HΨ, %Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
+  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
   iexists Q, L₀
   iframe HL₀ Hau
-  iintro %c Hr
-  ihave Hr := Hk $$ %c Hr
-  ispecialize Hw $$ %c Hr
-  iexact Hw
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro %c Hr
+    ihave Hr := Hk $$ %c Hr
+    ispecialize Hw $$ %c Hr
+    iexact Hw
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 end client
 

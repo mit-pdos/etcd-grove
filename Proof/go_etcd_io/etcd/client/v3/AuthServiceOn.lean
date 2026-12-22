@@ -102,6 +102,26 @@ theorem clientHistAu_attemptF {M : Type} (T : IProp GF) [Persistent T] (E : appl
   iapply (histAu_mono_with _ _ _ _ _ _ (clientAttemptMd conn om md) h) $$ [Hmd H]
   iframe Hmd H
 
+/-- `clientHistAu_attemptR` for any of the requests `rq m` a handler may propose (`v3rpc.authHistAuRF`). -/
+theorem clientHistAu_attemptRF {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (conn : Loc) (om : GrpcMd) (md : GrpcMd) (C : M → Prop) (rq : M → apply.IRRModel)
+    (Q : List auth.AuthState → IProp GF) :
+    clientAttemptMd conn om md ⊢ □ (∀ m : M, ⌜C m⌝ → clientHistAu (GF := GF) T E ρ conn om (rq m) Q) -∗
+      v3rpc.authHistAuRF T E ρ (auth.mdTokenOf md) C rq Q iprop(True) := by
+  unfold clientHistAu
+  have h : ∀ hm, clientAttemptMd conn om md ∗ v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md) hm ⊢
+      iprop(∃ md, clientAttemptMd conn om md ∗ v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md) hm) := by
+    intro hm
+    iintro ⟨#Hmd, Hb⟩
+    iexists md
+    iframe Hb Hmd
+  iintro #Hmd #H
+  iapply v3rpc.authHistAuRF_intro
+  iintro !> %m %hm
+  ihave H' := H $$ %m %hm
+  iapply (histAu_mono_with _ _ _ _ _ _ (clientAttemptMd conn om md) h) $$ [Hmd H']
+  iframe Hmd H'
+
 end defs
 
 end client
