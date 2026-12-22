@@ -66029,3 +66029,18 @@ revision evidence. The Kubernetes reader discards the extra premise.
 The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
+
+### 2026-12-22, #102 item 7, a serializable range answers with a past state of the cluster's KV
+
+- **Spec.** `kv.Get.spec`, `kv.Do.spec`, `kvGetFuture.law` and the Range rows they rest on (`rangeReplyOk`,
+  `rangeStOk`, `rangeStOkV`, so `etcdRangeSpecV` and `etcdRangeSpecVOn`).
+- **Defect.** Of a serializable range they say only that the reply is that of some well-formed state (`kvLogOk σ`),
+  not tied to the cluster. etcd gives more: the log a member reads is the KV model of a committed raft prefix
+  (`E.Nx`, `kvNx`), so the state is one the cluster's KV has been in. `client/v3/naming` reads `WithSerializable`
+  in `List` and in `NewWatchChannel`, and its workload needs this.
+- **Change.** Where the reply's facts have `if serializable then True`, they get `client.kvPast γ σ`
+  (`kvPastLog γr.kv log` at the member): `σ` is the state, some lease table aside, of the KV model of a prefix of the
+  cluster's requested log (a lower bound of `γ.rlog`, as `kvRevLbZ`). `client.kvPast_leM`: with `kvInv`, it has the
+  committed state's base and compaction revision, and a prefix of its changes. The leases are not said: a range's
+  reply does not show them. The linearizable case is unchanged (its `□ Q σ` says more).
+- **Decision.** Proved from the server's existing witness, no axiom, no new ghost state. The naming lead's brief.
