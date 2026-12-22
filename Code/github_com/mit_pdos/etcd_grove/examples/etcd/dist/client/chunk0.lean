@@ -152,6 +152,16 @@ attribute [irreducible] statusAnswer.ty
 @[reducible] noncomputable def compactRetention [GooseExts] [GoGlobalContext] : val :=
   #(1 : Int)
 
+/-- the members' version (api/version's Version), and the cluster's once it is set -/
+@[reducible] noncomputable def dgSame [GooseExts] [GoGlobalContext] : val :=
+  #(go!"3.8")
+
+@[reducible] noncomputable def dgNext [GooseExts] [GoGlobalContext] : val :=
+  #(go!"3.7")
+
+@[reducible] noncomputable def dgSkip [GooseExts] [GoGlobalContext] : val :=
+  #(go!"3.6")
+
 @[reducible] noncomputable def leaseReadID [GooseExts] [GoGlobalContext] : val :=
   #(W64 7)
 
@@ -304,6 +314,18 @@ noncomputable def checkCompactRev [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def RunPutGet [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunPutGet"
+
+noncomputable def RunDowngrade [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunDowngrade"
+
+noncomputable def dgReq [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.dgReq"
+
+noncomputable def dgRefused [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.dgRefused"
+
+noncomputable def dgNotEnabled [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.dgNotEnabled"
 
 noncomputable def durableKey [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.durableKey"
