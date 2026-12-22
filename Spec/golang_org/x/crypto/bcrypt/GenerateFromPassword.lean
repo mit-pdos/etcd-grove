@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
+public import Spec.golang_org.x.crypto.bcrypt.Model
 
 @[expose] public section
 
@@ -23,16 +24,16 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **`bcrypt.GenerateFromPassword(password, cost)`**: returns a fresh byte slice (the hash) and no
-error, or one of its two leaf errors; it reads the password and keeps it. Nothing is promised of the
-hash's bytes: the auth store's safety does not rest on them (D-AU6), and what the proofs read of the
-handler's request is only that its `HashedPassword` is some base64 encoding
-(`encoding.base64.stdEnc`). Faithful to the Go code (v0.57.0, under go1.27.3): an error for a
+error, or one of its two leaf errors; it reads the password and keeps it. The hash is a stored bcrypt
+hash of the password (`bcrypt.isHashOf`: at some cost and salt; 2026-12-21, #101; until then nothing was
+promised of its bytes, D-AU6). The package fact (`bcryptInit`) keeps the
+error variable the function returns from being reassigned to `nil`. Faithful to the Go code (v0.57.0, under go1.27.3): an error for a
 password longer than 72 bytes (`ErrPasswordTooLong`, an `errors.New` error: a pointer to an
 `errorString`) or for a cost above `MaxCost` (`InvalidCostError(cost)`, an `InvalidCostError`
 value: `type InvalidCostError int`, bcrypt.go:50, 301); either has no `Is`, `Unwrap` or `GRPCStatus` method (`GRPCStatus` since k8s etcd3 7c, HS-7, DRAFT:
 bcrypt.go:50-52, 87), and its `Error()` returns (`errors.New`'s message,
 `fmt.Sprintf`'s). No other error: reading the salt from `crypto/rand.Reader` does not fail (the
-default reader, which etcd never replaces, `crypto/internal/rand.reader`, returns `len(b), nil` or
+default reader, which `crypto/rand`'s package fact, a premise, pins, `crypto/internal/rand.reader`, returns `len(b), nil` or
 crashes the program), the salt it encodes decodes, and `blowfish.NewSaltedCipher`'s key (the
 password and a trailing 0) is not empty. Otherwise `newFromPassword` and `p.Hash()`, which builds
 a fresh slice (`expensiveBlowfishSetup` copies the key, `append(key[:len(key):len(key)], 0)`, so
@@ -66,7 +67,8 @@ one's other two conjuncts. (#94 `dyn`, 2026-12-15) The pointer error is an `*err
 `InvalidCostError.Error` (bcrypt.go:52; names-only until bcrypt's methods are pinned). -/
 abbrev bcrypt.GenerateFromPassword.spec : Prop :=
   ∀ (pw : GoSlice) (p : List w8) (dp : DFrac) (cost : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗ pw ↦*{dp} p }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗
+      isPkgInit (PROP := IProp GF) pkg_id.crypto.rand ∗ pw ↦*{dp} p }}
     (App (App (Val (@! golang_org.x.crypto.bcrypt.GenerateFromPassword)) (Val #pw)) (Val #cost))
   {{ (h : GoSlice) (err : GoInterface), RET (PairV #h #err);
       pw ↦*{dp} p ∗
@@ -81,7 +83,8 @@ abbrev bcrypt.GenerateFromPassword.spec : Prop :=
           (∃ m : GoString, □ ∀ Φ : val → IProp GF, ▷ Φ #m -∗
             WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ ⌜h = slice.nil⌝ ∗
           ⌜72 < p.length ∨ 31 < sint.Z cost⌝) ∨
-        ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs) }}
+        ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs ∗
+          ⌜bcrypt.isHashOf hs p⌝) }}
 
 end spec
 
