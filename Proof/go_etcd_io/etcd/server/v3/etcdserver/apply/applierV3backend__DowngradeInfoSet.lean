@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.applierV3backend.DowngradeInfoSet.wp_proof :
     apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG) := by
   intro E Ch p r v3 log Pre Q Post info
-  wp_start as ⟨#Hb, ⟨%dm, #Hr⟩, HRW, Hpre⟩
+  wp_start as ⟨#Hb, ⟨%dm, #Hr, %Hdt⟩, HRW, Hpre⟩
   icases apply.mPreV_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   ihave Hcs := apply.cPreC_cPre _ _ _ _ _ _ _ $$ Hcs
   iunfold apply.backendIs at Hb
@@ -47,6 +47,7 @@ theorem apply.applierV3backend.DowngradeInfoSet.wp_proof :
   all_goals
     wp_auto
     wp_apply HSD $$ [$Hcs $Hwt $Hrt $Htie $d $HRW] as ⟨HPP, Hrt, Htie, HRW⟩
+    · ipureintro; intro h; first | exact Hdt hen | exact absurd (show false = true from h) (by decide) | (simp [hen] at h)
     iapply HΦ
     iapply (apply.mPostV_of _ _ _ _ _ _ _ _ B cr)
     iframe

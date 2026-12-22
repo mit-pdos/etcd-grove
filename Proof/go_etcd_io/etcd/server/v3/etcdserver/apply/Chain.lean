@@ -454,19 +454,25 @@ def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :
 attributes request's member is a member of the in-memory members (`UpdateAttributes` panics on an
 id that is neither a member nor removed, and the server removes no member). Of the request's model
 and the rest state the entry meets: the apply thread's `restModel`, which the server's proof
-relates to the committed log's workload facts (`attrLogOk`). -/
-def restReqOk (rq : IRRModel) (rs : RestM) : Prop :=
-  dispatchKind rq = .clusterMemberAttrSet →
-    ∀ a, rq.clusterMemberAttrSet = some a → (rs.mem.lookup a.memberID).isSome = true
+relates to the committed log's workload facts (`attrLogOk`). (#102 item 11, 2026-12-22) And a cluster version
+applied without `v3`, so not saved, is of a backend that holds one (`clusterVerIn`): the entry is in the log the
+backend is at. -/
+def restReqOk [GooseExts] (v3 : Bool) (rq : IRRModel) (rs : RestM) : Prop :=
+  (dispatchKind rq = .clusterMemberAttrSet →
+    ∀ a, rq.clusterMemberAttrSet = some a → (rs.mem.lookup a.memberID).isSome = true) ∧
+  (v3 = false → dispatchKind rq = .clusterVersionSet → clusterVerIn rs.bk)
 
-/-- Another request kind asks nothing of the rest state. -/
-theorem restReqOk_other (rq : IRRModel) (rs : RestM) (h : dispatchKind rq ≠ .clusterMemberAttrSet) :
-    restReqOk rq rs := fun hk => absurd hk h
+/-- The lease records matter to no request's premise. -/
+theorem restReqOk_leases [GooseExts] (v3 : Bool) (rq : IRRModel) (f : w64 → w64) (ids : List w64) (rs : RestM)
+    (h : restReqOk v3 rq rs) : restReqOk v3 rq (restLeasesWith f ids rs) := by
+  unfold restReqOk
+  rw [restLeasesWith_mem]
+  exact ⟨h.1, fun hv hk => (clusterVerIn_restLeasesWith f ids rs).2 (h.2 hv hk)⟩
 
 /-- **`dispatch`'s `ClusterMemberAttrSet` call site**. -/
-theorem restReqOk_attr (rq : IRRModel) (rs : RestM) (a : MemberAttrModel) (h : restReqOk rq rs)
+theorem restReqOk_attr [GooseExts] (rq : IRRModel) (rs : RestM) (a : MemberAttrModel) {v3 : Bool} (h : restReqOk v3 rq rs)
     (hk : dispatchKind rq = .clusterMemberAttrSet) (ha : rq.clusterMemberAttrSet = some a) :
-    (rs.mem.lookup a.memberID).isSome = true := h hk a ha
+    (rs.mem.lookup a.memberID).isSome = true := h.1 hk a ha
 
 /-- **The admin requests admitted in the mode `on`** (the auth plan's E2m, continued): their shape
 only; `UserAdd`'s and `RoleAdd`'s names within bbolt's key bound (the step specs' premise; the rewrite
@@ -3019,14 +3025,17 @@ def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
 (`ClusterReq.method`) holds `cr`; `DowngradeInfoSet`'s with the write right `E.RW`. (The
 cluster-rows stage, 2026-11-02: of the rest state `rs` the applier contract's cluster row binds,
 `ClusterVersionSet`'s version not above the server's, `ClusterMemberAttrSet`'s member a member of
-`rs.mem`: the specs' premises; `dispatch` takes them from `rqOk` and `restReqOk`.) -/
-def clusterFacts (E : AEnv GF) (m : GoString) (cr : ClusterReq) (r : Loc) (rs : RestM) : IProp GF :=
+`rs.mem`: the specs' premises; `dispatch` takes them from `rqOk` and `restReqOk`. #102 item 11, 2026-12-22: and,
+without `v3`, `rs` holding a cluster version; an enabled `DowngradeInfoSet`'s target one the version monitor may take,
+`version.targetOk`.) -/
+def clusterFacts (v3 : Bool) (E : AEnv GF) (m : GoString) (cr : ClusterReq) (r : Loc) (rs : RestM) : IProp GF :=
   match cr with
   | .ver v => iprop(⌜m = go!"ClusterVersionSet"⌝ ∗ clusterVersionSetIs r v ∗
-      ⌜semverValid v ∧ semverAtMostServer v⌝)
+      ⌜semverValid v ∧ semverAtMostServer v ∧ (v3 = false → clusterVerIn rs.bk)⌝)
   | .attr a => iprop(⌜m = go!"ClusterMemberAttrSet"⌝ ∗ memberAttrSetIs r a ∗
       ⌜(rs.mem.lookup a.memberID).isSome = true⌝)
-  | .dg d => iprop(⌜m = go!"DowngradeInfoSet"⌝ ∗ downgradeInfoSetIs r d ∗ E.RW)
+  | .dg d => iprop(⌜m = go!"DowngradeInfoSet"⌝ ∗ downgradeInfoSetIs r d ∗
+      ⌜d.enabled = true → version.targetOk d.ver⌝ ∗ E.RW)
 
 /-- The methods `(resp, err) = m(r)` that leave the log as it is (the lease checkpoint, the
 alarm, and the auth store's requests; the grant has its own triple since the lease-grant stage,
@@ -3363,7 +3372,7 @@ def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk
     □ (∀ (m : GoString) (r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
         (cr : ClusterReq) (rs : RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       ⌜m ∈ clusterMethods⌝ -∗
-      {{ clusterFacts E m cr r rs ∗ mPreV v3 E c (.ok ai) info log Pre Q Post (clusterClV v3 E cr rs Q Post) ∗ E.FS ∗
+      {{ clusterFacts v3 E m cr r rs ∗ mPreV v3 E c (.ok ai) info log Pre Q Post (clusterClV v3 E cr rs Q Post) ∗ E.FS ∗
           E.RO rs }}
         (App (App (Val #(methods ai.ty m ai.v)) (Val #r)) (Val #v3))
       {{ RET #(); mPostV v3 E c (.ok ai) info log Pre Post (cr.eff v3 rs = rs) ∗ E.FS ∗

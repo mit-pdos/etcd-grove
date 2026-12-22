@@ -349,6 +349,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI) (hmsz : GMap.size memI ≤ 2 ^ 62)
     -- (#84 (ii), 2026-12-05) and voters: `RaftCluster.Recover.spec`'s premise
     (hvoters : membership.allVoters memI)
+    -- (#102 item 11, 2026-12-22) the image keeps the cluster version (`Recover.spec`'s `clusterVerTie`)
+    (hverk : apply.clusterVerIn r0.bk → apply.clusterVerIn (backend.rbData d.P D))
     (hRAP : rafthttp.Transport.RemoveAllPeers.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
@@ -753,7 +755,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases HRS with ⟨HoRO, HoObj⟩
   iunfold srvRestOwnAt at HoRO
   -- (P6.2) the old backend's buckets: nothing uses them after the install
-  icases HoRO with ⟨-, -, HoMem, -⟩
+  icases HoRO with ⟨-, -, ⟨HoMem, HoVt⟩, -⟩
   iunfold srvObjsOn at HoObj
   icases HoObj with ⟨HoAl, HoAu, HoLe, HoCl⟩
   -- the apply thread's KV resources (P6.2: by the mode, `srvApplyKVM_open`); (the lease-expiry
@@ -1537,11 +1539,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases (rbOwnIn_keep_split (GF := GF) E.authMode d'.γB _).1 $$ HnRB
     with ⟨HnRC, HnRB⟩
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ _ _ $$ HnRB
+  ihave HoVt := membership.clusterVerTie_mono cl (fun h => apply.clusterVerIn_congr
+    (show (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅).lookup go!"cluster" =
+        (backend.rbData d.P D).lookup go!"cluster" by
+      rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]) (hverk h)) $$ HoVt
   wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (fun _ => iprop(True))
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
-    $$ [HnCl HnPl HthT HnRC HnTokC HoMem] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem⟩
-  · rw [hP']; (try rw [hgx']); iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem
+    $$ [HnCl HnPl HthT HnRC HnTokC HoMem HoVt] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem, HnVt⟩
+  · rw [hP']; (try rw [hgx']); iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem HoVt
   (try wp_auto)
   wp_apply hInfo $$ []
   · iexact Hlgz
@@ -1570,6 +1576,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   wp_apply (members_wp_dir hMem cl memI ps dir Hmembers) $$ [HnMem] as %msl ⟨%mps, %Hmps, Hmsl, Hmso, HnMem⟩
   · iframe #; iframe HnMem
+  icombine HnMem HnVt as HnMem
   (try wp_auto)
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll

@@ -27,7 +27,7 @@ to end). Releases with the WAL check (v3.6 on).
 **Reproduction:** `TestDowngradeAfterUnknownEnumValue` in
 [`issues/etcd-wal-minversion-unknown-enum-panic/unknown_enum_downgrade_test.go`](etcd-wal-minversion-unknown-enum-panic/unknown_enum_downgrade_test.go),
 copied into `tests/integration` at etcd-io/etcd@f85a0b355cd1fc7a80dd6bc58e0ecde7e41262c1
-(2026-12-22, `main`), go1.27.1 linux/amd64. It failed with this panic in 9 runs of 10 (the downgrade
+(2026-12-22, `main`), go1.27.5 linux/amd64. It failed with this panic in 9 runs of 10 (the downgrade
 also takes a snapshot, after which the check may find no such request; the clients keep sending it for
 that reason):
 

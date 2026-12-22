@@ -602,7 +602,7 @@ theorem isCluster_noRW (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (B
   iframe Hv Hid Hsv Hua
   isplitr
   · ipureintro; exact Hn
-  iintro !> %d %di %b %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, Hd, HRW⟩ HΦ
+  iintro !> %d %di %b %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, Hd, -, HRW⟩ HΦ
   iexfalso; iexact HRW
 
 /-- The auth store's contract at the unissued write right, at any backend `Pr` (`authApplyOkM` quantifies over it). -/

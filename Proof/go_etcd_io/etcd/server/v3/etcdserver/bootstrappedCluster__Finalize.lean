@@ -155,12 +155,13 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
     ipersist Hcid
     ipersist Hclg
     icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
-    imod membership.rcDgSlot_fresh bc.cl' dp _ $$ [Hdgf Hdgp] with Hdg
+    imod membership.rcDgSlot_fresh bc.cl' dp
+        (go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk [] false) (fun h => nomatch h) $$ [Hdgf Hdgp] with Hdg
     · iframe Hdgf Hdgp
     imod membership.rcLockInv_boot bc.cl' ms _
         (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) rp
         ⟨hsz, membership.memUrlsOk_self _⟩ (bootGo.memMap_voters _ _)
-        $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
+        $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf, Hvf⟩
     · isplitl [HmemL]
       · iexact HmemL
       isplitr
@@ -320,7 +321,12 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
       · ipureintro; exact Hclnn
       isplitl [HclBe]
       · iexact HclBe
-      iexact HcM
+      isplitl [HcM]
+      · iexact HcM
+      iunfold membership.clusterVerTie
+      iexists null
+      iframe Hvf
+      ipureintro; exact fun h => absurd rfl h
     · ileft
       ipureintro; exact herr
   · -- a restart
@@ -408,7 +414,7 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
     wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) (Pr d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Ur Himg Hloc Hcl Hm Hmr)
       $$ [$Hmpkg $Hapkg $Hcnn0 $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
         $HRBc $HTokC $HnNC]
-      as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
+      as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx, %Hvk,
         Hdg⟩
     ihave HTok := (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
       (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).2 $$ [HTokC HTokO]
@@ -423,7 +429,7 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
     · iframe HRBc HRBo
     -- the cluster's lock, from its loaded fields (it is not shared before)
     icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
-    imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
+    imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf, Hvf⟩
     · iframe Hver Hvx
     imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv Ur) ⊤
         (membership.rcMutexAddr bc.cl')
@@ -578,8 +584,13 @@ theorem bootstrappedCluster.Finalize.wp_proofPr
       · iexists null; iexact Hvc
       isplitl [HclBe]
       · iexact HclBe
-      isplitl [HmemA]
-      · iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      isplitl [HmemA Hvf]
+      · isplitl [HmemA]
+        · iunfold membership.clusterMem; iexists ms'; iexact HmemA
+        iunfold membership.clusterVerTie
+        iexists vp'
+        iframe Hvf
+        ipureintro; exact Hvk
       ipureintro; exact Hclnn0
     · ileft
       ipureintro; exact herr

@@ -242,6 +242,8 @@ abbrev walkPinnedGoal (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storag
     (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI) (hmsz : GMap.size memI ≤ 2 ^ 62)
     -- (#84 (ii), 2026-12-05) and voters: `RaftCluster.Recover.spec`'s premise
     (hvoters : membership.allVoters memI)
+    -- (#102 item 11, 2026-12-22) the image keeps the cluster version (`Recover.spec`'s `clusterVerTie`)
+    (hverk : apply.clusterVerIn r0.bk → apply.clusterVerIn (backend.rbData d.P D))
     (hRAP : rafthttp.Transport.RemoveAllPeers.spec (GF := etcdDistGF) (hG := hG))
     (hAP : rafthttp.Transport.AddPeer.spec (GF := etcdDistGF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := etcdDistGF) (hG := hG))
@@ -437,7 +439,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp hLR al ast lp cl x A hRO
     hany hon hRecOn mono recs U reqOf Lr L0 hbe0 hrmono hrUL hmlg hreq hperm hrem hcap hlgf r0 u hxA hbr
     hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm halbi hmbP hlpw hNAuB A' hauthI hAA' ht hiA hst
-    hnl hNMB hmemb hClose hCRec memI himg hmem hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm
+    hnl hNMB hmemb hClose hCRec memI himg hmem hurl hmsz hvoters hverk hRAP hAP hMID hMem γn t c rs dir ps idm
     hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt cw hcl hcwA
     PrOld TMo TMoh hc0 hch hlog0 hgate reg hr hγ hCb hHn Lk CIP HkS IrIn QIn TMn
   subst Hn
@@ -788,7 +790,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   icases HRS with ⟨HoRO, HoObj⟩
   iunfold srvRestOwnAt at HoRO
   -- (P6.2) the old backend's buckets: nothing uses them after the install
-  icases HoRO with ⟨-, -, HoMem, -⟩
+  icases HoRO with ⟨-, -, ⟨HoMem, HoVt⟩, -⟩
   iunfold srvObjsOn at HoObj
   icases HoObj with ⟨HoAl, HoAu, HoLe, HoCl⟩
   ihave #HsrvW := Hsrv
@@ -1443,11 +1445,15 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
     (by symm; rw [GMap.lookup_insert_ne _ _ (by decide)])).1 $$ Hlease
   icases rbOwnIn_kit_rest_protected E.authMode d'.γB _ $$ [$HnRB $Hlease]
     with ⟨HnRC, HnRB⟩
+  ihave HoVt := membership.clusterVerTie_mono cl (fun h => apply.clusterVerIn_congr
+    (show (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅).lookup go!"cluster" =
+        (backend.rbData d.P D).lookup go!"cluster" by
+      rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]) (hverk h)) $$ HoVt
   wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) PkClose PrClose
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
-    $$ [HnCl HnPl HthT HnRC HnTokC HoMem] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem⟩
-  · rw [hP']; iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem
+    $$ [HnCl HnPl HthT HnRC HnTokC HoMem HoVt] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem, HnVt⟩
+  · rw [hP']; iframe Hclgz; iframe #; iframe HnCl HnPl HthT HnRC HnTokC HoMem HoVt
   (try wp_auto)
   wp_apply hInfo $$ []
   · iexact Hlgz
@@ -1472,6 +1478,7 @@ theorem applySnapshot_walkCore [HasExt reflectExt] (fresh : Bool) [mvccSem : go_
   · iPkgInit
   wp_apply (members_wp_dir hMem cl memI ps dir Hmembers) $$ [HnMem] as %msl ⟨%mps, %Hmps, Hmsl, Hmso, HnMem⟩
   · iframe #; iframe HnMem
+  icombine HnMem HnVt as HnMem
   (try wp_auto)
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll

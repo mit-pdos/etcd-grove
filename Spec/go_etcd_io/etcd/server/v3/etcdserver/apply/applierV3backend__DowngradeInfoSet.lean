@@ -27,12 +27,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **`a.DowngradeInfoSet(r, shouldApplyV3)`**: the cluster's `SetDowngradeInfo` (a critical section, or none). (T10 step 2) No no-lock
-fact (`True`): it changes no model the server tracks. -/
+fact (`True`): it changes no model the server tracks. (#102 item 11, 2026-12-22) An enabled downgrade's target is
+one the version monitor may take (`SetDowngradeInfo`'s row). -/
 abbrev apply.applierV3backend.DowngradeInfoSet.spec : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗
-      (∃ dm : DowngradeModel, apply.downgradeInfoSetIs r dm) ∗ E.RW ∗
+      (∃ dm : DowngradeModel, apply.downgradeInfoSetIs r dm ∗
+        ⌜dm.enabled = true → version.targetOk dm.ver⌝) ∗ E.RW ∗
       apply.mPreV v3 E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
     (App (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"DowngradeInfoSet")) (Val #r)) (Val #v3))
   {{ RET #(); apply.mPostV v3 E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Post True }}

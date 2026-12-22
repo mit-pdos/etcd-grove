@@ -1706,9 +1706,11 @@ theorem NewServer.wp_proofRCoreSel
   ihave %HmdB := Hmembers
   ihave #Hmbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
+  icases Hmem with ⟨Hmem, Hvt⟩
   wp_apply (members_wp_dir hMem bc.cl' _ _ dir HmdB) $$ [Hmem]
     as %msl ⟨%mps, %Hmps, Hmsl, Hmso, Hmem⟩
   · iframe #; iframe Hmem
+  icombine Hmem Hvt as Hmem
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by

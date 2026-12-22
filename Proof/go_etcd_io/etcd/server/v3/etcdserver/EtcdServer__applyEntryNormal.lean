@@ -1218,7 +1218,7 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       apply.applyKV { E with win := wn } Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
-        apply.restReqOk rq rs⌝ ∗
+        apply.restReqOk v3 rq rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt wn rq x.log T) ∧ (E.lg = false → wn = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
@@ -1249,7 +1249,7 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       apply.applyKV { E with win := wn } Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
-        apply.restReqOk rq rs⌝ ∗
+        apply.restReqOk v3 rq rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt wn rq x.log T) ∧ (E.lg = false → wn = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
@@ -1276,7 +1276,7 @@ theorem Apply_specRec_winC (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       apply.applyKV { E with win := wn } Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
-        apply.restReqOk rq rs⌝ ∗
+        apply.restReqOk v3 rq rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt wn rq x.log T) ∧ (E.lg = false → wn = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
@@ -1307,7 +1307,7 @@ theorem Apply_specRec_winC (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       apply.applyKV { E with win := wn } Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
-        apply.restReqOk rq rs⌝ ∗
+        apply.restReqOk v3 rq rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt wn rq x.log T) ∧ (E.lg = false → wn = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
@@ -2565,7 +2565,7 @@ local macro "apply_alarm_get" chan:term:max prep:tactic finish:tactic : tactic =
     ipureintro
     exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
       fun _ => apply.cmpAdmit_nonCmp _ _ (by rw [hl.1]; decide),
-      by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+      apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
       ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
         rw [backendStep_keep rq x.log oc (by rw [hl.1]; rfl) (by rw [hl.1]; decide) hb, hkeepM]), Hwn.1⟩⟩
   ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -2778,11 +2778,15 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         iapply wp_fupd
         (try wp_auto)
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
-        have Hrr : apply.restReqOk rq r := by
+        have Hrr : apply.restReqOk false rq r := by
+          refine ⟨?_, fun _ hk => ?_⟩
+          rotate_left
+          · obtain ⟨v, hv⟩ := apply.clusterVersionSet_of_kind hk
+            exact Hmem.2 hdata rq v hdec hv
           intro hk a ha'
           have hin := ((Hat Htyp hdata rq hdec) hk) a ha'
           have hin' : a.memberID ∈ γr.raft.raft.cfg := by rw [← Hrd]; exact hin
-          exact Hmem _ hin'
+          exact Hmem.1 _ hin'
         ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq hpl $$ [Hrdat]
         · iframe Hrdat HGI
         -- (fix8) a lease-primary request's second write-back token, from the entry's unused admin tokens
@@ -2809,7 +2813,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iframe Hcpq
           ipureintro
           exact ⟨⟨hdec, hid, hrq', HaOn ▸ hdk, fun h => absurd h (by decide),
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩, ⟨fun _ h => absurd h (by decide), Hwn⟩⟩
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩, ⟨fun _ h => absurd h (by decide), Hwn⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn $$ HKV
         replace Hstep0 := And.intro (apply.applyStep_of_Cl apply.not_claimSkips_false Hstep0.1) Hstep0.2
         have Hstep := Hstep0.1
@@ -3299,7 +3303,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ipureintro
           exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
             fun _ => apply.cmpAdmit_nonCmp _ _ (by rw [hg.1]; decide),
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
             ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
               rw [backendStep_keep rq x.log oc (by rw [hg.1]; rfl) (by rw [hg.1]; decide) hb, hkeepM]), Hwn.1⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -3684,7 +3688,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ipureintro
           exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
             fun _ => apply.cmpAdmit_nonCmp _ _ (by rw [hl.1]; decide),
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
             ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
               rw [backendStep_keep rq x.log oc (by rw [hl.1]; rfl) (by rw [hl.1]; decide) hb, hkeepM]), Hwn.1⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -3827,7 +3831,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iframe Hcpq
           ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
             fun _ => cmpAdmit_of_entry γr.kv A m rq x.log Hxl' Htyp hdata hdec Hcl,
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
             ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
               rw [backendStep_keep rq x.log oc hkv' hnl.2 hb, hkeepM]), Hwn.1⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -4102,7 +4106,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             · iexact Hlgnn
             iframe Hst Happ Hrtm Hbe HlhB HubB HcF HcpT
             iframe Hcpq
-            ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk, fun _ => apply.cmpAdmit_nonCmp _ _ (plainCover_nonCmp rq hp), by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk, fun _ => apply.cmpAdmit_nonCmp _ _ (plainCover_nonCmp rq hp), apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
               ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
                 rw [backendStep_keep rq x.log oc hkv' (plainOrCmp_nonLease rq (Or.inl hp)).2 hb, hkeepM]), Hwn.1⟩⟩
           ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -4580,11 +4584,15 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         iapply wp_fupd
         (try wp_auto)
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
-        have Hrr : apply.restReqOk rq r := by
+        have Hrr : apply.restReqOk false rq r := by
+          refine ⟨?_, fun _ hk => ?_⟩
+          rotate_left
+          · obtain ⟨v, hv⟩ := apply.clusterVersionSet_of_kind hk
+            exact Hmem.2 hdata rq v hdec hv
           intro hk a ha'
           have hin := ((Hat Htyp hdata rq hdec) hk) a ha'
           have hin' : a.memberID ∈ γr.raft.raft.cfg := by rw [← Hrd]; exact hin
-          exact Hmem _ hin'
+          exact Hmem.1 _ hin'
         ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq hpl $$ [Hrdat]
         · iframe Hrdat HGI
         -- (fix8) a lease-primary request's second write-back token, from the entry's unused admin tokens
@@ -4611,7 +4619,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           iframe Hcpq
           ipureintro
           exact ⟨⟨hdec, hid, hrq', HaOn ▸ hdk, fun h => absurd h (by decide),
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩, ⟨fun _ h => absurd h (by decide), Hwn⟩⟩
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩, ⟨fun _ h => absurd h (by decide), Hwn⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn $$ HKV
         replace Hstep0 := And.intro (apply.applyStep_of_Cl apply.not_claimSkips_false Hstep0.1) Hstep0.2
         have Hstep := Hstep0.1
@@ -5143,7 +5151,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           ipureintro
           exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
             fun _ => apply.cmpAdmit_nonCmp _ _ (by rw [hl.1]; decide),
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
             ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
               rw [backendStep_keep rq x.log oc (by rw [hl.1]; rfl) (by rw [hl.1]; decide) hb, hkeepM]), Hwn.1⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -5300,7 +5308,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           iframe Hcpq
           ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk,
             fun _ => cmpAdmit_of_entry γr.kv A m rq x.log Hxl' Htyp hdata hdec Hcl,
-            by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
             ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
               rw [backendStep_keep rq x.log oc hkv' hnl.2 hb, hkeepM]), Hwn.1⟩⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
@@ -5582,7 +5590,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             · iexact Hlgnn
             iframe Hst Happ Hrtm Hbe HlhB HubB HcF HcpT
             iframe Hcpq
-            ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk, fun _ => apply.cmpAdmit_nonCmp _ _ (plainCover_nonCmp rq hp), by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩,
+            ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq', HaOn ▸ hdk, fun _ => apply.cmpAdmit_nonCmp _ _ (plainCover_nonCmp rq hp), apply.restReqOk_leases _ _ _ _ _ Hrr⟩,
               ⟨fun hlg _ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc hb _ => by
                 rw [backendStep_keep rq x.log oc hkv' (plainOrCmp_nonLease rq (Or.inl hp)).2 hb, hkeepM]), Hwn.1⟩⟩
           ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV

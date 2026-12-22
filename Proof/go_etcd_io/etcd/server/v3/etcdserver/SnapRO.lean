@@ -295,7 +295,7 @@ theorem srvRestOwnAtH_lens_revoke (secured : Bool) [go_etcd_io.etcd.server.v3.st
   iunfold srvObjsOn at Hro
   icases Hro with ⟨Hro, Hal, Hau, Hle, Hcb⟩
   iunfold srvRestOwnAt at Hro
-  icases Hro with ⟨Hcl, Hnc, Hmem, %Hmi⟩
+  icases Hro with ⟨Hcl, Hnc, ⟨Hmem, Hvt⟩, %Hmi⟩
   icases (srvRestPart_split secured M d.γB rs.bk).1 $$ Hnc with ⟨Hl, Hnc⟩
   iframe Hl Hle
   isplitr
@@ -304,7 +304,9 @@ theorem srvRestOwnAtH_lens_revoke (secured : Bool) [go_etcd_io.etcd.server.v3.st
   iunfold srvRestOwnAtH
   iunfold srvObjsOn
   iunfold srvRestOwnAt
-  iframe Hmem Hal Hau Hle Hcb
+  ihave Hvt := membership.clusterVerTie_mono cl (apply.clusterVerIn_congr
+    (hbk go!"cluster" (by unfold mvcc.leaseName; decide))) $$ Hvt
+  iframe Hmem Hvt Hal Hau Hle Hcb
   isplitl [Hcl]
   · iapply (backend.rbOwnIn_congr (GF := GF) d.γB _ rs.bk bk
       (fun n hn => (hbk n (fun e => hlc (e ▸ hn))).symm)).1 $$ Hcl

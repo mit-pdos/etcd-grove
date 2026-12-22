@@ -61,13 +61,13 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f) (PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (secured : Bool := false) :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
-      srvRestPart secured E.authMode d'.γB bk ∗ membership.clusterMem cl memI ∗
+      srvRestPart secured E.authMode d'.γB bk ∗ (membership.clusterMem cl memI ∗ membership.clusterVerTie cl bk) ∗
       alarmEmpty al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
     srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) γr k0 A' := by
   subst hγB
-  iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
+  iintro ⟨H0, H1, ⟨H2, H2v⟩, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
   iapply srvRestMB_close
   iexists f
   isplitr
@@ -92,6 +92,7 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
   rw [hrm]
   ihave H0 := (backend.rbOwnIn_congr (GF := GF) _ _ _ _ (fun n h => (hbk n (.inl h)).symm)).1 $$ H0
   ihave H1 := (srvRestPart_congr (GF := GF) secured _ _ _ _ (fun n h => (hbk n (.inr h)).symm)).1 $$ H1
+  ihave H2v := membership.clusterVerTie_mono cl (apply.clusterVerIn_congr (hbk go!"cluster" (.inl (Or.inr rfl)))) $$ H2v
   iframe
   ipureintro; exact ⟨hmi, hrp⟩
 

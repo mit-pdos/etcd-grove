@@ -124,7 +124,8 @@ abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none)
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
           uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧
           (E.authOn = true → x.chain = γr.kv.ch0) ∧
-          ∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true⌝)) }}
+          -- (#102 item 11, 2026-12-22) a version request replayed: the backend, ahead of it, holds a cluster version
+          (∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true) ∧ clusterVerReplay m r⌝)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntryNormal"))
       (Val #e)) (Val #v3))
   {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗

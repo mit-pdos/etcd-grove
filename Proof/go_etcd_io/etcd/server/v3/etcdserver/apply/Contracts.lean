@@ -51,6 +51,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Wait
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.MonitorDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
@@ -723,7 +724,10 @@ present in `RW`'s (`srvRestRW`). Claimed, and false, as before this stage: a sav
 bbolt's `MaxValueSize` (a member's attributes, or a version string with a huge prerelease tag,
 which sorts below the bound) is fatal in `unsafePut` (`batch_tx.go:183-188`); no caller makes one
 (the monitor proposes `Major.Minor.0`, the attributes come from the configuration;
-`issues/etcd-backend-put-value-too-large-fatal.md`).) -/
+`issues/etcd-backend-put-value-too-large-fatal.md`).) (#102 item 11, 2026-12-22) `SetVersion` that saves nothing
+(`b = false`: an entry the backend already has, replayed) is of a backend that holds a version
+(`clusterVerIn r.bk`), so a set version is always one the backend has (`membership.clusterVerTie`, in `RO`);
+`SetDowngradeInfo`'s enabled record has a target the version monitor may take (`version.targetOk`). -/
 def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
     (RW : IProp GF)
     (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
@@ -743,7 +747,7 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
           cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
             (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk) ∗
           bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
-          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
+          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ ⌜b = false → clusterVerIn r.bk⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
           (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability))) (Val #b))
@@ -759,7 +763,8 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗
+          ⌜di.Enabled' = true → version.targetOk di.TargetVersion'⌝ ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
@@ -785,7 +790,7 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
           cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
             (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk) ∗
           bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
-          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
+          ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ ⌜b = false → clusterVerIn r.bk⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
           (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability))) (Val #b))
@@ -801,7 +806,8 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ RET #(); cPost b Pre Post (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r = r) ∗ bkRT B ∗ BT B ∗
           RO (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r) }}) ∗
     □ (∀ (d : Loc) (di : etcdserver.version.DowngradeInfo) (b : Bool) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗ RW }}
+      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ d ↦ di ∗
+          ⌜di.Enabled' = true → version.targetOk di.TargetVersion'⌝ ∗ RW }}
         (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
           go!"SetDowngradeInfo")) (Val #d)) (Val #b))
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))

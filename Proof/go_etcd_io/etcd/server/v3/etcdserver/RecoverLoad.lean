@@ -165,6 +165,21 @@ theorem membership.membersReadT_memAt (mp : Loc) (r : GMap GoString backend.BktD
   ipureintro
   exact ⟨hkeys, gmap_size_of_isSome ml mem' hkeys⟩
 
+/-- **The version `UnsafeLoad` loads is nil exactly when the image holds none** (#102 item 11, 2026-12-22). -/
+theorem membership.clusterVersion_loaded_iff (r : GMap GoString backend.BktData) (v : Loc) :
+    (match (backend.bktOf r go!"cluster").lookup go!"clusterVersion" with
+      | none => iprop(⌜v = null⌝)
+      | some s => iprop(∃ x : github_com.Masterminds.semver.v3.Version,
+          ⌜v ≠ null ∧ semver.parse s = some x⌝ ∗ v ↦□ x) : IProp GF) ⊢
+      ⌜v ≠ null ↔ apply.clusterVerIn r⌝ := by
+  unfold apply.clusterVerIn apply.clusterVersionKey
+  split
+  · rename_i hs
+    iintro %hv; ipureintro; simp [hs, hv]
+  · rename_i s hs
+    iintro ⟨%x, %hx, -⟩
+    ipureintro; simp [hs, hx.1]
+
 /-- **The version `UnsafeLoad` loads from an image**: nil, or a read-only version that this server's version
 accepts (`MustDetectDowngrade`) and whose rendering parses (the lock's version slot), from `memBucketsOk`'s
 `cluster` clause (`apply.clusterVersion_load`). -/

@@ -346,7 +346,7 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
     hClose hCRec hRAP hAP hMID hMem hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hrbw TMo TMoh Own Cb Hn s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb
     hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp
-    i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm
+    i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters hverk γn t c rs dir ps idm
     hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
     hauthI γnc γw q hns rt hrt hc0 hch hlog0 reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
   iintro %Φ Hpre HΦ
@@ -536,7 +536,7 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
     hbe hrmono hrUL hmlg hreq hperm hrem0 hrecB hlgf
     (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
     halbi hmbP hlp hNAuB A' hauthI hAA' ht hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
-    hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
+    hmsz hvoters hverk hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
     hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
     hc0 hch hlog0 hgate reg hr hγ hCb hHn)
     $$ [Hclh Htag Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]

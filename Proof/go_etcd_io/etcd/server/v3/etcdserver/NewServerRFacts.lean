@@ -613,7 +613,8 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Li
     rbOwnIn d.γB (kitSet M)
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
-      membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
+      (membership.clusterMem cl (restModel c0 boot A).mem ∗
+        membership.clusterVerTie cl (restModel c0 boot A).bk) ∗ H ∗
       apply.ltHalf E (appliedTable γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
       (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr k0 A := by
   obtain ⟨f, hf, hb⟩ := HbkR
@@ -621,7 +622,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Li
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
-  iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
+  iintro ⟨Hrb, ⟨Hmem, Hvt⟩, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
   iapply srvRestB_close
   iexists f
   rw [hT]
@@ -631,13 +632,15 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Li
   rw [hc0, hboot] at hb ⊢
   rw [restModelAt_full _ _ _ _ hk0]
   iframe HL HG HQ
-  isplitl [Hrb Hmem HH]
+  isplitl [Hrb Hmem Hvt HH]
   · rw [hRO]
     unfold srvRestOwnH srvRestOwn
     iframe HH
     icases rbOwnIn_kit_rest M d.γB _ $$ Hrb with ⟨Hc, Hp⟩
     rw [apply.restLeasesWith_mem]
     iframe Hmem
+    ihave Hvt := membership.clusterVerTie_mono cl (apply.clusterVerIn_restLeasesWith f _ _).2 $$ Hvt
+    iframe Hvt
     have hbk := restartBk_eq d D c0 boot A f (appliedTable γr A).ids
       (by unfold appliedTable; rw [hpre, List.nil_append, hc0]; exact hb)
     isplitl [Hc]
@@ -672,7 +675,8 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : L
     rbOwnIn d.γB (kitSet M)
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
-      membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
+      (membership.clusterMem cl (restModel c0 boot A).mem ∗
+        membership.clusterVerTie cl (restModel c0 boot A).bk) ∗ H ∗
       apply.ltHalf E (appliedTableM γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
       (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr k0 A := by
   obtain ⟨f, hf, hb⟩ := HbkR
@@ -680,7 +684,7 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : L
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
-  iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
+  iintro ⟨Hrb, ⟨Hmem, Hvt⟩, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
   iapply srvRestMB_close
   iexists f
   rw [hT]
@@ -690,13 +694,15 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : L
   rw [hc0, hboot] at hb ⊢
   rw [restModelAt_full _ _ _ _ hk0]
   iframe HL HG HQ
-  isplitl [Hrb Hmem HH]
+  isplitl [Hrb Hmem Hvt HH]
   · rw [hRO]
     unfold srvRestOwnH srvRestOwn
     iframe HH
     icases rbOwnIn_kit_rest M d.γB _ $$ Hrb with ⟨Hc, Hp⟩
     rw [apply.restLeasesWith_mem]
     iframe Hmem
+    ihave Hvt := membership.clusterVerTie_mono cl (apply.clusterVerIn_restLeasesWith f _ _).2 $$ Hvt
+    iframe Hvt
     have hbk := restartBk_eqNA d D c0 boot A f (appliedTableM γr A).ids hb
     isplitl [Hc]
     · iapply (rbOwnIn_congr d.γB _ _ _ (fun n _ => hbk n)).1 $$ Hc

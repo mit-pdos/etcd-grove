@@ -82,10 +82,27 @@ def semverNorm [GooseExts] (v : GoString) : GoString := ((semver.parse v).map se
 /-- The `cluster` bucket's version key (`schema.ClusterClusterVersionKeyName`). -/
 def clusterVersionKey [GooseExts] : GoString := go!"clusterVersion"
 
+/-- **The tracked buckets `bk` hold a cluster version** (#102 item 11, 2026-12-22): the `cluster` bucket has the key
+`clusterVersion`, so `ClusterVersionFromBackend` over them does not answer nil. No committed entry deletes the key
+(`clusterVerIn_restModelAt`). -/
+def clusterVerIn [GooseExts] (bk : GMap GoString backend.BktData) : Prop :=
+  ((backend.bktOf bk go!"cluster").lookup clusterVersionKey).isSome = true
+
+/-- It is a fact of the `cluster` bucket. -/
+theorem clusterVerIn_congr [GooseExts] {bk bk' : GMap GoString backend.BktData}
+    (h : bk'.lookup go!"cluster" = bk.lookup go!"cluster") (hv : clusterVerIn bk) : clusterVerIn bk' := by
+  unfold clusterVerIn backend.bktOf at *
+  rw [h]; exact hv
+
 /-- `n/k := v` in the tracked buckets `bk` (the bucket created if absent; D43 M5b′, 2026-10-26: the
 member backend's contracts' effect). -/
 def bkPut (bk : GMap GoString backend.BktData) (n k v : GoString) : GMap GoString backend.BktData :=
   bk.insert n (((bk.lookup n).getD ∅).insert k v)
+
+/-- A member saved leaves the cluster version. -/
+theorem clusterVerIn_putMembers [GooseExts] (bk : GMap GoString backend.BktData) (k v : GoString)
+    (h : clusterVerIn bk) : clusterVerIn (bkPut bk go!"members" k v) :=
+  clusterVerIn_congr (GMap.lookup_insert_ne _ _ (by decide)) h
 
 /-- `delete(n, k)` in the tracked buckets `bk` (the bucket created empty if absent; D43 M5b′). -/
 def bkDel (bk : GMap GoString backend.BktData) (n k : GoString) : GMap GoString backend.BktData :=
@@ -112,6 +129,15 @@ theorem RestM.delIn_mem (r : RestM) (n k : GoString) : (r.delIn n k).mem = r.mem
 /-- **`SetVersion` of the version `MustParse(s)`** (see the file header). -/
 def restSetVersion [GooseExts] (v3 : Bool) (s : GoString) (r : RestM) : RestM :=
   if v3 then r.putIn go!"cluster" clusterVersionKey (semverNorm s) else r
+
+/-- A version saved is in the buckets. -/
+theorem clusterVerIn_restSetVersion [GooseExts] (s : GoString) (r : RestM) :
+    clusterVerIn (restSetVersion true s r).bk := by
+  unfold clusterVerIn backend.bktOf restSetVersion
+  rw [if_pos rfl, RestM.putIn_bk]
+  unfold bkPut
+  rw [GMap.lookup_insert, Option.getD_some, GMap.lookup_insert]
+  rfl
 
 /-- A member with the attributes `a`. -/
 def MemberM.withAttrs (m : MemberM) (a : MemberAttrModel) : MemberM :=
