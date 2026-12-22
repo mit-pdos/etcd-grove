@@ -33,7 +33,7 @@ const (
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
 	AuthAdmin                // runtime auth administration: grants, revocations, password change, auth toggled; revoked access refused (#101 item 6: kind 14 once kinds 12 and 13 land before it)
 	MoveLeader   Kind = 14   // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10; 12 is authAdmin's, item 6, and 13 Locks', item 9)
-	Downgrade    Kind = 16   // the downgrade API: only one minor version down is accepted, none is ever enabled (#102 item 10; 15 is left for #101 item 13's Membership)
+	Downgrade    Kind = 18   // the downgrade API: only one minor version down is accepted, none is ever enabled (#102 item 10; 15 to 17 are left for naming, mirror and health)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
