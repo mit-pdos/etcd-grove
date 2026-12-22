@@ -1,6 +1,6 @@
 /-
 `http.Handle`'s spec (`Net/Spec/net/http/Handle.lean`), proved over the real `ServeMux`
-(`MuxServe.lean`'s `wp_Handle_lit`: `register` on Go 1.22's matcher, `mux121.handle` on Go 1.21's,
+(`MuxServe.lean`'s `Handle.wp_proofLit`: `register` on Go 1.22's matcher, `mux121.handle` on Go 1.21's,
 chosen by `use121`). Until 2026-11-25 an interim trust-boundary axiom. Lean-first.
 -/
 module
@@ -49,7 +49,7 @@ theorem Handle.wp_proof (wp_Search : sort.Search.spec (GF := GF) (hG := hG))
   ihave #Hse2 := Hse
   iunfold serveEnv at Hse2
   icases Hse2 with ⟨-, #Hd⟩
-  iapply (wp_Handle_lit wp_Search wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf
+  iapply (Handle.wp_proofLit wp_Search wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf
     (globalAddr net.http.defaultServeMux) Ps p h hp hnew hh hfn) $$ [Hown]
   · iframe #; iexact Hown
   inext

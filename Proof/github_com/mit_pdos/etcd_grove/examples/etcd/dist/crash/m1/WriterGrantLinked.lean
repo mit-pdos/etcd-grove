@@ -130,7 +130,7 @@ theorem EtcdServer.wp_applyEntryGrantCrBootOpt [HasExt reflectExt] (γil : GName
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := true })
       (grantSite := fun _ _ => iprop(True)) := by
-  have hw := EtcdServer.applyEntryNormal.wp_grant (TMsch := TMsch) raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
+  have hw := EtcdServer.applyEntryNormal.wp_proofGrant (TMsch := TMsch) raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex mvcc.api.mvccApi_shapes_law
     (apply.Apply.wp_grant apply.errors.wp_Is txn.wp_ApplySecObserve apply.txn.wp_WarnOfExpensiveRequest
       apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds apply.wp_Apply)

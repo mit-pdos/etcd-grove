@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 variable [os_sem : os.Assumptions]
 
 /-- See the file header. -/
-theorem fileutil.TouchDirAll.wp_gen
+theorem fileutil.TouchDirAll.wp_proofGen
     (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
     (wp_Clean : filepath.Clean.spec (GF := GF) (hG := hG))
     (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
@@ -65,14 +65,14 @@ theorem fileutil.TouchDirAll.wp_gen
   (try wp_auto)
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false, Bool.not_false]
-  wp_apply wp_verifyAssert_true as -
+  wp_apply Assert.wp_proofTrue as -
   icases osPathS_cleanAbs_keep R d dq J $$ Hp with ⟨Hp, %hclean⟩
   have hEx := wp_Exist d
     iprop(osInv ∗ osSharedInv R ∗ osPathS R d dq J ∗ osCallPerm (callKey R d) qc)
     (fun _ => iprop(osPathS R d dq J ∗ osCallPerm (callKey R d) qc))
     (by
       iintro %Φ' Hpre HΦ'
-      wp_apply os.Stat.wp_dirS d R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
+      wp_apply os.Stat.wp_proofDirS d R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
       iapply HΦ'
       iframe)
   wp_apply hEx $$ [Hp Hperm] as %b ⟨%err0, %hb, Hp, Hperm⟩
@@ -180,9 +180,9 @@ theorem fileutil.TouchDirAll.wp_gen
           ipureintro; omega
     rw [← hdfull]
     try wp_auto
-    -- `wp_spineS` is stated over `os.MkdirAll` (`@! os.MkdirAll`, go-models-rest), not `go!"os.MkdirAll"`
+    -- `wp_proofSpineS` is stated over `os.MkdirAll` (`@! os.MkdirAll`, go-models-rest), not `go!"os.MkdirAll"`
     try rw [show (go!"os.MkdirAll" : GoString) = os.MkdirAll from rfl]
-    wp_apply os.MkdirAll.wp_spineS (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
+    wp_apply os.MkdirAll.wp_proofSpineS (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
       as %err ⟨Hs, Hperm, #Hfe⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     cases err with

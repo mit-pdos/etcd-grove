@@ -75,7 +75,7 @@ structure walkF.callees : Prop where
   hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG)
 
 /-- **`bootstrap`'s first start over the unborn stores** (row G1; see the file header). -/
-theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+theorem bootstrap.wp_proofFreshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hC : walkF.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
@@ -474,7 +474,7 @@ theorem bootstrap.wp_freshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2
   iunfold clusterBuilt at Hcb
   icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
     Hrmm, Hdg, Hdgv, Hml, Hvc⟩
-  wp_apply (bootstrapStorage.wp_freshU hC.hMeta hC.hID hC.hWALDir K RH RU (D.preFinU γd) cl id γw γd γc γt γa W cfg hCr hmk hMW
+  wp_apply (bootstrapStorage.wp_proofFreshU hC.hMeta hC.hID hC.hWALDir K RH RU (D.preFinU γd) cl id γw γd γc γt γa W cfg hCr hmk hMW
       bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') (openStep d1) (openStep_db d1)
       Hnf Hwne) $$ [Hc Hcid Hws Hb]
     as %sl ⟨%sto, %bw, %h, Hs, Hbw, %Hsto, Hh, Hwa, H0, Hfu, Hc, Hcid⟩
@@ -582,7 +582,7 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   mD : (↑memberUN : CoPset) ⊆ (R.FD L).M
   wh : ∀ γw, (R.FW L).walHandedU γw = R.WH L γw
 
-/-- **G2's `bootstrap.specFresh` from the walk** (row G1 at the realization): `bootstrap.wp_freshWalk` at `R`'s
+/-- **G2's `bootstrap.specFresh` from the walk** (row G1 at the realization): `bootstrap.wp_proofFreshWalk` at `R`'s
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
 theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
     (h : walkF.hyps R L) : bootstrap.specFresh R L := by
@@ -591,7 +591,7 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
+  exact bootstrap.wp_proofFreshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
     (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl

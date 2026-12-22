@@ -195,7 +195,7 @@ local macro "msg_ne" : tactic => `(tactic| (intro Hc; simp [MsgHup, MsgVote, Msg
 
 set_option maxHeartbeats 2000000 in
 /-- **`RawNode.ReadIndex`, strengthened** (`RawNode.ReadIndex.absSpec`). -/
-theorem RawNode.ReadIndex.wp_absProof
+theorem RawNode.ReadIndex.wp_proofAbs
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.ReadIndex.absSpec (GF := GF) (hG := hG) := by

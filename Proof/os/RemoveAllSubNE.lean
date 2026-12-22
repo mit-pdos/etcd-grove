@@ -960,7 +960,7 @@ theorem os.RemoveAll.wp_proofSubSNE : os.RemoveAll.specSubSNE (GF := GF) (hG := 
     try wp_auto
     try rw [decide_eq_false (show child d b ≠ [] by simp [child])]
     try wp_auto
-    wp_apply os.wp_endsWithDot_child d b hb
+    wp_apply os.endsWithDot.wp_proofChild d b hb
     imod osLogLb_0 with #Hlb
     icases (os.osCallPerm_halves _ 1).2 $$ Hperm with ⟨Hg, Hperm⟩
     icases osCallPerm_child R d b _ _ _ $$ Hp Hg with ⟨Hp, Hg⟩
@@ -996,7 +996,7 @@ theorem os.RemoveAll.wp_proofSubSNE : os.RemoveAll.specSubSNE (GF := GF) (hG := 
     try wp_auto
     try rw [decide_eq_false (show child d b ≠ [] by simp [child])]
     try wp_auto
-    wp_apply os.wp_endsWithDot_child d b hb
+    wp_apply os.endsWithDot.wp_proofChild d b hb
     imod osLogLb_0 with #Hlb
     icases (os.osCallPerm_halves _ 1).2 $$ Hperm with ⟨Hg, Hperm⟩
     icases osCallPerm_child R d b _ _ _ $$ Hp Hg with ⟨Hp, Hg⟩
@@ -1031,7 +1031,7 @@ theorem os.RemoveAll.wp_proofSubSNE : os.RemoveAll.specSubSNE (GF := GF) (hG := 
     try wp_auto
     try rw [decide_eq_false (show child d b ≠ [] by simp [child])]
     try wp_auto
-    wp_apply os.wp_endsWithDot_child d b hb
+    wp_apply os.endsWithDot.wp_proofChild d b hb
     imod osLogLb_0 with #Hlb
     icases (os.osCallPerm_halves _ 1).2 $$ Hperm with ⟨Hg, Hperm⟩
     icases osCallPerm_child R d b _ _ _ $$ Hp Hg with ⟨Hp, Hg⟩
@@ -1059,7 +1059,7 @@ theorem os.RemoveAll.wp_proofSubSNE : os.RemoveAll.specSubSNE (GF := GF) (hG := 
       try wp_auto
       try simp only [show ENOTEMPTY ≠ W64 20 by decide, decide_eq_false, Bool.not_false]
       try wp_auto
-      wp_apply os.wp_splitPath_child d b hb hd
+      wp_apply os.splitPath.wp_proofChild d b hb hd
       wp_apply os.model.wp_openLoop_spineNE d R j (DFrac.own qd) (1 : Qp).half hatd
         $$ [Hp Hperm] as %fd ⟨Hp, Hperm, Hfd⟩
       · iframe; iframe #

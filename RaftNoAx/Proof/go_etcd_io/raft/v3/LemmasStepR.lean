@@ -56,7 +56,7 @@ v3.7's conf-change loop ranges over `m.GetEntries()` and calls `m.GetEntries()` 
 body (to read entry `i`, and to overwrite a refused slot). `GetEntries`' spec lends the slice
 and takes it back, so it cannot relate two calls' slices; the loop instead holds the field
 apart (`msgPtsC_acc_entries`) and reads it through the getter's body
-(`wp_Message_GetEntries_field`), so every call returns the same slice. -/
+(`raftpb.Message.GetEntries.wp_proofField`), so every call returns the same slice. -/
 
 /-- The `Entries` field out of a message, the rest kept closed. -/
 theorem msgPtsC_acc_entries (l : Loc) (dq dqe : DFrac) (cap : Bool) (ms : MsgSt) :
@@ -86,7 +86,7 @@ theorem msgPtsC_acc_entries (l : Loc) (dq dqe : DFrac) (cap : Bool) (ms : MsgSt)
   iframe cTy cTo cFr cTe cLt cIx cCo cVo cRj cRh Hents' Hcs Hpb
 
 /-- `m.GetEntries()` on the field alone, from the getter's body (a nil check and a load). -/
-theorem wp_Message_GetEntries_field (l : Loc) (dq : DFrac) (es : GoSlice) (Hnn : l ≠ null) :
+theorem raftpb.Message.GetEntries.wp_proofField (l : Loc) (dq : DFrac) (es : GoSlice) (Hnn : l ≠ null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗
         l.[raftpb.Message, go!"Entries"] ↦{dq} es }}
       (App (Val (l @!! go.GoType.PointerType raftpb.Message.ty @!! go!"GetEntries")) (Val #()))

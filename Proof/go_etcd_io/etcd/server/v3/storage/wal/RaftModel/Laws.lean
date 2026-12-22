@@ -64,13 +64,13 @@ structure WalPbLaws (P : WalPbIn GF) (Mr : WalMarshal) (U : WalUnmarshal) : Prop
 theorem walPb_laws (hEnt : PbCodecOk (pbEntryC (GF := GF))) : WalPbLaws (walRaftP (GF := GF)) walRaftMr walRaftU where
   nil := walRaftP_nil
   zero := walRaftP_zero
-  mustSync := walRaftP_mustSync
-  isEmpty := walRaftP_isEmpty
+  mustSync := raft.MustSync.wp_proofWalP
+  isEmpty := raft.IsEmptyHardState.wp_proofWalPIsEmpty
   getIndex := walRaftP_getIndex
   getTerm := walRaftP_getTerm
-  marshalEnt := walRaftP_marshalEnt hEnt proto.MarshalPb.wp_proof
+  marshalEnt := pbutil.MustMarshalMessage.wp_proofWalRaftPMarshalEnt hEnt proto.MarshalPb.wp_proof
   size := walRaftP_size hEnt proto.SizePb.wp_proof
-  unmarshalEnt := walRaftP_unmarshalEnt hEnt proto.UnmarshalPb.wp_proof
+  unmarshalEnt := MustUnmarshalEntry.wp_proofWalRaftPUnmarshalEnt hEnt proto.UnmarshalPb.wp_proof
   uOk := walRaftU_ok
   snapCoh := walRaftU_snapCoh
   createOk := walRaftMr_createOk
@@ -83,8 +83,8 @@ theorem walRaftHsO_own (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
     WalHsOwn (walRaftP (GF := GF)) walRaftU walRaftHsO where
   zero := walRaftHsO_zero
-  unmarshal := walRaftHsO_unmarshal hHs wp_Unmarshal
-  unmarshalDrop := walRaftHsO_unmarshalDrop hHs wp_Unmarshal wp_HasPrefix
+  unmarshal := MustUnmarshalState.wp_proofWalRaftHsOUnmarshal hHs wp_Unmarshal
+  unmarshalDrop := UnmarshalSnapDrop.wp_proofWalRaftHsOUnmarshalDrop hHs wp_Unmarshal wp_HasPrefix
   getCommit := walRaftHsO_getCommit
   reset := walRaftHsO_reset
   freeze := walRaftHsO_freeze

@@ -41,7 +41,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- One compaction-on walk for both clients. The final round opens the caller's
 handoff around writer registration. Only the retained share goes to a resumed job. -/
-theorem mvcc.store.Restore.wp_on
+theorem mvcc.store.Restore.wp_proofOn
     (hStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hNewIdx : mvcc.newTreeIndex.spec (GF := GF) (hG := hG))
     (hFifo : schedule.NewFIFOScheduler.spec (GF := GF) (hG := hG))
@@ -786,7 +786,7 @@ theorem mvcc.store.Restore.wp_timer
     (hCLF : mvcc.store.compactLockfree.specQ (GF := GF) (hG := hG)) :
     mvcc.store.Restore.specT (GF := GF) (hG := hG) := by
   intro s γ b' d' γb' P' L R c r Ls Rr hkH dqh PreH QH PostH XH YH D M Z hR hon hd hM
-  apply mvcc.store.Restore.wp_on hStop hNewIdx hFifo hRestore mvcc.api.TimerSlot.callerShare
+  apply mvcc.store.Restore.wp_proofOn hStop hNewIdx hFifo hRestore mvcc.api.TimerSlot.callerShare
     (fun s γ rev cp P hk Pre Q Post dq X Y =>
       hCLF s γ rev cp P hk Pre Q Post dq X Y mvcc.api.TimerSlot.callerShare)
     s γ b' d' γb' P' L R c r Ls _ hkH dqh PreH QH PostH XH YH hR hon
@@ -803,7 +803,7 @@ theorem mvcc.store.Restore.wp_proof
     mvcc.store.Restore.spec (GF := GF) (hG := hG) := by
   intro s γ b' d' γb' P' L R c r Ls Rr hkH dqh PreH QH PostH XH YH hR
   by_cases hon : mvcc.kbCmpM γ.kb
-  · exact mvcc.store.Restore.wp_on hStop hNewIdx hFifo hRestore 1 hCLF
+  · exact mvcc.store.Restore.wp_proofOn hStop hNewIdx hFifo hRestore 1 hCLF
       s γ b' d' γb' P' L R c r Ls Rr hkH dqh PreH QH PostH XH YH hR hon
       (mvcc.restoreImageM d' γb' ([[], []] ++ R) r) iprop(True) Rr
       (fun p => mvcc.writerFrag (γ.withPhys p)) ⊤ CoPset.subseteq_top

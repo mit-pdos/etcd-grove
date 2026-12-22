@@ -109,7 +109,7 @@ set_option goose.wp.extras true
 
 /-! ## Decoding the arguments -/
 
-theorem wp_rpcDec_t6 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem epaxosnet.rpcDec_t6.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -159,7 +159,7 @@ theorem wp_rpcDec_t6 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
       simp only [decHdr, if_neg hc]
       iframe
 
-theorem wp_rpcDec_t10 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem epaxosnet.rpcDec_t10.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -209,7 +209,7 @@ theorem wp_rpcDec_t10 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
       simp only [decHdr, if_neg hc]
       iframe
 
-theorem wp_rpcDec_t84 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
+theorem epaxosnet.rpcDec_t84.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -270,7 +270,7 @@ macro "dec_ok" : tactic => `(tactic| (
   rw [show r2.len = W64 0 by simp at Hl2; word]
   wp_auto))
 
-theorem decA_GetLeaderArgs : decA_GetLeaderArgs.spec (GF := GF) := by
+theorem epaxosnet.rpcDecode.wp_proofAGetLeaderArgs : decA_GetLeaderArgs.spec (GF := GF) := by
   intro p args Ψ
   iintro ⟨%Hargs, Hp, HΨ⟩
   subst Hargs
@@ -280,7 +280,7 @@ theorem decA_GetLeaderArgs : decA_GetLeaderArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply epaxosnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encGetLeaderArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -288,7 +288,7 @@ theorem decA_GetLeaderArgs : decA_GetLeaderArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t6 r _ dq p $$ Hr
+  wp_apply epaxosnet.rpcDec_t6.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   simp only [show decHdr (strct []) = some [] from rfl]
   icases H2 with ⟨%Hok, Hr2, Hback2⟩
@@ -299,7 +299,7 @@ theorem decA_GetLeaderArgs : decA_GetLeaderArgs.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem decA_GetReplicaListArgs : decA_GetReplicaListArgs.spec (GF := GF) := by
+theorem epaxosnet.rpcDecode.wp_proofAGetReplicaListArgs : decA_GetReplicaListArgs.spec (GF := GF) := by
   intro p args Ψ
   iintro ⟨%Hargs, Hp, HΨ⟩
   subst Hargs
@@ -309,7 +309,7 @@ theorem decA_GetReplicaListArgs : decA_GetReplicaListArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply epaxosnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encGetReplicaListArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -317,7 +317,7 @@ theorem decA_GetReplicaListArgs : decA_GetReplicaListArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t10 r _ dq p $$ Hr
+  wp_apply epaxosnet.rpcDec_t10.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   simp only [show decHdr (strct []) = some [] from rfl]
   icases H2 with ⟨%Hok, Hr2, Hback2⟩
@@ -328,7 +328,7 @@ theorem decA_GetReplicaListArgs : decA_GetReplicaListArgs.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem decA_BtlArgs : decA_BtlArgs.spec (GF := GF) := by
+theorem epaxosnet.rpcDecode.wp_proofABtlArgs : decA_BtlArgs.spec (GF := GF) := by
   intro p args Ψ
   iintro ⟨%Hargs, Hp, HΨ⟩
   subst Hargs
@@ -338,7 +338,7 @@ theorem decA_BtlArgs : decA_BtlArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply epaxosnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encBtlArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -346,7 +346,7 @@ theorem decA_BtlArgs : decA_BtlArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t84 r _ dq p $$ Hr
+  wp_apply epaxosnet.rpcDec_t84.wp_proof r _ dq p $$ Hr
   iintro %r2 %ok2 H2
   simp only [show decHdr (strct []) = some [] from rfl]
   icases H2 with ⟨%Hok, Hr2, Hback2⟩
@@ -358,7 +358,7 @@ theorem decA_BtlArgs : decA_BtlArgs.spec (GF := GF) := by
   ipureintro; trivial
 
 
-theorem wp_rpcDec_t18 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : GoString) (p0 : w64)
+theorem epaxosnet.rpcDec_t18.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : GoString) (p0 : w64)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ replica.defs.RegisterArgs.mk a0 p0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -373,11 +373,11 @@ theorem wp_rpcDec_t18 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step decRA
-  all_goals fld_step wp_rpcDec_t14 getTag Addr fail struct_close decRA
-  all_goals fld_step wp_rpcDec_t4 getU64 Port fail struct_close decRA
+  all_goals fld_step epaxosnet.rpcDec_t14.wp_proof getTag Addr fail struct_close decRA
+  all_goals fld_step epaxosnet.rpcDec_t4.wp_proof getU64 Port fail struct_close decRA
   all_goals ((try wp_auto); struct_close decRA)
 
-theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
+theorem epaxosnet.rpcDecode.wp_proofARegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   intro p args a v Ψ
   iintro ⟨%Hargs, Hp, HΨ⟩
   subst Hargs
@@ -395,7 +395,7 @@ theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply epaxosnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encRegisterArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -403,7 +403,7 @@ theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t18 r _ dq p _ _ $$ Hr Hp
+  wp_apply epaxosnet.rpcDec_t18.wp_proof r _ dq p _ _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -414,7 +414,7 @@ theorem decA_RegisterArgs : decA_RegisterArgs.spec (GF := GF) := by
   simp only [ite_true]
   ipureintro; trivial
 
-theorem wp_rpcDec_t66 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w8)
+theorem epaxosnet.rpcDec_t66.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ v0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -427,7 +427,7 @@ theorem wp_rpcDec_t66 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (v0 : 
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply epaxosnet.rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decU8
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -477,7 +477,7 @@ macro "pa_close " D:ident : tactic => `(tactic| (
      simp only [TypedPointsto.typedPointstoDef]
      iframe; done)))
 
-theorem wp_rpcDec_t88 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : w8)
+theorem epaxosnet.rpcDec_t88.wp_proof (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} bs -∗ p ↦ replica.defs.PingArgs.mk a0 -∗
     ▷ (∀ (r : GoSlice) (ok : Bool),
@@ -492,10 +492,10 @@ theorem wp_rpcDec_t88 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc) (a0 : 
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   hdr_step_with decPA (pa_close decPA)
-  all_goals fld_step wp_rpcDec_t66 decU8 ActAsLeader fail pa_close decPA
+  all_goals fld_step epaxosnet.rpcDec_t66.wp_proof decU8 ActAsLeader fail pa_close decPA
   all_goals ((try wp_auto); pa_close decPA)
 
-theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
+theorem epaxosnet.rpcDecode.wp_proofAPingArgs : decA_PingArgs.spec (GF := GF) := by
   intro p args a Ψ
   iintro ⟨%Hargs, Hp, HΨ⟩
   subst Hargs
@@ -506,7 +506,7 @@ theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetTag data _ dq $$ Hd
+  wp_apply epaxosnet.rpcGetTag.wp_proof data _ dq $$ Hd
   iintro %t %r %ok H
   simp (disch := decide) only [encPingArgs, getTag_tagged]
   icases H with ⟨%Hok, Hr, Hback⟩
@@ -514,7 +514,7 @@ theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcDec_t88 r _ dq p _ $$ Hr Hp
+  wp_apply epaxosnet.rpcDec_t88.wp_proof r _ dq p _ $$ Hr Hp
   iintro %r2 %ok2 H2
   simp only [hd]
   icases H2 with ⟨%Hok, Hp, Hr2, Hback2⟩
@@ -527,16 +527,16 @@ theorem decA_PingArgs : decA_PingArgs.spec (GF := GF) := by
 
 /-! ## Encoding the replies -/
 
-theorem wp_rpcEnc_t26 (x : w32) :
+theorem epaxosnet.rpcEnc_t26.wp_proof (x : w32) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t26 #x (encI32 x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   iapply HΦ
   iframe
 
-theorem wp_rpcSent_t26 (x : w32) :
+theorem epaxosnet.rpcSent_t26.wp_proof (x : w32) :
     {{ (True : IProp GF) }} (App (Val (@! examples.epaxosnet.rpcSent_t26)) (Val #x))
     {{ RET #(decide (x ≠ W32 0)); True }} := by
   wp_start
@@ -545,7 +545,7 @@ theorem wp_rpcSent_t26 (x : w32) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcEnc_t16 (x : Bool) : encFn (GF := GF) examples.epaxosnet.rpcEnc_t16 #x (encBool x) iprop(True) := by
+theorem epaxosnet.rpcEnc_t16.wp_proof (x : Bool) : encFn (GF := GF) examples.epaxosnet.rpcEnc_t16 #x (encBool x) iprop(True) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, -⟩
   wp_auto
@@ -569,7 +569,7 @@ theorem wp_rpcEnc_t16 (x : Bool) : encFn (GF := GF) examples.epaxosnet.rpcEnc_t1
     iapply HΦ
     iframe
 
-theorem wp_rpcSent_t16 (x : Bool) :
+theorem epaxosnet.rpcSent_t16.wp_proof (x : Bool) :
     {{ (True : IProp GF) }} (App (Val (@! examples.epaxosnet.rpcSent_t16)) (Val #x))
     {{ RET #x; True }} := by
   wp_start
@@ -577,7 +577,7 @@ theorem wp_rpcSent_t16 (x : Bool) :
   iapply HΦ
   ipureintro; trivial
 
-theorem wp_rpcSent_t13 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
+theorem epaxosnet.rpcSent_t13.wp_proof (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! examples.epaxosnet.rpcSent_t13)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -595,13 +595,13 @@ theorem wp_rpcSent_t13 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
   rw [h]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcEnc_t13 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
+theorem epaxosnet.rpcEnc_t13.wp_proof (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t13 #sl (encStrs x) iprop(sl ↦*{dq} x) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, Hsl⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 x.length := by rw [Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : GoString),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -622,7 +622,7 @@ theorem wp_rpcEnc_t13 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
     rw [ite_eq_left ⟨Hi.1, hi⟩]
     wp_apply wp_load_slice_index sl (sint.Z i) x dq e Hi.1 $$ [Hsl] with Hsl
     · iframe; ipureintro; exact He_lookup
-    wp_apply wp_rpcEnc_t14 e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
+    wp_apply epaxosnet.rpcEnc_t14.wp_proof e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
     wp_for_post
     iframe
     iexists i + W64 1, b2, e
@@ -643,7 +643,7 @@ theorem wp_rpcEnc_t13 (sl : GoSlice) (dq : DFrac) (x : List GoString) :
         rw [hn, List.take_length]]
     iexact Hb
 
-theorem wp_rpcSent_t15 (sl : GoSlice) (dq : DFrac) (x : List Bool) :
+theorem epaxosnet.rpcSent_t15.wp_proof (sl : GoSlice) (dq : DFrac) (x : List Bool) :
     {{ (sl ↦*{dq} x : IProp GF) }} (App (Val (@! examples.epaxosnet.rpcSent_t15)) (Val #sl))
     {{ RET #(decide (x ≠ [])); sl ↦*{dq} x }} := by
   wp_start as Hsl
@@ -661,13 +661,13 @@ theorem wp_rpcSent_t15 (sl : GoSlice) (dq : DFrac) (x : List Bool) :
   rw [h]
   iapply HΦ $$ Hsl
 
-theorem wp_rpcEnc_t15 (sl : GoSlice) (dq : DFrac) (x : List Bool) :
+theorem epaxosnet.rpcEnc_t15.wp_proof (sl : GoSlice) (dq : DFrac) (x : List Bool) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t15 #sl (encBools x) iprop(sl ↦*{dq} x) := by
   intro b bs
   wp_start as ⟨Hb, Hcap, Hsl⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
-  wp_apply wp_rpcPutU64 $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutU64.wp_proof $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap⟩
   have hlen : sl.len = W64 x.length := by rw [Hl.1]; word
   ihave HI : (∃ (i : w64) (bb : GoSlice) (y : Bool),
       "i" ∷ i_ptr ↦ i ∗ "b" ∷ b_ptr ↦ bb ∗ "x" ∷ x_ptr ↦ y ∗
@@ -688,7 +688,7 @@ theorem wp_rpcEnc_t15 (sl : GoSlice) (dq : DFrac) (x : List Bool) :
     rw [ite_eq_left ⟨Hi.1, hi⟩]
     wp_apply wp_load_slice_index sl (sint.Z i) x dq e Hi.1 $$ [Hsl] with Hsl
     · iframe; ipureintro; exact He_lookup
-    wp_apply wp_rpcEnc_t16 e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
+    wp_apply epaxosnet.rpcEnc_t16.wp_proof e _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩
     wp_for_post
     iframe
     iexists i + W64 1, b2, e
@@ -709,7 +709,7 @@ theorem wp_rpcEnc_t15 (sl : GoSlice) (dq : DFrac) (x : List Bool) :
         rw [hn, List.take_length]]
     iexact Hb
 
-theorem wp_rpcEnc_t20 (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoString) (r il : Bool) :
+theorem epaxosnet.rpcEnc_t20.wp_proof (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoString) (r il : Bool) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t20 #(replica.defs.RegisterReply.mk id sl r il)
       (strct [fInt id, fStrs nl, fBool r, fBool il]) iprop(sl ↦*{dqs} nl) := by
   intro b bs
@@ -725,7 +725,7 @@ theorem wp_rpcEnc_t20 (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoStrin
   )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t4 id
+    wp_apply epaxosnet.rpcSent_t4.wp_proof id
     by_cases h1 : id = W64 0 <;> simp only [h1, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -735,10 +735,10 @@ theorem wp_rpcEnc_t20 (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoStrin
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t4 id _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t4.wp_proof id _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t13 sl dqs nl $$ [$HR] as HR
+    wp_apply epaxosnet.rpcSent_t13.wp_proof sl dqs nl $$ [$HR] as HR
     by_cases h2 : nl = [] <;> simp only [h2, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -748,10 +748,10 @@ theorem wp_rpcEnc_t20 (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoStrin
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t13 sl dqs nl _ _ $$ [$Hb $Hcap $HR] as %b2 ⟨Hb, Hcap, HR⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t13.wp_proof sl dqs nl _ _ $$ [$Hb $Hcap $HR] as %b2 ⟨Hb, Hcap, HR⟩)))
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t16 r
+    wp_apply epaxosnet.rpcSent_t16.wp_proof r
     cases h3 : r)
   all_goals (
     (try wp_auto)
@@ -761,10 +761,10 @@ theorem wp_rpcEnc_t20 (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoStrin
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t16 _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t16.wp_proof _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t16 il
+    wp_apply epaxosnet.rpcSent_t16.wp_proof il
     cases h4 : il)
   all_goals (
     (try wp_auto)
@@ -774,12 +774,12 @@ theorem wp_rpcEnc_t20 (id : w64) (sl : GoSlice) (dqs : DFrac) (nl : List GoStrin
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t16 _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t16.wp_proof _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t8 (id : w64) :
+theorem epaxosnet.rpcEnc_t8.wp_proof (id : w64) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t8 #(replica.defs.GetLeaderReply.mk id)
       (strct [fInt id]) iprop(True) := by
   intro b bs
@@ -795,7 +795,7 @@ theorem wp_rpcEnc_t8 (id : w64) :
   )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t4 id
+    wp_apply epaxosnet.rpcSent_t4.wp_proof id
     by_cases h1 : id = W64 0 <;> simp only [h1, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -805,12 +805,12 @@ theorem wp_rpcEnc_t8 (id : w64) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t4 id _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t4.wp_proof id _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t12 (sr sa : GoSlice) (dqr dqa : DFrac) (rl : List GoString) (al : List Bool) (r : Bool) :
+theorem epaxosnet.rpcEnc_t12.wp_proof (sr sa : GoSlice) (dqr dqa : DFrac) (rl : List GoString) (al : List Bool) (r : Bool) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t12 #(replica.defs.GetReplicaListReply.mk sr sa r)
       (strct [fStrs rl, fBools al, fBool r]) iprop(sr ↦*{dqr} rl ∗ sa ↦*{dqa} al) := by
   intro b bs
@@ -826,7 +826,7 @@ theorem wp_rpcEnc_t12 (sr sa : GoSlice) (dqr dqa : DFrac) (rl : List GoString) (
   )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t13 sr dqr rl $$ [$HR1] as HR1
+    wp_apply epaxosnet.rpcSent_t13.wp_proof sr dqr rl $$ [$HR1] as HR1
     by_cases h1 : rl = [] <;> simp only [h1, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -836,10 +836,10 @@ theorem wp_rpcEnc_t12 (sr sa : GoSlice) (dqr dqa : DFrac) (rl : List GoString) (
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t13 sr dqr rl _ _ $$ [$Hb $Hcap $HR1] as %b2 ⟨Hb, Hcap, HR1⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t13.wp_proof sr dqr rl _ _ $$ [$Hb $Hcap $HR1] as %b2 ⟨Hb, Hcap, HR1⟩)))
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t15 sa dqa al $$ [$HR2] as HR2
+    wp_apply epaxosnet.rpcSent_t15.wp_proof sa dqa al $$ [$HR2] as HR2
     by_cases h2 : al = [] <;> simp only [h2, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -849,10 +849,10 @@ theorem wp_rpcEnc_t12 (sr sa : GoSlice) (dqr dqa : DFrac) (rl : List GoString) (
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t15 sa dqa al _ _ $$ [$Hb $Hcap $HR2] as %b2 ⟨Hb, Hcap, HR2⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t15.wp_proof sa dqa al _ _ $$ [$Hb $Hcap $HR2] as %b2 ⟨Hb, Hcap, HR2⟩)))
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t16 r
+    wp_apply epaxosnet.rpcSent_t16.wp_proof r
     cases h3 : r)
   all_goals (
     (try wp_auto)
@@ -862,12 +862,12 @@ theorem wp_rpcEnc_t12 (sr sa : GoSlice) (dqr dqa : DFrac) (rl : List GoString) (
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t16 _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t16.wp_proof _ _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t86 (l nl : w32) :
+theorem epaxosnet.rpcEnc_t86.wp_proof (l nl : w32) :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t86 #(replica.defs.BeTheLeaderReply.mk l nl)
       (strct [fI32 l, fI32 nl]) iprop(True) := by
   intro b bs
@@ -883,7 +883,7 @@ theorem wp_rpcEnc_t86 (l nl : w32) :
   )
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t26 l
+    wp_apply epaxosnet.rpcSent_t26.wp_proof l
     by_cases h1 : l = W32 0 <;> simp only [h1, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -893,10 +893,10 @@ theorem wp_rpcEnc_t86 (l nl : w32) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t26 l _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t26.wp_proof l _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
-    wp_apply wp_rpcSent_t26 nl
+    wp_apply epaxosnet.rpcSent_t26.wp_proof nl
     by_cases h2 : nl = W32 0 <;> simp only [h2, ne_eq, not_true_eq_false, not_false_eq_true, decide_false, decide_true])
   all_goals (
     (try wp_auto)
@@ -906,12 +906,12 @@ theorem wp_rpcEnc_t86 (l nl : w32) :
     iintro %sl1 ⟨Hsl1, -⟩
     wp_apply wp_slice_append $$ [$Hb $Hcap $Hsl1] as %b' ⟨Hb, Hcap, -⟩
     (try wp_auto)
-    (try (wp_apply wp_rpcEnc_t26 nl _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
+    (try (wp_apply epaxosnet.rpcEnc_t26.wp_proof nl _ _ $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, -⟩)))
   all_goals (
     (try wp_auto)
     enc_close)
 
-theorem wp_rpcEnc_t90 :
+theorem epaxosnet.rpcEnc_t90.wp_proof :
     encFn (GF := GF) examples.epaxosnet.rpcEnc_t90 #(replica.defs.PingReply.mk)
       (strct []) iprop(True) := by
   intro b bs
@@ -929,7 +929,7 @@ theorem wp_rpcEnc_t90 :
     (try wp_auto)
     enc_close)
 
-theorem enc_RegisterReply : enc_RegisterReply.spec (GF := GF) := by
+theorem epaxosnet.rpcEncode.wp_proofRegisterReply : enc_RegisterReply.spec (GF := GF) := by
   intro p dq id sl dqs nl r il Ψ
   iintro ⟨Hp, Hsl, HΨ⟩
   unfold epCodec
@@ -940,15 +940,15 @@ theorem enc_RegisterReply : enc_RegisterReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t20 id sl dqs nl r il _ _ $$ [$Hb $Hcap $Hsl] as %b' ⟨Hb, Hcap, Hsl⟩
+  wp_apply epaxosnet.rpcEnc_t20.wp_proof id sl dqs nl r il _ _ $$ [$Hb $Hcap $Hsl] as %b' ⟨Hb, Hcap, Hsl⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encRegisterReply, tagged, tRegisterReply] at HΨ
   iapply HΨ $$ Hp Hsl
 
-theorem enc_GetLeaderReply : enc_GetLeaderReply.spec (GF := GF) := by
+theorem epaxosnet.rpcEncode.wp_proofGetLeaderReply : enc_GetLeaderReply.spec (GF := GF) := by
   intro p dq id Ψ
   iintro ⟨Hp, HΨ⟩
   unfold epCodec
@@ -959,15 +959,15 @@ theorem enc_GetLeaderReply : enc_GetLeaderReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t8 id _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply epaxosnet.rpcEnc_t8.wp_proof id _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encGetLeaderReply, tagged, tGetLeaderReply] at HΨ
   iapply HΨ $$ Hp
 
-theorem enc_GetReplicaListReply : enc_GetReplicaListReply.spec (GF := GF) := by
+theorem epaxosnet.rpcEncode.wp_proofGetReplicaListReply : enc_GetReplicaListReply.spec (GF := GF) := by
   intro p dq sr sa dqr dqa rl al r Ψ
   iintro ⟨Hp, Hr, Ha, HΨ⟩
   unfold epCodec
@@ -978,15 +978,15 @@ theorem enc_GetReplicaListReply : enc_GetReplicaListReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t12 sr sa dqr dqa rl al r _ _ $$ [$Hb $Hcap $Hr $Ha] as %b' ⟨Hb, Hcap, Hr, Ha⟩
+  wp_apply epaxosnet.rpcEnc_t12.wp_proof sr sa dqr dqa rl al r _ _ $$ [$Hb $Hcap $Hr $Ha] as %b' ⟨Hb, Hcap, Hr, Ha⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encGetReplicaListReply, tagged, tGetReplicaListReply] at HΨ
   iapply HΨ $$ Hp Hr Ha
 
-theorem enc_BtlReply : enc_BtlReply.spec (GF := GF) := by
+theorem epaxosnet.rpcEncode.wp_proofBtlReply : enc_BtlReply.spec (GF := GF) := by
   intro p dq l nl Ψ
   iintro ⟨Hp, HΨ⟩
   unfold epCodec
@@ -997,15 +997,15 @@ theorem enc_BtlReply : enc_BtlReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t86 l nl _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply epaxosnet.rpcEnc_t86.wp_proof l nl _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encBtlReply, tagged, tBeTheLeaderReply] at HΨ
   iapply HΨ $$ Hp
 
-theorem enc_PingReply : enc_PingReply.spec (GF := GF) := by
+theorem epaxosnet.rpcEncode.wp_proofPingReply : enc_PingReply.spec (GF := GF) := by
   intro p dq Ψ
   iintro ⟨Hp, HΨ⟩
   unfold epCodec
@@ -1016,9 +1016,9 @@ theorem enc_PingReply : enc_PingReply.spec (GF := GF) := by
   wp_auto
   rw [decide_eq_false Hnn]
   wp_auto
-  wp_apply wp_rpcPutTag _ as %b ⟨Hb, Hcap⟩
+  wp_apply epaxosnet.rpcPutTag.wp_proof _ as %b ⟨Hb, Hcap⟩
   (try wp_auto)
-  wp_apply wp_rpcEnc_t90 _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+  wp_apply epaxosnet.rpcEnc_t90.wp_proof _ _ $$ [$Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
   (try wp_auto)
   iapply HΦ $$ Hb Hcap
   isimp only [encPingReply, tagged, tPingReply] at HΨ
@@ -1026,16 +1026,16 @@ theorem enc_PingReply : enc_PingReply.spec (GF := GF) := by
 
 /-- The server side's codec lemmas, proved. -/
 theorem epSrvCodecLaws : SrvCodecLaws (GF := GF) where
-  decA_RegisterArgs := decA_RegisterArgs
-  decA_GetLeaderArgs := decA_GetLeaderArgs
-  decA_GetReplicaListArgs := decA_GetReplicaListArgs
-  decA_BtlArgs := decA_BtlArgs
-  decA_PingArgs := decA_PingArgs
-  enc_RegisterReply := enc_RegisterReply
-  enc_GetLeaderReply := enc_GetLeaderReply
-  enc_GetReplicaListReply := enc_GetReplicaListReply
-  enc_BtlReply := enc_BtlReply
-  enc_PingReply := enc_PingReply
+  decA_RegisterArgs := epaxosnet.rpcDecode.wp_proofARegisterArgs
+  decA_GetLeaderArgs := epaxosnet.rpcDecode.wp_proofAGetLeaderArgs
+  decA_GetReplicaListArgs := epaxosnet.rpcDecode.wp_proofAGetReplicaListArgs
+  decA_BtlArgs := epaxosnet.rpcDecode.wp_proofABtlArgs
+  decA_PingArgs := epaxosnet.rpcDecode.wp_proofAPingArgs
+  enc_RegisterReply := epaxosnet.rpcEncode.wp_proofRegisterReply
+  enc_GetLeaderReply := epaxosnet.rpcEncode.wp_proofGetLeaderReply
+  enc_GetReplicaListReply := epaxosnet.rpcEncode.wp_proofGetReplicaListReply
+  enc_BtlReply := epaxosnet.rpcEncode.wp_proofBtlReply
+  enc_PingReply := epaxosnet.rpcEncode.wp_proofPingReply
 
 /-- A decoding's bytes are in a slice: their length is below `2^63`. -/
 theorem epDecLen : decLen.spec (GF := GF) := by

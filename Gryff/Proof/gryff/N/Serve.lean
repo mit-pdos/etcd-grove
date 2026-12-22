@@ -167,7 +167,7 @@ theorem reqKinds_cases {kd : String} (h : kd ∈ reqKinds) :
 set_option goose.wp.extras true
 
 /-- `obj.New()` for a registered request object of kind `kd`. -/
-theorem wp_New_req (kd : String) (hkd : kd ∈ reqKinds) (obj : Loc) :
+theorem gryffproto.Read.New.wp_proofReq (kd : String) (hkd : kd ∈ reqKinds) (obj : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryffproto }}
       (App (Val (obj @!! reqTy kd @!! go!"New")) (Val #()))
     {{ (l : Loc), RET #(interface.mkOk (reqTy kd) #l); freshReq kd l }} := by
@@ -512,7 +512,7 @@ macro "serve_exit" : tactic => `(tactic| (
 
 set_option goose.wp.extras true
 
-theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
+theorem genericsmr.Replica.serveClient.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR : Loc)
     (conn : GoInterface) (rd : Loc) (hs : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ clientConnIn γ ρ k conn rd hs ∗
@@ -677,7 +677,7 @@ theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
   iStructNamed Hpp
   wp_auto
-  wp_apply (wp_New_req kd hkd obj) $$ [Hgp] as %l Hfresh
+  wp_apply (gryffproto.Read.New.wp_proofReq kd hkd obj) $$ [Hgp] as %l Hfresh
   wp_apply (wp_Unmarshal_req kd hkd l rd _ I (u32Le hs ++ P.flatten ++ [c0]))
     $$ [Hown Hfresh] as %err2 (⟨%Herr2, %e, Hdec, Hown⟩ | ⟨%He, #Hrerr, %R', Hown⟩)
   · iframe; iframe #
@@ -733,12 +733,12 @@ theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   · iexact Hcat
   subst Hrp
   wp_auto
-  wp_apply (lib.wp_TCPAddr_String rp) as %ras -
+  wp_apply (lib.net.TCPAddr.String.wp_proof rp) as %ras -
   wp_apply wp_slice_literal (V := GoInterface) _
   isplitr
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   try wp_auto
   wp_apply (wp_bag_send (ρ.chans kd) ch «$v_ptr» (reqChanP γ ρ k kd)) $$ [«$v» Hra Htok]
   · iframe Hbag
@@ -771,7 +771,7 @@ theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   have hkey : key ∉ netN.strIntKeys := by
     rw [Hkey]
     simp [_root_.Perennial.fmt.render, netN.strIntKeys]
-  wp_apply (netN.wp_Max st key len hkey) $$ [$Hsto] as %n -
+  wp_apply (netN.stats.StatsMap.Max.wp_proof st key len hkey) $$ [$Hsto] as %n -
   wp_for_post
   iframe
   iexists _, _, _

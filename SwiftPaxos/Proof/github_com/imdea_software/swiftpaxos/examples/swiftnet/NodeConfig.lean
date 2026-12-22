@@ -32,7 +32,7 @@ variable [SwiftNetPkgState GF] [examples.swiftnet.Assumptions]
 set_option goose.wp.extras true
 
 /-- `digits(n)`: some string (its value is not needed here). -/
-theorem wp_digits (n : w64) :
+theorem digits.wp_proof (n : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet }}
       (App (Val (@! examples.swiftnet.digits)) (Val #n))
     {{ (s : GoString), RET #s; True }} := by
@@ -54,7 +54,7 @@ theorem wp_digits (n : w64) :
     wp_apply ih (uint.nat (n % W64 10)) (by rw [← h]; word) (n % W64 10) rfl as %s2 -
     wp_end
 
-theorem wp_nodeConfig : nodeConfig.spec (GF := GF) := by
+theorem nodeConfig.wp_proof : nodeConfig.spec (GF := GF) := by
   intro al port v
   wp_start
   iapply Iris.wp_fupd

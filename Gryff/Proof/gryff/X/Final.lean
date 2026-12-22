@@ -7,7 +7,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/X/Final.lean (run gryff
 `replicaLockInv`, `critical_step`, `resolveExec.wp`, `pendingOuts_self`, `step_ok_exec`,
 `traceHalf_lb`, `traceHalf_lb_prefix`); `strongconnect_wp` and `executeCommands_wp` are
 `Replica2/Results.lean`'s `strongconnect.wp` and `executeCommands.wp` (restated; the link module
-proves them by these) from the generic `wp_sc` and `wp_executeCommands`.
+proves them by these) from the generic `Exec.strongconnect.wp_proof` and `wp_executeCommands`.
 -/
 module
 
@@ -349,7 +349,7 @@ theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r 
 
 /-! ## The interface's specs -/
 
-/-- **`Replica2/Results.lean`'s `strongconnect.wp`** (from `wp_sc`; `scFacts2` is `SCF` since
+/-- **`Replica2/Results.lean`'s `strongconnect.wp`** (from `Exec.strongconnect.wp_proof`; `scFacts2` is `SCF` since
 H-X-2 (a)). -/
 theorem strongconnect_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
     (γm : internal.sync.LockNames) (p : ProphId) (t : List Ev) (xs : XS) (S : List replica.Node) (idx : Nat)
@@ -387,7 +387,7 @@ theorem strongconnect_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     · iexact Hh
     · iexact HL
   rw [execPriv2_eq]
-  wp_apply wp_sc (execLaws γ ρ k r h p) gR mtx ex γm t xs S idx Gs vn v idxp
+  wp_apply Exec.strongconnect.wp_proof (execLaws γ ρ k r h p) gR mtx ex γm t xs S idx Gs vn v idxp
     $$ [Hown HLA Hpriv Hidx]
   · isplitr
     · iexact HG2
@@ -429,7 +429,7 @@ theorem executeCommands_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     · iexact Hpkg
     · iexact HX
   rw [execPriv2_eq]
-  wp_apply wp_executeCommands (execLaws γ ρ k r h p) gR mtx ex γm xs $$ [Hpriv]
+  wp_apply EPaxosRMWHandler.executeCommands.wp_proof (execLaws γ ρ k r h p) gR mtx ex γm xs $$ [Hpriv]
   · isplitr
     · iexact HG
     isplitr

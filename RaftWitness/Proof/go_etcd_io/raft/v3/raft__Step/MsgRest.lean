@@ -153,7 +153,7 @@ theorem isMessage_stepdown (γ : RaftNames) (id : w64) (m : MessageM) :
   isMessage_free γ _ rfl
 
 set_option hygiene false in
-/-- Run `t`, which reads the type from `Hty : m.Type' = _`; in `wp_Step_MsgLocal`, where the type
+/-- Run `t`, which reads the type from `Hty : m.Type' = _`; in `raft.Step.wp_proofMsgLocal`, where the type
 is one of three (`Hty3`, no `Hty`), once per type. -/
 local macro "ty_cases " t:tacticSeq : tactic => `(tactic| first
   | ($t)
@@ -182,7 +182,7 @@ local macro "ty_ne' " k:num : tactic =>
   `(tactic| rw [decide_eq_false (show m.Type' ≠ W32 $k by ty_cases (rw [Hty]; w32_ne))])
 
 set_option hygiene false in
-/-- `wp_Step_MsgLocal` at a follower. -/
+/-- `raft.Step.wp_proofMsgLocal` at a follower. -/
 local macro "local_follower" : tactic => `(tactic| (
   wp_gets
   wp_apply _P.stepFollower c ∅ r id s ml m ents sn rs (zero_val _) ctx (by ty_cases simp [Hty])
@@ -221,7 +221,7 @@ local macro "local_follower" : tactic => `(tactic| (
       TermStep.refl _ _⟩))
 
 set_option hygiene false in
-/-- `wp_Step_MsgLocal` at a candidate or pre-candidate: nothing. -/
+/-- `raft.Step.wp_proofMsgLocal` at a candidate or pre-candidate: nothing. -/
 local macro "local_candidate" : tactic => `(tactic| (
   wp_gets
   wp_apply _P.stepCandidate c ∅ r id s ml m ents sn rs (zero_val _) ctx (by ty_cases simp [Hty])
@@ -246,7 +246,7 @@ local macro "local_candidate" : tactic => `(tactic| (
     TermStep.refl _ _⟩))
 
 set_option hygiene false in
-/-- `wp_Step_MsgLocal` at a leader: `leaderStepResult_rest`. -/
+/-- `raft.Step.wp_proofMsgLocal` at a leader: `leaderStepResult_rest`. -/
 local macro "local_leader" : tactic => `(tactic| (
   wp_gets
   imod (preceipt_zero (GF := GF)) with #Hrc00
@@ -343,7 +343,7 @@ local macro "stale_cond" : tactic => `(tactic| (
 
 set_option maxHeartbeats 2000000 in
 /-- `MsgForgetLeader`, `MsgUnreachable`, `MsgSnapStatus`: local (`Term = 0`). -/
-theorem wp_Step_MsgLocal (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgLocal (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :
@@ -425,7 +425,7 @@ theorem stepdown_rest (c : CfgM) (id : w64) (s : NState) (m : MessageM)
 
 set_option maxHeartbeats 2000000 in
 /-- `MsgTransferLeader`. -/
-theorem wp_Step_MsgTransferLeader (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgTransferLeader (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :
@@ -580,7 +580,7 @@ theorem wp_Step_MsgTransferLeader (_P : raft.Step.Postulates (GF := GF) (hG := h
 
 set_option maxHeartbeats 2000000 in
 /-- `MsgTimeoutNow`. -/
-theorem wp_Step_MsgTimeoutNow (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgTimeoutNow (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

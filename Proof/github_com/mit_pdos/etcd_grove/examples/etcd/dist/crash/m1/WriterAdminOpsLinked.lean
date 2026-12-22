@@ -27,7 +27,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) := by
   have hD : apply.uberApplier.dispatch.callSpec (GF := GF) (hG := hG) :=
-    apply.uberApplier.dispatch.wp_callAt apply.errors.wp_Is txn.wp_ApplySecObserve
+    apply.uberApplier.dispatch.wp_proofCallAt apply.errors.wp_Is txn.wp_ApplySecObserve
       apply.txn.wp_WarnOfExpensiveRequest apply.txn.wp_WarnOfFailedRequest apply.warnLend_law_holds
   refine ⟨srv_uber_kit_on, hD, ?_, ?_⟩
   · intro γ TM γr γw E k0 A m st ci b rt hlen rq ht hd hdec hk ha hv TMs TMh srv d hdB hf hpk hb
@@ -57,7 +57,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
     iunfold authStepsAny at Hsteps
     icases Hsteps with ⟨⟨%R, #Hauth⟩, -⟩
     ihave ⟨#Hcall, %p, %opts, %hopt, #Hu⟩ := srvUberBase_call hD
-      (apply.authApplierV3.Apply.wp_latest apply.wp_needAdminPermission) apply.applierV3backend.wp_Apply
+      (apply.authApplierV3.Apply.wp_proofLatest apply.wp_needAdminPermission) apply.applierV3backend.wp_Apply
       srv ua Ew Ch γa stl T hM (adminWC stl d.be γa (E.Pk d) E.f T (apply.bkWT d)) True $$ []
     · iframe Hpkg Haddr; rw [show srvUberBase srv ua Ew Ch = srvUberBase srv ua E Ch from rfl]; iexact Hbase
     iunfold apply.applyKV at Hkv

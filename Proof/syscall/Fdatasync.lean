@@ -50,7 +50,7 @@ theorem syscall.Fdatasync.wp_proof : syscall.Fdatasync.spec (GF := GF) (hG := hG
     · simp only [↓reduceIte]; iexact Hbs
     imodintro
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ
     iframe Hfd
@@ -67,7 +67,7 @@ theorem syscall.Fdatasync.wp_proof : syscall.Fdatasync.spec (GF := GF) (hG := hG
       · simp only [↓reduceIte]; iexact Hbs
       imodintro
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hfd
@@ -81,7 +81,7 @@ theorem syscall.Fdatasync.wp_proof : syscall.Fdatasync.spec (GF := GF) (hG := hG
       · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hbs
       imodintro
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe Hfd

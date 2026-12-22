@@ -68,7 +68,7 @@ variable [fmt_sem : _root_.Perennial.fmt.Assumptions]
 /-- **`s.String()` of a read-only status of code `c` and message `m` returns `errMsg c m`**
 (`internal/status/status.go:131-133`): `Sprintf` of the code (formatted by its `String()`,
 `codes.codeStr c`) and the message. -/
-theorem status.wp_Status_String_ro
+theorem status.Status.String.wp_proofRo
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (wp_CodeString : codes.Code.String.spec (GF := GF) (hG := hG))
     (s : Loc) (c : w32) (m : GoString) :
@@ -80,9 +80,9 @@ theorem status.wp_Status_String_ro
     {{ RET #(status.errMsg c m); True }} := by
   wp_start as #Hs
   wp_auto
-  wp_apply wp_Status_Code_ro s c m
+  wp_apply Status.Code.wp_proofRo s c m
   · iexact Hs
-  wp_apply wp_Status_Message_ro s c m
+  wp_apply Status.Message.wp_proofRo s c m
   · iexact Hs
   wp_apply wp_slice_literal (V := GoInterface)
   isplitr
@@ -138,7 +138,7 @@ theorem status.errorMsgIs_Error
   simp only
   rw [method_unfold]
   wp_auto
-  wp_apply status.wp_Status_String_ro wp_Sprintf wp_CodeString s c m
+  wp_apply status.Status.String.wp_proofRo wp_Sprintf wp_CodeString s c m
   · iexact Hs
   iexact HΦ
 
@@ -148,7 +148,7 @@ target that is no `*Error` gives `false`; one that is, `proto.Equal` of the two 
 `true` only for equal messages): the `Is` clause of `grpcErrMethodsOk`. The target's status is used, and
 asked for, only when the target is a `*Error` (pinE selfdesc, 2026-12-16: as `grpcStatusIs`; until then
 its `descIs`). -/
-theorem status.wp_Error_Is [proto_sem : google_golang_org.protobuf.proto.Assumptions]
+theorem status.Error.Is.wp_proof [proto_sem : google_golang_org.protobuf.proto.Assumptions]
     (wp_Equal : proto.EqualStatus.spec (GF := GF) (hG := hG))
     (l s : Loc) (c : w32) (m : GoString) (target : GoInterface) (m' : GoString)
     (Φ : val → IProp GF) :

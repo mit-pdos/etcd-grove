@@ -1,0 +1,914 @@
+# The lemma modules that stay in the defs tier although they declare a `<F>.wp_proof<Variant>`
+# (etc/tier-check.py; CLAUDE.md, "Import tiers"): modules of definitions and shared lemmas that also
+# prove small functions, or variants of a function's spec that several proofs apply. A theorem that
+# steps into a Go function's body is named `<F>.wp_proof<Variant>` wherever it is, so that the
+# scripts counting the verified code credit it (etc/proof-names-check.py); its name does not make
+# the module one function's proof. Created 2026-12-22 by the renaming, of modules that were defs
+# before it. A new function's proof goes in a file of its own (`Proof/<pkg>/<F>.lean`), not here.
+# One module per line, with what it proves.
+Craq.Proof.github_com.despreston.go_craq.Craq.CodecProof  # craqnet.rpcPutU64.wp_proof, craqnet.rpcEnc_t5.wp_proof, craqnet.rpcEnc_t6.wp_proof, ...
+Craq.Proof.github_com.despreston.go_craq.Craq.CodecSrvProof  # craqnet.rpcDec_t22.wp_proof, craqnet.rpcDec_t18.wp_proof, craqnet.rpcDec_t14.wp_proof, ...
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.AddNode  # coordinator.node.Connect.wp_proof, coordinator.Coordinator.addNode.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.Find  # coordinator.findReplicaIndex.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.New  # coordinator.New.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.RemoveNode  # coordinator.Coordinator.RemoveNode.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.SendMeta  # coordinator.Coordinator.sendMeta.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.Start  # coordinator.Coordinator.pingReplicas.wp_proof, coordinator.Coordinator.Start.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.Svc  # coordinator.Coordinator.AddNode.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.UpdateAll  # coordinator.Coordinator.updateAll.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.UpdateNode  # coordinator.node.Address.wp_proof', coordinator.Coordinator.updateNode.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Coord.Write  # coordinator.Coordinator.Write.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.AllItems  # kv.KV.AllCommitted.wp_proof, kv.KV.AllDirty.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.AllNewerCommitted  # kv.KV.AllNewerCommitted.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.AllNewerDirty  # kv.KV.AllNewerDirty.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.Commit  # kv.KV.Commit.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.Lemmas  # kv.KV.lookup.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.New  # kv.New.wp_proofIsKV
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.ReadVersion  # kv.KV.ReadVersion.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Kv.Write  # kv.KV.Write.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Netrpc.Connect  # netrpc.Client.Connect.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Netrpc.CoordClient  # netrpc.CoordinatorClient.AddNode.wp_proof, netrpc.CoordinatorClient.Write.wp_proofCFixed, netrpc.CoordinatorClient.RemoveNode.wp_proofC, ...
+Craq.Proof.github_com.despreston.go_craq.Craq.Netrpc.New  # netrpc.NewNodeClient.wp_proof, netrpc.NewCoordinatorClient.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Netrpc.NodeClient  # netrpc.NodeClient.Ping.wp_proof, netrpc.NodeClient.Write.wp_proof, netrpc.NodeClient.Commit.wp_proof, ...
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.CommitM  # node.Node.commit.wp_proofM
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Conn  # node.Node.connectToNode.wp_proof, node.Node.resetNeighbor.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.ConnPS  # node.Node.connectToPredecessor.wp_proof, node.Node.connectToSuccessor.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.LatestVersion  # node.Node.LatestVersion.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.New  # node.New.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Ping  # node.Node.Ping.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Propagate  # node.makePropagateResponse.wp_proof, node.Node.FwdPropagate.wp_proof, node.Node.BackPropagate.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Read  # node.Node.Read.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.ReqProp  # node.propagateRequestFromItems.wp_proof, node.Node.writePropagated.wp_proof, node.Node.commitPropagated.wp_proof, ...
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Start  # node.Node.backfillLatest.wp_proof, node.Node.connectToCoordinator.wp_proof, node.Node.Start.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Svc  # node.Node.Update.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Update  # node.Node.update.wp_proof
+Craq.Proof.github_com.despreston.go_craq.Craq.Node.Write  # node.Node.sendCommitToPrev.wp_proof, node.Node.Write.wp_proof, node.Node.commitAndSend.wp_proof, ...
+Craq.Proof.github_com.despreston.go_craq.examples.craqnet.ConfProof  # io.ReadAtLeast.wp_proofLt, io.ReadFull.wp_proofLt, rnd.wp_proof, ...
+Craq.Proof.github_com.despreston.go_craq.examples.craqnet.KitDefs  # attempt.wp_proof, digit.wp_proof, digits.wp_proofAux, ...
+Craq.Proof.github_com.despreston.go_craq.examples.craqnet.KitSpecs  # Register.wp_proof
+Craq.Proof.github_com.despreston.go_craq.examples.craqnet.ModelDefs  # pushPend.wp_proof, copyMap.wp_proof, set.wp_proof, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.Bindings  # epaxosnet.rpcReceiver.wp_proofMasterRcv, epaxosnet.rpcReceiver.wp_proofReplicaRcv
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.CodecProof  # epaxosnet.rpcPutU64.wp_proof, epaxosnet.rpcEnc_t14.wp_proof, epaxosnet.rpcEnc_t4.wp_proof, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.CodecSrvProof  # epaxosnet.rpcDec_t6.wp_proof, epaxosnet.rpcDec_t10.wp_proof, epaxosnet.rpcDec_t84.wp_proof, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Alive  # Replica.alive.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Attributes  # Replica.updateAttributes.wp_proof, Replica.mergeAttributes.wp_proof, Replica.mergeAttributes.wp_proofSelf, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Ballot  # Replica.nextBallot.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Bcast  # Replica.bcastAccept.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.BcastKeep  # Replica.bcastCommit.wp_proofKeep
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.BcastOthers  # Replica.fastQuorumReplies.wp_proof, Replica.bcastPreAccept.wp_proof, Replica.bcastPrepare.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.ExecuteCommandsProof  # Replica.executeCommands.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.FindSCC  # Exec.findSCC.wp_proof, Exec.executeCommand.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandleAccept  # Replica.handleAccept.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandleAcceptReply  # Replica.handleAcceptReply.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandleCommit  # Replica.handleCommit.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandlePreAccept  # Replica.startRecoveryForInstance.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandlePreAcceptReply  # isInitialBallot.wp_proof, Replica.handlePreAcceptReply.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandlePrepare  # Replica.replyPrepare.wp_proof, Replica.replyAccept.wp_proof, Replica.handlePrepare.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandlePrepareReply  # isInitialBallot.wp_proofPrepareReply, Replica.handlePrepareReply.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.HandlePropose  # Replica.handlePropose.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.InStack  # Exec.inStack.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Log  # dlog.Logger.Printf.wp_proofDlog
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.New  # New.wp_proofOf
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.NewInstance  # Replica.newInstance.wp_proof, Replica.newInstanceDefault.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.PAProof  # Replica.replyPreAccept.wp_proofFrac, Replica.handlePreAccept.wp_proofCore
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.RecHelpers  # Replica.newNilDeps.wp_proof, Replica.newLeaderBookkeepingDefault.wp_proof, Replica.makeBallot.wp_proofSlot
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Record  # Replica.recordInstanceMetadata.wp_proof, Replica.recordCommands.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Rpc  # Replica.BeTheLeader.wp_proofBtl, replica.Replica.Ping.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Run  # Replica.run.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.RunClock  # channel.Channel.Send.wp_proofNil, Replica.slowClock.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Slot  # Replica.sync.wp_proofE
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.StartPhase1  # Replica.sync.wp_proof, Replica.newLeaderBookkeeping.wp_proof, Replica.startPhase1.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Strongconnect  # Exec.strongconnect.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.UpdateCommitted  # Replica.updateCommitted.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.UpdateCommittedP  # Replica.updateCommitted.wp_proofP
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.UpdateConflicts  # Replica.updateConflicts.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ModelDefs  # get.wp_proof, set.wp_proof, without.wp_proof, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.ServerDefs  # Register.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Beacon  # replica.Replica.ReplyBeacon.wp_proofI, replica.Replica.SendBeacon.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ClientListener  # replica.Replica.clientListener.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ClosestPeers  # Replica.UpdatePreferredPeerOrder.wp_proof, replica.Replica.ComputeClosestPeers.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Connect  # replica.Replica.ConnectToPeers.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Defs  # defs.LatencyTable.WaitDurationID.wp_proofNil, defs.LatencyTable.WaitDuration.wp_proofNil
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.DelayChan  # defs.NewDelayProposeChan.wp_proofZero, defs.DelayProposeChan.Write.wp_proofZero
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.New  # replica.New.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ReplicaListener  # replica.Replica.replicaListener.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ReplyPropose  # replica.Replica.ReplyProposeTS.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.SendMsg  # replica.Replica.SendMsg.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ServeConn  # replica.Replica.serveConn.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitClients  # replica.Replica.WaitForClientConnections.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitPeers  # replica.Replica.waitForPeerConnections.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Binary16  # littleEndian.PutUint16.wp_proof, littleEndian.Uint16.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.Defs  # replica.defs.Propose.Marshal.wp_proofHolds, replica.defs.Propose.Unmarshal.wp_proofHolds, replica.defs.ProposeReplyTS.Marshal.wp_proofHolds, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosAcceptM  # epaxos.Accept.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosCommitM  # epaxos.Commit.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosFixed  # epaxos.Prepare.Marshal.wp_proof, epaxos.AcceptReply.Marshal.wp_proof, epaxos.TryPreAcceptReply.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosPreAccept  # epaxos.PreAccept.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosPreAcceptReplyM  # epaxos.PreAcceptReply.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosPrepareReplyM  # epaxos.PrepareReply.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosTryPreAcceptM  # epaxos.TryPreAccept.Marshal.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.StateOps  # state.Operation.Marshal.wp_proofHolds, state.Key.Marshal.wp_proofHolds, state.Value.Marshal.wp_proofHolds, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.StateUnm  # state.Operation.Unmarshal.wp_proofHolds, state.Key.Unmarshal.wp_proofHolds, state.Value.Unmarshal.wp_proofHolds, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Misc.Dlog  # dlog.Logger.Println.wp_proofHolds, dlog.Logger.Printf.wp_proofHolds, dlog.Logger.Fatal.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Misc.IsProxy  # config.ProxyInfo.IsProxy.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Concat  # state.concat.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Conflict  # state.Conflict.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.ConflictBatch  # state.ConflictBatch.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Execute  # state.Command.Execute.wp_proofBounded
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.FormatUint10  # state.formatUint10.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.InitState  # state.InitState.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.KeyComparator  # state.KeyComparator.wp_proof
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Nil  # state.NIL.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Noop  # state.NOOP.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.String  # state.hexEncodeToString.wp_proofHolds, state.formatInt16.wp_proofHolds, state.Key.String.wp_proofHolds, ...
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.PutUvarint  # epaxos.putUvarint.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.PutVarint  # epaxos.putVarint.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.ReadUvarint  # epaxos.readUvarint.wp_proofHolds
+Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.ReadVarint  # epaxos.readVarint.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.Bindings  # epaxosnet.rpcReceiver.wp_proofMasterRcv, epaxosnet.rpcReceiver.wp_proofReplicaRcv
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.CodecProof  # epaxosnet.rpcPutU64.wp_proof, epaxosnet.rpcEnc_t14.wp_proof, epaxosnet.rpcEnc_t4.wp_proof, ...
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.NetRpc.CodecSrvProof  # epaxosnet.rpcDec_t6.wp_proof, epaxosnet.rpcDec_t10.wp_proof, epaxosnet.rpcDec_t84.wp_proof, ...
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Beacon  # replica.Replica.ReplyBeacon.wp_proofI, replica.Replica.SendBeacon.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ClientListener  # replica.Replica.clientListener.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ClosestPeers  # Replica.UpdatePreferredPeerOrder.wp_proof, replica.Replica.ComputeClosestPeers.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Connect  # replica.Replica.ConnectToPeers.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Defs  # defs.LatencyTable.WaitDurationID.wp_proofNil, defs.LatencyTable.WaitDuration.wp_proofNil
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.DelayChan  # defs.NewDelayProposeChan.wp_proofZero, defs.DelayProposeChan.Write.wp_proofZero
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.New  # replica.New.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ReplicaListener  # replica.Replica.replicaListener.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ReplyPropose  # replica.Replica.ReplyProposeTS.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.SendMsg  # replica.Replica.SendMsg.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.ServeConn  # replica.Replica.serveConn.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitClients  # replica.Replica.WaitForClientConnections.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.WaitPeers  # replica.Replica.waitForPeerConnections.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Binary16  # littleEndian.PutUint16.wp_proof, littleEndian.Uint16.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.Defs  # replica.defs.Propose.Marshal.wp_proofHolds, replica.defs.Propose.Unmarshal.wp_proofHolds, replica.defs.ProposeReplyTS.Marshal.wp_proofHolds, ...
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosAcceptM  # epaxos.Accept.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosCommitM  # epaxos.Commit.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosFixed  # epaxos.Prepare.Marshal.wp_proof, epaxos.AcceptReply.Marshal.wp_proof, epaxos.Waiting.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosPreAccept  # epaxos.PreAccept.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosPreAcceptReplyM  # epaxos.PreAcceptReply.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosPrepareReplyM  # epaxos.PrepareReply.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosValidateM  # epaxos.Validate.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.EpaxosValidateOKM  # epaxos.ValidateOK.Marshal.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.StateOps  # state.Operation.Marshal.wp_proofHolds, state.Key.Marshal.wp_proofHolds, state.Value.Marshal.wp_proofHolds, ...
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Marshal.StateUnm  # state.Operation.Unmarshal.wp_proofHolds, state.Key.Unmarshal.wp_proofHolds, state.Value.Unmarshal.wp_proofHolds, ...
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Misc.Dlog  # dlog.Logger.Println.wp_proofHolds, dlog.Logger.Printf.wp_proofHolds, dlog.Logger.Fatal.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Misc.IsProxy  # config.ProxyInfo.IsProxy.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Concat  # state.concat.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Conflict  # state.Conflict.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.ConflictBatch  # state.ConflictBatch.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Execute  # state.Command.Execute.wp_proofBounded
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.FormatUint10  # state.formatUint10.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.InitState  # state.InitState.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.KeyComparator  # state.KeyComparator.wp_proof
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Nil  # state.NIL.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.Noop  # state.NOOP.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.State.String  # state.hexEncodeToString.wp_proofHolds, state.formatInt16.wp_proofHolds, state.Key.String.wp_proofHolds, ...
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.PutUvarint  # epaxos.putUvarint.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.PutVarint  # epaxos.putVarint.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.ReadUvarint  # epaxos.readUvarint.wp_proofHolds
+EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Varint.ReadVarint  # epaxos.readVarint.wp_proofHolds
+Gryff.Proof.gryff.B.Ctor  # gryffcommon.NewGryffParticipant.wp_proof, gryffcommon.NewGryffCoordinator.wp_proof
+Gryff.Proof.gryff.B.Handler  # NewEPaxosRMWHandler.wp_proof
+Gryff.Proof.gryff.B.Loop  # EPaxosRMWHandler.Loop.wp_proof
+Gryff.Proof.gryff.B.Resolve  # Replica.resolveTag.wp_proof, Replica.resolveValTag.wp_proof, Replica.resolveDep.wp_proof, ...
+Gryff.Proof.gryff.B.Run  # Replica.SetForceWrite.wp_proof, dlog.Println.wp_proof, Replica.run.wp_proof
+Gryff.Proof.gryff.Client.Conn  # gryffnet.Sys.connect.wp_proof, gryffnet.Sys.drop.wp_proof
+Gryff.Proof.gryff.Client.Op  # gryffnet.unknown.wp_proof, gryffnet.noDep.wp_proof, gryffnet.Start.wp_proof, ...
+Gryff.Proof.gryff.H1.CoordStartDefs  # gryffcommon.newOngoingOp.wp_proof, gryffcommon.NewOp.wp_proof, gryffcommon.newRead.wp_proof, ...
+Gryff.Proof.gryff.H1.Overwrite  # GryffParticipant.GetStoreMetadata.wp_proofInt, GryffParticipant.HandleOverwrite.wp_proofInt
+Gryff.Proof.gryff.H1.Read  # GryffParticipant.HandleRead2.wp_proofInt, GryffParticipant.HandleRead1.wp_proofInt
+Gryff.Proof.gryff.H1.Send  # Replica.sendRead1To.wp_proof, Replica.sendRead2To.wp_proof, Replica.sendWrite1To.wp_proof, ...
+Gryff.Proof.gryff.H1.Tag  # Tag.Compare.wp_proofCompare, Tag.LessThan.wp_proof, Tag.GreaterThan.wp_proofGreaterThan, ...
+Gryff.Proof.gryff.H1.Write1  # gryffcommon.newWriteOp.wp_proof, GryffParticipant.HandleWrite1.wp_proofInt
+Gryff.Proof.gryff.H1.Write2  # GryffParticipant.HandleWrite2.wp_proofInt
+Gryff.Proof.gryff.H2.Base  # EPaxosRMWHandler.recordCommands.wp_proof, EPaxosRMWHandler.recordInstanceMetadata.wp_proof, EPaxosRMWHandler.sync.wp_proof, ...
+Gryff.Proof.gryff.H2.PreAccept  # EPaxosRMWHandler.handlePreAccept.wp_proof'
+Gryff.Proof.gryff.H2a.Commit  # EPaxosRMWHandler.updateCommitted.wp_proof'
+Gryff.Proof.gryff.H2a.Conf  # state.AllOpTypes.wp_proof, state.OpTypesConflict.wp_proofCAS, EPaxosRMWHandler.updateConflicts.wp_proofCore
+Gryff.Proof.gryff.H2a.Equal  # equal.wp_proof
+Gryff.Proof.gryff.H2a.Merge  # EPaxosRMWHandler.mergeAttributes.wp_proof
+Gryff.Proof.gryff.H2a.Reply  # EPaxosRMWHandler.replyPreAccept.wp_proofA
+Gryff.Proof.gryff.H2a.UpdAttr  # EPaxosRMWHandler.updateAttributes.wp_proofAt
+Gryff.Proof.gryff.H2b.Bcast  # EPaxosRMWHandler.bcastPreAccept.wp_proof, EPaxosRMWHandler.bcastAccept.wp_proof, EPaxosRMWHandler.bcastCommit.wp_proof, ...
+Gryff.Proof.gryff.H2b.Chan  # channel.Channel.Len.wp_proofOwn
+Gryff.Proof.gryff.H2b.Phase1  # EPaxosRMWHandler.startPhase1.wp_proof
+Gryff.Proof.gryff.H2b.Propose  # EPaxosRMWHandler.handlePropose.wp_proof, EPaxosRMWHandler.HandleRMW.wp_proof'
+Gryff.Proof.gryff.H2c.Accept  # EPaxosRMWHandler.handleAccept.wp_proof'
+Gryff.Proof.gryff.H2c.AcceptReply  # EPaxosRMWHandler.handleAcceptReply.wp_proof'
+Gryff.Proof.gryff.H2c.Base  # dlog.Printf.wp_proof'
+Gryff.Proof.gryff.H2c.Commit  # EPaxosRMWHandler.handleCommit.wp_proof'
+Gryff.Proof.gryff.H2c2.ExecOverwrite  # EPaxosRMWHandler.executeOverwrite.wp_proof
+Gryff.Proof.gryff.H2c2.Executed  # EPaxosRMWHandler.handleExecuted.wp_proof'
+Gryff.Proof.gryff.H2c2.PreAcceptOK  # EPaxosRMWHandler.handlePreAcceptOK.wp_proof'
+Gryff.Proof.gryff.H2c2.PreAcceptReply  # EPaxosRMWHandler.handlePreAcceptReply.wp_proof'
+Gryff.Proof.gryff.H3.Ballot  # makeUniqueBallot.wp_proof, makeBallotLargerThan.wp_proof
+Gryff.Proof.gryff.H3.Bcast  # EPaxosRMWHandler.bcastPrepare.wp_proof, EPaxosRMWHandler.replyPrepare.wp_proof
+Gryff.Proof.gryff.H3.Prepare  # EPaxosRMWHandler.handlePrepare.wp_proof'
+Gryff.Proof.gryff.H3.PrepareReply  # EPaxosRMWHandler.handlePrepareReply.wp_proof'
+Gryff.Proof.gryff.H3.Recover  # EPaxosRMWHandler.startRecoveryForInstance.wp_proof'
+Gryff.Proof.gryff.Lib.NetAddr  # net.TCPAddr.String.wp_proof
+Gryff.Proof.gryff.N.Boot  # genericsmr.Replica.monitorPings.wp_proof, state.NewState.wp_proof, stats.NewStatsMap.wp_proof, ...
+Gryff.Proof.gryff.N.Build  # genericsmr.Replica.RegisterRPC.wp_proof, genericsmr.Replica.RegisterClientRPC.wp_proof
+Gryff.Proof.gryff.N.ClientConn  # genericsmr.Replica.clientListener.wp_proof, genericsmr.Replica.WaitForClientConnections.wp_proof
+Gryff.Proof.gryff.N.Connect  # genericsmr.Replica.ConnectToPeers.wp_proof
+Gryff.Proof.gryff.N.Generic  # genericsmr.Replica.ShouldDelayNextRPC.wp_proof, genericsmr.Replica.SendMsg.wp_proofGen
+Gryff.Proof.gryff.N.Listener  # genericsmr.Replica.replicaListener.wp_proof
+Gryff.Proof.gryff.N.Recv  # gryffproto.Read1Proxied.New.wp_proofMsg
+Gryff.Proof.gryff.N.Register  # genericsmr.Replica.GetClientWriter.wp_proof
+Gryff.Proof.gryff.N.Reply  # Replica.Printf.wp_proof, Replica.CompleteRead.wp_proof, Replica.CompleteWrite.wp_proof, ...
+Gryff.Proof.gryff.N.Serve  # gryffproto.Read.New.wp_proofReq, genericsmr.Replica.serveClient.wp_proof
+Gryff.Proof.gryff.N.SliceMarshal  # PreAccept.Marshal.wp_proofGen2, EAccept.Marshal.wp_proofGen2, ECommit.Marshal.wp_proofGen2, ...
+Gryff.Proof.gryff.N.Stats  # stats.StatsMap.Max.wp_proof, stats.StatsMap.Add.wp_proof, stats.StatsMap.Increment.wp_proof, ...
+Gryff.Proof.gryff.N.WaitPeers  # genericsmr.Replica.waitForPeerConnections.wp_proof
+Gryff.Proof.gryff.Replica.Base  # dlog.Printf.wp_proof, time.Time.IsZero.wp_proof
+Gryff.Proof.gryff.Rpc.CodecProof  # gryffnet.rpcPutU64.wp_proof, gryffnet.rpcEnc_t12.wp_proof, gryffnet.rpcEnc_t2.wp_proof, ...
+Gryff.Proof.gryff.Server.MasterNew  # masterlib.NewMaster.wp_proof'
+Gryff.Proof.gryff.Server.MasterRegister  # masterlib.Master.Register.wp_proof
+Gryff.Proof.gryff.Server.MasterRun  # masterlib.Master.Run.wp_proof'
+Gryff.Proof.gryff.Server.MasterServe  # masterlib.Master.Serve.wp_proof'
+Gryff.Proof.gryff.Server.RegisterProof  # serverlib.RegisterWithMaster.wp_proof'
+Gryff.Proof.gryff.Server.ServeProof  # serverlib.Serve.wp_proof'
+Gryff.Proof.gryff.Wire.Proof.Epaxos  # Prepare.Marshal.wp_proofGen, PreAcceptOK.Marshal.wp_proofGen, AcceptReply.Marshal.wp_proofGen, ...
+Gryff.Proof.gryff.Wire.Proof.Gryff1  # ValTag.Marshal.wp_proofGen, Dep.Marshal.wp_proofGen, Read.Marshal.wp_proofGen, ...
+Gryff.Proof.gryff.Wire.Proof.Gryff2  # Read.Unmarshal.wp_proof, ReadReply.Unmarshal.wp_proof, Write.Unmarshal.wp_proof, ...
+Gryff.Proof.gryff.Wire.Proof.Slices  # PreAccept.Unmarshal.wp_proof, EAccept.Unmarshal.wp_proof, ECommit.Unmarshal.wp_proof, ...
+Gryff.Proof.gryff.Wire.Proof.State  # Key.Marshal.wp_proofGen, Command.Marshal.wp_proofGen, Value.Marshal.wp_proofGen, ...
+Gryff.Proof.gryff.X.Cmds  # Exec.findSCC.wp_proof, Exec.executeCommand.wp_proof
+Gryff.Proof.gryff.X.ExecCmds  # EPaxosRMWHandler.executeCommands.wp_proof
+Gryff.Proof.gryff.X.SC  # Exec.strongconnect.wp_proof
+Gryff.Proof.gryff.X.Sort  # nodeArray.Len.wp_proof, nodeArray.Less.wp_proof, nodeArray.Swap.wp_proof
+Gryff.Proof.gryff.X.Tag  # gryffproto.Tag.Compare.wp_proof, gryffproto.Tag.GreaterThan.wp_proof
+Gryff.Proof.gryff.examples.gryffnet.ModelDefs  # isWrite.wp_proof
+Gryff.Proof.gryff.examples.gryffnet.StrIndexHolds  # stringslite.Index.wp_proofByte, strings.Index.wp_proofHyp
+Hraft.Proof.github_com.hashicorp.raft.InitLemmas  # errors.New.wp_proofExcl
+Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecApi  # rpcEnc_t37.wp_proof, rpcDec_t37.wp_proofEnc, rpcEnc_t39.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecDec  # rpcDec_t6.wp_proof, rpcDec_t4.wp_proof, rpcDec_t10.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecEnc  # rpcEnc_t4.wp_proof, rpcEnc_t10.wp_proof, rpcSent_t4.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecPrim  # rpcPutU64.wp_proof, rpcEnc_t8.wp_proof, rpcEnc_t5.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.CodecReport  # rpcSent_t58.wp_proof, rpcSent_t58.wp_proof', rpcSent_t57.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.CodecApi  # rpcEnc_t37.wp_proof, rpcDec_t37.wp_proofEnc, rpcEnc_t39.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.CodecDec  # rpcDec_t6.wp_proof, rpcDec_t4.wp_proof, rpcDec_t10.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.CodecEnc  # rpcEnc_t4.wp_proof, rpcEnc_t10.wp_proof, rpcSent_t4.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.CodecPrim  # rpcPutU64.wp_proof, rpcEnc_t8.wp_proof, rpcEnc_t5.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.ModelDefs  # step.wp_proof
+Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.ModelGo  # pushLog.wp_proof, pushPend.wp_proof, erasePend.wp_proof, ...
+Hraft.Proof.github_com.hashicorp.raft.leader.Futures  # deferError.respond.wp_proofBody, deferError.init.wp_proof
+Hraft.Proof.github_com.hashicorp.raft.main.CfgReq  # configurations.Clone.wp_proof
+KvRaft.Proof.go_etcd_io.raft.v3.LemmasSendRB  # raftpb.Snapshot.GetMetadata.wp_proofE
+KvRaft.Proof.go_etcd_io.raft.v3.LemmasSendRD  # raftpb.Snapshot.GetMetadata.wp_proofField, raftpb.SnapshotMetadata.GetConfState.wp_proofField, raftpb.SnapshotMetadata.GetIndex.wp_proofField, ...
+KvRaft.Proof.go_etcd_io.raft.v3.LemmasStepR  # raftpb.Message.GetEntries.wp_proofField
+KvRaft.Proof.go_etcd_io.raft.v3.NodeAdvanceTraced  # node.Advance.wp_proofRaw
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__AdvanceAbs  # RawNode.Advance.wp_proofAbsIn
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__HasReadyAbs  # RawNode.HasReady.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__ProposeAbs  # RawNode.Propose.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__ReadIndexAbs  # RawNode.ReadIndex.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__ReadyAbs  # RawNode.Ready.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__StepAbs  # RawNode.Step.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__TickAbs  # RawNode.Tick.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.RawNode__TransferLeaderAbs  # RawNode.TransferLeader.wp_proofAbs
+KvRaft.Proof.go_etcd_io.raft.v3.TracedRawNodeAdvance  # RawNode.Advance.wp_proofTraced
+KvRaft.Proof.go_etcd_io.raft.v3.TracedStartNode  # StartNode.wp_proofImpl
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgAppResp_eq  # raft.Step.wp_proofMsgAppRespEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_eq  # raft.Step.wp_proofMsgAppEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_gt  # raft.Step.wp_proofMsgAppGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_lt  # raft.Step.wp_proofMsgAppLt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgBeat  # raft.Step.wp_proofMsgBeat
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgCheckQuorum  # raft.Step.wp_proofMsgCheckQuorum
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeatResp_eq  # raft.Step.wp_proofMsgHeartbeatRespEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_eq  # raft.Step.wp_proofMsgHeartbeatEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_gt  # raft.Step.wp_proofMsgHeartbeatGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_lt  # raft.Step.wp_proofMsgHeartbeatLt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgHup  # raft.Step.wp_proofMsgHup
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_eq  # raft.Step.wp_proofMsgPreVoteRespEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_gt  # raft.Step.wp_proofMsgPreVoteRespGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_lt  # raft.Step.wp_proofMsgPreVoteRespLt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_eq  # raft.Step.wp_proofMsgPreVoteEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_gt  # raft.Step.wp_proofMsgPreVoteGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_lt  # raft.Step.wp_proofMsgPreVoteLt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgProp  # raft.Step.wp_proofMsgProp
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndex  # raft.Step.wp_proofMsgReadIndex
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndexResp  # raft.Step.wp_proofMsgReadIndexResp
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgRest  # raft.Step.wp_proofMsgLocal, raft.Step.wp_proofMsgTransferLeader, raft.Step.wp_proofMsgTimeoutNow
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_eq  # raft.Step.wp_proofMsgSnapEq
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_gt  # raft.Step.wp_proofMsgSnapGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_lt  # raft.Step.wp_proofMsgSnapLt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageAppendResp  # raft.Step.wp_proofMsgStorageAppendRespNone, raft.Step.wp_proofMsgStorageAppendRespSnap
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageApplyResp  # raft.Step.wp_proofMsgStorageApplyResp
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgVoteResp  # raft.Step.wp_proofMsgVoteResp
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_novote  # raft.Step.wp_proofMsgVoteEqNovote
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_voted  # raft.Step.wp_proofMsgVoteEqVoted
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_gt  # raft.Step.wp_proofMsgVoteGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_lt  # raft.Step.wp_proofMsgVoteLt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.Resp_gt  # raft.Step.wp_proofRespGt
+KvRaft.Proof.go_etcd_io.raft.v3.raft__Step.Resp_lt  # raft.Step.wp_proofRespLt
+KvRaft.Proof.go_etcd_io.raft.v3.raftpb.CloneCS  # CloneConfState.wp_proofAl, CloneConfState.wp_proofNil
+KvRaft.Proof.go_etcd_io.raft.v3.raftpb.CloneLeaf  # cloneUint64.wp_proof, cloneBool.wp_proof, cloneUint64s.wp_proof, ...
+KvRaft.Proof.go_etcd_io.raft.v3.raftpb.SizeVarint  # sizeVarint.wp_proof
+KvRaft.Proof.go_etcd_io.raft.v3.stepLeader.CheckQuorum  # stepLeader.wp_proofCheckQuorum
+KvRaft.Proof.go_etcd_io.raft.v3.stepLeader.MsgProp  # stepLeader.wp_proofProp
+KvRaft.Proof.go_etcd_io.raft.v3.stepLeader.Rest  # stepLeader.wp_proofNoop, stepLeader.wp_proofRest0, stepLeader.wp_proofReport, ...
+KvRaft.Proof.net.Errors  # codeErr.wp_proof, anyTCPAddr.wp_proof, anyListenAddr.wp_proof, ...
+KvRaft.Proof.net.OpErrorMsg  # TCPAddr.String.wp_proof, OpError.Error.wp_proof
+KvRaft.Proof.net.UdpModels  # udpSysErr.wp_proof, anyUDPAddr.wp_proof, udpFD.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.client0.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.client1.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.orch.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.Nodes  # handle.wp_proof, Serve.wp_proof, CallOne.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.duplex.Nodes  # serveConn.wp_proof, Serve.wp_proof, writeAll.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.duplex.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.duplex.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.echo.Nodes  # serveConn.wp_proof, Serve.wp_proof, Call.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.echo.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.echo.cmd.junk.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.echo.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.framed.Nodes  # serveConn.wp_proof, Serve.wp_proof, exchange.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.framed.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.framed.cmd.junk.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.framed.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.halfclose.Nodes  # readAll.wp_proof, prefixOf.wp_proof, serveConn.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.halfclose.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.preface.Nodes  # serveConn.wp_proof, Serve.wp_proof, Call.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.preface.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.preface.cmd.junk.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.preface.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.CodecProof  # rpcPutU64.wp_proof, rpcEnc_t7.wp_proof, rpcEnc_t4.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.Rcvr  # rpcReceiver.wp_proofSvcRcv, rpcReceiver.wp_proofNoMethodsRcv
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.cmd.client.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.cmd.server.Main  # main.wp_proof
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.shutdown.Nodes  # acceptLoop.wp_proof, readLoop.wp_proof, closeConn.wp_proof, ...
+Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.shutdown.cmd.node.Main  # main.wp_proof
+Net.Proof.models_lab.jsoncodec.DecBase  # noEscape.wp_proof
+Net.Proof.models_lab.jsoncodec.ScanNumber  # scanNumber.wp_proof
+Net.Proof.models_lab.jsoncodec.ScanScalar  # scanLiteral.wp_proof, scanScalar.wp_proof
+Net.Proof.models_lab.jsoncodec.ScanString  # isDigit.wp_proof, scanDigits.wp_proof, isHex.wp_proof, ...
+Net.Proof.net.Errors  # codeErr.wp_proof, anyTCPAddr.wp_proof, anyListenAddr.wp_proof, ...
+Net.Proof.net.OpErrorMsg  # TCPAddr.String.wp_proof, OpError.Error.wp_proof
+Net.Proof.net.UdpModels  # udpSysErr.wp_proof, anyUDPAddr.wp_proof, udpFD.wp_proof, ...
+Net.Proof.net.http.ConnReaderLemmas  # sync.NewCond.wp_proofNn, response.closeNotify.wp_proof, connReader.handleReadErrorLocked.wp_proof
+Net.Proof.net.http.Mux121  # appendSorted.wp_proof
+Net.Proof.net.http.Mux22  # ServeMux.registerErr.wp_proofLit, ServeMux.register.wp_proofLit
+Net.Proof.net.http.MuxConflict  # compareSegments.wp_proof, inverseRelationship.wp_proof, combineRelationships.wp_proof, ...
+Net.Proof.net.http.MuxIndex  # routingIndex.possiblyConflictingPatterns.wp_proofLit
+Net.Proof.net.http.MuxMapping  # mapping.find.wp_proof
+Net.Proof.net.http.MuxParse  # parsePattern.wp_proofLit
+Net.Proof.net.http.MuxRegister  # mapping.add.wp_proof, routingNode.addChild.wp_proof, routingNode.set.wp_proof, ...
+Net.Proof.net.http.MuxServe  # Handle.wp_proofLit, ServeMux.matchOrRedirect.wp_proofFound, pattern.String.wp_proof, ...
+Net.Proof.net.http.MuxTree  # pathUnescape.wp_proof, firstSegment.wp_proof, routingNode.findChild.wp_proof, ...
+Net.Proof.net.http.ServeLemmas  # isUnsupportedTEError.wp_proof, isCommonNetReadError.wp_proof, Server.readHeaderTimeout.wp_proof, ...
+Net.Proof.net.http.ServeLoopLemmas  # Server.setupHTTP2_Serve.wp_proof, Server.trackListener.wp_proofAdd, Server.trackListener.wp_proofRemove, ...
+Net.Proof.net.http.ServerConnLemmas  # Server.trackConn.wp_proof, conn.setState.wp_proof, bufioWriterPool.wp_proof, ...
+Paxos.Proof.github_com.xiang90.paxos.MsgMethods  # message.number.wp_proof, message.proposalNumber.wp_proof, message.proposalValue.wp_proof
+Proof.bufio.Base  # bufio.Reader.readErr.wp_proof, bufio.Reader.Buffered.wp_proof, bufio.Reader.reset.wp_proof, ...
+Proof.errors.ErrTree  # fmt.wrapError.Unwrap.wp_proof
+Proof.errors.NewVarCell  # errors.New.wp_proofErrorStringCell
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.GrantBarrier  # leaseGrant.wp_proofBarrier
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshRtMeta  # etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepROpenBody  # openWALFromSnapshot.wp_proofStoreR
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.CatchUpC12  # max.wp_proofU64C, etcdserver.bootstrappedWAL.catchUpWithBackend.wp_proofWalCatchUpCUG
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshStorage  # bootstrapNewWAL.wp_proofFreshU, bootstrapStorage.wp_proofFreshU
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshWalkG  # bootstrap.wp_proofFreshWalk
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun  # MainDeploymentLogger.wp_proofRunR, MainDeployment.wp_proofRunR
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun  # MainLogger.wp_proofRunC
+Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRunB  # MainLogger.wp_proofRunB
+Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Base  # errors.New.wp_proofErrorStringStruct
+Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HView  # max.wp_proofU64
+Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.client.Main  # main.wp_proof
+Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.cmd.server.Main  # main.wp_proof
+Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.AtomicLoad  # atomic.Int64.Load.wp_proofEx
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.BootMinibolt  # BootMinibolt.wp_proof
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.DB__GetLemmas  # DB.Get.wp_proofReader
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.Boot  # dataOk.wp_proof, newData.wp_proof, check.wp_proof, ...
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.Boot  # os.Remove.wp_proofTmp, os.OpenFile.wp_proofOpenTmp, os.Rename.wp_proofSeg, ...
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.DSBase  # readNames.wp_proofS, newData.wp_proof
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.DSCheck  # dataOk.wp_proof, check.wp_proof, syncDir.wp_proof
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.DSRemove  # os.Remove.wp_proofG
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.DSRename  # os.Rename.wp_proofOsWal
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.DirSwap  # Create.wp_proof, checkDir.wp_proof, BootDir.wp_proof
+Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.SegLog  # lockFile.wp_proof, Segment.wp_proof, ZeroToEnd.wp_proof, ...
+Proof.go_etcd_io.bbolt.Commit.CheckSpec  # HexKVStringer.wp_proof
+Proof.go_etcd_io.bbolt.Commit.PagesSort  # Pages.Len.wp_proof, Pages.Swap.wp_proof, Pages.Less.wp_proof
+Proof.go_etcd_io.bbolt.Open.Logger  # getDiscardLogger.wp_proofSpec
+Proof.go_etcd_io.bbolt.Open.OnceOwn  # Once.Do.wp_proofOwn
+Proof.go_etcd_io.bbolt.Read.PubWFirst  # Cursor.First.wp_proofWriterW
+Proof.go_etcd_io.bbolt.Read.PubWLast  # Cursor.Last.wp_proofWriterW
+Proof.go_etcd_io.bbolt.Read.PubWNext  # Cursor.Next.wp_proofWriterW
+Proof.go_etcd_io.bbolt.Read.PubWSeek  # Cursor.Seek.wp_proofWriterW
+Proof.go_etcd_io.bbolt.Read.SizeFields  # Tx.Size.wp_proofFields
+Proof.go_etcd_io.bbolt.Read.WFirstCount  # elemRef.count.wp_proofPage, elemRef.count.wp_proofNode
+Proof.go_etcd_io.bbolt.Spill.BktChild  # Bucket.spill.wp_proofChild
+Proof.go_etcd_io.bbolt.Spill.BucketDeref  # Bucket.dereference.wp_proofAux
+Proof.go_etcd_io.bbolt.Spill.NodeDerefDefs  # node.dereference.wp_proofAux
+Proof.go_etcd_io.bbolt.Txn.Init  # newBucket.wp_proof, Tx.init.wp_proof
+Proof.go_etcd_io.bbolt.Txn.RemoveTx  # DB.removeTx.wp_proof
+Proof.go_etcd_io.bbolt.Txn.Stats  # atomicAddDuration.wp_proof
+Proof.go_etcd_io.bbolt.Txn.StatsAdd  # atomicLoadDuration.wp_proofDq, TxStats.IncPageCount.wp_proofPlain, TxStats.GetPageCount.wp_proofPlain, ...
+Proof.go_etcd_io.bbolt.Write.CreateBktIfWp  # Bucket.CreateBucketIfNotExists.wp_proofRoot
+Proof.go_etcd_io.bbolt.Write.CreateBktWp  # Bucket.CreateBucket.wp_proofRoot
+Proof.go_etcd_io.bbolt.Write.DelBktWp  # Bucket.DeleteBucket.wp_proofRoot
+Proof.go_etcd_io.bbolt.Write.DelWp  # Bucket.Delete.wp_proofWriter
+Proof.go_etcd_io.bbolt.Write.PutWp  # Bucket.Put.wp_proofWriter
+Proof.go_etcd_io.bbolt.internal.freelist.Impl.array.Allocate  # array.Allocate.wp_proof'
+Proof.go_etcd_io.bbolt.internal.freelist.Impl.array.mergeSpans  # array.mergeSpans.wp_proof
+Proof.go_etcd_io.etcd.cache.v3.Base  # errors.New.wp_proofErrStrOk
+Proof.go_etcd_io.etcd.cache.v3.OnceFrame  # Once.doSlow.wp_proofFrame, Once.Do.wp_proofFrame
+Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDirCore  # fileutil.ReadDir.wp_proofCore
+Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAllLemmas  # Assert.wp_proofTrue
+Proof.go_etcd_io.etcd.client.v3.OpGetRes  # Op.applyOpts.wp_proofRes, IsOptsWithPrefix.wp_proofRes, IsOptsWithFromKey.wp_proofRes, ...
+Proof.go_etcd_io.etcd.pkg.v3.schedule.WithCancel  # context.WithCancel.wp_proofGenNn
+Proof.go_etcd_io.etcd.server.v3.auth.Fresh  # authStore.Revision.wp_proofLb, authStore.IsAuthEnabled.wp_proofLb
+Proof.go_etcd_io.etcd.server.v3.auth.FreshAdmin  # auth.authStore.IsAdminPermitted.wp_proofLbO
+Proof.go_etcd_io.etcd.server.v3.auth.FreshCheck  # auth.authStore.isRangeOpPermitted.wp_proofLb, auth.authStore.isOpPermitted.wp_proofLbR
+Proof.go_etcd_io.etcd.server.v3.auth.FreshWrap  # auth.authStore.IsPutPermitted.wp_proofLb, auth.authStore.IsRangePermitted.wp_proofLb, auth.authStore.IsRangePermitted.wp_proofLbR, ...
+Proof.go_etcd_io.etcd.server.v3.auth.Latest  # auth.authStore.lockedReadTx.wp_proofLatest, auth.authStore.IsAuthEnabled.wp_proofLatest, auth.authStore.isRangeOpPermitted.wp_proofLatest, ...
+Proof.go_etcd_io.etcd.server.v3.auth.LatestAdmin  # auth.authStore.IsAdminPermitted.wp_proofLatest
+Proof.go_etcd_io.etcd.server.v3.auth.NewAuthStoreOn  # NewAuthStore.wp_proofOnT
+Proof.go_etcd_io.etcd.server.v3.auth.ReadLb  # auth.authStore.lockedReadTx.wp_proofLb
+Proof.go_etcd_io.etcd.server.v3.auth.TokenKeeperRun  # simpleTokenTTLKeeper.run.wp_proof
+Proof.go_etcd_io.etcd.server.v3.auth.TokenSimple  # simpleTokenTTLKeeper.resetSimpleToken.wp_proof, simpleTokenTTLKeeper.addSimpleToken.wp_proof, tokenSimple.info.wp_proof, ...
+Proof.go_etcd_io.etcd.server.v3.auth.TokenSimpleAdmin  # simpleTokenTTLKeeper.deleteSimpleToken.wp_proof, simpleTokenTTLKeeper.stop.wp_proof, tokenSimple.disable.wp_proof, ...
+Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserAdd_sure  # auth.authStore.UserAdd.wp_proofSure
+Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserAdd_tieSure  # auth.authStore.UserAdd.wp_proofBatch
+Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved  # EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQ
+Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadRBackend  # schema.membershipBackend.readMembersFromBackend.wp_proofSlot, schema.membershipBackend.MustReadMembersFromBackend.wp_proofSlot, buildConfStateFromV3store.wp_proofSlot
+Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyPublished  # EtcdServer.ReadyNotify.wp_proofAt
+Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirProbe  # fileutil.IsDirWriteable.wp_proofSnapPin
+Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirReadDir  # os.File.Readdirnames.wp_proofSnapPin
+Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRemove  # os.Remove.wp_proofSnapPin
+Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRemoveMatch  # fileutil.RemoveMatchFile.wp_proofSnapPin
+Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirTouch  # os.OpenFile.wp_proofSnapTouch, os.WriteFile.wp_proofSnapTouch
+Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirTouchAll  # fileutil.TouchDirAll.wp_proofGen
+Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceHash  # v3rpc.NewMaintenanceServer.wp_proofHash
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyAdminCall  # apply.uberApplier.Apply.wp_proofCallL
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyAdminL  # apply.authApplierV3.Apply.wp_proofLatest, apply.uberApplier.Apply.wp_proofAdminL
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyKVL  # apply.uberApplier.Apply.wp_proofKvLAt
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatest  # apply.authApplierV3.Range.wp_proofLatest, apply.authApplierV3.DeleteRange.wp_proofLatest
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatestPut  # apply.checkLeasePutsKeys.wp_proofLatest, apply.checkLeasePuts.wp_proofLatest, apply.checkPutAuth.wp_proofLatest, ...
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatestRevoke  # apply.authApplierV3.LeaseRevoke.wp_proofLatestAt
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatestTxn  # apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLatest, apply.checkTxnPermission.wp_proofLatest, apply.CheckTxnAuth.wp_proofLatest, ...
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthCheckTxnLb  # apply.checkTxnReqsPermission.wp_proofCheckTxnReqsLbW, apply.checkTxnPermission.wp_proofLbW, apply.CheckTxnAuth.wp_proofLb, ...
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthSteps  # applierV3backend.UserAdd.wp_proofStep, applierV3backend.UserDelete.wp_proofStep, applierV3backend.UserChangePassword.wp_proofStep, ...
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthStepsX  # applierV3backend.UserAdd.wp_proofStepX, applierV3backend.RoleAdd.wp_proofStepX, applierV3backend.UserGrantRole.wp_proofStepX, ...
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchAdmin  # apply.uberApplier.dispatch.wp_proofCallAt
+Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchKVL  # apply.uberApplier.dispatch.wp_proofKvLAt
+Proof.go_etcd_io.etcd.server.v3.etcdserver.confStateFromMembers  # confStateFromMembers.wp_proof
+Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBoot  # openWALFromSnapshot.wp_proofFilesLentP, bootstrapWALFromSnapshot.wp_proofTornLentG
+Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnSizeOk  # proto.modelOf.wp_proofTy, proto.Size.wp_proofOfModelSize
+Proof.go_etcd_io.etcd.server.v3.storage.StorageRep  # raftpb.SnapshotMetadata.GetConfState.wp_proofFieldS
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.CloseApi  # watchableStore.Close.wp_proofApi
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.CommitApi  # store.HashStorage.wp_proofApi, watchableStore.HashStorage.wp_proofApi
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorage  # store.HashStorage.wp_proofAnswer, watchableStore.HashStorage.wp_proofAnswer
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.HashStorageHashesAnswer  # watchableStore.HashStorage.wp_proofAnswerH
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RangeApi  # metricsTxnWrite.Range.wp_proofT
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ReadOpsApi  # readView.Rev.wp_proofCb, readView.FirstRev.wp_proofCb, readView.Rev.wp_proofCbBare, ...
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RoTxnApi  # NewReadOnlyTxnWrite.wp_proofApi
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnOpsApi  # storeTxnCommon.FirstRev.wp_proofMetricsTxnWriteW
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WatchTxnApi  # watchableStore.Write.wp_proofApi
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WriteOpsApi  # metricsTxnWrite.Put.wp_proofT
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WriteViewApi  # writeView.Put.wp_proofApi, writeView.DeleteRange.wp_proofApi
+Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Errorf  # errors.New.wp_proofErrorString
+Proof.go_etcd_io.etcd.server.v3.storage.wal.FdatasyncIdle  # syscall.Fdatasync.wp_proofIdle, fileutil.Fdatasync.wp_proofIdle
+Proof.go_etcd_io.etcd.server.v3.storage.wal.FdatasyncLentE  # syscall.Fdatasync.wp_proofTailPE, go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proofSpecWalLentE
+Proof.go_etcd_io.etcd.server.v3.storage.wal.FdatasyncPend  # syscall.Fdatasync.wp_proofTailP, go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync.wp_proofSpecWalPend
+Proof.go_etcd_io.etcd.server.v3.storage.wal.OpenAtTail  # os.File.Name.wp_proofNamed
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Getters  # raftpb.HardState.GetTerm.wp_proofHsRaw, raftpb.HardState.GetVote.wp_proofHsRaw, raftpb.HardState.GetCommit.wp_proofHsRaw, ...
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsEnt  # pbutil.MustMarshalMessage.wp_proofWalRaftPMarshalEnt, pbutil.MustUnmarshalMessage.wp_proofEnt, MustUnmarshalEntry.wp_proofWalRaftPUnmarshalEnt
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHs  # raft.isHardStateEqual.wp_proofWal, raft.IsEmptyHardState.wp_proofWalPIsEmpty, raft.MustSync.wp_proofWalP
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal  # pbutil.MustMarshalMessage.wp_proofWalRaftPMarshalHs, pbutil.MustMarshalMessage.wp_proofWalRaftPMarshSt
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsPb  # pbutil.MustUnmarshalMessage.wp_proofHs, MustUnmarshalState.wp_proofWalRaftHsOUnmarshal, UnmarshalSnapDrop.wp_proofWalRaftHsOUnmarshalDrop
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv  # pbutil.MustMarshalMessage.wp_proofWalSrvPMarshalEnt, pbutil.MustUnmarshalMessage.wp_proofEntC, MustUnmarshalEntry.wp_proofWalSrvPUnmarshalEnt
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RepairFsync  # os.File.Sync.wp_proofTailR, go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofSpecRepTail
+Proof.go_etcd_io.etcd.server.v3.storage.wal.RepairHeld  # wal.Repair.wp_proofSpecHeld
+Proof.go_etcd_io.etcd.server.v3.storage.wal.TailFdatasync  # syscall.Fdatasync.wp_proofTail, fileutil.Fdatasync.wp_proofTail, fileutil.Fdatasync.wp_proofTailW
+Proof.go_etcd_io.etcd.server.v3.storage.wal.TailFdatasyncNE  # syscall.Fdatasync.wp_proofTailNE, fileutil.Fdatasync.wp_proofTailWNE
+Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__CloseFailed  # go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofFailed
+Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__CloseOpening  # go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofOpening
+Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__CloseU  # go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_proofUnnamed
+Proof.go_etcd_io.etcd.server.v3.storage.wal.openLastHeld  # go_etcd_io.etcd.server.v3.storage.wal.openLast.wp_proofSpecHeld
+Proof.go_etcd_io.raft.v3.LemmasSendRB  # raftpb.Snapshot.GetMetadata.wp_proofE
+Proof.go_etcd_io.raft.v3.LemmasSendRD  # raftpb.Snapshot.GetMetadata.wp_proofField, raftpb.SnapshotMetadata.GetConfState.wp_proofField, raftpb.SnapshotMetadata.GetIndex.wp_proofField, ...
+Proof.go_etcd_io.raft.v3.LemmasStepR  # raftpb.Message.GetEntries.wp_proofField
+Proof.go_etcd_io.raft.v3.NodeAdvanceTraced  # node.Advance.wp_proofRaw
+Proof.go_etcd_io.raft.v3.RawNode__AdvanceAbs  # RawNode.Advance.wp_proofAbsIn
+Proof.go_etcd_io.raft.v3.RawNode__CampaignAbs  # RawNode.Campaign.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__HasReadyAbs  # RawNode.HasReady.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__ProposeAbs  # RawNode.Propose.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__ReadIndexAbs  # RawNode.ReadIndex.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__ReadyAbs  # RawNode.Ready.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__ReportUnreachableAbs  # RawNode.ReportUnreachable.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__StepAbs  # RawNode.Step.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__TickAbs  # RawNode.Tick.wp_proofAbs
+Proof.go_etcd_io.raft.v3.RawNode__TransferLeaderAbs  # RawNode.TransferLeader.wp_proofAbs
+Proof.go_etcd_io.raft.v3.TracedRawNodeAdvance  # RawNode.Advance.wp_proofTraced
+Proof.go_etcd_io.raft.v3.TracedStartNode  # StartNode.wp_proofImpl
+Proof.go_etcd_io.raft.v3.raft__Step.MsgAppResp_eq  # raft.Step.wp_proofMsgAppRespEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_eq  # raft.Step.wp_proofMsgAppEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_gt  # raft.Step.wp_proofMsgAppGt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_lt  # raft.Step.wp_proofMsgAppLt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgBeat  # raft.Step.wp_proofMsgBeat
+Proof.go_etcd_io.raft.v3.raft__Step.MsgCheckQuorum  # raft.Step.wp_proofMsgCheckQuorum
+Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeatResp_eq  # raft.Step.wp_proofMsgHeartbeatRespEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_eq  # raft.Step.wp_proofMsgHeartbeatEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_gt  # raft.Step.wp_proofMsgHeartbeatGt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_lt  # raft.Step.wp_proofMsgHeartbeatLt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgHup  # raft.Step.wp_proofMsgHup
+Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_eq  # raft.Step.wp_proofMsgPreVoteRespEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_gt  # raft.Step.wp_proofMsgPreVoteRespGt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_lt  # raft.Step.wp_proofMsgPreVoteRespLt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_eq  # raft.Step.wp_proofMsgPreVoteEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_gt  # raft.Step.wp_proofMsgPreVoteGt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_lt  # raft.Step.wp_proofMsgPreVoteLt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgProp  # raft.Step.wp_proofMsgProp
+Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndex  # raft.Step.wp_proofMsgReadIndex
+Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndexResp  # raft.Step.wp_proofMsgReadIndexResp
+Proof.go_etcd_io.raft.v3.raft__Step.MsgRest  # raft.Step.wp_proofMsgLocal, raft.Step.wp_proofMsgTransferLeader, raft.Step.wp_proofMsgTimeoutNow
+Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_eq  # raft.Step.wp_proofMsgSnapEq
+Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_gt  # raft.Step.wp_proofMsgSnapGt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_lt  # raft.Step.wp_proofMsgSnapLt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageAppendResp  # raft.Step.wp_proofMsgStorageAppendRespNone, raft.Step.wp_proofMsgStorageAppendRespSnap
+Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageApplyResp  # raft.Step.wp_proofMsgStorageApplyResp
+Proof.go_etcd_io.raft.v3.raft__Step.MsgVoteResp  # raft.Step.wp_proofMsgVoteResp
+Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_novote  # raft.Step.wp_proofMsgVoteEqNovote
+Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_voted  # raft.Step.wp_proofMsgVoteEqVoted
+Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_gt  # raft.Step.wp_proofMsgVoteGt
+Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_lt  # raft.Step.wp_proofMsgVoteLt
+Proof.go_etcd_io.raft.v3.raft__Step.Resp_gt  # raft.Step.wp_proofRespGt
+Proof.go_etcd_io.raft.v3.raft__Step.Resp_lt  # raft.Step.wp_proofRespLt
+Proof.go_etcd_io.raft.v3.stepLeader.CheckQuorum  # stepLeader.wp_proofCheckQuorum
+Proof.go_etcd_io.raft.v3.stepLeader.MsgProp  # stepLeader.wp_proofProp
+Proof.go_etcd_io.raft.v3.stepLeader.Rest  # stepLeader.wp_proofNoop, stepLeader.wp_proofRest0, stepLeader.wp_proofReport, ...
+Proof.go_uber_org.zap.CheckTerminal  # zap.Logger.check.wp_proofTerminal
+Proof.google_golang_org.grpc.internal.mem.LenZero  # grpc.internal.mem.bits.Len64.wp_proofZero, grpc.internal.mem.bits.Len.wp_proofFull
+Proof.google_golang_org.grpc.internal.status.ErrorMethods  # status.Status.String.wp_proofRo, status.Error.Is.wp_proof
+Proof.google_golang_org.grpc.internal.status.Methods  # Status.Code.wp_proofRo, Status.Code.wp_proofNil, Status.Message.wp_proofRo, ...
+Proof.google_golang_org.protobuf.proto.PbCodecOkWp  # modelOf.wp_proofPb, proto.growcap.wp_proofCore, MarshalOptions.modelMarshal.wp_proofPb
+Proof.google_golang_org.protobuf.proto.PbOwnedWp  # MarshalOptions.modelMarshal.wp_proofOwnedM
+Proof.internal.filepathlite.Lexical  # filepathlite.IsPathSeparator.wp_proofLex, filepathlite.volumeNameLen.wp_proofLex, filepathlite.FromSlash.wp_proofLex, ...
+Proof.io.CopyFrom  # os.wrapSyscallError.wp_proofErrno, os.File.ReadFrom.wp_proofCp
+Proof.io.LimitedReader  # io.LimitReader.wp_proof
+Proof.k8s_io.api.DeepCopy.L0_0  # kd.meta.OwnerReference.DeepCopyInto.wp_proof, kd.meta.ManagedFieldsEntry.DeepCopyInto.wp_proof, kd.runtime.RawExtension.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L0_1  # kd.core.FCVolumeSource.DeepCopyInto.wp_proof, kd.core.AzureDiskVolumeSource.DeepCopyInto.wp_proof, kd.core.ServiceAccountTokenProjection.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L0_2  # kd.core.SecretEnvSource.DeepCopyInto.wp_proof, kd.core.ConfigMapKeySelector.DeepCopyInto.wp_proof, kd.core.SecretKeySelector.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L0_3  # kd.core.AppArmorProfile.DeepCopyInto.wp_proof, kd.core.NodeSelectorRequirement.DeepCopyInto.wp_proof, kd.core.Toleration.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L0_4  # kd.core.LinuxContainerUser.DeepCopyInto.wp_proof, kd.core.ResourceHealth.DeepCopyInto.wp_proof, kd.core.PodResourceClaimStatus.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L0_5  # kd.core.ContainerImage.DeepCopyInto.wp_proof, kd.core.NodeRuntimeHandlerFeatures.DeepCopyInto.wp_proof, kd.core.NodeFeatures.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L1_0  # kd.meta.ObjectMeta.DeepCopyInto.wp_proof, kd.core.SecretVolumeSource.DeepCopyInto.wp_proof, kd.core.DownwardAPIVolumeSource.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L1_1  # kd.core.PodSecurityContext.DeepCopyInto.wp_proof, kd.core.NodeSelectorTerm.DeepCopyInto.wp_proof, kd.core.PodDNSConfig.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L1_2  # kd.apps.DaemonSetStatus.DeepCopyInto.wp_proof
+Proof.k8s_io.api.DeepCopy.L2_0  # kd.apps.ControllerRevision.DeepCopyInto.wp_proof, kd.core.ClusterTrustBundleProjection.DeepCopyInto.wp_proof, kd.core.PersistentVolumeClaimSpec.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L3_0  # kd.core.VolumeProjection.DeepCopyInto.wp_proof, kd.core.PersistentVolumeClaimTemplate.DeepCopyInto.wp_proof, kd.core.NodeAffinity.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L4_0  # kd.core.ProjectedVolumeSource.DeepCopyInto.wp_proof, kd.core.EphemeralVolumeSource.DeepCopyInto.wp_proof, kd.core.PodAffinity.DeepCopyInto.wp_proof, ...
+Proof.k8s_io.api.DeepCopy.L5_0  # kd.core.VolumeSource.DeepCopyInto.wp_proof, kd.core.Affinity.DeepCopyInto.wp_proof
+Proof.k8s_io.api.DeepCopy.L6_0  # kd.core.Volume.DeepCopyInto.wp_proof
+Proof.k8s_io.api.DeepCopyBase  # metav1Time.DeepCopyInto.wp_proof, metav1Time.DeepCopy.wp_proof
+Proof.k8s_io.apimachinery.pkg.util.sets.CloneB1  # Set.Insert.wp_proofB1
+Proof.k8s_io.apimachinery.pkg.util.sets.StringMethods  # NewString.wp_proofNilOf
+Proof.k8s_io.apimachinery.pkg.util.validation.field.ErrorMethods  # Error.ErrorBody.wp_proof
+Proof.k8s_io.apiserver.pkg.storage.InvalidMsg  # errors.New.wp_proofErrorStringRo
+Proof.k8s_io.apiserver.pkg.storage.etcd3.WatchCons  # SelectionPredicate.Empty.wp_proofEverything
+Proof.net.http.AxiomsCore  # maxBytesReader.Read.wp_proof, MaxBytesReader.wp_proofImplOk, MaxBytesReader.wp_proof
+Proof.net.http.Proved  # StatusText.wp_proof, textproto.MIMEHeader.Get.wp_proof, textproto.MIMEHeader.Set.wp_proof, ...
+Proof.net.textproto.Header  # validHeaderFieldByte.wp_proof, initCommonHeader.wp_proof, canonicalMIMEHeaderKey.wp_proof, ...
+Proof.os.Base  # modelWrapErrno.wp_proof
+Proof.os.CloseNE  # os.File.Close.wp_proofDirSNE
+Proof.os.CreatePerm  # os.modelCreatePerm.wp_proof
+Proof.os.ErrnoPathErr  # modelPathError.wp_proofFields, modelWrapErrno.wp_proofErrno
+Proof.os.ErrorOk  # modelErrno.wp_proof, modelPathError.wp_proof, modelPathError.wp_proofOk, ...
+Proof.os.IgnoringEINTR  # os.fixLongPath.wp_proof, os.ignoringEINTR.wp_proof, os.syscallMode.wp_proof
+Proof.os.LstatAnyS  # os.Lstat.wp_proofAbsentErrS, os.Lstat.wp_proofFileAnySW, os.Lstat.wp_proofDirSW
+Proof.os.MkdirAllNEParts  # os.Stat.wp_proofDirSWm, os.MkdirAll.wp_proofDirNE
+Proof.os.MkdirAllParts  # os.MkdirAll.wp_proofAboveS, os.MkdirAll.wp_proofSpineS
+Proof.os.MkdirParts  # os.Mkdir.wp_proofTree, os.Mkdir.wp_proofNotTree
+Proof.os.ModelMode  # os.modelMode.wp_proof
+Proof.os.NsAbove  # os.OpenFile.wp_proofAboveS, os.Open.wp_proofAboveS, os.File.Sync.wp_proofOutS, ...
+Proof.os.NsChildS  # os.OpenFile.wp_proofDirChildS, os.Open.wp_proofDirChildS, os.OpenFile.wp_proofAbsentErrS, ...
+Proof.os.NsFileS  # os.OpenFile.wp_proofFileSN, os.Open.wp_proofFileSN
+Proof.os.NsS  # os.OpenFile.wp_proofFileS, os.OpenFile.wp_proofDirErrS, os.OpenFile.wp_proofDirS, ...
+Proof.os.NsSNE  # os.OpenFile.wp_proofDirSNEOff, os.Open.wp_proofDirSNE, os.Open.wp_proofDirErrS
+Proof.os.NsSOk  # os.Open.wp_proofDirSOk
+Proof.os.Off  # os.File.Seek.wp_proofStart, os.File.Seek.wp_proofCur, os.File.Seek.wp_proofEnd, ...
+Proof.os.OffEnd  # os.File.Seek.wp_proofEndOff
+Proof.os.OffLong  # os.File.Write.wp_proofEmptyG, os.File.Write.wp_proofLongK
+Proof.os.OffNE  # os.File.Seek.wp_proofEndNE
+Proof.os.OpenAbsentNE  # os.OpenFile.wp_proofAbsentErrSW, os.Open.wp_proofAbsentErrSW
+Proof.os.OpenFileTruncLemmas  # os.OpenFile.wp_proofTruncS
+Proof.os.PathParent  # os.IsPathSeparator.wp_proof
+Proof.os.ReadEof  # os.File.Read.wp_proofEof
+Proof.os.RemoveAllParts  # os.endsWithDot.wp_proofChild, os.splitPath.wp_proofChild
+Proof.os.RemoveParts  # os.Remove.wp_proofFileSncNFmtCore
+Proof.os.StatAboveS  # os.model.modelStatAbove.wp_proofStatAbove, os.model.modelStat.wp_proofStatAboveS, os.Stat.wp_proofAboveS, ...
+Proof.os.StatNE  # os.Stat.wp_proofDirSW, os.Stat.wp_proofFileAnySW
+Proof.os.StatS  # os.model.modelStat.wp_proofStatDirS, os.Stat.wp_proofDirS, os.Lstat.wp_proofDirS, ...
+Proof.sync.OnceLend  # Once.doSlow.wp_proofLend, Once.Do.wp_proofLend
+Proof.syscall.Base  # errnoErr.wp_proof
+Proof.syscall.ErrnoIs  # Errno.Is.wp_proof, Errno.Is.wp_proofExist
+Proof.syscall.FallocateAu  # syscall.Fallocate.wp_proofGrowAuW
+Proof.syscall.FileOps  # syscall.Fallocate.wp_proofGrow, syscall.Fallocate.wp_proofKeep, syscall.FcntlFlock.wp_proofLock, ...
+Proof.time.AddMonoInterim  # time.Time.addSec.wp_proofStrong, time.Time.Add.wp_proofInterimMono
+Proof.time.NowAtomic  # time.Now.wp_proofAtomic
+Proof.time.SinceAtomic  # time.Since.wp_proofAtomic
+Proof.time.UntilAtomic  # time.Until.wp_proofAtomic
+Proof.time.runtimeNanoAtomic  # time.runtimeNano.wp_proofAtomic
+Proof.time.runtimeNowAtomic  # time.runtimeNow.wp_proofAtomic
+QuePaxa.Proof.raxos.Proposer.Conv  # Proposer.convertToClientBtchMessages.wp_proof, Proposer.convertToClientBatchMessages.wp_proof, Proposer.getProposeClientBatches.wp_proof, ...
+QuePaxa.Proof.raxos.Proposer.Esp  # consensusClient.ESP.wp_proof, consensusClient.FetchBatches.wp_proof, consensusClient.InformDecision.wp_proof
+QuePaxa.Proof.raxos.Proposer.Fetch  # Proposer.findClientByName.wp_proof, Proposer.getRandomClient.wp_proof, Proposer.handleFetchRequest.wp_proof, ...
+QuePaxa.Proof.raxos.Proposer.Max  # Proposer.isGreaterThan.wp_proof, Proposer.getMaxFromResponses.wp_proof, Proposer.isEqualProposal.wp_proof
+QuePaxa.Proof.raxos.Proposer.Propose  # Proposer.handleProposeRequest.wp_proof
+QuePaxa.Proof.raxos.Proposer.Run  # Proposer.runProposer.wp_proof, NewProposer.wp_proof
+QuePaxa.Proof.raxos.Proxy.Exec  # Proxy.applySMRLogic.wp_proof, Proxy.executeClientBatches.wp_proof
+QuePaxa.Proof.raxos.Proxy.Kv  # Benchmark.residentExecute.wp_proof, Benchmark.Execute.wp_proof
+QuePaxa.Proof.raxos.Proxy.MabCalc  # Proxy.hasAllDecided.wp_proof, Proxy.updateEpochTime.wp_proof, Proxy.notInarray.wp_proof, ...
+QuePaxa.Proof.raxos.Proxy.MabLeader  # Proxy.sequenceWithSelfLast.wp_proof, Proxy.isBeginningOfEpoch.wp_proof, Proxy.getLeaderWait.wp_proof, ...
+QuePaxa.Proof.raxos.Proxy.MsgBuf  # msgBuffer.Write.wp_proof
+QuePaxa.Proof.raxos.Proxy.NetDial  # Proxy.connectToClient.wp_proof
+QuePaxa.Proof.raxos.Proxy.NetListen  # Proxy.connectionListener.wp_proof
+QuePaxa.Proof.raxos.Proxy.NetSend  # Proxy.internalSendMessage.wp_proof, Proxy.startOutgoingLinks.wp_proof
+QuePaxa.Proof.raxos.Proxy.NewHelpers  # Init.wp_proof0, Proxy.RegisterRPC.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunClientBatch2  # Proxy.handleClientBatch.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunDecide  # Proxy.handleProposeResponse.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunFetch  # Proxy.handleFetchResponse.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunLoop  # Proxy.Run.wp_proofCore
+QuePaxa.Proof.raxos.Proxy.RunNotify  # Proxy.handleDecisionNotification.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunPropose  # Proxy.proposeToIndex.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunRecorder  # Proxy.handleRecorderResponse.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunSummary  # Proxy.proposePreviousEpochSummary.wp_proof
+QuePaxa.Proof.raxos.Proxy.RunTimer  # common.NewTimerWithCancel.wp_proof, common.TimerWithCancel.SetTimeoutFuntion.wp_proof, common.TimerWithCancel.Start.wp_proof
+QuePaxa.Proof.raxos.Proxy.Send  # Proxy.sendMessage.wp_proof, Proxy.sendClientResponse.wp_proof
+QuePaxa.Proof.raxos.Proxy.Usm  # Proxy.updateStateMachine.wp_proof
+QuePaxa.Proof.raxos.Replica.EspImpl  # Recorder.max.wp_proof, Recorder.espImpl.wp_proof
+QuePaxa.Proof.raxos.Replica.Fetch  # Recorder.convertToDecideResponseClientBatchMessages.wp_proof, Recorder.HandleFetch.wp_proof, GRPCConnection.FetchBatches.wp_proof, ...
+QuePaxa.Proof.raxos.Replica.HandleESP  # Recorder.HandleESP.wp_proof
+QuePaxa.Proof.raxos.Replica.Handlers  # GRPCConnection.ESP.wp_proof
+QuePaxa.Proof.raxos.Replica.Helpers  # Recorder.findAllBatches.wp_proof, Recorder.convertToClientBatchMessages.wp_proof
+QuePaxa.Proof.raxos.Replica.Server  # Server.Run.wp_proofCore, Server.NetworkInit.wp_proofCore, Server.setupgRPC.wp_proof, ...
+QuePaxa.Proof.raxos.examples.quepaxanet.Await  # awaitConf.wp_proofOf, registerProto.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.Codec  # flag.wp_proof, appendStr.wp_proof, takeStr.wp_proof, ...
+QuePaxa.Proof.raxos.examples.quepaxanet.CodecFn  # DecOut.wp_proofNil, Codec.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.Conf  # attemptMs.wp_proof, attempt.wp_proof, choose.wp_proof, ...
+QuePaxa.Proof.raxos.examples.quepaxanet.Conn  # replica.drop.wp_proof, replica.connect.wp_proof, replica.tryConnect.wp_proof, ...
+QuePaxa.Proof.raxos.examples.quepaxanet.Digits  # digit.wp_proof, digits.wp_proofLt
+QuePaxa.Proof.raxos.examples.quepaxanet.Gen  # mix.wp_proof, Gen.wp_proof, Gens.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.NewClient  # newClient.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.Op  # Op.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.OpLib  # command.wp_proof, result.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.Recv  # Sys.receive.wp_proof, Sys.accept.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.Sys  # Sys.deliver.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.config  # config.wp_proof
+QuePaxa.Proof.raxos.examples.quepaxanet.serveAddrs  # serveAddrs.wp_proof
+Rabia.Proof.github_com.rs.zerolog.LoggerNewEvent  # Logger.newEvent.wp_proof
+Rabia.Proof.github_com.rs.zerolog.NewNil  # New.wp_proofNil, Nop.wp_proof
+Rabia.Proof.github_com.rs.zerolog.internal.json.AppendString  # appendStringComplex.wp_proof, Encoder.AppendString.wp_proof, Encoder.AppendKey.wp_proof
+Rabia.Proof.rabia.examples.rabianet.Digits  # digit.wp_proof, digits.wp_proofAux
+Rabia.Proof.rabia.internal.ledger.Basics  # Slot.SortRecvProposals.wp_proof
+Rabia.Proof.rabia.internal.ledger.Slot__recvBCMsgs  # Slot.recvBCMsgs.wp_proof
+Rabia.Proof.rabia.internal.ledger.Slot__recvBCMsgsT  # Slot.recvBCMsgsT.wp_proof
+Rabia.Proof.rabia.internal.ledger.Slot__wakeWaiters  # Slot.wakeWaiters.wp_proof
+Rabia.Proof.rabia.internal.message.Command__Marshal  # Command.Size.wp_proofBounded, Command.MarshalToSizedBuffer.wp_proofBounded, Command.Marshal.wp_proofGen
+Rabia.Proof.rabia.internal.message.ConsensusObj__Marshal  # ConsensusObj.Size.wp_proofBounded, ConsensusObj.MarshalToSizedBuffer.wp_proofBounded
+Rabia.Proof.rabia.internal.message.Encode  # sovMessage.wp_proof, encodeVarintMessage.wp_proof
+Rabia.Proof.rabia.internal.message.Msg__Marshal  # Msg.Size.wp_proofBounded, Msg.MarshalToSizedBuffer.wp_proofBounded, Msg.Marshal.wp_proofGen
+Rabia.Proof.rabia.internal.tcp.Basics  # GetReaderWriter.wp_proof
+Rabia.Proof.rabia.internal.tcp.NetTCP__RecvHandler  # NetTCP.RecvHandler.wp_proof
+Rabia.Proof.rabia.internal.tcp.NetTCP__SendHandler  # NetTCP.SendHandler.wp_proof
+Rabia.Proof.rabia.internal.tcp.ProxyTCP__recvLoop  # ProxyTCP.recvLoop.wp_proof
+Rabia.Proof.rabia.internal.tcp.ProxyTCP__sendLoop  # ProxyTCP.sendLoop.wp_proof
+Rabia.Proof.rabia.roles.server.layers.consensus.ExecAfter  # Consensus.phaseNRound1AfterWait.wp_proof, Consensus.genDecMsgType1.wp_proof, Consensus.phase0Round1AfterWait.wp_proof, ...
+Rabia.Proof.rabia.roles.server.layers.consensus.ExecBefore  # Consensus.genProposalMsg.wp_proof, Consensus.genDecMsgType2.wp_proof, Consensus.genBinConMsg.wp_proof, ...
+Rabia.Proof.rabia.roles.server.layers.consensus.ExecDecide  # Consensus.decideSlot.wp_proof
+Rabia.Proof.rabia.roles.server.layers.consensus.ExecEpilogue  # Consensus.putBackMyProposal.wp_proof, Consensus.epilogue.wp_proof
+Rabia.Proof.rabia.roles.server.layers.consensus.ExecFind  # Consensus.requestProposalAndWait.wp_proofStrong, Consensus.findReturnValue.wp_proofStrong
+Rabia.Proof.rabia.roles.server.layers.consensus.ExecWait  # Consensus.wait.wp_proof
+Rabia.Proof.rabia.roles.server.layers.consensus.Handler  # Consensus.binConMsgHandling.wp_proof
+Rabia.Proof.rabia.roles.server.layers.consensus.Helpers  # Consensus.UpdateTermIfNecessary.wp_proof, Consensus.IsTermMatched.wp_proof, Consensus.PanicTermNotMatched.wp_proof, ...
+Rabia.Proof.rabia.roles.server.layers.proxy.naiveExecuteCmd  # Proxy.naiveExecuteCmd.wp_proof
+Rabia.Proof.rabia.roles.server.layers.proxy.singleExecuteAndReply  # Proxy.singleExecuteAndReply.wp_proof
+RaftNoAx.Proof.go_etcd_io.raft.v3.LemmasSendRB  # raftpb.Snapshot.GetMetadata.wp_proofE
+RaftNoAx.Proof.go_etcd_io.raft.v3.LemmasSendRD  # raftpb.Snapshot.GetMetadata.wp_proofField, raftpb.SnapshotMetadata.GetConfState.wp_proofField, raftpb.SnapshotMetadata.GetIndex.wp_proofField, ...
+RaftNoAx.Proof.go_etcd_io.raft.v3.LemmasStepR  # raftpb.Message.GetEntries.wp_proofField
+RaftNoAx.Proof.go_etcd_io.raft.v3.NodeAdvanceTraced  # node.Advance.wp_proofRaw
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__AdvanceAbs  # RawNode.Advance.wp_proofAbsIn
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__HasReadyAbs  # RawNode.HasReady.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__ProposeAbs  # RawNode.Propose.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__ReadIndexAbs  # RawNode.ReadIndex.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__ReadyAbs  # RawNode.Ready.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__StepAbs  # RawNode.Step.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__TickAbs  # RawNode.Tick.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.RawNode__TransferLeaderAbs  # RawNode.TransferLeader.wp_proofAbs
+RaftNoAx.Proof.go_etcd_io.raft.v3.TracedRawNodeAdvance  # RawNode.Advance.wp_proofTraced
+RaftNoAx.Proof.go_etcd_io.raft.v3.TracedStartNode  # StartNode.wp_proofImpl
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgAppResp_eq  # raft.Step.wp_proofMsgAppRespEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_eq  # raft.Step.wp_proofMsgAppEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_gt  # raft.Step.wp_proofMsgAppGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_lt  # raft.Step.wp_proofMsgAppLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgBeat  # raft.Step.wp_proofMsgBeat
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgCheckQuorum  # raft.Step.wp_proofMsgCheckQuorum
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeatResp_eq  # raft.Step.wp_proofMsgHeartbeatRespEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_eq  # raft.Step.wp_proofMsgHeartbeatEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_gt  # raft.Step.wp_proofMsgHeartbeatGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_lt  # raft.Step.wp_proofMsgHeartbeatLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgHup  # raft.Step.wp_proofMsgHup
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_eq  # raft.Step.wp_proofMsgPreVoteRespEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_gt  # raft.Step.wp_proofMsgPreVoteRespGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_lt  # raft.Step.wp_proofMsgPreVoteRespLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_eq  # raft.Step.wp_proofMsgPreVoteEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_gt  # raft.Step.wp_proofMsgPreVoteGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_lt  # raft.Step.wp_proofMsgPreVoteLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgProp  # raft.Step.wp_proofMsgProp
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndex  # raft.Step.wp_proofMsgReadIndex
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndexResp  # raft.Step.wp_proofMsgReadIndexResp
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgRest  # raft.Step.wp_proofMsgLocal, raft.Step.wp_proofMsgTransferLeader, raft.Step.wp_proofMsgTimeoutNow
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_eq  # raft.Step.wp_proofMsgSnapEq
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_gt  # raft.Step.wp_proofMsgSnapGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_lt  # raft.Step.wp_proofMsgSnapLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageAppendResp  # raft.Step.wp_proofMsgStorageAppendRespNone, raft.Step.wp_proofMsgStorageAppendRespSnap
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageApplyResp  # raft.Step.wp_proofMsgStorageApplyResp
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgVoteResp  # raft.Step.wp_proofMsgVoteResp
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_novote  # raft.Step.wp_proofMsgVoteEqNovote
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_voted  # raft.Step.wp_proofMsgVoteEqVoted
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_gt  # raft.Step.wp_proofMsgVoteGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_lt  # raft.Step.wp_proofMsgVoteLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.Resp_gt  # raft.Step.wp_proofRespGt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raft__Step.Resp_lt  # raft.Step.wp_proofRespLt
+RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.CloneCS  # CloneConfState.wp_proofAl, CloneConfState.wp_proofNil
+RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.CloneLeaf  # cloneUint64.wp_proof, cloneBool.wp_proof, cloneUint64s.wp_proof, ...
+RaftNoAx.Proof.go_etcd_io.raft.v3.raftpb.SizeVarint  # sizeVarint.wp_proof
+RaftNoAx.Proof.go_etcd_io.raft.v3.stepLeader.CheckQuorum  # stepLeader.wp_proofCheckQuorum
+RaftNoAx.Proof.go_etcd_io.raft.v3.stepLeader.MsgProp  # stepLeader.wp_proofProp
+RaftNoAx.Proof.go_etcd_io.raft.v3.stepLeader.Rest  # stepLeader.wp_proofNoop, stepLeader.wp_proofRest0, stepLeader.wp_proofReport, ...
+RaftTla.Proof.go_etcd_io.raft.v3.LemmasSendRB  # raftpb.Snapshot.GetMetadata.wp_proofE
+RaftTla.Proof.go_etcd_io.raft.v3.LemmasSendRD  # raftpb.Snapshot.GetMetadata.wp_proofField, raftpb.SnapshotMetadata.GetConfState.wp_proofField, raftpb.SnapshotMetadata.GetIndex.wp_proofField, ...
+RaftTla.Proof.go_etcd_io.raft.v3.LemmasStepR  # raftpb.Message.GetEntries.wp_proofField
+RaftTla.Proof.go_etcd_io.raft.v3.NodeAdvanceTraced  # node.Advance.wp_proofRaw
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__AdvanceAbs  # RawNode.Advance.wp_proofAbsIn
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__HasReadyAbs  # RawNode.HasReady.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__ProposeAbs  # RawNode.Propose.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__ReadIndexAbs  # RawNode.ReadIndex.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__ReadyAbs  # RawNode.Ready.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__StepAbs  # RawNode.Step.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__TickAbs  # RawNode.Tick.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.RawNode__TransferLeaderAbs  # RawNode.TransferLeader.wp_proofAbs
+RaftTla.Proof.go_etcd_io.raft.v3.TracedRawNodeAdvance  # RawNode.Advance.wp_proofTraced
+RaftTla.Proof.go_etcd_io.raft.v3.TracedStartNode  # StartNode.wp_proofImpl
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgAppResp_eq  # raft.Step.wp_proofMsgAppRespEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_eq  # raft.Step.wp_proofMsgAppEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_gt  # raft.Step.wp_proofMsgAppGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_lt  # raft.Step.wp_proofMsgAppLt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgBeat  # raft.Step.wp_proofMsgBeat
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgCheckQuorum  # raft.Step.wp_proofMsgCheckQuorum
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeatResp_eq  # raft.Step.wp_proofMsgHeartbeatRespEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_eq  # raft.Step.wp_proofMsgHeartbeatEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_gt  # raft.Step.wp_proofMsgHeartbeatGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_lt  # raft.Step.wp_proofMsgHeartbeatLt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgHup  # raft.Step.wp_proofMsgHup
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_eq  # raft.Step.wp_proofMsgPreVoteRespEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_gt  # raft.Step.wp_proofMsgPreVoteRespGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_lt  # raft.Step.wp_proofMsgPreVoteRespLt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_eq  # raft.Step.wp_proofMsgPreVoteEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_gt  # raft.Step.wp_proofMsgPreVoteGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_lt  # raft.Step.wp_proofMsgPreVoteLt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgProp  # raft.Step.wp_proofMsgProp
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndex  # raft.Step.wp_proofMsgReadIndex
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndexResp  # raft.Step.wp_proofMsgReadIndexResp
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgRest  # raft.Step.wp_proofMsgLocal, raft.Step.wp_proofMsgTransferLeader, raft.Step.wp_proofMsgTimeoutNow
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_eq  # raft.Step.wp_proofMsgSnapEq
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_gt  # raft.Step.wp_proofMsgSnapGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_lt  # raft.Step.wp_proofMsgSnapLt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageAppendResp  # raft.Step.wp_proofMsgStorageAppendRespNone, raft.Step.wp_proofMsgStorageAppendRespSnap
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageApplyResp  # raft.Step.wp_proofMsgStorageApplyResp
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgVoteResp  # raft.Step.wp_proofMsgVoteResp
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_novote  # raft.Step.wp_proofMsgVoteEqNovote
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_voted  # raft.Step.wp_proofMsgVoteEqVoted
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_gt  # raft.Step.wp_proofMsgVoteGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_lt  # raft.Step.wp_proofMsgVoteLt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.Resp_gt  # raft.Step.wp_proofRespGt
+RaftTla.Proof.go_etcd_io.raft.v3.raft__Step.Resp_lt  # raft.Step.wp_proofRespLt
+RaftTla.Proof.go_etcd_io.raft.v3.stepLeader.CheckQuorum  # stepLeader.wp_proofCheckQuorum
+RaftTla.Proof.go_etcd_io.raft.v3.stepLeader.MsgProp  # stepLeader.wp_proofProp
+RaftTla.Proof.go_etcd_io.raft.v3.stepLeader.Rest  # stepLeader.wp_proofNoop, stepLeader.wp_proofRest0, stepLeader.wp_proofReport, ...
+RaftTla.Proof.google_golang_org.protobuf.proto.PbCodecOkWp  # modelOf.wp_proofPb, proto.growcap.wp_proofCore, MarshalOptions.modelMarshal.wp_proofPb
+RaftWitness.Proof.go_etcd_io.raft.v3.LemmasSendRB  # raftpb.Snapshot.GetMetadata.wp_proofE
+RaftWitness.Proof.go_etcd_io.raft.v3.LemmasSendRD  # raftpb.Snapshot.GetMetadata.wp_proofField, raftpb.SnapshotMetadata.GetConfState.wp_proofField, raftpb.SnapshotMetadata.GetIndex.wp_proofField, ...
+RaftWitness.Proof.go_etcd_io.raft.v3.LemmasStepR  # raftpb.Message.GetEntries.wp_proofField
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgAppResp_eq  # raft.Step.wp_proofMsgAppRespEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_eq  # raft.Step.wp_proofMsgAppEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_gt  # raft.Step.wp_proofMsgAppGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgApp_lt  # raft.Step.wp_proofMsgAppLt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgBeat  # raft.Step.wp_proofMsgBeat
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgCheckQuorum  # raft.Step.wp_proofMsgCheckQuorum
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeatResp_eq  # raft.Step.wp_proofMsgHeartbeatRespEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_eq  # raft.Step.wp_proofMsgHeartbeatEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_gt  # raft.Step.wp_proofMsgHeartbeatGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgHeartbeat_lt  # raft.Step.wp_proofMsgHeartbeatLt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgHup  # raft.Step.wp_proofMsgHup
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_eq  # raft.Step.wp_proofMsgPreVoteRespEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_gt  # raft.Step.wp_proofMsgPreVoteRespGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVoteResp_lt  # raft.Step.wp_proofMsgPreVoteRespLt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_eq  # raft.Step.wp_proofMsgPreVoteEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_gt  # raft.Step.wp_proofMsgPreVoteGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgPreVote_lt  # raft.Step.wp_proofMsgPreVoteLt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgProp  # raft.Step.wp_proofMsgProp
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndex  # raft.Step.wp_proofMsgReadIndex
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgReadIndexResp  # raft.Step.wp_proofMsgReadIndexResp
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgRest  # raft.Step.wp_proofMsgLocal, raft.Step.wp_proofMsgTransferLeader, raft.Step.wp_proofMsgTimeoutNow
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_eq  # raft.Step.wp_proofMsgSnapEq
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_gt  # raft.Step.wp_proofMsgSnapGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgSnap_lt  # raft.Step.wp_proofMsgSnapLt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageAppendResp  # raft.Step.wp_proofMsgStorageAppendResp
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgStorageApplyResp  # raft.Step.wp_proofMsgStorageApplyResp
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgVoteResp  # raft.Step.wp_proofMsgVoteResp
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_novote  # raft.Step.wp_proofMsgVoteEqNovote
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_eq_voted  # raft.Step.wp_proofMsgVoteEqVoted
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_gt  # raft.Step.wp_proofMsgVoteGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.MsgVote_lt  # raft.Step.wp_proofMsgVoteLt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.Resp_gt  # raft.Step.wp_proofRespGt
+RaftWitness.Proof.go_etcd_io.raft.v3.raft__Step.Resp_lt  # raft.Step.wp_proofRespLt
+RaftWitness.Proof.go_etcd_io.raft.v3.stepLeader.CheckQuorum  # stepLeader.wp_proofCheckQuorum
+RaftWitness.Proof.go_etcd_io.raft.v3.stepLeader.MsgProp  # stepLeader.wp_proofProp
+RaftWitness.Proof.go_etcd_io.raft.v3.stepLeader.Rest  # stepLeader.wp_proofNoop, stepLeader.wp_proofRest0, stepLeader.wp_proofReport, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.client.GhostDefs  # client.Ghost.resolveBytes.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.client.Marshal  # NIL.wp_proof, state.Operation.Marshal.wp_proof, binary.littleEndian.PutUint16.wp_proof, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.ClientNodeDefs  # callTime.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Decode  # decode.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.NetRpc.CodecCliProof  # rpcEnc_t6.wp_proof, rpcEnc_t10.wp_proof, rpcDec_t8.wp_proof, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.NetRpc.CodecProof  # rpcPutU64.wp_proof, rpcEnc_t14.wp_proof, rpcEnc_t4.wp_proof, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.NetRpc.CodecSrvProof  # rpcDec_t6.wp_proof, rpcDec_t10.wp_proof, rpcDec_t79.wp_proof, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.NodeConfig  # digits.wp_proof, nodeConfig.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.lib.NetConn  # net.TCPAddr.String.wp_proofCore
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.defs.ProposeUnmarshalDefs  # state.Operation.Unmarshal.wp_proof, state.Key.Unmarshal.wp_proof, state.Command.Unmarshal.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.rpc.TableC  # NewTableId.wp_proofCore, Table.Register.wp_proofCore, Table.Get.wp_proofCore
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.BatcherDefs  # swift.NilDepOfCmdId.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.DescArms  # swift.Replica.getCmdDesc.wp_proofRunArmGetDesc, swift.Replica.getCmdDesc.wp_proofSyncD, swift.Replica.getCmdDesc.wp_proofRunArmSlowDesc, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.DrainRechecks  # swift.Replica.drainRechecks.wp_proofGen
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.GetDescOwner  # swift.Replica.getCmdDescWith.wp_proofCoreO
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.GetDescWithVocab  # swift.Replica.getCmdDescWith.wp_proofCoreD
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.GhostSteps  # swift.ghostNewBallot.wp_proof, swift.ghostTakeSync.wp_proof, swift.ghostAccept.wp_proof, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.GhostSteps2  # swift.ghostComputeSync.wp_proof, swift.ghostReport.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.LeaderM  # swift.Replica.leader.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalAckN  # swift.SDep.Marshal.wp_proof, swift.MNewLeaderAckN.Marshal.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalAcks  # swift.Ack.Marshal.wp_proof, swift.MFastAck.Marshal.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalBase  # swift.MLightSlowAck.Marshal.wp_proof, swift.MNewLeader.Marshal.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalFac  # swift.MFastAckClient.Marshal.wp_proof, swift.MReply.Marshal.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalOpt  # swift.MOptAcks.Marshal.wp_proof, swift.MAcks.Marshal.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.MarshalSync  # swift.MSync.Marshal.wp_proofG
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.PoolFnsDefs  # swift.IsNilDepOfCmdId.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.PutVarintDefs  # swift.putUvarint.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunArmAck  # swift.Replica.leaderAckHash.wp_proofRunArmAckHash
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunArmRec  # swift.Replica.recoveryBallot.wp_proofRunArmRecBal
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunArmReinit  # swift.Replica.reinitNewLeaderAckNs.wp_proofRunArmReinit
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunArmSync  # swift.Replica.handleSync.wp_proofRunArmSync
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RunArmsRL  # swift.Replica.leader.wp_proofRunArm
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.StopDescsProof  # swift.Replica.stopDescs.wp_proofSpecD
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.TableAcksDefs  # MAcks.New.wp_proof, MFastAck.New.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.TableFixedDefs  # MNewLeader.New.wp_proof, MLightSlowAck.New.wp_proof, MSlowAck.New.wp_proofOk, ...
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.TableOptAcksDefs  # MOptAcks.New.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.client.ReadersDefs  # MFastAckClient.New.wp_proof, MLightSlowAck.New.wp_proof, MReply.New.wp_proof
+SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.client.Varint  # readUvarint.wp_proof, readVarint.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.client.Send  # client.Client.sendRequest.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.events.FromDecoder  # events.getFrameDecoder.wp_proof, events.Event.FromDecoder.wp_proof'
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.events.ToWriter  # events.Event.ToWriter.wp_proof'
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.Decimal  # ipv4port.decimal.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.CheckCommitTimeout  # replica.Replica.checkCommitTimeout.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.CheckGetStateTimeout  # replica.Replica.checkGetStateTimeout.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.CheckTimers  # replica.Replica.checkTimers.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.CheckViewChangeTimer  # replica.Replica.checkViewChangeTimer.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.Commit  # replica.Replica.onCommit.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.ConsumeSQ  # replica.Replica.consumeSQ.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.DoViewChange  # replica.Replica.finalizeViewChange.wp_proof, replica.Replica.onDoViewChange.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.GetState  # replica.Replica.onGetState.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.Helpers  # replica.Replica.primaryForView.wp_proof, replica.Replica.potentialPrimary.wp_proof, replica.Replica.recordRequest.wp_proof, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.InitiateStateTransfer  # replica.Replica.initiateStateTransfer.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.InitiateViewChange  # replica.Replica.initiateViewChange.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.InternalPrepareOK  # replica.Replica.onInternalPrepareOK.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.IsEventFromPrimary  # replica.Replica.isEventFromPrimary.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.NewState  # replica.Replica.onNewState.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.Prepare  # replica.Replica.onPrepare.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.PrepareOK  # replica.Replica.onPrepareOK.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.ProcessEvent  # replica.Replica.processEvent.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.Request  # replica.Replica.onRequest.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.Send  # replica.Replica.sendStartViewChange.wp_proof, replica.Replica.sendPrepareOKToPrimary.wp_proof, replica.Replica.sendCommitToBackup.wp_proof, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.SendNewState  # replica.Replica.sendNewState.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.StartView  # replica.Replica.onStartView.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.StartViewChange  # replica.Replica.onStartViewChange.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.FrameDec  # vsrnet.vsrwire.jdecRaw.wp_proof, vsrnet.vsrwire.jdecMember_Frame.wp_proofType, vsrnet.vsrwire.jdecMember_Frame.wp_proofData, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.LogDec  # vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog0, vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog1, vsrnet.jdecMember_log_Log.wp_proofJdecMemberLog2, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.LogEnc  # vsrnet.jenc_log_Log.wp_proofJencLog, vsrnet.jenc_S_log_Log.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.PayloadDec  # vsrnet.events.jdecMember_Request.wp_proofId, vsrnet.events.jdecMember_Request.wp_proofCid, vsrnet.events.jdecMember_Request.wp_proofOp, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.PayloadEnc  # vsrnet.events.jencValue.wp_proof, vsrnet.events.jenc_Request.wp_proof, vsrnet.events.jenc_Reply.wp_proof, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.RegMarshal  # vsrnet.jsonMarshal.wp_proofLogs
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.RegUnmarshal  # vsrnet.jsonUnmarshal.wp_proofLogs
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrnetjson.SLogDec  # vsrnet.jdec_S_log_Log.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrwire.Hook  # examples.vsrwire.decodeFrame.wp_proof'
+Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.ConfDefs  # heartbeatMs.wp_proof, requestMs.wp_proof, choose.wp_proof, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.DeployFns  # replicas.wp_proof, serveAddrs.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.KitLib  # RegisterJSON.wp_proof, logger.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.KitProofDefs  # digit.wp_proof, digits.wp_proofAux
+Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.ModelProofDefs  # lookup.wp_proof, has.wp_proof, push.wp_proof, ...
+Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.OrchProofDefs  # attempt.wp_proof
+Vr.Proof.github_com.tangledbytes.go_vsr.pkg.events.SetFrameDecoder  # SetFrameDecoder.wp_proof

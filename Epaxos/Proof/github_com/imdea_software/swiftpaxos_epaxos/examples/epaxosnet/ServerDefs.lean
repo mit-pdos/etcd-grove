@@ -53,7 +53,7 @@ def codecFresh : IProp GF :=
   iprop((∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) net.rpc.codecInv) ∗ net.rpc.codecUnset)
 
 /-- `Register()`: the kit's codec registered. -/
-theorem wp_Register (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG)) :
+theorem Register.wp_proof (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ codecFresh }}
       (App (Val (@! examples.epaxosnet.Register)) (Val #()))
     {{ RET #(); net.rpc.codecSet epCodec }} := by

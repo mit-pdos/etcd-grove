@@ -276,7 +276,7 @@ theorem conn.readRequest.wp_proof
   ipersist w_req
   ipersist w_reqBody
   ipersist w_cancelCtx
-  wp_apply wp_newBufioWriterSize wp_WReset wp_NewWriterSize ⟨_, _⟩ 2048 (Or.inl rfl) ?hty
+  wp_apply newBufioWriterSize.wp_proof wp_WReset wp_NewWriterSize ⟨_, _⟩ 2048 (Or.inl rfl) ?hty
       $$ [$Hsync $Hbufio $Hpools] as %bw Hbw
   case hty =>
     intro h

@@ -4,7 +4,7 @@ The Go model's permission checks (etcd-grove#88, coordinator-E 7460073313, optio
 are stuck (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s `Mkdir`). A defs
 module: `os.CreatePermOk` is the premise of the `OpenFile` lemmas whose `flag` may or may not create
 (a spec whose `flag` creates takes `perm &&& W32 0o600 = W32 0o600`, the `Mkdir` specs
-`perm &&& W32 0o700 = W32 0o700`), `os.wp_modelCreatePerm` steps over the check,
+`perm &&& W32 0o700 = W32 0o700`), `os.modelCreatePerm.wp_proof` steps over the check,
 `os.CreatePermOk_of_noCreat` discharges the premise of an open without `O_CREAT`.
 -/
 module
@@ -63,7 +63,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `modelCreatePerm(flag, perm)` does nothing, given `os.CreatePermOk`. -/
-theorem os.wp_modelCreatePerm (flag : w64) (perm : w32) (h : os.CreatePermOk flag perm) :
+theorem os.modelCreatePerm.wp_proof (flag : w64) (perm : w32) (h : os.CreatePermOk flag perm) :
     {{ (True : IProp GF) }} (App (App (Val (@! os.modelCreatePerm)) (Val #flag)) (Val #perm))
       {{ RET #(); True }} := by
   wp_start as -
@@ -85,13 +85,13 @@ end proof
 given `h : os.CreatePermOk flag perm`. -/
 macro "wp_create_perm" h:term : tactic => `(tactic| (
   try wp_auto
-  wp_apply (os.wp_modelCreatePerm _ _ $h)
+  wp_apply (os.modelCreatePerm.wp_proof _ _ $h)
   try wp_auto))
 
 /-- `wp_create_perm_lit`: `wp_create_perm` for a literal `flag` without `O_CREAT`. -/
 macro "wp_create_perm_lit" : tactic => `(tactic| (
   try wp_auto
-  wp_apply (os.wp_modelCreatePerm _ _ (os.CreatePermOk_of_noCreat _ (by decide)))
+  wp_apply (os.modelCreatePerm.wp_proof _ _ (os.CreatePermOk_of_noCreat _ (by decide)))
   try wp_auto))
 
 end EtcdGrove

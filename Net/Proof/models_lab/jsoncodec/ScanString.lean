@@ -59,7 +59,7 @@ variable [package_sem' : models_lab.jsoncodec.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_isDigit (c : w8) :
+theorem isDigit.wp_proof (c : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! models_lab.jsoncodec.isDigit)) (Val #c))
     {{ RET #(JsonScan.isDig c); True }} := by
@@ -81,7 +81,7 @@ theorem wp_isDigit (c : w8) :
     rw [e]; iapply HΦ; itrivial
 
 /-- `scanDigits(b, i)`: the index after the digits at `i`. -/
-theorem wp_scanDigits (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem scanDigits.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (hi : uint.nat i ≤ bs.length) :
     {{ (b ↦*{dq} bs : IProp GF) }}
       (App (App (Val (@! models_lab.jsoncodec.scanDigits)) (Val #b)) (Val #i))
@@ -106,7 +106,7 @@ theorem wp_scanDigits (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     rw [if_pos hb]
     wp_apply wp_load_slice_index b (sint.Z n) bs dq x hb.1 $$ [Hs] as Hs
     · iframe; ipureintro; rw [hnz]; exact Hx
-    wp_apply wp_isDigit x
+    wp_apply isDigit.wp_proof x
     by_cases hsp : JsonScan.isDig x = true
     · simp only [hsp, decide_true, ↓reduceIte]
       wp_auto
@@ -145,13 +145,13 @@ theorem bool_finish (Φ : val → IProp GF) (a b : Bool) (h : a = b) :
     (True -∗ Φ #a) ⊢ Φ #b := by
   subst h; iintro H; iapply H; itrivial
 
-theorem wp_isHex (c : w8) :
+theorem isHex.wp_proof (c : w8) :
     {{ (True : IProp GF) }}
       (App (Val (@! models_lab.jsoncodec.isHex)) (Val #c))
     {{ RET #(JsonScan.isHexB c); True }} := by
   wp_start
   wp_auto
-  wp_apply wp_isDigit c
+  wp_apply isDigit.wp_proof c
   by_cases hd : JsonScan.isDig c = true
   · simp only [hd]
     wp_auto
@@ -184,7 +184,7 @@ theorem len_lt (b : GoSlice) (bs : List w8) (h : bs.length = sint.nat b.len ∧ 
   have := h.1; word
 
 /-- `scanString(b, i)` (the opening quote at `i`): `strL` after it. -/
-theorem wp_scanString (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
+theorem scanString.wp_proof (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
     (hi : uint.nat i < bs.length) :
     {{ (b ↦*{dq} bs : IProp GF) }}
       (App (App (Val (@! models_lab.jsoncodec.scanString)) (Val #b)) (Val #i))
@@ -274,7 +274,7 @@ theorem wp_scanString (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64)
                   rw [if_pos hbk]
                   wp_apply wp_load_slice_index b _ bs dq h hbk.1 $$ [Hs] as Hs
                   · iframe; ipureintro; rw [hkz]; exact Hh
-                  wp_apply wp_isHex h
+                  wp_apply isHex.wp_proof h
                   by_cases hh : JsonScan.isHexB h = true
                   · simp only [hh]
                     wp_auto

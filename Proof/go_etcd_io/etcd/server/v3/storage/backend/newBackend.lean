@@ -178,7 +178,7 @@ the plain and the crash-mode constructors): bbolt's `Open` in the backend's voca
 (`hOpen`: the options with their sync fields, `optsAtS`, at `cfg.UnsafeNoFsync`), giving the database with what
 its commit invariant is made of (`Cs`, which `hmk` turns into the commit invariant in the mode `md`), the tag's
 inode fact and `Y`; the post is `newBackend.spec`'s at the tag `md.tagOf`, with `Y`. -/
-theorem backend.newBackend.wp_core
+theorem backend.newBackend.wp_proofCore
     (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
     (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
     (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -677,7 +677,7 @@ theorem backend.newBackend.wp_proofIn
   | plain =>
     simp only [newFileM, newOutM]
     iintro %Φ Hpre HΦ
-    iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K .plain
+    iapply (backend.newBackend.wp_proofCore hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K .plain
       (fileHolds cfg.Path' D)
       (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γd)))
       (fun _ γd => iprop(dbHalf γd D ∗ ∃ i : Fs.Ino, inoCur γd (1 : Qp).half.half i)) Pr Hk
@@ -701,7 +701,7 @@ theorem backend.newBackend.wp_proofIn
   | crash KB IC Out gic gout γt gq hh hKBt =>
     simp only [newFileM, newOutM]
     iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, #Hks, #Hsy, #Hsp, #Hso⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
-    iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
+    iapply (backend.newBackend.wp_proofCore hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
       (BModeF.crash KB IC Out gic gout γt gq hh hKBt) _ _ _ Pr Hk
       (bbolt.kvGlue_OpenC hOpen cfg.Path' cfg.UnsafeNoFsync' hu D KB hKBt P W Pk IC Out gic gout γt gq Qc Qo
         iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
@@ -771,7 +771,7 @@ theorem backend.newBackend.wp_proof
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 /-- The hook returns `Pkh` while the timer and the idle batch use `Pk`. -/
-theorem backend.newBackend.wp_coreGH
+theorem backend.newBackend.wp_proofCoreGH
     (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
     (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
     (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -1007,7 +1007,7 @@ theorem backend.newBackend.wp_coreGH
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-/-- Specialize the held resource in `wp_coreGH` to the released resource. -/
+/-- Specialize the held resource in `wp_proofCoreGH` to the released resource. -/
 theorem backend.newBackend.wp_coreG
     (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
     (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
@@ -1052,7 +1052,7 @@ theorem backend.newBackend.wp_coreG
         newPostKMGIn G γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
         cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ) ∗ Y i0 γ.db) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
-  have core := backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun
+  have core := backend.newBackend.wp_proofCoreGH hLog hMmap hNop hStr hErr hPanic hNew hRun
     G cfg P D W Pk Pk K md X Y Cs Pr Hk hOpen
   cases md <;> exact core hmk (fun _ => .rfl) hsy
 
@@ -1073,7 +1073,7 @@ theorem backend.newBackend.wp_proofInGH
   | plain =>
     simp only [newFileM, newOutMH]
     iintro %Φ Hpre HΦ
-    iapply (backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K .plain
+    iapply (backend.newBackend.wp_proofCoreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K .plain
       (fileHolds cfg.Path' D)
       (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOptsV γd)))
       (fun _ γd => iprop(dbHalf γd D ∗ ∃ i : Fs.Ino, inoCur γd (1 : Qp).half.half i)) Pr Hk
@@ -1099,7 +1099,7 @@ theorem backend.newBackend.wp_proofInGH
   | crash KB IC Out gic gout γt gq hh hKBt =>
     simp only [newFileM, newOutMH]
     iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, #Hks, #Hsy, #Hsp, #Hso⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
-    iapply (backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K
+    iapply (backend.newBackend.wp_proofCoreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K
       (BModeF.crash KB IC Out gic gout γt gq hh hKBt) _ _ _ Pr Hk
       (bbolt.kvGlue_OpenC hOpen cfg.Path' cfg.UnsafeNoFsync' hu D KB hKBt P W Pk IC Out gic gout γt gq Qc Qo
         iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗

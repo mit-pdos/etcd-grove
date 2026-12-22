@@ -5,7 +5,7 @@ step `MainLogger.nsStepB` is `MainLogger.nsStepC` (`MainLoggerRun.lean`) with th
 replaced by a parameter `Bt` (I-F, I-R; `examples/etcd/dist/server/server.go` `MainLogger`, `NewServer` then
 `s.Start()`, `etcdserver/server.go:531`): a crash-aware first start builds the member at its crash-aware row with the
 inputs of the fresh keep's handover at `Start` (the facade's `MemberDiskI.built`, `crash/robust/NewServerFacade.lean`),
-which the plain row has no slot for. `MainLogger.wp_runB` is `MainLogger.wp_runC` over `nsStepB`, its split and
+which the plain row has no slot for. `MainLogger.wp_proofRunB` is `MainLogger.wp_proofRunC` over `nsStepB`, its split and
 `Start` (`memberBuiltLK_split`, `wp_Start_builtLK`) replaced by a start law `hStart` at `Bt` giving what they give.
 `nsStepC K … = nsStepB (memberBuiltLK K …) …` definitionally (`nsStepC_eq_B`).
 Defs tier (lemmas over specs taken as hypotheses).
@@ -412,7 +412,7 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
       isplitr
       · iexact Hready
       iintro Hpub; iframe Hlb Hstore Hreg Hpub
-  wp_apply (EtcdServer.ReadyNotify.wp_at s (readyPublished E ρ high)) $$ [] as %rdc ⟨%γ, #Hc⟩
+  wp_apply (EtcdServer.ReadyNotify.wp_proofAt s (readyPublished E ρ high)) $$ [] as %rdc ⟨%γ, #Hc⟩
   · iexact Hready
   iapply HΦ
   iexists γ, iprop(|={⊤}=> readyPublished E ρ high)
@@ -477,9 +477,9 @@ theorem MainLogger.startBAt_exists (au : Bool) {α : Type} (Bt : α → Loc → 
   iexact Htok
 
 set_option maxHeartbeats 6400000 in
-/-- **`MainLogger`'s run over a built row `Bt`** (`MainLogger.wp_runC` over `nsStepB`; its split and `Start` replaced by
+/-- **`MainLogger`'s run over a built row `Bt`** (`MainLogger.wp_proofRunC` over `nsStepB`; its split and `Start` replaced by
 the start law `hStart` at `Bt`). -/
-theorem MainLogger.wp_runB {au : Bool}
+theorem MainLogger.wp_proofRunB {au : Bool}
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))

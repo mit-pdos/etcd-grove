@@ -1,6 +1,6 @@
 /-
 `(*os.File).Close` of a shared directory fd with no error (`NoIoErr`, `notes/wal-units/noioerr.md`):
-`os.File.Close.wp_dirS` (`NsS.lean`) over a semantics whose steps satisfy the premise **no I/O error on
+`os.File.Close.wp_proofDirS` (`NsS.lean`) over a semantics whose steps satisfy the premise **no I/O error on
 chosen files** (every inode covered), its `DirClose` returning 0 (`wp_osDirCloseSNE`), so `Close`
 returns `nil`. Lean-first.
 -/
@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
 /-- **`f.Close()` of a shared directory fd, no error** (see the file header). -/
-theorem os.File.Close.wp_dirSNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
+theorem os.File.Close.wp_proofDirSNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
     (f : Loc) (fd : w64) (name : GoString) (j : Ino) (ph : DirPhS) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osDirFdS fd j ph }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))

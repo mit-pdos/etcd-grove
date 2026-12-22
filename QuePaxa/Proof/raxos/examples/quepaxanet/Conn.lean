@@ -269,7 +269,7 @@ theorem tix_register_top (γ : QNames) (t : Ticket) (cn n : Nat) (ht : t ∈ tic
   tix_register γ ⊤ (by simp) t cn n ht
 
 /-- `r.drop()`: close the connection, `r.c` and `r.w` `nil`. -/
-theorem wp_drop (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
+theorem replica.drop.wp_proof (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (r : Loc) (t : Loc) (cn : Nat) (a : GoString) (la ra : GoInterface) (w : Loc) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ net.connAt (GF := GF) t cn false a la ra ∗ connIs cn ∗
         structFieldRef repTy go!"c" r ↦ interface.mkOk (go.GoType.PointerType net.TCPConn.ty) #t ∗
@@ -294,7 +294,7 @@ theorem wp_drop (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
 
 /-- `r.connect()` (`r.mu` held, `r.c` `nil`): dial replica `k`'s proxy and send the handshake;
 on success the connected state, with no frame yet. -/
-theorem wp_connect (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
+theorem replica.connect.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (γ : QNames) (c k : Nat) (r : Loc) (w : Loc) :
@@ -341,7 +341,7 @@ theorem wp_connect (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     have h4 : W64 4 - W64 0 = W64 4 := rfl
     rw [h0, go.arrayIndexRef_0, h4]
     ihave Hsl := slice_array hs_ptr 4 _ (by decide) $$ hs
-    rw [show (zero_val (GoArray w8 4)).arr = [W8 0, W8 0, W8 0, W8 0] from rfl]
+    rw [show (_root_.Perennial.zero_val (GoArray w8 4)).arr = [W8 0, W8 0, W8 0, W8 0] from rfl]
     wp_method_call
     wp_call
     wp_auto
@@ -454,7 +454,7 @@ theorem connInv_cv (γ : QNames) (c k : Nat) (cv : GoInterface) (w : Loc) :
     ipureintro; exact Hcv
 
 /-- `r.tryConnect()`. -/
-theorem wp_tryConnect (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
+theorem replica.tryConnect.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (γ : QNames) (c k : Nat) (r : Loc) :
@@ -472,7 +472,7 @@ theorem wp_tryConnect (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   icases HR with ⟨%cv, %w, Hc, Hw, (%Hnil | Hconn)⟩
   · subst Hnil
     wp_auto
-    wp_apply wp_connect wp_Dial wp_Write wp_Close γ c k r w $$ [$Hf $Hc $Hw]
+    wp_apply replica.connect.wp_proof wp_Dial wp_Write wp_Close γ c k r w $$ [$Hf $Hc $Hw]
       as %ok ⟨%cv', %w', Hc, Hw, Hst⟩
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hc Hw Hst]
     · iexists cv', w'
@@ -491,7 +491,7 @@ theorem wp_tryConnect (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     wp_end
 
 /-- `r.reset()`. -/
-theorem wp_reset (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
+theorem replica.reset.wp_proof (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (γ : QNames) (c k : Nat) (r : Loc) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ isReplica γ c k r }}
       (App (Val (r @!! go.GoType.PointerType raxos.examples.quepaxanet.replica.ty @!!
@@ -515,7 +515,7 @@ theorem wp_reset (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
   · icases connInv_cv γ c k cv w $$ Hconn with ⟨-, %t, %cn, %la, %ra, %Hcv, #Hca, #Hcis⟩
     subst Hcv
     wp_auto
-    wp_apply wp_drop wp_Close r t cn _ la ra w $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
+    wp_apply replica.drop.wp_proof wp_Close r t cn _ la ra w $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hc Hw]
     · iexists _, _
       iframe Hc Hw
@@ -524,7 +524,7 @@ theorem wp_reset (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
 
 /-- `r.send(b)`: batch `bv` (registered) sent by client `c` to replica `k`'s proxy with ticket
 `(k, c, j)`, or the connection dropped (its id at most 32 bytes: the proxy's protocol asks it). -/
-theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
+theorem replica.send.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (γ : QNames) (k : Nat) (r b : Loc) (bv : Batch) (c j : Nat) :
@@ -555,7 +555,7 @@ theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   · icases HR with (%Hnil | Hconn)
     · subst Hnil
       wp_auto
-      wp_apply wp_connect wp_Dial wp_Write wp_Close γ c k r w $$ [$Hf $Hc $Hw] as %ok Hst
+      wp_apply replica.connect.wp_proof wp_Dial wp_Write wp_Close γ c k r w $$ [$Hf $Hc $Hw] as %ok Hst
       iexists ok
       isplitr
       · ipureintro; rfl
@@ -607,7 +607,7 @@ theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   · -- `WriteByte` failed
     dsimp only
     wp_auto
-    wp_apply wp_drop wp_Close r t cn _ la ra w' $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
+    wp_apply replica.drop.wp_proof wp_Close r t cn _ la ra w' $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hc Hw]
     · iexists _, _; iframe Hc Hw; ileft; ipureintro; rfl
     wp_end
@@ -643,7 +643,7 @@ theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   · -- `Marshal` failed
     dsimp only
     wp_auto
-    wp_apply wp_drop wp_Close r t cn _ la ra w' $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
+    wp_apply replica.drop.wp_proof wp_Close r t cn _ la ra w' $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hc Hw]
     · iexists _, _; iframe Hc Hw; ileft; ipureintro; rfl
     wp_end
@@ -656,7 +656,7 @@ theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   · -- `Flush` failed
     dsimp only
     wp_auto
-    wp_apply wp_drop wp_Close r t cn _ la ra w' $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
+    wp_apply replica.drop.wp_proof wp_Close r t cn _ la ra w' $$ [$Hca $Hcis $Hc $Hw] as ⟨Hc, Hw⟩
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hc Hw]
     · iexists _, _; iframe Hc Hw; ileft; ipureintro; rfl
     wp_end

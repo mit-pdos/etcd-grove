@@ -187,7 +187,7 @@ theorem getE_drop (L : List Entry) (k : w64) (n : Nat) (e : Entry) (he : L[n]? =
   rfl
 
 /-- `get(kv, k)`. -/
-theorem wp_get (kv : GoSlice) (L : List Entry) (k : w64) :
+theorem get.wp_proof (kv : GoSlice) (L : List Entry) (k : w64) :
     {{ (kv ↦*□ L : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.get))
         (Val #kv)) (Val #k))
@@ -255,7 +255,7 @@ theorem filter_take_succ {α : Type} (L : List α) (p : α → Bool) (n : Nat) (
   simp only [List.filter_cons, List.filter_nil]
 
 /-- `set(kv, k, v)`: a new slice. -/
-theorem wp_set (kv : GoSlice) (L : List Entry) (k : w64) (v : GoString) (hL : L.length < 2 ^ 62) :
+theorem set.wp_proof (kv : GoSlice) (L : List Entry) (k : w64) (v : GoString) (hL : L.length < 2 ^ 62) :
     {{ (kv ↦*□ L : IProp GF) }}
       (App (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.set))
         (Val #kv)) (Val #k)) (Val #v))
@@ -355,7 +355,7 @@ theorem eraseIdx_take_self {α : Type} (P : List α) (i : Nat) :
       List.eraseIdx_of_length_le (by omega)]
 
 /-- `without(p, i)`: a fresh slice, `p` without its element `i`. -/
-theorem wp_without (p : GoSlice) (P : List In) (i : w64) (hi : 0 ≤ sint.Z i) :
+theorem without.wp_proof (p : GoSlice) (P : List In) (i : w64) (hi : 0 ≤ sint.Z i) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.without)) (Val #p))
         (Val #i))
@@ -417,7 +417,7 @@ theorem wp_without (p : GoSlice) (P : List In) (i : w64) (hi : 0 ≤ sint.Z i) :
     iapply HΦ
     rw [hn, List.take_length]
     iframe
-theorem wp_pushIn (p : GoSlice) (P : List In) (v : In) (hP : P.length < 2 ^ 60) :
+theorem pushIn.wp_proof (p : GoSlice) (P : List In) (v : In) (hP : P.length < 2 ^ 60) :
     {{ (p ↦*□ P : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.pushIn)) (Val #p)) (Val #v))
     {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
@@ -444,7 +444,7 @@ theorem wp_pushIn (p : GoSlice) (P : List In) (v : In) (hP : P.length < 2 ^ 60) 
 
 
 /-- `hasPrefix(s, p)`. -/
-theorem wp_hasPrefix (s q : GoString) :
+theorem hasPrefix.wp_proof (s q : GoString) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.hasPrefix))
         (Val #s)) (Val #q))
@@ -486,7 +486,7 @@ theorem count_take_succ (P : List EIn) (x : EIn) (n : Nat) (e : EIn) (he : P[n]?
   by_cases h : e = x <;> simp [h]
 
 /-- `countIn(p, x)`. -/
-theorem wp_countIn (p : GoSlice) (P : List EIn) (x : EIn) :
+theorem countIn.wp_proof (p : GoSlice) (P : List EIn) (x : EIn) :
     {{ (p ↦*□ P.map inE : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.countIn))
         (Val #p)) (Val #(inE x)))
@@ -610,7 +610,7 @@ theorem len_ne {α β : Type} (a b : GoSlice) (A : List α) (B : List β)
   intro h; apply hab; rw [hA, hB] at h; word
 
 /-- `samePend(a, b)`. -/
-theorem wp_samePend (a b : GoSlice) (A B : List EIn) :
+theorem samePend.wp_proof (a b : GoSlice) (A B : List EIn) :
     {{ (a ↦*□ A.map inE ∗ b ↦*□ B.map inE : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.samePend))
         (Val #a)) (Val #b))
@@ -649,12 +649,12 @@ theorem wp_samePend (a b : GoSlice) (A B : List EIn) :
     wp_apply wp_load_slice_index a (sint.Z i) (A.map inE) DFrac.discard (inE e) Hi.1 $$ [$Ha]
       with -
     · ipureintro; rw [List.getElem?_map, He_lookup]; rfl
-    wp_apply wp_countIn a A e $$ [$Ha]
+    wp_apply countIn.wp_proof a A e $$ [$Ha]
     simp only [hb, ite_true]
     wp_apply wp_load_slice_index a (sint.Z i) (A.map inE) DFrac.discard (inE e) Hi.1 $$ [$Ha]
       with -
     · ipureintro; rw [List.getElem?_map, He_lookup]; rfl
-    wp_apply wp_countIn b B e $$ [$Hb]
+    wp_apply countIn.wp_proof b B e $$ [$Hb]
     by_cases hc : A.count e = B.count e
     · rw [hc]
       wp_auto
@@ -697,7 +697,7 @@ theorem wp_samePend (a b : GoSlice) (A B : List EIn) :
     itrivial
 
 /-- `sameEntries(a, b)`. -/
-theorem wp_sameEntries (a b : GoSlice) (A B : List Entry) :
+theorem sameEntries.wp_proof (a b : GoSlice) (A B : List Entry) :
     {{ (a ↦*□ A ∗ b ↦*□ B : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.sameEntries))
         (Val #a)) (Val #b))
@@ -738,7 +738,7 @@ theorem wp_sameEntries (a b : GoSlice) (A B : List Entry) :
     have hb : (0 ≤ sint.Z i ∧ sint.Z i < sint.Z a.len) = True := eq_true ⟨Hi.1, hlt⟩
     simp only [hb, ite_true]
     wp_auto
-    wp_apply wp_get b B ek $$ [$Hb]
+    wp_apply get.wp_proof b B ek $$ [$Hb]
     simp only [hb, ite_true]
     wp_auto
     by_cases hc : getE B ek = ev
@@ -780,7 +780,7 @@ theorem wp_sameEntries (a b : GoSlice) (A B : List Entry) :
     itrivial
 
 /-- `sameConfig(x, y)`. -/
-theorem wp_sameConfig (x y : Config) (g g' : GC) :
+theorem sameConfig.wp_proof (x y : Config) (g g' : GC) :
     {{ (cfgRep x g ∗ cfgRep y g' : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.sameConfig))
         (Val #x)) (Val #y))
@@ -788,7 +788,7 @@ theorem wp_sameConfig (x y : Config) (g g' : GC) :
   unfold cfgRep
   wp_start as ⟨⟨#Hxk, #Hxp⟩, ⟨#Hyk, #Hyp⟩⟩
   wp_auto
-  wp_apply wp_sameEntries x.Kv' y.Kv' g.1 g'.1 $$ [$Hxk $Hyk]
+  wp_apply sameEntries.wp_proof x.Kv' y.Kv' g.1 g'.1 $$ [$Hxk $Hyk]
   cases he : sameEntriesG g.1 g'.1
   · wp_auto
     have : sameConfigG g g' = false := by simp [sameConfigG, he]
@@ -796,7 +796,7 @@ theorem wp_sameConfig (x y : Config) (g g' : GC) :
     iapply HΦ
     itrivial
   · wp_auto
-    wp_apply wp_samePend x.Pend' y.Pend' g.2 g'.2 $$ [$Hxp $Hyp]
+    wp_apply samePend.wp_proof x.Pend' y.Pend' g.2 g'.2 $$ [$Hxp $Hyp]
     have : sameConfigG g g' = samePendG g.2 g'.2 := by simp [sameConfigG, he]
     rw [this]
     iapply HΦ
@@ -847,7 +847,7 @@ theorem any_true_of {α : Type} (L : List α) (f : α → Bool) (n : Nat) (e : �
   exact ⟨e, List.mem_of_getElem? he, h⟩
 
 /-- `member(s, c)`. -/
-theorem wp_member (s : GoSlice) (dq : DFrac) (P : List (Config × GC)) (c : Config) (g : GC) :
+theorem member.wp_proof (s : GoSlice) (dq : DFrac) (P : List (Config × GC)) (c : Config) (g : GC) :
     {{ (s ↦*{dq} P.map Prod.fst ∗ cfgsRep P ∗ cfgRep c g : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.member))
         (Val #s)) (Val #c))
@@ -873,7 +873,7 @@ theorem wp_member (s : GoSlice) (dq : DFrac) (P : List (Config × GC)) (c : Conf
     wp_apply wp_load_slice_index s (sint.Z i) (P.map Prod.fst) dq pe.1 Hi.1 $$ [$Hs] as Hs
     · ipureintro; rw [List.getElem?_map, Hpe_lookup]; rfl
     ihave #Hpe := cfgsRep_mem P pe (List.mem_of_getElem? Hpe_lookup) $$ HP
-    wp_apply wp_sameConfig pe.1 c pe.2 g $$ [$Hpe $Hc]
+    wp_apply sameConfig.wp_proof pe.1 c pe.2 g $$ [$Hpe $Hc]
     have hsnd : (P.map Prod.snd)[sint.nat i]? = some pe.2 := by
       rw [List.getElem?_map, Hpe_lookup]; rfl
     cases hsc : sameConfigG pe.2 g
@@ -913,7 +913,7 @@ theorem addAllG_snoc (S cs : List GC) (c : GC) :
   unfold addAllG; rw [List.foldl_append]; rfl
 
 /-- `addAll(s, cs)`: `s` with `cs`'s configurations it lacks appended. -/
-theorem wp_addAll (s : GoSlice) (S : List (Config × GC)) (cs : GoSlice) (C : List (Config × GC)) :
+theorem addAll.wp_proof (s : GoSlice) (S : List (Config × GC)) (cs : GoSlice) (C : List (Config × GC)) :
     {{ (s ↦* S.map Prod.fst ∗ ownSliceCap Config s (DFrac.own 1) ∗ cfgsRep S ∗
         cs ↦*□ C.map Prod.fst ∗ cfgsRep C : IProp GF) }}
       (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.addAll))
@@ -951,7 +951,7 @@ theorem wp_addAll (s : GoSlice) (S : List (Config × GC)) (cs : GoSlice) (C : Li
       with -
     · ipureintro; rw [List.getElem?_map, Hce_lookup]; rfl
     ihave #Hce := cfgsRep_mem C ce (List.mem_of_getElem? Hce_lookup) $$ HC
-    wp_apply wp_member s1 (DFrac.own 1) S1 ce.1 ce.2 $$ [Hs] as Hs
+    wp_apply member.wp_proof s1 (DFrac.own 1) S1 ce.1 ce.2 $$ [Hs] as Hs
     · iframe Hs
       isplitl []
       · iexact HS1
@@ -1028,7 +1028,7 @@ theorem readsG_succ (m : Nat) (g : GC) (k : w64) (out : GoString) :
       (List.range g.2.length).flatMap (readsAt m g k out) := rfl
 
 /-- `reads(c, k, last, out)`, `m` keys (`k..last`). -/
-theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoString),
+theorem reads.wp_proof (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoString),
     k.toNat + m = last.toNat + 1 → last.toNat + 1 < 2 ^ 64 → g.1.length + m < 2 ^ 62 →
     {{ (cfgRep c g : IProp GF) }}
       (App (App (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.reads))
@@ -1082,8 +1082,8 @@ theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoS
       omega
     rw [decide_eq_false hkl]
     wp_auto
-    wp_apply wp_get c.Kv' g.1 k $$ [$Hkv]
-    wp_apply wp_hasPrefix out (getE g.1 k)
+    wp_apply get.wp_proof c.Kv' g.1 k $$ [$Hkv]
+    wp_apply hasPrefix.wp_proof out (getE g.1 k)
     have hk1 : k + W64 1 = k + 1 := rfl
     have hk1n : (k + 1).toNat + m = last.toNat + 1 := by
       have : (k + 1).toNat = k.toNat + 1 := by bv_omega
@@ -1156,11 +1156,11 @@ theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoS
         · obtain ⟨hK, hP⟩ := hKP
           rw [decide_eq_true hK]
           wp_auto
-          wp_apply wp_hasPrefix out (inE pi).V'
+          wp_apply hasPrefix.wp_proof out (inE pi).V'
           rw [decide_eq_true hP]
           wp_auto
-          wp_apply wp_set c.Kv' g.1 k (inE pi).V' (by omega) $$ [$Hkv] as %s1 Hs1
-          wp_apply wp_without c.Pend' (g.2.map inE) i Hi.1 $$ [$Hpd] as %s2 Hs2
+          wp_apply set.wp_proof c.Kv' g.1 k (inE pi).V' (by omega) $$ [$Hkv] as %s1 Hs1
+          wp_apply without.wp_proof c.Pend' (g.2.map inE) i Hi.1 $$ [$Hpd] as %s2 Hs2
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hs1 with #Hs1
           imod ownSlice_persist _ _ _ $$ Hs2 with #Hs2
@@ -1197,7 +1197,7 @@ theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoS
           · have hP : ¬ (inE pi).V' <+: out := fun hP => hKP ⟨hK, hP⟩
             rw [decide_eq_true hK]
             wp_auto
-            wp_apply wp_hasPrefix out (inE pi).V'
+            wp_apply hasPrefix.wp_proof out (inE pi).V'
             rw [decide_eq_false hP]
             wp_auto
             wp_for_post
@@ -1284,11 +1284,11 @@ theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoS
         · obtain ⟨hK, hP⟩ := hKP
           rw [decide_eq_true hK]
           wp_auto
-          wp_apply wp_hasPrefix out (inE pi).V'
+          wp_apply hasPrefix.wp_proof out (inE pi).V'
           rw [decide_eq_true hP]
           wp_auto
-          wp_apply wp_set c.Kv' g.1 k (inE pi).V' (by omega) $$ [$Hkv] as %s1 Hs1
-          wp_apply wp_without c.Pend' (g.2.map inE) i Hi.1 $$ [$Hpd] as %s2 Hs2
+          wp_apply set.wp_proof c.Kv' g.1 k (inE pi).V' (by omega) $$ [$Hkv] as %s1 Hs1
+          wp_apply without.wp_proof c.Pend' (g.2.map inE) i Hi.1 $$ [$Hpd] as %s2 Hs2
           iapply fupd_wp
           imod ownSlice_persist _ _ _ $$ Hs1 with #Hs1
           imod ownSlice_persist _ _ _ $$ Hs2 with #Hs2
@@ -1325,7 +1325,7 @@ theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoS
           · have hP : ¬ (inE pi).V' <+: out := fun hP => hKP ⟨hK, hP⟩
             rw [decide_eq_true hK]
             wp_auto
-            wp_apply wp_hasPrefix out (inE pi).V'
+            wp_apply hasPrefix.wp_proof out (inE pi).V'
             rw [decide_eq_false hP]
             wp_auto
             wp_for_post
@@ -1364,7 +1364,7 @@ theorem wp_reads (m : Nat) : ∀ (c : Config) (g : GC) (k last : w64) (out : GoS
 
 
 /-- `stepConfig(c, in, Out{u, w})`. -/
-theorem wp_stepConfig (c : Config) (g : GC) (i : EIn) (u : Bool) (w : GoString)
+theorem stepConfig.wp_proof (c : Config) (g : GC) (i : EIn) (u : Bool) (w : GoString)
     (hg1 : g.1.length < 2 ^ 61) (hg2 : g.2.length < 2 ^ 60) :
     {{ (cfgRep c g : IProp GF) }}
       (App (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.stepConfig))
@@ -1377,7 +1377,7 @@ theorem wp_stepConfig (c : Config) (g : GC) (i : EIn) (u : Bool) (w : GoString)
   all_goals wp_auto
   · -- a get, answered
     have hk : k.toNat < 2 := hi
-    wp_apply wp_reads 1 c g k k w rfl (by omega) (by omega) as %r Hr
+    wp_apply reads.wp_proof 1 c g k k w rfl (by omega) (by omega) as %r Hr
     · unfold cfgRep; iframe #
     have e : stepCG g ⟨.get k, hi⟩ false w = readsG 1 g k w := rfl
     rw [e]
@@ -1402,7 +1402,7 @@ theorem wp_stepConfig (c : Config) (g : GC) (i : EIn) (u : Bool) (w : GoString)
     by_cases hw : w = []
     · rw [decide_eq_true hw]
       wp_auto
-      wp_apply wp_set c.Kv' g.1 k v (by omega) $$ [$Hkv] as %s1 Hs1
+      wp_apply set.wp_proof c.Kv' g.1 k v (by omega) $$ [$Hkv] as %s1 Hs1
       iapply fupd_wp
       imod ownSlice_persist _ _ _ $$ Hs1 with #Hs1
       imodintro
@@ -1430,7 +1430,7 @@ theorem wp_stepConfig (c : Config) (g : GC) (i : EIn) (u : Bool) (w : GoString)
       · simp only [List.map_nil]; iapply ownSlice_nil
       iapply cfgsRep_nil
   · -- a put, unknown
-    wp_apply wp_pushIn c.Pend' (g.2.map inE) (In.mk (W8 0) k (W64 0) v) (by simp; omega) $$ [$Hpd]
+    wp_apply pushIn.wp_proof c.Pend' (g.2.map inE) (In.mk (W8 0) k (W64 0) v) (by simp; omega) $$ [$Hpd]
       as %q Hq
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hq with #Hq
@@ -1459,7 +1459,7 @@ theorem wp_stepConfig (c : Config) (g : GC) (i : EIn) (u : Bool) (w : GoString)
       omega
     rw [decide_eq_false hno]
     wp_auto
-    wp_apply wp_reads (n.toNat + 1) c g k (k + n) w (by omega) (by omega) (by omega) as %r Hr
+    wp_apply reads.wp_proof (n.toNat + 1) c g k (k + n) w (by omega) (by omega) (by omega) as %r Hr
     · unfold cfgRep; iframe #
     have e : stepCG g ⟨.scan k n, hi⟩ false w = readsG (n.toNat + 1) g k w := rfl
     rw [e]
@@ -1489,7 +1489,7 @@ theorem stepG_take_succ (G : List GC) (i : EIn) (u : Bool) (w : GoString) (n : N
   rfl
 
 /-- `step(s, in, Out{u, w})`. -/
-theorem wp_step (s : GoSlice) (P : List (Config × GC)) (i : EIn) (u : Bool) (w : GoString)
+theorem step.wp_proof (s : GoSlice) (P : List (Config × GC)) (i : EIn) (u : Bool) (w : GoString)
     (hP : ∀ g ∈ P.map Prod.snd, g.1.length < 2 ^ 61 ∧ g.2.length < 2 ^ 60) :
     {{ (s ↦*□ P.map Prod.fst ∗ cfgsRep P : IProp GF) }}
       (App (App (App (Val (@! github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.step))
@@ -1534,12 +1534,12 @@ theorem wp_step (s : GoSlice) (P : List (Config × GC)) (i : EIn) (u : Bool) (w 
       with -
     · ipureintro; rw [List.getElem?_map, Hpe_lookup]; rfl
     ihave #Hpe := cfgsRep_mem P pe (List.mem_of_getElem? Hpe_lookup) $$ HP
-    wp_apply wp_stepConfig pe.1 pe.2 i u w hpe.1 hpe.2 $$ [$Hpe] as %q Hq
+    wp_apply stepConfig.wp_proof pe.1 pe.2 i u w hpe.1 hpe.2 $$ [$Hpe] as %q Hq
     icases Hq with ⟨%Q, %HQ, Hq, #HQc⟩
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hq with #Hq
     imodintro
-    wp_apply wp_addAll r1 R1 q Q $$ [$Hr $Hrc $HR1 $Hq $HQc] as %r2 Hr2
+    wp_apply addAll.wp_proof r1 R1 q Q $$ [$Hr $Hrc $HR1 $Hq $HQc] as %r2 Hr2
     icases Hr2 with ⟨%R2, %HR2, Hr2, Hr2c, #HR2c⟩
     wp_for_post
     iframe

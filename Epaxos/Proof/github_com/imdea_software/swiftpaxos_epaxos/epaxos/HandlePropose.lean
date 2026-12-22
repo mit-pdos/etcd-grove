@@ -126,7 +126,7 @@ theorem propose_outsWf {σ : RState} (batch : List Proposal)
 
 set_option maxHeartbeats 4000000 in
 /-- **`handlePropose(propose)`** in the run loop's form. -/
-theorem wp_handlePropose [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) : ProposeSpec (GF := GF) := by
+theorem Replica.handlePropose.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hS : replica.Replica.SendMsg.spec (GF := GF)) : ProposeSpec (GF := GF) := by
   intro γ i r rr L p Rext ord σ g hpo
   iintro %Φ ⟨#Hctx, Hrep, Hf, Hidle, Hg, Hcpc⟩ HΦ
   ihave #Hctx' := hdCtx_of_hctx $$ Hctx
@@ -420,7 +420,7 @@ theorem wp_handlePropose [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     have hq1 : 0 ≤ zz (W32 (i : Int)) ∧ zz (W32 (i : Int)) < nR := by
       unfold zz; have := nR_le
       rw [show sint.Z (W32 (i : Int)) = (i : Int) by word]; ep_n; unfold nR at *; omega
-    wp_apply (wp_startPhase1 hS γ i r rr L p Rext ord σ1 csl (ps.map (·.cmd)) (W32 (i : Int))
+    wp_apply (Replica.startPhase1.wp_proof hS γ i r rr L p Rext ord σ1 csl (ps.map (·.cmd)) (W32 (i : Int))
       (σ.crtInstance i + 1) (W32 (i : Int)) psl (some ps) hwf1 hq1 hn0 hcsnn hconf1
       Hord hout1)
       $$ [Hhole Hprops Hf Ho] as Hdone

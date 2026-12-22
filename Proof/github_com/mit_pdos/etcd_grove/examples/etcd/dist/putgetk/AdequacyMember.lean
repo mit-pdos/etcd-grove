@@ -215,7 +215,7 @@ theorem member_bootK [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalContex
       (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof_lit
       (fun S5' => HSM hG S5') mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist_lit) hCd
+      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_distLit) hCd
       S5 peers clients ps ctxs boot i psl csl Hfips Hblf Hbgo
       (by omega) (by unfold srvLevels; rw [hT]; omega) Hbuq Hrf Hdbo inferInstance)
     $$ [Htok Hpsl Hcsl Hwa Hshare]

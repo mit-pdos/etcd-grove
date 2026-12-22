@@ -5,7 +5,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/PutVarint.lean (l
 `putUvarint`/`putVarint` (swift/varint.go, copies of Go's `encoding/binary` PutUvarint/PutVarint;
 fork change P1, notes/prove-swift.md §13): the varint of `x` at the buffer's front.
 
-* `swift.wp_putUvarint`: `putUvarint(buf, n)` for any `n < 2^64` whose varint (`sp.uvarint n`)
+* `swift.putUvarint.wp_proof`: `putUvarint(buf, n)` for any `n < 2^64` whose varint (`sp.uvarint n`)
   fits in the buffer;
 * `swift.PutVarint.wp_proof`: the swift messages' writers' hypothesis `swift.PutVarint.specH`
   (Proof/swift/MarshalSpecs.lean): `putVarint(buf, x)` for a length `0 ≤ x < 2^62`.
@@ -53,7 +53,7 @@ theorem swift.PutVarint.wp_proof : swift.PutVarint.specH (hG := hG) := by
     rw [show sint.Z (W64 0) = 0 from rfl]; omega)]
   wp_auto
   rw [hux]
-  wp_apply swift.wp_putUvarint s bs (2 * sint.nat x) $$ [$Hs] as %r ⟨%Hr, Hs⟩
+  wp_apply swift.putUvarint.wp_proof s bs (2 * sint.nat x) $$ [$Hs] as %r ⟨%Hr, Hs⟩
   · ipureintro
     refine ⟨by omega, ?_⟩
     have := sp.uvarint_length (2 * sint.nat x) 10 (by decide) (by omega)

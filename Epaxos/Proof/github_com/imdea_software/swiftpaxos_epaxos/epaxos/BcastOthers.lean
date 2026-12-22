@@ -123,7 +123,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- `fastQuorumReplies()` = `2F - 1`. -/
-theorem wp_fastQuorumReplies (r rr : Loc) :
+theorem Replica.fastQuorumReplies.wp_proof (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"F" ↦□ W64 (fR : Int) }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"fastQuorumReplies"))
         (Val #()))
@@ -140,7 +140,7 @@ set_option maxHeartbeats 4000000 in
 /-- `bcastPreAccept(replica, instance)`: the PreAccept built from `lb`, sent to the first
 `2F - 1` alive peers of `PreferredPeerOrder[0..N-2]`, `lb.preAcceptsSent = sent` after each send
 (`bcastRep`'s `setPreAcceptsSent`). -/
-theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.bcastPreAccept.wp_proof (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (replica n : w32) (w : InstRec) (lb : LbRec) (hwf : RepWf i σ ord)
     (hq : 0 ≤ zz replica ∧ zz replica < nR) (hn : 0 ≤ zz n ∧ toN n + 1 < MAX_INSTANCE)
@@ -211,7 +211,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
   icases Hldeps with ⟨%dq0, Hldeps⟩
   ipersist Hldeps
   icases cmdsRep_dup _ _ $$ Hlcmds with ⟨Hlcmds, #Hcmd⟩
-  wp_apply (wp_fastQuorumReplies r rr) $$ [$Hpe $Hrr $HF]
+  wp_apply (Replica.fastQuorumReplies.wp_proof r rr) $$ [$Hpe $Hrr $HF]
   -- the state, closable at any number `s` of sends (`lb.preAcceptsSent = s`)
   have hset : ptrs.set (toN n) ptr = ptrs := by
     have := List.getElem?_eq_some_iff.mp Hptr.1
@@ -286,7 +286,7 @@ theorem wp_bcastPreAccept (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : E
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (Replica.alive.wp_proof γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop' : (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop k = t :: (bcastPreAcceptOf σ ⟨toN replica, toN n⟩ (preAcceptOf σ replica n lb)).peers.drop (k + 1) := by
@@ -552,7 +552,7 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
     simp only [hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index po _ ord _ (W32 t) hb.1 $$ [$Hpos] as -
     · ipureintro; rw [show (sint.Z (W64 (k : Int))).toNat = k by word]; exact hot
-    wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
+    wp_apply (lc := 1) (Replica.alive.wp_proof γ i r rr L p Rext (W32 t) ⟨by word, by rw [hL5]; ep_n; unfold nR at *; word⟩)
       $$ [$Hrr $Hfw] as %a -
     -- the broadcast's ghost step for this read
     have hdrop' : (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop k = t :: (bcastCommitOf σ ⟨toN replica, toN n⟩ (commitOf σ replica n lb)).peers.drop (k + 1) := by
@@ -649,7 +649,7 @@ theorem wp_bcastCommit (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNa
 set_option maxHeartbeats 4000000 in
 /-- `bcastPrepare(replica, instance)`: the Prepare at `lb.lastTriedBallot`, to every alive peer
 `r.Id + 1, ..., r.Id + N - 1` (mod `N`). -/
-theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
+theorem Replica.bcastPrepare.wp_proof (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpNames) (i : Nat) (r rr : Loc)
     (L : List GoString) (p : FwPtrs) (Rext : IProp GF) (ord : List w32) (σ : RState)
     (replica n : w32) (w : InstRec) (lb : LbRec) (hwf : RepWf i σ ord)
     (hq : 0 ≤ zz replica ∧ zz replica < nR) (hn : 0 ≤ zz n ∧ toN n + 1 < MAX_INSTANCE)
@@ -783,7 +783,7 @@ theorem wp_bcastPrepare (hS : replica.Replica.SendMsg.spec (GF := GF)) (γ : EpN
       obtain ⟨htn, htz⟩ := cyc_peer i j hi
       have hti : (i + (j + 1)) % nR ≠ i := by
         intro h; apply hj4; apply (cyc_eq i j hi hj5).mp; rw [h]
-      wp_apply (lc := 1) (wp_alive γ i r rr L p Rext (W32 (((i + (j + 1)) % nR : Nat) : Int))
+      wp_apply (lc := 1) (Replica.alive.wp_proof γ i r rr L p Rext (W32 (((i + (j + 1)) % nR : Nat) : Int))
         ⟨by rw [htz]; omega, by rw [htz, hL5]; exact_mod_cast htn⟩) $$ [$Hrr $Hfw] as %a -
       -- the broadcast's ghost step for this read
       have hdrop' : (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot).peers.drop j = (i + (j + 1)) % nR :: (bcastPrepareOf σ ⟨toN replica, toN n⟩ lb.lastTriedBallot).peers.drop (j + 1) := by

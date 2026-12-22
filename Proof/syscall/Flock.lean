@@ -36,7 +36,7 @@ theorem syscall.Flock.wp_proof : syscall.Flock.spec (GF := GF) (hG := hG) := by
       wp_apply wp_osFlockNE hSio fd how d req nb CoPset.subseteq_top hhow hfree hk $$ Hinv Hfd Ht
         as %e %he Hfd
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe
@@ -59,7 +59,7 @@ theorem syscall.Flock.wp_proof : syscall.Flock.spec (GF := GF) (hG := hG) := by
       wp_apply wp_osFlockW fd how d ex CoPset.subseteq_top hhow (hfree (by simp)) $$ Hinv Hfd Ht
         as %e %he Hfd
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ
       iframe
@@ -71,7 +71,7 @@ theorem syscall.Flock.wp_proof : syscall.Flock.spec (GF := GF) (hG := hG) := by
     wp_stub syscall.fsFlock.impl
     wp_apply wp_osFlock fd how d req nb CoPset.subseteq_top hhow hfree $$ Hinv Hfd Ht as %e Hfd
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ
     iframe

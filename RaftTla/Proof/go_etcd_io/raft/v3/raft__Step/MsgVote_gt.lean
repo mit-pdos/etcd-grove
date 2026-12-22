@@ -54,7 +54,7 @@ namespace StepProof
 set_option maxHeartbeats 6000000 in
 /-- `MsgVote` with `m.Term > r.Term`: step down to follower first, then grant or decline
 in the new term. -/
-theorem wp_Step_MsgVote_gt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgVoteGt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

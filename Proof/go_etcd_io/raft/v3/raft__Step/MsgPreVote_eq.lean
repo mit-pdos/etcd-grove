@@ -50,7 +50,7 @@ set_option maxHeartbeats 4000000 in
 answers with a `MsgPreVoteResp` -- granted at `m.Term` or rejected at `r.Term`, the same
 term -- recording nothing. What `canVote` evaluates to does not matter to the protocol:
 either answer is a free message (`StepC.sendFree`). -/
-theorem wp_Step_MsgPreVote_eq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgPreVoteEq {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

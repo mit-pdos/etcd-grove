@@ -37,7 +37,7 @@ theorem os.File.Close.wp_proofClosed : os.File.Close.specClosed (GF := GF) (hG :
   try wp_auto
   rw [decide_eq_false hnn]
   try wp_auto
-  wp_apply os.wp_modelPathError_fields
+  wp_apply os.modelPathError.wp_proofFields
   iintro %pe #Op #Path #Err
   try wp_auto
   iapply HΦ
