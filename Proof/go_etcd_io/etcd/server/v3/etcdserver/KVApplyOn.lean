@@ -189,7 +189,7 @@ theorem plainEntryOn_cmpOk {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn 
   · exfalso
     unfold apply.adminKindOk at ha
     split at ha <;> simp_all
-  · exact hc
+  · exact hc.resolve_right fun hq => (authQueryOk_other rq hq).2.1 hk
 
 /-- **The apply thread's compaction revision after `apply.Apply` on an entry's request, in the mode
 `on`** (N3 m3a-ii; `crevOf_batchStep`'s counterpart): `Apply` of the decoded request `rq` (with

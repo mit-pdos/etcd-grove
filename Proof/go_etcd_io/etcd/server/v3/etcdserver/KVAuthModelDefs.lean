@@ -102,8 +102,9 @@ def adminStateR (rq : apply.IRRModel) (st st' : auth.AuthState) : Prop :=
   else st' = st
 
 /-- **An admin request's step at `st` to the outcome `o`** (`adminStateR`'s kinds, its admin check
-aside): the request model's step of its kind (`AuthEnable`'s at `st`'s own flag); no other kind
-steps. -/
+aside): the request model's step of its kind (`AuthEnable`'s at `st`'s own flag); the two lists, which need the
+admin permission too, succeed and keep the state (#102 item 5, 2026-12-22; until then no log had one); no other
+kind steps. -/
 def adminStepO (rq : apply.IRRModel) (st : auth.AuthState) (o : auth.Outcome) : Prop :=
   match apply.dispatchKind rq with
   | .authUserAdd => ∃ m, rq.authUserAdd = some m ∧ auth.stepOf (auth.userAddF m.name m.noPassword) st o
@@ -124,6 +125,7 @@ def adminStepO (rq : apply.IRRModel) (st : auth.AuthState) (o : auth.Outcome) : 
   | .authRoleDelete => ∃ ro, rq.authRoleDelete = some ro ∧ auth.stepOf (auth.roleDeleteF st.enabled ro) st o
   | .authRoleRevokePermission =>
       ∃ ro k e, rq.authRoleRevokePermission = some (ro, k, e) ∧ auth.roleRevokePermissionR ro k e st o
+  | .authUserList | .authRoleList => o = .same
   | _ => False
 
 /-- **An admin entry succeeded from `st` to `st'`** (the auth plan's E3x, 2026-10-27): its
@@ -160,7 +162,7 @@ theorem adminStateR_of_stepO (rq : apply.IRRModel) (st : auth.AuthState) (o : au
   unfold adminStateR
   rw [if_pos ha]
   unfold adminStepO at hO
-  split at hO <;> rename_i hk
+  split at hO <;> rename_i hk <;> try rw [hk]
   · obtain ⟨m, hm, h⟩ := hO; simp only [hm]; exact Or.inr ⟨o, h, rfl⟩
   · obtain ⟨n, hn, h⟩ := hO; simp only [hn]; exact ⟨o, h, rfl⟩
   · obtain ⟨u, r, hu, h⟩ := hO; simp only [hu]; exact ⟨o, h, rfl⟩
@@ -172,6 +174,8 @@ theorem adminStateR_of_stepO (rq : apply.IRRModel) (st : auth.AuthState) (o : au
   · obtain ⟨n, ro, hn, h⟩ := hO; simp only [hn]; exact ⟨o, h, rfl⟩
   · obtain ⟨n, hn, h⟩ := hO; simp only [hn]; exact ⟨o, h, rfl⟩
   · obtain ⟨ro, k, e, hn, h⟩ := hO; simp only [hn]; exact ⟨o, h, rfl⟩
+  · rw [hO]; rfl
+  · rw [hO]; rfl
   · exact hO.elim
 
 /-- **A successful admin step is one of the model's** (`adminStepOk`, `adminStateR`). -/
