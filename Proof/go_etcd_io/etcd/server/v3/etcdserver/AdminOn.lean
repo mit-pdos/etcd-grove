@@ -217,7 +217,8 @@ theorem adminHistAuF_restore {M : Type} (s : Loc) (E : apply.AEnv GF) (ρ : ReqN
       adminHistAuR s E ρ tok (rq m) Q L₀ (adminHistAuF s E ρ tok C rq Q L₀) := by
   unfold adminHistAuR adminHistAuF
   iintro ⟨#HL₀, %G, #Hc, Hau⟩
-  iframe HL₀
+  isplitr
+  · iexact HL₀
   iexists G, iprop(∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q)
   iframe Hc Hau
   isplitl
@@ -233,7 +234,8 @@ theorem adminHistAu_restore (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok :
     adminHistAu (GF := GF) s E ρ tok rq Q L₀ ⊢ adminHistAuR s E ρ tok rq Q L₀ (adminHistAu s E ρ tok rq Q L₀) := by
   unfold adminHistAuR adminHistAu
   iintro ⟨#HL₀, %G, #Hc, Hau⟩
-  iframe HL₀
+  isplitr
+  · iexact HL₀
   iexists G, (histAu1 ρ.raft ρ.kv G rq Q)
   iframe Hc Hau
   isplitl

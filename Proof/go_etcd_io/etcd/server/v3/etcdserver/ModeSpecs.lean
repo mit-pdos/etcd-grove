@@ -343,7 +343,10 @@ theorem EtcdServer.UserAdd.spec_on
     obtain ⟨Hmn, Hmb, Hms⟩ := Hm
     iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserAdd m) F _ _ Qa L₀ _ rfl rfl
       (adminPropOk_userAdd m (Hmn ▸ Hn) Hms) rfl
-      (adminHistAuF_restore _ _ _ _ _ irrUserAdd _ _ m ⟨Hmn, Hmb, Hms⟩)
+      (by
+        unfold userAddHistAu
+        exact adminHistAuF_restore s E ρ tok
+          (fun m : apply.UserAddModel => m.name = name ∧ m.noPassword = b ∧ m.pwSure) irrUserAdd Qa L₀ m ⟨Hmn, Hmb, Hms⟩)
     iintro %l %err H
     iunfold userAddOutOn
     iexists m
@@ -732,7 +735,9 @@ theorem EtcdServer.UserChangePassword.spec_on
     iintro %m %Hm
     iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserChangePassword m) F _ _ Qa L₀ _ rfl rfl
       (adminPropOk_userChangePassword m) rfl
-      (adminHistAuF_restore _ _ _ _ _ irrUserChangePassword _ _ m Hm)
+      (by
+        unfold changePwHistAu
+        exact adminHistAuF_restore s E ρ tok (changePwProposed name pw hpw) irrUserChangePassword Qa L₀ m Hm)
     iintro %l %err H
     iunfold changePwOutOn
     iexists m

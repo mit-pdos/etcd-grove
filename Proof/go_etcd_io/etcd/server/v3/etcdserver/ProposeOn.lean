@@ -690,6 +690,15 @@ instance adminRecRes_persistent (γk : KVNames) (rq : apply.IRRModel)
     Persistent (adminRecRes (GF := GF) γk rq Q L) := by
   unfold adminRecRes; infer_instance
 
+end defsHF
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
 /-- **The unspent update of an admin request not recorded** (persistent; at most once on the default client, #101
 item 6, 2026-12-22): at the log `L` before its entry, the request was recorded (`admRec`, its update fired), or the
 permission `U` it was proposed with is left for the token `γu`'s holder, the proposer (`kvRes`'s pattern): an entry
@@ -701,15 +710,6 @@ def adminRefundRes (γk : KVNames) (rq : apply.IRRModel) (γu : GName) (U : IPro
 instance adminRefundRes_persistent (γk : KVNames) (rq : apply.IRRModel) (γu : GName) (U : IProp GF)
     (L : List EntryModel) : Persistent (adminRefundRes (GF := GF) γk rq γu U L) := by
   unfold adminRefundRes; infer_instance
-
-end defsHF
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
 /-- **What a proposal of `rq₀` stamped with the header `hm` needs in the mode `on`**
