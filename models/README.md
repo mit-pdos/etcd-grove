@@ -228,7 +228,16 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `ccResolverWrapper.addrs` is nil until a state is reported. A wait-for-ready RPC that ends with its context
   says `latest balancer error: ...`, as grpc-go's. Known difference: with round_robin and no address grpc-go
   says `no children to pick from`, where the model gives pick_first's text. Evidence: `grpcdifftest`'s
-  `TestResolverErrors`.
+  `TestResolverErrors*`.
+
+- **A receive after a refused message** (2026-12-22; `readUnread`, `model_transport.go`): grpc-go refuses a
+  message over the receive limit after reading its 5-byte header only (`rpc_util.go:796-798`), so the next
+  receive takes the refused payload's bytes for a header and a message, and the receiver may get a message the
+  peer never sent. The model did not: it dropped the payload, and the next receive got the next real message.
+  Now the payload stays in the stream. Evidence: `grpcdifftest`'s `TestRefused*` (a unary handler that calls
+  `dec` again, a server's and a client's stream, headers and messages cut by the end or running into the next
+  message). The specs of the streams' `Read` and `ReadMessageHeader` do not cover such a receive (their
+  premises say no message was refused); no proof uses them for one.
 
 - **No proxy resolution** (2026-12-15, coordinator-E #94 7753660214; known limitation, not a `MODEL:`
   change): grpc-go v1.84.0's `ccResolverWrapper.start` (`resolver_wrapper.go:84-95`) builds the target's

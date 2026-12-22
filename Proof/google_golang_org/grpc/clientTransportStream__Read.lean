@@ -27,7 +27,7 @@ variable [package_sem : google_golang_org.grpc.Assumptions]
 theorem grpc.clientTransportStream.Read.wp_proof :
     grpc.clientTransportStream.Read.spec (GF := GF) (hG := hG) := by
   intro s n pm hp
-  wp_start as ⟨Hpend, Hhp⟩
+  wp_start as ⟨Hpend, Hhp, %hpm⟩
   ihave #Pio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
   ihave #Hio := _root_.Perennial.io.isInit_access $$ Pio
@@ -43,22 +43,25 @@ theorem grpc.clientTransportStream.Read.wp_proof :
     iframe
     iframe Hue
     ipureintro
-    exact ⟨by simp, rfl, by simp [interface.mkOk]⟩
+    exact ⟨rfl, rfl, by simp [interface.mkOk]⟩
   | true =>
+    obtain ⟨hn, he⟩ := hpm rfl
+    obtain ⟨phdr, pdata, perr⟩ := pm
+    simp only at hn he
+    subst he
     icases typedPointsto_not_null_dup _ _ _ $$ Hpend with ⟨Hpend, %Hnn⟩
     iStructNamedPrefix Hpend "Hp"
     wp_auto
-    by_cases hn : pm.data'.len = n
     · rw [decide_eq_true hn]
       wp_auto
-      ihave Hpend := typedPointsto_combine _ pm (DFrac.own 1) Hnn $$ [Hphdr Hpdata Hperr]
+      ihave Hpend := typedPointsto_combine _ (google_golang_org.grpc.recvMsg.mk phdr pdata interface.nil) (DFrac.own 1) Hnn $$ [Hphdr Hpdata Hperr]
       · simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_auto
       wp_bind (App (Val (GoInstruction (CompositeLiteral google_golang_org.grpc.mem.BufferSlice.ty)))
         (Val (LiteralValueV _)))
       iapply wp_slice_literal (V := GoInterface) (t := google_golang_org.grpc.mem.Buffer.ty)
-        [GoInterface.ok (interface.mk google_golang_org.grpc.mem.SliceBuffer.ty #pm.data')]
+        [GoInterface.ok (interface.mk google_golang_org.grpc.mem.SliceBuffer.ty #pdata)]
       wp_auto
       isplitl []
       · ipureintro; rfl
@@ -68,18 +71,7 @@ theorem grpc.clientTransportStream.Read.wp_proof :
       ileft
       iframe
       ipureintro
-      exact ⟨trivial, hn, rfl⟩
-    · rw [decide_eq_false hn]
-      wp_auto
-      ihave Hpend := typedPointsto_combine _ pm (DFrac.own 1) Hnn $$ [Hphdr Hpdata Hperr]
-      · simp only [TypedPointsto.typedPointstoDef]
-        iframe
-      iapply HΦ
-      iright
-      iframe
-      iframe Hue
-      ipureintro
-      exact ⟨fun h => hn h.2, rfl, by simp [interface.mkOk]⟩
+      exact ⟨trivial, rfl⟩
 
 end proof
 

@@ -3,7 +3,7 @@
 # faults_test.go) against the real grpc-go v1.84.0 (this module's go.mod) and against the model
 # (models/grpc/gomodel.py: the same module with grpc replaced by the model, tag grpcmodel); the
 # invariants every behavior of the model keeps (TestAtMostOnce) and the outcomes it must reach
-# (TestServerRecvCanceledWithQueued) with the model's choices random
+# (TestServerRecvCanceledWithQueued, TestRefusedUnary) with the model's choices random
 # (GRPC_MODEL_CHOOSE=random: refusals, idleness, fail-fast failures, any transport failure code,
 # any reported address); and the build of examples/ (etcd, its dependencies, the kits) against
 # the model. Both modes must pass.
@@ -27,7 +27,7 @@ echo "== the model (models/grpc)"
 echo "== the model's rewrites against the library (models/grpc, in-package tests)"
 (cd "$ROOT/models/grpc" && go test -count=1 ./internal/mem/)
 echo "== the model, its choices random (the invariants)"
-GRPC_MODEL_CHOOSE=random "$GM" "$D" test -count=3 -tags grpcmodel -run 'TestAtMostOnce|TestServerRecvCanceledWithQueued' "$@" ./
+GRPC_MODEL_CHOOSE=random "$GM" "$D" test -count=3 -tags grpcmodel -run 'TestAtMostOnce|TestServerRecvCanceledWithQueued|TestRefusedUnary' "$@" ./
 echo "== examples/ against the model"
 "$GM" "$ROOT/examples" build ./...
 "$GM" "$ROOT/examples" vet google.golang.org/grpc google.golang.org/grpc/status google.golang.org/grpc/metadata

@@ -12,6 +12,10 @@ outcomes:
   `contextErr`'s facts), with why it is done (`□ cd.PDone`), nothing written, the update given back.
 The fields it reads are the caller's to hold: `recv` (read-only), `ctx` (at any fraction), `pending`
 and `havePending` (the receive side's).
+
+`havePending` is false: the last message, if any, was read whole. After one the parser refused (over
+the receive limit, `readUnread`), the next header is taken from the refused payload; this spec does
+not cover that call, and no proof makes it.
 -/
 module
 
@@ -37,7 +41,7 @@ abbrev grpc.serverTransportStream.ReadMessageHeader.spec : Prop :=
   ∀ (s q : Loc) (I : List google_golang_org.grpc.recvMsg → IProp GF)
     (Q : google_golang_org.grpc.recvMsg → IProp GF) (ci : GoInterfaceOk)
     (cd : _root_.Perennial.context.ContextDesc (IProp GF)) (dq : DFrac) (hs : GoSlice)
-    (h0 : List w8) (pm : google_golang_org.grpc.recvMsg) (hp : Bool),
+    (h0 : List w8) (pm : google_golang_org.grpc.recvMsg),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗
       structFieldRef google_golang_org.grpc.serverTransportStream go!"recv" s ↦□ q ∗
       isRecvQueue q I ∗
@@ -46,7 +50,7 @@ abbrev grpc.serverTransportStream.ReadMessageHeader.spec : Prop :=
       _root_.Perennial.context.isContext ci cd ∗
       hs ↦* h0 ∗ ⌜h0.length = 5⌝ ∗
       structFieldRef google_golang_org.grpc.serverTransportStream go!"pending" s ↦ pm ∗
-      structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ hp ∗
+      structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ false ∗
       (∀ m items, I (m :: items) ={⊤}=∗ I (recvTakeRest m items) ∗ Q m) }}
     (App (Val (s @!! go.GoType.PointerType google_golang_org.grpc.serverTransportStream.ty @!!
       go!"ReadMessageHeader")) (Val #hs))
@@ -60,13 +64,13 @@ abbrev grpc.serverTransportStream.ReadMessageHeader.spec : Prop :=
        (∃ m : google_golang_org.grpc.recvMsg, ⌜m.err' ≠ interface.nil ∧ err = m.err'⌝ ∗
           Q m ∗ hs ↦* h0 ∗
           structFieldRef google_golang_org.grpc.serverTransportStream go!"pending" s ↦ pm ∗
-          structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ hp) ∨
+          structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ false) ∨
        (⌜srvEndErr err ∧ hasGRPCStatus err⌝ ∗ statusErrOk err ∗
           (∃ (msg : GoString) (c : w32), ⌜(#c : val) ≠ google_golang_org.grpc.codes.OK⌝ ∗
             descIs err msg ∗ statusCodeIs err c) ∗
           □ cd.PDone ∗ hs ↦* h0 ∗
           structFieldRef google_golang_org.grpc.serverTransportStream go!"pending" s ↦ pm ∗
-          structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ hp ∗
+          structFieldRef google_golang_org.grpc.serverTransportStream go!"havePending" s ↦ false ∗
           (∀ m items, I (m :: items) ={⊤}=∗ I (recvTakeRest m items) ∗ Q m))) }}
 
 end spec

@@ -476,14 +476,13 @@ theorem cli_read_next (Svc : GrpcSvc GF) (cn : Nat) (fs : List (GoString × GoSt
 
 /-- **A data item at the position `j`** of a dispatched stream's queue: no error, a request of the
 call's up queue at `j` (`upAt`) encoded as the body `bs`, the item's header `bs`'s, and its data `bs`
-(or `nil`, over the receive limit `mx`). -/
-def srvDataItemOk (κ : CallNames) (Wq : ProtoWire) (mx : w64) (j : Nat)
+(also when it is over the receive limit: the receiver's parser checks that). -/
+def srvDataItemOk (κ : CallNames) (Wq : ProtoWire) (j : Nat)
     (it : google_golang_org.grpc.recvMsg) : IProp GF :=
   iprop(⌜it.err' = interface.nil⌝ ∗ ∃ (m : Wq.M) (bs : List w8),
     upAt (Req := ProtoWire.msg (GF := GF) Wq) κ.s j m ∗
     ⌜protoEncodes Wq.ty (Wq.tree m) bs ∧ it.hdr'.arr = grpcMsgHdr bs⌝ ∗
-    ((⌜(bs.length : Int) ≤ sint.Z mx⌝ ∗ it.data' ↦* bs) ∨
-      ⌜sint.Z mx < bs.length ∧ it.data' = slice.nil⌝))
+    it.data' ↦* bs)
 
 /-- **An end item at the position `j`**: `io.EOF`, the client's close after `j` requests (`upClosed`),
 or an end error (`srvEndErr`: `closeStream`'s). -/
@@ -496,10 +495,10 @@ def srvEndItemOk (κ : CallNames) (Wq : ProtoWire) (j : Nat) (it : google_golang
 /-- **The items from the position `j`** (the reader has put `c` data items): data items at their
 positions, up to an end item, after which anything; with no end item, `c` is the position after
 them. -/
-def srvItemsOk (κ : CallNames) (Wq : ProtoWire) (mx : w64) :
+def srvItemsOk (κ : CallNames) (Wq : ProtoWire) :
     Nat → Nat → List google_golang_org.grpc.recvMsg → IProp GF
   | j, c, [] => iprop(⌜j = c⌝)
-  | j, c, it :: rest => iprop((srvDataItemOk κ Wq mx j it ∗ srvItemsOk κ Wq mx (j + 1) c rest) ∨
+  | j, c, it :: rest => iprop((srvDataItemOk κ Wq j it ∗ srvItemsOk κ Wq (j + 1) c rest) ∨
       srvEndItemOk κ Wq j it)
 
 /-- **A dispatched stream's queue and state ghost names**: the requests taken (`r`, halves: the queue's
@@ -514,10 +513,10 @@ structure SrvRecvNames where
 
 /-- **The queue's meaning** (`srvStreamHIE`'s `I`): the requests taken `k`, the data items put `c`, and
 the items from `k` on. -/
-def srvRecvI (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames)
+def srvRecvI (κ : CallNames) (Wq : ProtoWire) (γ : SrvRecvNames)
     (items : List google_golang_org.grpc.recvMsg) : IProp GF :=
   iprop(∃ k c : Nat, dghostVar γ.r (DFrac.own (1 : Qp).half) k ∗
-    dghostVar γ.c (DFrac.own (1 : Qp).half) c ∗ srvItemsOk κ Wq mx k c items)
+    dghostVar γ.c (DFrac.own (1 : Qp).half) c ∗ srvItemsOk κ Wq k c items)
 
 /-- `streamDone` for good once reached. -/
 def srvStD (γ : SrvRecvNames) (st : w32) : IProp GF :=
@@ -528,11 +527,11 @@ def srvStD (γ : SrvRecvNames) (st : w32) : IProp GF :=
 def srvStE (γ : SrvRecvNames) (st : w32) : IProp GF :=
   iprop(srvStD γ st ∗ ∃ b : Bool, dghostVar γ.rd (DFrac.own (1 : Qp).half) b ∗ ⌜st = W32 2 → b = true⌝)
 
-theorem srvItemsOk_snoc_data (κ : CallNames) (Wq : ProtoWire) (mx : w64)
+theorem srvItemsOk_snoc_data (κ : CallNames) (Wq : ProtoWire)
     (it : google_golang_org.grpc.recvMsg) :
     ∀ (items : List google_golang_org.grpc.recvMsg) (j c : Nat),
-      srvItemsOk (GF := GF) κ Wq mx j c items ∗ srvDataItemOk κ Wq mx c it ⊢
-        srvItemsOk κ Wq mx j (c + 1) (items ++ [it])
+      srvItemsOk (GF := GF) κ Wq j c items ∗ srvDataItemOk κ Wq c it ⊢
+        srvItemsOk κ Wq j (c + 1) (items ++ [it])
   | [], j, c => by
     simp only [srvItemsOk, List.nil_append]
     iintro ⟨%h, Hd⟩
@@ -545,15 +544,15 @@ theorem srvItemsOk_snoc_data (κ : CallNames) (Wq : ProtoWire) (mx : w64)
     iintro ⟨(⟨Hd', Hr⟩ | He), Hd⟩
     · ileft
       iframe Hd'
-      iapply srvItemsOk_snoc_data κ Wq mx it rest (j + 1) c $$ [Hr Hd]
+      iapply srvItemsOk_snoc_data κ Wq it rest (j + 1) c $$ [Hr Hd]
       iframe Hr Hd
     · iright; iexact He
 
-theorem srvItemsOk_snoc_end (κ : CallNames) (Wq : ProtoWire) (mx : w64)
+theorem srvItemsOk_snoc_end (κ : CallNames) (Wq : ProtoWire)
     (it : google_golang_org.grpc.recvMsg) :
     ∀ (items : List google_golang_org.grpc.recvMsg) (j c : Nat),
-      srvItemsOk (GF := GF) κ Wq mx j c items ∗ srvEndItemOk κ Wq c it ⊢
-        srvItemsOk κ Wq mx j c (items ++ [it])
+      srvItemsOk (GF := GF) κ Wq j c items ∗ srvEndItemOk κ Wq c it ⊢
+        srvItemsOk κ Wq j c (items ++ [it])
   | [], j, c => by
     simp only [srvItemsOk, List.nil_append]
     iintro ⟨%h, He⟩
@@ -564,16 +563,16 @@ theorem srvItemsOk_snoc_end (κ : CallNames) (Wq : ProtoWire) (mx : w64)
     iintro ⟨(⟨Hd', Hr⟩ | He'), He⟩
     · ileft
       iframe Hd'
-      iapply srvItemsOk_snoc_end κ Wq mx it rest (j + 1) c $$ [Hr He]
+      iapply srvItemsOk_snoc_end κ Wq it rest (j + 1) c $$ [Hr He]
       iframe Hr He
     · iright; iexact He'
 
 /-- **The reader puts a data item** at its count `n` (`recvQueue.put`'s `spec_q` update): the count
 moves on. -/
-theorem srvRecvI_put_data (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames) (n : Nat)
+theorem srvRecvI_put_data (κ : CallNames) (Wq : ProtoWire) (γ : SrvRecvNames) (n : Nat)
     (it : google_golang_org.grpc.recvMsg) :
-    dghostVar (GF := GF) γ.c (DFrac.own (1 : Qp).half) n ∗ srvDataItemOk κ Wq mx n it ⊢
-      ∀ items, srvRecvI κ Wq mx γ items ={⊤}=∗ srvRecvI κ Wq mx γ (items ++ [it]) ∗
+    dghostVar (GF := GF) γ.c (DFrac.own (1 : Qp).half) n ∗ srvDataItemOk κ Wq n it ⊢
+      ∀ items, srvRecvI κ Wq γ items ={⊤}=∗ srvRecvI κ Wq γ (items ++ [it]) ∗
         dghostVar γ.c (DFrac.own (1 : Qp).half) (n + 1) := by
   iintro ⟨Hn, Hd⟩ %items HI
   unfold srvRecvI
@@ -586,15 +585,15 @@ theorem srvRecvI_put_data (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : Srv
   isplitl [Hr Hc Hi Hd]
   · iexists k, n + 1
     iframe Hr Hc
-    iapply srvItemsOk_snoc_data κ Wq mx it items k n $$ [Hi Hd]
+    iapply srvItemsOk_snoc_data κ Wq it items k n $$ [Hi Hd]
     iframe Hi Hd
   · iexact Hn
 
 /-- **The reader puts the client's close** (`io.EOF`) at its count `n`. -/
-theorem srvRecvI_put_end (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames) (n : Nat)
+theorem srvRecvI_put_end (κ : CallNames) (Wq : ProtoWire) (γ : SrvRecvNames) (n : Nat)
     (it : google_golang_org.grpc.recvMsg) :
     dghostVar (GF := GF) γ.c (DFrac.own (1 : Qp).half) n ∗ srvEndItemOk κ Wq n it ⊢
-      ∀ items, srvRecvI κ Wq mx γ items ={⊤}=∗ srvRecvI κ Wq mx γ (items ++ [it]) ∗
+      ∀ items, srvRecvI κ Wq γ items ={⊤}=∗ srvRecvI κ Wq γ (items ++ [it]) ∗
         dghostVar γ.c (DFrac.own (1 : Qp).half) n := by
   iintro ⟨Hn, He⟩ %items HI
   unfold srvRecvI
@@ -606,16 +605,16 @@ theorem srvRecvI_put_end (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvR
   isplitl [Hr Hc Hi He]
   · iexists k, n
     iframe Hr Hc
-    iapply srvItemsOk_snoc_end κ Wq mx it items k n $$ [Hi He]
+    iapply srvItemsOk_snoc_end κ Wq it items k n $$ [Hi He]
     iframe Hi He
   · iexact Hn
 
 /-- **`closeStream`'s law** at these meanings (`operateHeaders`' premise): from a state other than
 `streamDone`, the state done for good, and an end error queued. -/
-theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : SrvRecvNames) :
+theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (γ : SrvRecvNames) :
     ⊢ □ (∀ (st : w32) (err : GoInterface), ⌜st ≠ W32 3 ∧ srvEndErr err⌝ -∗ srvStE (GF := GF) γ st ={⊤}=∗
-        srvStE γ (W32 3) ∗ ∀ items, srvRecvI κ Wq mx γ items ={⊤}=∗
-          srvRecvI κ Wq mx γ (items ++ [endItem err])) := by
+        srvStE γ (W32 3) ∗ ∀ items, srvRecvI κ Wq γ items ={⊤}=∗
+          srvRecvI κ Wq γ (items ++ [endItem err])) := by
   iintro !>
   iintro %st %err ⟨%hst, %herr⟩ HE
   unfold srvStE
@@ -636,7 +635,7 @@ theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : Sr
   imodintro
   iexists k, c
   iframe Hr Hc
-  iapply srvItemsOk_snoc_end κ Wq mx (endItem err) items k c $$ [Hi]
+  iapply srvItemsOk_snoc_end κ Wq (endItem err) items k c $$ [Hi]
   iframe Hi
   unfold srvEndItemOk
   iright
@@ -644,8 +643,8 @@ theorem srvRecvI_close_law (κ : CallNames) (Wq : ProtoWire) (mx : w64) (γ : Sr
 
 /-- **The queue's and the state's meanings, fresh** (before `operateHeaders` makes the queue): the
 queue empty, the state `streamActive`, and the two counters' other halves at `0`. -/
-theorem srvRecv_alloc (κ : CallNames) (Wq : ProtoWire) (mx : w64) :
-    ⊢ |==> ∃ γ : SrvRecvNames, srvRecvI (GF := GF) κ Wq mx γ [] ∗ srvStE γ (W32 0) ∗
+theorem srvRecv_alloc (κ : CallNames) (Wq : ProtoWire) :
+    ⊢ |==> ∃ γ : SrvRecvNames, srvRecvI (GF := GF) κ Wq γ [] ∗ srvStE γ (W32 0) ∗
       dghostVar γ.r (DFrac.own (1 : Qp).half) 0 ∗ dghostVar γ.c (DFrac.own (1 : Qp).half) 0 ∗
       dghostVar γ.rd (DFrac.own (1 : Qp).half) false := by
   imod dghostVar_alloc (GF := GF) (0 : Nat) with ⟨%γr, Hr⟩
@@ -757,7 +756,7 @@ def srvDispatched (Svc : GrpcSvc GF) (sc : SrvConn) (t s : Loc) (ctx : GoInterfa
   iprop(∃ (fs : List (GoString × GoString)) (κ : CallNames) (α : AttNames) (ent : GrpcSvcEntry GF)
       (a : GoString) (P : CallParams GF) (γq : SrvRecvNames),
     ⌜ohDispOk (ohRun fs) ∧ headKeysLower fs⌝ ∗ callKeyOf Svc sc.cn fs κ α ent ∗
-    srvStreamHIE s (srvRecvI κ ent.wq sc.maxRecv γq) (srvStE γq) ∗ srvStreamOwn s t ctx (ohRun fs) ∗
+    srvStreamHIE s (srvRecvI κ ent.wq γq) (srvStE γq) ∗ srvStreamOwn s t ctx (ohRun fs) ∗
     dghostVar γq.r (DFrac.own (1 : Qp).half) 0 ∗
     callInv κ P ∗ callFacts ent κ a P ∗ callSrvRest κ P ∗
     streamDispIs (GF := GF) κ.s a (some (ohFinalMd (ohRun fs).md)) ∗

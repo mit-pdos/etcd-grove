@@ -225,40 +225,23 @@ func appendData(b []byte, hdr []byte, payload []byte) []byte {
 	return append(b, payload...)
 }
 
-// recvMsg is an item of a stream's receive queue: a message (its 5-byte header, and its payload
-// unless its length is over the receiver's limit, which the parser then reports without the
-// payload ever being read into memory), or the stream's end (err: io.EOF at a normal end, else
-// the error the reader gets).
+// recvMsg is an item of a stream's receive queue: a message (its 5-byte header and its payload),
+// or the stream's end (err: io.EOF at a normal end, else the error the reader gets).
 type recvMsg struct {
 	hdr  [5]byte
 	data []byte
 	err  error
 }
 
-// readData reads a data frame's body (after its kind). A message longer than max is not read into
-// memory: its payload is read and dropped in pieces (the stream keeps going; the receiver's
-// parser fails on the length, as grpc-go's does before reading the message).
-func readData(c net.Conn, max int) (recvMsg, error) {
+// readData reads a data frame's body (after its kind). A message over the receiver's limit is read
+// too: the parser refuses it by its header (rpc_util.go, parser.recvMsg), and its payload stays in
+// the stream, where the next receive reads it (readUnread, model_transport.go).
+func readData(c net.Conn) (recvMsg, error) {
 	var m recvMsg
 	if err := readFull(c, m.hdr[:]); err != nil {
 		return m, err
 	}
 	n := binary.BigEndian.Uint32(m.hdr[1:])
-	if int64(n) > int64(max) {
-		var scratch [4096]byte
-		left := int64(n)
-		for left > 0 {
-			k := int64(len(scratch))
-			if left < k {
-				k = left
-			}
-			if err := readFull(c, scratch[:k]); err != nil {
-				return m, err
-			}
-			left -= k
-		}
-		return m, nil
-	}
 	m.data = make([]byte, n)
 	if err := readFull(c, m.data); err != nil {
 		return m, err

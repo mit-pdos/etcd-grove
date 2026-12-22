@@ -41,7 +41,7 @@ theorem grpc.clientTransportStream.ReadMessageHeader.wp_proof
     (wp_Convert : status.Convert.spec (GF := GF) (hG := hG))
     (wp_closeStream : grpc.clientTransportStream.closeStream.spec (GF := GF) (hG := hG)) :
     grpc.clientTransportStream.ReadMessageHeader.spec (GF := GF) (hG := hG) := by
-  intro s cs Svc Pc fs κ ent γ E I Q ci cd hs h0 pm hp
+  intro s cs Svc Pc fs κ ent γ E I Q ci cd hs h0 pm
   wp_start as ⟨#Hs, #Hctx, #Hrst, Hh, %hlen, Hpend, Hhp, HU, #HL⟩
   ihave #HsH : (cliStreamH s cs Svc Pc fs κ ent γ E I : IProp GF) $$ []
   · iexact Hs
@@ -59,7 +59,7 @@ theorem grpc.clientTransportStream.ReadMessageHeader.wp_proof
   icases Hr with (⟨%hok, HQ⟩ | ⟨%hok, #Hsig, HU⟩)
   · subst hok
     wp_auto
-    wp_apply wp_gotMessage s m hs h0 pm hp $$ [$Hpend $Hhp $Hh] as %err Hg
+    wp_apply wp_gotMessage s m hs h0 pm false $$ [$Hpend $Hhp $Hh] as %err Hg
     · ipureintro; exact hlen
     (try wp_auto)
     wp_for_post
