@@ -33,13 +33,14 @@ const (
 	Maint                    // maintenance: defragmentation, HashKV agreement across members, no CORRUPT alarm
 	AuthAdmin                // runtime auth administration: grants, revocations, password change, auth toggled; revoked access refused (#101 item 6: kind 14 once kinds 12 and 13 land before it)
 	MoveLeader   Kind = 14   // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10; 12 is authAdmin's, item 6, and 13 Locks', item 9)
+	Health       Kind = 17   // the members' health endpoints: a healthy quorum check means a caught-up member, the local checks never fail (#102 item 9; 15 is naming's, item 7, and 16 mirror's, item 8)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader", Health: "health"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -54,8 +55,8 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader: concurrent loops
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader: rounds per loop
+	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health: concurrent loops
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health: rounds per loop
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
@@ -99,12 +100,14 @@ const (
 
 // Member is a member of a deployment (Lean: Member). BlockingDefrag turns etcd's NonBlockingDefrag
 // feature gate off at this member (false, etcd's default: on), so that a cluster may mix the two
-// defragmentation paths.
+// defragmentation paths. Health is the address of the member's health endpoints (/health, /livez, /readyz),
+// served as etcd serves them at --listen-metrics-urls; empty (etcd's default): not served.
 type Member struct {
 	Name           string
 	Peer           string
 	Client         string
 	BlockingDefrag bool
+	Health         string
 }
 
 // ServerCfg is the server configuration, the same at every member (Lean: ServerCfg; its compactor
@@ -165,6 +168,15 @@ func (d Deployment) Endpoints() []string {
 	return eps
 }
 
+// HealthEndpoints are the members' health addresses, in the members' order.
+func (d Deployment) HealthEndpoints() []string {
+	var eps []string
+	for _, m := range d.Members {
+		eps = append(eps, m.Health)
+	}
+	return eps
+}
+
 // Node is the n-th client machine of d (Lean: Deployment.nodeList's n-th entry: in the workloads'
 // order, then by index within the workload): its workload's index j, its index c among the
 // workload's client machines, and its address d.Nodes[j][c]; ok is false if d has no n-th client
@@ -185,7 +197,7 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
 // grantsLeases).
 func writesKeys(k Kind) bool {
-	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader
+	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health
 }
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease
@@ -238,7 +250,7 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:
 		return 0 <= c && c <= MaxDurable
-	case Maint, MoveLeader:
+	case Maint, MoveLeader, Health:
 		return 0 <= c && c < 1<<31 && 0 <= o
 	}
 	return true
@@ -370,7 +382,7 @@ func WellFormed(d Deployment) error {
 			return fmt.Errorf("workload kind %d: bounds", int(w.Kind))
 		}
 	}
-	// 2. every address valid (Deployment.addrs: the members' peer and client addresses, then the
+	// 2. every address valid (Deployment.addrs: the members' peer, client and health addresses (if not empty), then the
 	// client machines'), of at most MaxLen bytes, all distinct; each workload has its NodeCount client machines
 	if len(d.Nodes) != len(d.Workloads) {
 		return fmt.Errorf("client machines: %d lists for %d workloads", len(d.Nodes), len(d.Workloads))
@@ -389,6 +401,11 @@ func WellFormed(d Deployment) error {
 		}
 		if err := addr(m.Client); err != nil {
 			return err
+		}
+		if m.Health != "" {
+			if err := addr(m.Health); err != nil {
+				return err
+			}
 		}
 	}
 	for j, w := range d.Workloads {
@@ -434,6 +451,14 @@ func WellFormed(d Deployment) error {
 				return fmt.Errorf("workload kind %d needs the token provider", int(w.Kind))
 			}
 			needed = true
+		}
+		// the health workload asks every member
+		if w.Kind == Health {
+			for _, m := range d.Members {
+				if m.Health == "" {
+					return fmt.Errorf("the health workload with a member serving no health endpoint")
+				}
+			}
 		}
 		if w.Kind == Compact && c.Retention != 0 && c.CompactorMode == CompactorPeriodic {
 			return fmt.Errorf("compact under the periodic compactor")
