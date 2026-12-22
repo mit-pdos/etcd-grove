@@ -415,13 +415,16 @@ def etcdUserGrantRoleSpecV (Γ : DistView) :
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserGrantRole ur.1 ur.2) Q ∗
       (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q L₀ -∗ Φ ()))
 
-/-- **The auth-on `Auth/RoleAdd` entry of `Γ`** (`v3rpc.etcdRoleAddSpecW` at the view). -/
+/-- **The auth-on `Auth/RoleAdd` entry of `Γ`** (`v3rpc.etcdRoleAddSpecW` at the view): the caller's fire-once
+update, and its two outcomes (`∧`): the reply, or an error, with the update back unspent if the error's description
+is a refusal (`adminErrBack`; #101 item 6, 2026-12-22). -/
 def etcdRoleAddSpecV (Γ : DistView) :
     GrpcMd → GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (name : GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜name.length ≤ backend.maxKeySize⌝ ∗
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜name.length ≤ backend.maxKeySize⌝ ∗
       monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleAdd name) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q L₀ -∗ Φ ()))
+      ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q L₀ -∗ Φ ()) ∧
+        adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleAdd name) Q) Ψe))
 
 /-- **The auth-on `Auth/RoleGrantPermission` entry of `Γ`** (`v3rpc.etcdRoleGrantPermissionSpecW` at the
 view). -/

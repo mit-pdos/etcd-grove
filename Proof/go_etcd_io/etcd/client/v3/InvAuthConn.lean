@@ -46,6 +46,30 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.api.v3
 open go_etcd_io.etcd.cache.v3 (statusErrOk statusErrOk_nil errCellOk errCellOk_nil)
 
+section errBack
+variable {GF : BundledGFunctors}
+
+/-- **A fire-once call's error outcome, the caller's resource `U` given back after a refusal** (#101 item 6,
+2026-12-22): the outcome `Ψe` at every description `d`, and where `d` is a refusal (`refusalDescs`: the descriptions
+after which the client's retry interceptor sends a write again) with `U`, not spent. Under one `▷`: the server takes
+`U` out of an invariant. At another description the call may have been applied, and `U` is not given back. A caller
+takes it by `∧` with its success outcome (the call has one outcome). Heap-free: the same at every machine. -/
+def adminErrBack (U : IProp GF) (Ψe : GoString → IProp GF) : IProp GF :=
+  iprop(∀ d, (⌜d ∈ go_etcd_io.etcd.cache.v3.refusalDescs⌝ -∗ ▷ U) -∗ Ψe d)
+
+open Iris.ProofMode in
+/-- A caller that wants nothing back has it, beside its success outcome `A`. -/
+theorem adminErrBack_of_all (A U : IProp GF) (Ψe : GoString → IProp GF) :
+    A ∗ □ (∀ d, Ψe d) ⊢ A ∧ adminErrBack U Ψe := by
+  unfold adminErrBack
+  iintro ⟨HA, #H⟩
+  isplit
+  · iexact HA
+  · iintro %d -
+    iapply H
+
+end errBack
+
 section model
 
 /-- A `*pb.AuthUserAddRequest` as the wire carries it: the user's name and password. -/

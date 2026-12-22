@@ -365,39 +365,39 @@ with its contract `raftRequest.spec` with auth on's (`authRaftOk_on`), the reque
 the outcome `authEntryOut` of `adminOutOn`: on success, the request applied at the committed prefix
 `L` before its entry (`appliedOkM true`), the auth state after it published (`pubAfterM true`) and
 its step determinate there (`adminQh`), with (5b) the result `Q` of its client's update of the
-auth history (`histAu`) if its entry is recorded; else the apply thread's error, or the request
-perhaps proposed. -/
+auth history (`histAu1`) if its entry is recorded; else the apply thread's error, or the request
+perhaps proposed. (#101 item 6, 2026-12-22) The client's update is held as any `Hh` that gives it and can be made
+again from it unspent (`adminHistAuR`; `adminHistAu` is one, `adminHistAu_restore`), and `Hh` is what an error gives
+back. -/
 abbrev EtcdServer.RoleAdd.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF))
-    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log),
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (r : Loc) (name : GoString) (F : mvcc.Log)
+    (Hh : IProp GF), (Hh ⊢ adminHistAuR s E ρ tok (irrRoleAdd name) Q L₀ Hh) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleAddIs r name ∗
       apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
-      adminPreOn s E ρ ctx tok cd F
-        (adminHistAu s E ρ tok (irrRoleAdd name) Q L₀) }}
+      adminPreOn s E ρ ctx tok cd F Hh }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleAdd"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); applyErrIs err ∗
       authEntryOut (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Q L₀)
-        (adminHistAu s E ρ tok (irrRoleAdd name) Q L₀)
-        etcdserverpb.AuthRoleAddResponse.ty) resp err }}
+        Hh etcdserverpb.AuthRoleAddResponse.ty) resp err }}
 
 /-- `spec`'s instance at `raftRequest.spec` with auth on (`authRaftOk_on`). -/
 theorem EtcdServer.RoleAdd.spec_on
     (h : EtcdServer.RoleAdd.spec (GF := GF) (hG := hG))
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.RoleAdd.specOn (GF := GF) (hG := hG) := by
-  intro s E ρ ctx tok cd Qa L₀ r name F
-  let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleAdd name) Qa L₀
+  intro s E ρ ctx tok cd Qa L₀ r name F Hh hh
   wp_start_folded as ⟨#Hreq, #Hruf, %Hn, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleAdd name) etcdserverpb.AuthRoleAddResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ []
+        Hh etcdserverpb.AuthRoleAddResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleAdd name) F _ _ Qa L₀ _ rfl rfl (adminPropOk_roleAdd name Hn)
-      rfl (adminHistAu_restore _ _ _ _ _ _ _) (fun _ _ => .rfl)
+      rfl hh (fun _ _ => .rfl)
   wp_apply h s ctx r name (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQhL ρ.raft.raft.log ρ.kv (irrRoleAdd name) Qa L₀)
-        (adminHistAu s E ρ tok (irrRoleAdd name) Qa L₀) etcdserverpb.AuthRoleAddResponse.ty) $$ [HP] as %resp %err H
+        Hh etcdserverpb.AuthRoleAddResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
   iapply HΦ
   iexact H

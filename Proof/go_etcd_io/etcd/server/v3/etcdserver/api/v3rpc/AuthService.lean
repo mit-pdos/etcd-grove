@@ -30,6 +30,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePa
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PropNoRefusal
 
 @[expose] public section
 
@@ -101,6 +102,34 @@ def authHistAuTF {M : Type} (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (
     (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
     ∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q)
+
+/-- **A client's resource `U` is its update of the auth history by `rq`, at the token `tok`** (persistent; #101 item
+6, 2026-12-22): `U` gives `histAu1`, fired at most once, at a binding `G` the header's binding to `tok` (`hdrBoundT`)
+converts to. The update stays the caller's own `U`, so that it is given back as such after a refusal
+(`adminErrBack`). `G` is outside the wand: the server converts the header's binding (`grantConv`) before the commit
+and takes the update out of `U` at it, so a `G` known only once `U` is given up could not be converted in time. -/
+def authHistAuR (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) : IProp GF :=
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
+    □ (U -∗ histAu1 ρ.raft ρ.kv G rq Q))
+
+/-- **`authHistAuR` for any of the requests `rq m` a handler may propose** (`C`; `UserAdd`'s and
+`UserChangePassword`'s, whose model has the hash the handler computes). `G` is outside the wand, as `authHistAuR`'s,
+and chosen once for all of them: the unspent `U` does not depend on the request proposed. -/
+def authHistAuRF {M : Type} (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) : IProp GF :=
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
+    □ (U -∗ ∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q))
+
+instance authHistAuR_persistent (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    Persistent (authHistAuR T E ρ tok rq Q U) := by
+  unfold authHistAuR; infer_instance
+
+instance authHistAuRF_persistent {M : Type} (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+    (tok : Option GoString) (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF)
+    (U : IProp GF) : Persistent (authHistAuRF T E ρ tok C rq Q U) := by
+  unfold authHistAuRF; infer_instance
 
 end defsHF
 
@@ -188,13 +217,16 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalCon
 variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **etcd's spec of `Auth.RoleAdd`** (see the file header). (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+/-- **etcd's spec of `Auth.RoleAdd`** (see the file header). The caller gives its fire-once update as a resource `U`
+of its own (`authHistAuR`) and gets one of two outcomes (`∧`): the reply, or an error, with `U` back unspent if the
+error's description is a refusal (`adminErrBack`; #101 item 6, 2026-12-22). -/
 def etcdRoleAddSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
     GrpcMd → GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (name : GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜name.length ≤ backend.maxKeySize⌝ ∗
-      srvReqLogLb ρ.raft L₀ ∗ authHistAuT T E ρ (auth.mdTokenOf md) (irrRoleAdd name) Q ∗
-      (adminReplied T E ρ (auth.mdTokenOf md) (irrRoleAdd name) Q L₀ -∗ Φ ()))
+    iprop(∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF),
+      ⌜name.length ≤ backend.maxKeySize⌝ ∗ srvReqLogLb ρ.raft L₀ ∗
+      U ∗ authHistAuR T E ρ (auth.mdTokenOf md) (irrRoleAdd name) Q U ∗
+      ((adminReplied T E ρ (auth.mdTokenOf md) (irrRoleAdd name) Q L₀ -∗ Φ ()) ∧ adminErrBack U Ψe))
 
 end defsHF
 
@@ -547,6 +579,254 @@ theorem authHistAuT_intro1 (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (t
   iframe H
   iapply grantConv_refl
 
+/-- **What the server's `raftRequest` asks of the client's update, from `authHistAuR`** (`authRaftOk_on`'s `hh`): held
+as `U` with the caller's lower bound `L₀`, given back as such after an error. -/
+theorem adminHistAuR_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (U : IProp GF) :
+    iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗ authHistAuR (GF := GF) (srvTLSId s) E ρ tok rq Q U) ⊢
+      adminHistAuR s E ρ tok rq Q L₀
+        iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗ authHistAuR (srvTLSId s) E ρ tok rq Q U) := by
+  iintro ⟨#HL, HU, #HR⟩
+  ihave HR' := HR
+  iunfold authHistAuR at HR'
+  icases HR' with ⟨%G, #Hc, #Hw⟩
+  unfold adminHistAuR
+  isplitr
+  · iexact HL
+  iexists G, U
+  isplitr
+  · iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
+  iframe HU Hw
+  iintro !> HU
+  iframe HL HU HR
+
+/-- `adminHistAuR_of_tok` at any of the requests `rq m`. -/
+theorem adminHistAuRF_of_tok {M : Type} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
+    (U : IProp GF) (m : M) (hm : C m) :
+    iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗ authHistAuRF (GF := GF) (srvTLSId s) E ρ tok C rq Q U) ⊢
+      adminHistAuR s E ρ tok (rq m) Q L₀
+        iprop(srvReqLogLb ρ.raft L₀ ∗ U ∗ authHistAuRF (srvTLSId s) E ρ tok C rq Q U) := by
+  iintro ⟨#HL, HU, #HR⟩
+  ihave HR' := HR
+  iunfold authHistAuRF at HR'
+  icases HR' with ⟨%G, #Hc, #Hw⟩
+  unfold adminHistAuR
+  isplitr
+  · iexact HL
+  iexists G, U
+  isplitr
+  · iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
+  iframe HU
+  isplitr
+  · iintro !> HU
+    iapply Hw $$ HU
+    ipureintro; exact hm
+  iintro !> HU
+  iframe HL HU HR
+
+/-- **A persistent update needs no resource** (`U := True`, `G := hdrBoundT …`). -/
+theorem authHistAuR_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    histAu ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q ⊢
+      authHistAuR (GF := GF) T E ρ tok rq Q iprop(True) := by
+  unfold authHistAuR
+  iintro #H
+  iexists (hdrBoundT T E.authMode tok)
+  isplitr
+  · iapply grantConv_refl
+  iintro !> -
+  iapply histAu1_of_histAu $$ H
+
+/-! ### An error's outcome: the run's slot, and the client's update unless no refusal (#101 item 6, 2026-12-22) -/
+
+/-- **An error of an admin method, to its handler**: the run's resources `S` back, and either the error is no refusal
+(`notDescIn refusalDescs`) or the client's resource `U` is back unspent. -/
+def authErrU (S U : IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(S ∗ (go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err ∨ ▷ U))
+
+/-- **`authErrU`, or what the server answered** (`authErrSome`; the handler picks one). -/
+def authErrUQ (Q : Loc → GoInterface → IProp GF) (S U : IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(authErrSome Q ∧ authErrU S U err)
+
+/-- `authErrUQ` gives `authErrU` (`authWrapOutW_close`'s `hE`). -/
+theorem authErrU_of_UQ (Q : Loc → GoInterface → IProp GF) (S U : IProp GF) (err : GoInterface) :
+    authErrUQ Q S U err ⊢ authErrU S U err := by
+  unfold authErrUQ
+  iintro ⟨-, H⟩
+  iexact H
+
+/-- `authErrUQ` gives `authErrSome` (`authWrapOut_of_W`'s `h`). -/
+theorem authErrSome_of_UQ (Q : Loc → GoInterface → IProp GF) (S U : IProp GF) (err : GoInterface) :
+    authErrUQ Q S U err ⊢ authErrSome Q := by
+  unfold authErrUQ
+  iintro ⟨H, -⟩
+  iexact H
+
+/-- **A handler's error outcome from the caller's** (`adminErrBack`): at the error's description, no refusal's, or
+with `U` back. -/
+theorem handlerErrOut_back (S U : IProp GF) (Ψe : GoString → IProp GF) (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ authErrU S U err ∗ adminErrBack U Ψe ⊢ S ∗ handlerErrOut Ψe err := by
+  unfold authErrU adminErrBack handlerErrOut
+  iintro ⟨#Hse, ⟨HS, H⟩, Hk⟩
+  iframe HS
+  icases H with (#Hn | HU)
+  · iunfold go_etcd_io.etcd.cache.v3.notDescIn at Hn
+    icases Hn with ⟨-, %m, #Hd, %hm⟩
+    iexists m
+    iframe Hd
+    iintro -
+    iapply Hk $$ %m
+    iintro %h
+    exact absurd h hm
+  · ihave ⟨%m, #Hd⟩ := go_etcd_io.etcd.cache.v3.srvErrOk_descIs err $$ Hse
+    iexists m
+    iframe Hd
+    iintro -
+    iapply Hk $$ %m
+    iintro -
+    iexact HU
+
+/-- **A handler's two outcomes from its wrapper's** (`authWrapOutW`): the run's resources `S` back, the caller's
+success outcome `K` with what the response says, `R`, or its error outcome (`adminErrBack`). For any `AuthServer`
+method: `Q resp nil` gives `S` and `R`, and its error gives `authErrU`. -/
+theorem authWrapOutW_close (Q : Loc → GoInterface → IProp GF) (Qe : GoInterface → IProp GF) (S U R K : IProp GF)
+    (Ψe : GoString → IProp GF) (resp : Loc) (err : GoInterface)
+    (hQ : Q resp GoInterface.nil ⊢ S ∗ R) (hE : ∀ e, Qe e ⊢ authErrU S U e) :
+    authWrapOutW Q Qe resp err ∗ (K ∧ adminErrBack U Ψe) ⊢
+      go_etcd_io.etcd.cache.v3.srvErrOk err ∗ S ∗ handlerErrOut Ψe err ∗ (⌜err = GoInterface.nil⌝ -∗ R ∗ K) := by
+  iintro ⟨H, HK⟩
+  iunfold authWrapOutW at H
+  icases H with (⟨%He, H⟩ | ⟨%Hr, #Hse, H⟩)
+  · subst He
+    ihave ⟨HS, HR⟩ := hQ $$ H
+    icases HK with ⟨HK, -⟩
+    isplitr
+    · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
+    iframe HS
+    isplitr
+    · iapply handlerErrOut_nil
+    iintro -
+    iframe HR HK
+  · icases HK with ⟨-, HK⟩
+    ihave H := hE err $$ H
+    ihave ⟨HS, Ho⟩ := handlerErrOut_back S U Ψe err $$ [H HK]
+    · iframe Hse H HK
+    iframe Hse HS Ho
+    iintro %He
+    exact absurd He Hr.2
+
+/-- **An admin answer that is an error** (`adminOutOn`): the client's `U` is back, or the error is a proposal's that is
+not the auth store's (`propFailRestIs`); the answer itself kept (`∧`). -/
+theorem adminOutOn_errU (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (F : mvcc.Log) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
+    (Hh U : IProp GF) (hU : Hh ⊢ U) (T : go.GoType) (l : Loc) (e0 : GoInterface) (h0 : e0 ≠ GoInterface.nil) :
+    adminOutOn s E ρ tok rq F Qh Hh T l e0 ⊢
+      (adminOutOn s E ρ tok rq F Qh Hh T l e0 ∧ (authSlot s E ∗ ▷ U)) ∨
+        (propFailRestIs e0 ∗ (adminOutOn s E ρ tok rq F Qh Hh T l e0 ∧ authSlot s E)) := by
+  iintro H
+  iunfold adminOutOn at H
+  icases H with ⟨Hlt, Hrd, H⟩
+  icases H with (⟨%he, -⟩ | ⟨-, H⟩)
+  · exact absurd he h0
+  icases H with (⟨%hm, %rq', %hrq, Ha, HU⟩ | ⟨#Hp, Hm, H⟩)
+  · ileft
+    isplit
+    · unfold adminOutOn
+      iframe Hlt Hrd
+      iright
+      isplitr
+      · ipureintro; exact h0
+      ileft
+      iexists hm, rq'
+      iframe Ha HU
+      ipureintro; exact hrq
+    · unfold authSlot
+      iframe Hlt Hrd
+      inext
+      iapply hU $$ HU
+  icases H with (#Hr | HU)
+  · iright
+    iframe Hr
+    isplit
+    · unfold adminOutOn
+      iframe Hlt Hrd
+      iright
+      isplitr
+      · ipureintro; exact h0
+      iright
+      iframe Hp Hm
+      ileft; iexact Hr
+    · unfold authSlot
+      iframe Hlt Hrd
+  · ileft
+    isplit
+    · unfold adminOutOn
+      iframe Hlt Hrd
+      iright
+      isplitr
+      · ipureintro; exact h0
+      iright
+      iframe Hp Hm
+      iright; iexact HU
+    · unfold authSlot
+      iframe Hlt Hrd
+      inext
+      iapply hU $$ HU
+
+/-- **What an admin method's wrapper tells of an error** (`authErrGives` over `adminOutOn`): `authErrUQ`. After the
+apply thread's error, or the auth store's before the proposal, the client's `U` is back; any other error of the
+proposal is no refusal (`grpcErrOut_propFailRest`). -/
+theorem authErrGives_admin [_root_.Perennial.context.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (tok : Option GoString) (rq : apply.IRRModel) (F : mvcc.Log)
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (Hh U : IProp GF) (hU : Hh ⊢ U) (T : go.GoType) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+        isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      authErrGives (adminOutOn s E ρ tok rq F Qh Hh T)
+        (authErrUQ (adminOutOn s E ρ tok rq F Qh Hh T) (authSlot s E) U) := by
+  iintro ⟨#Pr, #Pa, #Pe, #Pc⟩
+  unfold authErrGives
+  iintro !> %e0 %h0 #Hs H
+  ihave H := adminOutOn_errU s E ρ tok rq F Qh Hh U hU T null e0 h0 $$ H
+  icases H with (H | ⟨#Hr, H⟩)
+  · iexists (fun _ => True), False
+    isplitr
+    · iapply errMsgUnlisted_of_srvErrIs_of e0 _ (fun _ => trivial) $$ Hs
+    isplitr
+    · iintro !> %hF; exact hF.elim
+    iintro %e - -
+    unfold authErrUQ
+    isplit
+    · icases H with ⟨H, -⟩
+      unfold authErrSome
+      iexists e0
+      iframe H
+      ipureintro; exact h0
+    · icases H with ⟨-, ⟨HS, HU⟩⟩
+      unfold authErrU
+      iframe HS
+      iright; iexact HU
+  · ihave ⟨-, #Hu, #Hh⟩ := nrU_propFailRestIs e0 h0 $$ Pr Pa Pe Pc Hr
+    iexists (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ∉ go_etcd_io.etcd.cache.v3.refusalDescs),
+      (proto.marshalErrIs e0)
+    iframe Hu Hh
+    iintro %e %hne #G
+    unfold authErrUQ
+    isplit
+    · icases H with ⟨H, -⟩
+      unfold authErrSome
+      iexists e0
+      iframe H
+      ipureintro; exact h0
+    · icases H with ⟨-, HS⟩
+      unfold authErrU
+      iframe HS
+      ileft
+      iapply grpcErrOut_propFailRest e0 e h0 hne $$ Pr Pa Pe Pc Hr G
+
 /-- **An admin answer gives the run's slot back and, on success, the reply** (`adminOutOn`'s
 success: `appliedOkM true`'s `adminDoneM`, the log's bound, the publication, the step's
 determinacy and the history update's result, the header's bound). -/
@@ -608,6 +888,22 @@ theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
     have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw]; exact hT
     iapply (dispatchAnswer_admin_nn rq' x.log skip null o T l hT') $$ Hans
   · exact absurd rfl He
+
+/-- **An admin request's answer without an error**: the slot, a response that is not `nil`, and the reply
+(`authWrapOutW_close`'s `hQ`). -/
+theorem adminOutOn_okR (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (l : Loc) (hT : adminRespTy (apply.dispatchKind rq) = some T) :
+    adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T l GoInterface.nil ⊢
+      authSlot s E ∗ ⌜l ≠ null⌝ ∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀ := by
+  iintro H
+  ihave %Hn := adminOutOn_nn s E ρ tok rq F _ U T l hT $$ H
+  ihave ⟨Hs, Hr⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F U T l GoInterface.nil $$ H
+  iframe Hs
+  isplitr
+  · ipureintro; exact Hn
+  iapply Hr
+  ipureintro; rfl
 
 /-- **The `AuthServer`'s answer to an admin request is not `nil` without an error.** -/
 theorem authWrapOut_admin_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
@@ -729,6 +1025,32 @@ theorem authHistAuTF_mono {M : Type} (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ 
   iexact H
 
 open Iris.ProofMode in
+/-- `authHistAuT_mono` for `authHistAuR`. -/
+theorem authHistAuR_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    iprop(□ (T1 -∗ T2)) ∗ authHistAuR T2 E ρ tok rq Q U ⊢ authHistAuR T1 E ρ tok rq Q U := by
+  unfold authHistAuR
+  iintro ⟨#HT, %G, #Hc, #H⟩
+  iexists G
+  iframe H
+  iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
+    (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  iframe HT Hc
+
+open Iris.ProofMode in
+/-- `authHistAuR_mono` for any of the requests `rq m`. -/
+theorem authHistAuRF_mono {M : Type} (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    iprop(□ (T1 -∗ T2)) ∗ authHistAuRF T2 E ρ tok C rq Q U ⊢ authHistAuRF T1 E ρ tok C rq Q U := by
+  unfold authHistAuRF
+  iintro ⟨#HT, %G, #Hc, #H⟩
+  iexists G
+  iframe H
+  iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
+    (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  iframe HT Hc
+
+open Iris.ProofMode in
 /-- (O2) **`Auth.UserAdd`'s spec is antitone in the TLS fact**: a registration at `T1` serves a
 caller at `T2` when `T1` gives `T2` (`isGrpcRpcMd_mono`). -/
 theorem etcdUserAddSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (md : GrpcMd)
@@ -774,19 +1096,22 @@ theorem etcdRoleAddSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNa
     (name : GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ etcdRoleAddSpecW T2 E ρ md name Φ Ψe ⊢ etcdRoleAddSpecW T1 E ρ md name Φ Ψe := by
   unfold etcdRoleAddSpecW
-  iintro ⟨#HT, He, %Q, %L₀, %hl, #HL₀, Ha, Hk⟩
-  iframe He
-  iexists Q, L₀
+  iintro ⟨#HT, %Q, %L₀, %U, %hl, #HL₀, HU, #Ha, Hk⟩
+  iexists Q, L₀, U
   isplitr
   · ipureintro; exact hl
-  iframe HL₀
-  isplitl [Ha]
-  · iapply authHistAuT_mono T1 T2
+  iframe HL₀ HU
+  isplitr
+  · iapply authHistAuR_mono T1 T2
     iframe HT Ha
-  iintro Hr
-  iapply Hk
-  iapply adminReplied_mono T1 T2
-  iframe HT Hr
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iintro Hr
+    iapply Hk
+    iapply adminReplied_mono T1 T2
+    iframe HT Hr
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 open Iris.ProofMode in
 theorem etcdRoleGrantPermissionSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)

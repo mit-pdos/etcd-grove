@@ -198,14 +198,14 @@ theorem etcdRoleAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
           adminRepliedDL eps Γ γR P (irrRoleAdd name) Q L₀)) Ψe := by
   unfold etcdRoleAddSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdRoleGrantPermissionSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView)
     (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
