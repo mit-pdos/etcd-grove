@@ -51,14 +51,16 @@ and the cluster id read-only; the local id the lock's), sets `c.version = ver` (
 true`), with `v3` calls the backend's save of the version (`c.be`, an interface `bi` read-only, the caller's
 triple from `Ps` to `Qs`), sets the version gauges (`ClusterVersionMetrics`, membership's package fact),
 calls `c.versionChanged.Notify()` if it is not nil (read-only, nil or a notifier; notify's package
-initialization is membership's import's) and the callback `onSet(c.lg, ver)` (the caller's triple), under the lock. -/
+initialization is membership's import's) and the callback `onSet(c.lg, ver)` (the caller's triple), under the lock.
+(#102 item 11, 2026-12-22) The caller also lends the apply thread's half of the `version` field
+(`membership.clusterVerTie`'s), given back at `ver`. -/
 abbrev membership.RaftCluster.SetVersion.spec : Prop :=
   ∀ (c : Loc) (γcv : GName) (b : Bool) (ver : Loc) (x : github_com.Masterminds.semver.v3.Version)
     (s : GoString) (onSet : GoFunc) (v3 : Bool) (lg : Loc) (cid : w64) (n : Loc) (dqb : DFrac)
-    (bi : GoInterfaceOk) (Ps Qs : IProp GF),
+    (bi : GoInterfaceOk) (Ps Qs : IProp GF) (vp : Loc),
   semver.parse s = some x → apply.semverAtMostServer s → ver ≠ null →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.rcVerAppAt c γcv b ∗ ver ↦□ x ∗
+      membership.rcVerAppAt c γcv b ∗ membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp ∗ ver ↦□ x ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗ membership.rcCidAddr c ↦□ cid ∗
       membership.rcVersionChangedAddr c ↦□ n ∗
       (⌜n = null⌝ ∨ isNotifier n) ∗
@@ -68,7 +70,8 @@ abbrev membership.RaftCluster.SetVersion.spec : Prop :=
     (App (App (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!!
       go!"SetVersion")) (Val #ver)) (Val #onSet)) (Val #v3))
-  {{ RET #(); membership.rcVerAppAt c γcv true ∗ membership.rcBeAddr c ↦{dqb} GoInterface.ok bi ∗
+  {{ RET #(); membership.rcVerAppAt c γcv true ∗ membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} ver ∗
+      membership.rcBeAddr c ↦{dqb} GoInterface.ok bi ∗
       (if v3 then Qs else iprop(True)) }}
 
 end spec

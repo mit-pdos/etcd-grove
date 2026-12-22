@@ -50,7 +50,8 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   (recover-proof, 2026-12-04, coordinator-E #50 7424945860), a pooled
   reader's resource and the caller's thread token (`backend.bkRPool`, `threadTok`), and the cluster's
   in-memory members at `mem` (`clusterMem`), with B6′ (`mem'`'s members `mem`'s by id and peer URLs, and
-  its named limit) and (#84 (ii), 2026-12-05) `mem'`'s members voters (`allVoters mem'`): it returns, the in-memory members `mem'`, everything else
+  its named limit) and (#84 (ii), 2026-12-05) `mem'`'s members voters (`allVoters mem'`), and (#102 item 11,
+  2026-12-22) `clusterVerTie c r` (given back): it returns, the in-memory members `mem'`, everything else
   given back. Why: `Recover.spec`'s docstring.
 * **owned** (not shared yet), `c` not nil (2026-12-11, ledger: recF; Go's `c.Lock()`, `cluster.go:263`,
   panics on a nil `c`, the model's `&c.Mutex` does not, so the post's `c ≠ null` is the caller's), (B9, 2026-12-04) `mem'` of at most `2^62` members (until F12 F-1,
@@ -60,7 +61,7 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   token of the backend (`rdTok`, with an open share): it returns, `c` not nil, the mutex free again,
   `c.members` a fresh map `ms'` at `mem'` (owned, every member whole) of at most
   `2^62` entries (until F12 F-1 also holding the local member), `c.removed` a fresh empty map, `c.version` nil or a read-only version whose rendering
-  parses, `c.downgradeInfo` nil, the token and open share given back; the old maps and records dropped.
+  parses, nil if (#102 item 11) the image holds none, `c.downgradeInfo` nil, the token and open share given back; the old maps and records dropped.
 
   Why it is true of the Go code (`cluster.go:256-302`, `schema/membership.go` at the etcd pin): as
   `Recover.spec`'s docstring, without the lock invariant. `c.Lock()` takes `&c.Mutex` (so `c` is not nil:
@@ -104,10 +105,10 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       (if shared then
         membership.isRaftCluster c ∗
-        (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b) ∗
+        (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ membership.rcVerSh γcv b) ∗
         (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
         (∃ cid : w64, membership.clusterCid c cid) ∗
-        backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem
+        backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem ∗ membership.clusterVerTie c r
       else
         -- (2026-12-11, ledger: recF) `c` not nil (the model's `&c.Mutex` does not fault on a nil `c`)
         ⌜c ≠ null⌝ ∗
@@ -126,9 +127,9 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   {{ RET #(); clusterBeField c d.be ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       if shared then
-        (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ ghostVar γcv (1 : Qp).half b) ∗
+        (∃ (γcv : GName) (b : Bool), membership.isRaftClusterV c γcv U ∗ membership.rcVerSh γcv b) ∗
           backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-          membership.clusterMem c mem'
+          membership.clusterMem c mem' ∗ membership.clusterVerTie c r
       else
         ⌜c ≠ null⌝ ∗ membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
         backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗
@@ -137,7 +138,7 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
           membership.rcRemovedAddr c ↦ rp' ∗ rp' ↦$ (∅ : GMap w64 Bool) ∗
           membership.rcVersionAddr c ↦ vp' ∗
           (⌜vp' = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
-            vp' ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ∗
+            vp' ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝) ∗ ⌜vp' ≠ null → apply.clusterVerIn r⌝ ∗
           structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster go!"downgradeInfo"
             c ↦ (null : Loc) }}
 
@@ -150,12 +151,12 @@ theorem membership.RaftCluster.Recover.specFolded_shared
   have h' := h true c d W Pk Pr r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null U Himg ⟨Hurl, Hsz, Hv⟩ Hcl Hm1
     Hm2
   simp only [↓reduceIte] at h'
-  iintro %Φ ⟨#Hm, #Ha, #Hsch, #Hrc, HclBe, #Hlg, #Hcid, #HB, Hpool, Htt, HRB, HTok, #Hnc, Hmem⟩ HΦ
+  iintro %Φ ⟨#Hm, #Ha, #Hsch, #Hrc, HclBe, #Hlg, #Hcid, #HB, Hpool, Htt, HRB, HTok, #Hnc, Hmem, Hvt⟩ HΦ
   iunfold clusterBeOnU at HclBe
   icases HclBe with ⟨HclBe, Hva⟩
-  iapply h' $$ [HclBe HRB HTok Hva Hpool Htt Hmem]
-  · iframe HclBe HRB HTok Hva Hpool Htt Hmem; iframe #
-  iintro !> ⟨HclBe, HRB, HTok, Hva, Hpool, Htt, Hmem⟩
+  iapply h' $$ [HclBe HRB HTok Hva Hpool Htt Hmem Hvt]
+  · iframe HclBe HRB HTok Hva Hpool Htt Hmem Hvt; iframe #
+  iintro !> ⟨HclBe, HRB, HTok, Hva, Hpool, Htt, Hmem, Hvt⟩
   iapply HΦ
   iunfold clusterBeOnU
   iframe

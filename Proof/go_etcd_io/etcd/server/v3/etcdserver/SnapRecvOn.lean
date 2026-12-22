@@ -606,7 +606,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
   iunfold srvRestOwnAtH at Hrest
   icases Hrest with ⟨Hro, HH⟩
   iunfold srvRestOwnAt at Hro
-  icases Hro with ⟨Hrb, Hrn, Hmem, %Hmi⟩
+  icases Hro with ⟨Hrb, Hrn, ⟨Hmem, Hvt⟩, %Hmi⟩
   ihave #HA'' : srvRLogLb γr.raft (γr.raft.pre ++ A') $$ []
   · rw [hpre0, List.nil_append]; iexact HA'
   have hLL : γr.raft.pre ++ A <+: γr.raft.pre ++ A' := (List.prefix_append_right_inj _).2 hAA'
@@ -650,7 +650,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
     iunfold kvAppliedLOn
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
-  isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE Hclh]
+  isplitl [Hrb Hrn Hmem Hvt HH HrL HrG HrQ HrE Hclh]
   · iunfold srvRestM
     iframe Hclh
     iapply srvRestMB_close
@@ -662,7 +662,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
     iunfold srvRestOwnAtH
     iframe HH
     iunfold srvRestOwnAt
-    iframe Hrb Hrn Hmem
+    iframe Hrb Hrn Hmem Hvt
     ipureintro; exact Hmi
   iexists A', u
   iframe HA'

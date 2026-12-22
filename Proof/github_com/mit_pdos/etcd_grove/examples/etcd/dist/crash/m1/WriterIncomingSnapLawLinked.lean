@@ -146,6 +146,8 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
     (hurl : membership.memUrlsOk (membership.memUrls (memBoot γr.raft.raft.boot)) memI)
     (hmsz : GMap.size memI ≤ 2 ^ 62)
     (hvoters : membership.allVoters memI)
+    -- (#102 item 11, 2026-12-22) the image keeps the cluster version (`Recover.spec`'s `clusterVerTie`)
+    (hverk : apply.clusterVerIn r0.bk → apply.clusterVerIn (backend.rbData d.P D))
     (γn : NetNames etcdDistGF) (t : Loc) (c : TrN etcdDistGF) (rs : trIds) (dir : w64 → List GoString)
     (ps : List w64) (idm : w64)
     (hdir : γn.dir = dir) (hdok : netDirOk dir) (hps : ∀ f, dir f ≠ [] ↔ f ∈ ps)

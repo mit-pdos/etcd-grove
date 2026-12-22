@@ -51,7 +51,8 @@ theorem clusterVersionMono_of
   wp_apply hV c h $$ [Hk] as %v Hv
   · iframe #; iexact Hk
   iapply HΦ
-  iexact Hv
+  icases Hv with ⟨H1, H2, H3, -⟩
+  iframe H1 H2 H3
 
 /-- **`Hcvm`** (the name of the monotone contract's existential form, kept): `clusterVersionMono_of`. -/
 theorem clusterVersionMono_ex
@@ -76,7 +77,7 @@ theorem clusterOk_of
   wp_apply hV c none $$ [] as %v Hv
   · iframe #; simp only [membership.rcVerTok]; itrivial
   iapply HΦ
-  icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -⟩
+  icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -, -⟩
   · ileft; ipureintro; exact Hn
   · iright; iexists x; iexact Hx
 
@@ -101,7 +102,7 @@ theorem isCluster_of
     wp_apply hV c none $$ [] as %v Hv
     · iframe #; simp only [membership.rcVerTok]; itrivial
     iapply HΦ
-    icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -⟩
+    icases Hv with ⟨(%Hn | ⟨-, ⟨%x, #Hx⟩⟩), -, -, -⟩
     · ileft; ipureintro; exact Hn
     · iright; iexists x; iexact Hx
   isplitr
@@ -150,7 +151,7 @@ theorem srvRestOwn_put (secured : Bool) (M : auth.AuthMode) (γB : backend.BName
     (hbk : ∀ n, ¬ membership.clusterBkts n → r.bk.lookup n = r'.bk.lookup n)
     (hid : memIdOk r'.mem) (hp : restPresent r'.bk) :
     backend.rbOwnIn (GF := GF) γB membership.clusterBkts r'.bk ∗ srvRestPart secured M γB r.bk ∗
-      membership.clusterMem c r'.mem ⊢ srvRestOwnAt secured M γB c r' := by
+      (membership.clusterMem c r'.mem ∗ membership.clusterVerTie c r'.bk) ⊢ srvRestOwnAt secured M γB c r' := by
   iintro ⟨Hown, Hpart, Hmem⟩
   iunfold srvRestOwnAt
   iframe Hown Hmem
@@ -186,14 +187,16 @@ theorem clusterApplyRest_of
   iunfold apply.isClusterRest
   isplitr
   · -- `SetVersion`
-    iintro !> %v %x %s %b %B %Pre %Q %Post %r !> %Φ ⟨#Hmpi, #Hapi, Hcs, Hwt, Hrt, HBT, %Hvnn, #Hv, %Hps, %Hat, HROr⟩ HΦ
+    iintro !> %v %x %s %b %B %Pre %Q %Post %r !> %Φ ⟨#Hmpi, #Hapi, Hcs, Hwt, Hrt, HBT, %Hvnn, #Hv, %Hps, %Hat, %Hvin, HROr⟩ HΦ
     iunfold srvBkTie at HBT
     icases HBT with %HBd
     subst B
     iunfold roLens at HRO
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
     iunfold srvRestOwnAt at Hown
-    icases Hown with ⟨HrbC, HrbO, Hmem, %Hok⟩
+    icases Hown with ⟨HrbC, HrbO, ⟨Hmem, Hvt⟩, %Hok⟩
+    iunfold membership.clusterVerTie at Hvt
+    icases Hvt with ⟨%vpa, Hvf, -⟩
     iunfold clusterBeOnU at Hcb
     icases Hcb with ⟨Hbf, %γcv, %b0, #HcvU, Hgv⟩
     iunfold clusterBeField at Hbf
@@ -217,9 +220,9 @@ theorem clusterApplyRest_of
     · -- without `shouldApplyV3`: nothing saved
       simp only [apply.cPreC, apply.cPost, Bool.false_eq_true, ↓reduceIte]
       wp_apply (hSV c γcv b0 v x s (functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])
-          false lg cid n (DFrac.own 1) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩ iprop(True) iprop(True) Hps Hat Hvnn)
-        $$ [Happ Hbe] as ⟨Happ, Hbe, -⟩
-      · iframe Happ Hv Hlg Hlgok Hvc Hnot
+          false lg cid n (DFrac.own 1) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩ iprop(True) iprop(True) vpa Hps Hat Hvnn)
+        $$ [Happ Hbe Hvf] as ⟨Happ, Hvf, Hbe, -⟩
+      · iframe Happ Hvf Hv Hlg Hlgok Hvc Hnot
         iframe Hbe
         (try (iunfold membership.clusterCid at Hcid; iframe Hcid))
         iframe HUC
@@ -232,9 +235,12 @@ theorem clusterApplyRest_of
       iapply Hback
       simp only [apply.restSetVersion, Bool.false_eq_true, ↓reduceIte]
       iunfold srvRestOwnAt
-      iframe HrbC HrbO Hmem
-      isplitr
-      · ipureintro; exact Hok
+      isplitr [Happ Hbe]
+      · iframe HrbC HrbO Hmem
+        isplitl [Hvf]
+        · iunfold membership.clusterVerTie
+          iexists v; iframe Hvf; ipureintro; exact fun _ => Hvin rfl
+        ipureintro; exact Hok
       iunfold clusterBeOnU
       isplitl [Hbe]
       · iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
@@ -254,9 +260,9 @@ theorem clusterApplyRest_of
             apply.bkWT kb ∗ apply.bkRT kb ∗ backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x)))
-          Hps Hat Hvnn)
-        $$ [Happ Hbe Hpre Hrun Hcl Hwt Hrt HrbP] as ⟨Happ, Hbe, Hq⟩
-      · iframe Happ Hv Hlg Hlgok Hvc Hnot
+          vpa Hps Hat Hvnn)
+        $$ [Happ Hbe Hvf Hpre Hrun Hcl Hwt Hrt HrbP] as ⟨Happ, Hvf, Hbe, Hq⟩
+      · iframe Happ Hvf Hv Hlg Hlgok Hvc Hnot
         iframe Hbe
         (try (iunfold membership.clusterCid at Hcid; iframe Hcid))
         iframe HUC
@@ -282,8 +288,12 @@ theorem clusterApplyRest_of
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
       iunfold clusterBeOnU
-      isplitl [HrbC HrbO Hmem]
-      · have hbk : ∀ m, ¬ membership.clusterBkts m →
+      isplitl [HrbC HrbO Hmem Hvf]
+      · ihave Hvt : membership.clusterVerTie (GF := GF) c (apply.restSetVersion true s r).bk $$ [Hvf]
+        · iunfold membership.clusterVerTie
+          iexists v; iframe Hvf; ipureintro
+          exact fun _ => apply.clusterVerIn_restSetVersion s r
+        have hbk : ∀ m, ¬ membership.clusterBkts m →
             r.bk.lookup m = (apply.restSetVersion true s r).bk.lookup m := by
           intro m hm
           simp only [apply.restSetVersion, ↓reduceIte, apply.RestM.putIn_bk, apply.bkPut]
@@ -291,7 +301,7 @@ theorem clusterApplyRest_of
         have hid : memIdOk (apply.restSetVersion true s r).mem := by
           simp only [apply.restSetVersion, ↓reduceIte, apply.RestM.putIn_mem]; exact Hok.1
         iapply srvRestOwn_put secured M kb.γB c r _ hbk hid (restPresent_restSetVersion true s r Hok.2)
-        iframe HrbO
+        iframe HrbO Hvt
         simp only [apply.restSetVersion, ↓reduceIte, apply.RestM.putIn_bk, apply.RestM.putIn_mem, hnorm]
         iframe
       isplitl [Hbe]
@@ -306,7 +316,7 @@ theorem clusterApplyRest_of
     iunfold roLens at HRO
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
     iunfold srvRestOwnAt at Hown
-    icases Hown with ⟨HrbC, HrbO, Hmem, %Hok⟩
+    icases Hown with ⟨HrbC, HrbO, ⟨Hmem, Hvt⟩, %Hok⟩
     iunfold clusterBeOnU at Hcb
     icases Hcb with ⟨Hbf, Happ⟩
     iunfold clusterBeField at Hbf
@@ -349,9 +359,9 @@ theorem clusterApplyRest_of
       iapply Hback
       rw [hra]
       iunfold clusterBeOnU
-      isplitl [HrbC HrbO Hmem]
+      isplitl [HrbC HrbO Hmem Hvt]
       · iunfold srvRestOwnAt
-        iframe HrbC HrbO Hmem
+        iframe HrbC HrbO Hmem Hvt
         ipureintro; exact ⟨hid', Hok.2⟩
       iframe Happ
       iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
@@ -400,7 +410,7 @@ theorem clusterApplyRest_of
       iapply Hback
       rw [hra]
       iunfold clusterBeOnU
-      isplitl [HrbC HrbO Hmem]
+      isplitl [HrbC HrbO Hmem Hvt]
       · have hbk : ∀ m, ¬ membership.clusterBkts m →
             r.bk.lookup m = (({ r with mem := r.mem.insert id (mm.withAttrs a) } : apply.RestM).putIn
               go!"members" (apply.memberKey id) (apply.memberEnc (mm.withAttrs a))).bk.lookup m := by
@@ -409,13 +419,15 @@ theorem clusterApplyRest_of
           rw [GMap.lookup_insert_ne _ _ (fun h => hm (by subst h; exact Or.inl (Or.inl rfl)))]
         iapply srvRestOwn_put secured M kb.γB c r _ hbk hid' (restPresent_putIn _ _ _ _ Hok.2)
         iframe HrbO
+        ihave Hvt := membership.clusterVerTie_mono (GF := GF) c (apply.clusterVerIn_putMembers r.bk
+          (apply.memberKey id) (apply.memberEnc (mm.withAttrs a))) $$ Hvt
         simp only [apply.RestM.putIn_bk, apply.RestM.putIn_mem]
         subst hmmid
         iframe
       iframe Happ
       iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
   · -- `SetDowngradeInfo`
-    iintro !> %dg %di %b %B %Pre %Q %Post !> %Φ ⟨Hcs, Hwt, Hrt, HBT, Hdg, HRWr⟩ HΦ
+    iintro !> %dg %di %b %B %Pre %Q %Post !> %Φ ⟨Hcs, Hwt, Hrt, HBT, Hdg, %Hdt, HRWr⟩ HΦ
     -- (I-L; D67 lead 24) the write right's update of the contract's `Pr`
     icases HRWU $$ HRWr with ⟨HRWr, #HUpd⟩
     iunfold srvBkTie at HBT
@@ -435,7 +447,7 @@ theorem clusterApplyRest_of
       simp only [apply.cPre, apply.cPost, Bool.false_eq_true, ↓reduceIte]
       wp_apply (hSD c (membership.rcStatic Uc) dg di false (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(True) iprop(True)) $$ [Hdg Hbe] as ⟨Hbe, -⟩
+          iprop(True) iprop(True) Hdt) $$ [Hdg Hbe] as ⟨Hbe, -⟩
       · iframe Hdg Hbe; iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         try itrivial
@@ -456,7 +468,7 @@ theorem clusterApplyRest_of
           iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
             backend.rbPart kb.γB membership.clusterBkts rb)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
-            (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))))
+            (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))) Hdt)
         $$ [Hdg Hbe Hcs Hwt Hrt Hrb] as ⟨Hbe, Hq⟩
       · iframe Hdg Hbe
         iframe #

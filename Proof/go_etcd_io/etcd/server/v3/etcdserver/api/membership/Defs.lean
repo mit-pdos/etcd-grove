@@ -19,8 +19,11 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
 public import Perennial.Proof.sync
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.MemberModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.MonitorDefs
 public import Proof.github_com.Masterminds.semver.v3.Str
 public import Perennial.Ghost.MonoNat
+public import Perennial.Ghost.DGhostVar
 
 @[expose] public section
 
@@ -194,20 +197,104 @@ instance membership.rcLocalIn_persistent (c : Loc) (U : w64 → Option (List GoS
     Persistent (membership.rcLocalIn (GF := GF) c U ms rm) := by
   unfold membership.rcLocalIn; infer_instance
 
+/-- **One of the two shares of the version slot's ghost variable `γcv`** at `b`, whether the cluster's version is set
+(#102 item 11, 2026-12-22; until then half of a `ghostVar`, which both holders together moved either way): half of it
+while it is not, and once it is, the persistent `true` (`rcVerSh_persistent`). Two shares agree
+(`rcVerSh_agree`), and two together move only from `false` to `true` (`rcVerSh_update`): a set version is never
+unset. -/
+def membership.rcVerSh (γcv : GName) : Bool → IProp GF
+  | true => dghostVar γcv DFrac.discard true
+  | false => dghostVar γcv (DFrac.own (1 : Qp).half) false
+
+instance membership.rcVerSh_persistent (γcv : GName) : Persistent (membership.rcVerSh (GF := GF) γcv true) := by
+  unfold membership.rcVerSh; infer_instance
+
+theorem membership.rcVerSh_agree (γcv : GName) (b b' : Bool) :
+    membership.rcVerSh (GF := GF) γcv b ⊢ membership.rcVerSh γcv b' -∗ ⌜b = b'⌝ := by
+  iintro H1 H2
+  cases b <;> cases b' <;> unfold membership.rcVerSh <;> iapply dghostVar_agree $$ H1 H2
+
+/-- The two shares, moved to `nb`, which is `true` if they were. -/
+theorem membership.rcVerSh_update (γcv : GName) (b b' nb : Bool) (h : b = true → nb = true) :
+    membership.rcVerSh (GF := GF) γcv b ∗ membership.rcVerSh γcv b' ⊢ |==>
+      (membership.rcVerSh (GF := GF) γcv nb ∗ membership.rcVerSh γcv nb : IProp GF) := by
+  iintro ⟨H1, H2⟩
+  ihave %Hbb := membership.rcVerSh_agree γcv b b' $$ H1 H2
+  subst Hbb
+  cases b
+  · cases nb
+    · imodintro; iframe
+    · unfold membership.rcVerSh
+      imod dghostVar_update_halves true γcv false false $$ H1 H2 with ⟨H1, -⟩
+      imod dghostVar_persist γcv _ true $$ H1 with #H1
+      imodintro
+      isplitr <;> iexact H1
+  · obtain rfl := h rfl
+    imodintro; iframe
+
+theorem membership.rcVerSh_alloc (b : Bool) :
+    ⊢ |==> ∃ γcv : GName, membership.rcVerSh (GF := GF) γcv b ∗ membership.rcVerSh γcv b := by
+  imod dghostVar_alloc (GF := GF) false with ⟨%γcv, H⟩
+  have h := dghostVar_split (GF := GF) γcv false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+  rw [DFrac.op_own, Qp.half_add_half] at h
+  ihave ⟨H1, H2⟩ := h $$ H
+  imod membership.rcVerSh_update γcv false false b (by simp) $$ [H1 H2] with H
+  · unfold membership.rcVerSh; iframe
+  imodintro
+  iexists γcv
+  iexact H
+
+/-- **The apply thread's half of the cluster `c`'s `version` field, tied to the tracked buckets `bk`** (#102 item 11,
+2026-12-22): if the version is set, the buckets hold one (`apply.clusterVerIn`). Of the buckets of the log applied so
+far; a snapshot's are of a longer committed log, which holds the key too, so `Recover` (`UnsafeLoad`) does not load
+nil over a set version. The lock holds the field's other half (`rcVerSlot`): a writer of `c.version` takes both. -/
+def membership.clusterVerTie (c : Loc) (bk : GMap GoString backend.BktData) : IProp GF :=
+  iprop(∃ vp : Loc, membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp ∗ ⌜vp ≠ null → apply.clusterVerIn bk⌝)
+
+theorem membership.clusterVerTie_mono (c : Loc) {bk bk' : GMap GoString backend.BktData}
+    (h : apply.clusterVerIn bk → apply.clusterVerIn bk') :
+    membership.clusterVerTie (GF := GF) c bk ⊢ membership.clusterVerTie c bk' := by
+  unfold membership.clusterVerTie
+  iintro ⟨%vp, Hv, %Hk⟩
+  iexists vp
+  iframe Hv
+  ipureintro; exact fun hv => h (Hk hv)
+
+/-- The version field whole, from its two halves. -/
+theorem membership.rcVersion_join (c vp vp' : Loc) :
+    membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp ∗
+      membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp' ⊢
+    (⌜vp = vp'⌝ ∗ membership.rcVersionAddr c ↦ vp : IProp GF) := by
+  iintro ⟨H1, H2⟩
+  ihave %Hag := typedPointsto_agree_wand _ _ _ vp vp' $$ H1 H2
+  subst Hag
+  isplitr
+  · ipureintro; rfl
+  iapply (typedPointsto_half_split (membership.rcVersionAddr c) vp 1).2
+  iframe
+
+theorem membership.rcVersion_halve (c vp : Loc) :
+    (membership.rcVersionAddr c ↦ vp : IProp GF) ⊢
+      membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp ∗
+        membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp :=
+  (typedPointsto_half_split (membership.rcVersionAddr c) vp 1).1
+
 /-- **The cluster `c`'s version slot at the ghost name `γcv`** (prove-ps2-bootstage1, 2026-11-23, #34
 stage 1, `notes/bootstrap-proof-plan.md` §7.1 I1; AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`:
-until then the whole authority of a monotone counter, which `Recover` could not keep): `c.version` is `vp`,
-and the slot holds half of the ghost variable `γcv`, whether the version is known (`b`): either `vp` is nil
+until then the whole authority of a monotone counter, which `Recover` could not keep): `c.version` is `vp`
+(half of the field, #102 item 11, 2026-12-22: the apply thread holds the other, `clusterVerTie`),
+and the slot holds a share of the ghost variable `γcv` (`rcVerSh`), whether the version is known (`b`): either `vp` is nil
 and `b = false`, or `b = true` and `vp` points read-only to a version `x` whose rendering parses
 (`semverValid (semver.render x)`: `Version`'s `semver.MustParse(c.version.String())` does not panic). The
-apply thread holds the other half (`membership.rcVerAppAt`, in `clusterBeOn`): the two agree on `b`, so the
-apply thread knows whether `Version()` returns nil (`Version`'s spec, with the half), and only a holder
-of both moves it: the writers of `c.version`, under the lock, are `NewCluster`'s literal (nil,
+apply thread holds the other share (`membership.rcVerAppAt`, in `clusterBeOn`): the two agree on `b`, so the
+apply thread knows whether `Version()` returns nil (`Version`'s spec, with the share), and only a holder
+of both moves it, from `false` to `true` only: the writers of `c.version`, under the lock, are `NewCluster`'s literal (nil,
 `rcLockInv_boot`), `SetVersion` (a parsed version: `b := true`) and `Recover`/`UnsafeLoad`
-(`ClusterVersionFromBackend`: nil or `MustParse` of the stored string: `b` by what it loaded), both run
-by the apply thread. -/
+(`ClusterVersionFromBackend`: `MustParse` of the stored string, or nil, which over a set version the buckets
+exclude, `clusterVerTie`), both run by the apply thread. -/
 def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
-  iprop(∃ (vp : Loc) (b : Bool), membership.rcVersionAddr c ↦ vp ∗ ghostVar γcv (1 : Qp).half b ∗
+  iprop(∃ (vp : Loc) (b : Bool), membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} vp ∗
+    membership.rcVerSh γcv b ∗
     (⌜vp = null ∧ b = false⌝ ∨ ⌜b = true⌝ ∗ ∃ x : github_com.Masterminds.semver.v3.Version,
       vp ↦□ x ∗ ⌜apply.semverValid (semver.render x)⌝))
 
@@ -216,10 +303,13 @@ def membership.rcVerSlot (c : Loc) (γcv : GName) : IProp GF :=
 writers, all under the lock, store nil or a fresh pointer nothing writes afterwards: `NewCluster`'s
 literal (`&version.DowngradeInfo{Enabled: false}`), `UnsafeLoad` from `Recover`
 (`DowngradeInfoFromBackend`: nil, or a fresh `&d` filled by `json.Unmarshal`) and `SetDowngradeInfo`
-(its argument, `DowngradeInfoSet`'s fresh `&d`). `DowngradeInfo()` reads it. -/
+(its argument, `DowngradeInfoSet`'s fresh `&d`). `DowngradeInfo()` reads it. (#102 item 11, 2026-12-22) An
+enabled record's target is one the version monitor may take (`version.targetOk`: it parses, and this server accepts
+its `major.minor.0`). -/
 def membership.rcDgSlot (c : Loc) : IProp GF :=
   iprop(∃ dp : Loc, membership.rcDowngradeInfoAddr c ↦ dp ∗
-    (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d))
+    (⌜dp = null⌝ ∨ ∃ d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo, dp ↦□ d ∗
+      ⌜d.Enabled' = true → version.targetOk d.TargetVersion'⌝))
 
 /-- **The members' peer URLs are `U`'s** (T4 of `notes/ttlhttp-plan.md`, 2026-12-05, coordinator-E #89
 7438601593; `notes/specs-only/ledger.md`): every member's peer URLs are what `U` gives its id. `U` is fixed
@@ -319,12 +409,16 @@ instance membership.isRaftClusterV_persistent (c : Loc) (γcv : GName) (U : w64 
 
 /-- **The apply thread's share of the cluster `c`'s version slot, at the version name `γcv` and the
 value `b`** (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`): the cluster's lock at `γcv`
-(`isRaftClusterV`) and the half of the slot's ghost variable its lock invariant does not hold
-(`rcVerSlot` holds the other half): the two halves agree on `b` (whether `c.version` is set), and
+(`isRaftClusterV`) and the share of the slot's ghost variable its lock invariant does not hold
+(`rcVerSlot` holds the other): the two shares agree on `b` (whether `c.version` is set), and
 changing it takes both, so the writers of `c.version` (`SetVersion`, `Recover`, both called by the apply
-thread under the lock) hold this. -/
+thread under the lock) hold this. Persistent at `true`. -/
 def membership.rcVerAppAt (c : Loc) (γcv : GName) (b : Bool) : IProp GF :=
-  iprop((∃ U, membership.isRaftClusterV c γcv U) ∗ ghostVar γcv (1 : Qp).half b)
+  iprop((∃ U, membership.isRaftClusterV c γcv U) ∗ membership.rcVerSh γcv b)
+
+instance membership.rcVerAppAt_persistent (c : Loc) (γcv : GName) :
+    Persistent (membership.rcVerAppAt (GF := GF) c γcv true) := by
+  unfold membership.rcVerAppAt; infer_instance
 
 /-- **The apply thread's share of the cluster `c`'s version slot**, at some version name and value
 (`rcVerAppAt`; AR-8): part of `clusterBeOn`, the apply thread's owned part of the cluster. -/
@@ -518,26 +612,29 @@ theorem membership.isRaftCluster_staticG (c : Loc) :
   iexact H
 
 /-- **The version slot at boot** (#34 stage 1, I2): `NewCluster`'s literal leaves `c.version` nil;
-a fresh ghost variable at `false` makes the slot, and (AR-8) the apply thread's half of it. -/
+a fresh ghost variable at `false` makes the slot, and (AR-8) the apply thread's share of it, with (#102 item 11)
+its half of the field. -/
 theorem membership.rcVerSlot_boot (c : Loc) :
     membership.rcVersionAddr c ↦ (null : Loc) ⊢ |==> ∃ γcv : GName,
-      membership.rcVerSlot (GF := GF) c γcv ∗ ghostVar γcv (1 : Qp).half false := by
+      membership.rcVerSlot (GF := GF) c γcv ∗ membership.rcVerSh γcv false ∗
+        membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} (null : Loc) := by
   iintro Hv
-  imod ghostVar_alloc (GF := GF) false with ⟨%γcv, Ha⟩
-  ihave ⟨Ha, Ha'⟩ := (ghostVar_split_half γcv 1 false).1 $$ Ha
+  imod membership.rcVerSh_alloc (GF := GF) false with ⟨%γcv, Ha, Ha'⟩
+  icases membership.rcVersion_halve c null $$ Hv with ⟨Hv, Hv'⟩
   imodintro
   iexists γcv
-  iframe Ha'
+  iframe Ha' Hv'
   unfold membership.rcVerSlot
   iexists null, false
   iframe Hv Ha
   ileft
   ipureintro; exact ⟨rfl, rfl⟩
 
-/-- **The downgrade slot of a fresh record** (#85, 2026-12-04): `NewCluster`'s literal
-`&DowngradeInfo{Enabled: false}`, made read-only. -/
+/-- **The downgrade slot of a fresh record** (#85, 2026-12-04), whose target the version monitor may take if it is
+enabled: `NewCluster`'s literal `&DowngradeInfo{Enabled: false}`, made read-only. -/
 theorem membership.rcDgSlot_fresh (c dp : Loc)
-    (d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo) :
+    (d : go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo)
+    (hd : d.Enabled' = true → version.targetOk d.TargetVersion') :
     membership.rcDowngradeInfoAddr c ↦ dp ∗ dp ↦ d ⊢ |==> membership.rcDgSlot (GF := GF) c := by
   iintro ⟨Hf, Hd⟩
   ipersist Hd
@@ -547,7 +644,8 @@ theorem membership.rcDgSlot_fresh (c dp : Loc)
   iframe Hf
   iright
   iexists d
-  iexact Hd
+  iframe Hd
+  ipureintro; exact hd
 
 /-- **The downgrade slot when nil** (#85): `Recover` of an image with no downgrade key. -/
 theorem membership.rcDgSlot_null (c : Loc) :
@@ -560,8 +658,8 @@ theorem membership.rcDgSlot_null (c : Loc) :
   ipureintro; rfl
 
 /-- **The lock invariant at boot** (#34 stage 1, `notes/bootstrap-proof-plan.md` §7.1 I2): the
-other fields as before, and `c.version` nil; (AR-8) with the apply thread's half of the version
-slot's ghost variable, at `false`; (#85) and the downgrade slot; (#84 (ii), 2026-12-05) of members
+other fields as before, and `c.version` nil; (AR-8) with the apply thread's share of the version
+slot's ghost variable, at `false`, and its half of the field; (#85) and the downgrade slot; (#84 (ii), 2026-12-05) of members
 all voters (`bootGo.memberOf`'s). -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
     (U : w64 → Option (List GoString)) (rp : Loc) (hsz : membership.memSzOk U ms mem)
@@ -569,12 +667,13 @@ theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c U ms ∅ ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
-    |==> ∃ γcv : GName, membership.rcLockInv c γcv U ∗ ghostVar γcv (1 : Qp).half false := by
+    |==> ∃ γcv : GName, membership.rcLockInv c γcv U ∗ membership.rcVerSh γcv false ∗
+      membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} (null : Loc) := by
   iintro ⟨Hmem, #Hloc, Hrf, Hrm, Hv, Hdg⟩
-  imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha⟩
+  imod membership.rcVerSlot_boot c $$ Hv with ⟨%γcv, Hslot, Ha, Hv⟩
   imodintro
   iexists γcv
-  iframe Ha
+  iframe Ha Hv
   unfold membership.rcLockInv
   iexists ms, mem
   iframe Hmem Hloc

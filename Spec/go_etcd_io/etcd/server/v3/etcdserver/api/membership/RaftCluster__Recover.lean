@@ -84,8 +84,12 @@ work). (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) `UnsafeLoad`'s
 `c.version = ClusterVersionFromBackend()` is nil (no `clusterVersion` key) or `MustParse` of the
 stored string (a fresh version, whose rendering parses), which keeps the lock's version slot
 (`rcVerSlot`) once its ghost variable is set to whether the loaded version is non-nil: `Recover` holds
-both halves, the lock's (under the mutex) and the apply thread's (in `clusterBeOn`, given back at the
-new value). (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from 2026-11-23 the slot was
+both shares, the lock's (under the mutex) and the apply thread's (in `clusterBeOn`, given back at the
+new value). (#102 item 11, 2026-12-22, `notes/specs-only/ledger.md`: a set version is never unset.) `Recover` takes
+the apply thread's half of the `version` field tied to the image, `clusterVerTie c r`: if the version is set, the
+image holds one, so nil is not loaded over it, and the ghost variable does not go back to `false`. The caller has it at
+the buckets of the log applied so far, and the image is of a longer committed log, which keeps the key
+(`clusterVerIn_restModelAt`). (AR-8, 2026-12-02, `notes/axiom-review/recover-translated.md`: from 2026-11-23 the slot was
 a monotone counter and the axiom claimed `Recover` never loaded nil once the version was set, from
 `memBucketsOk`'s widened clause: false, `Recover` of a boot-log image after `SetVersion`.) (#85, 2026-12-04,
 coordinator-E #85 7398828516 Q1: the lock invariant now owns `c.downgradeInfo`, `rcDgSlot`; until then
@@ -127,14 +131,16 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
       backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
-      membership.clusterMem c mem }}
+      membership.clusterMem c mem ∗
+      -- (#102 item 11, 2026-12-22) if `c.version` is set, the image holds a version
+      membership.clusterVerTie c r }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
   {{ RET #(); clusterBeOnU c d.be U ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
-      membership.clusterMem c mem' }}
+      membership.clusterMem c mem' ∗ membership.clusterVerTie c r }}
 
 
 end spec

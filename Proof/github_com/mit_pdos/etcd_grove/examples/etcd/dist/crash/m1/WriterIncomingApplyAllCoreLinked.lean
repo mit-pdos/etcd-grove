@@ -234,6 +234,7 @@ abbrev applyAllPinnedLaw (fresh : Bool) (key : Option GName) [mvccSem : go_etcd_
     uint.Z st.p ≤ uint.Z g →
     (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
       ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) →
+    r0.bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk →
     γr.raft = ⟨γr.raft.raft, [], W64 0⟩ → γr.kv.c0 = W64 0 →
     γr.kv.ch0 = apply.alarmChain E.authOn false false → γr.kv.log0 = [[], []] →
     γn.node = γr.raft.raft → uint.nat sv.Metadata'.Index' = n → γn.snap0 ≤ n →
@@ -317,7 +318,7 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) (key 
     hClose hCRec hRAP hAP hMID hMembers hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hAE hBk hV hSINC hMsgGT hCM hSMS hGTo hRSn hImg hx hOnPlain hSRT Mpin hLA hHn TMo TMoh
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hr0bk hraft hc0 hch hlog0 hγn hnI hbase hns
     links prsW qo CIPc HkS IrIn QIn TMt TMht Chan row
   have hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
     exact incomingCIP_srvCIP fresh gBoot ρ.lw
@@ -506,7 +507,7 @@ theorem applyAll_snapPinned_of_snapshot [HasExt reflectExt] (fresh : Bool) (key 
       al ast lp cl x A r0 hRO A' u HxA Hif.hst Hif.nolease
       hbr hlp γp stp
       i0 J HddS' hCb hHn hnf Hif.halarm
-      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
+      halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot (snapImage_clusterVerIn Hif hcatch hr0bk) γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]

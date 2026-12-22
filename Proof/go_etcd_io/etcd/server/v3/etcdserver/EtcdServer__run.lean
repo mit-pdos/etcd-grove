@@ -514,14 +514,16 @@ theorem srvRestR_img (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (rp : Rest
     ∃ r0 : apply.RestM, (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
         ((restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ ghostOf rp A)).mem !! k).map
           apply.MemberM.peerURLs) ∧
+      r0.bk = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ ghostOf rp A)).bk ∧
       srvRestRM E γr k0 rp A = srvRestRpM E γr (ghostOf rp A) r0 := by
   by_cases hl : A.length < rp.A₀.length
   · have hp : A <+: rp.A₀ := h.resolve_right (fun h' => by have := h'.length_le; omega)
-    refine ⟨restReplay γr k0 rp A, ?_, ?_⟩
+    refine ⟨restReplay γr k0 rp A, ?_, ?_, ?_⟩
     · intro k; rw [ghostOf_in rp A hp]; exact restReplay_memPeers γr rp A k
+    · rw [ghostOf_in rp A hp]; exact restReplay_bk γr rp A
     · rw [srvRestRM_in E γr rp A hl, ghostOf_in rp A hp]
   · have hp : rp.A₀.length ≤ A.length := by omega
-    refine ⟨restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ ghostOf rp A), fun _ => rfl, ?_⟩
+    refine ⟨restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ ghostOf rp A), fun _ => rfl, rfl, ?_⟩
     rw [srvRestRM_past E γr rp A hp, ghostOf_past rp A hp, srvRestRpM_model]
 
 /-- **The start chain's auth layer is the component's** (`kvInv_ch0_off`/`kvInvOn_ch0` over the
@@ -689,7 +691,7 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   -- (R2d'a task 4) the rest buckets at an image of the ghost log with the model's ids
   ihave %HpA := srvRLogLb_prefix C.γr.raft A rp.A₀ $$ [HlbA HlbA0]
   · rw [← hρ]; iframe HlbA HlbA0
-  obtain ⟨r0, hids, hRS⟩ := srvRestR_img B.E C.γr rp A HpA
+  obtain ⟨r0, hids, hr0bk, hRS⟩ := srvRestR_img B.E C.γr rp A HpA
   ihave HRS : srvRestRpM B.E C.γr (ghostOf rp A) r0 $$ [HRS]
   · rw [← hRS]; iexact HRS
   ihave #Hsa' := Hsa

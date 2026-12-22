@@ -154,7 +154,7 @@ local macro "finish" : tactic => `(tactic| (
   iapply HΦ
   isplitl [HclBe Happ]
   · iunfold clusterBeOnU; iframe
-  iframe Hpool Htt HRB HTok
+  iframe Hpool Htt HRB HTok Hvt
   iunfold membership.clusterMem; iexists ms'; iexact Hcm))
 
 set_option maxHeartbeats 4000000 in
@@ -180,7 +180,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   -- the callback `onSet`, kept a variable so that its local's allocation is of a `GoFunc`
   generalize hf : functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [] = fUC
   wp_start as ⟨#Hrc, HclBe, ⟨%lgc, #Hlgf, #Hlgok⟩, ⟨%cid, #Hcid⟩, #HB, Hpool, Htt, HRB,
-    HTok, #Hnc, Hmem⟩
+    HTok, #Hnc, Hmem, Hvt⟩
   iunfold membership.clusterCid at Hcid
   -- the apply thread's share of the version slot: the lock at its name
   iunfold clusterBeOnU at HclBe
@@ -224,7 +224,18 @@ theorem membership.RaftCluster.Recover.wp_proof
   iunfold membership.rcLockInv at Hinv
   icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, -, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩
   iunfold membership.rcVerSlot at Hslot
-  icases Hslot with ⟨%vp, %b', Hvp, Ha, -⟩
+  icases Hslot with ⟨%vp, %b', Hvp, Ha, Hsl⟩
+  -- the field whole, and what the apply thread's half says: if the version is set, the image holds one
+  ihave %Hvb : (⌜b' = true → vp ≠ null⌝ : IProp GF) $$ [Hsl]
+  · icases Hsl with (%h | ⟨-, %x, #Hx, -⟩)
+    · ipureintro; intro hb; rw [h.2] at hb; cases hb
+    · ihave %hnn := typedPointsto_not_null _ _ _ $$ Hx
+      ipureintro; exact fun _ => hnn
+  iunfold membership.clusterVerTie at Hvt
+  icases Hvt with ⟨%vpa, Hva, %Hkey⟩
+  icases membership.rcVersion_join c vp vpa $$ [Hvp Hva] with ⟨%Hvv, Hvp⟩
+  · iframe
+  subst Hvv
   iunfold membership.rcDgSlot at Hdg
   icases Hdg with ⟨%dp, Hdgf, -⟩
   iunfold membership.rcLocalIn at Hloc
@@ -244,11 +255,19 @@ theorem membership.RaftCluster.Recover.wp_proof
     $$ [HclBe Hpool Htt HRB HTok Hmf Hrf Hvp Hdgf]
     as ⟨HclBe, Hpool, Htt, HRB, HTok, ⟨%ms', Hmem'⟩, ⟨%rp', Hrf, Hrm'⟩, ⟨%v, Hvf, Hv⟩, Hdgf⟩
   · iframe #; iframe
+  ihave %Hvk := membership.clusterVersion_loaded_iff r v $$ Hv
   ihave #Hv := membership.clusterVersion_loaded r mem' Himg v $$ Hv
-  -- the version slot's ghost variable at whether a version was loaded (both halves); the slot and the apply
-  -- thread's share, ready for the end
-  imod ghostVar_update_halves (decide (v ≠ null)) γcv b' b0 $$ Ha Hhalf with ⟨Ha, Hhalf⟩
-  ihave Hslotw : membership.rcVersionAddr c ↦ v -∗ membership.rcVerSlot (GF := GF) c γcv $$ [Ha]
+  -- the field's halves: the lock's, and the apply thread's, tied to the image
+  icases membership.rcVersion_halve c v $$ Hvf with ⟨Hvf, Hva⟩
+  ihave Hvt : membership.clusterVerTie (GF := GF) c r $$ [Hva]
+  · iunfold membership.clusterVerTie
+    iexists v; iframe Hva; ipureintro; exact Hvk.1
+  -- the version slot's ghost variable at whether a version was loaded (both shares), `true` if it was; the slot
+  -- and the apply thread's share, ready for the end
+  imod membership.rcVerSh_update γcv b' b0 (decide (v ≠ null))
+    (fun hb => decide_eq_true (Hvk.2 (Hkey (Hvb hb)))) $$ [Ha Hhalf] with ⟨Ha, Hhalf⟩
+  · iframe
+  ihave Hslotw : membership.rcVersionAddr c ↦{DFrac.own (1 : Qp).half} v -∗ membership.rcVerSlot (GF := GF) c γcv $$ [Ha]
   · iintro Hvf
     iunfold membership.rcVerSlot
     iexists v, decide (v ≠ null)
@@ -260,7 +279,7 @@ theorem membership.RaftCluster.Recover.wp_proof
       · ipureintro; simp [hx.1]
       · iexists x; iframe Hx; ipureintro; exact hx.2.2
   ihave Happ : iprop(∃ (γcv : GName) (b : Bool), membership.isRaftClusterV (GF := GF) c γcv U ∗
-      ghostVar γcv (1 : Qp).half b) $$ [Hhalf]
+      membership.rcVerSh γcv b) $$ [Hhalf]
   · iexists γcv, decide (v ≠ null)
     iframe Hhalf HrcV
   iunfold membership.memAt at Hmem'

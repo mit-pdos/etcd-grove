@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 1000000 in
 theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
     membership.RaftCluster.SetDowngradeInfo.spec (GF := GF) (hG := hG) := by
-  intro c RM d di v3 dqb bi Ps Qs
+  intro c RM d di v3 dqb bi Ps Qs hdi
   wp_start as ⟨#Hrc, Hd, Hbe, Hsv⟩
   iunfold membership.isRaftClusterG at Hrc
   iunfold membership.isRaftClusterGU at Hrc
@@ -64,7 +64,7 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
       iunfold membership.rcDgSlot
       iexists d
       iframe Hdgf
-      iright; iexists di; iexact Hd
+      iright; iexists di; iframe Hd; ipureintro; exact hdi
     (try wp_auto)
     iapply HΦ
     iframe
@@ -93,7 +93,7 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
       iunfold membership.rcDgSlot
       iexists d
       iframe Hdgf
-      iright; iexists di; iexact Hd
+      iright; iexists di; iframe Hd; ipureintro; exact hdi
     (try wp_auto)
     iapply HΦ
     iframe
