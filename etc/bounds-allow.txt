@@ -239,6 +239,10 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMa
 # for each endpoint (RunMoveLeader.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMoveLeader\.lean$ decl=^RunMoveLeader\.spec$
 
+# (#102 item 10, 2026-12-22) RunDowngrade forwards the same machine bound to newClient.maintSpec
+# for each endpoint (RunDowngrade.wp_proof, as RunMoveLeader). Boot fixes it from etcdThreads as above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunDowngrade\.lean$ decl=^RunDowngrade\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged

@@ -35,13 +35,18 @@ theorem Deployment.authOff_of_maint {d : Deployment} (Hd : d.WellFormed)
     exfalso
     apply hm
     rintro ⟨w, hw, he⟩
-    rcases he with he | he
+    rcases he with he | he | he
     · have h : W64 11 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
       rcases auth_class Hd ha with h5 | h6 | h12
       · rw [h5] at h; exact absurd h (by decide)
       · rw [h6] at h; exact absurd h (by decide)
       · rw [h12] at h; exact absurd h (by decide)
     · have h : W64 14 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
+      rcases auth_class Hd ha with h5 | h6 | h12
+      · rw [h5] at h; exact absurd h (by decide)
+      · rw [h6] at h; exact absurd h (by decide)
+      · rw [h12] at h; exact absurd h (by decide)
+    · have h : W64 18 ∈ d.workloads.map (·.kind) := List.mem_map.mpr ⟨w, hw, he⟩
       rcases auth_class Hd ha with h5 | h6 | h12
       · rw [h5] at h; exact absurd h (by decide)
       · rw [h6] at h; exact absurd h (by decide)

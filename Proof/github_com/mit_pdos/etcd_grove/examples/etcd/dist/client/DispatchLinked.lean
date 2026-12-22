@@ -24,6 +24,7 @@ No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#pr
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.downgrade.Results
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintStatusServe
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
@@ -115,7 +116,16 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iunfold moveLeaderMember
           isplitl []
           · iapply (statusRpcs_of_addr ep Γ none mid H ha) $$ Ha
-          · iapply (moveLeaderService_of_addr _ Γ none mid H ha) $$ Ha)))
+          · iapply (moveLeaderService_of_addr _ Γ none mid H ha) $$ Ha)
+        -- downgrade (#102 item 10)
+        (by
+          intro π Γ H ha eps addrs rounds hV htb hne hok
+          iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
+          iapply (wp_RunDowngrade pbStatusRequestT_reg pbStatusResponseT_reg eps addrs rounds hV htb hne hok)
+            $$ [$Hpkg $Hlt $Heps] HΦ
+          iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
+          iintro ⟨-, %mid, #Ha⟩
+          iapply (downgradeMember_of_addr ep Γ none mid H ha) $$ Ha)))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

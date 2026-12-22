@@ -90,7 +90,7 @@ the shared expiry updates), an orchestrator's by `orchBoot` and a client machine
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
 theorem etcdBootNCOffAuth_holds :
-    EtcdBootNCAt (fun d => (d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14) ∨ d.workloads.map (·.kind) = [W64 5] ∨
+    EtcdBootNCAt (fun d => (d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 18) ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6] ∨ d.workloads.map (·.kind) = [W64 12]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
@@ -175,7 +175,7 @@ theorem etcdBootNCOffAuth_holds :
 
 /-- **Auth-off deployments without Maintenance boot** (every class but A and AL): `etcdBootNCOffAuth_holds`'s left
 case. -/
-theorem etcdBootNCOff_legacy : EtcdBootNCAt (fun d => d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14) := by
+theorem etcdBootNCOff_legacy : EtcdBootNCAt (fun d => d.cfg.auth = false ∧ ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 18) := by
   intro gctx lctx sem srvA clA d Hd ha σs σc σn Hp Hfips Hmux G hb
   exact etcdBootNCOffAuth_holds d Hd (Or.inl ha) σs σc σn Hp Hfips Hmux hb
 

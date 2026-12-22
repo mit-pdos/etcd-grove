@@ -39,7 +39,12 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
       intro he; subst he
       have := (kindNameList_empty_iff ⟨sint.nat k, by rw [← hlen]; exact hlt⟩).1 hx
       simp only at this
-      exact hk13 (by word)
+      obtain ⟨k13, k15, k16, k17⟩ := hk13
+      rcases this with h | h | h | h
+      · exact k13 (by word)
+      · exact k15 (by word)
+      · exact k16 (by word)
+      · exact k17 (by word)
     wp_start
     wp_auto
     wp_if_destruct
@@ -75,11 +80,13 @@ theorem Kind.String.wp_proof (hNames : etcd_dist.kindNames.spec (GF := GF) (hG :
       wp_if_destruct
       · wp_end
       · have hk0 : 0 ≤ sint.Z k := by word
-        have hlt : sint.nat k < 15 := by word
-        have hgap : sint.nat k = 13 := by
-          rcases Classical.em (sint.Z k = 13) with h' | h'
-          · word
-          · exact absurd ⟨hk0, by word, h'⟩ hk
+        have hlt : sint.nat k < 19 := by word
+        have hgap : sint.nat k = 13 ∨ sint.nat k = 15 ∨ sint.nat k = 16 ∨ sint.nat k = 17 := by
+          apply Classical.byContradiction
+          intro hc
+          simp only [not_or] at hc
+          obtain ⟨c13, c15, c16, c17⟩ := hc
+          exact hk ⟨hk0, by word, by word, by word, by word, by word⟩
         have hx : kindNameList[sint.nat k]? = some ([] : GoString) :=
           (kindNameList_empty_iff ⟨sint.nat k, hlt⟩).2 hgap
         wp_apply hNames as %sl3 Hsl3

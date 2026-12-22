@@ -190,6 +190,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "AlarmType_name",
   # (#37 S4.3 batch I, 2026-12-04) the Maintenance service's messages, for their PbCodecOk/PbOwnedOk
   "StatusRequest", "StatusResponse", "DowngradeInfo", "DefragmentRequest", "DefragmentResponse",
+  # (#102 item 10, 2026-12-22) the downgrade workload reads whether a member reports a downgrade enabled
+  "DowngradeInfo.GetEnabled",
   "HashRequest", "HashResponse", "MoveLeaderRequest",
   "MoveLeaderResponse", "SnapshotRequest", "SnapshotResponse", "DowngradeRequest", "DowngradeResponse",
   # (#37 stage S3b, 2026-12-02) the protobuf model's same-package methods (`PbModel*`, pbmodel_gen.go:

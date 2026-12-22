@@ -122,6 +122,12 @@ theorem wellFormed_wlPure {d : Deployment} (hw : d.WellFormed) {w : Workload} (h
     refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
     · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
     · rw [hk] at h; exact absurd h (by decide)
+  | downgrade o =>
+    obtain ⟨hk, -⟩ := henc
+    have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
+    refine ⟨by rw [hn]; decide, by rw [hn]; decide, fun h => ?_, fun h => ?_⟩
+    · rcases h with h | h <;> rw [hk] at h <;> exact absurd h (by decide)
+    · rw [hk] at h; exact absurd h (by decide)
   | moveLeader c o =>
     obtain ⟨hk, -, -⟩ := henc
     have hn : w.goNodeCount = W64 0 := by simp [Workload.goNodeCount, hk]
@@ -237,8 +243,9 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
   -- (#101 item 10) the moveLeader workload's share is Maintenance's: every member's endpoint at the Maintenance
-  -- table, which serves `Status` and `MoveLeader` too
-  else if w.kind = W64 11 ∨ w.kind = W64 14 then maintShare (Gg := Gg) eps
+  -- table, which serves `Status` and `MoveLeader` too; (#102 item 10) so is the downgrade workload's, for `Status`
+  -- and `Downgrade`
+  else if w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 18 then maintShare (Gg := Gg) eps
   else if w.kind = W64 12 then authAdminShare (Gg := Gg) eps
   else iprop(True)
 
@@ -299,9 +306,9 @@ theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlShare_maint (h : w.kind = W64 11 ∨ w.kind = W64 14) :
+theorem wlShare_maint (h : w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 18) :
     wlShare (Gg := Gg) w eps ns = maintShare (Gg := Gg) eps := by
-  rcases h with h | h <;> simp [wlShare, h]
+  rcases h with h | h | h <;> simp [wlShare, h]
 
 theorem wlShare_authAdmin (h : w.kind = W64 12) :
     wlShare (Gg := Gg) w eps ns = authAdminShare (Gg := Gg) eps := by
@@ -309,7 +316,7 @@ theorem wlShare_authAdmin (h : w.kind = W64 12) :
 
 theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = iprop(True) := by
   unfold wlShare
-  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide))]
+  rw [if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rw [he]; decide)), if_neg (fun he => h (by rcases he with he | he | he <;> (rw [he]; decide))), if_neg (fun he => h (by rw [he]; decide))]
 
 variable {c : w64} {addr : GoString}
 
