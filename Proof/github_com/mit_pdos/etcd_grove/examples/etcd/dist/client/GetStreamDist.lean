@@ -8,8 +8,8 @@ serving a member (`rs_stream_at`, `rs_streams_at`), and `wp_cliGetStream`, `kv.G
 at the view entry's content: every chunk `c` the channel delivers at position `j` is a message `m` of the
 stream's down queue at `j` with `c` its response, and the view's `etcdRangeStreamDnUV` of it; the stream's
 request is `rangeWireOf (opGetModel key opts)` at the up queue's index 0 (the same request as `wp_cliGetR_at`'s).
-`v3rpc.kvRangeStreamDescOk` stays a premise: the generated descriptor facts of etcdserverpb's initializer
-(`etcdserverpbDescs`) say only `ClientStreams ∨ ServerStreams` of `KV`'s one stream.
+`v3rpc.kvRangeStreamDescOk`, the KV stream a server stream, is etcdserverpb's initializer's
+(`kvRangeStreamDescOk_of_init`, from `etcdserverpbDescs`).
 -/
 module
 
@@ -38,6 +38,23 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **`KV_ServiceDesc.Streams[0]` is a server stream** (etcdserverpb's fact, `etcdserverpbDescs`). -/
+theorem kvRangeStreamDescOk_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ⊢ v3rpc.kvRangeStreamDescOk := by
+  iintro #Hp
+  ihave Hi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%ssl, %sds, #Hs, #Hsds, %Hc⟩⟩
+  unfold v3rpc.kvRangeStreamDescOk
+  iexists ssl, sds
+  iframe #
+  ipureintro
+  cases sds with
+  | nil => simp at Hc
+  | cons x xs =>
+    simp at Hc
+    exact ⟨by simp, fun sd hsd => by simp at hsd; subst hsd; exact Hc.1⟩
 
 /-- The table's `RangeStream` entry. -/
 theorem etcdKvSvc_rangeStream (γk : KVNames) :
