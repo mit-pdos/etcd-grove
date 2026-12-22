@@ -32,7 +32,7 @@ theorem auth.authStore.HasRole.wp_proof
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     auth.authStore.HasRole.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post user rn BL bf sc be
+  intro st R M P f T Wb hs Pre Q Post user rn BL bf sc be RbA
   wp_start as ⟨#Hinv, Hown, HWR, Hw1, Hw2, Hcs⟩
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'

@@ -48,7 +48,7 @@ theorem Auth_AuthStatus_dist.wp_proof (wp_AuthStatus : authClient.AuthStatus.spe
     isplitl []
     · iapply (isGrpcRpcsMd_on_any (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse)
         go!"/etcdserverpb.Auth/AuthStatus" Γ hauth (fun _ => etcdAuthQuerySpecV (GF := GF) authQAuthStatus Γ) false
-        (fun mid => by unfold etcdSvcOn; simp (config := { decide := true }); rfl) ms)
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
       iexact Hmids
     iapply (authQuery_attemptPre (Req := pbAuthStatusRequest) (Rep := pbAuthStatusResponse) authQAuthStatus Γ γR hr (principalOf cfg) om ho
       conn ms (⟨[]⟩ : EtcdPb.AuthStatusReqC) L₀)

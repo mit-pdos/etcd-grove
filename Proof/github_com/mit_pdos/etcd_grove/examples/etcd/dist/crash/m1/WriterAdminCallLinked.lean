@@ -47,7 +47,7 @@ local macro "writer_start" : tactic => `(tactic| (
   · ipureintro; rfl
   iintro %ar %r %info %hh
   obtain ⟨hM, hb, hn, _, _, hsel⟩ := hh
-  obtain rfl := Option.some.inj hsel
+  obtain rfl := Option.some.inj hsel.1
   simp only [apply.AdminReq.method, apply.AdminReq.arg, apply.AdminReq.reqIs,
     apply.AdminReq.result, apply.AdminReq.respRo, apply.AdminReq.extraPre]
   iintro %Φ ⟨Hr, ⟨HOF, HX⟩, Hrc, Hwb, HW, Htt, -, #Hcap⟩ HΦ
