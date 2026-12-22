@@ -35,7 +35,7 @@ theorem auth.authStore.selectPassword.wp_proof
   wp_start as ⟨%Hst, %c, #Hc, %Hc31⟩
   ihave #Hb64 : isPkgInit (PROP := IProp GF) pkg_id.encoding.base64 $$ []
   · iPkgInit
-  ihave ⟨%e, #He, #Hdec⟩ := encoding.base64.stdDecInit_access $$ Hb64
+  ihave ⟨%e, #He, #Hdec⟩ := encoding.base64.stdDecBInit_access $$ Hb64
   ihave #Hbc : isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt $$ []
   · iPkgInit
   try wp_auto
@@ -45,12 +45,14 @@ theorem auth.authStore.selectPassword.wp_proof
     wp_bind (App (Val _) (Val _))
     iapply Hdec
     inext
-    iintro %b %err %bs Hb %Herr
+    iintro %b %err %bs Hb %Herr -
     imod ownSlice_persist b _ _ $$ Hb with #Hb
     try wp_auto
     iapply HΦ
     iexists bs; iframe Hb; ipureintro
-    unfold selectPwOk; rw [if_neg (by simp_all)]; exact Herr
+    unfold selectPwOk selectPwBytes
+    rw [if_neg (by simp_all), if_neg (by simp_all), ← EtcdGrove.base64.stdDec_isSome]
+    exact Herr
   · -- `password != ""`
     have hpw := Hif
     wp_if_destruct
@@ -73,30 +75,34 @@ theorem auth.authStore.selectPassword.wp_proof
         isplitr
         · iapply ownSlice_nil
         ipureintro
-        unfold selectPwOk
-        rw [if_pos (by constructor <;> simp_all)]
-        constructor
+        unfold selectPwOk selectPwBytes
+        have hc : password ≠ [] ∧ hashed = [] := by constructor <;> simp_all
+        rw [if_pos hc, if_pos hc]
+        refine ⟨⟨?_, ?_⟩, fun h hh' => by cases hh'⟩
         · intro h; rw [Hei.1] at h; cases h
         · intro h; omega
       · imod ownSlice_persist h _ _ $$ Hh with #Hh
         try wp_auto
         iapply HΦ
         iexists hs; iframe Hh; ipureintro
-        unfold selectPwOk
-        rw [if_pos (by constructor <;> simp_all)]
-        exact ⟨fun _ => Hcond.1, fun _ => Hnil⟩
+        unfold selectPwOk selectPwBytes
+        have hc : password ≠ [] ∧ hashed = [] := by constructor <;> simp_all
+        rw [if_pos hc, if_pos hc]
+        exact ⟨⟨fun _ => Hcond.1, fun _ => Hnil⟩, fun h hh' => by cases hh'⟩
     · -- decoded
       have hh := Hif
       try wp_auto
       wp_bind (App (Val _) (Val _))
       iapply Hdec
       inext
-      iintro %b %err %bs Hb %Herr
+      iintro %b %err %bs Hb %Herr -
       imod ownSlice_persist b _ _ $$ Hb with #Hb
       try wp_auto
       iapply HΦ
       iexists bs; iframe Hb; ipureintro
-      unfold selectPwOk; rw [if_neg (by simp_all)]; exact Herr
+      unfold selectPwOk selectPwBytes
+      rw [if_neg (by simp_all), if_neg (by simp_all), ← EtcdGrove.base64.stdDec_isSome]
+      exact Herr
 
 end proof
 

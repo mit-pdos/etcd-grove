@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: the change-password request records whose hash it carries, and `selectPassword` the bytes it returns (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp2/2026-12-22`)
+
+- **Spec.** `EtcdServer.UserChangePassword.spec`, through `changePwProposed` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `auth.authStore.selectPassword.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/`).
+- **Defect.** Both too weak. `changePwProposed` says the entry's `HashedPassword` encodes *some* bytes, and the proof drops
+  bcrypt's `isHashOf`. `selectPassword`'s post says when it succeeds and nothing of the hash it returns.
+- **Evidence.** `v3_server.go:916-925` (the entry's hash is `GenerateFromPassword` of the request's password);
+  `auth/store.go:420-426` (with a hash in the request, the result is its base64 decoding).
+- **Change.** `changePwProposed` gains `bcrypt.isHashOf hs pw`. `selectPassword`'s post gains: when the request fixes the bytes
+  (`auth.selectPwBytes`: every request but one with a password and no hash, which is hashed on the spot), the result is those bytes.
+  Both are strengthenings of facts already proved; no premise changes.
+- **Decision.** Lead's; no trusted text changes.
+
 ## 2026-12-21: bcrypt's two specs say what the hash is and what is accepted (#101 item 6's old-password check; zeldovich-proving-2, branch `p2-bcrypt/2026-12-21`)
 
 - **Spec.** `bcrypt.GenerateFromPassword.spec` and `bcrypt.CompareHashAndPassword.spec`

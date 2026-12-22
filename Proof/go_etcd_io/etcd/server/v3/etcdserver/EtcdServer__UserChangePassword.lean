@@ -175,7 +175,7 @@ theorem EtcdServer.UserChangePassword.wp_proof
     ihave #Hr1 := Hraft $$ %(⟨name, [], encoding.base64.stdEnc hs⟩ : apply.ChangePasswordModel)
     ispecialize Hr1 $$ []
     · ipureintro
-      exact ⟨rfl, rfl, fun h => absurd h hp0, fun _ => ⟨hs, rfl⟩⟩
+      exact ⟨rfl, rfl, fun h => absurd h hp0, fun _ => ⟨hs, rfl, Hhash⟩⟩
     ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
     iStructNamed Hirr
     ipersist ID

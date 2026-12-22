@@ -2,7 +2,8 @@
 **base64's decoders undo its unpadded standard encoding** (#81 stage A9, 2026-12-04, for grpc's
 `decodeMetadataHeader`): `RawStdEncoding` decodes `rawStdEnc d` to `d`, and so does `StdEncoding` when
 `d`'s length is a multiple of 3 (then the text needs no padding): `rawStdDec_rawStdEnc`,
-`stdDec_rawStdEnc`; `rawStdEnc_len4` (an unpadded text's length is a multiple of 4 exactly then).
+`stdDec_rawStdEnc`; `StdEncoding` decodes its own padded encoding of any length (`stdDec_stdEnc`, #101
+item 6), and succeeds exactly on `stdDecOk` text (`stdDec_isSome`); `rawStdEnc_len4` (an unpadded text's length is a multiple of 4 exactly then).
 Pure; no axiom, no native evaluation (`bv_decide`), the pieces' arithmetic by their values.
 -/
 module
@@ -238,6 +239,65 @@ theorem stdDec_rawStdEnc (d : List w8) (h : d.length % 3 = 0) : stdDec (rawStdEn
   unfold stdDec
   rw [dropNL_rawStdEnc]
   exact b64Dec_rawStdEnc true d (fun _ => h)
+
+/-! ## Padded text -/
+
+theorem pad_not_std : (61 : w8) ∉ stdAlphabet := by decide
+
+/-- **Decoding the padded standard encoding**, of any length. -/
+theorem b64Dec_padStdEnc : ∀ d : List w8,
+    b64Dec stdAlphabet true (b64Enc stdAlphabet (some 61) d) = some d
+  | b0 :: b1 :: b2 :: rest => by
+    have ih := b64Dec_padStdEnc rest
+    simp only [b64Enc, b64Dec]
+    rw [if_pos ⟨std_mem _ (lt64_shr b0), std_mem _ (lt64_mid b0 b1), std_mem _ (lt64_low b1 b2),
+      std_mem _ (lt64_last b2)⟩, ih, symVal_std _ (lt64_shr b0), symVal_std _ (lt64_mid b0 b1),
+      symVal_std _ (lt64_low b1 b2), symVal_std _ (lt64_last b2), grp3]
+    rfl
+  | [b0, b1] => by
+    simp only [b64Enc, Option.toList_some, List.cons_append, List.nil_append, b64Dec]
+    rw [if_neg (fun h => pad_not_std h.2.2.2),
+      if_pos ⟨trivial, std_mem _ (lt64_shr b0), std_mem _ (lt64_mid b0 b1), std_mem _ (lt64_low' b1),
+        rfl, trivial⟩, symVal_std _ (lt64_shr b0), symVal_std _ (lt64_mid b0 b1),
+      symVal_std _ (lt64_low' b1), grp2]
+  | [b0] => by
+    simp only [b64Enc, Option.toList_some, List.cons_append, List.nil_append, b64Dec]
+    rw [if_neg (fun h => pad_not_std h.2.2.2), if_neg (fun h => pad_not_std h.2.2.2.1),
+      if_pos ⟨trivial, std_mem _ (lt64_shr b0), std_mem _ (lt64_mid' b0), rfl, rfl, trivial⟩,
+      symVal_std _ (lt64_shr b0), symVal_std _ (lt64_mid' b0), grp1]
+  | [] => by simp [b64Enc, b64Dec]
+
+/-- **`StdEncoding` decodes what it encodes, to the same bytes.** -/
+theorem stdDec_stdEnc (d : List w8) : stdDec (stdEnc d) = some d := by
+  have hb := b64Enc_ok stdAlphabet (by decide) d
+  unfold stdDec stdEnc
+  rw [dropNL_of_b64Ok _ (by decide) (by decide) _ hb]
+  exact b64Dec_padStdEnc d
+
+/-- Padded text decodes exactly when it is well formed (`b64Ok`). -/
+theorem b64Dec_isSome (α : List w8) (h61 : (61 : w8) ∉ α) :
+    ∀ l : List w8, (b64Dec α true l).isSome ↔ b64Ok α l
+  | [] => by simp [b64Dec, b64Ok]
+  | [_] => by simp [b64Dec, b64Ok]
+  | [_, _] => by simp [b64Dec, b64Ok]
+  | [_, _, _] => by simp [b64Dec, b64Ok]
+  | [a, b, c, d] => by
+    simp only [b64Dec, b64Ok]
+    by_cases ha : a ∈ α <;> by_cases hb : b ∈ α <;> by_cases hc : c ∈ α <;> by_cases hd : d ∈ α <;>
+      by_cases hc' : c = 61 <;> by_cases hd' : d = 61 <;> simp_all
+  | a :: b :: c :: d :: e :: rest => by
+    have ih := b64Dec_isSome α h61 (e :: rest)
+    rw [b64Dec, b64Ok]
+    by_cases h : a ∈ α ∧ b ∈ α ∧ c ∈ α ∧ d ∈ α
+    · rw [if_pos h, ← ih]
+      cases b64Dec α true (e :: rest) <;> simp [h]
+    · rw [if_neg h, if_neg (by simp), if_neg (by simp)]
+      simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+      exact fun h' => h ⟨h'.1, h'.2.1, h'.2.2.1, h'.2.2.2.1⟩
+
+/-- `StdEncoding.DecodeString` succeeds exactly on `stdDecOk` text. -/
+theorem stdDec_isSome (s : GoString) : (stdDec s).isSome ↔ stdDecOk s :=
+  b64Dec_isSome _ pad_not_std _
 
 end base64
 end EtcdGrove
