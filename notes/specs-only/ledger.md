@@ -29,16 +29,16 @@ One entry per defect, newest first, in this format:
   **Top-level statements** (signed walk over every `TopLevelRobustness` module):
   - `k8s_robust_single_process.spec`: its hypotheses `Hprem₁` and `Hprem₂` get stronger by semver's seven package facts. Both are
     `etcdstart.bootPremise` for each member (`k8s_etcd3N.premises`, `k8s_compactorN.premises`), so `bootstrapContract`, whose result
-    holds the WAL handle. The only top-level statement with semver's `isPkgInit` in it. **Needs Upamanyu's acceptance.**
+    holds the WAL handle. The only top-level statement with semver's `isPkgInit` in it. (Superseded the same day:
+    the contract now asks for `isPkgInit`, next entry, so these facts add nothing to the hypotheses.)
   - `bootstrapContract` returns initialization facts that its precondition doesn't ask for. That was so before this change (the WAL
     package's own, `wal.walInit`); this change adds semver's seven. In a run they hold, since initialization precedes `main`, but the
-    contract doesn't say so. Possible fix, **not tried**: `isPkgInit` of `etcdserver` in its precondition (`etcdstart.bootPremise_of_spec`
-    derives the premise from it). It weakens the hypotheses, but changes the top-level statement, so it waits for a decision.
+    contract didn't say so. Fixed by the next entry.
   - The hypothesis `Assumptions` (the semantics runs the translated code) now covers the real bodies of `StrictNewVersion` and its
     three helpers, until now an opaque body, in 12 statements: `etcd_robust`, `etcd_robust_nocrash`, `etcd_kv_safe_nocrash`,
     `etcd_bootonly_robust`, `putget_safe`, `putgetK_safe`, `etcd_restart_robust_single_process`, `k8s_robust`, `k8s_robust_nocrash`,
     `k8s_robust_single_process`, `mvccfull_robust`, `etcd_wal_safe`. As for any function moved from `trusted` to `translate`.
-- **Decision.** Pending: coordinator-E; Upamanyu for `k8s_robust_single_process`'s hypotheses.
+- **Decision.** Pending: coordinator-E.
 
 ## 2026-12-22: a set cluster version is 3.0 or this server's (#102 item 10, piece VER; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
@@ -66184,3 +66184,18 @@ assumption that the proxy metrics register successfully.
   pages may be answered by different members, so the caller's read must give states of one history
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-22, #102 item 11, `bootstrapContract` asks for the package's initialization (RECORD; branch `p2-semverstrict-proof/2026-12-22`)
+
+- **Defect.** `bootstrapContract` and `bootstrapContractF` (`InvBoot.lean`) have no `isPkgInit` in their precondition, while their
+  post `bootOk` holds the WAL package's `isPkgInit`, which has those of the packages it imports. So the contract gives facts it did
+  not ask for, and each fact a package's `isPkgInit` gains (semver's error variables, for `StrictNewVersion`) makes the contract
+  stronger where a statement assumes it: `k8s_robust_single_process.spec`'s `Hprem₁` and `Hprem₂`.
+- **Change.** `isPkgInit` of `etcdserver` joins both preconditions, as in `bootstrap.spec*`. A contract with more in its
+  precondition is weaker, so a statement that assumes it gets stronger. The facts are persistent and `etcdserver`'s `isPkgInit`
+  has the WAL's, so what the post gives of them is what the precondition had.
+- **Callers.** `NewServer` holds `etcdserver`'s `isPkgInit` where it uses the contract; the derivations from `bootstrap.spec`,
+  `specOne`, `specDist` and `specUnserved` have it already. No axiom's text changes.
+- **Checked** (full build; a scratch module, axioms `propext`, `Classical.choice`, `Quot.sound` only): the contract without the premise
+  entails the new one, and the new one entails itself with semver's and the WAL's `isPkgInit` added to its post. So `Hprem₁` and
+  `Hprem₂` don't get stronger by semver's facts. No axiom reaches the contract: every axiom fingerprint is as before this change.
