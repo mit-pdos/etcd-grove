@@ -3,6 +3,8 @@ module
 
 public import GeneratedProof.internal.godebug
 public import SpecPlan.Spec.PkgInit.Base
+public import Perennial.Proof.internal.gomodel.Base
+public import SpecPlan.Spec.PkgInit.syscall
 
 @[expose] public section
 noncomputable section
