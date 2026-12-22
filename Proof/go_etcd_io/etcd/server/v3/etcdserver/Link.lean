@@ -4676,7 +4676,7 @@ theorem etcdhttp.CheckRegistry.wp_runHealthChecks [go_etcd_io.etcd.server.v3.etc
 
 theorem etcdhttp.wp_newHealthHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.newHealthHandler.spec (GF := GF) (hG := hG) :=
-  etcdhttp.newHealthHandler.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok http.Error_ok net.url.URL.wp_Query _root_.Perennial.fmt.wp_Fprint zap.wp_String zap.wp_Int' zap.Logger.wp_Warn zap.Logger.wp_Debug zap.Logger.wp_Error
+  etcdhttp.newHealthHandler.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.respWrite_ok http.Error_ok net.url.URL.wp_Query _root_.Perennial.fmt.wp_Fprint zap.wp_String zap.wp_Int' zap.Logger.wp_Warn zap.Logger.wp_Debug zap.Logger.wp_Error
 
 theorem etcdhttp.CheckRegistry.wp_installRootHTTPEndpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.CheckRegistry.installRootHTTPEndpoint.spec (GF := GF) (hG := hG) :=
@@ -4708,7 +4708,7 @@ theorem encoding.json.wp_MarshalHealth [HasExt reflectExt] [go_etcd_io.etcd.serv
 
 theorem etcdhttp.wp_NewHealthHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.NewHealthHandler.spec (GF := GF) (hG := hG) :=
-  etcdhttp.NewHealthHandler.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok http.respWriteHeader_ok http.Error_ok http.ReqContext_isContext_interim etcdhttp.wp_getQuerySet etcdhttp.wp_getSerializableFlag encoding.json.wp_MarshalHealth zap.wp_String zap.wp_Int' zap.Logger.wp_Warn zap.Logger.wp_Debug
+  etcdhttp.NewHealthHandler.wp_proof http.RespHeader_ok http.Header.Set.wp_proof http.respWrite_ok http.respWriteHeader_ok http.Error_ok http.ReqContext_isContext_interim etcdhttp.wp_getQuerySet etcdhttp.wp_getSerializableFlag encoding.json.wp_MarshalHealth zap.wp_String zap.wp_Int' zap.Logger.wp_Warn zap.Logger.wp_Debug
 
 theorem etcdhttp.wp_checkAlarms [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.checkAlarms.spec (GF := GF) (hG := hG) :=
