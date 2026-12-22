@@ -38,9 +38,10 @@ the server reports (`applyErrIs`): `errors.ErrUnhealthy`'s value (no voter is co
 single-voter cluster, for which nothing is tried; and of a transfer it says only what `MoveLeader`'s
 `nil` does. So no answer says who leads, or that this member does not.
 
-**Who supplies the slots.** `Stop`, its only caller, passes on its own caller's. The transport's (`srvTrReader`)
-is for that caller to borrow, inside a `srvLeadTimeReader`, from `srvRevokeBuilt` with level 2 of its thread token
-(`srvRevokeBuilt_innerBorrow`; `EtcdServer__Stop.lean`'s header); `Start` returns none by itself. -/
+**Who supplies the slots.** `Stop`, its only caller but for etcd's tests, passes on its own caller's. The
+transport's (`srvTrReader`) is for that caller to borrow, inside a `srvLeadTimeReader`, from `srvRevokeBuilt`
+with level 2 of its thread token (`srvRevokeBuilt_innerBorrow`; `EtcdServer__Stop.lean`'s header); `Start`
+returns none by itself. -/
 abbrev EtcdServer.TryTransferLeadershipOnShutdown.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
