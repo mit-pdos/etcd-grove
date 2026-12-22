@@ -8,14 +8,14 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update (none yet: no Link.lean).
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
 axiom fmt.Sscanf.implOk 11943292000790109661
-axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
+axiom grpc.ClientConn.Invoke.wp_proof 6116677371531489454
 axiom pbDeleteRangeRequestT_reg 10836479560183946450
 axiom pbDeleteRangeResponseT_reg 8619083954558821747
 axiom pbPutRequestT_reg 3317330525982002370
 axiom pbPutResponseT_reg 4252572750464588996
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 6329640469136831618
-axiom pbTxnRequestT_reg 11461080143111932455
+axiom pbTxnRequestT_reg 3047238497785849573
 axiom pbTxnResponseT_reg 1762389727721305260
 axiom proto.EqualStatus.implOk 8659041911876047228
 opaque Perennial.compress.gzip.Reader.Close.impl
@@ -26,6 +26,7 @@ opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.promethe
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.StreamServerInterceptor.impl
 opaque Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.UnaryServerInterceptor.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -92,8 +93,6 @@ opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.grpc.internal.backoff.Exponential.Backoff.impl
 opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.internal.godebug.Setting.IncNonDefault.impl
-opaque Perennial.internal.godebug.Setting.Value.impl
 opaque Perennial.internal.poll.CopyFileRange.impl
 opaque Perennial.internal.poll.FD.SetBlocking.impl
 opaque Perennial.internal.poll.Splice.impl
