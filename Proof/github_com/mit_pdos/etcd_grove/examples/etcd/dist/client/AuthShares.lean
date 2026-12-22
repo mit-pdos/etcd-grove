@@ -11,6 +11,9 @@ The shares the auth class's start hands its machines, at the global ghost state 
   and `authHistView`, and `principalsShare` at the members' client addresses `eps` and the principal machines `ns`);
 - `authLeaseShare eps`: the authLease orchestrator's, `RunAuthLease.spec`'s precondition but its machine-local
   parts (`wlShare`'s kind-6 arm, given by `etcd_startAuthLease`);
+- `authAdminShare eps`: the authAdmin orchestrator's (`wlShare`'s kind-12 arm; #101 item 6), `RunAuthAdmin.spec`'s
+  precondition but its machine-local parts: `authShare`'s without the principals' share (authAdmin has no client
+  machine);
 - `authNodePre addr eps`: principal machine `addr`'s, `nodeAuthPre` without its level token and pure machine facts
   (`nodeAuthPre_of`), at the members' client addresses **not rotated** (`NodeMain`'s auth arm hands its `eps` to
   `principalOp` unrotated, where `NodeMain.spec` gives the share at `rotateL eps c`: W-6's rotation item).
@@ -60,6 +63,15 @@ def authLeaseShare (eps : List GoString) : IProp GF :=
       (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧ mvcc.findKey go!"a/x" σ₀.kvs = none⌝ ∗
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR [] ∗
     etcd_authlease.cellStart Γ.kv σ₀ ∗ authHistView Γ.kv [srvAuthSt0])
+
+/-- **The authAdmin workload's orchestrator share** (see the file header): `authShare`'s, without
+`principalsShare`. -/
+def authAdminShare (eps : List GoString) : IProp GF :=
+  iprop(∃ (Γ : DistView) (γR : ServerRaftNames) (σ₀ : KVState),
+    ⌜Γ.auth = true ∧ γR.raft.log = Γ.kv.rlog ∧ (∀ a b : w64, Γ.au a = Γ.au b → a = b) ∧
+      (∀ cs ∈ σ₀.changes, cs = [])⌝ ∗
+    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR [] ∗
+    etcdKV Γ.kv σ₀ ∗ authHistView Γ.kv [srvAuthSt0])
 
 /-- **A principal machine's share** (see the file header). -/
 def authNodePre (addr : GoString) (eps : List GoString) : IProp GF :=

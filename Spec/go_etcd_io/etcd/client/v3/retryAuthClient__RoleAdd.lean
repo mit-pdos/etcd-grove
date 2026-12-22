@@ -5,6 +5,7 @@ plan's E2h). Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
+public import Proof.go_etcd_io.etcd.client.v3.InvOnce
 
 @[expose] public section
 
@@ -31,7 +32,7 @@ abbrev retryAuthClient.RoleAdd.spec : Prop :=
     (cd : context.ContextDesc (IProp GF)) (inp : Loc) (m : (pbAuthRoleAddRequest (GF := GF)).M)
     (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryAuthAt rac conn ∗
-      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleAdd" Spec ∗ metadata.outMD ctx om ∗ □ ▷ attemptPre conn om Spec m Φ ∗ ctxOk ctx cd ∗
+      isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleAdd" Spec ∗ metadata.outMD ctx om ∗ adminReqPre conn addr vs (attemptPre conn om Spec m Φ) ∗ ctxOk ctx cd ∗
       (pbAuthRoleAddRequest (GF := GF)).send inp m ∗ opts ↦*□ vs ∗ callOptsOk vs ∗
       ⌜(pbAuthRoleAddRequest (GF := GF)).wireLen m < grpcMsgMax⌝) }}
     (App (App (App (Val (rac @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.retryAuthClient.ty @!!

@@ -33,12 +33,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 set_option maxHeartbeats 0 in
-theorem lessor.KeepAlive.wp_proof
+theorem lessor.KeepAlive.wp_proof_many
     (wp_WithValue : context.WithValue.spec (GF := GF) (hG := hG))
     (wp_closer : lessor.keepAliveCtxCloser.spec (GF := GF) (hG := hG))
     (wp_recvLoop : lessor.recvKeepAliveLoop.spec (GF := GF) (hG := hG))
     (wp_deadlineLoop : lessor.deadlineLoop.spec (GF := GF) (hG := hG)) :
-    lessor.KeepAlive.spec (GF := GF) (hG := hG) := by
+    lessor.KeepAlive.specMany (GF := GF) (hG := hG) := by
   intro l addr ctx cd id
   wp_start as ⟨#Hl, #Hstr, #Heof, #Hall, #Htg, #Hctx, #HctxO⟩
   imod machineClockLb_min with #Hmclk
@@ -106,7 +106,7 @@ theorem lessor.KeepAlive.wp_proof
     (try wp_auto)
     wp_apply (wp_WithValue ctx ⟨go_etcd_io.etcd.client.v3.keepAliveCtxKey.ty,
         #(zero_val go_etcd_io.etcd.client.v3.keepAliveCtxKey)⟩ _) $$ []
-      as %c ⟨%Hcnn, -, -, %c', %vs, %Hc, -, -, -, #Hic, -, -, #HVk⟩
+      as %c ⟨%Hcnn, -, -, %c', %vs, %Hc, -, -, -, #Hic, -, -, #HVk, -⟩
     · iframe #; ipureintro; right; right; right; right; rfl
     subst Hc
     ihave #Hctx' := Hic $$ %cd Hctx
@@ -322,6 +322,16 @@ theorem lessor.KeepAlive.wp_proof
       · ipureintro; rfl
       iexists γ
       iexact Hany
+
+theorem lessor.KeepAlive.wp_proof
+    (wp_WithValue : context.WithValue.spec (GF := GF) (hG := hG))
+    (wp_closer : lessor.keepAliveCtxCloser.spec (GF := GF) (hG := hG))
+    (wp_recvLoop : lessor.recvKeepAliveLoop.spec (GF := GF) (hG := hG))
+    (wp_deadlineLoop : lessor.deadlineLoop.spec (GF := GF) (hG := hG)) :
+    lessor.KeepAlive.spec (GF := GF) (hG := hG) := by
+  intro l addr ctx cd id
+  exact lessor.KeepAlive.wp_proof_many wp_WithValue wp_closer wp_recvLoop wp_deadlineLoop
+    l [addr] ctx cd id
 
 end proof
 

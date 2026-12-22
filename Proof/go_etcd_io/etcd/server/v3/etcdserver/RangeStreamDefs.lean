@@ -106,17 +106,20 @@ instance rangeSendOk_persistent (rs : GoInterface) (Ψ : Loc → IProp GF)
 
 /-- **An error of the store's reads** (persistent): what `txn.Range`'s and `txn.Count`'s specs
 allow (`txn.rangeResult`): mvcc's `ErrFutureRev` or `ErrCompacted`, or `rangeKeys`' wrapped context
-error (`mvcc.rangeKeysErr`); `rangeWhyOut`'s last three cases. -/
-def rangeReadErr (err : GoInterface) : IProp GF :=
+error (`mvcc.rangeKeysErr`); `rangeWhyOut`'s last three cases. (#101 item 7, ledger 2026-12-21 "stream
+context (8)") The wrapped error is of the class `E` of the request context's `Err()` (`mvcc.CtxErrK.errIs`;
+by default a context error). -/
+def rangeReadErr (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop((∃ ef : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ GoInterface.ok ef : IProp GF) ∗
       ⌜err = GoInterface.ok ef⌝) ∨
     (∃ ec : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec : IProp GF) ∗
       ⌜err = GoInterface.ok ec⌝) ∨
-    mvcc.rangeKeysErr err)
+    mvcc.rangeKeysErr err E)
 
-instance rangeReadErr_persistent (err : GoInterface) : Persistent (rangeReadErr (GF := GF) err) := by
+instance rangeReadErr_persistent (err : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (rangeReadErr (GF := GF) err E) := by
   unfold rangeReadErr; infer_instance
 
 /-- **The stream `rs`'s `Context()`** (`grpc.ServerStream`, an interface): it returns the context
@@ -157,13 +160,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 open Iris.ProofMode in
 /-- **A store read's error is one `rangeWhyOut` allows** (its last three cases). -/
 theorem rangeWhyOut_of_rangeReadErr (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString)
-    (o : OpFull) (err : GoInterface) :
-    rangeReadErr (GF := GF) err ⊢ rangeWhyOut s M n tok o err := by
+    (o : OpFull) (err : GoInterface) {E : GoInterface → IProp GF} :
+    rangeReadErr (GF := GF) err E ⊢ rangeWhyOut s M n tok o err E := by
   iunfold rangeReadErr
   iintro (⟨%ef, #Hef, %He⟩ | ⟨%ec, #Hec, %He⟩ | #Hk)
   · unfold rangeWhyOut; iright; iright; ileft; iexists ef; iframe Hef; ipureintro; exact He
   · unfold rangeWhyOut; iright; iright; iright; ileft; iexists ec; iframe Hec; ipureintro; exact He
-  · unfold rangeWhyOut; iright; iright; iright; iright; iexact Hk
+  · unfold rangeWhyOut; iright; iright; iright; iright; ileft; iexact Hk
 
 end why
 

@@ -103,3 +103,18 @@ The second `recv` of `serverStream.RecvMsg` returns its error unconverted (model
 In the model that can be a `connectionError`, a leaf. grpc-go's `transport.ConnectionError` has an `Unwrap`
 method, so if the real server transport can queue one on a stream, `grpcDecOk`'s existing `statusErrOk` (a leaf
 error) would be a claim about the model only. The axioms are about the model, so this changes nothing here.
+
+## Addendum (#101 item 7, 2026-12-21): `SendMsg`'s errors are `*status.Error`s (`srvSendErrTy`)
+
+`srvRawStreamIs`'s `SendMsg` error arm states `⌜srvSendErrTy err⌝` (a `*status.Error`) in place of
+`⌜srvStreamErrTy err⌝`. The sources are change 1's `SendMsg` bullet. Coordinator-E approved it (#101 7928462969)
+on the condition of a test making a server stream's `SendMsg` fail every reachable way:
+`models/grpc/model_senderr_test.go` (the model, what `Serve`'s axiom covers) and, the same text,
+`examples/premisefix/senderr/senderr_test.go` (grpc-go v1.84.0). The cases:
+- over the send limit;
+- a cancelled stream context;
+- a closed client connection, through grpc and as a TCP reset under it;
+- a send after the handler returned.
+
+Each case's error is a `*status.Error` that `status.FromError` accepts, never `io.EOF`. Measured with
+`-race -count=30` on both.

@@ -29,12 +29,8 @@ fallback runs only after the store's `(nil, nil)`, whose reason it keeps. -/
 theorem EtcdServer.AuthInfoFromCtx.wp_proof
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
     EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG) := by
-  intro s st RD M cca ctx cd n tok
-  wp_start as ⟨#Hst, #Hauth, #Hbd, #Hcca, #Hctx, #Hlib, #Htok, #Hlb, Hrd⟩
-  ihave #Hda : auth.ctxDoneAny ctx $$ []
-  · icases Hctx with (#Hctx | #Hctx)
-    · iapply auth.ctxDoneAny_of_txnCtx ctx cd $$ Hctx
-    · iapply auth.ctxDoneAny_of_srvCtxWeak ctx cd $$ Hctx
+  intro s st RD M cca ctx n tok
+  wp_start as ⟨#Hst, #Hauth, #Hbd, #Hcca, #Hda, #Hlib, #Htok, #Hlb, Hrd⟩
   ihave #Hauth' := Hauth
   iunfold isReqAuth at Hauth'
   icases Hauth' with ⟨%ai, %Hai, -, #HFromTLS⟩

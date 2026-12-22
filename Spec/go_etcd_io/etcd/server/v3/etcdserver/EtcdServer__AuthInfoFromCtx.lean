@@ -40,7 +40,9 @@ server's store with auth off comes from `NewAuthStore`'s axiom, which names the 
 moreover `nil` or one of the auth package's error variables (`authErrVarIs`; the lease-expiry plan's
 E3, 2026-11-05). The context's library values are well formed (`context.libCtxOk`: the TLS fallback
 reads its incoming metadata whatever the mode, and with `ClientCertAuthEnabled` its peer;
-premise-fixes-8). One spec (perheap C1a merged `spec` and `specLb`, one proof). (auth-guard-completeness
+premise-fixes-8). Of the context, only what the auth store's request side reads
+(`auth.ctxDoneAny`: its `Done()` is nil or a context's; a request's `mvcc.txnCtx`, a stream's `srvCtxWeak`
+or any `mvcc.reqCtx` gives it; until 2026-12-21, ledger "stream context (9)", `txnCtx ∨ srvCtxWeak`). One spec (perheap C1a merged `spec` and `specLb`, one proof). (auth-guard-completeness
 G1, 2026-11-14, `notes/auth-guard-scope.md`, §2.2) With auth on, why the request side gave no
 principal (`(nil, nil)`: the flag read `true` at a state no older than `n` and the context carries no
 token, or the flag read `false` at such a state, `auth.noPrincipalFrom`; the TLS fallback returns `nil`
@@ -52,11 +54,11 @@ a principal from the fallback, `AuthInfoFromTLS`, `v3_server.go:1214`, comes wit
 `nonissues/etcd-auth-old-revision-auth-disabled.md`). -/
 abbrev EtcdServer.AuthInfoFromCtx.spec : Prop :=
   ∀ (s : Loc) (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) (cca : Bool)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (n : Nat) (tok : Option GoString),
+    (ctx : GoInterfaceOk) (n : Nat) (tok : Option GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ st ∗ isReqAuth st RD ∗
       □ (⌜M.isOn = true⌝ → isReqAuthBound st RD M) ∗
-      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ (mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd) ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ auth.ctxDoneAny ctx ∗
       context.libCtxOk ctx ∗
       □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken (GoInterface.ok ctx) tok) ∗
       □ auth.authPubLbM M n ∗ RD }}

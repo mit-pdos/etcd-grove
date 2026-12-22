@@ -50,6 +50,10 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
+instance srvLeaseRdN_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    Persistent (etcdstart.srvLeaseRdN (GF := GF) s E m) := by
+  unfold etcdstart.srvLeaseRdN; infer_instance
+
 /-- **The KV entries' no-refusal interface** (see the file header): `etcd_kvRunOksV`'s statement, each
 `grpcRunOkMd` a `grpcRunNRMd`. -/
 abbrev Serve_dist.kvNR.law : Prop :=
@@ -100,8 +104,9 @@ abbrev Serve_dist.kvNR.law : Prop :=
 /-- **The rest of the `grpcServes` step** (see the file header): given `kvNR.law` and the service values' method
 sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), a member's serving resources in a deployment with auth off (`memberUpL`'s:
 the views at `ρ.kv.au = false`, the store built at auth on and kept disabled; no-mode N3 m5a, 2026-12-06,
-until then at `E.authOn = false`, past `serveViews_off`; its peer control `srvPeerCtl γn s mid`, which ties the member id `mid` the table is at to the
-server's field) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
+until then at `E.authOn = false`, past `serveViews_off`; its process fact `∃ γd, srvProcOk γn s mid γd`, which ties the member id
+`mid` the table is at to the server's field; its lease part `srvLeaseRdN` (without the peers' round tripper from 2026-12-19 to 2026-12-21, with it since the
+keep-alive stream entered the table): since 2026-12-19, `Serve_dist.specN`'s slots, until then the peer control `srvPeerCtl` and `srvLeaseRd`, which give them) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
 the open listener, its names distinct, serving etcd's auth-off table. The member's lessor is the view's only where the
 table reads it, outside lease mode `.none` (Condition L; `etcdLeaseSvc_none_indep`; hServe, 2026-12-10). -/
 abbrev Serve_dist.servesOff.law : Prop :=
@@ -117,14 +122,45 @@ abbrev Serve_dist.servesOff.law : Prop :=
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid ∗ kvWlIs ρ.kv wl ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
-      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRd s E Γ.kv.lm ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRdN s E Γ.kv.lm ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       ([∗list] _x ∈ List.replicate etcdstart.memberReadN (), srvReadReader s ρ.rd) ∗
-      etcdstart.srvPeerCtl γn s mid ∗
+      (∃ γd, srvProcOk γn s mid γd) ∗
       etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
       grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs)
+
+/-- **`servesOff.law` without `leasePeersOk`** (narrow R1, 2026-12-21): its text without the deployment premise, for the
+members whose `leaseTimeToLive` contract is `leaseTimeToLive.specPeer`. Proved over that contract
+(`servesOff_law_holdsP`). -/
+abbrev Serve_dist.servesOff.lawP : Prop :=
+  Serve_dist.kvNR.law (GF := GF) (hG := hG) →
+  v3rpc.ServerMethodSets →
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
+    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (wl : Option KVWl) (γn : NetNames GF)
+    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF),
+  Γ.auth = false → ρ.kv.au = false → (Γ.kv.lm ≠ .none → mvcc.api.mvccLeases E.γ = Γ.ls mid) →
+  kvCongr ρ.rd.kv Γ.kv → srvLevels (GF := GF) → grpcRepliesFit →
+  (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid ∗ kvWlIs ρ.kv wl ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ etcdstart.srvLeaseRdN s E Γ.kv.lm ∗
+      srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+      ([∗list] _x ∈ List.replicate etcdstart.memberReadN (), srvReadReader s ρ.rd) ∗
+      (∃ γd, srvProcOk γn s mid γd) ∗
+      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R ={⊤}=∗
+    ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
+      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
+      grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs)
+
+/-- `servesOff.law` under `leasePeersOk` gives `lawP`. -/
+theorem Serve_dist.servesOff.lawP_of_law (h : Serve_dist.servesOff.law (GF := GF) (hG := hG)) (hP : leasePeersOk) :
+    Serve_dist.servesOff.lawP (GF := GF) (hG := hG) := by
+  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hau hls hk HL Hfit
+  exact h h_kvNR Hms s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hau hls hk HL Hfit
 
 end laws
 

@@ -92,7 +92,7 @@ private theorem noLeader_statusErrOk :
   iintro #Hp
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%e, #He, #Hs⟩, -⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%e, #He, #Hs, -⟩, -⟩
   iintro !> %err #Hn
   iunfold noLeaderErr at Hn
   icases Hn with ⟨%e', #He', %Heq⟩

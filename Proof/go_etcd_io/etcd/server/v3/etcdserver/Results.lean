@@ -295,6 +295,7 @@ theorem node_contract_ifc (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issued : G
   isRaftNodeIfc_of_isNode E γ s issued (srvApi_wp_Ready γ.node) (srvApi_wp_Advance γ.node)
     (srvApi_wp_Tick γ.node) (srvApi_wp_Stop γ.node) (srvApi_wp_ReadIndex γ.node)
     (srvApi_wp_ApplyConfChange γ.node) srvMemIds_pend_law_holds
+    (srvApi_wp_TransferLeadership γ.node)
 
 /-- **The node meets the request path's `raftPropose`** (stage R7b, D10): from raft's linked
 `node.wp_Propose` and, since audit phase B3 (2026-10-18), `node.wp_ApplyConfChange`
@@ -2407,6 +2408,32 @@ theorem server_user_grant_role_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
 theorem server_role_grant_permission_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.RoleGrantPermission.specOn (GF := GF) (hG := hG) :=
   EtcdServer.RoleGrantPermission.spec_on EtcdServer.wp_RoleGrantPermission server_raft_request
+
+/-- **The six further admin proposers with auth on** (#101 item 6, 2026-12-21; as `server_role_add_on`). -/
+theorem server_auth_disable_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.AuthDisable.specOn (GF := GF) (hG := hG) :=
+  EtcdServer.AuthDisable.spec_on EtcdServer.wp_AuthDisable server_raft_request
+
+theorem server_user_delete_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.UserDelete.specOn (GF := GF) (hG := hG) :=
+  EtcdServer.UserDelete.spec_on EtcdServer.wp_UserDelete server_raft_request
+
+theorem server_user_revoke_role_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.UserRevokeRole.specOn (GF := GF) (hG := hG) :=
+  EtcdServer.UserRevokeRole.spec_on EtcdServer.wp_UserRevokeRole server_raft_request
+
+theorem server_role_revoke_permission_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.RoleRevokePermission.specOn (GF := GF) (hG := hG) :=
+  EtcdServer.RoleRevokePermission.spec_on EtcdServer.wp_RoleRevokePermission server_raft_request
+
+theorem server_role_delete_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.RoleDelete.specOn (GF := GF) (hG := hG) :=
+  EtcdServer.RoleDelete.spec_on EtcdServer.wp_RoleDelete server_raft_request
+
+theorem server_user_change_password_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.UserChangePassword.specOn (GF := GF) (hG := hG) :=
+  EtcdServer.UserChangePassword.spec_on EtcdServer.wp_UserChangePassword server_raft_request
+
 
 /-- **`Authenticate` with auth on** (C1's A4, 2026-10-31): the read index, then the retry loop of
 `CheckPassword`, `GenTokenPrefix` and one proposal in the mode `on` (`server_raft_request`); on

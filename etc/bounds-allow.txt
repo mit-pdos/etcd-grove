@@ -167,9 +167,6 @@ spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/watchServer__Wa
 # down to it from the adequacy theorem's constants (as etcd3's driver, above). `sendLoop` lends level 4
 # of its thread token for the stream context's `Err` (`5 ≤ threadBound`, `srvLevelK`), as `Watch`'s.
 spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(newCancellableContext|newStreamInterceptor|Server|serverWatchStream__sendLoop)\.lean$
-# (k8s 7f-4, Addendum T-k, for etcd-grove-81's review) `LeaseServer.LeaseKeepAlive`'s loop goroutine lends level 4
-# of its own thread token to the renewals (`levelTok v3rpc.ctxErrLvl`, `threadTok_lend4`), as `sendLoop`'s.
-spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/LeaseServer__LeaseKeepAlive\.lean$
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/(lib/etcdstart/Serve|etcd/restart/serveClient)\.lean$
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/ServeAt\.lean$  # (#84 part 2, AO3, 2026-12-05) `Serve.specAt`, `Serve.spec` at a given address: the same thread-bound premise as Serve.lean's, above (`Serve.spec` is `Serve.specAt` at its address)
 # (grpc-driver-lean, 2026-11-25) gRPC's robustness driver's `Client()`: the owner of its workers' wait group
@@ -238,6 +235,10 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClien
 # for each endpoint (RunMaint.wp_proof). Boot fixes it from etcdThreads as above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMaint\.lean$ decl=^RunMaint\.spec$
 
+# (#101 item 10, 2026-12-21) RunMoveLeader forwards the same machine bound to newClient.maintSpec
+# for each endpoint (RunMoveLeader.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMoveLeader\.lean$ decl=^RunMoveLeader\.spec$
+
 # (N10a, 2026-11-26) the watch workload's machine programs over the logic's thread bound
 # (`threadBound GF ≤ 2 ^ 30`): `newClient` (NewClients', the line above), `RunWatch` (the orchestrator), `remoteWriters`,
 # `reportAll` and `CallAll` (one goroutine per writer: `sync.tokJoinL`'s wait group counter). Discharged
@@ -255,6 +256,14 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/princ
 # `threadBound GF ≤ 2 ^ 30` (`newClient`'s and `remotePrincipals`' premise) is the orchestrator machine's,
 # discharged from `etcdThreads` by its boot, not a top-level premise.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunAuth\.lean$ decl=^RunAuth\.
+# (#101 item 6, 2026-12-21) `RunAuthAdmin`, the authAdmin workload's orchestrator (as `RunAuth`, above): its
+# `threadBound GF ≤ 2 ^ 30` (`newClient`'s and `newUserClient`'s premise) is the orchestrator machine's,
+# discharged from `etcdThreads` by its boot, not a top-level premise.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunAuthAdmin\.lean$ decl=^RunAuthAdmin\.spec$
+# (#101 item 6, 2026-12-21) `aaOnceClient`, `RunAuthAdmin`'s one-attempt client (as `principalClient`, above): its
+# callees `New_user_dist`/`New_anon_dist` (`.specO`) take `threadBound GF ≤ 2 ^ 30`, so it carries the premise
+# `RunAuthAdmin` already has (same discharge, the orchestrator machine's boot).
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/aaOnceClient\.lean$ decl=^aaOnceClient\.spec$
 # (N10a2 §24.7, 2026-11-26) the writers' Puts counted by receipts: `GenAll_receipts` (`GenAllR`: the Puts fewer
 # than `receiptBound`, one receipt per iteration) and `RunWatch`'s and `RunCache`'s `receiptBound GF ≤ 2 ^ 56`. Discharged at the
 # machine's boot from the start's `receiptBound ≤ etcdSteps`, not a top-level premise (as kvremote's `Orch`).

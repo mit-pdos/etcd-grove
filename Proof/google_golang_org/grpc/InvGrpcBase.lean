@@ -801,6 +801,24 @@ def srvStreamErrTy (err : GoInterface) : Prop :=
   (∃ v : google_golang_org.grpc.connectionError,
       err = interface.mkOk google_golang_org.grpc.connectionError.ty #v)
 
+/-- **The dynamic type of an error grpc's server stream's `SendMsg` returns** (#101 item 7, 2026-12-21):
+a `*status.Error`, the first of `srvStreamErrTy`'s types. Of the model `models/grpc` (grpc-go v1.84.0
+with its transport replaced), `serverStream.SendMsg` (`stream.go:1088-1138`) returns `prepareMsg`'s
+`status.Errorf`s (`rpc_util.go:813-870`), `status.Errorf(ResourceExhausted, …)` (`stream.go:1129`) and
+`toRPCErr` of `Write`'s errors (`model_transport.go:1441-1462`: `SendHeader`'s `status.Error`s,
+`streamContextErr`'s `connectionError`/`contextErr`, the connection's `connectionError`, `:906`), which
+`toRPCErr` (`rpc_util.go:1132-1156`) maps to `status.Error`s (it passes only `nil` and `io.EOF` as
+they are, and `Write` returns neither); `(*Status).Err` returns `&Error{…}` for a non-`OK` code
+(`internal/status/status.go:125-130`). The `*errors.errorString` and `connectionError` of
+`srvStreamErrTy` are `RecvMsg`'s (`io.EOF`, the second `recv`'s raw error). `notes/axiom-review/
+pinE-grpcerr.md`, change 1, lists the same sources. -/
+def srvSendErrTy (err : GoInterface) : Prop :=
+  ∃ l : Loc, err = interface.mkOk
+    (go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty) #l
+
+theorem srvStreamErrTy_of_send (err : GoInterface) (h : srvSendErrTy err) : srvStreamErrTy err :=
+  Or.inl h
+
 /-- **grpc's `dec` for a call whose request is at `m`** (persistent; part of the trusted
 runtime: the codec's unmarshaling of the request's bytes): called on a zero `*T` the caller owns
 (`Req.blank`) of the method's request type, it decodes the request into it (`Req.recv l m`: the

@@ -16,6 +16,7 @@ back with the attribute write (`restEntryV2`).
 -/
 module
 
+public import Proof.AbstractBullets
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTransfer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ILLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberKit
@@ -65,6 +66,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EntryLinkOps
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -19% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 -- (perf, 2026-12-16) the unused-variables linter walked this file's long proofs for seconds on the build's critical path

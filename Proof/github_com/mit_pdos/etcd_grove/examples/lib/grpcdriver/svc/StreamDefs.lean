@@ -8,12 +8,14 @@ the driver's `ClientStream` also answers with `SendAndClose` (`sacOk`: `SendMsg`
 (`strmMethodOk`: `ClientStream`, `Bidi`, called with the stream), or with the first request already
 received (`ssMethodOk`: `ServerStream`, called with the request and the stream).
 
-**Errors**: an `errors.New` error is one grpc's server takes (`errStr_srvErrOk`), with its message
-as its description (`errStr_descIs`); `io.EOF` is one (`eof_srvErrOk`).
+**Errors**: an `errors.New` error is one grpc's server takes (`EtcdGrove.errStr_srvErrOk`), with its
+message as its description (`errStr_descIs`); `io.EOF` is one (`EtcdGrove.eof_srvErrOk`); the two
+`EtcdGrove` lemmas are in `etcdserverpb/InvSsHandler.lean`, which etcd's server-streaming handler uses too.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InvSsHandler
 public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PerTypeStringValue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc.Base
 public import Proof.errors.NewVar
@@ -88,47 +90,6 @@ instance ssMethodOk_persistent {Req Rep : StreamMsg GF} (h : val) (S : IProp GF)
     Persistent (ssMethodOk h S Up Spec) := by
   unfold ssMethodOk; infer_instance
 
-/-- **An `errors.New` error is one grpc's `status` takes** (`statusErrOk`): a `*errorString` is a
-leaf without `Is` or `GRPCStatus` (`ErrorStringLeaf`), and its `Error()` returns its message. -/
-theorem errStr_statusErrOk [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoString) :
-    (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
-      WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
-        go!"Error" #x)) (Val #())) {{ Φ }}) ⊢
-    go_etcd_io.etcd.cache.v3.statusErrOk
-      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
-  obtain ⟨hp, hl, hIs, hG⟩ := EtcdGrove.errorString_errLeaf x
-  iintro #Hm
-  unfold go_etcd_io.etcd.cache.v3.statusErrOk
-  iintro !> %e %he
-  cases he
-  isplitr
-  · iexists msg
-    unfold go_etcd_io.etcd.cache.v3.errorMsgIs
-    iexact Hm
-  isplitr
-  · ipureintro; exact hl
-  isplitr
-  rotate_left
-  · ipureintro; exact ⟨⟨EtcdGrove.ErrorStringLeaf.noFormat, EtcdGrove.errorString_errorSig⟩,
-      go_etcd_io.etcd.cache.v3.stTypedErr_ptr _ hp, go_etcd_io.etcd.cache.v3.errReflOk_of_ptr _ hp⟩
-  unfold go_etcd_io.etcd.cache.v3.grpcErrMethodsOk
-  isplitl
-  · iintro %h
-    simp only [hG.1] at h; cases h
-  · iintro %h
-    exact absurd h hIs
-
-/-- **An `errors.New` error is one grpc's server takes** (`srvErrOk`). -/
-theorem errStr_srvErrOk [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoString) :
-    (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
-      WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
-        go!"Error" #x)) (Val #())) {{ Φ }}) ⊢
-    go_etcd_io.etcd.cache.v3.srvErrOk
-      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
-  iintro #Hm
-  iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk
-  iapply errStr_statusErrOk $$ Hm
-
 /-- **An `errors.New` error's description is its message** (`descIs`). -/
 theorem errStr_descIs [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoString) :
     (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
@@ -143,32 +104,6 @@ theorem errStr_descIs [_root_.Perennial.errors.Assumptions] (x : Loc) (msg : GoS
     (by rw [EtcdGrove.ErrorStringLeaf.noGRPC]; simp))
   unfold go_etcd_io.etcd.cache.v3.errorMsgIs
   iexact Hm
-
-/-- **`io.EOF`'s value is one grpc's `status` takes.** -/
-theorem eof_statusErrOk [_root_.Perennial.errors.Assumptions] [_root_.Perennial.io.Assumptions]
-    (err : GoInterface) :
-    isPkgInit (PROP := IProp GF) pkg_id.io ∗ eofIs err ⊢ go_etcd_io.etcd.cache.v3.statusErrOk err := by
-  iintro ⟨#Hio, #He⟩
-  ihave #Hv := _root_.Perennial.io.eof_of_init $$ Hio
-  iunfold _root_.Perennial.errors.newVar at Hv
-  icases Hv with ⟨%x, #Hpt, #_, #Hmsg⟩
-  iunfold eofIs at He
-  icombine He Hpt gives %Heq
-  subst Heq
-  iapply errStr_statusErrOk $$ Hmsg
-
-/-- **`io.EOF`'s value is one grpc's server takes.** -/
-theorem eof_srvErrOk [_root_.Perennial.errors.Assumptions] [_root_.Perennial.io.Assumptions]
-    (err : GoInterface) :
-    isPkgInit (PROP := IProp GF) pkg_id.io ∗ eofIs err ⊢ go_etcd_io.etcd.cache.v3.srvErrOk err := by
-  iintro ⟨#Hio, #He⟩
-  ihave #Hv := _root_.Perennial.io.eof_of_init $$ Hio
-  iunfold _root_.Perennial.errors.newVar at Hv
-  icases Hv with ⟨%x, #Hpt, #_, #Hmsg⟩
-  iunfold eofIs at He
-  icombine He Hpt gives %Heq
-  subst Heq
-  iapply errStr_srvErrOk $$ Hmsg
 
 /-- **`SendAndClose` on the generated wrapper** of grpc's raw end: `SendMsg` on the raw end. -/
 theorem sacOk_of_raw [grpc_sem : google_golang_org.grpc.Assumptions]
@@ -199,7 +134,9 @@ theorem sacOk_of_raw [grpc_sem : google_golang_org.grpc.Assumptions]
   iintro !> %err ⟨-, Hres⟩
   wp_auto
   iapply HΦ
-  iexact Hres
+  icases Hres with (H1 | ⟨-, H2⟩)
+  · ileft; iexact H1
+  · iright; iexact H2
 
 end defs
 

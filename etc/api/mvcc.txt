@@ -79,6 +79,7 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LeaseItems
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Hist
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnRange
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchBatch
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchGroup
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchStore

@@ -5,6 +5,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/H2/PreAccept.lean (run 
 -/
 module
 
+public import Proof.AbstractBullets
 public import Gryff.Proof.gryff.H2.Env
 public import Gryff.Proof.gryff.H2.PreAcceptModel
 public import Gryff.Proof.gryff.H2.Attr
@@ -16,6 +17,10 @@ public import Gryff.Proof.gryff.Wire.Proof.Lemmas
 public import Gryff.GeneratedProof.gryff.examples.gryffnet
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.6s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

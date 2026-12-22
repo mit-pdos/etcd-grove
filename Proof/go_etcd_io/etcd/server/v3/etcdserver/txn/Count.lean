@@ -29,8 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 theorem txn.Count.wp_proof
     (hRange : txn.Range.spec (GF := GF) (hG := hG)) :
     txn.Count.spec (GF := GF) (hG := hG) := by
-  intro ctx cd lg kv γ key rangeEnd k e revision ot te Q
-  wp_start as ⟨Hkv, Hrd, #Hk, #He, #Hctx, #Hct, Hto, #Hlg, %Hklen, %Hend, Hau⟩
+  intro κ ctx cd lg kv γ key rangeEnd k e revision ot te Q
+  wp_start as ⟨Hkv, Hrd, #Hk, #He, #Hctx, Hκ, #Hct, Hto, #Hlg, %Hklen, %Hend, Hau⟩
   wp_auto
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$a3»
   iStructNamed «$a3»
@@ -47,12 +47,11 @@ theorem txn.Count.wp_proof
     ipureintro; exact ⟨rfl, Hklen, Hend⟩
   have heff : (txn.countOp k (txn.rangeEndOf rangeEnd e) revision).effSortOrder = W64 0 := by
     simp [txn.countOp, txn.rangeOpOf, OpFull.effSortOrder]
-  wp_apply (hRange ctx cd false lg kv γ «$a3_ptr» _ false ot te Q)
-      $$ [$Hkv $Hrd $Hreq $Hctx $Hct $Hto $Hau]
-    as %resp %tr %err ⟨Hrd, %Htr, -, -, %σ, HQ, %Hreachσ, #Hres, -, -, -⟩
+  ihave #HreqAt := (txn.rangeRequestIs_at «$a3_ptr» _).mp $$ Hreq
+  wp_apply (hRange κ ctx cd false lg kv γ «$a3_ptr» DFrac.discard _ false ot te Q)
+      $$ [$Hkv $Hrd $HreqAt $Hctx $Hκ $Hct $Hto $Hau]
+    as %resp %tr %err ⟨Hrd, Hκ, -, %Htr, Htrc, %Hteq, %σ, HQ, %Hreachσ, #Hres, -, -, -⟩
   · isplitr
-    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-    isplitr
     · iexact Hlg
     ipureintro; unfold txn.validSortTarget; simp [txn.countOp, txn.rangeOpOf]
   have hrz : sint.Z (W64 (σ.rev : Int)) = (σ.rev : Int) := by
@@ -64,7 +63,9 @@ theorem txn.Count.wp_proof
   · subst Herr
     wp_auto
     iapply HΦ
-    iframe Hrd
+    iframe Hrd Hκ
+    isplitl [Htrc]
+    · iexists tr; iframe Htrc; ipureintro; exact Hteq
     iexists σ
     iframe HQ
     isplitr
@@ -83,7 +84,9 @@ theorem txn.Count.wp_proof
     icases Hresp with ⟨%Hrnn, %h, %sl, %ps, #Hh, %Hhnn, #Hhr, #Hkvs, #Hsl, #Hkvsis, #Hmore, #Hcount⟩
     wp_auto
     iapply HΦ
-    iframe Hrd
+    iframe Hrd Hκ
+    isplitl [Htrc]
+    · iexists tr; iframe Htrc; ipureintro; exact Hteq
     iexists σ
     iframe HQ
     isplitr
@@ -96,7 +99,9 @@ theorem txn.Count.wp_proof
     subst Herr
     wp_auto
     iapply HΦ
-    iframe Hrd
+    iframe Hrd Hκ
+    isplitl [Htrc]
+    · iexists tr; iframe Htrc; ipureintro; exact Hteq
     iexists σ
     iframe HQ
     isplitr

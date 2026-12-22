@@ -96,15 +96,75 @@ attribute [instance] hashAnswer.TypeAssumptions.type_repr
   hashAnswer.TypeAssumptions.method_set
   hashAnswer.TypeAssumptions.ptr_method_set
 
+class moveCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying moveCount.underlying moveCount
+  underlying : go.UnderlyingDirectedEq moveCount.ty moveCount.underlying
+  get_mu : ∀ (x : moveCount), go.IsGoStepPureDetTagged under (StructFieldGet moveCount.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : moveCount) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet moveCount.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : moveCount)))
+  get_tried : ∀ (x : moveCount), go.IsGoStepPureDetTagged under (StructFieldGet moveCount.underlying go!"tried") #x (Val #(x.tried'))
+  set_tried : ∀ (x : moveCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet moveCount.underlying go!"tried") (PairV #x #y) (Val #(({ x with tried' := y } : moveCount)))
+  get_moved : ∀ (x : moveCount), go.IsGoStepPureDetTagged under (StructFieldGet moveCount.underlying go!"moved") #x (Val #(x.moved'))
+  set_moved : ∀ (x : moveCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet moveCount.underlying go!"moved") (PairV #x #y) (Val #(({ x with moved' := y } : moveCount)))
+  method_set : go.MethodSetIs moveCount.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType moveCount.ty) []
+
+attribute [instance] moveCount.TypeAssumptions.type_repr
+  moveCount.TypeAssumptions.underlying
+  moveCount.TypeAssumptions.get_mu
+  moveCount.TypeAssumptions.set_mu
+  moveCount.TypeAssumptions.get_tried
+  moveCount.TypeAssumptions.set_tried
+  moveCount.TypeAssumptions.get_moved
+  moveCount.TypeAssumptions.set_moved
+  moveCount.TypeAssumptions.method_set
+  moveCount.TypeAssumptions.ptr_method_set
+
+class statusAnswer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying statusAnswer.underlying statusAnswer
+  underlying : go.UnderlyingDirectedEq statusAnswer.ty statusAnswer.underlying
+  get_i : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"i") #x (Val #(x.i'))
+  set_i : ∀ (x : statusAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"i") (PairV #x #y) (Val #(({ x with i' := y } : statusAnswer)))
+  get_id : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"id") #x (Val #(x.id'))
+  set_id : ∀ (x : statusAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : statusAnswer)))
+  get_lead : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"lead") #x (Val #(x.lead'))
+  set_lead : ∀ (x : statusAnswer) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"lead") (PairV #x #y) (Val #(({ x with lead' := y } : statusAnswer)))
+  get_isLearner : ∀ (x : statusAnswer), go.IsGoStepPureDetTagged under (StructFieldGet statusAnswer.underlying go!"isLearner") #x (Val #(x.isLearner'))
+  set_isLearner : ∀ (x : statusAnswer) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet statusAnswer.underlying go!"isLearner") (PairV #x #y) (Val #(({ x with isLearner' := y } : statusAnswer)))
+  method_set : go.MethodSetIs statusAnswer.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType statusAnswer.ty) []
+
+attribute [instance] statusAnswer.TypeAssumptions.type_repr
+  statusAnswer.TypeAssumptions.underlying
+  statusAnswer.TypeAssumptions.get_i
+  statusAnswer.TypeAssumptions.set_i
+  statusAnswer.TypeAssumptions.get_id
+  statusAnswer.TypeAssumptions.set_id
+  statusAnswer.TypeAssumptions.get_lead
+  statusAnswer.TypeAssumptions.set_lead
+  statusAnswer.TypeAssumptions.get_isLearner
+  statusAnswer.TypeAssumptions.set_isLearner
+  statusAnswer.TypeAssumptions.method_set
+  statusAnswer.TypeAssumptions.ptr_method_set
+
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Result_instance : Result.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
   hashAnswer_instance : hashAnswer.TypeAssumptions
+  moveCount_instance : moveCount.TypeAssumptions
+  statusAnswer_instance : statusAnswer.TypeAssumptions
   newUserClient_unfold : FuncUnfold newUserClient [] newUserClient.impl
   barrier_unfold : FuncUnfold barrier [] barrier.impl
   barriers_unfold : FuncUnfold barriers [] barriers.impl
   collectFor_unfold : FuncUnfold collectFor [] collectFor.impl
   RunAuth_unfold : FuncUnfold RunAuth [] RunAuth.impl
+  aaErr_unfold : FuncUnfold aaErr [] aaErr.impl
+  aaReq_unfold : FuncUnfold aaReq [] aaReq.impl
+  aaGrant_unfold : FuncUnfold aaGrant [] aaGrant.impl
+  aaGrantUser_unfold : FuncUnfold aaGrantUser [] aaGrantUser.impl
+  aaUse_unfold : FuncUnfold aaUse [] aaUse.impl
+  aaRevoked_unfold : FuncUnfold aaRevoked [] aaRevoked.impl
+  aaOnceClient_unfold : FuncUnfold aaOnceClient [] aaOnceClient.impl
+  RunAuthAdmin_unfold : FuncUnfold RunAuthAdmin [] RunAuthAdmin.impl
   reqCtx_unfold : FuncUnfold reqCtx [] reqCtx.impl
   refused_unfold : FuncUnfold refused [] refused.impl
   grantPut_unfold : FuncUnfold grantPut [] grantPut.impl
@@ -143,14 +203,18 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   catchupMissing_unfold : FuncUnfold catchupMissing [] catchupMissing.impl
   catchupResult_unfold : FuncUnfold catchupResult [] catchupResult.impl
   RunLeaseCatchup_unfold : FuncUnfold RunLeaseCatchup [] RunLeaseCatchup.impl
+  keepAliveCheck_unfold : FuncUnfold keepAliveCheck [] keepAliveCheck.impl
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
+  keepAliveResult_unfold : FuncUnfold keepAliveResult [] keepAliveResult.impl
   pickInt_unfold : FuncUnfold pickInt [] pickInt.impl
   RunMaint_unfold : FuncUnfold RunMaint [] RunMaint.impl
   maintRound_unfold : FuncUnfold maintRound [] maintRound.impl
   defragOne_unfold : FuncUnfold defragOne [] defragOne.impl
   hashCheck_unfold : FuncUnfold hashCheck [] hashCheck.impl
   alarmCheck_unfold : FuncUnfold alarmCheck [] alarmCheck.impl
+  RunMoveLeader_unfold : FuncUnfold RunMoveLeader [] RunMoveLeader.impl
+  moveRound_unfold : FuncUnfold moveRound [] moveRound.impl
   writerAttempt_unfold : FuncUnfold writerAttempt [] writerAttempt.impl
   writerCodec_unfold : FuncUnfold writerCodec [] writerCodec.impl
   writerOp_unfold : FuncUnfold writerOp [] writerOp.impl
@@ -187,12 +251,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_authwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
+  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
-  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
@@ -209,11 +273,21 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
 attribute [instance] Assumptions.Result_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
+  Assumptions.moveCount_instance
+  Assumptions.statusAnswer_instance
   Assumptions.newUserClient_unfold
   Assumptions.barrier_unfold
   Assumptions.barriers_unfold
   Assumptions.collectFor_unfold
   Assumptions.RunAuth_unfold
+  Assumptions.aaErr_unfold
+  Assumptions.aaReq_unfold
+  Assumptions.aaGrant_unfold
+  Assumptions.aaGrantUser_unfold
+  Assumptions.aaUse_unfold
+  Assumptions.aaRevoked_unfold
+  Assumptions.aaOnceClient_unfold
+  Assumptions.RunAuthAdmin_unfold
   Assumptions.reqCtx_unfold
   Assumptions.refused_unfold
   Assumptions.grantPut_unfold
@@ -252,14 +326,18 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.catchupMissing_unfold
   Assumptions.catchupResult_unfold
   Assumptions.RunLeaseCatchup_unfold
+  Assumptions.keepAliveCheck_unfold
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold
+  Assumptions.keepAliveResult_unfold
   Assumptions.pickInt_unfold
   Assumptions.RunMaint_unfold
   Assumptions.maintRound_unfold
   Assumptions.defragOne_unfold
   Assumptions.hashCheck_unfold
   Assumptions.alarmCheck_unfold
+  Assumptions.RunMoveLeader_unfold
+  Assumptions.moveRound_unfold
   Assumptions.writerAttempt_unfold
   Assumptions.writerCodec_unfold
   Assumptions.writerOp_unfold
@@ -296,12 +374,12 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_clientv3_Assumption
   Assumptions.import_authwork_Assumption
   Assumptions.import_etcdstart_Assumption
+  Assumptions.import_strconv_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_lease_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
-  Assumptions.import_strconv_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
   Assumptions.import_primitive_Assumption

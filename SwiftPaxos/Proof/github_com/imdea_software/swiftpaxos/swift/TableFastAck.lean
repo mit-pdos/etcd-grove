@@ -8,9 +8,14 @@ encoding's own (`swift.tbl.v1_gen`, `v2_gen`), so non-negative and below `2 ^ 62
 -/
 module
 
+public import Proof.AbstractBullets
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.TableLaw
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -11% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 noncomputable section
 

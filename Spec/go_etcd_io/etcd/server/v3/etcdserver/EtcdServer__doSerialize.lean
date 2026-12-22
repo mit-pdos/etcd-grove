@@ -59,17 +59,20 @@ and `□ auth.authPubLbM E.authMode 0` added (`specOff` discharges both with aut
 the check passed**: `get` is given what the passed `chk` established, `C info` of the auth info it saw
 with `infoBoundM` (`C` persistent, a Lean premise: every caller's is), so that a `get` that sends
 (`RangeStream`'s pages) can show each send passed the check; and `chk` may read the caller's frame `G`
-(given back), so that it can read a request `get` later rewrites. -/
+(given back), so that it can read a request `get` later rewrites
+
+(#101 item 7, 2026-12-21, ledger "stream context (9)") Of the context, only what `AuthInfoFromCtx` reads
+(`auth.ctxDoneAny`), so that a stream handler's context after `EnsureTrace` (an `mvcc.reqCtx`, no
+`mvcc.txnCtx`) serves too (`mvcc.reqCtx_ctxDoneAny`); until then `mvcc.txnCtx ctx cd`. -/
 abbrev EtcdServer.doSerialize.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (chk get : GoFunc) (G Q : IProp GF)
     (C : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF)
     [∀ info, Persistent (C info)]
     (R : go_etcd_io.etcd.server.v3.auth.AuthInfo → GoInterface → IProp GF) (t : Loc) (e : Bool) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
-      □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
+      □ auth.authPubLbM E.authMode n ∗ auth.ctxDoneAny ctx ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       traceutil.ctxTraceIs ctx (some t) ∗
       (∀ (a : Loc) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (dq : DFrac),

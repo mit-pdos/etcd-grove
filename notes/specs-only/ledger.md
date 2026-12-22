@@ -8,6 +8,163 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: the change-password request records whose hash it carries, and `selectPassword` the bytes it returns (#101 item 6's old-password check; etcd-grove-d4 old-password lead, branch `d4-oldpw-wp2/2026-12-22`)
+
+- **Spec.** `EtcdServer.UserChangePassword.spec`, through `changePwProposed` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `auth.authStore.selectPassword.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/`).
+- **Defect.** Both too weak. `changePwProposed` says the entry's `HashedPassword` encodes *some* bytes, and the proof drops
+  bcrypt's `isHashOf`. `selectPassword`'s post says when it succeeds and nothing of the hash it returns.
+- **Evidence.** `v3_server.go:916-925` (the entry's hash is `GenerateFromPassword` of the request's password);
+  `auth/store.go:420-426` (with a hash in the request, the result is its base64 decoding).
+- **Change.** `changePwProposed` gains `bcrypt.isHashOf hs pw`. `selectPassword`'s post gains: when the request fixes the bytes
+  (`auth.selectPwBytes`: every request but one with a password and no hash, which is hashed on the spot), the result is those bytes.
+  Both are strengthenings of facts already proved; no premise changes.
+- **Decision.** Lead's; no trusted text changes.
+## 2026-12-21: `kvServer.RangeStream`'s post drops `srvErrOk` of its returned error (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** `v3rpc.kvServer.RangeStream.spec`'s post (`Spec/.../v3rpc/kvServer__RangeStream.lean`).
+- **Defect.** The method contract (`grpcSsMethodOk`) returns an error grpc's server takes (`srvErrOk`) on every
+  path; the post gives it only for `¬ streamOk` (entry below), not for the `rangeCheck` error, nor for what
+  `togRPCError` returns (its spec's post has `srvErrOk e`, which the proof drops), nor for `nil`.
+- **Change.** The post adds `go_etcd_io.etcd.cache.v3.srvErrOk err` beside `levelTok` (`checkErr_srvErrOk`,
+  `togRPCError`'s post, `srvErrOk_nil`). A stronger post of a proved spec; nothing trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals").
+
+## 2026-12-21: the range stream's per-chunk step is an update (`==∗`) (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** The caller's per-chunk step of `EtcdServer.rangeStream.spec`, `EtcdServer.RangeStream.spec` and
+  `v3rpc.kvServer.RangeStream.spec`: `C osv k false -∗ rangeChunkOk … -∗ [rangeStreamPassed … -∗]
+  Ψ resp ∗ (Ξ resp nil -∗ C (some sv) (k + |c.kvs|) c.fin.isSome)`.
+- **Defect.** The step is a plain wand, so the caller cannot link what `Send` returns (`Ξ resp nil`, a fixed
+  predicate of `resp`) to the chunk it handed over: `Ψ resp`'s witnesses (the chunks sent before, the chunk's
+  key-values) are not visible to the wand that rebuilds the cursor. The method contract (`rangeDn`, the entry above)
+  needs that link: the next cursor's prefix is the old prefix and this chunk's key-values. Persistent facts of
+  `resp` cannot give it; a ghost half set by the step to `(L, c.kvs)` can, and setting it is an update.
+- **Evidence.** The handler proof (`rs_streamHandlerOk`): `Ξ resp nil` yields `srvSendTok γ (L' ++ [m])` for some
+  `L'`, `m`, with nothing tying `L'` to the cursor's `L` or `m`'s key-values to `c.kvs`.
+- **Change.** The step's conclusion is `|==> (Ψ resp ∗ (Ξ resp nil -∗ C …))` in the three specs. `rangeStream`'s proof
+  `imod`s it at its four `Send`s (its goal there is a `WP`); `EtcdServer.RangeStream` and `kvServer.RangeStream` pass
+  the step on. Weaker premises for callers' steps (more steps qualify), the same posts; nothing trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals").
+
+## 2026-12-21: the range stream's per-chunk promise: one invariant over the chunks sent so far (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** The stream specification of `/etcdserverpb.KV/RangeStream` (new: `rangeStreamSpec`, `rangeDn`,
+  `Proof/.../v3rpc/RangeStreamSpec.lean`), what `kvServer.RangeStream`'s method contract (`grpcSsMethodOk`) gives
+  each chunk sent down and what `GetStream`'s client learns. Before it the method had no stream spec (no `Dn`).
+- **Need.** `checkStream` (`examples/etcd/dist/client/compact.go` on `p3-scw7`): `GetStream` with `WithRev(r)`,
+  `WithLimit(l)`, merged by `GetStreamToGetResponse`, equals `Get` with the same options, in `Count`, `More` and every
+  key-value, when the stream ended with its last chunk (the only one with a header) and both reads succeeded.
+- **Chosen contract.** One invariant, no per-case arms: the chunk `m` at position `j` holds `rangeDn j m`: the
+  stream's request `o` (`upAt` at `0`), the chunks `L` sent before it (`downLb`, `L.length = j`), a read `sv` of
+  the store (`rangeStreamReadOk`: a `kvLogLb` of the store's log, `sv.rv` the revision a `Range` of `o` reads at
+  its header), `o`'s check passed (`rangeStreamPassed`), `m` a chunk `c` (`rangeChunkMsgOk`) whose keys are in `o`'s
+  range, and, when `o` is served exactly at `sv` (`rangeExact`: key order, no revision filter, revision `≥ 0`),
+  the key-values of `L ++ [m]` concatenated (`rsKvs`) are a prefix of the range's result at `sv`
+  (`rstream.streamKvs o sv.st`), `L`'s exactly its first `rsKvsLen L`, and `c` is `rangeChunkAt o sv (rsKvsLen L)`:
+  the last chunk (`fin`) ends at `streamLen` with the read's header revision, `Count` and `More`. One `sv` for all
+  the chunks up to `m`: with revision `0` the reads of two pages differ unless pinned, and the server pins the
+  first page's (`rstream.rpin`), which is what lets it prove the prefix. The client takes the last chunk's `Dn`:
+  the merged response is the result at `sv`, its header revision `sv.hdr`; `Get` at that revision reads the same
+  state (`rstream.stateAt_prefix`: two lower bounds of the one store log).
+- **Not covered.** A non-exact request (custom sort order or revision filter: refused by `checkRangeStreamRequest`;
+  a negative revision, `nonissues/etcd-rangestream-negative-revision-unpinned.md`) gets only the range and auth
+  facts; `checkStream` sends neither.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals"): a new stream spec over proved predicates; whatever trusted
+  statement the registration moves (`GrpcStreamMethod`, the KV registration list) goes to E on #101 as a diff first.
+
+## 2026-12-21: `checkRangeStreamRequest`'s and `kvServer.RangeStream`'s unsupported-request error says nothing grpc's server can take (#101 item 7, the method contract; zeldovich-proving-3, branch `p3-stream-mc/2026-12-21`)
+- **Spec.** `v3rpc.checkRangeStreamRequest.spec` (`Spec/.../v3rpc/checkRangeStreamRequest.lean`), its `none` arm, and
+  `v3rpc.kvServer.RangeStream.spec`'s first disjunct `⌜¬ v3rpc.streamOk o ∧ err ≠ nil⌝`.
+- **Defect.** The error returned for a custom sort order or a revision filter is only `≠ nil`: the stream method's
+  contract (`grpcSsMethodOk`) must return an error grpc's server takes (`srvErrOk`), which nothing then gives.
+- **Evidence.** `key.go:169-180` at `a6650bcb13a0`: both refusals are `status.Errorf(codes.Unimplemented, ...)`, whose
+  spec gives `statusErrOk` (`Spec/google_golang_org/grpc/status/Errorf.lean`).
+- **Change.** The `none` arm adds `go_etcd_io.etcd.cache.v3.srvErrOk err` (nil's is `srvErrOk_nil`), and
+  `kvServer.RangeStream`'s disjunct `∗ srvErrOk err`. Both are stronger posts of proved specs; nothing is trusted.
+- **Decision.** Made (untrusted, LEAD-RULES "Approvals"): stronger posts only.
+
+## 2026-12-21: bcrypt's two specs say what the hash is and what is accepted (#101 item 6's old-password check; zeldovich-proving-2, branch `p2-bcrypt/2026-12-21`)
+
+- **Spec.** `bcrypt.GenerateFromPassword.spec` and `bcrypt.CompareHashAndPassword.spec`
+  (`Spec/golang_org/x/crypto/bcrypt/`), vocabulary in `Model.lean` there.
+- **Defect.** Too weak: nothing was promised of the hash's bytes or of the comparison's answer (D-AU6), so that
+  no proof could tell that a changed password is refused.
+- **Evidence.** The code (bcrypt.go, blowfish/block.go) and `examples/premisefix/bcryptkey`;
+  `notes/axiom-review/bcrypt-nocollision.md`.
+- **Change.** The posts gain `bcrypt.isHashOf hs p` and `bcrypt.verdictBy bcrypt.rawHash h p (err = nil)`; bcrypt's
+  package fact pins its error variables, and `GenerateFromPassword` takes `crypto/rand`'s (`notes/bcrypt-errvars-hole.md`).
+  The axiom `bcrypt.noCollision_aaPw` for the workload's two passwords lands with its first use. SpecPlan's `pwHash`/`pwMatch` stay opaque.
+- **Decision.** The shape and the axiom's form: coordinator-E, #101 7931752491, approved 7932979271; zeldovich asked for the
+  fixed-pair axiom, connected to bcrypt, first.
+
+## 2026-12-21: `GetStreamToGetResponse` proved over the channel, a step below SpecPlan's spec (#101 item 7, the streamed `Get`; zeldovich-proving-3 helper, branch `p3-stream-merge/2026-12-21`)
+
+- **Spec.** `GetStreamToGetResponse.spec` (`Spec/go_etcd_io/etcd/client/v3/GetStreamToGetResponse.lean`, vocabulary
+  `rangeStreamElem` in `Proof/go_etcd_io/etcd/client/v3/RangeStream.lean`); with it github.com/golang/protobuf's
+  `proto.Merge.spec` and `proto.MessageV2.spec` (`Spec/github_com/golang/protobuf/proto/`). SpecPlan:
+  `ClientV3.GetStreamToGetResponse.spec` (over `streamAt ch γ who r Q [] false`: the cluster's answer `Q`, the
+  merged reply's kvs and `More` against it, the error post `errVal e`/`ErrCompacted`/`indefCall`).
+- **Divergence.** The real spec is stated over the channel only: Perennial's `isSpsc γ ch (rangeStreamElem F) R`
+  and `spscConsumer γ []`, each element a chunk whose `RangeResponse` is frozen at a content `c` with the
+  caller's `F j c`, or a terminal error (`closeErr` not nil). Post: the error (a nil response, the error received
+  last) or the fold `rangeRespMergeC` of the chunks from the empty message (`rangeRespDecSt`), the facts `F j c_j`
+  and the channel's close resource `R`. SpecPlan's `streamAt` (the cluster's stream protocol) has no proof yet; the
+  channel spec is what it will be proved over: `kv.GetStream`'s goroutine makes the SPSC channel, `F` carries
+  each chunk's facts from the server's stream, `R` the end of stream, and a lemma over the fold (the
+  `rangeRespMergeFold_*` laws, `etcdserverpb/PbRangeResponseMerge.lean`) gives SpecPlan's post.
+- **Change.** None to SpecPlan: the real spec is a lemma below it. SpecPlan's `GetStreamToGetResponse.spec`
+  stays the target, to be proved from this one with `kv.GetStream`'s spec.
+
+## 2026-12-21: etcd's stream interceptor contract admits server-streaming descriptors at `max = 0` (#101 item 7, the streamed range; zeldovich-proving-3 helper, branch `p3-stream-models/2026-12-21`)
+
+- **Spec.** `streamIcOk` (`Proof/google_golang_org/grpc/InvGrpcStreamer.lean`, grpc's vocabulary of a stream
+  interceptor's contract), `etcdStreamIcOk` (`client/v3/InvKVConn.lean`), `etcdNewStream.spec`
+  (`client/v3/EtcdNewStream.lean`), `Client.streamClientInterceptor.spec`, `reuseOrNewWithCallOptions.spec`,
+  `withMax.spec`, `withBackoff.spec` and `optApplyKeep` (`client/v3/InvRetry.lean`). SpecPlan: no counterpart.
+- **Defect.** `streamIcOk` (so `etcdNewStream`) takes only a client-streaming descriptor (`sd.ClientStreams' =
+  true`), so no spec of a stub of a server-streaming method (`kVClient.RangeStream`: `KV_ServiceDesc.Streams[0]`
+  sets only `ServerStreams`) can be proved over it. grpc's streamer (`grpcStreamerOk`) already takes either kind.
+  What the interceptor does on a server stream depends on its retry maximum: `streamClientInterceptor`
+  (`retry_interceptor.go`) returns grpc's streamer's stream as it is at `callOpts.max == 0`, before its
+  `desc.ClientStreams` check, and otherwise wraps it in `serverStreamingRetryingStream`, whose contract is not
+  proved. etcd installs the interceptor with `withMax(0), withBackoff(...)` (`client.go:269`), and a call whose
+  options are all grpc's scalar options (no `retryOption`: `kv.GetStream` passes the client's call options and
+  `StaticMethod`) keeps the interceptor's options (`reuseOrNewWithCallOptions` with no options returns them).
+- **Change.** (1) `streamIcOk` takes a predicate `Srv` on the call options (default `False`: the old contract):
+  its descriptor premise is `ClientStreams' = true ∨ (ServerStreams' = true ∧ Srv vs)`; `etcdStreamIcOk` is
+  it at `Srv vs` = every option a scalar grpc option, and `etcdNewStream.spec` takes the same disjunction.
+  (2) `optApplyKeep` says, optionally, what a retry option does to `max` (`some (some n)`: sets it to `n`;
+  `some none`: keeps it); `withMax n` sets it, `withBackoff` keeps it; `reuseOrNewWithCallOptions` takes one such
+  annotation per option and gives `max` of the result as their fold (`foldMax`) when the input's is known.
+  (3) `Client.streamClientInterceptor.spec` takes the annotations of its options, whose fold is `0` from any
+  start (`withMax(0)` then `withBackoff`: the dial's); its proof rules out the `max > 0` branch on a server
+  stream. Each change is a stronger spec or an added premise its one caller meets (`Client.dialSetupOpts`);
+  the existing streams (watch, lease keep-alive: bidi) keep `ClientStreams' = true`.
+  (Merged with item 6, 2026-12-21, landing batch 2: item 6 landed the same annotation of `optApplyKeep` with
+  one bound per option, `mxs : List (Option w64)` at `mxs[i]?`, and `mxAfter`; (2) is item 6's, `foldMax` gone,
+  and (3) takes `mxs` with `mxs.length = ros.length ∧ ∀ n, mxAfter mxs n = 0`, as `unaryClientInterceptor`'s.)
+- **Evidence.** `retry_interceptor.go:117-150` at the pin `a6650bcb13a0`; `client.go:269`
+  (`c.streamClientInterceptor(withMax(0), rrBackoff)`); `KV_ServiceDesc` in `rpc_grpc.pb.go:345-351`.
+## 2026-12-21: the admin `Auth_<M>_dist.specO` success arm has no lower bound on its log prefix, so `RunAuthAdmin.spec` is not provable from it (etcd-grove-d4 #101 item 6, R helper, branch `d4-s101-auth-r/2026-12-21`; DECIDED: coordinator, 2026-12-21: lower bound, mirroring KV writes)
+
+- **Spec.** The eleven `Auth_<M>_dist.specO` (`Spec/.../etcd/dist/Auth<M>DistO.lean`), through `adminRepliedD`
+  (`Proof/.../etcd/dist/AuthViewDist.lean`); server side `v3rpc.adminReplied` (`AuthService.lean`). SpecPlan: no
+  counterpart.
+- **Defect.** A success gives `adminDoneM` and `adminRecRes` at a prefix `L` before the entry, with nothing tying
+  `L` to what the caller knew committed before the call. When the step at `kvAuth L` succeeds without changing the
+  state (`.same`: `AuthDisable` at a disabled state, `AuthEnable` at an enabled one, `UserGrantRole` of a role held),
+  `adminRecRes` takes its `¬ admRec` arm: no `Q`, the `histAu1` not known fired, and nothing says it will not fire
+  later. With no lower bound, `L` may be an OLD prefix. Counter-model for `authadmin.go` step 7: `AuthDisable` is
+  answered at a set-up prefix (auth still disabled there), `.same`, unrecorded; `AuthEnable` succeeds; the
+  outstanding `AuthDisable` update then fires; anon's Put after `AuthEnable` is granted: `aaRevoked`'s panic is
+  not excluded. (Same shape, harmless for the checks, for step 4's `UserGrantRole w rw` at a step-2/3 prefix.) Go is
+  safe: the one attempt's entry is proposed after the request arrives, so its prefix extends every entry committed
+  before the call.
+- **Proposed change.** As the writes' `writeAuD`/`writeCheckedD` (`L₀`): each admin `_dist` form (and the server's
+  `adminReplied`/`adminDoneM` path) takes the caller's `srvReqLogLb γR L₀` and its success arm gives `L₀ <+: L`.
+  With it every admin call of `authadmin.go` is recorded at the exact current state (each one changes the state
+  there), so the workload's history is pinned step by step (the client's update fires exactly once, its `Q` gives
+  the log after the entry, the next call's `L₀`). Alternative: in the `¬ admRec` arm the update is returned unfired.
+- **Decision.** coordinator, 2026-12-21: lower bound, mirroring KV writes (each admin dist form takes the caller's `srvReqLogLb γR L₀`, its success arm adds `L₀ <+: L`; threaded through `v3rpc.adminReplied`/`adminDoneM`, `adminPreOn`, `SvcOnDefs`).
+
 ## 2026-12-19: `etcd_dist.authd.WatchOn_dist` restated at the auth-on table environment with one floor per watch (W2, W4 (b)), and proved; `Work.spec_dist` and `principalClient.spec` follow (etcd-grove-d4 #98 WatchOn helper won-cl, branch `d4-watchon-cl/2026-12-19`)
 
 - **Spec.** `WatchOn_dist.spec` (`Spec/.../etcd/dist/WatchOnDist.lean`; an axiom until this change);
@@ -63792,6 +63949,58 @@ No `SpecPlan/` change (its `RenewHTTP.spec` is the names-only contract; it conve
 - **Decision.** `NewRequest`: approved, coordinator-E #92 7856373158 (the `/leases`-only literal form); the rest is
   untrusted. The review (fingerprints, polarity walk, the axiom skill on the new text) on #94.
 
+### 2026-12-19, #94 interp-reach (servedist), zeldovich-proving-2 (helper A), `Serve_dist`: the lease reader side without the peers' round tripper (`etcd_dist.Serve_dist.wp_proof`) (branch `p2-servedist/2026-12-19`)
+
+Spec: `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist.lean`, `Serve_dist.spec` (the axiom in
+`Proof/.../etcd/dist/ServeDist.lean`).
+
+Defect: not false; pin gate G-6 `interp-reach`, the seven rows `interp-reach etcd_dist.Serve_dist.wp_proof
+http.{netErrRaw,reqCtxRaw,reqRestRaw,reqStreamRaw,respCloserRaw,respReaderOpq,transportOkRaw}` left by the pinH entry
+of 2026-12-16 ("`Serve_dist`: the process fact for the peer control"). The precondition's `memberUpL`/`memberUpOnL`
+hold the member's lease part `etcdstart.srvLeaseRd s E m`, i.e. `lease.srvInv`/`lease.srvInvAt`, whose first conjunct is
+the server's peer round tripper `srvPeerRt s` (`peerRt ↦□ rt ∗ transport.peerRtOk rt`), and `transport.peerRtOk` reaches
+the seven opaques through `http.roundTripperOk` (`transportOk`, `reqStream`, `netErr`, `respReader`, `respCloser`,
+`reqOwn`/`reqRest`, `reqCtxBg`/`reqCtx`).
+
+Evidence:
+- The δ-closure walk (`/shared/tmp/ps2/servedist/reach2.out`, ClosHit over `ServeDist` at `eac7befca8b`): every
+  path from the axiom to the seven goes through `srvLeaseRd → lease.srvInvAt → srvPeerRt → transport.peerRtOk`
+  (or through `Serve_dist.spec`'s default `PC := srvPeerCtl`, an `optParam` in its type, which the gate does not walk);
+  with `srvPeerRt` and `srvPeerCtl` cut, none is reached.
+- The table `etcdSvc`/`etcdSvcW`/`etcdSvcOn` (`S2Interim.lean`) has no `LeaseKeepAlive` entry: its lease entries are
+  `LeaseGrant`, `LeaseRevoke` (auth on), `LeaseLeases`, `LeaseTimeToLive`. The only proved consumer of `srvPeerRt` in
+  `Serve`'s handlers is the keep-alive's renewal contract (`v3rpc.raftLeaseRenew_of_server`, `ServerLeaseRead.lean`,
+  over `EtcdServer.LeaseRenew.spec`), i.e. `LeaseServer.LeaseKeepAlive` (etcd at the pin `a49521940`,
+  `server/etcdserver/api/v3rpc/lease.go:136`) → `EtcdServer.LeaseRenew` → `leasehttp.RenewHTTP(cctx, id, lurl,
+  s.peerRt)` (`server/etcdserver/v3_server.go:489, 554`): a method no client can call at a `Serve_dist` address.
+- `LeaseTimeToLive`'s follower path also uses `s.peerRt` (`v3_server.go:653`, `leasehttp.TimeToLiveHTTP`), but its
+  contract, the trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk` (`Proof/.../etcdserver/ImplOk.lean`,
+  statement `EtcdServer.leaseTimeToLive.spec`), takes no `srvPeerRt`: the narrowed `Serve_dist` assumes nothing of the
+  round tripper beyond what that axiom already does. The other uses of `s.peerRt` are off `Serve`'s handlers:
+  `PromoteMember` (`server.go:1524, 1547`, the Cluster service: no table entry), `getMembersVersions`
+  (`adapters.go:69`, `cluster_util.go:147`: the version monitor `Start` runs) and `getPeerHashKVs` (`corrupt.go:456,
+  471`: the corruption checker). `s.peerRt` is written once, by `NewServer` (`server.go:279, 340`).
+
+Change (implemented on `p2-servedist/2026-12-19`, not landed): `memberUpL`/`memberUpOnL` (`MemberLessor.lean`) take a
+lease slot `LR : Loc → apply.AEnv GF → lease.Mode → IProp GF` (default `fun s E m => srvLeaseRd s E m`, depending on no earlier argument; every other use unchanged),
+`Serve_dist.spec` a function `LR` (default the same, `etcdstart.srvLeaseRd`); the new `etcdstart.srvLeaseRdN s E m`
+is `srvLeaseRd` without `srvPeerRt` (the lessor's reader side and pool, its mode, its first snapshot, empty or at mode
+`none`); the axiom states `Serve_dist.spec` at `PC := ∃ γd, srvProcOk γn s mid γd` and `LR := srvLeaseRdN`. The old
+statement stays the theorem `Serve_dist.wp_proof_lit` (`ServeDistLinked.lean`: `srvLeaseRd_N`, `memberUpL_LR_mono`,
+`memberUpOnL_LR_mono` beside pinH's `PC` lemmas). Polarity (mechanical walk, 2026-12-19, over `lean` 3ac74348510: `PolReach2.lean`,
+`/shared/tmp/ps2/servedist/scripts/`, which unfolds a definition applied to an argument naming a target with the
+arguments substituted, so a slot's argument is walked where the body uses it): `srvLeaseRdN` occurs only negatively
+(`srvLeaseRdN- ← memberUpOnL- ← Serve_dist.spec+ ← Serve_dist.wp_proof+`; no `+` occurrence): a weaker precondition,
+the axiom claims more, true of Go by the evidence above. The δ-closure walk (ClosHit) still reaches `srvPeerRt` and
+the seven opaques through `Serve_dist.spec`'s own type, its `optParam` defaults `LR := srvLeaseRd` and `PC :=
+srvPeerCtl`, which the axiom overrides; with `Serve_dist.spec` cut, nothing; `etc/pin-check.py` (which does not walk
+the defaults): the seven rows gone, no new finding. No top-level statement changes; no axiom, `sorry` or `native_decide` added.
+
+Closure of the top-level statements (coordinator-E's condition, #98 7859890894): see the branch's review (the
+`etcd_robust`, `etcd_robust_nocrash`, `k8s_robust` walks); if `Serve_dist.wp_proof` or a changed definition is in one
+of their trust closures, the change also needs Frans's/Upamanyu's approval.
+
+Decision: pending coordinator-E.
 ### 2026-12-19, #98 row 6 stage 6c: the cell's permit, the generalized lend, the writer laws, `os.CreateTemp`'s no-directory fact (RECORD, before the edits; branch `defrag-6c/2026-12-19`)
 
 Ruling: coordinator-E, #98, D1 option (a) (`notes/defrag-proof/plan-6c.md` §3): 6c lands untrusted work only; `srvDfIn`
@@ -64413,6 +64622,38 @@ Decision: D1(a), coordinator-E, #98 (untrusted).
   `LEADSERVE.md` "#100 coordination"). No premise, no axiom.
 - **Decision.** Coordinator (via the d4 #100 lead), 2026-12-19.
 
+## 2026-12-19 — `Serve_dist` proved: the axiom `etcd_dist.Serve_dist.wp_proof` retired (etcd-grove-d4 Serve_dist lead, #98; branch `d4-servedist/2026-12-19`)
+
+- **`Serve_dist.wp_proof`**: axiom → theorem `Serve_dist.wp_proof (hlp : leasePeersOk) : Serve_dist.specN` (`dist/ServeOnNCLinked.lean`).
+  Defect of the axiom: its text lacked `leasePeersOk`, without which it is false of Go (coordinator-E #92 7587499593; a follower's
+  `LeaseTimeToLive` forwards to the leader's peer URLs, `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Polarity: claims less.
+  Callers: `server/AdequacyMember` passes `Henv.leasePeers`; putget/putgetk below. **Superseded by narrow R1 (2026-12-21, below):**
+  `Serve_dist.wp_proof : Serve_dist.specN` takes no premise.
+- **putget's `putget_safe.spec` and putgetk's `putgetK_safe.spec`** (top level): + `(HLeasePeers : leasePeersOk)` after `Hdbo`, the premise
+  `etcd_safe_nocrash` carries (`EtcdEnv.leasePeers`). Polarity: claims less. Decision: coordinator (2026-12-19), no new axiom (the
+  drafted `leasePeersOk_holds` interim axioms of `notes/p2-serve.md` §8 dropped); sign-off asked of Upamanyu via coordinator-E on #98.
+  **Reverted by narrow R1 (2026-12-21, below), never landed:** both statements are `lean`'s again, without `HLeasePeers`.
+- **Narrow R1 (2026-12-21, branches `d4-srvd-r1chain`, `d4-srvd-r1ax`, `d4-srvd-r1fin` on `d4-servedist-r1`)**: `leasePeersOk` replaced,
+  for `Serve_dist`, by the new trust-boundary axiom `EtcdServer.leaseTimeToLive.implOk_peerProto : implSpecPeer impl`
+  (`Proof/.../etcdserver/ImplOk.lean`, beside `implOk`, which stays unchanged for `etcd_safe`'s chain): `implOk`'s triple without
+  its leading pure premise `leasePeersOk`, true because the precondition's `isServerReqM` already carries the peer URLs' protocol
+  (`srvPeersOk`'s `srvPeerUrlsOk`: `peerAddrsOk γn`, every peer host registered at `raftProto`, whose `200` at `/leases/internal` is
+  `leaseTTLBodyOk`, `raftProto_ttlProtoOk`; `isServerReqM_peerUrlsOk`); Go evidence in its docstring (fork pin `a6650bcb13a`,
+  `v3_server.go:637-667`, `leasehttp/http.go:211-265`, `rafthttp/transport.go:158-168`). Polarity: claims more than `implOk` on the
+  same programs (no pure premise). The chain from the gRPC lease reads to both halves of `Serve_dist` is generic over
+  `leaseTimeToLive.specPeer` (`…P` lemmas; the `leasePeersOk` ones are their instances, statements unchanged), linked at
+  `EtcdServer.wp_leaseTimeToLivePeer` (`etc/link-lean-first-server.txt`, `leaseTimeToLive+Peer`). `Serve_dist.wp_proof` and
+  `wp_proof_lit` take no hypothesis; `server/AdequacyMember` no longer passes `Henv.leasePeers` (`etcd_safe`'s `EtcdEnv.leasePeers`
+  itself unchanged). Decision: coordinator (route approved for R1, 2026-12-21).
+- **`etcdstart.memberUpOnL`** (P1, P2a): + `tokRegistry ρ.rd.raft γa.tok`, + `cfg.MaxTxnOps' = W64 128`. Evidence: `R1Upd (Γ.au mid) Γ.cl`,
+  needed by every auth-on entry, has no other source than the registry (`tokRegistry_R1Upd`), which `NewServer.wp_proofGAtA` allocated
+  (`srvTokRights_install`) and dropped; `etcdstart.Serve.specAt` takes `MaxTxnOps' = 128`. Polarity: asks more of `Serve_dist`'s caller;
+  supplied by proof: `NewServer.specGAtA`'s and `NewServer.specG_dist`'s posts gain the registry (claim more, proved; no axiom reaches
+  them), `memberBuiltOnL`, `wp_Start_builtOnL`, `memberUpOnL_intro`, MainLogger's auth-on arm. Decision: coordinator (route (a)).
+- **Internal laws narrowed** (ask less): `Serve_dist.servesOff.law`, `leaseEnts_served`, `servesOff_with` take `∃ γd, srvProcOk` and
+  `srvLeaseRdN`; the crash line's auth-on run lemmas generalized over the bridge (`*_of_conv`), their statements unchanged; an unused
+  `dist.server.Assumptions` section instance dropped from `ServeOnNCLinked` and five crash/m1 files.
+- Included with it: d4-clientax's stronger watch entry (its own ledger entries) and #100 G4's `opRespRel` strengthening (its own entry above).
 ### 2026-12-19, #100, `kv.Get.specO`: over `isKvW kv γ wl dup` for any `wl` (KVO2)
 
 - **Spec.** `kv.Get.specO` (`Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`).
@@ -65112,6 +65353,317 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
 - **Change.** `kvSysT` holds `σ.leases = [] ∧ leaseZ σ.kvs` beside `gstOf σ = st`, kept by every update
   (`lz_step`); `nodeRQ` passes `leaseZ` on. The boot state has it (`kvFold_boot`: no lease; `leaseZ_of_gst0`:
   no key). The cache workload's invariant facts `HOk` carry it through its own reopenings of `kvSysT`.
+### 2026-12-21, #101 item 10, serve Maintenance.MoveLeader on the member (d4-s101-mvl-pf-sv)
+
+- **Specs.** `v3rpc.authMaintenanceServer.MoveLeader.spec`; `v3rpc.maintFields` (`Spec/.../api/v3rpc/NewMaintenanceHash.lean`);
+  `etcdMaintSvc` (`dist/MaintWire.lean`).
+- **Defect.** As Defragment's before 2026-12-19: the auth wrapper's refusal arm loses the safety (`srvErrOk`) of the
+  error it returns, which grpc's handler contract needs. The constructor's post (`maintFields`) drops the `rg` and
+  `lt` fields `maintenanceServer.MoveLeader` reads (`s.lt`, `s.rg`: the server). The auth-off Maintenance table has no
+  MoveLeader entry though the member registers the method.
+- **Change.** Retain `srvErrOk err` beside `adminWhy` in the refusal witness (Defragment's form). `maintFields` also
+  holds `rg` and `lt` (both `*EtcdServer` `s`, as `defrag` and `a`). Add `/etcdserverpb.Maintenance/MoveLeader` at
+  `maintSpecMd etcdMoveLeaderSpecV` to `etcdMaintSvc` (proved served, `moveLeader_served_at`); the client gets it
+  through its own predicate `moveLeaderService` (`moveLeaderService_of_addr`), `maintService` unchanged.
+### 2026-12-21, #101 item 7 stage 1: `EtcdServer.rangeStream` proved over its body, its spec strengthened to the chunks' content (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__rangeStream.lean`;
+  until now proved from the trust-boundary axiom `EtcdServer.rangeStream.implOk` over goose's `opaque` body).
+  SpecPlan: no counterpart. New callee spec `adjustChunkLimit.spec`.
+- **Defect.** Its chunks said only "keys of `o`'s range" (`rangeChunkIs`): nothing ties them to the store's
+  state, to one another, to `Count`/`More`/the header revision, or says that a `nil` return sent the last
+  chunk; a stream analogue of `rangeReplyOk` (the client's `GetStream`) cannot be built on it.
+- **Change.** Prove it over the translated body (goose translates `rangeStream`, `adjustChunkLimit`,
+  `initialStreamChunkLimit`; the opaque, the axiom, its `implSpec` and witness go). The new spec keeps every
+  premise and adds two the one caller (`EtcdServer.RangeStream`) discharges: a floor `srvApi.kvLogLb E.γs F`
+  and a caller-owned cursor `C : Option RangeRead → Nat → Bool → IProp GF` (`C none 0 false`, and
+  `□ ∀ osv k sv c resp, C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗ Ψ resp ∗ (Ξ resp nil -∗
+  C (some sv) (k + c.kvs.length) c.fin.isSome)`; `rangeSendOk` unchanged). Each chunk is a `RangeChunkM`
+  (key-values, and on the last one header revision, `Count`, `More`), with the read it was served from
+  (`RangeRead`: the first page's certified log extending `F` and the revision read) and, when the request is
+  served exactly (`rangeExact`: key order, no revision filter, a revision `≥ 0`, fewer than `2 ^ 62` keys in the
+  range), the slice at offset `k` of the range's result at that one read (`rangeChunkAt`), the last ending at
+  the result's end with `Count` and `More` as a unary `Range` (`withTotalCount`) gives them. The post gives the
+  cursor back: `C (some sv) k true` on `nil` (the last chunk was sent), `C osv k false` on a read error.
+- **Why the guard.** Two known Go defects make the content claim false outside it: a non-key sort target
+  without an order passes `checkRangeStreamRequest` and pages are cut in the wrong order
+  (`issues/etcd-rangestream-sort-none.md`); a negative revision is not pinned
+  (`nonissues/etcd-rangestream-negative-revision-unpinned.md`). The size bound: `count` is an `int64` and a
+  page at limit `MaxInt64` reports no `More`; the read's receipt `⧖ (logCh log)` (in `rangeReadOk`) bounds
+  it under a `receiptBound`, which the server's specs do not carry today.
+- **Evidence.** The proof (`Proof/.../etcdserver/EtcdServer__rangeStream.lean`, the pure model
+  `RangeStreamModel.lean`); `EtcdServer.RangeStream`'s proof derives its unchanged `rangeChunkIs` premise from
+  `rangeChunkOk` at the trivial cursor.
+
+### 2026-12-21, #101 item 7 stage 1 (2): `txn.Range` and the request readers it calls take the request at any fraction (zeldovich-proving-3's item-7 helper, branch `p3-stream-proofs/2026-12-21`; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`, `txn.executeRange.spec`, `txn.rangeLimit.spec`, `txn.filterRangeResults.spec`,
+  `txn.sortRangeResults.spec`, `txn.asembleRangeResponse.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/`).
+  SpecPlan: no counterpart at this granularity.
+- **Defect.** Each takes the request read-only (`txn.rangeRequestIs r o`: every field `↦□`), so the one caller
+  that owns three of its fields, `EtcdServer.rangeStream` (it writes `Key`, `Limit`, `Revision` between pages,
+  `rangeRequestOwn`), cannot call `txn.Range` without giving them up: the reason its body was a trust boundary
+  (option (B) of 2026-11-21, which named (A), "a proof over a restated `txn.Range.spec`", as the replacement).
+- **Change.** Take `txn.rangeRequestAt r dq o` (`txn/RequestAt.lean`: those three fields at `dq`, as
+  `HasRevisionFilters`/`rangeSortOrder` already do) for any `dq`, and give it back in the post. At
+  `DFrac.discard` it is `rangeRequestIs` (`rangeRequestIs_at`, `.rfl`), persistent: every other caller is
+  unchanged in substance (it passes `rangeRequestIs` at `dq := DFrac.discard`, and keeps it). Only
+  strengthening (any fraction accepted; the returned fact is the one given).
+- **Evidence.** The functions only read the request (`apply/txn/range.go`); the proofs of the six re-checked.
+
+### 2026-12-21, #101 item 7 stage 1 (3): `EtcdServer.rangeStream` takes its trace not empty (item-7 helper; RECORD before the edit)
+
+- **Spec.** `EtcdServer.rangeStream.spec`: the premise `traceutil.ownTrace t te` (any `te`) becomes
+  `traceutil.ownTrace t false`, the binder `te` goes.
+- **Defect.** Found by the proof: each page's `txn.Range` gives the trace back only when the context's trace
+  is not empty (`txn.Range.spec`: `te = false → trace = t0`); with an empty one `EnsureTrace` makes a new
+  trace and the caller's `t` is not returned, so the post's `∃ te', ownTrace t te'` cannot be shown at
+  `te = true`.
+- **Change.** Take `te = false`: the one caller (`EtcdServer.RangeStream`) passes `false` (its trace comes
+  from `EnsureTrace`, not empty). A premise the caller already meets; no other change.
+
+### 2026-12-21, #101 item 7 stage 1 (4): `txn.Range` gives the trace back not empty, `txn.Count` gives it back (item-7 helper; RECORD before the edit)
+
+- **Specs.** `txn.Range.spec`: the post's `∃ te', traceutil.ownTrace trace te'` becomes
+  `traceutil.ownTrace trace false`. `txn.Count.spec`: the post adds `∃ tr, traceutil.ownTrace tr false ∗
+  ⌜∀ t0, ot = some t0 → te = false → tr = t0⌝` (the trace its `Range` used), which it dropped.
+- **Defect.** Found by `rangeStream`'s proof, which calls `Range` once per page and `Count` before its last
+  chunk with the caller's trace: after the first page the trace's emptiness was unknown (the next `Range`
+  needs `te = false` to give the caller's trace back), and after `Count` the caller's trace was gone, so
+  `rangeStream`'s post (`∃ te', ownTrace t te'`) could not be shown.
+- **Change.** Both strengthen the post only: `Range`'s proof already returns `ownTrace trace false`
+  (`EnsureTrace`'s trace is never empty: a context's is kept only when not empty, a new one is not);
+  `Count` returns what its `Range` returned. Callers are unaffected (they may drop it).
+
+### 2026-12-21, #101 item 7 handler stage (1): `RangeStream` and `kvServer.RangeStream` take their caller's cursor; the chunk carries its runtime cells (zeldovich-proving-3's item-7 helper B, branch `p3-stream-models/2026-12-21`; RECORD before the edit)
+
+- **Specs.** `EtcdServer.RangeStream.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`),
+  `v3rpc.kvServer.RangeStream.spec` (`Spec/.../api/v3rpc/`); the chunk predicate `rangeChunkM`
+  (`Proof/.../etcdserver/RangeStreamChunk.lean`, which `EtcdServer.rangeStream.spec` is written in). SpecPlan:
+  no counterpart (RangeStream is newer than the plan).
+- **Defect.** (a) Both specs give their caller each chunk through a stateless `□ (∀ resp, <chunk> -∗ <passed> -∗
+  Ψ resp)`: the caller cannot keep state across the chunks, so the stream handler (`grpcSsMethodOk` for
+  `kvServer.RangeStream`, the stream specification `etcdRangeStreamSpec`) cannot thread its sender's token and
+  say which chunk of the stream each one is; and the chunk they give (`rangeChunkIs`, `rangeChunkOut`) says only
+  that its keys are in the range, dropping what `EtcdServer.rangeStream` proves (the read, the slice of the
+  result at the cursor: `rangeChunkOk`). (b) `rangeChunkM` keeps the chunk's fields read-only but not its
+  runtime cells, so the chunk cannot be made the registered stream reply (`pbRangeStreamResponse.send`, frozen:
+  `rangeStreamSend_of_lit` needs the hidden cells and the key-values frozen, `kvRoC`), although `rangeStream`
+  allocates every level fresh and `txn.Range` gives the key-values frozen (`txn.rangeRtIf`).
+- **Change.** (a) Both take `rangeStream`'s cursor form: `C none 0 false ∗ □ (∀ F osv k sv c resp, C osv k false
+  -∗ rangeChunkOk E F o osv k sv c resp -∗ rangeStreamPassed … -∗ Ψ' ∗ (Ξ resp nil -∗ C (some sv) (k + |c.kvs|)
+  c.fin.isSome))`, with `Ψ' = Ψ resp` for `RangeStream` and, for `kvServer.RangeStream` (whose wrapper fills the
+  header's ids before the stream's `Send`), `v3rpc.rangeFillPre cid mid Ψ resp`: `Ψ resp` given once the header,
+  if any, is filled (`hdrFilled`), what `headerFillingRangeStream.Send` takes. The floor `F` is
+  `RangeStream`'s (the read index's certified log), quantified. Posts unchanged (the cursor is not returned).
+  (b) `rangeChunkM` adds every level's `pbMsg` (no unknown fields) and the key-values' `kvRoC` (at contents with
+  no unknown fields), and takes the header's ids as a parameter `Hd` (default: owned, `hdrIdsOwn`, as before).
+  Only strengthening of what the chunk gives; the step premise is the old one when `C` is trivial.
+- **Evidence.** `rangeStream`'s proof (the cells: `pbMsg_alloc` at each allocation; `kvRoC` from `txn.Range`'s
+  `rangeRtIf`); `RangeStream`'s and `kvServer.RangeStream`'s proofs re-checked; the handler's method proof.
+
+### 2026-12-21, #101 item 7 stream context (1): one request-context predicate for the read path, below mvcc (zeldovich-proving-3's item-7 helper ctx, branch `p3-stream-ctx/2026-12-21`; RECORD before the edit)
+
+- **Specs.** The context premise of `EtcdServer.RangeStream`'s callee chain: `traceutil.EnsureTrace.spec` and
+  `txn.Range.spec`/`txn.Count.spec` (`mvcc.txnCtx`), `EtcdServer.doSerialize.spec`, `EtcdServer.rangeStream.spec`
+  (`mvcc.txnCtx`), `isReadNotify` (`InvRequest.lean`, `LinearizableReadNotify`'s triple: `mvcc.txnCtx`), mvcc's
+  `rangeKeys.spec` and the `Range` contracts of its API (`KV.Range.contract`, `Txn.Range.contract`: `mvcc.rangeCtx`).
+  SpecPlan: `Context.ctxOk` (`SpecPlan/Spec/context/Api.lean`), one bundle for every context, whose `Err.spec` /
+  `ErrDone.spec` give only `isCtxErr`.
+- **Defect.** All of them take a context of Perennial's model (`isContext`, or `doneNil`), which a stream handler's
+  context is not: grpc's stream end gives `kvServer.RangeStream` only `srvCtxWeak` (etcd's `*cancellableContext`),
+  whose `Err()` read-locks an `RWMutex` (the caller lends `levelTok v3rpc.ctxErrLvl`) and may return
+  `rpctypes.ErrGRPCNoLeader` (`noLeaderErr`). So `kvServer.RangeStream.spec`'s `context.isContext ctx cd` premise
+  cannot be met by the stream handler (`grpcSsMethodOk`). SpecPlan's `ctxOk` has the same gap (its `ErrDone.spec`
+  excludes the no-leader error and the token).
+- **Change (planned; step 1 made).** One predicate `mvcc.reqCtx κ nd ctx cd`
+  (`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/ReqCtx.lean`): `Done()` returns `nil` or `cd`'s Done channel
+  (never closed if `nd`), after whose closing `Err()`, lent `κ.tok`, returns a non-nil `κ.errIs` error;
+  `κ = mvcc.ctxK` (`emp`, `isCtxErr`) is implied by `isContext`, `doneNil`, `txnCtx`, `rangeCtx`;
+  `κ = mvcc.weakK` (`levelTok v3rpc.ctxErrLvl`, `isCtxErr ∨ noLeaderErr`) by `srvCtxWeak`; a `*valueCtx` child keeps
+  it. Step 1 (this commit): the predicate and its laws only, no spec edited. Next steps: the chain's specs take
+  `mvcc.reqCtx κ` with `κ.tok` in pre and post and `κ.errIs` in place of `isCtxErr` in their error outcomes
+  (`rangeKeysErr`, `rangeOutcome`, `readErrIs`), each with a derived lemma at `κ = ctxK` giving the old triple to
+  the unary callers. SpecPlan: `ctxOk`'s `ErrDone.spec` to be parameterized the same way (decision pending).
+- **Evidence.** Go (pin `a6650bcb13a0`): `read.go` `LinearizableReadNotify` and `kvstore_txn.go` `rangeKeys` use
+  only `<-ctx.Done()` and then `ctx.Err()`; `v3rpc/interceptor.go` `cancellableContext.Err` (`RLock`, `cancelReason`).
+
+### 2026-12-21, #101 item 7 stream context (2): `togRPCError` takes an error that matches no context error (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Spec.** `v3rpc.togRPCError.spec`'s input `v3rpc.srvErrIs err` (`InvKV.lean`), through it every handler's.
+- **Defect.** `srvErrIs` asks for `applyErrIs err`, an exact error tree at EVERY target, which a stream context's
+  error does not have: `rpctypes.ErrGRPCNoLeader` (a `*status.Error`) has an `Is` method that panics at a typed-nil
+  `*status.Error` target (grpc `internal/status/status.go:222-228`, `proto.Equal(e.s.s, tse.s.s)`), and whose
+  answer `proto.EqualStatus.spec` does not fix; its `%w` wrap (`rangeKeys`) is neither `srvErrOk` (no leaf, wraps no
+  context error) nor `notCtxTree` (a node with `GRPCStatus`). `togRPCError` itself calls `errors.Is` only at
+  `context.Canceled`'s and `context.DeadlineExceeded`'s values, then looks the error up in its map (`errKeyOk`) or
+  formats it (`Error()`): it needs no more.
+- **Change.** `srvErrIs err`'s tree conjunct becomes `applyErrIs err ∨ v3rpc.ctxNoMatch err`, where
+  `v3rpc.ctxNoMatch err` (new, `InvKV.lean`) is `notCtxTree` without its node facts: at each of the two context
+  errors' values, `errors.noMatchTree` (an error tree in which no error is the target or answers `Is` with `true`,
+  typed as the targets need: `TreeTyped` at `Canceled`'s, `deTyped` at `DeadlineExceeded`'s). `togRPCError` never
+  passes such an error through (both `errors.Is` answer `false`): its post is unchanged. Weakens the input only
+  (`notCtxTree ⊢ ctxNoMatch`); `applyErrIs` and every trusted statement unchanged. `srvErrIs` is a hypothesis in
+  `AuthServer.Authenticate.spec`'s premise (its one caller ignores it) and a premise of `kvServer.RangeStream.spec`
+  (weaker there: easier). SpecPlan: no counterpart of `srvErrIs` (its `togRPCError` is over `errOk`).
+- **Evidence.** Go `v3rpc/util.go` `togRPCError`; `togRPCError`'s proof re-checked over the disjunction.
+
+### 2026-12-21, #101 item 7 stream context (4): `rpctypesInit` says `ErrGRPCNoLeader` is a `*status.Error` pointer (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Spec.** `rpctypesInit` (`cache/v3/Base.lean`, `rpctypes`' package fact), its conjunct
+  `∃ e, ErrGRPCNoLeader ↦□ ok e ∗ statusErrOk (ok e)`.
+- **Defect.** The fact drops what `status.Error.spec`'s post gives of the error the initializer stores: its dynamic
+  type (`*status.Error` of grpc's `internal/status`) and its pointer value. A stream context's no-leader error
+  (`noLeaderErr`, which `LinearizableReadNotify` returns raw and `rangeKeys` wraps with `%w`) needs both to reach
+  `togRPCError`'s input `srvErrIs`: the type for `v3rpc.ctxNoMatch` (`v3rpc.ctxNoMatch_of_statusPtr`: no context
+  error's type), the pointer for the map lookup (`errKeyOk`).
+- **Change.** The conjunct gains, at its end, `⌜e.ty = *status.Error ∧ errors.IsPointerError e⌝` (as
+  `ErrGRPCNotSupportedForLearner`'s conjunct already has the pointer fact). A strengthening of a package fact
+  that `rpctypes`' initializer proves (`InitLinked.lean`, generated: `etc/gen-init.py` runs `status_steps(..., ptr=True)`
+  for `ErrGRPCNoLeader` and frames the type fact): untrusted, no axiom touched. Consumers that destructure the
+  conjunct gain a `-`.
+- **Evidence.** grpc v1.84.0 `internal/status/status.go:129` (`return &Error{s: s}`), `status.Error.spec`'s post;
+  etcd `api/v3rpc/rpctypes/error.go` (`ErrGRPCNoLeader = status.Error(codes.Unavailable, "etcdserver: no leader")`).
+
+### 2026-12-21, #101 item 7 stream context (5): `context.WithValue.spec` gives the new `*valueCtx`'s fields (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Spec.** `context.WithValue.spec` (`Spec/context/WithValue.lean`, a derived spec proved from the trusted
+  `context.WithValue.wp_core` by `context.WithValue.wp_proof`).
+- **Defect.** Its post drops what `wp_core` gives of the new context `c'`: `c' = &valueCtx{parent, key, v}` with its three
+  fields `↦□`. A predicate stated over `Done`/`Err` alone (`mvcc.reqCtx κ`, the read path's request context) cannot
+  be carried to `c'` by the post's fixed list of context transfers (`txnCtx`, `isContext`); `mvcc.reqCtx_valueCtx`
+  carries any such predicate from the parent field (`*valueCtx`'s `Done`/`Err` are its parent's), which
+  `traceutil.EnsureTrace` (the stream path's `WithValue` at `TraceKey{}`) needs.
+- **Change.** The post's inner `∃ c' vs` gains, as its LAST conjunct, `(∃ q, ⌜c' = interface.mk (*valueCtx) #q⌝ ∗
+  vctxField q ↦□ parent ∗ key field ↦□ key ∗ val field ↦□ v)` (persistent), exactly `wp_core`'s. A strengthening of a
+  derived post that the trusted axiom already states: no axiom or trusted statement changes. Consumers that
+  destructure the post up to its last conjunct gain a `-`.
+- **Evidence.** go1.27.3 `src/context/context.go:738` (`return &valueCtx{parent, key, val}`); `wp_core`'s post.
+
+### 2026-12-21, #101 item 7 stream context (6): mvcc's range reads take a request context (`mvcc.reqCtx κ`) (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Specs.** `mvcc.storeTxnCommon.rangeKeys.spec`, the five `Range` specs over it (`storeTxnCommon`, `storeTxnWrite`,
+  `metricsTxnWrite`, `txnReadWrite`, `readView`) and their readers' statements (`ReaderSpecs.lean`, but
+  `readView.Range.specR`, frozen at an `isContext`), the API contracts `mvcc.api.KV.Range.contract` and
+  `mvcc.api.Txn.Range.contract`; the vocabulary `mvcc.rangeKeysErr`, `mvcc.rangeOutcome`, `mvcc.rangeOutcomeC`
+  (`InvStore.lean`) and `mvcc.ctxErrDone` (`ReqCtx.lean`, not yet used by any spec).
+- **Defect.** They take the context as `rangeCtx todo` (an `isContext`, or `context.TODO()`'s), whose `Err()` borrows
+  nothing and returns a context error. A stream handler's context (`srvCtxWeak`, the read path of
+  `kvServer.RangeStream`) is neither: its `Err()` borrows `levelTok v3rpc.ctxErrLvl` and may return
+  `rpctypes.ErrGRPCNoLeader`, which `rangeKeys` then wraps with `%w`. `rangeKeys` uses of its context only `Done()`
+  (a `select`) and, once it is closed, `Err()`.
+- **Change.** Each takes `mvcc.reqCtx κ todo ctx cd ∗ κ.tok` (any `κ : mvcc.CtxErrK`, ledger "stream context (1)")
+  in place of `rangeCtx todo ctx cd`, gives `κ.tok` back, and its outcome is `rangeOutcomeC … ro κ.errIs`: the three
+  predicates gain a last parameter `E` (the class of the error wrapped, default `context.isCtxErr`, so every other
+  statement reads as before), `rangeKeysErr`'s first conjunct becomes `wrapErrOf E err` (`%w` chain ending at an
+  error of `E`; at the default it is `ctxErrorf`, `wrapErrOf_ctxErrorf`). `ctxErrDone`'s error is also `fmtErrorOk`
+  (`fmt.Errorf`'s `%w` needs it; `reqCtx_of_isContext` proves it, `reqCtx_of_srvCtxWeak` takes it of the no-leader
+  error as a premise). The old contracts are corollaries at `κ = ctxK` (`mvcc.api.KV.Range.contractCtx`,
+  `Txn.Range.contractCtx`, `contract_ctx`; `reqCtx_of_rangeCtx`), which the unary callers (txn, apply's compaction,
+  the watch stream's `sendLoop`, the mvccfull example) now use. Weaker premise, same post at `ctxK`: no trusted
+  statement changes (no axiom names these specs).
+- **Evidence.** `kvstore_txn.go:115-123` (`select { case <-ctx.Done(): return nil, fmt.Errorf("rangeKeys: context
+  cancelled: %w", ctx.Err()) default: }`); the proofs re-checked.
+
+### 2026-12-21, #101 item 7 stream context (7): the server's txn range reads and `EnsureTrace` take any request context (zeldovich-proving-3's item-7 continuation; RECORD before the edit)
+
+- **Specs.** `txn.executeRange.spec`, `txn.Range.spec`, `txn.Count.spec`; the vocabulary `txn.rangeResult`
+  (`InvRange.lean`); `traceutil.EnsureTrace.spec`.
+- **Defect.** They take the context as `mvcc.txnCtx ctx cd` (an `isContext`, or a `Done()`-`nil` one) and, for
+  `executeRange`/`Range`, `if nd then neverDone cd`. `EtcdServer.rangeStream` calls `txn.Range` and `txn.Count` with
+  the stream handler's context (`srvCtxWeak`), which is neither: its `Err()` borrows `κ.tok` and may return
+  `ErrGRPCNoLeader`. `EnsureTrace` uses nothing of its context's `Done`/`Err` (only `Value`, through
+  `traceutil.Get`, and `WithValue`), yet requires `txnCtx` to hand back one for the new context.
+- **Change.** `executeRange`/`Range`: `∀ κ : mvcc.CtxErrK`, pre `mvcc.reqCtx κ nd ctx cd ∗ κ.tok` in place of `txnCtx
+  ctx cd ∗ (if nd then neverDone cd else True)`, `κ.tok` back, and `rangeResult … κ.errIs` (`rangeResult` gains a last
+  parameter `E`, default `context.isCtxErr`, passed to its `rangeKeysErr`: every other statement reads as before).
+  `Count`: `mvcc.reqCtx κ false ctx cd ∗ κ.tok` in place of `txnCtx ctx cd`, `κ.tok` back (a count-only read never
+  checks `Done()`: its outcomes are unchanged). The old statements are corollaries at `κ = ctxK`
+  (`txn.executeRange.specCtx`/`Range.specCtx`/`Count.specCtx` with `spec_ctx`, through `mvcc.reqCtx_of_txnCtx` and
+  `reqCtx_never`), which the unary callers (`EtcdServer.Range`, `applierV3backend.Range`, `executeTxn`) use.
+  `EnsureTrace`: no `txnCtx` premise; the post's `mvcc.txnCtx ctx' {cd with Values := vs}` becomes `□ (mvcc.txnCtx ctx
+  cd -∗ mvcc.txnCtx ctx' {…})`, and it gains `□ ∀ κ nd, mvcc.reqCtx κ nd ctx cd -∗ mvcc.reqCtx κ nd ctx' {…}` (from
+  `WithValue`'s field facts, "stream context (5)", and `mvcc.reqCtx_valueCtx`). Weaker premises, the same posts at
+  `ctxK`: no axiom or trusted statement names these specs.
+- **Evidence.** `server/etcdserver/v3_server.go:199,223,255` (`txn.Range(ctx, …)`, `txn.Count(ctx, …)` in
+  `rangeStream` with the stream's context); `pkg/traceutil/trace.go` (`EnsureTrace`: `Get(ctx)`, `WithValue`).
+
+### 2026-12-21, #101 item 7 stream context (8): the errors a request leaves the server with, one class per request context (zeldovich-proving-3's item-7 continuation, step (c); RECORD before the edit)
+
+- **Specs.** New vocabulary `reqErrIs κ err` (`etcdserver/ReqErr.lean`); `mvcc.rangeKeysErr` (`InvStore.lean`), its
+  second conjunct; later in this step `EtcdServer.rangeStream.spec`, the read index's `isReadNotify`/`readErrIs` and
+  `read.Read.LinearizableReadNotify.spec`/`EtcdServer.LinearizableReadNotify.spec`, `EtcdServer.doSerialize.spec`.
+- **Defect.** The read path's error posts say `applyErrIs err` (an exact error tree at every target). Under a stream
+  handler's context (`mvcc.weakK`) the path returns `rpctypes.ErrGRPCNoLeader` (a `*status.Error`) as it is
+  (`LinearizableReadNotify`'s `ctx.Err()`) or wrapped by `rangeKeys`' `%w`, which have no such tree (`(*status.Error).Is`
+  panics at a typed-nil `*status.Error` target; "stream context (2)"): `applyErrIs` is false of them. `applyErrIs` is
+  vocabulary of trusted statements and stays as it is (lead's decision, 2026-12-21). Also, `rangeKeysErr err E` does not
+  link its outer `%w` node to the class `E`: its first conjunct (`wrapErrOf E`) is a chain of unknown prefixes, its second
+  the outer node at `rangeKeys`' prefix over some `inner` of no class, so no law can show the wrap matches no context
+  error (`v3rpc.ctxNoMatch_wrapChain` needs the prefixes).
+- **Change.** `rangeKeysErr`'s second conjunct gains `□ E inner` at its end (what `rangeKeys` returns:
+  `fmt.Errorf("rangeKeys: context cancelled: %w", ctx.Err())`, `inner` the context's error; a stronger post, proved by
+  `rangeKeys`). New `reqErrIs κ err := applyErrIs err ∨ □ κ.errIs err ∨ mvcc.rangeKeysErr err κ.errIs`: the class of
+  errors a request leaves the server with under the request context's `κ` (invariant: an apply/server error with its
+  exact tree, the context's own `Err()` error, or `rangeKeys`' `%w` of one). Laws: `reqErrIs_apply`/`_err`/`_rangeKeys`
+  (every `κ`); at `ctxK` it is `applyErrIs` (`reqErrIs_ctxK`, given the context errors' `applyErrIs` and
+  `*errors.errorString`'s method set, as `applyErrIs_ctxWrap`); at `weakK` a non-nil one is `togRPCError`'s input
+  (`v3rpc.srvErrIs_of_reqErrIs_weakK`, `StreamErr.lean`: the no-leader error and its `rangeKeys` wrap match no context
+  error). The read path's specs take `∀ κ` and return `reqErrIs κ` in place of `applyErrIs` (unary callers through
+  `_ctx` corollaries at `ctxK`, reading as before). Untrusted statements only; `applyErrIs` unchanged.
+- **Evidence.** `server/storage/mvcc/kvstore_txn.go:121`; `server/etcdserver/read/read.go:89-90` (`return ctx.Err()`);
+  `server/etcdserver/api/v3rpc/util.go` (`togRPCError`: two `errors.Is` at the context errors, the map lookup, the
+  fallback on `Error()`); the laws' proofs.
+- **Addendum (the read index, same day).** `isReadNotify` and `read.Read.LinearizableReadNotify.spec` take `∀ κ`, pre
+  `mvcc.reqCtx κ false ctx cd ∗ κ.tok` (was `mvcc.txnCtx ctx cd`), and return `κ.tok` and `(applyErrIs err ∗ readErrIs
+  err) ∨ □ κ.errIs err` (the read loop's error, or the context's own: `read.go:90`), which gives `reqErrIs κ err`
+  (`reqErrIs_of_read`); `readErrIs` itself is unchanged. The old statement is `isReadNotifyCtx`, a corollary
+  (`isReadNotify_ctx`, at `ctxK`, with `applyErrIs_of_isCtxErr`) the unary callers use. The read proof no longer
+  takes `context.ErrDone.spec` (the context's `Err()` comes from `mvcc.reqCtx`).
+
+### 2026-12-21, #101 item 7 stream context (9): `EtcdServer.AuthInfoFromCtx` takes what its proof uses of the context (zeldovich-proving-3's item-7 continuation, step (c4); RECORD before the edit)
+
+- **Spec.** `EtcdServer.AuthInfoFromCtx.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__AuthInfoFromCtx.lean`,
+  proved, untrusted).
+- **Defect.** Its premise `mvcc.txnCtx ctx cd ∨ srvCtxWeak ctx cd` is stronger than what the method needs: the proof
+  turns either disjunct into `auth.ctxDoneAny ctx` (the auth store's `Done()` premise, `isReqAuth`) and uses nothing else.
+  After `traceutil.EnsureTrace` a stream handler's context has only `mvcc.reqCtx weakK` (no `srvCtxWeak`, no `txnCtx`), so
+  `doSerialize` on the stream path cannot call it.
+- **Change.** The premise is `auth.ctxDoneAny ctx`; the binder `cd` goes (it named only the context's description in
+  the old premise). Weaker premise, same post. Callers convert by one line (`auth.ctxDoneAny_of_txnCtx`,
+  `_of_srvCtxWeak`, `mvcc.reqCtx_ctxDoneAny`). Then `EtcdServer.doSerialize.spec`'s `mvcc.txnCtx ctx cd` becomes
+  `auth.ctxDoneAny ctx` if it uses nothing else of the context (its callers convert likewise).
+- **Evidence.** `EtcdServer__AuthInfoFromCtx.lean`'s proof (the `ihave #Hda` at its start is its only use of the
+  premise); `server/etcdserver/v3_server.go` `AuthInfoFromCtx` passes `ctx` only to the auth store's
+  `AuthInfoFromCtx`/`AuthInfoFromTLS`.
+
+### 2026-12-21, #101 item 7 stream context (10): the streamed range runs on the stream handler's context (zeldovich-proving-3's item-7 continuation, step (d); RECORD before the edit)
+
+- **Specs.** `EtcdServer.RangeStream.spec`, `v3rpc.kvServer.RangeStream.spec` (proved, untrusted); vocabulary
+  `rangeWhyOut` (`ReadWhy.lean`); new law `v3rpc.noLeader_fmtErrorOk` (`StreamErr.lean`).
+- **Defect.** Both take `context.isContext ctx cd` of the stream's context, which a gRPC stream handler does not have:
+  its context is the stream's weak one (`srvCtxWeak`, whose `Err()` lends the level-4 token and may return
+  `rpctypes.ErrGRPCNoLeader`). Their error arm says `applyErrIs`, false of that error and of `rangeKeys`' `%w` of it
+  ("stream context (2)", "(8)").
+- **Change.** Premise `srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl` (was `context.isContext ctx cd`), the token given
+  back in the post. The error arm `reqErrIs mvcc.weakK err ∗ rangeWhyOut … err mvcc.weakK.errIs` (was `applyErrIs err ∗
+  rangeWhyOut … err`); `kvServer.RangeStream`'s gRPC error is `togRPCError`'s of it (`v3rpc.srvErrIs_of_reqErrIs_weakK`).
+  `rangeWhyOut` gains a last optional class `(E := context.isCtxErr)`: its `rangeKeysErr` case is `mvcc.rangeKeysErr err E`
+  and a new last case `□ E err` (the context's own error, as `LinearizableReadNotify` returns it; at the default it
+  is a context error, which `readErrIs` already allows: `Range`'s statement reads the same up to that redundant case).
+  Inside: `Tracer.Start` keeps `srvCtxWeak` (its spec's), `mvcc.reqCtx_of_srvCtxWeak` with `v3rpc.noLeader_fmtErrorOk`
+  (`rpctypes`' package facts: the no-leader error is a `*status.Error` whose `Error()` is stable, no `Format`) gives
+  `reqCtx weakK`, `EnsureTrace` carries it, the read index and `rangeStream` run at `weakK`, `doSerialize` takes
+  `auth.ctxDoneAny` ("(9)"). The trace premise (`traceutil.ctxTraceIs`) stays a premise.
+- **Evidence.** `server/etcdserver/v3_server.go` `RangeStream` (`ctx := rs.Context()`); grpc's stream handler context
+  (`srvCtxWeak`, `SrvCtxWeak.lean`); the proofs.
+### 2026-12-21, #101 item 10, the auth wrapper's MoveLeader refusal keeps `srvErrOk` (d4-s101-mvl-fn)
+
+- **Spec.** `v3rpc.authMaintenanceServer.MoveLeader.spec`.
+- **Defect.** As Defragment's before 2026-12-19: the auth wrapper's refusal arm loses the safety (`srvErrOk`) of the
+  error it returns (`togRPCError`'s), which grpc's handler contract needs to serve the method.
+- **Change.** Retain `srvErrOk err` beside `adminWhy` in the refusal witness (Defragment's form). The proof already
+  had the fact (`togRPCError_out`); two lines.
 ### 2026-12-21, #101 item 8 (and item 11): `kv.Do.spec` gets its transaction arm (etcd-grove-d4 lead 101-8, branch `d4-s101-ord-fn/2026-12-21`, RECORD before the edit)
 
 - **Spec.** `kv.Do.spec` (`Spec/go_etcd_io/etcd/client/v3/kv__Do.lean`), its generic form `kv.Do.specG`
@@ -65285,3 +65837,95 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `mrunL (delIn key e prev)` at the view; `Call_ns.spec`'s post takes `leaseZ σ.kvs` of the raw state (the view's
   key-values are the raw ones' with keys stripped, leases kept). `kvSysNs0`/`kvSysNs` carry `σ.leases = [] ∧ leaseZ
   σ.kvs` (as W3's `kvSysT`), kept by each step (`lz_step`), `nodeRQNs` carries `leaseZ σ.kvs` (as `nodeRQ`).
+### 2026-12-21, #101 items 4/10: `authMaintenanceServer.Status`'s refusal keeps `srvErrOk` (zeldovich d4, branch `d4-status-srv/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `v3rpc.authMaintenanceServer.Status.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__Status.lean`).
+- **Defect.** On the guard's refusal (`requireAuthInfo` fails, `togRPCError`, `maintenance.go:381-383`) the post gave
+  the reason `authedWhy` but dropped `togRPCError`'s `srvErrOk` of the returned error, which the gRPC handler contract
+  (`grpcHandlerOkMd`) needs for every non-nil error: the Status handler on the registered receiver was unprovable.
+- **Evidence.** `togRPCError_out` already gives it (`Hsafe`); the proof discarded it (`-`). Same defect and fix as
+  `authMaintenanceServer.MoveLeader` (2026-12-21, #101 item 10, 9560e15cbf3) and `Defragment`/`Alarm` (#98).
+- **Change.** The refusal's reason becomes `fun e0 => authedWhy … e0 ∗ srvErrOk err` (Defragment's form). Stronger post;
+  no premise changes; the one-line proof change keeps `Hsafe`.
+
+### 2026-12-21, the keep-alive TTL step, server side (zeldovich-proving-2 helper, branch `p2-ka-ttlsrv/2026-12-21`, RECORD before the edit)
+
+- **Goal.** The dist workload's `keepAliveCheck` (`examples/etcd/dist/client/lease.go`) panics when a successful
+  renewal answers a TTL other than the grant's. The server answers both from the lessor's TTL record of the lease,
+  the cluster's clamp of the requested TTL (`/shared/tmp/ps2/keepalive/ttl-design.md`); no spec of the renewal path
+  says so.
+- **New vocabulary.** `ttlKN γk id t` (`InvRequest.lean`, beside `ttlK`): `ttlK` with the prefix's grant ids distinct,
+  the start log lease-free and the deployment revocable, so that two agree without the KV invariant (`ttlKN_agree`,
+  `LeaseCloseLemmas.lean`; introduced by `ttlKN_of_ttlK`, `ttlKN_of_ttlRec`).
+- **Defect (B).** `lease.lessor.Renew.spec`: its nil arm's TTL record `lease.ttlRec γl id ttl` is only under S3
+  (`⌜xS3⌝ -∗`), which no closed theorem discharges, though the proof has it unconditionally (`lessor_ttlRec`, before
+  the S3 split). **Change**: also `lease.ttlRec γl id (sint.Z ttl)` in the nil arm, outside S3. A strengthening.
+- **Defect (C).** `EtcdServer.leaseRenewAsPrimary.spec`: on `nil`, nothing of the TTL. **Change**: also
+  `⌜γr.kv.lm = .revocable⌝ -∗ ttlKN γr.kv id ttl` in the nil arm (from (B)'s record through the claim tie's TTL pin,
+  `srvWPins`). A strengthening.
+- **Defect (D).** `EtcdServer.LeaseRenew.spec`: on `nil`, nothing of the TTL. **Not changed yet (blocked)**: the
+  leader's arm has `ttlKNr γr.kv id ttl` by (C), but the follower's arm (`RenewHTTP` to the leader's peer URL, whose
+  protocol is `raftProto (netRh γn)` of a network `γn` that `waitLeader`'s `srvLeaderUrls` only gives existentially)
+  needs a tie between `γn`'s answer claim and the server's KV names, which no server fact carries (`srvPeerUrlsOk`
+  names only the raft names); see the session's report.
+- **Defect (E).** v3rpc's `renewAns`/`raftLeaseRenew`/`kaDn`/`kaStreamSpec`: a response carries nothing of the
+  TTL. **Change**: a content parameter `Kt : w64 → w64 → IProp GF` (default `fun _ _ => True`, so the existing
+  statements read as before), carried by `renewAns`'s nil arm (`Kt id ttl`) and `kaDn`'s non-zero disjunct
+  (`Kt r.1 r.2`); the server's linking will instantiate it with the server's TTL fact once (D) gives it (until then
+  `raftLeaseRenew_of_server` is at the default).
+
+### 2026-12-21, #101 item 2: a `LeaseKeepAlive` stream entry in the dist view's table (zeldovich-proving-2, branch `p2-keepalive-sd/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `etcdLeaseSvc γl γk lm` (`examples/etcd/dist/S2Interim.lean`), which `etcdSvc`, `Serve_dist`'s table, reads.
+- **Defect.** The table has no entry for `/etcdserverpb.Lease/LeaseKeepAlive`, so no dist client can open the
+  keep-alive stream (`KeepAlive`/`KeepAliveOnce`), though every member registers and serves it (`v3rpc.Server`'s
+  `Lease_ServiceDesc`): the extended lease workload of #101 item 2 (approved #101 7910832138) is unprovable.
+- **Change.** In the revocable lease mode, a stream entry at the keep-alive messages' wire parts: requests
+  `kaUpV` (ghost bounds `0`), responses `etcdKaDnV γk` (the `j`th answers the `j`th request's ID, and unless its
+  TTL is `0` carries `kaKtV γk id ttl`), clients' fact `etcdKaSpecV γk` (one way, as the `Watch` entry's).
+  `kaKtV` is `True` here; step 4 (the TTL check) makes it the cluster's TTL fact, its own ledger entry. Other
+  modes: no entry. Served by a member from the keep-alive handler's run contract (`v3rpc.etcd_ka_served_chain`).
+  A stronger table (more promised); `Serve_dist`'s text changes: carried on d4's retirement branch.
+### 2026-12-21, keep-alive stream served: the loop's resources lent per thread (zeldovich-proving-2 helper, branch `p2-ka-served/2026-12-21`, RECORD before the edit)
+
+- **Spec.** `v3rpc.LeaseServer.LeaseKeepAlive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/LeaseServer__LeaseKeepAlive.lean`);
+  new vocabulary `v3rpc.forkLoan` (`v3rpc/InvLeaseKeepAlive.lean`).
+- **Defect.** The handler took the loop's resources `S' ∗ A.revR` (the renewals' per-call resources and the
+  header's revision reader) from its caller and gave back only `levelTok v3rpc.ctxErrLvl`: `lease.go` forks the loop
+  (`go func() { errc <- ls.leaseKeepAlive(stream) }()`) and returns on `stream.Context().Done()` without waiting
+  for it, so the goroutine keeps them. grpc's stream run contract (`grpcStreamMethodOk`) needs the run's slot back
+  when the handler returns (its loans go back to the server's pools), so the handler could not be served
+  (`etcd_ka_served`): a resource the caller lends cannot outlive the call.
+- **Change.** The handler takes, in place of `S' ∗ A.revR ∗ ⌜5 ≤ threadBound GF⌝`, a persistent loan
+  `v3rpc.forkLoan iprop(S' ∗ A.revR ∗ levelTok v3rpc.ctxErrLvl)` (`□ (threadTok -∗ £ 1 ={⊤}=∗ P ∗ (P ={⊤}=∗
+  threadTok))`): the forked goroutine exchanges its own thread token for the loop's resources (and the level it
+  lends the renewals) and gives them back for it when the loop returns, as watch's receive loop borrows from the
+  pools of levels 2 and 3. Its caller keeps only `levelTok v3rpc.ctxErrLvl` lent, returned. The server meets the
+  loan from its pools (`srvKaLoan`: levels 1-3 of the goroutine's token borrow `srvLgReader`, `srvLeadTimeReader ∗
+  E.RD`, the run pool's store reader, read-loop and `bemu` slots; level 0 and level 4 are its own), at `S' :=
+  E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr` (`raftLeaseRenew_server`'s) and `A.revR =
+  mvccReaders E.γ 1`. `leaseKeepAlive.spec` (the loop) is unchanged. Its only users: `Link`, the client port
+  table (which names the spec), and the new `ka_streamHandlerOk`.
+- **Second change, same entry (RECORD before the edit).** Both posts, `LeaseServer.LeaseKeepAlive.spec`'s and
+  `LeaseServer.leaseKeepAlive.spec`'s, add `srvErrOk err`: grpc's stream run contract (`grpcStreamHandlerOk`) needs
+  the handler's error to be one `status.FromError` takes, and neither post said anything of it. The loop returns
+  `nil` (`io.EOF`), a failed `Recv`'s or `Send`'s error (`statusErrOk`, `srvStreamIs`'s) or `togRPCError`'s
+  (`togRPCError_plain`: `srvErrOk`); the handler returns the loop's (the `errc` channel's content now carries it)
+  or the weak context's error after `Done` (`srvErrOk_of_weakErr`). A strengthening of the posts.
+
+### 2026-12-21, keep-alive stream in the dist table: `srvLeaseRdN` keeps the peers' round tripper (zeldovich-proving-2 helper, branch `p2-ka-served/2026-12-21`, RECORD before the edit; supersedes the 2026-12-19 narrowing "#94 interp-reach (servedist)")
+
+- **Spec.** `etcdstart.srvLeaseRdN` (`Proof/.../etcd/dist/MemberLessor.lean`), hence `Serve_dist.specN`'s member
+  (`LR := srvLeaseRdN`, the statement of the theorem `Serve_dist.wp_proof`) and `Serve_dist.servesOff.law`'s premise.
+- **Why.** The 2026-12-19 entry dropped `srvPeerRt s` from the member's lease part because the table had no
+  `LeaseKeepAlive` entry and `Serve_dist.wp_proof` was then an axiom (the peers' round tripper reaches net/http's sealed
+  client predicates, pin gate G-6). Both reasons are gone: the view table now has the keep-alive stream in the
+  revocable mode (`etcdLeaseSvc`, #101 item 2), whose renewal forwards to the leader over `s.peerRt`
+  (`EtcdServer.LeaseRenew` -> `leasehttp.RenewHTTP`, `raftLeaseRenew_of_server`), so serving it needs `srvPeerRt s`
+  (`v3rpc.etcd_ka_served_chain`); and `Serve_dist.wp_proof` is a theorem (`ServeOnNCLinked.lean`).
+- **Change.** `srvLeaseRdN s E m` gains `srvPeerRt s` (first conjunct, as `lease.srvInv`'s); `srvLeaseRd_N` still
+  holds (`lease.srvInv_peerRt`/`srvInvAt_peerRt`), so `Serve_dist.wp_proof_lit` (at `srvLeaseRd`) is unchanged; the
+  narrower `Serve_dist.specN` asks one more persistent fact of its member, which every member gives (its `srvLeaseRd`).
+  `ServesLeaseAt`'s entries (`ServeOffLinked.lean`) exclude the keep-alive name; `servesOff_registered` serves it
+  itself (`kaEnt_served`), from the member's lessor reader side and round tripper (`kaReadyAt`, a premise the
+  member's lease part meets: `srvLeaseRdN`, or a restarted member's `memberLeaseReady`).

@@ -92,18 +92,18 @@ theorem metricsTxnWrite_RangeT
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     ∀ (trace : Loc) (mw s : Loc) (γ : StoreNames) (kind : TxnKind)
-      (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
+      (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
       (key endk : GoSlice) (k e : GoString) (ro : RangeOptions) (crev : Int) (te : Bool),
     {{ pkgInit ∗ isTxnT mw s γ trace kind crev iprop(True) iprop(True) ∗
-        traceutil.ownTrace trace te ∗ rangeCtx todo ctx cd ∗ key ↦*□ k ∗ endk ↦*□ e }}
+        traceutil.ownTrace trace te ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗ endk ↦*□ e }}
       (App (App (App (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"Range"))
         (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
     {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-        ⌜todo = true → r ≠ null⌝ ∗ isTxnT mw s γ trace kind crev iprop(True) iprop(True) ∗
+        ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ isTxnT mw s γ trace kind crev iprop(True) iprop(True) ∗
         traceutil.ownTrace trace te ∗
-        rangeOutcomeC r err kind.readLog kind.readRev crev (decide (endk = slice.nil)) k e ro }} := by
-  intro trace mw s γ kind ctx cd todo key endk k e ro crev te
-  wp_start as ⟨Htx, Hte, #Hctx, #Hkey, #Hend⟩
+        rangeOutcomeC r err kind.readLog kind.readRev crev (decide (endk = slice.nil)) k e ro κ.errIs }} := by
+  intro trace mw s γ kind κ ctx cd todo key endk k e ro crev te
+  wp_start as ⟨Htx, Hte, #Hctx, Hκ, #Hkey, #Hend⟩
   cases kind with
   | read log rev =>
     simp only [isTxnT, TxnKind.readLog, TxnKind.readRev]
@@ -116,15 +116,15 @@ theorem metricsTxnWrite_RangeT
     (try wp_auto)
     ihave #Hs' : isStore s (γ.withPhys p) $$ []
     · rw [isStore_withPhys]; iexact Hs
-    wp_apply (hRange tr s trace ti rt (γ.withPhys p) log rev ctx cd todo key endk k e ro te crev
+    wp_apply (hRange tr s trace ti rt (γ.withPhys p) log rev κ ctx cd todo key endk k e ro te crev
         iprop(True))
-      $$ [$Hs' $Htr $Hrd $Hti $Hctx $Hkey $Hend $Hmu $Hte]
-      as %r %err ⟨%Htodo, Hti, Hmu, Hrd, Hte, Hout⟩
+      $$ [$Hs' $Htr $Hrd $Hti $Hctx $Hκ $Hkey $Hend $Hmu $Hte]
+      as %r %err ⟨%Htodo, Hκ, Hti, Hmu, Hrd, Hte, Hout⟩
     (try wp_auto)
     iapply HΦ
     isplitl []
     · ipureintro; exact Htodo
-    iframe Hout Hte
+    iframe Hout Hte Hκ
     iunfold isTxnReadT
     iexists p, trw, tr, ti, rt, (ranges + W64 1)
     iframe
@@ -134,13 +134,13 @@ theorem metricsTxnWrite_RangeT
     iunfold isTxnWriteT at Htx
     iNamed Htx
     (try wp_auto)
-    wp_apply (hRangeW trace tw s γ ilog pend ctx cd todo key endk k e ro te crev iprop(True))
-      $$ [$Htw $Hctx $Hkey $Hend $Hte] as %r %err ⟨%Htodo, Htw, Hte, Hout⟩
+    wp_apply (hRangeW trace tw s γ ilog pend κ ctx cd todo key endk k e ro te crev iprop(True))
+      $$ [$Htw $Hctx $Hκ $Hkey $Hend $Hte] as %r %err ⟨%Htodo, Hκ, Htw, Hte, Hout⟩
     (try wp_auto)
     iapply HΦ
     isplitl []
     · ipureintro; exact Htodo
-    iframe Hout Hte
+    iframe Hout Hte Hκ
     iunfold isTxnWriteT
     iexists tw, (ranges + W64 1)
     iframe
@@ -156,8 +156,8 @@ theorem metricsTxnWrite.Range.wp_api
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     ∀ t : Loc, Txn.Range.contract (GF := GF) (go.GoType.PointerType metricsTxnWrite.ty) #t := by
-  intro t0 (γ : mvcc.StoreNames) trace te k ctx cd todo key endk kk e ro
-  iintro %Φ ⟨#Hpkg, Htx, Htrc, #Hctx, #Hkey, #Hend⟩ HΦ
+  intro t0 (γ : mvcc.StoreNames) trace te k κ ctx cd todo key endk kk e ro
+  iintro %Φ ⟨#Hpkg, Htx, Htrc, #Hctx, Hκ, #Hkey, #Hend⟩ HΦ
   iunfold mvccTxn at Htx
   cases k with
   | read σ =>
@@ -170,17 +170,17 @@ theorem metricsTxnWrite.Range.wp_api
     ihave Htx : isTxnT t0 s γ trace (.read σ.log (W64 ((σ.log.length : Int) - 1))) σ.crev
         iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace t0 s γ _ ctx cd todo key endk kk e ro σ.crev te)
-      $$ [Htx Htrc] [HΦ Hback]
-    · iframe Hpkg Htx Htrc Hctx Hkey Hend
+    iapply (metricsTxnWrite_RangeT hRange hRangeW trace t0 s γ _ κ ctx cd todo key endk kk e ro σ.crev te)
+      $$ [Htx Htrc Hκ] [HΦ Hback]
+    · iframe Hpkg Htx Htrc Hctx Hκ Hkey Hend
     inext
-    iintro %r %err ⟨%Htodo, Htx, Htrc, Hout⟩
+    iintro %r %err ⟨%Htodo, Hκ, Htx, Htrc, Hout⟩
     simp only [TxnKind.readLog, TxnKind.readRev]
     ihave Hout : rangeOutcomeC r err σ.log (W64 (σ.rev : Int)) σ.crev (decide (endk = slice.nil)) kk e
-        ro $$ [Hout]
+        ro κ.errIs $$ [Hout]
     · rw [← reach_rev hre]; iexact Hout
     iapply HΦ
-    iframe Htrc Hout
+    iframe Htrc Hout Hκ
     isplitr
     · ipureintro; exact Htodo
     isplitl
@@ -203,14 +203,14 @@ theorem metricsTxnWrite.Range.wp_api
     ihave Htx : isTxnT t0 s (γ.withPhys p) trace (.write σ.log pend puts deletes putSize) σ.crev
         iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace t0 s (γ.withPhys p) _ ctx cd todo key endk kk
-        e ro σ.crev te) $$ [Htx Htrc] [HΦ Hback]
-    · iframe Hpkg Htx Htrc Hctx Hkey Hend
+    iapply (metricsTxnWrite_RangeT hRange hRangeW trace t0 s (γ.withPhys p) _ κ ctx cd todo key endk kk
+        e ro σ.crev te) $$ [Htx Htrc Hκ] [HΦ Hback]
+    · iframe Hpkg Htx Htrc Hctx Hκ Hkey Hend
     inext
-    iintro %r %err ⟨%Htodo, Htx, Htrc, Hout⟩
+    iintro %r %err ⟨%Htodo, Hκ, Htx, Htrc, Hout⟩
     simp only [TxnKind.readLog, TxnKind.readRev]
     iapply HΦ
-    iframe Htrc Hout
+    iframe Htrc Hout Hκ
     isplitr
     · ipureintro; exact Htodo
     isplitl
@@ -229,52 +229,52 @@ theorem ro_Range
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) (n : Nat) :
     ∀ (ty : go.GoType) (v : val) (mw s : Loc) (γ : StoreNames) (trace : Loc) (log : Log)
-      (rev : w64) (crev : Int) (te : Bool) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+      (rev : w64) (crev : Int) (te : Bool) (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (todo : Bool) (key endk : GoSlice) (k e : GoString) (ro : RangeOptions),
     {{ pkgInit ∗ roWrap n (interface.mkOk ty v) mw ∗
         isTxnReadT mw s γ trace log rev crev iprop(True) iprop(True) ∗ traceutil.ownTrace trace te ∗
-        rangeCtx todo ctx cd ∗ key ↦*□ k ∗ endk ↦*□ e }}
+        mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗ endk ↦*□ e }}
       (App (App (App (App (Val #(methods ty go!"Range" v)) (Val #(GoInterface.ok ctx))) (Val #key))
         (Val #endk)) (Val #ro))
     {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-        ⌜todo = true → r ≠ null⌝ ∗ roWrap n (interface.mkOk ty v) mw ∗
+        ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ roWrap n (interface.mkOk ty v) mw ∗
         isTxnReadT mw s γ trace log rev crev iprop(True) iprop(True) ∗ traceutil.ownTrace trace te ∗
-        rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro }} := by
+        rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro κ.errIs }} := by
   induction n with
   | zero =>
-    intro ty v mw s γ trace log rev crev te ctx cd todo key endk k e ro
+    intro ty v mw s γ trace log rev crev te κ ctx cd todo key endk k e ro
     simp only [roWrap]
-    iintro %Φ ⟨#Hpkg, %h, Htx, Hte, #Hctx, #Hkey, #Hend⟩ HΦ
+    iintro %Φ ⟨#Hpkg, %h, Htx, Hte, #Hctx, Hκ, #Hkey, #Hend⟩ HΦ
     have h' := h
     rw [interface_mkOk_inj] at h'
     obtain ⟨rfl, rfl⟩ := h'
     ihave Htx : isTxnT mw s γ trace (.read log rev) crev iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace mw s γ (.read log rev) ctx cd todo key endk k
-        e ro crev te) $$ [Htx Hte] [HΦ]
-    · iframe Hpkg Htx Hte Hctx Hkey Hend
+    iapply (metricsTxnWrite_RangeT hRange hRangeW trace mw s γ (.read log rev) κ ctx cd todo key endk k
+        e ro crev te) $$ [Htx Hte Hκ] [HΦ]
+    · iframe Hpkg Htx Hte Hctx Hκ Hkey Hend
     inext
-    iintro %r %err ⟨%Htodo, Htx, Hte, Hout⟩
+    iintro %r %err ⟨%Htodo, Hκ, Htx, Hte, Hout⟩
     simp only [isTxnT, TxnKind.readLog, TxnKind.readRev]
     iapply HΦ
-    iframe Htx Hte Hout
+    iframe Htx Hte Hout Hκ
     ipureintro
     first | exact Htodo | exact ⟨Htodo, h⟩
   | succ m ih =>
-    intro ty v mw s γ trace log rev crev te ctx cd todo key endk k e ro
+    intro ty v mw s γ trace log rev crev te κ ctx cd todo key endk k e ro
     simp only [roWrap]
-    iintro %Φ ⟨#Hpkg, ⟨%trw, %ty', %v', %h, Hf, Hw⟩, Htx, Hte, #Hctx, #Hkey, #Hend⟩ HΦ
+    iintro %Φ ⟨#Hpkg, ⟨%trw, %ty', %v', %h, Hf, Hw⟩, Htx, Hte, #Hctx, Hκ, #Hkey, #Hend⟩ HΦ
     have h' := h
     rw [interface_mkOk_inj] at h'
     obtain ⟨rfl, rfl⟩ := h'
     rw [method_unfold (t := go.GoType.PointerType txnReadWrite.ty) (m := go!"Range")]; wp_call
     (try wp_auto)
-    iapply (ih ty' v' mw s γ trace log rev crev te ctx cd todo key endk k e ro) $$ [Hw Htx Hte] [HΦ Hf]
-    · iframe Hpkg Hw Htx Hte Hctx Hkey Hend
+    iapply (ih ty' v' mw s γ trace log rev crev te κ ctx cd todo key endk k e ro) $$ [Hw Htx Hte Hκ] [HΦ Hf]
+    · iframe Hpkg Hw Htx Hte Hctx Hκ Hkey Hend
     inext
-    iintro %r %err ⟨%Htodo, Hw, Htx, Hte, Hout⟩
+    iintro %r %err ⟨%Htodo, Hκ, Hw, Htx, Hte, Hout⟩
     iapply HΦ
-    iframe Htx Hte Hout
+    iframe Htx Hte Hout Hκ
     isplitr
     · ipureintro; exact Htodo
     iexists trw, ty', v'
@@ -286,24 +286,24 @@ theorem txnReadWrite.Range.wp_api
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     ∀ t : Loc, Txn.Range.contract (GF := GF) (go.GoType.PointerType txnReadWrite.ty) #t := by
-  intro t0 (γ : mvcc.StoreNames) trace te k ctx cd todo key endk kk e ro
-  iintro %Φ ⟨#Hpkg, Htx, Htrc, #Hctx, #Hkey, #Hend⟩ HΦ
+  intro t0 (γ : mvcc.StoreNames) trace te k κ ctx cd todo key endk kk e ro
+  iintro %Φ ⟨#Hpkg, Htx, Htrc, #Hctx, Hκ, #Hkey, #Hend⟩ HΦ
   iunfold mvccTxn at Htx
   cases k with
   | read σ =>
     simp only [mvccTxnI, MTxn.readLog, MTxn.readRev, MTxn.state]
     icases Htx with ⟨%mw, %s, %n, %hre, Htx, Hback, Hwrap⟩
     ihave %Hsm := isTxnReadT_small _ _ _ _ _ _ _ _ _ $$ [$Htx]
-    iapply (ro_Range hRange hRangeW n _ _ mw s γ trace σ.log _ σ.crev te ctx cd todo key endk kk e ro)
-      $$ [Hwrap Htx Htrc] [HΦ Hback]
-    · iframe Hpkg Hwrap Htx Htrc Hctx Hkey Hend
+    iapply (ro_Range hRange hRangeW n _ _ mw s γ trace σ.log _ σ.crev te κ ctx cd todo key endk kk e ro)
+      $$ [Hwrap Htx Htrc Hκ] [HΦ Hback]
+    · iframe Hpkg Hwrap Htx Htrc Hctx Hκ Hkey Hend
     inext
-    iintro %r %err ⟨%Htodo, Hwrap, Htx, Htrc, Hout⟩
+    iintro %r %err ⟨%Htodo, Hκ, Hwrap, Htx, Htrc, Hout⟩
     ihave Hout : rangeOutcomeC r err σ.log (W64 (σ.rev : Int)) σ.crev (decide (endk = slice.nil)) kk e
-        ro $$ [Hout]
+        ro κ.errIs $$ [Hout]
     · rw [← reach_rev hre]; iexact Hout
     iapply HΦ
-    iframe Htrc Hout
+    iframe Htrc Hout Hκ
     isplitr
     · ipureintro; exact Htodo
     isplitl

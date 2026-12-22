@@ -82,6 +82,7 @@ public import Perennial.Proof.errors
 public import Perennial.Proof.io
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 public import Proof.net.http.NetCtx
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 
 @[expose] public section
 
@@ -613,8 +614,18 @@ chain holds only grpc's, otel's and the transport's links (`TestRunCtxChain`). (
 T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`). (pinE
 grpcerr, 2026-12-16, #94) The error of a failed `RecvMsg` or `SendMsg` is of one of `srvStreamErrTy`'s
 dynamic types (a `*status.Error`, an `*errors.errorString`, the model's `connectionError`), stated
-first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line);
-`srvRawStreamIs_old` gives the arms without it. -/
+first in the arm: grpc's `*serverStream`'s errors (`srvStreamErrTy` has the model's file:line); a
+failed `SendMsg`'s is a `*status.Error` (`srvSendErrTy`, #101 item 7, 2026-12-21);
+`srvRawStreamIs_old` gives the arms without it. (#101 item 7, 2026-12-21, approved by coordinator-E,
+#101 7911565260) `ci` holds nothing at etcd's `traceutil.TraceKey{}`, in the chain form
+(`context.ctxValue ci traceutil.traceKeyVal (· = nil)`): what `grpcRunCtx ci` already says at `ci` of
+every key of a `go.etcd.io/etcd/...` named type, in the form `context.value()` walks, so that etcd's
+stream interceptor's `WithCancel` child carries it (`v3rpc.wrapperTrace`); grpc, its transport and
+otelgrpc build the run context (grpc-go v1.84.0 `internal/transport/http2_server.go:544,1519`,
+`server.go:1072-1075,1306,1429,1538-1590`) and none stores under that key (etcd stores one only after
+the handler starts); `TestRunCtxChain` and `TestRunCtxChainEtcdInterceptor` check `Value(TraceKey{})`
+is `nil` at a real handler's context, raw and through etcd's stream interceptor
+(`srvRawStreamIs_trace` gives it). -/
 def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) : IProp GF :=
@@ -635,13 +646,13 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
       {{ (err : GoInterface), RET #err; Rep.send l m ∗
           ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜srvStreamErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
             go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗
-    http.netCtxOkC ci)
+    http.netCtxOkC ci ∗ _root_.Perennial.context.ctxValue ci traceutil.traceKeyVal (· = GoInterface.nil))
 
 instance srvRawStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -679,7 +690,7 @@ theorem srvRawStreamIs_old (st : GoInterface) (γ : StreamNames) (Req Rep : Stre
     http.netCtxOkC ci) := by
   iintro #H
   iunfold srvRawStreamIs at H
-  icases H with ⟨%si, %Hst, %Hk, #HRecv, #HSend, #HCtx, #H1, #H2, #H3, #H4, #H5⟩
+  icases H with ⟨%si, %Hst, %Hk, #HRecv, #HSend, #HCtx, #H1, #H2, #H3, #H4, #H5, -⟩
   iexists si
   isplitr
   · ipureintro; exact Hst
@@ -706,6 +717,38 @@ theorem srvRawStreamIs_old (st : GoInterface) (γ : StreamNames) (Req Rep : Stre
     · ileft; iexact H1
     · iright; iexact H2
 
+/-- **grpc's run context holds nothing at etcd's `TraceKey{}`, in the chain form** (`srvRawStreamIs`'s
+last conjunct, #101 item 7): what a `WithCancel` child of `ci` carries (`ctxValueFrom`). -/
+theorem srvRawStreamIs_trace (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
+    (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢
+      _root_.Perennial.context.ctxValue ci traceutil.traceKeyVal (· = GoInterface.nil) := by
+  iintro #H
+  iunfold srvRawStreamIs at H
+  icases H with ⟨%si, -, -, -, -, -, -, -, -, -, -, #Ht⟩
+  iexact Ht
+
+/-- **A run's context carries no trace** (`traceutil.ctxTraceIs ci none`, what `v3rpc.srvCall`
+needs, unit P1b): `TraceKey` is a type of etcd's packages, under which the server's runtime sets no
+value (`grpcRunCtx`, part of the trusted runtime). (Moved here from `client/v3/Results.lean`, #101
+item 7, for `srvRawStreamIsW_of_raw`.) -/
+theorem ctxTraceIs_none_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ traceutil.ctxTraceIs ci none := by
+  iintro #H
+  iunfold grpcRunCtx at H
+  icases H with ⟨#H, -⟩
+  unfold traceutil.ctxTraceIs
+  iintro !> %Φ HΦ
+  simp only [traceutil.traceKeyVal, go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]
+  iapply H
+  · ipureintro
+    exact ⟨go!"pkg/v3/traceutil.TraceKey", rfl⟩
+  inext
+  iapply HΦ
+  ipureintro
+  left; rfl
+
 /-- **The server end of a stream, raw, with a weak context** (persistent; k8s 7f-4, item 7; not
 trusted: a definition, with the law `srvRawStreamIsW_of_raw` from grpc's raw end): `srvRawStreamIs`'s
 `RecvMsg`, `SendMsg` and `Context` clauses, with the context `ci` a handler's weak one
@@ -713,7 +756,8 @@ trusted: a definition, with the law `srvRawStreamIsW_of_raw` from grpc's raw end
 after) whose library values and span are well formed (`context.libCtxOk ci`, `trace.spanCtxOk ci`)
 and which holds nothing at net/http's keys (`http.netCtxOkC ci`, the chain form, which a
 `WithTimeout` child keeps; Addendum T-h0) and whose causes are context errors or etcd's no-leader
-error (`v3rpc.ctxCauseOk ci`; Addendum T-k):
+error (`v3rpc.ctxCauseOk ci`; Addendum T-k) and which carries no trace (`traceutil.ctxTraceIs ci none`,
+what `EtcdServer.RangeStream` takes; #101 item 7):
 what etcd's stream interceptor passes its handler when the client requires a leader (a
 `serverStreamWithCtx` over the stream, its `Context()` a `cancellableContext`), and what the
 generated handler and the stream handlers take (`srvStreamIs_of_raw`, `grpcStreamHandlerOk`). -/
@@ -736,12 +780,13 @@ def srvRawStreamIsW (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
         (App (Val #(methods si.ty go!"SendMsg" si.v)) (Val #(msgAny Rep.ty l)))
       {{ (err : GoInterface), RET #err; Rep.send l m ∗
           ((⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L')) }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     srvCtxWeak ci cd ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗ http.netCtxOkC ci ∗
-    v3rpc.ctxCauseOk ci)
+    v3rpc.ctxCauseOk ci ∗ traceutil.ctxTraceIs ci none)
 
 instance srvRawStreamIsW_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -757,16 +802,28 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
     (cd : context.ContextDesc (IProp GF)) :
     srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢ srvRawStreamIsW st γ Req Rep Up Dn ci cd := by
   iintro #H
-  ihave #H := srvRawStreamIs_old st γ Req Rep Up Dn ci cd $$ H
-  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet⟩
+  iunfold srvRawStreamIs at H
+  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet, -⟩
+  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   ihave #Hw := srvCtxWeak_of_isContext ci cd $$ Hctx
   ihave #Hl := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hs := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hcause := ctxCauseOk_of_runCtx ci $$ Hrc
   iunfold srvRawStreamIsW
   iexists si
+  isplitr
+  · ipureintro; exact Hst
+  isplitr
+  · iintro !> %L %out !> %Φ Hpre HΦ
+    iapply HRecv $$ %L %out Hpre
+    inext
+    iintro %err Hout
+    iapply HΦ
+    icases Hout with (H1 | H2 | ⟨-, H3⟩)
+    · ileft; iexact H1
+    · iright; ileft; iexact H2
+    · iright; iright; iexact H3
   iframe #
-  ipureintro; exact Hst
 
 /-- **The server end of a stream, as the generated handler wraps it** (persistent; unit W-S's
 interface, `notes/grpc-stream-spec.md` §2a): the interface value `st` (the generated
@@ -781,7 +838,8 @@ and whose `Context()` returns the run's context `ci`, a weak one (`srvCtxWeak ci
 7: etcd's stream interceptor may pass a `cancellableContext`) with its library values and span well
 formed (`context.libCtxOk ci`, `trace.spanCtxOk ci`), nothing at net/http's keys in the chain form
 (`http.netCtxOkC ci`, the raw end's) and its causes context errors or etcd's no-leader error
-(`v3rpc.ctxCauseOk ci`, Addendum T-k). Derived from the raw end with a weak context
+(`v3rpc.ctxCauseOk ci`, Addendum T-k) and no trace (`traceutil.ctxTraceIs ci none`, #101 item 7).
+Derived from the raw end with a weak context
 (`srvStreamIs_of_raw`, over `srvRawStreamIsW`). -/
 def srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -802,18 +860,30 @@ def srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
         (App (Val #(methods si.ty go!"Send" si.v)) (Val #l))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ srvSendTok (Rep := Rep) γ (L ++ [m])) ∨
-          (⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+          (⌜srvSendErrTy err⌝ ∗ ⌜err ≠ GoInterface.nil⌝ ∗ streamErr err ∗
+            go_etcd_io.etcd.cache.v3.statusErrOk err ∗
             ∃ L' : List Rep.M, ⌜L' = L ∨ L' = L ++ [m]⌝ ∗ srvSendTok (Rep := Rep) γ L') }}) ∗
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     srvCtxWeak ci cd ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗ http.netCtxOkC ci ∗
-    v3rpc.ctxCauseOk ci)
+    v3rpc.ctxCauseOk ci ∗ traceutil.ctxTraceIs ci none)
 
 instance srvStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) :
     Persistent (srvStreamIs st γ Req Rep Up Dn ci cd) := by
   unfold srvStreamIs; infer_instance
+
+/-- **The handler's context carries no trace** (`srvStreamIs`'s last conjunct, #101 item 7): what
+`EtcdServer.RangeStream`'s `traceutil.ctxTraceIs` premise takes. -/
+theorem ctxTraceIs_of_srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
+    (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) :
+    srvStreamIs st γ Req Rep Up Dn ci cd ⊢ traceutil.ctxTraceIs ci none := by
+  iintro #H
+  iunfold srvStreamIs at H
+  icases H with ⟨%si, -, -, -, -, -, -, -, -, -, #Ht⟩
+  iexact Ht
 
 /-! ## The client end -/
 
@@ -981,7 +1051,7 @@ theorem srvStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal V]
       (google_golang_org.grpc.GenericServerStream.ty Req.ty Rep.ty)) #p) γ Req Rep Up Dn ci cd := by
   iintro ⟨#Hf, #Hraw, #Hown⟩
   iunfold srvRawStreamIsW at Hraw
-  icases Hraw with ⟨%si, %Hst, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #Hrs, #Hnet, #Hcause⟩
+  icases Hraw with ⟨%si, %Hst, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #Hrs, #Hnet, #Hcause, #Htr⟩
   subst Hst
   unfold srvStreamIs
   iexists _

@@ -62,8 +62,10 @@ theorem EtcdServer.Authenticate.wp_proof
   iunfold authnStoreOk at Hauthn'
   icases Hauthn' with ⟨%ai, %Hai, #HCP, #HGT, #HRev⟩
   cases Hai
-  ihave #HisRead' := HisRead
-  iunfold isReadNotify at HisRead'
+  ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+  iunfold isReadNotifyCtx at HisRead'
   iunfold srvReadReader at Hrr
   icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
   icombine Hread Hrd0 gives %Hrdeq

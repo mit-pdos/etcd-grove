@@ -198,7 +198,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
   wp_apply (time.wp_Now _) $$ [Hmclk] as %start -
   all_goals try iexact Hmclk
   (try wp_auto)
-  wp_apply (hDS ctx2 _ tok _ _
+  wp_apply (hDS ctx2 tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
     iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
@@ -548,8 +548,10 @@ theorem EtcdServer.Txn.wp_proof
   ihave #HleA := apply.isApplyLessorAny_of _ _ _ _ _ _ $$ Hle
   iunfold apply.isApplyLessor at Hle'
   icases Hle' with ⟨#HtLe, -⟩
-  ihave #HisRead' := HisRead
-  iunfold isReadNotify at HisRead'
+  ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+  iunfold isReadNotifyCtx at HisRead'
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨⟨%hist, #Hhist, %Hhl⟩, -, -, ⟨%tr, #Htr⟩, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
@@ -650,9 +652,8 @@ theorem EtcdServer.Txn.wp_proof
   iintro %fsl' ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2, Hctx2w, #Hspw2, #Hlibw2⟩
-  · iframe Hctx1t
-    isplitr
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2W, -, Hctx2w, #Hspw2, #Hlibw2⟩
+  · isplitr
     · iapply Hctr1 $$ Hct
     iframe Hto HlgnO
     iunfold traceutil.ownFields
@@ -660,6 +661,8 @@ theorem EtcdServer.Txn.wp_proof
     iframe Hfl Hflc
     ipureintro
     exact traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil
+  ihave #Hctx2 := Hctx2W $$ Hctx1t
+  ihave #HdaDS := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx2
   ihave #Hctx2i := Hctx2w $$ Hctx1
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1
@@ -676,7 +679,7 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
-      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', -, #Hmd3, -, -, -, -, #Hdel3⟩
+      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', -, #Hmd3, -, -, -, -, #Hdel3, -⟩
       · ipureintro; right; right; left; rfl
       ihave ⟨%ctx3, %vs3, %Hc3e, -, #Hctx3⟩ := Hc3w $$ %_ Hctx2i
       subst Hc3e
@@ -929,7 +932,7 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
-      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', -, #Hmd3, -, -, -, -, #Hdel3⟩
+      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', -, #Hmd3, -, -, -, -, #Hdel3, -⟩
       · ipureintro; right; right; left; rfl
       ihave ⟨%ctx3, %vs3, %Hc3e, -, #Hctx3⟩ := Hc3w $$ %_ Hctx2i
       subst Hc3e

@@ -8,6 +8,7 @@ The guarded delete (`resignTxn`): if the guard held, the key is deleted (as a pl
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.concurrency.Contender
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Election__Resign
 public import Spec.go_etcd_io.etcd.client.v3.concurrency.Session__Client
 public import Spec.go_etcd_io.etcd.client.v3.CreateRevision
@@ -86,11 +87,13 @@ variable [EM : EtcdModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.concurrency.Assumptions]
 
-theorem Election.Resign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+theorem Election.Resign.wp_proof_at (C : Loc → GoString → IProp GF) [∀ cl pfx, Persistent (C cl pfx)]
+    (getOps : ∀ cl pfx, C cl pfx ⊢ contenderOps cl pfx)
+    (hCl : Session.Client.spec (GF := GF) (hG := hG))
     (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
     (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
     (hDel : EtcdGrove.OpDelete.spec (GF := GF) (hG := hG)) :
-    Election.Resign.spec (GF := GF) (hG := hG) := by
+    Election.Resign.specAt (GF := GF) (hG := hG) C := by
   intro e s γ client id pfx st ctx cs lo
   wp_start as ⟨Hlt, #He, Hst, #Hctx, #HctxC, #Hlo⟩
   ihave #He' := He
@@ -135,13 +138,13 @@ theorem Election.Resign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG
   · ipureintro; rfl
   iintro %slC ⟨HslC, -⟩
   ipersist HslC
-  ihave #Hcl' := Hcl
-  iunfold isEtcdMutexClient at Hcl'
-  icases Hcl' with ⟨%kv, %wt, %cctx, %ccs, #HKV, -, -, -, -, -, #HTxn, -, -⟩
+  ihave Hcl' := getOps client pfx $$ Hcl
+  iunfold contenderOps at Hcl'
+  icases Hcl' with ⟨%kv, %cctx, %ccs, #HKV, -, -, -, -, #HTxn, -⟩
   (try wp_auto)
-  iunfold isEtcdTxnKV at HTxn
+  iunfold isContenderTxnKV at HTxn
   wp_apply HTxn $$ %ctx %cs [$Hctx $HctxC] as %t ⟨%B, HB, #HBs⟩
-  iunfold txnBuilderSpec at HBs
+  iunfold contenderBuilder at HBs
   icases HBs with ⟨#HIf, #HThen, -, #HCommit, #HCommitAny⟩
   wp_apply_raw HIf $$ %TxnBuild.empty %_ %([compareM (cmpKeyM .create st.key) .eq (.num st.rev)] : List CmpModel) [$HB]
   · isplitl
@@ -181,7 +184,7 @@ theorem Election.Resign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG
   by_cases Hk : pfx <+: st.key
   · wp_apply HCommit $$ %({ model := resignTxn st.key st.rev, cif := true, cthen := true, celse := false } : TxnBuild) %lo [$Hlt $HB $Hlo] as %resp %err ⟨Hlt, Hres⟩
     · (try iframe Hlt)
-      ipureintro; exact ⟨resignTxn_under pfx st.key st.rev Hk, resignTxn_size st.key st.rev Hsess.2⟩
+      ipureintro; exact ⟨resignTxn_under pfx st.key st.rev Hk, resignTxn_size st.key st.rev Hsess.2, .resign st.key st.rev⟩
     ihave #Hres := txnCommitResultTok_result _ _ _ _ _ $$ Hres
     iunfold txnCommitResult at Hres
     icases Hres with (%Hne | ⟨%Heq, %r, %s0, #Hresp, #Hr, %Hrr, #Hts⟩)
@@ -219,7 +222,7 @@ theorem Election.Resign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG
     ipureintro; exact Hrr.1 rfl
   · wp_apply HCommitAny $$ %({ model := resignTxn st.key st.rev, cif := true, cthen := true, celse := false } : TxnBuild) [$Hlt $HB] as %resp %err ⟨Hlt, #Hres⟩
     · (try iframe Hlt)
-      ipureintro; exact resignTxn_size st.key st.rev Hsess.2
+      ipureintro; exact ⟨resignTxn_size st.key st.rev Hsess.2, .resign st.key st.rev⟩
     iunfold txnAnyResult at Hres
     icases Hres with (%Hne | ⟨%Heq, %hdr, %ok, #HH, -⟩)
     · obtain ⟨g, rfl⟩ : ∃ g, err = GoInterface.ok g := by
@@ -246,6 +249,14 @@ theorem Election.Resign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG
     isplitr
     · ipureintro; simp
     ileft; ipureintro; exact Hk
+
+theorem Election.Resign.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := hG))
+    (hCR : EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG))
+    (hCmp : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
+    (hDel : EtcdGrove.OpDelete.spec (GF := GF) (hG := hG)) :
+    Election.Resign.spec (GF := GF) (hG := hG) :=
+  Election.Resign.wp_proof_at isEtcdMutexClient contenderOps_full
+    hCl hCR hCmp hDel
 
 end proof
 

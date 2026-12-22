@@ -580,12 +580,14 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   -- translated initializer of ErrGRPCNoLeader))
   try wp_auto
-  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoLeader ⟨%NErrGRPCNoLeader, #OErrGRPCNoLeader, #DRErrGRPCNoLeader, -⟩
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCNoLeader ⟨%NErrGRPCNoLeader, #OErrGRPCNoLeader, #DRErrGRPCNoLeader, %TErrGRPCNoLeader, %LErrGRPCNoLeader, -⟩
   · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
   obtain ⟨eErrGRPCNoLeader, rfl⟩ : ∃ e, rErrGRPCNoLeader = GoInterface.ok e := match rErrGRPCNoLeader, NErrGRPCNoLeader with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   ihave #EErrGRPCNoLeader : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCNoLeader : IProp GF) $$ []
   · ihave ⟨%mErrGRPCNoLeader, #MErrGRPCNoLeader⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_msg _ $$ OErrGRPCNoLeader
     iapply go_etcd_io.etcd.cache.v3.errorMsgIs_errorStringSpec; iapply MErrGRPCNoLeader; ipureintro; rfl
+  have PErrGRPCNoLeader : errors.IsPointerError eErrGRPCNoLeader := let ⟨l, hl⟩ := LErrGRPCNoLeader _ rfl; ⟨_, l, TErrGRPCNoLeader _ rfl, hl⟩
+  have TyErrGRPCNoLeader : eErrGRPCNoLeader.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty := TErrGRPCNoLeader _ rfl
   try wp_auto
   -- translated initializer of ErrGRPCNotLeader))
   try wp_auto

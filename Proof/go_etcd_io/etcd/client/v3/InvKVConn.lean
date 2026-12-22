@@ -2316,11 +2316,20 @@ instance clientAttemptMd_persistent (conn : Loc) (om md : GrpcMd) :
 theorem clientAttemptMd_eq (conn : Loc) (om md : GrpcMd) :
     clientAttemptMd (GF := GF) conn om md = streamAttemptMd conn etcdVersionMd om md := rfl
 
+/-- **Call options holding only scalars** (D29): no retry option among them (the client's own
+call options, `defaultCallOpts` and the message-size options; a write's). -/
+def scalarOpts (vs : List GoInterface) : Prop :=
+  ∀ v ∈ vs, ∃ (t : go.GoType) (x : val), v = interface.mkOk t x ∧ t ∈ grpcScalarOptTys
+
 /-- **etcd's stream interceptor's contract** (persistent; phase7-s3-interceptor, 2026-11-26): grpc's
 `streamIcOk` at the client's stream call options (`streamCallOptsOk`), the connection's resource
 (`clientRes`, a level-0 thread token) and `withVersion`'s relation (`etcdVersionMd`): what
-`Client.streamClientInterceptor` returns, once the client is ready (`etcdStreamIcOkG`). -/
-def etcdStreamIcOk (si : GoFunc) : IProp GF := streamIcOk streamCallOptsOk clientRes etcdVersionMd si
+`Client.streamClientInterceptor` returns, once the client is ready (`etcdStreamIcOkG`). (#101 item 7,
+2026-12-21) It also takes a server-streaming descriptor at call options that are all grpc's scalar
+options (`scalarOpts`: no `retryOption`, so the interceptor's own options, `max = 0`, apply and it
+returns grpc's stream as it is). -/
+def etcdStreamIcOk (si : GoFunc) : IProp GF :=
+  streamIcOk streamCallOptsOk clientRes etcdVersionMd si scalarOpts
 
 instance etcdStreamIcOk_persistent (si : GoFunc) : Persistent (etcdStreamIcOk (GF := GF) si) := by
   unfold etcdStreamIcOk; infer_instance
@@ -2499,18 +2508,16 @@ def etcdInterceptorOk (ic : GoFunc) : IProp GF :=
 instance etcdInterceptorOk_persistent (ic : GoFunc) : Persistent (etcdInterceptorOk (GF := GF) ic) := by
   unfold etcdInterceptorOk; infer_instance
 
-/-- **Call options holding only scalars** (D29): no retry option among them (the client's own
-call options, `defaultCallOpts` and the message-size options; a write's). -/
-def scalarOpts (vs : List GoInterface) : Prop :=
-  ∀ v ∈ vs, ∃ (t : go.GoType) (x : val), v = interface.mkOk t x ∧ t ∈ grpcScalarOptTys
-
 /-- **The attempt modes of the retry interceptor's contract**: any number of attempts (a
 persistent precondition), or a write that is never retried (D29: a refusal-free connection and
 no retry option, so the call's policy is the default `nonRepeatable`, which the interceptor
-retries only after a refusal). -/
+retries only after a refusal), or (#101 item 6, 2026-12-21) any call with no retry option on an
+interceptor whose retry bound is at most one (`MaxUnaryRetries: 1`: one attempt; only such an
+interceptor meets the mode, `etcdInterceptorOk1`). -/
 inductive AttemptMode where
   | any
   | write
+  | once
   deriving DecidableEq
 
 /-- **No endpoint of `addr` answers a write of the `*kv` with a refusal** (persistent): `noRefusalFor`
@@ -2549,6 +2556,7 @@ def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : 
   match md with
   | .any => iprop(□ ▷ P)
   | .write => iprop(▷ P ∗ ⌜kvMethod method ∧ scalarOpts vs⌝ ∗ noRefusalFor method addr)
+  | .once => iprop(▷ P ∗ ⌜scalarOpts vs⌝)
 
 /-- The retry interceptor's contract in a mode (D29): `etcdInterceptorOk` (`.any`),
 `etcdInterceptorOkW` (`.write`). -/
@@ -2589,11 +2597,11 @@ instance etcdInterceptorOkW_persistent (ic : GoFunc) :
 
 /-- The two modes of the contract (D29). -/
 theorem etcdInterceptorOkM_split (ic : GoFunc) :
-    (□ ∀ md : AttemptMode, etcdInterceptorOkM (GF := GF) md ic) ⊢
+    (□ ∀ md : AttemptMode, ⌜md ≠ .once⌝ → etcdInterceptorOkM (GF := GF) md ic) ⊢
       etcdInterceptorOk ic ∗ etcdInterceptorOkW ic := by
   iintro #H
   isplitl []
-  · ihave #H0 := H $$ %AttemptMode.any
+  · ihave #H0 := H $$ %AttemptMode.any %(by decide)
     unfold etcdInterceptorOkM etcdInterceptorOk
     iintro !> %conn %addr %ics %dopts %inv %method %Req %Rep %hreq %hrep %Spec %m %Φ %Ψe %ctx %cd %om
       %inp %out %opts %vs %Ψ !> ⟨Htok, #Hgc, #Hinv, #Hrpc, #Hpre, #Hctx, #Hom, Hsend, Hblank, #Hopts, #Hok, #Hsz⟩ HΨ
@@ -2602,7 +2610,7 @@ theorem etcdInterceptorOkM_split (ic : GoFunc) :
     unfold modePre
     iframe #
     iframe
-  · ihave #H2 := H $$ %AttemptMode.write
+  · ihave #H2 := H $$ %AttemptMode.write %(by decide)
     unfold etcdInterceptorOkW
     iexact H2
 

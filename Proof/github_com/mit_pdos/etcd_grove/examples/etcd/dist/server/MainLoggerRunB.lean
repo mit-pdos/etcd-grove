@@ -194,6 +194,7 @@ instance memberLeaseAt_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode)
   unfold memberLeaseAt
   split <;> infer_instance
 
+omit package_sem in
 theorem memberLeaseAt_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     memberLeaseAt s E m ⊢
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) := by
@@ -233,6 +234,7 @@ def memberLeaseReady (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m : lease.Mo
 instance memberLeaseReady_persistent (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m : lease.Mode) :
     Persistent (memberLeaseReady s E r m) := by unfold memberLeaseReady; split <;> infer_instance
 
+omit package_sem in
 theorem memberLeaseReady_reader (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m : lease.Mode) :
     memberLeaseReady s E r m ⊢ memberLeaseAt s E m := by
   unfold memberLeaseReady; split

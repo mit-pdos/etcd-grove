@@ -2282,7 +2282,8 @@ two decoders' parts with their bytes from `DecodeString`'s `spec_dec` (`stdDecBI
 # `bcEncoding = base64.NewEncoding(alphabet)` over `NewEncoding`'s spec (the alphabet's validity by
 # `decide`), the three `errors.New` errors and the byte-slice literal `magicCipherData`
 SPECIAL['golang_org.x.crypto.bcrypt'] = newvars_cfg(dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes its imports and runs
+    doc='''Its fact (`bcryptInit`, `auth/Base.lean`): `ErrMismatchedHashAndPassword` and `ErrPasswordTooLong`
+hold their `errors.New` errors for good (`errorsNewVar`, 2026-12-21). Its initializer allocates its variables, initializes its imports and runs
 their translated initializers (`bcrypt.go`, `base64.go`; prove-authcrypto, 2026-11-21: until then the
 trust-boundary axiom `opaqueInitsOk`): `bcEncoding = base64.NewEncoding(alphabet)`
 (`NewEncoding.wp_proof`: the alphabet is 64 distinct symbols, neither `\\n` nor `\\r`), three
@@ -2298,7 +2299,10 @@ trust-boundary axiom `opaqueInitsOk`): `bcEncoding = base64.NewEncoding(alphabet
                 'wp_apply (wp_slice_literal (V := w8) (l := _)); isplitr; (· ipureintro; rfl); iintro %sMC ⟨SMC, -⟩',
                 'try wp_auto'],
             '$end': ['try wp_auto']},
-    finish=FIN_PRE[:6]), ['ErrMismatchedHashAndPassword', 'ErrHashTooShort', 'ErrPasswordTooLong'])
+    finish=['ipersist HErrMismatchedHashAndPassword', 'ipersist HErrPasswordTooLong'] + FIN_PRE + [
+            'unfold golang_org.x.crypto.bcrypt.bcryptInit EtcdGrove.errorsNewVar', 'isplit',
+            '· iexists _; iframe HErrMismatchedHashAndPassword; iexact MErrMismatchedHashAndPassword',
+            '· iexists _; iframe HErrPasswordTooLong; iexact MErrPasswordTooLong']), ['ErrMismatchedHashAndPassword', 'ErrHashTooShort', 'ErrPasswordTooLong'])
 
 SPECIAL['k8s_io.apiserver.pkg.storage'] = dict(
     doc='''Its fact (`storageInit`, `storage/etcd3/Base.lean`): `RequestWatchProgress` and
@@ -3395,6 +3399,11 @@ for x, desc in _RSTATUS.items():
 del _R['custom']['ErrGRPCNotSupportedForLearner']
 _R.setdefault('before', {})['ErrGRPCNotSupportedForLearner'] = status_steps('ErrGRPCNotSupportedForLearner', ptr=True)
 _R['alloc_types']['ErrGRPCNotSupportedForLearner'] = 'GoInterface'
+# (#101 item 7, ledger 2026-12-21 "stream context (4)") `ErrGRPCNoLeader`'s conjunct also says it is a
+# `*status.Error` pointer: the spec's dynamic type (`Ty<x>`) and pointer value (`P<x>`)
+_R['before']['ErrGRPCNoLeader'] = (status_steps('ErrGRPCNoLeader', ptr=True)[:-1] +
+    ['have TyErrGRPCNoLeader : eErrGRPCNoLeader.ty = go.GoType.PointerType '
+     'google_golang_org.grpc.internal.status.Error.ty := TErrGRPCNoLeader _ rfl', 'try wp_auto'])
 _R['imports'].append('Proof.google_golang_org.grpc.status.ErrorLinked')
 
 # (prove-rpcmap, 2026-11-20) the whole package is translated: its other `ErrGRPC* = status.Error(...)`
@@ -4254,10 +4263,20 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              'ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd22',
              'icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, ' +
-             ', '.join(f'#V{i}' for i in range(len(_V_ERRS) + 3)) + ', ' +
+             # (#101 item 7, "stream context (4)") `ErrGRPCNoLeader`'s conjunct ends with its type fact
+             ', '.join(f'⟨%eV{i}, #V{i}a, #V{i}b, -⟩' if i == _V_ERRS.index('ErrGRPCNoLeader') else f'#V{i}'
+                       for i in range(len(_V_ERRS) + 3)) + ', ' +
              ', '.join(f'#RW{i}' for i in range(len(_V_WERRS))) + ', -, -, -, -, ' +
              # (#84 (ii) S8) the descriptions of the checks' and interceptors' errors (`errVarDescs`)
              ', '.join(f'#CDS{i}' for i in range(11)) + ', -⟩',
+             # (#101 item 7) `ErrGRPCNoLeader`'s conjunct without its type fact, as `errVarSet` states it
+             f'ihave #V{_V_ERRS.index("ErrGRPCNoLeader")} : iprop(∃ e : GoInterfaceOk, globalAddr '
+             'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader ↦□ GoInterface.ok e ∗ '
+             'go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) (GoInterface.ok e)) $$ []',
+             f'· iexists eV{_V_ERRS.index("ErrGRPCNoLeader")}; '
+             f'iframe V{_V_ERRS.index("ErrGRPCNoLeader")}a V{_V_ERRS.index("ErrGRPCNoLeader")}b',
+             # (a bare `statusErrOk` hypothesis misleads `iframe #`, as `HISO`'s note says)
+             f'iclear V{_V_ERRS.index("ErrGRPCNoLeader")}a V{_V_ERRS.index("ErrGRPCNoLeader")}b',
              'ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd2',
              'icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩',
@@ -4755,6 +4774,28 @@ SPECIAL['path'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates `ErrBadPattern` and runs
 its translated initializer, an `errors.New` call (prove-smallinits, 2026-11-20; until then the
 trust-boundary axiom `opaqueInitsOk`).'''), ['ErrBadPattern'])
+# (#101 item 7, 2026-12-21) github.com/golang/protobuf v1.5.4's `proto`, from its model
+# (models/golang-protobuf): every variable translated with its initializer
+_V1 = 'github_com.golang.protobuf.proto'
+_V1T = '_root_.Perennial.github_com.golang.protobuf.proto.TextMarshaler'
+SPECIAL[_V1] = newvars_cfg(dict(
+    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+their translated initializers: six `errors.New` errors, the two default `TextMarshaler`s (struct literals),
+five byte slices (`[]byte` of string constants) and `zeroBytes` (`make([]byte, 0, 0)`); its `sync.Map`
+caches are zero (#101 item 7, 2026-12-21: the package is translated from its model, models/golang-protobuf).''',
+    alloc_types={'zeroBytes': 'GoSlice', 'nan': 'GoSlice', 'negInf': 'GoSlice', 'posInf': 'GoSlice',
+                 'endBraceNewline': 'GoSlice', 'newline': 'GoSlice',
+                 'compactTextMarshaler': _V1T, 'defaultTextMarshaler': _V1T,
+                 **{x: '_root_.Perennial.sync.Map' for x in ['extensionCache', 'messageTypeCache',
+                    'numFilesCache', 'enumCache', 'fileCache', 'propertiesCache']}},
+    before={'newline': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"\\n" as %_ ⟨-, -⟩'],
+            'endBraceNewline': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"}\\n" as %_ ⟨-, -⟩'],
+            'posInf': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"inf" as %_ ⟨-, -⟩'],
+            'negInf': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"-inf" as %_ ⟨-, -⟩'],
+            'nan': ['try wp_auto', 'wp_apply wp_string_to_bytes go!"nan" as %_ ⟨-, -⟩'],
+            'zeroBytes': ['try wp_auto',
+                          'wp_apply (wp_slice_make3 (V := w8) (W64 0) (W64 0) (by decide)) as %_ ⟨-, -, -⟩']}),
+    ['ErrNil', 'ErrTooLarge', 'ErrInternalBadWireType', 'ErrMissingExtension', 'errNotExtendable', 'errBadUTF8'])
 SPECIAL['github_com.xiang90.probing'] = newvars_cfg(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers: `ErrNotFound`, `ErrExist` (`errors.New` calls) and `α` (a float

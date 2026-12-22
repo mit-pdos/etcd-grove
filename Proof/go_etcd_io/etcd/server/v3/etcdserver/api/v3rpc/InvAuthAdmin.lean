@@ -272,7 +272,7 @@ theorem srvErrIs_applyErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) 
   isplitr
   · ipureintro; exact hne
   isplitr
-  · iexact H
+  · ileft; iexact H
   ihave #Hkm : iprop(errKeyMsg err) $$ []
   · iunfold applyErrIs at H; icases H with ⟨-, #Hkm, -⟩; iexact Hkm
   iunfold errKeyMsg at Hkm

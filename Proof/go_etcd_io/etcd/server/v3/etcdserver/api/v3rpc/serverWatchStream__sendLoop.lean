@@ -1353,7 +1353,7 @@ local macro "watch_resp" : tactic => `(tactic| (
         · ipureintro; rfl
         iexists err
         iframe serr
-        icases Hsr with (⟨%He, Hst⟩ | ⟨%He, #Hse, #Hsok, %L', -, Hst⟩)
+        icases Hsr with (⟨%He, Hst⟩ | ⟨-, %He, #Hse, #Hsok, %L', -, Hst⟩)
         · ileft
           isplitr
           · ipureintro; exact He
@@ -1412,7 +1412,7 @@ local macro "watch_resp" : tactic => `(tactic| (
             · iframe Hst Hm' HDn
             iintro !> %e Hr
             iapply HΦ'
-            icases Hr with (⟨%He, Hst⟩ | ⟨%He, #Hse, #Hsok, %L', -, Hst⟩)
+            icases Hr with (⟨%He, Hst⟩ | ⟨-, %He, #Hse, #Hsok, %L', -, Hst⟩)
             · ileft
               isplitr
               · ipureintro; exact He
@@ -1714,7 +1714,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
     iapply HSend $$ [Hst HDn]
     · iframe Hst HDn Hml2
     iintro !> %serr Hsr
-    icases Hsr with (⟨%Hserr, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
+    icases Hsr with (⟨%Hserr, Hst⟩ | ⟨-, %Hne, #Hse, #Hsok, Hst⟩)
     rotate_left
     · send_fail ret_exit
     subst Hserr
@@ -1913,7 +1913,7 @@ local macro "ctrl_rest" : tactic => `(tactic| (
   iapply HSend $$ [Hst HDn]
   · iframe Hst HDn Hmsg
   iintro !> %serr Hsr
-  icases Hsr with (⟨%Hserr, Hst⟩ | ⟨%Hne, #Hse, #Hsok, Hst⟩)
+  icases Hsr with (⟨%Hserr, Hst⟩ | ⟨-, %Hne, #Hse, #Hsok, Hst⟩)
   · subst Hserr
     ihave #Hmsg' := v3rpc.pbWatchResponse_send_fz _ _ $$ Hmsg
     iunfold v3rpc.watchRespFz at Hmsg'
@@ -2067,9 +2067,9 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     v3rpc.serverWatchStream.sendLoop.spec (GF := GF) (hG := hG) := by
   intro sws r Up Dn st ci tok cd
   have := v3rpc.swsIs_persistent (GF := GF) hP
-  have hRangeW : ∀ wsl : Loc, mvcc.api.KV.Range.contract (GF := GF)
+  have hRangeW : ∀ wsl : Loc, mvcc.api.KV.Range.contractCtx (GF := GF)
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #wsl :=
-    fun wsl => (hShapes.2.1 wsl).1.2.2.2.2.1
+    fun wsl => mvcc.api.KV.Range.contract_ctx _ _ (hShapes.2.1 wsl).1.2.2.2.2.1
   wp_start as ⟨#Hsws, Hst, Hcons, Hwc, HA, %Hiv', Hmu, Htt, Hrdr⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨Hiv, HT5⟩ := Hiv'

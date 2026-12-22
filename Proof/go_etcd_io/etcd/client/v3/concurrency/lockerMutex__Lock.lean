@@ -38,7 +38,7 @@ theorem lockerMutex.Lock.wp_proof (hCl : Session.Client.spec (GF := GF) (hG := h
   wp_auto
   wp_apply hCl s γ client id $$ [$Hpkg $Hsess]
   wp_apply hCtx client (GoInterface.ok cctx) $$ [$Hcc]
-  wp_apply hLock m s γ client id pfx st cctx ccs lo $$ [$Hlt $Hpkg $Hm $Hst $Hctx $HctxC $Hcan $Hlo]
+  wp_apply hLock m s γ client id pfx st cctx ccs lo $$ [$Hlt $Hpkg $Hm $Hst $Hctx $HctxC $Hlo]
     as %err ⟨Hlt, Hres⟩
   icases Hres with (⟨%Herr, Hok⟩ | ⟨#Hexp, %st', %R, Hst', -⟩ | ⟨%Hne, %st', Hst'⟩)
   · subst Herr

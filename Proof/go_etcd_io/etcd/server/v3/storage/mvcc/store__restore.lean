@@ -4,6 +4,7 @@ Proof of `Spec/.../mvcc/store__restore.lean` (the restore plan's R4, option 1: t
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__restore
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__setupMetricsReporter
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.NewRevBytes
@@ -23,6 +24,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.KeyToLeaseCut
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -7% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 set_option linter.unusedSectionVars false
 

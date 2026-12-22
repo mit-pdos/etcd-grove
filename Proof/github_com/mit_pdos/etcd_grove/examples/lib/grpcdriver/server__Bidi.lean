@@ -80,7 +80,7 @@ theorem server.Bidi.wp_proof : server.Bidi.spec (GF := GF) (hG := hG) := by
       unfold biDn
       iexact Hat
     iintro !> %err2 Hres2
-    icases Hres2 with (⟨%He2, HSt⟩ | ⟨%Hne2, #Hse2, #Hso2, %L', -, -⟩)
+    icases Hres2 with (⟨%He2, HSt⟩ | ⟨-, %Hne2, #Hse2, #Hso2, %L', -, -⟩)
     · subst He2
       wp_auto
       wp_for_post

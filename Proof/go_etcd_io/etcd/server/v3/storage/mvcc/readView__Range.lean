@@ -34,8 +34,8 @@ theorem mvcc.readView.Range.wp_proof
     (hRange : mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG)) :
     mvcc.readView.Range.spec (GF := GF) (hG := hG) := by
-  intro rv s γ ctx cd todo key endk k e ro clb
-  wp_start as ⟨#Hrv, Hrd, #Hclb, #Hctx, #Hkey, #Hend⟩
+  intro rv s γ κ ctx cd todo key endk k e ro clb
+  wp_start as ⟨#Hrv, Hrd, #Hclb, #Hctx, Hκ, #Hkey, #Hend⟩
   iunfold mvcc.isReadView at Hrv
   icases Hrv with ⟨%kv, Hrv⟩
   iNamed Hrv
@@ -62,8 +62,8 @@ theorem mvcc.readView.Range.wp_proof
   -- `tr.Range(...)`: `metricsTxnWrite.Range`
   ihave Htx : mvcc.isTxn mw s γ t (.read log rev) crev iprop(True) $$ [Htx]
   · simp only [mvcc.isTxn]; iexact Htx
-  wp_apply (hRange t mw s γ (.read log rev) ctx cd todo key endk k e ro crev iprop(True))
-    $$ [$Htx $Hctx $Hkey $Hend] as %r %err ⟨%Hnn, Htx, Hout⟩
+  wp_apply (hRange t mw s γ (.read log rev) κ ctx cd todo key endk k e ro crev iprop(True))
+    $$ [$Htx $Hctx $Hκ $Hkey $Hend] as %r %err ⟨%Hnn, Hκ, Htx, Hout⟩
   (try wp_auto)
   simp only [mvcc.isTxn, mvcc.TxnKind.readLog, mvcc.TxnKind.readRev]
   iunfold mvcc.isTxnRead at Htx
@@ -89,7 +89,7 @@ theorem mvcc.readView.Range.wp_proof
     as ⟨Hrd, -, -, -, -⟩
   (try wp_auto)
   iapply HΦ
-  iframe Hrd
+  iframe Hrd Hκ
   isplitr
   · ipureintro; exact Hnn
   iexists log, rev, crev

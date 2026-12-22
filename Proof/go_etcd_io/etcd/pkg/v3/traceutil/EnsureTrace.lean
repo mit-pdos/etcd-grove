@@ -37,7 +37,7 @@ local macro "et_new" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply hWV ctx ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
       #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _ $$ []
-    as %c ⟨%Hcnn, -, -, %c', %vs, %Hc, -, #Hmd, #Htx, #Hic, #Htr, -, #Hdel⟩
+    as %c ⟨%Hcnn, -, -, %c', %vs, %Hc, -, #Hmd, #Htx, #Hic, #Htr, -, #Hdel, %q, %Hq, #Hpf, -, -⟩
   · iframe #; ipureintro; right; right; right; left; rfl
   subst Hc
   (try wp_auto)
@@ -55,7 +55,13 @@ local macro "et_new" : tactic => `(tactic| (
   · iexact Hmd
   iexists vs
   isplitr
-  · iapply Htx $$ Hctr
+  · iintro !> #Hctr
+    iapply Htx $$ Hctr
+  isplitr
+  · iintro !> %κ %nd #Hrq
+    subst Hq
+    iapply (mvcc.reqCtx_valueCtx κ nd q ctx cd { cd with Values := vs } rfl rfl)
+    iframe Hpf Hrq
   isplitr
   · iintro Hi
     iapply Hic $$ Hi
@@ -80,7 +86,7 @@ theorem traceutil.EnsureTrace.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     traceutil.EnsureTrace.spec (GF := GF) (hG := hG) := by
   intro ctx cd o e lg op fields
-  wp_start as ⟨#Hctr, #Hctx, Ho, Hf, #Hlz⟩
+  wp_start as ⟨#Hctx, Ho, Hf, #Hlz⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   wp_auto
@@ -111,7 +117,10 @@ theorem traceutil.EnsureTrace.wp_proof
       have hcd : ({ cd with Values := cd.Values } : context.ContextDesc (IProp GF)) = cd := by
         cases cd; rfl
       rw [hcd]
-      iframe Hctr
+      isplitr
+      · iintro !> #H; iexact H
+      isplitr
+      · iintro !> %κ %nd #H; iexact H
       isplitr
       · iintro Hi; iexact Hi
       isplitr

@@ -11,6 +11,7 @@ from it. `InvalidCostError.Error`, the method of the second error type the post 
 module
 
 public import Spec.golang_org.x.crypto.bcrypt.GenerateFromPassword
+public import Proof.golang_org.x.crypto.bcrypt.ModelHash
 public import Proof.errors.NewVar
 public import Perennial.Proof.errors.NewVar
 
@@ -23,32 +24,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode
 
-section models
-variable [GooseExts] [GoGlobalContext]
-
-/-- `a > b` on Go `int`s, as goose writes a comparison in a condition. -/
-def bcrypt.gtIntE (a b : Expr) : Expr :=
-  App (Val (GoInstruction (Convert go.untypedBool go.bool)))
-    (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair a b))
-
-/-- **A model of `GenerateFromPassword`**: a password over 72 bytes, or a cost above 31 (signed), gives a nil hash and
-an `errors.New` error (`errors.New.impl`, Perennial's translation of `errors.New`); otherwise a nil hash (an empty byte slice) and no error. (Go returns `ErrPasswordTooLong` or an
-`InvalidCostError` in the first case and a fresh hash in the second; the spec allows the model's choices.) -/
-def bcrypt.GenerateFromPassword.model : val :=
-  LamV "pw" (Lam "cost"
-    (If (bcrypt.gtIntE
-          (App (App (Val (GoInstruction (FuncResolve go.len [go.GoType.SliceType go.byte]))) (Val #()))
-            (Var "pw"))
-          (Val #(W64 72)))
-      (Pair (Val #(slice.nil : GoSlice))
-        (App (Val _root_.Perennial.errors.New.impl) (Val #(go!"bcrypt: password length exceeds 72 bytes"))))
-      (If (bcrypt.gtIntE (Var "cost") (Val #(W64 31)))
-        (Pair (Val #(slice.nil : GoSlice))
-          (App (Val _root_.Perennial.errors.New.impl) (Val #(go!"bcrypt: invalid cost"))))
-        (Pair (Val #(slice.nil : GoSlice)) (Val #GoInterface.nil)))))
-
-end models
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -56,10 +31,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- `bcrypt.GenerateFromPassword.spec` (`Spec/golang_org/x/crypto/bcrypt/GenerateFromPassword.lean`) of a body `impl`
-in place of the table entry. -/
-abbrev bcrypt.GenerateFromPassword.implSpec (impl : val) : Prop :=
+in place of the table entry, and a hash function `H` in place of `bcrypt.rawHash`. -/
+abbrev bcrypt.GenerateFromPassword.implSpec (H : Nat → List w8 → List w8 → List w8) (impl : val) : Prop :=
   ∀ (pw : GoSlice) (p : List w8) (dp : DFrac) (cost : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗ pw ↦*{dp} p }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗
+      isPkgInit (PROP := IProp GF) pkg_id.crypto.rand ∗ pw ↦*{dp} p }}
     (App (App (Val impl) (Val #pw)) (Val #cost))
   {{ (h : GoSlice) (err : GoInterface), RET (PairV #h #err);
       pw ↦*{dp} p ∗
@@ -74,7 +50,8 @@ abbrev bcrypt.GenerateFromPassword.implSpec (impl : val) : Prop :=
           (∃ m : GoString, □ ∀ Φ : val → IProp GF, ▷ Φ #m -∗
             WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ ⌜h = slice.nil⌝ ∗
           ⌜72 < p.length ∨ 31 < sint.Z cost⌝) ∨
-        ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs) }}
+        ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs ∗
+          ⌜bcrypt.isHashByOf H hs p⌝) }}
 
 include sem in
 /-- **Trust boundary**: `bcrypt.GenerateFromPassword.spec` of the `opaque` body
@@ -83,14 +60,15 @@ include sem in
 `Error` of the second error type the post names). Until then the axiom `bcrypt.GenerateFromPassword.wp_proof` over
 the entry itself, which an instance could bind to another body. -/
 axiom bcrypt.GenerateFromPassword.implOk [_root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions] :
-    bcrypt.GenerateFromPassword.implSpec (GF := GF) (hG := hG)
+    bcrypt.GenerateFromPassword.implSpec (GF := GF) (hG := hG) bcrypt.rawHash
       _root_.Perennial.golang_org.x.crypto.bcrypt.GenerateFromPassword.impl
 
 /-- **`bcrypt.GenerateFromPassword.implOk` has a model** (`bcrypt.GenerateFromPassword.model`), in every semantics
 instance: interpreting the `opaque` as it turns the axiom into this theorem. Its errors are `errors.New` ones (the
 translated `errors.New`, which the package's `Assumptions` pin through its `errors` import). -/
 theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions] :
-    bcrypt.GenerateFromPassword.implSpec (GF := GF) (hG := hG) bcrypt.GenerateFromPassword.model := by
+    bcrypt.GenerateFromPassword.implSpec (GF := GF) (hG := hG) bcrypt.modelHash
+      bcrypt.GenerateFromPassword.model := by
   intro pw p dp cost
   wp_start as Hp
   ihave %Hlen := ownSlice_len _ _ _ $$ Hp
@@ -136,15 +114,46 @@ theorem bcrypt.GenerateFromPassword.implOk_witness [_root_.Perennial.golang_org.
       iexact HΦ'
     ipureintro; refine ⟨rfl, Or.inr ?_⟩; word
   (try wp_auto)
-  iapply HΦ
-  iframe
-  iright
-  isplitr
-  · ipureintro; rfl
-  isplitr
-  · ipureintro; constructor <;> word
-  iexists []
-  iapply ownSlice_nil
+  wp_apply wp_bytes_to_string pw p dp $$ Hp as Hp
+  wp_apply bcrypt.wp_modelBit p
+  by_cases hb : bcrypt.fifth p = W8 49 <;>
+    simp only [hb, _root_.decide_true, _root_.decide_false, decide_false] <;> (try wp_auto)
+  · skip
+    wp_apply wp_string_to_bytes (go!"$2a$10$......................1") as %sl ⟨Hsl, -⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hp
+    iright
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · ipureintro; constructor <;> word
+    iexists _
+    iframe Hsl
+    ipureintro
+    refine ⟨10, List.replicate 16 0, ⟨by decide, by decide, by simp⟩, ?_⟩
+    unfold bcrypt.modelHash
+    rw [bcrypt.keyOf_fifth]
+    simp only [hb, ite_true, ite_false]
+    decide
+  · skip
+    wp_apply wp_string_to_bytes (go!"$2a$10$......................0") as %sl ⟨Hsl, -⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hp
+    iright
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · ipureintro; constructor <;> word
+    iexists _
+    iframe Hsl
+    ipureintro
+    refine ⟨10, List.replicate 16 0, ⟨by decide, by decide, by simp⟩, ?_⟩
+    unfold bcrypt.modelHash
+    rw [bcrypt.keyOf_fifth]
+    simp only [hb, ite_true, ite_false]
+    decide
 
 end proof
 

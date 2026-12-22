@@ -90,10 +90,10 @@ local macro "ka_log_ret" lbl:term:max : tactic => `(tactic| (
 /-- The `j`th response `(id, ttl)` of the `j`th request `q` (`q.id = id`): its `Dn`, from the stream's
 specification, given a TTL of `0` or the check's verdict. -/
 private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamNames)
-    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (j : Nat) (q : KaReqM)
-    (id ttl : w64) (hid : q.id = id) :
-    v3rpc.kaStreamSpec s E γl γs tok Dn ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
-      (⌜ttl = W64 0⌝ ∨ leaseCheckFrom (srvTLSId s) E tok q.nb
+    (tok : Option GoString) (Dn : Nat → (w64 × w64) → IProp GF) (Kt : w64 → w64 → IProp GF) (j : Nat)
+    (q : KaReqM) (id ttl : w64) (hid : q.id = id) :
+    v3rpc.kaStreamSpec s E γl γs tok Dn Kt ∗ upAt (Req := pbLeaseKeepAliveRequest) γs j q ∗
+      (⌜ttl = W64 0⌝ ∨ □ Kt id ttl ∗ leaseCheckFrom (srvTLSId s) E tok q.nb
         (fun info => leaseKeysVerdictFrom E.authMode q.nb info γl q.mb id .write)) ⊢
       Dn j (id, ttl) := by
   subst hid
@@ -132,9 +132,10 @@ local macro "ka_send" t:term:max : tactic => `(tactic| (
       · iexact Hmsg
       iexact HDn
     iintro !> %serr Hsr
-    icases Hsr with (⟨%Hserr, Hstt⟩ | ⟨%Hne', #Hse', #Hsok, Hstt⟩)
+    icases Hsr with (⟨%Hserr, Hstt⟩ | ⟨-, %Hne', #Hse', #Hsok, Hstt⟩)
     rotate_left
-    · rcases serr with ei | _
+    · ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
+      rcases serr with ei | _
       · ka_log_ret go!"send"
       · exact absurd rfl Hne'
     subst Hserr
@@ -155,14 +156,14 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hCV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.leaseKeepAlive.spec (GF := GF) (hG := hG) := by
-  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd
+  intro p s A cid mid E γl S' st γs Up Dn ci tok au cd Kt
   wp_start as ⟨#Hls, #HRn, #Hst, #Htk, #Hspec, #HUp, Hrt, Hstt, HS, HR, HE⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'
   icases Hls' with ⟨%Hpn, #Hhdr, #Hle, %lg, #Hlg, #Hlgf⟩
   ihave #Hst' := Hst
   iunfold srvStreamIs at Hst'
-  icases Hst' with ⟨%si, %Hsi, #HRecv, #HSend, #HCtx, #Hwkk, #Hlibk, -, #Hnetci, #Hcausek⟩
+  icases Hst' with ⟨%si, %Hsi, #HRecv, #HSend, #HCtx, #Hwkk, #Hlibk, -, #Hnetci, #Hcausek, -⟩
   iunfold v3rpc.raftLeaseRenew at HRn
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
@@ -263,7 +264,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     ihave %Hrn0 := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
     iunfold v3rpc.renewAns at Hans
-    icases Hans with (⟨%He, Hchk⟩ | ⟨%Hne, #Hae⟩)
+    icases Hans with (⟨%He, #HKt, Hchk⟩ | ⟨%Hne, #Hae⟩)
     · subst He
       wp_apply hIs (· = GoInterface.nil) (fun _ => False) GoInterface.nil (GoInterface.ok eNF)
         (fun tii h => by cases h; exact HNFl.1) (by intro ii tii h; cases h) $$ [] as %b ⟨%Hb, -, -⟩
@@ -275,7 +276,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
       subst hb
       ihave HDn : Dn Ld.length (v.ID', ttl) $$ [Hchk]
       · rw [Hlen]
-        iapply (ka_dn s E γl γs _ Dn L.length q v.ID' ttl Hqv)
+        iapply (ka_dn s E γl γs _ Dn Kt L.length q v.ID' ttl Hqv)
         iframe #
         iright
         iexact Hchk
@@ -293,13 +294,13 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
         | true =>
           ihave HDn : Dn Ld.length (v.ID', W64 0) $$ []
           · rw [Hlen]
-            iapply (ka_dn s E γl γs _ Dn L.length q v.ID' (W64 0) Hqv)
+            iapply (ka_dn s E γl γs _ Dn Kt L.length q v.ID' (W64 0) Hqv)
             iframe #
             ileft; ipureintro; rfl
           ka_send (W64 0)
         | false =>
           wp_auto
-          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e -
+          wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨-, #Hsv⟩
           · iapply srvErrIs_of_applyErrIs _ Hne $$ Hae
           (try wp_auto)
           wp_for_post
@@ -318,6 +319,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
       · ipureintro; rfl
     have hb : b = true := Hb2 _ rfl HeofL.1.1 rfl
     subst hb
+    ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
     wp_auto
     wp_for_post
     iapply HΦ
@@ -329,6 +331,8 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     wp_apply hIs S M err (GoInterface.ok eofE) (fun tii h => by cases h; exact HeofL.1.1)
       (HS.2 (fun tii h => by cases h; exact HeofL.1.1)) $$ [] as %b -
     · iframe #; ipureintro; exact HS.1
+    ihave #Hsv0 := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
+    ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
     wp_if_destruct
     rotate_left
     · wp_for_post

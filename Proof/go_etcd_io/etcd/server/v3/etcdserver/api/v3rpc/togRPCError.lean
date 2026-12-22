@@ -38,17 +38,27 @@ theorem v3rpc.togRPCError.wp_proof
   intro P L err
   wp_start as ⟨#Herr, #HP, #HL⟩
   iunfold v3rpc.srvErrIs at Herr
-  icases Herr with ⟨%Hnn, #HIs, %Hsafe, %ei, %Hei, -⟩
+  icases Herr with ⟨%Hnn, #HIsor, %Hsafe, %ei, %Hei, -⟩
   -- (nonleaf-status-errs, 2026-11-26) `srvErrOk`, or no context error (`notCtxTree`), which the two
   -- `errors.Is` below then answer `false` of
   -- (kvscw, #84) under the hint `L`, the latter (and so never passed through)
-  ihave #HSv : iprop((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∨ notCtxTree err) $$ []
-  · by_cases hL : L
-    · iright; iapply HL; ipureintro; exact hL
-    · ihave #HSv0 := applyErrIs_srv err $$ HIs
-      icases HSv0 with (#HS0 | #HN0)
-      · ileft; iframe HS0; ipureintro; exact hL
-      · iright; iexact HN0
+  -- (#101 item 7, stream context (2)) or an error matching no context error (`ctxNoMatch`, which
+  -- `notCtxTree` gives), the latter
+  ihave #HSv : iprop(((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∗ applyErrIs err) ∨
+      v3rpc.ctxNoMatch err) $$ []
+  · icases HIsor with (#HIs | #Hnm)
+    · by_cases hL : L
+      · iright; iapply v3rpc.notCtxTree_ctxNoMatch; iapply HL; ipureintro; exact hL
+      · ihave #HSv0 := applyErrIs_srv err $$ HIs
+        icases HSv0 with (#HS0 | #HN0)
+        · ileft
+          isplitl
+          · isplitl
+            · iexact HS0
+            · ipureintro; exact hL
+          · iexact HIs
+        · iright; iapply v3rpc.notCtxTree_ctxNoMatch $$ HN0
+    · iright; iexact Hnm
   ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -66,9 +76,6 @@ theorem v3rpc.togRPCError.wp_proof
   iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ctxCanceledPtr at Hcanc
   icases Hcanc with ⟨%ec, #Hec, %Hecp⟩
   wp_auto
-  ihave #HIsT := applyErrIs_tree err $$ HIs
-  ihave ⟨%S, %M, #Htree, %HS⟩ := HIsT $$ %(GoInterface.ok ec)
-  have hTT := HS.2 (fun tii h => by cases h; exact Hecp)
   -- (k8s etcd3 7c-2 part 2, G1-a′) a leaf without `Is` is a tree of itself alone, so that
   -- `errors.Is`'s witness says it is the target
   ihave ⟨%S0, %M0, #Htree0, %HS0, #HSe0⟩ : iprop(∃ (S0 : GoInterface → Prop) (M0 : GoInterfaceOk → Prop),
@@ -78,9 +85,9 @@ theorem v3rpc.togRPCError.wp_proof
           (GoInterface.ok ii = GoInterface.ok ec ∨ M0 ii) → err = GoInterface.ok ec)⌝ ∗
       ((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∨
         ⌜∀ ii, S0 (GoInterface.ok ii) → ¬ (GoInterface.ok ii = GoInterface.ok ec ∨ M0 ii)⌝)) $$ []
-  · icases HSv with (#HSe | #Hnc)
+  · icases HSv with (⟨#HSe, #HIs⟩ | #Hnc)
     rotate_left
-    · iunfold notCtxTree at Hnc
+    · iunfold v3rpc.ctxNoMatch at Hnc
       icases Hnc with ⟨#Hnc, -⟩
       ihave #Hnm := Hnc $$ %(GoInterface.ok ec) Hec
       iunfold errors.noMatchTree at Hnm
@@ -95,6 +102,9 @@ theorem v3rpc.togRPCError.wp_proof
       ipureintro
       intro ii hS hor
       exact hor.elim (HSn.2.2 ii hS).1 (HSn.2.2 ii hS).2
+    ihave #HIsT := applyErrIs_tree err $$ HIs
+    ihave ⟨%S, %M, #Htree, %HS⟩ := HIsT $$ %(GoInterface.ok ec)
+    have hTT := HS.2 (fun tii h => by cases h; exact Hecp)
     by_cases hL : (∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧ _root_.Perennial.errors.isLeafError ei ∧ methodSet ei.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]))
     · obtain ⟨ei, hei, hl, hIs'⟩ := hL
       iexists (fun x : GoInterface => x = GoInterface.ok ei), (fun _ : GoInterfaceOk => False)
@@ -149,17 +159,15 @@ theorem v3rpc.togRPCError.wp_proof
     rw [hE]
     iexact Hec
   -- (errors-is-deadline) the tree's `deadlineExceededError`s hold `deadlineExceededError{}`
-  ihave #HIsDE := applyErrIs_treeDE err $$ HIs
-  ihave ⟨%S', %M', #Htree', %HS'⟩ := HIsDE $$ %de
   ihave ⟨%S1, %M1, #Htree1, %HS1, #HSe1⟩ : iprop(∃ (S1 : GoInterface → Prop) (M1 : GoInterfaceOk → Prop),
       _root_.Perennial.errors.errorIsTree (GF := GF) S1 M1 de ∗
       ⌜S1 err ∧ ((∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧ _root_.Perennial.errors.isLeafError ei ∧ methodSet ei.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool])) → ∀ ii, S1 (GoInterface.ok ii) →
           (GoInterface.ok ii = de ∨ M1 ii) → err = de) ∧ deTyped S1⌝ ∗
       ((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∨
         ⌜∀ ii, S1 (GoInterface.ok ii) → ¬ (GoInterface.ok ii = de ∨ M1 ii)⌝)) $$ []
-  · icases HSv with (#HSe | #Hnc)
+  · icases HSv with (⟨#HSe, #HIs⟩ | #Hnc)
     rotate_left
-    · iunfold notCtxTree at Hnc
+    · iunfold v3rpc.ctxNoMatch at Hnc
       icases Hnc with ⟨-, #Hnc⟩
       ihave #Hnm := Hnc $$ %de Hde
       iunfold errors.noMatchTree at Hnm
@@ -174,6 +182,8 @@ theorem v3rpc.togRPCError.wp_proof
       ipureintro
       intro ii hS hor
       exact hor.elim (HSn.2.2 ii hS).1 (HSn.2.2 ii hS).2
+    ihave #HIsDE := applyErrIs_treeDE err $$ HIs
+    ihave ⟨%S', %M', #Htree', %HS'⟩ := HIsDE $$ %de
     by_cases hL : (∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧ _root_.Perennial.errors.isLeafError ei ∧ methodSet ei.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]))
     · obtain ⟨ei, hei, hl, hIs'⟩ := hL
       iexists (fun x : GoInterface => x = GoInterface.ok ei), (fun _ : GoInterfaceOk => False)

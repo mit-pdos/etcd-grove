@@ -50,7 +50,8 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
   subst Hai2'
   subst Hai
   (try wp_auto)
-  wp_apply (hAI s (GoInterface.ok ai) E.RD E.authMode cca ctx cd n tok)
+  ihave #HdaAI := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx
+  wp_apply (hAI s (GoInterface.ok ai) E.RD E.authMode cca ctx n tok)
     $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -, #Hz, #Hne, -⟩
   · iframe #
   ihave #Herr := authApplyErrIs_apply _ $$ Herr0

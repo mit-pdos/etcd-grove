@@ -371,19 +371,20 @@ theorem readView_Range_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG))
-    (st rv : Loc) (γ : StoreNames) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (st rv : Loc) (γ : StoreNames) (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (todo : Bool) (key endk : GoSlice) (kk e : GoString) (ro : RangeOptions)
     (Q : MvccState → IProp GF) :
     {{ pkgInit ∗ isReadView rv st γ ∗ storeReaderC st γ ∗ tokBack st γ ∗ readAU γ Q ∗
-        rangeCtx todo ctx cd ∗ key ↦*□ kk ∗ endk ↦*□ e }}
+        mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ kk ∗ endk ↦*□ e }}
       (App (App (App (App (Val (rv @!! go.GoType.PointerType readView.ty @!! go!"Range"))
         (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
     {{ (r : Loc) (err : GoInterface), RET (PairV #r #err); ownToks γ.api.rdk 1 ∗
-        ⌜todo = true → r ≠ null⌝ ∗ ∃ σ : MvccState, Q σ ∗
-          rangeOutcomeC r err σ.log (W64 (σ.rev : Int)) σ.crev (decide (endk = slice.nil)) kk e ro ∗
+        ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ ∃ σ : MvccState, Q σ ∗
+          rangeOutcomeC r err σ.log (W64 (σ.rev : Int)) σ.crev (decide (endk = slice.nil)) kk e ro
+            κ.errIs ∗
           ⌜∀ r' : Nat, σ.crev ≤ (r' : Int) → r' ≤ σ.rev → stateOk (stateAt σ.log r')⌝ ∗
           ⌜LogWf' σ.log ∧ ∀ cs ∈ σ.log, cs.length < 2 ^ 63⌝ }} := by
-  wp_start as ⟨#Hrv, Hrd, Hback, Hau, #Hctx, #Hkey, #Hend⟩
+  wp_start as ⟨#Hrv, Hrd, Hback, Hau, #Hctx, Hκ, #Hkey, #Hend⟩
   iapply wp_fupd
   iunfold isReadView at Hrv
   icases Hrv with ⟨%kv, Hrv⟩
@@ -412,8 +413,8 @@ theorem readView_Range_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   ihave Htx : isTxnT mw st γ t (.read σ.log (W64 ((σ.log.length : Int) - 1))) σ.crev iprop(True)
       iprop(True) $$ [Htx]
   · simp only [isTxnT]; iexact Htx
-  wp_apply (metricsTxnWrite_RangeT hRange hRangeW t mw st γ _ ctx cd todo key endk kk e ro σ.crev true)
-      $$ [$Htx $Htrc $Hctx $Hkey $Hend] as %r %err ⟨%Htodo, Htx, Htrc, Hout⟩
+  wp_apply (metricsTxnWrite_RangeT hRange hRangeW t mw st γ _ κ ctx cd todo key endk kk e ro σ.crev true)
+      $$ [$Htx $Htrc $Hctx $Hκ $Hkey $Hend] as %r %err ⟨%Htodo, Hκ, Htx, Htrc, Hout⟩
   (try wp_auto)
   simp only [isTxnT, TxnKind.readLog, TxnKind.readRev]
   ihave Hte : isTxnEndY mw st γ t (.read σ.log (W64 ((σ.log.length : Int) - 1))) σ.crev iprop(True)
@@ -432,7 +433,7 @@ theorem readView_Range_cb (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   imod Hback $$ Hrd with Hrt
   imodintro
   iapply HΦ
-  iframe Hrt
+  iframe Hrt Hκ
   isplitr
   · ipureintro; exact Htodo
   iexists σ
@@ -636,8 +637,8 @@ theorem watchableStore.Range.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG 
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG)) :
     watchableStore.Range.spec (GF := GF) := by
-  intro s (γ : mvcc.StoreNames) ctx cd todo key endk kk e ro Q
-  wp_start as ⟨Hmv, Hrt, #Hctx, #Hkey, #Hend, Hau⟩
+  intro s (γ : mvcc.StoreNames) κ ctx cd todo key endk kk e ro Q
+  wp_start as ⟨Hmv, Hrt, #Hctx, Hκ, #Hkey, #Hend, Hau⟩
   iunfold mvccReaders at Hrt
   iunfold isMvcc at Hmv
   icases Hmv with #(Hmv | Hmv)
@@ -664,8 +665,8 @@ theorem watchableStore.Range.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG 
   iunfold mvccState at Hau
   wp_method_call; wp_call
   (try wp_auto)
-  wp_apply (readView_Range_cb hTODO hRead hRange hRangeW hEnd st rv γw.st ctx cd todo key endk kk e ro
-      Q) $$ [$HrvI $Hrd $Hback $Hau $Hctx $Hkey $Hend]
+  wp_apply (readView_Range_cb hTODO hRead hRange hRangeW hEnd st rv γw.st κ ctx cd todo key endk kk e ro
+      Q) $$ [$HrvI $Hrd $Hback $Hau $Hctx $Hκ $Hkey $Hend]
     as %r %err Hr
   iapply HΦ; iunfold mvccReaders; iexact Hr
 
@@ -790,8 +791,8 @@ theorem store.Range.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG))
     (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG)) :
     store.Range.spec (GF := GF) := by
-  intro s (γ : mvcc.StoreNames) ctx cd todo key endk kk e ro Q
-  wp_start as ⟨Hmv, Hrt, #Hctx, #Hkey, #Hend, Hau⟩
+  intro s (γ : mvcc.StoreNames) κ ctx cd todo key endk kk e ro Q
+  wp_start as ⟨Hmv, Hrt, #Hctx, Hκ, #Hkey, #Hend, Hau⟩
   iunfold mvccReaders at Hrt
   icases isMvcc_plain s γ $$ Hmv with ⟨%rv, #Hrv, #HrvI, #Hsup, -⟩
   wp_auto_lc 1
@@ -799,8 +800,8 @@ theorem store.Range.wp_api (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
   imod mvcc.rdSupply_lend s γ $$ [$Hsup $Hlc1 $Hrt] with ⟨Hrd, Hback⟩
   imodintro
   iunfold mvccState at Hau
-  wp_apply (readView_Range_cb hTODO hRead hRange hRangeW hEnd s rv γ ctx cd todo key endk kk e ro
-      Q) $$ [$HrvI $Hrd $Hback $Hau $Hctx $Hkey $Hend]
+  wp_apply (readView_Range_cb hTODO hRead hRange hRangeW hEnd s rv γ κ ctx cd todo key endk kk e ro
+      Q) $$ [$HrvI $Hrd $Hback $Hau $Hctx $Hκ $Hkey $Hend]
     as %r %err Hr
   iapply HΦ; iunfold mvccReaders; iexact Hr
 

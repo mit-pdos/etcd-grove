@@ -38,18 +38,19 @@ theorem txn.Range.wp_proof
     (hObs : txn.RangeSecObserve.spec (GF := GF) (hG := hG))
     (hExec : txn.executeRange.spec (GF := GF) (hG := hG)) :
     txn.Range.spec (GF := GF) (hG := hG) := by
-  intro ctx cd nd lg kv γ r o withTotal ot te Q
+  intro κ ctx cd nd lg kv γ r dq o withTotal ot te Q
   haveI := hpers.1 kv γ
-  wp_start as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, #Hnd, #Hlg, %Hvst, Hau⟩
+  wp_start as ⟨#Hkv, Hrd, Hr, #Hctx, Hκ, #Hct, Hto, #Hlg, %Hvst, Hau⟩
   imod machineClockLb_min with #Hmclk
   icases txn.isMvcc_shape hsh kv γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, rfl, hReadC, -⟩ := Hsh
   ihave Hau := txn.readAU_reach hpers hreach _ γ Q $$ Hkv Hau
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg]
-    as %ctx' %trace ⟨⟨%Ht, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
+  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hct $Hto $Hlg]
+    as %ctx' %trace ⟨⟨%Ht, %Hteq⟩, Htrc, #Hct', -, %vs, -, #HrqT, -⟩
   · iapply traceutil.ownFields_nil
+  ihave #Hctx' := HrqT $$ %κ %nd Hctx
   wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
   wp_apply (hReadC γ _ trace false _) $$ [$Hkv $Hrd $Htrc $Hau]
     as %t ⟨Htrc, %σ, Htx, HQ, %Hreachσ⟩
@@ -57,15 +58,11 @@ theorem txn.Range.wp_proof
   icases txn.mvccTxn_shape hsh t γ trace (.read σ) $$ Htx with ⟨%Hsht, Htx⟩
   obtain ⟨tty, tv, rfl, -, -, -, -, -, -, hEndC⟩ := Hsht
   wp_auto
-  have hE := hExec ctx' { cd with Values := vs } nd lg (interface.mkOk tty tv) γ trace false (.read σ) r o withTotal
+  have hE := hExec κ ctx' { cd with Values := vs } nd lg (interface.mkOk tty tv) γ trace false (.read σ) r dq o withTotal
   simp only [mvcc.api.MTxn.readLog, mvcc.api.MTxn.readRev, mvcc.api.MTxn.state] at hE
   wp_apply hE
-    $$ [$Htx $Htrc $Hctx' $Hct' $Hr] as %resp %err ⟨Htx, Htrc, #Hres, Hhdr, #Hrt, %Hnd'⟩
-  · isplitl [Hnd]
-    · cases nd
-      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-      · simp only [↓reduceIte, mvcc.neverDone] at *; iexact Hnd
-    ipureintro
+    $$ [$Htx $Htrc $Hctx' $Hκ $Hct' $Hr] as %resp %err ⟨Htx, Htrc, Hκ, Hr, #Hres, Hhdr, #Hrt, %Hnd'⟩
+  · ipureintro
     exact ⟨Hreachσ, Hvst⟩
   wp_apply (txn.end_read hEndC γ trace σ) $$ [$Htx] as ⟨Hrd⟩
   cases err <;> wp_auto
@@ -73,11 +70,11 @@ theorem txn.Range.wp_proof
     wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     wp_apply hObs
     iapply HΦ
-    iframe Hrd
+    iframe Hrd Hr Hκ
     isplitr
     · ipureintro; exact Ht
     isplitl [Htrc]
-    · iexists false; iexact Htrc
+    · iexact Htrc
     isplitr
     · ipureintro; exact Hteq
     iexists σ

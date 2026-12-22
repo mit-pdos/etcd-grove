@@ -4,6 +4,7 @@ Lean-first.
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.msgAppV2Encoder__encode
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.isLinkHeartbeatMessage
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetIndex
@@ -23,6 +24,10 @@ public import Perennial.Proof.encoding.binary.Results
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -5% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 -- Build speed: the unused-variables linter cost 0.6s of this module's CPU (2026-12-18; notes/STATUS.md,
 -- "Build performance (2026-12-18)").

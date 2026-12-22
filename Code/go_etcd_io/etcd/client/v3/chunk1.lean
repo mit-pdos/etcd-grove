@@ -216,12 +216,18 @@ class authClient.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_callOpts : ∀ (x : authClient) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet authClient.underlying go!"callOpts") (PairV #x #y) (Val #(({ x with callOpts' := y } : authClient)))
   method_set : go.MethodSetIs authClient.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType authClient.ty) [(go!"AuthDisable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthDisableResponse.ty), go.error]))), (go!"AuthEnable", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthEnableResponse.ty), go.error]))), (go!"AuthStatus", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthStatusResponse.ty), go.error]))), (go!"Authenticate", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType AuthenticateResponse.ty), go.error]))), (go!"RoleAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthRoleAddResponse.ty), go.error]))), (go!"RoleDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthRoleDeleteResponse.ty), go.error]))), (go!"RoleGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthRoleGetResponse.ty), go.error]))), (go!"RoleGrantPermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string, go.string, PermissionType.ty] false [(go.GoType.PointerType AuthRoleGrantPermissionResponse.ty), go.error]))), (go!"RoleList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthRoleListResponse.ty), go.error]))), (go!"RoleRevokePermission", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string, go.string] false [(go.GoType.PointerType AuthRoleRevokePermissionResponse.ty), go.error]))), (go!"UserAdd", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType AuthUserAddResponse.ty), go.error]))), (go!"UserAddWithOptions", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string, (go.GoType.PointerType UserAddOptions.ty)] false [(go.GoType.PointerType AuthUserAddResponse.ty), go.error]))), (go!"UserChangePassword", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType AuthUserChangePasswordResponse.ty), go.error]))), (go!"UserDelete", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthUserDeleteResponse.ty), go.error]))), (go!"UserGet", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string] false [(go.GoType.PointerType AuthUserGetResponse.ty), go.error]))), (go!"UserGrantRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType AuthUserGrantRoleResponse.ty), go.error]))), (go!"UserList", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType AuthUserListResponse.ty), go.error]))), (go!"UserRevokeRole", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, go.string] false [(go.GoType.PointerType AuthUserRevokeRoleResponse.ty), go.error])))]
+  ptr_AuthDisable_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"AuthDisable" authClient.AuthDisable.impl
   ptr_AuthEnable_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"AuthEnable" authClient.AuthEnable.impl
   ptr_Authenticate_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"Authenticate" authClient.Authenticate.impl
   ptr_RoleAdd_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleAdd" authClient.RoleAdd.impl
+  ptr_RoleDelete_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleDelete" authClient.RoleDelete.impl
   ptr_RoleGrantPermission_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleGrantPermission" authClient.RoleGrantPermission.impl
+  ptr_RoleRevokePermission_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"RoleRevokePermission" authClient.RoleRevokePermission.impl
   ptr_UserAdd_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserAdd" authClient.UserAdd.impl
+  ptr_UserChangePassword_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserChangePassword" authClient.UserChangePassword.impl
+  ptr_UserDelete_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserDelete" authClient.UserDelete.impl
   ptr_UserGrantRole_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserGrantRole" authClient.UserGrantRole.impl
+  ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType authClient.ty) go!"UserRevokeRole" authClient.UserRevokeRole.impl
 
 attribute [instance] authClient.TypeAssumptions.type_repr
   authClient.TypeAssumptions.underlying
@@ -231,12 +237,18 @@ attribute [instance] authClient.TypeAssumptions.type_repr
   authClient.TypeAssumptions.set_callOpts
   authClient.TypeAssumptions.method_set
   authClient.TypeAssumptions.ptr_method_set
+  authClient.TypeAssumptions.ptr_AuthDisable_unfold
   authClient.TypeAssumptions.ptr_AuthEnable_unfold
   authClient.TypeAssumptions.ptr_Authenticate_unfold
   authClient.TypeAssumptions.ptr_RoleAdd_unfold
+  authClient.TypeAssumptions.ptr_RoleDelete_unfold
   authClient.TypeAssumptions.ptr_RoleGrantPermission_unfold
+  authClient.TypeAssumptions.ptr_RoleRevokePermission_unfold
   authClient.TypeAssumptions.ptr_UserAdd_unfold
+  authClient.TypeAssumptions.ptr_UserChangePassword_unfold
+  authClient.TypeAssumptions.ptr_UserDelete_unfold
   authClient.TypeAssumptions.ptr_UserGrantRole_unfold
+  authClient.TypeAssumptions.ptr_UserRevokeRole_unfold
 
 class blockLogger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying blockLogger.underlying blockLogger
@@ -474,12 +486,16 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Delete"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Get_unfold : MethodUnfold Client.ty go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
+  GetStream_unfold : MethodUnfold Client.ty go!"GetStream" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve KV.ty go!"GetStream"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Grant_unfold : MethodUnfold Client.ty go!"Grant" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"Grant"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
   HashKV_unfold : MethodUnfold Client.ty go!"HashKV" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Maintenance.ty go!"HashKV"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   KeepAliveOnce_unfold : MethodUnfold Client.ty go!"KeepAliveOnce" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"KeepAliveOnce"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Lease"))) (Var "$r"))))
+  MoveLeader_unfold : MethodUnfold Client.ty go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"MoveLeader"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"Maintenance"))) (Var "$r"))))
   Put_unfold : MethodUnfold Client.ty go!"Put" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (StructFieldGet Client.ty go!"KV"))) (Var "$r"))))
   Revoke_unfold : MethodUnfold Client.ty go!"Revoke" (LamV "$r"
@@ -505,12 +521,16 @@ class Client.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Get"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_GetLogger_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"GetLogger" Client.GetLogger.impl
+  ptr_GetStream_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"GetStream" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve KV.ty go!"GetStream"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Grant_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Grant" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"Grant"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"HashKV" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Maintenance.ty go!"HashKV"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_KeepAliveOnce_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"KeepAliveOnce" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Lease.ty go!"KeepAliveOnce"))) (App (Val (GoInstruction (GoLoad Lease.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Lease"))) (Var "$r")))))
+  ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"MoveLeader" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Maintenance.ty go!"MoveLeader"))) (App (Val (GoInstruction (GoLoad Maintenance.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"Maintenance"))) (Var "$r")))))
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Put" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve KV.ty go!"Put"))) (App (Val (GoInstruction (GoLoad KV.ty))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"KV"))) (Var "$r")))))
   ptr_Revoke_unfold : MethodUnfold (go.GoType.PointerType Client.ty) go!"Revoke" (LamV "$r"
@@ -583,9 +603,11 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.Defragment_unfold
   Client.TypeAssumptions.Delete_unfold
   Client.TypeAssumptions.Get_unfold
+  Client.TypeAssumptions.GetStream_unfold
   Client.TypeAssumptions.Grant_unfold
   Client.TypeAssumptions.HashKV_unfold
   Client.TypeAssumptions.KeepAliveOnce_unfold
+  Client.TypeAssumptions.MoveLeader_unfold
   Client.TypeAssumptions.Put_unfold
   Client.TypeAssumptions.Revoke_unfold
   Client.TypeAssumptions.Status_unfold
@@ -601,9 +623,11 @@ attribute [instance] Client.TypeAssumptions.type_repr
   Client.TypeAssumptions.ptr_Endpoints_unfold
   Client.TypeAssumptions.ptr_Get_unfold
   Client.TypeAssumptions.ptr_GetLogger_unfold
+  Client.TypeAssumptions.ptr_GetStream_unfold
   Client.TypeAssumptions.ptr_Grant_unfold
   Client.TypeAssumptions.ptr_HashKV_unfold
   Client.TypeAssumptions.ptr_KeepAliveOnce_unfold
+  Client.TypeAssumptions.ptr_MoveLeader_unfold
   Client.TypeAssumptions.ptr_Put_unfold
   Client.TypeAssumptions.ptr_Revoke_unfold
   Client.TypeAssumptions.ptr_SetEndpoints_unfold
@@ -968,6 +992,7 @@ class RangeStreamResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocal
   set_closeErr : ∀ (x : RangeStreamResponse) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet RangeStreamResponse.underlying go!"closeErr") (PairV #x #y) (Val #(({ x with closeErr' := y } : RangeStreamResponse)))
   method_set : go.MethodSetIs RangeStreamResponse.ty [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetCount", (some (go.signature.Signature [] false [go.int64]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty)]))), (go!"GetKvs", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))]))), (go!"GetMore", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType RangeStreamResponse.ty) [(go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"Err", (some (go.signature.Signature [] false [go.error]))), (go!"GetCount", (some (go.signature.Signature [] false [go.int64]))), (go!"GetHeader", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader.ty)]))), (go!"GetKvs", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))]))), (go!"GetMore", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelAppend", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [(go.GoType.SliceType go.byte), go.error]))), (go!"PbModelClone", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelDecode", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64] false [go.bool]))), (go!"PbModelDecodeField", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.uint64, go.uint64, go.uint64] false [go.uint64, go.bool]))), (go!"PbModelIsInit", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelIsNil", (some (go.signature.Signature [] false [go.bool]))), (go!"PbModelMerge", (some (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.bool]))), (go!"PbModelMergeFrom", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty)] false []))), (go!"PbModelReset", (some (go.signature.Signature [] false []))), (go!"PbModelSelf", (some (go.signature.Signature [] false [(go.GoType.InterfaceType [])]))), (go!"PbModelSize", (some (go.signature.Signature [go.bool] false [go.int]))), (go!"PbModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string])))]
+  ptr_Err_unfold : MethodUnfold (go.GoType.PointerType RangeStreamResponse.ty) go!"Err" RangeStreamResponse.Err.impl
 
 attribute [instance] RangeStreamResponse.TypeAssumptions.type_repr
   RangeStreamResponse.TypeAssumptions.underlying
@@ -977,6 +1002,7 @@ attribute [instance] RangeStreamResponse.TypeAssumptions.type_repr
   RangeStreamResponse.TypeAssumptions.set_closeErr
   RangeStreamResponse.TypeAssumptions.method_set
   RangeStreamResponse.TypeAssumptions.ptr_method_set
+  RangeStreamResponse.TypeAssumptions.ptr_Err_unfold
 
 class OpResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying OpResponse.underlying OpResponse
@@ -1038,6 +1064,7 @@ class kv.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
   ptr_Delete_unfold : MethodUnfold (go.GoType.PointerType kv.ty) go!"Delete" kv.Delete.impl
   ptr_Do_unfold : MethodUnfold (go.GoType.PointerType kv.ty) go!"Do" kv.Do.impl
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType kv.ty) go!"Get" kv.Get.impl
+  ptr_GetStream_unfold : MethodUnfold (go.GoType.PointerType kv.ty) go!"GetStream" kv.GetStream.impl
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType kv.ty) go!"Put" kv.Put.impl
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType kv.ty) go!"Txn" kv.Txn.impl
 
@@ -1053,6 +1080,7 @@ attribute [instance] kv.TypeAssumptions.type_repr
   kv.TypeAssumptions.ptr_Delete_unfold
   kv.TypeAssumptions.ptr_Do_unfold
   kv.TypeAssumptions.ptr_Get_unfold
+  kv.TypeAssumptions.ptr_GetStream_unfold
   kv.TypeAssumptions.ptr_Put_unfold
   kv.TypeAssumptions.ptr_Txn_unfold
 

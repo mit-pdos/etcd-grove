@@ -25,6 +25,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : deployment.Assumptions]
 
+set_option maxHeartbeats 4000000 in
 theorem kindNames.wp_proof :
     etcd_dist.kindNames.spec (GF := GF) (hG := hG) := by
   wp_start

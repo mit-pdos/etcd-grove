@@ -1,11 +1,12 @@
 /- Serving one address for KV, Lease, Watch and Maintenance, and
-extracting the three Maintenance calls from this same address. -/
+extracting the three Maintenance calls (and, #101 item 10, MoveLeader) from this same address. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintService
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintServedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLinked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintEndpoint
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MoveLeaderEndpoint
 
 @[expose] public section
 
@@ -50,6 +51,21 @@ theorem maintService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
     a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd etcdAlarmSpecV) false
     (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/Alarm" _ rfl)) $$ Ha
 
+/-- The same address protocol gives the client MoveLeader's RPC (#101 item 10), a predicate of its
+own so that `maintService`'s users keep their statement. -/
+theorem moveLeaderService_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
+    (wl : Option KVWl) (mid : w64) (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H ⊢
+      etcd_dist_client.moveLeaderService a := by
+  iintro #Haddr
+  iunfold etcdAddrAtMaintW at Haddr
+  icases Haddr with ⟨%σ, #Ha⟩
+  iunfold etcd_dist_client.moveLeaderService
+  simp only [isGrpcRpcsMd]
+  iapply (isGrpcRpcMd_of_addr (Req := pbMoveLeaderRequest) (Rep := pbMoveLeaderResponse)
+    a _ (etcdSvcMaintW Γ wl mid H) (maintSpecMd etcdMoveLeaderSpecV) false
+    (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/MoveLeader" _ rfl)) $$ Ha
+
 theorem serves_maint_of_both (Γ : DistView) (wl : Option KVWl) (mid : w64)
     (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) (c : GrpcSrvCfg GF) :
     grpcServes (etcdSvcW Γ wl mid) c.ics c.sics c.regs c.sregs ∗
@@ -90,6 +106,7 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
     (hauth : Γ.auth = false) (hau : ρ.kv.au = false)
     (hk : kvCongr ρ.rd.kv Γ.kv) (HL : srvLevels (GF := GF))
     (L : IProp GF) [Persistent L] (leaseEntries : ServesLeaseAt s E ρ Γ mid L)
+    (kaReady : KaReadyAt s E Γ L)
     (γ : ServerRaftNames) (hm : v3rpc.memberOf γ Γ.kv ρ.rd)
     (hc : apply.chainCompacts ρ.rd.kv.ch0 = true)
     (hprop : alarmListProposable s E ρ) (happly : alarmListApplied E ρ) :
@@ -106,8 +123,10 @@ theorem Serve_dist.servesOff_maintenance [ExtSemantics clockExt] [ClockSemOk] [H
       grpcServes (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv)) c.ics c.sics c.regs c.sregs) := by
   iintro ⟨#Pv3, #Psrv, #Hpin, #Hreq, #Hread, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc,
     Hup, #Hv, #Hdef⟩
+  -- (#98 Serve_dist lead, 2026-12-19) `servesOff_registered` takes only the peer control's process fact
+  ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   imod Serve_dist.servesOff_registered h_kvNR Hms maintenanceAt s a ρ E cfg mid Γ wl γn
-      gs lis cid mid' R hauth hau hk HL L leaseEntries $$ [Hrr Hpc Hup] with
+      gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady $$ [Hrr Hpc Hup] with
       ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hreg, #Hold⟩
   · iframe Hrr Hpc Hup; iframe #
   iunfold registrationAt at Hreg

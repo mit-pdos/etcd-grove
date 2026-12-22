@@ -39,6 +39,7 @@ theorem txn.deleteRange.wp_proof
   wp_start as ⟨#Hctx, #Hnd, Htx, Htrc, %Hreach, #Hdr, Hown, %Hwin⟩
   icases txn.mvccTxn_shape hsh tw γ trace (.write σ pend) $$ Htx with ⟨%Hsh, Htx⟩
   obtain ⟨tyX, vX, rfl, -, -, hRangeC, -, hDelC, -, -⟩ := Hsh
+  have hRangeC := mvcc.api.Txn.Range.contract_ctx _ _ hRangeC
   have h2 := txn.reach_len _ Hreach.1
   have h3 := Hreach.2
   have hne : σ.log ≠ [] := by intro h0; rw [h0] at h2; simp at h2

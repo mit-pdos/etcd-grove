@@ -113,6 +113,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   exceedsRequestLimit_unfold : FuncUnfold exceedsRequestLimit [] exceedsRequestLimit.impl
   isPriorityRequest_unfold : FuncUnfold isPriorityRequest [] isPriorityRequest.impl
   numConnectedSince_unfold : FuncUnfold numConnectedSince [] numConnectedSince.impl
+  adjustChunkLimit_unfold : FuncUnfold adjustChunkLimit [] adjustChunkLimit.impl
   getRequestType_unfold : FuncUnfold getRequestType [] getRequestType.impl
   walMetaAppendVarint_unfold : FuncUnfold walMetaAppendVarint [] walMetaAppendVarint.impl
   marshalWALMetadata_unfold : FuncUnfold marshalWALMetadata [] marshalWALMetadata.impl
@@ -278,6 +279,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.exceedsRequestLimit_unfold
   Assumptions.isPriorityRequest_unfold
   Assumptions.numConnectedSince_unfold
+  Assumptions.adjustChunkLimit_unfold
   Assumptions.getRequestType_unfold
   Assumptions.walMetaAppendVarint_unfold
   Assumptions.marshalWALMetadata_unfold

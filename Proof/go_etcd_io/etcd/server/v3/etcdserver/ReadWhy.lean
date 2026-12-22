@@ -65,10 +65,14 @@ instance rangeWhy_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Opti
   unfold rangeWhy; cases M <;> infer_instance
 
 /-- **A failed `Range`'s error, with why if refused** (persistent): a refusal with its reason
-(`rangeWhy`), the read index's error (`readErrIs`), or the read's own (mvcc's `ErrFutureRev` or
-`ErrCompacted`, or `rangeKeys`' error for a done context). -/
+(`rangeWhy`), the read index's error (`readErrIs`), the read's own (mvcc's `ErrFutureRev` or
+`ErrCompacted`, or `rangeKeys`' error for a done context), or the request context's own error as
+`LinearizableReadNotify` returns it. (#101 item 7, ledger 2026-12-21 "stream context (10)") The context's
+error is of the class `E` of its `Err()` (`mvcc.CtxErrK.errIs`: by default a context error, which
+`readErrIs` allows already; at a stream handler's context also etcd's no-leader error), as it is or
+wrapped by `rangeKeys`. -/
 def rangeWhyOut (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o : OpFull)
-    (err : GoInterface) : IProp GF :=
+    (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) : IProp GF :=
   iprop(rangeWhy s M n tok o err ∨ readErrIs err ∨
     (∃ ef : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ GoInterface.ok ef : IProp GF) ∗
@@ -76,10 +80,11 @@ def rangeWhyOut (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) 
     (∃ ec : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec : IProp GF) ∗
       ⌜err = GoInterface.ok ec⌝) ∨
-    mvcc.rangeKeysErr err)
+    mvcc.rangeKeysErr err E ∨ □ E err)
 
 instance rangeWhyOut_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString)
-    (o : OpFull) (err : GoInterface) : Persistent (rangeWhyOut (GF := GF) s M n tok o err) := by
+    (o : OpFull) (err : GoInterface) (E : GoInterface → IProp GF) :
+    Persistent (rangeWhyOut (GF := GF) s M n tok o err E) := by
   unfold rangeWhyOut; infer_instance
 
 /-- **Why a read-only transaction `t` was refused** on the server `s` (persistent): with auth on, the
@@ -183,9 +188,14 @@ theorem rangeWhy_of_authErr (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Optio
   icases Hmi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, -, #C1, #C2, -⟩
   unfold rangeWhyOut
-  icases H with (#Hw | #Hr | ⟨%ef, #Hef, %He⟩ | ⟨%ec, #Hec, %He⟩ | #Hk)
+  icases H with (#Hw | #Hr | ⟨%ef, #Hef, %He⟩ | ⟨%ec, #Hec, %He⟩ | #Hk | #Hc)
   · ileft; iexact Hw
   · ihave %h := readErrIs_authErrVarIs err $$ [$Pa $Pe] Hr Ha
+    exact absurd h herr
+  rotate_right
+  · ihave #Hr : readErrIs (GF := GF) err $$ []
+    · iunfold readErrIs; iright; ileft; iexact Hc
+    ihave %h := readErrIs_authErrVarIs err $$ [$Pa $Pe] Hr Ha
     exact absurd h herr
   · iexfalso
     subst He
@@ -214,8 +224,15 @@ theorem txnWhyOut_off (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
   | _ => unfold txnWhy; itrivial
 
 theorem rangeWhyOut_read (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o : OpFull)
-    (err : GoInterface) : readErrIs (GF := GF) err ⊢ rangeWhyOut s M n tok o err := by
+    (err : GoInterface) (E : GoInterface → IProp GF := context.isCtxErr) :
+    readErrIs (GF := GF) err ⊢ rangeWhyOut s M n tok o err E := by
   unfold rangeWhyOut; iintro #H; iright; ileft; iexact H
+
+/-- The request context's own error (of its class `E`) is one `rangeWhyOut` allows (its last case). -/
+theorem rangeWhyOut_ctxErr (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o : OpFull)
+    (err : GoInterface) (E : GoInterface → IProp GF) :
+    □ E err ⊢ rangeWhyOut (GF := GF) s M n tok o err E := by
+  unfold rangeWhyOut; iintro #H; iright; iright; iright; iright; iright; iexact H
 
 theorem txnWhyOut_read (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (t : TxnModel)
     (err : GoInterface) : readErrIs (GF := GF) err ⊢ txnWhyOut s M n tok t err := by
@@ -229,7 +246,7 @@ theorem rangeWhyOut_of_result (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Opt
   iunfold txn.rangeResult
   iintro (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
   · unfold rangeWhyOut; iright; iright; ileft; iexists ef; iframe Hef; ipureintro; exact He
-  · unfold rangeWhyOut; iright; iright; iright; iright; iexact He
+  · unfold rangeWhyOut; iright; iright; iright; iright; ileft; iexact He
   · cases H.2.1
   · unfold rangeWhyOut; iright; iright; iright; ileft; iexists ec; iframe Hec; ipureintro; exact He
 

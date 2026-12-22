@@ -33,9 +33,9 @@ That this context is `ctx` (and so the channel `KeepAlive` returned for `ctx`) i
 `Value`'s trust-boundary spec (`context.ValueKeepAlive`) says only that it returns `nil` or some
 pointer, not `WithValue`'s `&ctx`. -/
 abbrev lessor.keepAliveCtxCloser.spec : Prop :=
-  ∀ (l : Loc) (addr : GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+  ∀ (l : Loc) (addr : List GoString) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (id : w64) (kd : GoChan) (γkd : ChanNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l [addr] ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l addr ∗
       context.isContext ctx cd ∗ context.keepAliveOk ctx ∗ ownBroadcastChan kd γkd iprop(True) .Unknown }}
     (App (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"keepAliveCtxCloser"))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #kd))

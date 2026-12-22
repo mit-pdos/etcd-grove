@@ -50,7 +50,10 @@ while `sortRangeResults` sorts `NONE` with a non-key target ascending by that ta
 
 ## Proof
 
-no: `RangeStream` is not in the verified code.
+no: `EtcdServer.rangeStream` is proved over its body (#101 item 7 stage 1, 2026-12-21), and its spec
+claims the chunks are the range's result only when the request is in key order (`rangeExact`,
+`Proof/go_etcd_io/etcd/server/v3/etcdserver/RangeStreamModel.lean`: `SortTarget = KEY`); for this request it
+states only that each chunk's keys are in the range.
 
 ## Fix
 

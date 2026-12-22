@@ -36,14 +36,15 @@ index issued after the swap; else an error the gRPC layer can take: the notifier
 with its `Get` update (`kvDep`) in the notifier's clients' list, and on `nil` learns its read
 served (`readServed`: raft's witness of the round's update at a read index at least `c`). -/
 abbrev read.Read.LinearizableReadNotify.spec : Prop :=
-  ∀ (r : Loc) (γr : ReadNames) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+  ∀ (r : Loc) (γr : ReadNames) (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (c : w64) (g : GName) (Q : List EntryModel → IProp GF) (F : List EntryModel → KVState),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read ∗
-      isReadPre r γr F ∗ mvcc.txnCtx ctx cd ∗ committedAtLeast γr c ∗ readReader r γr ∗
+      isReadPre r γr F ∗ mvcc.reqCtx κ false ctx cd ∗ κ.tok ∗ committedAtLeast γr c ∗ readReader r γr ∗
       savedPredOwn g DFrac.discard Q ∗ kvDep γr.kv Q F }}
     (App (Val (r @!! go.GoType.PointerType Read.ty @!! go!"LinearizableReadNotify"))
       (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; readReader r γr ∗ applyErrIs err ∗ readErrIs err ∗
+  {{ (err : GoInterface), RET #err; readReader r γr ∗ κ.tok ∗
+      ((applyErrIs err ∗ readErrIs err) ∨ □ κ.errIs err) ∗
       (⌜err = GoInterface.nil⌝ -∗ readIndexOk γr c ∗ readServed γr c g) }}
 
 end spec

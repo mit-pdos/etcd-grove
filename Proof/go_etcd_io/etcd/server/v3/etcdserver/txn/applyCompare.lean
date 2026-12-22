@@ -43,6 +43,7 @@ theorem txn.applyCompare.wp_proof
   wp_start as ⟨Htx, Htrc, %Hreach, #Hc⟩
   icases txn.mvccTxn_shape hsh t γ trace (.read σ) $$ Htx with ⟨%Hsh, Htx⟩
   obtain ⟨tyX, vX, rfl, -, -, hRangeC, -⟩ := Hsh
+  have hRangeC := mvcc.api.Txn.Range.contract_ctx _ _ hRangeC
   ihave #Hc2 := Hc
   iunfold txn.compareIs at Hc2
   icases Hc2 with ⟨%Hcn, %ksl, %esl, %e, %u, #Hres, #Htgt, #Hk, #Hks, #He, #Hes, %Hre, #Hu, #Hun⟩

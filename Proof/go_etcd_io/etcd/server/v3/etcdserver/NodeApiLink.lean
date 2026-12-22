@@ -69,6 +69,12 @@ theorem srvApi_wp_ReadIndex : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
     node.ReadIndex.spec (GF := GF) (hG := hG) := fun γr => by
   letI := srvStor (GF := GF) γr; exact node.wp_ReadIndex
 
+/-- (#101 item 10, 2026-12-21) raft's `node.TransferLeadership`, the `TransferLeadership` clause of
+`isRaftNodeIfc` (`MoveLeader`). -/
+theorem srvApi_wp_TransferLeadership : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
+    node.TransferLeadership.spec (GF := GF) (hG := hG) := fun γr => by
+  letI := srvStor (GF := GF) γr; exact _root_.Perennial.EtcdGrove.node.wp_TransferLeadership
+
 theorem srvApi_wp_Propose : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr;
     node.Propose.spec (GF := GF) (hG := hG) := fun γr => by
   letI := srvStor (GF := GF) γr; exact node.wp_Propose

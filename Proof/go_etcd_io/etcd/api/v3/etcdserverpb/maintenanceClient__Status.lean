@@ -2,7 +2,7 @@
 its registered gRPC method on the supplied connection. -/
 module
 
-public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.StatusMsgSat
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsgSat
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Status
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke

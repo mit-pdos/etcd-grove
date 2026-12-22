@@ -37,7 +37,8 @@ client-streaming descriptor, a streaming method registered at every address of `
 token): a client stream (`cliStreamIs`, both tokens at `[]`) whose responses carry a dispatch of an
 attempt on `withVersion`'s context (`clientAttemptMd conn om md`), with the stream specification at
 every such dispatch; or a `nil` stream and an opening error (`cliOpenErr`: `getToken`'s, the
-interceptor's `Unimplemented`, or grpc's). -/
+interceptor's `Unimplemented`, or grpc's). (#101 item 7, 2026-12-21) Or a server-streaming descriptor
+at call options all grpc's scalar options (`scalarOpts`): the interceptor's `max = 0` path. -/
 abbrev etcdNewStream.spec : Prop :=
   ∀ (conn : Loc) (addrs : List GoString) (ics : List GoFunc) (method : GoString)
     (Req Rep : StreamMsgT GF),
@@ -49,7 +50,8 @@ abbrev etcdNewStream.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ etcdWatchConn conn addrs ics ∗
       ⌜clientRes R⌝ ∗ R ∗
       isGrpcStreamsMd addrs method (fun _ => Up) Spec ∗ ctxOk ctx cd ∗ metadata.outMD ctx om ∗
-      (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗ ⌜sd.ClientStreams' = true⌝) ∗
+      (∃ sd : google_golang_org.grpc.StreamDesc, desc ↦□ sd ∗
+        ⌜sd.ClientStreams' = true ∨ (sd.ServerStreams' = true ∧ scalarOpts vs)⌝) ∗
       opts ↦*□ vs ∗ streamCallOptsOk vs }}
     (App (App (App (App
       (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"NewStream"))

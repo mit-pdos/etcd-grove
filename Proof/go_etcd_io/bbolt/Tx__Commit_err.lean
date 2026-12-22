@@ -8,6 +8,7 @@ root's header, the old freelist page freed, `commitFreelist` (or `NoFreelistSync
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.bbolt.Api
 public import Spec.fmt.ErrorOk
 public import Proof.go_etcd_io.bbolt.Tx__Rollback
@@ -59,6 +60,10 @@ public import Proof.go_etcd_io.bbolt.Commit.PoolR
 import all Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -6% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 /- The internal spec `Tx.Commit_err` (session S6 moved it here from `Spec/`: one
 spec per function in `Spec/`; this one is a helper of bbolt's own proofs, not exported).

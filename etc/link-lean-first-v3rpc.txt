@@ -91,6 +91,13 @@ _Auth_RoleGrantPermission_Handler:
 _Auth_AuthEnable_Handler:
 # C1's A5 (2026-10-31): `Authenticate`'s (it clears its decoded request's `Password`).
 _Auth_Authenticate_Handler:
+# #101 item 6 (the authAdmin workload): the six further admin methods it serves.
+_Auth_AuthDisable_Handler:
+_Auth_UserDelete_Handler:
+_Auth_UserChangePassword_Handler:
+_Auth_UserRevokeRole_Handler:
+_Auth_RoleRevokePermission_Handler:
+_Auth_RoleDelete_Handler:
 # Unit W-W (the gRPC stream wire): the generated stream handler of the Watch service
 # (rpc_grpc.pb.go: `srv.(WatchServer).Watch(&grpc.GenericServerStream{ServerStream: stream})`),
 # over the generic server-stream wrapper's methods (stream_interfaces.go), axioms: Goose does not
@@ -99,6 +106,9 @@ grpc_GenericServerStream__Recv:
 grpc_GenericServerStream__Send:
 grpc_GenericServerStream__Context:
 _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
+# (#101 item 7) the generated handler of the KV service's server-streaming `RangeStream` (rpc_grpc.pb.go:
+# `RecvMsg` of the one request, then `srv.(KVServer).RangeStream(m, &grpc.GenericServerStream{...})`)
+_KV_RangeStream_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 _Lease_LeaseKeepAlive_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
 EtcdServer__Backend: @
@@ -260,6 +270,10 @@ NewMaintenanceServer: EtcdServer__KV =mvcc.api.mvccApi_watchableStore_HashStorag
 maintenanceServer__HashKV: header__fill togRPCError
 EtcdServer__Alarm: @
 maintenanceServer__Alarm: EtcdServer__Alarm header__fill togRPCError
+# (d4-status-srv, 2026-12-21) the server's Status: the header's fill and semver's `String` (linked in the
+# server's Link); the server's calls are the spec's callee bundle (`v3rpc.statusCallee`)
+Version__String: @
+maintenanceServer__Status: header__fill Version__String
 NewLeaseServer: newHeader zap_NewNop
 NewQuotaLeaseServer: NewLeaseServer
 # The client lease's stage (c), its workload-free half (2026-10-18): lease.go's unary handlers over
@@ -334,6 +348,8 @@ healthNotifier__stopServe: zap_String zap_Logger__Warn health_Server__SetServing
 healthNotifier__defragStarted: healthNotifier__stopServe
 healthNotifier__defragFinished: healthNotifier__startServe
 maintenanceServer__Defragment: zap_Logger__Info zap_Logger__Warn zap_Error healthNotifier__defragStarted healthNotifier__defragFinished header__fill togRPCError+Storage
+# (#101 item 10, 2026-12-21) MoveLeader (maintenance.go:307-318), the server's MoveLeader as a callee triple
+maintenanceServer__MoveLeader: EtcdServer__MemberID header__fill togRPCError
 newHealthNotifier: healthNotifier__startServe EtcdServer__Logger EtcdServer__FeatureEnabled
 getServerMetrics: prometheus_NewServerMetrics prometheus_WithServerHandlingTimeHistogram prometheus_Register zap_Logger__Warn zap_Error
 Server: grpc_CustomCodec grpc_StatsHandler otelgrpc_NewServerHandler grpc_ChainUnaryInterceptor grpc_ChainStreamInterceptor grpc_MaxRecvMsgSize grpc_MaxSendMsgSize grpc_MaxConcurrentStreams grpc_NewServer getServerMetrics newLogUnaryInterceptor prometheus_ServerMetrics__UnaryServerInterceptor newUnaryInterceptor prometheus_ServerMetrics__StreamServerInterceptor newStreamInterceptor config_ServerConfig__MaxRequestBytesWithOverhead NewQuotaKVServer RegisterKVServer NewWatchServer RegisterWatchServer NewQuotaLeaseServer RegisterLeaseServer NewClusterServer RegisterClusterServer NewAuthServer RegisterAuthServer health_NewServer newHealthNotifier grpc_health_v1_RegisterHealthServer NewMaintenanceServer RegisterMaintenanceServer prometheus_ServerMetrics__InitializeMetrics

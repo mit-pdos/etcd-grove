@@ -31,6 +31,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDis
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TxnCommitOnDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchOnDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDistO
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.context.Link
@@ -97,7 +98,8 @@ theorem wp_newClientA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
 theorem wp_newUserClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     newUserClient.spec (GF := GF) (hG := hG) :=
   newUserClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
-    (etcd_dist.authd.New_user_dist.wp_proof client.v3.clientv3.wp_New context.wp_ErrAny)
+    (etcd_dist.authd.New_user_dist.wp_proof
+      (etcd_dist.authd.New_user_dist.wp_proofO client.v3.clientv3.wp_New context.wp_ErrAny))
 
 /-- A principal's client, linked. -/
 theorem wp_principalClient [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : principalClient.spec (GF := GF) (hG := hG) :=

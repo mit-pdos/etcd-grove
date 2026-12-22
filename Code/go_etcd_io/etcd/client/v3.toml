@@ -314,6 +314,12 @@ translate = [
   "PermWrite", "PermReadWrite", "RetryAuthClient", "retryAuthClient", "retryAuthClient.UserAdd",
   "retryAuthClient.UserGrantRole", "retryAuthClient.RoleAdd", "retryAuthClient.RoleGrantPermission",
   "retryAuthClient.AuthEnable",
+  # #101 item 6 (2026-12-21, the `authAdmin` workload): the client's revocations, its password
+  # change and `AuthDisable`, and `retryAuthClient`'s same six
+  "authClient.AuthDisable", "authClient.UserDelete", "authClient.UserChangePassword",
+  "authClient.UserRevokeRole", "authClient.RoleRevokePermission", "authClient.RoleDelete",
+  "retryAuthClient.AuthDisable", "retryAuthClient.UserDelete", "retryAuthClient.UserChangePassword",
+  "retryAuthClient.UserRevokeRole", "retryAuthClient.RoleRevokePermission", "retryAuthClient.RoleDelete",
   # the auth plan's C1 phase 2 (2026-10-28): a user client's token (`getToken`, the client's
   # `Authenticate` and its retrying wrapper's)
   "Client.getToken", "authClient.Authenticate", "retryAuthClient.Authenticate",
@@ -334,6 +340,8 @@ translate = [
   "Client.Defragment", "Client.HashKV", "Client.Status", "Client.AlarmList", "Client.Dial",
   "maintenance.Defragment", "maintenance.HashKV", "maintenance.Status", "maintenance.AlarmList",
   "retryMaintenanceClient.Defragment", "retryMaintenanceClient.HashKV", "retryMaintenanceClient.Status", "retryMaintenanceClient.Alarm",
+  # #101 item 10 (the moveLeader workload): MoveLeader, through the same three layers
+  "Client.MoveLeader", "maintenance.MoveLeader", "retryMaintenanceClient.MoveLeader",
   # (prove-ps2-rqb, 2026-11-22) the backoff functions: client.go's `roundRobinQuorumBackoff`,
   # retry_interceptor.go's `backoffLinearWithJitter` and the variable `defaultOptions` it initializes,
   # utils.go's `jitterUp` (float arithmetic over `math/rand.Float64`, the trust-boundary axiom
@@ -359,8 +367,14 @@ translate = [
   # `WithRequireLeader.implOk`) `ctx.go`'s two functions with their bodies, over grpc metadata's
   # `FromOutgoingContext`, `Pairs`, `MD.Copy`, `MD.Set`, `NewOutgoingContext` and `version.APIVersion`
   "WithRequireLeader", "withVersion",
+  # (#101 item 7) the streamed range (kv.go's `kv.GetStream`, the chunk type and its `Err`; retry.go's
+  # `retryKVClient.RangeStream`) and `(*Client).GetStream`, promoted from the embedded `KV`; and
+  # `GetStreamToGetResponse` (2026-12-21), whose `proto.Merge` is github.com/golang/protobuf's, translated
+  # from its model (models/golang-protobuf)
+  "kv.GetStream", "RangeStreamResponse", "RangeStreamResponse.Err",
+  "GetStreamChan", "retryKVClient.RangeStream", "Client.GetStream", "GetStreamToGetResponse",
 ]
-imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
+imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "github.com/golang/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "go.etcd.io/etcd/api/v3/version"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

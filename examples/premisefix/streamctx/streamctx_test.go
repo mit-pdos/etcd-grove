@@ -9,7 +9,12 @@
 //     without TLS, otelgrpc's stats handler, a client deadline and grpc-prometheus's interceptor;
 //     no link is at one of the keys net/http's client reads (T-h0, http.netCtxOkC), through Serve
 //     and through ServeHTTP; nor in a unary handler's context (TestRunCtxChainUnary, T-h6's
-//     grpcRunCtx clause).
+//     grpcRunCtx clause). (#101 item 7, srvRawStreamIs's chain-form TraceKey conjunct) No link is at
+//     etcd's traceutil.TraceKey and ctx.Value(traceutil.TraceKey{}) is nil at the handler's context, in
+//     every configuration above and through a real etcd server's stream interceptor chain
+//     (embed.StartEtcd, a stream service registered by cfg.ServiceRegister behind etcd's
+//     grpc-prometheus and newStreamInterceptor, the client requiring a leader: the handler's context is
+//     etcd's *v3rpc.cancellableContext over a WithCancel child of grpc's run context).
 //   - T-b, as revised (TestIncomingOfValue; Revision 1 of the freeze note, B1): a *cancelCtx has
 //     its parent's incoming metadata (metadata.incomingOf_cancelCtx), and etcd's require-leader
 //     wrapper (*cancellableContext) its embedded context's (v3rpc.incomingOf_cancellableContext),
@@ -49,6 +54,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -60,6 +66,8 @@ import (
 	grpcprom "github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus"
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
+	"go.etcd.io/etcd/pkg/v3/traceutil"
+	"go.etcd.io/etcd/server/v3/embed"
 	"go.etcd.io/etcd/server/v3/lease"
 	"go.etcd.io/etcd/server/v3/lease/leasehttp"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
@@ -224,9 +232,11 @@ func TestRunCtxChain(t *testing.T) {
 					got := make(chan []string, 1)
 					keys := make(chan []string, 1)
 					ctxs := make(chan context.Context, 1)
+					traceVal := make(chan any, 1)
 					cc := start(t, opts, func(_ any, ss grpc.ServerStream) error {
 						got <- chain(ss.Context())
 						keys <- chainKeys(ss.Context())
+						traceVal <- ss.Context().Value(traceutil.TraceKey{})
 						ctxs <- ss.Context()
 						return nil
 					})
@@ -237,6 +247,12 @@ func TestRunCtxChain(t *testing.T) {
 						if netKeyTys[k] {
 							t.Errorf("%s: a link at net/http's key %s", name, k)
 						}
+						if k == traceKeyTy {
+							t.Errorf("%s: a link at etcd's key %s", name, k)
+						}
+					}
+					if v := <-traceVal; v != nil {
+						t.Errorf("%s: Value(traceutil.TraceKey{}) = %#v, want nil", name, v)
 					}
 					if tys[len(tys)-1] != "context.backgroundCtx" {
 						t.Errorf("%s: chain does not end at Background(): %v", name, tys)
@@ -251,6 +267,120 @@ func TestRunCtxChain(t *testing.T) {
 			}
 		}
 	}
+}
+
+// traceKeyTy is etcd's trace key's type as chainKeys prints it (srvRawStreamIs's TraceKey conjunct).
+const traceKeyTy = "traceutil.TraceKey"
+
+// TestRunCtxChainEtcdInterceptor is TestRunCtxChain through a real etcd server's stream
+// interceptors (part of TestRunCtxChain's evidence for srvRawStreamIs's TraceKey conjunct, #101
+// item 7): a stream service registered on etcd's own grpc.Server (embed's cfg.ServiceRegister, so
+// behind etcd's chain: grpc-prometheus's interceptor and v3rpc.newStreamInterceptor), called with
+// etcd's require-leader metadata, sees etcd's *v3rpc.cancellableContext, whose Value walks into
+// grpc's run context; Value(traceutil.TraceKey{}) is nil there, and no link of the run context's
+// chain under it is at etcd's key.
+//
+// Not exercised: etcd's distributed tracing (embed's EnableDistributedTracing, which adds otelgrpc's
+// stats handler). The deployment does not enable it; if it ever does, this test must cover it then
+// (coordinator-E, #101 7913860451).
+func TestRunCtxChainEtcdInterceptor(t *testing.T) {
+	type seen struct {
+		ty    string
+		val   any
+		inner []string
+		keys  []string
+	}
+	got := make(chan seen, 1)
+	h := func(_ any, ss grpc.ServerStream) error {
+		ctx := ss.Context()
+		s := seen{ty: fmt.Sprintf("%T", ctx), val: ctx.Value(traceutil.TraceKey{})}
+		// the wrapper embeds a WithCancel child of grpc's run context (newCancellableContext)
+		if inner, ok := field(reflect.ValueOf(ctx).Elem(), "Context"); ok {
+			if ic, ok := inner.Interface().(context.Context); ok {
+				s.inner, s.keys = chain(ic), chainKeys(ic)
+			}
+		}
+		got <- s
+		return nil
+	}
+	cfg := embed.NewConfig()
+	cfg.Dir = t.TempDir()
+	cfg.Logger = "zap"
+	cfg.LogLevel = "error"
+	cfg.LogOutputs = []string{"stderr"}
+	var urls []url.URL
+	for i := 0; i < 2; i++ {
+		u, _ := url.Parse(fmt.Sprintf("unix://localhost:%d%06d", os.Getpid(), 700+i))
+		urls = append(urls, *u)
+	}
+	cfg.ListenClientUrls, cfg.AdvertiseClientUrls = urls[:1], urls[:1]
+	cfg.ListenPeerUrls, cfg.AdvertisePeerUrls = urls[1:], urls[1:]
+	cfg.InitialCluster = "default=" + urls[1].String()
+	cfg.ServiceRegister = func(s *grpc.Server) {
+		s.RegisterService(&grpc.ServiceDesc{
+			ServiceName: "t.S",
+			HandlerType: (*any)(nil),
+			Streams:     []grpc.StreamDesc{{StreamName: "S", Handler: h, ServerStreams: true, ClientStreams: true}},
+		}, struct{}{})
+	}
+	e, err := embed.StartEtcd(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	select {
+	case <-e.Server.ReadyNotify():
+	case <-time.After(30 * time.Second):
+		t.Fatal("server not ready")
+	}
+	addr := e.Clients[0].Addr()
+	cc, err := grpc.NewClient("passthrough:///etcd", grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, addr.Network(), addr.String())
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cc.Close()
+	// the cluster version (V3rpcCapability) and the leader come shortly after ready: retry until the
+	// interceptor lets the stream through
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		ctx := metadata.AppendToOutgoingContext(context.Background(),
+			rpctypes.MetadataRequireLeaderKey, rpctypes.MetadataHasLeader)
+		cs, err := cc.NewStream(ctx, &streamDesc, "/t.S/S")
+		if err == nil {
+			err = cs.RecvMsg(new(emptypb.Empty))
+		}
+		if err == io.EOF {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("stream through etcd's interceptors: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	s := <-got
+	if s.ty != "*v3rpc.cancellableContext" {
+		t.Errorf("handler's context is a %s, want etcd's *v3rpc.cancellableContext", s.ty)
+	}
+	if s.val != nil {
+		t.Errorf("Value(traceutil.TraceKey{}) = %#v, want nil", s.val)
+	}
+	if len(s.inner) == 0 || s.inner[0] != "*context.cancelCtx" || s.inner[len(s.inner)-1] != "context.backgroundCtx" {
+		t.Errorf("wrapper's embedded context's chain: %v", s.inner)
+	}
+	for _, ty := range s.inner {
+		if !chainTys[ty] {
+			t.Errorf("link of type %s: %v", ty, s.inner)
+		}
+	}
+	for _, k := range s.keys {
+		if k == traceKeyTy {
+			t.Errorf("a link at etcd's key %s: %v", k, s.keys)
+		}
+	}
+	t.Logf("etcd interceptor: %s over %v keys %v; Value(TraceKey{}) = %v", s.ty, s.inner, s.keys, s.val)
 }
 
 // TestRunCtxChainUnary: a unary handler's context (grpcRunCtx's unary claim, T-h6) has no link at

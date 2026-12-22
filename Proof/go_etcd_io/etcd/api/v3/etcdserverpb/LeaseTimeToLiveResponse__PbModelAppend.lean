@@ -9,6 +9,7 @@ so far `bs`, the prefix and `bytesRec 5` of the keys so far; then the unknown fi
 -/
 module
 
+public import Proof.AbstractBullets
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse__PbModelAppend
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelAppend
@@ -20,6 +21,10 @@ public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -4% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 set_option linter.iris.style.nameCheck false
 

@@ -106,6 +106,7 @@ public import Spec.go_uber_org.zap.Defs
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiState
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchSync
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchStream
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_opentelemetry_io.otel.trace.Defs
@@ -658,6 +659,23 @@ every state it could read safe to sort (`stateOk`, round 15: what the caller's s
 needs), and the state's log well formed, each revision of fewer than `2 ^ 63` changes (txn's
 migration, 2026-11-05: decided by the coordinator, A). -/
 abbrev KV.Range.contract (ty : go.GoType) (v : val) : Prop :=
+  ∀ (γ : MvccName) (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
+    (key endk : GoSlice) (kk e : GoString) (ro : RangeOptions) (Q : MvccState → IProp GF),
+  {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗ mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗
+      key ↦*□ kk ∗ endk ↦*□ e ∗
+      AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Q σ }> }}
+    (App (App (App (App (Val #(methods ty go!"Range" v)) (Val #(GoInterface.ok ctx))) (Val #key))
+      (Val #endk)) (Val #ro))
+  {{ (r : Loc) (err : GoInterface), RET (PairV #r #err); mvccReaders γ 1 ∗
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ ∃ σ : MvccState, Q σ ∗
+        rangeOutcomeC r err σ.log (W64 (σ.rev : Int)) σ.crev (decide (endk = slice.nil)) kk e ro κ.errIs ∗
+        ⌜∀ r' : Nat, σ.crev ≤ (r' : Int) → r' ≤ σ.rev → stateOk (stateAt σ.log r')⌝ ∗
+        ⌜LogWf' σ.log ∧ ∀ cs ∈ σ.log, cs.length < 2 ^ 63⌝ }}
+
+/-- **`KV.Range.contract` at a context of Perennial's model or `context.TODO()`'s** (`rangeCtx`, the
+`ctxK` instance: `Err()` borrows nothing and returns a context error; the contract's statement before
+#101 item 7, ledger "stream context (6)"). A corollary (`KV.Range.contract_ctx`). -/
+abbrev KV.Range.contractCtx (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool)
     (key endk : GoSlice) (kk e : GoString) (ro : RangeOptions) (Q : MvccState → IProp GF),
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccReaders γ 1 ∗ rangeCtx todo ctx cd ∗
@@ -670,6 +688,21 @@ abbrev KV.Range.contract (ty : go.GoType) (v : val) : Prop :=
         rangeOutcomeC r err σ.log (W64 (σ.rev : Int)) σ.crev (decide (endk = slice.nil)) kk e ro ∗
         ⌜∀ r' : Nat, σ.crev ≤ (r' : Int) → r' ≤ σ.rev → stateOk (stateAt σ.log r')⌝ ∗
         ⌜LogWf' σ.log ∧ ∀ cs ∈ σ.log, cs.length < 2 ^ 63⌝ }}
+
+theorem KV.Range.contract_ctx (ty : go.GoType) (v : val) (h : KV.Range.contract (GF := GF) ty v) :
+    KV.Range.contractCtx (GF := GF) ty v := by
+  intro γ ctx cd todo key endk kk e ro Q
+  iintro %Φ ⟨#Hpkg, Hm, Hrd, #Hctx, #Hk, #He, HAU⟩ HΦ
+  ihave #Hctx' := mvcc.reqCtx_of_rangeCtx todo ctx cd $$ Hctx
+  iapply (h γ mvcc.ctxK ctx cd todo key endk kk e ro Q) $$ %Φ [Hm Hrd HAU]
+  · simp only [mvcc.ctxK_tok]
+    iframe Hrd HAU Hpkg Hm Hctx' Hk He
+  inext
+  simp only [mvcc.ctxK_tok, mvcc.ctxK_errIs]
+  iintro %r %err ⟨Hrd, %Ht, -, Hrest⟩
+  iapply HΦ
+  iframe Hrd Hrest
+  ipureintro; exact Ht
 
 /-- **`Put(key, value, lease)`** (a write transaction of one put): the hook, then the commit's two
 steps at the state the update gives (the lessor's item map that state's). The key and the value of
@@ -836,6 +869,25 @@ abbrev Txn.FirstRev.contract (ty : go.GoType) (v : val) : Prop :=
       | .write _ _ => (W64 0 : w64)); mvccTxn (interface.mkOk ty v) γ trace k }}
 
 abbrev Txn.Range.contract (ty : go.GoType) (v : val) : Prop :=
+  ∀ (γ : MvccName) (trace : Loc) (te : Bool) (k : MTxn) (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice) (kk e : GoString)
+    (ro : RangeOptions),
+  {{ pkgInit ∗ mvccTxn (interface.mkOk ty v) γ trace k ∗ traceutil.ownTrace trace te ∗
+      mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ kk ∗ endk ↦*□ e }}
+    (App (App (App (App (Val #(methods ty go!"Range" v)) (Val #(GoInterface.ok ctx))) (Val #key))
+      (Val #endk)) (Val #ro))
+  {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ mvccTxn (interface.mkOk ty v) γ trace k ∗
+      traceutil.ownTrace trace te ∗
+      rangeOutcomeC r err k.readLog k.readRev k.state.crev (decide (endk = slice.nil)) kk e ro κ.errIs ∗
+      ⌜∀ r' : Nat, k.state.crev ≤ (r' : Int) → r' + 1 ≤ k.readLog.length →
+        stateOk (stateAt k.readLog r')⌝ ∗
+      ⌜LogWf' k.readLog ∧ ∀ cs ∈ k.readLog, cs.length < 2 ^ 63⌝ }}
+
+/-- **`Txn.Range.contract` at a context of Perennial's model or `context.TODO()`'s** (`rangeCtx`, the
+`ctxK` instance; the contract's statement before #101 item 7, ledger "stream context (6)"). A corollary
+(`Txn.Range.contract_ctx`). -/
+abbrev Txn.Range.contractCtx (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (trace : Loc) (te : Bool) (k : MTxn) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice) (kk e : GoString)
     (ro : RangeOptions),
@@ -850,6 +902,21 @@ abbrev Txn.Range.contract (ty : go.GoType) (v : val) : Prop :=
       ⌜∀ r' : Nat, k.state.crev ≤ (r' : Int) → r' + 1 ≤ k.readLog.length →
         stateOk (stateAt k.readLog r')⌝ ∗
       ⌜LogWf' k.readLog ∧ ∀ cs ∈ k.readLog, cs.length < 2 ^ 63⌝ }}
+
+theorem Txn.Range.contract_ctx (ty : go.GoType) (v : val) (h : Txn.Range.contract (GF := GF) ty v) :
+    Txn.Range.contractCtx (GF := GF) ty v := by
+  intro γ trace te k ctx cd todo key endk kk e ro
+  iintro %Φ ⟨#Hpkg, Htx, Htr, #Hctx, #Hk, #He⟩ HΦ
+  ihave #Hctx' := mvcc.reqCtx_of_rangeCtx todo ctx cd $$ Hctx
+  iapply (h γ trace te k mvcc.ctxK ctx cd todo key endk kk e ro) $$ %Φ [Htx Htr]
+  · simp only [mvcc.ctxK_tok]
+    iframe Htx Htr Hpkg Hctx' Hk He
+  inext
+  simp only [mvcc.ctxK_tok, mvcc.ctxK_errIs]
+  iintro %r %err ⟨%Ht, -, Hrest⟩
+  iapply HΦ
+  iframe Hrest
+  ipureintro; exact Ht
 
 /-- A write transaction's put: appended to the pending revision. (Item 7b, 2026-11-17) In the lease owner's lessor
 window `w`, the put moves the key's item toward the window's target (`lease.winMove`; `True` at `w = none`). -/

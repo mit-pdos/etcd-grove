@@ -28,9 +28,9 @@ opens streams (`resetRecv`) and handles their responses (`recvKeepAlive`) until 
 is cancelled; then closes `donec` and every keep-alive, under the lock; it returns then (or runs
 forever). -/
 abbrev lessor.recvKeepAliveLoop.spec : Prop :=
-  ∀ (l : Loc) (addr : GoString) (dc : GoChan) (γd : ChanNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorAt l [addr] ∗
-      leaseKAStreamOk addr ∗ client.eofOk ∗ client.ctxErrClientAll ∗ ctxErrTargets ∗
+  ∀ (l : Loc) (addr : List GoString) (dc : GoChan) (γd : ChanNames),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorAt l addr ∗
+      leaseKAStreamsOk addr ∗ client.eofOk ∗ client.ctxErrClientAll ∗ ctxErrTargets ∗
       lsF go!"donec" l ↦□ dc ∗ ownBroadcastChan dc γd iprop(True) .Pending) }}
     (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"recvKeepAliveLoop")) (Val #()))
   {{ (err : GoInterface), RET #err; levelTok 0 ∗ (True) }}

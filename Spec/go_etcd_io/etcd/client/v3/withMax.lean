@@ -23,12 +23,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `withMax(n)` returns a `retryOption` whose closure writes `max` (`optApplyOk`). -/
+/-- `withMax(n)` returns a `retryOption` whose closure writes `max` (`optApplyOk`): it keeps the retry
+policy and sets the maximum to `n` (`optApplyKeep · true (some (some n))`, #101 item 7). -/
 abbrev withMax.spec : Prop :=
   ∀ (n : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
     (App (Val (@! go_etcd_io.etcd.client.v3.withMax)) (Val #n))
-  {{ (ro : go_etcd_io.etcd.client.v3.retryOption), RET #ro; optApplyKeep ro.applyFunc' true }}
+  {{ (ro : go_etcd_io.etcd.client.v3.retryOption), RET #ro; optApplyKeep ro.applyFunc' true (some (some n)) }}
 
 end spec
 

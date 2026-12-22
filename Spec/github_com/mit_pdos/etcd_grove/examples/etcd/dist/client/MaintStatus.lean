@@ -18,8 +18,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-def etcdStatusSpecV (P : StatusRespC → IProp GF) (q : StatusReqC) (Φ : StatusRespC → IProp GF) : IProp GF :=
-  iprop(⌜q.uf = []⌝ ∗ ∀ a, P a -∗ Φ a)
+-- `etcdStatusSpecV`: in `dist/MaintWire.lean` (d4-status-srv, 2026-12-21).
 
 abbrev maintStatusCall (R : Loc → GoString → IProp GF) (P : GoString → StatusRespC → IProp GF) : Prop :=
   ∀ (mp : Loc) (ep : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),

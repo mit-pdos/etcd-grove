@@ -83,17 +83,57 @@ instance retryOptsAt_persistent (o : Loc) : Persistent (retryOptsAt (GF := GF) o
 
 /-- **A `retryOption`'s closure `f`, keeping the retry policy** (persistent; 2026-10-21, D29): as
 `optApplyOk`, and with `kp`, the retry policy kept (the dial's `withMax`, `withBackoff`; not a
-call's, which may set it). -/
-def optApplyKeep (f : GoFunc) (kp : Bool := false) : IProp GF :=
+call's, which may set it). With `mx = some m` (#101 item 6, 2026-12-21: the retry bound tracked to the
+interceptor, `MaxUnaryRetries: 1`), the bound `max` set to `n` (`m = some n`: `withMax n`) or kept
+(`m = none`: `withBackoff`); `mx = none` says nothing of it. -/
+def optApplyKeep (f : GoFunc) (kp : Bool := false) (mx : Option (Option w64) := none) : IProp GF :=
   iprop(□ ∀ (o : Loc) (ov : go_etcd_io.etcd.client.v3.options),
     {{ o ↦ ov ∗ optionsOk ov }}
       (App (Val #f) (Val #o))
     {{ RET #(); ∃ ov' : go_etcd_io.etcd.client.v3.options, o ↦ ov' ∗ optionsOk ov' ∗
-        ⌜kp = true → ov'.retryPolicy' = ov.retryPolicy'⌝ }})
+        ⌜(kp = true → ov'.retryPolicy' = ov.retryPolicy') ∧
+          (∀ m, mx = some m → ov'.max' = m.getD ov.max')⌝ }})
 
-instance optApplyKeep_persistent (f : GoFunc) (kp : Bool) :
-    Persistent (optApplyKeep (GF := GF) f kp) := by
+/-- **The retry bound after options that set it (`some n`) or keep it (`none`)**, from `n`. -/
+def mxAfter (mxs : List (Option w64)) (n : w64) : w64 := mxs.foldl (fun acc mx => mx.getD acc) n
+
+/-- **The read-only options `o` with the retry bound `n`** (persistent; #101 item 6). -/
+def retryOptsMax (o : Loc) (n : w64) : IProp GF :=
+  iprop(∃ ov : go_etcd_io.etcd.client.v3.options, o ↦□ ov ∗ ⌜ov.max' = n⌝)
+
+instance retryOptsMax_persistent (o : Loc) (n : w64) : Persistent (retryOptsMax (GF := GF) o n) := by
+  unfold retryOptsMax; infer_instance
+
+/-- **Options with no bound's entries** (`reuseOrNewWithCallOptions.spec` at `mxs = []`). -/
+theorem optApplyKeeps_nil (ros : List go_etcd_io.etcd.client.v3.retryOption) (kp : Bool) :
+    ([∗list] ro ∈ ros, optApplyKeep (GF := GF) ro.applyFunc' kp) ⊢
+      [∗list] i ↦ ro ∈ ros, optApplyKeep ro.applyFunc' kp (([] : List (Option w64))[i]?) := by
+  simp only [List.getElem?_nil]
+  exact .rfl
+
+theorem mxAfter_take_succ (mxs : List (Option w64)) (n : w64) (k : Nat) (m : Option w64)
+    (h : mxs[k]? = some m) : mxAfter (mxs.take (k + 1)) n = m.getD (mxAfter (mxs.take k) n) := by
+  unfold mxAfter
+  rw [List.take_succ, h]
+  simp [List.foldl_append]
+
+instance optApplyKeep_persistent (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) :
+    Persistent (optApplyKeep (GF := GF) f kp mx) := by
   unfold optApplyKeep; infer_instance
+
+/-- An option keeping the retry policy is one (`kp = false`: nothing said of the policy), with the same
+retry bound (#101 item 7: the stream interceptor's options). -/
+theorem optApplyKeep_unkeep (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) :
+    optApplyKeep (GF := GF) f kp mx ⊢ optApplyKeep f false mx := by
+  iintro #Hf
+  unfold optApplyKeep
+  iintro !> %o %ov %Φ !> Hpre HΦ
+  wp_apply Hf $$ Hpre as Hres
+  icases Hres with ⟨%ov', Ho, #Hok, %Hm⟩
+  iapply HΦ
+  iexists ov'
+  iframe Ho Hok
+  ipureintro; exact ⟨fun h => (by cases h), Hm.2⟩
 
 /-- **The read-only options `o` with the retry policy `p`** (persistent; D29). -/
 def retryOptsPol (o : Loc) (p : go_etcd_io.etcd.client.v3.retryPolicy) : IProp GF :=
@@ -103,8 +143,8 @@ instance retryOptsPol_persistent (o : Loc) (p : go_etcd_io.etcd.client.v3.retryP
     Persistent (retryOptsPol (GF := GF) o p) := by
   unfold retryOptsPol; infer_instance
 
-theorem optApplyKeep_ok (f : GoFunc) (kp : Bool) :
-    optApplyKeep (GF := GF) f kp ⊢ optApplyOk f := by
+theorem optApplyKeep_ok (f : GoFunc) (kp : Bool) (mx : Option (Option w64) := none) :
+    optApplyKeep (GF := GF) f kp mx ⊢ optApplyOk f := by
   iintro #Hf
   unfold optApplyOk
   iintro !> %o %ov %Φ !> Hpre HΦ
@@ -193,7 +233,7 @@ theorem optApplyKeep_of_ok (f : GoFunc) : optApplyOk (GF := GF) f ⊢ optApplyKe
   iapply HΦ
   iexists ov'
   iframe Ho Hok
-  ipureintro; intro h; cases h
+  ipureintro; exact ⟨fun h => (by cases h), fun _ h => (by cases h)⟩
 
 theorem optApplyKeeps_of_ok (ros : List go_etcd_io.etcd.client.v3.retryOption) :
     ([∗list] ro ∈ ros, optApplyOk (GF := GF) ro.applyFunc') ⊢

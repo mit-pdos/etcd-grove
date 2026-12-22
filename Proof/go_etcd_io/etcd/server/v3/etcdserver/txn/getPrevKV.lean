@@ -41,6 +41,7 @@ theorem txn.getPrevKV.wp_proof
   wp_start as ⟨%Htr, Htx, Htrc, %Hreach, #Hp⟩
   icases txn.mvccTxn_shape hsh t γ trace kt $$ Htx with ⟨%Hsh, Htx⟩
   obtain ⟨tyX, vX, rfl, -, -, hRangeC, -⟩ := Hsh
+  have hRangeC := mvcc.api.Txn.Range.contract_ctx _ _ hRangeC
   have hkm : txn.kindState kt = txn.mstate kt := by
     have := txn.kindState_append kt [] Hreach (fun _ => rfl)
     rw [txn.MTxn.append_nil] at this

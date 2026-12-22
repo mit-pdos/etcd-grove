@@ -283,6 +283,10 @@ abbrev NewServer.specG_dist [π : Net.NetProtoGS] (on : Bool) : Prop :=
           -- (F2, P-L1) the member's lessor at the start's name
           ⌜envAgree E E₀ ∧ ρ.rd.kv.au = on ∧ E.authMode = .on γa ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
+          -- (etcd-grove#98 Serve_dist P1, 2026-12-19) the token registry of the member's raft log at `γa`'s token map
+          -- (`NewServer.specGAtA`'s): every token the simple provider issued is backed by a committed Authenticate entry
+          -- or is an internal root token; `etcdstart.memberUpOnL` carries it to `Serve_dist`
+          tokRegistry ρ.rd.raft γa.tok ∗
           -- (per-type stage B2, 2026-11-11, r5 §4.2) the raw serving stocks: the revocation's built
           -- part, the gRPC run pool's store tokens with `bemu` slots
           srvServeStock srv E ∗

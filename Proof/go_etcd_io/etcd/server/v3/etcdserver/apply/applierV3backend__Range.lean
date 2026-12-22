@@ -4,6 +4,7 @@ txn's restated `Range.spec`, at the writer's read update, `envAus`.)
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__Range
 public import Spec.context.TODO
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
@@ -35,6 +36,7 @@ theorem apply.applierV3backend.Range.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hRange : txn.Range.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Range.spec (GF := GF) (hG := hG) := by
+  have hRange := txn.Range.spec_ctx hRange
   intro E Ch p r rq o log info
   wp_start as ⟨#Hb, Htt, Hpre⟩
   iunfold apply.applyTok at Htt
@@ -58,9 +60,10 @@ theorem apply.applierV3backend.Range.wp_proof
   wp_apply hTODO
   obtain ⟨hr, hk, hlen, hsort⟩ := Hrq
   iapply wp_fupd
-  wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o true none false _)
-      $$ [$Hkv $Hmr $Hr $Hau]
-    as %resp %trace %err ⟨Hmr, %Htr, ⟨%te', Htrc⟩, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, Hhdr, #Hrt, %Hnd⟩
+  ihave #HrAt := (txn.rangeRequestIs_at r o).mp $$ Hr
+  wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r DFrac.discard o true none false _)
+      $$ [$Hkv $Hmr $HrAt $Hau]
+    as %resp %trace %err ⟨Hmr, -, %Htr, Htrc, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, Hhdr, #Hrt, %Hnd⟩
   · isplitr
     · iapply mvcc.txnCtx_todo
     isplitr
@@ -89,7 +92,7 @@ theorem apply.applierV3backend.Range.wp_proof
   iframe Hmr
   isplitr [Htrc]
   rotate_left
-  · iunfold apply.traceRes; iright; iexists te'; iexact Htrc
+  · iunfold apply.traceRes; iright; iexists false; iexact Htrc
   iapply apply.rangePost_backend
   iexists (.applied log false)
   isplitr
