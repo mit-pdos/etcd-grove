@@ -43,7 +43,7 @@ theorem userRevokeRole_session
   ihave HB := adminBatchAt_session be (.on γa) P f T Wb Pre Q Post Pr BL $$ Hbatch
   ihave Hfinish := session_finish γa hs (stepOf (userRevokeRoleF en name role)) P Q Post Pr final
     (fun x o hx ho => by rw [show o = _ from ho]; exact Hfinal x hx) $$ Hclose
-  iapply (auth.authStore.UserRevokeRole.wp_batch h_refresh h_String h_Strings h_Error h_Info
+  iapply (auth.authStore.UserRevokeRole.wp_proofBatch h_refresh h_String h_Strings h_Error h_Info
     st R (.on γa) T Wb (mvcc.api.hookRun P f Pre Q BL) iprop(True) (sessionClose P Q Post Pr)
     hs Pre Post r name role en sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hrun $Hfinish $Hcap] HΦ

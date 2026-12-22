@@ -4,7 +4,7 @@
 
 `Errno.Is(target)` (syscall_unix.go) is a `switch` comparing `target` with internal/oserror's `ErrPermission`,
 `ErrExist`, `ErrNotExist` and `errors.ErrUnsupported` (four `errors.New` errors, `errors.newVar`): it answers
-`e == ENOENT` at `oserror.ErrNotExist`, and `false` at any target that is none of the four (`wp_Errno_Is`).
+`e == ENOENT` at `oserror.ErrNotExist`, and `false` at any target that is none of the four (`Errno.Is.wp_proof`).
 Its comparisons step at any target whose dynamic type, if `*errorString`, holds a pointer (`ErrnoIsTarget`):
 an interface `==` of values of different dynamic types is `false` (Perennial's `go_eq_interface`), so an `Errno`
 target or another pointer type compares without a step of its own.
@@ -112,7 +112,7 @@ theorem errnoIsVars_of_init [_root_.Perennial.errors.Assumptions] :
   iframe #
 
 /-- **`Errno(e).Is(t)`**: see `ErrnoIsPost`. -/
-theorem wp_Errno_Is [syscall.Assumptions] (e : w64) (t : GoInterface) (xPe xEx xNE xUn : Loc)
+theorem Errno.Is.wp_proof [syscall.Assumptions] (e : w64) (t : GoInterface) (xPe xEx xNE xUn : Loc)
     (ht : ErrnoIsTarget t) :
     errnoIsVars (GF := GF) xPe xEx xNE xUn ⊢
     {{ True }}
@@ -206,7 +206,7 @@ theorem wp_Errno_Is [syscall.Assumptions] (e : w64) (t : GoInterface) (xPe xEx x
 
 /-- **`Errno(e).Is(oserror.ErrExist)`** (2026-12-18, `os.IsExist.spec`): `e == EEXIST || e == ENOTEMPTY`
 (17, 39). -/
-theorem wp_Errno_Is_exist [syscall.Assumptions] (e : w64) (xPe xEx xNE xUn : Loc) :
+theorem Errno.Is.wp_proofExist [syscall.Assumptions] (e : w64) (xPe xEx xNE xUn : Loc) :
     errnoIsVars (GF := GF) xPe xEx xNE xUn ⊢
     {{ True }}
       (App (Val #(methods syscall.Errno.ty go!"Is" #e)) (Val #(esErr xEx)))

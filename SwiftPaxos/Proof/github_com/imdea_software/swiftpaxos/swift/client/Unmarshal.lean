@@ -185,7 +185,7 @@ theorem MFastAckClient.Unmarshal.wp_proof : MFastAckClient.Unmarshal.specI (hG :
   wp_auto
   rd_ld16
   isimp only [← encoding.binary.leToU32_4] at Ht
-  wp_apply wp_readVarint br srv _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br srv _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · -- an error: returned
@@ -383,7 +383,7 @@ theorem MReply.Unmarshal.wp_proof : MReply.Unmarshal.specI (hG := hG) := by
   wp_auto
   rd_ld16
   isimp only [← encoding.binary.leToU32_4] at Ht
-  wp_apply wp_readVarint br srv _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
+  wp_apply readVarint.wp_proof br srv _ _ ov $$ [$Hrd $Hown $Hov] as %x %err ⟨%vd1, Hown, %Hx⟩
   · ipureintro; exact Hovn
   rcases err with e | _
   · -- an error: returned
@@ -525,7 +525,7 @@ theorem MReply.Unmarshal.wp_proof : MReply.Unmarshal.specI (hG := hG) := by
     rcases hbs with h0 | rfl
     · have := hnpos rfl; omega
     simp only [Nat.sub_self, List.replicate_zero, List.append_nil] at *
-    wp_apply wp_readVarint br srv _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
+    wp_apply readVarint.wp_proof br srv _ _ ov $$ [$Hrd $Hown $Hov] as %x2 %err ⟨%vd2, Hown, %Hx2⟩
     · ipureintro; exact Hovn
     rcases err with e | _
     · -- an error: returned

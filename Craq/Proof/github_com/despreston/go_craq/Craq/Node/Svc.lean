@@ -38,11 +38,11 @@ theorem sendCommitToPrev_ok : sendCommitToPrev.spec (GF := GF) (hG := hG) := by
   iintro %Φ ⟨#Hpkg, #Hctx, #Hf, #Hnb, #Hcv⟩ HΦ
   iunfold nodeFields at Hf
   icases Hf with ⟨%f, %lg, %ch, -, -, -, -, -, -, -, #Hlog, -, %Hch, -⟩
-  wp_apply wp_sendCommitToPrev cfg n lg Hch.2 prev k v hk $$ Hpkg Hlog Hnb Hcv
+  wp_apply node.Node.sendCommitToPrev.wp_proof cfg n lg Hch.2 prev k v hk $$ Hpkg Hlog Hnb Hcv
   iintro %err -
   iapply HΦ
 
-theorem wp_Update (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
+theorem node.Node.Update.wp_proof (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     (ptr : Loc) (dq : DFrac) (m : MetaV) (r : Role) (Φ : val → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.node -∗
       isNode cfg n a -∗ ⌜metaAddrsOk cfg.chain m⌝ -∗ metaPtr ptr dq m -∗ roleHalf cfg.γ a r -∗
@@ -55,8 +55,8 @@ theorem wp_Update (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_update HL sendCommitToPrev_ok (wp_requestFwdPropagation HL)
-    (wp_requestBackPropagation HL) cfg n a ptr dq m r) $$ [Hmp Hr Hdep]
+  wp_apply (node.Node.update.wp_proof HL sendCommitToPrev_ok (node.Node.requestFwdPropagation.wp_proof HL)
+    (node.Node.requestBackPropagation.wp_proof HL) cfg n a ptr dq m r) $$ [Hmp Hr Hdep]
     as %err Hmp Hres
   · iframe; iframe #; ipureintro; exact Hm
   icases Hres with (⟨%Herr, Hpost⟩ | #Herr)
@@ -102,28 +102,28 @@ theorem node.node_svc (HL : NodeP.Laws (GF := GF)) : node.node_svc.spec (GF := G
   dsimp only
   isplit
   · iintro %Φ HΦ
-    iapply NodeP.wp_Ping n Φ $$ Hpkg HΦ
+    iapply NodeP.node.Node.Ping.wp_proof n Φ $$ Hpkg HΦ
   isplit
   · iintro %ptr %dq %m %r %Φ %Hm Hmp Hr Hdep HΦ
-    iapply NodeP.wp_Update HL cfg n a ptr dq m r Φ $$ Hpkg Hn [] Hmp Hr Hdep HΦ
+    iapply NodeP.node.Node.Update.wp_proof HL cfg n a ptr dq m r Φ $$ Hpkg Hn [] Hmp Hr Hdep HΦ
     ipureintro; exact Hm
   isplit
   · iintro %k %sl %x %v %Φ #Hsl #Hve HΦ
-    iapply NodeP.wp_Write HL cfg n a k sl x v Φ $$ Hpkg Hn Hsl Hve HΦ
+    iapply NodeP.node.Node.Write.wp_proof HL cfg n a k sl x v Φ $$ Hpkg Hn Hsl Hve HΦ
   isplit
   · iintro %k %v %Φ #Hcv HΦ
-    iapply NodeP.wp_Commit HL cfg n a k v Φ $$ Hpkg Hn Hcv HΦ
+    iapply NodeP.node.Node.Commit.wp_proof HL cfg n a k v Φ $$ Hpkg Hn Hcv HΦ
   isplit
   · iintro %k %Q %Φ Hau HΦ
-    iapply NodeP.wp_LatestVersion HL.read cfg n a k Q Φ $$ Hpkg Hn Hau HΦ
+    iapply NodeP.node.Node.LatestVersion.wp_proof HL.read cfg n a k Q Φ $$ Hpkg Hn Hau HΦ
   isplit
   · iintro %k %Q %Φ %hk Hau HΦ
-    iapply NodeP.wp_Read HL cfg n a k Q Φ hk $$ Hpkg Hn Hau HΦ
+    iapply NodeP.node.Node.Read.wp_proof HL cfg n a k Q Φ hk $$ Hpkg Hn Hau HΦ
   isplit
   · iintro %ptr %dq %req %Φ Hreq HΦ
-    iapply NodeP.wp_FwdPropagate HL cfg n a ptr dq req Φ $$ Hpkg Hn Hreq HΦ
+    iapply NodeP.node.Node.FwdPropagate.wp_proof HL cfg n a ptr dq req Φ $$ Hpkg Hn Hreq HΦ
   · iintro %ptr %dq %req %L %Φ Hreq #Hcov HΦ
-    iapply NodeP.wp_BackPropagate HL cfg n a ptr dq req L Φ $$ Hpkg Hn Hreq Hcov HΦ
+    iapply NodeP.node.Node.BackPropagate.wp_proof HL cfg n a ptr dq req L Φ $$ Hpkg Hn Hreq Hcov HΦ
 
 end final
 

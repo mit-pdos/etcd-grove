@@ -3,7 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/syncBackendDir.lean` (fsdir,
 `filepath.Dir` of it (the snapshot directory, `config.dirModel_backendPathOf`), then `storage.syncDir`'s proof
 (`Proof/go_etcd_io/etcd/server/v3/storage/syncDir.lean`), the code being the same: `fileutil.OpenDir`'s no-error spec,
 `fileutil.Fsync`'s directory spec (its error refuted by `FsNoErrOn`) and the close of a directory fd with no error
-(`os.File.Close.wp_dirSNE`). Lean-first.
+(`os.File.Close.wp_proofDirSNE`). Lean-first.
 -/
 module
 
@@ -91,7 +91,7 @@ theorem syncBackendDir.wp_proof
   · exact (he.2 hino').elim
   subst he
   try wp_auto
-  wp_apply os.File.Close.wp_dirSNE hino f fd (config.snapDirOf cfg.DataDir') j .idle $$ [Hf Hfd]
+  wp_apply os.File.Close.wp_proofDirSNE hino f fd (config.snapDirOf cfg.DataDir') j .idle $$ [Hf Hfd]
   · iframe; iframe #
   iintro -
   try wp_auto

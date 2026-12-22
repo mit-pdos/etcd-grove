@@ -62,7 +62,7 @@ set_option hygiene false in
 log line, and the replica's state from it. -/
 macro "lag_st" : tactic => `(tactic| (
   wp_log
-  wp_apply (replica.wp_initiateStateTransfer H rp γ r tcp v n _ _) $$ [-HΦ r Hev]
+  wp_apply (replica.Replica.initiateStateTransfer.wp_proof H rp γ r tcp v n _ _) $$ [-HΦ r Hev]
     as ⟨%v', Hr, Hinv, %Hsame⟩
   · iframe Hr Hsize
     isplitl

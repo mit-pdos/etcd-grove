@@ -5,7 +5,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/StopDescsProof.le
 **`stopDescs`** (round 18, sv-swb; notes/prove-swift.md §24) over the concrete descriptors'
 state (`swift.descStateR … (swift.descGo …) g`, DescState.lean):
 
-`swift.Replica.stopDescs.wp_specD`: from the descriptors' state and `cntL`'s mutex, the stopped
+`swift.Replica.stopDescs.wp_proofSpecD`: from the descriptors' state and `cntL`'s mutex, the stopped
 descriptors (`swift.descsDone`: the view, every entry at home, whole; `cntL`'s flag frozen; the
 descriptors' epoch share back). Each round (P10, fork 28c218f): one fresh `WaitGroup` per
 stop request (`sync.join`, one `Add` each), collected in the slice `wgs`, `IterCbVP` with the round's state (`roundI`), whose
@@ -39,7 +39,7 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [swift.Assumptions] [replica.Assumptions] [replica.defs.Assumptions] [rpc.Assumptions]
 variable [sync.Assumptions]
 
-/-- **The stopped descriptors** (`stopDescs.wp_specD`'s post). -/
+/-- **The stopped descriptors** (`stopDescs.wp_proofSpecD`'s post). -/
 def swift.descsDone (γ : sp.Names) (rp : Loc) (x : swift.RunX) (DR : Loc → IProp netDistGF)
     (g : swift.DescG) : IProp netDistGF :=
   iprop(∃ (dm1 : GoSlice) (Mc : GMap GoString GoInterface),
@@ -155,7 +155,7 @@ theorem swift.sig_reset (γs : GName) : ∀ (L : List (Loc × GoString)),
     iapply ih hnd'
     iframe
 
-theorem swift.Replica.stopDescs.wp_specD
+theorem swift.Replica.stopDescs.wp_proofSpecD
     (γ : sp.Names) (rp : Loc) (x : swift.RunX) (DR : Loc → IProp netDistGF) (g : swift.DescG)
     (dmc : GoSlice) (dcap : w64) (hSq : swift.sqOk γ DR (swift.sqE g) g.mp) (c0 : swift.DC)
     (RC : Loc → w32 → IProp netDistGF) (hSo : swift.soOk γ DR c0 RC g) :

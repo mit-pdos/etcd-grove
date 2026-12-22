@@ -59,7 +59,7 @@ theorem roWrap_mkOk (n : Nat) (t : GoInterface) (mw : Loc) :
     ipureintro; exact ⟨_, _, h⟩
 
 /-- **`NewReadOnlyTxnWrite.spec`** (the API's). -/
-theorem NewReadOnlyTxnWrite.wp_api : NewReadOnlyTxnWrite.spec (GF := GF) := by
+theorem NewReadOnlyTxnWrite.wp_proofApi : NewReadOnlyTxnWrite.spec (GF := GF) := by
   intro t (γ : mvcc.StoreNames) trace σ
   wp_start as Htx
   iunfold mvccTxn at Htx

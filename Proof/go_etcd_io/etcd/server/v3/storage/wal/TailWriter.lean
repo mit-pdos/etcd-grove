@@ -674,7 +674,7 @@ theorem wp_tailWrite (Mr : WalMarshal) (R : Roots) (jr : Ino)
     · -- the attempt failed: the error, the handle's parts of the tail lost
       simp only [decide_eq_false he0, Bool.not_false]
       try wp_auto
-      wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hpe
+      wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0 $$ Hn Hsys as %pe #Hpe
       try wp_auto
       wp_for_post
       iapply HΦ

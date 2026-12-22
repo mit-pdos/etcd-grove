@@ -37,7 +37,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- `nextBallot(inst, lastTried)` (`inst.bal` read). -/
-theorem wp_nextBallot
+theorem Replica.nextBallot.wp_proof
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
     (σ : RState) (hid : σ.id = i) (pt : Loc) (y : epaxos.Instance) (dq : DFrac) (lt : w32) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fwRO γ rr i L p ∗ pt ↦{dq} y ∗

@@ -661,7 +661,7 @@ def auth.authStore.isRangeOpPermitted.specLb : Prop :=
   {{ (b : Bool), RET #b; cacheRd st M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗
       cacheVerdictFrom M n user k e pt b }}
 
-theorem auth.authStore.isRangeOpPermitted.wp_lb
+theorem auth.authStore.isRangeOpPermitted.wp_proofLb
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_checkKeyInterval : auth.checkKeyInterval.spec (GF := GF) (hG := hG))
@@ -764,7 +764,7 @@ def auth.authStore.isOpPermitted.specLbR : Prop :=
   {{ (err : GoInterface), RET #err; authRd st R M ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ authErrIs err ∗
       permVerdictFrom M n info k e (permOp pt) err ∗ permRefusalM M n info k e (permOp pt) err }}
 
-theorem auth.authStore.isOpPermitted.wp_lbR
+theorem auth.authStore.isOpPermitted.wp_proofLbR
     (h_IsAuthEnabled : auth.authStore.IsAuthEnabled.specLb (GF := GF))
     (h_Revision : auth.authStore.Revision.specLb (GF := GF))
     (h_Uint64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -987,7 +987,7 @@ theorem auth.authStore.isOpPermitted.wp_lb
     auth.authStore.isOpPermitted.specLb (GF := GF) := by
   intro st R M n info key re k e dk de pt
   iintro %Φ Hpre HΦ
-  iapply (auth.authStore.isOpPermitted.wp_lbR h_IsAuthEnabled h_Revision h_Uint64 h_ByteString
+  iapply (auth.authStore.isOpPermitted.wp_proofLbR h_IsAuthEnabled h_Revision h_Uint64 h_ByteString
     h_ZError h_Warn h_String h_Error h_hasRootRole h_lockedReadTx h_isRangeOpPermitted
     st R M n info key re k e dk de pt) $$ Hpre
   iintro !> %err ⟨Hrd, Hk, He, Herr, Hv, -⟩

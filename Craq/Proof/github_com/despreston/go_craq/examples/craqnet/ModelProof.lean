@@ -78,7 +78,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     obtain ⟨rfl, hsim, hm, hP, hlen⟩ := Hr
     rw [ivK_inOf]
     wp_auto
-    wp_apply (wp_step mp sl m a P hm hP (by omega) x u f w) as %ok %s' Hpost
+    wp_apply (step.wp_proof mp sl m a P hm hP (by omega) x u f w) as %ok %s' Hpost
     · isplitl
       · iexact Hm
       · iexact Hsl

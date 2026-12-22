@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-theorem os.wp_endsWithDot_child (d b : GoString) (hb : NameOk b) :
+theorem os.endsWithDot.wp_proofChild (d b : GoString) (hb : NameOk b) :
     {{ (True : IProp GF) }} (App (Val #(functions os.endsWithDot [])) (Val #(child d b)))
     {{ RET #false; True }} := by
   wp_start
@@ -80,7 +80,7 @@ theorem os.wp_endsWithDot_child (d b : GoString) (hb : NameOk b) :
       show sint.nat (W64 ((d.length + 1 + m : Nat) : Int)) = d.length + 1 + m by word, hg2]
     try wp_auto
     rw [show (os.IsPathSeparator : GoString) = go!"os.IsPathSeparator" from rfl]
-    wp_apply os.wp_IsPathSeparator
+    wp_apply os.IsPathSeparator.wp_proof
     rw [decide_eq_false (show b[m] ≠ slashB from fun h => hs (h ▸ List.getElem_mem hmb))]
     try wp_auto
     iapply HΦ; itrivial
@@ -88,7 +88,7 @@ theorem os.wp_endsWithDot_child (d b : GoString) (hb : NameOk b) :
     try wp_auto
     iapply HΦ; itrivial
 
-theorem os.wp_splitPath_child (d b : GoString) (hb : NameOk b)
+theorem os.splitPath.wp_proofChild (d b : GoString) (hb : NameOk b)
     (hd : ∃ c rest, d = slashB :: c :: rest ∧ c ≠ slashB) :
     {{ (True : IProp GF) }} (App (Val #(functions os.splitPath [])) (Val #(child d b)))
     {{ RET (PairV #d #b); True }} := by
@@ -308,7 +308,7 @@ theorem os.model.wp_pathErrorPtr_errno (op path : GoString) (e : w64) (he : e �
       WP (App (App (App (Val (@! os.modelPathErrorPtr)) (Val #op)) (Val #path))
         (App (Val (@! os.modelErrno)) (Val #e))) {{ Φ }} := by
   iintro #Hsys HΦ
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   wp_apply os.model.wp_pathErrorPtr op path (errnoErr e) $$ [] as %pe Hpe
   · iapply errnoErr_fmtErrorOk e he $$ Hsys
   iapply HΦ $$ Hpe
@@ -332,7 +332,7 @@ theorem os.model.wp_pathErrorPtr_errnoN (op path : GoString) (e : w64) (he : e �
       WP (App (App (App (Val (@! os.modelPathErrorPtr)) (Val #op)) (Val #path))
         (App (Val (@! os.modelErrno)) (Val #e))) {{ Φ }} := by
   iintro #Hsys HΦ
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   wp_apply os.model.wp_pathErrorPtrN op path (errnoErr e) $$ [] as %pe ⟨%hpn, Hpe⟩
   · iapply errnoErr_fmtErrorOk e he $$ Hsys
   iapply HΦ $$ %pe %hpn Hpe

@@ -63,13 +63,13 @@ theorem GryffCoordinator.StartRead.wp_proof (ρ : Repl2Names) (co : Loc) (ic : G
   wp_auto
   wp_apply wp_slice_make2 (V := w32) as %rsl -
   · ipureintro; decide
-  wp_apply wp_newOngoingOp as %op ⟨%gop, Hop, Hsr, Hsrc, Hsw, %Hgop⟩
+  wp_apply gryffcommon.newOngoingOp.wp_proof as %op ⟨%gop, Hop, Hsr, Hsrc, Hsw, %Hgop⟩
   icases (amapRep_open orR s.ongoingReqs _).1 $$ Ho with ⟨%om, Hom, %Hodom, Hoents⟩
   wp_apply wp_mapInsert $$ Hom as Hom
-  wp_apply wp_newRead as %rp ⟨%grd, Hrp, Hrop, %Hgrd⟩
+  wp_apply gryffcommon.newRead.wp_proof as %rp ⟨%grd, Hrp, Hrop, %Hgrd⟩
   icases (amapRep_open ropsR s.rops _).1 $$ Hr with ⟨%rm, Hrm, %Hrdom, Hrents⟩
   try wp_auto
-  wp_apply wp_ShiftInts
+  wp_apply gryffcommon.ShiftInts.wp_proof
   wp_apply wp_mapInsert $$ Hrm as Hrm
   icases (amapRep_open wopsR s.wops _).1 $$ Hw with ⟨%wm, Hwm, %Hwdom, Hwents⟩
   ihave Hoents := amapEnts_forget _ _ _ (s.maxN + W32 1) $$ Hoents

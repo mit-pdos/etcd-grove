@@ -66,7 +66,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `step` of the literal message, with its tick credit (`netP_hup`). -/
-private theorem node.Campaign.wp_raw
+private theorem node.Campaign.wp_proofRaw
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.Campaign.specRaw (GF := GF) (hG := hG) := by
@@ -144,7 +144,7 @@ theorem node.Campaign.wp_proof
     (wp_node_step : node.step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     node.Campaign.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Campaign_impl (node.Campaign.wp_raw wp_node_step wp_MessageType_Enum)
+  ApiImpl.node.wp_Campaign_impl (node.Campaign.wp_proofRaw wp_node_step wp_MessageType_Enum)
 
 end proof
 

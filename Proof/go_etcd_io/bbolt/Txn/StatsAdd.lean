@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 omit hos in
 /-- `atomicLoadDuration(ptr)` at any fraction. -/
-theorem wp_atomicLoadDuration_dq (ptr : Loc) (dq : DFrac) :
+theorem atomicLoadDuration.wp_proofDq (ptr : Loc) (dq : DFrac) :
     ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt -∗
     (|={⊤,∅}=> ▷ ∃ v : w64, ptr ↦{dq} v ∗ (ptr ↦{dq} v ={∅,⊤}=∗ Φ #v)) -∗
     WP (App (Val #(functions atomicLoadDuration [])) (Val #ptr)) {{ Φ }} := by
@@ -49,7 +49,7 @@ theorem wp_atomicLoadDuration_dq (ptr : Loc) (dq : DFrac) :
   iexact HΦ
 
 omit hos in
-theorem wp_TxStats_IncPageCount_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncPageCount.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncPageCount")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -75,7 +75,7 @@ theorem wp_TxStats_IncPageCount_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetPageCount_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetPageCount.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetPageCount")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -99,7 +99,7 @@ theorem wp_TxStats_GetPageCount_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncPageAlloc_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncPageAlloc.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncPageAlloc")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -125,7 +125,7 @@ theorem wp_TxStats_IncPageAlloc_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetPageAlloc_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetPageAlloc.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetPageAlloc")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -149,7 +149,7 @@ theorem wp_TxStats_GetPageAlloc_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncCursorCount_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncCursorCount.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncCursorCount")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -175,7 +175,7 @@ theorem wp_TxStats_IncCursorCount_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetCursorCount_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetCursorCount.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetCursorCount")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -199,7 +199,7 @@ theorem wp_TxStats_GetCursorCount_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncNodeCount_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncNodeCount.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncNodeCount")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -225,7 +225,7 @@ theorem wp_TxStats_IncNodeCount_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetNodeCount_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetNodeCount.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetNodeCount")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -249,7 +249,7 @@ theorem wp_TxStats_GetNodeCount_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncNodeDeref_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncNodeDeref.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncNodeDeref")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -275,7 +275,7 @@ theorem wp_TxStats_IncNodeDeref_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetNodeDeref_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetNodeDeref.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetNodeDeref")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -299,7 +299,7 @@ theorem wp_TxStats_GetNodeDeref_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncRebalance_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncRebalance.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncRebalance")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -325,7 +325,7 @@ theorem wp_TxStats_IncRebalance_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetRebalance_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetRebalance.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetRebalance")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -348,13 +348,13 @@ theorem wp_TxStats_GetRebalance_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   wp_auto
   iapply HΦ $$ Ho
 
-theorem wp_TxStats_IncRebalanceTime_plain (s : Loc) (v : TxStats) (d : time.Duration) :
+theorem TxStats.IncRebalanceTime.wp_proofPlain (s : Loc) (v : TxStats) (d : time.Duration) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncRebalanceTime")) (Val #d))
     {{ (n : time.Duration), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
   wp_start as Hs
   wp_auto
-  wp_apply_core wp_atomicAddDuration $$ [] [Hs HΦ «$res0»]
+  wp_apply_core atomicAddDuration.wp_proof $$ [] [Hs HΦ «$res0»]
   · iexact Hpkg
   icases (TxStats.TxStats_access_store_RebalanceTime _ v (v.RebalanceTime' + d)).access_strict $$ Hs
     with ⟨Hf, Hclose⟩
@@ -372,13 +372,13 @@ theorem wp_TxStats_IncRebalanceTime_plain (s : Loc) (v : TxStats) (d : time.Dura
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetRebalanceTime_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetRebalanceTime.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetRebalanceTime")) (Val #()))
     {{ (n : time.Duration), RET #n; o ↦{dq} w }} := by
   wp_start as Ho
   wp_auto
-  wp_apply_core wp_atomicLoadDuration_dq $$ [] [Ho HΦ «$res0»]
+  wp_apply_core atomicLoadDuration.wp_proofDq $$ [] [Ho HΦ «$res0»]
   · iexact Hpkg
   icases (TxStats.TxStats_access_load_RebalanceTime _ w dq).access_strict $$ Ho with ⟨Hf, Hclose⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -394,7 +394,7 @@ theorem wp_TxStats_GetRebalanceTime_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncSplit_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncSplit.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncSplit")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -420,7 +420,7 @@ theorem wp_TxStats_IncSplit_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetSplit_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetSplit.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetSplit")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -444,7 +444,7 @@ theorem wp_TxStats_GetSplit_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncSpill_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncSpill.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncSpill")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -470,7 +470,7 @@ theorem wp_TxStats_IncSpill_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetSpill_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetSpill.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetSpill")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -493,13 +493,13 @@ theorem wp_TxStats_GetSpill_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   wp_auto
   iapply HΦ $$ Ho
 
-theorem wp_TxStats_IncSpillTime_plain (s : Loc) (v : TxStats) (d : time.Duration) :
+theorem TxStats.IncSpillTime.wp_proofPlain (s : Loc) (v : TxStats) (d : time.Duration) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncSpillTime")) (Val #d))
     {{ (n : time.Duration), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
   wp_start as Hs
   wp_auto
-  wp_apply_core wp_atomicAddDuration $$ [] [Hs HΦ «$res0»]
+  wp_apply_core atomicAddDuration.wp_proof $$ [] [Hs HΦ «$res0»]
   · iexact Hpkg
   icases (TxStats.TxStats_access_store_SpillTime _ v (v.SpillTime' + d)).access_strict $$ Hs
     with ⟨Hf, Hclose⟩
@@ -517,13 +517,13 @@ theorem wp_TxStats_IncSpillTime_plain (s : Loc) (v : TxStats) (d : time.Duration
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetSpillTime_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetSpillTime.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetSpillTime")) (Val #()))
     {{ (n : time.Duration), RET #n; o ↦{dq} w }} := by
   wp_start as Ho
   wp_auto
-  wp_apply_core wp_atomicLoadDuration_dq $$ [] [Ho HΦ «$res0»]
+  wp_apply_core atomicLoadDuration.wp_proofDq $$ [] [Ho HΦ «$res0»]
   · iexact Hpkg
   icases (TxStats.TxStats_access_load_SpillTime _ w dq).access_strict $$ Ho with ⟨Hf, Hclose⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -539,7 +539,7 @@ theorem wp_TxStats_GetSpillTime_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   iapply HΦ $$ Ho
 
 omit hos in
-theorem wp_TxStats_IncWrite_plain (s : Loc) (v : TxStats) (d : w64) :
+theorem TxStats.IncWrite.wp_proofPlain (s : Loc) (v : TxStats) (d : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncWrite")) (Val #d))
     {{ (n : w64), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
@@ -565,7 +565,7 @@ theorem wp_TxStats_IncWrite_plain (s : Loc) (v : TxStats) (d : w64) :
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetWrite_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetWrite.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetWrite")) (Val #()))
     {{ (n : w64), RET #n; o ↦{dq} w }} := by
@@ -588,13 +588,13 @@ theorem wp_TxStats_GetWrite_plain (o : Loc) (w : TxStats) (dq : DFrac) :
   wp_auto
   iapply HΦ $$ Ho
 
-theorem wp_TxStats_IncWriteTime_plain (s : Loc) (v : TxStats) (d : time.Duration) :
+theorem TxStats.IncWriteTime.wp_proofPlain (s : Loc) (v : TxStats) (d : time.Duration) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"IncWriteTime")) (Val #d))
     {{ (n : time.Duration), RET #n; ∃ v' : TxStats, s ↦ v' }} := by
   wp_start as Hs
   wp_auto
-  wp_apply_core wp_atomicAddDuration $$ [] [Hs HΦ «$res0»]
+  wp_apply_core atomicAddDuration.wp_proof $$ [] [Hs HΦ «$res0»]
   · iexact Hpkg
   icases (TxStats.TxStats_access_store_WriteTime _ v (v.WriteTime' + d)).access_strict $$ Hs
     with ⟨Hf, Hclose⟩
@@ -612,13 +612,13 @@ theorem wp_TxStats_IncWriteTime_plain (s : Loc) (v : TxStats) (d : time.Duration
   iexists _; iexact Hs
 
 omit hos in
-theorem wp_TxStats_GetWriteTime_plain (o : Loc) (w : TxStats) (dq : DFrac) :
+theorem TxStats.GetWriteTime.wp_proofPlain (o : Loc) (w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ o ↦{dq} w }}
       (App (Val (o @!! go.GoType.PointerType TxStats.ty @!! go!"GetWriteTime")) (Val #()))
     {{ (n : time.Duration), RET #n; o ↦{dq} w }} := by
   wp_start as Ho
   wp_auto
-  wp_apply_core wp_atomicLoadDuration_dq $$ [] [Ho HΦ «$res0»]
+  wp_apply_core atomicLoadDuration.wp_proofDq $$ [] [Ho HΦ «$res0»]
   · iexact Hpkg
   icases (TxStats.TxStats_access_load_WriteTime _ w dq).access_strict $$ Ho with ⟨Hf, Hclose⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -635,59 +635,59 @@ theorem wp_TxStats_GetWriteTime_plain (o : Loc) (w : TxStats) (dq : DFrac) :
 
 /-- **`s.add(other)`**: the database's statistics `s` (owned) plus a transaction's `other` (any
 fraction). -/
-theorem wp_TxStats_add (s o : Loc) (v w : TxStats) (dq : DFrac) :
+theorem TxStats.add.wp_proof (s o : Loc) (v w : TxStats) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ s ↦ v ∗ o ↦{dq} w }}
       (App (Val (s @!! go.GoType.PointerType TxStats.ty @!! go!"add")) (Val #o))
     {{ RET #(); (∃ v' : TxStats, s ↦ v') ∗ o ↦{dq} w }} := by
   wp_start as ⟨Hs, Ho⟩
   wp_auto
-  wp_apply wp_TxStats_GetPageCount_plain o w dq $$ [Ho] as %n0 Ho
+  wp_apply TxStats.GetPageCount.wp_proofPlain o w dq $$ [Ho] as %n0 Ho
   · iframe
-  wp_apply wp_TxStats_IncPageCount_plain s _ n0 $$ [Hs] as %m0 ⟨%v0, Hs⟩
+  wp_apply TxStats.IncPageCount.wp_proofPlain s _ n0 $$ [Hs] as %m0 ⟨%v0, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetPageAlloc_plain o w dq $$ [Ho] as %n1 Ho
+  wp_apply TxStats.GetPageAlloc.wp_proofPlain o w dq $$ [Ho] as %n1 Ho
   · iframe
-  wp_apply wp_TxStats_IncPageAlloc_plain s _ n1 $$ [Hs] as %m1 ⟨%v1, Hs⟩
+  wp_apply TxStats.IncPageAlloc.wp_proofPlain s _ n1 $$ [Hs] as %m1 ⟨%v1, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetCursorCount_plain o w dq $$ [Ho] as %n2 Ho
+  wp_apply TxStats.GetCursorCount.wp_proofPlain o w dq $$ [Ho] as %n2 Ho
   · iframe
-  wp_apply wp_TxStats_IncCursorCount_plain s _ n2 $$ [Hs] as %m2 ⟨%v2, Hs⟩
+  wp_apply TxStats.IncCursorCount.wp_proofPlain s _ n2 $$ [Hs] as %m2 ⟨%v2, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetNodeCount_plain o w dq $$ [Ho] as %n3 Ho
+  wp_apply TxStats.GetNodeCount.wp_proofPlain o w dq $$ [Ho] as %n3 Ho
   · iframe
-  wp_apply wp_TxStats_IncNodeCount_plain s _ n3 $$ [Hs] as %m3 ⟨%v3, Hs⟩
+  wp_apply TxStats.IncNodeCount.wp_proofPlain s _ n3 $$ [Hs] as %m3 ⟨%v3, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetNodeDeref_plain o w dq $$ [Ho] as %n4 Ho
+  wp_apply TxStats.GetNodeDeref.wp_proofPlain o w dq $$ [Ho] as %n4 Ho
   · iframe
-  wp_apply wp_TxStats_IncNodeDeref_plain s _ n4 $$ [Hs] as %m4 ⟨%v4, Hs⟩
+  wp_apply TxStats.IncNodeDeref.wp_proofPlain s _ n4 $$ [Hs] as %m4 ⟨%v4, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetRebalance_plain o w dq $$ [Ho] as %n5 Ho
+  wp_apply TxStats.GetRebalance.wp_proofPlain o w dq $$ [Ho] as %n5 Ho
   · iframe
-  wp_apply wp_TxStats_IncRebalance_plain s _ n5 $$ [Hs] as %m5 ⟨%v5, Hs⟩
+  wp_apply TxStats.IncRebalance.wp_proofPlain s _ n5 $$ [Hs] as %m5 ⟨%v5, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetRebalanceTime_plain o w dq $$ [Ho] as %n6 Ho
+  wp_apply TxStats.GetRebalanceTime.wp_proofPlain o w dq $$ [Ho] as %n6 Ho
   · iframe
-  wp_apply wp_TxStats_IncRebalanceTime_plain s _ n6 $$ [Hs] as %m6 ⟨%v6, Hs⟩
+  wp_apply TxStats.IncRebalanceTime.wp_proofPlain s _ n6 $$ [Hs] as %m6 ⟨%v6, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetSplit_plain o w dq $$ [Ho] as %n7 Ho
+  wp_apply TxStats.GetSplit.wp_proofPlain o w dq $$ [Ho] as %n7 Ho
   · iframe
-  wp_apply wp_TxStats_IncSplit_plain s _ n7 $$ [Hs] as %m7 ⟨%v7, Hs⟩
+  wp_apply TxStats.IncSplit.wp_proofPlain s _ n7 $$ [Hs] as %m7 ⟨%v7, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetSpill_plain o w dq $$ [Ho] as %n8 Ho
+  wp_apply TxStats.GetSpill.wp_proofPlain o w dq $$ [Ho] as %n8 Ho
   · iframe
-  wp_apply wp_TxStats_IncSpill_plain s _ n8 $$ [Hs] as %m8 ⟨%v8, Hs⟩
+  wp_apply TxStats.IncSpill.wp_proofPlain s _ n8 $$ [Hs] as %m8 ⟨%v8, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetSpillTime_plain o w dq $$ [Ho] as %n9 Ho
+  wp_apply TxStats.GetSpillTime.wp_proofPlain o w dq $$ [Ho] as %n9 Ho
   · iframe
-  wp_apply wp_TxStats_IncSpillTime_plain s _ n9 $$ [Hs] as %m9 ⟨%v9, Hs⟩
+  wp_apply TxStats.IncSpillTime.wp_proofPlain s _ n9 $$ [Hs] as %m9 ⟨%v9, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetWrite_plain o w dq $$ [Ho] as %n10 Ho
+  wp_apply TxStats.GetWrite.wp_proofPlain o w dq $$ [Ho] as %n10 Ho
   · iframe
-  wp_apply wp_TxStats_IncWrite_plain s _ n10 $$ [Hs] as %m10 ⟨%v10, Hs⟩
+  wp_apply TxStats.IncWrite.wp_proofPlain s _ n10 $$ [Hs] as %m10 ⟨%v10, Hs⟩
   · iframe
-  wp_apply wp_TxStats_GetWriteTime_plain o w dq $$ [Ho] as %n11 Ho
+  wp_apply TxStats.GetWriteTime.wp_proofPlain o w dq $$ [Ho] as %n11 Ho
   · iframe
-  wp_apply wp_TxStats_IncWriteTime_plain s _ n11 $$ [Hs] as %m11 ⟨%v11, Hs⟩
+  wp_apply TxStats.IncWriteTime.wp_proofPlain s _ n11 $$ [Hs] as %m11 ⟨%v11, Hs⟩
   · iframe
   iapply HΦ
   iframe Ho

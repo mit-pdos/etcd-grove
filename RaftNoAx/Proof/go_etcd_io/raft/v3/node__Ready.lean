@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `node.Ready.spec` from the raw triple (`node`'s names hidden behind the API's). -/
-private theorem node.wp_Ready_impl :
+private theorem node.Ready.wp_proofImpl :
     EtcdGrove.node.Ready.spec (GF := GF) (hG := hG) := by
   unfold EtcdGrove.node.Ready.spec EtcdGrove.Cluster EtcdGrove.NodeH EtcdGrove.NodeH.loc EtcdGrove.isNode EtcdGrove.isReadyChan
   intro γ N id n
@@ -63,7 +63,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem node.Ready.wp_proof :
     node.Ready.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_Ready_impl
+  ApiImpl.node.Ready.wp_proofImpl
 
 end proof
 

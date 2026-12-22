@@ -11,7 +11,7 @@ trust-boundary axioms only, 2026-12-09).
 Named `BootOnlyRobust.lean`, not `TopLevelRobustness.lean`, while it rests on that hypothesis: `etc/proof_roots.py`
 takes every `Proof/**/TopLevelRobustness.lean` as a root of the trust-base report. Renamed when it is discharged.
 
-- `member_bootonly_R`: `member_crash_boot_R` (`ThmA.lean`) for `bootOnlyProg`: the same generation slot, (2) `boot`
+- `MainBootOnly.wp_proofR`: `member_crash_boot_R` (`ThmA.lean`) for `bootOnlyProg`: the same generation slot, (2) `boot`
   and (4) `newServer` at the `NewServer` step, the same crash handler ((3) and (5)); the run is `MainBootOnly`'s, which
   returns after `NewServer` (its built server dropped), so no `Start`, no peer listener, no `Serve`.
 - `clusterStartBootOnly_R`, `etcdBootOnly_R`: `clusterStartDCC_R` and `etcdBootCOff_R` for `bootServers` and no stable
@@ -60,7 +60,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 set_option maxHeartbeats 6400000 in
 /-- **A member's boot-only program over the interface** (`member_crash_boot_R` for `bootOnlyProg`): safe in every
 generation from `memberPcRD`, over the interface `I`'s laws for the member (`hLaws`); no `Serve` hypothesis. -/
-theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+theorem MainBootOnly.wp_proofR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -485,7 +485,7 @@ theorem clusterStartBootOnly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   isplitr
   · ipureintro
     intro i m env hm hE hB
-    exact member_bootonly_R d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok (I c i)
+    exact MainBootOnly.wp_proofR d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok (I c i)
       (hLaws c i ⟨Hcok, Hγb, Hbf⟩)
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs

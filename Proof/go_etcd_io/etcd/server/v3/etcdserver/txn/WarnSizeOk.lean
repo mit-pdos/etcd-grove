@@ -49,8 +49,8 @@ variable [go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 set_option goose.wp.extras true
 
-/-- **`modelOf(m)` of a `*T` whose type has the generated methods** (`wp_modelOf_pb` at a bare type). -/
-theorem wp_modelOf_ty (T : go.GoType)
+/-- **`modelOf(m)` of a `*T` whose type has the generated methods** (`modelOf.wp_proofPb` at a bare type). -/
+theorem proto.modelOf.wp_proofTy (T : go.GoType)
     (h : go.typeSetContains (go.GoType.PointerType T)
       google_golang_org.protobuf.proto.pbModelMessage.ty = true) (l : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto }}
@@ -65,7 +65,7 @@ theorem wp_modelOf_ty (T : go.GoType)
   itrivial
 
 /-- **`proto.Size` of a `*T` from its `PbModelSize(false)` triple lending `P`**, as a triple. -/
-theorem wp_Size_of_modelSize (T : go.GoType)
+theorem proto.Size.wp_proofOfModelSize (T : go.GoType)
     (hty : go.typeSetContains (go.GoType.PointerType T)
       google_golang_org.protobuf.proto.pbModelMessage.ty = true) (l : Loc) (P : IProp GF)
     (φ : w64 → Prop)
@@ -83,7 +83,7 @@ theorem wp_Size_of_modelSize (T : go.GoType)
   wp_method_call
   wp_call
   wp_auto
-  wp_apply (wp_modelOf_ty T hty l)
+  wp_apply (proto.modelOf.wp_proofTy T hty l)
   wp_apply hS $$ [$Hat $HP] as %n ⟨-, HP⟩
   iapply HΦ $$ HP
 
@@ -98,7 +98,7 @@ theorem sizeOk_of_modelSize (T : go.GoType)
     ⊢ sizeOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) P := by
   iunfold sizeOk
   iintro !> %Φ !> HP HΦ
-  wp_apply (wp_Size_of_modelSize T hty l P φ hS) $$ HP as %n HP
+  wp_apply (proto.Size.wp_proofOfModelSize T hty l P φ hS) $$ HP as %n HP
   iapply HΦ $$ HP
 
 /-- **A frozen reply of a `PbCodecOk` type** (`proto.SizePb.spec`): lending nothing. -/

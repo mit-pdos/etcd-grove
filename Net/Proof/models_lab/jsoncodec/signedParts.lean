@@ -69,7 +69,7 @@ theorem signedParts.wp_proof :
     rw [show W64 ((uint.nat i + 1 : Nat) : Int) = i + W64 1 by word]
     iapply HΦ; iexact Hs
   ldagain i, Hc
-  wp_apply wp_isDigit c
+  wp_apply isDigit.wp_proof c
   by_cases hd : JsonScan.isDig c = true
   · simp only [hd]
     try wp_auto

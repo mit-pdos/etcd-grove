@@ -19,7 +19,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
   [TH : StateTreemap GF]
 
-theorem state.NIL.spec_holds : state.NIL.spec (GF := GF) := by
+theorem state.NIL.wp_proofHolds : state.NIL.spec (GF := GF) := by
   unfold state.NIL.spec
   wp_start
   wp_auto

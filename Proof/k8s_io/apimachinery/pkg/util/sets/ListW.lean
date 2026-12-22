@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.authorization.authorizer.Assumptions]
 
 /-- At `Decision` (an integer type), `cmp.isNaN` is `false`. -/
-theorem wp_isNaN_decision (x : w64) :
+theorem cmp.isNaN.wp_proofDecision (x : w64) :
     {{ (True : IProp GF) }}
       (App (Val #(functions _root_.Perennial.cmp.isNaN
         [_root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty])) (Val #x))
@@ -43,7 +43,7 @@ theorem wp_isNaN_decision (x : w64) :
   trivial
 
 /-- At `Decision` (underlying `int`), `cmp.Less` is signed `<`. -/
-theorem wp_Less_decision (x y : w64) :
+theorem cmp.Less.wp_proofDecision (x y : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions _root_.Perennial.cmp.Less
         [_root_.Perennial.k8s_io.apiserver.pkg.authorization.authorizer.Decision.ty])) (Val #x))
@@ -51,7 +51,7 @@ theorem wp_Less_decision (x y : w64) :
     {{ (b : Bool), RET #b; ⌜b = true ↔ sint.Z x < sint.Z y⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_isNaN_decision
+  wp_apply cmp.isNaN.wp_proofDecision
   iapply HΦ
   ipureintro
   simp
@@ -64,7 +64,7 @@ theorem lessImplements_decision :
   iintro %x %y
   imodintro
   iintro %Φ _ HΦ
-  wp_apply wp_Less_decision x y with %b %Hb
+  wp_apply cmp.Less.wp_proofDecision x y with %b %Hb
   iapply HΦ
   ipureintro
   exact Hb

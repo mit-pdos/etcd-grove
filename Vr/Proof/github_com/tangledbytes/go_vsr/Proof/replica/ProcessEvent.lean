@@ -102,7 +102,7 @@ variable [encoding.json.DecoderRep GF]
 set_option goose.wp.extras true
 
 /-- A queued event. -/
-theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
+theorem replica.Replica.processEvent.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (γ : VsrGhost.Names) (r : Nat) (tcp : Loc)
     (ne : events.NetworkEvent) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
         replica.ownR rp γ r tcp ∗ replica.sqElem γ tcp ne }}
@@ -121,7 +121,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onRequest H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onRequest.wp_proof H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
       · iframe Hown Haddr Hfact
       iapply HΦ; iexact Hown
     case reply id cid w res =>
@@ -145,7 +145,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onPrepare H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onPrepare.wp_proof H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
       · iframe Hown Haddr Hfact
       iapply HΦ; iexact Hown
     case prepareOK w k rid =>
@@ -155,7 +155,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onPrepareOK H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onPrepareOK.wp_proof H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
       · iframe Hown Hfact
       iapply HΦ; iexact Hown
     case commit w c rid =>
@@ -165,7 +165,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onCommit H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onCommit.wp_proof H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
       · iframe Hown Haddr Hfact
       iapply HΦ; iexact Hown
     case startViewChange w rid =>
@@ -175,7 +175,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onStartViewChange H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onStartViewChange.wp_proof H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
       · iframe Hown
       iapply HΦ; iexact Hown
     case doViewChange dvc =>
@@ -193,7 +193,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onDoViewChange H rp γ r tcp ne.Src' x') $$ [Hown Hcap] as Hown
+      wp_apply (replica.Replica.onDoViewChange.wp_proof H rp γ r tcp ne.Src' x') $$ [Hown Hcap] as Hown
       · iframe Hown
         unfold replica.dvcOk
         iexists dvc
@@ -216,7 +216,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onStartView H rp γ r tcp ne.Src' x' logs) $$ [Hown Hcap] as Hown
+      wp_apply (replica.Replica.onStartView.wp_proof H rp γ r tcp ne.Src' x' logs) $$ [Hown Hcap] as Hown
       · iframe Hown Hcap Hlogs Hfact
       iapply HΦ; iexact Hown
     case getState w k rid =>
@@ -226,7 +226,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onGetState H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onGetState.wp_proof H rp γ r tcp ne.Src' x) $$ [Hown] as Hown
       · iframe Hown Haddr
       iapply HΦ; iexact Hown
     case newState w logs c k rid =>
@@ -236,7 +236,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
       simp only [events.typeOf]
       iStructNamed Hev
       wp_auto
-      wp_apply (replica.wp_onNewState H rp γ r tcp ne.Src' x logs) $$ [Hown] as Hown
+      wp_apply (replica.Replica.onNewState.wp_proof H rp γ r tcp ne.Src' x logs) $$ [Hown] as Hown
       · iframe Hown Hlogs Hfact
       iapply HΦ; iexact Hown
     case heartbeat =>
@@ -255,7 +255,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
   · -- an internal PrepareOK
     iStructNamed Hev
     wp_auto
-    wp_apply (replica.wp_onInternalPrepareOK H rp γ r tcp ne.Src' d) $$ [Hown] as Hown
+    wp_apply (replica.Replica.onInternalPrepareOK.wp_proof H rp γ r tcp ne.Src' d) $$ [Hown] as Hown
     · iframe Hown Haddr Hfact
     iapply HΦ; iexact Hown
   · -- ProposeViewChange
@@ -269,7 +269,7 @@ theorem replica.wp_processEvent (H : replica.Hyps (GF := GF) (hG := hG)) (rp : L
         have : v.state'.ViewNumber' ≠ W64 18446744073709551615 := by simpa using Hif
         have : uint.Z v.state'.ViewNumber' ≠ 18446744073709551615 := fun h => this (by word)
         word
-      wp_apply (replica.wp_initiateViewChange H rp γ r tcp v (v.state'.ViewNumber' + W64 1))
+      wp_apply (replica.Replica.initiateViewChange.wp_proof H rp γ r tcp v (v.state'.ViewNumber' + W64 1))
         $$ [Hr Hinv] as ⟨%v', Hr, Hinv, -⟩
       · iframe Hr Hinv; ipureintro; exact hlt
       iapply HΦ; iexists v'; iframe Hr Hinv

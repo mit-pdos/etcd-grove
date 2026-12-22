@@ -143,7 +143,7 @@ theorem osSpine_split (cs : List GoString) (m : Nat) (j : Ino) (dq : DFrac) (J :
 
 /-- **`Stat` of an ancestor of `parent`** (the path of the first `k` components of `rcs ++ cs`, the
 root `/rcs` and the spine's `cs`): below the root, over a borrowed prefix of the spine
-(`os.Stat.wp_dirS`); above it, the hypothesis. -/
+(`os.Stat.wp_proofDirS`); above it, the hypothesis. -/
 theorem wp_statAnc (hAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG)) (R : Roots)
     (rcs cs : List GoString) (j0 jp : Ino) (dq : DFrac) (qc : Qp) (k : Nat) (hR : RootsOk R)
     (hm : (joinPath [] rcs, j0) ∈ R) (hrcs : rcs ≠ []) (hcs : ∀ c ∈ cs, NameOk c)
@@ -167,7 +167,7 @@ theorem wp_statAnc (hAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG)) (R : R
     ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 (cs.take m) dq jm hR hm
       (fun c hc => hcs c (List.mem_of_mem_take hc))).2 $$ Ha
     rw [← callKey_joinPath hR hm (cs.take m)] at *
-    wp_apply os.Stat.wp_dirS _ R jm dq qc $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, -⟩
+    wp_apply os.Stat.wp_proofDirS _ R jm dq qc $$ [Hp Hperm] as %fi %err ⟨Hp, Hperm, -⟩
     · iframe; isplitl [] <;> iassumption
     rw [callKey_joinPath hR hm (cs.take m)]
     ihave Ha := (os.osPathS_joinPath R (joinPath [] rcs) j0 (cs.take m) dq jm hR hm

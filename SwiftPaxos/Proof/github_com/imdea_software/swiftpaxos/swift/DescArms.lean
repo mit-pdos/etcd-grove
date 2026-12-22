@@ -5,7 +5,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/DescArms.lean (la
 **The descriptor arms of the run loop** (round 27, sv-swb; notes/prove-swift.md §33): the run
 loop's `getCmdDesc`/`getCmdDescSeq` calls with a message (`"deliver"`/`"recheck"` strings, light slow
 acks, fast acks) over `swift.runInv`, from `getCmdDescWith.coreSpecD` at the descriptors' state
-`swift.descDSN` (GetDescWith.lean's `wp_coreD`), for the run-loop side to link in `swift.RunArms`.
+`swift.descDSN` (GetDescWith.lean's `wp_proofCoreD`), for the run-loop side to link in `swift.RunArms`.
 -/
 module
 
@@ -84,7 +84,7 @@ theorem swift.runAckW_fastOk (γ : sp.Names) (γc γm : GName) (N : Nat) (fr : B
 
 /-- **The `getDesc` arm** (`r.getCmdDesc(x, "deliver"|"recheck", nil)`, swift.go:334/337): a string
 message for `x`'s descriptor. -/
-theorem swift.runArm_getDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
+theorem swift.Replica.getCmdDesc.wp_proofRunArmGetDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_core : swift.Replica.getCmdDescWith.coreSpecD (swift.descDSN γ γc γm x) x γ γc γm)
     (xid : swift.CommandId) (s : GoString) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
@@ -142,7 +142,7 @@ loop's names, `handleSync`'s `getCmdDesc(cmdId, &syncEntry{…}, nil)`, recovery
 the epoch's message `syncMP` (`mpOk`'s sync disjunct); `r = x.r` from `ridIs` against the
 record's context (the same `Replica` and `Id` fields); `b'` is the epoch's ballot by the core's
 `ballot` share. -/
-theorem swift.Replica.getCmdDesc.syncSpecD (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc)
+theorem swift.Replica.getCmdDesc.wp_proofSyncD (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc)
     (wp_core : x.str = swift.cmdStr →
       swift.Replica.getCmdDescWith.coreSpecD (swift.descDSN γ γc γm x) x γ γc γm) :
     swift.Replica.getCmdDesc.syncSpecI (hG := hG) (swift.descEpS γ γc γm x rp) γ x.syncN.γcl
@@ -215,7 +215,7 @@ theorem swift.Replica.getCmdDesc.syncSpecD (γ : sp.Names) (γc γm : GName) (x 
 /-- **The `slowDesc` arm** (`r.getCmdDesc(ack.CmdId, ack, nil)` for an `MLightSlowAck`,
 swift.go:351): the ack goes to its command's descriptor, with `ackWhy` (change log C16: a light
 slow ack's sender is not its ballot's leader). -/
-theorem swift.runArm_slowDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
+theorem swift.Replica.getCmdDesc.wp_proofRunArmSlowDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_core : swift.Replica.getCmdDescWith.coreSpecD (swift.descDSN γ γc γm x) x γ γc γm)
     (l : Loc) (sa : swift.MLightSlowAck) (s : sp.SlowAck) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
@@ -293,7 +293,7 @@ theorem swift.runArm_slowDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : 
 
 /-- **The `fastDesc` arm** (`r.getCmdDescSeq(ack.CmdId, ack, nil, nil, sq)` for an `MFastAck`,
 swift.go:342-348): the ack goes to its command's descriptor with `fastWhy` (from `runAckW`). -/
-theorem swift.runArm_fastDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
+theorem swift.Replica.getCmdDescSeq.wp_proofRunArmFastDesc (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.RunX)
     (wp_core : swift.Replica.getCmdDescWith.coreSpecD (swift.descDSN γ γc γm x) x γ γc γm)
     (l : Loc) (fa : swift.MFastAck) (f : sp.FastAck) (sq : Bool) :
     {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗

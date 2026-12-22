@@ -35,7 +35,7 @@ theorem wp_wrapErrno_okK (op : GoString) (inner : Loc) (name : GoString) (e : w6
         EtcdGrove.osErrKnown (GF := GF) err -∗ Φ #err) -∗
       WP (App (App (App (Val (@! os.modelWrapErrno)) (Val #op)) (Val #inner)) (Val #e)) {{ Φ }} := by
   iintro #Hn #Hsys HΦ
-  wp_apply wp_wrapErrno_errno op inner name e $$ Hn
+  wp_apply modelWrapErrno.wp_proofErrno op inner name e $$ Hn
   iintro %err #Hpe
   ihave %hne := errnoPathErr_ne err e $$ Hpe
   ihave #Hok := fmtErrorOk_of_errnoPathErr err e he $$ Hsys Hpe
@@ -56,7 +56,7 @@ theorem wp_wrapErrno_okKP (op : GoString) (inner : Loc) (name : GoString) (e : w
         Φ #(interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe)) -∗
       WP (App (App (App (Val (@! os.modelWrapErrno)) (Val #op)) (Val #inner)) (Val #e)) {{ Φ }} := by
   iintro #Hn #Hsys HΦ
-  wp_apply wp_wrapErrno_errno op inner name e $$ Hn
+  wp_apply modelWrapErrno.wp_proofErrno op inner name e $$ Hn
   iintro %err #Hpe
   ihave #Hok := fmtErrorOk_of_errnoPathErr err e he $$ Hsys Hpe
   ihave #Hk := EtcdGrove.osErrKnown_pathErr err e he $$ Hpe

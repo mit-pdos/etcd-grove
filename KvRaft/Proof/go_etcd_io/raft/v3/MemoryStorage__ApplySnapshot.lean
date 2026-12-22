@@ -60,7 +60,7 @@ private theorem wp_EnsureSnapshot_arg
 
 /-- Both triples at once (restart S3, 2026-11-11): the owned range from `j ≤ s`, or (`s = 0`) from
 `j = 1` with the dummy at `0` already the snapshot's (`HZ`), which takes the place of inserting it. -/
-private theorem wp_ApplySnapshot_gen
+private theorem MemoryStorage.ApplySnapshot.wp_proofGen
     (wp_EnsureSnapshot : raftpb.EnsureSnapshot.spec (GF := GF) (hG := hG))
     (wp_GetMetadata : raftpb.Snapshot.GetMetadata.spec (GF := GF) (hG := hG))
     (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
@@ -348,7 +348,7 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro ms γs J o j old sp dq sv eood Hjs Hs61
     iintro %Φ ⟨#Hinit, Hat, Hold, Hend, Hsnap, #Hlb0, #Herr⟩ HΦ
-    wp_apply wp_ApplySnapshot_gen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
+    wp_apply MemoryStorage.ApplySnapshot.wp_proofGen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
       wp_CloneSnapshot ms γs J o j old sp dq sv eood none (Or.inl Hjs) Hs61
       $$ [Hat Hold Hend Hsnap] as ⟨Hs, #Hc, #Hd, He, #Hl, Hf⟩
     · iframe Hat Hold Hend Hsnap Hlb0 Herr
@@ -363,7 +363,7 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
     ihave Hat : memStorAt ms γs J o iprop(J.B (uint.nat sv.Metadata'.Index') ∗ J.SV sv ∗
         J.DL (uint.nat sv.Metadata'.Index')) $$ [Hat]
     · rw [H0]; iexact Hat
-    wp_apply wp_ApplySnapshot_gen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
+    wp_apply MemoryStorage.ApplySnapshot.wp_proofGen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
       wp_CloneSnapshot ms γs J o 1 old sp dq sv eood none (Or.inr ⟨H0, rfl⟩) (by omega)
       $$ [Hat Hold Hend Hsnap]
       as ⟨Hs, #Hc, #Hd, He, #Hl, Hf⟩
@@ -377,7 +377,7 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
     | some p0 => obtain ⟨c0, _⟩ := p0; simp only [Nat.max_zero]; iexact Hf
   · intro ms γs J o j old sp dq sv eood s0 Hjs Hs61
     iintro %Φ ⟨#Hinit, Hat, Hold, Hend, Hsnap, Htok, #Herr⟩ HΦ
-    wp_apply wp_ApplySnapshot_gen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
+    wp_apply MemoryStorage.ApplySnapshot.wp_proofGen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
       wp_CloneSnapshot ms γs J o j old sp dq sv eood (some s0) (Or.inl Hjs) Hs61
       $$ [Hat Hold Hend Hsnap Htok] as ⟨Hs, #Hc, #Hd, He, Hl, Hf⟩
     · iframe Hat Hold Hend Hsnap Htok Herr
@@ -392,7 +392,7 @@ theorem MemoryStorage.ApplySnapshot.wp_proof
     ihave Hat : memStorAt ms γs J o iprop(J.B (uint.nat sv.Metadata'.Index') ∗ J.SV sv ∗
         J.DL (uint.nat sv.Metadata'.Index')) $$ [Hat]
     · rw [H0]; iexact Hat
-    wp_apply wp_ApplySnapshot_gen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
+    wp_apply MemoryStorage.ApplySnapshot.wp_proofGen wp_EnsureSnapshot wp_GetMetadata wp_GetIndex wp_GetTerm
       wp_CloneSnapshot ms γs J o 1 old sp dq sv eood (some s0) (Or.inr ⟨H0, rfl⟩) (by omega)
       $$ [Hat Hold Hend Hsnap Htok]
       as ⟨Hs, #Hc, #Hd, He, Hl, Hf⟩

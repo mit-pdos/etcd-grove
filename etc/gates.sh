@@ -161,6 +161,10 @@ coll_pid=$!
 # terms, as etc/tcb-report.lean marks them; reads the .lake/tcb.json the trust-base check above
 # wrote, so after it, in this section)
 python3 etc/errorf-wrap-check.py --reuse || fail=1
+# 3a'. every theorem that steps into a Go function's body as its proof has a name the verified-code
+# counters credit, `<F>.wp_proof<Variant>` (the proof terms, as etc/tcb-report.lean lists them; also
+# reads the .lake/tcb.json above)
+python3 etc/proof-names-check.py --reuse || fail=1
 # 3b. the axiom-tok gate (per-type stage B, Scope r5 §5.1): no trusted statement lets its user
 # obtain tokens or resources it chose beyond what it gives, but for the entries of
 # etc/axiom-tok-allow.txt; reads the .lake/tcb.json the trust-base check above wrote (so after it,

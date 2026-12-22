@@ -32,7 +32,7 @@ variable [stA : src.stats.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem wp_Max (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
+theorem stats.StatsMap.Max.wp_proof (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.stats ∗ statsOkB st }}
       (App (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"Max"))
         (Val #key)) (Val #v))
@@ -88,7 +88,7 @@ theorem wp_Max (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
       (try wp_auto)
       iapply HΦ; itrivial
 
-theorem wp_Add (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
+theorem stats.StatsMap.Add.wp_proof (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.stats ∗ statsOkB st }}
       (App (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"Add"))
         (Val #key)) (Val #v))
@@ -139,20 +139,20 @@ theorem wp_Add (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
     (try wp_auto)
     iapply HΦ; itrivial
 
-theorem wp_Increment (st : Loc) (key : GoString) (hk : key ∉ strIntKeys) :
+theorem stats.StatsMap.Increment.wp_proof (st : Loc) (key : GoString) (hk : key ∉ strIntKeys) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.stats ∗ statsOkB st }}
       (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"Increment"))
         (Val #key))
     {{ (n : w64), RET #n; True }} := by
   wp_start as Hst
   wp_auto
-  wp_apply wp_Add st key (W64 1) hk $$ [$Hst] as %n -
+  wp_apply stats.StatsMap.Add.wp_proof st key (W64 1) hk $$ [$Hst] as %n -
   iapply HΦ; itrivial
 
 section strconvS
 variable [strconv.Assumptions]
 
-theorem wp_IncrementStrInt (st : Loc) (key : GoString) (idx : w64) (hk : key ∈ strIntKeys) :
+theorem stats.StatsMap.IncrementStrInt.wp_proof (st : Loc) (key : GoString) (idx : w64) (hk : key ∈ strIntKeys) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.stats ∗ statsOkB st }}
       (App (App (Val (st @!! go.GoType.PointerType src.stats.StatsMap.ty @!! go!"IncrementStrInt"))
         (Val #key)) (Val #idx))

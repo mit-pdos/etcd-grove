@@ -184,7 +184,7 @@ theorem DB.mmapSize.wp_proof : DB.mmapSize.spec (GF := GF) (hG := hG) := by
     try wp_auto
     rw [mmapSizeOf_big _ hbig]
     wp_if_destruct
-    · wp_apply wp_New_errorString_cell _ as %x ⟨#Hx, #Hs⟩
+    · wp_apply errors.New.wp_proofErrorStringCell _ as %x ⟨#Hx, #Hs⟩
       try wp_auto
       iapply HΦ
       have hgt : sint.nat size > 0xFFFFFFFFFFFF := by word

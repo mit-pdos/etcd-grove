@@ -1,7 +1,7 @@
 /-
 The proof of `Spec/os/MkdirAll.lean`, over the pieces of `Proof/os/MkdirAllParts.lean` and
 `os.Mkdir.specS`: `PathKind` (below a root), `Stat` of the absent name (an error), `MkdirAll` of the
-existing parent (`os.MkdirAll.wp_spineS`: nothing changes); if that failed, the atomic update is
+existing parent (`os.MkdirAll.wp_proofSpineS`: nothing changes); if that failed, the atomic update is
 committed with `none` by a fancy update (no step); else `os.Mkdir.specS` with the same update, and
 after a failed `Mkdir` the `Lstat` of `d/b`: of an absent name if nothing was logged, else through a
 spine to the new directory made of fractions of the spine to `d` and of the caller's claim.
@@ -115,7 +115,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
   try wp_auto
   try rw [show (go!"os.Stat" : GoString) = os.Stat from rfl]
   ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs
-  wp_apply os.Stat.wp_absentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
+  wp_apply os.Stat.wp_proofAbsentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
     $$ [Hp Hn Hperm] as %fi %err ⟨Hp, Hn, Hperm, %herr⟩
   · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
   (try rw [hkr]); (try rw [hkb])
@@ -138,7 +138,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
-    wp_apply filepathlite.VolumeName.wp_lex
+    wp_apply filepathlite.VolumeName.wp_proofLex
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
@@ -147,7 +147,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
         sint.Z (W64 ((joinPath r0 cs).length : Int)) by simp only [List.length_nil]; word)]
     try wp_auto
     ihave Hs := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).1 $$ Hp
-    wp_apply os.MkdirAll.wp_spineS r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
+    wp_apply os.MkdirAll.wp_proofSpineS r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
     ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs
@@ -190,7 +190,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     | none =>
       -- nothing logged: `d/b` is still absent
       isimp only [mkOutN] at Hout
-      wp_apply os.Lstat.wp_absentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
+      wp_apply os.Lstat.wp_proofAbsentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
         $$ [Hp Hout Hperm] as %fi %err ⟨Hp, Hout, Hperm, %herr2⟩
       · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
       (try rw [hkr]); (try rw [hkb])
@@ -219,7 +219,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     icases (osPathS_frac R (joinPath r0 cs) ε a' j).1 $$ Hp with ⟨Hpe, Hpa⟩
     icases (osNames_frac j (.only [b]) ε b' h').1 $$ Hn with ⟨Hne, Hnb⟩
     ihave Hpc := osPathS_child R _ b (DFrac.own ε) j J h' hb hJ $$ Hpe Hne
-    wp_apply os.Lstat.wp_dirS (child (joinPath r0 cs) b) R J (DFrac.own ε) 1 $$ [Hpc Hperm]
+    wp_apply os.Lstat.wp_proofDirS (child (joinPath r0 cs) b) R J (DFrac.own ε) 1 $$ [Hpc Hperm]
       as %fi %err ⟨Hpc, Hperm, Hres⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])

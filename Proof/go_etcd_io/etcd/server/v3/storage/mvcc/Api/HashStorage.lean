@@ -59,7 +59,7 @@ private theorem hashStoreAnswer_of (h : hashByRevAnswer (GF := GF))
   iunfold mvccReaders
   iexact Hrt
 
-theorem store.HashStorage.wp_answer (h : hashByRevAnswer (GF := GF)) :
+theorem store.HashStorage.wp_proofAnswer (h : hashByRevAnswer (GF := GF)) :
     store.HashStorage.answer (GF := GF) := by
   intro s (γ : mvcc.StoreNames)
   wp_start as Hmv
@@ -84,7 +84,7 @@ theorem store.HashStorage.wp_answer (h : hashByRevAnswer (GF := GF)) :
   iapply hashStoreAnswer_of h s shs γ $$ [$Hs0 $Hsup $Hhashes]
   iPkgInit
 
-theorem watchableStore.HashStorage.wp_answer (h : hashByRevAnswer (GF := GF)) :
+theorem watchableStore.HashStorage.wp_proofAnswer (h : hashByRevAnswer (GF := GF)) :
     watchableStore.HashStorage.answer (GF := GF) := by
   intro s (γ : mvcc.StoreNames)
   wp_start as Hmv

@@ -42,7 +42,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **`MarshalHsLaw`** of the raftpb instance, over `proto.Marshal`'s trust-boundary spec at the
 registered `raftpb.HardState`. -/
-theorem walRaftP_marshalHs (hHs : PbCodecOk (pbHsC (GF := GF)))
+theorem pbutil.MustMarshalMessage.wp_proofWalRaftPMarshalHs (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalHsLaw (walRaftP (GF := GF)) walRaftMr := by
   intro hp hs hne
@@ -77,11 +77,11 @@ instance's). -/
 theorem walSrvP_marshalHs (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalHsLaw (walSrvP (GF := GF)) walSrvMr :=
-  walRaftP_marshalHs hHs wp_Marshal
+  pbutil.MustMarshalMessage.wp_proofWalRaftPMarshalHs hHs wp_Marshal
 
 /-- **A canonical hard state marshals to its encoding, non-nil** (`walStMarsh`, P6), over the
 trust-boundary `proto.MarshalPb.spec` (non-nil for a non-nil message). -/
-theorem walRaftP_marshSt (hHs : PbCodecOk (pbHsC (GF := GF)))
+theorem pbutil.MustMarshalMessage.wp_proofWalRaftPMarshSt (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) (hp : Loc)
     (hs : HardStateM) (hn : hp ≠ null) :
     hsRoC (GF := GF) hp (walHsCanon hs) ⊢ walStMarsh walRaftMr hp hs := by
@@ -119,7 +119,7 @@ theorem walRaftP_zeroSt (hHs : PbCodecOk (pbHsC (GF := GF)))
     iframe Hc
     ipureintro
     exact ⟨rfl, Or.inl ⟨rfl, rfl, rfl⟩⟩
-  · iapply walRaftP_marshSt hHs wp_Marshal p hsZero hn
+  · iapply pbutil.MustMarshalMessage.wp_proofWalRaftPMarshSt hHs wp_Marshal p hsZero hn
     rw [hc0]; iexact Hc
 
 /-- **`ZeroStLaw`** of the server's instance. -/
@@ -135,7 +135,7 @@ theorem hsRoC_notNull (l : Loc) (c : WalHsC) : hsRoC (GF := GF) l c ⊢ ⌜l ≠
   ipureintro; exact Hn
 
 /-- **A clone of a frozen canonical hard state** (`CloneStLaw`'s and `walStSrc`'s): canonical too
-(`proto.ClonePb.spec`: the same content), so it marshals to its encoding (`walRaftP_marshSt`). -/
+(`proto.ClonePb.spec`: the same content), so it marshals to its encoding (`pbutil.MustMarshalMessage.wp_proofWalRaftPMarshSt`). -/
 theorem walRaftP_cloneRo (hHs : PbCodecOk (pbHsC (GF := GF)))
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) (p : Loc) (h : HardStateM) :
@@ -163,7 +163,7 @@ theorem walRaftP_cloneRo (hHs : PbCodecOk (pbHsC (GF := GF)))
     · ipureintro; exact hln
     · unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro'
       ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
-    · iapply walRaftP_marshSt hHs wp_Marshal l' h hln
+    · iapply pbutil.MustMarshalMessage.wp_proofWalRaftPMarshSt hHs wp_Marshal l' h hln
       iexact Hro'
   · imodintro
     iintro %Φ HΦ
@@ -211,7 +211,7 @@ theorem walRaftP_cloneSt (hHs : PbCodecOk (pbHsC (GF := GF)))
   · unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro'
     ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
   iframe Hre
-  iapply walRaftP_marshSt hHs wp_Marshal l' h hln
+  iapply pbutil.MustMarshalMessage.wp_proofWalRaftPMarshSt hHs wp_Marshal l' h hln
   iexact Hro'
 
 end laws

@@ -51,6 +51,11 @@ declarations along the way contain a `sorry` themselves (`#print axioms` only sa
                       model of `fmt.Errorf` itself (see `isErrorfStep`): name, user (the
                       declaration it belongs to), module, line; a root's `errorf` lists
                       those it depends on, by name (read by `etc/errorf-wrap-check.py`)
+  {"t":"body", ...}   every theorem of this repository's specs and proofs some root depends on
+                      that steps into a Go function's body (`X.impl`) and is not a counted name's
+                      (`bodySteps`): user (the declaration), module, line, impls (the bodies),
+                      exposed (some root reaches it without passing a `<F>.wp_proof*`); read by
+                      `etc/proof-names-check.py`
 -/
 import Lean
 open Lean
@@ -359,7 +364,7 @@ order. Returns the interned table, each root's interned trust-base id (aligned w
 and each root's `uses`. -/
 partial def closure (env : Environment) (roots : Array Name) (reqs : List Name := [])
     (rootSet : Std.HashSet Name := {}) :
-    IO (Interned × Array Nat × Array (Array Name)) := do
+    IO (Interned × Array Nat × Array (Array Name) × UsedGraph) := do
   let t0 ← IO.monoMsNow
   let g ← usedConstants env roots reqs rootSet
   let nNodes := g.idToName.size
@@ -446,7 +451,7 @@ partial def closure (env : Environment) (roots : Array Name) (reqs : List Name :
               memo := memo.set! v acc
   IO.eprintln s!"tcb: {t.sets.size} distinct trust bases, {t.unions.size} unions"
   let rootIds := Array.ofFn (n := roots.size) fun i => memo[i.val]!
-  return (t, rootIds, g.rootUses)
+  return (t, rootIds, g.rootUses, g)
 
 /-- Whether `n` is declared in this repository's specs and proofs: `Spec.*`, `Proof.*`,
 and `ROOT.Spec.*`, `ROOT.Proof.*` for the part roots `parts`. -/
@@ -455,6 +460,51 @@ def isProject (parts : List Name) (mn : Array Name) (env : Environment) (n : Nam
   let r := m.getRoot
   r == `Spec || r == `Proof ||
     parts.any fun p => (p ++ `Spec).isPrefixOf m || (p ++ `Proof).isPrefixOf m
+
+/-- Whether the scripts counting the verified code read a theorem's name as a Go function's proof:
+its last component is `wp_proof` or a variant of it, or a package's `wp_initialize'`. -/
+def isCountedName : Name → Bool
+  | .str _ s => s.startsWith "wp_proof" || s.startsWith "wp_initialize'"
+  | _ => false
+
+/-- The theorems of this repository's specs and proofs that step into a Go function's body (their
+term uses `X.impl`; a hand-written model's, in `TrustedCode`, is not a body) and do not belong to a
+counted name's declaration: the constant, the bodies, and whether a root reaches it without passing
+a counted name. The scripts that count the verified code go from a top-level theorem to the counted
+names, so a body stepped into by an exposed theorem is counted for no function
+(`etc/proof-names-check.py`). -/
+def bodySteps (parts : List Name) (mn : Array Name) (env : Environment) (nRoots : Nat)
+    (g : UsedGraph) : Array (Name × Array Name × Bool) := Id.run do
+  let n := g.idToName.size
+  let isBody := g.idToName.map fun
+    | c@(.str _ "impl") => !(`Perennial.pkg_id).isPrefixOf c &&
+        !(modOf mn env c).components.contains `TrustedCode
+    | _ => false
+  let counted := g.idToName.map isCountedName
+  let mut exposed : Array Bool := Array.replicate n false
+  let mut todo : Array Nat := #[]
+  for r in [0:nRoots] do
+    if !counted[r]! then
+      exposed := exposed.set! r true
+      todo := todo.push r
+  while todo.size > 0 do
+    let m := todo.back!
+    todo := todo.pop
+    for d in g.adj[m]! do
+      if !exposed[d]! && !counted[d]! then
+        exposed := exposed.set! d true
+        todo := todo.push d
+  let mut out : Array (Name × Array Name × Bool) := #[]
+  for m in [0:n] do
+    if counted[m]! then continue
+    let is := g.adj[m]!.filter (isBody[·]!)
+    if is.isEmpty then continue
+    let c := g.idToName[m]!
+    if !isProject parts mn env c then continue
+    unless env.find? c (skipRealize := true) matches some (.thmInfo _) do continue
+    if isCountedName (rootOf env c).1 then continue
+    out := out.push (c, is.map (g.idToName[·]!), exposed[m]!)
+  return out
 
 def kindOf : ConstantInfo → String
   | .axiomInfo _ => "axiom" | .defnInfo _ => "def" | .thmInfo _ => "theorem"
@@ -799,7 +849,7 @@ def main (args : List String) : IO UInt32 := do
   IO.eprintln s!"tcb: {roots.size} root theorems in {mods.toList}"
   let rootSet : Std.HashSet Name := roots.foldl (init := Std.HashSet.emptyWithCapacity roots.size) (·.insert ·)
   let t1 ← IO.monoMsNow
-  let (clT, rootClIds, rootUses) ← closure env roots reqs rootSet
+  let (clT, rootClIds, rootUses, graph) ← closure env roots reqs rootSet
   IO.eprintln s!"tcb: closure in {(← IO.monoMsNow) - t1} ms"
   -- precompute each root's statement constants once (reused for opaques, statementClosures, and output)
   let t3 ← IO.monoMsNow
@@ -972,6 +1022,9 @@ def main (args : List String) : IO UInt32 := do
   for c in errorfs.toList do
     let (u, line) := rootOf env c
     out.putStrLn s!"\{\"t\":\"errorf\",\"name\":{jstr c.toString},\"user\":{jstr u.toString},\"module\":{jstr (modOf mn env c).toString},\"line\":{line}}"
+  for (c, is, ex) in bodySteps parts mn env roots.size graph do
+    let (u, line) := rootOf env c
+    out.putStrLn s!"\{\"t\":\"body\",\"user\":{jstr u.toString},\"module\":{jstr (modOf mn env c).toString},\"line\":{line},\"exposed\":{ex},\"impls\":[{",".intercalate (is.toList.map (jstr ·.toString))}]}"
   for d in defSorted do
     let some ci := env.find? d | continue
     let (l0, l1) := match declRangeExt.find? env d (level := .private) with

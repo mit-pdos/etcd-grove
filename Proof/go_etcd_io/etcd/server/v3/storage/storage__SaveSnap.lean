@@ -49,7 +49,7 @@ theorem storage.storage.SaveSnap.wp_proof (P : WalPbIn GF) (Mr : WalMarshal)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hrl, >HP⟩
   iunfold storagePw at HP
   (try wp_auto)
-  wp_apply wp_SnapshotMetadata_GetConfState_fieldS mp pc DFrac.discard Hmnn $$ [$HC] as -
+  wp_apply raftpb.SnapshotMetadata.GetConfState.wp_proofFieldS mp pc DFrac.discard Hmnn $$ [$HC] as -
   (try wp_auto)
   imod walSnapAt_storageLit Mr m walsnap_ptr pi pt pc i t _ _ hi ht al Henc $$ [walsnap] [] [] [] with #Hsnap
   · iexact walsnap

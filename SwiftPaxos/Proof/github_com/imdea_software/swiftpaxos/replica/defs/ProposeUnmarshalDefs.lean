@@ -59,7 +59,7 @@ local macro "ld8" : tactic => `(tactic| (
   · iframe Hsl; ipureintro; rfl))
 
 
-theorem wp_Operation_Unmarshal (t : Loc) (o : state.Operation) (rd : GoInterface)
+theorem state.Operation.Unmarshal.wp_proof (t : Loc) (o : state.Operation) (rd : GoInterface)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ bufio.readsOk rd I ∗ I R ∗ t ↦ o }}
       (App (Val (t @!! go.GoType.PointerType state.Operation.ty @!! go!"Unmarshal")) (Val #rd))
@@ -109,7 +109,7 @@ theorem wp_Operation_Unmarshal (t : Loc) (o : state.Operation) (rd : GoInterface
     iframe Ht
     ipureintro; rfl
 
-theorem wp_Key_Unmarshal (t : Loc) (o : state.Key) (rd : GoInterface)
+theorem state.Key.Unmarshal.wp_proof (t : Loc) (o : state.Key) (rd : GoInterface)
     (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗
         bufio.readsOk rd I ∗ I R ∗ t ↦ o }}
@@ -184,7 +184,7 @@ theorem u16_of_bytes (d0 d1 : w8) :
   have : (2:Nat) ^ 8 = 256 := rfl
   rw [this]; omega
 
-theorem wp_Command_Unmarshal (wp_ValueUnm : state.Value.Unmarshal.spec (GF := GF))
+theorem state.Command.Unmarshal.wp_proof (wp_ValueUnm : state.Value.Unmarshal.spec (GF := GF))
     (t : Loc) (cv : state.Command) (rd : GoInterface) (I : List w8 → IProp GF) (R : List w8) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗
         bufio.readsOk rd I ∗ I R ∗ t ↦ cv }}
@@ -199,7 +199,7 @@ theorem wp_Command_Unmarshal (wp_ValueUnm : state.Value.Unmarshal.spec (GF := GF
   ihave %Htn := typedPointsto_not_null $$ Ht
   iStructNamed Ht
   try wp_auto
-  wp_apply wp_Operation_Unmarshal _ _ rd I R $$ [$Hpkg $Hrd $HI $Op] as %e1 ⟨%d1, HI, Hr1⟩
+  wp_apply state.Operation.Unmarshal.wp_proof _ _ rd I R $$ [$Hpkg $Hrd $HI $Op] as %e1 ⟨%d1, HI, Hr1⟩
   icases Hr1 with (⟨%He1, %op, %Hd1, Op⟩ | ⟨%He1, %o', Op⟩)
   rotate_left
   · rcases e1 with e1 | _
@@ -214,7 +214,7 @@ theorem wp_Command_Unmarshal (wp_ValueUnm : state.Value.Unmarshal.spec (GF := GF
     · exact absurd rfl He1
   subst He1 Hd1
   try wp_auto
-  wp_apply wp_Key_Unmarshal _ _ rd I (R ++ [op]) $$ [$Hpkg $Hpkg2 $Hrd $HI $K] as %e2 ⟨%d2, HI, Hr2⟩
+  wp_apply state.Key.Unmarshal.wp_proof _ _ rd I (R ++ [op]) $$ [$Hpkg $Hpkg2 $Hrd $HI $K] as %e2 ⟨%d2, HI, Hr2⟩
   icases Hr2 with (⟨%He2, %k, %Hd2, K⟩ | ⟨%He2, %k', K⟩)
   rotate_left
   · rcases e2 with e2 | _

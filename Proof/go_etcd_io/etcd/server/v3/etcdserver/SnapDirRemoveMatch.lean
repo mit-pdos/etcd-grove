@@ -7,7 +7,7 @@ failed (each logged with `lg.Error`), and a `fmt.Errorf` of them if any. Under t
 names `ReadDir` returns are valid and at most 255 bytes (`fileutil.ReadDir.wp_snapPin`, `SnapDirReadDir.lean`, from
 the claim's name-length fact), so `filepath.Join(sd, name)` fits the model's bound (the handle's `sd.length + 2 ^ 9 ≤
 strings.joinMax`) and is `sd/name`; a name `mf` accepts is the claim's and not `.touch`, holding no directory (the
-current entries' fact, `snapPin_cur`, kept by each removal), so `os.Remove.wp_snapPin` (`SnapDirRemove.lean`) removes
+current entries' fact, `snapPin_cur`, kept by each removal), so `os.Remove.wp_proofSnapPin` (`SnapDirRemove.lean`) removes
 it under the pin. The prefix's leftover `.touch` ownership (`touchOwn`) is unchanged: no removal touches `.touch`.
 Lean-first; defs tier.
 -/
@@ -52,7 +52,7 @@ theorem wp_statDir_errSnap (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
         osCallPerm (callKey R p) qc }} := by
   iintro %Φ Hpre HΦ
-  wp_apply os.Stat.wp_dirS p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
+  wp_apply os.Stat.wp_proofDirS p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
   iapply HΦ
   iframe
 
@@ -73,7 +73,7 @@ theorem curNoDir_rm (h hc : NamesH) (b : GoString) (hok : rmOk h b hc)
   · rw [hok.2.2 b' hb' hbb]; exact hnd b' hb' ht J'
 
 /-- See the file header: `RemoveMatchFile` under the pin. -/
-theorem fileutil.RemoveMatchFile.wp_snapPin
+theorem fileutil.RemoveMatchFile.wp_proofSnapPin
     (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
     (wp_Strings : sort.Strings.spec (GF := GF) (hG := hG))
     (wp_Ext : filepath.Ext.spec (GF := GF) (hG := hG))
@@ -188,7 +188,7 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
       rw [join_child hclean hvok] at hpth
       subst hpth
       try wp_auto
-      wp_apply os.Remove.wp_snapPin sd v N P hP J hc R (DFrac.own q) qc hvok hvN (Hnd v hvN hvt)
+      wp_apply os.Remove.wp_proofSnapPin sd v N P hP J hc R (DFrac.own q) qc hvok hvN (Hnd v hvN hvt)
         $$ [Hp Hperm Hpin] as %rmerr ⟨Hp, Hperm, %hc2, Hpin, #Hlb2, %hrm⟩
       · iframe; (repeat' isplitl []) <;> iassumption
       ihave Hto := touchOwn_rm hc hc2 v hrm hvt $$ Hto
@@ -270,7 +270,7 @@ theorem fileutil.RemoveMatchFile.wp_snapPin
       iexists hc
       iframe
 
-/-- **The second triple over the prefix's handle** (`bootstrapSnapDirClean.spec`): `RemoveMatchFile.wp_snapPin` with the
+/-- **The second triple over the prefix's handle** (`bootstrapSnapDirClean.spec`): `RemoveMatchFile.wp_proofSnapPin` with the
 handle (`snapDirPre`, `snapDirPre_pin`) opened to the pin and the leftover `.touch`'s ownership, and rebuilt at the
 history the removals leave. -/
 theorem bootstrapSnapDirClean.remove_holdsP
@@ -295,7 +295,7 @@ theorem bootstrapSnapDirClean.remove_holdsP
   wp_start_folded as ⟨#Hlg, ⟨Hpre, %hlen⟩, #Hmf⟩
   icases hHd.1 $$ Hpre with ⟨%J, %h, Hpin, Hto⟩
   ihave Hto := snapTouchOwn_to h $$ Hto
-  wp_apply (fileutil.RemoveMatchFile.wp_snapPin wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError
+  wp_apply (fileutil.RemoveMatchFile.wp_proofSnapPin wp_Exist wp_Strings wp_Ext wp_Join wp_Errorf wp_ZString wp_ZError
       wp_LError lg sd N P hP mf J h hlen) $$ [Hpin Hto] as %err ⟨%hc, Hpin, Hto⟩
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   iapply HΦ

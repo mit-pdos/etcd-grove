@@ -26,7 +26,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.message.Assumptions]
 variable [IsPkgInit (IProp GF) pkg_id.rabia.internal.message]
 
-theorem ProxySeqIdEqual.wp_gen (l1 l2 : Loc) (v1 v2 : ConsensusObj) (dq1 dq2 : DFrac) :
+theorem ProxySeqIdEqual.wp_proofGen (l1 l2 : Loc) (v1 v2 : ConsensusObj) (dq1 dq2 : DFrac) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗ l1 ↦{dq1} v1 ∗ l2 ↦{dq2} v2 }}
     (App (App (Val (@! ProxySeqIdEqual)) (Val #l1)) (Val #l2))
   {{ RET #(decide (v1.ProSeq' = v2.ProSeq' ∧ v1.ProId' = v2.ProId'));
@@ -59,7 +59,7 @@ theorem ProxySeqIdEqual.wp_gen (l1 l2 : Loc) (v1 v2 : ConsensusObj) (dq1 dq2 : D
         | (exfalso; simp at *; omega)
         | (exfalso; simp at *; word)
 
-theorem ProxySeqIdLessThan.wp_gen (l1 l2 : Loc) (v1 v2 : ConsensusObj) (dq1 dq2 : DFrac) :
+theorem ProxySeqIdLessThan.wp_proofGen (l1 l2 : Loc) (v1 v2 : ConsensusObj) (dq1 dq2 : DFrac) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗ l1 ↦{dq1} v1 ∗ l2 ↦{dq2} v2 }}
     (App (App (Val (@! ProxySeqIdLessThan)) (Val #l1)) (Val #l2))
   {{ RET #(decide (v1.ProSeq'.toNat < v2.ProSeq'.toNat ∨
@@ -102,10 +102,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.message.Assumptions]
 
 theorem ProxySeqIdEqual.wp_proof : ProxySeqIdEqual.spec (GF := GF) :=
-  ProxySeqIdEqual.wp_gen
+  ProxySeqIdEqual.wp_proofGen
 
 theorem ProxySeqIdLessThan.wp_proof : ProxySeqIdLessThan.spec (GF := GF) :=
-  ProxySeqIdLessThan.wp_gen
+  ProxySeqIdLessThan.wp_proofGen
 
 end proof
 end Perennial.rabia.internal.message

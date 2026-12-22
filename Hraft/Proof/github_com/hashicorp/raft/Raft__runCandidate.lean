@@ -970,7 +970,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       unfold cfgOpt
       icases Hlat with ⟨%ls, #Hls, -⟩
       wp_auto
-      wp_apply (configurations.wp_Clone wp_Clone _ ccfg2 cfg2 cidx2 li2 ss2 ls DFrac.discard
+      wp_apply (configurations.Clone.wp_proof wp_Clone _ ccfg2 cfg2 cidx2 li2 ss2 ls DFrac.discard
         DFrac.discard) $$ [$Hcfgs $Hss2 $Hls] as %cf ⟨Hcfgs, -, -, Hcs, %Hci⟩
       ihave Hm := Hm $$ Hcfgs
       imod ownSlice_persist $$ Hcs with #Hcs

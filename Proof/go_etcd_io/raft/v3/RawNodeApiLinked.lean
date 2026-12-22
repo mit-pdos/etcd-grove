@@ -515,15 +515,15 @@ theorem NewRawNode.wp_proofEmptyStartApi
     NewRawNode.emptyStartApiSpec (GF := GF) (hG := hG) :=
   NewRawNode.emptyStartApiSpec_of_abs (NewRawNode.wp_proofEmptyStartAbs wp_NewRawNode)
 
-/-- **`RawNode.Ready`, over `rawNode`** (`RawNode.Ready.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.Ready`, over `rawNode`** (`RawNode.Ready.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.Ready.wp_apiProof
     (wp_RawNode_readyWithoutAccept : RawNode.readyWithoutAccept.spec (GF := GF) (hG := hG))
     (wp_RawNode_acceptReady : RawNode.acceptReady.spec (GF := GF) (hG := hG)) :
     RawNode.Ready.apiSpec (GF := GF) (hG := hG) :=
   RawNode.Ready.apiSpec_of_abs
-    (RawNode.Ready.wp_absProof wp_RawNode_readyWithoutAccept wp_RawNode_acceptReady)
+    (RawNode.Ready.wp_proofAbs wp_RawNode_readyWithoutAccept wp_RawNode_acceptReady)
 
-/-- **`RawNode.HasReady`, over `rawNode`** (`RawNode.HasReady.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.HasReady`, over `rawNode`** (`RawNode.HasReady.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.HasReady.wp_apiProof
     (wp_SoftState_equal : SoftState.equal.spec (GF := GF) (hG := hG))
     (wp_IsEmptyHardState : IsEmptyHardState.spec (GF := GF) (hG := hG))
@@ -537,11 +537,11 @@ theorem RawNode.HasReady.wp_apiProof
     (wp_raft_hardState : raft.hardState.spec (GF := GF) (hG := hG)) :
     RawNode.HasReady.apiSpec (GF := GF) (hG := hG) :=
   RawNode.HasReady.apiSpec_of_abs
-    (RawNode.HasReady.wp_absProof wp_SoftState_equal wp_IsEmptyHardState wp_isHardStateEqual
+    (RawNode.HasReady.wp_proofAbs wp_SoftState_equal wp_IsEmptyHardState wp_isHardStateEqual
       wp_raftLog_hasNextUnstableSnapshot wp_raftLog_hasNextUnstableEnts
       wp_raftLog_hasNextCommittedEnts wp_raft_softState wp_raft_hardState)
 
-/-- **`RawNode.Step`, over `rawNode`** (`RawNode.Step.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.Step`, over `rawNode`** (`RawNode.Step.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.Step.wp_apiProof
     (wp_IsResponseMsg : IsResponseMsg.spec (GF := GF) (hG := hG))
     (wp_IsLocalMsg : IsLocalMsg.spec (GF := GF) (hG := hG))
@@ -551,59 +551,59 @@ theorem RawNode.Step.wp_apiProof
     (wp_GetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG)) :
     RawNode.Step.apiSpec (GF := GF) (hG := hG) :=
   RawNode.Step.apiSpec_of_abs
-    (RawNode.Step.wp_absProof wp_IsResponseMsg wp_IsLocalMsg wp_IsLocalMsgTarget wp_raft_Step
+    (RawNode.Step.wp_proofAbs wp_IsResponseMsg wp_IsLocalMsg wp_IsLocalMsgTarget wp_raft_Step
       wp_GetType wp_GetFrom)
 
-/-- **`RawNode.Tick`, over `rawNode`** (`RawNode.Tick.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.Tick`, over `rawNode`** (`RawNode.Tick.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.Tick.wp_apiProof
     (wp_tickElection : raft.tickElection.spec (GF := GF) (hG := hG))
     (wp_tickHeartbeat : raft.tickHeartbeat.spec (GF := GF) (hG := hG)) :
     RawNode.Tick.apiSpec (GF := GF) (hG := hG) :=
-  RawNode.Tick.apiSpec_of_abs (RawNode.Tick.wp_absProof wp_tickElection wp_tickHeartbeat)
+  RawNode.Tick.apiSpec_of_abs (RawNode.Tick.wp_proofAbs wp_tickElection wp_tickHeartbeat)
 
-/-- **`RawNode.Campaign`, over `rawNode`** (`RawNode.Campaign.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.Campaign`, over `rawNode`** (`RawNode.Campaign.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.Campaign.wp_apiProof
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.Campaign.apiSpec (GF := GF) (hG := hG) :=
-  RawNode.Campaign.apiSpec_of_abs (RawNode.Campaign.wp_absProof wp_raft_Step wp_MessageType_Enum)
+  RawNode.Campaign.apiSpec_of_abs (RawNode.Campaign.wp_proofAbs wp_raft_Step wp_MessageType_Enum)
 
-/-- **`RawNode.Propose`, over `rawNode`** (`RawNode.Propose.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.Propose`, over `rawNode`** (`RawNode.Propose.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.Propose.wp_apiProof
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.Propose.apiSpec (GF := GF) (hG := hG) :=
-  RawNode.Propose.apiSpec_of_abs (RawNode.Propose.wp_absProof wp_raft_Step wp_MessageType_Enum)
+  RawNode.Propose.apiSpec_of_abs (RawNode.Propose.wp_proofAbs wp_raft_Step wp_MessageType_Enum)
 
 /-- **`RawNode.Advance`, over `rawNode`** (`RawNode.Advance.wp_absProof`'s hypothesis). -/
 theorem RawNode.Advance.wp_apiProof (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG)) :
     RawNode.Advance.apiSpec (GF := GF) (hG := hG) :=
   RawNode.Advance.apiSpec_of_abs (RawNode.Advance.wp_absProof wp_raft_Step)
 
-/-- (antithesis parity B1, step D) **`RawNode.ReadIndex`, over `rawNode`** (`RawNode.ReadIndex.wp_absProof`'s
+/-- (antithesis parity B1, step D) **`RawNode.ReadIndex`, over `rawNode`** (`RawNode.ReadIndex.wp_proofAbs`'s
 hypotheses). -/
 theorem RawNode.ReadIndex.wp_apiProof
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.ReadIndex.apiSpec (GF := GF) (hG := hG) :=
-  RawNode.ReadIndex.apiSpec_of_abs (RawNode.ReadIndex.wp_absProof wp_raft_Step wp_MessageType_Enum)
+  RawNode.ReadIndex.apiSpec_of_abs (RawNode.ReadIndex.wp_proofAbs wp_raft_Step wp_MessageType_Enum)
 
 /-- (antithesis parity B1, step D) **`RawNode.TransferLeader`, over `rawNode`**
-(`RawNode.TransferLeader.wp_absProof`'s hypotheses). -/
+(`RawNode.TransferLeader.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.TransferLeader.wp_apiProof
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.TransferLeader.apiSpec (GF := GF) (hG := hG) :=
   RawNode.TransferLeader.apiSpec_of_abs
-    (RawNode.TransferLeader.wp_absProof wp_raft_Step wp_MessageType_Enum)
+    (RawNode.TransferLeader.wp_proofAbs wp_raft_Step wp_MessageType_Enum)
 
-/-- **`RawNode.ReportUnreachable`, over `rawNode`** (`RawNode.ReportUnreachable.wp_absProof`'s hypotheses). -/
+/-- **`RawNode.ReportUnreachable`, over `rawNode`** (`RawNode.ReportUnreachable.wp_proofAbs`'s hypotheses). -/
 theorem RawNode.ReportUnreachable.wp_apiProof
     (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (wp_MessageType_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG)) :
     RawNode.ReportUnreachable.apiSpec (GF := GF) (hG := hG) :=
   RawNode.ReportUnreachable.apiSpec_of_abs
-    (RawNode.ReportUnreachable.wp_absProof wp_raft_Step wp_MessageType_Enum)
+    (RawNode.ReportUnreachable.wp_proofAbs wp_raft_Step wp_MessageType_Enum)
 
 /-- **`NewRawNode` restarting into `rawNode` at a mode without snapshots or configuration
 changes**, either storage-write mode: `NewRawNode.restartAtSpec (some md)` (`NewRawNode_restartAt_impl`), the ghost prefix

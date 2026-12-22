@@ -2,7 +2,7 @@
 The proof of `Spec/os/IsExist.lean`: `os.ErrExist` holds internal/oserror's `ErrExist` (`os`'s package
 fact, `os.errExist_oserror_of_pkgInit`); `underlyingError` unwraps a `*PathError` to its `Errno` (and
 leaves `nil` as it is), which is not `ErrExist` (another dynamic type), and `Errno.Is(ErrExist)` answers
-`e == EEXIST || e == ENOTEMPTY` (`wp_Errno_Is_exist`). Lean-first.
+`e == EEXIST || e == ENOTEMPTY` (`Errno.Is.wp_proofExist`). Lean-first.
 -/
 module
 
@@ -62,7 +62,7 @@ theorem os.IsExist.wp_proof : os.IsExist.spec (GF := GF) (hG := hG) := by
     isimp only [hen] at Err
     repeat' (first | wp_if_destruct | wp_auto)
     (try wp_method_call); (try wp_call); (try wp_auto)
-    wp_apply wp_Errno_Is_exist e xPe x xNE xUn $$ Hv as %b' %hb'
+    wp_apply Errno.Is.wp_proofExist e xPe x xNE xUn $$ Hv as %b' %hb'
     try wp_auto
     subst hb'
     rw [show os.errnoIsExist e = decide (e = W64 17 ∨ e = W64 39) from rfl]

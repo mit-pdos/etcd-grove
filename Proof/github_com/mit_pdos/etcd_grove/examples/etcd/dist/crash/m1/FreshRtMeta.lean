@@ -14,7 +14,7 @@ I-L, I-B, I-F. **Guarded fresh meta predicate, `pr89`-compatible hook certificat
     `hookTM`'s claim-key preservation + `freshMetaMarker_save`; retired saves (`CommitSaveAuL.lean:108-172`)
     isolate the single missing producer `hRet : applyRetired γA ⊢ latePublished lw`.
   - Variant 2 (`ciSavedFresh`, `next_entry_savedFresh`, `ci_hook_runFresh_ci`, `ci_saveFresh_ci`,
-    `hooksOk_server_fresh_ci`, `openSeed_hooksWriter_fresh_ci`, `wp_postlock_savedQ_fresh`):
+    `hooksOk_server_fresh_ci`, `openSeed_hooksWriter_fresh_ci`, `etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh`):
     pairs `ciSaved` with `(⌜k = W64 0⌝ ∨ latePublished lw)`, closing BOTH active AND retired `UnsafeSave`
     unconditionally (zero `hRet` premise, zero change to `consInv`/`bootRest`/`CommitSaveAuL`/`savedHookQ`).
 
@@ -553,7 +553,7 @@ theorem ci_hook_runFresh (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
 
 end saveFresh
 
-/-! ### Variant 2: `ciSavedFresh` (unconditional `UnsafeSave` + `hooksOk` + `wp_postlock_savedQ_fresh`) -/
+/-! ### Variant 2: `ciSavedFresh` (unconditional `UnsafeSave` + `hooksOk` + `etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh`) -/
 
 /-- I-L, I-B. Fresh certified consistent-index predicate at registry/done names `(greg, gdn)`, matching
 z4's `HookAt.ciKitOk` `CIPc` shape (`Cluster → GName → GName → w64 → w64 → w64 → IProp GF`):
@@ -857,7 +857,7 @@ theorem wp_ci_advance_fresh (g lw : GName) [go_etcd_io.etcd.server.v3.etcdserver
 /-- I-L, I-B. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSavedFresh`: proves the exact
 untouched `savedHookQ q` spec by extracting `latePublished lw` from `lendRead lw false` already in
 `savedHookQ`'s precondition. -/
-theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
+theorem etcdserver.EtcdServer.getTxPostLockInsideApplyHook.wp_proofPostlockSavedQFresh (g lw : GName) (q : Qp)
     [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
     (hA : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
