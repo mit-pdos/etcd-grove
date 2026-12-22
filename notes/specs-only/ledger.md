@@ -66029,3 +66029,31 @@ revision evidence. The Kubernetes reader discards the extra premise.
 The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
+
+### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
+
+- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
+  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
+  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
+  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
+- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
+  (`notes/axiom-review/resolver-build-error.md`).
+- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
+  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
+  is no longer reached and is kept.
+- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
+### 2026-12-22, #102 item 1, gRPC proxy request conversion
+
+The proxy builds a fresh client operation from the wire request. The existing
+client constructor proofs start at the option slice. A proxy caller instead
+has the fields that the server decoder checks. `DelRequestToOp.spec` and
+`PutRequestToOp.spec` take the same decoded request predicates as the
+member and return an `opFullAt` for the same operation. In particular the
+delete proof preserves an unbounded range end, and put preserves the lease
+and both ignore flags. Request validity remains a separate server check.
+
+Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
+both proofs to the client library. These are internal specs with package
+initialization as a precondition. Neither needs a cache behavior or an
+assumption that the proxy metrics register successfully.
