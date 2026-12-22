@@ -78,7 +78,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- **The workload's shared state** (persistent): the prefix `nm/svc/` of the KV `γk`, whose changes are the
 workload's alone, its history the log of `N`. -/
 def nmEnv (N : NmNames) (γr : ServerRaftNames) (γk : KVNames) : IProp GF :=
-  iprop(∃ (γ γh : GName) (σ₀ : KVState), ⌜nmStart σ₀⌝ ∗ kvInv γr γk ∗ kvPfxHP γk nmDir γ nmChOk γh σ₀ ∗ nmInv N γ ∗
+  iprop(∃ (γ γh : GName) (σ₀ : KVState), ⌜nmStart σ₀⌝ ∗ kvInv γr γk ∗ kvPfxHV γk nmDir γ nmChOk γh σ₀ ∗ nmInv N γ ∗
     monoListLbOwn γh ([] : List (List mvcc.Change)))
 
 instance nmEnv_persistent (N : NmNames) (γr : ServerRaftNames) (γk : KVNames) :

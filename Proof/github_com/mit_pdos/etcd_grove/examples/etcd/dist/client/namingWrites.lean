@@ -69,8 +69,7 @@ theorem namingWrites.wp_proof
     wp_auto
     wp_apply wp_with_defer as %defer defer
     (try wp_auto)
-    wp_apply +noauto wp_Background
-    wp_take_receipt as Hrc
+    wp_apply wp_Background
     (try wp_auto)
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %pctx %pcd %pcancel ⟨#Hpcancel, #Hpctx, #Hpce, -⟩
@@ -79,7 +78,7 @@ theorem namingWrites.wp_proof
     icases Hst with ⟨%vs, Hosl, Hocap, #Hovs, Hsent1⟩
     iunfold nmEnv at Henv
     icases Henv with ⟨%γ, %γh, %σ₀, %h0, #Hkv, #Hpfx, #Hnm, #Hl0⟩
-    imod (nm_send N γk γ γh σ₀ h0 ops d Hd.1 Hd.2) $$ Hpfx Hnm Hsent1 Hl0 Hrc with ⟨Hau, Hsent1⟩
+    imod (nm_send N γk γ γh σ₀ h0 ops d Hd.1 Hd.2) $$ Hpfx Hnm Hsent1 Hl0 with ⟨Hau, Hsent1⟩
     have htx := nmTxnOk d
     ihave #Hups' := Hups
     iunfold upsAt at Hups'
