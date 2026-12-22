@@ -12,6 +12,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"go.etcd.io/etcd/client/pkg/v3/transport"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -115,29 +116,32 @@ func TestHealthThreeMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer member.Close()
-	hc := &http.Client{Timeout: etcdstart.RequestTimeout * 2}
+	tr, err := transport.NewTimeoutTransport(transport.TLSInfo{}, time.Second, etcdstart.RequestTimeout*2, etcdstart.RequestTimeout*2)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cnt := &healthCount{}
 	for k := 0; k < healthPaths; k++ {
 		if k < healthFreshPaths {
-			if st, ok := healthGet(hc, heps[2], healthPath(k)); ok && st != http.StatusServiceUnavailable {
+			if st, ok := healthGet(tr, heps[2], healthPath(k)); ok && st != http.StatusServiceUnavailable {
 				t.Errorf("the cut member answered %d to %s", st, healthPath(k))
 			}
-			freshCheck(writer, member, heps[2], healthPath(k), hc, cnt)
+			freshCheck(writer, member, heps[2], healthPath(k), tr, cnt)
 		} else {
-			localCheck(heps[2], healthPath(k), hc, cnt)
+			localCheck(heps[2], healthPath(k), tr, cnt)
 		}
 	}
 	if cnt.fresh != 0 || cnt.local != healthPaths-healthFreshPaths {
 		t.Errorf("at the cut member: %d quorum checks healthy, %d local checks answered", cnt.fresh, cnt.local)
 	}
 	healthy := serveHTTP(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok\n") }))
-	if !panics(func() { freshCheck(writer, member, healthy, "/readyz", hc, cnt) }) {
+	if !panics(func() { freshCheck(writer, member, healthy, "/readyz", tr, cnt) }) {
 		t.Error("freshCheck did not panic on a stale member that answered healthy")
 	}
 	unhealthy := serveHTTP(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "[-]serializable_read failed", http.StatusServiceUnavailable)
 	}))
-	if !panics(func() { localCheck(unhealthy, "/livez", hc, cnt) }) {
+	if !panics(func() { localCheck(unhealthy, "/livez", tr, cnt) }) {
 		t.Error("localCheck did not panic on an unhealthy answer")
 	}
 }
