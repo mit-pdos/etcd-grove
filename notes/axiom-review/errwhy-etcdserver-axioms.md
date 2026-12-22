@@ -29,6 +29,22 @@ A `nil` trigger does not owe `resultIsWOn`: `Trigger`'s precondition has a disju
 This is by reading the Go, not proved in Lean. coordinator-E accepted it (#101 7959523635). **Recheck it if any of
 these bodies changes.**
 
+## Mixed-sign facts in the wait registry's result
+
+Each fact below is reached by `resultIsWOn`, so it is on both sides of the four axioms: given to a function that receives
+from its registered channel, owed by one that triggers a waiter with a value. When one of them gets stronger, or a new one
+is added, check again that none of the four functions triggers with a value (the table above), and add a row here.
+
+| fact | what got stronger | who proves it, for the triggers with a value | approved |
+|---|---|---|---|
+| `putRejTie` | why a put was refused | the apply thread (`applyEntryNormal`) | #101 7963370450 |
+| `adminTieAr` | an admin request's error left the state as it was | the apply thread | #101 7963370450 |
+| `apply.authnOut` | `Authenticate`'s error is neither `permissionDenied` nor `userEmpty` (below) | the apply's auth layer | #101 7963370450 |
+| `appliedWit` (`#102` item 6) | the entry's index is above the bootstrap log: `boot.length < i` | `applyEntryNormal`, by `boot_lt_index_inv` (`ApplyRDefs.lean`): the bootstrap entries are all configuration changes, and this entry is a normal one | #102 7965720550 |
+
+The configuration-change trigger (`server.go:1996`) owes none of them: it is proved from "no request waiter is registered
+under a configuration change's id" (`EtcdServer__apply.lean`).
+
 ## `authnOut`: `Authenticate`'s error is neither of the two
 
 Besides `putRejTie`, `resultIsWOn` (`ReqOn.lean`) says more without a change of its own text: it contains
