@@ -245,7 +245,7 @@ theorem memberBackendF0_law_KeepB : memberBackendF0.law (bkImage.KeepB (G := G))
 
 variable [go.BasicIntoValInj] in
 /-- (hF0e D1, 2026-12-07) **B4-F0 with the backend open, at the concrete backend keeps**: `memberFirstCrashF0e.law`
-at `bkImage.KeepB`/`bkImage.KeepBc` (theorem A's `hF0e`, `EtcdBootCOff.lean`), by `memberFirstCrashF0e_law_holds`
+at `bkImage.KeepB`/`bkImage.KeepBc`, by `memberFirstCrashF0e_law_holds`
 from `memberBackendF0_law_KeepB`, over the WAL's W1 (`hQ`), bbolt's crash premise (`hA1`), the configuration's WAL
 directory (`hwd`) and the receipt bound (`hrb`): at theorem A's arguments, `fun _ _ h => h.2`, `fun _ _ h => h.1`,
 `rfl` and its `hrb62`. -/

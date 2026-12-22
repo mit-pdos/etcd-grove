@@ -21685,6 +21685,36 @@ Closed 2026-12-07 (branch `i88b-fdp/2026-12-07`): one spec per level, `syscall.F
 
 2026-12-14 (**#92 Stage 1 held writer** on `live931-codex1/2026-12-14`, WIP). Both member startup paths now supply the incoming snapshot job and reach public Start. X04.startB_builtRFFreshPinned and X04.startB_builtRFRestartPinned take constructed servers to serving members. The fresh backend derives its first commit law and WriterFreshPublicationLinked proves the handoff through first publication. The fresh bootstrap walk now checks through Finalize and WAL creation. The guarded restart NewServer core returns the writer registration and selected server resources given the bootstrap and ticket laws. X04.newServer_law_imageGuarded instantiates the restart core at the member given the fresh branch. X04.start_guarded serves both branches. X04.fresh_callWriter supplies the fresh bootstrap result at the current registry. MemberGuardedLinked assembles ImgR.Hyps and the distributed boot proof conditional on Stage1.FreshGuarded. After publication, freshRest_backend transfers the backend and stop channels to srvPrI. freshStorage_to_guardedRow assembles the snapshot resources from the published shares. fresh_selected_writer carries pending writes into the running commit invariant after activation. X04.freshPinnedHandover links the WAL and backend to the same writer. Their use in the fresh NewServer constructor, the unconditional proof and end-to-end validation remain open.
 
+## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
+
+(Moved 2026-12-22, #102 item 9: `etcdBootCOff_holds` and its file are deleted; theorem A is in `crash/robust/ThmA.lean`.)
+
+**Plan of record since 2026-12-09: `notes/etcd-robust-plan.md` (issue #92).** Theorem A will be restated over a sealed
+member-disk interface with four laws: first generation, boot, crash, and one `NewServer.spec` over
+`MemberDur = fresh | image`. That restatement is M0, which needs a ruling before its statement edit. Below the
+interface sit two storage components: the WAL directory and the data directory with the backend. The milestones are
+M0-M7 (§4); M1's first check is R1, whether the components' updates nest under two crash tokens.
+
+Until M0, theorem A still takes these named laws as hypotheses. None is an axiom, and no top-level statement takes them.
+- `hF0e` (`memberCrash.memberFirstCrashF0e.law`), `hNSF`/`hNSC` (`NewServer.arm.law`) and `hBK`
+  (`bootstrap.firstK.law`, hNS H3):
+  - they are retired with the keep slot as theorem A's surface (plan §3, "Retire");
+  - their content becomes M1-M3 (the first start, closed first as `etcd_bootonly_robust`);
+  - H6/H8 are paused.
+  - H7, which was to discharge `hBK`, is frozen at `nomode-n3-h7/2026-12-08` `8fb9ef9a07`. It holds B1 (the lent
+    `TouchDirAll.spec`) and step lemmas 5-10, all proved, with the trust base unchanged against `lean` apart from its
+    37 approved fingerprint moves. It is not landed as `hBK`; its lemmas are M1/M2 material.
+- `hR` (`memberCrash.memberFirstCrashR.law`): M4 (the restart). B4-R's remaining keep-form steps are paused.
+- `hServe` (`Serve_dist.specCanonOffNone`, `specCanon`'s instance at auth off, `.none`, no workload; 2026-12-10): proved
+  over `Serve_dist.kvNR.law` (`Serve_dist.specCanonOffNone_of_kvNR`); `kvNR.law` is the hServe lead's H4 (#92). Its
+  `il` half is carried (G1a-c: `srvInterceptorNR il` from `Server.spec`, 2026-12-10), and `Serve_dist.kvNRim_law_of`
+  (`ServeKvNRLinked.lean`) proves `kvNRim.law` (`kvNR.law` with `srvInterceptorNR im`) with `Range`, `Txn` (a
+  writing one's error since 2026-12-12, G3′), `Put` and `DeleteRange` proved (`client/v3/KvNR{Range,Txn,Put,Delete}Linked.lean`),
+  over the one named gap `Serve_dist.kvNR_compact.gap` (its chain needs `compactOutC`'s server arm to keep `togRPCError`'s
+  fallback message and marshal hint, and owning forms of `UnaryHandlerNR`'s contracts); `im`'s premise waits on G1d
+  (its axiom review).
+(`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
+
 ## #92 stage 1: theorem A closed over the real member, X04's holes named (2026-12-12, branch `z4-land-prep/2026-12-12`)
 
 Stage 1's final theorem is `Skel.etcdBootCOff_realOf` (`Proof/.../dist/crash/skel/ThmARealLinked.lean`, a linking
