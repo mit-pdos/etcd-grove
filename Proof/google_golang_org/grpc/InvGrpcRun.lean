@@ -707,9 +707,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The unary adapter** (Scope r5 §3.4, A4-MAJ-3): a handler proved against `grpcMethodOkMd` at
-a bundle `levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃` (the run's own level 0, per-type stage B3: the lease handlers'
-level-0 pools, and three leveled pools, levels 1, 2, 3; abstract `IProp`s, not known timeless) meets
-the run contract, at `5 ≤ T` (the run's levels 0-3 lie below the top level `T - 1`, which grpc's
+a bundle `levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃` (the run's own level 0, per-type stage B3: the lease handlers'
+level-0 pools; its level 4, `v3rpc.ctxErrLvl`, 2026-12-22, as `grpcStreamRunOk_of_pools`; and three leveled pools,
+levels 1, 2, 3; abstract `IProp`s, not known timeless) meets
+the run contract, at `6 ≤ T` (the run's levels 0-4 lie below the top level `T - 1`, which grpc's
 `handlersWG` holds, F4): the run borrows each pool with its token's level (each loan gives
 `▷ Rᵢ`), strips the joined later with the run's one credit, runs the handler, and gives the loans
 back. Generic in the pools: B2/B3 instantiate it with `raftPool`, `I` and the run pool. -/

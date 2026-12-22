@@ -6,7 +6,8 @@ one loan per level of its thread token: `raftPool`'s `lgMu` reader at level 1, t
 (`leadTimeMu` ∗ `E.RD`) at level 2, the run pool (a store reader token, a reader slot of the read
 loop's lock and one of `bemu`) at level 3.
 
-* `srvRunBundle s E γr`: the run's level 0 (which the lease handlers' level-0 pools take) and the
+* `srvRunBundle s E γr`: the run's level 0 (which the lease handlers' level-0 pools take), its level 4 (`v3rpc.ctxErrLvl`: a forwarding
+  `leaseTimeToLive`'s `context.WithTimeout`, 2026-12-22) and the
   three pools' resources, which the handlers are proved against
   (`grpcMethodOkMd` at this resource).
 * `srvStreamBundle s E γr`: a stream run's bundle, `srvRunBundle`'s with the run's level 4, which a
@@ -39,7 +40,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **A gRPC run's bundle** (see the file header): its own level 0 (the lease handlers' lessor and
-lease pools) and the loans of its levels 1, 2 and 3. -/
+lease pools), its level 4 (`v3rpc.ctxErrLvl`) and the loans of its levels 1, 2 and 3. -/
 def srvRunBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(levelTok 0 ∗ levelTok 4 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
     (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))

@@ -410,7 +410,8 @@ def etcdLeaseReadMethods (q : Loc) : List (GrpcMethod GF) :=
 /-- **The lease reads as grpc runs them, at the KV's run slot with the level-0 token**
 (`etcdGrpcSlot s E γr ∗ levelTok 0`, the one slot of a server serving both: a run's bundle
 `srvRunBundle`, by `etcdGrpcSlot_bundle`): the handler meets at
-the contract's slot (`raftLeaseRead_server`'s `E.RD ∗ levelTok 0`, the store's reader `A.revR`)
+the contract's slot (`raftLeaseRead_server`'s `E.RD ∗ levelTok 0 ∗ levelTok 4 ∗ srvReadReader s γr`, the store's
+reader `A.revR`)
 rearranged (`grpcHandlerOk_slot`), promoted through the `*quotaLeaseServer` `q`, under the
 interceptors. -/
 theorem etcd_leaseReadMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64)

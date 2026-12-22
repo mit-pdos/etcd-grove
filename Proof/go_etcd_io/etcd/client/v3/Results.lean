@@ -903,7 +903,8 @@ theorem etcdIcRs_eq (s : Loc) :
     iframe
 
 /-- **A run's KV slot** (per-type stage B3): `etcdRunSlot` without its `lgMu` reader, which the log
-interceptor lends the handler (`etcdIcRs`) and the quota check uses in turn. -/
+interceptor lends the handler (`etcdIcRs`) and the quota check uses in turn, and with the run's level-4 token
+(`v3rpc.ctxErrLvl`, 2026-12-22: a forwarding `leaseTimeToLive`'s `context.WithTimeout`). -/
 def etcdKVSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ E.RD ∗ levelTok 4)
 
@@ -911,7 +912,8 @@ def etcdKVSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
 run's bundle `srvRunBundle` without its level 0, `etcdGrpcSlot_bundle`): the KV handlers' slot
 (`etcdKVSlot`), the quota check's `bemu` reader (`v3rpc.quotaRd`'s other half: its `newBackendQuota`
 over the current backend, D22g (A)), and the interceptors' (`etcdIcRs`: the log interceptor's `lgMu`
-reader, lent to the handler for the quota check and the handler's own call in turn). -/
+reader, lent to the handler for the quota check and the handler's own call in turn). The KV handlers' slot also holds
+the run's level-4 token (`v3rpc.ctxErrLvl`), which the lease reads take from it. -/
 def etcdGrpcSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop((etcdKVSlot s E γr ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R)
 

@@ -14,8 +14,8 @@ per-call resources `S` and the KV's revision reader `R` (which `LeaseLeases`' `n
 and the handler's `fill` after it), both given back, at any context and lower bounds `n` (the auth
 store's published index) and `m` (the lessor's history `γl`); their answers are the server's
 (`ttlAns`, `leasesAns`): on success the response with the key check's verdict, on an error an
-`applyErrIs` error. The server meets it with `S := E.RD ∗ levelTok 0` and
-`R := mvcc.api.mvccReaders E.γ 1`.
+`applyErrIs` error. The server meets it with `S := E.RD ∗ levelTok 0 ∗ levelTok 4 ∗
+srvReadReader s γr` and `R := mvcc.api.mvccReaders E.γ 1`.
 
 **The handlers' answers** (`leaseTTLOut`, `leaseLeasesOut`): the server's response with its header
 filled (`leaseHdrDone`, `leasesHdrDone`) and the server's verdicts carried through; on the
