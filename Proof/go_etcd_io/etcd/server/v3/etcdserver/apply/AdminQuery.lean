@@ -35,7 +35,7 @@ theorem adminReqOf_query [GooseExts] (rq : IRRModel) (q : auth.AuthQuery) (h : a
     adminReqOf rq = some (adminReqOfQuery (principalOf rq).Username' q) := by
   unfold authQueryOf at h
   unfold adminReqOf
-  split at h <;> rename_i hk <;> rw [hk]
+  cases hk : dispatchKind rq <;> rw [hk] at h
   all_goals first
     | (obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp h; simp [hx, adminReqOfQuery]; done)
     | (cases h; rfl)
@@ -64,7 +64,7 @@ def queryRes (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : auth.AuthQ
 
 /-- The critical section of an entry that is neither a lease-primary write nor a compaction, and its reader token
 (`kvOwnPre_mPre` without the chain's resources). -/
-theorem kvOwnPre_rest {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (E : AEnv GF) (Ch : KChan GF)
+theorem kvOwnPre_noLP {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (E : AEnv GF) (Ch : KChan GF)
     (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF)
     (hkeep : closeOk c rq log E.lg T X log)
     (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
@@ -157,13 +157,15 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPre]
-    · iright; iframe HPre; ipureintro; trivial
+    · iright; iframe HPre
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     rw [← hi]
     iexact Hout
   | userList  =>
@@ -185,13 +187,15 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPre]
-    · iright; iframe HPre; ipureintro; trivial
+    · iright; iframe HPre
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     iexact Hout
   | roleGet n =>
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo, adminReqOfQuery]
@@ -214,15 +218,17 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPP]
     · icases HPP with (HPP | HPP)
       · ileft; iexact HPP
-      · iright; iframe HPP; ipureintro; trivial
+      · iright; iframe HPP
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     rw [← hi]
     iexact Hout
   | roleList  =>
@@ -246,15 +252,17 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPP]
     · icases HPP with (HPP | HPP)
       · ileft; iexact HPP
-      · iright; iframe HPP; ipureintro; trivial
+      · iright; iframe HPP
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     iexact Hout
   | authStatus  =>
     simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result, AdminReq.respRo, adminReqOfQuery]
@@ -275,13 +283,15 @@ theorem adminCall_query
     · iunfold queryRespRo at Hro; iexact Hro
     iexists True
     iunfold mPostF
-    iframe Hkv Hown Hro
+    iframe Hkv Hown
     ihave Hres := chainResAny_auth_in (.quota .backend) pa _ info' $$ Hpa Hi Hres
     iframe Hres
     isplitl [HPre]
-    · iright; iframe HPre; ipureintro; trivial
+    · iright; iframe HPre
     isplitr
     · ipureintro; exact Hrn
+    isplitr
+    · iexact Hro
     iexact Hout
 
 /-- **A query entry's provider** (`adminReady`), from the uber-applier's store and the entry's resources `R`, which lend
@@ -359,7 +369,7 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
         intro h
         subst h
         iintro H
-        icases kvOwnPre_rest E Ch c rq log T Pre Q Post (closeOk_keep c rq log E.lg T hbs h1 h2) h3 h4 $$ H
+        icases kvOwnPre_noLP E Ch c rq log T Pre Q Post (closeOk_keep c rq log E.lg T hbs h1 h2) h3 h4 $$ H
           with ⟨H, Hrt⟩
         iframe
       have hnl : kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢

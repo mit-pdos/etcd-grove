@@ -128,8 +128,7 @@ theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.query
     wp_call
     wp_auto
     wp_apply (hB G E Ch γa X W pb r name log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-    · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-    wp_auto
+    · iframe Hb Hbs Hr Htt Hkv Ho HW
     iapply HΦ
     iframe Htt Hkv Ho HW
     isplitl [Hi]
@@ -138,19 +137,19 @@ theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.query
   | ok e' =>
     wp_auto
     by_cases hn : name = info.Username'
-    · simp only [hn, _root_.decide_true, Bool.not_true]
+    · subst hn
+      simp only [_root_.decide_true, Bool.not_true]
       wp_auto
       rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
       wp_call
       wp_auto
-      wp_apply (hB G E Ch γa X W pb r name log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-      · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-      wp_auto
+      wp_apply (hB G E Ch γa X W pb r _ log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+      · iframe Hb Hbs Hr Htt Hkv Ho HW
       iapply HΦ
       iframe Htt Hkv Ho HW
       isplitl [Hi]
       · iexists info; iexact Hi
-      iapply queryRet_out hs info.Username' (.userGet name) resp err' (fun sta hsta _ => Or.inr hn.symm) $$ Hret
+      iapply queryRet_out hs info.Username' (.userGet _) resp err' (fun sta hsta _ => Or.inr rfl) $$ Hret
     simp only [hn, decide_false, Bool.not_false]
     iapply wp_fupd
     wp_auto
@@ -209,8 +208,7 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
     wp_call
     wp_auto
     wp_apply (hB G E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-    · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-    wp_auto
+    · iframe Hb Hbs Hr Htt Hkv Ho HW
     iapply HΦ
     iframe Htt Hkv HPP Ho HW
     isplitl [Hi]
@@ -269,8 +267,7 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
       wp_call
       wp_auto
       wp_apply (hB G E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
-      · iframe Hpkg Hb Hbs Hr Htt Hkv Ho HW
-      wp_auto
+      · iframe Hb Hbs Hr Htt Hkv Ho HW
       iapply HΦ
       iframe Htt Hkv HPP Ho HW
       isplitl [Hi]
