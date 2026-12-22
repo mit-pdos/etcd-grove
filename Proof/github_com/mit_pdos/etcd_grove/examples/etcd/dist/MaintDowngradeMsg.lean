@@ -152,6 +152,11 @@ theorem pbDowngradeRequestT_reqSat : (pbDowngradeRequestT (GF := GF)).ReqSat := 
   iframe Hpb
   ipureintro; exact ufWire_nil _
 
+omit package_sem in
+theorem pbDowngradeRequestT_wireLen_ok :
+    ∃ m, (pbDowngradeRequestT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨⟨W32 0, [], []⟩, by change downgradeReqSize ⟨W32 0, [], []⟩ < grpcMsgMax; decide⟩
+
 theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat := by
   apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
   refine ⟨⟨etcdserverpb.DowngradeResponse, inferInstance, inferInstance,
