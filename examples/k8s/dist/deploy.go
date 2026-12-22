@@ -98,6 +98,7 @@ func WellFormed(d Deployment) error {
 	for _, m := range c.Members {
 		seen[m.Peer] = true
 		seen[m.Client] = true
+		seen[m.Health] = true
 	}
 	for _, as := range [][]string{d.StoreAddrs, d.CompAddrs} {
 		for _, a := range as {
