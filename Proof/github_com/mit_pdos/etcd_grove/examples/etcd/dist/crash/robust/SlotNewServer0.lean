@@ -208,14 +208,14 @@ theorem slotNS_fresh0
   -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
   -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
   rw [show memberCfg
-        { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
+        { Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token,
           CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
           CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
           CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
       memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -227,7 +227,7 @@ theorem slotNS_fresh0
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
   have wpNS2 := hNSa (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -240,7 +240,7 @@ theorem slotNS_fresh0
   -- (P4-30) the configuration an atom, so that `wp_apply`'s unification does not unfold its value
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-            Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+            Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -608,14 +608,14 @@ theorem slotNS_crashed0
     hNSC ⟨fl, lctx, nh, gs, th, cr⟩ γph γt kr w
   (try wp_auto)
   rw [show memberCfg
-        { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
+        { Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token,
           CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
           CatchUp' := d.cfg.catchUp, Auth' := false, CorruptCheckTime' := d.cfg.corruptCheckTime,
           CompactHashCheckTime' := d.cfg.compactHashCheckTime, InitialCorruptCheck' := d.cfg.initialCorruptCheck, BlockingDefrag' := m.blockingDefrag } lg cluster pu cu
         (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) =
       memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -627,7 +627,7 @@ theorem slotNS_crashed0
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
   have wpNS2 := hNSa (memberCfg
         { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-          Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+          Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
           Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
           Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
           CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
@@ -640,7 +640,7 @@ theorem slotNS_crashed0
       γn (dirD d) .none γl γa iprop(emp) Hmode
   generalize hcfgv : memberCfg
           { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
-            Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
+            Client' := (configOf d m cl).Client', Health' := (configOf d m cl).Health', Cluster' := (configOf d m cl).Cluster',
             Token' := (configOf d m cl).Token', CompactorMode' := (configOf d m cl).CompactorMode',
             Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
             CatchUp' := (configOf d m cl).CatchUp', Auth' := false,
