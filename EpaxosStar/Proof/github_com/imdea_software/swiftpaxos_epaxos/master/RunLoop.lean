@@ -10,11 +10,16 @@ back and `nextLeader` stays `-1`), the first ping round under the lock (with bot
 -/
 module
 
+public import Proof.AbstractBullets
 public import EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.master.Defs
 public import Proof.fmt.SprintfPure
 public import Perennial.Proof.fmt.Link
 
 @[expose] public section
+
+-- Build speed: `·` blocks of 20 lines or more proved as auxiliary theorems (`Proof/AbstractBullets.lean`),
+-- -8% of this module's CPU (2026-12-22; notes/STATUS.md, "Build performance (2026-12-22)").
+set_option abstractBullets 20
 
 noncomputable section
 
