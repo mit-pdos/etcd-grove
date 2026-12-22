@@ -36,13 +36,15 @@ holding `Sb` (`alarmSt a be Sb`: `restore` adds every decoded alarm to the fresh
 the snapshot path, `SnapApplyWalk`, uses), the alarm bucket created (still `alarmBk Sb`) and the
 part **idle** (`rbOwnIn`, as `restore` gives it). (2026-11-02, the backend-auth-split stage: until
 then the writer's half `rbOwn` and any `P`; round 4's `review-r4/alarmuntracked/alarm_test.go`
-shows `restore` false for an untracked alarm bucket.) -/
+shows `restore` false for an untracked alarm bucket.) (#102 item 9, 2026-12-22) `Sb` satisfies what the store keeps of
+its set (`isAlarmStore a PA`). -/
 abbrev v3alarm.AlarmStore.Recover.spec : Prop :=
   ∀ (a be0 abl lg be : Loc) (γB : backend.BNames) (P : backend.BParams) (W Pk : IProp GF)
-    (qo : Qp) (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet),
-  S go!"alarm" → P.RB go!"alarm" = true → P.has mvcc.alarmBI →
+    (qo : Qp) (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet)
+    (PA : AlarmSet → Prop),
+  S go!"alarm" → P.RB go!"alarm" = true → P.has mvcc.alarmBI → PA Sb →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      isAlarmStore a ∗ alarmBeOn a be0 ∗
+      isAlarmStore a PA ∗ alarmBeOn a be0 ∗
       alarmBkBeAddr abl ↦□ (interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be :
           GoInterface) ∗

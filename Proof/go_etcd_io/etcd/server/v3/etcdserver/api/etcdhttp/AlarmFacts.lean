@@ -101,8 +101,8 @@ def etcdhttp.alarmReason (k : w32) : GoString :=
 
 /-- **The member's alarms satisfy `P`** (persistent): every call of `s.Alarms()`, by any goroutine and at any time, returns a
 slice of its own whose elements are the frozen alarms of a list `l` of pairs (member, type) with `P l`. `P` is what the
-owner of the alarm store keeps true of its set at all times: any list for a store whose alarms may be raised
-(`srvAlarmsP_any`), the empty one for a deployment that raises none. -/
+owner of the alarm store keeps true of its set at all times (`isAlarmStore a PA`, `srvAlarmsP_of_store`): any list for a store whose
+alarms may be raised, the empty one for a deployment that raises none (`srvAlarmsP_none_of_read`). -/
 def etcdhttp.srvAlarmsP (s : Loc) (P : AlarmSet → Prop) : IProp GF :=
   iprop(□ ({{ True }}
       (App (Val (s @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Alarms")) (Val #()))
@@ -128,24 +128,6 @@ theorem etcdhttp.srvAlarmsP_mono (s : Loc) {P Q : AlarmSet → Prop} (h : ∀ l,
   iframe Hsl Hps
   ipureintro; exact h l hl
 
-/-- Alarms each of some pair are the alarms of a list of pairs. -/
-theorem etcdhttp.alarmMems_list (ps : List Loc) :
-    ([∗list] p ∈ ps, ∃ (j : w64) (k : w32), alarmMemAt (GF := GF) p j k) ⊢
-      ∃ l : AlarmSet, [∗list] p; x ∈ ps; l, alarmMemAt p x.1 x.2 := by
-  induction ps with
-  | nil =>
-    iintro -
-    iexists []
-    iapply BigSepL2.bigSepL2_nil.2
-    itrivial
-  | cons p ps ih =>
-    iintro H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%j, %k, Hp⟩, H⟩
-    icases ih $$ H with ⟨%l, H⟩
-    iexists (j, k) :: l
-    iapply BigSepL2.bigSepL2_cons.2
-    iframe Hp H
-
 end defs
 
 section laws
@@ -155,22 +137,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- Of any member (its alarm store read-only in its field, with its lock): some alarms. -/
-theorem etcdhttp.srvAlarmsP_any (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s a : Loc) :
+/-- Of a member whose alarm store (read-only in its field, with its lock) keeps `PA` of its set: every call returns, in some
+order, the alarms of a set satisfying `PA`. -/
+theorem etcdhttp.srvAlarmsP_of_store (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s a : Loc)
+    (PA : AlarmSet → Prop) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvAlarmStoreAddr s ↦□ a ∗ isAlarmStore a ⊢ etcdhttp.srvAlarmsP s (fun _ => True) := by
+      srvAlarmStoreAddr s ↦□ a ∗ isAlarmStore a PA ⊢
+    etcdhttp.srvAlarmsP s (fun l => ∃ S, PA S ∧ l.Perm S) := by
   iintro ⟨#Hpkg, #Ha, #Hst⟩
   iunfold etcdhttp.srvAlarmsP
   iintro !> %Φ !> - HΦ
-  iapply hAlarms s a none $$ [] [HΦ]
+  iapply hAlarms s a PA none $$ [] [HΦ]
   · iframe #
     (try itrivial)
   inext
-  iintro %sl ⟨%ps, Hsl, Hps⟩
-  icases etcdhttp.alarmMems_list ps $$ Hps with ⟨%l, Hps⟩
+  iintro %sl ⟨%ps, %l, %S, Hsl, Hps, %hl⟩
   iapply HΦ
   iexists ps, l
   iframe Hsl Hps
+  ipureintro
+  refine ⟨S, hl.1, ?_⟩
+  have h := hl.2
+  unfold alarmGetOf at h
+  rwa [if_pos (show (W32 0 : w32) = 0 from rfl)] at h
 
 end laws
 

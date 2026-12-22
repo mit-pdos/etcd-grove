@@ -335,7 +335,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
        (∃ h : WalH GF, isWalStorage (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
-       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗
+       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al (· = []) ∗
        srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvClusterAddr s ↦□ cl ∗
        membership.isRaftCluster cl ∗
        -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
@@ -1322,8 +1322,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   ihave HoAl := alarmEmpty_beOn al d.be $$ HoAl
   wp_apply hAR al d.be abl sfv.lg d'.be d'.γB d.P (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (1 : Qp).half
-      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) [] trivial
-      (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1
+      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) [] (· = []) trivial
+      (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1 rfl
     $$ [HoAl HnOh Hwba Hwa2 HnRB HnPl HthT HnTokA]
     as %aerr ⟨%Haerr, HnAl, HnOh, HnPl, HthT, HnRB, -⟩
   · iframe #; iframe HoAl HnOh HnRB HnPl HthT HnTokA
