@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.implOk 8970612689009520984
-axiom EtcdServer.monitorClusterVersions.implOk 9350719497980352246
-axiom EtcdServer.monitorStorageVersion.implOk 14066314415603288302
+axiom EtcdServer.monitorClusterVersions.implOk 14559568886488160488
+axiom EtcdServer.monitorStorageVersion.implOk 5261066895577688824
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 2008442394367882748
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
@@ -73,17 +73,17 @@ axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom goose_adequacy_start 15823962743124818454
 axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
 axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
-axiom grpc.Server.Serve.wp_proof 9493976061680487206
+axiom grpc.Server.Serve.wp_proof 12853187703104814622
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 11466008475105519613
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 8921077411718284990
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 3361729816273762145
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 10682343255874758037
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 14851399585577937146
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 9624746559919501312
 axiom http.CloseIdleConnections_implOk 8726715961071560642
 axiom http.Error_implOk 10644262903027784340
 axiom http.Flush_implOk 9439776069645015378
 axiom http.Handle_implOk 15905317454905984805
-axiom http.NewRequest_implOk 7354627297161122378
+axiom http.NewRequest_implOk 5844748882718397572
 axiom http.NewServeMux_implOk 17315587509205228535
 axiom http.ReadAll_any_okP 16867656804290867841
 axiom http.ReadAll_ok 18092042108982818835
@@ -121,7 +121,7 @@ axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom os.Getpagesize.implOk 7272034589610022841
-axiom otelgrpc.NewServerHandler.implOk 3645132420392068841
+axiom otelgrpc.NewServerHandler.implOk 7908134012475630057
 axiom pbAuthenticateRequestT_reg 12876605510699822821
 axiom pbAuthenticateResponseT_reg 12792040698904748678
 axiom pbCompactionRequestT_reg 12510154846888686234
@@ -194,7 +194,7 @@ axiom txnRequestStringer.String.implOk 17748362842457758227
 axiom types.NewURLs.implOk 1051303207176556324
 axiom v3rpc.codec_proto 131079199783827209
 axiom v3rpc.ctxCauseOk_cancellable 9522852246628455344
-axiom v3rpc.logUnaryRequestStats.implOk 11792661150943037630
+axiom v3rpc.logUnaryRequestStats.implOk 14073732175947265064
 axiom v3rpc.pbWatchRequestT_reg 13170026922888160418
 axiom v3rpc.pbWatchResponseT_reg 12978850841817076773
 axiom wait.Jitter.implOk 12862567208245482866
@@ -241,7 +241,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.leaseTimeToLive.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorClusterVersions.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.monitorStorageVersion.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
