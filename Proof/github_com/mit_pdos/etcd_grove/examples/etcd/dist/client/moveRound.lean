@@ -144,7 +144,7 @@ theorem moveRound.wp_proof
     subst e
     (try wp_auto)
     iunfold maintStatusRecv at Hrecv
-    icases Hrecv with ⟨-, %ph, #Hhdr, #Hmem, #Hlead, #Hlearner⟩
+    icases Hrecv with ⟨-, %ph, %pd, #Hhdr, #Hmem, #Hlead, #Hlearner, -, -⟩
     (try wp_auto)
     wp_apply wp_GetMemberId ph sm.header $$ []
     · iframe #
