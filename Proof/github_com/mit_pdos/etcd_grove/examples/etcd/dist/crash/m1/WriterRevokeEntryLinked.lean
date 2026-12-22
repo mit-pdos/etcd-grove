@@ -100,6 +100,8 @@ local macro "trig_on" : tactic => `(tactic| (
     · iexact HtA
     isplitr
     · iexact HpR
+    isplitr
+    · iexact HqA
     iframe HAu
     ipureintro; exact Hwfl
   iunfold appliedWit
@@ -458,7 +460,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
       have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inl hgr))
       icases HtokA with ⟨Htok, -⟩
       have hrq' : apply.rqOk E.lm x.log rq :=
-        hrq.resolve_right (fun h => adminKindOk_nonRevoke rq h hk)
+        hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonRevoke rq h hk, fun h => (authQueryOk_other rq h).2.2.2.1 hk⟩)
       -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
       ihave HFSE : E.FS $$ [HFS]
       · rw [HEo.1]; iexact HFS
@@ -668,6 +670,8 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
       have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
         authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
           (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
+      ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+      · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hk (by decide)))
       ihave #HpR : putRejTie ar rq sa out $$ []
       · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []

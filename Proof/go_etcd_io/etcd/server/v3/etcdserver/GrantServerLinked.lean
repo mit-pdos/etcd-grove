@@ -97,6 +97,8 @@ local macro "trig_on" : tactic => `(tactic| (
     · iexact HtA
     isplitr
     · iexact HpR
+    isplitr
+    · iexact HqA
     iframe HAu
     ipureintro; exact Hwfl
   iunfold appliedWit
@@ -436,7 +438,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
       have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inl hgr)
       icases HtokA with ⟨Htok, -⟩
       have hrq' : apply.rqOk E.lm x.log rq :=
-        hrq.resolve_right (fun h => adminKindOk_nonGrant rq h hg.1)
+        hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonGrant rq h hg.1, fun h => (authQueryOk_other rq h).2.2.1 hg.1⟩)
       ihave HFSE : E.FS $$ [HFS]
       · rw [HEo.1]; iexact HFS
       ihave #HSp : apply.ciSplit E iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -591,6 +593,8 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
         rw [hkeepM, hkeep.2]
       have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
         authTie_nonAuthKV sa x.log _ rq out (by rw [hg.1]; rfl)
+      ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+      · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hg.1 (by decide)))
       ihave #HpR : putRejTie ar rq sa out $$ []
       · iapply (putRejTie_nonPut ar rq sa out (by rw [hg.1]; decide))
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
