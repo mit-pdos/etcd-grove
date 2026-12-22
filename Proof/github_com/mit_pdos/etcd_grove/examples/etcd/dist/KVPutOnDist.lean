@@ -49,7 +49,8 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
         ¬ σ.leaseMissing (putWireOf (opPutModel key val gs)).leaseID⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
-    (fun _ => iprop(True))) $$ [Hlt Hom Hctx Hce Hopts] as %resp %err ⟨Hlt, -, Hout⟩
+    (refusedΨ Γ γR (principalOf cfg) L₀ (apply.putPerms (putWireOf (opPutModel key val gs)))
+      ((putWireOf (opPutModel key val gs)).leaseID = W64 0))) $$ [Hlt Hom Hctx Hce Hopts] as %resp %err ⟨Hlt, Hwhy, Hout⟩
   · iframe Hlt Hobj Hom Hctx Hce Hopts
     (try iframe Pc)
     isplitl []
@@ -68,7 +69,8 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
         ¬ σ.leaseMissing (putWireOf (opPutModel key val gs)).leaseID⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
-        (fun _ => iprop(True))
+        (refusedΨ Γ γR (principalOf cfg) L₀ (apply.putPerms (putWireOf (opPutModel key val gs)))
+      ((putWireOf (opPutModel key val gs)).leaseID = W64 0))
         (fun _ (r : PutRespM) => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs)))
           L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
         ¬ σ.leaseMissing (putWireOf (opPutModel key val gs)).leaseID)))
@@ -76,9 +78,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       · imodintro
         iintro %mid %md #Hmd
         iapply (etcdPutSpecVOn_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md
-          (putWireOf (opPutModel key val gs)) L₀ Q (fun _ => iprop(True)) Hp.2.2)
-        isplitl []
-        · imodintro; iintro %_; itrivial
+          (putWireOf (opPutModel key val gs)) L₀ Q Hp.2.2)
         isplitl []
         · iunfold attTokV; iframe Hat Hmd
         iframe HL0 Hau
@@ -91,19 +91,33 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       iexact Hmids
     ipureintro; exact Hsz
   imod putCallOut_persist _ _ _ $$ Hout with Hout
-  imodintro
-  iapply HΦ
-  iframe Hlt
   iunfold putCallOutP at Hout
   icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, Hc⟩ | ⟨%Herr, -⟩)
-  · ileft
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
     isplitl []
     · ipureintro; exact Herr
     iexists m, σ
     iframe Hm HQ Hc
     ipureintro; exact Hs
-  · iright
-    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+  · ihave Hwhy := Hwhy $$ %Herr.1
+    imod (refusedD_of_out Γ γR (principalOf cfg) L₀ _ _ _ _ err) $$ [Hwhy] with #Hwhy
+    · icases Hwhy with (H | #H)
+      · ileft; iexact H
+      iright
+      iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at H
+      icases H with ⟨%e, %m, %h, -⟩
+      ipureintro; exact ⟨e, h.1, h.2.2⟩
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    isplit
+    · ipureintro; exact ⟨Herr.1, Herr.2.2, Herr.2.1⟩
+    rw [show (putWireOf (opPutModel key val gs)).leaseID = (opPutModel key val gs).leaseID from rfl]
+    iexact Hwhy
 
 end proof
 

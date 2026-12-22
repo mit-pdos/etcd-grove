@@ -111,7 +111,7 @@ theorem barrier.wp_proof
     · imodintro; ileft; ipureintro; rfl
     ipureintro
     exact opSizeOk_opGetModel (K := 16) (E := 0) (V := 0) (optsKeep_nil _ _ _) (by decide) (by decide)
-  icases Hout with (⟨%Herr, %m, %σ, -, -, -, Hck⟩ | %Herr)
+  icases Hout with (⟨%Herr, %m, %σ, -, -, -, Hck⟩ | ⟨%Herr, -⟩)
   · (try wp_auto)
     wp_apply Hecancel
     subst Herr

@@ -11,6 +11,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.KVNoRefusal
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RefuseWhy
 
 @[expose] public section
 
@@ -53,7 +54,7 @@ variable [v3_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 local macro "mem_tac" : tactic =>
   `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
 
-local macro "p2_tac" : tactic => `(tactic| ((try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
+local macro "p2_tac" : tactic => `(tactic| ((try unfold kvMsgOk authnNeverDescs go_etcd_io.etcd.cache.v3.permissionDeniedDesc go_etcd_io.etcd.cache.v3.userEmptyDesc); (try unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc); (try unfold go_etcd_io.etcd.cache.v3.refusalDescs); decide))
 
 /-- `nrErr` is `nrErrL` at every hint. -/
 theorem nrErrL_of_nrErr (L : Prop) (err : GoInterface) : nrErr (GF := GF) err ⊢ nrErrL L err := by
@@ -111,11 +112,11 @@ and no KV refusal's, gives no refusal and has that message. -/
 theorem nrU_errVarIs (X m : GoString) (err : GoInterface)
     (hmem : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
     (h1 : m ∉ authRefusalMsgs) (h2 : m ∉ go_etcd_io.etcd.cache.v3.refusalDescs)
-    (h3 : m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs) :
+    (h3 : kvMsgOk m) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       txn.errVarIs X err -∗
-      nrErr err ∗ errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+      nrErr err ∗ errMsgUnlisted err (fun m => kvMsgOk m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pa #Pe #H
@@ -159,7 +160,7 @@ theorem nrU_propFailRestIs [_root_.Perennial.context.Assumptions] (err : GoInter
       isPkgInit (PROP := IProp GF) pkg_id.context -∗
       propFailRestIs err -∗
       nrErrL (proto.marshalErrIs err) err ∗
-        errMsgUnlisted err (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+        errMsgUnlisted err (fun m => kvMsgOk m ∧
           m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) ∗
         □ (⌜proto.marshalErrIs err⌝ -∗ notCtxTree err) := by
   iintro #Pr #Pa #Pe #Pc #H
@@ -185,7 +186,7 @@ theorem nrU_propFailRestIs [_root_.Perennial.context.Assumptions] (err : GoInter
     intro m hm
     rcases hm with rfl | ⟨s, rfl⟩
     · exact ⟨by p2_tac, by p2_tac⟩
-    · exact ⟨notMem_of_prefix _ _ _ (by p2_tac), notMem_of_prefix _ _ _ (by p2_tac)⟩
+    · exact ⟨kvMsgOk_of_prefix _ _ (by p2_tac), notMem_of_prefix _ _ _ (by p2_tac)⟩
   · ihave ⟨#Hn, #Hu, #Hh⟩ := nrU_errVarIs _ go!"etcdserver: request is too large" err
       (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac)
       (by unfold authRefusalMsgs; decide) (by p2_tac) (by p2_tac) $$ Pa Pe H
@@ -259,7 +260,7 @@ theorem grpcErrOut_propFailRest [_root_.Perennial.context.Assumptions] (e0 e : G
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
       isPkgInit (PROP := IProp GF) pkg_id.context -∗
       propFailRestIs e0 -∗
-      grpcErrOut (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+      grpcErrOut (fun m => kvMsgOk m ∧
         m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) e0 e (proto.marshalErrIs e0) -∗
       go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs e := by
   iintro #Pr #Pa #Pe #Pc #H #G

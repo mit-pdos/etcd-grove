@@ -686,22 +686,26 @@ theorem setup_pre_userAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdUserAddSpec, v3rpc.etcdUserAddSpecW
-  isplitr
-  · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j), []
+  iexists (fun _ => effLb ρ.kv j), [], iprop(True)
   isplitr
   · ipureintro; exact hlen
   isplitr
   · iexact HL0
   isplitr
-  · iapply client.clientHistAu_attemptF (srvTLSId s) E ρ conn none md _ _ _ $$ hmd
-    iintro %um %hum
+  · itrivial
+  isplitr
+  · iapply client.clientHistAu_attemptRF (srvTLSId s) E ρ conn none md _ _ _ $$ hmd
+    iintro !> %um %hum
     iapply setup_histAu s E ρ conn ctx γz j _ (hj um hum.1 hum.2.1 hum.2.2) hj7 $$ Hc Hn Hx
+  isplit
   · iintro #Hr
     iunfold setupReplied
     iexists md
     iframe Hr
     iexact hmd
+  · iunfold adminErrBack
+    iintro %d -
+    itrivial
 
 /-- `UserGrantRole(user, role)`, `SetUp`'s `j`-th request. -/
 theorem setup_pre_userGrantRole (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
@@ -717,21 +721,25 @@ theorem setup_pre_userGrantRole (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (c
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdUserGrantRoleSpec, v3rpc.etcdUserGrantRoleSpecW
-  isplitr
-  · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j), []
+  iexists (fun _ => effLb ρ.kv j), [], iprop(True)
   isplitr
   · ipureintro; exact hlen
   isplitr
   · iexact HL0
   isplitr
-  · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
+  · itrivial
+  isplitr
+  · iapply client.clientHistAu_attemptR (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ hj hj7 $$ Hc Hn Hx
+  isplit
   · iintro #Hr
     iunfold setupReplied
     iexists md
     iframe Hr
     iexact hmd
+  · iunfold adminErrBack
+    iintro %d -
+    itrivial
 
 /-- `RoleAdd(name)`, `SetUp`'s `j`-th request. -/
 theorem setup_pre_roleAdd (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
@@ -780,21 +788,25 @@ theorem setup_pre_roleGrantPermission (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdRoleGrantPermissionSpec, v3rpc.etcdRoleGrantPermissionSpecW
-  isplitr
-  · imodintro; iintro %_; itrivial
-  iexists (fun _ => effLb ρ.kv j), []
+  iexists (fun _ => effLb ρ.kv j), [], iprop(True)
   isplitr
   · ipureintro; exact hlen
   isplitr
   · iexact HL0
   isplitr
-  · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
+  · itrivial
+  isplitr
+  · iapply client.clientHistAu_attemptR (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu s E ρ conn ctx γz j _ hj hj7 $$ Hc Hn Hx
+  isplit
   · iintro #Hr
     iunfold setupReplied
     iexists md
     iframe Hr
     iexact hmd
+  · iunfold adminErrBack
+    iintro %d -
+    itrivial
 
 /-- `AuthEnable()`, after the other seven effects. -/
 theorem setup_pre_authEnable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
@@ -808,19 +820,23 @@ theorem setup_pre_authEnable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn
   iunfold attemptPre
   iintro %md #hmd
   iunfold v3rpc.etcdAuthEnableSpec, v3rpc.etcdAuthEnableSpecW
-  isplitr
-  · imodintro; iintro %_; itrivial
-  iexists setupDone ρ.raft ρ.kv γz, []
+  iexists setupDone ρ.raft ρ.kv γz, [], iprop(True)
   isplitr
   · iexact HL0
   isplitr
-  · iapply client.clientHistAu_attempt (srvTLSId s) E ρ conn none md _ _ $$ hmd
+  · itrivial
+  isplitr
+  · iapply client.clientHistAu_attemptR (srvTLSId s) E ρ conn none md _ _ $$ hmd
     iapply setup_histAu_enable s E ρ conn ctx γz $$ Hc Hn Hx Hall
+  isplit
   · iintro #Hr
     iunfold setupReplied
     iexists md
     iframe Hr
     iexact hmd
+  · iunfold adminErrBack
+    iintro %d -
+    itrivial
 
 /-- **A set-up call's success**, but `UserAdd`'s and `AuthEnable`'s: its effect. -/
 theorem setup_post (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (ctx : GoInterface)

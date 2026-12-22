@@ -22,6 +22,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnKVW
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnView
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.RefusedDist
 
 @[expose] public section
 
@@ -309,6 +310,94 @@ instance attTokV_persistent (conn : Loc) (cl : Option Cluster) (P : Option GoStr
     Persistent (attTokV (GF := GF) conn cl P om md) := by
   unfold attTokV; infer_instance
 
+/-! ## Why a request was refused, for the client (#101 item 6, S12) -/
+
+/-- **A server's reason at an attempt's token is the client's**, at its principal. -/
+theorem refusalWhyD_of_V (Γ : DistView) (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog)
+    (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (L₀ : List EntryModel)
+    (ps : List apply.Perm3) (d : GoString) :
+    tokAttV (GF := GF) Γ.cl P om tok ∗ refusalWhyV Γ L₀ tok ps d ⊢ refusalWhyD Γ γR P L₀ ps d := by
+  unfold refusalWhyV refusalWhyD permDeniedV permDeniedD authOnV authOnD srvReqLogLb v3rpc.deniedAt
+  rw [hr]
+  iintro ⟨#Ht, #H1, #H2⟩
+  isplit
+  · iintro %hd
+    ihave #H := H1 $$ %hd
+    icases H with ⟨%user, %rv, %Lr, %Lu, %Lc, #Hb, #Hon, -, #Hu, #Hc, %hp⟩
+    ihave %hP := principal_of_bindV Γ.cl P om ho tok user $$ [Ht Hb]
+    · iframe Ht Hb
+    isplit
+    · iexact Hon
+    iexists user, Lu, Lc
+    iframe Hu Hc
+    isplit
+    · ipureintro; exact hP
+    ipureintro; exact ⟨hp.2.1, hp.2.2.1, hp.2.2.2.2.2⟩
+  · iexact H2
+
+/-- **The error outcome a dist call gives the transport**: the reason, for a request meeting `G`, under the update that
+takes the attempt's token fact. -/
+def refusedΨ (Γ : DistView) (γR : ServerRaftNames) (P : Option GoString) (L₀ : List EntryModel)
+    (ps : List apply.Perm3) (G : Prop) (d : GoString) : IProp GF :=
+  iprop(|={⊤}=> (⌜G⌝ → refusalWhyD Γ γR P L₀ ps d))
+
+/-- The transport's outcome from the server's reason, at an attempt. -/
+theorem refusedΨ_of_V (Γ : DistView) (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog)
+    (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc) (md : GrpcMd) (L₀ : List EntryModel)
+    (ps : List apply.Perm3) (G : Prop) (d : GoString) :
+    attTokV (GF := GF) conn Γ.cl P om md ∗ (⌜G⌝ → refusalWhyV Γ L₀ (auth.mdTokenOf md) ps d) ⊢
+      refusedΨ Γ γR P L₀ ps G d := by
+  unfold refusedΨ
+  iintro ⟨#Ha, #Hw⟩
+  iunfold attTokV at Ha
+  imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ Ha with #Ht
+  imodintro
+  iintro %hG
+  ihave #Hw' := Hw $$ %hG
+  iapply (refusalWhyD_of_V Γ γR hr P om ho (auth.mdTokenOf md) L₀ ps d)
+  iframe Ht Hw'
+
+/-- **Why a call failed, from the retry interceptor's error outcome** (`ifcErrOutA_direct`): of an `EtcdError` with one of
+the two descriptions the outcome is the server's, and the context's error is no `EtcdError`. -/
+theorem refusedD_of_out (Γ : DistView) (γR : ServerRaftNames) (P : Option GoString) (L₀ : List EntryModel)
+    (ps : List apply.Perm3) (G : Prop) (method : GoString) (addr : List GoString) (err : GoInterface) :
+    ifcErrOutA (GF := GF) method addr (refusedΨ Γ γR P L₀ ps G) err ∨
+        ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ go_etcd_io.etcd.cache.v3.ctxErrShape e⌝ ⊢
+      |={⊤}=> (⌜G⌝ → refusedD Γ γR P L₀ ps err) := by
+  unfold refusedD
+  iintro (H | %h)
+  · ihave H := ifcErrOutA_direct method addr _ err $$ H
+    iunfold directOut at H
+    icases H with ⟨%d, #Hd, H⟩
+    by_cases hd : d ∈ directDescs
+    · ispecialize H $$ %hd
+      iunfold refusedΨ at H
+      imod H with #H
+      imodintro
+      iintro %hG %x %hx
+      subst hx
+      ihave %he := go_etcd_io.etcd.cache.v3.descIs_etcdError_eq x d $$ Hd
+      subst he
+      iapply H; ipureintro; exact hG
+    · imodintro
+      iintro - %x %hx
+      subst hx
+      ihave %he := go_etcd_io.etcd.cache.v3.descIs_etcdError_eq x d $$ Hd
+      subst he
+      unfold refusalWhyD
+      isplit
+      · iintro %h
+        exact absurd (by rw [h]; simp [directDescs, authnNeverDescs]) hd
+      · iintro %h
+        exact absurd (by rw [h]; simp [directDescs, authnNeverDescs]) hd
+  · imodintro
+    iintro - %x %hx
+    obtain ⟨e, he, hs⟩ := h
+    rw [hx] at he
+    simp only [interface.mkOk] at he
+    injection he with he
+    exact absurd (by rw [← he]) hs.1
+
 /-- **`kvAu1G_of_D` at an attempt** (`kvAu1G_stash_upd`: the token fact taken each time the update is opened). -/
 theorem kvAu1G_of_Datt (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (conn : Loc) (md : GrpcMd) (f : KVState → KVState) (rq : apply.IRRModel) (L₀ : List EntryModel)
@@ -324,26 +413,26 @@ theorem kvAu1G_of_Datt (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho :
 /-- **`etcdPutSpecVOn_D` at an attempt**: the token fact from the attempt (`attTokV`), not given. -/
 theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF)
+    (md : GrpcMd) (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF)
     (hl : o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
-        writeAuD Γ.kv P (.put o) L₀ Q ⊢
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗ writeAuD Γ.kv P (.put o) L₀ Q ⊢
       etcdPutSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrPut o) L₀ Q
         (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
-          ¬ σ.leaseMissing o.leaseID)) Ψe := by
+          ¬ σ.leaseMissing o.leaseID)) (refusedΨ Γ γR P L₀ (apply.putPerms o) (o.leaseID = W64 0)) := by
   unfold etcdPutSpecVOn writeAuD
-  iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#Ha, #HL0, #Hau⟩
   iexists (fun σ => iprop(Q σ ∗
-    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ))
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ)), L₀
+  isplitr
+  · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d Hw
+    iapply (refusedΨ_of_V Γ γR hr P om ho conn md L₀ _ _ d)
+    iframe Ha Hw
   isplitr
   · ipureintro; exact hl
   isplitl []
-  · iexists L₀
-    isplitr
-    · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
-    iapply (kvAu1G_of_Datt Γ P om ho conn md _ _ L₀ Q)
+  · iapply (kvAu1G_of_Datt Γ P om ho conn md _ _ L₀ Q)
     iframe Ha
     simp only [opGrantD]
     iexact Hau
@@ -437,11 +526,9 @@ theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView)
 theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (Req := pbPutRequest) (Rep := pbPutResponse) (etcdPutSpecVOn (GF := GF) Γ) := by
   intro md o Φ Φ' Ψe
   unfold etcdPutSpecVOn
-  iintro ⟨⟨#HΨ, %Q, Hl, HL, Hk⟩, #Hw⟩
-  isplitr
-  · iexact HΨ
-  iexists Q
-  iframe Hl HL
+  iintro ⟨⟨%Q, %L₀, HL, #HΨ, Hl, Hu, Hk⟩, #Hw⟩
+  iexists Q, L₀
+  iframe HL HΨ Hl Hu
   iintro %r H1 H2
   ihave Hr := Hk $$ H1 H2
   ispecialize Hw $$ %r Hr

@@ -5,10 +5,10 @@ what the proofs of the eleven `etcd_dist.authd.Auth_<M>_dist.wp_proofO` over the
 (the persistent forms `Auth_<M>_dist.spec` are derived from the `.specO` forms).
 
 * The history update fired at most once (`histAu1`, an ordinary resource) is told the attempt's token fact
-  (`histAuV_of_Datt1`); a persistent one is one (`histAu1_of_histAu`), so one set of `_DattL` lemmas serves both arms.
+  (`histAuV_of_Datt1`); it is the entry's caller's resource, so a refused attempt gives it back (`refundBack`).
 * The success reply gives `adminRepliedDL` (the caller's `L₀` below the reply's prefix: `adminRepliedDL_of_V`).
-* `adminPre_of_au`: the call's precondition (`adminPre`) from the update, persistent, or ordinary on a one-attempt
-  connection (`etcdConnOnce`), which `authClientAt_connO` gets from `onceClient cl` (`isNewClient_once`).
+* `adminPre_of_au`: the call's precondition (`adminPre`) from the update, given back after each refusal (`refundPre`), on
+  any client (S12, 2026-12-22; until then only on a one-attempt one, `onceClient cl`).
 -/
 module
 
@@ -38,28 +38,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-! ## The client's connection, one-attempt when the client is -/
-
-/-- **An auth-on admin client's stub, its connection one-attempt with `onceClient cl`** (`authClientAt_conn`'s, the
-update's once arm moved from the client to its `*authClient`'s connection: `isNewClient_once`). -/
-theorem authClientAt_connO [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
-    (cfg : go_etcd_io.etcd.client.v3.Config) (A B : IProp GF) :
-    authClientAt cl ap eps V Γ cfg ∗ (A ∨ (B ∗ onceClient cl)) ⊢
-      ∃ conn : Loc, authObjAtC ap conn eps ∗ attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) ∗
-        membersAt (Gg := hG.goose_globalGS) eps Γ ∗ (A ∨ (B ∗ etcdConnOnce conn eps)) := by
-  iintro ⟨#Hac, H⟩
-  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
-  iexists conn
-  iframe Hobj Hat Hms
-  icases H with (HA | ⟨HB, #Ho⟩)
-  · ileft; iexact HA
-  iright
-  iframe HB
-  iunfold authClientAt at Hac
-  icases Hac with ⟨#Hnc, -, -, -, #Haf, -⟩
-  iapply (isNewClient_once cl ap conn eps V)
-  iframe Hnc Ho Haf Hobj
-
 /-! ## The update fired at most once, at an attempt -/
 
 /-- **The update fired at most once (`histAu1`) at an attempt, at the view**: the token fact taken each time it is opened. -/
@@ -87,22 +65,43 @@ theorem histAuV_of_Datt1 (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.
   iintro H
   iexact H
 
+/-- **A call's error outcome that gives the resource `R` back after a refusal** (`refundPre`'s, #101 item 6 S12). -/
+def refundBack (R : IProp GF) (d : GoString) : IProp GF :=
+  iprop(⌜d ∈ go_etcd_io.etcd.cache.v3.refusalDescs⌝ -∗ ▷ R)
+
+/-- An entry that gives `U` back after a refusal does so by its error outcome. -/
+theorem adminErrBack_refund (U : IProp GF) : ⊢ adminErrBack U (refundBack (GF := GF) U) := by
+  unfold adminErrBack refundBack
+  iintro %d H
+  iexact H
+
 /-- **The admin entries' client step at an attempt, above `L₀`** (for an update fired at most
-once, its reply `adminRepliedDL`). -/
+once, its reply `adminRepliedDL`): the caller's resource is its update at its principal, which gives the attempt's
+(`histAuV_of_Datt1`) and is back after a refusal, for the next attempt at whatever token. -/
 theorem adminSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (md : GrpcMd) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
     attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
-      monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) rq Q ∗
-        (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) rq Q L₀ -∗
-          |={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P rq Q L₀) := by
+      monoListLbOwn Γ.kv.rlog L₀ ∗ histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ∗
+        □ (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q -∗
+          histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) rq Q) ∗
+        ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) rq Q L₀ -∗
+            |={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P rq Q L₀) ∧
+          adminErrBack (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q)
+            (refundBack (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q))) := by
   iintro ⟨#Ha, #HL₀, Hau⟩
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL₀; iexact HL₀
   isplitl [Hau]
-  · iapply (histAuV_of_Datt1 γR Γ.kv hr P om ho Γ.cl conn md rq Q)
+  · iexact Hau
+  isplitr
+  · iintro !> Hau
+    iapply (histAuV_of_Datt1 γR Γ.kv hr P om ho Γ.cl conn md rq Q)
     iframe Ha Hau
+  isplit
+  rotate_left
+  · iapply adminErrBack_refund
   iintro #Hr
   iunfold attTokV at Ha
   imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Ha] with #Ht
@@ -118,43 +117,55 @@ theorem adminSpecV_DattL_any [NetProtoGS] {C : Type} (eps : List GoString) (Γ :
     (md : GrpcMd) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
     attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
-      monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) rq Q ∗
-        (∀ _c : C, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) rq Q L₀ -∗
-          |={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P rq Q L₀) := by
+      monoListLbOwn Γ.kv.rlog L₀ ∗ histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ∗
+        □ (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q -∗
+          histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) rq Q) ∗
+        ((∀ _c : C, adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) rq Q L₀ -∗
+            |={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P rq Q L₀) ∧
+          adminErrBack (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q)
+            (refundBack (histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q))) := by
   iintro H
-  ihave ⟨H0, H1, H2⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md rq Q L₀ $$ H
-  iframe H0 H1
-  iintro %_ Hr
-  iapply H2
-  iexact Hr
+  ihave ⟨H0, H1, H2, H3⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md rq Q L₀ $$ H
+  iframe H0 H1 H2
+  isplit
+  · icases H3 with ⟨H3, -⟩
+    iintro %_ Hr
+    iapply H3
+    iexact Hr
+  · icases H3 with ⟨-, H3⟩
+    iexact H3
 
 /-! ## The eleven entries at an attempt, above `L₀` -/
 
 theorem etcdUserAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (md : GrpcMd) (m : UserAddW) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) (hl : m.name.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (hl : m.name.length ≤ backend.maxKeySize) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false⌝ →
           histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserAdd um) Q) ⊢
       etcdUserAddSpecV Γ md m
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗ ∃ um : apply.UserAddModel,
           ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-          adminRepliedDL eps Γ γR P (irrUserAdd um) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrUserAdd um) Q L₀))
+        (refundBack iprop(∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false⌝ → histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserAdd um) Q)) := by
   unfold etcdUserAddSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro ⟨#Ha, #HL₀, Hau⟩
+  iexists Q, L₀, iprop(∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false⌝ → histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserAdd um) Q)
   isplitr
   · ipureintro; exact hl
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL₀; iexact HL₀
   isplitl [Hau]
-  · iintro %um %hum
+  · iexact Hau
+  isplitr
+  · iintro !> Hau %um %hum
     iapply (histAuV_of_Datt1 γR Γ.kv hr P om ho Γ.cl conn md _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact ⟨hum.1, hum.2.1⟩
+  isplit
+  rotate_left
+  · iapply adminErrBack_refund
   iintro #Hr
   iunfold attTokV at Ha
   imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ [Ha] with #Ht
@@ -172,190 +183,181 @@ theorem etcdUserAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView
 theorem etcdUserGrantRoleSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (md : GrpcMd) (ur : GoString × GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) (hl : ur.1.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (hl : ur.1.length ≤ backend.maxKeySize) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserGrantRole ur.1 ur.2) Q ⊢
       etcdUserGrantRoleSpecV Γ md ur
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P (irrUserGrantRole ur.1 ur.2) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrUserGrantRole ur.1 ur.2) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserGrantRole ur.1 ur.2) Q)) := by
   unfold etcdUserGrantRoleSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserGrantRole ur.1 ur.2) Q)
   isplitr
   · ipureintro; exact hl
   iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdRoleAddSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (md : GrpcMd) (name : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) (hl : name.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (hl : name.length ≤ backend.maxKeySize) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleAdd name) Q ⊢
       etcdRoleAddSpecV Γ md name
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P (irrRoleAdd name) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrRoleAdd name) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleAdd name) Q)) := by
   unfold etcdRoleAddSpecV
-  iintro ⟨#HΨe, H⟩
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleAdd name) Q)
   isplitr
   · ipureintro; exact hl
-  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀ $$ H
-  iframe HL Hau
-  iapply adminErrBack_of_all
-  iframe Hk HΨe
+  iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
+  iexact H
 
 theorem etcdRoleGrantPermissionSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView)
     (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (conn : Loc) (md : GrpcMd) (nw : GoString × auth.PermW)
-    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Ψe : GoString → IProp GF)
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
     (hl : nw.1.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝))
           (irrRoleGrantPermission nw.1 (some nw.2)) Q ⊢
       etcdRoleGrantPermissionSpecV Γ md nw
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrRoleGrantPermission nw.1 (some nw.2)) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleGrantPermission nw.1 (some nw.2)) Q)) := by
   unfold etcdRoleGrantPermissionSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleGrantPermission nw.1 (some nw.2)) Q)
   isplitr
   · ipureintro; exact hl
   iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdAuthEnableSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (md : GrpcMd) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthEnable Q ⊢
       etcdAuthEnableSpecV Γ md ()
         (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P irrAuthEnable Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P irrAuthEnable Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthEnable Q)) := by
   unfold etcdAuthEnableSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthEnable Q)
   iapply (adminSpecV_DattL eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdAuthDisableSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (md : GrpcMd) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthDisable Q ⊢
       etcdAuthDisableSpecV Γ md (⟨[]⟩ : EtcdPb.AuthDisableReqC)
         (fun (_ : (pbAuthDisableResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P irrAuthDisable Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P irrAuthDisable Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthDisable Q)) := by
   unfold etcdAuthDisableSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthDisable Q)
   iapply (adminSpecV_DattL_any (C := EtcdPb.AuthDisableRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdUserDeleteSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (name : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (md : GrpcMd) (name : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserDelete name) Q ⊢
       etcdUserDeleteSpecV Γ md (⟨name, []⟩ : EtcdPb.AuthUserDeleteReqC)
         (fun (_ : (pbAuthUserDeleteResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P (irrUserDelete name) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrUserDelete name) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserDelete name) Q)) := by
   unfold etcdUserDeleteSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserDelete name) Q)
   iapply (adminSpecV_DattL_any (C := EtcdPb.AuthUserDeleteRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdUserRevokeRoleSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (name role : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (md : GrpcMd) (name role : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserRevokeRole name role) Q ⊢
       etcdUserRevokeRoleSpecV Γ md (⟨name, role, []⟩ : EtcdPb.AuthUserRevokeRoleReqC)
         (fun (_ : (pbAuthUserRevokeRoleResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P (irrUserRevokeRole name role) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrUserRevokeRole name role) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserRevokeRole name role) Q)) := by
   unfold etcdUserRevokeRoleSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserRevokeRole name role) Q)
   iapply (adminSpecV_DattL_any (C := EtcdPb.AuthUserRevokeRoleRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdRoleRevokePermissionSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView)
     (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (conn : Loc) (md : GrpcMd) (role key rangeEnd : GoString)
-    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleRevokePermission role key rangeEnd) Q ⊢
       etcdRoleRevokePermissionSpecV Γ md (⟨role, key, rangeEnd, []⟩ : EtcdPb.AuthRoleRevokePermissionReqC)
         (fun (_ : (pbAuthRoleRevokePermissionResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64,
-          servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P (irrRoleRevokePermission role key rangeEnd) Q L₀)) Ψe := by
+          servedBy eps Γ mid -∗ adminRepliedDL eps Γ γR P (irrRoleRevokePermission role key rangeEnd) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleRevokePermission role key rangeEnd) Q)) := by
   unfold etcdRoleRevokePermissionSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleRevokePermission role key rangeEnd) Q)
   iapply (adminSpecV_DattL_any (C := EtcdPb.AuthRoleRevokePermissionRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdRoleDeleteSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (role : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (md : GrpcMd) (role : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleDelete role) Q ⊢
       etcdRoleDeleteSpecV Γ md (⟨role, []⟩ : EtcdPb.AuthRoleDeleteReqC)
         (fun (_ : (pbAuthRoleDeleteResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy eps Γ mid -∗
-          adminRepliedDL eps Γ γR P (irrRoleDelete role) Q L₀)) Ψe := by
+          adminRepliedDL eps Γ γR P (irrRoleDelete role) Q L₀))
+        (refundBack iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleDelete role) Q)) := by
   unfold etcdRoleDeleteSpecV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro H
+  iexists Q, L₀, iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleDelete role) Q)
   iapply (adminSpecV_DattL_any (C := EtcdPb.AuthRoleDeleteRespC) eps Γ γR hr P om ho conn md _ Q L₀)
-  iframe Ha HL₀ Hau
+  iexact H
 
 theorem etcdUserChangePasswordSpecV_DattL [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
-    (md : GrpcMd) (name pw : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
+    (md : GrpcMd) (name pw : GoString) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ →
           histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserChangePassword cm) Q) ⊢
       etcdUserChangePasswordSpecV Γ md (⟨name, pw, [], []⟩ : EtcdPb.AuthUserChangePasswordReqC)
         (fun (_ : (pbAuthUserChangePasswordResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64,
           servedBy eps Γ mid -∗ ∃ cm : apply.ChangePasswordModel,
-          ⌜changePwProposed name pw [] cm⌝ ∗ adminRepliedDL eps Γ γR P (irrUserChangePassword cm) Q L₀)) Ψe := by
+          ⌜changePwProposed name pw [] cm⌝ ∗ adminRepliedDL eps Γ γR P (irrUserChangePassword cm) Q L₀))
+        (refundBack iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ → histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserChangePassword cm) Q)) := by
   unfold etcdUserChangePasswordSpecV changePwRepliedV
   dsimp only
-  iintro ⟨#HΨe, #Ha, #HL₀, Hau⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro ⟨#Ha, #HL₀, Hau⟩
+  iexists Q, L₀, iprop(∀ cm : apply.ChangePasswordModel, ⌜changePwProposed name pw [] cm⌝ → histAu1 γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserChangePassword cm) Q)
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL₀; iexact HL₀
   isplitl [Hau]
-  · iintro %cm %hcm
+  · iexact Hau
+  isplitr
+  · iintro !> Hau %cm %hcm
     iapply (histAuV_of_Datt1 γR Γ.kv hr P om ho Γ.cl conn md _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact hcm
+  isplit
+  rotate_left
+  · iapply adminErrBack_refund
   iintro %_ Hr
   icases Hr with ⟨%cm, %hcm, #Hr⟩
   iunfold attTokV at Ha
@@ -406,33 +408,32 @@ theorem attemptPre_anyR [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView
   iapply (BigAndL.bigAndL_intro (key md))
   iframe HR Hat Hpre Hpost Hms Hmd
 
-/-- **An admin call's precondition from its update** (`adminPre`): a persistent update `Rp` (which gives the ordinary
-`R`) gives it at every attempt; an ordinary `R` gives it on a one-attempt connection (`etcdConnOnce`). Each attempt's
-entry from the attempt's token fact and `R`, its reply `Ψ` told the member that served it giving the caller's `Φ`. -/
+/-- **An admin call's precondition from its update `R`, on any connection** (`adminPre`'s refund case): each attempt spends
+`R` at the attempt's own token fact, and a refusal gives it back for the next (`refundBack`), whose token may be another.
+Each attempt's reply `Ψ` told the member that served it gives the caller's `Φ`. -/
 theorem adminPre_of_au [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView) (conn : Loc) (P : Option GoString)
     (om : GrpcMd) (ms : List (GoString × w64)) (S : GrpcSpecMd Req Rep) (hS : postMonoMd S) (m : Req.M)
-    (Φ Ψ : Rep.M → IProp GF) (R Rp : IProp GF) [Persistent Rp] (hR : Rp ⊢ R) :
+    (Φ Ψ : Rep.M → IProp GF) (R : IProp GF) :
     attemptTokOk conn (userTokP (GF := GF) Γ.cl P) ∗
-      (□ ∀ md, attTokV conn Γ.cl P om md -∗ R -∗ S md m Ψ (fun _ => iprop(True))) ∗
+      (□ ∀ md, attTokV conn Γ.cl P om md -∗ R -∗ S md m Ψ (refundBack R)) ∗
       (□ ∀ mid r, servedBy (ms.map Prod.fst) Γ mid -∗ Ψ r -∗ Φ r) ∗
-      ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ∗
-      (Rp ∨ (R ∗ etcdConnOnce conn (ms.map Prod.fst))) ⊢
-      adminPre conn (ms.map Prod.fst) (attemptPre conn om (anySpecMd ms (fun _ => S)) m Φ) := by
-  unfold adminPre
-  iintro ⟨#Hat, #Hpre, #Hpost, #Hms, Hor⟩
-  icases Hor with (#Hp | ⟨HR, #Hc⟩)
-  · ileft
-    imodintro
-    inext
-    iapply (attemptPre_anyR Γ conn P om ms S hS m Φ Ψ (fun _ => iprop(True)) R)
-    isplitl []
-    · iapply hR; iexact Hp
-    iframe Hat Hpre Hpost Hms
-  · iright
-    iframe Hc
-    inext
-    iapply (attemptPre_anyR Γ conn P om ms S hS m Φ Ψ (fun _ => iprop(True)) R)
+      ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ∗ R ⊢
+      adminPre conn (ms.map Prod.fst) (fun Ψe => attemptPre conn om (anySpecMd ms (fun _ => S)) m Φ Ψe) := by
+  unfold adminPre refundPre
+  iintro ⟨#Hat, #Hpre, #Hpost, #Hms, HR⟩
+  iright; iright
+  iexists (refundBack R)
+  isplitl [HR]
+  · inext
+    iapply (attemptPre_anyR Γ conn P om ms S hS m Φ Ψ (refundBack R) R)
     iframe HR Hat Hpre Hpost Hms
+  iintro !> %d %hd Hb
+  iunfold refundBack at Hb
+  ihave HR := Hb $$ %hd
+  imodintro
+  inext
+  iapply (attemptPre_anyR Γ conn P om ms S hS m Φ Ψ (refundBack R) R)
+  iframe HR Hat Hpre Hpost Hms
 
 end client
 

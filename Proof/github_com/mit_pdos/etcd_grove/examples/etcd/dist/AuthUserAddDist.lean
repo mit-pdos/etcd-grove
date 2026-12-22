@@ -42,8 +42,9 @@ theorem Auth_UserAdd_dist.wp_proof (wp_UserAddO : Auth_UserAdd_dist.specO (GF :=
     as %resp %err ⟨Hlt, Hr⟩
   · iframe Hlt Hac Hom Hctx Hce HL0
     (try (isplitr; ipureintro; exact Hp))
-    ileft
-    iexact Hau
+    iintro %um %hum
+    iapply histAu1_of_histAu
+    iapply Hau; ipureintro; exact hum
   iapply HΦ
   iframe Hlt
   icases Hr with (⟨%He, %um, %Hum, Hr⟩ | %He)

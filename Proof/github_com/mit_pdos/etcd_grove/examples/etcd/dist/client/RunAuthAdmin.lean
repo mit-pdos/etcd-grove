@@ -2,9 +2,9 @@
 Proof of `RunAuthAdmin.spec` (the dist authAdmin workload, `examples/etcd/dist/client/authadmin.go`; #101 item 6):
 the orchestrator's view of the auth history turned into the workload's session (`aaSess_alloc`, `AuthAdminDefs.lean`)
 and its KV share into the KV state's invariant (`aaKV_alloc`); each administration request through `aaReq` (or
-`aaGrant`, `aaGrantUser`) over its `Auth_<M>_dist.specO` with the session's once-fired update, root's and the
-set-up's clients making one attempt per call (`aaOnceClient`); every request's success advances the session
-(`aaPend_done`), every error ends the workload; the probes (`aaUse`, unchecked; `aaRevoked`, from the session after
+`aaGrant`, `aaGrantUser`) over its `Auth_<M>_dist.specO` with the session's once-fired update; every request's success advances the session
+(`aaPend_done`), every error ends the workload; the probes (`aaUse`, from the session after each grant,
+`aaOpen_of_fits_w`, `aaOpen_of_fits_anon`; `aaRevoked`, from the session after
 each revocation, `aaShut_of_fits_w`, `aaShut_of_fits_anon`; `aaPwRefused`, from the session after the password
 change, the two passwords not colliding under bcrypt, `hnc`). Lean-first (no Rocq counterpart).
 -/
@@ -17,7 +17,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaGr
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaUse
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaRevoked
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaPwRefused
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaOnceClient
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaAnswers
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaNotAdmin
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newClient
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newUserClient
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
@@ -68,13 +69,14 @@ set_option maxHeartbeats 12800000 in
 set_option maxRecDepth 10000 in
 /-- See the file header. -/
 theorem RunAuthAdmin.wp_proof
-    (wp_aaOnceClient : aaOnceClient.spec (GF := GF) (hG := hG))
     (wp_aaReq : aaReq.spec (GF := GF) (hG := hG))
     (wp_aaGrant : aaGrant.spec (GF := GF) (hG := hG))
     (wp_aaGrantUser : aaGrantUser.spec (GF := GF) (hG := hG))
     (wp_aaUse : aaUse.spec (GF := GF) (hG := hG))
     (wp_aaRevoked : aaRevoked.spec (GF := GF) (hG := hG))
     (wp_aaPwRefused : aaPwRefused.spec (GF := GF) (hG := hG))
+    (wp_aaAnswers : aaAnswers.spec (GF := GF) (hG := hG))
+    (wp_aaNotAdmin : aaNotAdmin.spec (GF := GF) (hG := hG))
     (hnc : bcrypt.NoCollision go!"w-pw1" go!"w-pw2")
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
     (wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG))
@@ -154,11 +156,17 @@ theorem RunAuthAdmin.wp_proof
   ihave #Hm1 := membersAt_one (Gg := hG.goose_globalGS) a1 Γ mid1 $$ Hat1
   ihave #Hm2 := membersAt_one (Gg := hG.goose_globalGS) a2 Γ mid2 $$ Hat2
   let V : WEnv GF := Classical.choice hV
-  -- `cli, err := aaOnceClient(a0, "", "")`: the set-up's anonymous client
-  wp_apply (wp_aaOnceClient a0 go!"" go!"" V Γ Htb (hpe a0 hx0m) (by decide) (Or.inl ⟨rfl, rfl⟩) hau hauth)
-    $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  -- `cli, err := newClient([]string{a0})`: the set-up's anonymous client
+  wp_apply wp_slice_literal (V := GoString) (l := [a0])
+  isplitr
+  · ipureintro; rfl
+  iintro %lit0 ⟨Hlit0, -⟩
+  imod ownSlice_persist _ _ _ $$ Hlit0 with #Hlit0
+  (try wp_auto)
+  wp_apply (wp_newClient _ [a0] V Htb (plainEndpoints_singleton _ (hpe a0 hx0m))) $$ [$Hlt]
+    as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
-  icases Hcl with (⟨%Hcerr, %cfg0, #Hu0, #Hon0, %hP0⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, #Hnc0, #Htk0, #Hnp0, #Hcfg0⟩ | %Hcfail)
   rotate_left
   · obtain ⟨Hcerr, -⟩ := Hcfail
     cases cerr with
@@ -169,6 +177,8 @@ theorem RunAuthAdmin.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
+  ihave ⟨%cfg0, #Hu0, %-⟩ := anonCli_of_new cl a0 V Γ $$ [Hnc0 Htk0 Hnp0 Hcfg0]
+  · iframe #
   ihave ⟨%ap0, #Hac0⟩ := authClientAt_of_userCli cl a0 V cfg0 Γ $$ [Hu0 Hm0]
   · iframe #
   ihave #Hac0' := Hac0
@@ -191,7 +201,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iintro %um %hum
       iapply (aaUpd_at Γ γR 0 _ (irrUserAdd um) ⟨um, rfl, hum.1, hum.2⟩) $$ Hau
     (try wp_auto)
@@ -235,7 +244,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 1 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -274,7 +282,6 @@ theorem RunAuthAdmin.wp_proof
     wp_apply (wp_AuthEnable cl ap0 [a0] V Γ cfg0 γR ctx cd none  (aaQ Γ) L2 hauth hγR (outTokOk_none _))
         $$ [$Hlt Hau] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
-      iright
       iapply (aaUpd_at Γ γR 2 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -301,10 +308,10 @@ theorem RunAuthAdmin.wp_proof
   subst hok
   imod (aaPend_done [a0] Γ γR γp γf 2 L2 (principalOf cfg0) _ (by rfl)) $$ Hpd Hr with ⟨%L3, Hs⟩
   (try wp_auto)
-  wp_apply (wp_aaOnceClient a0 go!"root" go!"root-pw" V Γ Htb (hpe a0 hx0m) (by decide) (Or.inr ⟨by decide, by decide⟩) hau hauth)
-    $$ [$Hlt] as %rcl %rcle ⟨Hlt, Hcl⟩
+  wp_apply (wp_newUserClient a0 go!"root" go!"root-pw" V Γ Htb (hpe a0 hx0m) (by decide) (by decide)
+      (by decide) hau hauth) $$ [$Hlt] as %rcl %rcle ⟨Hlt, Hcl⟩
   · iframe #
-  icases Hcl with (⟨%Hcerr, %cfgR, #HuR, #HonR, %-⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, %cfgR, #HuR, %-⟩ | %Hcfail)
   rotate_left
   · obtain ⟨Hce', -⟩ := Hcfail
     cases rcle with
@@ -322,6 +329,22 @@ theorem RunAuthAdmin.wp_proof
   icases HacR' with ⟨-, -, -, -, #HaufR, -, -⟩
   (try wp_auto)
   ipersist root
+  -- `q, err := newUserClient(a1, "root", rootPw)`: root's client that asks the auth queries
+  wp_apply (wp_newUserClient a1 go!"root" go!"root-pw" V Γ Htb (hpe a1 hx1m) (by decide) (by decide)
+      (by decide) hau hauth) $$ [$Hlt] as %qcl %qcle ⟨Hlt, Hcl⟩
+  · iframe #
+  icases Hcl with (⟨%Hcerr, %cfgQ, #HuQ, %-⟩ | %Hcfail)
+  rotate_left
+  · obtain ⟨Hce', -⟩ := Hcfail
+    cases qcle with
+    | nil => exact absurd rfl Hce'
+    | ok ei => ?_
+    (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
+  subst Hcerr
+  (try wp_auto)
   ihave #Hready' := Hready
   iunfold readySpec at Hready'
   wp_apply Hready'
@@ -353,7 +376,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iintro %um %hum
       iapply (aaUpd_at Γ γR 5 _ (irrUserAdd um) ⟨um, rfl, hum.1, hum.2⟩) $$ Hau
     (try wp_auto)
@@ -410,9 +432,21 @@ theorem RunAuthAdmin.wp_proof
     iapply HΦ; iframe Hlt
   subst Hcerr
   (try wp_auto)
-  wp_apply (wp_aaUse wcl a1 go!"w/u2" V Γ cfgW γR [] hAs hauth hγR (by decide)) $$ [$Hlt]
-    as %n Hlt
+  wp_apply (wp_aaUse wcl a1 go!"w" go!"w/u2" false V Γ cfgW γR γp γf 7 L7 hAs hauth hγR (by decide)
+      (fun st h => by rw [hPW]; exact aaOpen_of_fits_w 7 st h (Or.inl rfl))) $$ [$Hlt Hs] as %n ⟨Hlt, Hs⟩
   · iframe #
+    iexact Hs
+  (try wp_auto)
+  -- the auth queries at 7
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 7 L7 hAs hauth hγR aaV_7) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
   (try wp_auto)
   -- request 7
   icases (aaSess_lb2 Γ γR γp γf 7 L7) $$ Hs with ⟨Hs, #HLs7⟩
@@ -428,7 +462,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 7 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -460,6 +493,17 @@ theorem RunAuthAdmin.wp_proof
   · iframe #
     iexact Hs
   (try wp_auto)
+  -- the auth queries at 8
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 8 L8 hAs hauth hγR aaV_8) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
+  (try wp_auto)
   -- aaGrant(root, false): requests 8..
   wp_apply (wp_aaGrant rcl a0 V Γ cfgR γR γp γf false 8 L8 hAs hauth hγR (fun h => absurd h (by decide)) rfl) $$ [$Hlt Hs]
     as %ok ⟨Hlt, Hg⟩
@@ -472,9 +516,10 @@ theorem RunAuthAdmin.wp_proof
     iapply HΦ; iframe Hlt
   imod Hs with ⟨%L9, Hs⟩
   (try wp_auto)
-  wp_apply (wp_aaUse wcl a1 go!"w/u3" V Γ cfgW γR [] hAs hauth hγR (by decide)) $$ [$Hlt]
-    as %n Hlt
+  wp_apply (wp_aaUse wcl a1 go!"w" go!"w/u3" false V Γ cfgW γR γp γf 9 L9 hAs hauth hγR (by decide)
+      (fun st h => by rw [hPW]; exact aaOpen_of_fits_w 9 st h (Or.inr (Or.inl rfl)))) $$ [$Hlt Hs] as %n ⟨Hlt, Hs⟩
   · iframe #
+    iexact Hs
   (try wp_auto)
   -- request 9
   icases (aaSess_lb2 Γ γR γp γf 9 L9) $$ Hs with ⟨Hs, #HLs9⟩
@@ -490,7 +535,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 9 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -522,6 +566,22 @@ theorem RunAuthAdmin.wp_proof
   · iframe #
     iexact Hs
   (try wp_auto)
+  wp_apply (wp_aaNotAdmin wcl a1 _ V Γ cfgW γR γp γf 10 L10 hAs hauth hγR
+      (fun st h => aaUntold_of_fits 10 _ st (Or.inl ⟨rfl, hPW⟩) h)) $$ [$Hlt Hs] as ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  (try wp_auto)
+  -- the auth queries at 10
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 10 L10 hAs hauth hγR aaV_10) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
+  (try wp_auto)
   -- aaGrantUser(root): request 10
   wp_apply (wp_aaGrantUser rcl a0 V Γ cfgR γR γp γf 10 L10 hAs hauth hγR rfl) $$ [$Hlt Hs]
     as %ok ⟨Hlt, Hg⟩
@@ -534,9 +594,10 @@ theorem RunAuthAdmin.wp_proof
     iapply HΦ; iframe Hlt
   imod Hs with ⟨%L11, Hs⟩
   (try wp_auto)
-  wp_apply (wp_aaUse wcl a1 go!"w/u4" V Γ cfgW γR [] hAs hauth hγR (by decide)) $$ [$Hlt]
-    as %n Hlt
+  wp_apply (wp_aaUse wcl a1 go!"w" go!"w/u4" false V Γ cfgW γR γp γf 11 L11 hAs hauth hγR (by decide)
+      (fun st h => by rw [hPW]; exact aaOpen_of_fits_w 11 st h (Or.inr (Or.inr (Or.inl rfl))))) $$ [$Hlt Hs] as %n ⟨Hlt, Hs⟩
   · iframe #
+    iexact Hs
   (try wp_auto)
   -- request 11
   icases (aaSess_lb2 Γ γR γp γf 11 L11) $$ Hs with ⟨Hs, #HLs11⟩
@@ -552,7 +613,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 11 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -584,6 +644,17 @@ theorem RunAuthAdmin.wp_proof
   · iframe #
     iexact Hs
   (try wp_auto)
+  -- the auth queries at 12
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 12 L12 hAs hauth hγR aaV_12) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
+  (try wp_auto)
   -- aaGrant(root, true): requests 12..
   wp_apply (wp_aaGrant rcl a0 V Γ cfgR γR γp γf true 12 L12 hAs hauth hγR (fun _ => rfl) rfl) $$ [$Hlt Hs]
     as %ok ⟨Hlt, Hg⟩
@@ -608,9 +679,10 @@ theorem RunAuthAdmin.wp_proof
     iapply HΦ; iframe Hlt
   imod Hs with ⟨%L15, Hs⟩
   (try wp_auto)
-  wp_apply (wp_aaUse wcl a1 go!"w/u5" V Γ cfgW γR [] hAs hauth hγR (by decide)) $$ [$Hlt]
-    as %n Hlt
+  wp_apply (wp_aaUse wcl a1 go!"w" go!"w/u5" false V Γ cfgW γR γp γf 15 L15 hAs hauth hγR (by decide)
+      (fun st h => by rw [hPW]; exact aaOpen_of_fits_w 15 st h (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))) $$ [$Hlt Hs] as %n ⟨Hlt, Hs⟩
   · iframe #
+    iexact Hs
   (try wp_auto)
   -- request 15
   icases (aaSess_lb2 Γ γR γp γf 15 L15) $$ Hs with ⟨Hs, #HLs15⟩
@@ -627,7 +699,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iintro %cm %hcm
       iapply (aaUpd_at Γ γR 15 _ (irrUserChangePassword cm)
         ⟨cm, rfl, hcm.1, hcm.2.1, hcm.2.2.2 (by decide)⟩) $$ Hau
@@ -663,6 +734,17 @@ theorem RunAuthAdmin.wp_proof
   · iframe #
     iexact Hs
   (try wp_auto)
+  -- the auth queries at 16
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 16 L16 hAs hauth hγR aaV_16) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
+  (try wp_auto)
   wp_apply (wp_newUserClient a2 go!"w" go!"w-pw2" V Γ Htb (hpe a2 hx2m) (by decide) (by decide)
       (by decide) hau hauth) $$ [$Hlt] as %w2cl %w2cle ⟨Hlt, Hcl⟩
   · iframe #
@@ -678,9 +760,10 @@ theorem RunAuthAdmin.wp_proof
     iapply HΦ; iframe Hlt
   subst Hcerr
   (try wp_auto)
-  wp_apply (wp_aaUse w2cl a2 go!"w/u6" V Γ cfgW2 γR [] hAs hauth hγR (by decide)) $$ [$Hlt]
-    as %n Hlt
+  wp_apply (wp_aaUse w2cl a2 go!"w2" go!"w/u6" false V Γ cfgW2 γR γp γf 16 L16 hAs hauth hγR (by decide)
+      (fun st h => by rw [hPW2]; exact aaOpen_of_fits_w 16 st h (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))) $$ [$Hlt Hs] as %n ⟨Hlt, Hs⟩
   · iframe #
+    iexact Hs
   (try wp_auto)
   -- request 16
   icases (aaSess_lb2 Γ γR γp γf 16 L16) $$ Hs with ⟨Hs, #HLs16⟩
@@ -696,7 +779,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 16 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -728,6 +810,17 @@ theorem RunAuthAdmin.wp_proof
   · iframe #
     iexact Hs
   (try wp_auto)
+  -- the auth queries at 17
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 17 L17 hAs hauth hγR aaV_17) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
+  (try wp_auto)
   -- request 17
   icases (aaSess_lb2 Γ γR γp γf 17 L17) $$ Hs with ⟨Hs, #HLs17⟩
   icases (aaSess_call Γ γR γp γf 17 L17 (fun hm => iprop(⌜userOk (principalOf cfgR) hm.username⌝))) $$ Hs with ⟨Hau, Hpd⟩
@@ -740,7 +833,6 @@ theorem RunAuthAdmin.wp_proof
     wp_apply (wp_AuthDisable rcl apR [a0] V Γ cfgR γR ctx cd none  (aaQ Γ) L17 hauth hγR (outTokOk_none _))
         $$ [$Hlt Hau] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
-      iright
       iapply (aaUpd_at Γ γR 17 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -790,9 +882,21 @@ theorem RunAuthAdmin.wp_proof
   ihave ⟨%cfgA, #HuA, %hPA⟩ := anonCli_of_new acl a1 V Γ $$ [Hnc Htk Hnp Hcfg]
   · iframe #
   (try wp_auto)
-  wp_apply (wp_aaUse acl a1 go!"anon/u7" V Γ cfgA γR [] hAs hauth hγR (by decide)) $$ [$Hlt]
-    as %n Hlt
+  wp_apply (wp_aaUse acl a1 go!"anon" go!"anon/u7" true V Γ cfgA γR γp γf 18 L18 hAs hauth hγR (by decide)
+      (fun st h => aaOpen_of_fits_anon _ st h)) $$ [$Hlt Hs] as %n ⟨Hlt, Hs⟩
   · iframe #
+    iexact Hs
+  (try wp_auto)
+  -- the auth queries at 18
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 18 L18 hAs hauth hγR aaV_18) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
   (try wp_auto)
   -- request 18
   icases (aaSess_lb2 Γ γR γp γf 18 L18) $$ Hs with ⟨Hs, #HLs18⟩
@@ -806,7 +910,6 @@ theorem RunAuthAdmin.wp_proof
     wp_apply (wp_AuthEnable rcl apR [a0] V Γ cfgR γR ctx cd none  (aaQ Γ) L18 hauth hγR (outTokOk_none _))
         $$ [$Hlt Hau] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
-      iright
       iapply (aaUpd_at Γ γR 18 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -837,6 +940,22 @@ theorem RunAuthAdmin.wp_proof
       (fun st h => by rw [hPA]; exact aaShut_of_fits_anon st h)) $$ [$Hlt Hs] as ⟨Hlt, Hs⟩
   · iframe #
     iexact Hs
+  (try wp_auto)
+  wp_apply (wp_aaNotAdmin acl a1 _ V Γ cfgA γR γp γf 19 L19 hAs hauth hγR
+      (fun st h => aaUntold_of_fits 19 _ st (Or.inr ⟨rfl, hPA⟩) h)) $$ [$Hlt Hs] as ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  (try wp_auto)
+  -- the auth queries at 19
+  wp_apply (wp_aaAnswers qcl a1 _ _ V Γ cfgQ γR γp γf 19 L19 hAs hauth hγR aaV_19) $$ [$Hlt Hs]
+    as %okq ⟨Hlt, Hs⟩
+  · iframe #
+    iexact Hs
+  cases okq
+  · (try wp_auto)
+    wp_apply wp_ended as %r -
+    (try wp_auto)
+    iapply HΦ; iframe Hlt
   (try wp_auto)
   wp_apply wp_Itoa as %s %Hs
   (try wp_auto)

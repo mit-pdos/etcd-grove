@@ -41,7 +41,7 @@ theorem Auth_AuthEnable_dist.wp_proof (wp_AuthEnableO : Auth_AuthEnable_dist.spe
   wp_apply (wp_AuthEnableO cl ap eps V Γ cfg γR ctx cd om Q [] hauth hr ho) $$ [Hlt Hac Hom Hctx Hce]
     as %resp %err ⟨Hlt, Hr⟩
   · iframe Hlt Hac Hom Hctx Hce HL0
-    ileft
+    iapply histAu1_of_histAu
     iexact Hau
   iapply HΦ
   iframe Hlt

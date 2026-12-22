@@ -6,7 +6,8 @@ users, `root` and `w` at most, the roles, `rw` at most). Each request's successf
 state to one of view `aaV (k+1)` (`aa_next`, `aa_moves`), so the history the workload owns grows by exactly one
 state per request. After a revocation the principal concerned is refused (`aaShut`): a write's permission check
 (`kvGranted`) and a read's (`auth.permitted`) both fail for every header user the principal may be bound to
-(`aaShut_put`, `aaShut_read`). Beside the view, `aaPwFits k` follows `w`'s stored password from its creation to
+(`aaShut_put`, `aaShut_read`). After a grant the principal is permitted (`aaOpen`): auth is off, or its roles cover
+the probes' requests (`aaProbe`). Beside the view, `aaPwFits k` follows `w`'s stored password from its creation to
 its deletion: `w` has one, and after the change (request 15) it is a hash of the new password (`aaPw_next`).
 Lean-first (no Rocq counterpart).
 -/
@@ -14,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthViewDist
 public import Proof.go_etcd_io.etcd.server.v3.auth.PwAccepts
+public import Proof.go_etcd_io.etcd.server.v3.auth.PermTree
 
 @[expose] public section
 
@@ -894,6 +896,62 @@ theorem aaShut_of_fits_w (k : Nat) (st : AuthState) (hf : aaFits (aaV k) st)
 theorem aaShut_of_fits_anon (st : AuthState) (hf : aaFits (aaV 19) st) : aaShut none st := by
   obtain ⟨⟨h1, h2, -, -, -⟩, -⟩ := hf
   exact ⟨h1, h2, Or.inl rfl⟩
+
+/-! ### The permitted requests -/
+
+/-- **The permissions the probes' requests need** (`aaUse`, `aaRevoked`): the write of a key under `au/`, and the read
+of `[au/, au0)`. -/
+def aaProbe (p : apply.Perm3) : Prop :=
+  (∃ key : GoString, p = (go!"au/" ++ key, [], .write)) ∨ p = (go!"au/", go!"au0", .read)
+
+/-- **The principal `P` is permitted the probes at `st`**: auth is off, or `P` names a user (not `anon`, the client with
+no credentials) that `st` has and whose roles cover every probe. The dual of `aaShut`. -/
+def aaOpen (anon : Bool) (P : Option GoString) (st : AuthState) : Prop :=
+  st.enabled = false ∨ (anon = false ∧ ∃ (user : GoString) (u : User), P = some user ∧
+    st.users !! user = some u ∧ ∀ p, aaProbe p → coversX st u p.2.2 p.1 p.2.1 = true)
+
+/-- A key under `au/` is in `[au/, au0)`. -/
+theorem aa_inIvl (key : GoString) : adt.inIvl (go!"au/", go!"au0") (go!"au/" ++ key) := by
+  unfold adt.inIvl adt.affLt
+  constructor
+  · rintro ⟨-, h | h⟩
+    · cases h
+    · by_cases hk : key = []
+      · subst hk
+        rw [List.append_nil] at h
+        exact go.goStringLt_irrefl _ h
+      · exact go.goStringLt_asymm h (go.goStringLt_append _ _ hk)
+  · refine ⟨by simp, Or.inr ?_⟩
+    exact List.Lex.cons (List.Lex.cons (List.Lex.rel (by decide)))
+
+/-- The intervals of the workload's one permission, for either operation. -/
+theorem aa_ivlsOf (op : PermType) (h : op = .read ∨ op = .write) :
+    ivlsOf op [permOfWire aaPerm] = [(go!"au/", go!"au0")] := by
+  rcases h with rfl | rfl <;> decide
+
+/-- **`READWRITE` on `[au/, au0)` covers the probes.** -/
+theorem aa_covers (st : AuthState) (u : User) (h : userPerms st u = [permOfWire aaPerm]) (p : apply.Perm3)
+    (hp : aaProbe p) : coversX st u p.2.2 p.1 p.2.1 = true := by
+  rcases hp with ⟨key, rfl⟩ | rfl
+  · refine (coversX_point st u .write _).2 ?_
+    rw [h, aa_ivlsOf _ (Or.inr rfl)]
+    exact ⟨_, List.mem_singleton_self _, aa_inIvl key⟩
+  · refine (coversX_range st u .read _ _ (by decide) (by decide) (Or.inr (by decide))).2 ?_
+    intro x hx
+    rw [h, aa_ivlsOf _ (Or.inl rfl)]
+    exact ⟨_, List.mem_singleton_self _, hx⟩
+
+theorem aaOpen_of_fits_w (k : Nat) (st : AuthState) (hf : aaFits (aaV k) st)
+    (hk : k = 7 ∨ k = 9 ∨ k = 11 ∨ k = 15 ∨ k = 16) : aaOpen false (some go!"w") st := by
+  obtain ⟨-, -, -, h4, h5⟩ := hf
+  refine Or.inr ⟨rfl, go!"w", [go!"rw"], rfl, ?_, aa_covers st _ ?_⟩
+  · rcases hk with rfl | rfl | rfl | rfl | rfl <;> exact h4
+  · have h5' : st.roles !! go!"rw" = some [permOfWire aaPerm] := by
+      rcases hk with rfl | rfl | rfl | rfl | rfl <;> exact h5
+    simp [userPerms, h5']
+
+theorem aaOpen_of_fits_anon (P : Option GoString) (st : AuthState) (hf : aaFits (aaV 18) st) : aaOpen true P st :=
+  Or.inl hf.1
 
 end pure
 

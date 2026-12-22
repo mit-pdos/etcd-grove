@@ -18,7 +18,7 @@ The bridges, each taking the member fact it needs as a NAMED hypothesis (never a
 chosen name):
 
 - **Server side** (member ⊢ view) uses `hdrBindV_of_R1Upd` to look up the issued token before commit,
-  `authHistAuT_of_V`; `adminReplied_V` (also
+  `authHistAuR_of_V`; `adminReplied_V` (also
   `srvRaftLogInv`: the member's committed log converted to the requested one, `srvReqLogLb_of_rlogLb`, so an
   update; and the start's index bound `hc`).
 - **Client side** (view ⊢ `authd`'s posts): `userOk_of_bindV` (from `tokAttV` and `outTokOk`), `histAuV_of_D`,
@@ -225,75 +225,44 @@ theorem hdrBindV_conv_of_R1Upd (T : IProp GF) (M : auth.AuthMode) (γa : auth.Au
   imod hdrBindV_of_R1Upd T γa cl tok hm ⊤ CoPset.subseteq_top $$ [$HT $HR $Hb] with #H
   imodintro; iintro !>; iexact H
 
-/-- **The view's history update gives the member's** (`v3rpc.authHistAuT`), for a member whose auth mode is
-`.on γa` (`hM`), whose KV names are congruent to the view's `γk` with its history (`hk`, `hh`), whose requested
-log is the view's (`hr`), under `memberUpOn`'s `□ (T -∗ False)` and R1. -/
-theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
-    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
-    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ histAuV γk.rlog γk (hdrBindV cl tok) rq Q ⊢
-      v3rpc.authHistAuT T E ρ tok rq Q := by
-  unfold v3rpc.authHistAuT
-  iintro ⟨#HM, H⟩
-  iexists (hdrBindV cl tok)
-  isplitr
-  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
-  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
-  iexact H
-
-/-- `authHistAuT_of_V` for any of the requests `rq m` (`v3rpc.authHistAuTF`). -/
-theorem authHistAuTF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
-    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
-    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ (∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) ⊢
-      v3rpc.authHistAuTF T E ρ tok C rq Q := by
-  unfold v3rpc.authHistAuTF
-  iintro ⟨#HM, H⟩
-  iexists (hdrBindV cl tok)
-  isplitr
-  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
-  iintro %m %hm
-  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
-  iapply H; ipureintro; exact hm
-
 /-- **The view's history update is the member's, as the client's resource** (`v3rpc.authHistAuR`; #101 item 6,
-2026-12-22), under the hypotheses of `authHistAuT_of_V`: at the binding `hdrBindV cl tok`, chosen before the update is
+2026-12-22), for a member whose auth mode is `.on γa` (`hM`), whose KV names are congruent to the view's `γk` with its
+history (`hk`, `hh`), whose requested log is the view's (`hr`), under `memberUpOn`'s `□ (T -∗ False)` and R1: at the binding `hdrBindV cl tok`, chosen before the update is
 given up. -/
 theorem authHistAuR_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
     (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢
-      v3rpc.authHistAuR T E ρ tok rq Q (histAuV γk.rlog γk (hdrBindV cl tok) rq Q) := by
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ □ (U -∗ histAuV γk.rlog γk (hdrBindV cl tok) rq Q) ⊢
+      v3rpc.authHistAuR T E ρ tok rq Q U := by
   unfold v3rpc.authHistAuR
-  iintro #HM
+  iintro ⟨#HM, #HU⟩
   iexists (hdrBindV cl tok)
   isplitr
   · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iintro !> H
-  iexact H
+  iapply HU; iexact H
 
 /-- `authHistAuR_of_V` for any of the requests `rq m` (`v3rpc.authHistAuRF`). -/
 theorem authHistAuRF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
     (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢
-      v3rpc.authHistAuRF T E ρ tok C rq Q
-        iprop(∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) := by
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗
+        □ (U -∗ ∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) ⊢
+      v3rpc.authHistAuRF T E ρ tok C rq Q U := by
   unfold v3rpc.authHistAuRF
-  iintro #HM
+  iintro ⟨#HM, #HU⟩
   iexists (hdrBindV cl tok)
   isplitr
   · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
   iintro !> H %m %hm
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
+  ihave H := HU $$ H
   iapply H; ipureintro; exact hm
 
-/-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuT_of_V`:
+/-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuR_of_V`:
 at the reply's prefix of the requested log above the caller's `L₀` (`reqLbRes`, #101 item 6 S2, 2026-12-21;
 until then the member's committed prefix converted to the requested one, `srvReqLogLb_of_rlogLb`, at the member's
 `srvRaftLogInv` and the start's index bound `hc`, which the statement keeps). -/
@@ -330,15 +299,13 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
 
 /-! ## Client side: the view's facts give `authd`'s -/
 
-/-- **A header bound at the view is the principal's user or the empty one**, for an attempt whose token the
-client knows (`tokAttV`: bound to the principal `P`'s user) and a context sending no issued
-token (`outTokOk`). -/
-theorem userOk_of_bindV (cl : Option Cluster) (P : Option GoString)
-    (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (hm : apply.HeaderModel) :
-    tokAttV (GF := GF) cl P om tok ∗ hdrBindV cl tok hm ⊢ (⌜userOk P hm.username⌝ : IProp GF) := by
-  unfold tokAttV hdrBindV userTokP
-  iintro ⟨Ha, (%h | ⟨%tk, %htk, Hb⟩)⟩
-  · ipureintro; exact Or.inl h
+/-- **A user the view binds an attempt's token to is the principal's**, for an attempt whose token the client knows
+(`tokAttV`: bound to the principal `P`'s user) and a context sending no issued token (`outTokOk`). -/
+theorem principal_of_bindV (cl : Option Cluster) (P : Option GoString)
+    (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (user : GoString) :
+    tokAttV (GF := GF) cl P om tok ∗ principalBindV cl tok user ⊢ (⌜P = some user⌝ : IProp GF) := by
+  unfold tokAttV principalBindV userTokP
+  iintro ⟨Ha, %tk, %htk, Hb⟩
   icases Ha with (⟨%t, %ht, %u, %hPu, #HL⟩ | %ht)
   · ihave %Hs := tokShape_of_tokCmtV cl t u $$ HL
     rw [auth.tokShape_trimBearer t Hs, htk] at ht
@@ -346,15 +313,29 @@ theorem userOk_of_bindV (cl : Option Cluster) (P : Option GoString)
     icases Hb with (%Hn | #Hb)
     · ihave %Hp := tokIdxPos_of_tokCmtV cl tk u $$ HL
       exact absurd Hp Hn.2
-    · ihave %Heq := tokCmtV_agree cl tk hm.username u $$ [Hb HL]
+    · ihave %Heq := tokCmtV_agree cl tk user u $$ [Hb HL]
       · iframe Hb HL
-      ipureintro; right; rw [Heq]; exact hPu
+      ipureintro; rw [Heq]; exact hPu
   · rw [htk] at ht
     obtain ⟨-, hns⟩ := mdTokenOf_outTokOk P om ho tk ht.symm
     icases Hb with (%Hn | #Hb)
     · exact absurd Hn.1 hns
-    · ihave %Hs := tokShape_of_tokCmtV cl tk hm.username $$ Hb
+    · ihave %Hs := tokShape_of_tokCmtV cl tk user $$ Hb
       exact absurd Hs hns
+
+/-- **A header bound at the view is the principal's user or the empty one**, for an attempt whose token the
+client knows (`principal_of_bindV`). -/
+theorem userOk_of_bindV (cl : Option Cluster) (P : Option GoString)
+    (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (hm : apply.HeaderModel) :
+    tokAttV (GF := GF) cl P om tok ∗ hdrBindV cl tok hm ⊢ (⌜userOk P hm.username⌝ : IProp GF) := by
+  unfold hdrBindV
+  iintro ⟨Ha, (%h | Hb)⟩
+  · ipureintro; exact Or.inl h
+  ihave %h := principal_of_bindV cl P om ho tok hm.username $$ [Ha Hb]
+  · iframe Ha
+    unfold principalBindV
+    iexact Hb
+  ipureintro; exact Or.inr h
 
 /-- **The client's history update meets the view's**, at an attempt whose token the client knows: the
 client's update (`authd`'s premise, told `userOk P`) is one told the view's binding. -/
