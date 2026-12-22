@@ -921,7 +921,7 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
-      c d boot i :=
+      c d boot i (wt := true) :=
   I_comp_laws Wc Dc c d boot i _ hW hD hM
     (newServerR_of_specCaseComp (compRP Wc Dc) c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls
       hok.2.2 Henv Hfips hb hSC hBt hCK)

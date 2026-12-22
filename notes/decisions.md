@@ -45802,3 +45802,37 @@ request any more: unsound (#84 7554349777, the full sender table).
 `Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
+
+## A lent start's stop closes the WAL in place: `RNEnv.keep` (2026-12-22 · #102 item 6, branch `d4-s102-stopwal/2026-12-22`)
+
+**Context.** `raftNode.onStop` took raft's records out of the durability invariant (`rnDurInvK`) with the WAL stop's
+claim, for the stopped member's image. On the crash line the crash side keeps that claim, so the stop request visible
+to a started member asked for a token its holder cannot get, and no `HardStop` could be proved there.
+
+**Decision.** The raft environment has a mode `RNEnv.keep`. At `keep` the stop takes no claim (`rnStopTok`), `onStop`
+closes the WAL with the records left in the invariant's live body (`storage.Close.spec`'s update is now crash-aware,
+`notCrashed -∗ AU … COMM notCrashed ∗ Q`, as `WAL.Close.spec`'s), and the stop's image (`rnStopImage`) is the vacancy
+only. No crash law changes: a crash during or after the stop finds the records where it does while the member runs.
+* **`keep` is tied to `lent.isSome`** (`srvStop.slotL`; `srvStop.slot`: `false`), not to the run's keep mode `K`.
+  `K = true` with no lent start is still instantiated (`MemberDiskI.start_of_none`) and escrows the stopped member's
+  image `srvDiskImage`, which needs the records.
+* **The request**: `run`, `start` and `Start` state it at `srvStopReqK (lent.isNone && K)`; the started member's rows
+  (`memberUpLK`, `memberUpAt`, the start laws, `MemberDiskI.Laws`) take `wt`, which is `lent.isNone`, whether the request
+  carries the claim at `K = true`: `false` on the crash line, where the request is exactly `srvStopReq`. It has no
+  default, so every statement says which start it is about. Rejected: dropping the claim from
+  the request at every `K = true`, which leaves the starts that are not lent no claim to take the records with, so
+  their specs would be false or need a restriction.
+* **`memberUpAt_stopRight`** gives, at one apply environment, what `Stop` and `HardStop` take from the started member's
+  row, with the stop right at an existential escrow `Img` (as `memberUpAt` has it): the caller learns nothing of the
+  leftovers (`srvStopLeft`, which lost raft's state and the WAL's files). A caller that needs them after the stop must
+  have `memberUpAt` name `Img`.
+* **Open.** (a) `K` and `wt` encode three cases (in process; kept with a right nobody can use; lent): the reviewer
+  prefers one three-valued mode, with no stop right in the second. (b) The request's serving readers
+  (`srvStopReaders`) are, in this row, inside the persistent run pool: the pool must give them back, or the request not
+  ask for them, before a crash-line member can be stopped. (c) `Serve` consumes the row, so a member that serves and
+  then stops needs the split before it serves, with the rest of the row at the same environment.
+* **`memberStop.law`** (`dist/crash/MemberBoot.lean`, etcd_safe P5) is deleted: unproved and unused. It said that
+  `HardStop` keeps the generation's keep slot, which this mode gives for raft's part, and `HardStop.specG` replaces it
+  (`notes/etcd-dist-p5s.md` §2.1).
+
+The trust base is unchanged (no axiom, no `sorry`; the baselines match).

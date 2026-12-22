@@ -653,7 +653,8 @@ theorem srvStopRight_dd (s : Loc) (E : apply.AEnv GF) (γ : SrvRaft) (ρ : ReqNa
 
 /-- **What `done`'s close announces, generalized** (etcd_safe P5, 2026-11-26, `notes/etcd-dist-p5s.md` §2.1): the
 escrow `Img`, for the holder of the claim `c`. `srvDoneInv` is its instance at the stopped member's image
-(`srvDoneInv_eq_G`); the crash-aware stop's is at `True` (its image comes back through the crash). -/
+(`srvDoneInv_eq_G`); at a lent start (`Start.spec`'s `IL`) it is the stop's leftovers `srvStopLeft` (the
+member's image comes back through the crash). -/
 def srvDoneInvG (Img : IProp GF) (c : GName) : IProp GF :=
   inv srvStopN iprop(Img ∨ token c)
 
@@ -1403,7 +1404,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- **`s.HardStop()` at any escrow** (etcd_safe P5, 2026-11-26, `notes/etcd-dist-p5s.md` §2.1;
 `EtcdServer.HardStop.wp_proofG`): `EtcdServer.HardStop.spec` with the stop right's escrow a parameter `Img`,
 which the stop takes out of `done`'s invariant. `HardStop.spec` is its instance at the stopped member's image
-(`srvStopRight_eq_G`). The crash-aware stop (the dist line's crash proof, P4) uses it at `Img := True`: there the
+(`srvStopRight_eq_G`). At a lent start the escrow is the stop's leftovers `srvStopLeft` (`Start.spec`'s
+`IL`), which `memberUpAt` leaves unnamed: there the
 process exits after the stop and the next generation's image comes back through the crash (design §4.3, row
 P3′); what the shutdown keeps for that crash is the crash-aware `run`'s (`notes/etcd-dist-p5s.md` §2.2), not
 `HardStop`'s, which only signals and waits. (G2 keep mode, 2026-12-02) Also at any stop request `SR`, the stop

@@ -212,7 +212,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         memberBuiltLK K s ρ E₀ lg γn id N sv m γl ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
+    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl true }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %k0, %HE, #Hwb, Hsb, Hserve,

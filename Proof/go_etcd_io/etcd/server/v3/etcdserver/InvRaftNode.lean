@@ -2659,12 +2659,12 @@ the WAL of `r`'s storage. -/
 def rnWalClosed (γ : RNNames GF) (r : Loc) (σ : StorContents) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ rnWalClosedW γ σ)
 
-/-- **What the stopped loop leaves** (R2b-3b), at the WAL `w`: the node's id vacant (`node.Stop`'s),
-its durable state `S`, the WAL closed with records `σ` holding it, between whose base and commit the
-log `L` handed to the apply thread ends; `applyc`'s producer token at the count `sent` of payloads,
-`cum` at it `L` (the stop's caller, the apply side, with its consumer token, learns that it
-received every payload, `sspsc_sync`, so that its log is `L`: review M2). (#102 item 6, 2026-12-22) At the mode
-`keep` (`RNEnv.keep`) the vacancy only: raft's state and the records stayed in the durability invariant. -/
+/-- **What the stopped loop leaves** (R2b-3b), at the mode `keep` (`RNEnv.keep`; #102 item 6, 2026-12-22): the node's id
+vacant (`node.Stop`'s) and, only at `keep = false`, its durable state `S`, the WAL closed with records `σ` holding it,
+between whose base and commit the log `L` handed to the apply thread ends; `applyc`'s producer token at the count `sent`
+of payloads, `cum` at it `L` (the stop's caller, the apply side, with its consumer token, learns that it received every
+payload, `sspsc_sync`, so that its log is `L`: review M2). At `keep` raft's state and the records stayed in the
+durability invariant. -/
 def rnStopImage (keep : Bool) (γ : RNNames GF) : IProp GF :=
   iprop((∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif keep then emp else
     iprop(∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
@@ -2767,7 +2767,8 @@ def rnWorkerStartTok (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(rnDoneTok E γ r ∗ ∃ terms : GoSlice, rnReplayTermsAddr r ↦ terms ∗ rnReplayState γ terms γ.snap0)
 
 
-/-- (2026-11-03, R2b-3b; review M2) **The stop's caller takes the image out of `done`'s escrow**: with
+/-- (2026-11-03, R2b-3b; review M2) **The stop's caller takes the image out of `done`'s escrow**, at the mode
+`keep = false` (`rn_esc_take` at either): with
 the claim and the apply side's token at the log `A` it was handed, the image the loop left, its
 handed log `A` (the producer's and the consumer's tokens agree, `applyc` being synchronous,
 `sspsc_sync`: every payload sent was received). -/

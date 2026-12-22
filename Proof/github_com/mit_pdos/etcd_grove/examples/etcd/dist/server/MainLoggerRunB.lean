@@ -137,7 +137,7 @@ resources: the HTTP server's `httpProcSlots` stock, named once by its owner, `sr
 `notes/bounds-plan.md`). At the plain row it is `wp_Start_builtLK` after the split (`MainLogger.startB_builtLK`, the
 facade). -/
 abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
-    (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (wt : Bool := true) : Prop :=
+    (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (wt : Bool) : Prop :=
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ Bt srv ρ E₀ γl ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
@@ -149,7 +149,7 @@ abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → 
 theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) (pool := true)) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
     MainLogger.startB (fun srv ρ E₀ γl => memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl) K lg γn idm
-      lm := by
+      lm true := by
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
@@ -173,7 +173,7 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
 /-- **The start law at an existential row** (a member built at some names `x`, as a caller's `NewServer` step that opens
 the names inside an invariant gives it): from the start law at each `x`. -/
 theorem MainLogger.startB_exists {α : Type} (Bt : α → Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool)
-    (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (wt : Bool := true)
+    (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) {wt : Bool}
     (h : ∀ x, MainLogger.startB (GF := GF) (hG := hG) (Bt x) K lg γn idm lm wt) :
     MainLogger.startB (GF := GF) (hG := hG) (fun s ρ E₀ γl => iprop(∃ x, Bt x s ρ E₀ γl)) K lg γn idm lm wt := by
   intro srv ρ E₀ γl
@@ -260,11 +260,11 @@ theorem memberRegistry_intro (E : apply.AEnv GF) (r : ServerRaftNames) (γa : au
 
 /-- A started member keeps its own auth store through peer startup and the
 wait for readiness. The store belongs to this incarnation. With auth and leases off the
-resource reduces to `memberUpLK` definitionally. -/
+resource reduces to `memberUpLK` definitionally. `wt` is `lent.isNone` of the member's start (`memberUpLK`'s; no default). -/
 def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) (ready : Bool := true) (high : List EntryModel := [])
     (Ready : apply.AEnv GF → IProp GF := fun E => readyPublished E ρ high)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool := true) : IProp GF :=
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = au ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       (cfg.TracerOptions' = slice.nil ∧ cfg.EnableDistributedTracing' = false) ∧
@@ -289,28 +289,38 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
       | none => iprop(srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
       | some D => iprop(D s E ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)))
 
-/-- (#102 item 6, 2026-12-22) **The stop right of a member started at a lent `NewServer`** (`wt = false`: the crash
-boot's), at exactly the request `srvStopReq`: with the live transport's right and `s`'s data directory, what `HardStop`
-sends (`HardStop.specG`); the escrow `Img` holds the stop's leftovers. Taken out of the member's row, which is not given
-back. -/
+/-- (#102 item 6, 2026-12-22) **What a member started at a lent `NewServer` stops with** (`wt = false`: the crash
+boot's; `memberUp_splitStop`'s shape), at one apply environment `E`: the request and read sides, the run pools, the
+revocation's built part (from which `Stop` borrows the transport's reader slot), the `GoAttach` resources, the logger's
+reader slot, and the stop right at exactly the request `srvStopReq`. The rest of the row is dropped.
+
+To call `HardStop` or `Stop` the caller also needs that request, none of whose parts is here: the boot evidence
+`srvBootApplied ρ`, auth off (`srvStop.scope`: at `au = true` the right is unusable), the data directory `srvDataDir s dd`
+and the serving readers `srvStopReaders E`, which this member's row holds only inside the persistent `srvRunPool`. The
+escrow `Img` is unnamed (`memberUpAt`'s): the caller learns nothing of what the stop left; a crash finds raft's records in
+`rnDurInvK`. -/
 theorem memberUpAt_stopRight (au : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (ready : Bool) (high : List EntryModel) (Ready : apply.AEnv GF → IProp GF)
     (df : Option (Loc → apply.AEnv GF → IProp GF)) :
     memberUpAt (GF := GF) au true s ρ E₀ lg γn id lm γl ready high Ready df (wt := false) ⊢
-      ∃ (E : apply.AEnv GF) (dd : GoString) (Img : IProp GF), ⌜envAgree E E₀⌝ ∗
+      ∃ (E : apply.AEnv GF) (γw : GName) (dd : GoString) (Img : IProp GF), ⌜envAgree E E₀ ∧ ρ.kv.au = au⌝ ∗
+        isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
+        srvRunPool s E ρ.rd ∗ srvVerPool s E ∗ srvRevokeBuilt s E ∗ srvGoRes s ∗ srvLgReader s ∗
         srvStopRightG s E ρ dd Img (srvStopReq s E ρ dd) := by
   iintro H
   iunfold memberUpAt at H
-  icases H with ⟨%E, %cfg, %γw, %HE, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%dd, %w, Hright⟩, -⟩
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, -, #Hreq, #Hrd, -, Hgo, Hlg, -, -, -, -, -, -,
+    ⟨%dd, %w, Hright⟩, -⟩
   simp only [Bool.and_true, srvStopReqK, Bool.cond_false, Bool.cond_true]
   icases Hright with ⟨%Img, Hright⟩
-  iexists E, dd, Img
-  iframe Hright
-  ipureintro; exact HE.1
+  iexists E, γw, dd, Img
+  isplitr
+  · ipureintro; exact ⟨HE.1, HE.2.1⟩
+  iframe Hreq Hrd Hpool Hvp Hrs Hgo Hlg Hright
 
 theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool := true) :
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
     memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt) ⊢
       (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt)) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
@@ -351,7 +361,7 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
 /-- `memberUpAt_req` with the request names' read names those of the row (`ρ'` is `ρ` up to its wait registry; #99 boot8). -/
 theorem memberUpAt_reqRd (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool := true) :
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
     memberUpAt (GF := GF) au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt) ⊢
       (srvLgReader s -∗ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt)) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), ⌜ρ'.rd = ρ.rd⌝ ∗ isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
@@ -396,7 +406,7 @@ same server whose request and read handles will be handed to Serve. -/
 theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool := true) :
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) :
     {{ memberUpAt au K s ρ E₀ lg γn id lm γl false high (df := df) (wt := wt) ∗ srvReadyRecv s }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ReadyNotify")) (Val #()))
     {{ (rdc : GoChan), RET #rdc; ∃ (γ : ChanNames) (P : IProp GF),
@@ -447,7 +457,7 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
 
 abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (high : List EntryModel := [])
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool := true) : Prop :=
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool) : Prop :=
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ Bt srv ρ E₀ γl ∗ threadTok }}
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
@@ -459,7 +469,7 @@ abbrev MainLogger.serveAt [π : NetProtoGS] (au : Bool) (K : Bool) (γl : GName)
     (lm : lease.Mode) (Γ : DistView) (high : List EntryModel) (R : IProp GF)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none)
     (Addr : IProp GF := etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm)
-    (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ) (wt : Bool := true) : Prop :=
+    (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ) (wt : Bool) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), ReqOK ρ →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl true high (df := df) (wt := wt) ∗ R ∗
@@ -472,7 +482,7 @@ abbrev MainLogger.serveAt [π : NetProtoGS] (au : Bool) (K : Bool) (γl : GName)
 
 /-- A start without authentication needs no information about earlier publications. -/
 theorem MainLogger.startBAt_of_off (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool)
-    (lg : Loc) (γn : NetNames GF) (idm : w64) (wt : Bool := true)
+    (lg : Loc) (γn : NetNames GF) (idm : w64) {wt : Bool}
     (h : MainLogger.startB (GF := GF) (hG := hG) Bt K lg γn idm .none wt) (high : List EntryModel) :
     MainLogger.startBAt (GF := GF) (hG := hG) false
       (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap false ρ.kv)) K lg γn idm .none high (wt := wt) := by
@@ -484,7 +494,7 @@ theorem MainLogger.startBAt_of_off (Bt : Loc → ReqNames → apply.AEnv GF → 
 
 theorem MainLogger.startBAt_exists (au : Bool) {α : Type} (Bt : α → Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool)
     (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (high : List EntryModel)
-    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (wt : Bool := true)
+    (df : Option (Loc → apply.AEnv GF → IProp GF) := none) {wt : Bool}
     (h : ∀ x, MainLogger.startBAt (GF := GF) (hG := hG) au (Bt x) K lg γn idm lm high df wt) :
     MainLogger.startBAt (GF := GF) (hG := hG) au (fun s ρ E₀ γl => iprop(∃ x, Bt x s ρ E₀ γl)) K lg γn idm lm high df wt := by
   intro srv ρ E₀ γl

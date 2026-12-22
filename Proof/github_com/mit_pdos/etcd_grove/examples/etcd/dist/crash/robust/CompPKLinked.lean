@@ -153,7 +153,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
       (I_compD c d boot i
         (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
           SW SW'))
-      c d boot i :=
+      c d boot i (wt := true) :=
   I_comp_lawsPK Wc Dc c d boot i cl (compWalAOf (memberCfgD d i).DataDir') rows Bt BtF srvK SW SW' hW hD hM hSC hSCF
     hBt hBtF hSWA hS hKB (fun L => rnDurK_crash_law_holds (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) hSB hPR
     (compWalA_crash_holds cl (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')

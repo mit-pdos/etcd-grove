@@ -19,7 +19,7 @@ for the reading order.)
 * `memberFirst_of_share.law` (P3): the start's share of member `i`, the file extension's start resources of its
   machine and the empty package state give the first generation's `memberPcD`.
 * `member_crash_boot` (P4): member `i`'s boot program is safe in every generation from `memberPcD`, over P3's
-  `memberGen_boot.law`, P5's `memberStop.law` and the crash law at the keep with the stopped case
+  `memberGen_boot.law` and the crash law at the keep with the stopped case
   (`memberGenS_crash_law_holds`, P6).
 * `EtcdBootCAt P` (A): `EtcdBootC` at the deployments of a class; its proof for the class (`etcdBootCOff_holds`,
   `EtcdBootCOff.lean`, over the open laws) is for the class `etcd_safe` closes first: auth off, lease mode `.none`, no auto-compactor (`sint.Z d.cfg.retention = 0`, the restart specs' scope:

@@ -379,7 +379,8 @@ restart point `rp` (`applyResStopR`: the ghost rows at the ghost log `ghostOf rp
 reader tokens, until then 128 of mvcc's `storeReader`s) with the records' stored commit at least the ghost log (inside the
 window `|A₀|`, from `raftNode.stop`'s post since S1, until then the restart data's `rnRestartOk_commit`), the member's image at the stopped
 incarnation's names, of the ghost log (inside the window the backend's `A₀`: both committed and of
-one length, so equal; past it Go's `A`). Scope (the stop request's, `srvStop.scope`): `ai₀ = 0`,
+one length, so equal; past it Go's `A`). At a lent start (#102 item 6, 2026-12-22) it takes no raft state and no records
+(`raftNode.stop` leaves them in the durability invariant, `RNEnv.keep`) and gives the escrow `IL`, not the image. Scope (the stop request's, `srvStop.scope`): `ai₀ = 0`,
 `pre = []`, auth off, at any compaction retention (M6b-1, 2026-12-10: `srvStop.census_readers` gives
 the compactor's reader token at any retention, the compactor holding the store's `Rev` right instead;
 until then no compactor, R2c-2: from the configuration's retention 0, the request's `srvStop.scope`,

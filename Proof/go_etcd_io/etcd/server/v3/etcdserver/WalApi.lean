@@ -75,7 +75,8 @@ def walSaveEntOk (sized : Bool) (c : EntryC) : Prop :=
 /-- **The WAL contract** (sealed; proved, wal-link L3, 2026-11-19: `rnNewStorageOk` from `NewStorage` and the
 storage's specs over the real WAL): the storage `st`, an interface value, over the open WAL `h` and the
 snapshotter `ss`. Its operations are the laws below (`walSaveHist_spec`, `walSaveSnap_spec`, `walSync_spec`,
-`walRelease_spec`, `walClose_spec`). Every law takes a share of the WAL (`storage.walOpen h q`, the whole for
+`walRelease_spec`, `walClose_spec`, and the crash-aware `Close` `walCloseK_spec`, with which a lent start's stop closes
+the WAL in place). Every law takes a share of the WAL (`storage.walOpen h q`, the whole for
 `Close`) and, but `Close`, a reader token of the storage's lock (`walStorRd`); the records move by an atomic
 update at the WAL's client mask (`WalFs.walAuMask`); no I/O error arm (every inode is in the run's
 no-I/O-error set, `h.cov`). `Save` saves frozen entry contents (`entRoC`, `walSaveEntOk`) after raft's
@@ -162,7 +163,7 @@ instance isWalStorage_persistent (st : GoInterface) (h : WalH GF) (ss : Loc) :
     Persistent (isWalStorage (GF := GF) st h ss) := by
   unfold isWalStorage; infer_instance
 
-/-- **The WAL contract from its five laws** (wal-link L3): each law, under a persistent context `R` (the storage's
+/-- **The WAL contract from its laws** (wal-link L3): each law, under a persistent context `R` (the storage's
 facts, `rnNewStorageOk_holds`), gives the contract. -/
 theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h : WalH GF) (ss : Loc)
     (si : GoInterfaceOk) (hst : st = GoInterface.ok si) (p : Loc)
