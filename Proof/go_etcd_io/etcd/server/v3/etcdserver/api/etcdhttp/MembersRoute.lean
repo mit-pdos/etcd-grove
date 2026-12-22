@@ -32,10 +32,11 @@ variable [sem : go.Semantics]
 to `POST /leases/internal` and not under the stream prefix; its headers carry no `X-Server-Version`. -/
 theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
     etcdhttp.peerMembersProtoOk (raftProto Rh) := by
-  refine ⟨fun R γk w hm hl => ?_, fun R γk w hp hl => ?_, fun R hs hk => ?_,
+  refine ⟨fun R γk w hm hl => ?_, fun R γk w hp hl hv => ?_, fun R hs hk => ?_,
     fun R γk w hm hp hb he => ?_⟩
-  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.1 hm | exact fun _ => hl
-  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.2 hp | exact fun _ => hl
+  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.1 hm | exact fun _ => hl |
+      exact fun h => absurd h.1 hm
+  · iapply raftProto_resp_of' <;> first | decide | exact fun h => absurd h.2 hp | exact fun _ => hl | exact fun _ => hv
   · show verHdrOk hs
     left
     apply hdrGet_absent
@@ -47,7 +48,8 @@ theorem etcdhttp.peerMembersProtoOk_raft (Rh : RaftHttp GF) :
       (fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath membersPath; decide)) ?_
     · skip
       refine ⟨fun _ => by decide, by decide, fun _ => ⟨hb, he⟩, fun h => ?_,
-        fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath membersPath; decide)⟩
+        fun h => absurd (hp.symm.trans h) (by unfold raftHkvPath membersPath; decide),
+        fun h => absurd (hp.symm.trans h.2) (by unfold raftVersionPath membersPath; decide)⟩
       exfalso
       have h1 := h.1
       rw [hm] at h1

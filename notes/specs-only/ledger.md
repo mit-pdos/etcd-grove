@@ -66013,3 +66013,16 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   unprefixing preserves them and `opRespMsgK_persist` can still discard write permission.
 - **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
   Keep the registry statement and the wire format unchanged.
+
+### 2026-12-22, `/version` answers in raft's peer protocol (#102 item 11)
+
+- **Spec.** `raftRespOk` (`api/rafthttp/Stream.lean`), `etcdhttp.verProtoOk` (`VersionDefs.lean`),
+  `etcdhttp.peerMembersProtoOk` (`PeerMuxDefs.lean`).
+- **Defect.** `raftProto` admitted any body as the answer to a `GET /version`, so `getVersion`'s proof learnt
+  nothing of what it decodes. The two handler premises asked the protocol to admit any body there.
+- **Evidence.** `getVersion` decodes a body whose status it does not read. The answers are `serveVersion`'s JSON,
+  `http.Error` texts, the mux's `404` and `307`, and the server's own.
+- **Change.** `raftRespOk` gains `GET ∧ /version → version.versionsBodyOk w` (client's law `raftProto_resp_version`).
+  `verProtoOk` asks for `405` and `200` only at `versionsBodyOk` bodies. `peerMembersProtoOk` asks for `400` only at
+  `versionsBodyOk` bodies, since its `400` covers every path but `/members`. Both ask less of the protocol, so the
+  handlers' specs are stronger; no axiom's text changes.

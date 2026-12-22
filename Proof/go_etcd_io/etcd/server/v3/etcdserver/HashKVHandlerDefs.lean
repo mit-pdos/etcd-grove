@@ -91,7 +91,8 @@ theorem raftProto_resp_hkvAt (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (s
   iintro #Hk
   isplitr
   · ipureintro
-    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun _ => hl⟩
+    refine ⟨fun _ => h403, h410, fun hm => ?_, fun hm => ?_, fun _ => hl,
+      fun h => absurd (hp.symm.trans h.2) (by unfold raftVersionPath hkvPath; decide)⟩
     · exfalso
       have h2 := hm.2
       rw [hp] at h2

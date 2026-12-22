@@ -342,7 +342,8 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
   · -- not `/members`: `400`, returned
     wp_apply hError H _ a R γk _ (W64 400) $$ [$Hw Hhd] as Hw
     · isplitr
-      · imodintro; iapply (Hproto.2.1 R γk (go!"bad path" ++ [W8 10]) (by assumption) (by decide))
+      · imodintro; iapply (Hproto.2.1 R γk (go!"bad path" ++ [W8 10]) (by assumption) (by decide)
+          (versionsBodyOk_of_cons _ _ (by decide) (by decide)))
       isplitr
       · ipureintro; decide
       simp only [http.hdrsReady]
