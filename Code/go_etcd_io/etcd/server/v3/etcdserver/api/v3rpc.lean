@@ -688,6 +688,8 @@ class quotaKVServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty go!"DeleteRange"))) (App (Val (GoInstruction (StructFieldGet quotaKVServer.ty go!"KVServer"))) (Var "$r"))))
   Range_unfold : MethodUnfold quotaKVServer.ty go!"Range" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty go!"Range"))) (App (Val (GoInstruction (StructFieldGet quotaKVServer.ty go!"KVServer"))) (Var "$r"))))
+  RangeStream_unfold : MethodUnfold quotaKVServer.ty go!"RangeStream" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty go!"RangeStream"))) (App (Val (GoInstruction (StructFieldGet quotaKVServer.ty go!"KVServer"))) (Var "$r"))))
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType quotaKVServer.ty) go!"Compact" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty go!"Compact"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty))) (App (Val (GoInstruction (StructFieldRef quotaKVServer.ty go!"KVServer"))) (Var "$r")))))
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType quotaKVServer.ty) go!"DeleteRange" (LamV "$r"
@@ -695,6 +697,8 @@ class quotaKVServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   ptr_Put_unfold : MethodUnfold (go.GoType.PointerType quotaKVServer.ty) go!"Put" quotaKVServer.Put.impl
   ptr_Range_unfold : MethodUnfold (go.GoType.PointerType quotaKVServer.ty) go!"Range" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty go!"Range"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty))) (App (Val (GoInstruction (StructFieldRef quotaKVServer.ty go!"KVServer"))) (Var "$r")))))
+  ptr_RangeStream_unfold : MethodUnfold (go.GoType.PointerType quotaKVServer.ty) go!"RangeStream" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty go!"RangeStream"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KVServer.ty))) (App (Val (GoInstruction (StructFieldRef quotaKVServer.ty go!"KVServer"))) (Var "$r")))))
   ptr_Txn_unfold : MethodUnfold (go.GoType.PointerType quotaKVServer.ty) go!"Txn" quotaKVServer.Txn.impl
 
 attribute [instance] quotaKVServer.TypeAssumptions.type_repr
@@ -708,10 +712,12 @@ attribute [instance] quotaKVServer.TypeAssumptions.type_repr
   quotaKVServer.TypeAssumptions.Compact_unfold
   quotaKVServer.TypeAssumptions.DeleteRange_unfold
   quotaKVServer.TypeAssumptions.Range_unfold
+  quotaKVServer.TypeAssumptions.RangeStream_unfold
   quotaKVServer.TypeAssumptions.ptr_Compact_unfold
   quotaKVServer.TypeAssumptions.ptr_DeleteRange_unfold
   quotaKVServer.TypeAssumptions.ptr_Put_unfold
   quotaKVServer.TypeAssumptions.ptr_Range_unfold
+  quotaKVServer.TypeAssumptions.ptr_RangeStream_unfold
   quotaKVServer.TypeAssumptions.ptr_Txn_unfold
 
 class quotaLeaseServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where

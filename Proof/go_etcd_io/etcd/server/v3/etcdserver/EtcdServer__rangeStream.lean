@@ -230,7 +230,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         rw [if_pos hco]
         refine ⟨rfl, rfl, ?_⟩
         simp only [c, sv, RangeRead.hdr, RangeRead.st, txn.srvCount, hco, ↓reduceIte]
-      ihave ⟨HΨ, HΞC⟩ := HW $$ %none %0 %sv %c %«$a0_ptr» HC Hch
+      ihave HstU := HW $$ %none %0 %sv %c %«$a0_ptr» HC Hch
+      imod HstU with ⟨HΨ, HΞC⟩
       ihave HS := HSend $$ %«$a0_ptr»
       wp_apply HS $$ [HΨ] as %errs HΞ
       · iexact HΨ
@@ -540,7 +541,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         refine ⟨hosv, ?_⟩
         rw [Hsvp.2.1 hx.2.1]
         exact rstream.chunk_nomore o sv hx hco kc R' lp k hpage kvs (hst ▸ Hsrv')
-      ihave ⟨HΨ, HΞC⟩ := HW $$ %osv %k %sv %_ %«$a0_ptr» HC Hch
+      ihave HstU := HW $$ %osv %k %sv %_ %«$a0_ptr» HC Hch
+      imod HstU with ⟨HΨ, HΞC⟩
       ihave HS := HSend $$ %«$a0_ptr»
       wp_apply HS $$ [HΨ] as %errs HΞ
       · iexact HΨ
@@ -759,7 +761,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           refine ⟨hosv, ?_⟩
           rw [hrem' hx, Hsvp.2.1 hx.2.1]
           exact rstream.chunk_more_done o sv hx hco kc R' lp k hpage kvs (hst ▸ Hsrv') Hif v hv _
-        ihave ⟨HΨ, HΞC⟩ := HW $$ %osv %k %sv %_ %«$a0_ptr» HC Hch
+        ihave HstU := HW $$ %osv %k %sv %_ %«$a0_ptr» HC Hch
+        imod HstU with ⟨HΨ, HΞC⟩
         ihave HS := HSend $$ %«$a0_ptr»
         wp_apply HS $$ [HΨ] as %errs HΞ
         · iexact HΨ
@@ -832,7 +835,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           · iexact Hsv
           ipureintro
           exact ⟨Hin, fun hx => ⟨(Hsvp.2.2 hx).2.2, (Hmid hx).1⟩⟩
-        ihave ⟨HΨ, HΞC⟩ := HW $$ %osv %k %sv %_ %«$a0_ptr» HC Hch
+        ihave HstU := HW $$ %osv %k %sv %_ %«$a0_ptr» HC Hch
+        imod HstU with ⟨HΨ, HΞC⟩
         ihave HS := HSend $$ %«$a0_ptr»
         wp_apply HS $$ [HΨ] as %errs HΞ
         · iexact HΨ

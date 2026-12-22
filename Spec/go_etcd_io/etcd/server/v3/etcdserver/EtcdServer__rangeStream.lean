@@ -65,7 +65,7 @@ abbrev EtcdServer.rangeStream.spec : Prop :=
       rangeSendOk rs Ψ Ξ ∗ C none 0 false ∗
       □ (∀ (osv : Option RangeRead) (k : Nat) (sv : RangeRead) (c : RangeChunkM) (resp : Loc),
         C osv k false -∗ rangeChunkOk E F o osv k sv c resp -∗
-        Ψ resp ∗ (Ξ resp GoInterface.nil -∗ C (some sv) (k + c.kvs.length) c.fin.isSome)) }}
+        |==> (Ψ resp ∗ (Ξ resp GoInterface.nil -∗ C (some sv) (k + c.kvs.length) c.fin.isSome))) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"rangeStream"))
       (Val #(GoInterface.ok ctx))) (Val #r)) (Val #rs))
   {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ κ.tok ∗

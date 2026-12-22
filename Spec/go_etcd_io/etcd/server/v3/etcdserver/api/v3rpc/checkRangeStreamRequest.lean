@@ -40,7 +40,7 @@ abbrev v3rpc.checkRangeStreamRequest.spec : Prop :=
   {{ (err : GoInterface), RET #err; txn.rangeRequestAt r dq o ∗
       match v3rpc.rangeCheck o with
       | some e => txn.errVarIs e.var err
-      | none => ⌜err = GoInterface.nil ↔ v3rpc.streamOk o⌝ }}
+      | none => ⌜err = GoInterface.nil ↔ v3rpc.streamOk o⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
 
 end spec
 

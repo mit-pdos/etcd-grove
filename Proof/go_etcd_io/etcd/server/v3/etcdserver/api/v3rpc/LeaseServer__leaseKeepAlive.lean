@@ -132,7 +132,7 @@ local macro "ka_send" t:term:max : tactic => `(tactic| (
       · iexact Hmsg
       iexact HDn
     iintro !> %serr Hsr
-    icases Hsr with (⟨%Hserr, Hstt⟩ | ⟨%Hne', #Hse', #Hsok, Hstt⟩)
+    icases Hsr with (⟨%Hserr, Hstt⟩ | ⟨-, %Hne', #Hse', #Hsok, Hstt⟩)
     rotate_left
     · ihave #Hsv := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hsok
       rcases serr with ei | _

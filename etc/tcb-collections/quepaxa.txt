@@ -55,7 +55,7 @@ axiom Perennial.raxos.msg.pbEmptyT_repReg 2894541899000587889
 axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 17371396103304723780
 axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 12391797468748856140
 axiom grpc.ClientConn.Invoke.wp_proof 17786677294100146099
-axiom grpc.Server.Serve.wp_proof 18037011839070937256
+axiom grpc.Server.Serve.wp_proof 9493976061680487206
 axiom grpcCliPI_preface 8398850085999165189
 axiom proto.EqualStatus.implOk 8659041911876047228
 axiom strings.ToLower.implOk 14179716517871294689

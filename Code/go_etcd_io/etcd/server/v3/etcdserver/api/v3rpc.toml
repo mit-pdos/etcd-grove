@@ -39,6 +39,8 @@ translate = ["!*",
   "quotaKVServer.Txn", "quotaKVServer.Range", "quotaKVServer.DeleteRange", "newBackendQuota",
   # the client's `kv.Compact` (2026-11-01): the wrapper's promoted `Compact`
   "quotaKVServer.Compact",
+  # #101 item 7 (2026-12-21): the wrapper's promoted `RangeStream` (the embedded service's)
+  "quotaKVServer.RangeStream",
   "newUnaryInterceptor", "newLogUnaryInterceptor",
   # the watch slice's unit W-S: watch.go with bodies (the metrics names only)
   "watchServer", "NewWatchServer", "GetProgressReportInterval", "SetProgressReportInterval",

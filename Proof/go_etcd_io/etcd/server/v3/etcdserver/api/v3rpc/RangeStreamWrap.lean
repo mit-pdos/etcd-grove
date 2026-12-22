@@ -75,7 +75,10 @@ theorem streamSendOk_of_srvStreamIs {Req Rep : StreamMsg GF} (st : GoInterface) 
   · iframe
   iintro !> %err Hout
   iapply HΦ
-  iapply HΞ $$ Hout
+  iapply HΞ
+  icases Hout with (H1 | ⟨-, H2⟩)
+  · ileft; iexact H1
+  · iright; iexact H2
 
 /-- `rangeSendOk` is `v3rpc.streamSendOk` (the same contract on a stream's `Send`). -/
 theorem rangeSendOk_iff_streamSendOk (rs : GoInterface) (Ψ : Loc → IProp GF)

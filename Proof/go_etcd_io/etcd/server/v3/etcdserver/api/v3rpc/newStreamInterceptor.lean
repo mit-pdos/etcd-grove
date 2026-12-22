@@ -122,8 +122,12 @@ theorem v3rpc.wrapper_rawW
   iunfold v3rpc.ccHandle at Hcc'
   icases Hcc' with ⟨%c0, %γ0, %cancel, %e, %γp, %Hc1, -, #Hfield, -⟩
   ihave #HtrC := srvRawStreamIs_trace _ γ Req Rep Up Dn ci cd $$ Hss
+  ihave #HssT := Hss
+  iunfold srvRawStreamIs at HssT
+  icases HssT with ⟨%si'', %Hsi'', -, -, #HSend, -⟩
+  cases Hsi''
   ihave #Hss := srvRawStreamIs_old _ γ Req Rep Up Dn ci cd $$ Hss
-  icases Hss with ⟨%si', %Hsi, -, #HRecv, #HSend, -, -, #Hrc, #HlibC, #HspC, #HnetC⟩
+  icases Hss with ⟨%si', %Hsi, -, #HRecv, -, -, -, #Hrc, #HlibC, #HspC, #HnetC⟩
   ihave #Hcause := v3rpc.ctxCauseOk_cancellable l c ci cd' $$ [Hcc Hcf]
   · iframe #
     iapply ctxCauseOk_of_runCtx; iexact Hrc
