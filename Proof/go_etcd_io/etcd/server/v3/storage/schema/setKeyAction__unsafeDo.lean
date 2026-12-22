@@ -6,6 +6,8 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.setKeyAction__unsafeDo
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.restoreFieldValueAction
 
+public import Proof.ReceiptTactics
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -29,13 +31,14 @@ theorem schema.setKeyAction.unsafeDo.wp_proof
     schema.setKeyAction.unsafeDo.spec (GF := GF) (hG := hG) := by
   intro a tx P M Q
   wp_start as ⟨HP, #Hr, #Hw⟩
-  wp_auto
+  wp_take_receipt as Hrc
+  (try wp_auto)
   wp_apply (hRes tx a.Bucket' a.FieldName' P M) $$ [$HP] as %r ⟨%ss, #Hrs, HM⟩
   · iexact Hr
   (try wp_auto)
   ihave #Hw' := Hw $$ %ss
   iunfold schema.putDoes at Hw'
-  wp_apply Hw' $$ HM as HQ
+  wp_apply Hw' $$ [$HM $Hrc] as HQ
   (try wp_auto)
   iapply HΦ
   iexists ss

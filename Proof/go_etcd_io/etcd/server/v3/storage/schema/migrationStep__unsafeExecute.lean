@@ -64,9 +64,9 @@ private theorem svAct_does
     · iframe Hrd
       iintro !> %ss
       unfold schema.putDoes
-      iintro %Φ' !> HT HΦ'
+      iintro %Φ' !> ⟨HT, Hrc⟩ HΦ'
       iunfold schema.svPutSpec at Hp
-      wp_apply Hp $$ %b %k %e %([] : GoString) %hV [$HT] as HT
+      wp_apply Hp $$ %b %k %e %([] : GoString) %hV [$HT $Hrc] as HT
       · iframe Hb Hk He
       iapply HΦ' $$ HT
     iapply HΦ
@@ -84,9 +84,9 @@ private theorem svAct_does
     · iframe Hrd
       iintro !> %ss
       unfold schema.deleteDoes
-      iintro %Φ' !> HT HΦ'
+      iintro %Φ' !> ⟨HT, Hrc⟩ HΦ'
       iunfold schema.svDeleteSpec at Hd
-      wp_apply Hd $$ %b %k [$HT] as HT
+      wp_apply Hd $$ %b %k [$HT $Hrc] as HT
       · iframe Hb Hk
       iapply HΦ' $$ HT
     iapply HΦ

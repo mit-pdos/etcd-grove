@@ -104,7 +104,8 @@ theorem schema.newPlan.wp_proof
     ihave Hinv : (∃ (cur : github_com.Masterminds.semver.v3.Version) (pl : GoSlice) (l : List migrationStep)
         (e : GoInterface),
         "current" ∷ current_ptr ↦ cur ∗ "target" ∷ target_ptr ↦ t1 ∗ "plan" ∷ plan_ptr ↦ pl ∗
-        "%Hcur" ∷ ⌜cur.major' = target.major' ∧ (cur.minor' = current.minor' ∨ schema.planAccepts current target)⌝ ∗
+        "%Hcur" ∷ ⌜cur.major' = target.major' ∧ (cur.minor' = current.minor' ∨
+          (uint.Z target.minor' < uint.Z current.minor' → scKey current ∧ 5 ≤ uint.Z cur.minor'))⌝ ∗
         "#Hsts" ∷ (□ ∀ st, ⌜st ∈ l⌝ -∗ schema.migStepOk st) ∗
         "Hpl" ∷ pl ↦* l ∗ "Hcap" ∷ ownSliceCap migrationStep pl (DFrac.own 1) ∗ "err" ∷ err_ptr ↦ e ∗
         "HΦ" ∷ (∀ (p : GoSlice) (err : GoInterface), ((∃ sts : List migrationStep, p ↦*□ sts ∗
@@ -161,18 +162,24 @@ theorem schema.newPlan.wp_proof
         isplitr
         · ipureintro
           rw [htgt]
-          refine ⟨Hcur.1, Or.inr ?_⟩
-          rcases Hcur.2 with hm | hp
-          · refine ⟨hmaj, fun hlt => ?_⟩
-            have hnu : decide (uint.Z cur.minor' < uint.Z t1.minor') = false := by
-              rw [hm, ht1]; simp only [_root_.decide_eq_false_iff_not]; omega
-            have hk := hkey rfl
-            simp only [hnu, Bool.false_eq_true, ↓reduceIte] at hk
+          have hk := hkey rfl
+          refine ⟨Hcur.1, Or.inr fun hlt => ?_⟩
+          have hT : t1.minor' = target.minor' := by rw [ht1]
+          by_cases hup : uint.Z cur.minor' < uint.Z t1.minor'
+          · rcases Hcur.2 with hm | hp
+            · exfalso; rw [hm, hT] at hup; omega
+            · obtain ⟨h1, h2⟩ := hp hlt
+              refine ⟨h1, ?_⟩
+              simp only [_root_.decide_eq_true hup, ↓reduceIte]
+              word
+          · have hnu : decide (uint.Z cur.minor' < uint.Z t1.minor') = false := decide_eq_false hup
+            simp only [hnu, Bool.false_eq_true, ↓reduceIte] at hk ⊢
             unfold scKey at hk ⊢
             simp only at hk
-            rw [hmaj, ← Hcur.1, ← hm]
-            exact hk
-          · exact hp
+            refine ⟨?_, by obtain ⟨-, h6, -⟩ := hk; word⟩
+            rcases Hcur.2 with hm | hp
+            · rw [hmaj, ← Hcur.1, ← hm]; exact hk
+            · exact (hp hlt).1
         · iintro !> %st' %h
           rcases List.mem_append.1 h with h | h
           · iapply Hsts $$ %st' %h
@@ -194,7 +201,7 @@ theorem schema.newPlan.wp_proof
       · ipureintro; intro _
         rcases Hcur.2 with h | h
         · exact ⟨hmaj, fun hlt => by rw [← h, hm] at hlt; omega⟩
-        · exact h
+        · exact ⟨hmaj, fun hlt => by rw [← hm]; exact h hlt⟩
   · -- different majors: logged, and an error
     wp_apply hStr $$ [$current] as current
     wp_apply hZStr as %f1 -

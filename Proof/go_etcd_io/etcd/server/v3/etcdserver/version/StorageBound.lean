@@ -21,17 +21,18 @@ etcd's version moves at a pin bump, this moves with it (B7, 2026-12-04,
 `notes/axiom-review/semver-parse.md`), and `clusterMMOk` (`apply/InvRequest.lean`), which bounds the cluster's version by it, is reviewed again. -/
 def apply.serverVersionStr : GoString := go!"3.8.0-alpha.0"
 
-/-- **A value of `meta/storageVersion` a server of this version can migrate from without `MinimalEtcdVersion`**: if it
-parses to a version with this server's `major.minor`, its patch number is `0`, so it is not above the server's
-`major.minor.0` (`storageVersionOk.svAccepts`). Bytes that do not parse, and versions of another `major.minor`, are not
-bounded: `schema.UnsafeDetectSchemaVersion` reads the first as no version, and `schema.newPlan` handles or refuses the
-second before `UnsafeMigrate` compares anything. etcd writes only `major.minor.0` versions and the empty string there. -/
+/-- **A value of `meta/storageVersion` that is a `major.minor.0` version, if it is a version at all**: what lets a server
+migrate from it without `MinimalEtcdVersion`. `schema.UnsafeMigrate` is called with a `major.minor.0` target and calls
+`MinimalEtcdVersion` only for an empty plan (the stored `major.minor` is the target's) at a target below the stored version,
+so only for a stored patch above `0` (`storageVersionOk.svAccepts`: at this server's version; the target can also be the
+`major.minor.0` of a `3.0.x` cluster version, `apply.clusterMMOk`, so the bound is not of the server's `major.minor` only).
+Bytes that do not parse are not bounded: `schema.UnsafeDetectSchemaVersion` reads them as no version. etcd writes only
+`major.minor.0` versions and the empty string there. -/
 def storageVersionOk (v : GoString) : Prop :=
-  ∀ f fs, semver.parseFields v = some f → semver.parseFields apply.serverVersionStr = some fs →
-    f.1 = fs.1 → f.2.1 = fs.2.1 → f.2.2.1 = W64 0
+  ∀ f, semver.parseFields v = some f → f.2.2.1 = W64 0
 
 theorem storageVersionOk_nil : storageVersionOk [] := by
-  intro f fs h
+  intro f h
   exact absurd h (by rw [show semver.parseFields [] = none by decide]; simp)
 
 /-- **A stored version of this server's `major.minor` is not above its `major.minor.0`**. -/
@@ -51,7 +52,7 @@ theorem storageVersionOk.svAccepts [GooseExts] {v : GoString}
       obtain rfl := Option.some.inj hs
       have h1' : f.1 = fs.1 := h1
       have h2' : f.2.1 = fs.2.1 := h2
-      have h3 := h f fs hf hfs h1 h2
+      have h3 := h f hf
       intro o
       unfold semver.lessThan semver.compare semver.cmpSeg
       simp only [h1', h2', h3, Int.lt_irrefl, ↓reduceIte, ne_eq, not_true_eq_false, true_and]

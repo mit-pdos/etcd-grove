@@ -972,6 +972,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo__
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.IsValidClusterVersionChange
 public import Proof.go_etcd_io.etcd.api.v3.version.LessThan
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__UpdateClusterVersionIfNeeded
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__UpdateStorageVersionIfNeeded
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__decideClusterVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.Monitor__membersMinimalServerVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.MustDetectDowngrade
@@ -5189,6 +5190,10 @@ theorem v3compactor.Revision.wp_Resume :
 theorem v3compactor.wp_New [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v3compactor.New.spec (GF := GF) (hG := hG) :=
   v3compactor.New.wp_proof zap.wp_NewNop clockwork.wp_NewRealClock v3compactor.wp_newPeriodic v3compactor.wp_newRevision fmt.wp_Errorf v3compactor.Periodic.wp_Run v3compactor.Periodic.wp_Stop v3compactor.Periodic.wp_Pause v3compactor.Periodic.wp_Resume v3compactor.Revision.wp_Run v3compactor.Revision.wp_Stop v3compactor.Revision.wp_Pause v3compactor.Revision.wp_Resume
+
+theorem version.Monitor.wp_UpdateStorageVersionIfNeeded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    version.Monitor.UpdateStorageVersionIfNeeded.spec (GF := GF) (hG := hG) :=
+  version.Monitor.UpdateStorageVersionIfNeeded.wp_proof semver.wp_New semver.Version.wp_Major semver.Version.wp_Minor semver.Version.wp_String zap.wp_String zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Error
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=

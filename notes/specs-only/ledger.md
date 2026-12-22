@@ -66180,3 +66180,40 @@ assumption that the proxy metrics register successfully.
   image certificates get its row beside `claimNum`. `batchTx.UnsafePut.spec` (the unbuffered writer's) has no value premise and
   does not change.
 - **Decision.** Placement approved by the coordinator; no objection from coordinator E (#102 7965047814).
+
+### 2026-12-22, #102 item 11 stage 2, `storageVersionOk` bounds every stored version
+
+- **Spec and defect.** `storageVersionOk` bounded only a stored version of the server's own `major.minor` (3.8). A cluster version may
+  also be `3.0.x` with any patch (`apply.clusterMMOk`, `semverAtMostServer`), and `UpdateStorageVersionIfNeeded` returns early only at
+  exactly `3.0.0` (`cv.String() == version.MinClusterVersion`). At a cluster version `3.0.1` the target is `3.0.0`; a stored `3.0.5`, brought in
+  by `applySnapshot` between the monitor's read and `UnsafeMigrate`'s, gives an empty plan and reaches `MinimalEtcdVersion`.
+- **Evidence.** Read (`server/etcdserver/version/monitor.go`, `adapters.go`, `storage/schema`), not run.
+- **Change.** `storageVersionOk v`: if `v` parses, its patch is `0`, whatever its `major.minor`. It implies the old one, so
+  `storageVersionOk.svAccepts` (the link to `apply.serverVersionStr`) stands. Every value etcd writes there satisfies it.
+- **Rejected.** `clusterMMOk`'s first case at exactly `3.0.0`: it changes `semverAtMostServer` and what the membership specs admit.
+- **Decision.** Stronger than what the coordinator approved ("tied to `serverVersionStr`"): reported, for the coordinator's and E's confirmation.
+
+### 2026-12-22, #102 item 11 stage 2, `planAccepts` bounds a downgrade's target
+
+- **Spec and defect.** `newPlan`'s post (`schema.planAccepts cur tgt`) allowed a downgrade to any lower minor version. The caller's target
+  can be `3.0.0` (a cluster version `3.0.x`), and from it `UnsafeMigrate`'s premise (what is detected is not above the target)
+  does not follow: a stored `3.8.0` is above `3.0.0`.
+- **Evidence.** The code refuses it: each step down asks `schemaChanges` for the current minor, which has `3.6` to `3.8` only, so no plan
+  goes below `3.5`. Proved.
+- **Change.** `planAccepts`: if the target's minor is lower, `cur` is an `scKey` and the target's minor is at least `5`. Stronger post, no caller weakened.
+
+### 2026-12-22, #102 item 11 stage 2, the storage monitor's specs, and a receipt per migration write
+
+- **Spec and defect.** `schema.svPutSpec`/`svDeleteSpec` (what `UnsafeMigrate` asks of its caller's batch transaction) are persistent
+  triples from `Tok` to `Tok`, so any number of writes; the backend's `UnsafePut` and `UnsafeDelete` count the session's operations in an
+  `int` and need room for one more, which such a triple cannot give.
+- **Change.** Each write takes a time receipt `⧗ 1` too (a step of the calling function's own), so the caller's `Tok` can hold the count
+  below `receiptBound`. A weaker obligation on the caller; `UnsafeMigrate.spec`'s text is unchanged.
+- **New.** `Monitor.UpdateStorageVersionIfNeeded.spec`, over the four `Server` methods it calls (`version.storageServerOk`):
+  `UpdateStorageVersion` is asked only for the `major.minor.0` of a cluster version, `3.0` or this server's (`apply.clusterMMOk`). The code
+  returns early at exactly `3.0.0`, so a target `3.0.0` is reachable from `3.0.x`, and the adapter must accept it.
+- **New.** `serverVersionAdapter.UpdateStorageVersion.spec`, and `EtcdServer.StorageVersion.specLend`/`serverVersionAdapter.GetStorageVersion.specLend`
+  beside the existing specs. The latter need a share of the live flag `γlv`, which the monitor's goroutine does not have; the variants
+  take what the caller lends instead (`srvBkLend`: for the time of `s.bemu`'s read lock, a reader's token and the shared contract of the
+  current backend). `UpdateStorageVersion` rests on `svBackendLaw` (a real backend checks the value at `meta/storageVersion`, the check
+  being `storageVersionOk`), a hypothesis of its `wp_proof` until the backend part of this stage sets `mvcc.KBReal.P`'s `VK`.

@@ -9,6 +9,8 @@ public import Spec.github_com.Masterminds.semver.v3.Version__Major
 public import Spec.github_com.Masterminds.semver.v3.Version__Minor
 public import Spec.github_com.Masterminds.semver.v3.Version__String
 
+public import Proof.ReceiptTactics
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -40,7 +42,8 @@ theorem schema.UnsafeSetStorageVersion.wp_proof
   icases Hsi with ⟨⟨%mb, #Hmb, -⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%svk, #Hsvk, #Hsvkb⟩, -⟩
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
-  wp_auto
+  wp_take_receipt as Hrc
+  (try wp_auto)
   wp_apply hMaj $$ [$Hv] as Hv
   wp_apply hMin $$ [$Hv] as Hv
   wp_apply hNew as %n ⟨-, %o, #Hn⟩
@@ -51,7 +54,7 @@ theorem schema.UnsafeSetStorageVersion.wp_proof
   (try wp_auto)
   ipersist Hbs
   iunfold schema.svPutSpec at Hput
-  wp_apply Hput $$ %mb %svk %bs %(semver.render (github_com.Masterminds.semver.v3.Version.mk x.major' x.minor' (W64 0) go!"" go!"" o)) %rfl [$HT] as HT
+  wp_apply Hput $$ %mb %svk %bs %(semver.render (github_com.Masterminds.semver.v3.Version.mk x.major' x.minor' (W64 0) go!"" go!"" o)) %rfl [$HT $Hrc] as HT
   · iframe Hmb Hsvkb; iexact Hbs
   (try wp_auto)
   iapply HΦ

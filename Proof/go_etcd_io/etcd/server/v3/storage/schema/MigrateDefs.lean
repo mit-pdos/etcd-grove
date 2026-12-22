@@ -35,10 +35,11 @@ def schema.svDetects (SV : GoString → Prop) (v : github_com.Masterminds.semver
   (∃ s, SV s ∧ semver.parse s = some v) ∨ ∃ o, v = verOf (W64 3) (W64 5) o
 
 /-- What holds of `cur` and `tgt` when `newPlan` plans the migration from `cur` to `tgt` without an error: they have the
-same major version, and `cur` is of a minor version `schemaChanges` knows (`scKey`) if `tgt`'s is lower. The patch and
+same major version, and if `tgt`'s minor version is lower, `cur`'s is one `schemaChanges` knows (`scKey`) and `tgt`'s is at least
+`5` (each step down needs an entry of the version it leaves, and the lowest is `3.6`'s). The patch and
 the prerelease are of any value: `newPlan` ignores them. -/
 def schema.planAccepts (cur tgt : github_com.Masterminds.semver.v3.Version) : Prop :=
-  cur.major' = tgt.major' ∧ (uint.Z tgt.minor' < uint.Z cur.minor' → scKey cur)
+  cur.major' = tgt.major' ∧ (uint.Z tgt.minor' < uint.Z cur.minor' → scKey cur ∧ 5 ≤ uint.Z tgt.minor')
 
 /-- The values a migration puts at the storage version's key: the empty string (the `3.6` step's action) and
 `major.minor.0` printed (`UnsafeSetStorageVersion`, of a step's target). -/
@@ -150,10 +151,11 @@ theorem schema.svRangeSpecIn_frame (r : GoInterfaceOk) (SV : GoString → Prop) 
   · iframe HT HG
 
 /-- **The put of the storage version, of a value in `V`**: `tx.UnsafePut(Meta, MetaStorageVersionName, val)`, holding
-`Tok`, for every `val` holding (read-only) a value that satisfies `V`; no other value is put. -/
+`Tok`, for every `val` holding (read-only) a value that satisfies `V`; no other value is put. The caller gives a time receipt of
+a step of its own, which counts the put (the backend counts a session's operations in an `int`). -/
 def schema.svPutSpec (tx : GoInterfaceOk) (V : GoString → Prop) (Tok : IProp GF) : IProp GF :=
   iprop(□ ∀ (b : GoInterface) (key val : GoSlice) (bs : GoString), ⌜V bs⌝ -∗
-    {{ globalAddr schema.Meta ↦□ b ∗ key ↦*□ schema.svKeyBytes ∗ val ↦*□ bs ∗ Tok }}
+    {{ globalAddr schema.Meta ↦□ b ∗ key ↦*□ schema.svKeyBytes ∗ val ↦*□ bs ∗ Tok ∗ ⧗ 1 }}
       (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #b)) (Val #key)) (Val #val))
     {{ RET #(); Tok }})
 
@@ -171,10 +173,11 @@ theorem schema.svPutSpec_mono (tx : GoInterfaceOk) (V V' : GoString → Prop) (T
   iapply H $$ %b %key %val %bs
   ipureintro; exact h _ hbs
 
-/-- **The delete of the storage version**: `tx.UnsafeDelete(Meta, MetaStorageVersionName)`, holding `Tok`. -/
+/-- **The delete of the storage version**: `tx.UnsafeDelete(Meta, MetaStorageVersionName)`, holding `Tok`, for a
+time receipt (`svPutSpec`'s). -/
 def schema.svDeleteSpec (tx : GoInterfaceOk) (Tok : IProp GF) : IProp GF :=
   iprop(□ ∀ (b : GoInterface) (key : GoSlice),
-    {{ globalAddr schema.Meta ↦□ b ∗ key ↦*□ schema.svKeyBytes ∗ Tok }}
+    {{ globalAddr schema.Meta ↦□ b ∗ key ↦*□ schema.svKeyBytes ∗ Tok ∗ ⧗ 1 }}
       (App (App (Val #(methods tx.ty go!"UnsafeDelete" tx.v)) (Val #b)) (Val #key))
     {{ RET #(); Tok }})
 
@@ -209,13 +212,13 @@ def schema.rangeDoes (tx : GoInterfaceOk) (b : GoInterface) (k : GoSlice) (P : I
     WP (App (App (App (App (Val #(methods tx.ty go!"UnsafeRange" tx.v)) (Val #b)) (Val #k)) (Val #(slice.nil))) (Val #(W64 1)))
       {{ Φ }})
 
-/-- `tx.UnsafePut(b, k, v)` runs from `P` to `Q`. -/
+/-- `tx.UnsafePut(b, k, v)` runs from `P`, for a time receipt (`svPutSpec`'s), to `Q`. -/
 def schema.putDoes (tx : GoInterfaceOk) (b : GoInterface) (k v : GoSlice) (P Q : IProp GF) : IProp GF :=
-  iprop({{ P }} (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #b)) (Val #k)) (Val #v)) {{ RET #(); Q }})
+  iprop({{ P ∗ ⧗ 1 }} (App (App (App (Val #(methods tx.ty go!"UnsafePut" tx.v)) (Val #b)) (Val #k)) (Val #v)) {{ RET #(); Q }})
 
-/-- `tx.UnsafeDelete(b, k)` runs from `P` to `Q`. -/
+/-- `tx.UnsafeDelete(b, k)` runs from `P`, for a time receipt, to `Q`. -/
 def schema.deleteDoes (tx : GoInterfaceOk) (b : GoInterface) (k : GoSlice) (P Q : IProp GF) : IProp GF :=
-  iprop({{ P }} (App (App (Val #(methods tx.ty go!"UnsafeDelete" tx.v)) (Val #b)) (Val #k)) {{ RET #(); Q }})
+  iprop({{ P ∗ ⧗ 1 }} (App (App (Val #(methods tx.ty go!"UnsafeDelete" tx.v)) (Val #b)) (Val #k)) {{ RET #(); Q }})
 
 instance schema.rangeDoes_persistent (tx : GoInterfaceOk) (b : GoInterface) (k : GoSlice) (P : IProp GF)
     (M : List GoSlice → IProp GF) : Persistent (schema.rangeDoes tx b k P M) := by
