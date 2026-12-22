@@ -66042,6 +66042,7 @@ by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
   non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
   is no longer reached and is kept.
 - **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
 ### 2026-12-22, #102 item 1, gRPC proxy request conversion
 
 The proxy builds a fresh client operation from the wire request. The existing
