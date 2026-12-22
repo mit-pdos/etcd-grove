@@ -3860,7 +3860,7 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
   isplitl [HΨc]
   · iexact HΨc
   isplitr
-  · iintro !> %d %h1 %h2 -; iapply HΨo $$ %d %h1 %h2
+  · iintro !> %d %h1 %h2 %h3; iapply HΨo $$ %d %h1 %h2 %h3
   isplitl [Hf]
   · isplit
     · iintro #Hr

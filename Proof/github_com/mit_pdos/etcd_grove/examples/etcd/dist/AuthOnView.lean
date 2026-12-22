@@ -242,6 +242,22 @@ theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iexact H
 
+/-- `authHistAuT_of_V` for any of the requests `rq m` (`v3rpc.authHistAuTF`). -/
+theorem authHistAuTF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
+    (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ (∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) ⊢
+      v3rpc.authHistAuTF T E ρ tok C rq Q := by
+  unfold v3rpc.authHistAuTF
+  iintro ⟨#HM, H⟩
+  iexists (hdrBindV cl tok)
+  isplitr
+  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
+  iintro %m %hm
+  rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
+  iapply H; ipureintro; exact hm
+
 /-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuT_of_V`:
 at the reply's prefix of the requested log above the caller's `L₀` (`reqLbRes`, #101 item 6 S2, 2026-12-21;
 until then the member's committed prefix converted to the requested one, `srvReqLogLb_of_rlogLb`, at the member's

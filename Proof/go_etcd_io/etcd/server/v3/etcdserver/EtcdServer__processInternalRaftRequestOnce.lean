@@ -739,7 +739,9 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
             · -- (hServe G2) the store's error with why: the flag read `true`
               have hne : (GoInterface.ok aei : GoInterface) ≠ GoInterface.nil := by intro h; cases h
               ihave ⟨#Hinv, #Hon⟩ := HaWhy $$ %hne
-              ihave #HaV := authErrVarIs_of_authApplyErrIs _ $$ HaE0
+              ihave #HaV : authErrVarIs (GoInterface.ok aei) $$ []
+              · iunfold authApplyErrIs at HaE0
+                icases HaE0 with ⟨-, #H⟩; iexact H
               iapply propFailIs_auth E.authMode _ $$ [$HaV $Hinv]
               iintro !> -
               iexists 0

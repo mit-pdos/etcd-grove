@@ -669,7 +669,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt [HasExt reflectExt] (γil : GNam
           (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
       ihave #HpR : putRejTie ar rq sa out $$ []
       · first
-        | exact putRejTie_nonPut ar rq sa out (by first | assumption | (intro h; simp_all) | (rw [hl.1]; decide) | (rw [hg.1]; decide))
+        | exact putRejTie_nonPut ar rq sa out (by first | assumption | (rw [hl.1]; decide) | (rw [hg.1]; decide) | (intro h; simp_all))
         | sorry -- W1 (1)
       ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
       · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
