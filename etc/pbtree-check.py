@@ -23,9 +23,13 @@ proofs relate the values), nor a leaf's Lean type.
 It parses the Lean source (no build). What it cannot parse, it reports and FAILS on: a `.strct` it
 did not reach, a helper it cannot resolve, a `tree :=` it cannot follow, a message without a dump.
 Mismatches listed in etc/pbtree-known.txt do not fail (`-v` prints them, the summary counts them), which
-does not say they are right (notes/axiom-review/wire-trees-trace.md is their trace). A listed one that is gone fails. The trees of Pb*Auth*.lean and the headers cannot be listed.
+does not say they are right (notes/axiom-review/wire-trees-trace.md is their trace). The list only
+shrinks: a mismatch that is not listed fails, with `--update` too, and a listed one that is gone fails
+until `--check --update` removes its line. The trees of Pb*Auth*.lean and the headers cannot be listed.
 
-    etc/pbtree-check.py                  check (exit 1 on a mismatch or something not parsed)
+    etc/pbtree-check.py --check          check (exit 1 on an unlisted mismatch, a stale line of the list or
+                                         something not parsed); also without the flag
+    etc/pbtree-check.py --check --update ... and remove the list's stale lines; it never adds one
     etc/pbtree-check.py -v               ... and list every tree
     etc/pbtree-check.py --dump F         read a saved `gen-pbschema.py --print-dump`
     etc/pbtree-check.py --replace P=F    read F in place of the repository's file P (to test the
@@ -777,10 +781,14 @@ def imports_of(mod, files):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="the default")
+    ap.add_argument("--update", action="store_true", help="with --check: remove the list's stale lines")
     ap.add_argument("--dump")
     ap.add_argument("--replace", action="append", default=[], metavar="PATH=FILE")
     ap.add_argument("-v", "--verbose", action="store_true")
     a = ap.parse_args()
+    if a.update and (not a.check or a.replace):
+        ap.error("--update goes with --check, and not with --replace")
     rep = dict(r.split("=", 1) for r in a.replace)
     r = subprocess.run(["git", "grep", "--untracked", "-lE", r"VTree|\.strct\b|^\s+tree := |ProtoWire|: go\.GoType :=|→ go\.GoType",
                         "--", "Proof/*.lean", "Spec/*.lean"], capture_output=True, text=True, cwd=ROOT)
@@ -819,9 +827,16 @@ def main():
         else:
             print("pbtree MISMATCH: " + " | ".join(k))
             fail = True
-    for k, used in known.items():
-        if not used and not never_known(k[0]):
-            print("pbtree: listed in " + KNOWN + " but gone: " + " | ".join(k))
+    gone = {" | ".join(k) for k, used in known.items() if not used and not never_known(k[0])}
+    if a.update and gone and not ck.unparsed:
+        lines = open(kp).read().splitlines(keepends=True)
+        with open(kp, "w") as f:
+            f.writelines(ln for ln in lines if ln.rstrip("\n") not in gone)
+        for g in sorted(gone):
+            print("pbtree: removed from " + KNOWN + ": " + g)
+    else:
+        for g in sorted(gone):
+            print("pbtree: listed in " + KNOWN + " but gone (--check --update removes it): " + g)
             fail = True
     for p, line, name, msg in sorted(ck.unparsed):
         print(f"pbtree NOT PARSED: {p}:{line}: {name}: {msg}")

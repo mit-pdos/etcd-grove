@@ -1,10 +1,12 @@
-# Trees that DIFFER from their Go struct (etc/pbtree-check.py). Traced 2026-12-22: no axiom found false; see
-# notes/axiom-review/wire-trees-trace.md. Listing a tree here does not say that it is right.
-# `file | tree | mismatch`, as the check prints them. Listed when the check was added (2026-12-22), for
-# trees already on `lean`: all leave fields out, i.e. store the zero value; none has a wrong name, type or
-# order. The comments below report what each tree's source says about it. An entry that no longer occurs
-# fails the check. The trees of etcdserverpb/PbAuth*.lean, PbRespHeader*.lean and authpb
-# may not be listed.
+# Trees that DIFFER from their Go struct (etc/pbtree-check.py), as `file | tree | mismatch`. All leave
+# fields out, i.e. store the zero value; none has a wrong name, type or order. Listing a tree here does not
+# say that it is right. Traced 2026-12-22: no axiom found false; see
+# notes/axiom-review/wire-trees-trace.md. coordinator-E accepted this file (#102 7964841391).
+# This list only shrinks. `etc/pbtree-check.py --check` fails on a mismatch that is not listed and on a line
+# whose mismatch is gone; `--check --update` removes such lines, never adds one, and still fails on an
+# unlisted mismatch. The trees of etcdserverpb/PbAuth*.lean, PbRespHeader*.lean and authpb may not be
+# listed. The comments below report what each tree's source says about it. The repair of all of them:
+# notes/STATUS.md, "Wire trees that leave fields out".
 
 # `emptyRepTree` (client/v3/InvAuthConn.lean) stores no field. Its docstring: "The store of a reply the
 # client does not read: nothing (its `Header` left `nil`: the model does not hold it)". etcd's server sets
