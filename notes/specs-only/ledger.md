@@ -66209,3 +66209,17 @@ member turns `fl n` into a floor of its store before it runs the handler, holdin
   starts already have it (`srvRootAuth`). A strengthening: it is what `healthReadSrv` needs of a member before it is ready.
 - **Trust.** Nothing trusted changes.
 - **Decision.** Item lead's brief (zeldovich-proving-3, health).
+### 2026-12-22, #102 item 8, `client/v3/mirror`
+
+- **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
+  capacity, `ownSliceCap w8 keySl (own 1)`. Evidence: `SyncBase` computes its next start key as
+  `append(resp.Kvs[n-1].Key, 0)`, which writes there. The decoder allocates each key for it alone
+  (`treeWp_bytes` already gave the capacity; `examples/axiomcx/respkvown` now writes it, under `-race`).
+  `rangeRespMsgO_freeze` splits a reply into its read-only message and the capacities.
+- **`WithSort.specRes`**: `WithSort` for every target and order. `WithSort.spec` excludes the ascending sort
+  by key, whose closure writes the `order` it captured; `SyncBase` passes exactly that.
+- **`syncer.SyncBase.spec`** describes the responses as pages of a copy: the error channel closed without an
+  error means that all pages together are the prefix's key-values at the syncer's revision (`mirrorBase`). The
+  pages may be answered by different members, so the caller's read must give states of one history
+  (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
+  request it makes, so it serves the single-process and the distributed watch.
