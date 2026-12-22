@@ -1,0 +1,16 @@
+# go.etcd.io/etcd/client/v3/naming/endpoints (#102 item 7, 2026-12-22): the endpoints of a service kept in
+# etcd, with bodies: `NewManager` and every method of the manager.
+translate = [
+  "!*",
+  "Endpoint", "Operation", "Add", "Delete", "Update", "WatchChannel", "Key2EndpointMap", "UpdateWithOpts",
+  "NewAddUpdateOpts", "NewDeleteUpdateOpts", "Manager",
+  "endpointManager", "NewManager", "endpointManager.Update", "endpointManager.AddEndpoint",
+  "endpointManager.DeleteEndpoint", "endpointManager.NewWatchChannel", "endpointManager.watch",
+  "endpointManager.List",
+]
+imports = ["!*", "context", "encoding/json", "errors", "strings", "go.uber.org/zap",
+  "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "go.etcd.io/etcd/client/v3",
+  "go.etcd.io/etcd/client/v3/naming/endpoints/internal"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
