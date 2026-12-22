@@ -74,7 +74,7 @@ theorem writerAdminOpsCrBootOpt [HasExt reflectExt] [ExtSemantics Fs.fsExt] [Fs.
     let Post : IProp GF := iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
     ihave ⟨-, Hr⟩ := admin_ready Ew Ch p stl opts hopt.2 d hdB R T γa hM γr.kv A m rq ht hd hdec hv
-      ha hna hdet hs hl x.log Pre Q Post True $$ [$Hpkg $Hu $Hauth $Hget $Hbatch $Hforce $Hkv $Hpre $Hinit]
+      ha hna hk hdet hs hl x.log Pre Q Post True $$ [$Hpkg $Hu $Hauth $Hget $Hbatch $Hforce $Hkv $Hpre $Hinit]
     imodintro
     iframe Hnx Hcall
     iexists p

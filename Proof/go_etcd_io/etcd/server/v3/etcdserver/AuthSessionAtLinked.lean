@@ -60,7 +60,7 @@ theorem forceCommitAt_of_installPre (stl : Loc) (γa : auth.AuthNames) (T : auth
   iunfold authInstallPre at Hins
   icases Hins with ⟨-, #Hw, -⟩
   iunfold authWAtHook at Hw
-  icases Hw with ⟨-, -, -, #Hfc⟩
+  icases Hw with ⟨-, -, -, #Hfc, -⟩
   iunfold beOn at Hon
   icases Hon with ⟨%abl, %lg, ⟨%Hab, -⟩, #Hbe, #Hlg⟩
   subst Hab

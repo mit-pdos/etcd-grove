@@ -114,7 +114,7 @@ theorem admin_ready [HasExt reflectExt] [HasExt idIssueExt] [ExtSemantics Fs.fsE
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : uint.Z γk.c0 < uint.Z m.index)
     (ha : adminDispatchKind (apply.dispatchKind rq) = true)
-    (hna : apply.needAdminPermission rq = true) (hdet : authDet rq (kvAuth γk A))
+    (hna : apply.needAdminPermission rq = true) (hk : apply.adminKindOk rq) (hdet : authDet rq (kvAuth γk A))
     (hs : List auth.AuthState) (hl : hs.getLast? = some (kvAuth γk A))
     (log : mvcc.Log) (Pre Q Post : IProp GF) (AG : Prop) :
     let W := adminWC store d.be γa (E.Pk d) E.f T (apply.bkWT d)
@@ -215,6 +215,7 @@ theorem admin_ready [HasExt reflectExt] [HasExt idIssueExt] [ExtSemantics Fs.fsE
       iapply writerRoleRevokePermission_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs role key rangeEnd _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | _ => exact absurd (apply.adminReqOf_isStep rq hk _ had) id
   iintro ⟨#Hpkg, #Hu, #Hinv, #Hget, #Hbatch, #Hfc, Hkv, Hpre, Hinit⟩
   ihave Htie : E.BkTie d $$ []
   · rw [hdB]; iunfold srvBkTie; ipureintro; rfl
@@ -222,7 +223,7 @@ theorem admin_ready [HasExt reflectExt] [HasExt idIssueExt] [ExtSemantics Fs.fsE
   ihave ⟨-, Hrt⟩ := apply.bkRTOf_intro E d $$ [$Htie $Hrt]
   isplitl [Hwt]
   · iapply apply.bkWTFor_intro E d hdB $$ Hwt
-  iapply apply.adminReady_backend E Ch p opts rq log Pre Post W γa hs Own AG S hbackend
+  iapply apply.adminReady_backend E Ch p opts rq log Pre Post W γa hs Own AG S (apply.adminReqOf_isStep rq hk) hbackend
   iframe Hpkg Hu Hpre Hkv Hrt
   iunfold S
   iframe Hinv Hget Hbatch Hfc Hrun Hclose

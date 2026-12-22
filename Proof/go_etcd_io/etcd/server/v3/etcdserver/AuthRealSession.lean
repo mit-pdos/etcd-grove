@@ -306,6 +306,7 @@ theorem real_wAtHook
       DFrac.discard f (auth.authWTok γ.γc) sep_emp.symm
     iframe #
     iintro !> - -; iempintro
+  isplitr
   · iintro !> %abl %lg %W %Pk %Pr #Habl #Hb
     iunfold ablOn at Habl
     icases Habl with ⟨#Hbf, -⟩
@@ -322,6 +323,12 @@ theorem real_wAtHook
       iexact HFC
     iapply HΦ
     iexact HT
+  · iintro !> %abl' %lg' %W' %Pk' %Pr' %f' #Habl #Hb #Hpl
+    icases isBackend_b d.γB d.P W' Pk' d.be Pr' $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
+    iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W' Pk' iprop(emp) Pr' HPw hP abl' lg' DFrac.discard f'
+      (auth.authWTok γ.γc) sep_emp.symm (fun _ _ => iprop(False)) (fun _ _ => false_elim)
+    iframe #
+    iintro !> - -; iempintro
   iintro !> %abl' %lg' %W' %Pk' %f' #Habl #Hb #Hpl %-
   icases isBackend_b d.γB d.P W' Pk' d.be $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
   iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W' Pk' iprop(emp) (fun _ => iprop(True)) HPw hP abl' lg' DFrac.discard f'
