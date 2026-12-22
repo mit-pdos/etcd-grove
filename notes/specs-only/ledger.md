@@ -66110,6 +66110,19 @@ The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
 
+### 2026-12-22, #101, `grpcResolverAt`'s and `connBuilderOk`'s `Build` returns no error
+
+- **Spec and defect.** Both contracts (`Proof/google_golang_org/grpc/InvDial.lean`) let `Build` return any error whose
+  `Error()` returns (the 2026-12-03 entry on their error arm, superseded here). grpc-go fails the RPC with that error's
+  text unprefixed, or with the error itself if it has a status, so `grpc.ClientConn.Invoke.wp_proof`, which says a
+  description of `handlerDescs` is the handler's, was false for a program with its own resolver.
+- **Evidence.** `examples/axiomcx/resolverbuild` panics; Lean proved it does not, on `f4bd5da9c21`
+  (`notes/axiom-review/resolver-build-error.md`).
+- **Change.** The `Build` post is `⌜err = nil⌝ ∗ grpcResolverBuilt res S` in both. `connBuilderOk_passthrough` takes a
+  non-empty endpoint. No spec's statement text changes; the third case of `exitIdleMode.specCore` (a failed `Build`)
+  is no longer reached and is kept.
+- **Decision.** Coordinator E, #101 7958663069 (`grpcResolverAt`) and 7958734360 (`connBuilderOk`).
+
 ### 2026-12-22, #102 item 1, gRPC proxy request conversion
 
 The proxy builds a fresh client operation from the wire request. The existing
@@ -66124,3 +66137,18 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
+
+### 2026-12-22, #102 item 8, `client/v3/mirror`
+
+- **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
+  capacity, `ownSliceCap w8 keySl (own 1)`. Evidence: `SyncBase` computes its next start key as
+  `append(resp.Kvs[n-1].Key, 0)`, which writes there. The decoder allocates each key for it alone
+  (`treeWp_bytes` already gave the capacity; `examples/axiomcx/respkvown` now writes it, under `-race`).
+  `rangeRespMsgO_freeze` splits a reply into its read-only message and the capacities.
+- **`WithSort.specRes`**: `WithSort` for every target and order. `WithSort.spec` excludes the ascending sort
+  by key, whose closure writes the `order` it captured; `SyncBase` passes exactly that.
+- **`syncer.SyncBase.spec`** describes the responses as pages of a copy: the error channel closed without an
+  error means that all pages together are the prefix's key-values at the syncer's revision (`mirrorBase`). The
+  pages may be answered by different members, so the caller's read must give states of one history
+  (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
+  request it makes, so it serves the single-process and the distributed watch.
