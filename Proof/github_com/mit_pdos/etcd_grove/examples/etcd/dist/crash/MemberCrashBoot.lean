@@ -334,7 +334,7 @@ theorem member_crash_boot [HasExt reflectExt] [GoGlobalContext] [lctx : GoLocalC
         intro γl _ s ρ' E₀' γn' Hcg'
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
-            true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
+            true true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr

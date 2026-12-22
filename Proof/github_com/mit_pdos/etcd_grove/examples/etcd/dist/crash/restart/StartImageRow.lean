@@ -111,7 +111,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
-    · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
+    · ipureintro; exact ⟨hγa, Hrb48, by omega, trivial⟩
     iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv HoffR Hmres
     iunfold srvReadyCloser
     iframe Hrch Hrc

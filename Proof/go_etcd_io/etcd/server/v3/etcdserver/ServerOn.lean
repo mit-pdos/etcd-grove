@@ -508,9 +508,9 @@ theorem rnEnvOk_of_clusterOn (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w
     -- (2026-10-30, the repair) the cluster at the server's rule (until then, in a dynamic
     -- cluster, its decoder; and the storage's cap)
     (hdec : γw.node.rule = srvRule ρ.rd.kv.c0 γw.node.boot)
-    (id : w64) (S ST : IProp GF) (hid : γw.id = id) :
+    (id : w64) (S ST : IProp GF) (hid : γw.id = id) {keep : Bool} :
     kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗ clusterWorkloadOkM ρ E ⊢
-      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST) γw := by
+      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST keep) γw := by
   iintro ⟨#Hkv, #Hr, #Hwl⟩
   unfold rnEnvOk srvErM
   simp only
@@ -572,10 +572,10 @@ theorem rnEnvOk_of_clusterM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w6
     -- (2026-10-30, the repair) the cluster at the server's rule (until then, in a dynamic
     -- cluster, its decoder; and the storage's cap)
     (hdec : γw.node.rule = srvRule ρ.rd.kv.c0 γw.node.boot)
-    (id : w64) (S ST : IProp GF) (hid : γw.id = id) :
+    (id : w64) (S ST : IProp GF) (hid : γw.id = id) {keep : Bool} :
     kvInv (GF := GF) ρ.raft ρ.kv ∗ srvRaftLogInv ρ.raft ∗
         clusterWorkloadOkM ρ E ⊢
-      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST) γw :=
+      rnEnvOk (srvErM ρ E ai₀ c₀ x₀ id S ST keep) γw :=
   rnEnvOk_of_clusterOn ρ E ai₀ c₀ x₀ γw hraft hpre hai hai0 hdec id S ST hid
 
 /-- **The certificates' invariant in the mode `on`** (`kvCertInv_alloc`'s). -/
