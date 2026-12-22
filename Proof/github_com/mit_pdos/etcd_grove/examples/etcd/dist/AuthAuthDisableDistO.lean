@@ -1,9 +1,8 @@
 /-
-`(*authClient).AuthDisable` across machines, auth on, its history update persistent or fired at most once on a one-attempt
-client (`Auth_AuthDisable_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
-`authClient.AuthDisable.spec`, as `AuthAuthDisableDist.lean` for the persistent form, the update's once arm the call's ordinary
-precondition on the client's one-attempt connection (`adminPre_of_au`, `authClientAt_connO`), the reply above the
-caller's `L₀` (`etcdAuthDisableSpecV_DattL`). Lean-first (no Rocq counterpart).
+`(*authClient).AuthDisable` across machines, auth on, its history update fired at most once
+(`Auth_AuthDisable_dist.specO`, #101 item 6, option 2, stage (D), 2026-12-21): proved over the client's
+`authClient.AuthDisable.spec`, the update the call's ordinary precondition,
+given back after a refusal (`adminPre_of_au`; S12, 2026-12-22), the reply above the caller's `L₀` (`etcdAuthDisableSpecV_DattL`). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -34,18 +33,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 open Iris.ProofMode authon in
 /-- **`Auth_AuthDisable_dist.specO`** (#101 item 6 D): the client's `authClient.AuthDisable` at the members' conjunction of
-`etcdSvcOn`'s `AuthDisable` entry, its precondition from the update (`adminPre_of_au`: persistent, or ordinary on the
-one-attempt connection `onceClient cl` gives), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
+`etcdSvcOn`'s `AuthDisable` entry, its precondition from the update (`adminPre_of_au`: ordinary, given back
+after a refusal), each attempt's entry the `_DattL` direction (the reply above `L₀`). -/
 theorem Auth_AuthDisable_dist.wp_proofO (wp_AuthDisable : authClient.AuthDisable.spec (GF := GF) (hG := hG)) :
     Auth_AuthDisable_dist.specO (GF := GF) (hG := hG) := by
   intro π cl ap eps V Γ cfg γR ctx cd om Q L₀ hauth hr ho
   iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, #HL0, Hau⟩ HΦ
-  ihave ⟨%conn, #Hobj, #Hat, #Hms, Hau⟩ := authClientAt_connO cl ap eps V Γ cfg
-    (iprop(histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-        irrAuthDisable Q))
-    (iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-        irrAuthDisable Q)) $$ [Hau]
-  · iframe Hac Hau
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ hauth eps $$ Hms
   subst hms
   iapply wp_fupd
@@ -65,18 +59,12 @@ theorem Auth_AuthDisable_dist.wp_proofO (wp_AuthDisable : authClient.AuthDisable
       (fun (_ : (pbAuthDisableResponse (GF := GF)).M) => iprop(|={⊤}=> adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthDisable Q L₀))
       (fun (_ : (pbAuthDisableResponse (GF := GF)).M) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedDL (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthDisable Q L₀))
       (iprop(histAu1 γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-            irrAuthDisable Q))
-      (iprop(histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
-            irrAuthDisable Q))
-      (histAu1_of_histAu _ _ _ _ _))
+            irrAuthDisable Q)))
     isplitl []
     · iexact Hat
     isplitl []
     · iintro !> %md #Hmd HR
-      iapply (etcdAuthDisableSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md Q L₀
-        (fun _ => iprop(True)))
-      isplitl []
-      · iintro !> %_; itrivial
+      iapply (etcdAuthDisableSpecV_DattL (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md Q L₀)
       isplitl []
       · iexact Hmd
       isplitl []

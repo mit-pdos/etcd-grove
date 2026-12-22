@@ -40,9 +40,9 @@ theorem etcdUserAddSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) (etcdUserAddSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserAddSpecV
-  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe Hl HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, Hl, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe Hl HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro Hr
@@ -57,9 +57,9 @@ theorem etcdUserGrantRoleSpecV_mono (Γ : DistView) :
       (etcdUserGrantRoleSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserGrantRoleSpecV
-  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe Hl HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, Hl, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe Hl HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro Hr
@@ -73,9 +73,9 @@ theorem etcdRoleAddSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) (etcdRoleAddSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleAddSpecV
-  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe Hl HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, Hl, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe Hl HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro Hr
@@ -90,9 +90,9 @@ theorem etcdRoleGrantPermissionSpecV_mono (Γ : DistView) :
       (etcdRoleGrantPermissionSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleGrantPermissionSpecV
-  iintro ⟨⟨%Q, %L₀, Hl, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe Hl HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, Hl, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe Hl HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro Hr
@@ -106,9 +106,9 @@ theorem etcdAuthEnableSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) (etcdAuthEnableSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdAuthEnableSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro Hr

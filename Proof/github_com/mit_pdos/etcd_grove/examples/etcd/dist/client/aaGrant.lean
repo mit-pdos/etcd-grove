@@ -74,7 +74,6 @@ theorem aaGrant.wp_proof
       · iframe #
         isplitr
         · ipureintro; decide
-        iright
         iapply (aaUpd_at Γ γR k _ _ (by rw [hk2]; rfl)) $$ Hau
       (try wp_auto)
       iapply HΦ
@@ -126,7 +125,6 @@ theorem aaGrant.wp_proof
       · iframe #
         isplitr
         · ipureintro; decide
-        iright
         iapply (aaUpd_at Γ γR k _ _ (by rw [hk1'])) $$ Hau
       (try wp_auto)
       iapply HΦ
@@ -170,7 +168,6 @@ theorem aaGrant.wp_proof
       · iframe #
         isplitr
         · ipureintro; decide
-        iright
         iapply (aaUpd_at Γ γR (k + 1) _ _ (by rw [hk2]; rfl)) $$ Hau
       (try wp_auto)
       iapply HΦ

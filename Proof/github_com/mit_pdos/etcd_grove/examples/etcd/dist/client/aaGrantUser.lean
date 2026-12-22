@@ -69,7 +69,6 @@ theorem aaGrantUser.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR k _ _ (by rw [hk])) $$ Hau
     (try wp_auto)
     iapply HΦ

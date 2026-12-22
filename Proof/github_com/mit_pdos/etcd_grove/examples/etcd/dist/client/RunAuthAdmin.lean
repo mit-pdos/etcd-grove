@@ -191,7 +191,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iintro %um %hum
       iapply (aaUpd_at Γ γR 0 _ (irrUserAdd um) ⟨um, rfl, hum.1, hum.2⟩) $$ Hau
     (try wp_auto)
@@ -235,7 +234,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 1 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -274,7 +272,6 @@ theorem RunAuthAdmin.wp_proof
     wp_apply (wp_AuthEnable cl ap0 [a0] V Γ cfg0 γR ctx cd none  (aaQ Γ) L2 hauth hγR (outTokOk_none _))
         $$ [$Hlt Hau] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
-      iright
       iapply (aaUpd_at Γ γR 2 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -353,7 +350,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iintro %um %hum
       iapply (aaUpd_at Γ γR 5 _ (irrUserAdd um) ⟨um, rfl, hum.1, hum.2⟩) $$ Hau
     (try wp_auto)
@@ -428,7 +424,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 7 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -490,7 +485,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 9 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -552,7 +546,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 11 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -627,7 +620,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iintro %cm %hcm
       iapply (aaUpd_at Γ γR 15 _ (irrUserChangePassword cm)
         ⟨cm, rfl, hcm.1, hcm.2.1, hcm.2.2.2 (by decide)⟩) $$ Hau
@@ -696,7 +688,6 @@ theorem RunAuthAdmin.wp_proof
     · iframe #
       isplitr
       · ipureintro; decide
-      iright
       iapply (aaUpd_at Γ γR 16 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -740,7 +731,6 @@ theorem RunAuthAdmin.wp_proof
     wp_apply (wp_AuthDisable rcl apR [a0] V Γ cfgR γR ctx cd none  (aaQ Γ) L17 hauth hγR (outTokOk_none _))
         $$ [$Hlt Hau] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
-      iright
       iapply (aaUpd_at Γ γR 17 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ
@@ -806,7 +796,6 @@ theorem RunAuthAdmin.wp_proof
     wp_apply (wp_AuthEnable rcl apR [a0] V Γ cfgR γR ctx cd none  (aaQ Γ) L18 hauth hγR (outTokOk_none _))
         $$ [$Hlt Hau] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
-      iright
       iapply (aaUpd_at Γ γR 18 _ _ (by rfl)) $$ Hau
     (try wp_auto)
     iapply HΦ

@@ -39,9 +39,9 @@ theorem etcdAuthDisableSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthDisableRequest) (Rep := pbAuthDisableResponse) (etcdAuthDisableSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdAuthDisableSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro %c Hr
@@ -55,9 +55,9 @@ theorem etcdUserDeleteSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthUserDeleteRequest) (Rep := pbAuthUserDeleteResponse) (etcdUserDeleteSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserDeleteSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro %c Hr
@@ -72,9 +72,9 @@ theorem etcdUserRevokeRoleSpecV_mono (Γ : DistView) :
       (etcdUserRevokeRoleSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserRevokeRoleSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro %c Hr
@@ -89,9 +89,9 @@ theorem etcdRoleRevokePermissionSpecV_mono (Γ : DistView) :
       (etcdRoleRevokePermissionSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleRevokePermissionSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro %c Hr
@@ -105,9 +105,9 @@ theorem etcdRoleDeleteSpecV_mono (Γ : DistView) :
     postMonoMd (Req := pbAuthRoleDeleteRequest) (Rep := pbAuthRoleDeleteResponse) (etcdRoleDeleteSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdRoleDeleteSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro %c Hr
@@ -122,9 +122,9 @@ theorem etcdUserChangePasswordSpecV_mono (Γ : DistView) :
       (etcdUserChangePasswordSpecV (GF := GF) Γ) := by
   intro md m Φ Φ' Ψe
   unfold etcdUserChangePasswordSpecV
-  iintro ⟨⟨%Q, %L₀, #HL₀, Hau, Hk⟩, #Hw⟩
-  iexists Q, L₀
-  iframe HL₀ Hau
+  iintro ⟨⟨%Q, %L₀, %U, #HL₀, Hau, #HUV, Hk⟩, #Hw⟩
+  iexists Q, L₀, U
+  iframe HL₀ Hau HUV
   isplit
   · icases Hk with ⟨Hk, -⟩
     iintro %c Hr

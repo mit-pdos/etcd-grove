@@ -232,33 +232,34 @@ given up. -/
 theorem authHistAuR_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
     (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢
-      v3rpc.authHistAuR T E ρ tok rq Q (histAuV γk.rlog γk (hdrBindV cl tok) rq Q) := by
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ □ (U -∗ histAuV γk.rlog γk (hdrBindV cl tok) rq Q) ⊢
+      v3rpc.authHistAuR T E ρ tok rq Q U := by
   unfold v3rpc.authHistAuR
-  iintro #HM
+  iintro ⟨#HM, #HU⟩
   iexists (hdrBindV cl tok)
   isplitr
   · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
   iintro !> H
-  iexact H
+  iapply HU; iexact H
 
 /-- `authHistAuR_of_V` for any of the requests `rq m` (`v3rpc.authHistAuRF`). -/
 theorem authHistAuRF_of_V {M : Type} (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
     (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
-    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢
-      v3rpc.authHistAuRF T E ρ tok C rq Q
-        iprop(∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) := by
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (U : IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗
+        □ (U -∗ ∀ m : M, ⌜C m⌝ → histAuV γk.rlog γk (hdrBindV cl tok) (rq m) Q) ⊢
+      v3rpc.authHistAuRF T E ρ tok C rq Q U := by
   unfold v3rpc.authHistAuRF
-  iintro #HM
+  iintro ⟨#HM, #HU⟩
   iexists (hdrBindV cl tok)
   isplitr
   · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
   iintro !> H %m %hm
   rw [histAu1_eq_V, hr, histAuV_kvCongr hk hh]
+  ihave H := HU $$ H
   iapply H; ipureintro; exact hm
 
 /-- **A member's admin reply gives the view's** (after an update), under the hypotheses of `authHistAuR_of_V`:
