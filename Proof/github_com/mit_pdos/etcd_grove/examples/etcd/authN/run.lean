@@ -127,7 +127,7 @@ def srvdAt (s : Loc) (x : GMember × MemberG GF) (γa : auth.AuthNames) (E : app
   iprop(⌜E.authMode = .on γa ∧ R.E = E ∧ R.s = s⌝ ∗ isServerReadM true s E x.2.ρ.rd ∗
     □ (srvTLSId s -∗ False) ∗ akKVOn x.1.Client' s E { x.2.ρ with wait := γw } cid mid ∗
     setupAuthServed x.1.Client' s E { x.2.ρ with wait := γw } ∗
-    isGrpcRpc x.1.Client' authnMethod (client.etcdAuthenticateSpec γa) ∗
+    isGrpcRpcMd x.1.Client' authnMethod (client.etcdAuthenticateSpecMd γa) ∗
     watchAddrFacts (akV x.1.Client' x.2.ρ R) ∗ auth.modeTag R.tag (.on γa))
 
 instance srvdAt_persistent (s : Loc) (x : GMember × MemberG GF) (γa : auth.AuthNames)
@@ -202,7 +202,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
             ⌜E.authMode = .on γa ∧ R.E = E ∧ R.s = s⌝ ∗ isServerReadM true s E ρ.rd ∗
             □ (srvTLSId s -∗ False) ∗ akKVOn addr s E { ρ with wait := γw } cid mid ∗
             setupAuthServed addr s E { ρ with wait := γw } ∗
-            isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+            isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa) ∗
             leaseReady addr s E { ρ with wait := γw } m) }} := by
   iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
@@ -230,7 +230,7 @@ theorem serve_member [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = s⌝ ∗
         akKVOn addr s E { ρ with wait := γw } cid mid ∗
         setupAuthServed addr s E { ρ with wait := γw } ∗
-        isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
+        isGrpcRpcMd addr authnMethod (client.etcdAuthenticateSpecMd γa) ∗
         watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag E.authMode ∗ srvGoRes s ∗
         leaseReady addr s E { ρ with wait := γw } m)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs

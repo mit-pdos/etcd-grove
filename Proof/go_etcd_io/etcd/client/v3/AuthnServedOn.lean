@@ -1,13 +1,13 @@
 /-
 **etcd's server serves `Authenticate` with auth on** (the auth plan's C1, layer 4, 2026-10-28;
-`notes/c1-plan.md`): the spec it registers for `Auth.Authenticate` (`etcdAuthenticateSpec`: a
+`notes/c1-plan.md`): the spec it registers for `Auth.Authenticate` (`etcdAuthenticateSpecMd`: a
 reply's token is issued to the user named, `auth.tokIssued`), and what a client's `New` takes of it
 (`authTokReg_of`: `clientAuthPre`'s registration at the tokens issued to the user). Lean-first (no
 Rocq counterpart).
 
 `etcd_kv_auth_served_on`: the KV methods with auth on, the Auth service's admin methods and
 `Authenticate` served by one gRPC server (C1's A5, 2026-10-31; it replaced the stub
-`etcd_kv_auth_served_onA` and the earlier `etcd_kv_auth_served_on` without `Authenticate`): the handler (`etcd_authenticateHandlerOk`) is `AuthServer.Authenticate` over the
+`etcd_kv_auth_served_onA` and the earlier `etcd_kv_auth_served_on` without `Authenticate`): the handler (`etcd_authenticateHandlerOkMd`) is `AuthServer.Authenticate` over the
 server's `Authenticate` with auth on (`server_authenticate_on`), at its run slot `authnSlot` (the
 four readers `EtcdServer.Authenticate` takes, a part of the KV's `etcdGrpcSlot`:
 `etcdGrpcSlot_authn`); its auth store's `Authenticate` side (`authnStoreOk`) is the one premise it
@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.client.v3.LeaseGrantServed
 public import Proof.go_etcd_io.etcd.client.v3.AuthnSpec
 public import Proof.go_etcd_io.etcd.client.v3.ServeLaws
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthnErrDesc
 
 @[expose] public section
 
@@ -57,18 +58,21 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `New`'s registration (`authTokReg`) for the user `u`, at the tokens issued to `u`, from the
 member's `Authenticate` with auth on. -/
 theorem authTokReg_of (addr u pw : GoString) (γa : auth.AuthNames) :
-    isGrpcRpc (GF := GF) addr authnMethod (etcdAuthenticateSpec γa) ⊢
+    isGrpcRpcMd (GF := GF) addr authnMethod (etcdAuthenticateSpecMd γa) ⊢
       authTokReg [addr] u pw (fun t => auth.tokIssued γa t u) := by
   iintro #H
   unfold authTokReg
-  iexists etcdAuthenticateSpec γa
+  iexists etcdAuthenticateSpecMd γa
   isplitl []
-  · iapply (isGrpcRpcs_singleton _ _ _).1
+  · unfold isGrpcRpcsMd
     iexact H
-  · iintro !> !>
-    unfold etcdAuthenticateSpec etcdAuthenticateSpecW
-    iintro %t #Ht !>
-    iexact Ht
+  · iintro !> !> %md
+    unfold etcdAuthenticateSpecMd etcdAuthenticateSpecWMd
+    isplitl []
+    · iintro !> %d %hn -
+      ipureintro; exact hn
+    · iintro %t #Ht - !>
+      iexact Ht
 
 theorem authTokReg_of_law_holds : authTokReg_of.law (GF := GF) (hG := hG) :=
   authTokReg_of
@@ -102,7 +106,8 @@ server `s` in the mode `on` (`isServerReqM true`, `isServerReadM true`, the id b
 run's own) and `etcdAuthenticateSpecMd`, its slot back; on success a reply whose token was issued to the
 user named, whose password the store checked (`passwordChecked … nil`); on an error, the entry's error
 clause at its description, which a handler owes only at `handlerDescs` (`handlerErrOut`), where
-(#84 part 2 F1) `authNotEnabledDesc` is: the gRPC error has it only if the server's error was
+(#84 part 2 F1) `authNotEnabledDesc` is, and (error reasons, 2026-12-22) a denial's and an empty user's, which no
+`Authenticate` error has (`authnNeverDescs`): the gRPC error has the former only if the server's error was
 `ErrAuthNotEnabled` (`v3rpc.authNotEnabled_of_grpcErrOut`), which says auth was off
 (`auth.notEnabled`). -/
 theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
@@ -181,10 +186,11 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
   iapply (v3rpc.AuthServer.wp_Authenticate p s ci r
       iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2 ∗
         srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
-      (authnAns s E γr γa c r m.1 m.2) (fun md => md ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
+      (authnAns s E γr γa c r m.1 m.2) v3rpc.authnMsgOk
       proto.marshalErrIs) $$ [Hpw Hlt Hlg Hrr Hrd]
   · iframe #; iframe Hpw Hlt Hlg Hrr Hrd
-    -- (#84 part 2 F1) the server's errors (`authnErrIs`): their messages are not `authNotEnabledDesc`'s
+    -- (#84 part 2 F1) the server's errors (`authnErrIs`): their messages are neither `authNotEnabledDesc` nor
+    -- one of `authnNeverDescs`
     -- (`errMsgP_of_authnErrIs`), and a marshal error is no context error (`authnPass_of_authnErrIs`)
     iintro !> %e0 HQ #Hsi
     iunfold v3rpc.srvErrIs at Hsi
@@ -249,13 +255,15 @@ theorem etcd_authenticateHandlerOkMdP [ExtSemantics clockExt] [ClockSemOk] [HasE
       · iapply HnE $$ Ha
       · iapply HlF
         iright; iexact Ha
-    ihave ⟨%md, #Dd, #Hw⟩ := v3rpc.authNotEnabled_of_grpcErrOut _ e0 err He0 $$ Pv Pr Pa Pe Hae G HnE'
+    ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    ihave ⟨%md, #Dd, %hnv, #Hw⟩ := v3rpc.authNotEnabled_of_grpcErrOut _ e0 err He0 $$ Pc Pr Pa Pe Hae G HnE'
     ihave Hed : handlerErrOut Ψe err $$ []
     · unfold handlerErrOut
       iexists md
       iframe Dd
       iintro %hm
-      iapply HΨe
+      iapply HΨe $$ %md %hnv
       iintro %hd
       iapply Hw $$ %hd
     iapply HΨ
@@ -279,30 +287,6 @@ theorem etcd_authenticateHandlerOkMd [ExtSemantics clockExt] [ClockSemOk] [HasEx
   ihave #Hh := etcd_authenticateHandlerOkMdP p s E ρ γr γa hγa ast $$ H
   iapply (v3rpc.grpcHandlerOwnOkMd_spec_mono _ (authnSlot s E γr) (etcdAuthenticateSpecMd γa)
       (etcdAuthenticateSpecPMd γa γr) (fun md m Φ Ψe => etcdAuthenticateSpecWMd_P γa γr md m Φ Ψe)) $$ Hh
-
-/-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`** (`grpcHandlerOwnOk` at the plain
-`etcdAuthenticateSpec`; C1's A5): `etcd_authenticateHandlerOkMd`'s, at the plain spec, every error's `Ψe` given
-(`etcdAuthenticateSpecWMd_of`, `grpcHandlerOwnOkMd_spec_mono`; #84 part 2 (a3)). -/
-theorem etcd_authenticateHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (γa : auth.AuthNames) (hγa : E.authMode = .on γa) (ast : GoInterfaceOk) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗
-        □ (|==> idCred ρ.ids 1) ∗
-        structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
-        authnStoreOk E.authMode (GoInterface.ok ast) E.RD ⊢
-      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
-        (authnSlot s E γr) (GrpcSpec.md (etcdAuthenticateSpec γa)) := by
-  iintro H
-  ihave #Hh := etcd_authenticateHandlerOkMd p s E ρ γr γa hγa ast $$ H
-  iapply (v3rpc.grpcHandlerOwnOkMd_spec_mono _ (authnSlot s E γr) (GrpcSpec.md (etcdAuthenticateSpec γa))
-      (etcdAuthenticateSpecMd γa) (fun md m Φ Ψe => by
-    dsimp only [GrpcSpec.md, etcdAuthenticateSpecMd, etcdAuthenticateSpec]
-    iintro ⟨H, #Ha⟩
-    iapply etcdAuthenticateSpecWMd_of γa md m Φ Ψe
-    isplitl []
-    · iexact Ha
-    · iexact H)) $$ Hh
 
 /-- **etcd's `Authenticate`, as grpc runs it** (`grpcMethodOk`; as `etcd_userAddMethodOk`): the
 generated `_Auth_Authenticate_Handler` on the `*AuthServer` `p` whose `Authenticate` meets etcd's
@@ -400,7 +384,7 @@ theorem authnSlot_lent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- **`Authenticate`'s method as registered**, with etcd's spec at `γa`. -/
 def etcdAuthnMethod (pa : Loc) (γa : auth.AuthNames) : GrpcMethod GF :=
-  ⟨authnMethod, pbAuthenticateRequestT, pbAuthenticateResponseT, GrpcSpec.md (etcdAuthenticateSpec γa),
+  ⟨authnMethod, pbAuthenticateRequestT, pbAuthenticateResponseT, (etcdAuthenticateSpecMd γa),
     (functions etcdserverpb._Auth_Authenticate_Handler []),
     interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa,
     pbAuthenticateRequestT_reg, pbAuthenticateResponseT_reg⟩
@@ -408,7 +392,7 @@ def etcdAuthnMethod (pa : Loc) (γa : auth.AuthNames) : GrpcMethod GF :=
 /-- **etcd's server serves its KV methods with auth on, its Auth methods and `Authenticate`** (see
 the file header; one gRPC server, as `grpc.serve` takes every served method at once): the gRPC
 server at `addr` serves the KV methods with auth on, the Auth service's admin methods, and
-`Authenticate` with etcd's spec at the member's names `γa` (`etcdAuthenticateSpec`), its
+`Authenticate` with etcd's spec at the member's names `γa` (`etcdAuthenticateSpecMd`), its
 registration in `v3rpc.authRegs` (per-type stage B3: the server at `addr` with the streams `sms`, each run on a fork of grpc's
 borrowing from the server's built pools and run pool, `srvRevokeBuilt`, `srvRunPool`, with the
 levels `srvLevels`). Premises: the server's with auth on, the `*AuthServer` over it,
@@ -443,7 +427,7 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
         isGrpcRpcMd addr go!"/etcdserverpb.Auth/RoleGrantPermission"
           (v3rpc.etcdRoleGrantPermissionSpec (srvTLSId s) E ρ) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.Auth/AuthEnable" (v3rpc.etcdAuthEnableSpec (srvTLSId s) E ρ) ∗
-        isGrpcRpc addr authnMethod (etcdAuthenticateSpec γa) := by
+        isGrpcRpcMd addr authnMethod (etcdAuthenticateSpecMd γa) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Has, #Hast, #Hcost, #Hauthn, #Hil, #Him,
     #Hiu, #Hl, #Hb, #Hrpl⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
@@ -464,7 +448,7 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   · iframe #
   ihave #He := v3rpc.etcd_authEnableHandlerOk pa s E ρ $$ []
   · iframe #
-  ihave #Hn := etcd_authenticateHandlerOk pa s E ρ γr γa hγa ast $$ []
+  ihave #Hn := etcd_authenticateHandlerOkMd pa s E ρ γr γa hγa ast $$ []
   · iframe #
   ihave #Hu := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hu
   ihave #Hg := v3rpc.grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ etcdIcRs s, R) _ $$ Hg
@@ -545,7 +529,7 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbAuthenticateRequest)
         (Rep := pbAuthenticateResponse) (@! etcdserverpb._Auth_Authenticate_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #pa)
-        [il, im, iu] (etcdGrpcSlot s E γr) (GrpcSpec.md (etcdAuthenticateSpec γa)))
+        [il, im, iu] (etcdGrpcSlot s E γr) (etcdAuthenticateSpecMd γa))
       iexact Hmn'
     iapply BigSepL.bigSepL_nil.2
     itrivial
@@ -592,7 +576,6 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   icases Hms with ⟨#H5, #H6, #H7, #H8, #H9, #H10, -⟩
   imodintro
   iframe H1' H2' H3' H4' H5 H6 H7 H8 H9
-  iapply (isGrpcRpc_md _ _ _).2
   iexact H10
 
 /-- **etcd's Lease methods with auth on** as registered (auth-lease S3c, Draft §7.3): `LeaseGrant`

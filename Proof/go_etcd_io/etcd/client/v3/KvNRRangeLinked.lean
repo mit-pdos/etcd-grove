@@ -105,7 +105,7 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iapply HΦ
     iframe HSe Hnr
     simp only [kvOut, srvKVAnsNR, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hcr, Hid, Hlt, #HrO⟩, -⟩, #Hgo⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨⟨Hcr, Hid, Hlt, #HrO, -⟩, -⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
@@ -166,7 +166,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdRangeSpecM, etcdRangeSpecMW at Hspec
-  icases Hspec with ⟨%c, %F, %Q, %na, #Hc0, #HF, #Hna, Hdq, HΨc, HΨr, Hk⟩
+  icases Hspec with ⟨%c, %F, %Q, %na, #Hc0, #HF, #Hna, Hdq, HΨc, #HΨo, HΨr, Hk⟩
   ihave ⟨%d, Hdep, %Hdp, %Hdd⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwn ρ γr d ∗
       ⌜v3rpc.kvDepPre d (.range o)⌝ ∗
       ⌜(d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q⌝) $$ [Hdq]
@@ -293,8 +293,13 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         iexists md
         iframe Hmd
         iintro %Hm
-        have hm := Hm.2
-        simp only [handlerDescs, List.mem_cons, List.mem_singleton, List.not_mem_nil, _root_.or_false] at hm
+        -- (#101 item 6) the denial's or a refusal's description: no information
+        by_cases hnew : md ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
+        · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs,
+              x ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ x ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
+                x ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by decide
+          iapply HΨo $$ %md %(hall md hnew).1 %(hall md hnew).2.1 %(hall md hnew).2.2
+        have hm := handlerDescs_cases Hm.2 hnew
         rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2
         -- (kvscw, #84) a range error has no KV refusal's description (`rangeErrDesc`), nor (#84 part 2

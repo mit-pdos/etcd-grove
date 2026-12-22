@@ -882,10 +882,12 @@ instance txnRespMsg_persistent (l : Loc) (m : TxnRespM) :
 namespace client
 
 /-- **The `*mvccpb.KeyValue` `l` holds `v`, its `Key` field owned** (`txn.kvIs` but the `Key` field at
-`1`; the key's bytes read-only). -/
+`1`; the key's bytes read-only), with the key slice's spare capacity (#102 item 8, 2026-12-22: `append(kv.Key, 0)`
+writes there, `client/v3/mirror`'s `SyncBase`; the decoder allocates each key's bytes for it alone). -/
 def kvIsK (l : Loc) (v : EtcdKv) : IProp GF :=
   iprop(∃ keySl valSl : GoSlice,
     structFieldRef mvccpb.KeyValue go!"Key" l ↦ keySl ∗ keySl ↦*□ v.key ∗
+    ownSliceCap w8 keySl (DFrac.own 1) ∗
     structFieldRef mvccpb.KeyValue go!"CreateRevision" l ↦□ v.createRev ∗
     structFieldRef mvccpb.KeyValue go!"ModRevision" l ↦□ v.modRev ∗
     structFieldRef mvccpb.KeyValue go!"Version" l ↦□ v.version ∗
@@ -987,7 +989,7 @@ open Iris.ProofMode
 
 theorem kvIsK_persist (l : Loc) (v : EtcdKv) : kvIsK (GF := GF) l v ⊢ |==> txn.kvIs l v := by
   unfold kvIsK txn.kvIs
-  iintro ⟨%ks, %vs, Hk, #H1, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
+  iintro ⟨%ks, %vs, Hk, #H1, -, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hk with #Hk
   imodintro
   iexists ks, vs
@@ -1164,6 +1166,92 @@ def rangeRespKvsOwn (l : Loc) (m : RangeRespM) : IProp GF :=
 `Range` call returns (`rangeCallOut`); `rangeRespMsgO_persist` gives `rangeRespMsg`. -/
 def rangeRespMsgO (l : Loc) (m : RangeRespM) : IProp GF :=
   iprop(rangeRespRecv l m ∗ rangeRespKvsOwn l m)
+
+/-- The spare capacity of the key slice of the `*mvccpb.KeyValue` `p` (`client.kvIsK`'s, once the message is
+frozen): what `append(p.Key, …)` may write. -/
+def kvKeyCap (p : Loc) : IProp GF :=
+  iprop(∃ ksl : GoSlice, structFieldRef mvccpb.KeyValue go!"Key" p ↦□ ksl ∗ ownSliceCap w8 ksl (DFrac.own 1))
+
+theorem client.kvIsK_freeze (p : Loc) (v : EtcdKv) :
+    client.kvIsK (GF := GF) p v ⊢ |==> (txn.kvIs p v ∗ kvKeyCap p) := by
+  unfold client.kvIsK txn.kvIs kvKeyCap
+  iintro ⟨%ks, %vs, Hk, #H1, Hcap, #H2, #H3, #H4, #H5, #H6, #H7, %Hn⟩
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Hk with #Hk
+  imodintro
+  isplitr
+  · iexists ks, vs
+    iframe #
+    ipureintro; exact Hn
+  · iexists ks
+    iframe Hk Hcap
+
+/-- **Freezing a reply's key-values keeps their keys' spare capacity** (`kvsIsK_persist` drops it). -/
+theorem client.kvsIsK_freeze : ∀ (ps : List Loc) (kvs : List EtcdKv),
+    client.kvsIsK (GF := GF) ps kvs ⊢ |==> (txn.kvsIs ps kvs ∗ [∗list] p ∈ ps, kvKeyCap p)
+  | [], [] => by
+    unfold client.kvsIsK txn.kvsIs
+    iintro -
+    imodintro
+    isplitl
+    · isplitr
+      · ipureintro; rfl
+      imodintro
+      iintro %i %p %v %Hp
+      simp at Hp
+    · iapply BigSepL.bigSepL_nil.2; itrivial
+  | p :: ps, v :: vs => by
+    iintro H
+    unfold client.kvsIsK
+    icases H with ⟨H1, H2⟩
+    imod client.kvIsK_freeze p v $$ H1 with ⟨#H1, Hc1⟩
+    ihave H2' : iprop(client.kvsIsK (GF := GF) ps vs) $$ [H2]
+    · unfold client.kvsIsK; iexact H2
+    imod client.kvsIsK_freeze ps vs $$ H2' with ⟨#H2, Hc2⟩
+    imodintro
+    isplitr [Hc1 Hc2]
+    · unfold txn.kvsIs
+      icases H2 with ⟨%Hl, #H2⟩
+      isplitr
+      · ipureintro; simp [Hl]
+      imodintro
+      iintro %i %q %w %Hq %Hw
+      cases i with
+      | zero =>
+        simp at Hq Hw
+        subst Hq Hw
+        iexact H1
+      | succ i =>
+        simp at Hq Hw
+        ispecialize H2 $$ %i %q %w %Hq %Hw
+        iexact H2
+    · iapply BigSepL.bigSepL_cons.2
+      iframe Hc1 Hc2
+  | [], _ :: _ => by
+    unfold client.kvsIsK; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by
+    unfold client.kvsIsK; iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+
+/-- **The spare capacities of the keys of a frozen `*pb.RangeResponse` `l`**, one per key-value. -/
+def rangeRespKeyCaps (l : Loc) : IProp GF :=
+  iprop(∃ (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.RangeResponse go!"Kvs" l ↦□ sl ∗ sl ↦*□ ps ∗ [∗list] p ∈ ps, kvKeyCap p)
+
+/-- **Freezing an owned reply, its keys' spare capacity kept** (#102 item 8: `client/v3/mirror`'s `SyncBase`
+hands the reply out, then appends to its last key). -/
+theorem rangeRespMsgO_freeze (l : Loc) (m : RangeRespM) :
+    rangeRespMsgO (GF := GF) l m ⊢ |==> (rangeRespMsg l m ∗ rangeRespKeyCaps l) := by
+  unfold rangeRespMsgO rangeRespRecv rangeRespKvsOwn rangeRespMsg rangeRespKeyCaps
+  iintro ⟨⟨%Hnn, %h, #HH, #Hh, #HM, #HC⟩, %sl, %ps, #HK, Hsl, Hkvs⟩
+  imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
+  imod client.kvsIsK_freeze ps m.kvs $$ Hkvs with ⟨#Hkvs, Hcaps⟩
+  imodintro
+  isplitr [Hcaps]
+  · isplitr
+    · ipureintro; exact Hnn
+    iexists h, sl, ps
+    iframe #
+  · iexists sl, ps
+    iframe HK Hsl Hcaps
 
 theorem rangeRespMsgO_persist (l : Loc) (m : RangeRespM) :
     rangeRespMsgO (GF := GF) l m ⊢ |==> rangeRespMsg l m := by
@@ -2545,64 +2633,84 @@ theorem ifcErrOut_absurd (method : GoString) (addr : List GoString) (Ψe : GoStr
   ihave %hf := H $$ %hk Hn
   exact hf.elim
 
-/-- **The caller's error outcome at `ErrAuthNotEnabled`** (#101 item 6, 2026-12-21), for every method: the error has a
-description, and at `authNotEnabledDesc` the caller's `Ψe`. An attempt's error with that description is the handler's; the
-token refresh's never has it (`notAuthOffErr`). -/
-def authOffOut (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
-  iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-    (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ Ψe d))
+/-- **The caller's error outcome at the descriptions no token refresh has** (#101 item 6, 2026-12-21; the denial and the empty
+user since 2026-12-22), for every method: the error has a description, and at one of `directDescs` the caller's `Ψe`. An
+attempt's error with that description is the handler's; the token refresh's never has it (`notRefreshDesc`). -/
+def directOut (Ψe : GoString → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ (⌜d ∈ directDescs⌝ -∗ Ψe d))
 
-/-- **The retry interceptor's error outcome, with the auth-off one** (#101 item 6): either, from the one `Ψe`. -/
+/-- **The retry interceptor's error outcome, with the direct one** (#101 item 6): at one description, either `ifcErrOut`'s or
+`directOut`'s (`ifcErrOutA_out`, `ifcErrOutA_direct`), from the one `Ψe`. -/
 def ifcErrOutA (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
     (err : GoInterface) : IProp GF :=
-  iprop(ifcErrOut method addr Ψe err ∧ authOffOut Ψe err)
+  iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+    ((⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d) ∧
+      (⌜d ∈ directDescs⌝ -∗ Ψe d)))
 
-theorem authNotEnabledDesc_handler : go_etcd_io.etcd.cache.v3.authNotEnabledDesc ∈ handlerDescs := by
-  simp [handlerDescs]
+theorem ifcErrOutA_out (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) : ifcErrOutA (GF := GF) method addr Ψe err ⊢ ifcErrOut method addr Ψe err := by
+  unfold ifcErrOutA ifcErrOut
+  iintro ⟨%d, #Hd, H, -⟩
+  iexists d
+  iframe Hd H
+
+theorem ifcErrOutA_direct (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) : ifcErrOutA (GF := GF) method addr Ψe err ⊢ directOut Ψe err := by
+  unfold ifcErrOutA directOut
+  iintro ⟨%d, #Hd, -, H⟩
+  iexists d
+  iframe Hd H
+
+theorem ifcErrOutA_intro (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
+    (err : GoInterface) (d : GoString) :
+    go_etcd_io.etcd.cache.v3.descIs (GF := GF) err d ⊢
+      ((⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d) ∧
+        (⌜d ∈ directDescs⌝ -∗ Ψe d)) -∗
+      ifcErrOutA method addr Ψe err := by
+  iintro #Hd H
+  unfold ifcErrOutA
+  iexists d
+  iframe Hd H
+
+theorem directDescs_handler {d : GoString} (h : d ∈ directDescs) : d ∈ handlerDescs := by
+  revert d; decide
 
 theorem ifcErrOutA_of_attempt (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
     (err : GoInterface) (d : GoString) :
     go_etcd_io.etcd.cache.v3.descIs (GF := GF) err d ⊢
       (⌜d ∈ handlerDescs⌝ -∗ Ψe d) -∗ ifcErrOutA method addr Ψe err := by
   iintro #Hd H
-  unfold ifcErrOutA
+  iapply (ifcErrOutA_intro method addr Ψe err d) $$ Hd
   isplit
-  · iapply ifcErrOut_of_attempt $$ Hd H
-  · unfold authOffOut
-    iexists d
-    iframe Hd
-    iintro %h
+  · iintro - - %h
     iapply H
-    ipureintro; rw [h]; exact authNotEnabledDesc_handler
+    ipureintro; exact h
+  · iintro %h
+    iapply H
+    ipureintro; exact directDescs_handler h
 
 theorem ifcErrOutA_notin (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
     (err : GoInterface) : notHandlerErr (GF := GF) err ⊢ ifcErrOutA method addr Ψe err := by
-  iintro #H
-  unfold ifcErrOutA
-  isplit
-  · iapply ifcErrOut_notin $$ H
-  · unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn authOffOut
-    icases H with ⟨-, %d, #Hd, %hd⟩
-    iexists d
-    iframe Hd
-    iintro %h
-    exact absurd (h ▸ authNotEnabledDesc_handler) hd
+  unfold notHandlerErr go_etcd_io.etcd.cache.v3.notDescIn
+  iintro ⟨-, %d, #Hd, %hd⟩
+  iapply (ifcErrOutA_of_attempt method addr Ψe err d) $$ Hd
+  iintro %h
+  exact absurd h hd
 
-/-- The token refresh's error: it follows a refusal, and is not `ErrAuthNotEnabled`. -/
+/-- The token refresh's error: it follows a refusal, and has none of `directDescs`. -/
 theorem ifcErrOutA_refresh (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
     (err : GoInterface) (hne : err ≠ GoInterface.nil) :
-    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢ notAuthOffErr err -∗
+    notRefreshDesc (GF := GF) err ⊢
       (⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜False⌝) -∗ ifcErrOutA method addr Ψe err := by
-  iintro #Hs #Hn H
-  unfold ifcErrOutA
+  iintro #Hn H
+  iunfold notRefreshDesc at Hn
+  ihave ⟨%d, #Hd, %hd⟩ := Hn $$ %hne
+  iapply (ifcErrOutA_intro method addr Ψe err d) $$ Hd
   isplit
-  · iapply (ifcErrOut_absurd _ _ _ _) $$ Hs H
-  · unfold authOffOut
-    iunfold notAuthOffErr at Hn
-    ihave ⟨%d, #Hd, %hd⟩ := Hn $$ %hne
-    iexists d
-    iframe Hd
-    iintro %h
+  · iintro %hk #Hnr
+    ihave %hf := H $$ %hk Hnr
+    exact hf.elim
+  · iintro %h
     exact absurd h hd
 
 /-- **The client's retry interceptor's contract** (persistent; unit P3a: what
@@ -2622,7 +2730,7 @@ contract's premise, `grpcInvokerOk`), it returns
   `ctx` is not done is retried whatever the method (`nonissues/etcd-client-retry-put-ctx-error.md`);
 * an error: a client error (`clientErr`) that grpc's `status` accepts (`statusErrOk`), with the
   caller's error outcome `Ψe` at a handler's description (`ifcErrOut`, k8s 7e-1; `ifcErrOutA` with the
-  auth-off one, #101 item 6); nothing else
+  direct one, #101 item 6); nothing else
   about whether, or how often, the handler ran, nor about `out`.
 
 The caller lends it a level-0 thread token (`levelTok 0`, given back; prove-ps2-clientrdlock,
@@ -2655,11 +2763,15 @@ persistent precondition), or a write that is never retried (D29: a refusal-free 
 no retry option, so the call's policy is the default `nonRepeatable`, which the interceptor
 retries only after a refusal), or (#101 item 6, 2026-12-21) any call with no retry option on an
 interceptor whose retry bound is at most one (`MaxUnaryRetries: 1`: one attempt; only such an
-interceptor meets the mode, `etcdInterceptorOk1`). -/
+interceptor meets the mode, `etcdInterceptorOk1`), or (`refund`, 2026-12-22) any call with no retry option,
+whatever the retry bound, for a caller that gets its precondition back from a refusal: such a call is sent
+again only after a refusal (`refusalDescs`: `shouldRefreshToken`, the learner's and the old balancer's in
+`isSafeRetry`), a context error being returned (the fork's `8a24be2a3`). -/
 inductive AttemptMode where
   | any
   | write
   | once
+  | refund
   deriving DecidableEq
 
 /-- **No endpoint of `addr` answers a write of the `*kv` with a refusal** (persistent): `noRefusalFor`
@@ -2692,16 +2804,19 @@ theorem kvWriteNR_range (addr : List GoString) :
   iintro ⟨-, -, -, #Hr⟩
   iexact Hr
 
-/-- The request's precondition in a mode. -/
+/-- The request's precondition in a mode. In the mode `refund`, the caller's error outcome at a refusal gives the
+precondition back, for the next attempt; at the last attempt's refusal the caller gets the outcome itself (`ifcErrOutA`). -/
 def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : List GoInterface)
-    (P : IProp GF) : IProp GF :=
+    (P : IProp GF) (Ψe : GoString → IProp GF) : IProp GF :=
   match md with
   | .any => iprop(□ ▷ P)
   | .write => iprop(▷ P ∗ ⌜kvMethod method ∧ scalarOpts vs⌝ ∗ noRefusalFor method addr)
   | .once => iprop(▷ P ∗ ⌜scalarOpts vs⌝)
+  | .refund => iprop(▷ P ∗ ⌜scalarOpts vs⌝ ∗
+      □ (∀ d : GoString, ⌜d ∈ go_etcd_io.etcd.cache.v3.refusalDescs⌝ -∗ Ψe d ={⊤}=∗ ▷ P))
 
 /-- The retry interceptor's contract in a mode (D29): `etcdInterceptorOk` (`.any`),
-`etcdInterceptorOkW` (`.write`). -/
+`etcdInterceptorOkW` (`.write`), `etcdInterceptorOkR` (`.refund`). -/
 def etcdInterceptorOkM (md : AttemptMode) (ic : GoFunc) : IProp GF :=
   iprop(□ ∀ (conn : Loc) (addr : List GoString) (ics : List GoFunc) (dopts : List GoInterface)
       (inv : GoFunc) (method : GoString) (Req Rep : ProtoMsgT GF)
@@ -2711,7 +2826,7 @@ def etcdInterceptorOkM (md : AttemptMode) (ic : GoFunc) : IProp GF :=
       (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (inp out : Loc) (opts : GoSlice)
       (vs : List GoInterface),
     {{ levelTok 0 ∗ grpcConn conn addr ics dopts clientRes ∗ grpcInvokerOk conn addr clientRes inv ∗ isGrpcRpcsMd addr method Spec ∗
-        modePre md method addr vs (attemptPre conn om Spec m Φ Ψe) ∗ ctxOk ctx cd ∗
+        modePre md method addr vs (attemptPre conn om Spec m Φ Ψe) Ψe ∗ ctxOk ctx cd ∗
         metadata.outMD ctx om ∗
         Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ }}
       (interceptorCall ic #(GoInterface.ok ctx) #method
@@ -2737,10 +2852,20 @@ instance etcdInterceptorOkW_persistent (ic : GoFunc) :
     Persistent (etcdInterceptorOkW (GF := GF) ic) := by
   unfold etcdInterceptorOkW; infer_instance
 
-/-- The two modes of the contract (D29). -/
+/-- **The retry interceptor's contract for a call whose refusals are refunded** (persistent; #101 item 6,
+2026-12-22): as `etcdInterceptorOk`, for the caller's ordinary `▷ attemptPre …`, whatever the method and the retry
+bound, when the call options hold only scalars and the caller's error outcome at a refusal gives the
+precondition back (`modePre .refund`). -/
+def etcdInterceptorOkR (ic : GoFunc) : IProp GF := etcdInterceptorOkM .refund ic
+
+instance etcdInterceptorOkR_persistent (ic : GoFunc) :
+    Persistent (etcdInterceptorOkR (GF := GF) ic) := by
+  unfold etcdInterceptorOkR; infer_instance
+
+/-- The modes of the contract an etcd client's connection has (D29; `.refund` since 2026-12-22). -/
 theorem etcdInterceptorOkM_split (ic : GoFunc) :
     (□ ∀ md : AttemptMode, ⌜md ≠ .once⌝ → etcdInterceptorOkM (GF := GF) md ic) ⊢
-      etcdInterceptorOk ic ∗ etcdInterceptorOkW ic := by
+      etcdInterceptorOk ic ∗ etcdInterceptorOkW ic ∗ etcdInterceptorOkR ic := by
   iintro #H
   isplitl []
   · ihave #H0 := H $$ %AttemptMode.any %(by decide)
@@ -2752,8 +2877,12 @@ theorem etcdInterceptorOkM_split (ic : GoFunc) :
     unfold modePre
     iframe #
     iframe
+  isplitl []
   · ihave #H2 := H $$ %AttemptMode.write %(by decide)
     unfold etcdInterceptorOkW
+    iexact H2
+  · ihave #H2 := H $$ %AttemptMode.refund %(by decide)
+    unfold etcdInterceptorOkR
     iexact H2
 
 /-- **`go` of a goroutine that needs a level-0 thread token** (prove-ps2-clientrdlock, 2026-11-24):
@@ -2785,6 +2914,8 @@ def isEtcdConn (conn : Loc) (addr : List GoString) : IProp GF :=
   iprop(∃ ic : GoFunc, grpcConn conn addr [ic] [] clientRes ∗ etcdInterceptorOk ic ∗
     -- (2026-10-21, D29) a write on a refusal-free connection: ordinary, whatever the bound
     etcdInterceptorOkW ic ∗
+    -- (2026-12-22, #101 item 6) an ordinary call whose refusals are refunded, whatever the bound
+    etcdInterceptorOkR ic ∗
     -- (grpc-trusted-T, T7, 2026-11-24) dialed with etcd's stream interceptor, for its streams
     etcdConnStream conn)
 
