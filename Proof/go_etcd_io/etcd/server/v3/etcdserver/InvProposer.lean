@@ -887,10 +887,12 @@ theorem authNA_notAuthn (rq : apply.IRRModel) (err : GoInterface) (h : rq.authen
 
 /-- **`Authenticate`'s errors** (persistent; #84 part 2 (S2), 2026-12-06): the read index's
 (`readErrIs`), `CheckPassword`'s or the apply's (auth error variables, `ErrAuthNotEnabled` included:
-`authErrVarAnyIs`, #84 part 2 (A)), the
-proposal's (`propFailIs`). -/
+`authErrVarAnyIs`, #84 part 2 (A)), never `ErrPermissionDenied` or `ErrUserEmpty` (error reasons, 2026-12-22:
+`CheckPassword`, `store.go:365-397`; the apply's `Authenticate`, `store.go:337-363`, for which no admin permission
+is asked, `apply/auth.go:244-275`), the proposal's (`propFailIs`). -/
 def authnErrIs (err : GoInterface) : IProp GF :=
-  iprop(readErrIs err ∨ authErrVarAnyIs err ∨ ∃ M : auth.AuthMode, propFailIs M err)
+  iprop(readErrIs err ∨
+    (authErrVarAnyIs err ∗ ∃ e : auth.AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ auth.authErrOf e err) ∨ ∃ M : auth.AuthMode, propFailIs M err)
 
 instance authnErrIs_persistent (err : GoInterface) : Persistent (authnErrIs (GF := GF) err) := by
   unfold authnErrIs; infer_instance

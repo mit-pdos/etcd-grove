@@ -57,7 +57,7 @@ theorem auth.authStore.Authenticate.wp_core
         (Val #ctx)) (Val #username)) (Val #password))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ enabledRd st M ∗
         authOwn M hs ∗ (aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗
-        T ∗ F ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, authErrOf e err) ∗
+        T ∗ F ∗ (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, ⌜e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) ∗
         authenticated M hs username resp err }} := by
   wp_start as ⟨#Hinv, Hen, Hown, ⟨Hbe, #Hbeok⟩, HT, HF, Hcs, Hctx⟩
   icases authErrVar_of_init .authNotEnabled $$ Hpkg with ⟨%eNE, #HeNE⟩
@@ -87,7 +87,7 @@ theorem auth.authStore.Authenticate.wp_core
     iframe Hen Hown
     iframe Hbe Hbeok HT HF
     isplitr
-    · iright; iexists .authNotEnabled; iexact HfNE
+    · iright; iexists .authNotEnabled; iframe HfNE; ipureintro; decide
     iunfold authenticated
     ileft
     isplitr
@@ -117,7 +117,7 @@ theorem auth.authStore.Authenticate.wp_core
     iframe Hen Hown
     iframe Hbe Hbeok HT HF
     isplitr
-    · iright; iexists .authFailed; iexact HfAF
+    · iright; iexists .authFailed; iframe HfAF; ipureintro; decide
     iunfold authenticated
     ileft
     isplitr
@@ -154,12 +154,12 @@ theorem auth.authStore.Authenticate.wp_core
       iframe Hen Hown
       iframe Hbe Hbeok HT HF
       isplitr
-      · iright; iexists e; iexact He
+      · iright; iexists e; iframe He; ipureintro; exact HeNE.2
       iunfold authenticated
       ileft
       isplitr
       · ipureintro; exact ⟨by simp, rfl⟩
-      iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
+      iapply (auth.notEnabled_of_authErr_ne M e HeNE.1 _) $$ Hpkg He
     | nil =>
       icases Htok with (⟨-, #Htok, %Htip⟩ | ⟨%Hne, -⟩)
       rotate_left
@@ -245,7 +245,7 @@ theorem auth.authStore.Authenticate.wp_core
       iframe Hen Hown
       iframe Hbe Hbeok HT HF
       isplitr
-      · iright; iexists .authFailed; iexact HfAF
+      · iright; iexists .authFailed; iframe HfAF; ipureintro; decide
       iunfold authenticated
       ileft
       isplitr
@@ -273,12 +273,12 @@ theorem auth.authStore.Authenticate.wp_core
       iframe Hen Hown
       iframe Hbe Hbeok HT HF
       isplitr
-      · iright; iexists e; iexact He
+      · iright; iexists e; iframe He; ipureintro; exact HeNE.2
       iunfold authenticated
       ileft
       isplitr
       · ipureintro; exact ⟨by simp, rfl⟩
-      iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
+      iapply (auth.notEnabled_of_authErr_ne M e HeNE.1 _) $$ Hpkg He
     | nil =>
       icases Htok with (⟨-, #Htok, %Htip⟩ | ⟨%Hne, -⟩)
       rotate_left

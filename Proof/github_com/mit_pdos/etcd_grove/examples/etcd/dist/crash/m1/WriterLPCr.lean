@@ -207,7 +207,7 @@ theorem lpClose_crRow (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw 
       uint.Z ({ st with k := m.index, pending := true } : ApplyState).k := by dsimp only; omega
   have hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
     obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
-    exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
+    exact noRestChangeE γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
   iintro ⟨#Hinv, #Hp, #Hb⟩ %mm HTM Hu H38 Hst
   unfold tmW
   icases HTM with ⟨HTM, Hbw⟩
@@ -244,7 +244,7 @@ theorem lpClose_crAcc (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw 
       uint.Z ({ st with k := m.index, pending := true } : ApplyState).k := by dsimp only; omega
   have hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
     obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
-    exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
+    exact noRestChangeE γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
   iintro ⟨#Hinv, #Hp, #Hb⟩ %mm HTM Hu H38 Hst
   icases hrow mm $$ HTM with ⟨Hbw, Hback⟩
   rw [applyThreadOpt_eq_Q, applyThreadOpt_eq_Q]

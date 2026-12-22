@@ -258,7 +258,7 @@ theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (
     -- the result's error is not `ErrNoSpace`'s, read off the outcome before it is consumed
     ihave ⟨Hres, Hout, #Hnn⟩ := applyResultIs_notNoSpaceAdmin
       (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h)) γa (.on γa) hs rq
-      x.log ar k out $$ [] Hres Hout HRE
+      x.log ar k out Hadm $$ [] Hres Hout HRE
     · iframe Pauth Hev
     have hrj := Hlat.1
     have hps := Hlat.2

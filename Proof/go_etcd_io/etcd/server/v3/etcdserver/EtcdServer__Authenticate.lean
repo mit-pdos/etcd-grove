@@ -144,12 +144,12 @@ theorem EtcdServer.Authenticate.wp_proof
       -- (#84 part 2 (a2), (S2)) the store's error: an auth error variable's, `ErrAuthNotEnabled` only
       -- with auth off
       iunfold auth.passwordChecked at Hpc
-      icases Hpc with (⟨-, %e, #HaO⟩ | ⟨%Hn, -⟩)
+      icases Hpc with (⟨-, %e, %Hx, #HaO⟩ | ⟨%Hn, -⟩)
       rotate_left
       · cases Hn
       ihave #HaV := apply.authErrOf_authErrVarAnyIs e (GoInterface.ok cei) $$ Papkg HaO
       ihave #HaI : authnErrIs (GF := GF) (GoInterface.ok cei) $$ []
-      · unfold authnErrIs; iright; ileft; iexact HaV
+      · unfold authnErrIs; iright; ileft; iframe HaV; iexists e; iframe HaO; ipureintro; exact Hx
       wp_auto
       ihave #HT := applyErrIs_tree _ $$ HcE
       ihave ⟨%S, %M, #Htree, %HS⟩ := HT $$ %(GoInterface.ok eN)
@@ -211,6 +211,7 @@ theorem EtcdServer.Authenticate.wp_proof
         ihave #Happ := apply.authErrOf_applyErrIs .authFailed terr $$ [$Papkg $Hfailed]
         ihave #Hvar := apply.authErrOf_authErrVarAnyIs .authFailed terr $$ Papkg Hfailed
         ihave #Hne := auth.notEnabled_of_authErr_ne (.on γa) .authFailed (by decide) terr $$ Papkg Hfailed
+        ihave #Hfailed0 := Hfailed
         iunfold auth.authErrOf at Hfailed
         icases Hfailed with ⟨%ei, -, %herr⟩
         subst terr
@@ -229,7 +230,7 @@ theorem EtcdServer.Authenticate.wp_proof
         · ipureintro; exact ⟨rfl, nofun⟩
         iframe Hne
         unfold authnErrIs
-        iright; ileft; iexact Hvar
+        iright; ileft; iframe Hvar; iexists .authFailed; iframe Hfailed0; ipureintro; decide
       obtain ⟨rfl, Hpre⟩ := Hok
       wp_auto
       ihave ⟨Hr0, %Hr0n⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»

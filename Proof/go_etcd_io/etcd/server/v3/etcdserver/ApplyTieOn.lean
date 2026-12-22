@@ -617,7 +617,10 @@ theorem adminOut_model (γa : auth.AuthNames) (Own : auth.AuthNames → List aut
         ipureintro
         refine ⟨fun hn => ?_, h4⟩
         exact ⟨ha, o', hO, h3 hn, rfl⟩
-    · cases had
+    all_goals first
+      | (cases had; done)
+      | (-- an auth query is of no admitted admin kind
+         exfalso; unfold apply.adminKindOk at hka; rw [hkd] at hka; exact hka)
 
 end res2
 

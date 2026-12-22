@@ -88,7 +88,7 @@ theorem apply_admin_entry_call
     isplitr
     · iexact Hlg
     isplitr
-    · ipureintro; exact ⟨Hdec, Hid, Hadm, Hdk, hM, Hrb, Hag⟩
+    · ipureintro; exact ⟨Hdec, Hid, Or.inl Hadm, Hdk, hM, Hrb, Hag⟩
     isplitr
     · ipureintro; exact Hch
     iframe Hfu Htie

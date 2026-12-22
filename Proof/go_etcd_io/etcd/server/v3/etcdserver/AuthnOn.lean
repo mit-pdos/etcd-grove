@@ -218,11 +218,13 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
       have hn : apply.needAdminPermission rq' = false := by
         rw [Hw]; simp [apply.needAdminPermission, apply.withHeader, irrAuthenticate, apply.irrEmpty]
       ihave #HaT := authnErrM_of_appliedErrM true E ρ rq' F err $$ Happ
-      ihave ⟨⟨%e, #HaO⟩, #HnE⟩ := authnErrM_on E γa hγa rq' err hk hn $$ HaT
+      ihave ⟨⟨%e, %Hx, #HaO⟩, #HnE⟩ := authnErrM_on E γa hγa rq' err hk hn $$ HaT
       iframe HnE
       unfold authnErrIs
       iright; ileft
-      iapply apply.authErrOf_authErrVarAnyIs e err $$ Pauth HaO
+      isplitl []
+      · iapply apply.authErrOf_authErrVarAnyIs e err $$ Pauth HaO
+      iexists e; iframe HaO; ipureintro; exact Hx
     · isplitr
       · -- (a6)'s conjunct, its premise met by the request's `Authenticate`
         unfold auth.notEnabled

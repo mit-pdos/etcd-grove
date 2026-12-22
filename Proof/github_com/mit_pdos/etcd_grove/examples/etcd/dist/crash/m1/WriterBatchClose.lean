@@ -155,10 +155,12 @@ theorem kv_keeps (k : apply.ReqKind) (h : apply.isKVKind k = true) : keepsRest k
 
 /-- I-L. Only dispatch matters, including for a request with multiple fields.
 A KV write can change the log while preserving every component of ilModel. -/
-theorem noRestChange (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
+theorem noRestChangeE (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     (m : EntryModel) (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
-    (hk : keepsRest (apply.dispatchKind rq)) :
+    (hk : apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet ∧
+      apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧
+      (adminDispatchKind (apply.dispatchKind rq) ≠ true ∨ apply.authQueryOk rq)) :
     ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
   obtain ⟨hv, ha, hg, hr, had⟩ := hk
   have h1 : rq.clusterVersionSet = none := by
@@ -185,6 +187,10 @@ theorem noRestChange (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
     rw [h]
     simp [kvTable, ht, hd, hdec, dispatchTable, htab]
   have hau (c : w64) (ch : apply.Chain) (s : OnState) : (kvEntryOn c ch s m).1 = s.1 := by
+    rcases had with had | hqr
+    rotate_left
+    · -- (#102 item 5) an auth query keeps the whole state
+      rw [kvEntryOn_query c ch s m rq hdec hqr]
     apply kvEntryOn_fst_of_not_adm
     rintro ⟨-, -, q, hq, -, h, -⟩
     have eq := Option.some.inj (hq.symm.trans hdec)
@@ -193,6 +199,15 @@ theorem noRestChange (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
   simp only [ilModel, srvImgModelOn, ← List.append_assoc, hlease,
     restModelAt_append, restEntry_normal _ m rq _ ht hd hdec,
     apply.restAfter_other rq _ _ h1 h2, kvRaftOfOn_snoc, hau]
+
+/-- `noRestChangeE` by the dispatch kind alone. -/
+theorem noRestChange (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
+    (m : EntryModel) (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    (hdec : apply.irrDecode m.data = some rq)
+    (hk : keepsRest (apply.dispatchKind rq)) :
+    ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
+  obtain ⟨hv, ha, hg, hr, had⟩ := hk
+  exact noRestChangeE γr k0 A m rq ht hd hdec ⟨hv, ha, hg, hr, Or.inl had⟩
 
 /-- I-L. Advance the actual effect and processed indices. Keep the existing
 rest counter and extend its identity interval. If a writer already raised

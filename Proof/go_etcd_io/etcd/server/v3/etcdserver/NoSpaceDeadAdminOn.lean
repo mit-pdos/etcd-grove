@@ -84,11 +84,12 @@ theorem adminOutX_authErrVarAnyIs (M : auth.AuthMode) (Own : List auth.AuthState
 (kept). -/
 theorem adminReqResult_authErrVarAnyIs (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (γa : auth.AuthNames) (M : auth.AuthMode) (hs : List auth.AuthState) (resp : Loc)
-    (err : GoInterface) (k : Prop) (ad : apply.AdminReq) :
+    (err : GoInterface) (k : Prop) (ad : apply.AdminReq) (hst : ad.isStep) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
       ad.result Own γa M hs resp err k -∗ ad.result Own γa M hs resp err k ∗ authErrVarAnyIs err := by
   iintro #Hpkg H
   cases ad with
+  | userGet _ _ | userList | roleGet _ _ | roleList | authStatus => exact hst.elim
   | userAdd n nob =>
     simp only [apply.AdminReq.result]
     icases H with ⟨H, %Hrn, %Hk⟩
@@ -170,10 +171,14 @@ theorem adminReqResult_authErrVarAnyIs (Own : auth.AuthNames → List auth.AuthS
     simp only [apply.AdminReq.result]
     icases H with ⟨Ho, Hout⟩
     iunfold apply.authnOut at Hout
-    icases Hout with (⟨%h, ⟨%e, #He⟩, #HnE⟩ | ⟨%h, Hrest⟩)
+    icases Hout with (⟨%h, ⟨%e, %Hx, #He⟩, #HnE⟩ | ⟨%h, Hrest⟩)
     · ihave #HA := apply.authErrOf_authErrVarAnyIs e err $$ Hpkg He
       iframe Ho HA
-      iunfold apply.authnOut; ileft; iframe He HnE; ipureintro; exact h
+      iunfold apply.authnOut; ileft
+      isplitr
+      · ipureintro; exact h
+      iframe HnE
+      iexists e; iframe He; ipureintro; exact Hx
     · subst h
       iframe Ho
       isplitl [Hrest]
@@ -187,7 +192,7 @@ admin outcome): `nil`, or its `Err` is not `ErrNoSpace`'s (`applyResultIs_notNoS
 counterpart for the admin entries). -/
 theorem applyResultIs_notNoSpaceAdmin (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (γa : auth.AuthNames) (M : auth.AuthMode) (hs : List auth.AuthState) (rq : apply.IRRModel)
-    (log : mvcc.Log) (ar : Loc) (k : Prop) (out : apply.ApplyOut) :
+    (log : mvcc.Log) (ar : Loc) (k : Prop) (out : apply.ApplyOut) (hka : apply.adminKindOk rq) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars ⊢
       apply.applyResultIs rq true log ar out -∗ apply.adminOut Own γa M hs rq true ar k out -∗
@@ -220,7 +225,8 @@ theorem applyResultIs_notNoSpaceAdmin (Own : auth.AuthNames → List auth.AuthSt
   | dispatched o skip =>
     simp only [apply.adminOut, apply.adminDone, ↓reduceIte]
     icases Hout with ⟨%v, %ad, %resp, %had, #Hvv, Hres⟩
-    ihave ⟨Hres, #HA⟩ := adminReqResult_authErrVarAnyIs Own γa M hs resp v.Err' k ad $$ Hpkg Hres
+    ihave ⟨Hres, #HA⟩ := adminReqResult_authErrVarAnyIs Own γa M hs resp v.Err' k ad
+      (apply.adminReqOf_isStep rq hka ad had.1) $$ Hpkg Hres
     iframe H
     isplitl [Hres]
     · iexists v, ad, resp; iframe Hvv Hres; ipureintro; exact had

@@ -28,7 +28,7 @@ plan's E3zc; a plain one is `GrpcSpec.md`) and the caller's `Φ` at every metada
 deliver (`attemptPre`): `Invoke` of
 `"/etcdserverpb.KV/Range"` with `grpc.StaticMethod()` before the options, into a new
 `*RangeResponse`: the call's answer (`rangeCallOut`, the run's `Φ`), at an error the caller's error
-outcome `Ψe` (`ifcErrOut`; k8s 7e-1); the request comes back. The
+outcome `Ψe` (`ifcErrOutA`, whose direct part since 2026-12-22; k8s 7e-1); the request comes back. The
 request has no unknown fields (a struct literal) and its encoding is below `grpcMsgMax` (2026-10-30:
 grpc marshals before it checks a size, `grpcInvokerOk`). -/
 abbrev kVClient.Range.spec : Prop :=
@@ -44,7 +44,7 @@ abbrev kVClient.Range.spec : Prop :=
     (App (App (App (Val (kc @!! go.GoType.PointerType etcdserverpb.kVClient.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #inp)) (Val #opts))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ ((∃ req' : etcdserverpb.RangeRequest, inp ↦ req') ∗ rangeCallOut Φ resp err ∗
-      (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOut go!"/etcdserverpb.KV/Range" addr Ψe err)) }}
+      (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOutA go!"/etcdserverpb.KV/Range" addr Ψe err)) }}
 
 end spec
 

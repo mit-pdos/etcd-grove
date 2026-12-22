@@ -43,7 +43,7 @@ def keepsRestE (m : EntryModel) : Prop :=
   m.typ = W32 0 ∧ m.data ≠ [] ∧ ∃ rq, apply.irrDecode m.data = some rq ∧
     apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet ∧
     apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧
-    adminDispatchKind (apply.dispatchKind rq) ≠ true
+    (adminDispatchKind (apply.dispatchKind rq) ≠ true ∨ apply.authQueryOk rq)
 
 theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
@@ -53,6 +53,17 @@ theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32
   refine ⟨ht, hd, rq, hdec, ?_⟩
   generalize apply.dispatchKind rq = k at hk ⊢
   cases k <;> simp [apply.isKVKind, adminDispatchKind] at hk ⊢
+
+/-- (#102 item 5) An auth query's entry leaves the rest image alone (`UserList` and `RoleList` are of `adminDispatchKind`,
+the auth state kept: `kvEntryOn_query`). -/
+theorem keepsRestE_query {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    (hdec : apply.irrDecode m.data = some rq) (hq : apply.authQueryOk rq) : keepsRestE m := by
+  refine ⟨ht, hd, rq, hdec, ?_, ?_, (authQueryOk_other rq hq).2.2.1, (authQueryOk_other rq hq).2.2.2.1, Or.inr hq⟩ <;>
+  · intro hk
+    have h := hq.1
+    unfold apply.authQueryOf at h
+    rw [hk] at h
+    exact absurd h (by decide)
 
 /-- (I-L) **The steps of a normal entry at a link** (the installed writer's in `m1/WriterNormalLinked.lean`): the
 entry's KV target read at the link (`srvNxT_entry`'s), and, for an entry that leaves the rest image alone

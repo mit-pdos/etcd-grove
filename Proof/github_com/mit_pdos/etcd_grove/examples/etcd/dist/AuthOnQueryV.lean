@@ -101,7 +101,7 @@ theorem etcdAuthQuerySpecV_mono {Req Rep : ProtoMsg GF} (R : AuthQueryRpc Req.M 
 theorem authAnsweredD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (mid : w64)
     (tok : Option GoString) (q : auth.AuthQuery) (a : q.Ans) (L₀ : List EntryModel) :
-    servedBy eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ queryRepliedV Γ.kv.rlog Γ.cl Γ.kv tok q a L₀ ⊢
+    servedBy (GF := GF) (hG := hG) eps Γ mid ∗ tokAttV Γ.cl P om tok ∗ queryRepliedV Γ.kv.rlog Γ.cl Γ.kv tok q a L₀ ⊢
       authAnsweredD eps Γ γR P q a L₀ := by
   unfold authAnsweredD queryRepliedV
   iintro ⟨Hs, #Ha, %hm, %L, %Hd, #HL, #Hb⟩

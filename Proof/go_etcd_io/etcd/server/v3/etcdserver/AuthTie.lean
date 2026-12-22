@@ -319,7 +319,7 @@ theorem srvHist_prefix (γk : KVNames) (A B : List EntryModel) (h : A <+: B) :
   exact ⟨t, by simp [srvHist, ← ht]⟩
 
 /-- **The step an appending admin request's cap permission is for** (H5): its step relation
-(`AuthEnable`'s at the state's own flag, `auth.authEnableOwnR`); an `Authenticate` appends nothing. -/
+(`AuthEnable`'s at the state's own flag, `auth.authEnableOwnR`); an `Authenticate` and an auth query append nothing. -/
 def apply.AdminReq.capRel : apply.AdminReq → auth.StepRel
   | .userAdd n nob => auth.stepOf (auth.userAddF n nob)
   | .roleAdd n => auth.stepOf (auth.roleAddF n)
@@ -333,6 +333,7 @@ def apply.AdminReq.capRel : apply.AdminReq → auth.StepRel
   | .userRevokeRole n ro => auth.ownFlagR (fun en => auth.userRevokeRoleF en n ro)
   | .roleDelete ro => auth.ownFlagR (fun en => auth.roleDeleteF en ro)
   | .roleRevokePermission ro k e => auth.roleRevokePermissionR ro k e
+  | .userGet _ _ | .userList | .roleGet _ _ | .roleList | .authStatus => fun _ _ => False
 
 /-- **A next state of a request's step is above it in order.** -/
 theorem capRel_ord (ad : apply.AdminReq) (sa st' : auth.AuthState)
@@ -385,6 +386,7 @@ theorem capRel_ord (ad : apply.AdminReq) (sa st' : auth.AuthState)
           simp [hen]
         · cases hR
   | authenticate n p => exact hR.elim
+  | userGet _ _ | userList | roleGet _ _ | roleList | authStatus => exact hR.elim
   | authDisable =>
     simp only [apply.AdminReq.capRel, auth.ownFlagR, auth.authDisableF] at hR
     split at hR
@@ -505,7 +507,10 @@ theorem capRel_outState (rq : apply.IRRModel) (ad : apply.AdminReq) (sa : auth.A
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
       exact ⟨o, hR, rfl⟩
-  · cases had
+  all_goals first
+    | (cases had; done)
+    | (cases had; exact hR.elim)
+    | (obtain ⟨x, -, rfl⟩ := Option.map_eq_some_iff.mp had; exact hR.elim)
 
 /-- **A successful step of the request is the model's** (`adminStateR`). -/
 theorem capRel_adminStateR (rq : apply.IRRModel) (ad : apply.AdminReq) (sa st' : auth.AuthState)
@@ -534,10 +539,11 @@ variable [auth_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `extraPre` of an appending request is its cap permission. -/
 theorem extraPre_cap (E : apply.AEnv GF) (γa : auth.AuthNames) (hs : List auth.AuthState)
-    (Pre : IProp GF) (ad : apply.AdminReq) (h : ∀ n p, ad ≠ .authenticate n p) :
+    (Pre : IProp GF) (ad : apply.AdminReq) (h : ∀ n p, ad ≠ .authenticate n p) (hs' : ad.isStep) :
     ad.extraPre E γa hs Pre = auth.capNextM (.on γa) hs ad.capRel := by
   cases ad with
   | authenticate n p => exact absurd rfl (h n p)
+  | userGet _ _ | userList | roleGet _ _ | roleList | authStatus => exact hs'.elim
   | _ => rfl
 
 theorem capAuth_lb_prefixW (γa : auth.AuthNames) (C C' : List auth.AuthState) :
@@ -551,10 +557,15 @@ theorem capAuth_lb_prefixW (γa : auth.AuthNames) (C C' : List auth.AuthState) :
 /-- A request carrying an admin request (`apply.adminReqOf`) other than an `Authenticate` is of an
 admin kind. -/
 theorem adminDispatchKind_of_adminReqOf (rq : apply.IRRModel) (ad : apply.AdminReq)
-    (had : apply.adminReqOf rq = some ad) (hk : apply.dispatchKind rq ≠ .authenticate) :
+    (had : apply.adminReqOf rq = some ad) (hk : apply.dispatchKind rq ≠ .authenticate) (hst : ad.isStep) :
     adminDispatchKind (apply.dispatchKind rq) = true := by
   unfold apply.adminReqOf at had
-  split at had <;> rename_i h <;> simp_all [adminDispatchKind]
+  split at had <;> rename_i h <;> first
+    | (rw [h]; rfl)
+    | exact absurd h hk
+    | (cases had; done)
+    | (cases had; exact hst.elim)
+    | (obtain ⟨x, -, rfl⟩ := Option.map_eq_some_iff.mp had; exact hst.elim)
 
 /-- The admin step's cap permission, from the cap's lower bound at the history of `A ++ [m]` when
 the store's history is `A`'s (`authHistTie_raise`'s last step). -/
@@ -576,7 +587,11 @@ theorem adminExtraG_of_capLb (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
     have hna' : ∀ n p, ad ≠ .authenticate n p := by
       intro n p he; subst he; exact hk (adminReqOf_authn rq n p had)
     simp only []
-    rw [extraPre_cap E γa hs Pre ad hna']
+    by_cases hstep : ad.isStep
+    rotate_left
+    · -- an auth query takes nothing
+      cases ad <;> first | exact absurd trivial hstep | itrivial
+    rw [extraPre_cap E γa hs Pre ad hna' hstep]
     unfold auth.capNextM
     iintro !> %st %st' %hh
     obtain ⟨hlast, hR⟩ := hh
@@ -592,11 +607,11 @@ theorem adminExtraG_of_capLb (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
     have hne : adminNext rq st ≠ st := by
       rw [hnext]; intro h; rw [h] at hord; exact Nat.lt_irrefl _ hord
     have hadm : admEntry γr.kv.c0 (kvAuth γr.kv A) m := by
-      rw [hsa]; exact ⟨ht, hd, rq, hdec, hv, adminDispatchKind_of_adminReqOf rq ad had hk, hok, hne⟩
+      rw [hsa]; exact ⟨ht, hd, rq, hdec, hv, adminDispatchKind_of_adminReqOf rq ad had hk hstep, hok, hne⟩
     have hH : srvHist γr.kv (A ++ [m]) = hs ++ [st'] := by
       unfold srvHist
       rw [admStates_snoc_adm _ _ _ hadm, srvAuthAtLog_snoc_adm _ _ _ rq ht hd hdec hv
-        (adminDispatchKind_of_adminReqOf rq ad had hk), hsa,
+        (adminDispatchKind_of_adminReqOf rq ad had hk hstep), hsa,
         hnext, hseq]
       rfl
     unfold auth.capNext

@@ -448,7 +448,7 @@ theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         (Val #ctx)) (Val #user)) (Val #rev))
     {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
         (⌜err = GoInterface.nil⌝ ∗ tokOk (.on γa) t user ∗ ⌜tokIdxPos t⌝) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }} := by
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled ∧ e ≠ .permissionDenied ∧ e ≠ .userEmpty⌝ ∗ authErrOf e err) }} := by
   subst hγt hγf
   iintro %Φ ⟨#Hpkg, #Hok, Hctx⟩ HΦ
   iunfold authnCtx at Hctx
