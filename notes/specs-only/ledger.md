@@ -66061,7 +66061,7 @@ assumption that the proxy metrics register successfully.
   serializable read does not fail. A strengthening of a proved spec; no premise changes, nothing trusted.
 - **Decision.** Item lead's brief (zeldovich-proving-3, health).
 
-### 2026-12-22, #102 item 9 T5, what `r.Context()` answers to `Value` (trusted; proposed to coordinator-E, not approved yet)
+### 2026-12-22, #102 item 9 T5, what `r.Context()` answers to `Value` (trusted; approved, coordinator-E, #102 7961746006)
 
 - **Spec.** `http.srvReqCtxOk` and `srvReqCtxOkP` (`Proof/net/http/ReqContextInterimCore.lean`), the post of the axiom
   `http.ReqContext_implOk`.
@@ -66071,5 +66071,6 @@ assumption that the proxy metrics register successfully.
   context is `Background()` with `ServerContextKey` and `LocalAddrContextKey`, both `*contextKey`, under two `WithCancel`s.
 - **Change.** Both gain the conjunct `srvReqCtxVals ctx`: at any key that is neither a `*http.contextKey` nor a `*int`
   (`notSrvCtxKey`), the context answers `nil` (`context.ctxValue`).
-- **Trust.** The axiom's post claims more. No `tcb` baseline is updated until it is approved.
-- **Decision.** Waiting for coordinator-E.
+- **Trust.** The axiom's post claims more. Expected row: only `ReqContext_implOk` CHANGED, in the baseline and its nine collections.
+- **Decision.** Approved, coordinator-E, #102 7961746006, with a Go test: `examples/axiomcx/reqctx` `TestValuesHTTP1`,
+  `TestValuesHTTP2`, control `TestValuesServerKeys`.

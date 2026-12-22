@@ -28,13 +28,27 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- `k` is not one of the keys net/http's server sets (`ServerContextKey`, `LocalAddrContextKey`, both
+`*http.contextKey`), nor a `*int` (the `context` package's own `&cancelCtxKey`). -/
+def notSrvCtxKey (k : GoInterface) : Prop :=
+  context.notIntPtrKey k ∧ ∀ ki : GoInterfaceOk, k = GoInterface.ok ki →
+    ki.ty ≠ go.GoType.PointerType _root_.Perennial.net.http.contextKey.ty
+
+/-- A server request's context holds no value of the program's (persistent). -/
+def srvReqCtxVals (ctx : GoInterfaceOk) : IProp GF :=
+  iprop(□ ∀ k : GoInterface, ⌜notSrvCtxKey k⌝ -∗ context.ctxValue ctx k (· = GoInterface.nil))
+
+instance srvReqCtxVals_persistent (ctx : GoInterfaceOk) : Persistent (srvReqCtxVals (GF := GF) ctx) := by
+  unfold srvReqCtxVals; infer_instance
+
 /-- **`ctx` is a server request's context, and a context** (persistent): `srvReqCtx ctx`, a `*cancelCtx`
 (etcd-grove#94 N2b, 2026-12-15: HTTP/1's `context.WithCancel` at go1.27.3 `server.go:1089`, HTTP/2's at
 `internal/http2/server.go:2087`; `context/context.go:274-281`), whose methods `context.Assumptions` pin to their
-translated bodies, and `context.isContext ctx cd` at some description `cd`. -/
+translated bodies, `context.isContext ctx cd` at some description `cd`, and (#102 item 9 T5, 2026-12-22) nothing at
+any key but net/http's own (`srvReqCtxVals`). -/
 def srvReqCtxOk (ctx : GoInterfaceOk) : IProp GF :=
   iprop(srvReqCtx ctx ∗ ⌜ctx.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
-    ∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd)
+    (∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ srvReqCtxVals ctx)
 
 instance srvReqCtxOk_persistent (ctx : GoInterfaceOk) : Persistent (srvReqCtxOk (GF := GF) ctx) := by
   unfold srvReqCtxOk; infer_instance
@@ -60,7 +74,7 @@ def ReqContextCtx_implSpec (impl : val) : Prop :=
 /-- `srvReqCtxOk` over the predicates `Q` (etcd-grove#94 pinH H0, `Preds.lean`). -/
 def srvReqCtxOkP (Q : HttpPreds GF) (ctx : GoInterfaceOk) : IProp GF :=
   iprop(srvReqCtxP Q ctx ∗ ⌜ctx.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
-    ∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd)
+    (∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd) ∗ srvReqCtxVals ctx)
 
 /-- `ReqContextCtx_implSpec` over the predicates `Q` (etcd-grove#94 pinH H0, `Preds.lean`). -/
 def ReqContextCtx_implSpecP (impl : val) (Q : HttpPreds GF) : Prop :=
@@ -77,6 +91,12 @@ child of the connection's context, itself a cancel child of value contexts over 
 library, which Perennial's `context` model covers (`isContext`: `Deadline`, `Done`, `Err`, `Value` at
 `&cancelCtxKey`). Of a request the program allocated it would not be (a `WithContext` of the program's own
 context), hence `reqAt`'s `srvHanded r` (#90 D.1).
+(#102 item 9 T5, 2026-12-22) Its values: `reqAt` comes only of `http.Serve`, whose `&Server{Handler: handler}`
+(`server.go:3036`) has no `BaseContext` or `ConnContext`, so the chain is `Background()` (`:3562`),
+`WithValue(ServerContextKey, s)` (`:3572`), `WithValue(LocalAddrContextKey, addr)` (`:1953`) and two `WithCancel`s
+(`:2050`, `:1089`); both keys are `*contextKey` (`:245`, `:251`), so at a key of any other type `Value` answers
+`Background()`'s `nil`. Checked at go1.27.3 by `TestValuesHTTP1`, `TestValuesHTTP2` and the control
+`TestValuesServerKeys` (`examples/axiomcx/reqctx/reqctx_test.go`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`httpPredsLit`), so that
 the statement names each opaque it speaks of (pin gate G-6); the old statement is the theorem `ReqContext_implOk_lit`. -/
 axiom ReqContext_implOk [_root_.Perennial.net.http.Assumptions] [_root_.Perennial.context.Assumptions] :
