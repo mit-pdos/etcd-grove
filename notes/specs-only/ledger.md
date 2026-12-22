@@ -66111,7 +66111,7 @@ assumption that the proxy metrics register successfully.
   decoder's store gives what `recv` says.
 - **Change.** The two axioms; `maintStatusRecv` also gives the pointer `DowngradeInfo` and, if it is not nil, its `Enabled`,
   read-only (`statusDowngradeAt`). So `pbStatusResponseT_reg` claims more.
-- **Decision.** Waiting for coordinator E.
+- **Decision.** Approved by coordinator E (#102 7967014205).
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
