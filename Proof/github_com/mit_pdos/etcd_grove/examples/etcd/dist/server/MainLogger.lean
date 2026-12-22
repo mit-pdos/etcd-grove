@@ -92,6 +92,9 @@ theorem MainLogger.wp_proof
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_Serve_dist : Serve_dist.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
+    -- (#102 item 9) the member's health endpoints
+    (wp_HandleHealth : etcdhttp.HandleHealth.spec (GF := GF) (hG := hG))
+    (wp_Alarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG))
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG))
     (wp_bootstrap_dist : ∀ [π : NetProtoGS] [MemStorReg GF],
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
@@ -146,6 +149,12 @@ theorem MainLogger.wp_proof
     rw [← hidm]; exact ids_getD d i m Hm
   have hidmem : idm ∈ d.ids := by rw [hidm']; exact List.mem_of_getElem? (ids_getElem? d i m Hm)
   have Hdir : go!"http://" ++ m.peer ∈ dirD d idm := by rw [hidm', dirD_self d Hidnd i m Hm]; simp
+  -- (#102 item 9) the health address's protocol, beside the client address's
+  iunfold withHealth at Hat
+  icases Hat with ⟨#Hat, #Hha0⟩
+  ihave #Hha : healthAddrPlain d.cfg.auth m.health $$ []
+  · have e : healthOf d idm = m.health := by rw [hidm']; exact healthOf_member d Hidnd m (List.mem_of_getElem? Hm)
+    rw [← e]; iExactEq Hha0; rfl
   -- the member's addresses within etcd's URL bounds (`NewServer_dist`'s `etcdURLsFit`), from the deployment's
   -- `addrOk` (one URL per member, `http://` and the address)
   have Hmm : m ∈ d.members := List.mem_of_getElem? Hm
@@ -242,7 +251,7 @@ theorem MainLogger.wp_proof
         rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_WALDir wp_CorruptionChecker wp_Start wp_ListenProto
-        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
+        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever wp_HandleHealth wp_Alarms Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe
         -- (#99 boot8, design (b)) the peer hashKV route's answer contract: the cluster's (`hkvMemberAns`), which the
         -- network claims (`memberNet_htie'`), its source from the row's request names (`memberOf`, `hkvAnsSrc_member`)
@@ -268,6 +277,8 @@ theorem MainLogger.wp_proof
       · iexact Hown
       isplitr
       · iexact Hat
+      isplitr
+      · iexact Hha
       isplitr
       · -- (FIT (A) step 2) the cluster's workload pin, out of its facts
         simp only [ClusterNames.view]
@@ -844,6 +855,62 @@ theorem MainLogger.wp_proof
         iExactEq Hsr; rfl
       ipureintro; exact isPanic_intoVal perr
     (try wp_auto)
+    -- the health endpoints, at an address of their own if the member has one
+    ipersist c
+    ihave #Hcfl := c
+    iStructNamed Hcfl
+    ipersist lg
+    ipersist s
+    icases memberUpOnL_healthRead wp_Alarms srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
+      (c.au idm) lm (c.ls idm) $$ [Hup] with ⟨Hup, %Eh, %ρh, %hρh, #Hhr, #Hhv, #Hhp⟩
+    · iframe Hup; iframe #
+    wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
+    · by_cases hh : m.health = []
+      · simp only [hh, _root_.decide_true, Bool.not_true]
+        wp_auto
+        ipureintro; exact Or.inl rfl
+      simp only [hh, _root_.decide_false, Bool.not_false]
+      wp_auto
+      iapply fupd_wp
+      imod healthServeAt_plain srv Eh ρh ρ.rd m.health hh $$ [] with #Hsv
+      · rw [hρh]; iframe #
+      imodintro
+      ihave #Hsv' := Hsv
+      iunfold etcdhttp.healthServeAt at Hsv'
+      icases Hsv' with ⟨%Ph, %Eh', %ρh', %γrh, %ch, %Frh, -, #Hah, -⟩
+      wp_apply (wp_Listen_httpProtoAtG wp_ListenProto go!"tcp" m.health Ph) $$ [] as %hl %hlerr Hl
+      · (try iframe HnetPk)
+        isplitr
+        · ipureintro; rfl
+        iexact Hah
+      icases Hl with (⟨%Hle, Hlo⟩ | %Hle)
+      rotate_left
+      · cases hlerr with
+        | nil => exact absurd rfl Hle
+        | ok ei => ?_
+        wp_auto
+        ipureintro; exact Or.inr rfl
+      subst Hle
+      wp_auto
+      have hNSM := http.NewServeMux_ok (GF := GF)
+      unfold http.NewServeMux_spec at hNSM
+      wp_apply hNSM $$ [] as %mux Hmx
+      wp_auto
+      wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
+      · iframe Hmx; iframe #
+      wp_auto
+      wp_apply wp_fork $$ [Hlo Hmx]
+      · (try wp_auto)
+        wp_apply (etcdhttp.wp_ServeHealth_at hl mux m.health) $$ [Hlo Hmx] as %herr -
+        · iframe Hlo Hmx
+        ipureintro; exact isPanic_intoVal herr
+      wp_auto
+      ipureintro; exact Or.inl rfl
+    rcases hvh with rfl | rfl
+    rotate_left
+    · wp_auto
+      iapply HΦ; itrivial
+    wp_auto
     -- `<-s.ReadyNotify()`
     wp_apply (wp_ReadyNotify srv) $$ [] as %rdc ⟨%γrd, #Hbc⟩
     · iexact Hrr

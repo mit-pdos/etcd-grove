@@ -101,6 +101,7 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
   imod h $$ Hreg Hs with ⟨%c, H1, H2, Hf, Hkv, Hcs, H⟩
   imodintro
   iexists c
+  iunfold clientSvcFacts
   iframe H1 H2 Hf Hkv H
   iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid) c $$ Hcs
 

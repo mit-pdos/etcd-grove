@@ -713,6 +713,8 @@ theorem MainLogger.wp_runB {au : Bool}
   (try wp_auto)
   -- the health endpoints, at an address of their own if the member has one
   ipersist c
+  ihave #Hcfl := c
+  iStructNamed Hcfl
   ipersist lg
   ipersist s
   iapply wp_ncfupd _ _ rfl
@@ -721,12 +723,12 @@ theorem MainLogger.wp_runB {au : Bool}
   · iapply (hHealth srv ρ E₀ γl Hcg HPl)
     iframe Hup HR
   iintro ⟨Hup, HR, #Hhv⟩
-  wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _)
+  wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _) as %hvh
   · by_cases hh : m.health = []
-    · simp only [hh, decide_true, Bool.not_true]
+    · simp only [hh, _root_.decide_true, Bool.not_true]
       wp_auto
       ipureintro; exact Or.inl rfl
-    simp only [hh, decide_false, Bool.not_false]
+    simp only [hh, _root_.decide_false, Bool.not_false]
     wp_auto
     ihave #Hsv := Hhv $$ []
     · ipureintro; exact hh
@@ -747,8 +749,9 @@ theorem MainLogger.wp_runB {au : Bool}
       ipureintro; exact Or.inr rfl
     subst Hle
     wp_auto
-    wp_apply http.NewServeMux_ok $$ [] as %mux Hmx
-    · itrivial
+    have hNSM := http.NewServeMux_ok (GF := GF)
+    unfold http.NewServeMux_spec at hNSM
+    wp_apply hNSM $$ [] as %mux Hmx
     wp_auto
     wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
     · iframe Hmx; iframe #
@@ -760,7 +763,6 @@ theorem MainLogger.wp_runB {au : Bool}
       ipureintro; exact isPanic_intoVal herr
     wp_auto
     ipureintro; exact Or.inl rfl
-  iintro %vh %hvh
   rcases hvh with rfl | rfl
   rotate_left
   · wp_auto

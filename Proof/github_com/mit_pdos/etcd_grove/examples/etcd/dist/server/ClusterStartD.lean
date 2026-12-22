@@ -324,7 +324,6 @@ theorem addrsSet_withHealth (d : Deployment) (hnd : d.ids.Nodup) (kf : w64 → O
   rw [cmsD_eq, BigSepL.bigSepL_map]
   iapply (BigSepL.bigSepL_mono (fun {_ m} hm => ?_)) $$ Hh
   rw [healthOf_member d hnd m (List.mem_of_getElem? hm)]
-  exact .rfl
 
 theorem slices_members (c : ClusterNames) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
     (bl : List EntryM) :
@@ -735,6 +734,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   imod h $$ Htie Hreg Hs with ⟨%c, H1, H2, H3, Hf, Hkv, Hcs, H⟩
   imodintro
   iexists c
+  iunfold clientSvcFacts
   iframe H1 H2 H3 Hf Hkv H
   iapply withHealth_addrs d noFloor (fun c a mid => etcdAddrAt (GF := GF) a (c.view d.cfg.auth) mid) c $$ Hcs
 
