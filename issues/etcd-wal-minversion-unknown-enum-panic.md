@@ -59,7 +59,8 @@ the target is below the current storage version, and `UpdateStorageVersionIfNeed
 so `EtcdServer.monitorStorageVersion.implOk` (it assumes the monitor never panics) is false only at a cluster version
 below the server's other than 3.0. The invariant of the cluster's lock allows such a version today; once it says "3.0 or
 the server's major.minor" (`apply.clusterStrOk`, #102 item 10), and the stored storage version is known to be at most the
-server's, the call is unreachable and this no longer blocks the proof. No verified workload enables a downgrade.
+server's, the call is unreachable and this no longer blocks the proof. No verified workload enables a downgrade. The review, with a
+program that needs no downgrade request: `notes/axiom-review/monitorstorageversion.md`.
 
 ## Fix
 
