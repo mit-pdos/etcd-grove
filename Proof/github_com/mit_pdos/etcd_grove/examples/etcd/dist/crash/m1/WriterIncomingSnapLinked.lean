@@ -536,7 +536,7 @@ theorem applySnapshot_snapPinned [HasExt reflectExt] (fresh : Bool) [mvccSem : g
     hbe hrmono hrUL hmlg hreq hperm hrem0 hrecB hlgf
     (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
     halbi hmbP hlp hNAuB A' hauthI hAA' ht hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
-    hmsz hvoters hverk hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
+    hmsz hvoters (fun h => hverk ((apply.clusterVerIn_restLeasesWith f0 _ _).1 h)) hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
     hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
     hc0 hch hlog0 hgate reg hr hγ hCb hHn)
     $$ [Hclh Htag Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
