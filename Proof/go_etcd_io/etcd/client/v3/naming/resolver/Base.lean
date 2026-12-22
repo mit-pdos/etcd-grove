@@ -7,8 +7,7 @@ module
 public import Code.go_etcd_io.etcd.client.v3.naming.resolver
 public import GeneratedProof.go_etcd_io.etcd.client.v3.naming.resolver
 public import Proof.go_etcd_io.etcd.client.v3.naming.endpoints.Base
-public import Proof.google_golang_org.grpc.resolver.Base
-public import Proof.net.url.Base
+public import Proof.net.url.PkgInit
 
 @[expose] public section
 

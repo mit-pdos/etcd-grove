@@ -2,7 +2,7 @@
 **`endpointManager.NewWatchChannel(ctx)`** (`endpoints_impl.go`; #102 item 7, 2026-12-22): with no error, a channel of
 the service's updates (`isEpChan`) and its reader, opened at a state `σ₀` the KV `γ` has been in: the first value is
 the endpoints registered at `σ₀`, if any, and the values after it are the service's events since, in order
-(`epStep`). The get is serializable, so `σ₀` need not be the latest state.
+(`epStep`). The get is serializable, so `σ₀` need not be the latest state. An error is the get's (`kvErr`).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -41,7 +41,7 @@ abbrev endpointManager.NewWatchChannel.spec : Prop :=
   {{ (ch : Loc) (err : GoInterface), RET (PairV #ch #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (γn : EpChanNames) (σ₀ : KVState), kvPast γ σ₀ ∗
           ⌜kvLogOk σ₀ ∧ epPast target σ₀⌝ ∗ isEpChan ch γ target γn σ₀ ∗ epConsumer γn 0 σ₀.rev) ∨
-        ⌜err ≠ GoInterface.nil ∧ ch = null⌝) }}
+        ⌜err ≠ GoInterface.nil ∧ ch = null⌝ ∗ kvErr err) }}
 
 end spec
 

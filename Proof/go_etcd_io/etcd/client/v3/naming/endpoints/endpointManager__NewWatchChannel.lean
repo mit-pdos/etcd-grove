@@ -76,7 +76,7 @@ theorem endpointManager.NewWatchChannel.wp_proof (wp_Prefix : EtcdGrove.WithPref
     · imodintro
       ileft; ipureintro; rfl
     ipureintro; exact hsz
-  icases Hout with (⟨%Herr, %mr, %σ, #Hm', #Hpast, %Hσ⟩ | ⟨%Herr, -⟩)
+  icases Hout with (⟨%Herr, %mr, %σ, #Hm', #Hpast, %Hσ⟩ | ⟨%Herr, #Hke⟩)
   · subst Herr
     obtain ⟨-, hrng, -, hhr, hfit, hlog⟩ := Hσ
     ihave #Hlaw' := Hlaw
@@ -225,6 +225,7 @@ theorem endpointManager.NewWatchChannel.wp_proof (wp_Prefix : EtcdGrove.WithPref
       iapply HΦ
       iframe Hlt
       iright
+      iframe Hke
       ipureintro; exact ⟨by simp, rfl⟩
 
 end proof

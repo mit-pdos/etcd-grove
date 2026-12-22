@@ -113,21 +113,16 @@ def epProducer (γn : EpChanNames) (n c : Nat) : IProp GF :=
   iprop(∃ (sls : List GoSlice) (cs : List Nat), spscProducer γn.spsc sls ∗ ⌜sls.length = n⌝ ∗
     monoListAuthOwn γn.cur 1 cs ∗ ⌜cs.length = n + 1 ∧ cs[n]? = some c⌝)
 
-/-- **Receiving from the channel**: with `ok`, the next value; without, the channel was closed. -/
-theorem wp_epChan_receive (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c : Nat) :
-    {{ isEpChan ch γ target γn σ₀ ∗ epConsumer γn n c }}
-      (App (Val (chan.receive (go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)))) (Val #ch))
-    {{ (sl : GoSlice) (ok : Bool), RET (PairV #sl #ok);
-        (if ok then iprop(∃ (us : List EpUp) (c' : Nat), updsAt (GF := GF) sl us ∗
+/-- What a receive gets (`spsc`'s), as the `n`-th value. -/
+theorem epChan_received (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c : Nat)
+    (sls : List GoSlice) (hn : sls.length = n) (sl : GoSlice) (ok : Bool) :
+    monoListIdxOwn γn.cur n c ∗
+      (if ok then iprop(epElem γ target γn.cur σ₀ (sls.length : Int) sl ∗ spscConsumer (GF := GF) γn.spsc (sls ++ [sl]))
+        else iprop(True ∗ ⌜sl = zero_val GoSlice⌝)) ⊢
+      (if ok then iprop(∃ (us : List EpUp) (c' : Nat), updsAt (GF := GF) sl us ∗
             epStep γ target σ₀ n c c' us ∗ epConsumer γn (n + 1) c')
-         else iprop(⌜sl = slice.nil⌝)) }} := by
-  iintro %Φ ⟨#Hc, Hr⟩ HΦ
-  iunfold isEpChan at Hc
-  iunfold epConsumer at Hr
-  icases Hr with ⟨%sls, Hr, %Hn, #Hi⟩
-  wp_apply (wp_spsc_receive (t := go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)) γn.spsc ch _ _ sls)
-    $$ [$Hc $Hr] as %sl %ok H
-  iapply HΦ
+         else iprop(⌜sl = slice.nil⌝)) := by
+  iintro ⟨#Hi, H⟩
   cases ok
   · simp only [Bool.false_eq_true, ↓reduceIte]
     icases H with ⟨-, %H⟩
@@ -144,7 +139,44 @@ theorem wp_epChan_receive (ch : Loc) (γ : KVNames) (target : GoString) (γn : E
   iunfold epConsumer
   iexists sls ++ [sl]
   iframe Hr H1
-  ipureintro; simp [Hn]
+  ipureintro; simp [hn]
+
+/-- **Receiving from the channel, in a `select`** (the case's atomic update; `wp_epChan_receive`'s value). -/
+theorem epChan_rcv_au (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c : Nat)
+    (Φ : GoSlice → Bool → IProp GF) :
+    ⊢ isEpChan ch γ target γn σ₀ -∗ £ 1 ∗ £ 1 -∗ epConsumer γn n c -∗
+      ▷ (∀ (sl : GoSlice) (ok : Bool), (if ok then iprop(∃ (us : List EpUp) (c' : Nat), updsAt (GF := GF) sl us ∗
+            epStep γ target σ₀ n c c' us ∗ epConsumer γn (n + 1) c')
+         else iprop(⌜sl = slice.nil⌝)) -∗ Φ sl ok) -∗
+      recvAu γn.spsc.chanName GoSlice Φ := by
+  iintro #Hc Hlc Hr HΦ
+  iunfold isEpChan at Hc
+  iunfold epConsumer at Hr
+  icases Hr with ⟨%sls, Hr, %Hn, #Hi⟩
+  iapply spsc_rcv_au _ _ _ _ sls $$ Hc Hlc Hr
+  inext
+  iintro %sl %ok H
+  iapply HΦ
+  iapply epChan_received γ target γn σ₀ n c sls Hn sl ok
+  iframe Hi H
+
+/-- **Receiving from the channel**: with `ok`, the next value; without, the channel was closed. -/
+theorem wp_epChan_receive (ch : Loc) (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c : Nat) :
+    {{ isEpChan ch γ target γn σ₀ ∗ epConsumer γn n c }}
+      (App (Val (chan.receive (go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)))) (Val #ch))
+    {{ (sl : GoSlice) (ok : Bool), RET (PairV #sl #ok);
+        (if ok then iprop(∃ (us : List EpUp) (c' : Nat), updsAt (GF := GF) sl us ∗
+            epStep γ target σ₀ n c c' us ∗ epConsumer γn (n + 1) c')
+         else iprop(⌜sl = slice.nil⌝)) }} := by
+  iintro %Φ ⟨#Hc, Hr⟩ HΦ
+  iunfold isEpChan at Hc
+  iunfold epConsumer at Hr
+  icases Hr with ⟨%sls, Hr, %Hn, #Hi⟩
+  wp_apply (wp_spsc_receive (t := go.GoType.SliceType (go.GoType.PointerType endpoints.Update.ty)) γn.spsc ch _ _ sls)
+    $$ [$Hc $Hr] as %sl %ok H
+  iapply HΦ
+  iapply epChan_received γ target γn σ₀ n c sls Hn sl ok
+  iframe Hi H
 
 /-- **What the writer sends** at `(n, c)`, a step from `c` to `c'`: the value's facts, and the writer after it. -/
 theorem epProducer_step (γ : KVNames) (target : GoString) (γn : EpChanNames) (σ₀ : KVState) (n c c' : Nat)
