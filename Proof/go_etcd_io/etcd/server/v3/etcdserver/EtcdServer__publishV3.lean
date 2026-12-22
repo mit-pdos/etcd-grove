@@ -346,10 +346,12 @@ theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [Cl
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
-  wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ => publishResult floor H)
+  wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ => publishResult floor H) iprop(True)
       log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
     as %resp %err ⟨Hlt, HRD, Hpub⟩
   · iframe; iframe #
+    isplit
+    · itrivial
     iapply publishResult_ok
     isplitr
     · iexact Hhigh

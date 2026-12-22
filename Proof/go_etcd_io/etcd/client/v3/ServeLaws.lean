@@ -104,7 +104,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 proofs that use it (the import tiers); `authTokReg_of_law_holds` proves it. -/
 abbrev authTokReg_of.law : Prop :=
   ∀ (addr u pw : GoString) (γa : auth.AuthNames),
-    isGrpcRpc (GF := GF) addr authnMethod (etcdAuthenticateSpec γa) ⊢
+    isGrpcRpcMd (GF := GF) addr authnMethod (etcdAuthenticateSpecMd γa) ⊢
       authTokReg [addr] u pw (fun t => auth.tokIssued γa t u)
 
 end laws3

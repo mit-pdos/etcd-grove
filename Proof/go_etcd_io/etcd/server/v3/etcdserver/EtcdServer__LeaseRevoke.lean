@@ -197,12 +197,14 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq
-        (fun _ L => iprop(kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L)) [] rfl
+        (fun _ L => iprop(kvRes γc Q (kvModelSt ρ.kv L) ∗ grantOutK ρ.kv rq 0 γc L)) iprop(True) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hperm]
-      · iapply reqPropOkMC_intro
+      · isplit
+        · itrivial
+        iapply reqPropOkMC_intro
         iunfold reqPropOkM
         try dsimp only
         isplitr
@@ -300,13 +302,16 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     -- (auth-lease S3b) the client's update, fired at the commit when granted
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (revokeQhOn ρ.kv id γc Q) [] rfl
+    ihave ⟨%L₀, Hperm⟩ := leaseRevokePermit_reqPropOk ρ.raft ρ.kv _ _ id Q γc
+      (fun _ => BIBase.Entails.rfl) ⟨hlm, Hrk⟩ $$ Hperm
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (revokeQhOn ρ.raft.raft.log ρ.kv id γc Q L₀) iprop(True) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hperm]
-      · iapply leaseRevokePermit_reqPropOk ρ.raft ρ.kv _ _ id Q γc
-          (fun _ => BIBase.Entails.rfl) ⟨hlm, Hrk⟩ $$ Hperm
+      · isplit
+        · itrivial
+        iexact Hperm
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, -⟩)
@@ -358,7 +363,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       -- the client's result
       iunfold revokeQhOn at HQq
       iunfold grantedRes at HQq
-      icases HQq with ⟨(⟨-, #HQr⟩ | %Hng), -⟩
+      icases HQq with ⟨(⟨-, #HQr⟩ | ⟨%Hng, -⟩), -⟩
       rotate_left
       · exact absurd Hga Hng
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ

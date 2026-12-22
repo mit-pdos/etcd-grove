@@ -967,7 +967,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 admin request, a refused outcome (`authApplierV3.Apply`'s `needAdminPermission` check) names why,
 the request's principal not admitted at `st` (`auth.adminOk`; auth-mediation M4, 2026-11-21); a
 dispatched one has its result `ar` read-only, whose error `nil` says the step from `st` to `st'`
-succeeded (`adminStepOk`); nothing for another request or a skipped entry. What the apply thread
+succeeded (`adminStepOk`), and another error that it left the state as it was; nothing for another request or a skipped entry. What the apply thread
 hands the waiter (`resultIsWOn`), at the model's step. -/
 def adminTieAr (ar : Loc) (rq : apply.IRRModel) (st st' : auth.AuthState) (out : apply.ApplyOut) :
     IProp GF :=
@@ -975,7 +975,7 @@ def adminTieAr (ar : Loc) (rq : apply.IRRModel) (st st' : auth.AuthState) (out :
     ⌜out = .rejected ∧ ¬ auth.adminOk st (some (auth.authInfoM (apply.principalOf rq)))⌝ ∨
     (⌜∃ o b, out = .dispatched o b⌝ ∗
       ∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
-        ⌜v.Err' = GoInterface.nil → adminStepOk rq st st'⌝))
+        ⌜(v.Err' = GoInterface.nil → adminStepOk rq st st') ∧ (v.Err' ≠ GoInterface.nil → st' = st)⌝))
 
 instance adminTieAr_persistent (ar : Loc) (rq : apply.IRRModel) (st st' : auth.AuthState)
     (out : apply.ApplyOut) : Persistent (adminTieAr (GF := GF) ar rq st st' out) := by
