@@ -181,7 +181,8 @@ instance : LawfulEqCmp cmpTOpO where
 /-- `cmpCmp`'s order. -/
 def cmpCmpO : Cmp → Cmp → Ordering :=
   compareLex (cmpOn Cmp.Kind' cmpW) (compareLex (cmpOn Cmp.Result' cmpW)
-    (compareLex (cmpOn Cmp.Key' cmpS) (compareLex (cmpOn Cmp.Val' cmpS) (cmpOn Cmp.Num' cmpW))))
+    (compareLex (cmpOn Cmp.Key' cmpS) (compareLex (cmpOn Cmp.Val' cmpS)
+    (compareLex (cmpOn Cmp.End' cmpS) (cmpOn Cmp.Num' cmpW)))))
 
 instance : TransCmp cmpCmpO := by unfold cmpCmpO; infer_instance
 
@@ -189,10 +190,10 @@ instance : LawfulEqCmp cmpCmpO where
   compare_self {a} := ReflCmp.compare_self (cmp := cmpCmpO)
   eq_of_compare {a b} h := by
     simp only [cmpCmpO, compareLex_eq_eq] at h
-    obtain ⟨h1, h2, h3, h4, h5⟩ := h
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
     cases a; cases b
     simp only [Cmp.mk.injEq]
-    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h5⟩
+    exact ⟨cmpOn_eq h1, cmpOn_eq h2, cmpOn_eq h3, cmpOn_eq h4, cmpOn_eq h6, cmpOn_eq h5⟩
 
 /-- `cmpVR`'s order. -/
 def cmpVRO : VR → VR → Ordering :=

@@ -1,6 +1,7 @@
 // Package txnwork is the KV workload over etcd's KV API, as a library: its RPCs Range (of a key, a
 // range or from a key on; sorted, limited, keys only), Put (also with IgnoreValue and IgnoreLease), deletes (of a key, a range, or
-// from a key on) and transactions (comparisons of any kind and result; up to MaxTxnOps operations
+// from a key on), each Put and delete with or without PrevKV, and transactions (comparisons of any
+// kind and result, of a key, a range or from a key on; up to MaxTxnOps operations
 // per branch, nested to any depth) over NKeys keys, every choice uniform (Gen, Call, Apply), and a model
 // of etcd's KV for porcupine (Model, the Go form of the Lean model
 // Proof/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/TxnModel.lean: robustness's EtcdState,
@@ -39,13 +40,14 @@ const (
 	KTxn   = 3
 )
 
-// The targets of a transaction's comparison (Cmp.Kind): a key's value, version, mod revision or
-// create revision.
+// The targets of a transaction's comparison (Cmp.Kind): a key's value, version, mod revision,
+// create revision or lease.
 const (
 	CValue   = 0
 	CVersion = 1
 	CMod     = 2
 	CCreate  = 3
+	CLease   = 4
 )
 
 // The results a comparison asks for (Cmp.Result).
@@ -132,14 +134,16 @@ func Full() Sizes {
 	return Sizes{Keys: NKeys, Vals: NVals, Ops: MaxTxnOps, Cmps: MaxTxnOps, Nested: MaxNested, Num: MaxNum}
 }
 
-// A Cmp is a comparison of a transaction: the key's value (CValue: Val), version, mod revision or
-// create revision (Num; 0 for a missing key) compared by Result.
+// A Cmp is a comparison of a transaction: the value (CValue: Val), version, mod revision, create
+// revision or lease (Num; 0 for a missing key) of Key (End empty), of every key of [Key, End) or
+// from Key on (End FromKey), compared by Result.
 type Cmp struct {
 	Kind   int
 	Result int
 	Key    string
 	Val    string
 	Num    int64
+	End    string
 }
 
 // An ROpt is a range's options: sorted by Target in Order, at most Limit key-values (none if 0),
@@ -172,7 +176,8 @@ type Node struct {
 }
 
 // An Input is an operation: a range of Key, [Key, End) or from Key on with the options Opt; a put of
-// Key with Val (and the flags Ign); a delete of Key, [Key, End) or from Key on; or a
+// Key with Val (and the flags Ign); a delete of Key, [Key, End) or from Key on (a put or a delete
+// WithPrevKV if Prev); or a
 // transaction (If(Cmps).Then(Then).Else(Else)) whose nested transactions are Subs, an operation of
 // Subs[i] referring only to Subs[j], j > i (nodeTx: nesting ends). Its slices are its own: the
 // model never changes them, and a decoded Input shares nothing (kvremote.DecInput).
@@ -187,6 +192,7 @@ type Input struct {
 	Then []TOp
 	Else []TOp
 	Subs []Node
+	Prev bool
 }
 
 // A tx is a transaction's comparisons and branches, and its place: -1 the top, i Input.Subs[i].
@@ -241,7 +247,8 @@ type TRes struct {
 // Fail if it returned one of the deterministic refusals; otherwise the reply's revision and, by the
 // input's kind, a range's KVs, Count and More, a delete's count N, a transaction's verdict Ok and its
 // operations' results Res, in order, each nested transaction's result followed by its operations'
-// results.
+// results; a put's or a delete's previous key-values Prev (with Input.Prev: the key's before a
+// put, if it existed; the keys a delete removed, in key order).
 type Output struct {
 	Err   bool
 	Fail  int
@@ -252,6 +259,7 @@ type Output struct {
 	KVs   []KV
 	Count int64
 	More  bool
+	Prev  []KV
 }
 
 // A range [listFrom, listTo) holds every key of the workload (the tests' lists).
@@ -414,16 +422,30 @@ func putIgn(kvs []entry, r int64, k string, v string, ign int) []entry {
 	return put(kvs, r, k, v)
 }
 
-// holds is a comparison's verdict on the store (etcd's applyCompare): a value comparison of a
-// missing key fails whatever the result asked; another target of a missing key is 0.
+// holds is a comparison's verdict on the store (etcd's applyCompare): it holds of every key in its
+// range; of none (no key there), a value comparison fails whatever the result asked, another
+// target is 0.
 func holds(kvs []entry, c Cmp) bool {
-	r, ok := lookup(kvs, c.Key)
+	found := false
+	for _, e := range kvs {
+		if inRange(e.key, c.Key, c.End) {
+			found = true
+			if !holdsVR(e.r, c) {
+				return false
+			}
+		}
+	}
+	return found || (c.Kind != CValue && holdsVR(VR{}, c))
+}
+
+// holdsVR is a comparison's verdict on a key's value r (etcd's compareKV): a lease is 0, as the
+// workload attaches none.
+func holdsVR(r VR, c Cmp) bool {
 	var d int
 	if c.Kind == CValue {
-		if !ok {
-			return false
-		}
 		d = cmpStr(r.Val, c.Val)
+	} else if c.Kind == CLease {
+		d = cmpInt(0, c.Num)
 	} else if c.Kind == CVersion {
 		d = cmpInt(r.Ver, c.Num)
 	} else if c.Kind == CCreate {
@@ -739,13 +761,13 @@ func mrun(in Input, st store) (store, Output, []TOp) {
 			}
 		}
 		r := st.rev + 1
-		return store{kvs: putIgn(st.kvs, r, in.Key, in.Val, in.Ign), rev: r}, Output{Rev: r}, nil
+		return store{kvs: putIgn(st.kvs, r, in.Key, in.Val, in.Ign), rev: r}, Output{Rev: r, Prev: prevOf(in, st.kvs, "")}, nil
 	}
 	if in.Kind == KDel {
 		kvs, n := delRange(st.kvs, in.Key, in.End)
 		if n > 0 {
 			r := st.rev + 1
-			return store{kvs: kvs, rev: r}, Output{Rev: r, N: n}, nil
+			return store{kvs: kvs, rev: r}, Output{Rev: r, N: n, Prev: prevOf(in, st.kvs, in.End)}, nil
 		}
 		return st, Output{Rev: st.rev, N: 0}, nil
 	}
@@ -767,6 +789,17 @@ func mrun(in Input, st store) (store, Output, []TOp) {
 		rev = st.rev + 1
 	}
 	return store{kvs: kvs, rev: rev}, Output{Rev: rev, Ok: ok, Res: res}, ops
+}
+
+// prevOf is a put's (end "") or a delete's previous key-values on the store kvs before it: with
+// in.Prev, the key-values of its key or range, in key order (etcd's Range before the write); none
+// without.
+func prevOf(in Input, kvs []entry, end string) []KV {
+	if !in.Prev {
+		return nil
+	}
+	all, _ := rangeAll(kvs, in.Key, end, ROpt{})
+	return all
 }
 
 // mstep is an operation's effect on the store and its output.
@@ -807,6 +840,18 @@ func vrEqual(a, b VR) bool {
 
 func kvEqual(a, b KV) bool {
 	return a.Key == b.Key && vrEqual(a.R, b.R)
+}
+
+func kvsEqual(a, b []KV) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !kvEqual(a[i], b[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 // rangeMatch compares a range's reply (key-values got, count, more) with the model's (all the
@@ -868,10 +913,10 @@ func outEqual(in Input, ops []TOp, a, b Output) bool {
 		return rangeMatch(in.Opt, a.KVs, a.Count, a.More, b.KVs, b.Count, b.More)
 	}
 	if kind == KPut {
-		return true
+		return kvsEqual(a.Prev, b.Prev)
 	}
 	if kind == KDel {
-		return a.N == b.N
+		return a.N == b.N && kvsEqual(a.Prev, b.Prev)
 	}
 	if a.Ok != b.Ok || len(a.Res) != len(b.Res) || len(ops) != len(b.Res) {
 		return false
@@ -1011,6 +1056,9 @@ func cmpCmp(a, b Cmp) int {
 	if c := cmpStr(a.Val, b.Val); c != 0 {
 		return c
 	}
+	if c := cmpStr(a.End, b.End); c != 0 {
+		return c
+	}
 	return cmpInt(a.Num, b.Num)
 }
 
@@ -1086,7 +1134,7 @@ func cmpInput(a, b Input) int {
 			return c
 		}
 	}
-	return 0
+	return cmpBool(a.Prev, b.Prev)
 }
 
 func cmpVR(a, b VR) int {
@@ -1364,8 +1412,8 @@ func (g *gen) ign() (int, string) {
 }
 
 func (g *gen) cmp() Cmp {
-	return Cmp{Kind: int(g.pick(4)), Result: int(g.pick(4)), Key: g.key(), Val: g.val(),
-		Num: int64(g.upTo(g.sz.Num))}
+	return Cmp{Kind: int(g.pick(5)), Result: int(g.pick(4)), Key: g.key(), Val: g.val(),
+		Num: int64(g.upTo(g.sz.Num)), End: g.end()}
 }
 
 func (g *gen) cmps() []Cmp {
@@ -1454,8 +1502,8 @@ func (g *gen) left(x int, y int) int {
 
 // genAny is an operation, every choice uniform: the kind among etcd's KV RPCs Range, Put,
 // DeleteRange and Txn; a key among the NKeys; a value among the NVals; a range end (gen.end); a range's
-// options (gen.opt); a put's flags; a transaction's comparisons (0 to Sizes.Cmps; each's target
-// and result uniform, its number 0 to Sizes.Num), then- and else-operations (0 to Sizes.Ops each;
+// options (gen.opt); a put's flags; a put's or a delete's PrevKV; a transaction's comparisons (0 to
+// Sizes.Cmps; each's target and result uniform, its number 0 to Sizes.Num, its range gen.end), then- and else-operations (0 to Sizes.Ops each;
 // gen.op), its nested transactions' sizes within the budget etcd leaves them (gen.node).
 func genAny(pick func(uint64) uint64, sz Sizes) Input {
 	g := &gen{sz: sz, pick: pick, budget: sz.Nested, subs: []Node{}}
@@ -1466,10 +1514,10 @@ func genAny(pick func(uint64) uint64, sz Sizes) Input {
 	if kind == KPut {
 		k := g.key()
 		ign, v := g.ign()
-		return Input{Kind: KPut, Key: k, Val: v, Ign: ign}
+		return Input{Kind: KPut, Key: k, Val: v, Ign: ign, Prev: g.pick(2) == 1}
 	}
 	if kind == KDel {
-		return Input{Kind: KDel, Key: g.key(), End: g.end()}
+		return Input{Kind: KDel, Key: g.key(), End: g.end(), Prev: g.pick(2) == 1}
 	}
 	cmps := g.cmps()
 	nt := g.upTo(sz.Ops)
@@ -1647,16 +1695,22 @@ func resultOp(r int) string {
 
 func cmpOf(c Cmp) clientv3.Cmp {
 	op := resultOp(c.Result)
+	var cmp clientv3.Cmp
 	if c.Kind == CValue {
-		return clientv3.Compare(clientv3.Value(c.Key), op, c.Val)
+		cmp = clientv3.Compare(clientv3.Value(c.Key), op, c.Val)
+	} else if c.Kind == CVersion {
+		cmp = clientv3.Compare(clientv3.Version(c.Key), op, c.Num)
+	} else if c.Kind == CCreate {
+		cmp = clientv3.Compare(clientv3.CreateRevision(c.Key), op, c.Num)
+	} else if c.Kind == CLease {
+		cmp = clientv3.Compare(clientv3.LeaseValue(c.Key), op, c.Num)
+	} else {
+		cmp = clientv3.Compare(clientv3.ModRevision(c.Key), op, c.Num)
 	}
-	if c.Kind == CVersion {
-		return clientv3.Compare(clientv3.Version(c.Key), op, c.Num)
+	if c.End != "" {
+		return cmp.WithRange(c.End)
 	}
-	if c.Kind == CCreate {
-		return clientv3.Compare(clientv3.CreateRevision(c.Key), op, c.Num)
-	}
-	return clientv3.Compare(clientv3.ModRevision(c.Key), op, c.Num)
+	return cmp
 }
 
 func cmpsFor(cmps []Cmp) []clientv3.Cmp {
@@ -1769,26 +1823,44 @@ func callRange(cli *clientv3.Client, key string, end string, o ROpt) Output {
 	return Output{Rev: resp.Header.Revision, KVs: kvsFrom(resp.Kvs), Count: resp.Count, More: resp.More}
 }
 
-// callPut runs a put of key with val and the flags ign through the client cli: its output.
-func callPut(cli *clientv3.Client, key string, val string, ign int) Output {
+// prevOpts is the client's options of a put or a delete with PrevKV if prev.
+func prevOpts(opts []clientv3.OpOption, prev bool) []clientv3.OpOption {
+	if prev {
+		return append(opts, clientv3.WithPrevKV())
+	}
+	return opts
+}
+
+// callPut runs a put of key with val, the flags ign and PrevKV if prev through the client cli: its
+// output (the previous key-value only if prev).
+func callPut(cli *clientv3.Client, key string, val string, ign int, prev bool) Output {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
-	resp, err := cli.Put(ctx, key, val, putOpts(ign)...)
+	resp, err := cli.Put(ctx, key, val, prevOpts(putOpts(ign), prev)...)
 	cancel()
 	if err != nil {
 		return failOf(err)
 	}
-	return Output{Rev: resp.Header.Revision}
+	out := Output{Rev: resp.Header.Revision}
+	if prev && resp.PrevKv != nil {
+		out.Prev = kvsFrom([]*mvccpb.KeyValue{resp.PrevKv})
+	}
+	return out
 }
 
-// callDel runs a delete of key (or [key, end)) through the client cli: its output.
-func callDel(cli *clientv3.Client, key string, end string) Output {
+// callDel runs a delete of key (or [key, end)), with PrevKV if prev, through the client cli: its
+// output (the previous key-values only if prev).
+func callDel(cli *clientv3.Client, key string, end string, prev bool) Output {
 	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
-	resp, err := cli.Delete(ctx, key, delOpts(end)...)
+	resp, err := cli.Delete(ctx, key, prevOpts(delOpts(end), prev)...)
 	cancel()
 	if err != nil {
 		return Output{Err: true}
 	}
-	return Output{Rev: resp.Header.Revision, N: resp.Deleted}
+	out := Output{Rev: resp.Header.Revision, N: resp.Deleted}
+	if prev {
+		out.Prev = kvsFrom(resp.PrevKvs)
+	}
+	return out
 }
 
 // txnRes is the results of a transaction's responses, for the transaction t that gave them and
@@ -1853,10 +1925,10 @@ func call(cli *clientv3.Client, in Input) Output {
 		return callRange(cli, in.Key, in.End, in.Opt)
 	}
 	if in.Kind == KPut {
-		return callPut(cli, in.Key, in.Val, in.Ign)
+		return callPut(cli, in.Key, in.Val, in.Ign, in.Prev)
 	}
 	if in.Kind == KDel {
-		return callDel(cli, in.Key, in.End)
+		return callDel(cli, in.Key, in.End, in.Prev)
 	}
 	return callTxn(cli, in)
 }

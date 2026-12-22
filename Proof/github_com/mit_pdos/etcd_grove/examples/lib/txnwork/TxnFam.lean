@@ -43,7 +43,7 @@ instance ropt_countable : Pos.Countable ROpt :=
     (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all)
 
 instance cmp_countable : Pos.Countable Cmp :=
-  .ofInjective (fun r => Pos.Countable.encode (r.Kind', r.Result', r.Key', r.Val', r.Num'))
+  .ofInjective (fun r => Pos.Countable.encode (r.Kind', r.Result', r.Key', r.Val', r.Num', r.End'))
     (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all)
 
 instance top_countable : Pos.Countable TOp :=
@@ -64,7 +64,7 @@ instance nodeM_countable : Pos.Countable NodeM :=
 
 instance inM_countable : Pos.Countable InM :=
   .ofInjective (fun r => Pos.Countable.encode
-      (r.kind, r.key, r.val, r.end_, r.ign, r.opt, r.cmps, r.thn, r.els, r.subs))
+      (r.kind, r.key, r.val, r.end_, r.ign, r.opt, r.cmps, r.thn, r.els, r.subs, r.prev))
     (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all)
 
 instance tresM_countable : Pos.Countable TResM :=
@@ -73,7 +73,7 @@ instance tresM_countable : Pos.Countable TResM :=
 
 instance outM_countable : Pos.Countable OutM :=
   .ofInjective (fun r => Pos.Countable.encode
-      (r.err, r.fail, r.rev, r.n, r.ok, r.res, r.kvs, r.count, r.more))
+      (r.err, r.fail, r.rev, r.n, r.ok, r.res, r.kvs, r.count, r.more, r.prev))
     (fun a b h => by have := Pos.encode_inj h; cases a; cases b; simp_all)
 
 /-- An answer as an option (`err` is `none`). -/
@@ -131,6 +131,7 @@ theorem input_intoVal_inj : Function.Injective (intoVal (V := Input)) := by
     have f8 := go.intoVal_inj (field_eq Input.Then' Input.TypeAssumptions.get_Then h)
     have f9 := go.intoVal_inj (field_eq Input.Else' Input.TypeAssumptions.get_Else h)
     have f10 := go.intoVal_inj (field_eq Input.Subs' Input.TypeAssumptions.get_Subs h)
+    have f11 := go.intoVal_inj (field_eq Input.Prev' Input.TypeAssumptions.get_Prev h)
     cases x; cases y
     simp_all
 
@@ -146,6 +147,7 @@ theorem output_intoVal_inj : Function.Injective (intoVal (V := Output)) := by
     have f7 := go.intoVal_inj (field_eq Output.KVs' Output.TypeAssumptions.get_KVs h)
     have f8 := go.intoVal_inj (field_eq Output.Count' Output.TypeAssumptions.get_Count h)
     have f9 := go.intoVal_inj (field_eq Output.More' Output.TypeAssumptions.get_More h)
+    have f10 := go.intoVal_inj (field_eq Output.Prev' Output.TypeAssumptions.get_Prev h)
     cases x; cases y
     simp_all
 
@@ -202,8 +204,8 @@ theorem inOwn_agree (x : Input) (m1 m2 : InM) :
   icases bigSepL2_agree (fun n nm => nodeOwn (GF := GF) n nm) nodeOwn_agree ns1 _ _ $$ Hn1 Hn2
     with %h4
   ipureintro
-  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := hp1
-  obtain ⟨b1, b2, b3, b4, b5, b6⟩ := hp2
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := hp1
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := hp2
   cases m1; cases m2
   simp_all
 
@@ -221,8 +223,9 @@ theorem tresOwn_agree (r : TRes) (m1 m2 : TResM) :
 theorem outOwn_agree (y : Output) (m1 m2 : OutM) :
     outOwn (GF := GF) y m1 ⊢ outOwn y m2 -∗ ⌜m1 = m2⌝ := by
   unfold outOwn
-  iintro ⟨%hp1, ⟨%rs1, #Hr1, #Hrs1⟩, #Hk1⟩ ⟨%hp2, ⟨%rs2, #Hr2, #Hrs2⟩, #Hk2⟩
+  iintro ⟨%hp1, ⟨%rs1, #Hr1, #Hrs1⟩, #Hk1, #Hq1⟩ ⟨%hp2, ⟨%rs2, #Hr2, #Hrs2⟩, #Hk2, #Hq2⟩
   icases ownSlice_agree _ _ _ _ _ $$ Hk1 Hk2 with %h1
+  icases ownSlice_agree _ _ _ _ _ $$ Hq1 Hq2 with %h1p
   icases ownSlice_agree _ _ _ _ _ $$ Hr1 Hr2 with %hrs
   subst hrs
   icases bigSepL2_agree (fun r rm => tresOwn (GF := GF) r rm) tresOwn_agree rs1 _ _ $$ Hrs1 Hrs2

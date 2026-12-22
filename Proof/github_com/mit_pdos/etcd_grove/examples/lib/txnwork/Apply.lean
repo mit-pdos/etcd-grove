@@ -247,8 +247,8 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     · exact absurd Hst.1 hs
     ihave #HQ := callRes_read m _ σ hrd' $$ HQ
     iunfold readQ at HQ
-    icases HQ with ⟨⟨%hgood, %hroom⟩, #Hbit⟩
-    have ho := (Hσ hs hgood).1
+    icases HQ with ⟨⟨%hgood, %hroom, %hlz⟩, #Hbit⟩
+    have ho := (Hσ hs hgood hlz).1
     obtain ⟨-, hf, hrv⟩ := mrunL_read m hg hs hrd (gstOf σ)
     have hyrev : ym.rev = W64 (σ.rev : Int) := by rw [outOkAt_rev m _ ym ho hf, hrv]; rfl
     cases he : y.Err'
@@ -306,7 +306,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     ihave Hau := (callUpd_write γk m (wQ (boxIn x) m Φ) hg hk0
       (fun hk => ⟨(h3 hk).2.1, (h3 hk).2.2⟩)) $$ [HAU]
     · iapply write_ok_au γ γk (boxIn x) m (opOfM m) (opOfM_isKV m) hw4
-        (fun σ hσ => opOfM_state m hg hk0 (fun hk => (h3 hk).1) σ hσ) Φ
+        (fun σ hσ hl => opOfM_state m hg hk0 (fun hk => (h3 hk).1) σ hσ hl) Φ
       iframe Hinv
       unfold linU linK
       iexact HAU
@@ -329,8 +329,8 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     · exact absurd Hst.1 hs
     ihave HQ := callRes_write m _ σ hg hk0 (fun hk => (h3 hk).2.1) $$ HQ
     iunfold wQ at HQ
-    icases HQ with ⟨%hgood, HK⟩
-    have ho := (Hσ hs hgood).1
+    icases HQ with ⟨⟨%hgood, %hlz⟩, HK⟩
+    have ho := (Hσ hs hgood hlz).1
     cases he : y.Err'
     · simp only [Bool.not_false]
       wp_pures

@@ -46,13 +46,14 @@ abbrev callRange_ns.spec : Prop :=
       (Val #cl)) (Val #key)) (Val #e)) (Val #o))
   {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ (σ : KVState) (ym : OutM), □ Q σ ∗ outOwn y ym ∗
-        ⌜ym.res = [] ∧ (NsKeys σ → GoodSt (gstOf (viewSt nsPfx σ)) →
+        ⌜(ym.res = [] ∧ ym.prev = []) ∧ (NsKeys σ → GoodSt (gstOf (viewSt nsPfx σ)) →
           outEqualL (rangeInM key e o) [] ym
             (mrunL (rangeInM key e o) (gstOf (viewSt nsPfx σ))).2.1 = true)⌝) }}
 
 /-- `callPut` through the wrapper (see the file header). -/
 abbrev callPut_ns.spec : Prop :=
-  ∀ (cl : Loc) (γ : KVNames) (R : Int → IProp GF) (key val : GoString) (ign : w64) (Q : KVState → IProp GF),
+  ∀ (cl : Loc) (γ : KVNames) (R : Int → IProp GF) (key val : GoString) (ign : w64) (prev : Bool)
+    (Q : KVState → IProp GF),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   key ≠ [] → 0 ≤ sint.Z ign ∧ sint.Z ign < 4 →
   opSizeOk ((opPutModel key val (putOptsM ign)).pfx nsPfx) →
@@ -61,15 +62,15 @@ abbrev callPut_ns.spec : Prop :=
       AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.put (putWireOf ((opPutModel key val (putOptsM ign)).pfx nsPfx))) σ) ∗
           ⌜kvRoom σ⌝, COMM Q σ }>) }}
-    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callPut)) (Val #cl))
-      (Val #key)) (Val #val)) (Val #ign))
+    (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callPut)) (Val #cl))
+      (Val #key)) (Val #val)) (Val #ign)) (Val #prev))
   {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ (σ : KVState) (ym : OutM), Q σ ∗ outOwn y ym ∗
-        ⌜NsKeys σ → ym = (mrunL (putIn key val ign) (gstOf (viewSt nsPfx σ))).2.1⌝) }}
+        ⌜NsKeys σ → ym = (mrunL (putIn key val ign prev) (gstOf (viewSt nsPfx σ))).2.1⌝) }}
 
 /-- `callDel` through the wrapper (see the file header). -/
 abbrev callDel_ns.spec : Prop :=
-  ∀ (cl : Loc) (γ : KVNames) (R : Int → IProp GF) (key e : GoString) (Q : KVState → IProp GF),
+  ∀ (cl : Loc) (γ : KVNames) (R : Int → IProp GF) (key e : GoString) (prev : Bool) (Q : KVState → IProp GF),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   key ≠ [] → opSizeOk ((opDeleteModel key (delOptsM e)).pfx nsPfx) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗
@@ -77,12 +78,12 @@ abbrev callDel_ns.spec : Prop :=
       AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.deleteRange
             (deleteWireOf ((opDeleteModel key (delOptsM e)).pfx nsPfx))) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) }}
-    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callDel)) (Val #cl))
-      (Val #key)) (Val #e))
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callDel)) (Val #cl))
+      (Val #key)) (Val #e)) (Val #prev))
   {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ (σ : KVState) (ym : OutM), Q σ ∗ outOwn y ym ∗
         ⌜NsKeys σ → GoodSt (gstOf (viewSt nsPfx σ)) →
-          ym = (mrunL (delIn key e) (gstOf (viewSt nsPfx σ))).2.1⌝) }}
+          ym = (mrunL (delIn key e prev) (gstOf (viewSt nsPfx σ))).2.1⌝) }}
 
 /-- `callTxn` through the wrapper, for a generated transaction (see the file header): the caller's update at
 the prefixed wire transaction the view's `Commit` sends; its outputs as `callTxn.spec`'s, the apply's refusal
@@ -122,7 +123,7 @@ abbrev call_ns.spec : Prop :=
       ∃ ym : OutM, outOwn y ym ∗
         (⌜staticRef m ∧ outShape m ym ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
           ∃ σ : KVState, callResNs m Q σ ∗
-            ⌜NsKeys σ → ¬ staticRef m → GoodSt (gstOf (viewSt nsPfx σ)) →
+            ⌜NsKeys σ → ¬ staticRef m → GoodSt (gstOf (viewSt nsPfx σ)) → leaseZ σ.kvs →
               outOkAt m (gstOf (viewSt nsPfx σ)) ym ∧ outShape m ym⌝)) }}
 
 end spec

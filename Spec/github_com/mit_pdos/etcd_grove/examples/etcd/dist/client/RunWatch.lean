@@ -3,12 +3,14 @@
 `RunWatch(eps, nodes, nops, ready)` (`examples/etcd/dist/client/watch.go`): **the watch workload of
 `etcd_safe`, on its orchestrator machine** (#50 N10a, `notes/etcd-dist-plan.md` §24): the writers' Puts
 picked (`GenAll`, `len(nodes) * nops` under `wk/`); a client of every member's endpoint (`newClient`)
-and its watch of `wk/` from revision `1` (`WithPrefix`, `WithRev(1)`, `WithProgressNotify`,
-`WithCreatedNotify`), kept across faults (the client reopens its stream at a reachable member and
-resumes it); `ready()`; the writers at their machines (`remoteWriters`); the watch read until it has
-reported every successful Put (`etcdstart.Collect`, with a timer cancelling the watch after
-`readTimeout`) and checked against the writes (`etcdstart.Check`: exactly the writes, gap-free from
-revision `2`). A failed connection or a watch that ended first ends the workload without a check.
+and its two watches of `wk/` from revision `1`: the first with `WithPrefix`, `WithRev(1)`,
+`WithProgressNotify`, `WithCreatedNotify`, `WithPrevKV`, `WithFilterDelete`, `WithFragment`, the second
+with `WithFilterPut` (I-W, #101 item 11), kept across faults (the client reopens its stream at a reachable
+member and resumes it); `ready()`; the writers at their machines (`remoteWriters`); the first watch read
+until it has reported every successful Put (`collectPrev`, with a timer cancelling the watches after
+`readTimeout`), the second read to its end (`checkNoEvent`: no event, the writers delete nothing), and
+the first's events checked against the writes (`etcdstart.Check`: exactly the writes, gap-free from
+revision `2`) and their previous key-values against the events before them (`checkPrev`). A failed connection or a watch that ended first ends the workload without a check.
 
 **The triple:** from the package's `isPkgInit`, the level token (the machine's), the endpoints `eps`
 and the writer machines' addresses `nodes` (read-only), a `ready` safe to call, and the orchestrator's

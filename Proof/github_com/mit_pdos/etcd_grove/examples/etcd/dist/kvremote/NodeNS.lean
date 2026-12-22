@@ -261,7 +261,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       ihave #HQ := callResNs_read x.1 _ σ hrd' $$ HQ
       iunfold nodeRQNs at HQ
       icases HQ with ⟨#HA, %hgs⟩
-      obtain ⟨ho, hsh⟩ := Hσ hgs.2 hs hgs.1.1
+      obtain ⟨ho, hsh⟩ := Hσ hgs.2.1 hs hgs.1.1 hgs.2.2
       imod (node_answerNs Γ.kv γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr
@@ -312,7 +312,7 @@ theorem NodeNS.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       ihave HQ := callResNs_write x.1 _ σ hg hk0 (fun hk => (h3 hk).1) $$ HQ
       iunfold nodeRQNs at HQ
       icases HQ with ⟨#HA, %hgs⟩
-      obtain ⟨ho, hsh⟩ := Hσ hgs.2 hs hgs.1.1
+      obtain ⟨ho, hsh⟩ := Hσ hgs.2.1 hs hgs.1.1 hgs.2.2
       imod (node_answerNs Γ.kv γr x Ψ (gstOfNs σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr

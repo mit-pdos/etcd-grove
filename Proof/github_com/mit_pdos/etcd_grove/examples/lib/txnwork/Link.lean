@@ -9,11 +9,13 @@ hand.
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__Clone
+public import Proof.go_etcd_io.etcd.client.v3.Cmp__WithRange
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__ensureCompare
 public import Proof.go_etcd_io.etcd.client.v3.CreateRevision
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Full
 public import Proof.go_etcd_io.etcd.client.v3.IsOptsWithFromKey
 public import Proof.go_etcd_io.etcd.client.v3.IsOptsWithPrefix
+public import Proof.go_etcd_io.etcd.client.v3.LeaseValue
 public import Proof.go_etcd_io.etcd.client.v3.ModRevision
 public import Proof.go_etcd_io.etcd.client.v3.NewOp
 public import Proof.go_etcd_io.etcd.client.v3.OpDelete
@@ -30,6 +32,7 @@ public import Proof.go_etcd_io.etcd.client.v3.WithIgnoreLease
 public import Proof.go_etcd_io.etcd.client.v3.WithIgnoreValue
 public import Proof.go_etcd_io.etcd.client.v3.WithKeysOnly
 public import Proof.go_etcd_io.etcd.client.v3.WithLimit
+public import Proof.go_etcd_io.etcd.client.v3.WithPrevKV
 public import Proof.go_etcd_io.etcd.client.v3.WithRange
 public import Proof.go_etcd_io.etcd.client.v3.WithSort
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.addConfig
@@ -81,6 +84,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.gen__val
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.hasKey
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.holds
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.holdsAll
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.holdsVR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ignOk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.inRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.inputEqual
@@ -88,6 +92,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.insertPe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.isWrite
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.keyName
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvEqual
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.liveBugShape
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.lookup
@@ -102,6 +107,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opCount
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opsOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.outEqual
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.prevOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.prevOpts
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.put
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.putIgn
@@ -192,6 +199,10 @@ theorem v3.wp_IsOptsWithPrefix :
     EtcdGrove.IsOptsWithPrefix.spec (GF := GF) (hG := hG) :=
   EtcdGrove.IsOptsWithPrefix.wp_proof v3.wp_NewOp
 
+theorem v3.wp_LeaseValue :
+    EtcdGrove.LeaseValue.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.LeaseValue.wp_proof
+
 theorem v3.wp_ModRevision :
     EtcdGrove.ModRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ModRevision.wp_proof
@@ -248,6 +259,10 @@ theorem v3.wp_WithLimit :
     EtcdGrove.WithLimit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WithLimit.wp_proof
 
+theorem v3.wp_WithPrevKV :
+    EtcdGrove.WithPrevKV.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.WithPrevKV.wp_proof
+
 theorem v3.wp_WithRange :
     EtcdGrove.WithRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WithRange.wp_proof
@@ -302,7 +317,7 @@ theorem wp_cmpNode :
 
 theorem wp_cmpInput :
     EtcdGrove.etcd_txnlin.cmpInput.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpInput.wp_proof wp_cmpInt wp_cmpStr wp_cmpROpt wp_cmpCmps wp_cmpTOps wp_cmpNode
+  EtcdGrove.etcd_txnlin.cmpInput.wp_proof wp_cmpInt wp_cmpStr wp_cmpROpt wp_cmpCmps wp_cmpTOps wp_cmpNode wp_cmpBool
 
 theorem wp_cmpConfig :
     EtcdGrove.etcd_txnlin.cmpConfig.spec (GF := GF) (hG := hG) :=
@@ -351,6 +366,10 @@ theorem wp_kvsFrom :
 theorem wp_putOpts :
     EtcdGrove.etcd_txnlin.putOpts.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.putOpts.wp_proof v3.wp_WithIgnoreValue v3.wp_WithIgnoreLease
+
+theorem wp_prevOpts :
+    EtcdGrove.etcd_txnlin.prevOpts.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.prevOpts.wp_proof v3.wp_WithPrevKV
 
 theorem wp_failOf :
     EtcdGrove.etcd_txnlin.failOf.spec (GF := GF) (hG := hG) :=
@@ -416,6 +435,10 @@ theorem wp_putIgn :
     EtcdGrove.etcd_txnlin.putIgn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.putIgn.wp_proof wp_lookup wp_put
 
+theorem wp_prevOf :
+    EtcdGrove.etcd_txnlin.prevOf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.prevOf.wp_proof wp_rangeAll
+
 theorem wp_delRange :
     EtcdGrove.etcd_txnlin.delRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.delRange.wp_proof wp_inRange
@@ -424,9 +447,13 @@ theorem wp_tooManyOps :
     EtcdGrove.etcd_txnlin.tooManyOps.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.tooManyOps.wp_proof wp_nodeTx
 
+theorem wp_holdsVR :
+    EtcdGrove.etcd_txnlin.holdsVR.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.holdsVR.wp_proof wp_cmpStr wp_cmpInt
+
 theorem wp_holds :
     EtcdGrove.etcd_txnlin.holds.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.holds.wp_proof wp_lookup wp_cmpStr wp_cmpInt
+  EtcdGrove.etcd_txnlin.holds.wp_proof wp_inRange wp_holdsVR
 
 theorem wp_holdsAll :
     EtcdGrove.etcd_txnlin.holdsAll.spec (GF := GF) (hG := hG) :=
@@ -442,7 +469,7 @@ theorem wp_runTx :
 
 theorem wp_mrun :
     EtcdGrove.etcd_txnlin.mrun.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.mrun.wp_proof wp_rangeAll wp_more wp_lookup wp_putIgn wp_delRange wp_topTx wp_tooManyOps wp_branchOk wp_ignOk wp_runTx
+  EtcdGrove.etcd_txnlin.mrun.wp_proof wp_rangeAll wp_more wp_lookup wp_putIgn wp_prevOf wp_delRange wp_topTx wp_tooManyOps wp_branchOk wp_ignOk wp_runTx
 
 theorem wp_mstep :
     EtcdGrove.etcd_txnlin.mstep.spec (GF := GF) (hG := hG) :=
@@ -514,7 +541,7 @@ theorem gen.wp_opt :
 
 theorem gen.wp_cmp :
     EtcdGrove.etcd_txnlin.gen.cmp.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.gen.cmp.wp_proof gen.wp_key gen.wp_val gen.wp_upTo
+  EtcdGrove.etcd_txnlin.gen.cmp.wp_proof gen.wp_key gen.wp_val gen.wp_upTo gen.wp_end
 
 theorem gen.wp_cmps :
     EtcdGrove.etcd_txnlin.gen.cmps.spec (GF := GF) (hG := hG) :=
@@ -572,6 +599,10 @@ theorem wp_kvEqual :
     EtcdGrove.etcd_txnlin.kvEqual.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.kvEqual.wp_proof wp_vrEqual
 
+theorem wp_kvsEqual :
+    EtcdGrove.etcd_txnlin.kvsEqual.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.kvsEqual.wp_proof wp_kvEqual
+
 theorem wp_maxRev :
     EtcdGrove.etcd_txnlin.maxRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.maxRev.wp_proof
@@ -586,7 +617,7 @@ theorem wp_resEqual :
 
 theorem wp_outEqual :
     EtcdGrove.etcd_txnlin.outEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.outEqual.wp_proof wp_rangeMatch wp_resEqual
+  EtcdGrove.etcd_txnlin.outEqual.wp_proof wp_rangeMatch wp_kvsEqual wp_resEqual
 
 theorem wp_step :
     EtcdGrove.etcd_txnlin.step.spec (GF := GF) (hG := hG) :=
@@ -632,6 +663,10 @@ theorem v3.Cmp.wp_Clone :
     EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
 
+theorem v3.Cmp.wp_WithRange :
+    EtcdGrove.Cmp.WithRange.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.WithRange.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare
+
 theorem v3.wp_OpTxn :
     EtcdGrove.OpTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.OpTxn.wp_proof v3.Cmp.wp_Clone
@@ -646,11 +681,11 @@ theorem wp_callRange [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
 
 theorem wp_callPut [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callPut.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.callPut.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_putOpts client.v3.kv.wp_Put wp_failOf
+  EtcdGrove.etcd_txnlin.callPut.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_putOpts wp_prevOpts client.v3.kv.wp_Put wp_failOf wp_kvsFrom
 
 theorem wp_callDel [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callDel.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.callDel.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_delOpts client.v3.kv.wp_Delete
+  EtcdGrove.etcd_txnlin.callDel.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_delOpts wp_prevOpts client.v3.kv.wp_Delete wp_kvsFrom
 
 theorem v3.wp_Compare :
     EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
@@ -658,7 +693,7 @@ theorem v3.wp_Compare :
 
 theorem wp_cmpOf :
     EtcdGrove.etcd_txnlin.cmpOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpOf.wp_proof wp_resultOp v3.wp_Value v3.wp_Version v3.wp_CreateRevision v3.wp_ModRevision v3.wp_Compare
+  EtcdGrove.etcd_txnlin.cmpOf.wp_proof wp_resultOp v3.wp_Value v3.wp_Version v3.wp_CreateRevision v3.wp_LeaseValue v3.wp_ModRevision v3.wp_Compare v3.Cmp.wp_WithRange
 
 theorem wp_cmpsFor :
     EtcdGrove.etcd_txnlin.cmpsFor.spec (GF := GF) (hG := hG) :=

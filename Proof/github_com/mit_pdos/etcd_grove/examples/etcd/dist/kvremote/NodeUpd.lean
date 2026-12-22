@@ -92,9 +92,11 @@ variable [sem : go.Semantics]
 
 /-- **The far side's state, extended** (see the file header): the cluster's KV state `σ`, abstracted by
 `gstOf`, with an extension `T σ` of it that the deployment keeps (the cache workload's change list; the kv
-workload's is nothing, `kvSys`); at the global ghost state (a machine's boot share names it). -/
+workload's is nothing, `kvSys`); at the global ghost state (a machine's boot share names it). No lease is
+granted and every key-value has lease `0` (invariant `lease-zero`, SCW 11: the kv workload, the KV's only
+writer, attaches none; txnwork's `LinkvOk.lz`, kept by `lz_step`). -/
 def kvSysT (γk : KVNames) (T : KVState → IProp GF) (st : GSt) : IProp GF :=
-  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ T σ ∗ ⌜gstOf σ = st⌝)
+  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ T σ ∗ ⌜gstOf σ = st ∧ (σ.leases = [] ∧ leaseZ σ.kvs)⌝)
 
 instance kvSysT_timeless (γk : KVNames) (T : KVState → IProp GF) [hT : ∀ σ, Timeless (T σ)]
     (st : GSt) : Timeless (kvSysT (Gg := Gg) γk T st) := by
@@ -120,11 +122,11 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 variable {G : InM → Prop}
 
 /-- **A call's result** (see the file header): the answers `lin` allows at `gstOf σ` (`ansFor`, chosen
-after the commit), which is good (persistent). -/
+after the commit), which is good, of lease-`0` key-values (`leaseZ`) (persistent). -/
 def nodeRQ (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF) (σ : KVState) :
     IProp GF :=
   iprop(ansFor (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x (gstOf σ) Φ ∗
-    ⌜kvGood (gstOf σ)⌝)
+    ⌜kvGood (gstOf σ) ∧ leaseZ σ.kvs⌝)
 
 instance nodeRQ_persistent (γk : KVNames) (T : KVState → IProp GF) (x : VIn G)
     (Φ : VOut → IProp GF) (σ : KVState) : Persistent (nodeRQ γk T x Φ σ) := by
@@ -135,7 +137,8 @@ step `step σ`, which is the model's (`hstep`) and which the extension follows (
 chosen after the commit (`nodeRQ`). -/
 theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
     (step : KVState → KVState)
-    (hstep : ∀ σ, kvGood (gstOf σ) → (mrunL x.1 (gstOf σ)).1 = gstOf (step σ))
+    (hstep : ∀ σ, kvGood (gstOf σ) → leaseZ σ.kvs → (mrunL x.1 (gstOf σ)).1 = gstOf (step σ))
+    (hlz : ∀ σ, σ.leases = [] ∧ leaseZ σ.kvs → (step σ).leases = [] ∧ leaseZ (step σ).kvs)
     (hT : ∀ σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (step σ)) :
     lin (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ ⊢
       AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
@@ -152,7 +155,8 @@ theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ :
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   imod HL with ⟨%st, ⟨Hs, %hg⟩, HL⟩
   iunfold kvSysT at Hs
-  icases Hs with ⟨%σ, Hσ, HT, %hst⟩
+  icases Hs with ⟨%σ, Hσ, HT, %hstl⟩
+  obtain ⟨hst, hl⟩ := hstl
   subst hst
   imodintro
   iexists σ
@@ -166,12 +170,12 @@ theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ :
     · iunfold kvSysT
       iexists σ
       iframe Hσ HT
-      ipureintro; rfl
+      ipureintro; exact ⟨rfl, hl⟩
     · ipureintro; exact hg
   · -- commit: `lin` commits at the server's step; its answers are chosen later
     iintro ⟨Hσ, %hroom⟩
     icases HL with ⟨-, HL⟩
-    have hs := hstep σ hg
+    have hs := hstep σ hg hl.2
     have hg' : kvGood (mrunL x.1 (gstOf σ)).1 := mrunL_kvGood x.1 x.2.1 _ hg
     imod (hT σ) $$ [HT] with HT
     · iframe HT; ipureintro; exact hroom
@@ -180,13 +184,13 @@ theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ :
       · iunfold kvSysT
         iexists (step σ)
         iframe Hσ HT
-        ipureintro; exact hs.symm
+        ipureintro; exact ⟨hs.symm, hlz σ hl⟩
       · ipureintro; exact hg'
     imodintro
     iunfold nodeRQ
     simp only [kvR]
     iframe HA
-    ipureintro; exact hg
+    ipureintro; exact ⟨hg, hl.2⟩
 
 /-- **A write's update, by its operation** (a put, a delete, a transaction the handler's check does not
 refuse): `call`'s `kvOpAu1` of `opOfM`, the server's step `srvStep` (which the extension follows). -/
@@ -197,7 +201,8 @@ theorem lin_opAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VO
       kvOpAu1 γk (opOfM x.1) (nodeRQ γk T x Φ) := by
   unfold kvOpAu1 kvAu1
   refine lin_writeAu γk T x Φ (kvOpStep (opOfM x.1))
-    (fun σ hg => (opOfM_state x.1 x.2.1 hk0 hr σ hg.1).symm) (fun σ => ?_)
+    (fun σ hg hl => (opOfM_state x.1 x.2.1 hk0 hr σ hg.1 hl).symm)
+    (fun σ h => lz_step _ (opOfM_isKV x.1) σ h) (fun σ => ?_)
   have h := hT σ
   unfold srvStep at h
   rw [if_neg hk0] at h
@@ -228,7 +233,8 @@ theorem lin_readAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : 
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   imod HL with ⟨%st, ⟨Hs, %hg⟩, HL⟩
   iunfold kvSysT at Hs
-  icases Hs with ⟨%σ, Hσ, HT, %hst⟩
+  icases Hs with ⟨%σ, Hσ, HT, %hstl⟩
+  obtain ⟨hst, hl⟩ := hstl
   subst hst
   imodintro
   iexists σ
@@ -242,7 +248,7 @@ theorem lin_readAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : 
     · iunfold kvSysT
       iexists σ
       iframe Hσ HT
-      ipureintro; rfl
+      ipureintro; exact ⟨rfl, hl⟩
     · ipureintro; exact hg
   · -- commit: `lin` commits at `gstOf σ`, unchanged; its answers are chosen later
     iintro ⟨Hσ, %-⟩
@@ -254,14 +260,14 @@ theorem lin_readAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : 
       · iunfold kvSysT
         iexists σ
         iframe Hσ HT
-        ipureintro; rfl
+        ipureintro; exact ⟨rfl, hl⟩
       · ipureintro; exact hg
     imodintro
     imodintro
     iunfold nodeRQ
     simp only [kvR]
     iframe HA
-    ipureintro; exact hg
+    ipureintro; exact ⟨hg, hl.2⟩
 
 /-- **An input that leaves every store** (a transaction the handler's check refuses): `lin` fired by the
 node itself, at some good state `st` (no client update fires for it). -/

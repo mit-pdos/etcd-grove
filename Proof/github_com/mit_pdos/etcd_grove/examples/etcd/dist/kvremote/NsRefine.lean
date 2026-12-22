@@ -200,31 +200,63 @@ theorem opSizeOk_ns_of_small (o : OpFull) (h : o.key.length + o.base.rangeEnd.le
 
 theorem pfxGood_nsPfx : PfxGood nsPfx := pfxGood_ns
 
-open Classical in
-/-- **A put through the wrapper**: the model's output at the view is the raw state's put's. -/
-theorem putIn_ns_out (σ : KVState) (key val : GoString) (ign : w64)
-    (hign : 0 ≤ sint.Z ign ∧ sint.Z ign < 4) (hns : NsKeys σ) :
-    (mrunL (putIn key val ign) (gstOf (viewSt nsPfx σ))).2.1 =
-      if putRefusedAt (putWireOf ((opPutModel key val (putOptsM ign)).pfx nsPfx)) σ then failOutM (W64 1)
-      else { zOut with rev := W64 ((σ.rev + 1 : Nat) : Int) } := by
-  rw [mrunL_putIn _ _ _ _ hign, viewSt_rev, putWireOf_pfx,
-    putRefusedAt_pfx (viewOf_viewSt nsPfx σ hns)]
+/-- The view of a store of lease-`0` key-values is one too (`lease-zero`, SCW 11: the view strips keys only). -/
+theorem leaseZ_viewSt (σ : KVState) (hns : NsKeys σ) (hl : leaseZ σ.kvs) : leaseZ (viewSt nsPfx σ).kvs := by
+  rw [viewSt_kvs nsPfx σ hns]
+  intro v hv
+  obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hv
+  exact hl u hu
 
-/-- **A delete through the wrapper**: the model's output at the view is the raw state's delete's. -/
-theorem delIn_ns_out (σ : KVState) (key e : GoString) (hk : key ≠ []) (hns : NsKeys σ)
+/-- The view's lookup of a key is the raw lookup of the prefixed key, stripped. -/
+theorem findKey_ns_view (σ : KVState) (key : GoString) (hns : NsKeys σ) :
+    (findKey (nsPfx ++ key) σ.kvs).map (EtcdKv.unpfx nsPfx.length) = findKey key (viewSt nsPfx σ).kvs := by
+  have hv := viewOf_viewSt nsPfx σ hns
+  rw [hv.1, findKey_pk, Option.map_map]
+  rw [show (EtcdKv.unpfx nsPfx.length ∘ EtcdKv.pk nsPfx) = id from funext (EtcdKv.unpfx_pk nsPfx),
+    Option.map_id]
+  rfl
+
+/-- The view's range of a delete is the raw range of the prefixed delete, stripped. -/
+theorem rangeIn_ns_view (σ : KVState) (w : OpFull) (hns : NsKeys σ) :
+    (rangeIn σ.kvs (w.pfx nsPfx)).map (EtcdKv.unpfx nsPfx.length) = rangeIn (viewSt nsPfx σ).kvs w := by
+  have hv := viewOf_viewSt nsPfx σ hns
+  rw [hv.1, rangeIn_pfx nsPfx pfxGood_nsPfx, List.map_map]
+  rw [show (EtcdKv.unpfx nsPfx.length ∘ EtcdKv.pk nsPfx) = id from funext (EtcdKv.unpfx_pk nsPfx),
+    List.map_id]
+
+open Classical in
+/-- **A put through the wrapper**: the model's output at the view is the raw state's put's, its previous
+key-value (when `prev`) the raw one's, stripped. -/
+theorem putIn_ns_out (σ : KVState) (key val : GoString) (ign : w64) (prev : Bool)
+    (hign : 0 ≤ sint.Z ign ∧ sint.Z ign < 4) (hns : NsKeys σ) :
+    (mrunL (putIn key val ign prev) (gstOf (viewSt nsPfx σ))).2.1 =
+      if putRefusedAt (putWireOf ((opPutModel key val (putOptsM ign)).pfx nsPfx)) σ then failOutM (W64 1)
+      else { zOut with rev := W64 ((σ.rev + 1 : Nat) : Int),
+                       prev := (if prev then
+                         (((findKey (nsPfx ++ key) σ.kvs).map (EtcdKv.unpfx nsPfx.length)).toList).map kvOfE
+                         else []) } := by
+  rw [mrunL_putIn _ _ _ _ _ hign, viewSt_rev, putWireOf_pfx,
+    putRefusedAt_pfx (viewOf_viewSt nsPfx σ hns), prevOfL_putIn, findKey_ns_view σ key hns]
+
+/-- **A delete through the wrapper**: the model's output at the view is the raw state's delete's, its
+previous key-values (when `prev`) the raw ones', stripped. -/
+theorem delIn_ns_out (σ : KVState) (key e : GoString) (prev : Bool) (hk : key ≠ []) (hns : NsKeys σ)
     (hlen : (viewSt nsPfx σ).kvs.length < 2 ^ 63) :
-    (mrunL (delIn key e) (gstOf (viewSt nsPfx σ))).2.1 =
+    (mrunL (delIn key e prev) (gstOf (viewSt nsPfx σ))).2.1 =
       { zOut with
         rev := W64 ((kvOpStep (.deleteRange (deleteWireOf ((opDeleteModel key (delOptsM e)).pfx nsPfx))) σ).rev
           : Int),
-        n := W64 ((rangeIn σ.kvs (deleteWireOf ((opDeleteModel key (delOptsM e)).pfx nsPfx))).length : Int) } := by
+        n := W64 ((rangeIn σ.kvs (deleteWireOf ((opDeleteModel key (delOptsM e)).pfx nsPfx))).length : Int),
+        prev := (if prev then ((rangeIn σ.kvs (deleteWireOf ((opDeleteModel key (delOptsM e)).pfx nsPfx))).map
+          (EtcdKv.unpfx nsPfx.length)).map kvOfE else []) } := by
   have hv := viewOf_viewSt nsPfx σ hns
-  rw [mrunL_delIn _ _ _ hk hlen, deleteWireOf_pfx]
+  rw [mrunL_delIn _ _ _ _ hk hlen, deleteWireOf_pfx]
   have hr := (viewOf_del pfxGood_nsPfx hv (delW key e)).2.1
   have hn : (rangeIn σ.kvs ((delW key e).pfx nsPfx)).length = (rangeIn (viewSt nsPfx σ).kvs (delW key e)).length := by
     rw [hv.1, rangeIn_pfx nsPfx pfxGood_nsPfx, List.length_map]
-  simp only [delW] at hr hn ⊢
-  rw [hr, hn]
+  have hp := rangeIn_ns_view σ (delW key e) hns
+  simp only [delW] at hr hn hp ⊢
+  rw [hr, hn, hp]
 
 /-- `callRange`'s output for the reply `m` of the prefixed range, its keys stripped. -/
 def rangeOutNs (m : RangeRespM) : OutM :=

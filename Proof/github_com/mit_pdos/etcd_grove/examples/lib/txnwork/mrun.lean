@@ -12,6 +12,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.rangeAll
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.more
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.lookup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.putIgn
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.prevOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ClientOps
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.delRange
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.topTx
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.tooManyOps
@@ -44,27 +46,20 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- An output whose scalar fields are `m`'s, with its results and key-values. -/
 theorem outOwn_intro (y : Output) (m : OutM) (rs : List TRes)
     (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
-      y.Count' = m.count ∧ y.More' = m.more) :
+      y.Count' = m.count ∧ y.More' = m.more)
+    (hp : y.Prev' = slice.nil := by rfl) (hpm : m.prev = [] := by rfl) :
     (y.Res' ↦*□ rs ∗ ([∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs : IProp GF) ⊢
-      outOwn y m := by
-  iintro ⟨#Hr, #Hrs, #Hk⟩
-  iunfold outOwn
-  isplit
-  · ipureintro; exact h
-  isplit
-  · iexists rs
-    isplit
-    · iexact Hr
-    · iexact Hrs
-  · iexact Hk
+      outOwn y m :=
+  outOwn_mk y m rs h hp hpm
 
 /-- An output without results. -/
 theorem outOwn_nores (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m.res = [])
     (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
-      y.Count' = m.count ∧ y.More' = m.more) :
+      y.Count' = m.count ∧ y.More' = m.more)
+    (hp : y.Prev' = slice.nil := by rfl) (hpm : m.prev = [] := by rfl) :
     (y.KVs' ↦*□ m.kvs : IProp GF) ⊢ outOwn y m := by
   iintro #Hk
-  iapply outOwn_intro y m [] h
+  iapply outOwn_intro y m [] h hp hpm
   isplit
   · rw [hr]; iapply ownSlice_nil
   isplit
@@ -75,9 +70,10 @@ theorem outOwn_nores (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m.r
 theorem outOwn_none (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m.res = [])
     (hk : y.KVs' = slice.nil) (hkm : m.kvs = [])
     (h : y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
-      y.Count' = m.count ∧ y.More' = m.more) :
+      y.Count' = m.count ∧ y.More' = m.more)
+    (hp : y.Prev' = slice.nil := by rfl) (hpm : m.prev = [] := by rfl) :
     ⊢ (outOwn y m : IProp GF) := by
-  iapply outOwn_nores y m hr hm h
+  iapply outOwn_nores y m hr hm h hp hpm
   rw [hk, hkm]
   iapply ownSlice_nil
 
@@ -94,6 +90,11 @@ local macro "mrun_put_tail" : tactic => `(tactic| (
       · ipureintro; exact hplen
     ipersist Hnk
     wp_auto
+    wp_apply wp_prevOf x m s.kvs' g.kvs DFrac.discard _ $$ [] as %pv ⟨-, #Hpv⟩
+    · isplit
+      · iexact Hin
+      · iexact Hk
+    try wp_auto
     iapply HΦ
     rw [← hKey, ← hVal, ← hIgn, ← Hr]
     isplit
@@ -102,12 +103,21 @@ local macro "mrun_put_tail" : tactic => `(tactic| (
       · iexact Hnk
       · ipureintro; rfl
     isplit
-    · iapply outOwn_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    · iapply outOwn_mkP _ _ [] ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      dsimp only [zOut]
+      isplit
+      · iapply ownSlice_nil
+      isplit
+      · iapply BigSepL2.bigSepL2_nil.2; iempintro
+      isplit
+      · iapply ownSlice_nil
+      · iexact Hpv
     · iapply ownSlice_nil))
 
 theorem mrun.wp_proof (wp_rangeAll : rangeAll.spec (GF := GF) (hG := hG))
     (wp_more : more.spec (GF := GF) (hG := hG)) (wp_lookup : lookup.spec (GF := GF) (hG := hG))
-    (wp_putIgn : putIgn.spec (GF := GF) (hG := hG)) (wp_delRange : delRange.spec (GF := GF) (hG := hG))
+    (wp_putIgn : putIgn.spec (GF := GF) (hG := hG)) (wp_prevOf : prevOf.spec (GF := GF) (hG := hG))
+    (wp_delRange : delRange.spec (GF := GF) (hG := hG))
     (wp_topTx : topTx.spec (GF := GF) (hG := hG)) (wp_tooManyOps : tooManyOps.spec (GF := GF) (hG := hG))
     (wp_branchOk : branchOk.spec (GF := GF) (hG := hG)) (wp_ignOk : ignOk.spec (GF := GF) (hG := hG))
     (wp_runTx : runTx.spec (GF := GF) (hG := hG)) :
@@ -116,7 +126,8 @@ theorem mrun.wp_proof (wp_rangeAll : rangeAll.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hin, %Hw, #Hs, %Hg⟩
   ihave %Hf := (show inOwn x m ⊢ ⌜x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val ∧
       x.End' = m.end_ ∧ x.Ign' = m.ign ∧ x.Opt' = m.opt⌝ from by
-    iintro H; iunfold inOwn at H; icases H with ⟨%Hp, -⟩; ipureintro; exact Hp) $$ Hin
+    iintro H; iunfold inOwn at H; icases H with ⟨%Hp, -⟩; ipureintro
+    exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1⟩) $$ Hin
   obtain ⟨hK, hKey, hVal, hEnd, hIgn, hOpt⟩ := Hf
   iunfold storeOwn at Hs
   icases Hs with ⟨#Hk, %Hr⟩
@@ -159,7 +170,7 @@ theorem mrun.wp_proof (wp_rangeAll : rangeAll.spec (GF := GF) (hG := hG))
     clear Hif
     have hput : (¬ (m.ign ≠ W64 0 ∧ (lookupL g.kvs m.key).2 = false)) →
         mrunL m g = (⟨putIgnL g.kvs (g.rev + W64 1) m.key m.val m.ign, g.rev + W64 1⟩,
-          { zOut with rev := g.rev + W64 1 }, []) := by
+          { zOut with rev := g.rev + W64 1, prev := prevOfL m g.kvs [] }, []) := by
       intro hn; unfold mrunL; rw [if_neg hm0, if_pos hm1, if_neg hn]
     have hplen : g.kvs.length + 1 < 2 ^ 63 := by omega
     wp_if_destruct
@@ -206,9 +217,15 @@ theorem mrun.wp_proof (wp_rangeAll : rangeAll.spec (GF := GF) (hG := hG))
     have h0 : sint.Z (W64 0) = 0 := by word
     wp_if_destruct
     · have e : mrunL m g = (⟨(delRangeL g.kvs m.key m.end_).1, g.rev + W64 1⟩,
-          { zOut with rev := g.rev + W64 1, n := (delRangeL g.kvs m.key m.end_).2 }, []) := by
+          { zOut with rev := g.rev + W64 1, n := (delRangeL g.kvs m.key m.end_).2, prev := prevOfL m g.kvs m.end_ },
+          []) := by
         unfold mrunL; rw [if_neg hm0, if_neg hm1, if_pos hm2]; (try simp only)
         rw [if_pos (by rw [← hKey, ← hEnd, ← Hn]; omega)]
+      wp_apply wp_prevOf x m s.kvs' g.kvs DFrac.discard x.End' $$ [] as %pv ⟨-, #Hpv⟩
+      · isplit
+        · iexact Hin
+        · iexact Hk
+      try wp_auto
       iapply HΦ
       rw [e, ← hKey, ← hEnd, ← Hr]
       isplit
@@ -217,7 +234,15 @@ theorem mrun.wp_proof (wp_rangeAll : rangeAll.spec (GF := GF) (hG := hG))
         · dsimp only [delRangeL]; iexact Hnk
         · ipureintro; rfl
       isplit
-      · iapply outOwn_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, Hn, rfl, rfl, rfl⟩
+      · iapply outOwn_mkP _ _ [] ⟨rfl, rfl, rfl, Hn, rfl, rfl, rfl⟩
+        dsimp only [zOut]
+        isplit
+        · iapply ownSlice_nil
+        isplit
+        · iapply BigSepL2.bigSepL2_nil.2; iempintro
+        isplit
+        · iapply ownSlice_nil
+        · iexact Hpv
       · iapply ownSlice_nil
     · have e : mrunL m g = (g, { zOut with rev := g.rev, n := W64 0 }, []) := by
         unfold mrunL; rw [if_neg hm0, if_neg hm1, if_pos hm2]; (try simp only)

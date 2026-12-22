@@ -81,7 +81,7 @@ theorem kvSys_boot (G : InM → Prop) (γk : KVNames) (hlog : γk.log0 = [[], []
     iframe H
     isplitr
     · itrivial
-    · ipureintro; exact hst
+    · ipureintro; exact ⟨hst, congrArg Prod.snd (kvFold_boot γk ps bl hb), leaseZ_of_gst0 _ hst⟩
   · ipureintro
     exact ⟨⟨List.Pairwise.nil, fun e he => by cases he⟩, fun e he => by cases he⟩
 

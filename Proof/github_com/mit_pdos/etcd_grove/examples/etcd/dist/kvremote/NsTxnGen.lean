@@ -45,10 +45,7 @@ theorem mem_pfxL {p : GoString} {l : List TxnOp} {o : TxnOp} (h : o ∈ TxnOp.pf
 
 /-! ## Keys -/
 
-theorem cmpM_key (c : Cmp) : (cmpM c).key = c.Key' := by
-  unfold cmpM
-  repeat' split
-  all_goals simp [compareM, cmpKeyM]
+theorem cmpM_key (c : Cmp) : (cmpM c).key = c.Key' := etcd_txnlin.cmpM_key c
 
 theorem wOne_keysNe (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
     (wOne x fr op).keysNe := by

@@ -422,6 +422,15 @@ noncomputable def reportAll [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def RunWatch [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunWatch"
 
+noncomputable def collectPrev [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.collectPrev"
+
+noncomputable def checkPrev [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.checkPrev"
+
+noncomputable def checkNoEvent [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.checkNoEvent"
+
 noncomputable def RunCache [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunCache"
 

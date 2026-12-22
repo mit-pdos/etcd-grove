@@ -239,8 +239,8 @@ theorem Node.wp_proofT (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       ihave #HQ := callRes_read x.1 _ σ hrd' $$ HQ
       iunfold nodeRQ at HQ
       icases HQ with ⟨#HA, %hgs⟩
-      obtain ⟨ho, hsh⟩ := Hσ hs hgs.1
-      imod (node_answer Γ.kv T x Ψ (gstOf σ) y' ym hgs ho hsh) $$ HA Hym with HR
+      obtain ⟨ho, hsh⟩ := Hσ hs hgs.1.1 hgs.2
+      imod (node_answer Γ.kv T x Ψ (gstOf σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr
       dsimp only
@@ -286,8 +286,8 @@ theorem Node.wp_proofT (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
       ihave HQ := callRes_write x.1 _ σ hg hk0 (fun hk => (h3 hk).1) $$ HQ
       iunfold nodeRQ at HQ
       icases HQ with ⟨#HA, %hgs⟩
-      obtain ⟨ho, hsh⟩ := Hσ hs hgs.1
-      imod (node_answer Γ.kv T x Ψ (gstOf σ) y' ym hgs ho hsh) $$ HA Hym with HR
+      obtain ⟨ho, hsh⟩ := Hσ hs hgs.1.1 hgs.2
+      imod (node_answer Γ.kv T x Ψ (gstOf σ) y' ym hgs.1 ho hsh) $$ HA Hym with HR
       imodintro
       iapply HΦr
       dsimp only

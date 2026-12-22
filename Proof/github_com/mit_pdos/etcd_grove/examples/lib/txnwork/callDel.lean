@@ -9,6 +9,8 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callDel
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.delOpts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.prevOpts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Spec.go_etcd_io.etcd.client.v3.kv__Delete
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
@@ -41,9 +43,11 @@ set_option maxHeartbeats 800000 in
 theorem callDel.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_delOpts : delOpts.spec (GF := GF) (hG := hG))
-    (wp_Delete : kv.Delete.spec (GF := GF) (hG := hG)) :
+    (wp_prevOpts : prevOpts.spec (GF := GF) (hG := hG))
+    (wp_Delete : kv.Delete.spec (GF := GF) (hG := hG))
+    (wp_kvsFrom : kvsFrom.spec (GF := GF) (hG := hG)) :
     callDel.spec (GF := GF) (hG := hG) := by
-  intro cl api γ key e Q hAs hk hsz
+  intro cl api γ key e prev Q hAs hk hsz
   wp_start as ⟨Hlt, #Hkc, Hau⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -55,42 +59,74 @@ theorem callDel.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
   (try wp_auto)
-  wp_apply wp_delOpts e as %sl #Hopts
+  wp_apply wp_delOpts e as %sl0 Hsl0
   · iframe #
+  (try wp_auto)
+  wp_apply wp_prevOpts sl0 (delOptsM e) prev $$ [Hsl0] as %sl Hsl
+  · iframe #; iexact Hsl0
+  imod optsOwn_persist _ _ $$ Hsl with #Hopts
   (try wp_auto)
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
   wp_pures
   wp_auto
   ihave #HkvW := client.isKv_W api γ none false $$ Hkv
-  wp_apply (wp_Delete api γ none false cctx ccd key sl (delOptsM e) Q) $$ [Hlt Hau]
+  wp_apply (wp_Delete api γ none false cctx ccd key sl (prevOptsM (delOptsM e) prev) Q) $$ [Hlt Hau]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      exact ⟨delOptsM_ok key e, delModel_t key e, KVOp.inWO_none _⟩
+      exact ⟨delOptsM_prev_ok key e prev, delModel_prev_t key e prev, KVOp.inWO_none _⟩
     isplitl [Hau]
-    · iexact Hau
-    ipureintro; exact hsz
+    · rw [show deleteWireOf (opDeleteModel key (prevOptsM (delOptsM e) prev)) = delWP key e prev from rfl,
+        kvOpStep_delWP]
+      iexact Hau
+    ipureintro; exact opSizeOk_del_prev key e prev hsz
   (try wp_auto)
   wp_apply Hccancel
   icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hσ⟩ | ⟨%Herr, -⟩)
   · subst Herr
     iunfold delRespMsg at Hm
-    icases Hm with ⟨%Hnn, %h, %psl, %ps, #Hh, #Hhf, #Hdel, -⟩
+    icases Hm with ⟨%Hnn, %h, %psl, %ps, #Hh, #Hhf, #Hdel, #Hpf, #Hps, #Hks⟩
     iunfold hdrFull at Hhf
     icases Hhf with ⟨%Hhn, -, -, #Hrevf, -, -⟩
+    obtain ⟨hn, hps, hrev, -⟩ := Hσ
+    have hw : deleteWireOf (opDeleteModel key (prevOptsM (delOptsM e) prev)) = delWP key e prev := rfl
+    rw [hw, rangeIn_delWP,
+      show (opDeleteModel key (prevOptsM (delOptsM e) prev)).base.prevKV = prev from
+        (delWP_fields key e prev).2.2] at hps
+    rw [hw, rangeIn_delWP] at hn
+    rw [hw, kvOpStep_delWP] at hrev
     wp_auto
-    iapply HΦ
-    iframe Hlt
-    iright
-    iexists σ, { zOut with rev := m.hdr.revision, n := m.deleted }
-    iframe HQ
-    isplitl
-    · iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-    ipureintro
-    intro hg
-    rw [mrunL_delIn σ key e hk (goodSt_len σ hg), Hσ.1, Hσ.2.2.1]
+    cases prev
+    · (try wp_auto)
+      iapply HΦ
+      iframe Hlt
+      iright
+      iexists σ, { zOut with rev := m.hdr.revision, n := m.deleted }
+      iframe HQ
+      isplitl
+      · iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      ipureintro
+      intro hg
+      rw [mrunL_delIn σ key e false hk (goodSt_len σ hg), hn, hrev]
+      rfl
+    · (try wp_auto)
+      wp_apply (wp_kvsFrom psl ps m.prevs) as %out #Hout
+      · iframe #
+      (try wp_auto)
+      iapply HΦ
+      iframe Hlt
+      iright
+      iexists σ, { zOut with rev := m.hdr.revision, n := m.deleted, prev := m.prevs.map kvOfE }
+      iframe HQ
+      isplitl
+      · iapply outOwn_mk_prev _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+        iexact Hout
+      ipureintro
+      intro hg
+      rw [mrunL_delIn σ key e true hk (goodSt_len σ hg), hn, hrev, hps]
+      rfl
   · cases err with
     | nil => exact absurd rfl Herr.1
     | ok ei =>

@@ -262,13 +262,14 @@ theorem resL_cons (x : InM) (idx : Int) (op : TOp) (ops : List TOp) (m : OpRespM
   rw [resL_shift]
 
 /-- `run_store`'s one step: the store after an operation, kept sorted and of workload keys. -/
-theorem run_one (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise etcdKvLess) (r : w64)
+theorem run_one (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise etcdKvLess)
+    (hl0 : leaseZ s0) (r : w64)
     (fr : Int) (op : TOp) (hop : op ∈ allOpsL x) (s : List EtcdKv) (acc : RunAcc)
     (hs : s.Pairwise etcdKvLess) (hk : KeysIn s) (hacc : acc.1 = s.map entOf) :
     (runStepL x (s0.map entOf) r fr acc op).1 =
         (mvcc.applyChanges r s (txn.srvOp s0 r s (wOne x fr op)).1).map entOf ∧
       KeysIn (mvcc.applyChanges r s (txn.srvOp s0 r s (wOne x fr op)).1) := by
-  have h := run_store x hx s0 hs0 r _ fr [op] rfl (fun o ho => by
+  have h := run_store x hx s0 hs0 hl0 r _ fr [op] rfl (fun o ho => by
     simp only [List.mem_singleton] at ho; subst ho; exact hop) s acc hs hk hacc
   rw [wOpsL_cons x hx.ops fr op [] (fun o ho => by
     simp only [List.mem_singleton] at ho; subst ho; exact hop), wOpsL_nil, txn.srvOps_cons,
@@ -293,7 +294,8 @@ theorem oe13 : (W64 1 : w64) ≠ W64 3 := by decide
 /-- **The reply's results are the model's, by `resEqual`**, at every depth: for a branch the server
 ran from the state the model's store is, the results `txnRes` reads from the responses and the
 model's run's results (and their operations) are related one by one. -/
-theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise etcdKvLess) (r : w64) :
+theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise etcdKvLess)
+    (hl0 : leaseZ s0) (r : w64) :
     ∀ (n : Nat) (fr : Int) (ops : List TOp), brMeasure x fr ops = n → OpsIn x ops →
       ResOk x s0 r fr ops := by
   intro n
@@ -329,7 +331,7 @@ theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise e
     | cons m ms =>
     simp only [opRespsRel] at hrel
     obtain ⟨hr1, hrs⟩ := hrel
-    obtain ⟨hst, hk'⟩ := run_one x hx s0 hs0 r fr op (hin op List.mem_cons_self) s acc hs hk hacc
+    obtain ⟨hst, hk'⟩ := run_one x hx s0 hs0 hl0 r fr op (hin op List.mem_cons_self) s acc hs hk hacc
     -- the tail
     obtain ⟨R2, O2, e1, e2, hR2⟩ := ih (fun o h => hops o (List.mem_cons_of_mem _ h))
       (fun o h => hsub o (List.mem_cons_of_mem _ h))
@@ -402,7 +404,7 @@ theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise e
         have k0 : op.Kind' ≠ W64 0 := by rw [k]; exact oe30
         rw [wOne_txnW x fr op k, txn.srvOp_txn] at hr1
         generalize hT : nodeTxL x fr (sint.Z op.Sub') = T at hr1
-        have hcm := (holdsAllL_cmpM s0 hs0 T.cmps).symm
+        have hcm := (holdsAllL_cmpM s0 hl0 T.cmps).symm
         rw [hcm] at hr1
         generalize hH : holdsAllL (s0.map entOf) T.cmps = hb at hr1
         cases m with
@@ -446,7 +448,7 @@ theorem res_run (x : InM) (hx : ChkOk x) (s0 : List EtcdKv) (hs0 : s0.Pairwise e
 reply of `txnOkAtW` (the server's verdict, responses and revision at `σ`), read by `txnRes`, for a
 generated transaction the model does not refuse for too many operations. -/
 theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
-    (hk : KeysIn σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (hk : KeysIn σ.kvs) (hl : leaseZ σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
     (ok : Bool) (ms : List OpRespM) (rv : w64) (hok : txnOkAtW (txW x) σ ok ms rv) :
     outEqualL x (mrunL x (gstOf σ)).2.2 { zOut with rev := rv, ok := ok, res := txnResL x (topTxL x) ok ms }
       (mrunL x (gstOf σ)).2.1 = true := by
@@ -461,9 +463,9 @@ theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KV
       cases hnone
   have hig : ignOkL x (gstOf σ).kvs (topTxL x) = true := by
     cases h : ignOkL x (gstOf σ).kvs (topTxL x)
-    · exact absurd ((txnRefusedAt_iff x hx σ).2 h) hnr
+    · exact absurd ((txnRefusedAt_iff x hx σ hl).2 h) hnr
     · rfl
-  obtain ⟨-, hout⟩ := mrunL_txn_state x hx hkind σ hk htm hbo hig
+  obtain ⟨-, hout⟩ := mrunL_txn_state x hx hkind σ hk hl htm hbo hig
   -- the model's run
   have hr : (gstOf σ).rev + W64 1 = W64 ((σ.rev + 1 : Nat) : Int) := by
     unfold gstOf; simp only; rw [w64_succ]
@@ -484,12 +486,12 @@ theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KV
     rw [hv]
     unfold txn.srvRunTxn
     show txn.txnOk σ.kvs (txnWireOf (txnOfIn x)) = _
-    rw [txnWireOf_txnOfIn, holdsAllL_cmpM σ.kvs hs]
+    rw [txnWireOf_txnOfIn, holdsAllL_cmpM σ.kvs hl]
   -- the results
   have hrel' : opRespsRel false (wOpsL x (-1) (if holdsAllL (σ.kvs.map entOf) x.cmps then x.thn else x.els))
       (txn.srvOps σ.kvs (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
         (wOpsL x (-1) (if holdsAllL (σ.kvs.map entOf) x.cmps then x.thn else x.els))).2 ms := by
-    have hb := branch_txnOk x σ
+    have hb := branch_txnOk x σ hl
     unfold txn.srvRunTxn at hrel
     simp only at hrel
     rw [hv] at hrel
@@ -497,7 +499,7 @@ theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KV
     simp only at hrel
     rw [hb] at hrel
     exact hrel
-  obtain ⟨R, O, e1, e2, hR⟩ := res_run x hx σ.kvs hs (W64 ((σ.rev + 1 : Nat) : Int)) _ (-1)
+  obtain ⟨R, O, e1, e2, hR⟩ := res_run x hx σ.kvs hs hl (W64 ((σ.rev + 1 : Nat) : Int)) _ (-1)
     (if holdsAllL (σ.kvs.map entOf) x.cmps then x.thn else x.els) rfl
     (fun o h => by
       unfold allOpsL
@@ -518,12 +520,12 @@ theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KV
   have hrev : rv = W64 ((kvOpStep (.txn (txnWireOf (txnOfIn x))) σ).rev : Int) := by
     have hpi : txn.PathsIgnOk σ.kvs
         ((txnWireOf (txnOfIn x)).branch (txn.txnOk σ.kvs (txnWireOf (txnOfIn x)))) := by
-      rw [branch_txnOk]
-      exact (ignOk_path x hx σ.kvs hs _ (topTxL x) rfl
+      rw [branch_txnOk x σ hl]
+      exact (ignOk_path x hx σ.kvs hs hl _ (topTxL x) rfl
         (fun o h => by unfold allOpsL; exact List.mem_append_left _ h)).1 hig
     have hpl : txn.PathsLeaseOk σ.kvs σ.leases.ids
         ((txnWireOf (txnOfIn x)).branch (txn.txnOk σ.kvs (txnWireOf (txnOfIn x)))) := by
-      rw [branch_txnOk]
+      rw [branch_txnOk x σ hl]
       exact lease_path x hx σ.kvs _ _ (-1) _ rfl
         (fun o h => by
           unfold allOpsL
@@ -550,11 +552,11 @@ theorem txn_outEqualW (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KV
 
 /-- **A committed transaction's output passes `outEqual`** (`txn_outEqualW` at `txnOkAt`'s reply). -/
 theorem txn_outEqual (x : InM) (hx : ChkOk x) (hkind : x.kind = W64 3) (σ : KVState)
-    (hk : KeysIn σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
+    (hk : KeysIn σ.kvs) (hl : leaseZ σ.kvs) (htm : tooManyOpsL x (topTxL x) (W64 128) = false)
     (ok : Bool) (ms : List OpRespM) (rv : w64) (hok : txnOkAt (txW x) σ ok ms rv) :
     outEqualL x (mrunL x (gstOf σ)).2.2 { zOut with rev := rv, ok := ok, res := txnResL x (topTxL x) ok ms }
       (mrunL x (gstOf σ)).2.1 = true :=
-  txn_outEqualW x hx hkind σ hk htm ok ms rv hok.weak
+  txn_outEqualW x hx hkind σ hk hl htm ok ms rv hok.weak
 
 end pure
 

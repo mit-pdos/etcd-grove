@@ -109,7 +109,7 @@ theorem DecOutput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_D
   try wp_auto
   try dsimp only
   ihave HI : (∃ (i : w64) (o : GoSlice) (ys : List TRes) (ms : List EtcdGrove.etcd_txnlin.TResM) (r : List w8) (ok' : Bool) (s : GoSlice) (dq : DFrac),
-      "i" ∷ i_ptr ↦ i ∗ "Hstruct" ∷ o_ptr ↦ ({ Err' := y1, Fail' := y2, Rev' := y3, N' := y4, Ok' := y5, Res' := o, KVs' := (zero_val Output).KVs', Count' := (zero_val Output).Count', More' := (zero_val Output).More' } : Output) ∗ "Ho" ∷ o ↦* ys ∗
+      "i" ∷ i_ptr ↦ i ∗ "Hstruct" ∷ o_ptr ↦ ({ Err' := y1, Fail' := y2, Rev' := y3, N' := y4, Ok' := y5, Res' := o, KVs' := (zero_val Output).KVs', Count' := (zero_val Output).Count', More' := (zero_val Output).More', Prev' := (zero_val Output).Prev' } : Output) ∗ "Ho" ∷ o ↦* ys ∗
       "Hocap" ∷ ownSliceCap TRes o (DFrac.own 1) ∗ "#Hys" ∷ ([∗list] a;b ∈ ys;ms, EtcdGrove.etcd_txnlin.tresOwn (GF := GF) a b) ∗
       "Hd" ∷ d ↦ ({ B' := s, Ok' := ok' } : Dec) ∗ "Hs" ∷ s ↦*{dq} r ∗
       "%Hi" ∷ ⌜ms.length = sint.nat i ∧ 0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z n ∧
@@ -158,21 +158,28 @@ theorem DecOutput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_D
       icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r9, %ok9, Hd, %H9⟩
       try wp_auto
       try dsimp only
-      wp_apply wp_Done d r9 ok9 $$ [Hd] as %dn %Hdn
+      wp_apply +noauto wp_decKVs d r9 ok9 $$ [Hd] as %o10 %ys10 ⟨Ho10, Hd⟩
+      · iframe
+      ipersist Ho10
+      icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r10, %ok10, Hd, %H10⟩
+      try wp_auto
+      try dsimp only
+      wp_apply wp_Done d r10 ok10 $$ [Hd] as %dn %Hdn
       · iframe
       try wp_auto
       iapply HΦ
       cases dn
       · ileft; ipureintro; rfl
       obtain ⟨hok, hnil⟩ := Hdn rfl
-      obtain ⟨h9a, h9b⟩ := H9 hok
+      obtain ⟨h10a, h10b⟩ := H10 hok
+      obtain ⟨h9a, h9b⟩ := H9 h10a
       obtain ⟨h8a, h8b⟩ := H8 h9a
       obtain ⟨h7a, h7b⟩ := H7 h8a
       have hbs := Hq h7a
       iright
-      iexists ((⟨y1, y2, y3, y4, y5, ms, ys7, y8, y9⟩ : EtcdGrove.etcd_txnlin.OutM))
+      iexists ((⟨y1, y2, y3, y4, y5, ms, ys7, y8, y9, ys10⟩ : EtcdGrove.etcd_txnlin.OutM))
       isplitr
-      · ipureintro; refine ⟨rfl, ?_⟩; rw [hbs, h7b, h8b, h9b, hnil]; simp only [outputBytes, List.append_assoc, List.append_nil]
+      · ipureintro; refine ⟨rfl, ?_⟩; rw [hbs, h7b, h8b, h9b, h10b, hnil]; simp only [outputBytes, List.append_assoc, List.append_nil]
       iunfold EtcdGrove.etcd_txnlin.outOwn
       isplit
       · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -181,7 +188,9 @@ theorem DecOutput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_D
         isplit
         · iexact Ho
         · iexact Hys
-      · iexact Ho7
+      · isplit
+        · iexact Ho7
+        · iexact Ho10
     have hok : ok' = true := GoGlobalContext.intoVal_inj_bool Hif
     subst hok
     ihave Hd : ownDec d r true $$ [Hd Hs]
@@ -245,21 +254,28 @@ theorem DecOutput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_D
   icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r9, %ok9, Hd, %H9⟩
   try wp_auto
   try dsimp only
-  wp_apply wp_Done d r9 ok9 $$ [Hd] as %dn %Hdn
+  wp_apply +noauto wp_decKVs d r9 ok9 $$ [Hd] as %o10 %ys10 ⟨Ho10, Hd⟩
+  · iframe
+  ipersist Ho10
+  icases decPost_elim _ _ _ _ _ $$ Hd with ⟨%r10, %ok10, Hd, %H10⟩
+  try wp_auto
+  try dsimp only
+  wp_apply wp_Done d r10 ok10 $$ [Hd] as %dn %Hdn
   · iframe
   try wp_auto
   iapply HΦ
   cases dn
   · ileft; ipureintro; rfl
   obtain ⟨hok, hnil⟩ := Hdn rfl
-  obtain ⟨h9a, h9b⟩ := H9 hok
+  obtain ⟨h10a, h10b⟩ := H10 hok
+  obtain ⟨h9a, h9b⟩ := H9 h10a
   obtain ⟨h8a, h8b⟩ := H8 h9a
   obtain ⟨h7a, h7b⟩ := H7 h8a
   have hbs := Hq h7a
   iright
-  iexists ((⟨y1, y2, y3, y4, y5, ms, ys7, y8, y9⟩ : EtcdGrove.etcd_txnlin.OutM))
+  iexists ((⟨y1, y2, y3, y4, y5, ms, ys7, y8, y9, ys10⟩ : EtcdGrove.etcd_txnlin.OutM))
   isplitr
-  · ipureintro; refine ⟨rfl, ?_⟩; rw [hbs, h7b, h8b, h9b, hnil]; simp only [outputBytes, List.append_assoc, List.append_nil]
+  · ipureintro; refine ⟨rfl, ?_⟩; rw [hbs, h7b, h8b, h9b, h10b, hnil]; simp only [outputBytes, List.append_assoc, List.append_nil]
   iunfold EtcdGrove.etcd_txnlin.outOwn
   isplit
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -268,7 +284,9 @@ theorem DecOutput.wp_proof (wp_NewDec : NewDec.spec (GF := GF) (hG := hG)) (wp_D
     isplit
     · iexact Ho
     · iexact Hys
-  · iexact Ho7
+  · isplit
+    · iexact Ho7
+    · iexact Ho10
 
 end proof
 

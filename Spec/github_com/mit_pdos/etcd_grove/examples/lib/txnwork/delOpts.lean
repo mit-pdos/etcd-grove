@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`delOpts(end)` (txnwork.go): the client's options of a delete of `[key, end)` (`delOptsM`). New.
+`delOpts(end)` (txnwork.go): the client's options of a delete of `[key, end)` (`delOptsM`), owned (`prevOpts` appends to it; restated 2026-12-21, SCW 11: was `optsAt`). New.
 -/
 module
 
@@ -28,7 +28,7 @@ abbrev delOpts.spec : Prop :=
   ∀ (e : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.delOpts)) (Val #e))
-  {{ (sl : GoSlice), RET #sl; optsAt sl (delOptsM e) }}
+  {{ (sl : GoSlice), RET #sl; optsOwn sl (delOptsM e) }}
 
 end spec
 

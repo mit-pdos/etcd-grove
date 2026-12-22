@@ -39,6 +39,20 @@ def kvCli (cl api : Loc) (γ : KVNames) : IProp GF :=
 instance kvCli_persistent (cl api : Loc) (γ : KVNames) : Persistent (kvCli (GF := GF) cl api γ) := by
   unfold kvCli; infer_instance
 
+/-- One read-only key-value, as a list. -/
+theorem kvsIs_one (p : Loc) (v : EtcdKv) : txn.kvIs (GF := GF) p v ⊢ txn.kvsIs [p] [v] := by
+  unfold txn.kvsIs
+  iintro #H
+  isplitl []
+  · ipureintro; rfl
+  imodintro
+  iintro %i %q %w %hq %hw
+  cases i with
+  | zero =>
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hq hw
+    subst hq; subst hw; iexact H
+  | succ i => simp at hq
+
 end defs
 
 end etcd_txnlin

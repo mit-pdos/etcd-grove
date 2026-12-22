@@ -1,6 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`holds(kvs, c)` (txnwork.go): a comparison's verdict (`holdsL`: any target, any result), on a sorted `kvs`.
+`holds(kvs, c)` (txnwork.go): a comparison's verdict (`holdsL`: any target, any result, of a key or a range),
+on a sorted `kvs`.
 -/
 module
 

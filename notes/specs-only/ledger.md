@@ -65376,6 +65376,55 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   the selected member's `BlockingDefrag`. Preserve all the corruption and lease facts and premises.
   Use the existing proved OverrideDefault rule for the registered, unlocked beta feature.
 
+### 2026-12-21, #101 item 11 (SCW, held): txnwork's model follows the op variants (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** txnwork's model vocabulary (`ModelLemmas.lean`: `InM`, `OutM`, `holdsL`, `mrunL`, `outEqualL`,
+  `cmpOkG`, `cmpInO`; `Order.lean`'s `cmpCmpO`; `Defs.lean`'s `inOwn`/`outOwn`) and the specs written in it
+  (`holds`, `mrun`, `outEqual`, `cmpCmp`, `cmpInput`, `gen.cmp`, `genAny`, `cmpOf`, `callPut`, `callDel`, `call`),
+  new `holdsVR`, `prevOf`, `kvsEqual`, `prevOpts`; kvremote's codec specs (`encCmp`/`decCmp`, `EncInput`/`DecInput`,
+  `EncOutput`/`DecOutput`).
+- **Defect.** None in the old specs: the Go code changed (SCW proposal `p3-scw11/2026-12-21`, 05ffe1b65ad):
+  `Cmp.End`, `CLease`, `Input.Prev`, `Output.Prev`, `holds` over a range.
+- **Change.** The pure model follows the Go functions one for one (`holdsVRL`, `holdsL` over the range's entries,
+  `prevOfL`, `kvsEqualL`); `inOwn` gains `Prev`, `outOwn` the `Prev` slice; the generator's comparisons draw a
+  target below 5 and a range end `endOkG`. The refinement to etcd's state (`holdsL_cmpM`) takes ranges as
+  `cmpHolds` does; a lease comparison needs every key's lease `0` (`LinkvOk` gains it: only this workload writes
+  the store and it attaches no lease).
+
+### 2026-12-21, #101 item 11 (SCW, held): the calls' `prev` and the lease-zero invariant (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `putOpts`/`delOpts` (post), new `prevOpts`; `callPut`/`callDel` (a `prev` argument); `call` (the
+  post's premise); linkvtxn's `wQ`/`readQ` and `LinkvOk` (`Inv.lean`, `ApplySteps.lean`); `linkvInv_alloc`.
+- **Defect.** None in the old specs: `callPut`/`callDel` now take `prev` and send `prevOpts(opts, prev)` (SCW 11),
+  which appends to the options slice: the `optsAt` (read-only) post of `putOpts`/`delOpts` cannot be appended to.
+  A lease comparison (`CLease`) is the server's verdict only on a store whose key-values have lease `0`.
+- **Change.** `putOpts`/`delOpts` return the slice owned (`optsOwn`; `opOf` freezes it); `prevOpts` takes and
+  returns it owned. `callPut`/`callDel` keep their update over the put/delete without `PrevKV` (`PrevKV` changes
+  no step, `kvOpStep_putOpOf_prev`, `kvOpStep_delWP`) and answer `mrunL (putIn … prev)`/`(delIn … prev)`.
+  `call`'s post adds the premise `leaseZ σ.kvs` beside `GoodSt`; `wQ`/`readQ` carry it from `LinkvOk.lz`
+  (`σ.leases = [] ∧ leaseZ σ.kvs`, kept by every KV operation: `lz_step`), which `linkvInv_alloc` starts from a
+  state with no lease (`linkvInv_alloc_boot`: the boot log's, `kvFold_boot`).
+
+### 2026-12-21, #101 item 11 (SCW, held): a range's and a transaction's answer has no `Prev` (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** `callRange` (post), txnwork's `outShape` (`CallInDefs.lean`), kvremote's `outputBytes_plain`,
+  `outputBytes_cutOut_lt`.
+- **Defect.** None in the old specs: `Output` gained `Prev` (SCW 11), whose bytes `kvremote`'s reply encodes.
+  `outBytes_lt` (the reply fits a slice) bounds every field the model does not fix; a range's `Prev` is not
+  compared by `outEqualL`, so nothing bounded it.
+- **Change.** `callRange`'s post adds `ym.prev = []` (the Go code returns `Output{…}` without `Prev`);
+  `outShape` adds `m.kind ≠ 1 → m.kind ≠ 2 → ym.prev = []`; a put's or delete's `Prev` is the model's
+  (`outEqualL`'s `kvsEqualL`), a range of the store, bounded as a range's key-values are.
+
+### 2026-12-21, #101 item 11 (SCW, held): kvremote's store carries lease-zero (helper W3, branch `p3-scw11-proofs/2026-12-21`, RECORD before the edit)
+
+- **Specs.** kvremote's `kvSysT` and `nodeRQ` (`NodeUpd.lean`), `lin_writeAu`; the cache workload's `HOk`,
+  `sysOut`/`sysOutG`/`sysIn`, `putClose` (`client/PendH.lean`); `cache_start`, `bootSt_cache` (`Start.lean`).
+- **Defect.** None in the old specs: `call`'s post now takes `leaseZ σ.kvs` (the lease comparison's verdict,
+  SCW 11), which a remote machine's update must supply from the store it reads.
+- **Change.** `kvSysT` holds `σ.leases = [] ∧ leaseZ σ.kvs` beside `gstOf σ = st`, kept by every update
+  (`lz_step`); `nodeRQ` passes `leaseZ` on. The boot state has it (`kvFold_boot`: no lease; `leaseZ_of_gst0`:
+  no key). The cache workload's invariant facts `HOk` carry it through its own reopenings of `kvSysT`.
 ### 2026-12-21, #101 item 10, serve Maintenance.MoveLeader on the member (d4-s101-mvl-pf-sv)
 
 - **Specs.** `v3rpc.authMaintenanceServer.MoveLeader.spec`; `v3rpc.maintFields` (`Spec/.../api/v3rpc/NewMaintenanceHash.lean`);
@@ -65847,6 +65896,19 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   `keepAliveOnce`/`KeepAliveOnce` (branch `p2-keepalive-a1/2026-12-21`, no fingerprint moves), then those (the
   conjunct moves 25 axiom fingerprints, reviewed on #101).
 
+### 2026-12-21, SCW 11 (W11): the namespace path (#101 item 8) follows the op variants (zeldovich-proving-3 helper W11, branch `p3-scw11-watchwl/2026-12-21`, HELD with the SCW; RECORD before the edit)
+
+- **Specs.** `callPut_ns.spec`, `callDel_ns.spec` (`Spec/.../etcd/dist/kvremote/CallsNs.lean`), `Call_ns.spec`
+  (`Spec/.../etcd/dist/kvremote/CallNs.lean`); defs `kvSysNs0`/`kvSysNs` (`NsStore.lean`), `nodeRQNs` (`NodeUpdNs.lean`).
+- **Defect.** Merging lean's namespace path (item 8) into the SCW: the SCW's `callPut`/`callDel` take `prev`
+  (`txnwork.go`'s `Input.Prev`) and the model's `putIn`/`delIn` with it, and txnwork's `Call.spec` takes
+  `leaseZ σ.kvs` (W3's entries above: a lease compare reads lease `0`). The `_ns` specs still describe the
+  three-/two-argument calls and `Call_ns`'s post has no lease-zero premise: they no longer typecheck.
+- **Change.** As W3 did for the direct path: `callPut_ns`/`callDel_ns` take `prev : Bool` (the call's extra
+  argument; the update unchanged, `PrevKV` changes no step) and their posts are `mrunL (putIn key val ign prev)` /
+  `mrunL (delIn key e prev)` at the view; `Call_ns.spec`'s post takes `leaseZ σ.kvs` of the raw state (the view's
+  key-values are the raw ones' with keys stripped, leases kept). `kvSysNs0`/`kvSysNs` carry `σ.leases = [] ∧ leaseZ
+  σ.kvs` (as W3's `kvSysT`), kept by each step (`lz_step`), `nodeRQNs` carries `leaseZ σ.kvs` (as `nodeRQ`).
 ### 2026-12-21, #101 items 4/10: `authMaintenanceServer.Status`'s refusal keeps `srvErrOk` (zeldovich d4, branch `d4-status-srv/2026-12-21`, RECORD before the edit)
 
 - **Spec.** `v3rpc.authMaintenanceServer.Status.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/authMaintenanceServer__Status.lean`).

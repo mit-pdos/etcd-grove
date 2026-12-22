@@ -66,6 +66,8 @@ class Cmp.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSema
   set_Val : ∀ (x : Cmp) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Cmp.underlying go!"Val") (PairV #x #y) (Val #(({ x with Val' := y } : Cmp)))
   get_Num : ∀ (x : Cmp), go.IsGoStepPureDetTagged under (StructFieldGet Cmp.underlying go!"Num") #x (Val #(x.Num'))
   set_Num : ∀ (x : Cmp) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Cmp.underlying go!"Num") (PairV #x #y) (Val #(({ x with Num' := y } : Cmp)))
+  get_End : ∀ (x : Cmp), go.IsGoStepPureDetTagged under (StructFieldGet Cmp.underlying go!"End") #x (Val #(x.End'))
+  set_End : ∀ (x : Cmp) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Cmp.underlying go!"End") (PairV #x #y) (Val #(({ x with End' := y } : Cmp)))
   method_set : go.MethodSetIs Cmp.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Cmp.ty) []
 
@@ -81,6 +83,8 @@ attribute [instance] Cmp.TypeAssumptions.type_repr
   Cmp.TypeAssumptions.set_Val
   Cmp.TypeAssumptions.get_Num
   Cmp.TypeAssumptions.set_Num
+  Cmp.TypeAssumptions.get_End
+  Cmp.TypeAssumptions.set_End
   Cmp.TypeAssumptions.method_set
   Cmp.TypeAssumptions.ptr_method_set
 
@@ -196,6 +200,8 @@ class Input.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_Else : ∀ (x : Input) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Input.underlying go!"Else") (PairV #x #y) (Val #(({ x with Else' := y } : Input)))
   get_Subs : ∀ (x : Input), go.IsGoStepPureDetTagged under (StructFieldGet Input.underlying go!"Subs") #x (Val #(x.Subs'))
   set_Subs : ∀ (x : Input) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Input.underlying go!"Subs") (PairV #x #y) (Val #(({ x with Subs' := y } : Input)))
+  get_Prev : ∀ (x : Input), go.IsGoStepPureDetTagged under (StructFieldGet Input.underlying go!"Prev") #x (Val #(x.Prev'))
+  set_Prev : ∀ (x : Input) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Input.underlying go!"Prev") (PairV #x #y) (Val #(({ x with Prev' := y } : Input)))
   method_set : go.MethodSetIs Input.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Input.ty) []
 
@@ -221,6 +227,8 @@ attribute [instance] Input.TypeAssumptions.type_repr
   Input.TypeAssumptions.set_Else
   Input.TypeAssumptions.get_Subs
   Input.TypeAssumptions.set_Subs
+  Input.TypeAssumptions.get_Prev
+  Input.TypeAssumptions.set_Prev
   Input.TypeAssumptions.method_set
   Input.TypeAssumptions.ptr_method_set
 
@@ -353,6 +361,8 @@ class Output.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_Count : ∀ (x : Output) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Output.underlying go!"Count") (PairV #x #y) (Val #(({ x with Count' := y } : Output)))
   get_More : ∀ (x : Output), go.IsGoStepPureDetTagged under (StructFieldGet Output.underlying go!"More") #x (Val #(x.More'))
   set_More : ∀ (x : Output) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Output.underlying go!"More") (PairV #x #y) (Val #(({ x with More' := y } : Output)))
+  get_Prev : ∀ (x : Output), go.IsGoStepPureDetTagged under (StructFieldGet Output.underlying go!"Prev") #x (Val #(x.Prev'))
+  set_Prev : ∀ (x : Output) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Output.underlying go!"Prev") (PairV #x #y) (Val #(({ x with Prev' := y } : Output)))
   method_set : go.MethodSetIs Output.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Output.ty) []
 
@@ -376,6 +386,8 @@ attribute [instance] Output.TypeAssumptions.type_repr
   Output.TypeAssumptions.set_Count
   Output.TypeAssumptions.get_More
   Output.TypeAssumptions.set_More
+  Output.TypeAssumptions.get_Prev
+  Output.TypeAssumptions.set_Prev
   Output.TypeAssumptions.method_set
   Output.TypeAssumptions.ptr_method_set
 
@@ -558,6 +570,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   put_unfold : FuncUnfold put [] put.impl
   putIgn_unfold : FuncUnfold putIgn [] putIgn.impl
   holds_unfold : FuncUnfold holds [] holds.impl
+  holdsVR_unfold : FuncUnfold holdsVR [] holdsVR.impl
   holdsAll_unfold : FuncUnfold holdsAll [] holdsAll.impl
   effOrder_unfold : FuncUnfold effOrder [] effOrder.impl
   tgtCmp_unfold : FuncUnfold tgtCmp [] tgtCmp.impl
@@ -571,11 +584,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ignOk_unfold : FuncUnfold ignOk [] ignOk.impl
   runTx_unfold : FuncUnfold runTx [] runTx.impl
   mrun_unfold : FuncUnfold mrun [] mrun.impl
+  prevOf_unfold : FuncUnfold prevOf [] prevOf.impl
   mstep_unfold : FuncUnfold mstep [] mstep.impl
   txWrites_unfold : FuncUnfold txWrites [] txWrites.impl
   isWrite_unfold : FuncUnfold isWrite [] isWrite.impl
   vrEqual_unfold : FuncUnfold vrEqual [] vrEqual.impl
   kvEqual_unfold : FuncUnfold kvEqual [] kvEqual.impl
+  kvsEqual_unfold : FuncUnfold kvsEqual [] kvsEqual.impl
   rangeMatch_unfold : FuncUnfold rangeMatch [] rangeMatch.impl
   outEqual_unfold : FuncUnfold outEqual [] outEqual.impl
   resEqual_unfold : FuncUnfold resEqual [] resEqual.impl
@@ -622,6 +637,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   failOf_unfold : FuncUnfold failOf [] failOf.impl
   kvsFrom_unfold : FuncUnfold kvsFrom [] kvsFrom.impl
   callRange_unfold : FuncUnfold callRange [] callRange.impl
+  prevOpts_unfold : FuncUnfold prevOpts [] prevOpts.impl
   callPut_unfold : FuncUnfold callPut [] callPut.impl
   callDel_unfold : FuncUnfold callDel [] callDel.impl
   txnRes_unfold : FuncUnfold txnRes [] txnRes.impl
@@ -672,6 +688,7 @@ attribute [instance] Assumptions.Sizes_instance
   Assumptions.put_unfold
   Assumptions.putIgn_unfold
   Assumptions.holds_unfold
+  Assumptions.holdsVR_unfold
   Assumptions.holdsAll_unfold
   Assumptions.effOrder_unfold
   Assumptions.tgtCmp_unfold
@@ -685,11 +702,13 @@ attribute [instance] Assumptions.Sizes_instance
   Assumptions.ignOk_unfold
   Assumptions.runTx_unfold
   Assumptions.mrun_unfold
+  Assumptions.prevOf_unfold
   Assumptions.mstep_unfold
   Assumptions.txWrites_unfold
   Assumptions.isWrite_unfold
   Assumptions.vrEqual_unfold
   Assumptions.kvEqual_unfold
+  Assumptions.kvsEqual_unfold
   Assumptions.rangeMatch_unfold
   Assumptions.outEqual_unfold
   Assumptions.resEqual_unfold
@@ -736,6 +755,7 @@ attribute [instance] Assumptions.Sizes_instance
   Assumptions.failOf_unfold
   Assumptions.kvsFrom_unfold
   Assumptions.callRange_unfold
+  Assumptions.prevOpts_unfold
   Assumptions.callPut_unfold
   Assumptions.callDel_unfold
   Assumptions.txnRes_unfold

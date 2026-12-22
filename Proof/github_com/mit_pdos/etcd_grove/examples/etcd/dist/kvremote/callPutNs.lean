@@ -11,6 +11,8 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.CallsNs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NsRefine
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.putOpts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.prevOpts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.kvsFrom
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.failOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.OpTree
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
@@ -47,13 +49,50 @@ def putArmNs (Q : KVState → IProp GF) (key val : GoString) (ign : w64) (d : Go
     (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
       ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf ((opPutModel key val (putOptsM ign)).pfx nsPfx)) σ⌝))
 
+/-- The prefixed put's step does not read its `PrevKV` flag (`prevOpts`). -/
+theorem kvOpStep_put_ns_prev (key val : GoString) (ign : w64) (prev : Bool) :
+    kvOpStep (.put (putWireOf ((opPutModel key val (prevOptsM (putOptsM ign) prev)).pfx nsPfx))) =
+      kvOpStep (.put (putWireOf ((opPutModel key val (putOptsM ign)).pfx nsPfx))) := by
+  rw [putWireOf_pfx, putWireOf_pfx, putWireOf_prevOpts, putWireOf_putOpts]
+  funext σ
+  cases prev <;> rfl
+
+/-- The prefixed put's refusal does not read its `PrevKV` flag (`prevOpts`). -/
+theorem putRefusedAt_put_ns_prev (key val : GoString) (ign : w64) (prev : Bool) :
+    putRefusedAt (putWireOf ((opPutModel key val (prevOptsM (putOptsM ign) prev)).pfx nsPfx)) =
+      putRefusedAt (putWireOf ((opPutModel key val (putOptsM ign)).pfx nsPfx)) := by
+  rw [putWireOf_pfx, putWireOf_pfx, putWireOf_prevOpts, putWireOf_putOpts]
+  funext σ
+  cases prev <;> rfl
+
+/-- The prefixed put with `prevOpts`: its key and its `PrevKV` flag. -/
+theorem putWire_ns_prev (key val : GoString) (ign : w64) (prev : Bool) :
+    (putWireOf ((opPutModel key val (prevOptsM (putOptsM ign) prev)).pfx nsPfx)).key = nsPfx ++ key ∧
+    (putWireOf ((opPutModel key val (prevOptsM (putOptsM ign) prev)).pfx nsPfx)).base.prevKV = prev ∧
+    (putWireOf ((opPutModel key val (prevOptsM (putOptsM ign) prev)).pfx nsPfx)).leaseID = W64 0 := by
+  rw [putWireOf_pfx, putWireOf_prevOpts]
+  simp [OpFull.pfx, txn.putOpOf, OpFull.newOp, OpModel.zero]
+
+/-- `prevOpts` does not change the prefixed put's size. -/
+theorem opSizeOk_put_ns_prev (key val : GoString) (ign : w64) (prev : Bool)
+    (h : opSizeOk ((opPutModel key val (putOptsM ign)).pfx nsPfx)) :
+    opSizeOk ((opPutModel key val (prevOptsM (putOptsM ign) prev)).pfx nsPfx) := by
+  unfold opPutModel at h ⊢
+  rw [opFold_prevOpts]
+  cases prev
+  · exact h
+  · exact h
+
 set_option maxHeartbeats 800000 in
 theorem callPut_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_putOpts : putOpts.spec (GF := GF) (hG := hG))
-    (wp_failOf : failOf.spec (GF := GF) (hG := hG)) :
+    (wp_prevOpts : prevOpts.spec (GF := GF) (hG := hG))
+    (wp_failOf : failOf.spec (GF := GF) (hG := hG))
+    (wp_kvsFrom : kvsFrom.spec (GF := GF) (hG := hG)) :
     callPut_ns.spec (GF := GF) (hG := hG) := by
-  intro cl γ Rf key val ign Q hAs hk hign hsz
+  intro cl γ Rf key val ign prev Q hAs hk hign hsz
+  obtain ⟨hwk, hwp, hwl⟩ := putWire_ns_prev key val ign prev
   wp_start as ⟨Hlt, #Hkc, Hau⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -68,22 +107,26 @@ theorem callPut_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
     as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
   (try wp_auto)
-  wp_apply wp_putOpts ign as %sl #Hopts
+  wp_apply wp_putOpts ign as %sl0 Hsl0
   · iframe #
+  (try wp_auto)
+  wp_apply wp_prevOpts sl0 (putOptsM ign) prev $$ [Hsl0] as %sl Hsl
+  · iframe #; iexact Hsl0
+  imod optsOwn_persist _ _ $$ Hsl with #Hopts
   (try wp_auto)
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply HPut $$ %cctx %ccd %key %val %sl %(putOptsM ign) %Q [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  wp_apply HPut $$ %cctx %ccd %key %val %sl %(prevOptsM (putOptsM ign) prev) %Q [Hlt Hau]
+    as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨putOptsM_ok key val ign, putModel_t key val ign, hk, ?_, KVOp.inWO_none _, hsz⟩
-      rw [putWireOf_pfx]
-      show (putWireOf (opPutModel key val (putOptsM ign))).leaseID = W64 0
-      rw [putWireOf_putOpts]; rfl
-    · iexact Hau
+      exact ⟨putOptsM_prev_ok key val ign prev, putModel_prev_t key val ign prev, hk, hwl,
+        KVOp.inWO_none _, opSizeOk_put_ns_prev key val ign prev hsz⟩
+    · rw [kvOpStep_put_ns_prev]
+      iexact Hau
   (try wp_auto)
   wp_apply Hccancel
   ihave #Hrpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
@@ -94,22 +137,84 @@ theorem callPut_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
   iunfold putStOk at Hout
   icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hσ, -⟩ | ⟨%Herr, #Hke, Hd⟩)
   · subst Herr
-    iunfold putRespMsgK at Hm
-    icases Hm with ⟨%Hnn, %h, %pk, #Hh, #Hhf, -⟩
+    obtain ⟨hrev, hprev, -, -, -, hnr⟩ := Hσ
+    rw [putRefusedAt_put_ns_prev] at hnr
+    rw [hwp, hwk, store_lookup_toKv] at hprev
+    ihave Hm := putRespMsgK_persist resp (m.unpfx nsPfx.length) $$ Hm
+    imod Hm
+    iunfold putRespMsg at Hm
+    icases Hm with ⟨%Hnn, %h, %pk, #Hh, #Hhf, #Hpk, Hpm⟩
     iunfold hdrFull at Hhf
     icases Hhf with ⟨%Hhn, -, -, #Hrevf, -, -⟩
     wp_auto
-    iapply HΦ
-    iframe Hlt
-    iright
-    iexists σ, { zOut with rev := m.hdr.revision }
-    iframe HQ
-    isplitl []
-    · iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-    ipureintro
-    intro hns
-    rw [putIn_ns_out σ key val ign hign hns, if_neg Hσ.2.2.2.2.2, Hσ.1]
+    have hup : (m.unpfx nsPfx.length).prev =
+        if prev then (mvcc.findKey (nsPfx ++ key) σ.kvs).map (EtcdKv.unpfx nsPfx.length) else none := by
+      show m.prev.map _ = _
+      rw [hprev]; cases prev <;> rfl
+    cases prev
+    · (try wp_auto)
+      iapply HΦ
+      iframe Hlt
+      iright
+      iexists σ, { zOut with rev := m.hdr.revision }
+      iframe HQ
+      isplitl []
+      · iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      ipureintro
+      intro hns
+      rw [putIn_ns_out σ key val ign false hign hns, if_neg hnr, hrev]
+      rfl
+    · cases hmp : (m.unpfx nsPfx.length).prev with
+      | none =>
+        rw [hmp] at hup
+        have hfk : (mvcc.findKey (nsPfx ++ key) σ.kvs).map (EtcdKv.unpfx nsPfx.length) = none := by
+          simp only [↓reduceIte] at hup; exact hup.symm
+        icases Hpm with %Hpn
+        subst Hpn
+        (try wp_auto)
+        iapply HΦ
+        iframe Hlt
+        iright
+        iexists σ, { zOut with rev := m.hdr.revision }
+        iframe HQ
+        isplitl []
+        · iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+        ipureintro
+        intro hns
+        rw [putIn_ns_out σ key val ign true hign hns, if_neg hnr, hrev, hfk]
+        rfl
+      | some kv =>
+        rw [hmp] at hup
+        have hfk : (mvcc.findKey (nsPfx ++ key) σ.kvs).map (EtcdKv.unpfx nsPfx.length) = some kv := by
+          simp only [↓reduceIte] at hup; exact hup.symm
+        icases Hpm with ⟨%Hpn, #Hkv⟩
+        (try wp_auto)
+        wp_if_destruct
+        all_goals first | exact absurd rfl Hpn | skip
+        (try wp_auto)
+        wp_apply wp_slice_literal (l := [pk])
+        isplitr
+        · ipureintro; rfl
+        iintro %lsl ⟨Hl1, _⟩
+        ipersist Hl1
+        ihave #Hks := kvsIs_one pk kv $$ Hkv
+        wp_apply (wp_kvsFrom _ [pk] [kv]) as %out #Hout
+        · iframe #
+        (try wp_auto)
+        iapply HΦ
+        iframe Hlt
+        iright
+        iexists σ, { zOut with rev := m.hdr.revision, prev := [kv].map kvOfE }
+        iframe HQ
+        isplitl []
+        · iapply outOwn_mk_prev _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+          iexact Hout
+        ipureintro
+        intro hns
+        rw [putIn_ns_out σ key val ign true hign hns, if_neg hnr, hrev, hfk]
+        rfl
   · obtain ⟨Hne, Hnull⟩ := Herr
+    rw [putRefusedAt_put_ns_prev]
     ispecialize Hd $$ %rfl
     iunfold kvErr at Hke
     icases Hke with ⟨%hce, -, -⟩
@@ -134,7 +239,7 @@ theorem callPut_ns.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF)
         iframe Hy
         ipureintro
         intro hns
-        rw [putIn_ns_out σ key val ign hign hns, if_pos Hr]
+        rw [putIn_ns_out σ key val ign prev hign hns, if_pos Hr]
       · ihave R := refusalOut_dupKey (GoInterface.ok ei) (putArmNs Q key val ign) $$ Hri HK Hd
         iunfold putArmNs at R
         icases R with ⟨%Hc, -⟩

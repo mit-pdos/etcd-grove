@@ -229,6 +229,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NodeMain_unfold : FuncUnfold NodeMain [] NodeMain.impl
   reportAll_unfold : FuncUnfold reportAll [] reportAll.impl
   RunWatch_unfold : FuncUnfold RunWatch [] RunWatch.impl
+  collectPrev_unfold : FuncUnfold collectPrev [] collectPrev.impl
+  checkPrev_unfold : FuncUnfold checkPrev [] checkPrev.impl
+  checkNoEvent_unfold : FuncUnfold checkNoEvent [] checkNoEvent.impl
   RunCache_unfold : FuncUnfold RunCache [] RunCache.impl
   cacheKey_unfold : FuncUnfold cacheKey [] cacheKey.impl
   cacheGen_unfold : FuncUnfold cacheGen [] cacheGen.impl
@@ -351,6 +354,9 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.NodeMain_unfold
   Assumptions.reportAll_unfold
   Assumptions.RunWatch_unfold
+  Assumptions.collectPrev_unfold
+  Assumptions.checkPrev_unfold
+  Assumptions.checkNoEvent_unfold
   Assumptions.RunCache_unfold
   Assumptions.cacheKey_unfold
   Assumptions.cacheGen_unfold

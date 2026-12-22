@@ -65,7 +65,7 @@ instance nodeOwn_persistent (n : Node) (m : NodeM) : Persistent (nodeOwn (GF := 
 /-- A Go `Input` holds `m`, read-only: its scalar fields, its slices', its nested transactions'. -/
 def inOwn (x : Input) (m : InM) : IProp GF :=
   iprop(⌜x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val ∧ x.End' = m.end_ ∧ x.Ign' = m.ign ∧
-      x.Opt' = m.opt⌝ ∗
+      x.Opt' = m.opt ∧ x.Prev' = m.prev⌝ ∗
     x.Cmps' ↦*□ m.cmps ∗ x.Then' ↦*□ m.thn ∗ x.Else' ↦*□ m.els ∗
     ∃ ns : List Node, x.Subs' ↦*□ ns ∗ [∗list] n;nm ∈ ns;m.subs, nodeOwn n nm)
 
@@ -84,7 +84,8 @@ instance tresOwn_persistent (r : TRes) (m : TResM) : Persistent (tresOwn (GF := 
 def outOwn (y : Output) (m : OutM) : IProp GF :=
   iprop(⌜y.Err' = m.err ∧ y.Fail' = m.fail ∧ y.Rev' = m.rev ∧ y.N' = m.n ∧ y.Ok' = m.ok ∧
       y.Count' = m.count ∧ y.More' = m.more⌝ ∗
-    (∃ rs : List TRes, y.Res' ↦*□ rs ∗ [∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs)
+    (∃ rs : List TRes, y.Res' ↦*□ rs ∗ [∗list] r;rm ∈ rs;m.res, tresOwn r rm) ∗ y.KVs' ↦*□ m.kvs ∗
+    y.Prev' ↦*□ m.prev)
 
 instance outOwn_persistent (y : Output) (m : OutM) : Persistent (outOwn (GF := GF) y m) := by
   unfold outOwn; infer_instance
