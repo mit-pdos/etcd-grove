@@ -45,7 +45,7 @@ theorem snap.fsyncSnapDir.wp_proof
   try wp_auto
   wp_apply wp_OpenDir p R j dq qc ⟨Sio, hino, h1, h2, hpS⟩ hfit $$ [Hp Hperm]
     as %f %err ⟨Hp, Hperm, %fd, %herr, Hf, Hfd⟩
-  · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
+  · iframe; (repeat' isplitl []) <;> iassumption
   subst herr
   try wp_auto
   wp_apply wp_Fsync f fd p (DFrac.own 1) R j .idle n $$ [Hf Hfd] as %e ⟨Hf, Hfd, He⟩

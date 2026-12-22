@@ -55,6 +55,26 @@ The remaining three, each with what stops its proof:
    `snapHeld*`, `OpenSnapshotBackend` and their crash and restart users (`SnapDir*`, `InvRestart`, `crash/m1/Data*`).
 2. **`SaveDBFrom`: `os.Link`.** The file extension has no `link(2)` (its environment text says no file is a hard link of
    another), and `os.Link` is not translated. It then also needs point 1 (a link onto the name of a saved and gone index).
+   Proposed step (proposal only, not in the tree; it needs approval), which logs the new name as a create does:
+   ```
+   /- `link(2)` of a call: `(tok, #s, #t) ↦ #errno`. A new name `t` for the file `s` names; never replaces: `EEXIST` if and
+   only if `t` is there. Another failure is with or without the effect. No effect unless both paths fit. -/
+   | "Link" => ∃ (s t : GoString) (k start : Nat), v = PairV (osTokV k) (PairV (#s) (#t)) ∧
+       st.TreeName s ∧ st.TreeName t ∧ st.SameRoot s t ∧ st.proc.calls !! k = some (start, s) ∧
+       let st0 := st.metaEnd k
+       ((PathFits s ∧ PathFits t ∧ ∃ i j b, st.lookup s = some (.file i) ∧ st.lookup t = none ∧
+           st.parent t = some (j, b) ∧
+           (st' = st0.metaDo (.create j b i) start ∧ e' = Val (#(0 : w64)) ∨
+            ∃ e : w64, e ≠ 0 ∧ e ≠ EEXIST ∧ e' = Val (#e) ∧ st' = st0.metaDo (.create j b i) start)) ∨
+        (PathFits s ∧ PathFits t ∧ st.lookup t ≠ none ∧ st' = st0 ∧ e' = Val (#EEXIST)) ∨
+        (∃ e : w64, e ≠ 0 ∧ e ≠ EEXIST ∧ e' = Val (#e) ∧ st' = st0))
+   ```
+   with, in the environment text, "no file is a hard link of another" weakened to files whose names the program linked itself
+   (a crash can keep both names), `EEXIST` (17) defined beside `ENOENT`, and `TreeWf`'s last clause (`Tree.lean`: each entry's
+   node named once, "no hard links"), an invariant of the semantics the step breaks, weakened to directories: its uses for
+   files, and every lemma that reads `MetaOp.create` as naming a fresh inode, are to be redone. Evidence,
+   measured on configuration C: `examples/osfs/semantics/meta_link_{no_replace,crash,shared_inode}.go`, `meta_link_test.go`,
+   `notes/axiom-review/fs-link/results.md`. The real function: `snap.Snapshotter.SaveDBFrom`, `db.go:62`.
 3. **`NewMessage`: `backend.readerStreams` is opaque**, so that the exact-size reader streams what the reader it wraps does
    cannot be proved from its body. **Its axiom claims too much as well**: `TotalSize` not negative for every message the
    caller may read (`msgOwn`), where `proto.Size` can wrap for a message with a large entry repeated

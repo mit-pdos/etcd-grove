@@ -1463,10 +1463,6 @@ etcdserver_bootstrap+RestartContract: etcdserver_bootstrap+RestartBranchT etcdse
 # until then the trust boundary), the snapshotter's `DBFilePath`, `os.Rename` and the
 # configuration's `BackendPath`; raft's metadata getter and `fmt.Errorf` are linked elsewhere (`@`).
 fmt_Errorf: @
-# (#102 item 12, 2026-12-22) proved over their bodies, with `dbFilePath` and `fsyncSnapDir` (the `fsyncDir` field's)
-snap_Snapshotter__dbFilePath: =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
-snap_Snapshotter__DBFilePath: snap_Snapshotter__dbFilePath =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
-snap_fsyncSnapDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 # (claim #34, 2026-11-23) the snapshotter's constructor, proved (`snapshotterRO` defined, the
 # `fsyncDir` field: axiom review in notes/axiom-review/)
 snap_New: zap_NewNop
@@ -1484,6 +1480,12 @@ filepathlite_Clean: filepathlite_lazybuf__index filepathlite_lazybuf__append fil
 filepath_Clean: filepathlite_Clean
 filepath_join: filepath_Clean
 filepath_Join: filepath_join
+filepathlite_Ext: filepathlite_IsPathSeparator
+filepath_Ext: filepathlite_Ext
+# (#102 item 12, 2026-12-22) proved over their bodies, with `dbFilePath` and `fsyncSnapDir` (the `fsyncDir` field's)
+snap_Snapshotter__dbFilePath: filepath_Join
+snap_Snapshotter__DBFilePath: snap_Snapshotter__dbFilePath =(go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof~_root_.Perennial.sort.wp_Strings~filepath.wp_Ext~errors.IsPathErrnoTerm.wp_proof) =go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
+snap_fsyncSnapDir: =go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE =go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS~os.File.Sync.wp_proofDirS
 datadir_ToMemberDir: filepath_Join
 datadir_ToSnapDir: filepath_Join datadir_ToMemberDir
 datadir_ToBackendFileName: filepath_Join datadir_ToSnapDir

@@ -404,10 +404,12 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.jsonSetErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.exceedsRequestLimit
 public import Proof.path.filepath.Clean
 public import Proof.path.filepath.Dir
+public import Proof.path.filepath.Ext
 public import Proof.path.filepath.Join
 public import Proof.path.filepath.join
 public import Proof.internal.filepathlite.Clean
 public import Proof.internal.filepathlite.Dir
+public import Proof.internal.filepathlite.Ext
 public import Proof.internal.filepathlite.FromSlash
 public import Proof.internal.filepathlite.IsPathSeparator
 public import Proof.internal.filepathlite.VolumeName
@@ -1653,18 +1655,6 @@ theorem raftpb.SnapshotMetadata.wp_GetIndexCC :
     raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetIndex.wp_proofCC
 
-theorem snap.Snapshotter.wp_dbFilePath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    snap.Snapshotter.dbFilePath.spec (GF := GF) (hG := hG) :=
-  snap.Snapshotter.dbFilePath.wp_proof _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join
-
-theorem snap.Snapshotter.wp_DBFilePath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
-  snap.Snapshotter.DBFilePath.wp_proof snap.Snapshotter.wp_dbFilePath _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
-
-theorem os.wp_Rename :
-    os.Rename.spec (GF := GF) (hG := hG) :=
-  os.Rename.wp_proof
-
 theorem filepathlite.lazybuf.wp_index :
     filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
   filepathlite.lazybuf.index.wp_proof
@@ -1708,6 +1698,26 @@ theorem filepath.wp_join :
 theorem filepath.wp_Join :
     filepath.Join.spec (GF := GF) (hG := hG) :=
   filepath.Join.wp_proof filepath.wp_join
+
+theorem snap.Snapshotter.wp_dbFilePath :
+    snap.Snapshotter.dbFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.dbFilePath.wp_proof filepath.wp_Join
+
+theorem filepathlite.wp_Ext :
+    filepathlite.Ext.spec (GF := GF) (hG := hG) :=
+  filepathlite.Ext.wp_proof filepathlite.wp_IsPathSeparator
+
+theorem filepath.wp_Ext :
+    filepath.Ext.spec (GF := GF) (hG := hG) :=
+  filepath.Ext.wp_proof filepathlite.wp_Ext
+
+theorem snap.Snapshotter.wp_DBFilePath :
+    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.DBFilePath.wp_proof snap.Snapshotter.wp_dbFilePath ((go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof _root_.Perennial.sort.wp_Strings filepath.wp_Ext errors.IsPathErrnoTerm.wp_proof)) go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.wp_proof
+
+theorem os.wp_Rename :
+    os.Rename.spec (GF := GF) (hG := hG) :=
+  os.Rename.wp_proof
 
 theorem datadir.wp_ToMemberDir :
     datadir.ToMemberDir.spec (GF := GF) (hG := hG) :=
