@@ -28,7 +28,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 /-- The writer of a `200` for `fmt.Fprint`: what it writes is some body the protocol admits with `G true`. -/
 private theorem write200 (H : http.HttpNet GF) (hW : http.respWrite_spec H) (a : GoString) (wi : GoInterfaceOk)

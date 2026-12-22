@@ -4646,19 +4646,19 @@ theorem net.url.URL.wp_Query [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     net.url.URL.Query.spec (GF := GF) (hG := hG) :=
   net.url.URL.Query.wp_proof net.url.wp_ParseQuery
 
-theorem etcdhttp.wp_getQuerySet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcdhttp.wp_getQuerySet [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.getQuerySet.spec (GF := GF) (hG := hG) :=
   etcdhttp.getQuerySet.wp_proof net.url.URL.wp_Query
 
-theorem etcdhttp.wp_listToStringSet :
+theorem etcdhttp.wp_listToStringSet [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.listToStringSet.spec (GF := GF) (hG := hG) :=
   etcdhttp.listToStringSet.wp_proof
 
-theorem etcdhttp.wp_filterCheckList :
+theorem etcdhttp.wp_filterCheckList [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.filterCheckList.spec (GF := GF) (hG := hG) :=
   etcdhttp.filterCheckList.wp_proof
 
-theorem etcdhttp.CheckRegistry.wp_RootPath :
+theorem etcdhttp.CheckRegistry.wp_RootPath [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.CheckRegistry.RootPath.spec (GF := GF) (hG := hG) :=
   etcdhttp.CheckRegistry.RootPath.wp_proof
 
@@ -4666,55 +4666,55 @@ theorem prometheus.CounterVec.wp_With :
     prometheus.CounterVec.With.spec (GF := GF) (hG := hG) :=
   prometheus.CounterVec.With.wp_proof
 
-theorem etcdhttp.wp_recordMetrics :
+theorem etcdhttp.wp_recordMetrics [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.recordMetrics.spec (GF := GF) (hG := hG) :=
   etcdhttp.recordMetrics.wp_proof prometheus.CounterVec.wp_With
 
-theorem etcdhttp.CheckRegistry.wp_runHealthChecks :
+theorem etcdhttp.CheckRegistry.wp_runHealthChecks [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.CheckRegistry.runHealthChecks.spec (GF := GF) (hG := hG) :=
   etcdhttp.CheckRegistry.runHealthChecks.wp_proof etcdhttp.wp_recordMetrics _root_.Perennial.bytes.Buffer.wp_Write _root_.Perennial.bytes.Buffer.wp_String _root_.Perennial.fmt.wp_Fprintf
 
-theorem etcdhttp.wp_newHealthHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcdhttp.wp_newHealthHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.newHealthHandler.spec (GF := GF) (hG := hG) :=
   etcdhttp.newHealthHandler.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok http.Error_ok net.url.URL.wp_Query _root_.Perennial.fmt.wp_Fprint zap.wp_String zap.wp_Int' zap.Logger.wp_Warn zap.Logger.wp_Debug zap.Logger.wp_Error
 
-theorem etcdhttp.CheckRegistry.wp_installRootHTTPEndpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcdhttp.CheckRegistry.wp_installRootHTTPEndpoint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.CheckRegistry.installRootHTTPEndpoint.spec (GF := GF) (hG := hG) :=
   etcdhttp.CheckRegistry.installRootHTTPEndpoint.wp_proof http.Handle_ok http.ReqContext_isContext_interim etcdhttp.wp_getQuerySet etcdhttp.wp_listToStringSet etcdhttp.wp_filterCheckList etcdhttp.CheckRegistry.wp_RootPath etcdhttp.CheckRegistry.wp_runHealthChecks etcdhttp.wp_newHealthHandler
 
-theorem etcdhttp.CheckRegistry.wp_InstallHTTPEndpoints [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcdhttp.CheckRegistry.wp_InstallHTTPEndpoints [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.CheckRegistry.InstallHTTPEndpoints.spec (GF := GF) (hG := hG) :=
   etcdhttp.CheckRegistry.InstallHTTPEndpoints.wp_proof http.Handle_ok http.ReqContext_isContext_interim etcdhttp.CheckRegistry.wp_installRootHTTPEndpoint etcdhttp.CheckRegistry.wp_RootPath etcdhttp.CheckRegistry.wp_runHealthChecks etcdhttp.wp_newHealthHandler path.wp_Join
 
-theorem etcdhttp.CheckRegistry.wp_Register :
+theorem etcdhttp.CheckRegistry.wp_Register [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.CheckRegistry.Register.spec (GF := GF) (hG := hG) :=
   etcdhttp.CheckRegistry.Register.wp_proof
 
-theorem etcdhttp.wp_getSerializableFlag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcdhttp.wp_getSerializableFlag [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.getSerializableFlag.spec (GF := GF) (hG := hG) :=
   etcdhttp.getSerializableFlag.wp_proof net.url.URL.wp_Query net.url.Values.wp_Get
 
-theorem etcdhttp.wp_jenc_Health :
+theorem etcdhttp.wp_jenc_Health [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.jenc_Health.spec (GF := GF) (hG := hG) :=
   etcdhttp.jenc_Health.wp_proof _root_.Perennial.models_lab.jsoncodec.AppendString.wp _root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
 
-theorem etcdhttp.Health.wp_JSONModelMarshal :
+theorem etcdhttp.Health.wp_JSONModelMarshal [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.Health.JSONModelMarshal.spec (GF := GF) (hG := hG) :=
   etcdhttp.Health.JSONModelMarshal.wp_proof etcdhttp.wp_jenc_Health
 
-theorem encoding.json.wp_MarshalHealth [HasExt reflectExt] :
+theorem encoding.json.wp_MarshalHealth [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     encoding.json.MarshalHealth.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalHealth.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdhttp.Health.wp_JSONModelMarshal
 
-theorem etcdhttp.wp_NewHealthHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+theorem etcdhttp.wp_NewHealthHandler [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.NewHealthHandler.spec (GF := GF) (hG := hG) :=
   etcdhttp.NewHealthHandler.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok http.respWriteHeader_ok http.Error_ok http.ReqContext_isContext_interim etcdhttp.wp_getQuerySet etcdhttp.wp_getSerializableFlag encoding.json.wp_MarshalHealth zap.wp_String zap.wp_Int' zap.Logger.wp_Warn zap.Logger.wp_Debug
 
-theorem etcdhttp.wp_checkAlarms [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem etcdhttp.wp_checkAlarms [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.checkAlarms.spec (GF := GF) (hG := hG) :=
   etcdhttp.checkAlarms.wp_proof etcdserverpb.AlarmType.wp_String AlarmMember.wp_String zap.wp_String zap.Logger.wp_Warn zap.Logger.wp_Debug
 
-theorem etcdhttp.wp_checkLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem etcdhttp.wp_checkLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.checkLeader.spec (GF := GF) (hG := hG) :=
   etcdhttp.checkLeader.wp_proof EtcdServer.wp_Leader zap.Logger.wp_Warn
 
@@ -4730,11 +4730,11 @@ theorem etcdhttp.wp_installLivezEndpoints [ExtSemantics clockExt] [ClockSemOk] [
     etcdhttp.installLivezEndpoints.spec (GF := GF) (hG := hG) :=
   etcdhttp.installLivezEndpoints.wp_proof etcdhttp.wp_readCheck etcdhttp.CheckRegistry.wp_Register etcdhttp.CheckRegistry.wp_InstallHTTPEndpoints
 
-theorem etcdhttp.wp_activeAlarmCheck :
+theorem etcdhttp.wp_activeAlarmCheck [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.activeAlarmCheck.spec (GF := GF) (hG := hG) :=
   etcdhttp.activeAlarmCheck.wp_proof etcdserverpb.AlarmType.wp_String _root_.Perennial.fmt.wp_Errorf
 
-theorem etcdhttp.wp_learnerCheck :
+theorem etcdhttp.wp_learnerCheck [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.learnerCheck.spec (GF := GF) (hG := hG) :=
   etcdhttp.learnerCheck.wp_proof EtcdServer.wp_IsLearner
 
@@ -4746,7 +4746,7 @@ theorem etcdhttp.wp_HandleHealth [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     etcdhttp.HandleHealth.spec (GF := GF) (hG := hG) :=
   etcdhttp.HandleHealth.wp_proof http.Handle_ok etcdhttp.wp_NewHealthHandler etcdhttp.wp_checkAlarms etcdhttp.wp_checkLeader etcdhttp.wp_checkAPI etcdhttp.wp_installLivezEndpoints etcdhttp.wp_installReadyzEndpoints
 
-theorem etcdhttp.StringSet.wp_List :
+theorem etcdhttp.StringSet.wp_List [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions] :
     etcdhttp.StringSet.List.spec (GF := GF) (hG := hG) :=
   etcdhttp.StringSet.List.wp_proof
 

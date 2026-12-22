@@ -23,7 +23,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 theorem etcdhttp.getSerializableFlag.wp_proof
     (hQuery : net.url.URL.Query.spec (GF := GF) (hG := hG))

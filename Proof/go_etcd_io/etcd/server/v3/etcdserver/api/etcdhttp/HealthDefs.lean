@@ -222,12 +222,55 @@ def etcdhttp.healthProtoOk (P : http.Proto GF) (p : GoString) (G : GName → Boo
     ∀ hs : List (GoString × GoString),
       (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"Content-Type", go!"X-Content-Type-Options"]) → P.rhdr R hs
 
+/-- **`Rs` lends `X` to a request** (persistent): from the per-request resource `Rs` and a later credit, a request gets
+`X`, and gives `X` back for `Rs` when it is done. `http.rsLends` with the credit: a thread pool lends its item under a
+later (`threadPool.borrowL`), and the call of a `HandlerFunc` takes the steps that pay for it. -/
+def etcdhttp.healthLends (Rs X : IProp GF) : IProp GF :=
+  iprop(□ (Rs -∗ £ 1 ={⊤}=∗ X ∗ (X ={⊤}=∗ Rs)))
+
+instance etcdhttp.healthLends_persistent (Rs X : IProp GF) : Persistent (etcdhttp.healthLends Rs X) := by
+  unfold etcdhttp.healthLends; infer_instance
+
+/-- **A `HandlerFunc` whose function borrows `X`** handles what a mux routes to it from any resource that lends `X`. -/
+theorem etcdhttp.handlerFor_HandlerFunc_lends (H : http.HttpNet GF) (a : GoString) (Rs X : IProp GF)
+    (pats : List GoString) (pat : GoString) (f : GoFunc) :
+    etcdhttp.healthLends Rs X ∗ http.handlerFnFor H a X pats pat f ⊢
+      http.handlerFor H a Rs pats pat (interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f) := by
+  unfold http.handlerFnFor http.handlerFor etcdhttp.healthLends
+  iintro ⟨#HL, #Hf⟩
+  iexists _
+  isplitr
+  · ipureintro; rfl
+  iintro !> %wi %r %R %γk %rd Hra %Hr #Hreq Htk Hbody Hw Hhd %Hfl HRs
+  wp_method_call
+  wp_auto_lc 1
+  iapply fupd_wp
+  imod HL $$ HRs Hlc1 with ⟨HX, Hback⟩
+  imodintro
+  wp_bind (App (App (Val _) (Val _)) (Val _))
+  iapply wp_wand $$ [Hra Htk Hbody Hw Hhd HX]
+  · iapply Hf $$ Hra %Hr Hreq Htk Hbody Hw Hhd %Hfl HX
+  iintro %v ⟨HX, Hd⟩
+  iapply fupd_wp
+  imod Hback $$ HX with HRs
+  imodintro
+  cases hp : v.isPanic
+  · wp_auto
+    iframe HRs
+    unfold http.handlerDone
+    icases Hd with (Hd | ⟨%hp', -⟩)
+    · ileft; iexact Hd
+    · rw [hp] at hp'; cases hp'
+  · obtain ⟨p, rfl⟩ := val.isPanic_eq_true hp
+    wp_auto
+    iframe
+
 /-- **The registrations `hs`** of a mux (persistent): each is a handler of what the mux routes to its pattern, under
-any pattern list, on the address `a`, each request borrowing `Rs`. -/
+any pattern list, on the address `a`, each request borrowing `Rs` of whatever lends it (`healthLends`). -/
 def etcdhttp.healthRegsOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
     (hs : List (GoString × GoInterface)) : IProp GF :=
-  iprop(□ ∀ reg : GoString × GoInterface, ⌜reg ∈ hs⌝ → ∀ pats : List GoString,
-    http.handlerFor H a Rs pats reg.1 reg.2)
+  iprop(□ ∀ reg : GoString × GoInterface, ⌜reg ∈ hs⌝ → ∀ (Rs' : IProp GF) (pats : List GoString),
+    etcdhttp.healthLends Rs' Rs -∗ http.handlerFor H a Rs' pats reg.1 reg.2)
 
 instance etcdhttp.healthRegsOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)
     (hs : List (GoString × GoInterface)) : Persistent (etcdhttp.healthRegsOk H a Rs hs) := by
@@ -237,10 +280,11 @@ theorem etcdhttp.healthRegsOk_one (H : http.HttpNet GF) (a : GoString) (Rs : IPr
     (□ ∀ pats : List GoString, http.handlerFnFor H a Rs pats pat f) ⊢
       etcdhttp.healthRegsOk H a Rs [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)] := by
   unfold etcdhttp.healthRegsOk
-  iintro #Hf !> %reg %hreg %pats
+  iintro #Hf !> %reg %hreg %Rs' %pats #HL
   rw [List.mem_singleton] at hreg
   subst hreg
-  iapply http.handlerFor_HandlerFunc
+  iapply etcdhttp.handlerFor_HandlerFunc_lends H a Rs' Rs
+  iframe HL
   iapply Hf
 
 theorem etcdhttp.healthRegsOk_append (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF)

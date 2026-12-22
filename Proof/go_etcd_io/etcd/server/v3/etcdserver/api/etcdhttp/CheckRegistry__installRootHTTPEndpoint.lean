@@ -27,18 +27,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
-
-/-- One registered `HandlerFunc`. -/
-private theorem regsOk_one (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (pat : GoString) (f : GoFunc) :
-    (□ ∀ pats : List GoString, http.handlerFnFor H a Rs pats pat f) ⊢
-      etcdhttp.healthRegsOk H a Rs [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)] := by
-  unfold etcdhttp.healthRegsOk
-  iintro #Hf !> %reg %hreg %pats
-  rw [List.mem_singleton] at hreg
-  subst hreg
-  iapply http.handlerFor_HandlerFunc
-  iapply Hf
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
 theorem etcdhttp.CheckRegistry.installRootHTTPEndpoint.wp_proof
     (hHdl : http.Handle_spec (GF := GF))
@@ -100,7 +89,7 @@ theorem etcdhttp.CheckRegistry.installRootHTTPEndpoint.wp_proof
   iapply HΦ
   iexists _
   iframe Hmux
-  iapply regsOk_one $$ Hh
+  iapply etcdhttp.healthRegsOk_one $$ Hh
 
 end proof
 
