@@ -18,7 +18,7 @@ namespace github_com.tangledbytes.go_vsr.pkg.events
 
 /-- jenc_PrepareOK appends the encoding of a PrepareOK inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:1509:6 -/
+    go: json_model_gen.go:1521:6 -/
 noncomputable def jenc_PrepareOK.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -109,7 +109,7 @@ noncomputable def jenc_PrepareOK.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_PrepareOK decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:1527:6 -/
+    go: json_model_gen.go:1539:6 -/
 noncomputable def jdec_PrepareOK.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -250,7 +250,7 @@ noncomputable def jdec_PrepareOK.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:1555:6 -/
+    go: json_model_gen.go:1567:6 -/
 noncomputable def jdecMember_PrepareOK.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -572,7 +572,7 @@ noncomputable def jdecMember_PrepareOK.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- jenc_Commit appends the encoding of a Commit inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:1626:6 -/
+    go: json_model_gen.go:1638:6 -/
 noncomputable def jenc_Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -663,7 +663,7 @@ noncomputable def jenc_Commit.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_Commit decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:1644:6 -/
+    go: json_model_gen.go:1656:6 -/
 noncomputable def jdec_Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -804,7 +804,7 @@ noncomputable def jdec_Commit.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:1672:6 -/
+    go: json_model_gen.go:1684:6 -/
 noncomputable def jdecMember_Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1126,7 +1126,7 @@ noncomputable def jdecMember_Commit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_StartViewChange appends the encoding of a StartViewChange inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:1743:6 -/
+    go: json_model_gen.go:1755:6 -/
 noncomputable def jenc_StartViewChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1205,7 +1205,7 @@ noncomputable def jenc_StartViewChange.impl [GooseExts] [GoGlobalContext] : val 
 /-- jdec_StartViewChange decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:1759:6 -/
+    go: json_model_gen.go:1771:6 -/
 noncomputable def jdec_StartViewChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1346,7 +1346,7 @@ noncomputable def jdec_StartViewChange.impl [GooseExts] [GoGlobalContext] : val 
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:1787:6 -/
+    go: json_model_gen.go:1799:6 -/
 noncomputable def jdecMember_StartViewChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1570,7 +1570,7 @@ noncomputable def jdecMember_StartViewChange.impl [GooseExts] [GoGlobalContext] 
 
 /-- jenc_p0_log_Logs appends the encoding of a p0_log.Logs by its MarshalJSON method (value receiver: always called).
 
-    go: json_model_gen.go:1836:6 -/
+    go: json_model_gen.go:1848:6 -/
 noncomputable def jenc_p0_log_Logs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1629,7 +1629,7 @@ noncomputable def jenc_p0_log_Logs.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_p0_log_Logs decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:1846:6 -/
+    go: json_model_gen.go:1858:6 -/
 noncomputable def jdec_p0_log_Logs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1680,7 +1680,7 @@ noncomputable def jdec_p0_log_Logs.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- jenc_DoViewChange appends the encoding of a DoViewChange inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:1857:6 -/
+    go: json_model_gen.go:1869:6 -/
 noncomputable def jenc_DoViewChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -1829,7 +1829,7 @@ noncomputable def jenc_DoViewChange.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_DoViewChange decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:1884:6 -/
+    go: json_model_gen.go:1896:6 -/
 noncomputable def jdec_DoViewChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -1970,7 +1970,7 @@ noncomputable def jdec_DoViewChange.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:1912:6 -/
+    go: json_model_gen.go:1924:6 -/
 noncomputable def jdecMember_DoViewChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -2528,7 +2528,7 @@ noncomputable def jdecMember_DoViewChange.impl [GooseExts] [GoGlobalContext] : v
 
 /-- jenc_StartView appends the encoding of a StartView inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:2037:6 -/
+    go: json_model_gen.go:2049:6 -/
 noncomputable def jenc_StartView.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -2665,7 +2665,7 @@ noncomputable def jenc_StartView.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_StartView decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:2062:6 -/
+    go: json_model_gen.go:2074:6 -/
 noncomputable def jdec_StartView.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -2806,7 +2806,7 @@ noncomputable def jdec_StartView.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:2090:6 -/
+    go: json_model_gen.go:2102:6 -/
 noncomputable def jdecMember_StartView.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3266,7 +3266,7 @@ noncomputable def jdecMember_StartView.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- jenc_GetState appends the encoding of a GetState inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:2193:6 -/
+    go: json_model_gen.go:2205:6 -/
 noncomputable def jenc_GetState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3357,7 +3357,7 @@ noncomputable def jenc_GetState.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_GetState decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:2211:6 -/
+    go: json_model_gen.go:2223:6 -/
 noncomputable def jdec_GetState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3498,7 +3498,7 @@ noncomputable def jdec_GetState.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:2239:6 -/
+    go: json_model_gen.go:2251:6 -/
 noncomputable def jdecMember_GetState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -3820,7 +3820,7 @@ noncomputable def jdecMember_GetState.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- jenc_NewState appends the encoding of a NewState inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:2310:6 -/
+    go: json_model_gen.go:2322:6 -/
 noncomputable def jenc_NewState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -3957,7 +3957,7 @@ noncomputable def jenc_NewState.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_NewState decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:2335:6 -/
+    go: json_model_gen.go:2347:6 -/
 noncomputable def jdec_NewState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4098,7 +4098,7 @@ noncomputable def jdec_NewState.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:2363:6 -/
+    go: json_model_gen.go:2375:6 -/
 noncomputable def jdecMember_NewState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4558,7 +4558,7 @@ noncomputable def jdecMember_NewState.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- jenc_Heartbeat appends the encoding of a Heartbeat inside d arrays and objects, unaddressable.
 
-    go: json_model_gen.go:2466:6 -/
+    go: json_model_gen.go:2478:6 -/
 noncomputable def jenc_Heartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "v"
@@ -4613,7 +4613,7 @@ noncomputable def jenc_Heartbeat.impl [GooseExts] [GoGlobalContext] : val :=
 /-- jdec_Heartbeat decodes the value at b[i:] (valid JSON, after whitespace) into *p as real
     encoding/json does; the first error is kept in *e. It returns the index after the value.
 
-    go: json_model_gen.go:2478:6 -/
+    go: json_model_gen.go:2490:6 -/
 noncomputable def jdec_Heartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"
@@ -4754,7 +4754,7 @@ noncomputable def jdec_Heartbeat.impl [GooseExts] [GoGlobalContext] : val :=
     case; else the value is skipped), as real encoding/json does, allocating the nil
     embedded pointers on the field's path first; it returns the index after the value.
 
-    go: json_model_gen.go:2506:6 -/
+    go: json_model_gen.go:2518:6 -/
 noncomputable def jdecMember_Heartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "i"

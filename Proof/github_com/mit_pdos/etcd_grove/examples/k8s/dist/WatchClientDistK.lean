@@ -46,12 +46,12 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `Watch_dist`'s watcher contract is the k8s library's, at `γ' := γk`, `R := True` and `E` its element. -/
 theorem kvWatcherK_of_W (w : Loc) (γk : KVNames) :
-    etcd_dist_client.kvWatcherW (GF := GF) w γk ⊢ kvWatcherK w γk := by
+    client.kvWatcherW (GF := GF) w γk ⊢ kvWatcherK w γk := by
   iintro #Hw
   unfold kvWatcherK
   iintro !> %ctx %cd %om %key %sl %opts %rev %Q
   iintro !> %Φ Hpre HΦ
-  iunfold etcd_dist_client.kvWatcherW at Hw
+  iunfold client.kvWatcherW at Hw
   ihave #HW := Hw $$ %ctx %cd %om %key %sl %opts %rev %Q
   iapply HW $$ Hpre
   inext
