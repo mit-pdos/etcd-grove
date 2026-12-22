@@ -55,7 +55,7 @@ private theorem wp_DefaultBackendConfig' (lg : Loc) :
 theorem runner.openBackend.wp_proof
     (wp_bNew : backend.New.spec (GF := GF) (hG := hG)) :
     runner.openBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ x ks cfg wr h γh path D W Pk K hdbo hlim
+  intro _ _ x ks cfg wr h γh path D W Pk K hdbo hlim hwfD
   wp_start as ⟨#Hctx, Hfile, #Hvoff, Htok, Hup⟩
   iunfold writerCtx at Hctx
   icases Hctx with ⟨#Hrn, -, -, -, #Hbpkg, -, -, -, -, ⟨%lg, #Hlg, #Hlgz⟩, -⟩
@@ -87,7 +87,7 @@ theorem runner.openBackend.wp_proof
         iapply zapLoggerOk_orNil; iexact Hlgz
       isplitr
       · ipureintro
-        refine ⟨mvccfull.rcP_wf _ hl0 hlim, ?_, by first | exact hmlk | simpa using hmlk,
+        refine ⟨⟨mvccfull.rcP_wf _ hl0 hlim, fun _ => hwfD⟩, ?_, by first | exact hmlk | simpa using hmlk,
           by first | exact htmo | simpa using htmo,
           by simp only [hmms]; decide⟩
         show limOf cfg = _

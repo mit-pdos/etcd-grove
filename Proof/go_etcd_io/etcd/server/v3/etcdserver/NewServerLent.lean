@@ -850,7 +850,7 @@ theorem NewServer.wp_proofLent
   -- data's meta keys are the protocol's (`Hm0`)
   icases backend.newPostKM_hvV _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1 (svKeyOk_of_metaEmpty HmEmpty))]
   imod (hBSM N ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe (some i0)
       (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) Hbnd HrbN HbP HlP rfl Hkey0 HnoCmp)

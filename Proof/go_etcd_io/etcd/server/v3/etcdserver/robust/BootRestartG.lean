@@ -939,7 +939,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     (Hsot : nt = false → storage.snapOpensOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk D⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
@@ -966,7 +966,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
           (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk x j -∗ Rk -∗ £ 1 -∗
             |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
               ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R js FR Rj ∗
-              ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
+              ⌜metaIs Dj (j, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
                 Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
                 bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))) ∗
@@ -986,7 +986,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair
-  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
+  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -, %HsvI⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, Hw, #HSl, Hfh, ⟨%qp, Harea⟩, #Htp, HFx, HnewF, #HicL0,
     #HicLJ, #Hstop, HKp, #HpathL, Hdirs, Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
@@ -1146,7 +1146,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)` in the open mode, the WAL's files form `bootFwL`: the skip arm
-  have Hm0 : metaIs D (i, metaTermOf D) := imageRestAt_metaIs HI
+  have Hm0 : metaIs D (i, metaTermOf D) ∧ mvcc.svKeyOk D := ⟨imageRestAt_metaIs HI, HsvI⟩
   have Hbase : uint.Z σ.base.index' ≤ uint.Z i := by
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hbi
@@ -1567,7 +1567,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps) (Hlog : srvBootLogOk ps γ.boot)
     (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
     (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
-    (Hmeta : metaIs D (i, metaTermOf D)) (Hbeq : γ.cl.bootLen = γ.boot.length)
+    (Hmeta : metaIs D (i, metaTermOf D) ∧ mvcc.svKeyOk D) (Hbeq : γ.cl.bootLen = γ.boot.length)
     (Hpure : uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.b ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -1583,7 +1583,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
-      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A) ∧ mvcc.svKeyOk Ds⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
     {{ zapLoggerOk cfg.Logger' ∗
@@ -1613,7 +1613,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
           (∀ j' : w64, ⌜uint.Z i < uint.Z j' ∧ uint.Z σ.base.index' < uint.Z j'⌝ -∗ Tk x j' -∗ Rk -∗ £ 1 -∗
             |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
               ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j') c1R js FR Rj ∗
-              ⌜metaIs Dj (j', metaTermOf Dj)⌝ ∗ (⌜j' = W64 0⌝ ∨ □ srvCIPair γ.cl j' (metaTermOf Dj)) ∗
+              ⌜metaIs Dj (j', metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜j' = W64 0⌝ ∨ □ srvCIPair γ.cl j' (metaTermOf Dj)) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
                 Kp -∗ openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
                 bkRecPartsQ cfg j' Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j' Dj) (QuJ j') (QcJ j') (QrJ j' Dj) P W Pk))) ∗
@@ -1638,7 +1638,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg #HpairD Himg #Hpair
-  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
+  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -, %HsvI⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, Hw, #HSl, Hfh, ⟨%qp, Harea⟩, #Htp, Hsh, HFx, HnewF, #HicL0,
     #HicLJ, #Hstop, HKp, #HrecL, #HpathL, Hdirs, Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
@@ -1798,7 +1798,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)` in the open mode, the WAL's files form `bootFwL`: the skip arm
-  have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
+  have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) ∧ mvcc.svKeyOk Ds := ⟨imageRestAt_metaIs HI, HsvI⟩
   ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM md0 Qc0) a id cid σ Hs $$ [Hw Hfh]
   · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
   -- (d6 4a′) `specRestartAtM`'s laws at the trivial row `Q := True`

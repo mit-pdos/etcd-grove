@@ -799,6 +799,14 @@ its hook values are well formed (`hvEnt`). -/
 def hvWInit (P : BParams) (D : Data) : Bool := by
   classical exact decide (hvWfD P D)
 
+/-- (#102 item 11 stage 2, 2026-12-22) **Parameters fit to open bbolt's data `D` with**: well formed, and, where they
+check the stored storage version (`P.VK`), `D` well formed at the value-checked keys (`hvEnt`). What `New` asks. -/
+def BParams.WfAt (P : BParams) (D : Data) : Prop := P.Wf ∧ (P.VK = true → hvWfD P D)
+
+/-- Parameters that do not check the stored storage version ask nothing of the data. -/
+theorem BParams.WfAt_of {P : BParams} {D : Data} (hP : P.Wf) (hV : P.VK = false) : P.WfAt D :=
+  ⟨hP, fun h => by rw [hV] at h; cases h⟩
+
 /-! ### The compaction keys' values at the open (items 27/29 of the M2 storage plan, 2026-10-30) -/
 
 /-- **A pair of compaction-key values** (finished, scheduled): what the two keys hold. -/
@@ -834,9 +842,10 @@ abbrev FkG := (Bool × Bool) × Nat × FkVals
 no key; the bit, well-formed values), and the open's records clause: the flag never below its
 value at the open, and while it is there, the keys hold the open's values (a put of one raises the
 flag; nothing else changes them, `UnsafeDelete`/`UnsafeDeleteBucket` not taking a compaction key or
-the `meta` bucket). -/
+the `meta` bucket). (#102 item 11 stage 2, 2026-12-22) And where the storage version is value-checked (`P.VK`),
+the hook values' bit is `true`: such a backend is opened on well-formed data only (`BParams.WfAt`). -/
 def fkOkG (P : BParams) (f : Nat) (g : FkG) (st : BSess) : Prop :=
-  fkOk P f g.1 st ∧ g.2.1 ≤ f ∧ (f = g.2.1 → fkValSt P g.2.2 st)
+  fkOk P f g.1 st ∧ (g.2.1 ≤ f ∧ (P.VK = true → g.1.2 = true)) ∧ (f = g.2.1 → fkValSt P g.2.2 st)
 
 /-- The same of a readers' state, at a lower bound `f` of the flag: at or below the open's value,
 the keys hold the open's values. -/

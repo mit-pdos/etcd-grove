@@ -61,7 +61,7 @@ theorem runner.shut.wp_proof
   wp_apply wp_check
   · ipureintro; simp
   (try wp_auto)
-  imod inc_census hCR γk bk path k $$ [Hcl Hrdrs Hmb Hbk] with ⟨Hmb, Hone, #Hisb, #Hsc, Hbf, Hbp⟩
+  imod inc_census hCR γk bk path k $$ [Hcl Hrdrs Hmb Hbk] with ⟨Hmb, Hone, #Hisb, #Hsc, #Hbit, Hbf, Hbp⟩
   · iframe
   wp_apply (wp_Stop lp) $$ [Hstop]
   · iframe #; iframe

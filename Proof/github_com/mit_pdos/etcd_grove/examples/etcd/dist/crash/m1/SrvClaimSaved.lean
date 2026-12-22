@@ -55,7 +55,9 @@ def lpClaimAt (γr : ReadNames) (S : Data) (p : w64) : IProp GF :=
   iprop(∃ D : List EntryModel, srvRLogLb γr.raft D ∗
     ⌜uint.Z γr.raft.ai0 + D.length = uint.Z p ∧
       claimNum (backend.dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv D⌝)
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv D ∧
+      -- (#102 item 11 stage 2, 2026-12-22) and the backend's bound on the stored storage version
+      mvcc.svKeyOk S⌝)
 
 /-- I-L, I-B. The join: the read's `B` is the saved prefix (`metaIdx S = m`), its claim is the slot's through
 `D` (the two prefixes at `p` are one), the zero prefix from `hi0`. -/
@@ -84,7 +86,7 @@ theorem hkSavedRows_crActive (γr : ReadNames) (k0 : Nat) (v : GMap GoString Bkt
   · iexists B, u
     iframe HB Himg
     ipureintro
-    refine ⟨hi, fun h => ?_, hmeta, hok, hs.2.trans hBD.symm⟩
+    refine ⟨hi, fun h => ?_, hmeta, hok, hs.2.1.trans hBD.symm, hs.2.2⟩
     subst h
     exact hi0 hi
   icases Hpair with (%h | #Hp)
@@ -316,7 +318,7 @@ theorem obsInX_hkSavedRows_slot (γr : ReadNames) (k0 : Nat) (γ : ApplyNames) (
     ipureintro
     have h0 : γr.raft.ai0 = nm.ai0 := congrArg ServerRaftNames.ai0 hbase
     rw [h0, ← hkv]
-    refine ⟨?_, hm.2.trans ha.1⟩
+    refine ⟨?_, hm.2.1.trans ha.1, hm.2.2⟩
     exact ha.2.resolve_right (fun h => by simp [hpd] at h)
   icases obsInX_hkSavedRows_saved γr k0 γ π bk.γB bk.P hP (mvccW bk.gx) Ir Q S X v s mi w hz hi0
     $$ [$Ho $HC $Himg $Hclaim] with ⟨Ho,HC,Hrows⟩

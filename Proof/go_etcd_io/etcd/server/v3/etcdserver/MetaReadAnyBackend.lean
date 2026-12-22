@@ -86,7 +86,7 @@ theorem rt_metaAny (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
     · iunfold mvcc.rtTok; iframe
   | some v =>
     have hkb : mvcc.kbHV kn v := hvWfRv_vOf hwf hci.1 (ciKeys_hk hci hk) hvo
-    obtain ⟨x, hx0, rfl⟩ := hkb hk
+    obtain ⟨x, hx0, rfl⟩ := hkb.1 hk
     dsimp only
     iintro Hout
     imod kvsOutRd_single _ nm rtx ks vs kn (u64Be x) $$ Hout with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩

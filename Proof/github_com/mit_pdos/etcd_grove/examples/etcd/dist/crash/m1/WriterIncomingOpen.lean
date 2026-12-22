@@ -34,7 +34,7 @@ theorem incomingOpenPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h
     (G Hk : BNames → Data → IProp GF) (Pkh : BNames → IProp GF)
     (c : DataNU) (γc γb ρ gic gout γt : GName)
     (hc : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
-    (hok : dbOpensOk ∧ openMmapOk cfg ∧ d.P.Wf ∧ d.P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60)
+    (hok : dbOpensOk ∧ openMmapOk cfg ∧ d.P.WfAt D ∧ d.P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60)
     (hv : EtcdVerifyOff (GF := GF)) :
     let cl := γr.raft.raft.cl
     let Pr := srvPrI (GF := GF) γr k0 π.ls

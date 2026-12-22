@@ -122,7 +122,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **What opening a database file holding `D` needs besides the file** (see the file header). -/
 def openPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF) : IProp GF :=
-  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
+  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.WfAt D ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     -- (hNS H7, N4) at the inode the open reports
     -- (I-B/I-L; D67 step 2c, ledger 02e20d94b30) and the client's half of the committed hook keys (`hkcOwn`), traded
@@ -141,7 +141,7 @@ trivial ones (`openPreR_of_openPre`). -/
 def openPreR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
     (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) : IProp GF :=
-  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
+  iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.WfAt D ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
     (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     -- (D67 step 2c) with the client's half of the committed hook keys and its law, as `openPre`
     hooksOk P W Pk h Pr Hk ∗ (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
@@ -185,7 +185,7 @@ theorem freshK_plain (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) :
 /-- A creator that keeps the fresh backend's payment rights (`K := bFresh`, `newPost_of_K`). -/
 theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface)
     (P : BParams) (D : Data) (W Pk : BNames → IProp GF) :
-    iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.Wf ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
+    iprop(⌜dbOpensOk ∧ openMmapOk cfg ∧ P.WfAt D ∧ P.limit = openLimit cfg ∧ cfg.DataDir'.length < 2 ^ 60⌝ ∗ zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ={⊤}=∗ W γ ∗ Pk γ) ∗
       ⌜EtcdVerifyOff (GF := GF)⌝) ⊢

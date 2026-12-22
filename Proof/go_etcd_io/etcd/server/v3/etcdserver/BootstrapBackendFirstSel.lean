@@ -262,6 +262,7 @@ theorem bootstrapBackend.wp_proofFirstExistSel
   · iPkgInit
   ihave #HmS := bootstrapBackend.metaSnap.rowsAt hMS cl γ0 hγrd Lk $$ [$Hinv $HesPkg4]
   have hm0 : metaIs D0 π0.m0 := bkPreImage_metaIsSel hpre
+  have hsv0 : mvcc.svKeyOk D0 := bkImage.svKeyOk_of_preImage hpre
   have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rkSel hpre
   ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
   · ileft; ipureintro; rfl
@@ -307,7 +308,7 @@ theorem bootstrapBackend.wp_proofFirstExistSel
     iunfold storage.openPreR
     iframe Hfg HhkR Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhkc, Hbf⟩
     imod Hcert $$ %i0 %γ Hq0 with ⟨Hq0, Hic⟩
     ihave #HesPkg5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -735,6 +736,7 @@ theorem bootstrapBackend.wp_proofFirstExistSelG
   · iPkgInit
   ihave #HmS := bootstrapBackend.metaSnap.rowsAt (bootstrapBackend.metaSnap.lawAt_of_lawAtG hMS) cl γ0 hγrd Lk $$ [$Hinv $HesPkg4]
   have hm0 : metaIs D0 π0.m0 := bkPreImage_metaIsSel hpre
+  have hsv0 : mvcc.svKeyOk D0 := bkImage.svKeyOk_of_preImage hpre
   have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rkSel hpre
   ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
   · ileft; ipureintro; rfl
@@ -775,7 +777,7 @@ theorem bootstrapBackend.wp_proofFirstExistSelG
     iunfold storage.openPreRG
     iframe Hfg HhkR Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhkc, Hbf⟩
     imod Hcert $$ %i0 %γ Hq0 with ⟨Hq0, Hic⟩
     ihave #HesPkg5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
@@ -1216,6 +1218,7 @@ theorem bootstrapBackend.wp_proofFirstExistSelGTM
     iapply (bootstrapBackend.metaSnap.rowsAt_TM (bootstrapBackend.metaSnap.lawAt_TM_of_lawAtG_TM hMS) TM' γ0 hγrd Lk)
     iframe Hinv HesPkg4
   have hm0 : metaIs D0 π0.m0 := bkPreImage_metaIsSel hpre
+  have hsv0 : mvcc.svKeyOk D0 := bkImage.svKeyOk_of_preImage hpre
   have hr0 : metaRaftTermOf D0 = π0.rk0 := bkPreImage_rkSel hpre
   ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
   · ileft; ipureintro; rfl
@@ -1256,7 +1259,7 @@ theorem bootstrapBackend.wp_proofFirstExistSelGTM
     iunfold storage.openPreRG
     iframe Hfg HhkR Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhkc, Hbf⟩
     imod Hcert $$ %i0 %γ Hq0 with ⟨Hq0, Hic⟩
     ihave #HesPkg5 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []

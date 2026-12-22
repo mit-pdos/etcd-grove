@@ -46,6 +46,7 @@ theorem freshHeld_afterNew (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccS
   iintro ⟨Hkv,#Htimer,#HL,#Hhk,Ho,Hun,Hst,Hcr⟩
   icases freshHeld_unpublished cl γ π d.P lw Ir Q d.γB hP hc (mvccW d.gx) S X q $$ [$Ho $Hun] with
     ⟨%hzero,Ho,Hun⟩
+  ihave %hsv := obsInX_svKeyOk d (mvccW d.gx) Pkh S X $$ Ho
   imod SnapshotRow.read Hp Hr E ht hkvs hm kv γm γr on γs d ρ Pkh S X ql qc
     mvccStart.log pd mvccStart.crev $$ [$Hkv $Htimer $Hst $Hcr $Ho] with ⟨Hst,Hcr,Ho,Hread⟩
   imodintro
@@ -68,12 +69,12 @@ theorem freshHeld_afterNew (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccS
       ipureintro
       refine ⟨by rw [hi]; rfl, fun _ => hI, ?_, hst, ?_⟩
       · rw [hi,ht']; exact hzero.1
-      · rw [hzero.2]; rfl
+      · exact ⟨by rw [hzero.2]; rfl, hsv⟩
     · ileft; ipureintro; exact hi
   · ihave %himg := mvccImage_imageOk S mvccStart.log mvccStart.crev u $$ Hmv
     obtain ⟨hk,hs,hf⟩ := mvccImageOk_start S u himg
     iright; ipureintro
-    refine ⟨hi,hzero.2,hs,hf,hw,?_,hzero.1⟩
+    refine ⟨hi,hzero.2,hs,hf,hw,?_,hzero.1,hsv⟩
     cases he : S.lookup mvcc.keyName with
     | none => exact Or.inl rfl
     | some bk =>

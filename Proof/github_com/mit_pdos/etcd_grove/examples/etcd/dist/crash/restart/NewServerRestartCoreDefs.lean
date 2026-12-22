@@ -167,8 +167,8 @@ def bootContractRC (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.se
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
                 -- the image's claim key's number the claim of its log (`dbImage`'s; claim tie step 4, A3)
-                claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
                 -- (member-start lead 23a, step D) the boot members' URLs the directory's (the walk's `Hdir`): inside
                 -- the bootstrap batch `Members()` gives only the recovered members' records
                 (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
@@ -224,8 +224,8 @@ def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.s
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-                claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
                 (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗

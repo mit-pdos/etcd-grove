@@ -49,13 +49,20 @@ theorem obsInX_of_lock (γ : BNames) (P : BParams) (W Pk : IProp GF) (st : BSess
     iprop(obsInX (GF := GF) γ P W Pk st.S (dlR P st.dl) ∗ obsRest γ P st ∗ dpdHalf γ P st) := by
   unfold obsInX viewAtD trkSide trkHalf fkHalf fkHalfF hkOwn obsRest
   iintro ⟨HW, HPk, Hv, #Hpre, ⟨⟨Hhk, Hrb⟩, Hrbr⟩, ⟨⟨Hfk, Hfkd, Hdls⟩, Hokh, Hdpd⟩⟩
+  -- (#102 item 11 stage 2) the writer's contents are well formed where the storage version is value-checked
+  icases Hfk with ⟨%fw, %gw, Hfk, #Hgw, %Hokw⟩
+  have Hwf : P.VK = true → hvWfD P st.S := fun hV => (Hokw.1.2.2 (Hokw.2.1.2 hV)).2.1
+  ihave Hfk : iprop(∃ (f : Nat) (g : FkG), monoNatAuthOwn γ.fk (1 : Qp).half f ∗ fkVR γ g ∗ ⌜fkOkG P f g st⌝) $$ [Hfk]
+  · iexists fw, gw; iframe Hfk Hgw; ipureintro; exact Hokw
   icases rbSide_own_split γ P _ _ $$ Hrb with ⟨Hrb, Hback⟩
   isplitl [HW HPk Hv Hhk Hrb Hfkd Hdls]
   · iframe HW HPk Hhk Hfkd Hdls Hrb
-    iexists Lx
-    unfold viewQ
-    iframe Hv Hpre
-    ipureintro; exact dlVd_of_dlsOk hd
+    isplitl
+    · iexists Lx
+      unfold viewQ
+      iframe Hv Hpre
+      ipureintro; exact dlVd_of_dlsOk hd
+    · ipureintro; exact Hwf
   · iframe Hback Hrbr Hfk Hokh Hdpd
 
 /-- (W-real, B1) **The batch lock's pieces back from the inputs and the rest**, the quarter's logical view
@@ -66,7 +73,7 @@ theorem lock_of_obsInX (γ : BNames) (P : BParams) (W Pk : IProp GF) (st : BSess
     iprop(W ∗ Pk ∗ ghostVar γ.view (1 : Qp).half.half Lx ∗ ghostVar γ.view (1 : Qp).half.half Lx ∗
       trkSide γ P st ∗ fkHalf γ P st) := by
   unfold obsInX viewAtD viewQ trkSide trkHalf fkHalf fkHalfF hkOwn obsRest
-  iintro ⟨⟨HW, HPk, ⟨%L, ⟨Hv, -⟩, -⟩, Hdls, Hhk, Hrb, Hfkd⟩, ⟨Hback, Hrbr, Hfk, Hokh⟩, Hpin, Hdpd⟩
+  iintro ⟨⟨HW, HPk, ⟨%L, ⟨Hv, -⟩, -⟩, Hdls, Hhk, Hrb, Hfkd, -⟩, ⟨Hback, Hrbr, Hfk, Hokh⟩, Hpin, Hdpd⟩
   icombine Hv Hpin gives %HL
   have hL : L = Lx := HL.2
   subst hL

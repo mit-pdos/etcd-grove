@@ -208,7 +208,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   obtain ⟨hlen', himA, hst, hclI⟩ := hA'
   have hclaimI : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A' := by
-    rw [hclI]; simp [kvClaim, h0', hc0]
+    rw [hclI.1]; simp [kvClaim, h0', hc0]
   simp only at hlen'
   rw [hz] at hlen'
   rw [hk, hcr] at hst
@@ -322,7 +322,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     hmemb := image_membBucketsNAL d hrest'
     himg := clusterImageOk_of_NAL d _ hrest' Himg
     hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩
-    hclaim := hclaimI }
+    hclaim := ⟨hclaimI, hclI.2⟩ }
   ihave %hcatch := restModelAt_catch_inv γr k0 A' (by rw [hc0, hai0]; omega)
     (by simpa only [hpre0, List.nil_append] using hbl) $$ [HrI HA']
   · iframe HrI HA'

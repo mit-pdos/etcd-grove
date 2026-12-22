@@ -208,7 +208,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg Himg #Hpair
-  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
+  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -, %HsvI⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hdirs, Hsd,
     ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
@@ -369,7 +369,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: the skip arm (the backend at or above the WAL's base)
-  have Hm0 : metaIs D (i, metaTermOf D) := imageRestAt_metaIs HI
+  have Hm0 : metaIs D (i, metaTermOf D) ∧ mvcc.svKeyOk D := ⟨imageRestAt_metaIs HI, HsvI⟩
   have Hbase : uint.Z σ.base.index' ≤ uint.Z i := by
     have : σ.b = uint.nat σ.base.index' := rfl
     simp only [uint.nat] at this Hbi
@@ -721,7 +721,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
   iintro #Hpkg #HpairD Himg #Hpair
-  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
+  icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -, %HsvI⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hsh, Hdirs,
     Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
   ihave %Hlgnn := zapLoggerOk_ne_null cfg.Logger' $$ Hzlg
@@ -882,7 +882,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       · iexact Hzlg
       wp_join_done
   -- (12) `bootstrapBackend(cfg, true)`: the recovery arm (the backend behind the WAL's base)
-  have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
+  have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) ∧ mvcc.svKeyOk Ds := ⟨imageRestAt_metaIs HI, HsvI⟩
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
   wp_apply (hBack x rd cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir

@@ -36,7 +36,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 set_option maxHeartbeats 1000000 in
-theorem serverVersionAdapter.UpdateStorageVersion.wp_proof (hL : svBackendLaw)
+theorem serverVersionAdapter.UpdateStorageVersion.wp_proof
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
@@ -99,9 +99,9 @@ theorem serverVersionAdapter.UpdateStorageVersion.wp_proof (hL : svBackendLaw)
     $$ [$Hbpkg $Hspkg $HB $Ht $Hhv]
   ihave #Hte := bt_metaAny hUR hID hName hSafe d' hci (mvcc.api.mvccW gx) Pk Pr t st0 (Or.inr rfl)
     $$ [$Hbpkg $Hspkg $HB $Ht $Hhv]
-  ihave #Hsv := bt_svRange hL hUR hID hName hSafe d' (mvcc.api.mvccW gx) Pk Pr t st0
+  ihave #Hsv := bt_svRange hUR hID hName hSafe d' (mvcc.api.mvccW gx) Pk Pr t st0
     $$ [$Hbpkg $Hspkg $HB $Ht $Hhv]
-  ihave #Hpu := bt_svPut hL hrb hUP hID hName hSafe d' hci HPw (mvcc.api.mvccW gx) Pk Pr t st0 hfree.2.1
+  ihave #Hpu := bt_svPut hrb hUP hID hName hSafe d' hci HPw (mvcc.api.mvccW gx) Pk Pr t st0 hfree.2.1
     $$ [$Hbpkg $Hspkg $HB $Ht]
   ihave #Hde := bt_svDelete hrb hUD hID hName hSafe d' hci HPw (mvcc.api.mvccW gx) Pk Pr t st0 hfree.2.1
     $$ [$Hbpkg $Hspkg $HB $Ht]

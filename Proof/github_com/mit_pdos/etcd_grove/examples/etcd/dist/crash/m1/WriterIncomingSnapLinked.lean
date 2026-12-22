@@ -84,8 +84,8 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
       restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
-    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+    (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
     (Lr : List w64) (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
     (f : w64 → w64)
     (hLr : Lr = srvIds E (appliedTableM γr A').ids)
@@ -252,7 +252,7 @@ theorem srvSnapApplied_of_incoming [HasExt reflectExt] (fresh : Bool) [bkSem : g
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by
-    rw [claimOfP_KB d D]; exact hcl
+    rw [claimOfP_KB d D]; exact hcl.1
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))

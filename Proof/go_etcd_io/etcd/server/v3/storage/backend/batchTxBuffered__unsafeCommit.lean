@@ -382,7 +382,7 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
   have hF : iprop(obsInX (GF := GF) γ P W Pkh st'.S (dlR P st'.dl) ∗ Pr (rbData P st'.S) ∗
       (Sv ∗ □ (Sv -∗ Pkh -∗ Pk) ∗ obsRest γ P st')) ⊢
       obsIn γ P W Pk st'.S := by
-    refine Entails.trans ?_ (obsIn_eq γ P W Pk st'.S).2
+    refine Entails.trans ?_ (obsIn_of_X γ P W Pk st'.S)
     iintro ⟨Ho, -, HSv, #Hgb, -⟩
     iexists (dlR P st'.dl)
     iunfold obsInX at Ho

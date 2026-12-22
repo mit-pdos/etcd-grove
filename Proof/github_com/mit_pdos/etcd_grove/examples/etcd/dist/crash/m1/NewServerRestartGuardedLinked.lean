@@ -606,7 +606,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
-    rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
+    rw [HclD.1, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   iNamed Hb
   icases Hpool with ⟨Hpool, %hTicket⟩
   subst γTicket
@@ -1074,7 +1074,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     iExactEq Hvr; rfl
   icases hvPre $$ HstoF with ⟨HstoF, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1 HclD.2)]
   -- (restart) the lessor's live set's ghost variable at the applied table's ids (the lessor's
   -- `leaseOwn γl Lr ∅`): one half to the boot's `leasesLive`, the other to the apply thread's image
   imod (ghostVar_alloc (GF := GF) (appliedTableM ρ.rd A).ids) with ⟨%γlt, Hlt⟩

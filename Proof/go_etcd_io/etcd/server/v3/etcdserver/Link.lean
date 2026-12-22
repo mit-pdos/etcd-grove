@@ -867,6 +867,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__G
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__GetMembersVersions
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__GetStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__UpdateClusterVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.serverVersionAdapter__UpdateStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.setIsLearnerMetric
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseWithError
@@ -4311,6 +4312,10 @@ theorem EtcdServer.wp_StorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasEx
     EtcdServer.StorageVersion.spec (GF := GF) (hG := hG) :=
   EtcdServer.StorageVersion.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
 
+theorem EtcdServer.wp_StorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdServer.StorageVersion.specLend (GF := GF) (hG := hG) :=
+  EtcdServer.StorageVersion.wp_proofLend backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_DetectSchemaVersion zap.wp_Error zap.Logger.wp_Warn
+
 theorem wp_firstCompareKey :
     firstCompareKey.spec (GF := GF) (hG := hG) :=
   firstCompareKey.wp_proof Compare.wp_GetKey
@@ -5118,6 +5123,14 @@ theorem schema.wp_UnsafeMigrate [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
 theorem serverVersionAdapter.wp_GetStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     serverVersionAdapter.GetStorageVersion.spec (GF := GF) (hG := hG) :=
   serverVersionAdapter.GetStorageVersion.wp_proof EtcdServer.wp_StorageVersion
+
+theorem serverVersionAdapter.wp_GetStorageVersionLend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    serverVersionAdapter.GetStorageVersion.specLend (GF := GF) (hG := hG) :=
+  serverVersionAdapter.GetStorageVersion.wp_proofLend EtcdServer.wp_StorageVersionLend
+
+theorem serverVersionAdapter.wp_UpdateStorageVersion [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    serverVersionAdapter.UpdateStorageVersion.spec (GF := GF) (hG := hG) :=
+  serverVersionAdapter.UpdateStorageVersion.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeDelete schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_UnsafeMigrate
 
 theorem storage.BackendHooks.wp_OnPreCommitUnsafeG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     storage.BackendHooks.OnPreCommitUnsafe.specG (GF := GF) (hG := hG) :=

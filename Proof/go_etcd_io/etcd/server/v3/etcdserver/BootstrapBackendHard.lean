@@ -130,7 +130,9 @@ def hardEqData (P : BParams) (D0 S : Data) (m0 : MetaCI) : Prop :=
   dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes =
     dget D0 go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes ∧
+  -- (#102 item 11 stage 2, 2026-12-22) the backend's well-formed values, at the commit point (`obsInX`'s)
+  (P.VK = true → backend.hvWfD P S)
 
 end defs
 
@@ -643,7 +645,7 @@ private theorem hard_obsInX_eq (γB : BNames) (P : BParams) (hP : ciKeys P) (hSB
   iunfold hardHk at Hh
   icases Hh with ⟨⟨%γsw, %γonce, #Hpin, #Hsw⟩, ⟨%path, %hns⟩⟩
   iunfold obsInX at Ho
-  icases Ho with ⟨HW, HPk, Hv, Hd, Hh, Hr, Hf⟩
+  icases Ho with ⟨HW, HPk, Hv, Hd, Hh, Hr, Hf, %hwfS⟩
   iunfold hardPk at HPk
   icases HPk with ⟨⟨%S', Hh', %hm'⟩, #Hp⟩
   iunfold hkOwn at Hh Hh'
@@ -718,7 +720,7 @@ private theorem hard_obsInX_eq (γB : BNames) (P : BParams) (hP : ciKeys P) (hSB
   imodintro
   isplitr []
   rotate_left
-  · ipureintro; exact ⟨hkey, efk, erb, hmS, hrtS, hclS⟩
+  · ipureintro; exact ⟨hkey, efk, erb, hmS, hrtS, hclS, hwfS⟩
   · iunfold obsInX
     isplitr; · itrivial
     isplitr [Hvw1 Hd Hh Hr Hf]
@@ -736,7 +738,8 @@ private theorem hard_obsInX_eq (γB : BNames) (P : BParams) (hP : ciKeys P) (hSB
     isplitl [Hd]; · iunfold dlsOwn; iexact Hd
     isplitl [Hh]; · iunfold hkOwn; iexact Hh
     isplitl [Hr]; · iexact Hr
-    iunfold fkdOwn; iexact Hf
+    isplitl [Hf]; · iunfold fkdOwn; iexact Hf
+    ipureintro; exact hwfS
 
 end helpers
 
@@ -1250,7 +1253,7 @@ abbrev bootstrapBackend.specHard (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     (Out : Data → IProp GF) (gic gout γt gq : GName)
     (Qu0 Qc0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
     cfg.DataDir'.length < 2 ^ 60 → cfg.DedicatedWALDir' ≠ [] →
-    bootCfgOk cfg → storage.dbOpensOk → metaIs D0 m0 →
+    bootCfgOk cfg → storage.dbOpensOk → metaIs D0 m0 ∧ mvcc.svKeyOk D0 →
     ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ Fx }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
       {{ (b : Bool), RET #b; Fx ∗ ⌜b = true⌝ }}) →
@@ -1329,7 +1332,7 @@ theorem bootstrapBackend.wp_proofHard
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specHard (GF := GF) (hG := hG) cfg WPre WPost := by
-  intro _ _ _ D0 m0 Fx KB IC _ Out gic gout γt gq Qu0 Qc0 hdd hdne hcfg hdbo hm0 hExH md0
+  intro _ _ _ D0 m0 Fx KB IC _ Out gic gout γt gq Qu0 Qc0 hdd hdne hcfg hdbo ⟨hm0, hsv0⟩ hExH md0
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, HWpre, Hfile, HnewF, #Hcmt⟩
   wp_auto
   wp_apply (lc := 2) wp_with_defer as %defer defer
@@ -1382,7 +1385,7 @@ theorem bootstrapBackend.wp_proofHard
     iunfold storage.openPreR
     iframe Hfg Hhooks Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhc, Hbf⟩
     imod dghostVar_alloc (GF := GF) false with ⟨%γsw, Hsw0⟩
     imod token_alloc (GF := GF) with ⟨%γonce, Hto⟩
@@ -1413,7 +1416,7 @@ theorem bootstrapBackend.wp_proofHard
     · simp only [md0, BModeF.at, kbIcMR]
       iexists (fun D => iprop(⌜hardEqData P D0 D m0⌝))
       isplitr; · ipureintro; intro _; infer_instance
-      isplitr; · ipureintro; exact ⟨fun _ => rfl, rfl, rfl, hm0, rfl, rfl⟩
+      isplitr; · ipureintro; exact ⟨fun _ => rfl, rfl, rfl, hm0, rfl, rfl, (bootP_WfAt hWf hm0 hsv0).2⟩
       iintro !> -
       iapply cmtLastLawRLC_of_cmtLastLawR
       iunfold cmtLastLawR
@@ -2157,6 +2160,7 @@ theorem bootstrapBackend.wp_proofHardPre
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := by
     simp [P, bootP, BParams.hk]; decide
   have hm0 : metaIs D0 (W64 0, W64 0) := bkPreImage_metaIsSel hpre
+  have hsv0 : mvcc.svKeyOk D0 := bkImage.svKeyOk_of_preImage hpre
   ihave #Hhooks := bkPreHooksOkG hOn hSave P hciK hhP hclP bh cil cfg.Logger' γci
     $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $HisCI $HciInv]
   -- `storage.OpenBackend(cfg, beHooks)` under the gate, `K` carrying the hook-cache invariant and the fresh tokens
@@ -2169,7 +2173,7 @@ theorem bootstrapBackend.wp_proofHardPre
     iunfold storage.openPreRG
     iframe Hfg Hhooks Hvoff Hzlg
     isplitr
-    · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
+    · ipureintro; exact ⟨hdbo, hcfg.1, bootP_WfAt hWf hm0 hsv0, rfl, hdd⟩
     iintro %i0 %γ ⟨Hhk, Hhc, Hbf⟩
     have hkm0 : hkMetaIs (hkData P D0) (W64 0, W64 0) := hkMetaIs_of_metaIs hciK hm0
     imod inv_alloc bhHkcN ⊤ iprop(∃ d : GMap (GoString × GoString) GoString, hkcOwn γ d ∗

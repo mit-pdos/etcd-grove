@@ -372,8 +372,8 @@ abbrev dataR.bootstrapBackend.specRtQ
             □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
             ⌜uint.nat (metaIdx Dn) = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-              claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+              (claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk Dn) ∧
               (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
                   apply.MemberM.peerURLs =
                 ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
@@ -686,7 +686,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
   iapply wp_ncfupd_post _ _ rfl
   wp_apply hS $$ [Hfg HFx HnewF Hcw HLB Hlc1 HlcPin Hlc2 Hlc3 Hl1 Hi0pin Ho' Hcap' Hlc4] as %bkl %err Hr
   · iframe Hfg HFx HnewF Hcw HsdAt HLB Hz Hvoff Htp
-    isplitr; · ipureintro; exact hm0
+    isplitr; · ipureintro; exact ⟨hm0, hClm0.2⟩
     isplitr; · iexact Hlaw0
     isplitr
     · iintro !> %γ0 %π0 %W ⟨%hm', %hr', %hrs'⟩
@@ -781,7 +781,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
       imod srvImageOn_confRowW γ p.1 Dj $$ [$Hsrl $HonJγ] with #HconfJγ
       ihave #HconfJ : iprop(∃ m : Membership, confAt c.γ.cl (uint.nat p.1) m ∗ confRowW c.γ.cl p.1 Dj m) $$ []
       · rw [hγcl]; iexact HconfJγ
-      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ
+      have hmiJ : metaIdx Dj = p.1 := metaIdx_of_metaIs hmJ.1
       have hidxJ : uint.nat p.1 = uint.nat (metaIdx Dj) := by rw [hmiJ]
       ihave #HcertJ := bornInstall_certificate c p.1 Dj hidxJ $$ [$HsrvJ $HconfJ]
       ihave #HdsJ : dsRt γ.cl (some (uint.nat p.1)) Dj $$ []
@@ -843,7 +843,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt [HasExt reflectExt]
       isplitr
       · iintro %W
         iapply snap_createR_rt γ.cl (some (uint.nat p.1)) γA πJ (bootP (storage.openLimit cfg)) Dj W
-          (by rw [hπm]; exact hmJ) hπrk.symm hciP hπrs Lk Ir (fun _ _ => iprop(True))
+          (by rw [hπm]; exact hmJ.1) hπrk.symm hciP hπrs Lk Ir (fun _ _ => iprop(True))
           (fun γB' => PrI (γA.withPh (futPhys πJ γB'))) $$ HdsJ
       isplitl [HbkRec Hi0a Hi0b]
       · iintro %P %W %Pk

@@ -158,7 +158,7 @@ theorem wp_openStart [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (Hk : BNames → Data → IProp GF) (D : Data) (hm : metaIs D π0.m0) (hpreD : bkImage.bkPreImage D)
     (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = W64 0)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-    (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
+    (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.WfAt D ∧ P.limit = storage.openLimit cfg ∧
       cfg.DataDir'.length < 2 ^ 60) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P (fun _ => W)

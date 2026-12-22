@@ -2269,7 +2269,7 @@ theorem obsInX_preData_eq
     iprop(True) (fun _ => iprop(True)) S X
   icases hrt.1 $$ Ho with ⟨Ho, #Hds⟩
   iunfold obsInX at Ho
-  icases Ho with ⟨HW, Hb, Hva, Hdls, Hhk, Hrb, Hfkd⟩
+  icases Ho with ⟨HW, Hb, Hva, Hdls, Hhk, Hrb, Hfkd, %hwfS⟩
   iunfold viewAtD at Hva
   icases Hva with ⟨%L, Hvq, %hdl⟩
   iunfold viewQ at Hvq
@@ -2353,7 +2353,8 @@ theorem obsInX_preData_eq
       ipureintro; exact hdl
     isplitl [Hdls]; · iunfold dlsOwn; iexact Hdls
     isplitl [Hhk]; · iunfold hkOwn; iexact Hhk
-    iunfold fkdOwn; iexact Hfkd
+    isplitl [Hfkd]; · iunfold fkdOwn; iexact Hfkd
+    ipureintro; exact hwfS
   ipureintro
   exact ⟨hsEq, hfkEq.symm, hclmS⟩
 
@@ -2833,6 +2834,8 @@ theorem obsInX_preGate_hkSavedRows
   icases hrt.1 $$ Ho with ⟨Ho, #Hds⟩
   icases obsInX_ciPair c.cl γA π bk.γB bk.P hP (mvcc.api.mvccW bk.gx)
       iprop(True) (fun _ => iprop(True)) S X $$ Ho with ⟨Ho, #Hpair⟩
+  -- (#102 item 11 stage 2) the stored storage version's bound, from the backend
+  ihave %hsvS := obsInX_svKeyOk bk _ _ S X $$ Ho
   iunfold obsInX at Ho
   icases Ho with ⟨HW, Hb, Hva, Hdls, Hhk, Hrb, Hfkd⟩
   iunfold batchLockInv at Hb
@@ -2860,7 +2863,7 @@ theorem obsInX_preGate_hkSavedRows
     · ipureintro; intro h; exact absurd h hA1nil
   have hclmA1 : claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A1 := by
-    rw [hclmEq]; exact hDclm1
+    rw [hclmEq]; exact hDclm1.1
   iframe Ho
   iunfold hkSavedRows
   isplitr
@@ -2868,7 +2871,7 @@ theorem obsInX_preGate_hkSavedRows
     isplitr
     · rw [hc]; iexact HA1
     isplitr
-    · ipureintro; exact ⟨hA1len, hzero, hmetaS, hDst, hclmA1⟩
+    · ipureintro; exact ⟨hA1len, hzero, hmetaS, hDst, hclmA1, hsvS⟩
     · iexact HmvS
   · rw [hcl]
     icases Hpair with (%hzS | #HpS)

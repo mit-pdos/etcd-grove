@@ -5,7 +5,7 @@ the migration's token: the lock, in a state the migration reached from the one `
 the reads of the consistent index's two keys and of the storage version's (its value `storageVersionOk`), the put of a
 `storageVersionOk` value and the delete, at `meta/storageVersion` only.
 
-What the backend says of the value at that key is `svBackendLaw`: the key is value-checked and its check is `storageVersionOk`.
+The backend checks the value at that key, as `storageVersionOk` (`svKey_hvk`, `svKey_HV`).
 Lean-first.
 -/
 module
@@ -39,13 +39,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **A real backend checks the stored storage version**: `meta/storageVersion` is one of its value-checked keys, and the values
-checked there are the `storageVersionOk` ones. -/
-abbrev svBackendLaw : Prop :=
-  ∀ d : mvcc.KBReal, d.P.hvk go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes = true ∧
-    ∀ v, d.P.HV go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes v ↔ storageVersionOk v
-
 /-- The session states a migration reaches from `st0` in `n` writes: the same bbolt transaction, nothing the readers see
 changed, the tracked buckets as they were, out of the hook's window. -/
 def migReach (P : backend.BParams) (st0 st : backend.BSess) (n : Nat) : Prop :=
@@ -64,6 +57,25 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **A real backend checks the stored storage version**: `meta/storageVersion` is one of its value-checked keys. -/
+theorem svKey_hvk (d : mvcc.KBReal) : d.P.hvk go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes = true := by
+  unfold backend.BParams.hvk
+  simp only [mvcc.KBReal.P]
+  decide
+
+/-- The values checked there are the `storageVersionOk` ones. -/
+theorem svKey_HV (d : mvcc.KBReal) (v : GoString) :
+    d.P.HV go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes v ↔ storageVersionOk v := by
+  show mvcc.kbHV _ v ↔ _
+  unfold mvcc.kbHV
+  constructor
+  · exact fun h => h.2 rfl
+  · intro h
+    refine ⟨fun hk => ?_, fun _ => h⟩
+    exfalso
+    rcases hk with hk | hk <;> revert hk <;> decide
 
 theorem migReach_init {P : backend.BParams} {st0 : backend.BSess} (h : backend.freeOk P st0) : migReach P st0 st0 0 :=
   ⟨rfl, rfl, backend.viewSame_of_freeOk h, h.2.2.2.2.1, by simp, rfl⟩
@@ -128,7 +140,7 @@ theorem bt_metaAny
   | some v =>
     have hkb : mvcc.kbHV kn v := backend.hvWfD_dget (n := mvcc.metaBI.name) hwf
       (backend.BParams.hvk_of_hk (ciKeys_hk hci hk)) ((backend.dget_eq_bktOf _ _ _).trans hv)
-    have hx : ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x := by first | exact hkb hk | exact hkb.1 hk
+    have hx : ∃ x : w64, x ≠ W64 0 ∧ v = u64Be x := hkb.1 hk
     obtain ⟨x, hx0, rfl⟩ := hx
     iintro Hout
     imod backend.kvsOutRd_single _ _ st.tx ks vs kn (u64Be x) $$ Hout with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
@@ -155,7 +167,7 @@ theorem bt_metaAny
     · iunfold migTok; iexists st, n; iframe Hl Hr; ipureintro; exact hr
 
 /-- **The held batch transaction's read of the storage version**: no value, or a `storageVersionOk` one. -/
-theorem bt_svRange (hL : svBackendLaw)
+theorem bt_svRange
     (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
@@ -185,7 +197,7 @@ theorem bt_svRange (hL : svBackendLaw)
   cases hv : (backend.bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.metaName).lookup go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes with
   | some v =>
     have hok : storageVersionOk v :=
-      ((hL d).2 v).1 (backend.hvWfD_dget (n := mvcc.metaBI.name) hwf (hL d).1 ((backend.dget_eq_bktOf _ _ _).trans hv))
+      (svKey_HV d v).1 (backend.hvWfD_dget (n := mvcc.metaBI.name) hwf (svKey_hvk d) ((backend.dget_eq_bktOf _ _ _).trans hv))
     iintro Hout
     imod backend.kvsOutRd_single _ _ st.tx ks vs go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes v $$ Hout
       with ⟨%ksl, %vsl, -, -, #Hv, #Hrv1⟩
@@ -231,7 +243,7 @@ theorem svKey_ok (d : mvcc.KBReal) : d.P.ok go_etcd_io.etcd.server.v3.storage.sc
   rw [svKey_hk]
 
 /-- **The held batch transaction's put of a storage version**, a `storageVersionOk` one. -/
-theorem bt_svPut (hL : svBackendLaw) (hrb : receiptBound GF ≤ 2 ^ 48)
+theorem bt_svPut (hrb : receiptBound GF ≤ 2 ^ 48)
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
@@ -269,7 +281,7 @@ theorem bt_svPut (hL : svBackendLaw) (hrb : receiptBound GF ≤ 2 ^ 48)
   wp_apply (hUP d.γB d.P W Pk Pr d.be t st bk mvcc.metaBI key val
       go_etcd_io.etcd.server.v3.storage.schema.svKeyBytes bs hhas (by decide) (by unfold backend.maxKeySize; decide)
       (by omega) (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk)
-      (fun _ => ((hL d).2 bs).2 (storageVersionOk_svWritten hbs))
+      (fun _ => (svKey_HV d bs).2 (storageVersionOk_svWritten hbs))
       (fun h => by rw [hk] at h; cases h) false false (_hkc := by decide))
     $$ [$Hpkg $Hb $Ht $Hl $Hbk $Hk $Hv $Hhkp $Hrbp $Hfkp] as ⟨Hl, -, -, -⟩
   iapply HΦ'
