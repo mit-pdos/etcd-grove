@@ -472,16 +472,31 @@ def srvRegIs (gs : Loc) (r : GrpcSrvReg) (il : Loc) : IProp GF :=
         cm ↦□ sliceIndexRef google_golang_org.grpc.MethodDesc (j : Int) msl ∗
         ml ↦□ google_golang_org.grpc.StreamDesc.mk d.MethodName' (wrapUnaryClosure cs cm) false false)
 
+/-- **`so` has `dso`'s keepalive parameters and buffer sizes**: the three settings some of whose values
+panic on a connection's goroutine (`srvOptsSameBut`). -/
+def srvConnOptsAs (so dso : google_golang_org.grpc.serverOptions) : Prop :=
+  so.keepaliveParams' = dso.keepaliveParams' ∧ so.writeBufferSize' = dso.writeBufferSize' ∧
+    so.readBufferSize' = dso.readBufferSize'
+
 /-- **The `serverOptions` of a server built with the chains `ics`, `sics`** (`NewServer`, after
 `chainUnaryServerInterceptors`/`chainStreamServerInterceptors`): the chains read-only, the stored
 interceptors theirs (`srvChainIs`), the stats handlers `hs` (`srvStatsIs`, with the server's
 `statsHandler` `sh`), no credentials, compressor, decompressor, unknown-stream handler or stream
-wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form). -/
+wrapper, and the codec nil or a protobuf codec's (`srvCodecOk`'s form).
+
+The keepalive parameters and the buffer sizes are those of `defaultServerOptions` (d4-deccx, 2026-12-22;
+until then unstated, so that `Serve`'s statement covered servers whose connections panic). `NewServer` copies that variable,
+which grpc's initializer sets and nothing else writes (`server.go:192-200`): buffers of 32 KiB and the
+zero `ServerParameters`, whose zero fields the transport replaces by its defaults, no maximum age among them
+(`internal/transport/http2_server.go:226-245`). The variable is named rather than its values because
+grpc's package fact does not state them. `notes/axiom-review/grpc-server-options.md`. -/
 def srvOptsIs (so : google_golang_org.grpc.serverOptions) (sh : GoInterface) (ics sics : List GoFunc) :
     IProp GF :=
   iprop(srvChainIs chainUnaryClosure so.unaryInt' so.chainUnaryInts' ics ∗
     srvChainIs chainStreamClosure so.streamInt' so.chainStreamInts' sics ∗
     (∃ hs : List GoInterface, srvStatsIs sh so.statsHandlers' hs) ∗
+    (∃ dso : google_golang_org.grpc.serverOptions,
+      globalAddr google_golang_org.grpc.defaultServerOptions ↦□ dso ∗ ⌜srvConnOptsAs so dso⌝) ∗
     ⌜so.creds' = GoInterface.nil ∧ so.cp' = GoInterface.nil ∧ so.dc' = GoInterface.nil ∧
       so.unknownStreamDesc' = null ∧ so.streamWrapper' = zero_val GoFunc ∧
       (so.codec' = GoInterface.nil ∨ ∃ c : GoInterface, grpcProtoCodec c ∧
