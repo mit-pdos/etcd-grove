@@ -283,7 +283,7 @@ theorem MainLogger.wp_runC
   (try wp_auto)
   -- `s.Start()`
   wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
-    as Hup
+    as ⟨Hup, -⟩
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok

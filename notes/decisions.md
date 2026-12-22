@@ -45802,3 +45802,36 @@ request any more: unsound (#84 7554349777, the full sender table).
 `Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
+
+### 2026-12-22, #102 item 6 package E, a receive on `ReadyNotify()` gives the boot evidence
+
+**Was.** `Start.spec` gave no receiver of `s.readych` a promise (`srvReadyRecv`: `True`), and `publishV3.spec` closed the
+channel promising nothing. A stop request needs `srvBootApplied` (the server applied the cluster's bootstrap log), which
+`examples/etcd/restart` gets by polling `AppliedIndex()`.
+
+**Why it holds** (`server/etcdserver/server.go`). `publishV3` closes `readych` (1893) only after `raftRequest` returned no
+error (1889), so after the apply thread triggered the request's waiter, inside `applyEntryNormal` of the request's entry
+(2044). Entries are applied in order, each followed by `setAppliedIndex` (1984-1985), and the bootstrap entries are all
+conf changes at the start of every member's log, while the request's entry is a normal entry: the applied index is at
+least the bootstrap log's length. At a restart too: the ghost applied index starts at the backend image's index. Go's
+atomic `AppliedIndex()` may then still read less (it is set by the first entry applied after the restart); the evidence
+is about the ghost index, which is what the stop compares.
+
+**Now.** `appliedWit` (every write's witness, given by `raftRequest` on success) records that its index is past the
+bootstrap log (`boot_lt_index_inv` at the four triggers), and `appliedWit_boot` turns it into an applied lower bound by
+the applied index's invariant. `publishV3.spec` takes the channel's close right against `srvBootApplied`
+(`srvPublishRes`), and that the request names and the view are of one server (`ρ.rd = γr`, which `Start` has);
+`Start.spec` returns `srvReadyBoot s ρ`, a receiver whose receive gives `srvBootApplied ρ`. The crash start's payload
+`readyPublished` carries it too, and the dist start laws (`startB`, `startBAt`) return `srvReadyBoot` for every auth
+setting and lease mode, so `readyForServe` gives `srvBootApplied` after `MainLogger`'s receive.
+
+**Trust base.** No new axiom. Four axioms' fingerprints move, their text unchanged: `leaseTimeToLive.implOk`,
+`leaseTimeToLive.implOk_peerProto`, `monitorClusterVersions.implOk`, `monitorStorageVersion.implOk`. Each takes
+`isServerReqM` as a precondition, which reaches `appliedWit` through the wait registry (`waitInvM`, `resultIsWOn`): a
+received result says more, and triggering a waiter with a result asks for more. Only the apply thread triggers with a
+result (`server.go:2044`), never these functions; no postcondition reaches it. `etc/tcb-baseline.txt` and the 12 collections
+that list them are not updated: the rows wait for review.
+
+**Alternative rejected.** Waiting on `AppliedIndex()` in the verified program: a workload change for a fact the server
+already establishes.
+

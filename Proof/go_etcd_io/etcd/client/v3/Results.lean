@@ -3714,7 +3714,7 @@ theorem client_get_after_put [HasExt reflectExt] (api : Loc) (addr : List GoStri
   ihave #Hcxlb : srvApi.kvLogLb E.γs x'.log $$ []
   · iunfold srvLogCert at Hcx; icases Hcx with ⟨#H, -, -, -⟩; iexact H
   iunfold appliedWit at Hwit
-  icases Hwit with ⟨%i, #Hci, #HLi, #Hmono⟩
+  icases Hwit with ⟨%i, #Hci, #HLi, #Hmono, -⟩
   have hx' := put_applied_log (putKeyOp key val) hm x x' lp skip Hpp.1
   iapply wp_fupd
   iapply (client_get_end_to_end api addr E γr i cid mid ci cd key sl (fun _ => iprop(True))

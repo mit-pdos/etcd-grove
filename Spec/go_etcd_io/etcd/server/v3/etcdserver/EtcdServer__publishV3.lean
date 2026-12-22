@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MonitorsOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyRecv
 
 @[expose] public section
 
@@ -42,12 +43,15 @@ its proposals take (`raftRequest`'s: one of `leadTimeMu` with one of the transpo
 reader resource, each given back), from `NewServer`; and it takes the server's view in the mode `on`, which
 is the environment's (`isServerReadM`: `s.stopping`'s stop channel, `s.ctx` a child of `Background()`, the
 store's log lower bound), and the request names' credential. Until then the contract was a names-only
-axiom. -/
+axiom. (#102 item 6, 2026-12-22) It closes `s.readych` only with the evidence that the server applied the
+cluster's bootstrap log (`srvPublishRes`): `raftRequest` returned no error, so the apply thread triggered this
+request's entry, a normal entry, which comes after every bootstrap entry; the request names and the view are
+of one server (`ρ.rd = γr`). Until then it closed the channel without promising receivers anything. -/
 abbrev EtcdServer.publishV3.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (d : _root_.Perennial.time.Duration) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜ρ.kv.au = on⌝ ∗
-      srvMonitorPermitM on s E ρ ∗ srvPublishRes s E ∗ raftPool (srvLgReader s) ∗ levelTok 1 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜ρ.kv.au = on ∧ ρ.rd = γr⌝ ∗
+      srvMonitorPermitM on s E ρ ∗ srvPublishRes s E ρ ∗ raftPool (srvLgReader s) ∗ levelTok 1 ∗
       isServerReadM on s E γr ∗ □ (|==> idCred ρ.ids 1) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"publishV3")) (Val #d))
   {{ RET #(); levelTok 1 }}

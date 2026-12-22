@@ -235,7 +235,8 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     · simp only [↓reduceIte]
       iframe Hdf Hcca'
   isplitr
-  · iexact Hrr
+  · iframe Hrr
+    iapply srvReadyBoot_intro srv ρ (readyPublished E ρ high) (readyPublished_boot E ρ high) $$ Hready
   iexists τ
   iframe Hnm Hslots
 
