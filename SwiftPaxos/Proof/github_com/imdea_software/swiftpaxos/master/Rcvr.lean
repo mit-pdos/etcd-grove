@@ -6,7 +6,7 @@ The master's receiver (`master.rcvr.spec`, `Proof/master/Run.lean`): the generat
 `swiftSrvCodecLaws`' `decA_*` (Net's `argDec`); the call obligation: `NewReply()`, then `Call`,
 the master's method (`master.Master.Register.wp_proof`, `GetLeader`, `GetReplicaList`), whose
 reply `swiftSrvCodecLaws`' `enc_*` encodes into the method spec's success answer. As dsv-epaxos's
-`NetRpc/Bindings.lean` (`masterRcv_holds`). Replaces the lab's proof (lab master 915f964,
+`NetRpc/Bindings.lean` (`epaxosnet.rpcReceiver.wp_proofMasterRcv`). Replaces the lab's proof (lab master 915f964,
 `Proof/master/Rcvr.lean`) through kitgen's dispatch `rpcCall` and its codec functions' specs.
 -/
 module

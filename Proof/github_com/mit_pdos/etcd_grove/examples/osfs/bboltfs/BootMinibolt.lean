@@ -84,7 +84,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.Assumptions]
 
 /-- **One generation of `BootMinibolt(dir)`** (see the file header): no panic. -/
-theorem wp_BootMinibolt [ThreadBoundLe GF (2 ^ 30)]
+theorem BootMinibolt.wp_proof [ThreadBoundLe GF (2 ^ 30)]
     (wp_Open : Open.specCrash (GF := GF) (hG := hG))
     (wp_Get : DB.Get.specCrash (GF := GF) (hG := hG))
     (wp_Commit : DB.Commit.specCrash (GF := GF) (hG := hG))

@@ -48,17 +48,17 @@ theorem bootstrap.peerGetQ_lit :
   fun H => ⟨bootstrap.clientGetQ_of _ H (http.ClientGet_implOk H), http.ReadAll_resp_okP H, http.RespClose_implOk H⟩
 
 /-- `bootstrap.wp_proofOne` at the literal record: `bootstrap.specOne`, the axiom's statement until 2026-12-16. -/
-theorem bootstrap.wp_proofOne_lit : bootstrap.specOne (GF := GF) (hG := hG) :=
+theorem bootstrap.wp_oneLit : bootstrap.specOne (GF := GF) (hG := hG) :=
   bootstrap.wp_proofOne httpPredsLit bootstrap.rtQ_lit
 
 /-- `bootstrap.wp_proofRestart` at the literal record: `bootstrap.specRestart`, the axiom's statement until
 2026-12-16. -/
-theorem bootstrap.wp_proofRestart_lit : bootstrap.specRestart (GF := GF) (hG := hG) :=
+theorem bootstrap.wp_restartLit : bootstrap.specRestart (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestart httpPredsLit bootstrap.rtQ_lit
 
 /-- `bootstrap.wp_proofUnserved` at the literal record: `bootstrap.specUnserved`, the axiom's statement until
 2026-12-16. -/
-theorem bootstrap.wp_proofUnserved_lit :
+theorem bootstrap.wp_unservedLit :
     bootstrap.specUnserved (GF := GF) (hG := hG) :=
   bootstrap.wp_proofUnserved httpPredsLit bootstrap.rtQ_lit bootstrap.peerGetQ_lit
 
@@ -75,7 +75,7 @@ variable [MemStorReg GF]
 variable [snap_sem : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
 
 /-- `bootstrap.wp_proof_dist` at the literal record: `bootstrap.specDist`, the axiom's statement until 2026-12-16. -/
-theorem bootstrap.wp_proof_dist_lit [π : Net.NetProtoGS] : bootstrap.specDist (GF := GF) (hG := hG) :=
+theorem bootstrap.wp_distLit [π : Net.NetProtoGS] : bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_dist httpPredsLit bootstrap.rtQ_lit bootstrap.peerGetQ_lit
 
 end linkDist

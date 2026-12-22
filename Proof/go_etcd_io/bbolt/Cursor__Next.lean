@@ -36,7 +36,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **A reader's `Next`.** -/
-theorem Cursor.Next.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Cursor.Next.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
     (hnx : Cursor.next_r.spec (GF := GF) (hG := hG))
     (hnx0 : Cursor.next_r0.spec (GF := GF) (hG := hG))
@@ -172,7 +172,7 @@ theorem Cursor.Next.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
        | none => iprop(boltCur tx γ c T es none ∗ ⌜k = slice.nil ∧ v = slice.nil⌝)
        | some i => iprop(boltCur tx γ c T es (some (if i + 1 < es.length then i + 1 else i)) ∗
            curAt tx γ es (i + 1) k v)) }} :=
-  Cursor.Next.wp_writerW hA hnxw hnxe tx c γ q T es pos hrw (gensOK_handle_bktLoc T)
+  Cursor.Next.wp_proofWriterW hA hnxw hnxe tx c γ q T es pos hrw (gensOK_handle_bktLoc T)
 
 theorem Cursor.Next.wp_proof
     (hA : internal.common.Assert.spec (GF := GF) (hG := hG))
@@ -184,7 +184,7 @@ theorem Cursor.Next.wp_proof
   intro _ _ _ tx c γ q T es pos
   by_cases hrw : T.rw = true
   · exact Cursor.Next.wp_writer hA hnxw hnxe tx c γ q T es pos hrw
-  · exact Cursor.Next.wp_reader hA hnx hnx0 tx c γ q T es pos (Bool.eq_false_iff.2 hrw)
+  · exact Cursor.Next.wp_proofReader hA hnx hnx0 tx c γ q T es pos (Bool.eq_false_iff.2 hrw)
 
 end proof
 

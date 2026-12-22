@@ -1,6 +1,6 @@
 /-
 Linked additive timer-handoff API results for `mvcc.api.New.specT` (Interval 2, #92 7705340581):
-links `compactLockfree.wp_atShare` -> `NewStore.wp_proofT` -> `newWatchableStore.wp_proofT` ->
+links `compactLockfree.wp_proofAtShare` -> `NewStore.wp_proofT` -> `newWatchableStore.wp_proofT` ->
 `mvccNew.wp_proofT` -> `mvcc.api.New.wp_proofT` to `mvcc.Link` and `backend.Link`.
 
 Linking module (`Results.lean` under `storage/mvcc/Api/NewTimer/`): zero edits to `ApiResults.lean`,
@@ -40,7 +40,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem mvcc_wp_compactLockfreeQ :
     mvcc.store.compactLockfree.specQ (GF := GF) (hG := hG) := by
   intro s γ rev cp P hk Pre Q Post dq X Y q
-  exact mvcc.store.compactLockfree.wp_atShare q
+  exact mvcc.store.compactLockfree.wp_proofAtShare q
     mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev
     traceutil.wp_TODO mvcc.store.wp_compact s γ rev cp P hk Pre Q Post dq X Y
 

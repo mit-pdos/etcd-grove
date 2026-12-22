@@ -2,7 +2,7 @@
 
 I-B, I-F, I-L. **The born data store's selected fresh facade `FDBSel`** (W02 fresh bootstrap walk, #92 7695358265):
 `FDB` (`DataBornFreshUI.lean`) with the guarded selected opener's handles in place of the unselected ones, so that the
-fresh walk (`bootstrap.wp_freshWalk`, generic in its `DataUI`) opens through `m1/FreshBackendSelLinked`:
+fresh walk (`bootstrap.wp_proofFreshWalk`, generic in its `DataUI`) opens through `m1/FreshBackendSelLinked`:
 * `backendU … false`: the guarded handle `backendBSelG` at the writer link `Lk` (`⌜∃ lw γl, Lk = writerLink
   (srvLink γr.raft.raft lw) γr k0 γl⌝`, also in `openLinkU`); `backendU … true`: `backendBSel … true`, what
   `Finalize` releases the guard into (the guard ends at `Finalize`);

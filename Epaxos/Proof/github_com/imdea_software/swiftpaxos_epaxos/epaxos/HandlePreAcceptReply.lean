@@ -35,7 +35,7 @@ variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
 /-- `isInitialBallot(ballot, replica, instance)`. -/
-theorem wp_isInitialBallot (b q n : w32) :
+theorem isInitialBallot.wp_proof (b q n : w32) :
     {{ pkgInit_epaxos (GF := GF) }}
       (App (App (App (Val (@! epaxos.isInitialBallot)) (Val #b)) (Val #q)) (Val #n))
     {{ RET #(isInitialBallot b q); True }} := by
@@ -183,7 +183,7 @@ theorem parLb4_fields (yl1 : epaxos.LeaderBookkeeping) (lb : LbRec) (m : PreAcce
     unfold parLb4; rw [if_neg (by rw [hc]; decide)]
     exact ⟨a1, hal.symm, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩
 
-/- The pure facts the two `ACCEPTED`/`COMMITTED` branches of `wp_handlePreAcceptReply` need, proved
+/- The pure facts the two `ACCEPTED`/`COMMITTED` branches of `Replica.handlePreAcceptReply.wp_proof` need, proved
 once here: inside its `all_goals` each is elaborated four times, and each conjunct's check there
 unfolds `parLb4`'s `if`s (about 0.4s a conjunct). -/
 
@@ -220,7 +220,7 @@ theorem parF_fields (w : InstRec) (lb : LbRec) (m : PreAcceptReply) (mg : w32 ×
 
 set_option maxHeartbeats 8000000 in
 /-- **`handlePreAcceptReply(pareply)`**. -/
-theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
+theorem Replica.handlePreAcceptReply.wp_proof (hS : replica.Replica.SendMsg.spec (GF := GF))
     (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs) (Rext : IProp GF)
     (ord : List w32) (σ : RState) (l : Loc) (m : PreAcceptReply) (w : InstRec) (lb : LbRec)
     (hw : PARWf i σ ord m w lb) :
@@ -473,7 +473,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     ihave #Hfro := isReplicaFw_ro _ _ _ _ _ _ $$ Hfw
     ihave ⟨#HN, #HF, #HId, #HSt, #HRPC, #HPC, #HThr, #HEx, #HDr, #HSh, #HStats, #HStm, #HAl, %HLn⟩ :=
       fwRO_fields _ _ _ _ _ $$ Hfro
-    wp_apply wp_isInitialBallot
+    wp_apply isInitialBallot.wp_proof
     have hseq1 : yl1.seq' = (parLb2 lb m).seq := hf1.2.2.2.2.2.2.2.2.2.1
     icases Hdeps with (⟨%Hd, Hds⟩ | ⟨%Hd, Hld, Hds⟩)
     have hp2 : (parLb2 lb m).deps = m.deps := by
@@ -481,7 +481,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     have hpm : parMg lb m = mergeAttributes yl1.seq' m.deps m.seq m.deps := by
       unfold parMg; rw [hp2, hseq1]
     rw [Hd.1]
-    wp_apply +noauto (wp_mergeAttributes_self γ i r rr L p yl1.seq' m.seq ds m.deps (DFrac.own 1)
+    wp_apply +noauto (Replica.mergeAttributes.wp_proofSelf γ i r rr L p yl1.seq' m.seq ds m.deps (DFrac.own 1)
       hw.hml) $$ [$Hrr $Hfro $Hds]
     iintro ⟨Hd0, %Hmg⟩
     rw [← hpm] at Hmg ⊢
@@ -496,7 +496,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
     have hpm : parMg lb m = mergeAttributes yl1.seq' lb.deps m.seq m.deps := by
       unfold parMg; rw [hp2, hseq1]
     rw [Hd.1]
-    wp_apply +noauto (wp_mergeAttributes γ i r rr L p yl1.seq' m.seq yl.deps' ds lb.deps m.deps
+    wp_apply +noauto (Replica.mergeAttributes.wp_proof γ i r rr L p yl1.seq' m.seq yl.deps' ds lb.deps m.deps
       (DFrac.own 1) (hw.hdl hs0) hw.hml) $$ [$Hrr $Hfro $Hld $Hds]
     iintro ⟨Hd0, Hds⟩
     rw [← hpm]
@@ -581,7 +581,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
       iintro ⟨%Hv, Hyl, Hy, precondition⟩
       subst Hv
       wp_auto
-      wp_apply wp_fastQuorumReplies $$ [$Hrr $HF]
+      wp_apply Replica.fastQuorumReplies.wp_proof $$ [$Hrr $HF]
       wp_apply wp_if_and_load $$ [$precondition] as precondition
       rw [← parFast_eq lb m _ hok4]
       have hm4 := hPAR_main σ m w lb hw.hw hw.hlb hc hb hl hw.hnack hs0
@@ -679,8 +679,8 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
             iapply (repInsts_P γ i r _).2
             iexact Hins
           ihave #Hdur := isReplicaFw_durable _ _ _ _ _ _ $$ Hfw
-          wp_apply wp_recordInstanceMetadata $$ [$Hrr $Hdur]
-          wp_apply wp_sync_e $$ [$Hrr $Hdur]
+          wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $Hdur]
+          wp_apply Replica.sync.wp_proofE $$ [$Hrr $Hdur]
           have hm4S := hm4
           rw [hfst, hsl, if_neg Bool.false_ne_true, if_pos (rfl : true = true)] at hm4S
           have houts := hw.houts
@@ -691,7 +691,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
           have hwfS : RepWf i ((bumpRecvBallot σ m.ballot).setInst ⟨toN m.replica, toN m.inst⟩ (parInstS w lb m)) ord :=
             ⟨by simpa [RState.setInst] using hw.hrep.id, hw.hrep.hi,
               by simpa [RState.setInst] using hw.hrep.po⟩
-          wp_apply (wp_bcastAccept hS γ i r rr L p Rext ord _ m.replica m.inst (parInstS w lb m)
+          wp_apply (Replica.bcastAccept.wp_proof hS γ i r rr L p Rext ord _ m.replica m.inst (parInstS w lb m)
             (parLbS lb m) hwfS hw.hq hw.hn (by simp [RState.setInst, upd]) rfl hdoK hmA hw.hord)
             $$ [Hrep Hf Hpd Hob]
           · iframe Hrep Hf Hpd Hob
@@ -781,9 +781,9 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
         have hcbc : cutBounds ((bumpRecvBallot σ m.ballot).setInst ⟨toN m.replica, toN m.inst⟩
             (parInstF w lb m)).committedUpTo := by simpa [RState.setInst] using Hcb
         ihave #Hdur := isReplicaFw_durable _ _ _ _ _ _ $$ Hfw
-        wp_apply wp_recordInstanceMetadata $$ [$Hrr $Hdur]
-        wp_apply wp_sync_e $$ [$Hrr $Hdur]
-        wp_apply (wp_updateCommittedP γ i r rr L p Rext
+        wp_apply Replica.recordInstanceMetadata.wp_proof $$ [$Hrr $Hdur]
+        wp_apply Replica.sync.wp_proofE $$ [$Hrr $Hdur]
+        wp_apply (Replica.updateCommitted.wp_proofP γ i r rr L p Rext
           ((bumpRecvBallot σ m.ballot).setInst ⟨toN m.replica, toN m.inst⟩ (parInstF w lb m)) m.replica
           hw.hq hibc hcbc _ (ptrSlot_status γ i _ ⟨toN m.replica, toN m.inst⟩ ptr (parInstF w lb m) hxc))
           $$ [$Hrr $Hfw Hins Hcut] as ⟨Hins, Hcut⟩
@@ -833,7 +833,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
               ⟨toN m.replica, toN m.inst⟩ (parInstF w lb m)) (toN m.replica)) ord :=
             ⟨by simp [updateCommitted, RState.setInst, hw.hrep.id], hw.hrep.hi,
               by simp [updateCommitted, RState.setInst, hw.hrep.po]⟩
-          wp_apply (wp_bcastCommitKeep hS γ i r rr L p Rext ord _ m.replica m.inst (parInstF w lb m)
+          wp_apply (Replica.bcastCommit.wp_proofKeep hS γ i r rr L p Rext ord _ m.replica m.inst (parInstF w lb m)
             (parLbF lb m) ptr2 hwf' hw.hq hw.hn (by simpa [updateCommitted] using hxc) rfl hdoK hm
             hw.hord)
             $$ [Hins Hcrt Heut Hconf Hmsk HmaxSeq Hlead Hmrb Hstore Hpeer Hcut Hf Hpd Hob]

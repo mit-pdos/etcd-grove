@@ -62,7 +62,7 @@ variable [encoding.json.DecoderRep GF]
 
 set_option goose.wp.extras true
 
-theorem replica.wp_sendStartViewChange (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendStartViewChange.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (vn : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -105,7 +105,7 @@ theorem replica.wp_sendStartViewChange (H : replica.Hyps (GF := GF) (hG := hG)) 
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, viewNum, Hr⟩ | ⟨%_, r, viewNum, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendPrepareOKToPrimary (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendPrepareOKToPrimary.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (k : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -148,7 +148,7 @@ theorem replica.wp_sendPrepareOKToPrimary (H : replica.Hyps (GF := GF) (hG := hG
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, opnum, Hr⟩ | ⟨%_, r, opnum, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendCommitToBackup (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendCommitToBackup.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (c : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -191,7 +191,7 @@ theorem replica.wp_sendCommitToBackup (H : replica.Hyps (GF := GF) (hG := hG)) (
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, commitnum, Hr⟩ | ⟨%_, r, commitnum, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendGetStateToReplica (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendGetStateToReplica.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -234,7 +234,7 @@ theorem replica.wp_sendGetStateToReplica (H : replica.Hyps (GF := GF) (hG := hG)
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, Hr⟩ | ⟨%_, r, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendReplyToClient (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendReplyToClient.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (cid rid : w64) (res : GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -277,7 +277,7 @@ theorem replica.wp_sendReplyToClient (H : replica.Hyps (GF := GF) (hG := hG)) (r
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, res, reqID, clientID, Hr⟩ | ⟨%_, r, res, reqID, clientID, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendPrepareToBackup (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendPrepareToBackup.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (req : events.Request) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -320,7 +320,7 @@ theorem replica.wp_sendPrepareToBackup (H : replica.Hyps (GF := GF) (hG := hG)) 
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, req, Hr⟩ | ⟨%_, r, req, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendDoViewChangeToPrimary (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendDoViewChangeToPrimary.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (lg : List Entry) (hlen : uint.nat v.state'.OpNum' = lg.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗
@@ -367,7 +367,7 @@ theorem replica.wp_sendDoViewChangeToPrimary (H : replica.Hyps (GF := GF) (hG :=
   icases HRQ with ⟨#Herr, HRQ⟩
   icases HRQ with (⟨r, Hr⟩ | ⟨%_, r, Hr⟩) <;> wp_end <;> iframe Hr Hsnd Herr
 
-theorem replica.wp_sendStartViewToBackup (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
+theorem replica.Replica.sendStartViewToBackup.wp_proof (H : replica.Hyps (GF := GF) (hG := hG)) (rp : Loc) (v : replica.Replica)
     (γ : VsrGhost.Names) (tcp : Loc) (C : models_lab.jsoncodec.JsonCodec GF)
     (F : List w8 → Bool → w64 × w64) (a : ipv4port.IPv4Port) (lg : List Entry) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.tangledbytes.go_vsr.pkg.replica ∗

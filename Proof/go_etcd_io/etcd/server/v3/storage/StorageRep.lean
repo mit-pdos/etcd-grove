@@ -181,9 +181,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
 
 /-- **`GetConfState()` of a set metadata reads its field** (raftpb's getter, `raftpb/raft.pb.go`: `nil` only
-for a nil receiver; as raft's `wp_SnapshotMetadata_GetConfState_field`, here without raft's package
+for a nil receiver; as raft's `raftpb.SnapshotMetadata.GetConfState.wp_proofField`, here without raft's package
 assumptions, which the storage package does not have). -/
-theorem wp_SnapshotMetadata_GetConfState_fieldS (pm pc : Loc) (dq : DFrac) (Hnn : pm ≠ null) :
+theorem raftpb.SnapshotMetadata.GetConfState.wp_proofFieldS (pm pc : Loc) (dq : DFrac) (Hnn : pm ≠ null) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗
         pm.[raftpb.SnapshotMetadata, go!"ConfState"] ↦{dq} pc }}
       (App (Val (pm @!! go.GoType.PointerType raftpb.SnapshotMetadata.ty @!! go!"GetConfState"))

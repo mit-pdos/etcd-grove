@@ -34,7 +34,7 @@ header `g e`. -/
 def pagesR {E : Type} (sl : GoSlice) (f : E → Loc) (g : E → Page) (l : List E) : IProp GF :=
   iprop(sl ↦* l.map f ∗ [∗list] e ∈ l, f e ↦ g e)
 
-theorem Pages.wp_Len (sl : GoSlice) (ls : List Loc) (dq : DFrac) :
+theorem Pages.Len.wp_proof (sl : GoSlice) (ls : List Loc) (dq : DFrac) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common ∗ sl ↦*{dq} ls }}
       (App (Val (sl @!! Pages.ty @!! go!"Len")) (Val #()))
     {{ RET #(W64 ls.length); sl ↦*{dq} ls }} := by
@@ -50,7 +50,7 @@ theorem Pages.wp_Len (sl : GoSlice) (ls : List Loc) (dq : DFrac) :
   iapply HΦ
   iexact Hs
 
-theorem Pages.wp_Swap (sl : GoSlice) (ps : List Loc) (i j : w64) (a b : Loc) :
+theorem Pages.Swap.wp_proof (sl : GoSlice) (ps : List Loc) (i j : w64) (a b : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common ∗ sl ↦* ps ∗
         ⌜0 ≤ sint.Z i ∧ 0 ≤ sint.Z j ∧ ps[sint.nat i]? = some a ∧ ps[sint.nat j]? = some b⌝ }}
       (App (App (Val (sl @!! Pages.ty @!! go!"Swap")) (Val #i)) (Val #j))
@@ -100,7 +100,7 @@ theorem pagesHdr_halves {E : Type} (f : E → Loc) (g : E → Page) (l : List E)
     icases typedPointsto_half_combine _ _ _ _ $$ H with ⟨-, H⟩
     iexact H
 
-theorem Pages.wp_Less {E : Type} (sl : GoSlice) (f : E → Loc) (g : E → Page) (l : List E)
+theorem Pages.Less.wp_proof {E : Type} (sl : GoSlice) (f : E → Loc) (g : E → Page) (l : List E)
     (i j : w64) (a b : E)
     (hij : 0 ≤ sint.Z i ∧ 0 ≤ sint.Z j ∧ l[sint.nat i]? = some a ∧ l[sint.nat j]? = some b) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common ∗ pagesR sl f g l }}
@@ -169,7 +169,7 @@ theorem pages_sorter {E : Type} (sl : GoSlice) (f : E → Loc) (g : E → Page) 
     iintro !> %Φ HR HΦ
     unfold pagesR
     icases HR with ⟨Hs, Hh⟩
-    wp_apply (Pages.wp_Len sl (l.map f) (DFrac.own 1)) $$ [$Hs] as Hs
+    wp_apply (Pages.Len.wp_proof sl (l.map f) (DFrac.own 1)) $$ [$Hs] as Hs
     rw [List.length_map]
     iapply HΦ
     iframe
@@ -177,7 +177,7 @@ theorem pages_sorter {E : Type} (sl : GoSlice) (f : E → Loc) (g : E → Page) 
   · imodintro
     iintro %l %i %j %a %b %Hij
     iintro !> %Φ HR HΦ
-    wp_apply (Pages.wp_Less sl f g l i j a b Hij) $$ [$HR] as %r HR
+    wp_apply (Pages.Less.wp_proof sl f g l i j a b Hij) $$ [$HR] as %r HR
     iapply HΦ
     iexact HR
   imodintro
@@ -188,7 +188,7 @@ theorem pages_sorter {E : Type} (sl : GoSlice) (f : E → Loc) (g : E → Page) 
   icases HR with ⟨Hs, Hh⟩
   have hp : l.Perm ((l.set (sint.nat i) b).set (sint.nat j) a) :=
     slices.swap_perm l (sint.nat j) (sint.nat i) b a hb' ha
-  wp_apply (Pages.wp_Swap sl (l.map f) i j (f a) (f b)) $$ [$Hs] as Hs
+  wp_apply (Pages.Swap.wp_proof sl (l.map f) i j (f a) (f b)) $$ [$Hs] as Hs
   · ipureintro
     refine ⟨hi, hj, ?_, ?_⟩
     · rw [List.getElem?_map, ha]; rfl

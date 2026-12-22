@@ -80,7 +80,7 @@ variable [sem : go.Semantics] [package_sem : rabia.internal.message.Assumptions]
 variable [IsPkgInit (IProp GF) pkg_id.rabia.internal.message]
 
 /-- `sovMessage(x)`: the length of `x`'s varint. -/
-theorem wp_sovMessage (x : w64) :
+theorem sovMessage.wp_proof (x : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
         isPkgInit (PROP := IProp GF) pkg_id.math.bits }}
       (App (Val (@! sovMessage)) (Val #x))
@@ -114,7 +114,7 @@ theorem wp_sovMessage (x : w64) :
 
 /-- `encodeVarintMessage(dAtA, offset, v)`: `v`'s varint written just before `offset`; returns
 its start. -/
-theorem wp_encodeVarintMessage (sl : GoSlice) (bs : List w8) (off v : w64)
+theorem encodeVarintMessage.wp_proof (sl : GoSlice) (bs : List w8) (off v : w64)
     (h0 : 0 ≤ sint.Z off) (hk : (varint v.toNat).length ≤ sint.nat off)
     (hle : sint.nat off ≤ bs.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.message ∗
@@ -124,7 +124,7 @@ theorem wp_encodeVarintMessage (sl : GoSlice) (bs : List w8) (off v : w64)
         sl ↦* writeAt bs (sint.nat off - (varint v.toNat).length) (varint v.toNat) }} := by
   wp_start as Hsl
   wp_auto
-  wp_apply wp_sovMessage
+  wp_apply sovMessage.wp_proof
   · iexact Hpkg2
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   generalize hN : v.toNat = N at hk ⊢

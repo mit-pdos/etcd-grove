@@ -81,20 +81,20 @@ attribute [local instance] epBufioDeps_holds epNetDeps_holds epReplicaDeps_holds
 /-! ## Package-internal functions (closed) -/
 
 theorem replica.Replica.ReplyBeacon.wpI [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.ReplyBeacon.specI (GF := GF) :=
-  replica.Replica.ReplyBeacon.specI_holds dlog.Logger.Printf.wp_proof
+  replica.Replica.ReplyBeacon.wp_proofI dlog.Logger.Printf.wp_proof
     replica.defs.BeaconReply.Marshal.wp_proof
 
 theorem replica.Replica.replicaListener.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.replicaListener.spec (GF := GF) :=
-  replica.Replica.replicaListener.spec_holds replica.Replica.ReplyBeacon.wpI
+  replica.Replica.replicaListener.wp_proofHolds replica.Replica.ReplyBeacon.wpI
     replica.defs.Beacon.Unmarshal.wp_proof replica.defs.BeaconReply.Unmarshal.wp_proof
     Serializable.New.wp_proof Serializable.Unmarshal.wp_proof time.wp_Now time.Time.wp_UnixNano
 
 theorem replica.Replica.clientListener.wp_proof : replica.Replica.clientListener.spec (GF := GF) :=
-  replica.Replica.clientListener.spec_holds dlog.Logger.Println.wp_proof
+  replica.Replica.clientListener.wp_proofHolds dlog.Logger.Println.wp_proof
     config.ProxyInfo.IsProxy.wp_proof replica.defs.Propose.Unmarshal.wp_proof
 
 theorem replica.Replica.serveConn.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.serveConn.spec (GF := GF) :=
-  replica.Replica.serveConn.spec_holds replica.Replica.clientListener.wp_proof
+  replica.Replica.serveConn.wp_proofHolds replica.Replica.clientListener.wp_proof
     replica.Replica.replicaListener.wp_proof dlog.Logger.Println.wp_proof
     dlog.Logger.Printf.wp_proof
 
@@ -104,33 +104,33 @@ theorem replica.Replica.serveConnDial.wp_proof : replica.Replica.serveConnDial.s
 
 theorem replica.Replica.waitForPeerConnections.wp_proof :
     replica.Replica.waitForPeerConnections.specX (GF := GF) :=
-  replica.Replica.waitForPeerConnections.spec_holds replica.Replica.serveConnDial.wp_proof
+  replica.Replica.waitForPeerConnections.wp_proofHolds replica.Replica.serveConnDial.wp_proof
     dlog.Logger.Println.wp_proof dlog.Logger.Fatal.wp_proof
 
 /-! ## The frozen specs (`Interface/ReplicaSpec.lean`), closed -/
 
 theorem replica.New.wp_proof [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions]
     [StateTreemap GF] : replica.New.spec (GF := GF) :=
-  replica.New.spec_holds state.InitState.wp_proof
+  replica.New.wp_proofHolds state.InitState.wp_proof
 
 theorem replica.Replica.ConnectToPeers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.ConnectToPeers.spec (GF := GF) :=
-  replica.Replica.ConnectToPeers.spec_holds replica.Replica.waitForPeerConnections.wp_proof
+  replica.Replica.ConnectToPeers.wp_proofHolds replica.Replica.waitForPeerConnections.wp_proof
     replica.Replica.replicaListener.wp_proof dlog.Logger.Println.wp_proof
     dlog.Logger.Printf.wp_proof
 
 theorem replica.Replica.WaitForClientConnections.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     replica.Replica.WaitForClientConnections.spec (GF := GF) :=
-  replica.Replica.WaitForClientConnections.spec_holds replica.Replica.serveConn.wp_proof
+  replica.Replica.WaitForClientConnections.wp_proofHolds replica.Replica.serveConn.wp_proof
     dlog.Logger.Println.wp_proof
 
 theorem replica.Replica.SendMsg.wp_proof : replica.Replica.SendMsg.spec (GF := GF) :=
-  replica.Replica.SendMsg.spec_holds dlog.Logger.Printf.wp_proof Serializable.Marshal.wp_proof
+  replica.Replica.SendMsg.wp_proofHolds dlog.Logger.Printf.wp_proof Serializable.Marshal.wp_proof
 
 theorem replica.Replica.ReplyProposeTS.wp_proof : replica.Replica.ReplyProposeTS.spec (GF := GF) :=
-  replica.Replica.ReplyProposeTS.spec_holds replica.defs.ProposeReplyTS.Marshal.wp_proof
+  replica.Replica.ReplyProposeTS.wp_proofHolds replica.defs.ProposeReplyTS.Marshal.wp_proof
 
 theorem replica.Replica.SendBeacon.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.SendBeacon.spec (GF := GF) :=
-  replica.Replica.SendBeacon.spec_holds dlog.Logger.Printf.wp_proof
+  replica.Replica.SendBeacon.wp_proofHolds dlog.Logger.Printf.wp_proof
     replica.defs.Beacon.Marshal.wp_proof time.wp_Now time.Time.wp_UnixNano
 
 theorem replica.Replica.ReplyBeacon.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.ReplyBeacon.spec (GF := GF) :=
@@ -138,7 +138,7 @@ theorem replica.Replica.ReplyBeacon.wp_proof [ExtSemantics clockExt] [ClockSemOk
     replica.defs.BeaconReply.Marshal.wp_proof
 
 theorem replica.Replica.ComputeClosestPeers.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : replica.Replica.ComputeClosestPeers.spec (GF := GF) :=
-  replica.Replica.ComputeClosestPeers.spec_holds replica.Replica.SendBeacon.wp_proof
+  replica.Replica.ComputeClosestPeers.wp_proofHolds replica.Replica.SendBeacon.wp_proof
     dlog.Logger.Println.wp_proof
 
 -- `replica.Replica.FastQuorumSize.wp_proof`, `SlowQuorumSize.wp_proof` (`Quorum.lean`) and

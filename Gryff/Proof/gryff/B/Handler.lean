@@ -122,7 +122,7 @@ def hGlobals : IProp GF :=
     (∃ v : w64, globalAddr src.gryff.cpcounter ↦ v) ∗
     (∃ v : GoSlice, globalAddr src.gryff.cpMarker ↦ v))
 
-/-- `netN.RegisterRPC_wp` with the length bound in the precondition. -/
+/-- `netN.genericsmr.Replica.RegisterRPC.wp_proof` with the length bound in the precondition. -/
 theorem RegisterRPC_wp' (gR : Loc) (id : w64) (nodes : List GoString)
     (regs : List (w8 × GoInterface × Loc)) (cregs : List (w8 × Loc)) (obj : GoInterface)
     (ch : Loc) :
@@ -133,7 +133,7 @@ theorem RegisterRPC_wp' (gR : Loc) (id : w64) (nodes : List GoString)
     {{ (code : w8), RET #code; netN.genericBuiltB gR id nodes (regs ++ [(code, obj, ch)]) cregs ∗
         ⌜∀ c ∈ regs, c.1 ≠ code⌝ }} := by
   iintro %Φ ⟨#Hp, Hb, %hl⟩ HΦ
-  iapply (netN.RegisterRPC_wp gR id nodes regs cregs obj ch hl) $$ [Hb] HΦ
+  iapply (netN.genericsmr.Replica.RegisterRPC.wp_proof gR id nodes regs cregs obj ch hl) $$ [Hb] HΦ
   iframe; iframe #
 
 /-- A fresh row of `nSlots` nil pointers: no instance (the empty pointer map). -/
@@ -185,7 +185,7 @@ set_option maxHeartbeats 2000000 in
 the handler at the initial model state (`epaxosOwn`, for any names whose pointer map and `crt`
 lower bounds are the given fresh ones), its 14 registrations (fresh buffered channels, codes
 `genericBuilt` gave), the executor's channels (raw), `ExecedUpTo` at `-1`, the fixed fields. -/
-theorem NewEPaxosRMWHandler_wp (k : Fin nR) (r gR : Loc) (id : w64) (nodes : List GoString)
+theorem NewEPaxosRMWHandler.wp_proof (k : Fin nR) (r gR : Loc) (id : w64) (nodes : List GoString)
     (cregs : List (w8 × Loc)) (gp : GName) (gc : Fin nR → GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 nR ∗

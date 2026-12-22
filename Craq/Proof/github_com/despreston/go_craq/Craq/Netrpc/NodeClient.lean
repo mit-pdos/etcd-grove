@@ -34,7 +34,7 @@ variable [net.rpc.Assumptions] [π : NetProtoGS]
 variable [rcs : RpcClientSpecs GF]
 
 
-theorem wp_Ping (Henc : enc_EmptyArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
+theorem netrpc.NodeClient.Ping.wp_proof (Henc : enc_EmptyArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ Φ : val → IProp GF, ▷ (∀ err : GoInterface, (⌜err = interface.nil⌝ ∨ models_lab.errPlain err) -∗
@@ -93,7 +93,7 @@ theorem wp_Ping (Henc : enc_EmptyArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.sp
   · wp_auto
     iapply HΦ; iright; iexact Hany
 
-theorem wp_Write (Henc : enc_WriteArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
+theorem netrpc.NodeClient.Write.wp_proof (Henc : enc_WriteArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ (k : GoString) (sl : GoSlice) (x : GoString) (v : w64) (Φ : val → IProp GF),
@@ -169,7 +169,7 @@ theorem wp_Write (Henc : enc_WriteArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.s
   · wp_auto
     iapply HΦ; iright; iexact Hany
 
-theorem wp_Commit (Henc : enc_CommitArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
+theorem netrpc.NodeClient.Commit.wp_proof (Henc : enc_CommitArgs.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ (k : GoString) (v : w64) (Φ : val → IProp GF), ⌜keyOk k⌝ -∗ cvLb cfg.γ k v -∗
@@ -232,7 +232,7 @@ theorem wp_Commit (Henc : enc_CommitArgs.spec (GF := GF)) (Hdec : dec_EmptyReply
     iapply HΦ; iright; iexact Hany
 
 /-- `LatestVersion`, H1's form. -/
-theorem wp_LatestVersion_fixed (Henc : enc_string.spec (GF := GF))
+theorem netrpc.NodeClient.LatestVersion.wp_proofFixed (Henc : enc_string.spec (GF := GF))
     (Hdec : dec_VersionResponse.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
@@ -330,7 +330,7 @@ theorem wp_LatestVersion_fixed (Henc : enc_string.spec (GF := GF))
       iright; iexact Hany
 
 /-- `Update`, H2's form. -/
-theorem wp_Update_fixed (Henc : enc_NodeMeta.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
+theorem netrpc.NodeClient.Update.wp_proofFixed (Henc : enc_NodeMeta.spec (GF := GF)) (Hdec : dec_EmptyReply.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ (ptr : Loc) (dq : DFrac) (m : MetaV) (r : Role) (Φ : val → IProp GF),
@@ -405,7 +405,7 @@ theorem wp_Update_fixed (Henc : enc_NodeMeta.spec (GF := GF)) (Hdec : dec_EmptyR
     iapply HΦ; iright; iexact Hany
 
 /-- `Read`. -/
-theorem wp_Read (Henc : enc_string.spec (GF := GF)) (Hdec : dec_Item.spec (GF := GF))
+theorem netrpc.NodeClient.Read.wp_proof (Henc : enc_string.spec (GF := GF)) (Hdec : dec_Item.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ (k : GoString) (Q : KvM.Output → IProp GF) (Φ : val → IProp GF),
@@ -539,7 +539,7 @@ theorem wp_Read (Henc : enc_string.spec (GF := GF)) (Hdec : dec_Item.spec (GF :=
       rw [h] at Hns; exact net.rpc.notServerErr_serverErr _ Hns
 
 /-- `FwdPropagate`, H1/H2's form. -/
-theorem wp_FwdPropagate_fixed (Henc : enc_PropagateRequest.spec (GF := GF)) (Hdec : dec_PropagateResponse.spec (GF := GF))
+theorem netrpc.NodeClient.FwdPropagate.wp_proofFixed (Henc : enc_PropagateRequest.spec (GF := GF)) (Hdec : dec_PropagateResponse.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ (ptr : Loc) (dq : DFrac) (req : GMap GoString w64) (Φ : val → IProp GF),
@@ -627,7 +627,7 @@ theorem wp_FwdPropagate_fixed (Henc : enc_PropagateRequest.spec (GF := GF)) (Hde
     · exact absurd rfl Herr.1
 
 /-- `BackPropagate`, H1/H2's form. -/
-theorem wp_BackPropagate_fixed (Henc : enc_PropagateRequest.spec (GF := GF)) (Hdec : dec_PropagateResponse.spec (GF := GF))
+theorem netrpc.NodeClient.BackPropagate.wp_proofFixed (Henc : enc_PropagateRequest.spec (GF := GF)) (Hdec : dec_PropagateResponse.spec (GF := GF))
     (cfg : Cfg GF) (c cl : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ (ptr : Loc) (dq : DFrac) (req : GMap GoString w64) (L : CLog) (Φ : val → IProp GF),
@@ -719,7 +719,7 @@ theorem wp_BackPropagate_fixed (Henc : enc_PropagateRequest.spec (GF := GF)) (Hd
 
 
 /-- `Close`. -/
-theorem wp_Close (cfg : Cfg GF) (c cl : Loc) (a : GoString) :
+theorem netrpc.Client.Close.wp_proof (cfg : Cfg GF) (c cl : Loc) (a : GoString) :
     env cfg ∗ c ↦□ transport.netrpc.NodeClient.mk cl ∗ connected cfg cl a ⊢
     ∀ Φ : val → IProp GF, ▷ (∀ err : GoInterface, Φ #err) -∗
       WP (App (Val #(methods (go.GoType.PointerType transport.netrpc.NodeClient.ty) go!"Close" #c)) (Val #())) {{ Φ }} := by
@@ -756,22 +756,22 @@ theorem isNodeClient_of
   · ipureintro; exact ⟨rfl, ha⟩
   imodintro
   isplit
-  · iapply wp_Ping HencE HdecE cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.Ping.wp_proof HencE HdecE cfg c cl a ha $$ H
   isplit
-  · iapply wp_Write HencW HdecE cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.Write.wp_proof HencW HdecE cfg c cl a ha $$ H
   isplit
-  · iapply wp_Commit HencC HdecE cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.Commit.wp_proof HencC HdecE cfg c cl a ha $$ H
   isplit
-  · iapply wp_LatestVersion_fixed HencS HdecV cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.LatestVersion.wp_proofFixed HencS HdecV cfg c cl a ha $$ H
   isplit
-  · iapply wp_Read HencS HdecI cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.Read.wp_proof HencS HdecI cfg c cl a ha $$ H
   isplit
-  · iapply wp_Update_fixed HencM HdecE cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.Update.wp_proofFixed HencM HdecE cfg c cl a ha $$ H
   isplit
-  · iapply wp_FwdPropagate_fixed HencP HdecP cfg c cl a ha $$ H
+  · iapply netrpc.NodeClient.FwdPropagate.wp_proofFixed HencP HdecP cfg c cl a ha $$ H
   isplit
-  · iapply wp_BackPropagate_fixed HencP HdecP cfg c cl a ha $$ H
-  · iapply wp_Close cfg c cl a $$ H
+  · iapply netrpc.NodeClient.BackPropagate.wp_proofFixed HencP HdecP cfg c cl a ha $$ H
+  · iapply netrpc.Client.Close.wp_proof cfg c cl a $$ H
 
 end proofs
 end netrpcP

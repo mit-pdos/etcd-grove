@@ -1,10 +1,10 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `syncDir` (W5): `os.Open(dir)`, with no error where `dir` fits (`os.Open.wp_dirSNE`), else maybe
-the error, returned (`os.Open.wp_dirS`), the directory's `Sync`
+The proof of `syncDir` (W5): `os.Open(dir)`, with no error where `dir` fits (`os.Open.wp_proofDirSNE`), else maybe
+the error, returned (`os.Open.wp_proofDirS`), the directory's `Sync`
 (`os.File.Sync.specDirS`, taken as a callee: its error needs `¬ FsNoErrIno`, refuted by `FsNoErrOn (· = dir)`),
-and the close with no error (`os.File.Close.wp_dirSNE`): `storage.syncDir`'s proof
+and the close with no error (`os.File.Close.wp_proofDirSNE`): `storage.syncDir`'s proof
 (`Proof/go_etcd_io/etcd/server/v3/storage/syncDir.lean`) with `os.Open` in place of `fileutil.OpenDir`.
 -/
 module
@@ -47,7 +47,7 @@ theorem syncDir.wp_proof
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, #Hlb⟩
   wp_auto
   by_cases hfit : PathFits p
-  · wp_apply os.Open.wp_dirSNE p R j dq qc ⟨Sio, hino, h1, h2, hpS⟩ hfit $$ [Hp Hperm]
+  · wp_apply os.Open.wp_proofDirSNE p R j dq qc ⟨Sio, hino, h1, h2, hpS⟩ hfit $$ [Hp Hperm]
       as %f %err ⟨Hp, Hperm, %fd, %herr, Hf, Hfd⟩
     · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
     subst herr
@@ -59,7 +59,7 @@ theorem syncDir.wp_proof
     · exact (he.2 hino').elim
     subst he
     wp_auto
-    wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+    wp_apply os.File.Close.wp_proofDirSNE hino f fd p j .idle $$ [Hf Hfd]
     · iframe; iassumption
     iintro -
     wp_auto
@@ -69,7 +69,7 @@ theorem syncDir.wp_proof
     iframe Hc
     ipureintro; rfl
   -- a path that does not fit: the open may fail (then the error), or succeed as above
-  wp_apply os.Open.wp_dirS p R j dq qc $$ [Hp Hperm]
+  wp_apply os.Open.wp_proofDirS p R j dq qc $$ [Hp Hperm]
     as %f %err ⟨Hp, Hperm, Hr⟩
   · iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   icases Hr with (⟨%fd, %herr, Hf, -, Hfd⟩ | %herr)
@@ -93,7 +93,7 @@ theorem syncDir.wp_proof
   · exact (he.2 hino').elim
   subst he
   wp_auto
-  wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+  wp_apply os.File.Close.wp_proofDirSNE hino f fd p j .idle $$ [Hf Hfd]
   · iframe; iassumption
   iintro -
   wp_auto

@@ -1,7 +1,7 @@
 /-
 `(*ServeMux).HandleFunc`'s spec (`Net/Spec/net/http/ServeMux__HandleFunc.lean`), proved over the real
 `ServeMux` (`MuxServe.lean`'s state, as `Handle.wp_proof`): on Go 1.22's matcher (`use121` false)
-`mux.register(p, HandlerFunc(f))` (`wp_register_lit`); on Go 1.21's, `mux121.handleFunc(p, f)`: its
+`mux.register(p, HandlerFunc(f))` (`ServeMux.register.wp_proofLit`); on Go 1.21's, `mux121.handleFunc(p, f)`: its
 nil check (`f ≠ func.nil`), then `mux121.handle(p, HandlerFunc(f))` (`wp_mux121_handle`). Until
 2026-11-25 an interim trust-boundary axiom. Lean-first.
 -/
@@ -66,7 +66,7 @@ theorem ServeMux.HandleFunc.wp_proof (wp_Search : sort.Search.spec (GF := GF) (h
     iintro ⟨#Hg, #Hp⟩ ⟨%S, Hv, Hidx, %HPs⟩
     subst HPs
     wp_auto
-    wp_apply (wp_register_lit wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf m γ.n22 S ms
+    wp_apply (ServeMux.register.wp_proofLit wp_IndexAny wp_IndexByte wp_PathUnescape wp_Caller wp_Sprintf m γ.n22 S ms
       p (interface.mkOk net.http.HandlerFunc.ty #f) hp hnew hh hfn) $$ [Hv Hidx]
       as ⟨%S', %pp, Hv, Hidx, #Hel, %HS'⟩
     · iframe; iframe #

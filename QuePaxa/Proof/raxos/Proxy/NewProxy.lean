@@ -77,7 +77,7 @@ theorem newProxy_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (wp_slice_make2 (V := EpochTime) (W64 0)) as %et ⟨Het, Hetc⟩
   · ipureintro; word
   wp_apply (wp_make_bag_n (V := ClientBatchTime) (fun v => cbReqP γ v.batch') (W64 100000) (by word)) as %cbt ⟨%γcbt, #Hcbt⟩
-  wp_apply wp_Init_0 as %bm ⟨%kvm, #Hbmode, #HbkeyLen, #HbKV, Hkvm⟩
+  wp_apply Init.wp_proof0 as %bm ⟨%kvm, #Hbmode, #HbkeyLen, #HbKV, Hkvm⟩
   wp_apply (wp_make_bag_n (V := raxos.proto.client.ClientBatch) (cbReqP γ) (W64 100000) (by word)) as %crc ⟨%γcrc, #Hcrc⟩
   wp_apply (wp_map_make1 (K := GoString) (V := Bool)) as %ebm Hebm
   iStructNamed pr
@@ -273,10 +273,10 @@ theorem newProxy_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         wp_alloc cb0 as Hcb0
         wp_auto
         ipersist rpcTable
-        wp_apply wp_RegisterRPC pr_ptr rt ∅ _ (W8 1) $$ [$rpcTable $Hrt] as %rp1 ⟨Hrt, Hrp1⟩
+        wp_apply Proxy.RegisterRPC.wp_proof pr_ptr rt ∅ _ (W8 1) $$ [$rpcTable $Hrt] as %rp1 ⟨Hrt, Hrp1⟩
         wp_alloc cs0 as Hcs0
         wp_auto
-        wp_apply wp_RegisterRPC pr_ptr rt _ _ (W8 2) $$ [$rpcTable $Hrt] as %rp2 ⟨Hrt, Hrp2⟩
+        wp_apply Proxy.RegisterRPC.wp_proof pr_ptr rt _ _ (W8 2) $$ [$rpcTable $Hrt] as %rp2 ⟨Hrt, Hrp2⟩
         imod machineClockLb_min with #Hmclk5
         wp_apply (wp_time_Now _) $$ [$Hmclk5] as %t3 -
         wp_apply hu.UTC as %t4 -

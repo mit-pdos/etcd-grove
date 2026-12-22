@@ -67,7 +67,7 @@ theorem github_com.google.uuid.store_byte (a : Loc) (vs : List w8) (hvs : vs.len
 
 /-- `NewRandomFromReader(r)` on the default reader (`crypto/rand.Reader`'s value): some `UUID`, with a
 `nil` error (`io.ReadFull` of 16 bytes from it returns `16, nil`). -/
-theorem github_com.google.uuid.NewRandomFromReader.wp_default :
+theorem github_com.google.uuid.NewRandomFromReader.wp_proofDefault :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.google.uuid }}
       (App (Val (@! github_com.google.uuid.NewRandomFromReader)) (Val #crypto.internal.rand.defaultReader))
     {{ (u : github_com.google.uuid.UUID), RET (PairV #u #(interface.nil : GoInterface)); True }} := by
@@ -124,7 +124,7 @@ theorem github_com.google.uuid.NewRandomFromReader.wp_default :
 
 /-- `NewRandom()`: some `UUID`, with a `nil` error (`poolEnabled` is false: the reader's branch, on
 `rander`, the default reader). -/
-theorem github_com.google.uuid.NewRandom.wp_spec :
+theorem github_com.google.uuid.NewRandom.wp_proofSpec :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.google.uuid }}
       (App (Val (@! github_com.google.uuid.NewRandom)) (Val #()))
     {{ (u : github_com.google.uuid.UUID), RET (PairV #u #(interface.nil : GoInterface)); True }} := by
@@ -132,13 +132,13 @@ theorem github_com.google.uuid.NewRandom.wp_spec :
   ihave Hi := github_com.google.uuid.isInitialized_access $$ Hpkg
   icases Hi with ⟨#Hr, #Hpe⟩
   wp_auto
-  wp_apply github_com.google.uuid.NewRandomFromReader.wp_default as %u -
+  wp_apply github_com.google.uuid.NewRandomFromReader.wp_proofDefault as %u -
   try wp_auto
   iapply HΦ
   itrivial
 
 /-- `Must(u, nil)` returns `u`. -/
-theorem github_com.google.uuid.Must.wp_spec_nil (u : github_com.google.uuid.UUID) :
+theorem github_com.google.uuid.Must.wp_proofSpecNil (u : github_com.google.uuid.UUID) :
     {{ (True : IProp GF) }}
       (App (App (Val (@! github_com.google.uuid.Must)) (Val #u)) (Val #(interface.nil : GoInterface)))
     {{ RET #u; True }} := by
@@ -151,9 +151,9 @@ theorem github_com.google.uuid.Must.wp_spec_nil (u : github_com.google.uuid.UUID
 theorem github_com.google.uuid.New.wp_proof : github_com.google.uuid.New.spec (GF := GF) := by
   wp_start as #Hpkg
   wp_auto
-  wp_apply github_com.google.uuid.NewRandom.wp_spec as %u -
+  wp_apply github_com.google.uuid.NewRandom.wp_proofSpec as %u -
   try wp_auto
-  wp_apply github_com.google.uuid.Must.wp_spec_nil
+  wp_apply github_com.google.uuid.Must.wp_proofSpecNil
   try wp_auto
   iapply HΦ
   itrivial

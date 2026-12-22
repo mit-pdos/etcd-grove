@@ -1,7 +1,7 @@
 /-
 Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/events/SetFrameDecoder.lean (lab master
 915f964; notes/dsv-vr.md): the hub's `events.SetFrameDecoder.spec` is the package proof's
-`pkg/events/SetFrameDecoder.lean` (`wp_SetFrameDecoder`, the instance of the class
+`pkg/events/SetFrameDecoder.lean` (`SetFrameDecoder.wp_proof`, the instance of the class
 `SetFrameDecoderHyp` that `vsrwire`'s generated `Init.lean` takes): the hook's lock is events' package fact.
 -/
 module
@@ -27,7 +27,7 @@ variable [net.Assumptions] [π : NetProtoGS] [encoding.json.DecoderRep GF]
 variable [encoding.json.Assumptions] [models_lab.jsoncodec.JsonCodec GF]
 
 theorem events.SetFrameDecoder.wp' : events.SetFrameDecoder.spec (GF := GF) (hG := hG) :=
-  events.wp_SetFrameDecoder
+  events.SetFrameDecoder.wp_proof
 
 end proof
 

@@ -48,7 +48,7 @@ def peerOk (γ : QNames) (pr : peer) (j : Nat) : IProp GF :=
     recConn γ (j + 1) cc)
 
 /-- `findClientByName(rn)` for a configured name. -/
-theorem wp_findClientByName (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn : w64)
+theorem Proposer.findClientByName.wp_proof (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn : w64)
     (hrn : 1 ≤ sint.Z rn ∧ sint.Z rn ≤ cf.n) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ cf k p }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"findClientByName")) (Val #rn))
@@ -130,7 +130,7 @@ theorem wp_findClientByName (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (rn :
     rw [Hqn]; omega
 
 /-- `getRandomClient()`: some peer's client. -/
-theorem wp_getRandomClient (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) :
+theorem Proposer.getRandomClient.wp_proof (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ cf k p }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"getRandomClient")) (Val #()))
     {{ (pr : peer), RET #pr; ∃ j, peerOk γ pr j }} := by
@@ -158,13 +158,13 @@ theorem wp_getRandomClient (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) :
     iexists _
     iframe
     ipureintro; constructor <;> word
-  · wp_apply wp_findClientByName γ cf k p r Hr $$ [] as %pr Hpr
+  · wp_apply Proposer.findClientByName.wp_proof γ cf k p r Hr $$ [] as %pr Hpr
     · iframe #
     iapply HΦ
     iexact Hpr
 
 /-- `handleFetchRequest(message)`: registered batches. -/
-theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (msg : FetchRequest) :
+theorem Proposer.handleFetchRequest.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (msg : FetchRequest) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ cf k p ∗ fetchReqP msg }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleFetchRequest")) (Val #msg))
     {{ (r : FetchResposne), RET #r; fetchRespP γ r }} := by
@@ -200,7 +200,7 @@ theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   cases f
   · simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
     wp_auto
-    wp_apply wp_getRandomClient γ cf k p $$ [] as %pr ⟨%jr, Hpr⟩
+    wp_apply Proposer.getRandomClient.wp_proof γ cf k p $$ [] as %pr ⟨%jr, Hpr⟩
     · iframe #
     unfold peerOk
     icases Hpr with ⟨%l, %cc, ⟨%Hj, %Hprc⟩, #Hl, #Hccc⟩
@@ -216,7 +216,7 @@ theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     imod pbDecideRequestT_send_intro _ _ ids ?lit $$ [$Hpkg $«$a1» $Hids] with #Hsend
     case lit => exact ⟨rfl, rfl⟩
     have Hr : 1 ≤ jr + 1 ∧ jr + 1 ≤ nS := by omega
-    wp_apply wp_FetchBatches γ (jr + 1) l cc ctx _ _ ids $$ [] as %out %err Hres
+    wp_apply consensusClient.FetchBatches.wp_proof γ (jr + 1) l cc ctx _ _ ids $$ [] as %out %err Hres
     · iframe #
       isplitr
       · ipureintro; simpa [EtcdGrove.grpcMsgMax] using encDReq_len ids Hidl
@@ -395,7 +395,7 @@ theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   · simp only [Bool.not_true, intoVal_eq_iff, Bool.false_eq_true, _root_.decide_false, ↓reduceIte,
       _root_.decide_true]
     wp_auto
-    wp_apply wp_convertToClientBatches p c cps cbs $$ [] as %r ⟨%vs, #Hvs, %Hvl, #Hvr⟩
+    wp_apply Proposer.convertToClientBatches.wp_proof p c cps cbs $$ [] as %r ⟨%vs, #Hvs, %Hvl, #Hvr⟩
     · iframe #
     iapply HΦ
     unfold fetchRespP
@@ -414,7 +414,7 @@ theorem wp_handleFetchRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     iapply BigSepL.bigSepL_lookup (Φ := fun _ b => iprop(batchReg γ b.id b)) Hb $$ Hcreg
 
 /-- `handleDecisionRequest(decision)`. -/
-theorem wp_handleDecisionRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (d : Decision) :
+theorem Proposer.handleDecisionRequest.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : QNames) (cf : QConf) (k : Nat) (p : Loc) (d : Decision) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ proposerP γ cf k p ∗ decisionP γ d }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"handleDecisionRequest")) (Val #d))
     {{ RET #(); True }} := by
@@ -435,7 +435,7 @@ theorem wp_handleDecisionRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #Hoc := EtcdGrove.metadata.outgoingCtxOkC_bgFrom ctx $$ Hfrom
   ihave #Hom := EtcdGrove.metadata.outMD_bgFrom ctx $$ Hfrom
   ihave #Hcok := EtcdGrove.ctxOk_of_isContext ctx _ $$ [$Hctx $Hoc]
-  wp_apply wp_extractDecisionSlots γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec, %Hdslen, %Hdsok⟩
+  wp_apply Proposer.extractDecisionSlots.wp_proof γ p _ _ _ $$ [] as %dsl ⟨%sps, %ds, #Hsps, #Hspsr, #Hdec, %Hdslen, %Hdsok⟩
   · iframe #
   imod prop_decideds_idsShort γ ds $$ Hinv Hdec with %Hdshort
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") wg_ptr $$ wg with ⟨%γwg, Hwg⟩
@@ -481,7 +481,7 @@ theorem wp_handleDecisionRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       rw [Hprc]
       wp_auto
       have Hr : 1 ≤ sint.nat n + 1 ∧ sint.nat n + 1 ≤ nS := by word
-      wp_apply wp_InformDecision γ (sint.nat n + 1) lc cc ctx _ _ ds $$ [] as %o %e -
+      wp_apply consensusClient.InformDecision.wp_proof γ (sint.nat n + 1) lc cc ctx _ _ ds $$ [] as %o %e -
       · iframe #
         isplitr
         · ipureintro

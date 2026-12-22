@@ -31,7 +31,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- AuthDisable uses the same locked operations with either kind of close. -/
-theorem auth.authStore.AuthDisable.wp_batch
+theorem auth.authStore.AuthDisable.wp_proofBatch
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
     (hs : List AuthState) (Pre Post : IProp GF) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
@@ -219,7 +219,7 @@ theorem auth.authStore.AuthDisable.wp_tieB
   iintro %Φ ⟨#Hpkg, #Hinv, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hcs, %Hok, #Hcap⟩ HΦ
   icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (authDisableF en)) en sc0
     $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, Hforce, Hback⟩
-  iapply (auth.authStore.AuthDisable.wp_batch h_Info
+  iapply (auth.authStore.AuthDisable.wp_proofBatch h_Info
     st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
     hs Pre Post en sc0 be)
     $$ %Φ [$Hpkg $Hinv $Hown $HWR $Hw1 $Hw2 $Hw3 $Htpa $Hforce $HB $Hpre $Hstart $Hfinish $Hcap]

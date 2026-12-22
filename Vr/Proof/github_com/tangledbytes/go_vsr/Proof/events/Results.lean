@@ -40,7 +40,7 @@ variable [net.Assumptions] [π : NetProtoGS] [encoding.json.DecoderRep GF]
 variable [encoding.json.Assumptions] [C : models_lab.jsoncodec.JsonCodec GF]
 
 set_option goose.wp.extras true in
-theorem events.NewNetworkEvent.wp : events.NewNetworkEvent.spec (GF := GF) (hG := hG) := by
+theorem events.NewNetworkEvent.wp_proof : events.NewNetworkEvent.spec (GF := GF) (hG := hG) := by
   intro src ev
   wp_start
   wp_auto
@@ -62,14 +62,14 @@ theorem events.Event.ToWriter.wp
     (wp_Encode : encoding.json.Encoder.Encode_conn.spec (GF := GF) (hG := hG))
     (codec_ok : examples.vsrnet.codecOk (GF := GF) (hG := hG)) :
     events.Event.ToWriter.spec (GF := GF) (hG := hG) :=
-  events.Event.ToWriter.wp' wp_NewEncoder wp_Encode codec_ok
+  events.Event.ToWriter.wp_proof' wp_NewEncoder wp_Encode codec_ok
 
 theorem events.Event.FromDecoder.wp
     (wp_Decode_frame : events.Decoder.Decode_frame.spec (GF := GF) (hG := hG))
     (wp_Unmarshal : encoding.json.Unmarshal.spec (GF := GF) (hG := hG))
     (codec_ok : examples.vsrnet.codecOk (GF := GF) (hG := hG)) :
     events.Event.FromDecoder.spec (GF := GF) (hG := hG) :=
-  events.Event.FromDecoder.wp' wp_Decode_frame wp_Unmarshal codec_ok
+  events.Event.FromDecoder.wp_proof' wp_Decode_frame wp_Unmarshal codec_ok
 
 theorem events.SetFrameDecoder.wp : events.SetFrameDecoder.spec (GF := GF) (hG := hG) :=
   events.SetFrameDecoder.wp'

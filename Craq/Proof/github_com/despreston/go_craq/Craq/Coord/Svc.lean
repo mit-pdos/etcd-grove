@@ -28,7 +28,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_AddNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
+theorem coordinator.Coordinator.AddNode.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         isCoord cfg c ∗ joinTicket cfg.γ a }}
       (App (Val (c @!! go.GoType.PointerType coordinator.Coordinator.ty @!! go!"AddNode")) (Val #a))
@@ -36,7 +36,7 @@ theorem wp_AddNode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (cfg :
         (⌜err = interface.nil⌝ ∗ ∃ m : MetaV, metaPtr p (DFrac.own 1) m) ∨ errNE err }} := by
   wp_start as ⟨#Hc, Ht⟩
   wp_auto
-  wp_apply wp_addNode cfg c a ha $$ [Ht] as %p %err Hres
+  wp_apply coordinator.Coordinator.addNode.wp_proof cfg c a ha $$ [Ht] as %p %err Hres
   · iframe Hc Ht
   icases Hres with (⟨%Hnil, Hm⟩ | #Hany)
   · subst Hnil
@@ -73,14 +73,14 @@ theorem coordinator.coord_svc [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
   imodintro
   isplit
   · iintro %a %Φ %ha Ht HΦ
-    iapply wp_AddNode cfg c a ha $$ [Ht] HΦ
+    iapply coordinator.Coordinator.AddNode.wp_proof cfg c a ha $$ [Ht] HΦ
     iframe Hpkg Hc Ht
   isplit
   · iintro %k %sl %x %Q %Φ %hkx #Hsl HAU HΦ
-    iapply wp_Write Hassign Hcollect cfg c k sl x Q hkx $$ [HAU] HΦ
+    iapply coordinator.Coordinator.Write.wp_proof Hassign Hcollect cfg c k sl x Q hkx $$ [HAU] HΦ
     iframe Hpkg Hc Hsl HAU
   · iintro %a %Φ HΦ
-    iapply wp_RemoveNode cfg c a $$ [] HΦ
+    iapply coordinator.Coordinator.RemoveNode.wp_proof cfg c a $$ [] HΦ
     iframe Hpkg Hc
 
 end proof

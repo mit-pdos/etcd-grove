@@ -4,7 +4,7 @@ directory if not), `os.Stat(dir)` (its error returned), and an error naming both
 directory's permission bits (`Mode().Perm()`) are not `perm`; `nil` otherwise. In the tree's shared
 mode, `dir` the directory `J` (a spine to it, a fraction) and a fraction of the call permission: no
 effect, some error (`TouchDirAll`, its one caller, only logs it). Over the part's `os.Stat` model
-(`os.Stat.wp_dirS`: a `*fileStat` of some mode, or an error), `fileStat.Mode` and `FileMode.Perm`
+(`os.Stat.wp_proofDirS`: a `*fileStat` of some mode, or an error), `fileStat.Mode` and `FileMode.Perm`
 (translated) and `fmt.ErrorfStrs.spec` (the `FileMode` arguments). Proved in
 `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/CheckDirPermission.lean`. Lean-first
 (`wal-leaf5`).

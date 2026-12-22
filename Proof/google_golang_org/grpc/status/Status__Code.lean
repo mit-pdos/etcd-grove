@@ -24,9 +24,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : google_golang_org.grpc.internal.status.Assumptions]
 
-/-- `s.Code()` of a read-only status of code `c` returns `c` (`wp_Status_Code_ro`). -/
+/-- `s.Code()` of a read-only status of code `c` returns `c` (`Status.Code.wp_proofRo`). -/
 theorem status.Status.Code.wp_proof : status.Status.Code.spec (GF := GF) (hG := hG) :=
-  fun s c m => wp_Status_Code_ro s c m
+  fun s c m => Status.Code.wp_proofRo s c m
 
 end proof
 

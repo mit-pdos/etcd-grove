@@ -60,14 +60,14 @@ theorem raftpb.CloneEntry.wp_proof : raftpb.CloneEntry.spec (GF := GF) (hG := hG
   wp_auto
   wp_if_destruct
   · exact absurd rfl Hnn
-  wp_apply wp_cloneUint64 pt c.term $$ [$cT] as %pt' #cT'
-  wp_apply wp_cloneUint64 pi c.index $$ [$cI] as %pi' #cI'
+  wp_apply cloneUint64.wp_proof pt c.term $$ [$cT] as %pt' #cT'
+  wp_apply cloneUint64.wp_proof pi c.index $$ [$cI] as %pi' #cI'
   wp_if_destruct
   · have hty : c.type = none := Hpty.1 rfl
     ihave #cY' : optCell (GF := GF) (zero_val raftpb.Entry).Type' c.type $$ []
     · rw [hty]; simp only [optCell]; ipureintro; rfl
     wp_apply wp_cloneBytes_C ds c.data $$ [$Hd] as %ds' #Hd'
-    wp_apply wp_cloneUnknown us c.uf $$ [$Hub] as %us' Hus'
+    wp_apply cloneUnknown.wp_proof us c.uf $$ [$Hub] as %us' Hus'
     imod entPtsCC_of_struct «$r0_ptr» _ c ⊤ Huf $$ [«$r0» Hus'] with Hc'
     · iframe «$r0» Hus' cT' cI' cY' Hd'
     imodintro
@@ -86,7 +86,7 @@ theorem raftpb.CloneEntry.wp_proof : raftpb.CloneEntry.spec (GF := GF) (hG := hG
     ihave #cY' : optCell (GF := GF) «$r0_ptr» c.type $$ []
     · rw [ht]; simp only [optCell]; iexact Hty
     wp_apply wp_cloneBytes_C ds c.data $$ [$Hd] as %ds' #Hd'
-    wp_apply wp_cloneUnknown us c.uf $$ [$Hub] as %us' Hus'
+    wp_apply cloneUnknown.wp_proof us c.uf $$ [$Hub] as %us' Hus'
     imod entPtsCC_of_struct _ _ c ⊤ Huf $$ [«$r0» Hus'] with Hc'
     · iframe «$r0» Hus' cT' cI' cY' Hd'
     imodintro

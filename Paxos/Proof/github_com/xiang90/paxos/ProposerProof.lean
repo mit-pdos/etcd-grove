@@ -358,7 +358,7 @@ theorem pInv_pure (Γ : Names) (c : w64) (v : GoString) (σ : PState) :
 theorem domOK_size (M : GMap w64 GoInterface) (h : domOK M) : GMap.size M = nA := by
   rw [GMap.size_eq_length M accIds accIds_nodup (fun k => (h k).symm), accIds_length]
 
-theorem message.wp_number (m : message) :
+theorem message.number.wp_proof (m : message) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (m @!! message.ty @!! go!"number")) (Val #()))
     {{ RET #m.n'; True }} := by
@@ -366,7 +366,7 @@ theorem message.wp_number (m : message) :
   wp_auto
   wp_end
 
-theorem message.wp_proposalNumber (m : message) (h : m.typ' = W64 3) :
+theorem message.proposalNumber.wp_proof (m : message) (h : m.typ' = W64 3) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (m @!! message.ty @!! go!"proposalNumber")) (Val #()))
     {{ RET #m.prevn'; True }} := by
@@ -376,7 +376,7 @@ theorem message.wp_proposalNumber (m : message) (h : m.typ' = W64 3) :
   wp_auto
   wp_end
 
-theorem message.wp_proposalValue (m : message) (h : m.typ' = W64 3) :
+theorem message.proposalValue.wp_proof (m : message) (h : m.typ' = W64 3) :
     {{ isPkgInit (PROP := IProp GF) pkg }}
       (App (Val (m @!! message.ty @!! go!"proposalValue")) (Val #()))
     {{ RET #m.value'; True }} := by
@@ -386,7 +386,7 @@ theorem message.wp_proposalValue (m : message) (h : m.typ' = W64 3) :
   wp_auto
   wp_end
 
-theorem proposer.wp_n (pp : Loc) (id ls : w64) :
+theorem proposer.n.wp_proof (pp : Loc) (id ls : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pp.[proposer, go!"id"] ↦ id ∗
         pp.[proposer, go!"lastSeq"] ↦ ls }}
       (App (Val (pp @!! go.GoType.PointerType proposer.ty @!! go!"n")) (Val #()))
@@ -396,7 +396,7 @@ theorem proposer.wp_n (pp : Loc) (id ls : w64) :
   unfold nOf
   iapply HΦ; iframe
 
-theorem proposer.wp_majority (pp am : Loc) (M : GMap w64 GoInterface) (dq : DFrac)
+theorem proposer.majority.wp_proof (pp am : Loc) (M : GMap w64 GoInterface) (dq : DFrac)
     (hdom : domOK M) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pp.[proposer, go!"acceptors"] ↦ am ∗ am ↦${dq} M }}
       (App (Val (pp @!! go.GoType.PointerType proposer.ty @!! go!"majority")) (Val #()))
@@ -413,7 +413,7 @@ theorem ownMap_halves (am : Loc) (M : GMap w64 GoInterface) :
   rw [Qp.half_add_half] at h
   exact h
 
-theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PState)
+theorem proposer.majorityReached.wp_proof (pp : Loc) (id : w64) (nt am : Loc) (σ : PState)
     (hdom : domOK σ.M) (hent : entsOK σ.M σ.vN) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pFields pp id nt am σ }}
       (App (Val (pp @!! go.GoType.PointerType proposer.ty @!! go!"majorityReached")) (Val #()))
@@ -442,8 +442,8 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
     iNamed Hinv
     obtain ⟨m, rfl, -⟩ := hent key x Hkx.2
     wp_auto
-    wp_apply message.wp_number
-    wp_apply proposer.wp_n $$ [$id $lastSeq] as ⟨id, lastSeq⟩
+    wp_apply message.number.wp_proof
+    wp_apply proposer.n.wp_proof $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     have hnd := Hkeys.2.2
     have hlen : keys.length = nA := by rw [Hkeys.2.1, domOK_size _ hdom]
     have hi3 : i.toNat < nA := by
@@ -482,7 +482,7 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
   iintro Hinv Ham
   iNamed Hinv
   wp_auto
-  wp_apply proposer.wp_majority pp am σ.M _ hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
+  wp_apply proposer.majority.wp_proof pp am σ.M _ hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
   wp_if_destruct
   · iapply HΦ; unfold pFields; iframe
     ipureintro; intro
@@ -492,7 +492,7 @@ theorem proposer.wp_majorityReached (pp : Loc) (id : w64) (nt am : Loc) (σ : PS
   · iapply HΦ; unfold pFields; iframe
     ipureintro; intro h; cases h
 
-theorem proposer.wp_receivePromise (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id : w64)
+theorem proposer.receivePromise.wp_proof (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id : w64)
     (nt am : Loc) (σ : PState) (m : message)
     (htyp : m.typ' = W64 3) (hfrom : m.from' ∈ accIds) (hwf : msgWf m) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ isPaxos Γ ∗ pFields pp id nt am σ ∗ pInv Γ c v σ ∗
@@ -509,11 +509,11 @@ theorem proposer.wp_receivePromise (Γ : Names) (c : w64) (v : GoString) (pp : L
   wp_apply wp_map_lookup1 $$ Ham as Ham
   rw [hx]
   wp_auto
-  wp_apply message.wp_number
+  wp_apply message.number.wp_proof
   wp_method_call
   wp_call
   wp_auto
-  wp_apply message.wp_number
+  wp_apply message.number.wp_proof
   iapply fupd_wp
   imod (inv_pf_prop Γ ⊤ m.from' m.n' m.prevn' m.value' CoPset.subseteq_top) $$ Hpx Hpf
     with ⟨%hk0, Hkp⟩
@@ -535,7 +535,7 @@ theorem proposer.wp_receivePromise (Γ : Names) (c : w64) (v : GoString) (pp : L
     wp_auto
     wp_apply wp_mapInsert $$ Ham as Ham
     wp_method_call; wp_call; wp_auto
-    wp_apply message.wp_proposalNumber m htyp
+    wp_apply message.proposalNumber.wp_proof m htyp
     ihave #Hnew : entryOK Γ m.from' (interface.mkOk message.ty #m) $$ [Hpf]
     · unfold entryOK; iexists m
       isplitl []
@@ -547,7 +547,7 @@ theorem proposer.wp_receivePromise (Γ : Names) (c : w64) (v : GoString) (pp : L
       simp only [hk0', ↓reduceIte]
       icases Hkp with #Hkp
       wp_method_call; wp_call; wp_auto
-      wp_apply message.wp_proposalValue m htyp
+      wp_apply message.proposalValue.wp_proof m htyp
       wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
         (Val (LiteralValueV _)))
       iapply wp_slice_literal (V := GoInterface) (t := go.InterfaceType [])
@@ -565,9 +565,9 @@ theorem proposer.wp_receivePromise (Γ : Names) (c : w64) (v : GoString) (pp : L
       iintro -
       wp_auto
       wp_method_call; wp_call; wp_auto
-      wp_apply message.wp_proposalNumber m htyp
+      wp_apply message.proposalNumber.wp_proof m htyp
       wp_method_call; wp_call; wp_auto
-      wp_apply message.wp_proposalValue m htyp
+      wp_apply message.proposalValue.wp_proof m htyp
       ispecialize HΦ $$
         %(PState.mk σ.ls m.value' m.prevn' (<[m.from' := interface.mkOk message.ty #m]> σ.M))
       iapply HΦ
@@ -648,7 +648,7 @@ theorem outOK_zero (Γ : Names) : ⊢ outOK (GF := GF) Γ (zero_val message) := 
 abbrev prepMsg (id to n : w64) : message :=
   { from' := id, to' := to, typ' := W64 1, n' := n, prevn' := 0, value' := [] }
 
-theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ : PState)
+theorem proposer.prepare.wp_proof (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ : PState)
     (hid : id ∈ propIds) (hdom : domOK σ.M) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pFields pp id nt am σ }}
       (App (Val (pp @!! go.GoType.PointerType proposer.ty @!! go!"prepare")) (Val #()))
@@ -658,7 +658,7 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
   wp_start as Hf
   iNamed Hf
   wp_auto
-  wp_apply proposer.wp_majority pp am σ.M _ hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
+  wp_apply proposer.majority.wp_proof pp am σ.M _ hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
   have hmaj := maj_le; have hmaj1 := maj_pos; have hnA := nA_bounds
   wp_apply (wp_slice_make2 (V := message) (W64 (maj : Int))) as %sl ⟨Hsl, -⟩
   · ipureintro; word
@@ -698,13 +698,13 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
     iNamed Hinv
     have hkey : key ∈ accIds := (hdom key).1 (by rw [Hkx.2]; rfl)
     wp_auto
-    wp_apply proposer.wp_n pp id (σ.ls + W64 1) $$ [$id $lastSeq] as ⟨id, lastSeq⟩
+    wp_apply proposer.n.wp_proof pp id (σ.ls + W64 1) $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
     have hsl : sint.Z sl.len = maj := by have h1 := Hlen.1; have h2 := Hi.2.2; word
     rw [if_pos (by omega)]
     wp_apply wp_store_slice_index $$ [Hsl] as Hsl
     · iframe; ipureintro; omega
-    wp_apply proposer.wp_majority pp am σ.M _ hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
+    wp_apply proposer.majority.wp_proof pp am σ.M _ hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
     ihave #Hm' : outOK Γ (prepMsg id key (nOf (σ.ls + W64 1) id)) $$ []
     · unfold outOK msgOK
       simp only [hkey, ↓reduceIte]
@@ -757,7 +757,7 @@ theorem proposer.wp_prepare (Γ : Names) (pp : Loc) (id : w64) (nt am : Loc) (σ
 abbrev propMsg (id to n : w64) (w : GoString) : message :=
   { from' := id, to' := to, typ' := W64 2, n' := n, prevn' := 0, value' := w }
 
-theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id : w64)
+theorem proposer.propose.wp_proof (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id : w64)
     (nt am : Loc) (σ : PState) (hid : id ∈ propIds) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ pFields pp id nt am σ ∗ pInv Γ c v σ ∗
         propW Γ (nOf σ.ls id) σ.w }}
@@ -768,7 +768,7 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
   iNamed Hf
   iNamed Hinv
   wp_auto
-  wp_apply proposer.wp_majority pp am σ.M _ Hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
+  wp_apply proposer.majority.wp_proof pp am σ.M _ Hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
   have hmaj := maj_le; have hmaj1 := maj_pos; have hnA := nA_bounds
   wp_apply (wp_slice_make2 (V := message) (W64 (maj : Int))) as %sl ⟨Hsl, -⟩
   · ipureintro; word
@@ -811,18 +811,18 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
     have hkey : key ∈ accIds := (Hdom key).1 (by rw [Hkx.2]; rfl)
     obtain ⟨m, rfl, -⟩ := Hent key x Hkx.2
     wp_auto
-    wp_apply message.wp_number
-    wp_apply proposer.wp_n pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
+    wp_apply message.number.wp_proof
+    wp_apply proposer.n.wp_proof pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
     have hsl : sint.Z sl.len = maj := by have h1 := Hlen.1; have h2 := Hi.2.2; word
     wp_if_destruct
     · ihave #Hpf := entry_pfW Γ σ.M key m Hkx.2 (by rw [Hif]; exact hn0) $$ Hents
       rw [Hif]
-      wp_apply proposer.wp_n pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
+      wp_apply proposer.n.wp_proof pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
       rw [if_pos (by omega)]
       wp_apply wp_store_slice_index $$ [Hsl] as Hsl
       · iframe; ipureintro; omega
-      wp_apply proposer.wp_majority pp am σ.M _ Hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
+      wp_apply proposer.majority.wp_proof pp am σ.M _ Hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
       ihave #Hm' : outOK Γ (propMsg id key (nOf σ.ls id) σ.w) $$ []
       · unfold outOK msgOK
         simp only [hkey, ↓reduceIte]
@@ -867,7 +867,7 @@ theorem proposer.wp_propose (Γ : Names) (c : w64) (v : GoString) (pp : Loc) (id
           have := Hi.2.1
           word
         iexact Hms'
-    · wp_apply proposer.wp_majority pp am σ.M _ Hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
+    · wp_apply proposer.majority.wp_proof pp am σ.M _ Hdom $$ [$acceptors $Ham2] as ⟨acceptors, Ham2⟩
       wp_if_destruct
       · exfalso; have := Hi.2.1; word
       · unfold forMapPostcondition
@@ -926,7 +926,7 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
   iclear Hinv0 Hents0
   wp_for HI
   ihave %Hp := pInv_pure $$ Hinv
-  wp_apply proposer.wp_majorityReached pp id nt am σ Hp.1 Hp.2.1 $$ [$Hf] as %b ⟨Hf, %Hb⟩
+  wp_apply proposer.majorityReached.wp_proof pp id nt am σ Hp.1 Hp.2.1 $$ [$Hf] as %b ⟨Hf, %Hb⟩
   cases b
   · simp only [Bool.not_false, decide_true, ↓reduceIte]
     wp_auto
@@ -936,7 +936,7 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
     · cases ok
       · simp only [Bool.not_false]
         wp_auto
-        wp_apply proposer.wp_prepare Γ pp id nt am σ Hpre.1 Hp.1 $$ [$Hf] as %s %ms ⟨Hf, Hs, #Hms⟩
+        wp_apply proposer.prepare.wp_proof Γ pp id nt am σ Hpre.1 Hp.1 $$ [$Hf] as %s %ms ⟨Hf, Hs, #Hms⟩
         iNamed Hf
         rename_i iv_ptr
         irename : (iv_ptr ↦ Perennial.zero_val w64 : IProp GF) => Hiv
@@ -1021,7 +1021,7 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
       wp_auto
       rw [_root_.decide_eq_true Htyp.1]
       wp_auto
-      wp_apply proposer.wp_receivePromise Γ c v pp id nt am σ' mm Htyp.1 Htyp.2 Hwf
+      wp_apply proposer.receivePromise.wp_proof Γ c v pp id nt am σ' mm Htyp.1 Htyp.2 Hwf
         $$ [id lastSeq value valueN acceptors nt Ham] as %σ'' ⟨Hf, #Hinv'', %Hls''⟩
       · isplitl []
         · iexact Hpx
@@ -1071,8 +1071,8 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
     imodintro
     iNamed Hf
     wp_auto
-    wp_apply proposer.wp_n pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
-    wp_apply proposer.wp_majority pp am σ.M _ Hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
+    wp_apply proposer.n.wp_proof pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
+    wp_apply proposer.majority.wp_proof pp am σ.M _ Hdom $$ [$acceptors $Ham] as ⟨acceptors, Ham⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
       (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := GoInterface) (t := go.InterfaceType [])
@@ -1090,7 +1090,7 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
     · iframe
     iintro -
     wp_auto
-    wp_apply proposer.wp_n pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
+    wp_apply proposer.n.wp_proof pp id σ.ls $$ [$id $lastSeq] as ⟨id, lastSeq⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
       (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := GoInterface) (t := go.InterfaceType [])
@@ -1107,7 +1107,7 @@ theorem proposer.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
     · iframe
     iintro -
     wp_auto
-    wp_apply proposer.wp_propose Γ c v pp id nt am σ Hpre.1
+    wp_apply proposer.propose.wp_proof Γ c v pp id nt am σ Hpre.1
       $$ [id lastSeq value valueN acceptors nt Ham] as %s %ms ⟨Hf, Hs, #Hms⟩
     · isplitl [id lastSeq value valueN acceptors nt Ham]
       · unfold pFields; iframe

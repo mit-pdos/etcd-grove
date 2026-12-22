@@ -120,7 +120,7 @@ private theorem getVote_hsOptC (hGV : raftpb.HardState.GetVote.spec (GF := GF) (
     iframe Hpkg Hro
 
 /-- The builtin `max` of two `uint64`s: the larger (`catchUpHS`'s term). -/
-theorem wp_max_u64C (x y : w64) :
+theorem max.wp_proofU64C (x y : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions go.max [go.uint64, go.uint64])) (Val #x)) (Val #y))
     {{ RET #(if uint.Z x ≤ uint.Z y then y else x); True }} := by
@@ -343,7 +343,7 @@ theorem walSnapLit_ownInP (sp pi pt pc : Loc) (i t : w64) (cs : raftpb.ConfState
   · ipureintro; exact Hn
   ipureintro; exact ufWire_nil _
 
-theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
+theorem etcdserver.bootstrappedWAL.catchUpWithBackend.wp_proofWalCatchUpCUG (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (BR MR : GName → GoInterface → backend.Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
@@ -552,7 +552,7 @@ theorem walCatchUpCUG_holds (R : ImgR GF) (W : RestartWI GF) (C : CatchUpWI GF)
   wp_apply (getVote_hsOptC hGV v.st' σ.hs) $$ []
   · iexact Hhs
   (try wp_auto)
-  wp_apply (wp_max_u64C (metaTermOf D) rtt)
+  wp_apply (max.wp_proofU64C (metaTermOf D) rtt)
   (try wp_auto)
   -- `st`'s fields, `catchUpHS`'s raised term and vote
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hr0nn⟩

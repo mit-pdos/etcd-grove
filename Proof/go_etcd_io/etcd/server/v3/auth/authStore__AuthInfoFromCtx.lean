@@ -30,7 +30,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-/-- `IsAuthEnabled` is read with the reader's lower bound (`IsAuthEnabled.wp_lb`, proved outright in
+/-- `IsAuthEnabled` is read with the reader's lower bound (`IsAuthEnabled.wp_proofLb`, proved outright in
 `Fresh.lean`; not a callee hypothesis, which the linker would give the bound-free spec). -/
 theorem auth.authStore.AuthInfoFromCtx.wp_proof
     (h_FromIncomingContext : metadata.FromIncomingContext.spec (GF := GF) (hG := hG))
@@ -39,7 +39,7 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) := by
-  have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_lb (GF := GF) (hG := hG)
+  have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_proofLb (GF := GF) (hG := hG)
   intro st R M n ctx tok
   wp_start as ⟨#Hinv, Hen, #Hinc, #Hrdy, #Hda, #Hlb⟩
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []

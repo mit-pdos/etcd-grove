@@ -25,7 +25,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : time.Assumptions]
 
-theorem time.runtimeNano.atomic_wp_proof
+theorem time.runtimeNano.wp_proofAtomic
     (wp_now : time.now.atomicSpec (GF := GF) (hG := hG)) :
     time.runtimeNano.atomicSpec (GF := GF) (hG := hG) := by
   intro r Q

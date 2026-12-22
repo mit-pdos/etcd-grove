@@ -4,7 +4,7 @@ Ported from dsverify-lab examples/swiftpaxos/proof/Proof/swift/GetDescOwnerSteps
 /-
 **The owner-side ghost steps of `getCmdDescWith`** (round O1, sv-swa; D59 (3); table §3R10.7 T14's
 nested lookup "T26/T2'/T5l-T5r/T3'c/T4n/T4l/T4c with `descX`, `ρ = own iL j`"): what
-`wp_coreO` (GetDescOwner.lean) needs beyond `wp_coreD`'s lemmas, for a creator that holds an
+`wp_proofCoreO` (GetDescOwner.lean) needs beyond `wp_proofCoreD`'s lemmas, for a creator that holds an
 owner record's loan environment `envK` instead of the run loop's `γst` half.
 
 * `swift.envK_open`: both owner kinds' `envK` as one shape (loan token `iL`, receipt half
@@ -224,7 +224,7 @@ theorem swift.descInv_fqAgree (γ : sp.Names) (γd γn γout : GName) (g : swift
   iframe HWt HFQ HqF
   ipureintro; rfl
 
--- `swift.descRaw_mutex`: moved to NewDesc.lean (round 46, D60 O1-a: `wp_coreD` uses it).
+-- `swift.descRaw_mutex`: moved to NewDesc.lean (round 46, D60 O1-a: `wp_proofCoreD` uses it).
 
 end steps
 

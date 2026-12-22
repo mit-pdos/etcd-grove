@@ -26,7 +26,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem node.wp_New : node.wp_New.spec (GF := GF) (hG := hG) := by
+theorem node.New.wp_proof : node.wp_New.spec (GF := GF) (hG := hG) := by
   intro cfg a st γs f cc
   wp_start as ⟨#Hctx, %Ha, Hres, #Hst, HS, #Hfac, Hcc⟩
   wp_auto

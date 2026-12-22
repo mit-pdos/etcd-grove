@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/RemoveMatchFile.lean`, over `Exist`,
-`os.Stat.wp_dirS`, `ReadDir` and `fmt.ErrorfStrs.spec`. Lean-first (claim #34, stage 4).
+`os.Stat.wp_proofDirS`, `ReadDir` and `fmt.ErrorfStrs.spec`. Lean-first (claim #34, stage 4).
 -/
 module
 
@@ -35,7 +35,7 @@ theorem wp_statDir_errRM (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc :
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
         osCallPerm (callKey R p) qc }} := by
   iintro %Φ Hpre HΦ
-  wp_apply os.Stat.wp_dirS p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
+  wp_apply os.Stat.wp_proofDirS p R J dq qc $$ Hpre as %fi %err ⟨Hp, Hperm, -⟩
   iapply HΦ
   iframe
 

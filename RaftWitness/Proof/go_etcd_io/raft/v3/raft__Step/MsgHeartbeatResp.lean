@@ -1,7 +1,7 @@
 /- Port of election_proof/proof_raft__Step_helpers/proof_raft__Step_MsgHeartbeatResp.v.
 
-`Step`'s `MsgHeartbeatResp` branch. The three term cases are `wp_Step_Resp_gt`,
-`wp_Step_Resp_lt` (shared with `MsgAppResp`) and `wp_Step_MsgHeartbeatResp_eq`, each in
+`Step`'s `MsgHeartbeatResp` branch. The three term cases are `raft.Step.wp_proofRespGt`,
+`raft.Step.wp_proofRespLt` (shared with `MsgAppResp`) and `raft.Step.wp_proofMsgHeartbeatRespEq`, each in
 its own file so they check in parallel; this lemma only picks one. Proof structure, not
 specification: no `Module Type`, no `Parameter`; only `Proof/raft__Step.lean` may import
 this module.
@@ -71,7 +71,7 @@ theorem wp_Step_MsgHeartbeatResp (_P : raft.Step.Postulates (GF := GF) (hG := hG
   intro Hty Hto Hterm Hfnz Hfid Hwf
   wp_start_folded as ⟨Hphys, Hm⟩
   by_cases Hgt : uint.Z s.term < uint.Z m.Term'
-  · wp_apply (wp_Step_Resp_gt _P _Q c r id s ml m sn ctx rs ents .heartbeatResp (.inr ⟨Hty, rfl⟩) Hto Hterm
+  · wp_apply (raft.Step.wp_proofRespGt _P _Q c r id s ml m sn ctx rs ents .heartbeatResp (.inr ⟨Hty, rfl⟩) Hto Hterm
         Hgt Hwf) $$ [$Hpkg $Hphys $Hm] as %err %s' ⟨Hphys, %Hwf', %Href, %Herr, %Hfr, %Htm⟩
     iapply HΦ $$ %err %s'
     iframe Hphys
@@ -79,7 +79,7 @@ theorem wp_Step_MsgHeartbeatResp (_P : raft.Step.Postulates (GF := GF) (hG := hG
     obtain ⟨recv, Hrecv, Hstep⟩ := Href
     exact ⟨Hwf', ⟨[], recv, .inl rfl, Hrecv, Hstep⟩, Herr, Hfr, Htm⟩
   · by_cases Hlt : uint.Z m.Term' < uint.Z s.term
-    · wp_apply (wp_Step_Resp_lt _P _Q c r id s ml m sn ctx rs ents .heartbeatResp (.inr Hty) Hterm Hlt Hwf)
+    · wp_apply (raft.Step.wp_proofRespLt _P _Q c r id s ml m sn ctx rs ents .heartbeatResp (.inr Hty) Hterm Hlt Hwf)
         $$ [$Hpkg $Hphys $Hm] as %err %s' ⟨Hphys, %Hwf', %Href, %Herr, -, %Hfr, %Htm⟩
       iapply HΦ $$ %err %s'
       iframe Hphys
@@ -87,7 +87,7 @@ theorem wp_Step_MsgHeartbeatResp (_P : raft.Step.Postulates (GF := GF) (hG := hG
       obtain ⟨recv, Hrecv, Hstep⟩ := Href
       exact ⟨Hwf', ⟨[], recv, .inl rfl, Hrecv, Hstep⟩, Herr, Hfr, Htm⟩
     · have Hteq : m.Term' = s.term := by word
-      wp_apply (wp_Step_MsgHeartbeatResp_eq _P _Q c r id s ml m sn ctx rs ents Hlrd Hty Hto Hterm Hteq Hfnz
+      wp_apply (raft.Step.wp_proofMsgHeartbeatRespEq _P _Q c r id s ml m sn ctx rs ents Hlrd Hty Hto Hterm Hteq Hfnz
         Hfid Hwf) $$ [$Hpkg $Hphys $Hm] as %err %s' ⟨Hphys, %Hwf', %Href, %Herr, %Hfr, %Htm⟩
       iapply HΦ $$ %err %s'
       iframe Hphys

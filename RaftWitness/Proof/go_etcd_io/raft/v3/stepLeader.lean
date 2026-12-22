@@ -95,7 +95,7 @@ theorem stepLeader.wp_proof
     icases Hcc $$ %Hp with ⟨%cs, #Hcc⟩
     rw [show (if m.Type' = MsgProp then DFrac.own 1 else DFrac.discard) = DFrac.own 1 from
       if_pos Hp]
-    iapply wp_stepLeader_prop c wp_raft_bcastAppend wp_raft_appendEntry wp_raftLog_lastIndex
+    iapply stepLeader.wp_proofProp c wp_raft_bcastAppend wp_raft_appendEntry wp_raftLog_lastIndex
       wp_UnmarshalConfChange wp_UnmarshalConfChangeV2 wp_ConfChange_AsV2 wp_ConfChangeV2_AsV2
       wp_fmt_Sprintf wp_traceChangeConfEvent wp_GetType wp_Entry_GetType
       wp_Entry_GetData wp_EntryType_Enum wp_DescribeConfChange r id s ml m ents sn ctx rs cs k0 Hp
@@ -118,7 +118,7 @@ theorem stepLeader.wp_proof
   by_cases Hcq : m.Type' = MsgCheckQuorum
   · -- (2026-10-17) `MsgCheckQuorum`; (2026-10-20, witness support) a new subterm's entry
     -- raises the receipt
-    iapply wp_stepLeader_checkQuorum c wp_ProgressTracker_QuorumActive wp_ProgressTracker_Visit
+    iapply stepLeader.wp_proofCheckQuorum c wp_ProgressTracker_QuorumActive wp_ProgressTracker_Visit
       wp_raft_becomeFollower wp_GetType wp_raft_maybeStartNewSubterm r id s ml m ents ctx sn rs _ _ _
       Hcq (Hcqt Hcq) k0 $$ [Hphys Hm]
     · iframe
@@ -160,49 +160,49 @@ theorem stepLeader.wp_proof
   rcases Hty with Hty | Hty | Hty | Hty | Hty | Hty | Hty | Hty | Hty | Hty | Hty | Hty | Hty |
     Hty | Hty | Hty
   rotate_right 7
-  · iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inr (Or.inr (Or.inr Hty)))) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_rest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofRest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inl Hty) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_rest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofRest0 c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr Hty) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_report c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
+  · iapply stepLeader.wp_proofReport c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
       r id s ml m ents ctx sn rs _ _ _ (Or.inl Hty) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_report c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
+  · iapply stepLeader.wp_proofReport c wp_Progress_BecomeProbe wp_GetType wp_GetFrom wp_GetReject
       r id s ml m ents ctx sn rs _ _ _ (Or.inr Hty) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_transfer c wp_raft_sendAppend wp_raft_sendTimeoutNow
+  · iapply stepLeader.wp_proofTransfer c wp_raft_sendAppend wp_raft_sendTimeoutNow
       wp_raftLog_lastIndex wp_raft_abortLeaderTransfer wp_GetType wp_GetFrom
       r id s ml m ents ctx sn rs _ _ _ Hty Hlead (Hxft Hty) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
   · -- `MsgCheckQuorum`: above
     exact absurd Hty Hcq
-  · iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inl Hty) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_beat c wp_raft_bcastHeartbeat wp_GetType r id s ml m ents ctx sn rs
+  · iapply stepLeader.wp_proofBeat c wp_raft_bcastHeartbeat wp_GetType r id s ml m ents ctx sn rs
       _ _ _ Hty Hlead $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
   · obtain ⟨Hclen, Hcb⟩ := Hhr Hty
-    iapply wp_stepLeader_hbresp c wp_raft_sendAppend wp_raftLog_lastIndex wp_readOnly_recvAck
+    iapply stepLeader.wp_proofHbresp c wp_raft_sendAppend wp_raftLog_lastIndex wp_readOnly_recvAck
       wp_readOnly_maybeAdvance wp_raft_responseToReadIndexReq wp_raft_send wp_GetType wp_GetFrom
       wp_GetContext wp_GetTo r id s ml m ents ctx sn rs _ _ _ Hty Hlead
       (Hself (Or.inl Hty)) Hid (Hrdnz (Or.inl Hty)).1 Hclen Hcb $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_appresp c wp_raft_sendAppend wp_raft_maybeSendAppend
+  · iapply stepLeader.wp_proofAppresp c wp_raft_sendAppend wp_raft_maybeSendAppend
       wp_raft_bcastAppend wp_raft_maybeCommit wp_releasePendingReadIndexMessages
       wp_Progress_MaybeUpdate wp_Progress_MaybeDecrTo wp_Progress_BecomeProbe
       wp_Progress_BecomeReplicate wp_Progress_CanBumpCommit wp_Inflights_FreeLE
@@ -214,19 +214,19 @@ theorem stepLeader.wp_proof
     iframe
     iexact Hinit
   · exact absurd Hty Hp
-  · iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inl Hty)) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inr (Or.inl Hty))) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_noop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
+  · iapply stepLeader.wp_proofNoop c wp_GetType wp_GetFrom r id s ml m ents ctx sn rs _ _ _
       (Or.inr (Or.inr (Or.inr (Or.inl Hty)))) $$ [Hphys Hm] HΦ'
     iframe
     iexact Hinit
-  · iapply wp_stepLeader_readindex c
+  · iapply stepLeader.wp_proofReadindex c
       wp_raft_committedEntryInCurrentTerm wp_sendMsgReadIndexResponse wp_GetType
       r id s ml m ents ctx sn rs _ _ _ Hty Hlead
       (Hrdnz (Or.inr (Or.inr Hty))).2 (Hri Hty) $$ [Hphys Hm] HΦ'

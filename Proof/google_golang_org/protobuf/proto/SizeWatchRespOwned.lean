@@ -44,7 +44,7 @@ theorem proto.SizeWatchRespOwned.wp_proof
   wp_method_call
   wp_call
   wp_auto
-  have hm := wp_modelOf_pb (EtcdPb.pbWatchRespC (GF := GF)) hty l
+  have hm := modelOf.wp_proofPb (EtcdPb.pbWatchRespC (GF := GF)) hty l
   simp only [EtcdPb.pbWatchRespC_ty] at hm
   wp_apply hm
   wp_apply (wp_SizeOwnedV l v c ps false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩

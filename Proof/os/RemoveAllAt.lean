@@ -307,7 +307,7 @@ theorem os.model.wp_removeAllFrom_leafWith (pfd : w64) (ph : DirPhS) (p c : GoSt
     try wp_auto
     simp only [decide_eq_false h13, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.model.wp_pathErrorPtr_errnoV _ _ e he0 $$ Hsys as %pe Hpe
     iapply HΦ
@@ -343,7 +343,7 @@ theorem os.model.wp_removeAllFrom_leafWith (pfd : w64) (ph : DirPhS) (p c : GoSt
     by_cases he'20 : e' = W64 20
     · rw [decide_eq_true he'20]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ he0' $$ Hsys as %pe Hpe
       try wp_auto
@@ -353,7 +353,7 @@ theorem os.model.wp_removeAllFrom_leafWith (pfd : w64) (ph : DirPhS) (p c : GoSt
       ipureintro; exact hsubw
     rw [decide_eq_false he'20]
     try wp_auto
-    wp_apply os.wp_modelErrno
+    wp_apply os.modelErrno.wp_proof
     try wp_auto
     wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ he' $$ Hsys as %pe Hpe
     try wp_auto
@@ -377,7 +377,7 @@ theorem os.model.wp_removeAllFrom_leafWith (pfd : w64) (ph : DirPhS) (p c : GoSt
     by_cases hpn : pe = null
     · simp only [decide_eq_true hpn, Bool.not_true]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.model.wp_pathErrorPtr_errnoV _ _ _ he4 $$ Hsys as %pe' Hpe'
       iapply HΦ

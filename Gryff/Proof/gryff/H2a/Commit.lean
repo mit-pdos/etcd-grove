@@ -36,7 +36,7 @@ variable [strconvA : strconv.Assumptions] -- N-5
 set_option goose.wp.extras true
 
 /-- `updateCommitted(replica)`. -/
-theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s s' : RState)
+theorem EPaxosRMWHandler.updateCommitted.wp_proof' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) (xs : XS) (s s' : RState)
     (q : w32) (hq : 0 ≤ sint.Z q ∧ sint.Z q < model.nR) (hres : model.updateCommitted s q = some s') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ attrEnv k r gR h ∗
         epaxosOwn ρ h r xs s }}
@@ -226,7 +226,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) 
       · ipureintro; rfl
       iintro %_ ⟨-, -⟩
       wp_auto
-      wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+      wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
       wp_for_post
       iframe
       iexists (kk + 1), f, (array.mk 5 (cu'.arr.set (sint.Z (W64 (sint.Z q))).toNat (kk + 1)))
@@ -277,7 +277,7 @@ theorem wp_updateCommitted' (ρ : Repl2Names) (k : Fin model.nR) (r gR h : Loc) 
         · ipureintro; rfl
         iintro %_ ⟨-, -⟩
         wp_auto
-        wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+        wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
         wp_for_post
         iframe
         iexists (kk + 1), f, (array.mk 5 (cu'.arr.set (sint.Z (W64 (sint.Z q))).toNat (kk + 1)))

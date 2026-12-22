@@ -43,10 +43,10 @@ theorem status.Error.wp_proof
   ihave #Hproto : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
   wp_auto
-  wp_apply status.wp_New_statusAt c msg as %s #Hs
+  wp_apply status.New.wp_proofStatusAt c msg as %s #Hs
   wp_method_call
   wp_auto
-  wp_apply wp_Status_Code_ro s c msg
+  wp_apply Status.Code.wp_proofRo s c msg
   · iexact Hs
   have hc0 : c ≠ W32 0 := fun h => hc (by subst h; rfl)
   rw [decide_eq_false hc0]
@@ -108,7 +108,7 @@ theorem status.Error.wp_proof
       iexists s, c, msg
       iframe Hg
       iintro !> %target %m' %Ψ Ht HΨ
-      iapply (status.wp_Error_Is wp_Equal l s c msg target m' Ψ) $$ [$Hproto $s $Hs] Ht HΨ
+      iapply (status.Error.Is.wp_proof wp_Equal l s c msg target m' Ψ) $$ [$Hproto $s $Hs] Ht HΨ
     isplitr
     · ipureintro; exact ⟨hFm, hEr⟩
     ipureintro

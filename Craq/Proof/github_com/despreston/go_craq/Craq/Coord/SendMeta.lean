@@ -36,7 +36,7 @@ def sendPost (cfg : Cfg GF) (a : GoString) (b : Bool) (r : Role) (m : MetaV) (b'
   iprop((⌜err = interface.nil ∧ b = true ∧ b' = true⌝ ∗ updPost cfg.γ a r m) ∨
     (⌜b' = false⌝ ∗ models_lab.errPlain err))
 
-theorem wp_sendMeta (cfg : Cfg GF) (c n ptr : Loc) (a : GoString) (b : Bool) (dq : DFrac)
+theorem coordinator.Coordinator.sendMeta.wp_proof (cfg : Cfg GF) (c n ptr : Loc) (a : GoString) (b : Bool) (dq : DFrac)
     (m : MetaV) (r : Role) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
         nodeFacts cfg n a ∗ structFieldRef coordinator.node go!"connected" n ↦ b ∗

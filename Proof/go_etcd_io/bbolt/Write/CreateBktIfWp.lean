@@ -50,7 +50,7 @@ theorem cbi_ownMap_nonnull (l : Loc) (dq : DFrac) (m : GMap GoString Loc) :
   ipureintro
   intro h; subst h; simp [null] at Hp
 
-theorem Bucket.CreateBucketIfNotExists.wp_root
+theorem Bucket.CreateBucketIfNotExists.wp_proofRoot
     (hBw : Bucket.Bucket_w.spec (GF := GF) (hG := hG))
     (hCur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (hSeek : Cursor.seek_w.spec (GF := GF) (hG := hG))

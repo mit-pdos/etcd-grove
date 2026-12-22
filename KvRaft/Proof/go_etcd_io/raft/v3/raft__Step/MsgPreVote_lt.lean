@@ -42,7 +42,7 @@ set_option maxHeartbeats 2000000 in
 /-- `MsgPreVote` with `m.Term < r.Term`: the stale arm answers with a rejecting
 `MsgPreVoteResp` at `r.Term` (raft.go:1144-1152), a free message (`StepC.sendFree`);
 `r.Term > m.Term`, so it is not `0`. -/
-theorem wp_Step_MsgPreVote_lt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgPreVoteLt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :
