@@ -13,6 +13,7 @@ thread token of its goroutine). No trusted text: definitions and proved lemmas. 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealthDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.AlarmFactsRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunAdapt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealth
@@ -95,6 +96,50 @@ theorem etcdhttp.srvRdCall_healthLends (s : Loc) (E : apply.AEnv GF) (γr : Read
   iapply (threadTokFrom_succ (GF := GF) 3 (by omega)).2
   iframe
 
+/-- **The server the health endpoints check, from a started server's views.** -/
+theorem etcdhttp.healthSrv_of_read (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗
+      isServerReadM ρ.kv.au s E γr ∗ etcdhttp.healthReadSrv s E ρ γr ⊢ etcdhttp.healthSrv s E ρ γr := by
+  iintro ⟨#Hpkg, #Hq, #Hr, #Hrd⟩
+  iunfold etcdhttp.healthSrv
+  iframe Hrd
+  isplitr
+  · iapply (etcdhttp.srvAlarmsP_none_of_read hAlarms ρ.kv.au s E γr)
+    iframe #
+  isplitr
+  · ihave #H := (isServerReqM_split ρ.kv.au s E ρ).1 $$ Hq
+    icases H with ⟨⟨%v, #Hf⟩, -⟩
+    iunfold srvReqFieldsAtM at Hf
+    icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlead, -⟩
+    iunfold srvLeadInv
+    iunfold srvAtomicU64 at Hlead
+    iexact Hlead
+  iunfold isServerReadM at Hr
+  icases Hr with ⟨%v, #Hv⟩
+  iunfold srvReadFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hs, -⟩
+  iunfold srvStatusRO at Hs
+  icases Hs with ⟨-, -, #Hc⟩
+  iexact Hc
+
+/-- **What a completed read says, when nothing is asked of it.** -/
+theorem etcdhttp.healthFreshAt_true (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
+    ⊢ etcdhttp.healthFreshAt (GF := GF) E γr c (fun _ => iprop(True)) := by
+  unfold etcdhttp.healthFreshAt
+  iintro !> %γk -
+  iapply (ncfupd_fupd_l (E2 := ⊤))
+  imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
+  imodintro
+  iapply ncfupd_ret
+  iexists (fun _ => iprop(True)), []
+  iframe HF
+  isplitr
+  · iunfold kvDep; iright; ipureintro; rfl
+  iintro !> -
+  iapply ncfupd_ret
+  imodintro; itrivial
+
 /-- **The protocol `P` admits the mux's own answers**: its `404`, its `307`, and their headers. -/
 def etcdhttp.healthMuxAnsOk (P : http.Proto GF) : Prop :=
   (∀ (R : http.HReq) (γk : GName), ⊢ P.resp R γk (W64 404) http.notFoundBody) ∧
@@ -112,8 +157,9 @@ theorem etcdhttp.healthMux_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
         _root_.Perennial.net.http.ServeMux.ty) #m) := by
   iintro ⟨Hm, #Hr, #HL⟩
   iapply (hMux hgo m hs a Rs) $$ Hm
-  · iapply BigSepL.bigSepL_intro
-    iintro !> %i %reg %hreg
+  · iapply (BigSepL.bigSepL_forall_elim (PROP := IProp GF)
+      (Φ := fun _ (reg : GoString × GoInterface) => http.handlerFor H a Rs (hs.map Prod.fst) reg.1 reg.2))
+    iintro %i %reg %hreg
     iunfold etcdhttp.healthRegsOk at Hr
     iapply Hr $$ %reg %(List.mem_of_getElem? hreg) HL
   · iintro !> %R %γk %w %_ -
@@ -155,7 +201,7 @@ theorem etcdhttp.wp_HandleHealth_at [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt
         etcdhttp.healthServeAt s a ∗ http.muxOwn mux [] }}
       (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealth)) (Val #lg)) (Val #mux)) (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #s)))
     {{ RET #(); etcdhttp.healthMuxAt mux a }} := by
-  wp_start_folded as ⟨#Hpkg, #Hlg, #Hs, Hmux⟩
+  wp_start_folded as ⟨#Hlg, #Hs, Hmux⟩
   iunfold etcdhttp.healthServeAt at Hs
   icases Hs with ⟨%P, %E, %ρ, %γr, %c, %Fr, %hP, #Ha, #Hsrv, #Hfr, #Hrv, #Hrp, #Hc⟩
   wp_apply (wp_HandleHealth ⟨fun _ => P⟩ a lg mux s E ρ γr c Fr [] (fun p _ h => by simp at h) hP.1) $$ [Hmux]
@@ -174,7 +220,7 @@ theorem etcdhttp.wp_HandleHealth_at [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt
 
 /-- `http.Serve(l, mux)`, on the goroutine a member serves its health endpoints from. -/
 theorem etcdhttp.wp_ServeHealth_at (l : GoInterface) (mux : Loc) (a : GoString) :
-    {{ netListenerOpen l a ∗ etcdhttp.healthMuxAt mux a }}
+    {{ netListenerOpen (hG := hG) l a ∗ etcdhttp.healthMuxAt (GF := GF) mux a }}
       (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #(interface.mkOk (go.GoType.PointerType
         _root_.Perennial.net.http.ServeMux.ty) #mux)))
     {{ (err : GoInterface), RET #err; True }} := by
@@ -186,8 +232,8 @@ theorem etcdhttp.wp_ServeHealth_at (l : GoInterface) (mux : Loc) (a : GoString) 
     isplitl [Hl]
     · iunfold http.httpListenerAt
       iframe Hl Ha
-    iapply BigSepL.bigSepL_intro
-    iintro !> %i %x -; itrivial
+    iapply (BigSepL.bigSepL_forall_elim (PROP := IProp GF) (Φ := fun _ (_ : Unit) => iprop(True)))
+    iintro %i %x -; itrivial
   iapply HΦ; itrivial
 
 end serve
