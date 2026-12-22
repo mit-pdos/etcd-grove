@@ -66066,3 +66066,18 @@ survives its crashes), and the reply's revision is then at least `n - 1` (`n` a 
 `etcdRangeSpecV` (`etcdRangeSpecV_VF`, the pattern of `etcdPutSpecVW_none`), which every existing client keeps. The
 member turns `fl n` into a floor of its store before it runs the handler, holding `notCrashed`
 (`leasesRun_mono`'s step for the lease table). Auth-off table only: the health workload runs with auth off.
+
+### 2026-12-22, #102 item 9, a member's KV floor in the crash line's address and boot (untrusted; health lead)
+
+- **Specs.** `Serve_dist.kvNR.law`, `Serve_dist.kvNRim.law` (`Range`), `etcdSvcMaintW`/`maintAddrAt` (the crash line's service table),
+  `server.memberUpAt`, `serveLink`, `startBoth`, `Robust.memberPcViewAt`.
+- **Defect.** Too weak. A client that saw a member finish a quorum read learns nothing about that member's later serializable reads: the
+  member's bound (`etcdRangeSpecVF`) is at a name of one generation, and with auth and leases off a ready member's publication was
+  dropped (`memberUpAt` had a case of its own for that mode).
+- **Evidence.** The health workload (#102 7961490329) checks a serializable read after a healthy answer against a revision read before.
+- **Change.** `Range`'s law is at any floor `fl` the member keeps (`rangeFloorOk E fl`); the old text is its instance at
+  `fun _ => False`. The table and address name the member's floor (`kf : w64 → Option GName`, `none`: no floor).
+  `memberUpAt` gives the publication in every mode, one case fewer. The boot link carries the floor (`kvfloor`) across crashes beside the
+  auth and lease ones.
+- **Trust.** None: no axiom, trusted model or top-level statement mentions these.
+- **Decision.** Taken (untrusted).
