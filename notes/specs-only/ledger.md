@@ -66044,3 +66044,18 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
+
+### 2026-12-22, #102 item 9, which serializable `Range` can fail
+
+- **Spec.** `EtcdServer.Range.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range.lean`), its failure case.
+- **Defect.** Too weak. It allows a failed serializable read the read index's errors, mvcc's `ErrFutureRev` and `ErrCompacted`
+  and a cancelled context's error, whatever the request. So the health checks' serializable read (`etcdhttp/health.go`,
+  `readCheck`, `checkAPI`: keys only, limit 1, revision 0) cannot be shown to succeed.
+- **Evidence.** The read index runs only `if !r.Serializable`. At revision 0 mvcc reads at the transaction's own revision, which is
+  not below the compaction revision: `store.Compact` takes `s.mu`, which the read transaction holds shared (`kvstore.go`).
+  `rangeKeys` selects on `ctx.Done()` only in its loop over the bucket; a `CountOnly` or `FastKeysOnly` read answers from the index
+  before it (`kvstore_txn.go`). `doSerialize` reads no cancellation. What is left is an auth refusal.
+- **Change.** The failure case gains `rangeIndexWhy`: if the request is serializable, at revision 0 (or below), and answered from the
+  index (`rangeFromIndex`), the error is an auth refusal with its reason (`rangeWhy`). With auth off and no client-certificate
+  auth that reason is impossible (`v3rpc.readOff_rangeWhy`). A strengthening of a proved spec; no premise changes, nothing trusted.
+- **Decision.** Item lead's brief (zeldovich-proving-3, health).
