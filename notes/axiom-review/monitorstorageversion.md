@@ -56,7 +56,10 @@ package `etcdserver` (read, not checked).
 
 (The first two and the image are checked for 3.7.0; the rest by reading the statements.)
 
-## What remains after it
+## What remains after it: OPEN, a stored `3.8.1` arriving by snapshot
+
+**Status (2026-12-22): OPEN until #102 item 11's stage 2 closes it** (branch `p2-vermon2`). Until then
+`monitorStorageVersion.implOk` still claims more than the specs guarantee, with `clusterMMOk` in: by reading, no program built.
 
 The stored storage version is in no invariant: the image certificate leaves `meta/storageVersion` free and `svRangeSpec`
 returns any bytes. `newPlan` runs before `MinimalEtcdVersion` and returns an error for a stored minor above 3.8 or another
