@@ -715,7 +715,7 @@ theorem leaseEnts_servedP [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemO
   · iframe #
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   iunfold etcdstart.srvLeaseRdN at Hlr
-  icases Hlr with ⟨-, #Hlrd, #Hpool, #Hlmode, -⟩
+  icases Hlr with ⟨#Hprt, #Hlrd, #Hpool, #Hlmode, -⟩
   ihave #HLR := v3rpc.raftLeaseRead_serverP wp_ttl s E ρ γr (mvcc.api.mvccLeases E.γ) cs ms HT
       (Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))) $$ []
   · iframe #

@@ -310,8 +310,8 @@ theorem grpcRunNRMd_mono_upd {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
 /-- `grpcRunOkMd_of_pools`'s, for `grpcMethodNRMd` and `grpcRunNRMd`. -/
 theorem grpcRunNRMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
     (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep) (R₁ R₂ R₃ : IProp GF)
-    (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 5 ≤ threadBound GF) :
-    □ grpcMethodNRMd mh srv ics iprop(levelTok 0 ∗ R₁ ∗ R₂ ∗ R₃) Spec ∗
+    (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 6 ≤ threadBound GF) :
+    □ grpcMethodNRMd mh srv ics iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) Spec ∗
       threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢
     grpcRunNRMd mh srv ics Spec := by
@@ -319,7 +319,7 @@ theorem grpcRunNRMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   iunfold grpcMethodNRMd at Hm
   unfold grpcRunNRMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Htok, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
-  icases (threadTokBelowTop_levels0123 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4⟩
+  icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
   imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
   · iframe; iframe #
   imod threadPool.borrowL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 H2] with ⟨HR2, Hl2⟩
@@ -330,10 +330,10 @@ theorem grpcRunNRMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   · inext; iframe
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc HR with HR
   iapply wp_fupd
-  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [H0 HR Hctx Hrc Hd Hch HSpec]
+  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [H0 H4 HR Hctx Hrc Hd Hch HSpec]
   · iframe
   inext
-  iintro %resp %err ⟨⟨H0, HB1, HB2, HB3⟩, Hok, Herr, Hsrv, Hnr⟩
+  iintro %resp %err ⟨⟨H0, H4, HB1, HB2, HB3⟩, Hok, Herr, Hsrv, Hnr⟩
   imod threadPool.giveBackL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 Hl1 HB1] with H1
   · iframe; iframe #
   imod threadPool.giveBackL N₂ 2 γ₂ R₂ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp2 Hl2 HB2] with H2
@@ -344,7 +344,7 @@ theorem grpcRunNRMd_of_pools {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterfa
   iapply HΨ
   unfold callerSupplied
   iframe
-  iapply (threadTokBelowTop_levels0123 (GF := GF) HT).2
+  iapply (threadTokBelowTop_levels01234 (GF := GF) HT).2
   iframe
 
 end defs

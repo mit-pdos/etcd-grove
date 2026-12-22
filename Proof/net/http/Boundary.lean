@@ -1729,10 +1729,13 @@ the one caller needing it: `leasehttp.RenewHTTP`); the narrowest form, E's choic
 (`examples/premisefix/httphost`'s `keeps`, every grammar host, `GET` and `POST`; `TestLiteralPathBytes` for printable
 bytes, `TestLiteralPathControlFails` for the control bytes and 127, which make it fail). (#99 gate, 2026-12-19,
 #99 7874298880) Also the literal `"http://" ++ host ++ "/members/hashkv"`, as `corrupt.go`'s `HashByRev` builds it
-(`url + PeerHashKVPath`), the only other caller; the same evidence (`/members/hashkv` is in `httphost`'s `paths`). -/
+(`url + PeerHashKVPath`); the same evidence (`/members/hashkv` is in `httphost`'s `paths`). (2026-12-22, coordinator-E #102 7960823186) Also
+the literal `"http://" ++ host ++ "/leases/internal"`, as `EtcdServer.leaseTimeToLive` builds it
+(`url + leasehttp.LeaseInternalPrefix`, for `leasehttp.TimeToLiveHTTP`); the same evidence (`/leases/internal` is in
+`httphost`'s `paths`). -/
 def NewRequest_spec : Prop :=
   ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
-    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv"))) →
+    (u = urlOf host path ∨ (u = go!"http://" ++ host ++ path ∧ (path = go!"/leases" ∨ path = go!"/members/hashkv" ∨ path = go!"/leases/internal"))) →
     urlHostOk host → path.head? = some (W8 47) →
     (meth = go!"POST" ∨ meth = go!"GET") →
     ⊢ {{ bodyHas (GF := GF) body K }}

@@ -137,12 +137,6 @@ opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : va
 `EtcdServer.monitorStorageVersion.implOk`. -/
 opaque EtcdServer.monitorStorageVersion.impl [GooseExts] [GoGlobalContext] : val
 
-/-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
-*pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
-forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claims: `EtcdServer.leaseTimeToLive.implOk`,
-`EtcdServer.leaseTimeToLive.implOk_peerProto` (narrow R1, 2026-12-21: the same without `leasePeersOk`). -/
-opaque EtcdServer.leaseTimeToLive.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `bootstrap.go:343` (the fork's pin) `func bootstrapExistingClusterNoWAL(cfg config.ServerConfig, prt
 http.RoundTripper) (*bootstrappedCluster, error)`: `bootstrapCluster`'s branch for a member joining an existing
 cluster without a WAL (`bwal == nil && !cfg.NewCluster`, `bootstrap.go:328`): `cfg.VerifyJoinExisting()`, the local cluster from the

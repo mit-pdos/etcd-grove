@@ -168,7 +168,7 @@ theorem LeaseTimeToLiveResponse.PbModelMergeFrom.wp_proof
         ipureintro; rw [hsj]; exact hp
       iunfold leaseTTLRespDecSt at Hst
       icases Hst with ⟨%v1, Hl, Hh, %Hd1, ⟨%ps, Hps, Hpscap, Hbig⟩, Hu, Hucap⟩
-      iunfold keysFz at Hbig
+      iunfold keysOwn at Hbig
       try wp_auto
       wp_apply (wp_slice_literal_nonnull (V := w8) [])
       isplitr
@@ -177,7 +177,6 @@ theorem LeaseTimeToLiveResponse.PbModelMergeFrom.wp_proof
       wp_auto
       wp_apply wp_slice_append $$ [$Hql $Hqlc $Hx] as %d' ⟨Hcs, -, -⟩
       simp only [List.nil_append]
-      imod ownSlice_persist $$ Hcs with #Hcs
       try wp_auto
       wp_apply (wp_slice_literal_nonnull (V := GoSlice) [d'])
       isplitr
@@ -204,7 +203,7 @@ theorem LeaseTimeToLiveResponse.PbModelMergeFrom.wp_proof
         · ipureintro; exact Hd1
         iexists (ps ++ [d'])
         iframe Hps Hpscap
-        unfold keysFz
+        unfold keysOwn
         rw [hrk, List.take_add_one, hen]
         simp only [Option.toList_some, ← List.append_assoc]
         iapply BigSepL2.bigSepL2_snoc.2

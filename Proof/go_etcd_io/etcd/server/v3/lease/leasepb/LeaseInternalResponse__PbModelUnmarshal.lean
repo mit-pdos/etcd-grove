@@ -29,9 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasepb.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem LeaseInternalResponse.PbModelUnmarshal.wp_proof
+/-- **`specDec`**: the reset, then the decode. -/
+theorem LeaseInternalResponse.PbModelUnmarshal.wp_proofDec
     (wp_Decode : LeaseInternalResponse.PbModelDecode.spec (GF := GF) (hG := hG)) :
-    LeaseInternalResponse.PbModelUnmarshal.spec (GF := GF) (hG := hG) := by
+    LeaseInternalResponse.PbModelUnmarshal.specDec (GF := GF) (hG := hG) := by
   intro l b dq bs
   wp_start as ⟨Hl, Hb⟩
   iunfold leaseIntRespAny at Hl
@@ -68,7 +69,6 @@ theorem LeaseInternalResponse.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : leaseIntRespUfValid c' := leaseIntRespDecodeC_valid hd
-    imod (leaseIntRespDecSt_freeze l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show leaseIntRespDecodeC bs = some c' from hd]
@@ -76,7 +76,34 @@ theorem LeaseInternalResponse.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iexact Hst
+    iframe Hst
+    ipureintro; exact huf
+
+/-- `spec`: `specDec`, its message frozen (`leaseIntRespDecSt_freeze`). -/
+theorem LeaseInternalResponse.PbModelUnmarshal.wp_proof
+    (wp_Decode : LeaseInternalResponse.PbModelDecode.spec (GF := GF) (hG := hG)) :
+    LeaseInternalResponse.PbModelUnmarshal.spec (GF := GF) (hG := hG) := by
+  intro l b dq bs
+  iintro %Φ Hpre HΦ
+  iapply wp_fupd
+  iapply (LeaseInternalResponse.PbModelUnmarshal.wp_proofDec wp_Decode l b dq bs) $$ Hpre
+  inext
+  iintro %err ⟨Hb, Hr⟩
+  cases hc : leaseIntRespDecodeC bs with
+  | none =>
+    simp only
+    imodintro
+    iapply HΦ
+    iframe Hb
+    iexact Hr
+  | some c =>
+    simp only
+    icases Hr with ⟨%He, Hst, %Hu⟩
+    imod (leaseIntRespDecSt_freeze l c Hu ⊤) $$ Hst with Hst
+    imodintro
+    iapply HΦ
+    iframe Hb Hst
+    ipureintro; exact He
 
 end proof
 

@@ -417,6 +417,14 @@ theorem srvLeaseRd_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
   · iapply lease.srvInv_lessorRd s E m $$ H
   · iapply lease.srvInvAt_lessorRd s E m σ₀ $$ H
 
+/-- **The peers' round tripper, from `srvLeaseRd`** (what `leaseTimeToLive`'s forwarding takes, 2026-12-22). -/
+theorem srvLeaseRd_peerRt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    srvLeaseRd (GF := GF) s E m ⊢ srvPeerRt s := by
+  unfold srvLeaseRd
+  iintro ⟨%on, #H | ⟨-, %σ₀, #H⟩⟩
+  · iapply lease.srvInv_peerRt s E m $$ H
+  · iapply lease.srvInvAt_peerRt s E m σ₀ $$ H
+
 /-- **`srvLeaseRd` from a first start's lessor** (`NewServer.spec`'s `lease.srvInv`). -/
 theorem srvLeaseRd_of_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (on : Bool) :
     lease.srvInv s E m ⊢ srvLeaseRd (GF := GF) s E m := by

@@ -64,6 +64,34 @@ instance keysFz_persistent (ss : List GoSlice) (ks : List (List w8)) : Persisten
 instance keysFz_timeless (ss : List GoSlice) (ks : List (List w8)) : Timeless (keysFz (GF := GF) ss ks) := by
   unfold keysFz; infer_instance
 
+/-- **The elements of a repeated `bytes` field, owned** (as the decoder and the merge make them, each a fresh copy). -/
+def keysOwn (ss : List GoSlice) (ks : List (List w8)) : IProp GF :=
+  iprop([∗list] s;k ∈ ss;ks, s ↦* k)
+
+open Iris.ProofMode in
+/-- **Owned elements, frozen.** -/
+theorem keysOwn_freeze (ss : List GoSlice) (E : CoPset) : ∀ ks : List (List w8),
+    keysOwn (GF := GF) ss ks ⊢ |={E}=> keysFz ss ks := by
+  unfold keysOwn keysFz
+  induction ss with
+  | nil =>
+    intro ks
+    cases ks with
+    | nil => iintro -; imodintro; iapply BigSepL2.bigSepL2_nil.2; itrivial
+    | cons k ks => iintro H; ihave %h := BigSepL2.bigSepL2_length $$ H; simp at h
+  | cons s ss ih =>
+    intro ks
+    cases ks with
+    | nil => iintro H; ihave %h := BigSepL2.bigSepL2_length $$ H; simp at h
+    | cons k ks =>
+      iintro H
+      icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hk, H⟩
+      imod ownSlice_persist $$ Hk with #Hk
+      imod (ih ks) $$ H with #H
+      imodintro
+      iapply BigSepL2.bigSepL2_cons.2
+      iframe Hk H
+
 open Iris.ProofMode in
 /-- Two frozen element lists at the same slices agree. -/
 theorem keysFz_agree (ss : List GoSlice) : ∀ ks1 ks2 : List (List w8),
@@ -231,12 +259,12 @@ def leaseTTLRespOwnFresh (l : Loc) (c : LeaseTTLRespC) : IProp GF :=
 def leaseTTLRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.LeaseTimeToLiveResponse, l ↦ v)
 
 /-- **A `*LeaseTimeToLiveResponse` at `l` holding `c` while it is decoded or merged into**, its sub-message and
-its slice owned, its elements frozen. -/
+its slice and its elements owned. -/
 def leaseTTLRespDecSt (l : Loc) (c : LeaseTTLRespC) : IProp GF :=
   iprop(∃ v : etcdserverpb.LeaseTimeToLiveResponse,
     l ↦ v ∗ optHdrDec v.Header' c.header ∗
     ⌜v.ID' = c.id ∧ v.TTL' = c.ttl ∧ v.GrantedTTL' = c.grantedTtl⌝ ∗
-    (∃ ss : List GoSlice, v.Keys' ↦* ss ∗ ownSliceCap GoSlice v.Keys' (DFrac.own 1) ∗ keysFz ss c.keys) ∗
+    (∃ ss : List GoSlice, v.Keys' ↦* ss ∗ ownSliceCap GoSlice v.Keys' (DFrac.own 1) ∗ keysOwn ss c.keys) ∗
     v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
 
 open Iris.ProofMode in
@@ -254,6 +282,7 @@ theorem leaseTTLRespDecSt_freeze (l : Loc) (c : LeaseTTLRespC) (hu : leaseTTLRes
       iapply (hdrDecSt_freeze _ h (hu1 h hh) E)
       iexact Hh
   imod Hh' with Hh
+  imod (keysOwn_freeze ss E c.keys) $$ Hks with Hks
   imodintro
   iexists v.sizeCache', v.Header', v.Keys', ss, v
   iframe Hl Hh Hks

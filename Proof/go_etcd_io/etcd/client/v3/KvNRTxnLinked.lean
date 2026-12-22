@@ -727,11 +727,9 @@ theorem etcd_txnRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   ihave #Ht := etcd_txnHandlerNR p s E ρ γr wl cid mid n (fun _ => hρ) (fun _ => hn) hau $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Ht1 := grpcHandlerNRMd_slot _ (etcdRunSlot s E γr)
-    iprop(etcdKVSlot s E γr ∗ srvLgReader s) iprop(True) _
-    (by iintro H; isplitl [H]
-        · iapply (etcdRunSlot_split s E γr).2; iexact H
-        itrivial)
-    (by iintro ⟨H, -⟩; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Ht
+    iprop(etcdKVSlot s E γr ∗ srvLgReader s) (levelTok 4) _
+    (by iintro H; iapply (etcdRunSlot_split s E γr).2; iexact H)
+    (by iintro H; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Ht
   ihave #Hqt := quotaKV_txnHandlerNRMd (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m

@@ -43,7 +43,7 @@ authenticated and the check passed relative to `n`, with `r.Keys` the key check'
 response or the not-found response alike (auth-lease S4, Freeze §4.4 F4, §10 T1); on an error `nil`. The request is owned (`r ↦{dq} v`), not the gRPC
 wire model's persistent fields (`pbLeaseGrantRequest.recv`'s form): the stage that links the
 handler to the gRPC server reconciles them. (k8s 7f-4, T-h6) The context holds nothing at net/http's
-keys (`http.netCtxOk`, which grpc's run context gives: `netCtxOk_of_runCtx`). (k8s 7f-4, Addendum T-k)
+keys (`http.netCtxOkC`, which grpc's run context gives: `netCtxOkC_of_runCtx`). (k8s 7f-4, Addendum T-k)
 Its causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`: `ctxCauseOk_of_runCtx`). -/
 abbrev v3rpc.LeaseServer.LeaseTimeToLive.spec : Prop :=
   ∀ (p s : Loc) (A : v3rpc.KVAns GF) (cid mid : w64) (E : apply.AEnv GF) (γl : GName)
@@ -53,7 +53,7 @@ abbrev v3rpc.LeaseServer.LeaseTimeToLive.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.raftLeaseRead au s E γl S A.revR ∗ S ∗ A.revR ∗
       context.isContext ci cd ∗ context.libCtxOk ci ∗
-      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOk ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗ v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m ∗
       r ↦{dq} v }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.LeaseServer.ty @!! go!"LeaseTimeToLive"))
       (Val #(GoInterface.ok ci))) (Val #r))

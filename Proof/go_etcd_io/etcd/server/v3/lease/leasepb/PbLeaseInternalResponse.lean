@@ -132,13 +132,14 @@ def optTtlRespDec (p : Loc) : Option LeaseTTLRespC → IProp GF
 
 open Iris.ProofMode in
 /-- **A decoded `LeaseTimeToLiveResponse`, frozen** (its unknown fields valid at every level): its `Header`
-frozen (`hdrDecSt_freeze`), its fields and its slice of keys persisted (the keys are frozen already), its
+frozen (`hdrDecSt_freeze`), its fields and its slice of keys persisted (its keys too, `keysOwn_freeze`), its
 hidden fields' invariant allocated. -/
 theorem ttlRespDecSt_freeze (l : Loc) (c : LeaseTTLRespC) (hu : leaseTTLRespUfValid c) (E : CoPset) :
     leaseTTLRespDecSt (GF := GF) l c ⊢ |={E}=> leaseTTLRespRoC l c := by
   obtain ⟨hu0, hu1⟩ := hu
   unfold leaseTTLRespDecSt leaseTTLRespRoC leaseTTLRespSubs
-  iintro ⟨%v, Hl, Hh, %Hd, ⟨%ss, Hss, -, #Hks⟩, HUs, -⟩
+  iintro ⟨%v, Hl, Hh, %Hd, ⟨%ss, Hss, -, Hks⟩, HUs, -⟩
+  imod (keysOwn_freeze ss E c.keys) $$ Hks with #Hks
   ihave Hh' : |={E}=> optHdr (GF := GF) v.Header' c.header $$ [Hh]
   · cases hh : c.header with
     | none => simp only [optHdrDec, optHdr]; iintro; iexact Hh

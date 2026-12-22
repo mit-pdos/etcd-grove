@@ -114,7 +114,7 @@ theorem LeaseInternalResponse.PbModelDecodeField.wp_proof
                · iapply ownSlice_nil
                isplitr
                · iapply ownSliceCap_nil
-               unfold keysFz
+               unfold keysOwn
                iapply BigSepL2.bigSepL2_nil.2; itrivial
              isplitr
              · iapply ownSlice_nil

@@ -204,6 +204,16 @@ theorem memberLeaseAt_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
   iintro ⟨%σ₀, #H⟩
   iapply lease.srvInvAt_lessorRd s E m σ₀ $$ H
 
+omit package_sem in
+/-- The peers' round tripper of a member's lease part (`leaseTimeToLive`'s forwarding). -/
+theorem memberLeaseAt_peerRt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    memberLeaseAt s E m ⊢ srvPeerRt s := by
+  unfold memberLeaseAt
+  split
+  · exact srvLeaseRd_peerRt s E m
+  iintro ⟨%σ₀, #H⟩
+  iapply lease.srvInvAt_peerRt s E m σ₀ $$ H
+
 theorem memberLeaseAt_of_snapshot (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (σ₀ : lease.LSnap) :
     lease.srvInvAt s E m σ₀ ⊢ memberLeaseAt s E m := by
   iintro Hinv

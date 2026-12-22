@@ -13,7 +13,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.TimeToLiveHTTP
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.readResponse
-public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
+public import Spec.google_golang_org.protobuf.proto.UnmarshalLeaseIntResp
 public import Spec.google_golang_org.protobuf.proto.MarshalPb
 public import Spec.bytes.NewReader
 public import Spec.fmt.ErrorfPlain
@@ -136,9 +136,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 theorem leasehttp.TimeToLiveHTTP.wp_proof
     (hMar : proto.MarshalPb.spec (GF := GF) (hG := hG))
-    (hUnm : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+    (hUnm : proto.UnmarshalLeaseIntResp.spec (GF := GF) (hG := hG))
     (hKIq : PbCodecOk (EtcdPb.pbLeaseIntReqC (GF := GF)))
-    (hKIp : PbCodecOk (EtcdPb.pbLeaseIntRespC (GF := GF)))
     (hNR : bytes.NewReader.spec (GF := GF) (hG := hG))
     (hNewRequest : http.NewRequest_spec (GF := GF))
     (hSet : http.HeaderSetPtr_spec (GF := GF))
@@ -170,7 +169,7 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   wp_apply (hNewRequest go!"POST" url
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
       (.fixed (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) host
-      leaseInternalPath (Or.inl hurl) hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
+      leaseInternalPath (Or.inr ⟨hurl, Or.inr (Or.inr rfl)⟩) hhost (by unfold leaseInternalPath; decide) (Or.inl rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas
@@ -382,30 +381,40 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
   ihave %Hbody := httl (leasehttp.ttlHReq host
       (pbEncC (EtcdPb.pbLeaseIntReqC (GF := GF)) ⟨some ⟨id, keys, []⟩, []⟩)) γk bs rfl rfl $$ Hw
   obtain ⟨c, hbs, hufv, t, h, ht, hh⟩ := Hbody
-  have hcv : (EtcdPb.pbLeaseIntRespC (GF := GF)).data.ufValid c :=
-    (EtcdPb.pbLeaseIntRespC_ufValid c).2 hufv
-  have hU := hUnm EtcdPb.pbLeaseIntRespC hKIp b bs (DFrac.own 1) «$r0_ptr»
-  simp only [EtcdPb.pbLeaseIntRespC_ty, EtcdPb.pbLeaseIntRespC_blank] at hU
-  wp_apply hU $$ [$Hb $«$r0»] as %uerr ⟨-, %Hun, Hdec⟩
-  have huerr : uerr = GoInterface.nil := Hun ⟨c, trivial, hcv, hbs⟩
+  ihave %Hbl := ownSlice_len $$ Hb
+  have hdec : EtcdPb.leaseIntRespDecodeC bs = some c := by
+    subst hbs
+    have hl := EtcdPb.leaseIntRespEnc_length c
+    refine EtcdPb.leaseIntRespDecodeC_enc c hufv ?_
+    have h1 := Hbl.1
+    rw [← hl, h1]; unfold sint.nat; word
+  have hkl : ∀ k ∈ t.keys, k.length < 2 ^ 63 - 1 := by
+    intro k hk
+    have h1 := EtcdPb.bytesRepSize_mem_le t.keys k hk
+    have h2 : k.length ≤ EtcdPb.bytesRecSize k := by unfold EtcdPb.bytesRecSize; omega
+    have h3 : EtcdPb.bytesRepSize t.keys ≤ EtcdPb.leaseTTLRespSize t := by
+      unfold EtcdPb.leaseTTLRespSize; omega
+    have h4 : EtcdPb.leaseTTLRespSize t ≤ EtcdPb.leaseIntRespSize c := by
+      unfold EtcdPb.leaseIntRespSize; rw [ht]; simp only [Option.map_some, EtcdPb.optLenSize]; omega
+    have h5 := EtcdPb.leaseIntRespEnc_length c
+    rw [← hbs] at h5
+    have h6 := Hblen
+    unfold leasehttp.maxRespSize at h6
+    omega
+  wp_apply hUnm b bs (DFrac.own 1) «$r0_ptr» _ $$ [$Hb $«$r0»] as %uerr ⟨-, Hdec⟩
+  rw [hdec]
+  simp only
+  icases Hdec with ⟨%huerr, Hc, -⟩
   subst huerr
-  ihave ⟨%c', Hc, %Hc'⟩ := Hdec $$ %rfl
-  have hc' : c' = c := Hc'.2.2.2 c trivial hcv hbs
-  subst c'
   try wp_auto
   -- `lresp.LeaseTimeToLiveResponse.ID`: the decoded time-to-live response's
-  iunfold EtcdPb.leaseIntRespOwnC at Hc
-  iunfold EtcdPb.leaseIntRespOwnP at Hc
-  icases Hc with ⟨%sc, %ph, %rv, Hq, %Hqv, #Hopt, Huf⟩
-  obtain ⟨Hph, Hsc, Huf0⟩ := Hqv
-  subst Hph
-  ihave #Hopt1 : EtcdPb.optTtlResp (GF := GF) rv.LeaseTimeToLiveResponse' (some t) $$ []
-  · rw [← ht]; iexact Hopt
-  iunfold EtcdPb.optTtlResp at Hopt1
-  iunfold EtcdPb.leaseTTLRespRoC at Hopt1
-  icases Hopt1 with ⟨-, #Hsubs, -, -⟩
-  iunfold EtcdPb.leaseTTLRespSubs at Hsubs
-  icases Hsubs with ⟨%hph, %ks, %ss, -, #HID, -⟩
+  iunfold EtcdPb.leaseIntRespDecSt at Hc
+  icases Hc with ⟨%rv, Hq, Hopt, Huf⟩
+  rw [ht]
+  iunfold EtcdPb.optTtlRespDec at Hopt
+  iunfold EtcdPb.leaseTTLRespDecSt at Hopt
+  icases Hopt with ⟨%tv, Ht, Hth, %Htv, Hts⟩
+  obtain ⟨Hid, Httl, Hgr⟩ := Htv
   ihave %Hnn := typedPointsto_not_null $$ Hq
   iStructNamed Hq
   try wp_auto
@@ -422,13 +431,16 @@ theorem leasehttp.TimeToLiveHTTP.wp_proof
     · ipureintro; rfl
     iexists c
     isplitl
-    · iunfold EtcdPb.leaseIntRespOwnC
-      iexists sc, rv.LeaseTimeToLiveResponse'
-      iunfold EtcdPb.leaseIntRespOwnP
+    · iunfold EtcdPb.leaseIntRespDecSt
       iexists rv
-      iframe Hq Huf Hopt
-      ipureintro; exact ⟨rfl, Hsc, Huf0⟩
-    · ipureintro; exact ⟨hufv, t, h, ht, hh, rfl⟩
+      rw [ht]
+      iunfold EtcdPb.optTtlRespDec
+      iunfold EtcdPb.leaseTTLRespDecSt
+      iframe Hq Huf
+      iexists tv
+      iframe Ht Hth Hts
+      ipureintro; exact ⟨Hid, Httl, Hgr⟩
+    · ipureintro; exact ⟨hufv, t, h, ht, hh, by first | exact Hid.symm.trans Hif | (rw [← Hid]; assumption) | simp_all, hkl⟩
   · -- another `ID`: `fmt.Errorf("lease: TTL id mismatch")`
     ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
     · iPkgInit

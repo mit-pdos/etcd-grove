@@ -342,11 +342,11 @@ theorem etcd_compactRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #Hc := etcd_compactHandlerNR p s E ρ γr wl cid mid n hρ hau $$ []
   · iframe #
   ihave #Hc1 := grpcHandlerOwnNRMd_slot _ _ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)
-    (srvBemuReader s) _
+    iprop(srvBemuReader s ∗ levelTok 4) _
     (by unfold v3rpc.quotaRd; iintro ⟨HK, Hl, Hb⟩; iframe Hb
         iapply (etcdRunSlot_split s E γr).2; iframe)
-    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
-        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hc
+    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb, H4⟩
+        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ [$H $H4]; iframe) $$ Hc
   ihave #Hqc := quotaKV_promotedHandlerOwnNRMd (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid)) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"Compact" inferInstance $$ [Hq Hc1]

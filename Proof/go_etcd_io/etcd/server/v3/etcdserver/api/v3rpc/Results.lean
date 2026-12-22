@@ -2855,8 +2855,8 @@ theorem raftLeaseRead_server [HasExt reflectExt] [ExtSemantics clockExt] [ClockS
     (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
-        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ∗ srvHeaderFacts s cs ms ⊢
+      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0 ∗ levelTok 4 ∗ srvReadReader s γr)
         (mvcc.api.mvccReaders E.γ 1) :=
   raftLeaseRead_of_server EtcdServer.wp_LeaseTimeToLive EtcdServer.wp_LeaseLeases
     s E ρ γr γl cs ms hT hR hP
@@ -2870,8 +2870,8 @@ theorem raftLeaseRead_serverP [HasExt reflectExt] [ExtSemantics clockExt] [Clock
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
-        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
+        srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ∗ srvHeaderFacts s cs ms ⊢
+      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0 ∗ levelTok 4 ∗ srvReadReader s γr)
         (mvcc.api.mvccReaders E.γ 1) :=
   raftLeaseRead_of_serverP
     (EtcdServer.LeaseTimeToLive.wp_proofPeer EtcdServer.wp_requireAuthInfoC EtcdServer.wp_checkLeaseTimeToLive

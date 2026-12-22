@@ -89,7 +89,7 @@ theorem HashByRev.wp_proof
   wp_apply (hNewRequest go!"GET" (url ++ go!"/members/hashkv")
       (interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #lr)
       (.fixed (hkvReqJson rev)) host hkvPath
-      (Or.inr ⟨by rw [hurl]; simp [hkvPath], Or.inr rfl⟩) hhost (by unfold hkvPath; decide) (Or.inr rfl))
+      (Or.inr ⟨by rw [hurl]; simp [hkvPath], Or.inr (Or.inl rfl)⟩) hhost (by unfold hkvPath; decide) (Or.inr rfl))
     $$ [Hlr] as %req ⟨Hreq, Hstr⟩
   · rw [http.bodyHas_fixed]
     unfold http.readerHas

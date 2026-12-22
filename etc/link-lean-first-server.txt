@@ -523,9 +523,9 @@ EtcdServer__checkLeaseRenew: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore l
 EtcdServer__checkLeaseTimeToLive: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore lease_lessor__Lookup lease_Lease__Keys
 # The lease read entry points (the lease-read plan, 2026-10-31). The trust boundary:
 # `leaseTimeToLive` (names-only, a contract: the leader's re-lookup and the follower's forwarding).
-EtcdServer__leaseTimeToLive:
+EtcdServer__leaseTimeToLive: EtcdServer__leaseTimeToLiveAsPrimary EtcdServer__waitLeader EtcdServer__isLeader leasehttp_TimeToLiveHTTP config_ServerConfig__ReqTimeout errors_Is errors_IsCtxErr errors_IsStatusErr
 # Its contract without `leasePeersOk` (narrow R1, 2026-12-21: `implOk_peerProto`), for `Serve_dist.wp_proof`.
-EtcdServer__leaseTimeToLive+Peer:
+EtcdServer__leaseTimeToLive+Peer: EtcdServer__leaseTimeToLiveAsPrimary EtcdServer__waitLeader EtcdServer__isLeader leasehttp_TimeToLiveHTTP config_ServerConfig__ReqTimeout errors_Is errors_IsCtxErr errors_IsStatusErr
 EtcdServer__checkLeaseTimeToLiveKeys: EtcdServer__AuthInfoFromCtx EtcdServer__AuthStore
 EtcdServer__LeaseTimeToLive: EtcdServer__requireAuthInfo+C EtcdServer__checkLeaseTimeToLive EtcdServer__leaseTimeToLive EtcdServer__checkLeaseTimeToLiveKeys EtcdServer__AuthStore
 # The lease keep-alive entry point (the lease-renew plan, 2026-11-01; its contracts approved by
@@ -552,7 +552,9 @@ leasehttp_RenewHTTP: proto_MarshalPb proto_UnmarshalKeepAliveResp =pbLeaseKeepAl
 bytes_NewReader:
 leasehttp_ClientDo:
 leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClose_ok httputil_GracefulClose =_root_.Perennial.io.wp_ReadAll fmt_ErrorfPlain
-leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
+# (2026-12-22) the reply decoded with every level owned, what `leaseTimeToLive` returns
+proto_UnmarshalLeaseIntResp: proto_modelOfTyped =LeaseInternalResponse.wp_PbModelUnmarshalDec
+leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalLeaseIntResp =pbLeaseIntReqC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
 # (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{waitch, renew, timeToLive}`.
 leasehttp_NewHandler:
 # (lease timing S5 stage B, 2026-12-07) the peer lease handler's `ServeHTTP` (one `sorry`: a nil

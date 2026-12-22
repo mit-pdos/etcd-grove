@@ -36,6 +36,22 @@ abbrev LeaseInternalResponse.PbModelUnmarshal.spec : Prop :=
           leaseIntRespAny l
       | some c => ⌜err = GoInterface.nil⌝ ∗ leaseIntRespOwnC l c }}
 
+/-- **`proto.Unmarshal`, its decoded content before the final freeze** (as `InternalRaftRequest.PbModelUnmarshal.specDec`;
+2026-12-22, for `leaseTimeToLive`, which returns the decoded sub-message to a handler that writes its header): `spec`,
+with the message in its decoding state (`leaseIntRespDecSt`: every level, the keys too, owned). -/
+abbrev LeaseInternalResponse.PbModelUnmarshal.specDec : Prop :=
+  ∀ (l : Loc) (b : GoSlice) (dq : DFrac) (bs : List w8),
+  {{ leaseIntRespAny (GF := GF) l ∗ b ↦*{dq} bs }}
+    (App (Val (l @!! go.GoType.PointerType leasepb.LeaseInternalResponse.ty @!! go!"PbModelUnmarshal"))
+      (Val #b))
+  {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
+      match leaseIntRespDecodeC bs with
+      | none => (∃ e : Loc,
+          ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
+          e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
+          leaseIntRespAny l
+      | some c => ⌜err = GoInterface.nil⌝ ∗ leaseIntRespDecSt l c ∗ ⌜leaseIntRespUfValid c⌝ }}
+
 end spec
 
 end EtcdGrove

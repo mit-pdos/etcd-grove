@@ -67,6 +67,15 @@ theorem LeaseInternalResponse.wp_PbModelUnmarshal : LeaseInternalResponse.PbMode
           (LeaseTimeToLiveResponse.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
             ResponseHeader.wp_PbModelDecode ConsumeVarint.wp CopyBytes.wp))))
 
+open models_lab.pbcodec in
+theorem LeaseInternalResponse.wp_PbModelUnmarshalDec : LeaseInternalResponse.PbModelUnmarshal.specDec (GF := GF) (hG := hG) :=
+  LeaseInternalResponse.PbModelUnmarshal.wp_proofDec
+    (LeaseInternalResponse.PbModelDecode.wp_proof ConsumeFieldTag.wp
+      (LeaseInternalResponse.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
+        (LeaseTimeToLiveResponse.PbModelDecode.wp_proof ConsumeFieldTag.wp
+          (LeaseTimeToLiveResponse.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp
+            ResponseHeader.wp_PbModelDecode ConsumeVarint.wp CopyBytes.wp))))
+
 theorem LeaseInternalResponse.wp_PbModelClone : LeaseInternalResponse.PbModelClone.spec (GF := GF) (hG := hG) :=
   LeaseInternalResponse.PbModelClone.wp_proof
     (LeaseInternalResponse.PbModelMergeFrom.wp_proof

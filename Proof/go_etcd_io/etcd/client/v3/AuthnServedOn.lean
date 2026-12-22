@@ -342,12 +342,12 @@ the interceptors'). -/
 theorem etcdGrpcSlot_auth (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdGrpcSlot (GF := GF) s E γr ⊣⊢
       iprop((v3rpc.authSlot s E ∗ [∗list] R ∈ etcdIcRs s, R) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) := by
+        (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s ∗ levelTok 4)) := by
   unfold etcdGrpcSlot etcdKVSlot v3rpc.authSlot
   constructor
-  · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard⟩, Hb⟩, Hics⟩
+  · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard, H4⟩, Hb⟩, Hics⟩
     iframe
-  · iintro ⟨⟨⟨Hlt, Hard⟩, Hics⟩, Hsr, Hrd, Hb⟩
+  · iintro ⟨⟨⟨Hlt, Hard⟩, Hics⟩, Hsr, Hrd, Hb, H4⟩
     iframe
 
 /-- The KV methods' run slot is `Authenticate`'s handler's (`authnSlot` without the `lgMu` reader,
@@ -356,12 +356,12 @@ quota check's `bemu` reader. -/
 theorem etcdGrpcSlot_authn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     etcdGrpcSlot (GF := GF) s E γr ⊣⊢
       iprop((iprop(srvLeadTimeReader s ∗ srvReadReader s γr ∗ E.RD) ∗ [∗list] R ∈ etcdIcRs s, R) ∗
-        (mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s)) := by
+        (mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReader s ∗ levelTok 4)) := by
   unfold etcdGrpcSlot etcdKVSlot
   constructor
-  · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard⟩, Hb⟩, Hics⟩
+  · iintro ⟨⟨⟨Hlt, Hsr, Hrd, Hard, H4⟩, Hb⟩, Hics⟩
     iframe
-  · iintro ⟨⟨⟨Hlt, Hrd, Hard⟩, Hics⟩, Hsr, Hb⟩
+  · iintro ⟨⟨⟨Hlt, Hrd, Hard⟩, Hics⟩, Hsr, Hb, H4⟩
     iframe
 
 /-- `grpcHandlerOwnOk_slot`'s, for an owning metadata-indexed service method. -/
@@ -640,7 +640,7 @@ theorem etcd_leaseRunOks_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   have hS : ⊢ iprop(□ (etcdKVSlot (GF := GF) s E γr -∗ srvLeadTimeReader s ∗ E.RD ∗
       (srvLeadTimeReader s ∗ E.RD -∗ etcdKVSlot s E γr))) := by
     unfold etcdKVSlot
-    iintro !> ⟨Hlt, Hm, Hrr, Hrd⟩
+    iintro !> ⟨Hlt, Hm, Hrr, Hrd, H4⟩
     iframe Hlt Hrd
     iintro ⟨Hlt, Hrd⟩
     iframe

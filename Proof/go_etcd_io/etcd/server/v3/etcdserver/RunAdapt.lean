@@ -41,7 +41,7 @@ variable [sem : go.Semantics]
 /-- **A gRPC run's bundle** (see the file header): its own level 0 (the lease handlers' lessor and
 lease pools) and the loans of its levels 1, 2 and 3. -/
 def srvRunBundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(levelTok 0 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
+  iprop(levelTok 0 ∗ levelTok 4 ∗ srvLgReader s ∗ (srvLeadTimeReader s ∗ E.RD) ∗
     (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s))
 
 /-- **A gRPC stream run's bundle** (see the file header): `srvRunBundle`'s parts and the run's

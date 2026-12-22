@@ -48,8 +48,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseTimeToLive.specPeer (GF := GF) (hG := hG) := by
   intro s E ρ γr γl ctx cd tok r dq v n m
-  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, %Hbound, Hreq⟩
-  ihave #Hurls := isServerReqM_plainPeerUrls ρ.kv.au s E ρ $$ Hq
+  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hprt, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, H4, %Hbound, Hrr, Hreq⟩
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   ihave ⟨%st, %cca, #Has, #Hreqa, #Hreqb, #Hcca, #HLb⟩ := leaseCheckSetup s E n $$ [$Hau $Hlb $Hpub]
   iunfold isAuthStoreLeaseLb at HLb
@@ -84,7 +83,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
   rcases err with ei | _
   · (try wp_auto)
     iapply HΦ
-    iframe HRD Htok Hreq
+    iframe HRD Htok H4 Hrr Hreq
     iright
     iframe Herr
     isplitr
@@ -110,7 +109,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
         simp only [TypedPointsto.typedPointstoDef, hK]
         iframe
       iapply HΦ
-      iframe HRD Htok Hreq
+      iframe HRD Htok H4 Hrr Hreq
       iright
       iunfold authApplyErrIs at He1
       icases He1 with ⟨#He1, #He1v⟩
@@ -125,8 +124,8 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
       simp only [TypedPointsto.typedPointstoDef, hK]
       iframe
     -- `resp, err := s.leaseTimeToLive(ctx, r)`
-    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
-        ⟨Htok, Hreq, Hres⟩
+    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $H4 $Hrr $Hreq] as %resp %err2
+        ⟨Htok, H4, Hrr, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
     icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
     · subst He2
@@ -155,7 +154,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
           simp only [TypedPointsto.typedPointstoDef, hK]
           iframe
         iapply HΦ
-        iframe HRD Htok Hreq
+        iframe HRD Htok H4 Hrr Hreq
         iright
         iunfold authApplyErrIs at He4
         icases He4 with ⟨#He4, #He4v⟩
@@ -179,7 +178,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
       | false =>
         (try wp_auto)
         iapply HΦ
-        iframe HRD Htok Hreq
+        iframe HRD Htok H4 Hrr Hreq
         ileft
         isplitr
         · ipureintro; rfl
@@ -204,7 +203,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
         wp_if_destruct
         · (try wp_auto)
           iapply HΦ
-          iframe HRD Htok Hreq
+          iframe HRD Htok H4 Hrr Hreq
           ileft
           isplitr
           · ipureintro; rfl
@@ -222,7 +221,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
         · -- `return nil, auth.ErrAuthOldRevision`
           (try wp_auto)
           iapply HΦ
-          iframe HRD Htok Hreq
+          iframe HRD Htok H4 Hrr Hreq
           iright
           iframe HORe
           isplitr
@@ -232,7 +231,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
       rcases err2 with ei | _
       · (try wp_auto)
         iapply HΦ
-        iframe HRD Htok Hreq
+        iframe HRD Htok H4 Hrr Hreq
         iright
         iframe He2
         isplitr
@@ -249,8 +248,8 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
     · iapply typedPointsto_combine _ _ _ Hrn
       simp only [TypedPointsto.typedPointstoDef, hK]
       iframe
-    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
-        ⟨Htok, Hreq, Hres⟩
+    wp_apply (hTTL s E ρ γr γl ctx cd r dq v m) $$ [$Htok $H4 $Hrr $Hreq] as %resp %err2
+        ⟨Htok, H4, Hrr, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
     icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
     · subst He2
@@ -266,7 +265,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
         simp only [TypedPointsto.typedPointstoDef, hK]
         iframe
       iapply HΦ
-      iframe HRD Htok Hreq
+      iframe HRD Htok H4 Hrr Hreq
       ileft
       isplitr
       · ipureintro; rfl
@@ -284,7 +283,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proofPeer
       rcases err2 with ei | _
       · (try wp_auto)
         iapply HΦ
-        iframe HRD Htok Hreq
+        iframe HRD Htok H4 Hrr Hreq
         iright
         iframe He2
         isplitr

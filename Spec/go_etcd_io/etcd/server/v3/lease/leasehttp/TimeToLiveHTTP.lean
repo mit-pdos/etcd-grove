@@ -34,12 +34,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 
 /-- **`TimeToLiveHTTP(ctx, id, keys, url, rt)`**: asks the member at `url`'s host for lease `id`'s
 time to live. The result is one of:
-- `nil`, with the decoded reply: an owned `*LeaseInternalResponse` holding `c`, whose
-  `LeaseTimeToLiveResponse` and its `Header` are set, of lease `id`, unknown fields valid;
+- `nil`, with the decoded reply: an owned `*LeaseInternalResponse` holding `c`, every level of it owned
+  (`leaseIntRespDecSt`: `leaseTimeToLive` returns its sub-message to a handler that writes the header), whose
+  `LeaseTimeToLiveResponse` and its `Header` are set, of lease `id`, unknown fields valid, each key shorter than the body, which `readResponse` bounds;
 - `nil` and the lessor's `ErrLeaseNotFound` (the member's `404`; `applyErrIs`);
 - `nil` and an error `errors.Is` does not find to be `ErrLeaseNotFound` (`notLeaseNotFound`).
 
-**The host's protocol.** `url` is `http://host/leases/internal` (`urlOf`, as `leaseTimeToLive` builds it
+**The host's protocol.** `url` is `http://host/leases/internal` (the literal, as `leaseTimeToLive` builds it
 from a member's peer URL), and the host's protocol `P` (`httpProtoAt`) answers the lease paths
 (`leaseProtoOk`). A `200` at this path is decodable (`ttlProtoOk`); `raftProto` meets both
 (`raftProto_leaseProtoOk`, `raftProto_ttlProtoOk`).
@@ -63,7 +64,7 @@ gives a source for it (ledger). -/
 abbrev leasehttp.TimeToLiveHTTP.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (keys : Bool)
     (url host : GoString) (rt : GoInterface) (P : http.Proto GF),
-  url = http.urlOf host leaseInternalPath → http.urlHostOk host →
+  url = go!"http://" ++ host ++ leaseInternalPath → http.urlHostOk host →
   leasehttp.leaseProtoOk P → leasehttp.ttlProtoOk P →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp ∗
       v3rpc.ctxDoneErr ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗
@@ -71,9 +72,9 @@ abbrev leasehttp.TimeToLiveHTTP.spec : Prop :=
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.leasehttp.TimeToLiveHTTP))
       (Val #(GoInterface.ok ctx))) (Val #id)) (Val #keys)) (Val #url)) (Val #rt))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseIntRespC, EtcdPb.leaseIntRespOwnC resp c ∗
+      (⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.LeaseIntRespC, EtcdPb.leaseIntRespDecSt resp c ∗
           ⌜EtcdPb.leaseIntRespUfValid c ∧
-            ∃ t h, c.ttlResp = some t ∧ t.header = some h ∧ t.id = id⌝) ∨
+            ∃ t h, c.ttlResp = some t ∧ t.header = some h ∧ t.id = id ∧ ∀ k ∈ t.keys, k.length < 2 ^ 63 - 1⌝) ∨
       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err) ∨
       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ leasehttp.notLeaseNotFound err) }}
 

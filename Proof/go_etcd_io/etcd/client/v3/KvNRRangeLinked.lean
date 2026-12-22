@@ -449,11 +449,11 @@ theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   ihave #Hr := etcd_rangeHandlerNR p s E ρ γr wl cid mid n hau $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hr1 := grpcHandlerNRMd_slot _ _ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)
-    (srvBemuReader s) _
+    iprop(srvBemuReader s ∗ levelTok 4) _
     (by unfold v3rpc.quotaRd; iintro ⟨HK, Hl, Hb⟩; iframe Hb
         iapply (etcdRunSlot_split s E γr).2; iframe)
-    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
-        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hr
+    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb, H4⟩
+        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ [$H $H4]; iframe) $$ Hr
   ihave #Hqr := quotaKV_promotedHandlerNRMd (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"Range" inferInstance $$ [Hq Hr1]

@@ -275,7 +275,6 @@ theorem LeaseTimeToLiveResponse.PbModelDecodeField.wp_proof
          (try wp_auto)
          wp_apply wp_CopyBytes $$ [$Hbody] as %cs ⟨Hcs, -, %Hcsn, Hbody⟩
          ihave Hb := Hw $$ Hbody
-         imod ownSlice_persist $$ Hcs with #Hcs
          (try wp_auto)
          wp_apply (wp_slice_literal_nonnull (V := GoSlice) [cs])
          isplitr
@@ -299,7 +298,7 @@ theorem LeaseTimeToLiveResponse.PbModelDecodeField.wp_proof
          · ipureintro; exact Hd
          iexists (ss ++ [cs])
          iframe Hss Hsscap
-         unfold keysFz
+         unfold keysOwn
          iapply BigSepL2.bigSepL2_snoc.2
          iframe Hkfz Hcs)
     | -- any other record: skipped, kept in the unknown fields

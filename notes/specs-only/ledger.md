@@ -66029,3 +66029,35 @@ revision evidence. The Kubernetes reader discards the extra premise.
 The generic Get proof also discarded the context error witness supplied
 by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
 `kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
+
+### 2026-12-22: the run context's net keys in the chain form, and `http.NewRequest` of a literal `/leases/internal` (#102, `leaseTimeToLive` over its body; zeldovich-proving-2, branch `p2-as-ttl/2026-12-22`)
+
+- **Spec.** Trusted: `grpcRunCtx` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`), `http.NewRequest`'s contract
+  (`NewRequest_spec`, `NewRequest_implSpec`, `NewRequest_implSpecP`). Untrusted: `leasehttp.TimeToLiveHTTP.spec`'s URL premise.
+- **Defect.** Too weak. (1) `grpcRunCtx` gives `http.netCtxOk ci` (a call of `Value` at net/http's keys returns `nil`), which
+  says nothing of `ci`'s `context.WithTimeout` child, the context `leaseTimeToLive`'s follower gives net/http's client.
+  (2) `NewRequest` takes a literal URL only at `/leases` and `/members/hashkv`; `leaseTimeToLive` builds
+  `url + "/leases/internal"` (`v3_server.go:652`), and `http.urlOf` is opaque with no law, so `TimeToLiveHTTP`'s premise
+  `url = http.urlOf host leaseInternalPath` could not be met by its caller.
+- **Evidence.** (1) grpc v1.84.0 makes a run's contexts with `WithCancel`, `WithTimeout` and `WithValue` under its own keys;
+  `TestRunCtxChainUnary`; `srvRawStreamIs` and `statsCtxOk` already have the chain form (#101 7911565260).
+  (2) `/leases/internal` is in `paths` of `examples/premisefix/httphost` (it passes, rerun 2026-12-22).
+- **Change.** (1) `http.netCtxOk ci` -> `http.netCtxOkC ci`, which implies it (`http.netCtxOk_of_netCtxOkC`). (2) The third path
+  `∨ path = go!"/leases/internal"`; `TimeToLiveHTTP.spec` takes `url = "http://" ++ host ++ "/leases/internal"`.
+- **Decision.** Approved by coordinator-E, #102 7960823186.
+
+### 2026-12-22: the lease reads' forwarding premises, and `TimeToLiveHTTP`'s decoded reply (#102, `leaseTimeToLive` over its body)
+
+- **Spec.** `EtcdServer.{leaseTimeToLive,LeaseTimeToLive}.spec`/`specPeer`, `v3rpc.LeaseServer.LeaseTimeToLive.spec`,
+  `v3rpc.lessorTTLOk`; `leasehttp.TimeToLiveHTTP.spec`, `leasepb.LeaseInternalResponse.PbModelUnmarshal`'s decode contract.
+- **Defect.** Premises missing: a follower's `leaseTimeToLive` (`v3_server.go:661-696`) reads `s.peerRt`, reads the leader and
+  the cluster under the read side's reader, and gives net/http's client a `context.WithTimeout` child of `ctx`; the specs
+  gave it none of `srvPeerRt s`, `srvReadReader s γr`, `http.netCtxOkC ctx` (they had `netCtxOk`) and
+  `levelTok v3rpc.ctxErrLvl` (`wp_WithTimeout_parent` borrows it). `TimeToLiveHTTP`'s post was too weak: it did not own the
+  decoded reply's header, keys and unknown fields, which `leaseTimeToLive`'s caller fills and freezes.
+- **Evidence.** The proof `EtcdServer.leaseTimeToLive.wp_proofBody`; `EtcdServer.LeaseRenew.spec` takes the same four.
+- **Change.** The four premises added (the reader and the token returned). Discharged: `srvPeerRt`, `srvReadReader` from the
+  server's facts, `netCtxOkC` from `grpcRunCtx` (the entry above), the token from the server's level-4 pool, lent to each run
+  beside level 0's (`grpcRunOkMd_of_pools`, `srvRunBundle`, `etcdKVSlot`). `TimeToLiveHTTP`'s nil arm owns the decoded reply
+  (`leaseIntRespDecSt`), its keys shorter than `2 ^ 63 - 1`.
+- **Decision.** Untrusted. The premises on the lease results of `v3rpc/Results.lean` await upamanyus's answer (#102 7960163101).

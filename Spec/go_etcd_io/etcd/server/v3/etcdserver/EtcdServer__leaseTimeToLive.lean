@@ -4,8 +4,6 @@
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PlainPeerUrls
-
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 public import Proof.net.http.NetCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
@@ -39,13 +37,13 @@ abbrev EtcdServer.leaseTimeToLive.specPeer : Prop :=
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
     (v : etcdserverpb.LeaseTimeToLiveRequest) (m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM ρ.kv.au s E ρ ∗ srvPlainPeerUrls s ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗
-      context.isContext ctx cd ∗ http.netCtxOk ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      lease.lessorLb γl m ∗ r ↦{dq} v }}
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗ srvPeerRt s ∗
+      context.isContext ctx cd ∗ http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      lease.lessorLb γl m ∗ levelTok v3rpc.ctxErrLvl ∗ srvReadReader s γr ∗ r ↦{dq} v }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLive"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗
-      r ↦{dq} v ∗
+      levelTok v3rpc.ctxErrLvl ∗ srvReadReader s γr ∗ r ↦{dq} v ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗
           ⌜w.Header' ≠ null⌝ ∗ ⌜w.ID' = v.ID'⌝ ∗
           (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
@@ -61,6 +59,31 @@ abbrev EtcdServer.leaseTimeToLive.specPeer : Prop :=
               globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□ GoInterface.ok e -∗
               errIsTrue err (GoInterface.ok e) -∗ leaseTTLRow s γl -∗
               lease.leaseAbsentFrom γl m v.ID'))) }}
+
+/-- **`s.leaseTimeToLive(ctx, r)`** over its body: what holds of the leader's answer and of a forwarded one alike.
+The context's `http.netCtxOkC` and the level token `v3rpc.ctxErrLvl` (returned) are the forwarding's: its
+`context.WithTimeout` child, given to net/http's client, carries the chain form (`http.netCtxOkC_from`), and its causes
+come from `v3rpc.wp_WithTimeout_parent`, which borrows the token; as `LeaseRenew.spec`'s. -/
+abbrev EtcdServer.leaseTimeToLive.specBody : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (dq : DFrac)
+    (v : etcdserverpb.LeaseTimeToLiveRequest),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvLessorRd s γl ∗ srvPeerRt s ∗
+      context.isContext ctx cd ∗ http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      levelTok v3rpc.ctxErrLvl ∗ srvReadReader s γr ∗ r ↦{dq} v }}
+    (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseTimeToLive"))
+      (Val #(GoInterface.ok ctx))) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗
+      levelTok v3rpc.ctxErrLvl ∗ srvReadReader s γr ∗ r ↦{dq} v ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗
+          ⌜w.Header' ≠ null⌝ ∗ ⌜w.ID' = v.ID'⌝ ∗
+          (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+            ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+          (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
+          (∃ kbs : List GoSlice, w.Keys' ↦* kbs ∗
+            [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝)) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
 
 /-- **`s.leaseTimeToLive(ctx, r)`** (names-only, a contract; the lease-read plan's S1, the user's
 choice), any goroutine, at a context, with the request side's and the read side's server facts, its

@@ -336,11 +336,11 @@ theorem etcd_deleteRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ihave #Hd := etcd_deleteHandlerNR p s E ρ γr wl cid mid n hau $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hd1 := grpcHandlerNRMd_slot _ _ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)
-    (srvBemuReader s) _
+    iprop(srvBemuReader s ∗ levelTok 4) _
     (by unfold v3rpc.quotaRd; iintro ⟨HK, Hl, Hb⟩; iframe Hb
         iapply (etcdRunSlot_split s E γr).2; iframe)
-    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
-        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hd
+    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb, H4⟩
+        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ [$H $H4]; iframe) $$ Hd
   ihave #Hqd := quotaKV_promotedHandlerNRMd (etcdDeleteSpecMWl ρ.kv.au (srvTLSId s) E ρ wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"DeleteRange" inferInstance $$ [Hq Hd1]

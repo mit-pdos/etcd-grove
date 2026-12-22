@@ -905,7 +905,7 @@ theorem etcdIcRs_eq (s : Loc) :
 /-- **A run's KV slot** (per-type stage B3): `etcdRunSlot` without its `lgMu` reader, which the log
 interceptor lends the handler (`etcdIcRs`) and the quota check uses in turn. -/
 def etcdKVSlot (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(srvLeadTimeReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ E.RD)
+  iprop(srvLeadTimeReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ E.RD ∗ levelTok 4)
 
 /-- **A run's slot, as the KV methods are proved against it** (unit P3b; per-type stage B3: the
 run's bundle `srvRunBundle` without its level 0, `etcdGrpcSlot_bundle`): the KV handlers' slot
@@ -1034,11 +1034,11 @@ theorem etcdRunSlot_back (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w6
 
 /-- `etcdRunSlot` is the KV slot and the `lgMu` reader. -/
 theorem etcdRunSlot_split (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    etcdRunSlot (GF := GF) s E γr ⊣⊢ etcdKVSlot s E γr ∗ srvLgReader s := by
+    iprop(etcdRunSlot (GF := GF) s E γr ∗ levelTok 4) ⊣⊢ etcdKVSlot s E γr ∗ srvLgReader s := by
   unfold etcdRunSlot etcdKVSlot
   constructor
-  · iintro ⟨H1, H2, H3, H4, H5⟩; iframe
-  · iintro ⟨⟨H1, H2, H4, H5⟩, H3⟩; iframe
+  · iintro ⟨⟨H1, H2, H3, H4, H5⟩, H6⟩; iframe
+  · iintro ⟨⟨H1, H2, H4, H5, H6⟩, H3⟩; iframe
 
 /-- A run's resource `K` with the level-0 token and the quota check's readers is `K` with the `bemu`
 reader and the interceptors' lent resources (`etcdIcRs`, whose `lgMu` reader is the check's, and
@@ -1059,8 +1059,8 @@ theorem etcdGrpcSlot_bundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvRunBundle (GF := GF) s E γr ⊣⊢ etcdGrpcSlot s E γr := by
   unfold srvRunBundle etcdGrpcSlot etcdKVSlot
   constructor
-  · iintro ⟨H0, Hl, ⟨Hlt, Hrd⟩, Hm, Hr, Hb⟩; iframe; iapply (etcdIcRs_eq s).2; iframe
-  · iintro ⟨⟨⟨Hlt, Hm, Hr, Hrd⟩, Hb⟩, Hl⟩
+  · iintro ⟨H0, H4, Hl, ⟨Hlt, Hrd⟩, Hm, Hr, Hb⟩; iframe; iapply (etcdIcRs_eq s).2; iframe
+  · iintro ⟨⟨⟨Hlt, Hm, Hr, Hrd, H4⟩, Hb⟩, Hl⟩
     icases (etcdIcRs_eq s).1 $$ Hl with ⟨Hl, H0⟩
     iframe
 
@@ -2453,14 +2453,13 @@ theorem etcd_compactMethodM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     · iframe #
     ihave #Hc' := grpcHandlerOwnOk_slot _ (etcdRunSlot s E γr)
       iprop((etcdKVSlot s E γr ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R)
-      iprop(srvBemuReader s ∗ levelTok 0) (etcdCompactSpec E ρ.rd cid mid)
+      iprop(srvBemuReader s ∗ levelTok 0 ∗ levelTok 4) (etcdCompactSpec E ρ.rd cid mid)
       (by iintro ⟨⟨HK, Hb⟩, Hl⟩
           icases (etcdIcRs_eq s).1 $$ Hl with ⟨Hl, H0⟩
-          isplitl [HK Hl]
-          · iapply (etcdRunSlot_split s E γr).2; iframe
+          ihave ⟨HR, H4⟩ := (etcdRunSlot_split s E γr).2 $$ [$HK $Hl]
           iframe)
-      (by iintro ⟨HR, Hb, H0⟩
-          icases (etcdRunSlot_split s E γr).1 $$ HR with ⟨HK, Hl⟩
+      (by iintro ⟨HR, Hb, H0, H4⟩
+          icases (etcdRunSlot_split s E γr).1 $$ [$HR $H4] with ⟨HK, Hl⟩
           iframe
           iapply (etcdIcRs_eq s).2; iframe) $$ Hc
     ihave #Hqc := v3rpc.quotaKV_promotedHandlerOwnOk (etcdCompactSpec E ρ.rd cid mid) q s
@@ -2623,29 +2622,25 @@ theorem etcd_kvRunOksM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
   · iframe #; ipureintro; exact Hany
   -- the inner handlers at the KV slot and the lent `lgMu` reader
   ihave #Hp1 := grpcHandlerOkMd_slot _ (etcdRunSlot s E γr)
-    iprop(etcdKVSlot s E γr ∗ srvLgReader s) iprop(True) _
-    (by iintro H; isplitl [H]
-        · iapply (etcdRunSlot_split s E γr).2; iexact H
-        itrivial)
-    (by iintro ⟨H, -⟩; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Hp
+    iprop(etcdKVSlot s E γr ∗ srvLgReader s) (levelTok 4) _
+    (by iintro H; iapply (etcdRunSlot_split s E γr).2; iexact H)
+    (by iintro H; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Hp
   ihave #Ht1 := grpcHandlerOkMd_slot _ (etcdRunSlot s E γr)
-    iprop(etcdKVSlot s E γr ∗ srvLgReader s) iprop(True) _
-    (by iintro H; isplitl [H]
-        · iapply (etcdRunSlot_split s E γr).2; iexact H
-        itrivial)
-    (by iintro ⟨H, -⟩; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Ht
+    iprop(etcdKVSlot s E γr ∗ srvLgReader s) (levelTok 4) _
+    (by iintro H; iapply (etcdRunSlot_split s E γr).2; iexact H)
+    (by iintro H; iapply (etcdRunSlot_split s E γr).1; iexact H) $$ Ht
   ihave #Hr1 := grpcHandlerOkMd_slot _ _ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)
-    (srvBemuReader s) _
+    iprop(srvBemuReader s ∗ levelTok 4) _
     (by unfold v3rpc.quotaRd; iintro ⟨HK, Hl, Hb⟩; iframe Hb
         iapply (etcdRunSlot_split s E γr).2; iframe)
-    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
-        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hr
+    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb, H4⟩
+        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ [$H $H4]; iframe) $$ Hr
   ihave #Hd1 := grpcHandlerOkMd_slot _ _ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)
-    (srvBemuReader s) _
+    iprop(srvBemuReader s ∗ levelTok 4) _
     (by unfold v3rpc.quotaRd; iintro ⟨HK, Hl, Hb⟩; iframe Hb
         iapply (etcdRunSlot_split s E γr).2; iframe)
-    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
-        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hd
+    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb, H4⟩
+        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ [$H $H4]; iframe) $$ Hd
   ihave #Hqt := v3rpc.quotaKV_txnHandlerOkMd_of v3rpc.quotaKVServer.wp_Txn (etcdTxnSpecMWl ρ.kv.au (srvTLSId s) E ρ γr wl cid mid) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ (etcdKVSlot s E γr)
     (by intro r m
@@ -4640,7 +4635,7 @@ theorem etcd_leaseRevokeRun [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       ipureintro; exact Hrb
     iintro !> HR
     unfold S etcdKVSlot
-    icases HR with ⟨Hlt, Hst, Hrr, Hrd'⟩
+    icases HR with ⟨Hlt, Hst, Hrr, Hrd', H4⟩
     iframe Hlt Hrd'
     iintro ⟨Hlt, Hrd'⟩
     iframe

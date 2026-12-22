@@ -158,8 +158,8 @@ translate = ["!*",
   # of issues/etcd-lease-timetolive-keys-toctou.md
   "EtcdServer.checkLeaseTimeToLiveKeys",
   # the lease-read plan (2026-10-31): the two read rows' entry points; `leaseTimeToLive` (the
-  # leader's lookup, the forwarding to the leader) stays names only, a contract
-  "EtcdServer.LeaseTimeToLive", "EtcdServer.LeaseLeases",
+  # leader's lookup, the forwarding to the leader), names only until 2026-12-22, over its body since
+  "EtcdServer.LeaseTimeToLive", "EtcdServer.LeaseLeases", "EtcdServer.leaseTimeToLive",
   # the lease-renew plan (2026-11-01): the keep-alive row's entry point; the lessor's `Renew`,
   # `ensureLeadership`, `waitAppliedIndex`, `waitLeader` and the forwarding (`leasehttp.RenewHTTP`)
   # stay names only, contracts
@@ -328,5 +328,5 @@ translate_types = true
 # `serverstorage.CreateConfigChangeEnts`/`GetEffectiveNodeIDsFromWALEntries` (server/storage/util.go), names only.
 # Until then names-only, translate-closure rows.
 trusted = ["init.0", "init.1", "init.2", "EtcdServer.monitorClusterVersions",
-  "EtcdServer.monitorStorageVersion", "EtcdServer.leaseTimeToLive",
+  "EtcdServer.monitorStorageVersion",
   "bootstrapExistingClusterNoWAL", "bootstrappedWAL.NewConfigChangeEntries"]
