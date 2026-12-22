@@ -301,7 +301,7 @@ def authStore.Revision.specLb : Prop :=
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Revision")) (Val #()))
   {{ (x : w64), RET #x; revisionVerdictFrom M i x }}
 
-theorem authStore.Revision.wp_lb : authStore.Revision.specLb (GF := GF) := by
+theorem authStore.Revision.wp_proofLb : authStore.Revision.specLb (GF := GF) := by
   intro st R M i
   wp_start as ⟨#Hinv, #Hlb⟩
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
@@ -338,7 +338,7 @@ def authStore.IsAuthEnabled.specLb : Prop :=
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"IsAuthEnabled")) (Val #()))
   {{ (b : Bool), RET #b; enabledRd st M ∗ enabledVerdictFrom M i b }}
 
-theorem authStore.IsAuthEnabled.wp_lb : authStore.IsAuthEnabled.specLb (GF := GF) := by
+theorem authStore.IsAuthEnabled.wp_proofLb : authStore.IsAuthEnabled.specLb (GF := GF) := by
   intro st R M i
   wp_start as ⟨#Hinv, Hrd, #Hlb⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []

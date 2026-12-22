@@ -1,6 +1,6 @@
 /-
 `(*bufio.Reader).ReadByte` (see `Spec/bufio/Reader__ReadByte.lean`), with `(*Reader).fill`
-(`bufio.wp_fill`). Ported from dsverify-lab's `Harness/Proof/bufio/Reader.lean`.
+(`bufio.Reader.fill.wp_proofCore`). Ported from dsverify-lab's `Harness/Proof/bufio/Reader.lean`.
 -/
 module
 
@@ -27,7 +27,7 @@ set_option goose.wp.extras true
 /-- `fill()` with nothing buffered (`r = w`) and no pending error: reads into the buffer until
 the underlying reader returns a byte or an error (or `io.ErrNoProgress` after 100 empty
 reads). -/
-theorem bufio.wp_fill (br : Loc) (ri : GoInterfaceOk) (Pre : List w8 → Nat → Prop)
+theorem bufio.Reader.fill.wp_proofCore (br : Loc) (ri : GoInterfaceOk) (Pre : List w8 → Nat → Prop)
     (S : List w8 → IProp GF) (E : List w8 → GoInterface → IProp GF) (R : List w8)
     (buf : GoSlice) (r lb lrs : w64) (bs : List w8)
     (szOk : Nat → Prop) (hr : 0 ≤ sint.Z r ∧ sint.Z r ≤ bs.length) (hbs : 0 < bs.length)
@@ -218,7 +218,7 @@ theorem bufio.Reader.ReadByte.wp_proof : bufio.Reader.ReadByte.spec (GF := GF) (
     rcases perr with ep | _
     · -- a pending error: return it
       wp_auto
-      wp_apply bufio.wp_readErr $$ Hb as Hb
+      wp_apply bufio.Reader.readErr.wp_proof $$ Hb as Hb
       wp_for_post
       iapply HΦ
       iright
@@ -243,7 +243,7 @@ theorem bufio.Reader.ReadByte.wp_proof : bufio.Reader.ReadByte.spec (GF := GF) (
       iapply bufio.errAt_nil'
     · wp_auto
       isimp only [List.append_nil] at HI
-      wp_apply bufio.wp_fill br ri Pre S E R buf r lb lrs (pre ++ [] ++ post) (fun _ => True)
+      wp_apply bufio.Reader.fill.wp_proofCore br ri Pre S E R buf r lb lrs (pre ++ [] ++ post) (fun _ => True)
         (by simp at hl ⊢; omega) (by simp at Hpos ⊢; omega) trivial
         $$ [$Hpkg $Hrd $Hpu $HI $Hb $Hbuf] as ⟨%pend', %perr', -, HI, Hrep⟩
       wp_for_post

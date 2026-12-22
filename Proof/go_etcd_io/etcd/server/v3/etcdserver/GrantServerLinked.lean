@@ -212,7 +212,7 @@ theorem Apply_specGrant_win (h : apply.Apply.specGrant (GF := GF) (hG := hG)) :
   intro lg e m ua w E wn Ch Pre Q Post x rq g id RD K G ot F rs T U cl
   exact h lg e m ua w { E with win := wn } Ch Pre Q Post x rq g id RD K G ot F rs T U cl
 
-theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem EtcdServer.applyEntryNormal.wp_proofGrant [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))

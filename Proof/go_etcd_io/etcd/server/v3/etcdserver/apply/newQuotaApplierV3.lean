@@ -31,7 +31,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem apply.newQuotaApplierV3.wp_withQuota
+theorem apply.newQuotaApplierV3.wp_proofWithQuota
     (hNBQ : storage.NewBackendQuota.spec (GF := GF) (hG := hG))
     (hPut : apply.quotaApplierV3.Put.spec (GF := GF) (hG := hG))
     (hTxn : apply.quotaApplierV3.Txn.spec (GF := GF) (hG := hG))
@@ -424,7 +424,7 @@ theorem apply.newQuotaApplierV3.wp_proof
     apply.newQuotaApplierV3.spec (GF := GF) (hG := hG) := by
   intro lg cfg be base Hbuq
   iintro %Φ ⟨#Hpkg, #Hlg, #HB⟩ HΦ
-  wp_apply (apply.newQuotaApplierV3.wp_withQuota hNBQ hPut hTxn hLG lg cfg be base Hbuq)
+  wp_apply (apply.newQuotaApplierV3.wp_proofWithQuota hNBQ hPut hTxn hLG lg cfg be base Hbuq)
     $$ [$Hlg $HB] as %a ⟨⟨%p, %Hp, #Hq⟩, #Hspec⟩
   iapply HΦ
   iframe Hspec

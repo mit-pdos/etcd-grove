@@ -167,7 +167,7 @@ theorem reqErr_not_tooLarge (γe : GName) (err : GoInterface) :
       (by unfold net.OpError.ty errors.errorString.ty; intro h; cases h)
 
 /-- `isUnsupportedTEError(err)` on `readRequest`'s error: `false`. -/
-theorem wp_isUnsupportedTEError (γe : GName) (err : GoInterface) :
+theorem isUnsupportedTEError.wp_proof (γe : GName) (err : GoInterface) :
     {{ reqErr (crHeadErr (GF := GF) γe) err }}
       (App (Val (@! net.http.isUnsupportedTEError)) (Val #err))
     {{ RET #false; True }} := by
@@ -177,7 +177,7 @@ theorem wp_isUnsupportedTEError (γe : GName) (err : GoInterface) :
   all_goals (iapply HΦ; itrivial)
 
 /-- `isCommonNetReadError(err)` on `readRequest`'s error: either answer. -/
-theorem wp_isCommonNetReadError (wp_Timeout : net.OpError.Timeout.spec (GF := GF) (hG := hG))
+theorem isCommonNetReadError.wp_proof (wp_Timeout : net.OpError.Timeout.spec (GF := GF) (hG := hG))
     (γe : GName) (err : GoInterface) :
     {{ reqErr (crHeadErr (GF := GF) γe) err ∗ readEnv }}
       (App (Val (@! net.http.isCommonNetReadError)) (Val #err))
@@ -218,7 +218,7 @@ theorem wp_isCommonNetReadError (wp_Timeout : net.OpError.Timeout.spec (GF := GF
       iapply HΦ; itrivial
 
 /-- `s.readHeaderTimeout()` on `http.Serve`'s server: `0`. -/
-theorem wp_readHeaderTimeout (s : Loc) :
+theorem Server.readHeaderTimeout.wp_proof (s : Loc) :
     {{ srvServe (GF := GF) s ∗ srvDflt s }}
       (App (Val (s @!! go.GoType.PointerType net.http.Server.ty @!! go!"readHeaderTimeout")) (Val #()))
     {{ RET #(W64 0); True }} := by
@@ -231,7 +231,7 @@ theorem wp_readHeaderTimeout (s : Loc) :
   iapply HΦ; itrivial
 
 /-- `s.protocols()` on `http.Serve`'s server: HTTP/1 and HTTP/2. -/
-theorem wp_protocols (s : Loc) :
+theorem Server.protocols.wp_proof (s : Loc) :
     {{ srvServe (GF := GF) s }}
       (App (Val (s @!! go.GoType.PointerType net.http.Server.ty @!! go!"protocols")) (Val #()))
     {{ RET #({ bits' := W8 3 } : net.http.Protocols); True }} := by
@@ -251,7 +251,7 @@ theorem wp_protocols (s : Loc) :
   all_goals sorry
 
 /-- `s.shuttingDown()` on `http.Serve`'s server: `false`. -/
-theorem wp_shuttingDown (s : Loc) :
+theorem Server.shuttingDown.wp_proof (s : Loc) :
     {{ srvServe (GF := GF) s ∗ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic }}
       (App (Val (s @!! go.GoType.PointerType net.http.Server.ty @!! go!"shuttingDown")) (Val #()))
     {{ RET #false; True }} := by
@@ -295,7 +295,7 @@ theorem wp_rawFlush [bufio.Assumptions] (bw : Loc) (sz : Nat) :
     ipureintro; exact Hv
 
 /-- `putBufioReader(br)` of a raw reader: reset to `nil`, back in `bufioReaderPool`. -/
-theorem wp_putBufioReader [bufio.Assumptions]
+theorem putBufioReader.wp_proof [bufio.Assumptions]
     (wp_Reset : EtcdGrove.bufio.Reader.Reset.spec (GF := GF) (hG := hG)) (br : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ rPool ∗ EtcdGrove.bufio.rawReader (GF := GF) br }}
       (App (Val (@! net.http.putBufioReader)) (Val #br))
@@ -314,7 +314,7 @@ theorem wp_putBufioReader [bufio.Assumptions]
 /-- `c.close()` of a connection whose buffered reader and writer are raw (nothing read past what
 was consumed, nothing written through the writer): both back in their pools, the connection
 closed. -/
-theorem wp_conn_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [bufio.Assumptions]
+theorem conn.close.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [bufio.Assumptions]
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_RReset : EtcdGrove.bufio.Reader.Reset.spec (GF := GF) (hG := hG))
     (wp_WReset : EtcdGrove.bufio.Writer.Reset.spec (GF := GF) (hG := hG))
@@ -344,13 +344,13 @@ theorem wp_conn_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [bu
   wp_auto
   simp only [Hbrnn, decide_false, Bool.not_false]
   wp_auto
-  wp_apply wp_putBufioReader wp_RReset br $$ [$Hrpool $Hraw]
+  wp_apply putBufioReader.wp_proof wp_RReset br $$ [$Hrpool $Hraw]
   try wp_auto
   simp only [Hbwnn, decide_false, Bool.not_false]
   try wp_auto
   wp_apply wp_rawFlush bw 4096 $$ [$Hwraw] as %e Hwraw
   try wp_auto
-  wp_apply wp_putBufioWriter wp_WReset bw 4096 (.inr rfl) $$ [$Hwpools $Hwraw]
+  wp_apply putBufioWriter.wp_proof wp_WReset bw 4096 (.inr rfl) $$ [$Hwpools $Hwraw]
   try wp_auto
   wp_apply wp_Close t cn true a la ra (fun _ => iprop(True)) $$ [$Hca] as %err -
   · imod close_au (Gg := hG.goose_globalGS) cn true $$ Hci with ⟨%st, %d, Hst, Hd, Hk⟩
@@ -369,7 +369,7 @@ theorem wp_conn_close [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [bu
 (Perennial's `fmt.Fprintf.spec` lets the writer's spec see any bytes (`fmt.writeSpec`), not which;
 this is its proof (`Perennial/Proof/fmt/Fprintf.lean`, over the Go model's printer) where the bytes
 written are `SprintfOut`'s output, here `f`: over the same callees.) -/
-theorem wp_Fprintf_noVerb [fmt.Assumptions]
+theorem fmt.Fprintf.wp_proofNoVerb [fmt.Assumptions]
     (wp_newPrinter : fmt.newPrinter.spec (GF := GF) (hG := hG))
     (wp_writeString : fmt.buffer.writeString.spec (GF := GF) (hG := hG))
     (wp_free : fmt.pp.free.spec (GF := GF) (hG := hG))

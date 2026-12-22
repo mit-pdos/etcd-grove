@@ -1,6 +1,6 @@
 /-
 The proof of `examples/net/framed/cmd/junk`'s `main`, the junk node's program: it calls
-`framed.SendJunk` (`wp_SendJunk`), with `poll.ErrDeadlineExceeded`'s value from the package's
+`framed.SendJunk` (`SendJunk.wp_proof`), with `poll.ErrDeadlineExceeded`'s value from the package's
 initialization (through `wire`'s, `wire.ed_init`).
 -/
 module
@@ -17,7 +17,7 @@ noncomputable section
 namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
-open github_com.mit_pdos.etcd_grove.examples.net.framed (framedInvs srvAddr wp_SendJunk)
+open github_com.mit_pdos.etcd_grove.examples.net.framed (framedInvs srvAddr SendJunk.wp_proof)
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.framed.cmd.junk
 
@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem' : Assumptions]
 variable [go.BasicIntoValInj]
 
-theorem wp_main
+theorem main.wp_proof
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
@@ -48,7 +48,7 @@ theorem wp_main
   · iPkgInit
   icases wire.ed_init $$ Hwi with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply wp_SendJunk wp_RandomInt wp_RandomBytes wp_Dial wp_Write wp_Close γm ed $$ []
+  wp_apply SendJunk.wp_proof wp_RandomInt wp_RandomBytes wp_Dial wp_Write wp_Close γm ed $$ []
   · iframe Hinvs Hplan Hed
   (try wp_auto)
   iapply HΦ

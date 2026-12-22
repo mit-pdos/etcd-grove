@@ -1,6 +1,6 @@
 /-
 The proof of `examples/net/preface/cmd/junk`'s `main`, preface's junk node: `preface.SendJunk`
-(`wp_SendJunk`), with `io.EOF`'s and `poll.ErrDeadlineExceeded`'s values from the package's initialization
+(`SendJunk.wp_proof`), with `io.EOF`'s and `poll.ErrDeadlineExceeded`'s values from the package's initialization
 (`eof_init`, `wire.ed_init`).
 -/
 module
@@ -30,8 +30,8 @@ variable [package_sem' : Assumptions]
 variable [go.BasicIntoValInj]
 
 /-- The junk node: given preface's protocol and the plan's entry for `SrvAddr` (at any host `h`),
-it writes fewer random bytes than a preface and waits for a reply (`wp_SendJunk`). -/
-theorem wp_main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+it writes fewer random bytes than a preface and waits for a reply (`SendJunk.wp_proof`). -/
+theorem main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
@@ -53,7 +53,7 @@ theorem wp_main [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iPkgInit
   icases wire.ed_init $$ Hwire with ⟨%ed, #Hed⟩
   (try wp_auto)
-  wp_apply preface.wp_SendJunk wp_RandomInt wp_RandomBytes wp_Dial wp_ReadFull wp_Write wp_Close γm eof ed $$ []
+  wp_apply preface.SendJunk.wp_proof wp_RandomInt wp_RandomBytes wp_Dial wp_ReadFull wp_Write wp_Close γm eof ed $$ []
   · iframe Hinvs Hplan Heof Hed
   (try wp_auto)
   iapply HΦ

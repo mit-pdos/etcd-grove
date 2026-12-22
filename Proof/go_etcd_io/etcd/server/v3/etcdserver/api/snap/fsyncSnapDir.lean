@@ -55,7 +55,7 @@ theorem snap.fsyncSnapDir.wp_proof
   · exact (he.2 hino').elim
   subst he
   try wp_auto
-  wp_apply os.File.Close.wp_dirSNE hino f fd p j .idle $$ [Hf Hfd]
+  wp_apply os.File.Close.wp_proofDirSNE hino f fd p j .idle $$ [Hf Hfd]
   · iframe; iassumption
   iintro -
   try wp_auto

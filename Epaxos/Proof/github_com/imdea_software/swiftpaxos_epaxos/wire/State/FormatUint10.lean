@@ -37,7 +37,7 @@ theorem wp_store_byte_array20 (p : Loc) (vs : List w8) (i : Int) (v' : w8) (hi :
   iapply HΦ
   iapply Ha $$ Hv
 
-theorem state.formatUint10.spec_holds (x : w64) :
+theorem state.formatUint10.wp_proofHolds (x : w64) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.state }}
     (App (Val (@! state.formatUint10)) (Val #x))
   {{ (s : GoString), RET #s; True }} := by

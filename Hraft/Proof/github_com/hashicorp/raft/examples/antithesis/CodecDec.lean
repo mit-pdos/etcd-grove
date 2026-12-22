@@ -51,13 +51,13 @@ theorem bytesO_zero (p : Loc) : (p ↦ slice.nil : IProp GF) ⊢ bytesO p [] := 
   iframe
   iapply ownSlice_nil
 
-theorem wp_rpcDec_t6 : decFn (GF := GF) rpcDec_t6 decBytes slice.nil bytesO := by
+theorem rpcDec_t6.wp_proof : decFn (GF := GF) rpcDec_t6 decBytes slice.nil bytesO := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decBytes
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -138,7 +138,7 @@ theorem wp_rpcDec_t6 : decFn (GF := GF) rpcDec_t6 decBytes slice.nil bytesO := b
           rw [show (sint.Z i).toNat = acc.length by word, hk]
           simp
         icases ownSlice_elem_acc (sint.Z i) (W8 0) sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-        wp_apply wp_rpcDec_t7 R cur dq _ $$ Hr He
+        wp_apply rpcDec_t7.wp_proof R cur dq _ $$ Hr He
         iintro %R2 %ok2 Hd
         rcases hd : decU8 cur with _ | ⟨v, cur2⟩
         · simp only [hd]
@@ -330,16 +330,16 @@ theorem asm_Header (p : Loc) (Hnn : p ≠ null) {a0 : w64} {a1 : List w8} {a2 : 
 
 theorem zero_Header : (zero_val rpctransport.Header : rpctransport.Header) = (rpctransport.Header.mk (W64 0) slice.nil slice.nil) := rfl
 
-theorem wp_rpcDec_t4 : decFn (GF := GF) rpcDec_t4 decHeaderV (rpctransport.Header.mk (W64 0) slice.nil slice.nil)
+theorem rpcDec_t4.wp_proof : decFn (GF := GF) rpcDec_t4 decHeaderV (rpctransport.Header.mk (W64 0) slice.nil slice.nil)
     (fun p v => iprop(∃ w, p ↦ w ∗ hdrOwn w (DFrac.own 1) v)) := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hp
   iStructNamed Hp
   dec_hdr decHeaderV
-  all_goals dec_fld wp_rpcDec_t5 getU64 ProtocolVersion decHeaderV zero skip
-  all_goals dec_fld wp_rpcDec_t6 decBytes ID decHeaderV zero (ihave ID := bytesO_zero _ $$ ID)
-  all_goals dec_fld wp_rpcDec_t6 decBytes Addr decHeaderV zero (ihave Addr := bytesO_zero _ $$ Addr)
+  all_goals dec_fld rpcDec_t5.wp_proof getU64 ProtocolVersion decHeaderV zero skip
+  all_goals dec_fld rpcDec_t6.wp_proof decBytes ID decHeaderV zero (ihave ID := bytesO_zero _ $$ ID)
+  all_goals dec_fld rpcDec_t6.wp_proof decBytes Addr decHeaderV zero (ihave Addr := bytesO_zero _ $$ Addr)
   all_goals ((try wp_auto); dec_close decHeaderV asm_Header)
 
 theorem asm_Entry (p : Loc) (Hnn : p ≠ null) {a0 : w64} {a1 : w64} {a2 : w8} {a3 : List w8} {a4 : List w8} :
@@ -358,7 +358,7 @@ theorem asm_Entry (p : Loc) (Hnn : p ≠ null) {a0 : w64} {a1 : w64} {a2 : w8} {
 theorem zero_Entry : (zero_val rpctransport.Entry : rpctransport.Entry) = (rpctransport.Entry.mk (W64 0) (W64 0) (W8 0) slice.nil slice.nil) := rfl
 
 set_option maxHeartbeats 2000000 in
-theorem wp_rpcDec_t10 : decFn (GF := GF) rpcDec_t10 decEntV (rpctransport.Entry.mk (W64 0) (W64 0) (W8 0) slice.nil slice.nil)
+theorem rpcDec_t10.wp_proof : decFn (GF := GF) rpcDec_t10 decEntV (rpctransport.Entry.mk (W64 0) (W64 0) (W8 0) slice.nil slice.nil)
     (fun p v => iprop(∃ w, p ↦ w ∗ entOwn w (DFrac.own 1) v)) := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
@@ -366,11 +366,11 @@ theorem wp_rpcDec_t10 : decFn (GF := GF) rpcDec_t10 decEntV (rpctransport.Entry.
   iStructNamed Hp
   irename : (structFieldRef rpctransport.Entry go!"Type" p ↦ (W8 0) : IProp GF) => FType
   dec_hdr decEntV
-  all_goals dec_fld wp_rpcDec_t8 getU64 Index decEntV zero skip
-  all_goals dec_fld wp_rpcDec_t8 getU64 Term decEntV zero skip
-  all_goals dec_fld wp_rpcDec_t11 decU8 FType decEntV zero skip
-  all_goals dec_fld wp_rpcDec_t6 decBytes Data decEntV zero (ihave Data := bytesO_zero _ $$ Data)
-  all_goals dec_fld wp_rpcDec_t6 decBytes Extensions decEntV zero (ihave Extensions := bytesO_zero _ $$ Extensions)
+  all_goals dec_fld rpcDec_t8.wp_proof getU64 Index decEntV zero skip
+  all_goals dec_fld rpcDec_t8.wp_proof getU64 Term decEntV zero skip
+  all_goals dec_fld rpcDec_t11.wp_proof decU8 FType decEntV zero skip
+  all_goals dec_fld rpcDec_t6.wp_proof decBytes Data decEntV zero (ihave Data := bytesO_zero _ $$ Data)
+  all_goals dec_fld rpcDec_t6.wp_proof decBytes Extensions decEntV zero (ihave Extensions := bytesO_zero _ $$ Extensions)
   all_goals ((try wp_auto); dec_close decEntV asm_Entry)
 
 /-- A decoded header. -/
@@ -407,13 +407,13 @@ theorem entsO_zero (p : Loc) : (p ↦ slice.nil : IProp GF) ⊢ entsO p [] := by
 /-- The zero `Entry`. -/
 abbrev zEnt : rpctransport.Entry := rpctransport.Entry.mk (W64 0) (W64 0) (W8 0) slice.nil slice.nil
 
-theorem wp_rpcDec_t9 : decFn (GF := GF) rpcDec_t9 decEnts slice.nil entsO := by
+theorem rpcDec_t9.wp_proof : decFn (GF := GF) rpcDec_t9 decEnts slice.nil entsO := by
   intro b bs dq p Φ
   iintro Hb Hp HΦ
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_rpcGetU64 b bs dq $$ Hb
+  wp_apply rpcGetU64.wp_proof b bs dq $$ Hb
   iintro %x %r %ok H
   unfold decEnts
   rcases hg : getU64 bs with _ | ⟨n, rest⟩
@@ -503,7 +503,7 @@ theorem wp_rpcDec_t9 : decFn (GF := GF) rpcDec_t9 decEnts slice.nil entsO := by
           rw [show (sint.Z i).toNat = es.length by word, hk]
           simp
         icases ownSlice_elem_acc (sint.Z i) zEnt sl _ _ (by word) hlk $$ Hs with ⟨He, Hs⟩
-        wp_apply wp_rpcDec_t10 R cur dq _ $$ Hr He
+        wp_apply rpcDec_t10.wp_proof R cur dq _ $$ Hr He
         iintro %R2 %ok2 Hd
         rcases hd : decEntV cur with _ | ⟨v, cur2⟩
         · simp only [hd]
@@ -749,7 +749,7 @@ theorem asm_TimeoutResp (p : Loc) (Hnn : p ≠ null) {a0 : Bool} {a1 : GoString}
 
 theorem zero_TimeoutResp : (zero_val rpctransport.TimeoutResp : rpctransport.TimeoutResp) = (rpctransport.TimeoutResp.mk false ([] : GoString) (rpctransport.Header.mk (W64 0) slice.nil slice.nil)) := rfl
 
-theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : List w8) (a3 : w64) (a4 : w64) (a5 : List EntV) (a6 : w64) (rest : List w8)
+theorem rpcDec_t3.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : List w8) (a3 : w64) (a4 : w64) (a5 : List EntV) (a6 : w64) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fBytes a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fEnts a5 ++ (fU64 a6 ++ rest)))))))) -∗ p ↦ (rpctransport.AppendReq.mk (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) slice.nil (W64 0) (W64 0) slice.nil (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fBytes a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fEnts a5 ++ (fU64 a6 ++ rest))))))))) -∗
@@ -801,7 +801,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a0 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -854,7 +854,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a1 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -908,7 +908,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Leader
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Leader
       iintro %R2 %okd Hd2
       rw [decBytes_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Leader, Hr, Hback2⟩
@@ -961,7 +961,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr PrevLogEntry
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr PrevLogEntry
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, PrevLogEntry, Hr, Hback2⟩
@@ -1014,7 +1014,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr PrevLogTerm
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr PrevLogTerm
       iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
       icases Hd2 with ⟨%Hok, PrevLogTerm, Hr, Hback2⟩
@@ -1068,7 +1068,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t9 R1 _ dq _) $$ Hr Entries
+      wp_apply (rpcDec_t9.wp_proof R1 _ dq _) $$ Hr Entries
       iintro %R2 %okd Hd2
       rw [decEnts_enc a5 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Entries, Hr, Hback2⟩
@@ -1121,7 +1121,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LeaderCommitIndex
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LeaderCommitIndex
       iintro %R2 %okd Hd2
       rw [getU64_enc a6 _]
       icases Hd2 with ⟨%Hok, LeaderCommitIndex, Hr, Hback2⟩
@@ -1137,7 +1137,7 @@ theorem wp_rpcDec_t3_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : 
   iapply (asm_AppendReq _ Hnn)
   iframe
 
-theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : w64) (a5 : Bool) (a6 : Bool) (rest : List w8)
+theorem rpcDec_t13.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : w64) (a5 : Bool) (a6 : Bool) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fU64 a4 ++ (fBool a5 ++ (fBool a6 ++ rest)))))))) -∗ p ↦ (rpctransport.AppendResp.mk false ([] : GoString) (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) (W64 0) false false) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fU64 a4 ++ (fBool a5 ++ (fBool a6 ++ rest))))))))) -∗
@@ -1207,7 +1207,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Failed
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Failed
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Failed, Hr, Hback2⟩
@@ -1260,7 +1260,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Err
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Err
       iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Err, Hr, Hback2⟩
@@ -1295,7 +1295,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -1348,7 +1348,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -1401,7 +1401,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLog
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLog
       iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
       icases Hd2 with ⟨%Hok, LastLog, Hr, Hback2⟩
@@ -1454,7 +1454,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Success
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Success
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Success, Hr, Hback2⟩
@@ -1507,7 +1507,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr NoRetryBackoff
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr NoRetryBackoff
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, NoRetryBackoff, Hr, Hback2⟩
@@ -1523,7 +1523,7 @@ theorem wp_rpcDec_t13_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
   iapply (asm_AppendResp _ Hnn)
   iframe
 
-theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : w64) (a3 : List w8) (a4 : w64) (a5 : w64) (a6 : List w8) (a7 : List w8) (a8 : w64) (a9 : w64) (a10 : List w8) (rest : List w8)
+theorem rpcDec_t17.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : w64) (a3 : List w8) (a4 : w64) (a5 : w64) (a6 : List w8) (a7 : List w8) (a8 : w64) (a9 : w64) (a10 : List w8) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fU64 a2 ++ (fBytes a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fBytes a6 ++ (fBytes a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fBytes a10 ++ rest)))))))))))) -∗ p ↦ (rpctransport.SnapReq.mk (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) slice.nil slice.nil (W64 0) (W64 0) slice.nil) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fU64 a2 ++ (fBytes a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fBytes a6 ++ (fBytes a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fBytes a10 ++ rest))))))))))))) -∗
@@ -1575,7 +1575,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a0 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -1628,7 +1628,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t18 R1 _ dq _) $$ Hr SnapshotVersion
+      wp_apply (rpcDec_t18.wp_proof R1 _ dq _) $$ Hr SnapshotVersion
       iintro %R2 %okd Hd2
       rw [getU64_enc a1 _]
       icases Hd2 with ⟨%Hok, SnapshotVersion, Hr, Hback2⟩
@@ -1681,7 +1681,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a2 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -1735,7 +1735,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Leader
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Leader
       iintro %R2 %okd Hd2
       rw [decBytes_enc a3 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Leader, Hr, Hback2⟩
@@ -1788,7 +1788,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLogIndex
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLogIndex
       iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
       icases Hd2 with ⟨%Hok, LastLogIndex, Hr, Hback2⟩
@@ -1841,7 +1841,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLogTerm
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLogTerm
       iintro %R2 %okd Hd2
       rw [getU64_enc a5 _]
       icases Hd2 with ⟨%Hok, LastLogTerm, Hr, Hback2⟩
@@ -1895,7 +1895,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Peers
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Peers
       iintro %R2 %okd Hd2
       rw [decBytes_enc a6 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Peers, Hr, Hback2⟩
@@ -1949,7 +1949,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Configuration
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Configuration
       iintro %R2 %okd Hd2
       rw [decBytes_enc a7 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Configuration, Hr, Hback2⟩
@@ -2002,7 +2002,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr ConfigurationIndex
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr ConfigurationIndex
       iintro %R2 %okd Hd2
       rw [getU64_enc a8 _]
       icases Hd2 with ⟨%Hok, ConfigurationIndex, Hr, Hback2⟩
@@ -2055,7 +2055,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t19 R1 _ dq _) $$ Hr Size
+      wp_apply (rpcDec_t19.wp_proof R1 _ dq _) $$ Hr Size
       iintro %R2 %okd Hd2
       rw [getU64_enc a9 _]
       icases Hd2 with ⟨%Hok, Size, Hr, Hback2⟩
@@ -2109,7 +2109,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Data
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Data
       iintro %R2 %okd Hd2
       rw [decBytes_enc a10 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Data, Hr, Hback2⟩
@@ -2125,7 +2125,7 @@ theorem wp_rpcDec_t17_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
   iapply (asm_SnapReq _ Hnn)
   iframe
 
-theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : Bool) (rest : List w8)
+theorem rpcDec_t21.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : Bool) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fBool a4 ++ rest)))))) -∗ p ↦ (rpctransport.SnapResp.mk false ([] : GoString) (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) false) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fBool a4 ++ rest))))))) -∗
@@ -2195,7 +2195,7 @@ theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Failed
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Failed
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Failed, Hr, Hback2⟩
@@ -2248,7 +2248,7 @@ theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Err
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Err
       iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Err, Hr, Hback2⟩
@@ -2283,7 +2283,7 @@ theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -2336,7 +2336,7 @@ theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -2389,7 +2389,7 @@ theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Success
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Success
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Success, Hr, Hback2⟩
@@ -2405,7 +2405,7 @@ theorem wp_rpcDec_t21_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
   iapply (asm_SnapResp _ Hnn)
   iframe
 
-theorem wp_rpcDec_t23_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : w64) (a3 : w64) (rest : List w8)
+theorem rpcDec_t23.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : w64) (a3 : w64) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fU64 a2 ++ (fU64 a3 ++ rest))))) -∗ p ↦ (rpctransport.PreVoteReq.mk (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) (W64 0) (W64 0)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fU64 a2 ++ (fU64 a3 ++ rest)))))) -∗
@@ -2457,7 +2457,7 @@ theorem wp_rpcDec_t23_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a0 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -2510,7 +2510,7 @@ theorem wp_rpcDec_t23_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a1 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -2563,7 +2563,7 @@ theorem wp_rpcDec_t23_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLogIndex
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLogIndex
       iintro %R2 %okd Hd2
       rw [getU64_enc a2 _]
       icases Hd2 with ⟨%Hok, LastLogIndex, Hr, Hback2⟩
@@ -2616,7 +2616,7 @@ theorem wp_rpcDec_t23_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLogTerm
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLogTerm
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, LastLogTerm, Hr, Hback2⟩
@@ -2632,7 +2632,7 @@ theorem wp_rpcDec_t23_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
   iapply (asm_PreVoteReq _ Hnn)
   iframe
 
-theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : Bool) (rest : List w8)
+theorem rpcDec_t25.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : Bool) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fBool a4 ++ rest)))))) -∗ p ↦ (rpctransport.PreVoteResp.mk false ([] : GoString) (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) false) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fBool a4 ++ rest))))))) -∗
@@ -2702,7 +2702,7 @@ theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Failed
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Failed
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Failed, Hr, Hback2⟩
@@ -2755,7 +2755,7 @@ theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Err
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Err
       iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Err, Hr, Hback2⟩
@@ -2790,7 +2790,7 @@ theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -2843,7 +2843,7 @@ theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -2896,7 +2896,7 @@ theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Granted
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Granted
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Granted, Hr, Hback2⟩
@@ -2912,7 +2912,7 @@ theorem wp_rpcDec_t25_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
   iapply (asm_PreVoteResp _ Hnn)
   iframe
 
-theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : List w8) (a3 : w64) (a4 : w64) (a5 : Bool) (rest : List w8)
+theorem rpcDec_t27.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 : w64) (a2 : List w8) (a3 : w64) (a4 : w64) (a5 : Bool) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fBytes a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fBool a5 ++ rest))))))) -∗ p ↦ (rpctransport.VoteReq.mk (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) slice.nil (W64 0) (W64 0) false) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ (fU64 a1 ++ (fBytes a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fBool a5 ++ rest)))))))) -∗
@@ -2964,7 +2964,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a0 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -3017,7 +3017,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a1 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -3071,7 +3071,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Candidate
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Candidate
       iintro %R2 %okd Hd2
       rw [decBytes_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Candidate, Hr, Hback2⟩
@@ -3124,7 +3124,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLogIndex
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLogIndex
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, LastLogIndex, Hr, Hback2⟩
@@ -3177,7 +3177,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr LastLogTerm
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr LastLogTerm
       iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
       icases Hd2 with ⟨%Hok, LastLogTerm, Hr, Hback2⟩
@@ -3230,7 +3230,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr LeadershipTransfer
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr LeadershipTransfer
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, LeadershipTransfer, Hr, Hback2⟩
@@ -3246,7 +3246,7 @@ theorem wp_rpcDec_t27_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (a1 :
   iapply (asm_VoteReq _ Hnn)
   iframe
 
-theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : List w8) (a5 : Bool) (rest : List w8)
+theorem rpcDec_t29.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (a3 : w64) (a4 : List w8) (a5 : Bool) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fBytes a4 ++ (fBool a5 ++ rest))))))) -∗ p ↦ (rpctransport.VoteResp.mk false ([] : GoString) (rpctransport.Header.mk (W64 0) slice.nil slice.nil) (W64 0) slice.nil false) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ (fU64 a3 ++ (fBytes a4 ++ (fBool a5 ++ rest)))))))) -∗
@@ -3316,7 +3316,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Failed
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Failed
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Failed, Hr, Hback2⟩
@@ -3369,7 +3369,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Err
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Err
       iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Err, Hr, Hback2⟩
@@ -3404,7 +3404,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -3457,7 +3457,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Term
+      wp_apply (rpcDec_t8.wp_proof R1 _ dq _) $$ Hr Term
       iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
@@ -3511,7 +3511,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t6 R1 _ dq _) $$ Hr Peers
+      wp_apply (rpcDec_t6.wp_proof R1 _ dq _) $$ Hr Peers
       iintro %R2 %okd Hd2
       rw [decBytes_enc a4 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Peers, Hr, Hback2⟩
@@ -3564,7 +3564,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Granted
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Granted
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Granted, Hr, Hback2⟩
@@ -3580,7 +3580,7 @@ theorem wp_rpcDec_t29_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
   iapply (asm_VoteResp _ Hnn)
   iframe
 
-theorem wp_rpcDec_t31_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (rest : List w8)
+theorem rpcDec_t31.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ rest)) -∗ p ↦ (rpctransport.TimeoutReq.mk (rpctransport.Header.mk (W64 0) slice.nil slice.nil)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fStruct (encHdr a0) ++ rest))) -∗
@@ -3632,7 +3632,7 @@ theorem wp_rpcDec_t31_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (rest
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a0 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩
@@ -3648,7 +3648,7 @@ theorem wp_rpcDec_t31_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : HdrV) (rest
   iapply (asm_TimeoutReq _ Hnn)
   iframe
 
-theorem wp_rpcDec_t33_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (rest : List w8)
+theorem rpcDec_t33.wp_proofEnc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 : GoString) (a2 : HdrV) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ rest)))) -∗ p ↦ (rpctransport.TimeoutResp.mk false ([] : GoString) (rpctransport.Header.mk (W64 0) slice.nil slice.nil)) -∗
     ▷ (∀ r : GoSlice, r ↦*{dq} rest -∗ (r ↦*{dq} rest -∗ b ↦*{dq} (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fStruct (encHdr a2) ++ rest))))) -∗
@@ -3718,7 +3718,7 @@ theorem wp_rpcDec_t33_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Failed
+      wp_apply (rpcDec_t14.wp_proof R1 _ dq _) $$ Hr Failed
       iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
       icases Hd2 with ⟨%Hok, Failed, Hr, Hback2⟩
@@ -3771,7 +3771,7 @@ theorem wp_rpcDec_t33_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
       rw [HR1]
       wp_auto
-      wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Err
+      wp_apply (rpcDec_t15.wp_proof R1 _ dq _) $$ Hr Err
       iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
       icases Hd2 with ⟨%Hok, Err, Hr, Hback2⟩
@@ -3806,7 +3806,7 @@ theorem wp_rpcDec_t33_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
     icases ownSlice_tail R dq _ _ $$ Hr with ⟨%R1, %HR1, %hlT, Hr, HbackT⟩
     rw [HR1]
     wp_auto
-    wp_apply (wp_rpcDec_t4 R1 _ dq _) $$ Hr Hdr
+    wp_apply (rpcDec_t4.wp_proof R1 _ dq _) $$ Hr Hdr
     iintro %R2 %okd Hd2
     rw [decHeaderV_enc a2 _ (by have hS1 := hlT.1; have hS2 : sint.Z R1.len < 2 ^ 63 := (by first | exact BitVec.toInt_lt | word); first | (rw [hS1] at hS2; have hS3 : (2 : Int) ^ 63 < ((2 ^ 64 : Nat) : Int) := (by simp only [Int.reducePow, Nat.reducePow]; decide); have hS4 := Int.ofNat_lt.mp (Int.lt_trans hS2 hS3); with_reducible exact hS4) | (simp only [List.length_append, List.length_cons] at *; omega))]
     icases Hd2 with ⟨%Hok, Hdr, Hr, Hback2⟩

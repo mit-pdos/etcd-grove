@@ -37,7 +37,7 @@ theorem syscall.Fdatasync.wp_proof_crash [syscall.Assumptions] :
   wp_stub syscall.fsFsync.impl
   wp_apply wp_osFsync_cf fd dq d N p R γ Good m bs hN hok $$ Hos Hinv Hfd Hown as %e Hr Hfd
   try wp_auto
-  wp_apply wp_errnoErr
+  wp_apply errnoErr.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hfd
@@ -123,9 +123,9 @@ theorem os.OpenFile.wp_proof_crash :
         · iapply IH $$ %(some (i, newMeta, [], none)) %(.inr ⟨i, rfl⟩) Hperm Hown HΦ [$] [$] [$] [$] [$]
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -198,9 +198,9 @@ theorem os.OpenFile.wp_proof_crash :
         iapply IH $$ %_ %hm Hperm Hown HΦ [$] [$] [$] [$] [$]
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -350,7 +350,7 @@ theorem os.File.WriteAt.wp_proof_crash : os.File.WriteAt.specCrash (GF := GF) (h
         try wp_auto
         simp only [decide_eq_false he0, Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -375,7 +375,7 @@ theorem os.File.WriteAt.wp_proof_crash : os.File.WriteAt.specCrash (GF := GF) (h
       · rw [decide_eq_false he0]
         simp only [Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe

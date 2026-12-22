@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/ReadDirAbsentErr.lean`, from
-`fileutil.ReadDir.wp_core` (`ReadDirCore.lean`) over `os.Open.wp_absentErrSW`
+`fileutil.ReadDir.wp_proofCore` (`ReadDirCore.lean`) over `os.Open.wp_proofAbsentErrSW`
 (`Proof/os/OpenAbsentNE.lean`). Lean-first.
 -/
 module
@@ -46,7 +46,7 @@ theorem fileutil.ReadDir.wp_proofAbsentErr
         WP (App (Val (@! os.Open)) (Val #(child d b))) {{ Φ }} := by
     intro Φ
     iintro ⟨#Hinv, #Hsi, Hp, Hperm, Hn⟩ HΦ
-    wp_apply os.Open.wp_absentErrSW d b R j N dq dqn h qc hb hN hi $$ [Hp Hn Hperm]
+    wp_apply os.Open.wp_proofAbsentErrSW d b R j N dq dqn h qc hb hN hi $$ [Hp Hn Hperm]
       as %f %err ⟨Hp, Hn, Hperm, %e, %he, #Herr⟩
     · iframe; isplitl [] <;> iassumption
     ihave %hne := os.errnoPathErr_ne err e $$ Herr
@@ -74,7 +74,7 @@ theorem fileutil.ReadDir.wp_proofAbsentErr
     intro f fd Φ
     iintro Hf %hF
     exact hF.elim
-  wp_apply (fileutil.ReadDir.wp_core wp_Strings wp_Ext (child d b) sl gs es dqs _ _ _
+  wp_apply (fileutil.ReadDir.wp_proofCore wp_Strings wp_Ext (child d b) sl gs es dqs _ _ _
     (fun _ _ => iprop(⌜False⌝)) (fun _ => iprop(⌜False⌝)) (fun _ => False) Er Er
     hlen (fun _ h => h.elim) wpOpen wpRead wpClose) $$ [Hp Hperm Hn Hsl]
     as %r %err ⟨Hsl, ⟨Hp, Hperm, Hn⟩, Hr⟩

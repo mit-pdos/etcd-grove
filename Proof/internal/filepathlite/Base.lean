@@ -27,14 +27,14 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.internal.filepathlite.Assumptions]
 
 set_option linter.unusedVariables false in
-/-- From `Base.wp_lex` (`Lexical.lean`, which has the proof): `Base` needs no `isPkgInit`. -/
+/-- From `Base.wp_proofLex` (`Lexical.lean`, which has the proof): `Base` needs no `isPkgInit`. -/
 theorem filepathlite.Base.wp_proof
     (hSep : filepathlite.IsPathSeparator.spec (GF := GF) (hG := hG))
     (hVol : filepathlite.VolumeName.spec (GF := GF) (hG := hG)) :
     filepathlite.Base.spec (GF := GF) (hG := hG) := by
   intro p
   iintro %Φ #_ HΦ
-  wp_apply filepathlite.Base.wp_lex p as %r %hr
+  wp_apply filepathlite.Base.wp_proofLex p as %r %hr
   iapply HΦ
   ipureintro
   exact hr

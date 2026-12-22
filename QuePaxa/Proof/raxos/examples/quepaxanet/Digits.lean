@@ -49,7 +49,7 @@ local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 set_option goose.wp.extras true
 
 /-- `digit(n)`: `n`'s last decimal digit. -/
-theorem wp_digit (n : w64) :
+theorem digit.wp_proof (n : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.digit)) (Val #n))
     {{ RET #([W8 (uint.Z (W64 48 + n % W64 10))] : GoString); True }} := by
@@ -62,7 +62,7 @@ theorem wp_digit (n : w64) :
   wp_apply wp_bytes_to_string $$ Hsl as Hsl
   wp_end
 
-theorem wp_digits_lt (N : Nat) : ∀ n : w64, uint.nat n < N →
+theorem digits.wp_proofLt (N : Nat) : ∀ n : w64, uint.nat n < N →
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.digits)) (Val #n))
     {{ RET #(opid.bstr (toString (uint.nat n))); True }} := by
@@ -73,14 +73,14 @@ theorem wp_digits_lt (N : Nat) : ∀ n : w64, uint.nat n < N →
     wp_start
     wp_auto
     wp_if_destruct
-    · wp_apply wp_digit
+    · wp_apply digit.wp_proof
       rw [opid.bstr_toString_rec, ite_eq_left (by word)]
       have : (W8 (uint.Z (W64 48 + n % W64 10)) : w8) = BitVec.ofNat 8 (48 + uint.nat n) := by
         word
       rw [this]
       wp_end
     · wp_apply ih (n / W64 10) (by word)
-      wp_apply wp_digit
+      wp_apply digit.wp_proof
       rw [opid.bstr_toString_rec (uint.nat n), ite_eq_right (by word)]
       have h1 : uint.nat (n / W64 10) = uint.nat n / 10 := by word
       have h2 : (W8 (uint.Z (W64 48 + n % W64 10)) : w8) =
@@ -94,7 +94,7 @@ theorem wp_digits (n : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.digits)) (Val #n))
     {{ RET #(opid.bstr (toString (uint.nat n))); True }} :=
-  wp_digits_lt (uint.nat n + 1) n (by omega)
+  digits.wp_proofLt (uint.nat n + 1) n (by omega)
 
 end strs
 

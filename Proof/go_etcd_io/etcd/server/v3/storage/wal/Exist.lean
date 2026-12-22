@@ -3,7 +3,7 @@
 `Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`), over the callee hypotheses of
 `ExistCallees.lean` and `WithExt.spec` (proved); `os.ErrNotExist`'s value from `os`'s package fact
 (`os.errNotExist_of_pkgInit`, 2026-11-14). One core
-(`wal.Exist.wp_core`), for any update `A` the start step runs on the invariant's contents (`hA`):
+(`wal.Exist.wp_proofCore`), for any update `A` the start step runs on the invariant's contents (`hA`):
 the AU committed unchanged (`wal.Exist.wp_proof`), or nothing (`wal.Exist.wp_specCreate`, what
 `Create` uses). Lean-first.
 -/
@@ -60,7 +60,7 @@ theorem walAreaResB_open (fr : Bool) (jr : Ino) (nm : GoString) :
 /-- **`Exist`'s core** (see the file header): `A` in place of the client's update, `Lin` what the
 start step gives of the WAL's state `od`; `false` only when there is no WAL. From `walAreaResFree jr nm` (`fr`,
 2026-12-11, `wal.Exist.specCreateFree`) it answers `false` when the file system does not fail on `dir`. -/
-theorem wal.Exist.wp_core (C : WalCodec) (Mr : WalMarshal)
+theorem wal.Exist.wp_proofCore (C : WalCodec) (Mr : WalMarshal)
     (wp_WithExt : go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt.spec (GF := GF) (hG := hG))
     (wp_RDabs : fileutil.ReadDir.specAbsentIs (GF := GF) (hG := hG))
     (wp_RDchild : fileutil.ReadDir.specChildIs (GF := GF) (hG := hG))
@@ -223,7 +223,7 @@ theorem wal.Exist.wp_proof (C : WalCodec) (Mr : WalMarshal)
     wal.Exist.spec (GF := GF) C Mr := by
   intro R jr r dir nm qp Q ic hin hnmO
   iintro %Φ ⟨#Hpkg, #Hok, Hp, Hres, Hperm, Hu, HA⟩ HΦ
-  iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
+  iapply (wal.Exist.wp_proofCore C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
     iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
         <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>)
@@ -265,7 +265,7 @@ theorem wal.Exist.wp_specCreate (C : WalCodec) (Mr : WalMarshal)
     wal.Exist.specCreate (GF := GF) C Mr := by
   intro R jr r dir nm qp hin hnmO
   iintro %Φ ⟨#Hpkg, #Hok, Hp, Hres, Hperm, Hu⟩ HΦ
-  iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
+  iapply (wal.Exist.wp_proofCore C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
     iprop(emp) (fun _ => iprop(emp))
     (fun s => by iintro - Hnc Hb; imodintro; iframe Hnc Hb) hin hnmO false) $$ [Hp Hres Hperm Hu]
   · simp only [Bool.false_eq_true, ite_false]; iframe; iframe #
@@ -282,7 +282,7 @@ theorem wal.Exist.wp_proofFree (C : WalCodec) (Mr : WalMarshal)
     wal.Exist.specFree (GF := GF) C Mr := by
   intro R jr r dir nm qp Q ic hin hnmO
   iintro %Φ ⟨#Hpkg, #Hok, Hp, Hres, Hperm, Hu, HA⟩ HΦ
-  iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
+  iapply (wal.Exist.wp_proofCore C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
     iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
         <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>)
@@ -321,7 +321,7 @@ theorem wal.Exist.wp_specCreateFree (C : WalCodec) (Mr : WalMarshal)
     wal.Exist.specCreateFree (GF := GF) C Mr := by
   intro R jr r dir nm qp hin hnmO hfs
   iintro %Φ ⟨#Hpkg, #Hok, Hp, Hres, Hperm, Hu⟩ HΦ
-  iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
+  iapply (wal.Exist.wp_proofCore C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
     iprop(emp) (fun _ => iprop(emp))
     (fun s => by iintro - Hnc Hb; imodintro; iframe Hnc Hb) hin hnmO true) $$ [Hp Hres Hperm Hu]
   · simp only [ite_true]; iframe; iframe #

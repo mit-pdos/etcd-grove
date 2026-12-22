@@ -107,7 +107,7 @@ theorem borrowBR_realAtQSPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
       iunfold bootLeft
       iframe Hwb HO
 
-theorem walFromSnapR_wpQSPreH [go.BasicIntoValInj]
+theorem etcdserver.bootstrapWALFromSnapshot.wp_proofWalFromSnapRQSPreH [go.BasicIntoValInj]
     [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions] (R : ImgR GF) (W : RestartWI GF)
     (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop) (CU : Robust.WalAbs → w64 → Prop)
@@ -344,7 +344,7 @@ abbrev finalizePreHSpec : Prop :=
       backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootClusterDoneR bc.cl' d.be cid mem' Ur) }}
 
-theorem finalizePreH_proof
+theorem etcdserver.bootstrappedCluster.Finalize.wp_proofPreH
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
     (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
@@ -613,7 +613,7 @@ theorem finalizePreH_proof
 theorem finalizePreH_linked [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     finalizePreHSpec (GF := GF) (hG := hG) :=
-  finalizePreH_proof schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
+  etcdserver.bootstrappedCluster.Finalize.wp_proofPreH schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
     membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved
     membership.RaftCluster.wp_RecoverFolded membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing
 

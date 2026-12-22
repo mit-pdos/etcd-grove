@@ -219,7 +219,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
           icases Hmap with ⟨%ptrs, %memberID, %learner, Hptrs, #Hmembers, %hmembers⟩
           (try wp_auto)
           iapply wp_fupd
-          wp_apply wp_confStateFromMembers mp ptrs (DFrac.own 1) memberID learner
+          wp_apply confStateFromMembers.wp_proof mp ptrs (DFrac.own 1) memberID learner
             $$ [$Hpkg $Hptrs $Hmembers] as %value ⟨-, %keys, %hk, Hv, Hl⟩
           obtain ⟨hkeys, hnodup, hshape⟩ := hk
           (try wp_auto)

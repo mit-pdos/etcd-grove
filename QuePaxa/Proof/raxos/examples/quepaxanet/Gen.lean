@@ -49,7 +49,7 @@ local notation "kpkg" => pkg_id.raxos.examples.quepaxanet
 set_option goose.wp.extras true
 
 /-- `mix(c, r)`: some number. -/
-theorem wp_mix (c r : w64) :
+theorem mix.wp_proof (c r : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (Val (@! raxos.examples.quepaxanet.mix)) (Val #c)) (Val #r))
     {{ (x : w64), RET #x; True }} := by
@@ -61,14 +61,14 @@ private theorem digStr_asc (n : w64) : asciiStr (opid.bstr (toString (uint.nat n
   have := opid.bstr_digits _ b hb; omega
 
 /-- `Gen(c, j)`: an input the store takes (`qInOk`). -/
-theorem wp_Gen (c j : w64) :
+theorem Gen.wp_proof (c j : w64) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (App (Val (@! raxos.examples.quepaxanet.Gen)) (Val #c)) (Val #j))
     {{ (x : In), RET #x; ⌜qInOk (kin x)⌝ }} := by
   wp_start
   wp_auto
-  wp_apply wp_mix as %x -
-  wp_apply wp_digit
+  wp_apply mix.wp_proof as %x -
+  wp_apply digit.wp_proof
   have hkey : (go!"key0000" ++ [W8 (uint.Z (W64 48 + x % W64 2 % W64 10))] : GoString).length
       = 8 := rfl
   have hkasc : asciiStr (go!"key0000" ++ [W8 (uint.Z (W64 48 + x % W64 2 % W64 10))] : GoString) := by
@@ -142,7 +142,7 @@ theorem gens_idx (nc id : w64) (hnc : 0 < sint.Z nc) (sl : GoSlice) (l : List w6
   refine ⟨⟨hm.1, by omega⟩, by omega, hm.1, by omega⟩
 
 /-- **`Gens(nc)`, `nc > 0`, meets remote's generator spec**: each call an input the store takes. -/
-theorem wp_Gens (nc : w64) (hnc : 0 < sint.Z nc) :
+theorem Gens.wp_proof (nc : w64) (hnc : 0 < sint.Z nc) :
     {{ isPkgInit (PROP := IProp GF) kpkg }}
       (App (Val (@! raxos.examples.quepaxanet.Gens)) (Val #nc))
     {{ (gen : GoFunc), RET #gen;
@@ -194,7 +194,7 @@ theorem wp_Gens (nc : w64) (hnc : 0 < sint.Z nc) :
   · iexists _
     iframe Hsl
     ipureintro; simp [Hl]
-  wp_apply wp_Gen as %g %Hg
+  wp_apply Gen.wp_proof as %g %Hg
   iapply HΦ'
   iintro !>
   ipureintro

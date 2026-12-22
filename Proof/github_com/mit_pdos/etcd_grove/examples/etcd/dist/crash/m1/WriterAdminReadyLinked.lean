@@ -166,7 +166,7 @@ theorem admin_ready [HasExt reflectExt] [HasExt idIssueExt] [ExtSemantics Fs.fsE
       contradiction
     | userAdd name nob =>
       iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
-      iapply writerUserAdd_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.UserAdd.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs name nob _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | roleAdd name =>
@@ -176,43 +176,43 @@ theorem admin_ready [HasExt reflectExt] [HasExt idIssueExt] [ExtSemantics Fs.fsE
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | userGrantRole u role =>
       iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
-      iapply writerUserGrantRole_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.UserGrantRole.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs u role _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | roleGrantPermission name w =>
       iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
-      iapply writerRoleGrantPermission_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.RoleGrantPermission.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs name w _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | authEnable =>
-      iapply writerAuthEnable_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.AuthEnable.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv Hforce
     | authDisable =>
-      iapply writerAuthDisable_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.AuthDisable.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv Hforce
     | userDelete name =>
-      iapply writerUserDelete_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.UserDelete.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs name _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | userChangePassword name pw hpw =>
-      iapply writerUserChangePassword_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.UserChangePassword.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs name pw hpw _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | userRevokeRole name role =>
       iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
-      iapply writerUserRevokeRole_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.UserRevokeRole.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs name role _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | roleDelete role =>
       iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
-      iapply writerRoleDelete_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.RoleDelete.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs role _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
     | roleRevokePermission role key rangeEnd =>
       iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
-      iapply writerRoleRevokePermission_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+      iapply apply.applierV3backend.RoleRevokePermission.wp_proofWriterAdminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
         be d γa hs role key rangeEnd _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
       iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
   iintro ⟨#Hpkg, #Hu, #Hinv, #Hget, #Hbatch, #Hfc, Hkv, Hpre, Hinit⟩

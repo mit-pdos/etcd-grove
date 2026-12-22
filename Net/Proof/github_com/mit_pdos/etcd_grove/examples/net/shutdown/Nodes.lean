@@ -74,7 +74,7 @@ theorem endInv_alloc' (cn : Nat) :
       half G γc false :=
   endInv_alloc cn
 
-theorem wp_acceptLoop
+theorem acceptLoop.wp_proof
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (γm : GName) (li : GoInterface) (l : w64) (γo : GName) :
@@ -116,7 +116,7 @@ theorem wp_acceptLoop
     iapply HΦ
     itrivial
 
-theorem wp_readLoop
+theorem readLoop.wp_proof
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (γm : GName) (c : GoInterface) (cn : Nat) (γc : GName) (eof ed : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg ∗ net.isConn c cn false addr ∗
@@ -156,7 +156,7 @@ theorem wp_readLoop
     iapply HΦ
     itrivial
 
-theorem wp_closeConn
+theorem closeConn.wp_proof
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG))
     (wp_Write : net.Conn.Write.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
@@ -225,7 +225,7 @@ theorem wp_closeConn
   iapply HΦ
   itrivial
 
-theorem wp_Run
+theorem Run.wp_proof
     (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     (wp_Accept : net.Listener.Accept.spec (GF := GF) (hG := hG))
     (wp_LClose : net.Listener.Close.spec (GF := GF) (hG := hG))
@@ -257,7 +257,7 @@ theorem wp_Run
     subst Ht
     wp_auto
     wp_apply wp_fork $$ []
-    · wp_apply wp_acceptLoop wp_Accept wp_Close γm _ l γo $$ []
+    · wp_apply acceptLoop.wp_proof wp_Accept wp_Close γm _ l γo $$ []
       · iframe Ha Hdown Hl Hla
         unfold net.isListener
         iexists t, x
@@ -282,11 +282,11 @@ theorem wp_Run
       imod endInv_alloc' cn $$ Hd with ⟨%γc, #He, Hh⟩
       wp_auto
       wp_apply wp_fork $$ []
-      · wp_apply wp_readLoop wp_Read γm c cn γc eof ed $$ []
+      · wp_apply readLoop.wp_proof wp_Read γm c cn γc eof ed $$ []
         · iframe Hc Hdown Hreg He Heof Hed
         itrivial
       (try wp_auto)
-      wp_apply wp_closeConn wp_Read wp_Write wp_Close γm c cn γc eof ed $$ [Hh]
+      wp_apply closeConn.wp_proof wp_Read wp_Write wp_Close γm c cn γc eof ed $$ [Hh]
       · iframe Hc Hdown Hreg He Hh Heof Hed
       (try wp_auto)
       wp_apply wp_LClose t l x addr (fun _ => half G γo false) $$ [Ho] as %e1 ⟨%res1, Ho, -⟩

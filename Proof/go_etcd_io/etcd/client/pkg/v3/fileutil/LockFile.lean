@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/LockFile.lean`: `ofdLockFile`'s
-and `flockLockFile`'s (`wp_ofdLockFile`, `wp_flockLockFile`), then `LockFile`'s, over the package
+and `flockLockFile`'s (`ofdLockFile.wp_proof`, `flockLockFile.wp_proof`), then `LockFile`'s, over the package
 fact's lock function.
 -/
 module
@@ -35,7 +35,7 @@ theorem fileutil.pkgInit_fact :
       fileutil.fileutilInit (GF := GF) :=
   isPkgInit_access (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil
 
-theorem fileutil.wp_ofdLockFile
+theorem fileutil.ofdLockFile.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG))
@@ -86,7 +86,7 @@ theorem fileutil.wp_ofdLockFile
   wp_apply wp_Fd f fd path (DFrac.own 1) $$ Hf as Hf
   ihave Ht := lockTok_none (GF := GF) .ofd fd (openFd i (flag ||| W64 0x80000))
     (by simp [OsFd.lk, openFd])
-  wp_apply syscall.FcntlFlock.wp_lock fd (W64 38) flock_ptr w (openFd i (flag ||| W64 0x80000))
+  wp_apply syscall.FcntlFlock.wp_proofLock fd (W64 38) flock_ptr w (openFd i (flag ||| W64 0x80000))
     (some true) (.inr rfl) hw.2.1 hw.2.2.1 hw.2.2.2.1 hw.2.2.2.2 (by rw [hw.1]; rfl)
     (fun _ => hwr) (fun h => by cases h) (fun _ => rfl) $$ [Hinv flock Hfd Ht] as %e ⟨-, %hW, Hout⟩
   · iframe; isplitl []; iexact Hinv; iexact Ht
@@ -126,7 +126,7 @@ theorem fileutil.wp_ofdLockFile
     iframe HA
     ipureintro; exact fun _ => hW rfl he
 
-theorem fileutil.wp_flockLockFile
+theorem fileutil.flockLockFile.wp_proof
     (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_Flock : syscall.Flock.spec (GF := GF) (hG := hG))
@@ -224,14 +224,14 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile.wp_proof
   · ihave #Hkind : fileutil.lockKind (GF := GF) .flock $$ []
     · unfold fileutil.lockKind; iexists false; iframe Hlk HlkT; ipureintro; rfl
     simp only [fileutil.lockFn, Bool.false_eq_true, ↓reduceIte]
-    wp_apply fileutil.wp_flockLockFile wp_Fd wp_Close wp_Flock path flag perm P X A C hopen hwr
+    wp_apply fileutil.flockLockFile.wp_proof wp_Fd wp_Close wp_Flock path flag perm P X A C hopen hwr
       $$ [HP] as %lf %err H
     · iframe; isplitl []; iexact Hinv; iexact Hkind
     iapply HΦ $$ H
   · ihave #Hkind : fileutil.lockKind (GF := GF) .ofd $$ []
     · unfold fileutil.lockKind; iexists true; iframe Hlk HlkT; ipureintro; rfl
     simp only [fileutil.lockFn, ↓reduceIte]
-    wp_apply fileutil.wp_ofdLockFile wp_Fd wp_Close wp_Errorf path flag perm P X A C hopen hwr
+    wp_apply fileutil.ofdLockFile.wp_proof wp_Fd wp_Close wp_Errorf path flag perm P X A C hopen hwr
       $$ [HP] as %lf %err H
     · iframe; isplitl []; iexact Hinv; isplitl []; iexact Hpkg; iexact Hkind
     iapply HΦ $$ H

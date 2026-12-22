@@ -44,7 +44,7 @@ theorem os.ownFile_named (f : Loc) (fd : w64) (name : GoString) (dq : DFrac) :
   isplitl [] <;> iassumption
 
 /-- **`f.Name()` from the file's persistent parts.** -/
-theorem os.File.Name.wp_named (f : Loc) (name : GoString) :
+theorem os.File.Name.wp_proofNamed (f : Loc) (name : GoString) :
     {{ os.fileNamed (GF := GF) f name }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Name")) (Val #()))
     {{ RET #name; True }} := by

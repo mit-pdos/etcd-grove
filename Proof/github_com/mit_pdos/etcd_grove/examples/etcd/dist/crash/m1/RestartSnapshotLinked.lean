@@ -48,7 +48,7 @@ theorem restart_held_snapshot :
   intro cfg H γs img rm hlen _
   try dsimp only
   iintro %Φ ⟨#Hpkg, #Hz, %hc, Hsd, Hab⟩ HΦ
-  wp_apply (bootSnap.heldArm config.ServerConfig.wp_SnapDir snap.wp_New zap.Logger.wp_Fatal
+  wp_apply (bootstrapSnapshot.wp_proofHeldArm config.ServerConfig.wp_SnapDir snap.wp_New zap.Logger.wp_Fatal
     zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error strings.wp_ToLower
     _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix cfg H hc γs img rm hlen)
     $$ [Hsd Hab] as %ss ⟨#Hss, Hsd⟩

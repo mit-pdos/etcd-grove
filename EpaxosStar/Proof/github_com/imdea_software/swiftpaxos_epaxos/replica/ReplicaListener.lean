@@ -85,7 +85,7 @@ theorem listener_msgSent_later (γ : EpNames) (id : Nat) (L : List GoString) (j 
 
 variable [EpBufioDeps GF] [EpReplicaDeps GF]
 
-theorem replica.Replica.replicaListener.spec_holds
+theorem replica.Replica.replicaListener.wp_proofHolds
     (hRB : replica.Replica.ReplyBeacon.specI (GF := GF))
     (hBU : replica.defs.Beacon.Unmarshal.spec (GF := GF)) (hBRU : replica.defs.BeaconReply.Unmarshal.spec (GF := GF))
     (hNew : Serializable.New.spec (GF := GF)) (hUnm : Serializable.Unmarshal.spec (GF := GF))
@@ -433,7 +433,7 @@ theorem replica.Replica.replicaListener.spec_holds
     imodintro
     wp_apply wp_fork $$ [Htok Hmo p]
     · wp_auto
-      wp_apply (wp_WaitDurationID_nil (W64 (j : Int)))
+      wp_apply (defs.LatencyTable.WaitDurationID.wp_proofNil (W64 (j : Int)))
       wp_apply time.Sleep.wp_proof
       wp_apply (wp_bag_send γc ch (interface.mkOk (go.GoType.PointerType k.ty) #l')
         (deliverChanP γ id k)) $$ [Htok Hmo]

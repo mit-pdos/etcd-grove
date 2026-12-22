@@ -30,14 +30,14 @@ theorem Dial.wp_proof : Dial.spec (GF := GF) (hG := hG) := by
   intro nw hnw a Qfail Qok
   wp_start as ⟨%Hla, HAU⟩
   wp_auto
-  wp_apply wp_netOk nw hnw
+  wp_apply netOk.wp_proof nw hnw
   (try wp_auto)
   wp_apply wp_extDial a $$ %Hla
   isplit
   · icases HAU with ⟨HQf, -⟩
     unfold failV
     wp_auto
-    wp_apply wp_anyTCPAddr as %x #Hx
+    wp_apply anyTCPAddr.wp_proof as %x #Hx
     wp_apply wp_extAnyString as %nm
     wp_apply wp_kindErr (c := NetErr.sys.code) .sys none nm (fun _ => True) trivial rfl $$ [] as %e #He
     · unfold edAt; itrivial
@@ -66,7 +66,7 @@ theorem Dial.wp_proof : Dial.spec (GF := GF) (hG := hG) := by
       imod Hk $$ Hfr with HQ
       imodintro
       wp_auto
-      wp_apply wp_newConn c false a nw $$ Hpkg %hnw Hat as %tc %la %ra #Hc
+      wp_apply newConn.wp_proof c false a nw $$ Hpkg %hnw Hat as %tc %la %ra #Hc
       (try wp_auto)
       iapply HΦ
       ileft
@@ -84,7 +84,7 @@ theorem Dial.wp_proof : Dial.spec (GF := GF) (hG := hG) := by
       imodintro
       unfold failV
       wp_auto
-      wp_apply wp_anyTCPAddr as %x #Hx
+      wp_apply anyTCPAddr.wp_proof as %x #Hx
       wp_apply wp_extAnyString as %nm
       wp_apply wp_kindErr (c := NetErr.sys.code) .sys none nm (fun _ => True) trivial rfl $$ [] as %e #He
       · unfold edAt; itrivial

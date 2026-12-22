@@ -3,8 +3,8 @@
 explicit (`os.errnoPathErr err e`: a `*PathError` of the errno `e`), and their `ENOENT`-free forms
 (the semantics' `ENOENT` rule, `GooseLang/Ext/Fs/Impl.lean`, 2026-11-14, pending review):
 `OpenFile`/`Open` read-only of the directory `d/b` through a fraction of a claim of `d`'s directory
-holding it (`wp_dirChildS`), `(*File).Readdirnames(-1)` of its fd with the same claim
-(`wp_dirChildS`), and `Open` of a name holding nothing (`wp_absentErrS`). What `wal.Exist` needs to
+holding it (`wp_proofDirChildS`), `(*File).Readdirnames(-1)` of its fd with the same claim
+(`wp_proofDirChildS`), and `Open` of a name holding nothing (`wp_proofAbsentErrS`). What `wal.Exist` needs to
 tell a missing WAL directory from a present one (`errors.Is(err, os.ErrNotExist)`,
 `Spec/go_etcd_io/etcd/server/v3/storage/wal/ExistCallees.lean`). Lean-first.
 -/
@@ -34,7 +34,7 @@ variable [os.Assumptions] [go.BasicIntoValInj]
 /-- `os.OpenFile(d/b, O_RDONLY, perm)` of the directory `J` that `d/b` holds (a fraction of a claim
 on names of `d`'s directory containing `b`): a shared directory fd on `J`, or a `*PathError` of an
 errno other than `ENOENT`. -/
-theorem os.OpenFile.wp_dirChildS (d b : GoString) (perm : w32) (R : Roots) (jp J : Ino)
+theorem os.OpenFile.wp_proofDirChildS (d b : GoString) (perm : w32) (R : Roots) (jp J : Ino)
     (Np : NameSet) (dq dqn : DFrac) (hp : NamesH) (qc : Qp) (hb : NameOk b) (hNp : Np.Mem b)
     (hJ : hp.cur !! b = some (.dir J)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq jp ∗ osNames jp Np dqn hp ∗
@@ -114,7 +114,7 @@ theorem os.OpenFile.wp_dirChildS (d b : GoString) (perm : w32) (R : Roots) (jp J
       iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$] [$] [$]
     · rw [decide_eq_false he4]
       try wp_auto
-      wp_apply os.wp_modelErrno
+      wp_apply os.modelErrno.wp_proof
       try wp_auto
       wp_apply os.wp_pathError_errnoV as %err #Herr
       wp_for_post
@@ -126,7 +126,7 @@ theorem os.OpenFile.wp_dirChildS (d b : GoString) (perm : w32) (R : Roots) (jp J
       ipureintro; exact ⟨he0, hne, rfl⟩
 
 /-- `os.Open(d/b)` of the directory `J` that `d/b` holds: `OpenFile(d/b, O_RDONLY, 0)`. -/
-theorem os.Open.wp_dirChildS (d b : GoString) (R : Roots) (jp J : Ino) (Np : NameSet)
+theorem os.Open.wp_proofDirChildS (d b : GoString) (R : Roots) (jp J : Ino) (Np : NameSet)
     (dq dqn : DFrac) (hp : NamesH) (qc : Qp) (hb : NameOk b) (hNp : Np.Mem b)
     (hJ : hp.cur !! b = some (.dir J)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq jp ∗ osNames jp Np dqn hp ∗
@@ -143,7 +143,7 @@ theorem os.Open.wp_dirChildS (d b : GoString) (R : Roots) (jp J : Ino) (Np : Nam
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   try wp_auto
-  wp_apply os.OpenFile.wp_dirChildS d b (W32 0) R jp J Np dq dqn hp qc hb hNp hJ
+  wp_apply os.OpenFile.wp_proofDirChildS d b (W32 0) R jp J Np dq dqn hp qc hb hNp hJ
     $$ [Hinv Hsi Hp Hn Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> iassumption
   iapply HΦ
@@ -151,7 +151,7 @@ theorem os.Open.wp_dirChildS (d b : GoString) (R : Roots) (jp J : Ino) (Np : Nam
 
 /-- `os.OpenFile(d/b, flag, perm)`, `flag` without `O_CREAT` and `O_TRUNC`, of a name holding
 nothing: a `*PathError` of a nonzero errno (`OpenFile.wp_absentS` with the error made explicit). -/
-theorem os.OpenFile.wp_absentErrS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino)
+theorem os.OpenFile.wp_proofAbsentErrS (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino)
     (N : NameSet) (dq dqn : DFrac) (h : NamesH) (qc : Qp)
     (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat)
     (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 0)
@@ -194,7 +194,7 @@ theorem os.OpenFile.wp_absentErrS (d b : GoString) (flag : w64) (perm : w32) (R 
     iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$] [$] [$]
   rw [decide_eq_false (show e ≠ W64 4 from he4)]
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   try wp_auto
   wp_apply os.wp_pathError_errnoV as %err #Herr
   wp_for_post
@@ -205,7 +205,7 @@ theorem os.OpenFile.wp_absentErrS (d b : GoString) (flag : w64) (perm : w32) (R 
   ipureintro; exact ⟨he0, rfl⟩
 
 /-- `os.Open(d/b)` of a name holding nothing: a `*PathError` of a nonzero errno. -/
-theorem os.Open.wp_absentErrS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet)
+theorem os.Open.wp_proofAbsentErrS (d b : GoString) (R : Roots) (j : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
     (hi : h.cur !! b = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
@@ -215,19 +215,19 @@ theorem os.Open.wp_absentErrS (d b : GoString) (R : Roots) (j : Ino) (N : NameSe
   wp_start as ⟨#Hinv, #Hsi, Hp, Hn, Hperm⟩
   try wp_auto
   have e : W64 0 ||| W64 0x80000 = flRO := by decide
-  wp_apply os.OpenFile.wp_absentErrS d b (W64 0) (W32 0) R j N dq dqn h qc
+  wp_apply os.OpenFile.wp_proofAbsentErrS d b (W64 0) (W32 0) R j N dq dqn h qc
     (by rw [e]; exact flRO_ok) (by rw [e]; decide) (by rw [e]; decide) hb hN hi
     $$ [Hinv Hsi Hp Hn Hperm] as %f %err Hr
   · iframe; (repeat' isplitl []) <;> iassumption
   iapply HΦ
   iexact Hr
 
-/-- `File.Readdirnames.wp_dirS` of the fd of the directory `j` that `d/b` holds (with a fraction of a
+/-- `File.Readdirnames.wp_proofDirS` of the fd of the directory `j` that `d/b` holds (with a fraction of a
 claim on names of `d`'s directory containing `b`): an error is a `*PathError` of an errno other than
 `ENOENT`. With a fraction of a claim
 on names `N` of its directory: every name returned is valid; a name of `N` is returned iff it is
 there, at most once; or an error. -/
-theorem os.File.Readdirnames.wp_dirChildS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
+theorem os.File.Readdirnames.wp_proofDirChildS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
     (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (n : w64) (hn : sint.Z n ≤ 0)
     (d b : GoString) (jp : Ino) (Np : NameSet) (dqp dqn : DFrac) (hp : NamesH) (hb : NameOk b)
     (hNp : Np.Mem b) (hJ : hp.cur !! b = some (.dir j)) :
@@ -361,7 +361,7 @@ theorem os.File.Readdirnames.wp_dirChildS (f : Loc) (fd : w64) (name : GoString)
       try wp_auto
       rw [decide_eq_false (show ¬ e = W64 0 from he)]
       try wp_auto
-      wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Herr
+      wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %err #Herr
       wp_for_post
       iapply HΦ
       iframe

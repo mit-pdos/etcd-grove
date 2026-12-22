@@ -182,7 +182,7 @@ set_option goose.wp.extras true
 
 set_option maxHeartbeats 800000 in
 /-- `s.deliver(from, p)`. -/
-theorem wp_deliver (γ : QNames) (c : Nat) (s : Loc) (frm : w64) (p : Loc) (b : Batch) :
+theorem Sys.deliver.wp_proof (γ : QNames) (c : Nat) (s : Loc) (frm : w64) (p : Loc) (b : Batch) :
     {{ isPkgInit (PROP := IProp GF) kpkg ∗ isSysL γ c s ∗
         repCB p (DFrac.own 1) b ∗ ansOk γ b }}
       (App (App (Val (s @!! go.GoType.PointerType raxos.examples.quepaxanet.Sys.ty @!!

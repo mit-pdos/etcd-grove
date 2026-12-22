@@ -168,7 +168,7 @@ instance bestPtr_persistent (k : GoString) (o : Option (Loc × It)) :
     Persistent (bestPtr (hG := hG) k o) := by
   cases o <;> dsimp only [bestPtr] <;> (try unfold itemPtr) <;> infer_instance
 
-theorem wp_AllNewerCommitted (p : Loc) (γs : GName) (rq : Loc) (req : GMap GoString w64)
+theorem kv.KV.AllNewerCommitted.wp_proof (p : Loc) (γs : GName) (rq : Loc) (req : GMap GoString w64)
     (dq0 : DFrac) :
     isKV (hG := hG) p γs ⊢ ownMap rq dq0 req -∗
       <<{ ∀∀ (q : Qp) (S : StoreS), storeOwn γs q S }>>

@@ -6,10 +6,10 @@ The crash invariant (`bootInv`, `BootClaims.lean`) holds half of the claim on `s
 the root `dir` (inode `j`), a ghost variable recording the key `ko` and the claim's history, the
 facts every crash keeps (`BInv`: `SafeT` of what a crash leaves), and the invariant's half of the
 key's file (`DS.keyRes`: every crash of it `DataGood`). The program holds the other half (`bHalf`).
-`Boot` reads the names through its half (`wp_readNamesS`), removes `seg.tmp` (`wp_removeTmp`, the
-`unlink` with the invariant opened), and either checks `seg` (`DS.wp_check`) or commits: creates
-`seg.tmp` (`wp_openTmp`), writes and syncs the data, deposits the file under the key
-(`boot_deposit`), renames it onto `seg` (`wp_renameSeg`), syncs the directory and checks.
+`Boot` reads the names through its half (`readNames.wp_proofS`), removes `seg.tmp` (`wp_removeTmp`, the
+`unlink` with the invariant opened), and either checks `seg` (`DS.check.wp_proof`) or commits: creates
+`seg.tmp` (`os.OpenFile.wp_proofOpenTmp`), writes and syncs the data, deposits the file under the key
+(`boot_deposit`), renames it onto `seg` (`os.Rename.wp_proofSeg`), syncs the directory and checks.
 -/
 module
 
@@ -93,7 +93,7 @@ def rmSt (j : Ino) (γ : GName) (ko : Option Ino) (h : NamesH) : IProp GF :=
 success nothing at `seg.tmp`. `os.Remove` is Go's: `ignoringEINTR` around `syscall.Unlink` (the
 stub `fsUnlink`; while `seg.tmp` is still the file, the unlink opens the invariant, `wp_unlinkTmp`),
 then for an error `ignoringEINTR` around `syscall.Rmdir` (each attempt failing, no directory there). -/
-theorem wp_removeTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
+theorem os.Remove.wp_proofTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
     (ko : Option Ino) (h : NamesH) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ bootInv (GF := GF) j γ ∗ osCallPerm (callKey R d) 1 ∗
         bHalf (GF := GF) j γ ko h }}
@@ -114,7 +114,7 @@ theorem wp_removeTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (
   try wp_auto
   rw [recv_eq_func_mk]
   -- the unlink loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d tmpB ∗ osCallPerm (callKey R d) 1 ∗ rmSt (GF := GF) j γ ko h)
     (fun e => iprop(name_ptr ↦ child d tmpB ∗ osCallPerm (callKey R d) 1 ∗
       ∃ h1, bHalf (GF := GF) j γ ko h1 ∗ ⌜h1.cur !! segB = h.cur !! segB ∧
@@ -143,7 +143,7 @@ theorem wp_removeTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (
       wp_apply +noauto wp_unlinkTmp R d (DFrac.own 1) j γ ko h i t s0 1 hi hs $$ Hos Hsi Hinv Hp Hh Hk
         as %e Hperm - Hres
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only
@@ -183,7 +183,7 @@ theorem wp_removeTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (
       ihave Hh := (bHalf_eq (L := hG.goose_localGS) j γ ko h1).2 $$ [Hv Hw]
       · iframe
       try wp_auto
-      wp_apply wp_errnoErr
+      wp_apply errnoErr.wp_proof
       try wp_auto
       iapply HΦ'
       try dsimp only
@@ -216,7 +216,7 @@ theorem wp_removeTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (
   try wp_auto
   rw [recv_eq_func_mk]
   -- the rmdir loop
-  wp_apply (os.wp_ignoringEINTR _
+  wp_apply (os.ignoringEINTR.wp_proof _
     iprop(name_ptr ↦ child d tmpB ∗ osCallPerm (callKey R d) 1 ∗ bHalf (GF := GF) j γ ko h1)
     (fun e1 => iprop(⌜e1 ≠ W64 0⌝ ∗ name_ptr ↦ child d tmpB ∗ osCallPerm (callKey R d) 1 ∗
       bHalf (GF := GF) j γ ko h1)))
@@ -245,7 +245,7 @@ theorem wp_removeTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (
     ihave Hh := (bHalf_eq (L := hG.goose_localGS) j γ ko h1).2 $$ [Hv Hw]
     · iframe
     try wp_auto
-    wp_apply wp_errnoErr
+    wp_apply errnoErr.wp_proof
     try wp_auto
     iapply HΦ'
     try dsimp only
@@ -292,7 +292,7 @@ def crState (j : Ino) (γ : GName) (ko : Option Ino) (h : NamesH) : Option Ino �
 
 /-- **`os.OpenFile(d/seg.tmp, O_RDWR|O_CREATE, perm)`**, `seg.tmp` absent: on success a new file
 `seg.tmp` names; `seg` as it was in any case. -/
-theorem wp_openTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
+theorem os.OpenFile.wp_proofOpenTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
     (ko : Option Ino) (h : NamesH) (hn : h.cur !! tmpB = none) (perm : w32)
     (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ bootInv (GF := GF) j γ ∗ osCallPerm (callKey R d) 1 ∗
@@ -376,9 +376,9 @@ theorem wp_openTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ
         iapply IH $$ %none Hperm Hh HΦ [$] [$] [$] [$] [$]
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -401,9 +401,9 @@ theorem wp_openTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ
         iexists h'; iframe Hh Hm; ipureintro; exact hh'
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -467,9 +467,9 @@ theorem wp_openTmp (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ
         iexists h'; iframe Hh Hm; ipureintro; exact hh'
       · rw [decide_eq_false he4]
         try wp_auto
-        wp_apply os.wp_modelErrno
+        wp_apply os.modelErrno.wp_proof
         try wp_auto
-        wp_apply os.wp_modelPathError
+        wp_apply os.modelPathError.wp_proof
         iintro %pe
         try wp_auto
         wp_for_post
@@ -488,7 +488,7 @@ local macro "ren_err" " => " post:tacticSeq : tactic => `(tactic| (
   try wp_auto
   (try rw [decide_eq_false (show ¬ e = W64 0 from he)])
   try wp_auto
-  wp_apply os.wp_modelErrno
+  wp_apply os.modelErrno.wp_proof
   (try wp_auto)
   wp_alloc le as Hle
   iclear Hle
@@ -499,7 +499,7 @@ local macro "ren_err" " => " post:tacticSeq : tactic => `(tactic| (
 
 /-- **`os.Rename(d/seg.tmp, d/seg)`**, `seg.tmp` the file of the invariant's key `i`, `seg` absent:
 on success `seg` names `i`. -/
-theorem wp_renameSeg (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
+theorem os.Rename.wp_proofSeg (R : Roots) (d : GoString) (j : Ino) (hrj : (d, j) ∈ R) (γ : GName)
     (h : NamesH) (i : Ino) (hi : h.cur !! tmpB = some (.file i)) (hsn : h.cur !! segB = none) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ bootInv (GF := GF) j γ ∗ osCallPerm (callKey R d) 1 ∗
         bHalf (GF := GF) j γ (some i) h }}
@@ -608,7 +608,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.osfs.walfs.Assum
 variable [os.Assumptions]
 
 /-- `commit(d)`, `d` the root of `j`, nothing at `seg.tmp` or `seg` now: it does not panic. -/
-theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
+theorem commit.wp_proof (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
     (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
@@ -623,7 +623,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   wp_start as ⟨#Hos, #Hsi, #Hinv, Hperm, Hh⟩
   try wp_auto
   rw [show d ++ go!"/seg.tmp" = child d tmpB from rfl, show (W64 2 ||| W64 64) = W64 66 from by decide]
-  wp_apply wp_openTmp R d j hrj γ ko h hn (W32 438) (by decide) $$ [Hperm Hh] as %f %err ⟨Hperm, Hr⟩
+  wp_apply os.OpenFile.wp_proofOpenTmp R d j hrj γ ko h hn (W32 438) (by decide) $$ [Hperm Hh] as %f %err ⟨Hperm, Hr⟩
   · iframe; iframe #
   icases Hr with (⟨%fd, %i, %h2, %hek, Hf, Hfd, Hm, Hh⟩ | ⟨%herr, -⟩)
   rotate_left
@@ -637,7 +637,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   rw [hs] at hs2
   (try wp_auto)
   -- the data at 0
-  wp_apply DSBase.wp_newData as %sl Hsl
+  wp_apply DSBase.newData.wp_proof as %sl Hsl
   (try wp_auto)
   ihave Hb0 : osBytes (GF := GF) i (W64 0).toNat (DFrac.own 1) [] $$ []
   · unfold osBytes; iapply (bytesG_nil _ _ _ _).2; iempintro
@@ -700,7 +700,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   -- the rename
   try rw [show d ++ go!"/seg" = child d segB from rfl]
   try rw [show d ++ go!"/seg.tmp" = child d tmpB from rfl]
-  wp_apply wp_renameSeg R d j hrj γ h2 i hk2 hs2 $$ [Hperm Hh] as %err ⟨Hperm, %h3, Hh, %hh3⟩
+  wp_apply os.Rename.wp_proofSeg R d j hrj γ h2 i hk2 hs2 $$ [Hperm Hh] as %err ⟨Hperm, %h3, Hh, %hh3⟩
   · iframe; iframe #
   cases err with
   | ok ie =>
@@ -712,7 +712,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   (try wp_auto)
   -- the directory's sync
   imod osPathS_root R d j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
-  wp_apply DS.wp_syncDir wp_SyncDirS R d (DFrac.own 1) j 1 $$ [Hp Hperm] as %ok ⟨Hp, Hperm⟩
+  wp_apply DS.syncDir.wp_proof wp_SyncDirS R d (DFrac.own 1) j 1 $$ [Hp Hperm] as %ok ⟨Hp, Hperm⟩
   · iframe; iframe #
   cases ok with
   | false =>
@@ -722,7 +722,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   | true =>
   (try wp_auto)
   icases (bHalf_eq (L := hG.goose_localGS) j γ (some i) h3).1 $$ Hh with ⟨-, Hw⟩
-  wp_apply DS.wp_check wp_ReadAt wp_Close R d (DFrac.own 1) j bN (DFrac.own (1 : Qp).half) h3 1 i
+  wp_apply DS.check.wp_proof wp_ReadAt wp_Close R d (DFrac.own 1) j bN (DFrac.own (1 : Qp).half) h3 1 i
       bN_seg hk3 _ _
       (checkOk_synced (pwPost newMeta (W64 0).toNat DSBase.dataC.length DSBase.dataC.length) rfl ys hys')
       $$ [Hp Hw Hperm Hm Hys]
@@ -733,7 +733,7 @@ theorem wp_commit (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
 
 /-- `Boot(d)`, `d` the root of `j`, with the program's half of the claim (history `h0`, key `ko0`)
 and of the key's file: it does not panic. -/
-theorem wp_Boot (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
+theorem Boot.wp_proof (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
     (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
     (wp_WriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
@@ -750,7 +750,7 @@ theorem wp_Boot (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
   try wp_auto
   imod osPathS_root R d j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
   icases (bHalf_eq (L := hG.goose_localGS) j γ ko0 h0).1 $$ Hh with ⟨Hv, Hw⟩
-  wp_apply DSBase.wp_readNamesS d R j (DFrac.own 1) 1 bN (DFrac.own (1 : Qp).half) h0
+  wp_apply DSBase.readNames.wp_proofS d R j (DFrac.own 1) 1 bN (DFrac.own (1 : Qp).half) h0
     $$ [Hp Hperm Hw] as %sl %ok ⟨-, Hperm, Hw, Hr⟩
   · iframe; iframe #
   ihave Hh := (bHalf_eq (L := hG.goose_localGS) j γ ko0 h0).2 $$ [Hv Hw]
@@ -814,7 +814,7 @@ theorem wp_Boot (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
       rw [decide_eq_true (show tmpB = go!"seg.tmp" from rfl)]
       try wp_auto
       rw [show d ++ go!"/seg.tmp" = child d tmpB from rfl]
-      wp_apply wp_removeTmp R d j hrj γ ko0 h $$ [Hperm Hh] as %err ⟨Hperm, %h', Hh, %hh'⟩
+      wp_apply os.Remove.wp_proofTmp R d j hrj γ ko0 h $$ [Hperm Hh] as %err ⟨Hperm, %h', Hh, %hh'⟩
       · iframe; iframe #
       cases err with
       | ok ie =>
@@ -857,7 +857,7 @@ theorem wp_Boot (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
       icases Hs with ⟨%m, %bs, Hm, Hb, %hok⟩
       imod osPathS_root R d j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
       icases (bHalf_eq (L := hG.goose_localGS) j γ _ h).1 $$ Hh with ⟨-, Hw⟩
-      wp_apply DS.wp_check wp_ReadAt wp_Close R d (DFrac.own 1) j bN (DFrac.own (1 : Qp).half) h 1 k
+      wp_apply DS.check.wp_proof wp_ReadAt wp_Close R d (DFrac.own 1) j bN (DFrac.own (1 : Qp).half) h 1 k
           bN_seg (hseg.trans hk) m bs hok $$ [Hp Hw Hperm Hm Hb]
       · iframe; iframe #
       (try wp_auto)
@@ -876,7 +876,7 @@ theorem wp_Boot (wp_SyncDirS : os.File.Sync.specDirS (GF := GF) (hG := hG))
           cases hc : h0.cur !! tmpB with
           | none => rfl
           | some x => exact absurd ((hmem tmpB bN_tmp).1 (by rw [hc]; rfl)) ht
-      wp_apply wp_commit wp_SyncDirS wp_ReadAt wp_Close wp_WriteAt wp_Fd wp_Fdatasync R d j hrj γ ko0 h hn
+      wp_apply commit.wp_proof wp_SyncDirS wp_ReadAt wp_Close wp_WriteAt wp_Fd wp_Fdatasync R d j hrj γ ko0 h hn
           (hseg.trans hs0) $$ [Hperm Hh]
       · iframe; iframe #
       (try wp_auto)

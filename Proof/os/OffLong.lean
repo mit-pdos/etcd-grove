@@ -1,5 +1,5 @@
 /-
-`(*os.File).Write` of any length (`Off.lean`'s `os.File.Write.wp_spec` takes 1 byte to 1 GiB): the
+`(*os.File).Write` of any length (`Off.lean`'s `os.File.Write.wp_proofSpec` takes 1 byte to 1 GiB): the
 model's own `pwrite` loop, proved as `WriteAt`'s of any length (`os.File.WriteAt.wp_proof_long`,
 `WriteLong.lean`, its pure steps `WriteLongStep.lean`), and of an empty slice
 (`os.File.Write.wp_empty`: the model's empty-`Write` branch, no extension step, the offset unchanged,
@@ -51,7 +51,7 @@ nothing else touched (the model's empty-`Write` branch: the extension's `WriteEm
 `errStrOk_of_osErrKnown` takes), and `nil` when `NE` holds (`NE` the caller's: the extension's step
 from the fd `fd` has errno 0 under it, `wp_emptyNE`). `wp_empty`: with `NE` false and without
 `osErrKnown`. -/
-theorem os.File.Write.wp_emptyG (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+theorem os.File.Write.wp_proofEmptyG (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) (P : IProp GF) (NE : Prop)
     (hP : ∀ Φ : val → IProp GF, ⊢ osInv (GF := GF) -∗ P -∗ (∀ e : w64, ⌜NE → e = 0⌝ -∗ P -∗ Φ (#e)) -∗
       WP (ExternalOp Fs.fsExt.name "WriteEmpty" (Val (#fd))) {{ Φ }}) :
@@ -97,7 +97,7 @@ theorem os.File.Write.wp_emptyG (f : Loc) (fd : w64) (name : GoString) (dqf : DF
     iapply osErrKnown_nil
   · rw [decide_eq_false he]
     try wp_auto
-    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn0 as %pe #Hpe
+    wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn0 as %pe #Hpe
     iapply HΦ
     iframe HP Hf Hsl
     isplitr
@@ -125,7 +125,7 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
         ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
         fmtErrorOkOrNil err ∗ osErrKnown err }} := by
   iintro %Φ ⟨#Hinv, Hf, Ho, Hsl⟩ HΦ
-  iapply os.File.Write.wp_emptyG f fd name dqf sl dqs o hfd emp False
+  iapply os.File.Write.wp_proofEmptyG f fd name dqf sl dqs o hfd emp False
     (fun Φ' => by
       iintro #Hinv' - HΦ'
       iapply wp_osWriteEmpty fd CoPset.subseteq_top _ $$ Hinv'
@@ -173,7 +173,7 @@ theorem os.File.Write.wp_emptyNE (f : Loc) (fd : w64) (name : GoString) (dqf : D
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ⌜n = W64 0 ∧ (FsNoErrIno → err = interface.nil)⌝ ∗ osFd fd dq d ∗ os.ownFile f fd name dqf ∗
         os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗ fmtErrorOkOrNil err ∗ osErrKnown err }} :=
-  os.File.Write.wp_emptyG f fd name dqf sl dqs o hfd (osFd (GF := GF) fd dq d) FsNoErrIno
+  os.File.Write.wp_proofEmptyG f fd name dqf sl dqs o hfd (osFd (GF := GF) fd dq d) FsNoErrIno
     (fun Φ => wp_osWriteEmptyW fd dq d hw CoPset.subseteq_top Φ)
 
 set_option maxHeartbeats 2000000 in
@@ -186,7 +186,7 @@ announced its first `A` bytes and landed its first `j` left it (`PwOutA`, `pwPos
 failure), the count `n` the bytes the attempts before the failing one wrote (`n ≤ j`, `n < len(b)`:
 the failing attempt may have landed more, which Go does not count), and the offset `o + n`. The
 error is `nil` or a `*PathError` of a nonzero errno (`osErrKnown`, #88 W3e). `wp_long`: without it. -/
-theorem os.File.Write.wp_longK
+theorem os.File.Write.wp_proofLongK
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (hfd : 0 ≤ fd.toInt) (hwr : d.writable = true) (h0 : 0 ≤ o.toInt) (hle : o.toNat ≤ m.size)
@@ -446,7 +446,7 @@ theorem os.File.Write.wp_longK
   · -- the attempt failed: `nn` written before it, the offset past them
     simp only [decide_eq_false he0, Bool.not_false]
     try wp_auto
-    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %pe #Hpe
+    wp_apply os.modelWrapErrno.wp_proofErrno _ inner name e $$ Hn as %pe #Hpe
     ihave #Hokn := os.errnoPathErr_fmtErrorOkOrNil _ e he0 $$ Hsys Hpe
     ihave #Hkn : osErrKnown (GF := GF) pe $$ []
     · unfold osErrKnown
@@ -525,7 +525,7 @@ theorem os.File.Write.wp_longK
     · iexact Hc
 
 
-/-- `f.Write(b)` of a non-empty `b` (`wp_longK` without its `osErrKnown`). -/
+/-- `f.Write(b)` of a non-empty `b` (`wp_proofLongK` without its `osErrKnown`). -/
 theorem os.File.Write.wp_long
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (data : List w8)
     (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
@@ -553,7 +553,7 @@ theorem os.File.Write.wp_long
             osBytes d.ino o.toNat (DFrac.own 1) ys ∗ os.ownOff f (o + n))) ∗
         fmtErrorOkOrNil err }} := by
   iintro %Φ Hpre HΦ
-  iapply os.File.Write.wp_longK f fd name dqf sl data dqs o dq d m xs hfd hwr h0 hle hlo hn hxs hmax $$ Hpre
+  iapply os.File.Write.wp_proofLongK f fd name dqf sl data dqs o dq d m xs hfd hwr h0 hle hlo hn hxs hmax $$ Hpre
   inext
   iintro %n %err ⟨Hf, Hsl, Hfd, Hc, Hres, #Hek, -⟩
   iapply HΦ

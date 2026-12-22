@@ -58,7 +58,7 @@ set_option goose.wp.extras true
 local notation "pkg" => pkg_id.github_com.xiang90.paxos
 
 /-- `m.number()` (value receiver). -/
-theorem wp_number (m : message) :
+theorem message.number.wp_proof (m : message) :
   {{ isPkgInit (PROP := IProp GF) pkg }}
     (App (Val (m @!! message.ty @!! go!"number")) (Val #()))
   {{ RET #m.n'; True }} := by
@@ -67,7 +67,7 @@ theorem wp_number (m : message) :
   wp_end
 
 /-- `m.proposalNumber()` of an `Accept`. -/
-theorem wp_proposalNumber (m : message) (h : m.typ' = W64 4) :
+theorem message.proposalNumber.wp_proof (m : message) (h : m.typ' = W64 4) :
   {{ isPkgInit (PROP := IProp GF) pkg }}
     (App (Val (m @!! message.ty @!! go!"proposalNumber")) (Val #()))
   {{ RET #m.n'; True }} := by
@@ -80,7 +80,7 @@ theorem wp_proposalNumber (m : message) (h : m.typ' = W64 4) :
   · exact absurd h Hif
 
 /-- `m.proposalValue()` of an `Accept`. -/
-theorem wp_proposalValue (m : message) (h : m.typ' = W64 4) :
+theorem message.proposalValue.wp_proof (m : message) (h : m.typ' = W64 4) :
   {{ isPkgInit (PROP := IProp GF) pkg }}
     (App (Val (m @!! message.ty @!! go!"proposalValue")) (Val #()))
   {{ RET #m.value'; True }} := by
@@ -97,7 +97,7 @@ theorem wp_number_ptr (l : Loc) (dq : DFrac) (m : message) :
   {{ RET #m.n'; l ↦{dq} m }} := by
   wp_start as Hl
   wp_auto
-  wp_apply wp_number
+  wp_apply message.number.wp_proof
   iapply HΦ $$ Hl
 
 /-- A learner's initial entry for an acceptor: `message{typ: Accept}`. -/

@@ -6,7 +6,7 @@ specs. Every callee's error comes with a witness that the file system can fail (
 covers every inode (`Fs.fsNoErrOn_of`, with the spec's `DirFits dir` and path coverage); step 1's truncate is `os.File.Truncate.wp_specWalTail` (`TruncWalTail.lean`, `wal-tc10`) over
 `os.File.Truncate.specAu`. Steps 7-8: the directory fsync
 (`fileutil.Fsync.specDirS`) and `CutFin.lean`'s `walInv_cutSynced` at the next step (`wp_notCrashed_acc`);
-`Close`, `LockFile` over `openWALFiles.lean`'s `walOpen_triple` (`os.OpenFile.wp_fileS` of the renamed name),
+`Close`, `LockFile` over `openWALFiles.lean`'s `walOpen_triple` (`os.OpenFile.wp_proofFileS` of the renamed name),
 `Seek`, `w.locks[last]`, `Sum32`, `newFileEncoder`, the log line; the new handle at the new segment
 (`walPipeH_next`, `tailCrc_cut`, the out-record from `walCutQ`). The steps (S/wal.go:875-965)
 and what each needs:
@@ -31,7 +31,7 @@ and what each needs:
    the step (`wp_notCrashed_acc`) to drop `alt` and clear the pending-cut flag: `CutSync.lean`'s
    `walInvBody_cutSynced` (proved; takes the claim's ¼, the key, the tail record and `walCutFrag (some dir)`).
 8. `newTail.Close()`, `fileutil.LockFile(fpath, O_WRONLY)` (an open of an existing `.wal` file in
-   shared mode: `os.OpenFile.wp_fileS`), `Seek(off)`, `w.locks[last] = newTail`,
+   shared mode: `os.OpenFile.wp_proofFileS`), `Seek(off)`, `w.locks[last] = newTail`,
    `newFileEncoder`, the log line.
 The handle after (`walPipeH_next`, `tmpClaim_absent`): `walPipeH fp dir (cuts.length + 1)` from
 `pipeMain γ (n + 1)` and the claim the
@@ -315,7 +315,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   iunfold walTailW at Htw
   icases Htw with ⟨Hf, Hfdo, Hoff, Htk, %m, %bs, Hm, Hbs, %hmb, Hv⟩
   obtain ⟨ho1, ho2, ho3⟩ := cut_off_toInt h.o0 h.out.length (by omega)
-  wp_apply (os.File.Seek.wp_cur f fd name (DFrac.own 1) _ hfd ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩
+  wp_apply (os.File.Seek.wp_proofCur f fd name (DFrac.own 1) _ hfd ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩
   (try wp_auto)
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
@@ -742,7 +742,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   rw [show (((0 + (tailStream Mr h.H h.md (h.cuts ++ [h.H.length])).length : Nat) : Int)) =
     ((0 : Nat) : Int) + (((tailStream Mr h.H h.md (h.cuts ++ [h.H.length])).length : Nat) : Int)
     by omega]
-  wp_apply (os.File.Seek.wp_cur f2 fd2 _ (DFrac.own 1) _ hfd2 hoS1 hoS2) $$ [$Hf2 $Hoff2]
+  wp_apply (os.File.Seek.wp_proofCur f2 fd2 _ (DFrac.own 1) _ hfd2 hoS1 hoS2) $$ [$Hf2 $Hoff2]
     as ⟨Hf2, Hoff2⟩
   (try wp_auto)
   -- step 6: `os.Rename(newTail.Name(), fpath)`
@@ -970,7 +970,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   wp_method_call
   wp_call
   (try wp_auto)
-  wp_apply (os.File.Seek.wp_start f3 fd3 _ _ (W64 0) _ hfd3 hoS1 hoS2) $$ [$Hf3 $Hoff3] as ⟨Hf3, Hoff3⟩
+  wp_apply (os.File.Seek.wp_proofStart f3 fd3 _ _ (W64 0) _ hfd3 hoS1 hoS2) $$ [$Hf3 $Hoff3] as ⟨Hf3, Hoff3⟩
   (try wp_auto)
   -- `w.locks[len(w.locks)-1] = newTail`
   ihave %hlen := ownSlice_len locks'' (DFrac.own 1) _ $$ Hls

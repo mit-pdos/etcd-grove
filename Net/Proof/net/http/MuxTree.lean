@@ -5,16 +5,16 @@ net/http's Go 1.22 matcher (`routing_tree.go`, the `ServeMux`'s `tree`) on liter
 * `Seg`, `pathSegs p`: a pattern's segments as `parsePattern` makes them (a literal per `/`, an
   anonymous multi wildcard for a trailing `/`), which is also how `firstSegment` splits a path;
   `patKeys p`: the keys from the root to its node (the host `""`, the method `""`, the segments).
-* `wp_firstSegment`, `wp_pathUnescape`: on `/`-initial paths without `%`.
+* `firstSegment.wp_proof`, `pathUnescape.wp_proof`: on `/`-initial paths without `%`.
 * `NodeSt`, `TreeSt` (the nodes by their keys from the root, the registered patterns), `TreeSt.ok`
   (the nodes are the prefixes of the patterns' keys; a node's children, `emptyChild` (key `""`) and
   `multiChild` are its nodes one key down; a pattern's node holds its `*pattern` and handler),
   `nodeRep`, `patRep` (a registered `*pattern`, persistent), `treeRep dq S` (every node at `dq`, so
   fractional for the `ServeMux`'s `RWMutex`).
-* Dispatch of a registered path `p` (a reader at `dq`): `wp_findChild`, `wp_matchPath_found` (the
-  literal-first descent reaches `p`'s node; for a trailing `/`, its multi child), `wp_matchPath_nil`,
-  `wp_matchMethodAndPath_found`, `wp_tree_match_found` (host `""`, any method but `""` and `HEAD`),
-  `wp_lastSegment`, `wp_exactMatch_found` (`#segments = #'/'`): `p`'s node, an exact match.
+* Dispatch of a registered path `p` (a reader at `dq`): `routingNode.findChild.wp_proof`, `routingNode.matchPath.wp_proofFound` (the
+  literal-first descent reaches `p`'s node; for a trailing `/`, its multi child), `routingNode.matchPath.wp_proofNil`,
+  `routingNode.matchMethodAndPath.wp_proofFound`, `wp_tree_match_found` (host `""`, any method but `""` and `HEAD`),
+  `pattern.lastSegment.wp_proof`, `exactMatch.wp_proofFound` (`#segments = #'/'`): `p`'s node, an exact match.
 -/
 module
 
@@ -281,7 +281,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [package_sem' : net.http.Assumptions]
 
 /-- `pathUnescape(s)` of a string without `%`: itself. -/
-theorem wp_pathUnescape (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+theorem pathUnescape.wp_proof (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (s : List w8) (h : ∀ b ∈ s, b ≠ W8 37) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.net.url }}
       (App (Val (@! net.http.pathUnescape)) (Val #s))
@@ -295,7 +295,7 @@ theorem wp_pathUnescape (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) 
   ipureintro; trivial
 
 /-- `firstSegment(path)` of a `/`-initial path without `%`. -/
-theorem wp_firstSegment (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+theorem firstSegment.wp_proof (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (path : List w8) (hp : path.head? = some (W8 47)) (h : ∀ b ∈ path, b ≠ W8 37) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.net.url }}
@@ -339,7 +339,7 @@ theorem wp_firstSegment (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) 
     have e1 : List.take (sint.nat (W64 ↑t.length) - 0) (List.drop 0 t) = t := by
       simp only [List.drop_zero]; apply List.take_of_length_le; word
     rw [e1]
-    wp_apply wp_pathUnescape wp_PathUnescape t hpt $$ [$Hpkg]
+    wp_apply pathUnescape.wp_proof wp_PathUnescape t hpt $$ [$Hpkg]
     wp_apply wp_string_len as %_
     try wp_auto
     rw [ite_eq_left (by word)]
@@ -358,7 +358,7 @@ theorem wp_firstSegment (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) 
     have e1 : List.take (sint.nat (W64 ↑i) - 0) (List.drop 0 t) = t.take i := by
       simp only [List.drop_zero, Nat.sub_zero]; congr 1; word
     rw [e1]
-    wp_apply wp_pathUnescape wp_PathUnescape (t.take i)
+    wp_apply pathUnescape.wp_proof wp_PathUnescape (t.take i)
       (fun b hb => hpt b (List.mem_of_mem_take hb)) $$ [$Hpkg]
     wp_apply wp_string_len as %_
     try wp_auto
@@ -400,7 +400,7 @@ def treeRep (dq : DFrac) (S : TreeSt) : IProp GF :=
   iprop(([∗map] _k ↦ d ∈ S.nodes, nodeRep dq d) ∗ [∗list] e ∈ S.pats, patRep e.2.1 e.1)
 
 /-- `n.findChild(key)`. -/
-theorem wp_findChild (dq : DFrac) (d : NodeSt) (key : List w8) :
+theorem routingNode.findChild.wp_proof (dq : DFrac) (d : NodeSt) (key : List w8) :
     {{ nodeRep (GF := GF) (hG := hG) dq d }}
       (App (Val (d.l @!! go.GoType.PointerType net.http.routingNode.ty @!! go!"findChild")) (Val #key))
     {{ RET #(if key = [] then d.empty else (map.lookupL key d.kids).getD null); nodeRep dq d }} := by
@@ -415,11 +415,11 @@ theorem wp_findChild (dq : DFrac) (d : NodeSt) (key : List w8) :
     wp_auto
     rw [decide_eq_false hk]
     wp_auto
-    wp_apply wp_mapping_find _ dq d.ms d.kids key $$ Hc as Hc
+    wp_apply mapping.find.wp_proof _ dq d.ms d.kids key $$ Hc as Hc
     iapply HΦ; iframe
 
 /-- `nil.matchPath(path, matches)`: no match. -/
-theorem wp_matchPath_nil (path : List w8) (ms : GoSlice) :
+theorem routingNode.matchPath.wp_proofNil (path : List w8) (ms : GoSlice) :
     {{ (True : IProp GF) }}
       (App (App (Val ((null : Loc) @!! go.GoType.PointerType net.http.routingNode.ty @!! go!"matchPath"))
         (Val #path)) (Val #ms))
@@ -465,7 +465,7 @@ theorem TreeSt.ok.nodes_no_method {root : Loc} {S : TreeSt} (hok : S.ok root) (m
       exact hm (by cases hu.2.1; rfl)
 
 /-- `p.lastSegment()` of a registered pattern. -/
-theorem wp_lastSegment (pp : Loc) (p : List w8) (x : Seg) (hx : (pathSegs p).getLast? = some x) :
+theorem pattern.lastSegment.wp_proof (pp : Loc) (p : List w8) (x : Seg) (hx : (pathSegs p).getLast? = some x) :
     {{ patRep (GF := GF) (hG := hG) pp p }}
       (App (Val (pp @!! go.GoType.PointerType net.http.pattern.ty @!! go!"lastSegment")) (Val #()))
     {{ RET #(segVal x); True }} := by
@@ -488,7 +488,7 @@ theorem wp_lastSegment (pp : Loc) (p : List w8) (x : Seg) (hx : (pathSegs p).get
   iapply HΦ; ipureintro; trivial
 
 /-- `n.matchPath(rest, ms)` on the way to a registered pattern's node, literal-first: that node. -/
-theorem wp_matchPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+theorem routingNode.matchPath.wp_proofFound (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (dq : DFrac) (root : Loc) (S : TreeSt) (hok : S.ok root) (e : List w8 × Loc × GoInterface)
     (he : e ∈ S.pats) :
@@ -537,7 +537,7 @@ theorem wp_matchPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := G
       | cons c t => rw [List.head?_cons] at hr; obtain rfl := Option.some.inj hr; exact ⟨t, rfl⟩
     rw [decide_eq_false (List.cons_ne_nil _ _)]
     wp_auto
-    wp_apply wp_firstSegment wp_PathUnescape wp_IndexByte (W8 47 :: t) rfl hpct $$ [$Hpkg]
+    wp_apply firstSegment.wp_proof wp_PathUnescape wp_IndexByte (W8 47 :: t) rfl hpct $$ [$Hpkg]
     ihave Hd : nodeRep (GF := GF) (hG := hG) dq d $$ [Hp Hh Hc Hm He]
     · iunfold nodeRep; iframe
     by_cases ht : t = []
@@ -546,10 +546,10 @@ theorem wp_matchPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := G
       rw [hf]
       have hk' : k ++ [Seg.multi] = patKeys e.1 := by rw [← hk, pathSegs_slash]
       dsimp only
-      wp_apply wp_findChild dq d [W8 47] $$ Hd as Hd
+      wp_apply routingNode.findChild.wp_proof dq d [W8 47] $$ Hd as Hd
       rw [hkids _ (List.cons_ne_nil _ _),
         hok.nodes_no_slash k [W8 47] (by simp), Option.map_none, Option.getD_none]
-      wp_apply wp_matchPath_nil
+      wp_apply routingNode.matchPath.wp_proofNil
       iunfold nodeRep at Hd
       icases Hd with ⟨Hp, Hh, Hc, Hm, He⟩
       wp_auto
@@ -575,7 +575,7 @@ theorem wp_matchPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := G
         cases hX : pathSegs e.1 with
         | nil => rw [hX] at h2; simp at h2
         | cons a l => rw [hX] at h2; simp only [List.getLast?_cons_cons] at h2; exact h2
-      wp_apply wp_lastSegment e.2.1 e.1 Seg.multi hlast $$ Hpe
+      wp_apply pattern.lastSegment.wp_proof e.2.1 e.1 Seg.multi hlast $$ Hpe
       iapply HΦ
       isplitl [HN2 Hp Hh Hc Hm He HpP HhP HcP HmP HeP]
       · iapply (BigSepM.bigSepM_delete (Φ := fun _ d => nodeRep (GF := GF) (hG := hG) dq d) hd).2
@@ -597,7 +597,7 @@ theorem wp_matchPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := G
         by_cases h0 : t.takeWhile (· != W8 47) = []
         · rw [if_pos h0, hemp]; rw [h0] at hd'; rw [hd']; rfl
         · rw [if_neg h0, hkids _ h0, hd']; rfl
-      wp_apply wp_findChild dq d (t.takeWhile (· != W8 47)) $$ Hd as Hd
+      wp_apply routingNode.findChild.wp_proof dq d (t.takeWhile (· != W8 47)) $$ Hd as Hd
       rw [hres]
       ihave HT : treeRep (GF := GF) (hG := hG) dq S $$ [HN Hd]
       · iunfold treeRep
@@ -619,7 +619,7 @@ theorem wp_matchPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := G
       iexact HT
 
 /-- `n.matchMethodAndPath(method, path)` from the host's node, for a registered path. -/
-theorem wp_matchMethodAndPath_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
+theorem routingNode.matchMethodAndPath.wp_proofFound (wp_PathUnescape : net.url.PathUnescape.spec (GF := GF) (hG := hG))
     (wp_IndexByte : strings.IndexByte.spec (GF := GF) (hG := hG))
     (dq : DFrac) (root : Loc) (S : TreeSt) (hok : S.ok root) (e : List w8 × Loc × GoInterface)
     (he : e ∈ S.pats) (dH : NodeSt) (hdH : S.nodes !! [Seg.lit []] = some dH) (meth : List w8)
@@ -639,10 +639,10 @@ theorem wp_matchMethodAndPath_found (wp_PathUnescape : net.url.PathUnescape.spec
   wp_auto
   rw [decide_eq_false hl]
   wp_auto
-  wp_apply wp_findChild dq dH meth $$ Hd as Hd
+  wp_apply routingNode.findChild.wp_proof dq dH meth $$ Hd as Hd
   rw [if_neg hm, hkids _ hm, show [Seg.lit []] ++ [Seg.lit meth] = [Seg.lit [], Seg.lit meth] from rfl,
     hok.nodes_no_method meth hm, Option.map_none, Option.getD_none]
-  wp_apply wp_matchPath_nil
+  wp_apply routingNode.matchPath.wp_proofNil
   rw [decide_eq_false hhead]
   wp_auto
   iunfold nodeRep at Hd
@@ -657,7 +657,7 @@ theorem wp_matchMethodAndPath_found (wp_PathUnescape : net.url.PathUnescape.spec
       iunfold nodeRep; rw [hemp, show [Seg.lit []] ++ [Seg.lit []] = [Seg.lit [], Seg.lit []] from rfl, hdM]
       iframe
     · iexact HP
-  wp_apply wp_matchPath_found wp_PathUnescape wp_IndexByte dq root S hok e he e.1 _ dM slice.nil
+  wp_apply routingNode.matchPath.wp_proofFound wp_PathUnescape wp_IndexByte dq root S hok e he e.1 _ dM slice.nil
     hdM rfl (.inr hp1) hpct $$ [$Hpkg $HT] as HT
   iapply HΦ
   iunfold treeRep at HT
@@ -691,14 +691,14 @@ theorem wp_tree_match_found (wp_PathUnescape : net.url.PathUnescape.spec (GF := 
       iunfold nodeRep; rw [hemp, show ([] : List Seg) ++ [Seg.lit []] = [Seg.lit []] from rfl, hdH]
       iframe
     · iexact HP
-  wp_apply wp_matchMethodAndPath_found wp_PathUnescape wp_IndexByte dq _ S hok e he dH hdH meth hm hhead
+  wp_apply routingNode.matchMethodAndPath.wp_proofFound wp_PathUnescape wp_IndexByte dq _ S hok e he dH hdH meth hm hhead
     $$ [$Hpkg $HT] as HT
   iapply HΦ
   iunfold treeRep at HT
   iexact HT
 
 /-- `exactMatch(n, path)` of a registered path's node: true. -/
-theorem wp_exactMatch_found (wp_Count : strings.Count.spec (GF := GF) (hG := hG))
+theorem exactMatch.wp_proofFound (wp_Count : strings.Count.spec (GF := GF) (hG := hG))
     (dq : DFrac) (root : Loc) (S : TreeSt) (hok : S.ok root) (e : List w8 × Loc × GoInterface)
     (he : e ∈ S.pats) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.strings ∗ treeRep (GF := GF) (hG := hG) dq S }}
@@ -729,7 +729,7 @@ theorem wp_exactMatch_found (wp_Count : strings.Count.spec (GF := GF) (hG := hG)
     by_cases h0 : t = []
     · subst h0; exact ⟨_, by rw [pathSegs_slash]; rfl⟩
     · rw [pathSegs_cons t h0]; exact ⟨_, List.getLast?_eq_some_getLast (List.cons_ne_nil _ _)⟩
-  wp_apply wp_lastSegment e.2.1 e.1 x hx $$ Hpe
+  wp_apply pattern.lastSegment.wp_proof e.2.1 e.1 x hx $$ Hpe
   cases x with
   | lit s0 =>
     dsimp only [segVal]

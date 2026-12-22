@@ -45,7 +45,7 @@ theorem buildConfStateFromV3store.wp_proof
   ihave Hmr := membership.membersReadT_read mp bk $$ Hmr
   imod membersRead_persist mp bk $$ Hmr with ⟨%ml, Hmp, %hdom, #Hmembers⟩
   (try wp_auto)
-  wp_apply wp_confStateFromMembers mp ml (DFrac.own 1) id (membership.learnerOfBk bk)
+  wp_apply confStateFromMembers.wp_proof mp ml (DFrac.own 1) id (membership.learnerOfBk bk)
     $$ [$Hmp $Hmembers] as %cs ⟨-, %keys, %hk, Hv, Hl⟩
   obtain ⟨hkeys, hnodup, hshape⟩ := hk
   (try wp_auto)

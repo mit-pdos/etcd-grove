@@ -100,7 +100,7 @@ theorem wp_RunLeaseCatchup [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     leaseList.wp_proofLive context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       (view.Lease_LeasesLive_dist.wp_proof client.v3.lessor.wp_Leases)
   have wpB : leaseGrant.specBarrier (GF := GF) (hG := hG) :=
-    leaseGrant.wp_barrier context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+    leaseGrant.wp_proofBarrier context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
       client.v3.lessor.wp_Grant hentry
   RunLeaseCatchup.wp_proof wpB wp_newClientDist
     (leaseGrant.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny

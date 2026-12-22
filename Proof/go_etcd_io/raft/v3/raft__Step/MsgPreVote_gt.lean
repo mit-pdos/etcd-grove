@@ -53,7 +53,7 @@ if the candidate's log is up to date, else rejected at `r.Term`; nothing is reco
 either way. Both are free messages: `StepC.sendFree`. The rejection's `Term` is the
 node's own, which `send` needs non-zero: at term `0` the candidate is up to date (the
 premise `Hutd0`). -/
-theorem wp_Step_MsgPreVote_gt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
+theorem raft.Step.wp_proofMsgPreVoteGt {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG := hG))
     (PB : raft.Step.PbPostulates (GF := GF) (hG := hG))
     (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (R : StepG GF) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc) :

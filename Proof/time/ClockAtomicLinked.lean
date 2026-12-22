@@ -37,22 +37,22 @@ theorem time.now.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
 
 theorem time.runtimeNow.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     time.runtimeNow.atomicSpec (GF := GF) (hG := hG) :=
-  time.runtimeNow.atomic_wp_proof time.now.wp_atomic
+  time.runtimeNow.wp_proofAtomic time.now.wp_atomic
 
 theorem time.runtimeNano.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     time.runtimeNano.atomicSpec (GF := GF) (hG := hG) :=
-  time.runtimeNano.atomic_wp_proof time.now.wp_atomic
+  time.runtimeNano.wp_proofAtomic time.now.wp_atomic
 
 theorem time.Now.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : time.Now.atomicSpec (GF := GF) (hG := hG) :=
-  time.Now.atomic_wp_proof time.runtimeNow.wp_atomic
+  time.Now.wp_proofAtomic time.runtimeNow.wp_atomic
 
 theorem time.Until.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : time.Until.atomicSpec (GF := GF) (hG := hG) :=
-  time.Until.atomic_wp_proof _root_.Perennial.time.wp_runtimeIsBubbled time.runtimeNano.wp_atomic
+  time.Until.wp_proofAtomic _root_.Perennial.time.wp_runtimeIsBubbled time.runtimeNano.wp_atomic
     _root_.Perennial.time.wp_subMono time.Now.wp_atomic _root_.Perennial.time.Time.wp_Sub
 
 /-- (#90 S8b, ledger 2026-12-11 pg50 (S8b)) `time.Since` as a clock read. -/
 theorem time.Since.wp_atomic [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : time.Since.atomicSpec (GF := GF) (hG := hG) :=
-  time.Since.atomic_wp_proof _root_.Perennial.time.wp_runtimeIsBubbled time.runtimeNano.wp_atomic
+  time.Since.wp_proofAtomic _root_.Perennial.time.wp_runtimeIsBubbled time.runtimeNano.wp_atomic
     _root_.Perennial.time.wp_subMono time.Now.wp_atomic _root_.Perennial.time.Time.wp_Sub
 
 end linked

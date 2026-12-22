@@ -101,7 +101,7 @@ theorem snap.Snapshotter.DBFilePath.wp_proof
       {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); Fs.osPathS R d dq j ∗
         Fs.osNames j (.only [b]) (DFrac.own q) h ∗ Fs.osCallPerm (Fs.callKey R d) qc ∗ ⌜err = interface.nil⌝ }} := by
     iintro %Ψ Hpre HΨ
-    iapply (os.Stat.wp_fileAnySW d b R j i (.only [b]) dq (DFrac.own q) h qc hb (by simp [Fs.NameSet.Mem]) hi) $$ Hpre
+    iapply (os.Stat.wp_proofFileAnySW d b R j i (.only [b]) dq (DFrac.own q) h qc hb (by simp [Fs.NameSet.Mem]) hi) $$ Hpre
     inext
     iintro %fi %err ⟨Hp, Hn, Hcp, Hr⟩
     iapply HΨ

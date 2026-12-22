@@ -66,7 +66,7 @@ theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, -, -, -, -, -, -, -, #Hinv, -⟩
   ihave Hr' := pbProposerMessageT_recv_view r m $$ Hr
   iapply wp_fupd
-  iapply wp_GRPCConnection_ESP γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr' $Hfacts]
+  iapply GRPCConnection.ESP.wp_proof γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr' $Hfacts]
   · ipureintro; exact Hok
   inext
   iintro %resp %err ⟨%Herr, %rr, Hrr, Hrep⟩
@@ -107,7 +107,7 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   icases HSpec with ⟨%Hok, %Hidl, HΦ⟩
   ihave Hr' := pbDecideRequestT_recv_view r m $$ Hr
   iapply wp_fupd
-  iapply wp_GRPCConnection_FetchBatches γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
+  iapply GRPCConnection.FetchBatches.wp_proof γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
   inext
   iintro %resp %err ⟨%Herr, %x, %qs, %bs, Hx, %Hlit, #Hqs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
@@ -145,7 +145,7 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold informSpecT at HSpec
   icases HSpec with ⟨%Hok, %Hdlen, Hds, HΦ⟩
   ihave Hr' := pbDecisionsT_recv_view r m $$ Hr
-  iapply wp_GRPCConnection_InformDecision γ k gc re r m (GoInterface.ok ci)
+  iapply GRPCConnection.InformDecision.wp_proof γ k gc re r m (GoInterface.ok ci)
     $$ [$Hpkg $Hgc $Hre $Hr' $Hds]
   · ipureintro; exact ⟨Hok, Hdlen⟩
   inext

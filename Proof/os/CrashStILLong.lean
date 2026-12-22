@@ -456,7 +456,7 @@ theorem os.File.WriteAt.wp_proof_crashILLongR : os.File.WriteAt.specCrashILLongR
         try wp_auto
         simp only [decide_eq_false he0, Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -482,7 +482,7 @@ theorem os.File.WriteAt.wp_proof_crashILLongR : os.File.WriteAt.specCrashILLongR
       · rw [decide_eq_false he0]
         simp only [Bool.not_false]
         try wp_auto
-        wp_apply os.wp_wrapErrno _ inner name e $$ Hn as %pe
+        wp_apply os.modelWrapErrno.wp_proof _ inner name e $$ Hn as %pe
         wp_for_post
         iapply HΦ
         iframe
@@ -554,7 +554,7 @@ theorem os.File.Truncate.wp_proof_crashILBigR :
     have he0' : ¬ e = W64 0 := he
     rw [decide_eq_false he0']
     try wp_auto
-    wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+    wp_apply os.modelWrapErrno.wp_proofOk _ inner name e he0' $$ Hn Hsys as %pe #Hok
     wp_for_post
     iapply HΦ
     iframe
