@@ -32,7 +32,7 @@ axiom pbPutResponseT_reg 11895447440645471741
 axiom pbRangeRequestT_reg 12617113888110351836
 axiom pbRangeResponseT_reg 15206138476292230879
 axiom pbTxnRequestT_reg 11461080143111932455
-axiom pbTxnResponseT_reg 12214991090250585579
+axiom pbTxnResponseT_reg 15137872289290403241
 axiom prometheus.HistogramVec.WithLabelValues.implOk 82071405907544612
 axiom prometheus.histogram.Observe.implOk 4316732424193412503
 axiom proto.EqualStatus.implOk 8659041911876047228
