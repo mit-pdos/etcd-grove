@@ -123,7 +123,14 @@ def main():
         sys.exit(f"rename-proofs: {'both sides' if has[0] else 'neither side'} have {MAP}: nothing to do")
     new, old = (ours, up) if has[0] else (up, ours)  # the side with the renames, and the one without
     suf, skip = read_map(new)
-    base = git("merge-base", ours, up).strip()
+    bases = git("merge-base", "--all", ours, up).split()
+    if len(bases) != 1:
+        # with one of several bases, a change that both sides already have looks like two changes
+        sys.exit(f"rename-proofs: {len(bases)} merge bases with {a.upstream} (this branch merged another branch "
+                 "before that one landed): first merge d5d40abba7b, the `lean` from just before the renaming, "
+                 "with git and commit; then run this script with UPSTREAM 0e53e738302, the renaming, and commit; "
+                 "then merge `lean` with git")
+    base = bases[0]
     changed = [f for f in git("diff", "--name-only", "--diff-filter=AM", base, old).split("\n")
                if f.endswith(".lean") or re.match(r"etc/.*\.(txt|py)$", f)]
     also = set(git("diff", "--name-only", base, new).split("\n"))

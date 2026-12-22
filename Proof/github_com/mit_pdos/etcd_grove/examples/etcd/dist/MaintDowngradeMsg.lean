@@ -180,7 +180,7 @@ theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat :
   iframe HV
   ipureintro; exact Hnn
 
-/-! ## Registrations (#102 item 10), in the form of `MaintMsgSat.lean`'s. NOT YET APPROVED (coordinator-E). -/
+/-! ## Registrations (#102 item 10), in the form of `MaintMsgSat.lean`'s. Approved by coordinator-E (#102 7967014205). -/
 
 axiom pbDowngradeRequestT_reg :
     grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some (pbDowngradeRequestT (GF := GF))

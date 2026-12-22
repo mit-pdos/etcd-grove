@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (124)
+## Not reported (126)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
