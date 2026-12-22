@@ -147,7 +147,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   · rw [← hsa]; exact hau
   · exact hre
   · -- (claim tie step 4, A3) the window's claim, the mode on's (`srvClaimM`)
-    rw [hcl]; simp [srvClaimM, hpre]
+    refine ⟨?_, hcl.2⟩; rw [hcl.1]; simp [srvClaimM, hpre]
 
 end proof
 

@@ -43,13 +43,15 @@ theorem incomingHeld_pinned (fresh : Bool) (γr : ReadNames) (k0 : Nat) (tag : O
   intro cl Pkh O C
   have hread : O ∗ C ⊢
       (⌜metaIs S (metaIdx S, metaTermOf S) ∧
-        claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
-          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A⌝ ∗
+        (claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A ∧ mvcc.svKeyOk S)⌝ ∗
        (⌜metaIdx S = W64 0⌝ ∨ □ srvCIPair cl (metaIdx S) (metaTermOf S))) ∗ (O ∗ C) := by
     apply persistent_entails_right
     unfold O Pkh C
     iintro ⟨Ho, Ha⟩
     icases incomingHeld_rt fresh cl tag γ π d.P lw Ir Q d.γB hP hc (mvccW d.gx) S X $$ Ho with ⟨Ho,-⟩
+    -- (#102 item 11 stage 2) the stored storage version's bound, from the backend
+    ihave %hsv := obsInX_svKeyOk d _ _ S X $$ Ho
     iunfold obsInX at Ho
     icases Ho with ⟨-, HPk, -, -, Hh, -⟩
     isimp only [incomingHeld, heldClaimRow, batchLockInv, rtMeta] at HPk
@@ -63,7 +65,7 @@ theorem incomingHeld_pinned (fresh : Bool) (γr : ReadNames) (k0 : Nat) (tag : O
     · ipureintro
       constructor
       · rw [metaIdx_of_metaIs hs, metaTermOf_of_metaIs hs]; exact hs
-      · rw [← claimOfP_KB d S, ← claimOfP_of_hkData he]; exact hck.trans hclaim
+      · rw [← claimOfP_KB d S, ← claimOfP_of_hkData he]; exact ⟨hck.trans hclaim, hsv⟩
     iunfold metaRkOk at Hrk
     icases Hrk with ⟨#Hpair,-⟩
     rw [metaIdx_of_metaIs hs, metaTermOf_of_metaIs hs]

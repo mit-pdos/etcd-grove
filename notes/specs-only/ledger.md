@@ -66168,3 +66168,36 @@ assumption that the proxy metrics register successfully.
   image certificates get its row beside `claimNum`. `batchTx.UnsafePut.spec` (the unbuffered writer's) has no value premise and
   does not change.
 - **Decision.** Placement approved by the coordinator; no objection from coordinator E (#102 7965047814).
+
+### 2026-12-22, #102 item 11 stage 2, `storageVersionOk` bounds every stored version
+
+- **Spec and defect.** `storageVersionOk` bounded only a stored version of the server's own `major.minor` (3.8). A cluster version may
+  also be `3.0.x` with any patch (`apply.clusterMMOk`, `semverAtMostServer`), and `UpdateStorageVersionIfNeeded` returns early only at
+  exactly `3.0.0` (`cv.String() == version.MinClusterVersion`). At a cluster version `3.0.1` the target is `3.0.0`; a stored `3.0.5`, brought in
+  by `applySnapshot` between the monitor's read and `UnsafeMigrate`'s, gives an empty plan and reaches `MinimalEtcdVersion`.
+- **Evidence.** `examples/axiomcx/storagedowngrade`, `TestStoredPatchReachesWAL`: `UnsafeMigrate` called with target `3.0.0` on a backend with
+  a raw `3.0.5` and a WAL with an unknown alarm type panics in `MinimalEtcdVersion`; with `3.0.0` stored it does not. The monitor's route to that
+  call (the snapshot between its two reads) is read, not run.
+- **Writers.** `schema.UnsafeSetStorageVersion` is the only function of etcd that puts the key, and it writes `major.minor.0` whatever version it
+  is given; its callers are `migrationStep.unsafeExecute` (`migration.go:101`) and `etcdutl migrate --force` (`migrate_command.go:167`, in no deployment).
+- **Change.** `storageVersionOk v`: if `v` parses, its patch is `0`, whatever its `major.minor`. It implies the old one, so
+  `storageVersionOk.svAccepts` (the link to `apply.serverVersionStr`) stands. Every value etcd writes there satisfies it.
+- **Rejected.** `clusterMMOk`'s first case at exactly `3.0.0`: it changes `semverAtMostServer` and what the membership specs admit.
+- **Decision.** Stronger than what was first approved ("tied to `serverVersionStr`"): confirmed by the coordinator 2026-12-22; E's review pending.
+
+### 2026-12-22, #102 item 11 stage 2, the stored storage version's bound (certificates and opens)
+
+- **Spec and defect.** As the entry above: no certificate of a backend's data says anything of `meta/storageVersion`.
+- **Change.** `mvcc.KBReal.P` and `bootP` set `VK`; `mvcc.kbHV` also asks `storageVersionOk` at that key. `mvcc.svKeyOk D` (every stored
+  storage version of `D` is `storageVersionOk`) is conjoined to the `claimNum` equation in every certificate row that has one (the image
+  certificates, `hkSavedRows`, the restart and received-snapshot premises, `applySnapshot`'s contracts, `mvccImage_snapshot.law`,
+  `TimerSlot.snapshotLive`).
+  - *Opening.* `backend.New`/`newBackend` and the storage opens (`openPre`, `openPreR`, the guarded forms) ask `P.WfAt D` in place of
+    `P.Wf`: `P` sane and, where `VK`, `D` well formed at the value-checked keys (`hvWfD`). `VK` false: nothing new. The
+    `bootstrapBackend` specs ask `svKeyOk` beside each opened data's `metaIs` (the kept file, a recovered snapshot).
+  - *Committing.* `fkOkG` records that where `VK` the bit is `true`, so `obsInX` (the batch lock's inputs at a commit point) holds
+    `⌜P.VK = true → hvWfD P S⌝`; `obsIn_eq` is now one direction (`obsIn_of_X`), the only one used. A hook's certificate of `S` takes its row
+    from there (`obsInX_svKeyOk`). `senderImage.law` and `StopImage.stop_obs` take the persistent bit `hvV γB true`.
+- **Rejected.** The bound in `metaIs` (128 files, four bootstrap axioms) or in `mvccImage` (its congruence at the `Key` bucket fails); the bit in
+  the batch lock's data resource `metaTMR` (every place that builds one would need the bit from the fresh-names step).
+- **Decision.** Placement approved by the coordinator; the axioms whose fingerprints move are listed for coordinator E before landing.

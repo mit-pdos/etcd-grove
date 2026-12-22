@@ -572,6 +572,13 @@ off). -/
 def bkPreImage (D : backend.Data) : Prop :=
   D = ∅ ∨ D = (∅ : backend.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅
 
+/-- (#102 item 11 stage 2, 2026-12-22) A first boot's file stores no storage version. -/
+theorem svKeyOk_of_preImage {D : backend.Data} (h : bkPreImage D) : mvcc.svKeyOk D := by
+  refine svKeyOk_of_metaEmpty ?_
+  rcases h with rfl | rfl
+  · rfl
+  · rw [GMap.lookup_insert_eq_iff]; split <;> rfl
+
 end bkImage
 
 end defs

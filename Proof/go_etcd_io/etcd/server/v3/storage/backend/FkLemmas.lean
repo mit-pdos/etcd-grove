@@ -655,8 +655,8 @@ theorem fkOkG_putFk {P : BParams} {st : BSess} {bi : BucketInfo} {k v : GoString
     (g : FkG) (h : fkOkG P f g st) :
     fkOkG P (f + 1) g (st.put bi k v seq) := by
   have h1 := fkOk_putFk seq hP hbi hv hkv hhv f g.1 h.1
-  refine ⟨⟨fun h0 => absurd h0 (by omega), h1.2.1, h1.2.2⟩, by have := h.2.1; omega,
-    fun he => absurd he (by have := h.2.1; omega)⟩
+  refine ⟨⟨fun h0 => absurd h0 (by omega), h1.2.1, h1.2.2⟩, ⟨by have := h.2.1.1; omega, h.2.1.2⟩,
+    fun he => absurd he (by have := h.2.1.1; omega)⟩
 
 theorem fkOkG_del {P : BParams} {st : BSess} {bi : BucketInfo} {k : GoString}
     (hk : ¬ fkKey bi.name k) (f : Nat) (g : FkG) (h : fkOkG P f g st) :
@@ -704,9 +704,11 @@ theorem fkOkRvG_of {P : BParams} {st : BSess} {f : Nat} {g : FkG} (h : fkOkG P f
 
 /-- The initial state's facts at the open's ghost value. -/
 theorem fkOkG_init {P : BParams} {D : Data} {st : BSess} (hC : st.C = D) (hS : st.S = D)
-    (hR : st.R.bks = ∅) (hW : st.W.bks = ∅) :
+    (hR : st.R.bks = ∅) (hW : st.W.bks = ∅) (hV : P.VK = true → hvWfD P D) :
     fkOkG P (fkInit D) ((fkWInit P D, hvWInit P D), fkInit D, fkVals D) st := by
-  refine ⟨fkOk_init hC hS hR hW, Nat.le_refl _, fun _ => ⟨?_, ?_, ?_, ?_⟩⟩
+  have hb : P.VK = true → hvWInit P D = true := fun h => by
+    unfold hvWInit; classical exact decide_eq_true (hV h)
+  refine ⟨fkOk_init hC hS hR hW, ⟨Nat.le_refl _, hb⟩, fun _ => ⟨?_, ?_, ?_, ?_⟩⟩
   · rw [hC]; exact fkValD_fkVals D
   · rw [hR]; exact fkAbsB_empty P
   · rw [hS]; exact fkValD_fkVals D

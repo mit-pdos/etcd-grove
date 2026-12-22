@@ -390,7 +390,9 @@ server draft's proposal): the update at the state is the API's one shape for rea
 client's half inside `fkOwn`, which the store's compaction keeps), so the image's compaction
 revisions and `u` are the store's. (R8, 2026-11-08, the second `lean` merge: `backend.Snapshot`'s
 restated pre, `notes/begin-tok-plan.md`: the caller's `threadTok`, held by the snapshot's reader
-slot until `Close`, and `[ThreadBoundLe GF (2 ^ 29)]`, passed through.) -/
+slot until `Close`, and `[ThreadBoundLe GF (2 ^ 29)]`, passed through.) (#102 item 11 stage 2,
+2026-12-22) And at a backend opened over well-formed values (`hvV` at `true`), the snapshot's data has
+well-formed values (`hvWfD`), the stored storage version's bound among them. -/
 abbrev mvccImage_snapshot.law : Prop :=
   backend.backend.Snapshot.spec (GF := GF) (hG := hG) →
   ∀ [ThreadBoundLe GF (2 ^ 29)] (kv : GoInterface) (γ : MvccName) (bk : KBReal) (Pk : IProp GF)
@@ -411,6 +413,7 @@ abbrev mvccImage_snapshot.law : Prop :=
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       mvccBackend γ 1 (etcdStorage bk) Pk ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      (backend.hvV bk.γB true -∗ ⌜backend.hvWfD bk.P D⌝) ∗
       ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u }}
 
 end snapshot

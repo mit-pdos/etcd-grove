@@ -234,7 +234,7 @@ theorem runner.restore.wp_proof
     iunfold lessorW at Hlesb
     icases Hlesb with ⟨%rdb, %rb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hrbb, %Hrecsb, Hstopb, -⟩
     iunfold bkKeep at Hbkb
-    icases Hbkb with ⟨%HbkbP, #Hbkb1, #Hbkb2, Hbkb3, Hbkb4, Hbkb5, Hbkb6, Hbkb7⟩
+    icases Hbkb with ⟨%HbkbP, #Hbkb1, #Hbkb2, #HbkbV, Hbkb3, Hbkb4, Hbkb5, Hbkb6, Hbkb7⟩
     wp_apply (wp_shut x ks cfg wr h γ.h mpb vb'.path vb'.bk vb'.lp vb'.kv vb'.ι.kv
         (σOf ks ops vb'.ops) (leasesAfter ks ops vb'.ops) rb kb' hdbc rfl Hrecsb)
       $$ [Hkvb Hleb Hbeb Hopenb Hrdrsb Hbackb Hσb Hbkb3 Hbkb4 Hbkb5 Hbkb6 Hbkb7 Hstopb Hrbb]
@@ -318,7 +318,7 @@ theorem runner.restore.wp_proof
     -- `newbe := x.openBackend(b.path)`: a fresh registration, the builder's file
     imod halloc with ⟨%gx, Hreg, HW⟩
     wp_apply (wp_openBackend x ks cfg wr h γ.h vb'.path D (fun _ => mvccW gx) (fun _ => iprop(True))
-        backend.bFresh hdbo hlim) $$ [Hfile Htok HW] as %rnb ⟨Htok, %bnb, %γB, %Hrnb, Hnew, Hbfn, Hbpn⟩
+        backend.bFresh hdbo hlim HrecD.2) $$ [Hfile Htok HW] as %rnb ⟨Htok, %bnb, %γB, %Hrnb, Hnew, Hbfn, Hbpn⟩
     · iframe #; iframe
       iintro %γ ⟨-, Hf⟩
       imodintro
@@ -330,16 +330,16 @@ theorem runner.restore.wp_proof
     have hk : receiptBound GF + ((sint.Z cfg.Ops').toNat + 1) + 5 ≤ backend.wbInit := by
       rw [backend.wbInit_val]; omega
     imod inc_open_backend hopen hrest hCR γB bnb gx (limOf cfg) vb'.path D
-        (σOf ks ops vb'.ops).log (σOf ks ops vb'.ops).crev u ((sint.Z cfg.Ops').toNat + 1) hk
+        (σOf ks ops vb'.ops).log (σOf ks ops vb'.ops).crev u ((sint.Z cfg.Ops').toNat + 1) hk HrecD.2
       $$ [Hreg Himg Hbfn Hbpn Hnew] with ⟨Hsf, Hbkn, Hplh, Hrbn, Hwb2', -⟩
     · iframe #; iframe
     -- `f.le.Recover(newbe, func() lease.TxnDelete { return kv.Write(traceutil.TODO()) })`
-    obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := HrecD
+    obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := HrecD.1
     iunfold lessorW at Hles1
     icases Hles1 with ⟨%rd0, %r1, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #HapplyOk,
       Hlrd, HlOwn, HlRevk, HlEver, #HreqU, HrdOwn, -, HbeOn, -, -, Hstop1, #Hpool, Hoff1, #Hmt1⟩
     iunfold bkKeep at Hbkn
-    icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
+    icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, #Hnbit, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
     simp only [mvccfull.rcKB_P]
     ihave HEv : (if recs = [] then iprop(True) else lease.leaseEver (mvccLeases v1.ι.kv) v1.U) ∗
         (if recs = [] then lease.leaseEver (mvccLeases v1.ι.kv) v1.U else iprop(True)) $$ [HlEver]
@@ -490,7 +490,7 @@ theorem runner.restore.wp_proof
     (try wp_auto)
     -- the old backend: its census (`Restore` gave the store's rest back), `Close`
     iunfold bkKeep at Hbk1
-    icases Hbk1 with ⟨%HoP, #Hoisb, #Hosc, -, -, Hooh, HoRT, -, Hocen⟩
+    icases Hbk1 with ⟨%HoP, #Hoisb, #Hosc, -, -, -, Hooh, HoRT, -, Hocen⟩
     icases (apply.bkRT_eq _).1 $$ HoRT with ⟨-, Hoor⟩
     iunfold bkCensus at Hocen
     imod Hocen $$ Hoor Hooh Hrest0 with Hone

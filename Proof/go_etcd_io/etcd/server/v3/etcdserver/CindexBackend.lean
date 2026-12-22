@@ -98,30 +98,38 @@ theorem metaTermOf_of_metaIs {S : Data} {m : MetaCI} (h : metaIs S m) : metaTerm
     simp only
     rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
 
+/-- (#102 item 11 stage 2, 2026-12-22) Every value in `Meta` of data holding meta keys and an accepted stored storage
+version is one `kbHV` accepts. -/
+theorem kbHV_of_metaIs {D : Data} {m : MetaCI} (h : metaIs D m) (hsv : mvcc.svKeyOk D) {k v : GoString}
+    (hv : dget D schema.metaName k = some v) : mvcc.kbHV k v := by
+  refine ⟨?_, fun hk' => hsv v (hk' ▸ hv)⟩
+  rintro (rfl | rfl)
+  · rw [h.1] at hv
+    unfold encMeta at hv
+    split at hv
+    · cases hv
+    · rename_i h0
+      exact ⟨m.1, h0, (Option.some.inj hv).symm⟩
+  · rw [h.2] at hv
+    unfold encMeta at hv
+    split at hv
+    · cases hv
+    · rename_i h0
+      exact ⟨m.2, h0, (Option.some.inj hv).symm⟩
+
 /-- **Data holding the meta keys `m` has a real instance's well-formed hook values** (the
 backend-model predicate stage, part 2, 2026-12-05): `KBReal.P`'s hook keys are `Meta`'s, and its
 consistent index and term are absent or a nonzero `u64Be` (`encMeta`), what `kbHV` asks; so the
-constructor's bit `hvWInit` is `true` at the server's every open (`hvWInit_of_wf`). -/
-theorem KBReal_hvWfD_of_metaIs (d : mvcc.KBReal) {D : Data} {m : MetaCI} (h : metaIs D m) :
+constructor's bit `hvWInit` is `true` at the server's every open (`hvWInit_of_wf`). (#102 item 11 stage 2,
+2026-12-22) The stored storage version, value-checked too, is bounded by the data's own row (`mvcc.svKeyOk`): a fresh
+file's (`svKeyOk_of_metaEmpty`), or its image's certificate's. -/
+theorem KBReal_hvWfD_of_metaIs (d : mvcc.KBReal) {D : Data} {m : MetaCI} (h : metaIs D m) (hsv : mvcc.svKeyOk D) :
     hvWfD (mvcc.KBReal.P d) D := by
   unfold hvWfD entWfD hvEnt
   intro n k v hv hk
   by_cases hn : n = schema.metaName
   · subst hn
-    show mvcc.kbHV k v
-    rintro (rfl | rfl)
-    · rw [h.1] at hv
-      unfold encMeta at hv
-      split at hv
-      · cases hv
-      · rename_i h0
-        exact ⟨m.1, h0, (Option.some.inj hv).symm⟩
-    · rw [h.2] at hv
-      unfold encMeta at hv
-      split at hv
-      · cases hv
-      · rename_i h0
-        exact ⟨m.2, h0, (Option.some.inj hv).symm⟩
+    exact kbHV_of_metaIs h hsv hv
   · exact mvcc.KBReal.P_hv_of_ne d hn hk
 
 /-- The backend's parameters make the consistent index's three keys in `Meta` the hook's own
@@ -161,6 +169,25 @@ theorem dget_meta_of_empty {D : Data} (he : (D.lookup schema.metaName).getD ∅ 
     simp only [Option.getD_some] at he
     subst he
     simp [GMap.lookup_empty]
+
+/-- (#102 item 11 stage 2, 2026-12-22) A fresh file stores no storage version. -/
+theorem svKeyOk_of_metaEmpty {D : Data} (he : (D.lookup schema.metaName).getD ∅ = ∅) : mvcc.svKeyOk D := by
+  intro v hv
+  rw [show go_etcd_io.etcd.server.v3.storage.schema.metaName = schema.metaName from rfl, dget_meta_of_empty he] at hv
+  cases hv
+
+/-- (#102 item 11 stage 2, 2026-12-22) **Well-formed hook values bound the stored storage version**: the way back of
+`KBReal_hvWfD_of_metaIs`, by which a backend's value bit gives the row of a certificate of its data. -/
+theorem svKeyOk_of_hvWfD (d : mvcc.KBReal) {D : Data} (h : hvWfD (mvcc.KBReal.P d) D) : mvcc.svKeyOk D := by
+  intro v hv
+  have hk : (mvcc.KBReal.P d).hvk go_etcd_io.etcd.server.v3.storage.schema.metaName go!"storageVersion" = true := by
+    simp only [backend.BParams.hvk, mvcc.KBReal.P, backend.svKey]; decide
+  exact ((h _ _ _ hv hk : mvcc.kbHV _ v)).2 rfl
+
+/-- (#102 item 11 stage 2, 2026-12-22) A real instance's parameters fit data holding meta keys and an accepted stored
+storage version: what an open asks. -/
+theorem KBReal_WfAt (d : mvcc.KBReal) {D : Data} {m : MetaCI} (hWf : d.P.Wf) (h : metaIs D m) (hsv : mvcc.svKeyOk D) :
+    d.P.WfAt D := ⟨hWf, fun _ => KBReal_hvWfD_of_metaIs d h hsv⟩
 
 /-- **A fresh file's meta keys** (2026-11-01, "bootOk's boot metadata"): with `Meta` absent or
 empty, the meta keys read as `(0, 0)` only (`bootOk`'s `HmEmpty` and `Hm0`). -/
@@ -395,6 +422,14 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- (#102 item 11 stage 2, 2026-12-22) **The committed data's stored storage version is accepted**, at every commit point
+of a real instance's backend: the row its certificate needs. -/
+theorem obsInX_svKeyOk (d : mvcc.KBReal) (W Pk : IProp GF) (S : Data) (X : VData) :
+    obsInX (GF := GF) d.γB d.P W Pk S X ⊢ ⌜mvcc.svKeyOk S⌝ := by
+  iintro Ho
+  ihave %h := obsInX_hvWf d.γB d.P W Pk S X rfl $$ Ho
+  ipureintro; exact svKeyOk_of_hvWfD d h
 
 /-- The batch transaction `t` as an interface value. -/
 abbrev btIface (t : Loc) : GoInterfaceOk := ⟨go.GoType.PointerType batchTxBuffered.ty, #t⟩
@@ -681,7 +716,7 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
   have hok' : P.ok schema.metaName schema.ciKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ ⟨fun _ => ⟨x, Hx, rfl⟩, fun h => absurd h (by decide)⟩)
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
@@ -753,7 +788,7 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   have hok' : P.ok schema.metaName schema.termKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ ⟨fun _ => ⟨x, Hx, rfl⟩, fun h => absurd h (by decide)⟩)
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
@@ -948,8 +983,8 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   have hok' : P.ok schema.metaName schema.raftTermKeyBytes = false := BParams.ok_of_not_okKey (by decide)
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.raftTermKeyBytes (u64Be k ++ u64Be rt) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
-      (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
-        (fun h => (term_ne_rt h.symm).elim)))
+      (fun _ => hP.2.2.2.2.2.2.2 _ _ ⟨fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
+        (fun h => (term_ne_rt h.symm).elim), fun h => absurd h (by decide)⟩)
       (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #

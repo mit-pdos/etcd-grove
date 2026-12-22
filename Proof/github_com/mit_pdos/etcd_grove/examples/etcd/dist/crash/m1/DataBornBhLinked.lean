@@ -40,13 +40,13 @@ section pure
 variable [GooseExts]
 
 theorem hardEqData_symm {P : BParams} {D0 S : Data} {m0 : MetaCI}
-    (hm0 : metaIs D0 m0) (h : hardEqData P D0 S m0) : hardEqData P S D0 m0 :=
-  ⟨fun k => (h.1 k).symm, h.2.1.symm, h.2.2.1.symm, hm0, h.2.2.2.2.1.symm, h.2.2.2.2.2.symm⟩
+    (hm0 : metaIs D0 m0) (hV : P.VK = true → backend.hvWfD P D0) (h : hardEqData P D0 S m0) : hardEqData P S D0 m0 :=
+  ⟨fun k => (h.1 k).symm, h.2.1.symm, h.2.2.1.symm, hm0, h.2.2.2.2.1.symm, h.2.2.2.2.2.1.symm, hV⟩
 
 theorem hardEqData_of_same {P : BParams} {D0 Dn S : Data} {m0 : MetaCI}
     (hDn : hardEqData P D0 Dn m0) (hS : hardEqData P D0 S m0) : hardEqData P Dn S m0 :=
   ⟨fun k => (hS.1 k).trans (hDn.1 k).symm, hS.2.1.trans hDn.2.1.symm, hS.2.2.1.trans hDn.2.2.1.symm,
-    hS.2.2.2.1, hS.2.2.2.2.1.trans hDn.2.2.2.2.1.symm, hS.2.2.2.2.2.trans hDn.2.2.2.2.2.symm⟩
+    hS.2.2.2.1, hS.2.2.2.2.1.trans hDn.2.2.2.2.1.symm, hS.2.2.2.2.2.1.trans hDn.2.2.2.2.2.1.symm, hS.2.2.2.2.2.2⟩
 
 private theorem metaIdx_of_metaIs' {D : Data} {m : MetaCI} (h : metaIs D m) : metaIdx D = m.1 := by
   unfold metaIdx
@@ -119,7 +119,7 @@ theorem authDataOf_of_rb {lim : w64} {Dn S : Data}
 
 theorem bootWin_hard_transfer {lim : w64} {Dn S : Data} {m0 : MetaCI}
     (hmDn : metaIs Dn m0) (heq : hardEqData (bootP lim) Dn S m0) (hw : bootWin Dn) : bootWin S := by
-  obtain ⟨hidx, hcl, hsc, hfn, hrb, hkey, hm00⟩ := hw
+  obtain ⟨hidx, hcl, hsc, hfn, hrb, hkey, hm00, -⟩ := hw
   have hiS : metaIdx S = metaIdx Dn := by rw [metaIdx_of_metaIs' heq.2.2.2.1, metaIdx_of_metaIs' hmDn]
   have h0m : m0 = (W64 0, W64 0) := by
     have h1 := metaIdx_of_metaIs' hmDn
@@ -127,8 +127,8 @@ theorem bootWin_hard_transfer {lim : w64} {Dn S : Data} {m0 : MetaCI}
     have h3 := metaTermOf_of_metaIs hmDn
     have h4 := metaTermOf_of_metaIs hm00
     exact Prod.ext (h1.symm.trans h2) (h3.symm.trans h4)
-  refine ⟨hiS.trans hidx, heq.2.2.2.2.2.trans hcl, (fkVals_sched_eq heq.2.1).trans hsc,
-    (fkVals_fin_eq heq.2.1).trans hfn, ?_, ?_, ?_⟩
+  refine ⟨hiS.trans hidx, heq.2.2.2.2.2.1.trans hcl, (fkVals_sched_eq heq.2.1).trans hsc,
+    (fkVals_fin_eq heq.2.1).trans hfn, ?_, ?_, ?_, svKeyOk_of_bootP (heq.2.2.2.2.2.2 rfl)⟩
   · intro n hn
     rw [rbLookup_eq_of_bootP heq.2.2.1 hn]
     exact hrb n hn
@@ -155,9 +155,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- Every `dbCert` guarantees well-formed `metaIs D (metaIdx D, metaTermOf D)` (so `UnsafeReadConsistentIndex`
-cannot panic). -/
+cannot panic) and the bound on its stored storage version. -/
 theorem metaIs_of_dbCert (γ : SrvRaft) (r : Option Nat) (D : Data) :
-    dbCert (GF := GF) γ r D ⊢ ⌜metaIs D (metaIdx D, metaTermOf D)⌝ := by
+    dbCert (GF := GF) γ r D ⊢ ⌜metaIs D (metaIdx D, metaTermOf D) ∧ mvcc.svKeyOk D⌝ := by
   iintro H
   iunfold dbCert at H
   icases H with ⟨Himg, -, -⟩
@@ -166,15 +166,15 @@ theorem metaIs_of_dbCert (γ : SrvRaft) (r : Option Nat) (D : Data) :
     icases Hsrv with ⟨⟨%γk, -, Hdb⟩, -⟩
     iunfold dbImageOn at Hdb
     icases Hdb with ⟨%A, %u, -, %hf, -⟩
-    obtain ⟨-, hrest, -, -⟩ := hf
+    obtain ⟨-, hrest, -, hclm⟩ := hf
     obtain ⟨hci, ⟨t, ht⟩, -, -⟩ := hrest
     ipureintro
     have hte : metaTermOf D = t := metaTermOf_of_encMeta ht
-    exact ⟨hci, by rw [hte]; exact ht⟩
+    exact ⟨⟨hci, by rw [hte]; exact ht⟩, hclm.2⟩
   · ipureintro
-    have hm := hwin.2.2.2.2.2.2
+    have hm := hwin.2.2.2.2.2.2.1
     rw [metaIdx_of_metaIs' hm, metaTermOf_of_metaIs hm]
-    exact hm
+    exact ⟨hm, hwin.2.2.2.2.2.2.2⟩
 
 /-- Under `hardEqData (bootP lim) Dn S m0` and `∀ j, r = some j → j = 0`, `dbCertP` transfers directly
 from `(r, Dn)` to `(none, S)` (and hence also to `(r, S)`). -/
@@ -207,7 +207,8 @@ theorem dbCertP_hard_transfer (γ : SrvRaft) (o : Prop) (r : Option Nat)
         iframe Hl
         isplitr
         · ipureintro
-          refine ⟨by rw [hiS]; exact hi, ?_, hst, by rw [heq.2.2.2.2.2]; exact hcl⟩
+          refine ⟨by rw [hiS]; exact hi, ?_, hst, by rw [heq.2.2.2.2.2.1]; exact hcl.1,
+            svKeyOk_of_bootP (heq.2.2.2.2.2.2 rfl)⟩
           refine ⟨?_, ⟨m0.2, heq.2.2.2.1.2⟩, ⟨f, hf1, ?_⟩, ?_⟩
           · rw [hiS, metaIdx_of_metaIs' hmDn]; exact heq.2.2.2.1.1
           · intro n hn hna
@@ -321,12 +322,13 @@ theorem hardEqData_preImageU (lim : w64) {Dn S : Data} (hDn : bkPreImageU Dn) (h
     rcases hD with rfl | rfl
     · simp
     · rw [GMap.lookup_insert_ne _ _ hne]; simp
-  refine ⟨fun k => by rw [dget_of_preImageU hS, dget_of_preImageU hDn], ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨fun k => by rw [dget_of_preImageU hS, dget_of_preImageU hDn], ?_, ?_, ?_, ?_, ?_, fun _ n k v hv => ?_⟩
   · unfold fkVals; rw [dget_of_preImageU hS, dget_of_preImageU hS, dget_of_preImageU hDn, dget_of_preImageU hDn]
   · exact rbData_eq fun n hn => by rw [hrb S hS n hn, hrb Dn hDn n hn]
   · exact ⟨by rw [dget_of_preImageU hS]; rfl, by rw [dget_of_preImageU hS]; rfl⟩
   · unfold metaRaftTermOf; rw [dget_of_preImageU hS, dget_of_preImageU hDn]
   · rw [dget_of_preImageU hS, dget_of_preImageU hDn]
+  · rw [dget_of_preImageU hS] at hv; cases hv
 
 /-- (I-B) **A pre-image's meta pair is `(0, 0)`.** -/
 theorem metaIs_of_preImageU {D : Data} (h : bkPreImageU D) : metaIs D (W64 0, W64 0) :=
@@ -1121,7 +1123,7 @@ theorem walU_backendHard_FDB
     · iintro !> %γB %a %b %hab -; imodintro; itrivial
     ihave #HlawR := bootOpenLawR_of_zero (L := L1) hpre.1 $$ Hlaw0
     ihave #Hsync := syncLaw_triv (L := L1) cfg c γc g.γb r gic gout γo ⟨cf, hcf⟩
-    have hm00 : metaIs D0 (W64 0, W64 0) := (preCreateB_window hpre).1.2.2.2.2.2.2
+    have hm00 : metaIs D0 (W64 0, W64 0) := (preCreateB_window hpre).1.2.2.2.2.2.2.1
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr' k0 γ.ph.ls) (fun _ => True)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
@@ -1134,7 +1136,7 @@ theorem walU_backendHard_FDB
     wp_apply hS $$ [Hfg Hwal HFx Hnew HLB HIr] as %bkl %err Hr
     · iframe Hfg Hwal HFx Hnew
       iframe #
-      isplitr; · ipureintro; exact hm00
+      isplitr; · ipureintro; exact ⟨hm00, (preCreateB_window hpre).1.2.2.2.2.2.2.2⟩
       isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · itrivial

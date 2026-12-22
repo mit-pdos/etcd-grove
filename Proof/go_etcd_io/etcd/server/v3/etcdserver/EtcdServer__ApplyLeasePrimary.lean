@@ -221,7 +221,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proofAt
       d.P.HV go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes v := by
     intro v _
     show mvcc.kbHV _ v
-    intro h
+    refine ⟨fun h => ?_, fun h => absurd h (by decide)⟩
     exfalso
     rcases h with h | h <;> revert h <;> decide
   -- `schema.UnsafeReadLeasePrimaryClaim(tx)`: the previous claim, under the lock, the bytes at `st` (`bt_claimRangeV`)

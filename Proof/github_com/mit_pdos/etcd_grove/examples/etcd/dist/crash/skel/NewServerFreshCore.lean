@@ -982,7 +982,7 @@ theorem NewServer.wp_proofFreshCore
   icases Hnew with ⟨%Hk, Hnew, #HkR, %bkl0, HaK⟩
   icases backend.newPostKM_hvV _ _ _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1 (svKeyOk_of_metaEmpty HmEmpty))]
   imod (hBSM N ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (TMs γ.cl ρ.lw γA.ph γB d.P iprop(True) (fun _ => iprop(True)))) D E₀ γbe (some i0)
       (fun _ => srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (fun _ => Hk) Hbnd HrbN HbP HlP rfl Hkey0 HnoCmp)

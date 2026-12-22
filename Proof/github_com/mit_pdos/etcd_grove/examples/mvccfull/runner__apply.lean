@@ -537,7 +537,7 @@ theorem runner.apply.wp_proof
     iunfold hookOk at HhookOk
     icases HhookOk with ⟨%Hfnil, #Hhrun⟩
     iunfold bkKeep at Hbk
-    icases Hbk with ⟨%HbkP, #Hisb, #Hsc, Hbf, Hbp, Hoh, HRT, Htoks, Hcen⟩
+    icases Hbk with ⟨%HbkP, #Hisb, #Hsc, #HbkV, Hbf, Hbp, Hoh, HRT, Htoks, Hcen⟩
     ihave ⟨Hles, Hlbk⟩ := lessorW_backend v.ι.kv v.bk f v.lp _ v.U _ Hfnil (by rw [HbkP.1]; exact mvccfull.rcP_lease _) $$ [$Hles $Hisb $Hhk]
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, #Hlpkg, #Hlinv, #Hlcfg, #Hguard, #Hrevoc, #Hlok, Hlrd, Hlo, Hrvk, Hever,
@@ -915,7 +915,7 @@ theorem runner.apply.wp_proof
     iunfold mvccDeleter at Hdel
     icases Hdel with ⟨%Hrdnn, #Hdel⟩
     iunfold bkKeep at Hbk
-    icases Hbk with ⟨%HbkP, #Hisb, #Hsc, Hbf, Hbp, Hoh, HRT, Htoks, Hcen⟩
+    icases Hbk with ⟨%HbkP, #Hisb, #Hsc, #HbkV, Hbf, Hbp, Hoh, HRT, Htoks, Hcen⟩
     have hR1 : mvccReaders (GF := GF) v.ι.kv nw ⊣⊢ mvccReaders v.ι.kv (nw - 1) ∗ mvccReaders v.ι.kv 1 := by
       have := hRdSplit v.ι.kv (nw - 1) 1; rwa [Nat.sub_add_cancel hnw] at this
     icases hR1.1 $$ Hrdrs with ⟨Hrdrs, Hr1⟩

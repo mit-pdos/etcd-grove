@@ -378,8 +378,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- image's stored index the end of its log `A'` (`loadLeaseClaim`'s pin, helper (b))
     (cw : w64) (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
-    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
+    (hcl : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A' ∧ mvcc.svKeyOk D))
     -- (#90 r48) the apply thread's claim the applied log's (`srvRestRpM`'s half, which the caller lends)
     (hcwA : cw = srvClaimM γr A)
     -- (D1, 2026-12-14) the server's CI pair predicate, hook predicate, the old and the new generation's batch-lock data
@@ -620,7 +620,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold storage.openPre
     iframe Hfg Hhooks Hvoff Hcfgl
     isplitr
-    · ipureintro; exact ⟨hdbo, hmmap, hP.1, hP.2.1, hdd⟩
+    · ipureintro; exact ⟨hdbo, hmmap, KBReal_WfAt d hP.1 hmeta hcl.2, hP.2.1, hdd⟩
     iapply storage.freshK_plain $$ Hcreate
   icases Hres with (⟨%Herr, %nb, %γB, %Hbe, Hnew, #HhkAt, Hdbp, Hγt, #HnFile, -⟩ | ⟨%Herr, -, -⟩)
   rotate_left
@@ -857,7 +857,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) d'.be $$ []
   · rw [hP']; iexact HnB
   ihave #HhvC : backend.hvV (GF := GF) d'.γB true $$ []
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta hcl.2)]
   have hciC : ciKeys d'.P := by rw [hP']; exact hP.2.2.1
   ihave #HsrvC := Hsrv
   iunfold isServerM at HsrvC
@@ -918,7 +918,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · ipureintro; exact ⟨rfl, by word⟩
   wp_apply (hLLC (some E) s _ E.γcl _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
       (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl.1)
       $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
   · dsimp only
     iframe HlciC Hlpf HlokL Hclh HainvW HpLLC
@@ -1228,7 +1228,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HslN : lpSlotN (GF := GF) γr.raft.raft nmS (γ.withPh π').ph s' $$ [HnSl]
   · iapply lpSlotN_intro γr.raft.raft nmS (γ.withPh π').ph s' A' (by simp only [s']; rw [hnai0]; omega)
     iframe HlbL
-    have hA3 : claimOfP d.P D = srvClaimM γr A' := by rw [claimOfP_KB d D]; exact hcl
+    have hA3 : claimOfP d.P D = srvClaimM γr A' := by rw [claimOfP_KB d D]; exact hcl.1
     unfold srvClaimM at hA3
     rw [hnγk, ← hA3]
     iexact HnSl
@@ -1296,7 +1296,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitr
     · iexact HnB
     isplitr
-    · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
+    · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta hcl.2)]
     isplitr
     · iexact HnPool
     isplitr

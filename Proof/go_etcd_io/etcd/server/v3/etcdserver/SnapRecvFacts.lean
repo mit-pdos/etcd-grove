@@ -338,8 +338,8 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
   /-- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log
   (`dbImage`'s; the receiver has no raft prefix) -/
-  hclaim : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A'
+  hclaim : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A' ∧ mvcc.svKeyOk D)
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]

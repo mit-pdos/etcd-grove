@@ -145,7 +145,7 @@ theorem obsInX_preNew_mvccImage (γB : BNames) (P : BParams) (hbp : mvcc.bridgeP
     rw [hbp.2.2.2.1]; simp
   iintro ⟨Ho, Hvw, Hdl, Hfk, #Him⟩
   iunfold obsInX at Ho
-  icases Ho with ⟨HW, HPk, Hva, Hdls, Hhk, Hrb, Hfkd⟩
+  icases Ho with ⟨HW, HPk, Hva, Hdls, Hhk, Hrb, Hfkd, %hwfS⟩
   iunfold viewAtD at Hva
   icases Hva with ⟨%Lv, Hvq, %hdl⟩
   iunfold viewQ at Hvq
@@ -208,6 +208,7 @@ theorem obsInX_preNew_mvccImage (γB : BNames) (P : BParams) (hbp : mvcc.bridgeP
     · iunfold dlsOwn
       iunfold fkdOwn
       iframe Hdls Hfkd
+      ipureintro; exact hwfS
   · iintro !>
     iapply (mvccImage_congr (D1 := D) (D2 := S) (fun k => (hkey k).symm) hfin.symm hsch.symm)
     iexact Him
@@ -477,7 +478,7 @@ theorem obsInX_preNew_hkSavedRows
     rw [hmi]; have := uint_nat_eq (metaIdx D); omega
   have hDclmP : claimOfP bk.P D = kvClaim γr.kv A0 := by
     rw [claimOfP_hk hclaim D]
-    exact hDclm
+    exact hDclm.1
   iunfold restartPreNewWitness at Hwit
   icases Hwit with ⟨Hvw, Hdl, Hfk, Hck⟩
   icases obsInX_preNew_mvccImage bk.γB bk.P hbp (mvccW bk.gx) Pk D S X

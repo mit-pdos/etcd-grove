@@ -961,7 +961,7 @@ the mutex resource. -/
 theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) (W Pk Pkh K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
+    (hP : P.WfAt D) (hrb : receiptBound GF ≤ 2 ^ 60)
     -- (G1 (β)) the backend's mode, and its commit invariant from `Cs` and the fresh parts
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's view-indexed resource and the hook's certificate
@@ -1177,7 +1177,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     iframe Hdfp Hsrg HbT
   icases (fk_halves γ (fkInit D)).1 $$ Hfk with ⟨Hfkb, Hfkc⟩
   have Hok0 : fkOkG P (fkInit D) ((fkWInit P D, hvWInit P D), fkInit D, fkVals D) (st0 D wtx γd) :=
-    fkOkG_init rfl rfl rfl rfl
+    fkOkG_init rfl rfl rfl rfl hP.2
   icases (ok_halves γ 0).1 $$ Hokf with ⟨Hokb, Hokc⟩
   have Hokg0 : okOkG P 0 (0, okData P D) (st0 D wtx γd) := okOkG_init rfl rfl rfl rfl
   ihave #Hfkr : fkRd γ P (rv0 D) $$ []
@@ -1384,7 +1384,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     ihave Hrbs : rbrSide γ P (st0 D wtx γd) $$ [Hrbra Hrbrb]
     · iapply rbrSide_init γ P (st0 D wtx γd) (rbDomOf_rb P D) (fun _ => rfl)
       iframe
-    iapply batchFree_initG (G γ) γ P (W γ) (Pk γ) b t db wtx D hP (Pr γ)
+    iapply batchFree_initG (G γ) γ P (W γ) (Pk γ) b t db wtx D hP.1 (Pr γ)
     ihave Hrbkb := rbSide_mono γ P _ _ (tkI P (st0 D wtx γd)) (fun _ _ _ => Or.inl rfl) $$ Hrbkb
     unfold trkSide trkHalf
     have hS0 : (st0 D wtx γd).S = D := rfl
@@ -1408,7 +1408,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
     isplitr
     · iintro !> - HPkh
       iapply hrel γ $$ HPkh
-    ipureintro; exact hP
+    ipureintro; exact hP.1
   -- the stop protocol
   imod stop_initG (G γ) γ P (W γ) (Pk γ) sc dc γsc γdc b md.tagOf (Pr γ) $$ [Hsco Hdco Hsdn Hrq] with ⟨#Hstop, Hdcp⟩
   · iframe
@@ -1483,7 +1483,7 @@ theorem backend_initGuardedInH (G : BNames → Data → IProp GF) (P : BParams) 
 theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
+    (hP : P.WfAt D) (hrb : receiptBound GF ≤ 2 ^ 60)
     -- (G1 (β)) the backend's mode, and its commit invariant from `Cs` and the fresh parts
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's view-indexed resource and the hook's certificate
@@ -1536,7 +1536,7 @@ return the actual backend and all the existing client shares. -/
 theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
+    (hP : P.WfAt D) (hrb : receiptBound GF ≤ 2 ^ 60)
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
@@ -1588,7 +1588,7 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
 theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
+    (hP : P.WfAt D) (hrb : receiptBound GF ≤ 2 ^ 60)
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hmk : ∀ (γ : BNames) (g : GName) (gd : Gen), γ.db = γv →
@@ -1655,7 +1655,7 @@ receiver epochs, S8a, 2026-10-24) the fresh backend's payment rights (`bFresh`),
 theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γv : VDB) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
+    (hP : P.WfAt D) (hrb : receiptBound GF ≤ 2 ^ 60)
     -- (G1 (β)) the backend's mode, and its commit invariant from `Cs` and the fresh parts
     (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's view-indexed resource and the hook's certificate

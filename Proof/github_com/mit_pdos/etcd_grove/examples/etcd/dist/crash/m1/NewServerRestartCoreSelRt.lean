@@ -450,7 +450,7 @@ theorem NewServer.wp_proofRCoreSelRt
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
-    rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
+    rw [HclD.1, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   iNamed Hb
   icases Hnew with ⟨Hnew, %hTicket⟩
   obtain ⟨heqTicket, hHkOk⟩ := hTicket
@@ -801,7 +801,7 @@ theorem NewServer.wp_proofRCoreSelRt
   -- data's meta keys are the protocol's (`Hm0`)
   icases bootNewPoolM_hvV _ _ _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1 HclD.2)]
   imod (boot_storageRMP hopenM hrestM Hbnd N HrbN ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (etcd_dist.Skel.rtMeta γ.cl tag γA.ph γB d.P iprop(True) (fun _ => iprop(True)))) D E₀ γbe HbP HlP rfl (kvModel ρ.rd.kv A)
       (crevOf ρ.rd.kv A) u (some i0)

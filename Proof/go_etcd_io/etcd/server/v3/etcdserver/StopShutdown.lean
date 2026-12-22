@@ -700,7 +700,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hd5' : d5 = d := srvBkTie_inj d5 d (hd5.symm.trans hBT)
   subst d5
   iunfold srvBeOwnLent at Hbo
-  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh, -, -⟩
+  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, -, -⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
   -- (B3, d6 §13.12.1) the stop takes the whole share: the share invariant's half, lent for good
@@ -862,9 +862,14 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
   ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS)
     (TMs := TMt C.γr.raft.raft.cl tag) (TMh := _) $$ HsrvI
+  -- (#102 item 11 stage 2) the backend's value bit, for the stored storage version's row
+  ihave #HbitD : backend.hvV (GF := GF) d.γB true $$ []
+  · iunfold srvBeRO at HbRO
+    icases HbRO with ⟨%_, %_, %_, -, #Hbit, -⟩
+    iexact Hbit
   icases stop_obs secured C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
     (srvClaimM C.γr G) hmtB qo (TMt C.γr.raft.raft.cl tag) (hOb _ tag) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
-  · iframe HY Hrc Hrn' Hsv Hck
+  · iframe HY Hrc Hrn' Hsv Hck HbitD
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM
     isplitr
@@ -994,7 +999,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · ipureintro
     -- (claim tie A3 G2(a)) the stored claim, `stop_obs`'s (auth off: `srvClaimM` the log's through the prefix)
     refine ⟨by rw [hk0.2]; exact h1, himg.1, himg.2, ?_⟩
-    rw [hobs.2.2.2, hpre', List.nil_append]; rfl
+    refine ⟨?_, hobs.2.2.2.2⟩; rw [hobs.2.2.2.1, hpre', List.nil_append]; rfl
   isplitr
   · iexists u'; iexact Him'
   isplitr

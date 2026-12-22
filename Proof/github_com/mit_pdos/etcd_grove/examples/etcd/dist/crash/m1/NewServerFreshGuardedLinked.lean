@@ -1072,7 +1072,7 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     have h := mvcc.dget_of_keyView HbP HD k
     simpa using h
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
-  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d HdataF.1)]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d HdataF.1 (svKeyOk_of_metaEmpty HdataF.2.2.2.2))]
   ihave HnOk : backend.okCl d.γB d.P D $$ [HnOk0]
   · unfold D; rw [bootGo.okCl_withMemBkts]; iexact HnOk0
   ihave Hrbo : backend.rbOwn d.γB (backend.rbData d.P D) $$ [HrboF]
