@@ -40,7 +40,7 @@ variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- `(*Replica).BeTheLeader(args, reply)`. -/
-theorem replicaBtl_holds (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpNames) (i : Nat) :
+theorem Replica.BeTheLeader.wp_proofBtl (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpNames) (i : Nat) :
     replicaBtl.spec (isReplica (GF := GF) γ i) := by
   intro r pa pr
   rw [isReplica_unseal]
@@ -81,7 +81,7 @@ theorem replicaBtl_holds (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpName
   wp_end
 
 /-- `(*Replica).Ping(args, reply)`. -/
-theorem replicaPing_holds (γ : EpNames) (i : Nat) : replicaPing.spec (isReplica (GF := GF) γ i) := by
+theorem replica.Replica.Ping.wp_proof (γ : EpNames) (i : Nat) : replicaPing.spec (isReplica (GF := GF) γ i) := by
   intro r pa pr a
   rw [isReplica_unseal]
   wp_start as ⟨#Hisr, Hpa, Hreply⟩

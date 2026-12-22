@@ -22,6 +22,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tier_defs import is_tier_defs  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location("hraft_link", os.path.join(os.path.dirname(os.path.abspath(__file__)), "hraft-link.py"))
@@ -153,7 +156,8 @@ def own_result(full):
 def generate():
     proofs = {}  # full name -> (module, hyps [(hname, callee, variant, cands)], variables)
     for path in sorted(hl.lean_files(KIT)):
-        if os.path.basename(path) == "Link.lean":
+        # (a lemma module's `wp_proof`s are its importers' to apply, not linked)
+        if os.path.basename(path) == "Link.lean" or is_tier_defs(path):
             continue
         text = open(path, encoding="utf-8").read()
         for d in PROOF_DECL.finditer(text):

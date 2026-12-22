@@ -26,7 +26,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.ledger.Assumptions]
 
 /-- `s.recvBCMsgs(phase, round)` (called holding the lock): the counts of `phase`, `round`. -/
-theorem Slot.wp_recvBCMsgs (s : Loc) (bs : GoSlice) (st : SlotSt) (phase round : w32)
+theorem Slot.recvBCMsgs.wp_proof (s : Loc) (bs : GoSlice) (st : SlotSt) (phase round : w32)
     (hr : round = 1 ∨ round = 2) (hl : st.bc.length < 2 ^ 32) :
     {{ (structFieldRef Slot go!"RecvBCMsgs" s ↦ bs ∗ bs ↦* st.bc.map encBC : IProp GF) }}
       (App (App (Val (s @!! go.GoType.PointerType Slot.ty @!! go!"recvBCMsgs")) (Val #phase))

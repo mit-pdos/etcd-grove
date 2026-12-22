@@ -39,7 +39,7 @@ instance auth.saveRevisionOp_persistent (ti : GoInterfaceOk) (Lk : AuthState →
 
 /-- Updating the in-memory revision and saving it only need the current
 session. The caller decides when to close the batch and return its resources. -/
-theorem auth.authStore.commitRevision.wp_save
+theorem auth.authStore.commitRevision.wp_proofSave
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG)) :
     ∀ (st : Loc) (R : IProp GF) (M : AuthMode)
     (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
@@ -137,7 +137,7 @@ theorem auth.authStore.commitRevision.wp_proof
   iintro %Φ ⟨#Hpkg, #Hinv, #Hlk, HLk, Hown, #Hcap, #HRb, %Hp⟩ HΦ
   iunfold authBatchTxLk at Hlk
   icases Hlk with ⟨-, -, -, -, -, -, -, #HSaveRev, -⟩
-  iapply (auth.authStore.commitRevision.wp_save h_Revision st R M ti Lk sta X hs st0 RbA)
+  iapply (auth.authStore.commitRevision.wp_proofSave h_Revision st R M ti Lk sta X hs st0 RbA)
     $$ %Φ [$Hpkg $Hinv $HLk $Hown $Hcap $HRb] HΦ
   isplitr
   · iunfold saveRevisionOp; iexact HSaveRev

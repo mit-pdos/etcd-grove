@@ -50,7 +50,7 @@ set_option maxHeartbeats 3000000 in
 a positive request. On success the two revision fields and the keep
 filter belong to that sample. The byte sequence comes from the later
 read lock, which may see a longer log. -/
-theorem mvcc.store.hashByRev.wp_sample
+theorem mvcc.store.hashByRev.wp_proofSample
     (hKeep : mvcc.treeIndex.Keep.spec (GF := GF) (hG := hG))
     (hUH : mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
@@ -354,7 +354,7 @@ theorem mvcc.store.hashByRev.wp_proof
   intro s γ rev
   iintro %Φ ⟨#Hpkg, #Hs, Hrd⟩ HΦ
   ihave Hcb := mvcc.readCbC_true (GF := GF) γ
-  iapply (mvcc.store.hashByRev.wp_sample hKeep hUH hSeconds s γ rev (fun _ _ => iprop(True)))
+  iapply (mvcc.store.hashByRev.wp_proofSample hKeep hUH hSeconds s γ rev (fun _ _ => iprop(True)))
     $$ [$Hpkg $Hs $Hrd $Hcb]
   iintro !> %h %cur %err ⟨Hrd, Herr, -⟩
   iapply HΦ

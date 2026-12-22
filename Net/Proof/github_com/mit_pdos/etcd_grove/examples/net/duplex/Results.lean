@@ -16,7 +16,7 @@ The precondition of a node's program, over the local ghost state `L` of a genera
 node (`nodePre`), is the protocol (`dupInvs`, `Defs.lean`: the address's invariant and every
 connection's state, `dupInvs_alloc`), the plan's entry for `SrvAddr` (its resource, which `Dial`
 takes, and the network's plan's, which `Listen` reads), a fresh package state and, for the server,
-its host; the command's `wp_main` (`cmd/<node>/Main.lean`) proves its program from
+its host; the command's `main.wp_proof` (`cmd/<node>/Main.lean`) proves its program from
 it. The global setup allocates the protocol from the network's start resources (`SrvAddr`'s
 pending set, empty); each node's first generation gets its precondition from its start
 resources (its host); a crash keeps the host (`net_crashStart`), and the rest is persistent, so
@@ -207,13 +207,13 @@ theorem duplex_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantics]
       · unfold boot_server
         iapply wp_boot _ _ _ _ _
           (cmd.server.wp_initialize' _ cmd.server.getIsPkgInit_wf)
-          (cmd.server.wp_main net.Listen.wp_proof net.Listener.Accept.wp_proof
+          (cmd.server.main.wp_proof net.Listen.wp_proof net.Listener.Accept.wp_proof
             net.Conn.Read.wp_proof net.Conn.Write.wp_proof net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan
       · unfold boot_client
         iapply wp_boot _ _ _ _ _
           (cmd.client.wp_initialize' _ cmd.client.getIsPkgInit_wf)
-          (cmd.client.wp_main wire.wp_RandomInt net.Dial.wp_proof
+          (cmd.client.main.wp_proof wire.wp_RandomInt net.Dial.wp_proof
             (wire.ReadFull.wp_proof net.Conn.Read.wp_proof) net.Conn.Write.wp_proof
             net.Conn.Close.wp_proof γm) $$ [] Hgs
         iframe Hinvs Hplan

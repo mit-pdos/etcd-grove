@@ -55,7 +55,7 @@ variable [swift.Assumptions] [sync.Assumptions]
 set_option goose.wp.extras true
 
 /-- `IsNilDepOfCmdId(x, dep)`: whether `dep` is `[x]`. -/
-theorem swift.IsNilDepOfCmdId.wp (x : swift.CommandId) (dep : GoSlice) (D : List swift.CommandId)
+theorem swift.IsNilDepOfCmdId.wp_proof (x : swift.CommandId) (dep : GoSlice) (D : List swift.CommandId)
     (dq : DFrac) :
     {{ (dep ↦*{dq} D : IProp netDistGF) }}
       (App (App (Val (@! swift.IsNilDepOfCmdId)) (Val #x)) (Val #dep))

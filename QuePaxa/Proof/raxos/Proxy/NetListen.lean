@@ -54,7 +54,7 @@ theorem wp_CB_New (l : Loc) :
   wp_auto
   iapply HΦ $$ Ht
 
-theorem connectionListener_proof : connectionListener.spec (GF := GF) (hG := hG) := by
+theorem Proxy.connectionListener.wp_proof : connectionListener.spec (GF := GF) (hG := hG) := by
   intro γ c k pr br ri Pre E cid cl
   wp_start as ⟨#Hsh, %HPre, Hrd, Hctr⟩
   ihave ⟨#Hf, -, -, #Hl, #Hn⟩ := proxyShared_net γ c k pr $$ Hsh

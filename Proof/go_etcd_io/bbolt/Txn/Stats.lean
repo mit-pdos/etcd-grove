@@ -51,7 +51,7 @@ theorem stats_open (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (E : CoPs
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `atomicAddDuration(ptr, du)` is `AddInt64` on the duration's cell: logically atomic. -/
-theorem wp_atomicAddDuration (ptr : Loc) (du : w64) :
+theorem atomicAddDuration.wp_proof (ptr : Loc) (du : w64) :
     ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt -∗
     (|={⊤,∅}=> ▷ ∃ v : w64, ptr ↦ v ∗ (ptr ↦ (v + du) ={∅,⊤}=∗ Φ #(v + du))) -∗
     WP (App (App (Val #(functions atomicAddDuration [])) (Val #ptr)) (Val #du)) {{ Φ }} := by

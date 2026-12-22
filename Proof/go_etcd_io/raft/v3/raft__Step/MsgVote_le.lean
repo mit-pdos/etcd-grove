@@ -76,11 +76,11 @@ theorem wp_Step_MsgVote_le {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG
         "HG" ∷ stepOut R s'.outbox }} := by
   intro Hty Hto Hterm Hfnz Hle0 Hwf
   by_cases Hlt : uint.Z m.Term' < uint.Z s.term
-  · exact wp_Step_MsgVote_lt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hlt Hwf
+  · exact raft.Step.wp_proofMsgVoteLt _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Hlt Hwf
   · have Heq : m.Term' = s.term := by word
     by_cases Hv0 : s.vote = W64 0
-    · exact wp_Step_MsgVote_eq_novote _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Heq Hv0 Hwf
-    · exact wp_Step_MsgVote_eq_voted _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Heq Hv0 Hwf
+    · exact raft.Step.wp_proofMsgVoteEqNovote _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Heq Hv0 Hwf
+    · exact raft.Step.wp_proofMsgVoteEqVoted _P PB c r id s ml m ents R sn ctx rs Hty Hto Hterm Hfnz Heq Hv0 Hwf
 
 end StepProof
 

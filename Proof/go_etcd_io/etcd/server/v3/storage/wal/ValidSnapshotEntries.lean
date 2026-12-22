@@ -37,7 +37,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 /-- **`ValidSnapshotEntries`' retry loop, generic in what each attempt holds** (`A`, given back by the
 attempt `hcall`, its success `Good`): the attempts' outcome is passed at a step to `Fin` (the put-back of
 the pin), at the attempt that returns. -/
-theorem wal.ValidSnapshotEntries.wp_core (lg : Loc) (dir : GoString) (A : IProp GF) (Good : GoSlice → IProp GF)
+theorem wal.ValidSnapshotEntries.wp_proofCore (lg : Loc) (dir : GoString) (A : IProp GF) (Good : GoSlice → IProp GF)
     (Ψ : GoSlice → GoInterface → IProp GF)
     (wp_String : zap.String.spec (GF := GF) (hG := hG))
     (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
@@ -228,7 +228,7 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
       iapply HΦ'
       iframe; iframe #
       ileft; iframe #; ipureintro; exact herr
-    wp_apply (wal.ValidSnapshotEntries.wp_core lg dir _ (fun _ => (BI.pure False : IProp GF))
+    wp_apply (wal.ValidSnapshotEntries.wp_proofCore lg dir _ (fun _ => (BI.pure False : IProp GF))
       (fun sl err => iprop(osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
         WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
@@ -285,7 +285,7 @@ theorem wal.ValidSnapshotEntries.wp_proof (Mr : WalMarshal)
       rw [hkd]
       iapply HΦ'
       iframe; iframe #
-    wp_apply (wal.ValidSnapshotEntries.wp_core lg dir _
+    wp_apply (wal.ValidSnapshotEntries.wp_proofCore lg dir _
       (fun sl => iprop(∃ ps : List Loc, sl ↦*□ ps ∗
         (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
           ⌜TailTorn walCodec Mr d lay⌝ ∗ ∃ os : WalHist, ⌜∀ o ∈ os, TornOp o ∧ TornQ Mr d lay o⌝ ∗

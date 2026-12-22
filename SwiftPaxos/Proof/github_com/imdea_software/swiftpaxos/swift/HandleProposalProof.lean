@@ -204,7 +204,7 @@ theorem swift.Replica.handleProposal.wp_proofN
             ⌜swift.propDepOk (bs ++ hd ++ [(toCmdId ⟨cl, seq⟩, c)]) x D⌝)))
         · iexists _; iframe Hdep; ipureintro; exact hpdOk
         · iexact Hpdents
-      wp_apply (swift.Replica.wp_leader wp_Leader rp rr v.ballot _ N ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩)
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr v.ballot _ N ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩)
         $$ [$Hbal $Hrr $HN] as Hbal
       iunfold swift.seqOwn at Hseq
       icases Hseq with ⟨%n0, Hsq, Hhi, %Hn0⟩
@@ -290,7 +290,7 @@ theorem swift.Replica.handleProposal.wp_proofN
         with [Hpdm Hhf Hhlog Hpf Hpm Hpents Hbal upd r cmdId Hpendf]
         as ⟨%pM', %hM'', %Λ', Hpend, Hhf, Hhlog, #HΛ', Hpf, Hprops, Hbal, r, cmdId, Hpendf⟩
       · have hex := Hif
-        wp_apply (swift.Replica.wp_leader wp_Leader rp rr v.ballot _ N
+        wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr v.ballot _ N
           ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩) $$ [$Hbal $Hrr $HN] as Hbal
         wp_if_destruct
         · wp_join_done
@@ -355,7 +355,7 @@ theorem swift.Replica.handleProposal.wp_proofN
       · iPkgInit
       try wp_auto
       wp_bind (App (App (App (Val (@! swift.ghostHandle)) (Val _)) (Val _)) (Val _))
-      iapply (swift.wp_ghostHandle γ k v.ballot ⟨cl, seq⟩ c vs DFrac.discard
+      iapply (swift.ghostHandle.wp_proof γ k v.ballot ⟨cl, seq⟩ c vs DFrac.discard
         iprop(ghostVar γv (1 : Qp).half (w.handled (toCmdId ⟨cl, seq⟩)) ∗
           sp.locAt γ r w.1 (w.locAt w.1).length (toCmdId ⟨cl, seq⟩) ∗
           swift.claimTok sn.γcl (w.1, toCmdId ⟨cl, seq⟩) .fresh ∗
@@ -396,7 +396,7 @@ theorem swift.Replica.handleProposal.wp_proofN
       wp_alloc pm as Hpm
       ipersist Hpm
       wp_auto
-      wp_apply (swift.Replica.wp_leader wp_Leader rp rr v.ballot _ N
+      wp_apply (swift.Replica.leader.wp_proof wp_Leader rp rr v.ballot _ N
         ⟨Hids.2.2.2.1, Hids.2.2.2.2.1⟩) $$ [$Hbal $Hrr $HN] as Hbal
       wp_apply (wp_getDesc γ sn.γcl γdl rp _ gp ⟨cl, seq⟩ c dep hs sqv _ N r w.1 ld
         (bs ++ hd ++ [(toCmdId ⟨cl, seq⟩, c)]) ((M.map sp.syncOrder).getD [])

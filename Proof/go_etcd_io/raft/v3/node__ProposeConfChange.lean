@@ -108,7 +108,7 @@ the message `msgIn ml 1` from `confChangeToMsg`, its entry `ccEntryM (some o) bs
 bytes, so no recording of the data is needed. 2026-10-27: the proposal tracked under its key,
 `cc_propose_ghost`. Stage R7a: any `nodeCtx`, the error
 `nodeErr`.) -/
-private theorem node.ProposeConfChange.wp_raw
+private theorem node.ProposeConfChange.wp_proofRaw
     (wp_confChangeToMsg : confChangeToMsg.spec (GF := GF) (hG := hG))
     (wp_node_Step : node.Step.spec (GF := GF) (hG := hG)) :
     node.ProposeConfChange.specRaw (GF := GF) (hG := hG) := by
@@ -244,7 +244,7 @@ theorem node.ProposeConfChange.wp_proof
     (wp_confChangeToMsg : confChangeToMsg.spec (GF := GF) (hG := hG))
     (wp_node_Step : node.Step.spec (GF := GF) (hG := hG)) :
     node.ProposeConfChange.spec (GF := GF) (hG := hG) :=
-  ApiImpl.node.wp_ProposeConfChange_impl (node.ProposeConfChange.wp_raw wp_confChangeToMsg wp_node_Step)
+  ApiImpl.node.wp_ProposeConfChange_impl (node.ProposeConfChange.wp_proofRaw wp_confChangeToMsg wp_node_Step)
 
 end proof
 

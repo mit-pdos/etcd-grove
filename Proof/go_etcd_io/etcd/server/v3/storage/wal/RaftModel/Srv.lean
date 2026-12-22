@@ -251,7 +251,7 @@ theorem walSrvP_getIndex : WalPbIn.GetIndexLaw (walSrvP (GF := GF)) := by
   unfold walEntInW
   icases He with ⟨%c, #Hc, %Hce⟩
   obtain ⟨rfl, -⟩ := Hce
-  wp_apply (wp_entRoC_GetIndex l c) $$ []
+  wp_apply (raftpb.Entry.GetIndex.wp_proofEntRoC l c) $$ []
   · iexact Hc
   rw [show (walEntW c).Index' = c.index.getD (W64 0) from rfl]
   iapply HΦ; ipureintro; trivial
@@ -264,13 +264,13 @@ theorem walSrvP_getTerm : WalPbIn.GetTermLaw (walSrvP (GF := GF)) := by
   unfold walEntInW
   icases He with ⟨%c, #Hc, %Hce⟩
   obtain ⟨rfl, -⟩ := Hce
-  wp_apply (wp_entRoC_GetTerm l c) $$ []
+  wp_apply (raftpb.Entry.GetTerm.wp_proofEntRoC l c) $$ []
   · iexact Hc
   rw [show (walEntW c).Term' = c.term.getD (W64 0) from rfl]
   iapply HΦ; ipureintro; trivial
 
 /-- **`MarshalEntLaw`**, over `proto.Marshal`'s trust-boundary spec at the registered `raftpb.Entry`. -/
-theorem walSrvP_marshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+theorem pbutil.MustMarshalMessage.wp_proofWalSrvPMarshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.MarshalEntLaw (walSrvP (GF := GF)) walSrvMr := by
   intro l e
@@ -323,7 +323,7 @@ theorem walSrvP_size (hEnt : PbCodecOk (pbEntryC (GF := GF)))
 /-- **`pbutil.MustUnmarshalMessage(e, d)` into a fresh `raftpb.Entry`, of a content's bytes** (valid
 unknown fields): the entry holds that content, owned (`proto.Unmarshal`'s decoded content is the only
 one with those bytes). -/
-theorem wp_MustUnmarshalMessage_entC (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+theorem pbutil.MustUnmarshalMessage.wp_proofEntC (hEnt : PbCodecOk (pbEntryC (GF := GF)))
     (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (l : Loc) (d : GoSlice) (dq : DFrac) (c : EntryC) (hu : ufWire entrySchema c.uf) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
@@ -357,7 +357,7 @@ theorem wp_MustUnmarshalMessage_entC (hEnt : PbCodecOk (pbEntryC (GF := GF)))
 
 /-- **`UnmarshalEntLaw`**, over `proto.Unmarshal`'s trust-boundary spec at the registered
 `raftpb.Entry`. -/
-theorem walSrvP_unmarshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
+theorem MustUnmarshalEntry.wp_proofWalSrvPUnmarshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
     (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG)) :
     WalPbIn.UnmarshalEntLaw (walSrvP (GF := GF)) walSrvU := by
   intro d dq bs e hdec
@@ -368,7 +368,7 @@ theorem walSrvP_unmarshalEnt (hEnt : PbCodecOk (pbEntryC (GF := GF)))
   subst hbs
   iapply wp_fupd
   wp_auto
-  wp_apply (wp_MustUnmarshalMessage_entC hEnt wp_Unmarshal _ d dq c hu) $$ [Hd e] as ⟨Hd, He⟩
+  wp_apply (pbutil.MustUnmarshalMessage.wp_proofEntC hEnt wp_Unmarshal _ d dq c hu) $$ [Hd e] as ⟨Hd, He⟩
   · iframe
   imod entPtsCC_freeze _ _ _ $$ He with #He
   imodintro
@@ -385,13 +385,13 @@ the raftpb instance, `RaftModel/Laws.lean`; `MarshalHsLaw` is `walSrvP_marshalHs
 theorem walSrvPb_laws (hEnt : PbCodecOk (pbEntryC (GF := GF))) : WalPbLaws (walSrvP (GF := GF)) walSrvMr walSrvU where
   nil := walRaftP_nil
   zero := walRaftP_zero
-  mustSync := walRaftP_mustSync
-  isEmpty := walRaftP_isEmpty
+  mustSync := raft.MustSync.wp_proofWalP
+  isEmpty := raft.IsEmptyHardState.wp_proofWalPIsEmpty
   getIndex := walSrvP_getIndex
   getTerm := walSrvP_getTerm
-  marshalEnt := walSrvP_marshalEnt hEnt proto.MarshalPb.wp_proof
+  marshalEnt := pbutil.MustMarshalMessage.wp_proofWalSrvPMarshalEnt hEnt proto.MarshalPb.wp_proof
   size := walSrvP_size hEnt proto.SizePb.wp_proof
-  unmarshalEnt := walSrvP_unmarshalEnt hEnt proto.UnmarshalPb.wp_proof
+  unmarshalEnt := MustUnmarshalEntry.wp_proofWalSrvPUnmarshalEnt hEnt proto.UnmarshalPb.wp_proof
   uOk := walSrvU_ok
   snapCoh := walSrvU_snapCoh
   createOk := walSrvMr_createOk

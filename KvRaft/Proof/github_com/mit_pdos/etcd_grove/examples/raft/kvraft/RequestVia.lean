@@ -34,7 +34,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assumptions]
 variable [package_sem' : net.Assumptions]
 
-private theorem wp_min_dur (x y : w64) :
+private theorem min.wp_proofDur (x y : w64) :
     {{ (True : IProp GF) }}
       (App (App (Val #(functions go.min [_root_.Perennial.time.Duration.ty,
         _root_.Perennial.time.Duration.ty])) (Val #x)) (Val #y))
@@ -57,7 +57,7 @@ theorem RequestVia.wp_proof (wp_putUint64 : putUint64.spec (GF := GF) (hG := hG)
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply wp_min_dur
+  wp_apply min.wp_proofDur
   generalize (if sint.Z (W64 50000000) < sint.Z total then W64 50000000 else total) = dd
   try wp_auto
   wp_bind (App (App (Val #dial) (Val #addr)) (Val #dd))

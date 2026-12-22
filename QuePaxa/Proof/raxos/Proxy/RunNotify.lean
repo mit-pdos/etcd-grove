@@ -66,7 +66,7 @@ theorem rn_decState_reset (γ : QNames) (k : Nat) (pr : Loc) (a b c : GoSlice) (
   iframe #
   try (ipureintro; simp at Ha0; omega)
 
-theorem wp_handleDecisionNotification : handleDecisionNotification_spec (GF := GF) (hG := hG) := by
+theorem Proxy.handleDecisionNotification.wp_proof : handleDecisionNotification_spec (GF := GF) (hG := hG) := by
   intro γ k pr
   wp_start as ⟨#Hch, Hds⟩
   iunfold chanField at Hch

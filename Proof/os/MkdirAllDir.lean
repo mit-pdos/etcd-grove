@@ -2,7 +2,7 @@
 The proof of `Spec/os/MkdirAllDir.lean` (`os.MkdirAll.specDirS`), as `os.MkdirAll.wp_proofS`
 (`Proof/os/MkdirAll.lean`) but for a name holding a directory: `Stat` of it (`os.Stat.wp_childDirS`, a
 spine to it made of fractions of the spine to `d` and of the caller's claim), `IsDir` on success; after
-an error, `MkdirAll(d)` (`wp_spineS`), `Mkdir(d/b)` of a taken name (`os.Mkdir.wp_takenS`: an error, no
+an error, `MkdirAll(d)` (`wp_proofSpineS`), `Mkdir(d/b)` of a taken name (`os.Mkdir.wp_takenS`: an error, no
 effect), `Lstat(d/b)`. Lean-first.
 -/
 module
@@ -47,7 +47,7 @@ theorem os.Stat.wp_childDirS (d b : GoString) (R : Roots) (j J : Ino) (qd qn : Q
   icases (osNames_frac j (.only [b]) ε b' h).1 $$ Hn with ⟨Hne, Hnb⟩
   ihave Hpc := osPathS_child R d b (DFrac.own ε) j J h hb hJ $$ Hpe Hne
   icases osCallPerm_child R d b _ j qc $$ Hpa Hperm with ⟨Hpa, Hperm⟩
-  wp_apply os.Stat.wp_dirS (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
+  wp_apply os.Stat.wp_proofDirS (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
     as %fi %err ⟨Hpc, Hperm, Hres⟩
   · iframe; iframe #
   icases Fs.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
@@ -79,7 +79,7 @@ theorem os.Lstat.wp_childDirS (d b : GoString) (R : Roots) (j J : Ino) (qd qn : 
   icases (osNames_frac j (.only [b]) ε b' h).1 $$ Hn with ⟨Hne, Hnb⟩
   ihave Hpc := osPathS_child R d b (DFrac.own ε) j J h hb hJ $$ Hpe Hne
   icases osCallPerm_child R d b _ j qc $$ Hpa Hperm with ⟨Hpa, Hperm⟩
-  wp_apply os.Lstat.wp_dirS (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
+  wp_apply os.Lstat.wp_proofDirS (child d b) R J (DFrac.own ε) qc $$ [Hpc Hperm]
     as %fi %err ⟨Hpc, Hperm, Hres⟩
   · iframe; iframe #
   icases Fs.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
@@ -167,7 +167,7 @@ theorem os.MkdirAll.wp_proofDirS : os.MkdirAll.specDirS (GF := GF) (hG := hG) :=
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
-    wp_apply filepathlite.VolumeName.wp_lex
+    wp_apply filepathlite.VolumeName.wp_proofLex
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
@@ -176,7 +176,7 @@ theorem os.MkdirAll.wp_proofDirS : os.MkdirAll.specDirS (GF := GF) (hG := hG) :=
         sint.Z (W64 ((joinPath r0 cs).length : Int)) by simp only [List.length_nil]; word)]
     try wp_auto
     ihave Hs := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).1 $$ Hp
-    wp_apply os.MkdirAll.wp_spineS r0 j0 perm R _ qc hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, -⟩
+    wp_apply os.MkdirAll.wp_proofSpineS r0 j0 perm R _ qc hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, -⟩
     · (try rw [hkr]); iframe; iframe #
     (try rw [hkr])
     ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs

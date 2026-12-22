@@ -2,7 +2,7 @@
 /-
 Proof of `RaftNoAx/Spec/go_etcd_io/raft/v3/raftpb/EntrySize.lean`: the part's own (raft without
 hand-written axioms, `notes/raft-noax-part.md`, "Stage 3a"). Each set field adds its tag and its
-value's size (`wp_sizeVarint`, `SizeVarint.lean`: the loop is `varintSize`), the unknown fields their
+value's size (`sizeVarint.wp_proof`, `SizeVarint.lean`: the loop is `varintSize`), the unknown fields their
 length (read from the frozen hidden fields, `pbMsg_uf`); the running sum is kept as the word of the
 model's partial sum (`W64 s`), so it agrees with `entrySize c` whenever that is below `2^63`.
 -/
@@ -66,7 +66,7 @@ theorem raftpb.EntrySize.wp_proof : raftpb.EntrySize.spec (GF := GF) (hG := hG) 
     ihave #Ht : (pty ↦□ t : IProp GF) $$ []
     · rw [← e]; iexact cY
     wp_auto
-    wp_apply wp_sizeVarint as %k %Hk
+    wp_apply sizeVarint.wp_proof as %k %Hk
     have h10 := varintSize_le_10 (uint.Z (W64 (sint.Z t))).toNat (by word)
     have hk : W64 0 + (W64 1 + k) =
         W64 (optVarintSize (c.type.map fun t => (uint.Z (W64 (sint.Z t))).toNat) : Int) := by
@@ -88,7 +88,7 @@ theorem raftpb.EntrySize.wp_proof : raftpb.EntrySize.spec (GF := GF) (hG := hG) 
     ihave #Hv : (pt ↦□ v : IProp GF) $$ []
     · rw [← e]; iexact cT
     wp_auto
-    wp_apply wp_sizeVarint as %k %Hk
+    wp_apply sizeVarint.wp_proof as %k %Hk
     have h10 := varintSize_le_10 (uint.Z v).toNat (by word)
     have hk : W64 (sT : Int) + (W64 1 + k) =
         W64 (sT : Int) + W64 (optVarintSize (c.term.map fun v => (uint.Z v).toNat) : Int) := by
@@ -110,7 +110,7 @@ theorem raftpb.EntrySize.wp_proof : raftpb.EntrySize.spec (GF := GF) (hG := hG) 
     ihave #Hv : (pi ↦□ v : IProp GF) $$ []
     · rw [← e]; iexact cI
     wp_auto
-    wp_apply wp_sizeVarint as %k %Hk
+    wp_apply sizeVarint.wp_proof as %k %Hk
     have h10 := varintSize_le_10 (uint.Z v).toNat (by word)
     have hk : (W64 (sT : Int) + W64 (sTe : Int)) + (W64 1 + k) =
         (W64 (sT : Int) + W64 (sTe : Int)) + W64 (optVarintSize (c.index.map fun v => (uint.Z v).toNat) : Int) := by
@@ -133,7 +133,7 @@ theorem raftpb.EntrySize.wp_proof : raftpb.EntrySize.spec (GF := GF) (hG := hG) 
     · rw [← e]; iexact Hd
     icases Hd' with ⟨-, #Hbs⟩
     ihave %Hbl := ownSlice_len _ _ _ $$ Hbs
-    wp_apply wp_sizeVarint as %k %Hk
+    wp_apply sizeVarint.wp_proof as %k %Hk
     have h10 := varintSize_le_10 (uint.Z ds.len).toNat (by word)
     have hk : (W64 (sT : Int) + W64 (sTe : Int) + W64 (sI : Int)) + (W64 1 + k + ds.len) = (W64 (sT : Int) + W64 (sTe : Int) + W64 (sI : Int)) + W64 ((dataSize c.data) : Int) := by
       rw [hbs]

@@ -35,7 +35,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **A reader's `Tx.Cursor`.** -/
-theorem Tx.Cursor.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Tx.Cursor.wp_proofReader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (hro : T.rw = false) :
   {{ boltTx (GF := GF) tx γ q T }}
@@ -82,7 +82,7 @@ theorem Tx.Cursor.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   ipureintro; rfl
 
 /-- **A writer's `Tx.Cursor`.** -/
-theorem Tx.Cursor.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+theorem Tx.Cursor.wp_proofWriter [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
     (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (hrw : T.rw = true) :
   {{ boltTx (GF := GF) tx γ q T }}
@@ -134,8 +134,8 @@ theorem Tx.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fs
     Tx.Cursor.spec (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ q T
   cases hrw : T.rw
-  · exact Tx.Cursor.wp_reader hcur tx γ q T hrw
-  · exact Tx.Cursor.wp_writer hcur tx γ q T hrw
+  · exact Tx.Cursor.wp_proofReader hcur tx γ q T hrw
+  · exact Tx.Cursor.wp_proofWriter hcur tx γ q T hrw
 
 end proof
 

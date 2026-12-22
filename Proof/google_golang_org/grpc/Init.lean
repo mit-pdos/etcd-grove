@@ -48,7 +48,7 @@ gets no proof: it would need the cell, which `finish` makes persistent; it runs 
 bodies (grpc-model, 2026-12-02, #81 G0), it also runs the translated initializers of its other
 variables: `errors.New` of constants (Perennial's `errors.wp_New_errorString`), `status.Error` of
 constant codes other than `OK` (`status.Error.wp_linked`; the messages of `context.Canceled` and
-`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.wp_New_statusAt`),
+`context.DeadlineExceeded` from `context`'s fact), `status.New(codes.OK, "")` (`status.New.wp_proofStatusAt`),
 and literals.
 -/
 module

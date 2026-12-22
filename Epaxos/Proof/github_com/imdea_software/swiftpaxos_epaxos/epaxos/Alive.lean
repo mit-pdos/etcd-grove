@@ -29,7 +29,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_alive (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
+theorem Replica.alive.wp_proof (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) (q : w32) (hq : 0 ≤ sint.Z q ∧ sint.Z q < L.length) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ isReplicaFw γ rr i L p Rext }}
       (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"alive")) (Val #q))

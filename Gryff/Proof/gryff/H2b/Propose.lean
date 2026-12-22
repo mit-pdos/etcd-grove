@@ -4,7 +4,7 @@ Ported from dsverify-lab examples/gryff/proof/GryffProof/H2b/Propose.lean (run g
 # Unit H2b: `handlePropose` and `HandleRMW`
 
 `handlePropose(propose)`: a batch of `len(ProposeChan) + 1` proposals (at most `MAX_BATCH`), the
-later ones received from `ProposeChan` (owned by the lock: `proposeOwn`, `wp_Len_own`,
+later ones received from `ProposeChan` (owned by the lock: `proposeOwn`, `channel.Channel.Len.wp_proofOwn`,
 `wp_receive_own`), the instance number `crtInstance[Id]++`, then `startPhase1`.
 -/
 module
@@ -160,7 +160,7 @@ theorem props_drop (ρ : Repl2Names) (pps : List Loc) (Q : List Proposal) (n : N
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- `handlePropose(propose)` (`hslot`: the new instance's slot is free, H2b-R2; `hq`: the queue's
 length fits an `int` batch size, H2b-R3). -/
-theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
+theorem EPaxosRMWHandler.handlePropose.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r gR h pa co : Loc)
     (xs : XS) (t : List Ev) (s s' : RState) (outs rest : List Out) (pp : Loc) (p0 : Proposal)
     (hstep : model.handlePropose s p0 = .ok (s', outs)) (hid : s.id = rid32 k)
     (hslot : committedOrExecuted s (sint.Z s.id, sint.Z (s.crt s.id)) = false)
@@ -182,7 +182,7 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
   wp_auto
   wp_func_call
   wp_call
-  wp_apply (wp_Len_own (t := src.genericsmr.Propose.ty.PointerType) ch (ρ.chans "propose") pps)
+  wp_apply (channel.Channel.Len.wp_proofOwn (t := src.genericsmr.Propose.ty.PointerType) ch (ρ.chans "propose") pps)
     $$ [$Hch $Hoc] as Hoc
   have hbw : (W64 (pps.length : Int) + W64 1) = BitVec.ofNat 64 (s.proposeQ.length + 1) := by
     rw [Hpps]; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]
@@ -245,13 +245,13 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   wp_apply wp_slice_literal (V := GoInterface) _
   isplitr
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   -- `cmds`, `proposals`; the first proposal
   obtain ⟨hn1, hnQ, hnZ⟩ := hpBatch_props s hq
   wp_apply (wp_slice_make2 (V := src.state.Command) (hpBatch s)) as %csl ⟨Hcsl, -⟩
@@ -331,7 +331,7 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
     · ipureintro; rfl
     iintro %_ ⟨-, -⟩
     wp_auto
-    wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+    wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
     have hjw : sint.Z (W64 (j : Int)) = j := by word
     have hbc : 0 ≤ sint.Z (W64 (j : Int)) ∧ sint.Z (W64 (j : Int)) < sint.Z csl.len := by
       rw [hjw]; have h1 := HcslL.1; have h2 := HcslL.2; rw [List.length_replicate] at h1
@@ -442,7 +442,7 @@ theorem handlePropose_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
       rw [← hmap]; exact Hgcs.2.2
     have hslot2 : committedOrExecuted (hpS2 s) (sint.Z (rid32 k), sint.Z (s.crt s.id)) = false := by
       rw [← hid]; exact hslot
-    have hspec := startPhase1_wp γ ρ k r gR h pa co xs t (hpS2 s) s' outs rest (rid32 k) (s.crt s.id)
+    have hspec := EPaxosRMWHandler.startPhase1.wp_proof γ ρ k r gR h pa co xs t (hpS2 s) s' outs rest (rid32 k) (s.crt s.id)
       (W32 0) psl (hpProps s p0) csl ((hpProps s p0).map Proposal.cmd) (hpBatch s) hstep' hid hokP hslot2
     have htag : (hpS2 s).tag = s.tag := rfl
     have hong : (hpS2 s).ongoing = s.ongoing := rfl
@@ -512,7 +512,7 @@ theorem stepRMW_cases (k : Fin model.nR) (s s' : RState) (g : src.gryffproto.RMW
 
 variable [pD : GryffPartiDeps (GF := GF)] in
 /-- **`HandleRMW(rmw)`** (the frozen `HandleRMW.wp`'s statement). -/
-theorem HandleRMW_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p w : Loc)
+theorem EPaxosRMWHandler.HandleRMW.wp_proof' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h p w : Loc)
     (g : src.gryffproto.RMW) :
     stepSpec γ ρ k r (App (epM h go!"HandleRMW") (Val #p))
       iprop(handlerOf r h ∗ p ↦ g ∗ writerIs ρ g.ClientId' w) (rmwEvOf g) := by
@@ -542,7 +542,7 @@ theorem HandleRMW_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) 
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply replica.wp_dlog_Printf $$ [$Hdlog]
+  wp_apply replica.dlog.Printf.wp_proof $$ [$Hdlog]
   wp_method_call
   wp_auto
   have hspec := Replica.GetClientWriter.wp γ ρ k r gR h g.ClientId' w
@@ -567,7 +567,7 @@ theorem HandleRMW_wp' (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) 
   rw [← List.append_nil outs]
   ihave #HenvF : epEnv γ ρ k r gR h pa co $$ []
   · unfold epEnv; iexact Henv
-  wp_apply (handlePropose_wp γ ρ k r gR h pa co xs t s1 s' outs [] «$r0_ptr» p0 hstep Hid hslot hq)
+  wp_apply (EPaxosRMWHandler.handlePropose.wp_proof γ ρ k r gR h pa co xs t s1 s' outs [] «$r0_ptr» p0 hstep Hid hslot hq)
     $$ [$HenvF $Hep $Hparti $Hval $Hprop $Hpp $Hpend] as ⟨Hep, Hparti, Hval, Hprop, Hpend⟩
   -- the parts back at `s'`
   have hsh : s'.maxN = s1.maxN ∧ s'.rops = s1.rops ∧ s'.wops = s1.wops ∧

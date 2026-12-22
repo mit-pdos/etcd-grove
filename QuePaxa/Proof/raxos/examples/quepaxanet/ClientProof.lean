@@ -93,7 +93,7 @@ theorem Client.wp_proof
   wp_func_call
   wp_call
   wp_auto
-  wp_apply wp_newClient wp_Listen wp_Accept wp_Read wp_Write wp_Close wp_ReadFull wp_Dial
+  wp_apply newClient.wp_proof wp_Listen wp_Accept wp_Read wp_Write wp_Close wp_ReadFull wp_Dial
     wp_NewReader γ v cn hc $$ [Hres] as %s #Hsys
   · iframe Hres Hd
   ipersist s
@@ -108,7 +108,7 @@ theorem Client.wp_proof
   try wp_auto
   rw [← hmeS]
   wp_apply (wp_Codec γ) as %cd #Hcd
-  wp_apply wp_attempt as %d -
+  wp_apply attempt.wp_proof as %d -
   wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (qR γ)) _ _ _ _ cd d
     (fun sys => iprop(⌜sys = interface.mkOk (go.GoType.PointerType
       raxos.examples.quepaxanet.Sys.ty) #s⌝)) $$ [] as ⟨⟩
@@ -124,7 +124,7 @@ theorem Client.wp_proof
     iintro !> %Φr ⟨%Hsys', HL, -⟩ HΦr
     subst Hsys'
     wp_auto
-    wp_apply wp_Op wp_Dial wp_Write wp_Close wp_After γ cn s i Φo $$ [HL] as %v Hv
+    wp_apply Op.wp_proof wp_Dial wp_Write wp_Close wp_After γ cn s i Φo $$ [HL] as %v Hv
     · iframe HL Hsys
     iapply HΦr
     isplitr

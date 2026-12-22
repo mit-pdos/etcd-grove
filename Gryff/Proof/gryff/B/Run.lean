@@ -29,7 +29,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [gA : examples.gryffnet.Assumptions] [fa : src.fastrpc.Assumptions] [wire.BufioSpecs GF]
 
-theorem SetForceWrite_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc) :
+theorem Replica.SetForceWrite.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isReplica γ ρ k r }}
       (App (repMB r go!"SetForceWrite") (Val #()))
     {{ RET #(); True }} := by
@@ -51,7 +51,7 @@ theorem SetForceWrite_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) 
   wp_for_post
   iframe
 
-theorem wp_dlog_Println (v : GoSlice) :
+theorem dlog.Println.wp_proof (v : GoSlice) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.dlog ∗
         globalAddr gryff.src.dlog.DLOG ↦□ false }}
       (App (Val (@! gryff.src.dlog.Println)) (Val #v))
@@ -83,7 +83,7 @@ local macro "run_rest" : tactic => `(tactic| (
 
 /-- `run()`, with the handlers' and the generic replica's specs as hypotheses (their units');
 `CR`, `LO` are unit N's `connectRes`, `listenerOwn` (`Replica2/Specs.lean`). -/
-theorem run_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r gR : Loc)
+theorem Replica.run.wp_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r gR : Loc)
     (CR LO : IProp GF)
     (hCTP : {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.genericsmr ∗ isReplica γ ρ k r ∗
         r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗ CR }}
@@ -127,13 +127,13 @@ theorem run_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r gR : Lo
   · ipureintro; rfl
   iintro %_ ⟨-, -⟩
   wp_auto
-  wp_apply wp_dlog_Println $$ [$Hdlog]
+  wp_apply dlog.Println.wp_proof $$ [$Hdlog]
   wp_apply (chan.wp_make2 (V := Bool) (W64 1)) $$ [] as %sc %γsc ⟨#Hsc, -, Hoc⟩
   · ipureintro; decide
   imod start_bag (fun _ : Bool => iprop(False)) _ sc γsc (by simp) $$ Hsc Hoc with #Hbag
   try wp_auto
   wp_apply wp_fork $$ []
-  · wp_apply SetForceWrite_proof $$ []
+  · wp_apply Replica.SetForceWrite.wp_proof $$ []
     · iframe #
     itrivial
   run_rest

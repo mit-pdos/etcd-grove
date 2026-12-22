@@ -146,7 +146,7 @@ theorem raft.responseToReadIndexReq.wp_proof
       icases HreqZ with ⟨%cq, #Hcq, %Hcq⟩
       icases msgPtsCC_acc_entries req _ _ _ cq $$ Hcq with
         ⟨%esl, %els, %Hnn, #HEs, #Hesl, #Hents', -, -⟩
-      wp_apply wp_Message_GetEntries_field req _ esl Hnn $$ [$HEs] as -
+      wp_apply raftpb.Message.GetEntries.wp_proofField req _ esl Hnn $$ [$HEs] as -
       irename «$r0» => Hresp
       generalize «$r0_ptr» = lresp at *
       simp only

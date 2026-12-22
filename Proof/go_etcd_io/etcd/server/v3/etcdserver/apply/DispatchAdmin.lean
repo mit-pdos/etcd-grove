@@ -389,7 +389,7 @@ theorem apply.warnLend_admin (hW : apply.warnLend.law (GF := GF) (hG := hG)) (E 
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 10000000 in
 /-- **`dispatch` on an admitted admin request** (see the file header). -/
-theorem apply.uberApplier.dispatch.wp_callAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem apply.uberApplier.dispatch.wp_proofCallAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
@@ -1398,7 +1398,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
   intro AG E Ch p opts c a r rq skip v3 log Pre Q Post info W γa hh Own T BLf cl
   iintro %Φ ⟨Hpkg, Hu, Hw, Hres, Ha, Hs, Hadm, Hkv, Htt, %Hok, HcE, Hown, Hrc, Hwb, HW, Hx⟩ HΦ
   obtain ⟨Hmode, Hadmk, Hdok, Hrb, Hag, Hbl⟩ := Hok
-  iapply (apply.uberApplier.dispatch.wp_callAt hIs hASO hWER hWFR hWL
+  iapply (apply.uberApplier.dispatch.wp_proofCallAt hIs hASO hWER hWFR hWL
     AG E Ch p opts c a r rq skip v3 log Pre Post info W γa hh Own) $$ %Φ
     [$Hpkg $Hu $Hw $Ha $Hs $Htt $HcE $Hown $Hrc $Hwb $HW $Hx Hres Hkv Hadm] HΦ
   have hpure := And.intro Hmode (And.intro Hadmk (And.intro Hdok (And.intro Hrb Hag)))

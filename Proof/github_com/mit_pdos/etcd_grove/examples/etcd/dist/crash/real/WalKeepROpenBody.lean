@@ -49,7 +49,7 @@ fact over the files' facts (`storeFactsR`, persistent). If it returns: the plain
 the area's pieces, the metadata record at the files' `id cid`, the read-back with `ReadAll`'s fact at a state of the
 files), and the store open at the handle `h` (`storeR_handleStep`'s post: the code's pin half at `h`'s tie, its half
 of the dropped state, `wal.restartOkL`). -/
-theorem openWALFromSnapshot.wp_storeR
+theorem openWALFromSnapshot.wp_proofStoreR
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))

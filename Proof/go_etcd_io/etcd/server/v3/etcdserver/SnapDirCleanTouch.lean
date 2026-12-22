@@ -1,7 +1,7 @@
 /-
 **`bootstrapSnapDirClean.spec`'s first triple: `TouchDirAll(lg, sd)` over the prefix's handle** (F1 option 2, phase B,
-2026-12-04): `fileutil.TouchDirAll.wp_gen` (`SnapDirTouchAll.lean`) with the probe `IsDirWriteable(sd)` under the
-pinned claim (`fileutil.IsDirWriteable.wp_snapPin`, `SnapDirProbe.lean`); the directory's spine, call permission and a
+2026-12-04): `fileutil.TouchDirAll.wp_proofGen` (`SnapDirTouchAll.lean`) with the probe `IsDirWriteable(sd)` under the
+pinned claim (`fileutil.IsDirWriteable.wp_proofSnapPin`, `SnapDirProbe.lean`); the directory's spine, call permission and a
 log bound out of the pinned invariant (`snapPin_shares`), the handle (`snapDirPre`, `snapDirPre_pin`) rebuilt at the
 history the probe leaves. Lean-first; defs tier.
 -/
@@ -65,10 +65,10 @@ theorem bootstrapSnapDirClean.touch_holdsP
   wp_start_folded as ⟨#Hlg, #Hab, Hpre, %hlen⟩
   icases hHd.1 $$ Hpre with ⟨%J, %h, Hpin, Hto⟩
   ihave Hto := snapTouchOwn_to h $$ Hto
-  wp_apply (fileutil.TouchDirAll.wp_gen wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn
+  wp_apply (fileutil.TouchDirAll.wp_proofGen wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn
       hSync hSyncAbove hStatAbove lg sd J iprop(P J h ∗ touchOwn h)
       (fun _ => iprop(∃ hc, P J hc ∗ touchOwn hc))
-      (fileutil.IsDirWriteable.wp_snapPin wp_Join wp_Abs wp_Close sd N P hP J h hlen))
+      (fileutil.IsDirWriteable.wp_proofSnapPin wp_Join wp_Abs wp_Close sd N P hP J h hlen))
     $$ [Hpin Hto] as %err Hpost
   · isplitl []
     · iexact Hlg

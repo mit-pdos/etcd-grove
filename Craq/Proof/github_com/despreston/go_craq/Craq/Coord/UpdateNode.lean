@@ -62,7 +62,7 @@ theorem locs_at (rs : List Rep) (j : Nat) (r : Rep) (h : rs[j]? = some r) :
     (rs.map Rep.loc)[j]? = some r.loc := by
   simp [h]
 
-theorem wp_node_Address' (cfg : Cfg GF) (n : Loc) (a : GoString) :
+theorem coordinator.node.Address.wp_proof' (cfg : Cfg GF) (n : Loc) (a : GoString) :
     {{ nodeFacts cfg n a }}
       (App (Val (n @!! go.GoType.PointerType coordinator.node.ty @!! go!"Address")) (Val #()))
     {{ RET #a; True }} := by
@@ -80,7 +80,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [log.Assumptions] [examples.craqnet.Assumptions] [store.Assumptions] [store.kv.Assumptions] [transport.Assumptions] [transport.netrpc.Assumptions] [node.Assumptions] [coordinator.Assumptions] [LogSpecs GF]
 variable [net.rpc.Assumptions] [π : NetProtoGS]
 
-theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (dq : DFrac)
+theorem coordinator.Coordinator.updateNode.wp_proof (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (dq : DFrac)
     (i : w64) (ri : Rep) (b : Bool) (r : Role)
     (hi : 0 ≤ sint.Z i) (hri : rs[sint.nat i]? = some ri) (hch : ∀ r ∈ rs, r.addr ∈ cfg.chain) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.coordinator ∗
@@ -105,7 +105,7 @@ theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (d
   simp only [show 0 ≤ sint.Z i ∧ sint.Z i < sint.Z sl.len from ⟨hi, by word⟩, _root_.and_self, ↓reduceIte]
   wp_apply wp_load_slice_index sl (sint.Z i) (rs.map Rep.loc) dq ri.loc hi $$ [Hsl] as Hsl
   · iframe Hsl; ipureintro; exact locs_at rs _ ri hri
-  wp_apply wp_node_Address' cfg ri.loc ri.addr $$ Hnf
+  wp_apply coordinator.node.Address.wp_proof' cfg ri.loc ri.addr $$ Hnf
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.InterfaceType [])))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := GoInterface) (t := go.InterfaceType []) [interface.mkOk go.string #ri.addr]
@@ -127,7 +127,7 @@ theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (d
   · iframe Hsl; ipureintro
     rw [show (sint.Z (sl.len - W64 1)).toNat = rs.length - 1 by word]
     exact locs_at rs _ rl Hrl_lookup
-  wp_apply wp_node_Address' cfg rl.loc rl.addr $$ Hnfl
+  wp_apply coordinator.node.Address.wp_proof' cfg rl.loc rl.addr $$ Hnfl
   dsimp only
   wp_join iprop(∃ p nx : GoString,
       structFieldRef coordinator.Coordinator go!"replicas" c ↦{dq} sl ∗
@@ -140,7 +140,7 @@ theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (d
         structFieldRef coordinator.Coordinator go!"replicas" c ↦{dq} sl ∗
         sl ↦*{dq} rs.map Rep.loc ∗ cdr_ptr ↦ c ∗ i_ptr ↦ i ∗
         args_ptr ↦ transport.NodeMeta.mk (decide (i = W64 0)) (decide (sl.len = i + W64 1)) p
-          (zero_val transport.NodeMeta).Next' rl.addr ∗
+          (_root_.Perennial.zero_val transport.NodeMeta).Next' rl.addr ∗
         ⌜p = (metaOf rs (sint.nat i)).prev⌝)
       with [Hrep Hsl cdr i args] as ⟨%p, Hrep, Hsl, cdr, i, args, %Hp⟩
     · -- `i > 0`
@@ -153,7 +153,7 @@ theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (d
       · iframe Hsl; ipureintro
         rw [show (sint.Z (i - W64 1)).toNat = sint.nat i - 1 by word]
         exact locs_at rs _ rp Hrp_lookup
-      wp_apply wp_node_Address' cfg rp.loc rp.addr $$ Hnfp
+      wp_apply coordinator.node.Address.wp_proof' cfg rp.loc rp.addr $$ Hnfp
       wp_join_done
       iexists _
       iframe
@@ -194,7 +194,7 @@ theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (d
         · iframe Hsl; ipureintro
           rw [show (sint.Z (i + W64 1)).toNat = sint.nat i + 1 by word]
           exact locs_at rs _ rn Hrn_lookup
-        wp_apply wp_node_Address' cfg rn.loc rn.addr $$ Hnfn
+        wp_apply coordinator.node.Address.wp_proof' cfg rn.loc rn.addr $$ Hnfn
         wp_join_done
         iexists _, _
         iframe
@@ -221,7 +221,7 @@ theorem wp_updateNode (cfg : Cfg GF) (c : Loc) (sl : GoSlice) (rs : List Rep) (d
     simp only [metaOf, h1, h2, h3]
   ihave Hm : metaPtr args_ptr (DFrac.own 1) (metaOf rs (sint.nat i)) $$ [args]
   · unfold metaPtr; rw [← hm]; iexact args
-  wp_apply wp_sendMeta cfg c ri.loc args_ptr ri.addr b (DFrac.own 1) (metaOf rs (sint.nat i)) r
+  wp_apply coordinator.Coordinator.sendMeta.wp_proof cfg c ri.loc args_ptr ri.addr b (DFrac.own 1) (metaOf rs (sint.nat i)) r
     $$ [Hnf Hconn Hm Hpre] as %err ⟨%b', Hconn, Hpost⟩
   · iframe Hnf; iframe; ipureintro; exact metaOf_addrsOk rs _ cfg.chain hch
   iapply HΦ

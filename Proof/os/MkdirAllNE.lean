@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 The proof of `Spec/os/MkdirAllNE.lean`: `Proof/os/MkdirAll.lean`'s `wp_proofS` where the file system
-cannot fail: `MkdirAll(d)` of the existing parent returns `nil` (`os.MkdirAll.wp_dirNE`), and `Mkdir`
+cannot fail: `MkdirAll(d)` of the existing parent returns `nil` (`os.MkdirAll.wp_proofDirNE`), and `Mkdir`
 answers `nil` (`os.Mkdir.specSncW`'s witness), so neither error arm is reached.
 -/
 module
@@ -47,7 +47,7 @@ theorem os.MkdirAll.wp_proofSNE (wp_Mkdir : os.Mkdir.specSncW (GF := GF) (hG := 
   try wp_auto
   try rw [show (go!"os.Stat" : GoString) = os.Stat from rfl]
   ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs
-  wp_apply os.Stat.wp_absentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
+  wp_apply os.Stat.wp_proofAbsentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
     $$ [Hp Hn Hperm] as %fi %err ⟨Hp, Hn, Hperm, %herr⟩
   · (try rw [hkr]); iframe; iframe #
   (try rw [hkr])
@@ -70,7 +70,7 @@ theorem os.MkdirAll.wp_proofSNE (wp_Mkdir : os.Mkdir.specSncW (GF := GF) (hG := 
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
-    wp_apply filepathlite.VolumeName.wp_lex
+    wp_apply filepathlite.VolumeName.wp_proofLex
     try wp_auto
     wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %-
     try wp_auto
@@ -78,7 +78,7 @@ theorem os.MkdirAll.wp_proofSNE (wp_Mkdir : os.Mkdir.specSncW (GF := GF) (hG := 
     rw [decide_eq_true (show sint.Z (W64 (([] : GoString).length : Int)) <
         sint.Z (W64 ((joinPath r0 cs).length : Int)) by simp only [List.length_nil]; word)]
     try wp_auto
-    wp_apply os.MkdirAll.wp_dirNE (joinPath r0 cs) perm R j _ 1 hneD $$ [Hp Hperm] as ⟨Hp, Hperm⟩
+    wp_apply os.MkdirAll.wp_proofDirNE (joinPath r0 cs) perm R j _ 1 hneD $$ [Hp Hperm] as ⟨Hp, Hperm⟩
     · rw [hkr]; iframe; iframe #
     rw [hkr]
     try wp_auto

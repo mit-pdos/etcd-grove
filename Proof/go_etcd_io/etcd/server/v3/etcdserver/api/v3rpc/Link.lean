@@ -640,7 +640,7 @@ theorem wp_NewLeaseServer :
 theorem wp_NewMaintenanceServer_hash [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [ThreadBoundLe GF (2 ^ 30)] :
     EtcdGrove.v3rpc.NewMaintenanceServer.hashSpec (GF := GF) :=
-  EtcdGrove.v3rpc.NewMaintenanceServer.wp_hash EtcdServer.wp_KV mvcc.api.watchableStore.HashStorage.wp_linked_answer wp_newHeader zap.wp_NewNop
+  EtcdGrove.v3rpc.NewMaintenanceServer.wp_proofHash EtcdServer.wp_KV mvcc.api.watchableStore.HashStorage.wp_linked_answer wp_newHeader zap.wp_NewNop
 
 theorem wp_NewMaintenanceServer :
     EtcdGrove.v3rpc.NewMaintenanceServer.spec (GF := GF) (hG := hG) :=

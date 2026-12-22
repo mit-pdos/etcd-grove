@@ -15,8 +15,8 @@ state no older than `n`.
 - `adminVerdictFrom M n info err`: `IsAdminPermitted`'s verdict no older than `n` (its `nil`).
 - `isAuthStoreLeaseLb st RD M n` (persistent): the auth store's methods the checks call, each at
   states no older than `n`: `IsAuthEnabled`, `Revision`, `IsAdminPermitted`, `IsPutPermitted`,
-  `IsRangePermitted`. The real store's: `IsAuthEnabled.wp_lb`, `Revision.wp_lb`,
-  `IsPutPermitted.wp_lb`, `IsRangePermitted.wp_lb`, `IsAdminPermitted.wp_lb` (`auth/Fresh*.lean`).
+  `IsRangePermitted`. The real store's: `IsAuthEnabled.wp_proofLb`, `Revision.wp_proofLb`,
+  `IsPutPermitted.wp_proofLb`, `IsRangePermitted.wp_proofLb`, `IsAdminPermitted.wp_lb` (`auth/Fresh*.lean`).
   Both are in `AuthLeaseLb.lean` since the lease-src plan (2026-11-02), for the auth store's
   construction (`authStoreLbM`) to state the latter.
 - `srvAuthLeaseLb s E`, `srvLessorRd s γl`: the server's auth store and lessor fields with them.

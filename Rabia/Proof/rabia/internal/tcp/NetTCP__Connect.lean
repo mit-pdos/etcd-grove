@@ -6,8 +6,8 @@ with `accept_au` (the listener owned by `accepting`), `net.Conn.Close.wp_proof` 
 protocol one step later.)
 
 `rabia/internal/tcp.(*NetTCP).Connect`: `accepting` and `dialing` in two routines joined by a
-local `WaitGroup` (`wp_join_Add2`), then one receive routine per peer (`wp_NetTCP_RecvHandler`)
-and one send routine per peer (`wp_NetTCP_SendHandler`).
+local `WaitGroup` (`wp_join_Add2`), then one receive routine per peer (`NetTCP.RecvHandler.wp_proof`)
+and one send routine per peer (`NetTCP.SendHandler.wp_proof`).
 `accepting` keeps a table entry per peer and counts the distinct peers (N7: a peer's newer
 connection replaces its entry, the old one closed, and is not counted twice).
 -/
@@ -91,7 +91,7 @@ theorem netAddr_peer (cf : RCfg) (j : Nat) (hj : j < cf.n) :
     (config.peerStrs cf)[j]? = some (netAddr j) := by
   simp [config.peerStrs, List.getElem?_range hj]
 
-theorem wp_NetTCP_dialing (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (hk : k < cf.n) (t : Loc) (scs sns wrs : GoSlice)
+theorem NetTCP.dialing.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (hk : k < cf.n) (t : Loc) (scs sns wrs : GoSlice)
     (chs0 : List GoChan) (ss0 ws0 : List Loc) (hl : chs0.length = cf.n ∧ ss0.length = cf.n ∧ ws0.length = cf.n) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ confRO cf ∗ shared γ ∗
       cfgIs γ.rab cf ∗ t.[NetTCP, go!"Id"] ↦□ (BitVec.ofNat 32 k : w32) ∗
@@ -180,7 +180,7 @@ theorem wp_NetTCP_dialing (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k :
       ihave #HP0 := (netP_closed (GF := GF) γ (sint.nat i)).nil cid
       simp only [hbw, _root_.and_self, ↓reduceIte]
       wp_auto
-      wp_apply wp_GetReaderWriter D cf conn_ptr cv cid false (netAddr (sint.nat i)) noneP
+      wp_apply GetReaderWriter.wp_proof D cf conn_ptr cv cid false (netAddr (sint.nat i)) noneP
           (netP γ (sint.nat i)) [] [] (netP_closed γ (sint.nat i))
         $$ [$conn $Hc $Hrecv $Hsend $HP0] as %br %bw ⟨-, Hbw⟩
       · iframe #
@@ -350,7 +350,7 @@ theorem acc_init (γ : Names) (n : Nat) (k : Nat) (rl0 : List Loc) :
   · ipureintro; rw [List.getElem?_replicate]; simp [hj]
   ileft; ipureintro; rfl
 
-theorem wp_NetTCP_accepting (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (hk : k < cf.n) (t : Loc)
+theorem NetTCP.accepting.wp_proof (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k : Nat) (hk : k < cf.n) (t : Loc)
     (li : GoInterface) (lid : w64) (rcs rds : GoSlice) (rl0 : List Loc) (hl : rl0.length = cf.n) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.rabia.internal.tcp ∗ confRO cf ∗ shared γ ∗ cfgIs γ.rab cf ∗
       t.[NetTCP, go!"Listener"] ↦□ li ∗ ownListener li lid (netAddr k) ∗
@@ -409,7 +409,7 @@ theorem wp_NetTCP_accepting (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
       icases Hend with ⟨Hsend, Hrecv⟩
       ihave #Hconn := sendTok_connIs cid true _ [] $$ Hsend
       ihave #HP0 := noneP_closed.nil (GF := GF) cid
-      wp_apply wp_GetReaderWriter D cf conn_ptr cv cid true (netAddr k) (netP γ k) noneP [] []
+      wp_apply GetReaderWriter.wp_proof D cf conn_ptr cv cid true (netAddr k) (netP γ k) noneP [] []
           noneP_closed
         $$ [$conn $Hc $Hrecv $Hsend $HP0] as %br %bw ⟨Hbr, -⟩
       · iframe #
@@ -672,13 +672,13 @@ theorem NetTCP.Connect.wp_proof (D : TcpDeps (GF := GF)) : NetTCP.Connect.spec (
     $$ [$Had] as ⟨Had, Hd1, Hd2⟩
   wp_apply wp_fork $$ [Hd1 Hrcs Hrds Hl]
   · wp_auto
-    wp_apply wp_NetTCP_accepting D γ cf k hk t li lid rcs rds rs0 hl3 $$ [$Hrcs $Hrds $Hl] as HP1
+    wp_apply NetTCP.accepting.wp_proof D γ cf k hk t li lid rcs rds rs0 hl3 $$ [$Hrcs $Hrds $Hl] as HP1
     · iframe #
     wp_apply sync.join.WaitGroup.wp_Done $$ [$Hd1 $HP1]
     itrivial
   wp_apply wp_fork $$ [Hd2 Hscs Hsns Hwrs]
   · wp_auto
-    wp_apply wp_NetTCP_dialing D γ cf k hk t scs sns wrs chs0 ss0 ws0 ⟨hl1, hl2, hl4⟩
+    wp_apply NetTCP.dialing.wp_proof D γ cf k hk t scs sns wrs chs0 ss0 ws0 ⟨hl1, hl2, hl4⟩
       $$ [$Hscs $Hsns $Hwrs] as HP2
     · iframe #
     wp_apply sync.join.WaitGroup.wp_Done $$ [$Hd2 $HP2]
@@ -735,7 +735,7 @@ theorem NetTCP.Connect.wp_proof (D : TcpDeps (GF := GF)) : NetTCP.Connect.spec (
     icases wgToks_split wg _ $$ Htoks with ⟨Htok1, Htoks⟩
     icases wgToks_split wg _ $$ Htoks with ⟨Htok2, Htoks⟩
     wp_apply wp_fork $$ [Hrd Hpush Hrcpt Hprod Htok1]
-    · wp_apply wp_NetTCP_RecvHandler D γ cf k γl t i (sint.nat i) hXZ hX rc γr wg rds rl br cid Hbr
+    · wp_apply NetTCP.RecvHandler.wp_proof D γ cf k γl t i (sint.nat i) hXZ hX rc γr wg rds rl br cid Hbr
         $$ [$Htok1 Hrd Hpush Hrcpt Hprod]
       · iframe #
         unfold recvSt
@@ -744,7 +744,7 @@ theorem NetTCP.Connect.wp_proof (D : TcpDeps (GF := GF)) : NetTCP.Connect.spec (
         ipureintro; simp
       itrivial
     wp_apply wp_fork $$ [Hst Htok2]
-    · wp_apply wp_NetTCP_SendHandler D γ cf k hk t i (sint.nat i) hXZ hX done wg scs wrs chs ws ch bw
+    · wp_apply NetTCP.SendHandler.wp_proof D γ cf k hk t i (sint.nat i) hXZ hX done wg scs wrs chs ws ch bw
         cid' γo Hcw.1 Hcw.2 $$ [$Htok2 $Hst]
       · iframe #
       itrivial

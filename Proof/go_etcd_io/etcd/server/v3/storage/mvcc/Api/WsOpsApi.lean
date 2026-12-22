@@ -127,7 +127,7 @@ theorem watchableStoreTxnWrite.FirstRev.wp_api :
     rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"FirstRev")]
     wp_call
     (try wp_auto)
-    iapply (metricsTxnWrite_FirstRevW mw s (γ.withPhys p) trace σ.log pend puts deletes putSize σ.crev
+    iapply (storeTxnCommon.FirstRev.wp_proofMetricsTxnWriteW mw s (γ.withPhys p) trace σ.log pend puts deletes putSize σ.crev
         iprop(True) false iprop(True)) $$ [Htx] [HΦ Hback Hclose]
     · iframe Hpkg Htx
     inext
@@ -200,7 +200,7 @@ theorem watchableStoreTxnWrite.Range.wp_api
     ihave Htx : isTxnT mw s (γ.withPhys p) trace (.write σ.log pend puts deletes putSize) σ.crev
         iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace mw s (γ.withPhys p) _ κ ctx cd todo key endk kk
+    iapply (metricsTxnWrite.Range.wp_proofT hRange hRangeW trace mw s (γ.withPhys p) _ κ ctx cd todo key endk kk
         e ro σ.crev te) $$ [Htx Htrc Hκ] [HΦ Hback Hclose]
     · iframe Hpkg Htx Htrc Hctx Hκ Hkey Hend
     inext
@@ -230,7 +230,7 @@ theorem watchableStoreTxnWrite.Put.wp_api
   rw [hl]
   rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Put")]; wp_call
   (try wp_auto)
-  iapply (metricsTxnWrite_PutT hPut trace mw s (γ.withPhys p) σ.log pend puts deletes putSize key value
+  iapply (metricsTxnWrite.Put.wp_proofT hPut trace mw s (γ.withPhys p) σ.log pend puts deletes putSize key value
       k vv leaseID L σ.crev te w) $$ [Htx Hte Hown] [HΦ Hback Hclose]
   · iframe Hpkg Htx Hte Hkey Hval Hown
     ipureintro; exact ⟨Hklen, Hkvb, Hlease, Hwm⟩

@@ -348,7 +348,7 @@ theorem SendMsg_wp (γ : GryffNames GF) (ρ : Repl2Names) (k q : Fin model.nR) (
   ihave #HQ := Hbr $$ Hps
   have hw : pws[q.val]? = some w := Hwms.1
   rw [show rid32 q = W32 (q.val : Int) from rfl]
-  wp_apply (netN.wp_SendMsg_gen gR q.val (by have := q.isLt; have := model.nR_le_three; omega) code (msgTy m) p dS dms mp M hmp HM pwS pws w hw
+  wp_apply (netN.genericsmr.Replica.SendMsg.wp_proofGen gR q.val (by have := q.isLt; have := model.nR_le_three; omega) code (msgTy m) p dS dms mp M hmp HM pwS pws w hw
     (rid32 k) wr J Q (hdr ++ W) e R He.2) $$ [Hmp Hown HR] as ⟨Hmp, HR, Hw⟩
   · iframe Hmp HR
     iframe #

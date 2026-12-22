@@ -56,7 +56,7 @@ theorem wp_key' (j : w64) (h0 : 0 ≤ sint.Z j) (h : sint.Z j < 256) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.key)) (Val #j))
     {{ (sl : GoSlice), RET #sl; sl ↦* keyOf (sint.nat j) }} := by
-  have hw := wp_key (GF := GF) (sint.nat j) (by unfold sint.nat; unfold sint.Z at h0 h; omega)
+  have hw := key.wp_proof (GF := GF) (sint.nat j) (by unfold sint.nat; unfold sint.Z at h0 h; omega)
   rwa [show W64 ((sint.nat j : Nat) : Int) = j by unfold sint.nat; word] at hw
 
 /-- `value(j)` at a `w64` argument. -/
@@ -64,7 +64,7 @@ theorem wp_value' (j : w64) (h0 : 0 ≤ sint.Z j) (h : sint.Z j < 256) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.value)) (Val #j))
     {{ (sl : GoSlice), RET #sl; sl ↦* valOf (sint.nat j) }} := by
-  have hw := wp_value (GF := GF) (sint.nat j) (by unfold sint.nat; unfold sint.Z at h0 h; omega)
+  have hw := value.wp_proof (GF := GF) (sint.nat j) (by unfold sint.nat; unfold sint.Z at h0 h; omega)
   rwa [show W64 ((sint.nat j : Nat) : Int) = j by unfold sint.nat; word] at hw
 
 /-- A started server's leader field (what `Leader` reads), from its request view. -/

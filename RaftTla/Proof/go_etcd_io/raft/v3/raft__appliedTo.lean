@@ -9,7 +9,7 @@ Lean notes: Rocq's `wp_max2_uint64` is stepped by hand (`wp_func_call`, `wp_call
 
 (2026-10-29, stage U5) The automatic leave: a leader at a configuration it leaves automatically
 steps the proposal `confChangeToMsg(nil)` builds through `Step`'s `MsgProp` branch
-(`StepProof.wp_Step_MsgProp`, imported from `Proof/raft__Step/`: the one proof module outside
+(`StepProof.raft.Step.wp_proofMsgProp`, imported from `Proof/raft__Step/`: the one proof module outside
 `Step`'s own that takes a branch lemma, since the recursion `appliedTo` → `Step` cannot take
 `Step`'s spec), over the specs of the functions that branch calls.
 -/
@@ -40,7 +40,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 theorem raft.appliedTo.wp_proof
     (wp_raftLog_appliedTo : raftLog.appliedTo.spec (GF := GF) (hG := hG))
     -- (2026-10-29, stage U5) the automatic leave: `confChangeToMsg`, and the functions `Step`'s
-    -- `MsgProp` branch calls (`wp_Step_MsgProp`)
+    -- `MsgProp` branch calls (`raft.Step.wp_proofMsgProp`)
     (wp_confChangeToMsg : confChangeToMsg.spec (GF := GF) (hG := hG))
     (wp_traceReceiveMessage : traceReceiveMessage.spec (GF := GF) (hG := hG))
     (wp_stepFollower : stepFollower.spec (GF := GF) (hG := hG))
@@ -159,7 +159,7 @@ theorem raft.appliedTo.wp_proof
           icases ownRaftPhysC_traceLogger c r id s1 Htr1 $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
           ihave Hgates := stepGates_none (GF := GF) c r id s1 leaveMsgM [leaveEntM] none [] [] tl
             iprop(emp) iprop(emp) .rfl Htr1 Htlok $$ Htl
-          wp_apply (StepProof.wp_Step_MsgProp (nc := false) (traceReceiveMessage.gated wp_traceReceiveMessage) wp_stepFollower
+          wp_apply (StepProof.raft.Step.wp_proofMsgProp (nc := false) (traceReceiveMessage.gated wp_traceReceiveMessage) wp_stepFollower
               wp_stepCandidate wp_stepLeader Q c r id s1 ml leaveMsgM none [] [] [leaveEntM]
               [some (.v2 ConfChangeV2M.empty)] k0
               ⟨iprop(emp), fun _ => iprop(emp), fun _ => iprop(emp), fun _ => iprop(emp), iprop(emp),

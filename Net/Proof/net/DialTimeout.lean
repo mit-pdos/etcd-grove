@@ -32,7 +32,7 @@ set_option hygiene false in
 /-- The rest of a failure, once its `Err` `e` is made (`He`: what it is). -/
 local macro "dt_tail" : tactic => `(tactic| (
     (try wp_auto)
-    wp_apply wp_anyTCPAddr as %x #Hx
+    wp_apply anyTCPAddr.wp_proof as %x #Hx
     (try wp_auto)
     wp_apply wp_opError $$ %hnw as %err #Herr
     (try wp_auto)
@@ -81,7 +81,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
   intro nw hnw a dur et ed Qfail Qok
   wp_start as ⟨%Hla, #Het, #Hed, HAU⟩
   wp_auto
-  wp_apply wp_netOk nw hnw
+  wp_apply netOk.wp_proof nw hnw
   (try wp_auto)
   wp_apply wp_extDial a $$ %Hla
   isplit
@@ -94,7 +94,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
       wp_apply wp_extAnyBool as %b2
       cases b2
       · wp_auto
-        wp_apply wp_anyTCPAddr as %x #Hx
+        wp_apply anyTCPAddr.wp_proof as %x #Hx
         (try wp_auto)
         wp_alloc pe as Hpe
         ipersist Hpe
@@ -108,7 +108,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
         · unfold opErr; iexists pe, nw; iframe Hpe; ipureintro; exact ⟨rfl, hnw⟩
         · iright; ipureintro; exact .inr rfl
       · wp_auto
-        wp_apply wp_anyTCPAddr as %x #Hx
+        wp_apply anyTCPAddr.wp_proof as %x #Hx
         (try wp_auto)
         wp_alloc pe as Hpe
         ipersist Hpe
@@ -126,7 +126,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
       wp_apply wp_kindErr (c := NetErr.sys.code) .sys none nm (fun _ => True) trivial rfl $$ [] as %e #He
       · unfold edAt; itrivial
       (try wp_auto)
-      wp_apply wp_anyTCPAddr as %x #Hx
+      wp_apply anyTCPAddr.wp_proof as %x #Hx
       (try wp_auto)
       wp_alloc pe as Hpe
       ipersist Hpe
@@ -152,7 +152,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
       imod Hk $$ Hfr with HQ
       imodintro
       wp_auto
-      wp_apply wp_newConn c false a nw $$ Hpkg %hnw Hat as %tc %la %ra #Hc
+      wp_apply newConn.wp_proof c false a nw $$ Hpkg %hnw Hat as %tc %la %ra #Hc
       (try wp_auto)
       iapply HΦ
       ileft
@@ -176,7 +176,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
         wp_apply wp_extAnyBool as %b2
         cases b2
         · wp_auto
-          wp_apply wp_anyTCPAddr as %x #Hx
+          wp_apply anyTCPAddr.wp_proof as %x #Hx
           (try wp_auto)
           wp_alloc pe as Hpe
           ipersist Hpe
@@ -190,7 +190,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
           · unfold opErr; iexists pe, nw; iframe Hpe; ipureintro; exact ⟨rfl, hnw⟩
           · iright; ipureintro; exact .inr rfl
         · wp_auto
-          wp_apply wp_anyTCPAddr as %x #Hx
+          wp_apply anyTCPAddr.wp_proof as %x #Hx
           (try wp_auto)
           wp_alloc pe as Hpe
           ipersist Hpe
@@ -208,7 +208,7 @@ theorem DialTimeout.wp_proof : DialTimeout.spec (GF := GF) (hG := hG) := by
         wp_apply wp_kindErr (c := NetErr.sys.code) .sys none nm (fun _ => True) trivial rfl $$ [] as %e #He
         · unfold edAt; itrivial
         (try wp_auto)
-        wp_apply wp_anyTCPAddr as %x #Hx
+        wp_apply anyTCPAddr.wp_proof as %x #Hx
         (try wp_auto)
         wp_alloc pe as Hpe
         ipersist Hpe

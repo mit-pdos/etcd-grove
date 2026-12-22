@@ -30,7 +30,7 @@ variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
 
-theorem wp_newInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st : w8) (seq : w32)
+theorem Replica.newInstance.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (r : Loc) (q n : w32) (cmds : GoSlice) (cb lb' : w32) (st : w8) (seq : w32)
     (deps : GoSlice) :
     {{ pkgInit_epaxos (GF := GF) }}
       (App (App (App (App (App (App (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty
@@ -49,7 +49,7 @@ theorem wp_newInstance [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (r
   iframe «$r0» «$v11»
   ipureintro; exact Hnn
 
-theorem wp_newInstanceDefault (r : Loc) (q n : w32) :
+theorem Replica.newInstanceDefault.wp_proof (r : Loc) (q n : w32) :
     {{ pkgInit_epaxos (GF := GF) }}
       (App (App (Val (r @!! go.GoType.PointerType epaxos.Replica.ty @!! go!"newInstanceDefault"))
         (Val #q)) (Val #n))
@@ -59,7 +59,7 @@ theorem wp_newInstanceDefault (r : Loc) (q n : w32) :
         idp ↦ epaxos.instanceId.mk q n }} := by
   wp_start
   wp_auto
-  wp_apply wp_newInstance as %p Hp
+  wp_apply Replica.newInstance.wp_proof as %p Hp
   iapply HΦ
   unfold stNONE; iexact Hp
 

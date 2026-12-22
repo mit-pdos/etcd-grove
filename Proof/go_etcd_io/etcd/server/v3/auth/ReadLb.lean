@@ -71,7 +71,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.lockedReadTx.wp_lb :
+theorem auth.authStore.lockedReadTx.wp_proofLb :
     auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG) := by
   intro st R M i
   wp_start as ⟨#Hinv, Hrd, HR, #Hlb, #Hev⟩

@@ -75,7 +75,7 @@ theorem newAcceptor.wp_proof : newAcceptor.spec (GF := GF) (hG := hG) :=
   simp
 
 /-- `a.receivePrepare(prepare)`: a promise to the proposer (meeting `msgOK`), or nothing. -/
-theorem wp_receivePrepare (Γ : Names) (ap : Loc) (id : w64) (prepare : message)
+theorem acceptor.receivePrepare.wp_proof (Γ : Names) (ap : Loc) (id : w64) (prepare : message)
     (hid : id ∈ accIds) (hfrom : prepare.from' ∈ propIds) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ isPaxos Γ ∗ accCore Γ ap id }}
     (App (Val (ap @!! go.GoType.PointerType acceptor.ty @!! go!"receivePrepare")) (Val #prepare))
@@ -85,10 +85,10 @@ theorem wp_receivePrepare (Γ : Names) (ap : Loc) (id : w64) (prepare : message)
   iNamed Hc
   obtain ⟨Hk, Hw, Hwf, pm, rfl, Hp⟩ := Hcore
   wp_auto
-  wp_apply AccLrn.wp_number
+  wp_apply AccLrn.message.number.wp_proof
   wp_apply AccLrn.wp_number_ptr $$ [$prepare] as prepare
   wp_if_destruct
-  · wp_apply AccLrn.wp_number
+  · wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_ints3
     iintro %sl Hargs
     wp_auto
@@ -105,12 +105,12 @@ theorem wp_receivePrepare (Γ : Names) (ap : Loc) (id : w64) (prepare : message)
     iapply fupd_wp
     imod Hup $$ Hst with ⟨Hst, #Hpf⟩
     imodintro
-    wp_apply AccLrn.wp_number
+    wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_ints3
     iintro %sl Hargs
     wp_auto
     wp_apply log.wp_Printf _ _ _ _ (AccLrn.intArgs_wf _) $$ [$Hargs] as -
-    wp_apply AccLrn.wp_number
+    wp_apply AccLrn.message.number.wp_proof
     iapply HΦ
     isplitl [Hst Hid Hacc Hprom]
     · unfold accCore accCoreAt
@@ -129,7 +129,7 @@ theorem wp_receivePrepare (Γ : Names) (ap : Loc) (id : w64) (prepare : message)
 
 /-- `a.receivePropose(propose)`: accepts the issued proposal at its promise (`true`, witnessed),
 or ignores it (`false`); never panics, since a `Propose` comes with a promise of its number. -/
-theorem wp_receivePropose (Γ : Names) (ap : Loc) (id : w64) (propose : message) (k : w64)
+theorem acceptor.receivePropose.wp_proof (Γ : Names) (ap : Loc) (id : w64) (propose : message) (k : w64)
     (w : GoString) (hwf : msgWf propose) :
   {{ isPkgInit (PROP := IProp GF) pkg ∗ isPaxos Γ ∗ accCore Γ ap id ∗
       propW Γ propose.n' propose.value' ∗ pfW Γ id propose.n' k w }}
@@ -144,10 +144,10 @@ theorem wp_receivePropose (Γ : Names) (ap : Loc) (id : w64) (propose : message)
   imod Hlb $$ Hst Hpf with ⟨Hst, %Hle⟩
   imodintro
   wp_auto_lc 2
-  wp_apply AccLrn.wp_number
+  wp_apply AccLrn.message.number.wp_proof
   wp_apply AccLrn.wp_number_ptr $$ [$propose] as propose
   wp_if_destruct
-  · wp_apply AccLrn.wp_number
+  · wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_ints3
     iintro %sl Hargs
     wp_auto
@@ -161,7 +161,7 @@ theorem wp_receivePropose (Γ : Names) (ap : Loc) (id : w64) (propose : message)
       iframe
       ipureintro; exact ⟨Hk, Hw, Hwf, pm, rfl, Hp⟩
     · itrivial
-  · wp_apply AccLrn.wp_number
+  · wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_number_ptr $$ [$propose] as propose
     wp_if_destruct
     · exfalso; rw [Hp] at Hif; omega
@@ -175,7 +175,7 @@ theorem wp_receivePropose (Γ : Names) (ap : Loc) (id : w64) (propose : message)
       · iexact Hlc2
     imod Hup $$ Hlc Hst Hprop with ⟨Hst, #Hacc'⟩
     imodintro
-    wp_apply AccLrn.wp_number
+    wp_apply AccLrn.message.number.wp_proof
     wp_apply AccLrn.wp_ints4
     iintro %sl Hargs
     wp_auto
@@ -226,7 +226,7 @@ theorem acceptor.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
   wp_if_destruct
   · icases Hok with (%Hprep | ⟨%Htyp, #Hprop, %k, %w, #Hpf⟩)
     · exfalso; rw [Hif] at Hprep; exact absurd Hprep.1 (by simp)
-    wp_apply (wp_receivePropose Γ ap id m k w Hwf) $$ [$Hinv $Hc $Hprop $Hpf] as %acd ⟨%acc', Hc, Hacd⟩
+    wp_apply (acceptor.receivePropose.wp_proof Γ ap id m k w Hwf) $$ [$Hinv $Hc $Hprop $Hpf] as %acd ⟨%acc', Hc, Hacd⟩
     cases acd
     · wp_auto
       wp_for_post
@@ -277,7 +277,7 @@ theorem acceptor.run.wp_proof (wp_send : tcpNetwork.send.spec (GF := GF) (hG := 
       ipureintro; exact Hcore
   wp_if_destruct
   · icases Hok with (%Hprep | ⟨%Htyp, -⟩)
-    · wp_apply (wp_receivePrepare Γ ap id m hid Hprep.2) $$ [$Hinv $Hc] as %r %pok ⟨Hc, Hr⟩
+    · wp_apply (acceptor.receivePrepare.wp_proof Γ ap id m hid Hprep.2) $$ [$Hinv $Hc] as %r %pok ⟨Hc, Hr⟩
       cases pok
       · wp_auto
         wp_for_post

@@ -115,7 +115,7 @@ theorem PreAccept.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : PreAccept.Msg) (bw 
     icases ownSlice_elem_acc (sint.Z iv) c s dq m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -258,7 +258,7 @@ theorem EAccept.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : EAccept.Msg) (bw : Lo
     icases ownSlice_elem_acc (sint.Z iv) c s dq m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -397,7 +397,7 @@ theorem ECommit.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : ECommit.Msg) (bw : Lo
     icases ownSlice_elem_acc (sint.Z iv) c s dq m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -539,7 +539,7 @@ theorem TryPreAccept.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : TryPreAccept.Msg
     icases ownSlice_elem_acc (sint.Z iv) c s dq m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]
@@ -681,7 +681,7 @@ theorem PrepareReply.wp_Marshal_gen (t : Loc) (dq : DFrac) (m : PrepareReply.Msg
     icases ownSlice_elem_acc (sint.Z iv) c s dq m.Command hi0 hc $$ Hs with ⟨He, Hback⟩
     wp_auto
     have hnat : sint.nat iv = (sint.Z iv).toNat := rfl
-    wp_apply (state.Command.wp_Marshal_gen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
+    wp_apply (state.Command.Marshal.wp_proofGen (E0 := E0)) $$ [Hw He] as ⟨Hw, He⟩
     · iframe Hwr HQ Hw He
       ipureintro
       rw [List.append_assoc, flatMap_take_succ _ _ _ _ (by rw [hnat]; exact hc)]

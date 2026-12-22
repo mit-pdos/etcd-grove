@@ -9,7 +9,7 @@ failure answers unknown), registers the request (`op_begin`, with remote's updat
 client's, `lin_opAU`), writes it (opcode, `Marshal`, `Flush`) and reads replies: a reply with
 `OK = 1` to its request witnesses the commit (`reply_opDone`), whose claim (`op_end`) gives the
 caller's postcondition `Φ` of the output; a reply to another request is skipped; any error, a
-reply with `OK ≠ 1` or another opcode drops the connection (`wp_drop`) and answers unknown.
+reply with `OK ≠ 1` or another opcode drops the connection (`gryffnet.Sys.drop.wp_proof`) and answers unknown.
 -/
 module
 
@@ -43,7 +43,7 @@ variable [gA : examples.gryffnet.Assumptions]
 set_option goose.wp.extras true
 
 /-- `unknown()`: the unknown output. -/
-theorem wp_unknown :
+theorem gryffnet.unknown.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet }}
       (App (Val (@! gryff.examples.gryffnet.unknown)) (Val #()))
     {{ (v : GoInterface), RET #v; ⌜v = examples.gryffnet.outV ⟨true, W64 0⟩⌝ }} := by
@@ -52,7 +52,7 @@ theorem wp_unknown :
   iapply HΦ; ipureintro; rfl
 
 /-- `noDep()`: key `-1`, no value. -/
-theorem wp_noDep :
+theorem gryffnet.noDep.wp_proof :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet }}
       (App (Val (@! gryff.examples.gryffnet.noDep)) (Val #()))
     {{ (d : gryff.src.gryffproto.Dep), RET #d; ⌜d = noDepV⌝ }} := by
@@ -61,7 +61,7 @@ theorem wp_noDep :
   iapply HΦ; ipureintro; rfl
 
 /-- `Start(nc)`, for a deployment of at most `2 ^ 18` clients. -/
-theorem wp_Start (nc : w64) (hnc : uint.Z nc ≤ 2 ^ 18) :
+theorem gryffnet.Start.wp_proof (nc : w64) (hnc : uint.Z nc ≤ 2 ^ 18) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet }}
       (App (Val (@! gryff.examples.gryffnet.Start)) (Val #nc))
     {{ (d : w64), RET #d; True }} := by
@@ -189,10 +189,10 @@ set_option goose.wp.extras true
 set_option hygiene false in
 /-- Drop the connection and take the unknown output. -/
 local macro "drop_unknown" : tactic => `(tactic| (
-  wp_apply (wp_drop c sp mu cl { v' with seq' := v'.seq' + W32 1 } tc cn (replicaOf c) la ra
+  wp_apply (gryffnet.Sys.drop.wp_proof c sp mu cl { v' with seq' := v'.seq' + W32 1 } tc cn (replicaOf c) la ra
     Hconn') $$ [Hp] as Hp
   · iframe Hp; iframe #
-  wp_apply wp_unknown as %u %Hu
+  wp_apply gryffnet.unknown.wp_proof as %u %Hu
   subst Hu))
 
 set_option hygiene false in
@@ -240,7 +240,7 @@ local macro "ok_post" R2:term:max hR2:term:max : tactic => `(tactic| (
   · ileft; iexists _; iframe HQ; ipureintro; rfl))
 
 /-- `op(sys, x)`: see the file header (`WorkloadSpecs.lean`'s `op.spec`). -/
-theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryffnet.In)
+theorem gryffnet.op.wp_proof (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryffnet.In)
     (Φo : w64 → IProp GF) (hc : c < nClients) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.examples.gryffnet ∗ □ protoInvs γ ∗
         examples.gryffnet.replicaLises γ ∗ sysFixed c sp mu cl ∗ sysSt γ c sp cl ∗
@@ -257,7 +257,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
   icases Hst with ⟨%started, %ops, %v, Hstarted, Hops, %Hops4, Hp, Hcs, Hbud⟩
   wp_auto
   wp_if_destruct
-  · wp_apply wp_unknown as %u %Hu
+  · wp_apply gryffnet.unknown.wp_proof as %u %Hu
     iapply HΦ
     isplitl [Hstarted Hops Hp Hcs Hbud]
     · iunfold sysSt
@@ -278,7 +278,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
     at (if: _ then _ else _) with [Hstarted sys] as ⟨Hstarted, sys⟩
   · cases started
     · wp_auto
-      wp_apply (wp_Start (W64 nClients) (by have := nClients_le; word)) as %d -
+      wp_apply (gryffnet.Start.wp_proof (W64 nClients) (by have := nClients_le; word)) as %d -
       wp_apply time.wp_Sleep
       wp_join_done
     · wp_auto
@@ -299,13 +299,13 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
   · icases Hco with (%Hnil | Hco)
     · rw [Hnil]
       wp_auto
-      wp_apply (wp_connect γ c sp mu cl v hc (by omega) Hnil hseq0) $$ [Hp Hids] as %b Hb
+      wp_apply (gryffnet.Sys.connect.wp_proof γ c sp mu cl v hc (by omega) Hnil hseq0) $$ [Hp Hids] as %b Hb
       · iframe Hp Hids; iframe #
       cases b
       · simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hb with ⟨Hp, Hids⟩
         wp_auto
-        wp_apply wp_unknown as %u %Hu
+        wp_apply gryffnet.unknown.wp_proof as %u %Hu
         subst Hu
         isplitl [Hp Hids «$res0»]
         · iright
@@ -409,7 +409,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
       simp [reqMsg, gryffWrite]⟩ $$ HQm
     wp_apply (wire.wp_WriteByte_room v'.w' _ _ _ sent pend 1 (W8 26) (Nat.le_refl _)) $$ [$Hwr $HQc]
       as Hwr
-    wp_apply wp_noDep as %d %Hd
+    wp_apply gryffnet.noDep.wp_proof as %d %Hd
     subst Hd
     ihave Hwr := wire.writerRoom_own $$ Hwr
     ihave #HQw : □ gryffWireP γ (replicaOf c) cn (sent ++ (pend ++ [W8 26]) ++
@@ -442,7 +442,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
         simp [reqMsg, gryffRMW]⟩ $$ HQm
       wp_apply (wire.wp_WriteByte_room v'.w' _ _ _ sent pend 1 (W8 22) (Nat.le_refl _)) $$ [$Hwr $HQc]
         as Hwr
-      wp_apply wp_noDep as %d %Hd
+      wp_apply gryffnet.noDep.wp_proof as %d %Hd
       subst Hd
       ihave Hwr := wire.writerRoom_own $$ Hwr
       ihave #HQw : □ gryffWireP γ (replicaOf c) cn (sent ++ (pend ++ [W8 22]) ++
@@ -473,7 +473,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
         simp [reqMsg, gryffRead]⟩ $$ HQm
       wp_apply (wire.wp_WriteByte_room v'.w' _ _ _ sent pend 1 (W8 24) (Nat.le_refl _)) $$ [$Hwr $HQc]
         as Hwr
-      wp_apply wp_noDep as %d %Hd
+      wp_apply gryffnet.noDep.wp_proof as %d %Hd
       subst Hd
       ihave Hwr := wire.writerRoom_own $$ Hwr
       ihave #HQw : □ gryffWireP γ (replicaOf c) cn (sent ++ (pend ++ [W8 24]) ++
@@ -578,7 +578,7 @@ theorem wp_op (γ : GryffNames GF) (c : Nat) (sp mu cl : Loc) (i : examples.gryf
     rotate_left
     · skip_loop HR2
     have hB := Hif
-    wp_apply examples.gryffnet.wp_isWrite
+    wp_apply examples.gryffnet.isWrite.wp_proof
     cases hw : examples.gryffnet.isWriteG i
     rotate_left
     · wp_auto

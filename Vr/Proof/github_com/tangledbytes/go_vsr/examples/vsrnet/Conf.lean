@@ -129,8 +129,8 @@ theorem Configure.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     wp_for
     wp_method_call
     wp_auto
-    wp_apply wp_Conf_encode n h r hn hh hr as %bsl Hbsl
-    wp_apply wp_sendConf wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
+    wp_apply Conf.encode.wp_proof n h r hn hh hr as %bsl Hbsl
+    wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
       $$ [$Hpa $Hf $Hbsl] as %ok -
     cases ok
     · simp only [Bool.not_false]
@@ -181,8 +181,8 @@ theorem Configure.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
       wp_for
       wp_method_call
       wp_auto
-      wp_apply wp_Conf_encode n h r hn hh hr as %bsl Hbsl
-      wp_apply wp_sendConf wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
+      wp_apply Conf.encode.wp_proof n h r hn hh hr as %bsl Hbsl
+      wp_apply sendConf.wp_proof wp_Dial wp_Write wp_Close wp_Read γ mm.conf bsl n h r hc
         $$ [$Hpa $Hf $Hbsl] as %ok -
       cases ok
       · simp only [Bool.not_false]
@@ -227,7 +227,7 @@ theorem waitConf.wp_proof (wp_Listen : net.Listen.spec (GF := GF) (hG := hG))
     with ⟨Hful, HAwait⟩
   imodintro
   wp_apply wp_fork $$ [Hful]
-  · wp_apply (wp_awaitConf wp_Listen wp_Accept wp_Write wp_Close wp_Read γ γf ch addr)
+  · wp_apply (awaitConf.wp_proof wp_Listen wp_Accept wp_Write wp_Close wp_Read γ γf ch addr)
       $$ [Hful]
     · iframe; iframe #
     itrivial

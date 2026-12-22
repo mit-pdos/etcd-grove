@@ -1,6 +1,6 @@
 /-
 The proof of `Net/Spec/net/TCPListener__AcceptTCP.lean`: `TCPListener.AcceptTCP.impl` (Go's,
-translated) checks `l.ok()` and calls `l.accept()`, the extension's `Accept` (`wp_TCPListener_accept`),
+translated) checks `l.ok()` and calls `l.accept()`, the extension's `Accept` (`TCPListener.accept.wp_proof`),
 returning the new `*TCPConn` holding the acceptor's end; as `Listener.Accept.wp_proof`.
 -/
 module
@@ -39,9 +39,9 @@ theorem TCPListener.AcceptTCP.wp_proof : TCPListener.AcceptTCP.spec (GF := GF) (
   iStructNamed Ht2
   (try wp_method_call)
   wp_auto
-  wp_apply wp_TCPListener_ok t fd lc Hfdn $$ Ht
+  wp_apply TCPListener.ok.wp_proof t fd lc Hfdn $$ Ht
   (try wp_auto)
-  wp_apply wp_TCPListener_accept t l v.laddr' la $$ Hl Hon
+  wp_apply TCPListener.accept.wp_proof t l v.laddr' la $$ Hl Hon
   isplit
   · icases HAU with ⟨HAU, -⟩
     imod HAU with ⟨%o, Hlo, Hk⟩

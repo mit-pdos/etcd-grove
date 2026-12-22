@@ -313,7 +313,7 @@ raft names the storage at the attach (`restartStorage`'s continuation, inside `I
 post: fresh storage names, an empty view, the key `K` recording them); `setupNode` builds the
 node; its table entry is inserted while the struct is still owned whole; then `run`'s ghost state
 and `go n.run()`, as before. -/
-private theorem wp_StartNode_impl
+private theorem StartNode.wp_proofImpl
     (wp_setupNode : setupNode.spec (GF := GF) (hG := hG))
     (wp_node_run : node.run.spec (GF := GF) (hG := hG)) :
     EtcdGrove.StartNode.gatedSpec (GF := GF) (hG := hG) := by
@@ -808,7 +808,7 @@ theorem StartNode.gatedSpec_proof
     (wp_setupNode : setupNode.spec (GF := GF) (hG := hG))
     (wp_node_run : node.run.spec (GF := GF) (hG := hG)) :
     StartNode.gatedSpec (GF := GF) (hG := hG) :=
-  ApiImpl.wp_StartNode_impl wp_setupNode wp_node_run
+  ApiImpl.StartNode.wp_proofImpl wp_setupNode wp_node_run
 
 open Iris.ProofMode in
 /-- **`StartNode.spec` is the untraced instance** (`startTrace_untraced`: the nil logger; the completion

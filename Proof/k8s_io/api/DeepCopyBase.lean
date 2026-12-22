@@ -453,7 +453,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions]
 
 /-- `t.DeepCopyInto(out)` on a `*metav1.Time`: `*out = *t`. -/
-theorem metav1Time.wp_DeepCopyInto (t o : Loc) (x w : k8s_io.apimachinery.pkg.apis.«meta».v1.Time)
+theorem metav1Time.DeepCopyInto.wp_proof (t o : Loc) (x w : k8s_io.apimachinery.pkg.apis.«meta».v1.Time)
     (dq : DFrac) :
     {{ (t ↦{dq} x : IProp GF) ∗ o ↦ w }}
       (App (Val (t @!! go.GoType.PointerType k8s_io.apimachinery.pkg.apis.«meta».v1.Time.ty @!! go!"DeepCopyInto")) (Val #o))
@@ -464,7 +464,7 @@ theorem metav1Time.wp_DeepCopyInto (t o : Loc) (x w : k8s_io.apimachinery.pkg.ap
   iframe
 
 /-- `t.DeepCopy()` on a non-nil `*metav1.Time`: a new `*Time` holding the same value. -/
-theorem metav1Time.wp_DeepCopy (t : Loc) (x : k8s_io.apimachinery.pkg.apis.«meta».v1.Time)
+theorem metav1Time.DeepCopy.wp_proof (t : Loc) (x : k8s_io.apimachinery.pkg.apis.«meta».v1.Time)
     (dq : DFrac) :
     {{ (t ↦{dq} x : IProp GF) }}
       (App (Val (t @!! go.GoType.PointerType k8s_io.apimachinery.pkg.apis.«meta».v1.Time.ty @!! go!"DeepCopy")) (Val #()))
@@ -474,7 +474,7 @@ theorem metav1Time.wp_DeepCopy (t : Loc) (x : k8s_io.apimachinery.pkg.apis.«met
   wp_auto
   wp_if_destruct
   · exact absurd rfl Htnn
-  wp_apply metav1Time.wp_DeepCopyInto $$ [Ht «$r0»] as ⟨Ht, «$r0»⟩
+  wp_apply metav1Time.DeepCopyInto.wp_proof $$ [Ht «$r0»] as ⟨Ht, «$r0»⟩
   · iframe
   wp_auto
   iapply HΦ
