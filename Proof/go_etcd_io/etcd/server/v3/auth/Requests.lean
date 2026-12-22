@@ -64,16 +64,16 @@ salt, so the request fixes no bytes: `none`. -/
 def selectPwBytes (pw hpw : GoString) : Option (List w8) :=
   if pw ≠ [] ∧ hpw = [] then none else _root_.Perennial.encoding.base64.stdDec hpw
 
-/-- The server's own form (since 3.5): no password, the encoding of `hs`; the bytes are `hs`. -/
-theorem selectPwBytes_enc (hs : List w8) : selectPwBytes [] (stdB64Enc hs) = some hs := by
-  unfold selectPwBytes; rw [if_neg (by simp)]
-  exact EtcdGrove.base64.stdDec_stdEnc hs
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+
+/-- The server's own form (since 3.5): no password, the encoding of `hs`; the bytes are `hs`. -/
+theorem selectPwBytes_enc (hs : List w8) : selectPwBytes [] (stdB64Enc hs) = some hs := by
+  unfold selectPwBytes; rw [if_neg (by simp)]
+  exact EtcdGrove.base64.stdDec_stdEnc hs
 
 /-- A password choice that cannot fail is one `selectPassword` accepts, or asks for none. -/
 theorem pwSureP_ok {pw hpw : GoString} {nob : Bool} (h : pwSureP pw hpw nob) :

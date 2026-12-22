@@ -258,17 +258,17 @@ theorem b64Dec_padStdEnc : ∀ d : List w8,
     simp only [b64Enc, Option.toList_some, List.cons_append, List.nil_append, b64Dec]
     rw [if_neg (fun h => pad_not_std h.2.2.2),
       if_pos ⟨trivial, std_mem _ (lt64_shr b0), std_mem _ (lt64_mid b0 b1), std_mem _ (lt64_low' b1),
-        rfl, trivial⟩, symVal_std _ (lt64_shr b0), symVal_std _ (lt64_mid b0 b1),
+        trivial, trivial⟩, symVal_std _ (lt64_shr b0), symVal_std _ (lt64_mid b0 b1),
       symVal_std _ (lt64_low' b1), grp2]
   | [b0] => by
     simp only [b64Enc, Option.toList_some, List.cons_append, List.nil_append, b64Dec]
     rw [if_neg (fun h => pad_not_std h.2.2.2), if_neg (fun h => pad_not_std h.2.2.2.1),
-      if_pos ⟨trivial, std_mem _ (lt64_shr b0), std_mem _ (lt64_mid' b0), rfl, rfl, trivial⟩,
+      if_pos ⟨trivial, std_mem _ (lt64_shr b0), std_mem _ (lt64_mid' b0), trivial, trivial, trivial⟩,
       symVal_std _ (lt64_shr b0), symVal_std _ (lt64_mid' b0), grp1]
   | [] => by simp [b64Enc, b64Dec]
 
 /-- **`StdEncoding` decodes what it encodes, to the same bytes.** -/
-theorem stdDec_stdEnc (d : List w8) : stdDec (stdEnc d) = some d := by
+theorem stdDec_stdEnc [GooseExts] (d : List w8) : stdDec (stdEnc d) = some d := by
   have hb := b64Enc_ok stdAlphabet (by decide) d
   unfold stdDec stdEnc
   rw [dropNL_of_b64Ok _ (by decide) (by decide) _ hb]
