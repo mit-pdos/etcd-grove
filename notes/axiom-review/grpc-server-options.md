@@ -43,10 +43,10 @@ initializer checks this in every build (`Proof/google_golang_org/grpc/InitLinked
 (`server.go:188`) and `NewServer`'s read (`:713`). So nothing writes it afterwards.
 
 `srvOptsIs` names the variable, not its values, because grpc's package fact does not state them. Stating them there would change the
-meaning of 31 more axioms, whose statements reach that fact. Naming the variable is meant to reach two: `Serve`, and
+meaning of 31 more axioms, whose statements reach that fact. Naming the variable reaches two, by the count on `68759be50f5`: `Serve`, and
 `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`, which takes a server and gives it back.
 
-For `InitializeMetrics` the premise says more and the result too. It holds, by reading: `InitializeMetrics`
+For `InitializeMetrics` the premise says more and the result too (the walk finds `srvOptsIs` at both signs). It holds, by reading: `InitializeMetrics`
 (`providers/prometheus` v1.1.0, `server_metrics.go:111-118`) uses the server only through `GetServiceInfo`
 (`server.go:839-870`), which reads the registered services' names, methods and metadata, and neither reads nor writes the
 options.

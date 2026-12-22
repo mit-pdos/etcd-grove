@@ -71,34 +71,61 @@ now gives no token, so nothing is claimed.
 
 ## The trust-base rows
 
-These are the rows of the two fixes before the pin in `srvOptsIs` (`grpc-server-options.md`) and before the repair of the
-replies' `send`; they are to be recounted once, with all of them.
-
-Both fixes together, against `lean` `14234ac57ad`: three rows change, none is new or gone. Each is in the main baseline and
-in the collections listed.
+All three repairs together: this one, the server options (`grpc-server-options.md`) and the replies' `send`
+(`send-weak.md`). Counted once, on `68759be50f5` against `lean` `d5d40abba7b`: fifteen rows change, none is new or gone.
+Not approved yet.
 
 | axiom | fingerprint | changed definition | sign | claims |
 |---|---|---|---|---|
-| `grpc.Server.Serve.wp_proof` | 9493976061680487206 -> 16429933837285100206 | `grpcDecOk`, `srvRawStreamIs` | + | less |
 | `grpc.ClientConn.NewStream.wp_proof` | 13721529060228190949 -> 4791993692045096322 | `cliStreamIs` | + | less |
-| `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` | 8921077411718284990 -> 7197055948617682155 | `srvRawStreamIs` | + and - | mixed |
+| `grpc.Server.Serve.wp_proof` | 9658265210958762895 -> 14354366055172512975 | `grpcDecOk`, `srvRawStreamIs` (+); `srvOptsIs` (-) | + and - | less |
+| `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk` | 11466008475105519613 -> 9881538174832528289 | `srvOptsIs` | both | mixed |
+| `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk` | 8921077411718284990 -> 7197055948617682155 | `srvRawStreamIs` | both | mixed |
+| `EtcdServer.leaseTimeToLive.implOk` | 4574091389878096157 -> 15680180810086058957 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.leaseTimeToLive.implOk_peerProto` | 11324102043374992117 -> 769922110929191109 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.monitorClusterVersions.implOk` | 7093801696248194822 -> 16440124379518798462 | `apply.adminRespRo` | both | mixed |
+| `EtcdServer.monitorStorageVersion.implOk` | 10970731253554818537 -> 14399081469980392413 | `apply.adminRespRo` | both | mixed |
+| `pbAuthEnableResponseT_reg` | 5414224346144867710 -> 4002275107966264174 | `pbAuthEnableResponse` | equation | see below |
+| `pbAuthRoleAddResponseT_reg` | 1679405484505235873 -> 5206969451912089902 | `pbAuthRoleAddResponse` | equation | see below |
+| `pbAuthRoleGrantPermissionResponseT_reg` | 9016616636309193898 -> 10705283729944551849 | `pbAuthRoleGrantPermissionResponse` | equation | see below |
+| `pbAuthUserAddResponseT_reg` | 13881131925811736902 -> 17165033598435268061 | `pbAuthUserAddResponse` | equation | see below |
+| `pbAuthUserGrantRoleResponseT_reg` | 17391234487929340549 -> 482309433445580234 | `pbAuthUserGrantRoleResponse` | equation | see below |
+| `v3rpc.pbWatchRequestT_reg` | 13170026922888160418 -> 7821844088790585844 | `v3rpc.createReqSend`, `v3rpc.watchReqSend` | equation | see below |
+| `v3rpc.pbWatchResponseT_reg` | 12978850841817076773 -> 10925499436656355134 | `v3rpc.watchRespMsg` | equation | see below |
 
-Each changed definition is weaker than before, proved in Lean: the old text implies the new one for `grpcDecOk`,
-`srvRawStreamIs`, `srvRawStreamIsW`, `srvStreamIs`, `cliStreamIs` and `cliBidiStreamIs` (`grpc-dec-reuse/Weaker.lean`, kept
-as text; built 2026-12-22, `#print axioms`: Lean's three for each). The signs are from two polarity walks that agree, one walk per definition.
+The signs are from two polarity walks that agree on the first eight rows; the second does not cover the registrations.
 
-The interceptor is given a stream and gives one to the handler. The one it gives promises less. The one it is given also
+**`Serve`, `NewStream`.** Each changed definition at + is weaker than before and `srvOptsIs`, at -, is stronger, proved in
+Lean (`grpc-dec-reuse/Weaker.lean`, kept as text; built 2026-12-22, `#print axioms`: Lean's three for each).
+
+**The interceptor.** It is given a stream and gives one to the handler. The one it gives promises less. The one it is given also
 promises less, so there the axiom claims more: that the interceptor works on a stream with no receive after an error. That
 holds, by reading: `monitoredServerStream.RecvMsg` (go-grpc-middleware v2.3.4, `interceptors/server.go`) calls the stream's
 `RecvMsg` once, reports the error and returns it, and the interceptor itself never receives.
 
-No row of the otelgrpc handlers, the stats handlers or the unary interceptor changes: none reaches a changed definition.
+**`InitializeMetrics`.** It takes a server and gives it back; why the stronger result holds is in `grpc-server-options.md`.
 
-Collections: `NewStream` in cache-client, client, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc,
-grpcdriver, k8s-all-single-process, k8s-dist, k8s-robust, lease, lease-served, robust-scaffold, watch; `Serve` in etcd-dist,
-etcd-robust, etcd-robust-stage1, grpc, grpcdriver, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, quepaxa; the
-interceptor in etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist,
-v3rpc.
+**The four `EtcdServer` axioms.** `errwhy-etcdserver-axioms.md`, "`adminRespRo`".
+
+**The seven registrations.** Each is an equation between a Go type and its model, so its sign says nothing; what counts is
+where the model's `send` is used, by reading `Proof/google_golang_org/grpc`. A sender must give `send`, a handler for its
+reply and a stream for its message, so the grpc axioms ask more and claim less. Two places go the other way.
+A sender gets `send` back, but all that was added is persistent, so it gets nothing it did not have. And
+`grpcRepliesBounded`, a premise of `Serve`, bounds only the replies that meet `send`, which are the ones sent. No receive
+gives `send`. These rows are not implications proved in Lean.
+
+No row of the otelgrpc handlers, the stats handlers or the unary interceptor changes.
+
+Collections (21 in all):
+
+- `EtcdServer.leaseTimeToLive.implOk`: etcd-dist, etcd-robust, etcd-robust-stage1, k8s-robust, lease-timing, server, v3rpc.
+- `EtcdServer.leaseTimeToLive.implOk_peerProto`: etcd-dist, k8s-dist, lease-timing, putget-dist, server.
+- `EtcdServer.monitorClusterVersions.implOk`, `EtcdServer.monitorStorageVersion.implOk`: etcd-all-single-process, etcd-dist, etcd-robust, etcd-robust-stage1, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, robust-scaffold, server.
+- `grpc.ClientConn.NewStream.wp_proof`: cache-client, client, etcd-dist, etcd-dist-lease, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, k8s-all-single-process, k8s-dist, k8s-robust, lease, lease-served, robust-scaffold, watch.
+- `grpc.Server.Serve.wp_proof`: etcd-dist, etcd-robust, etcd-robust-stage1, grpc, grpcdriver, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, quepaxa.
+- `grpc_prometheus.ServerMetrics.InitializeMetrics.implOk`, `grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk`: etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, v3rpc.
+- `pbAuthEnableResponseT_reg`, `pbAuthRoleAddResponseT_reg`, `pbAuthRoleGrantPermissionResponseT_reg`, `pbAuthUserAddResponseT_reg`, `pbAuthUserGrantRoleResponseT_reg`: client, etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s-dist, k8s-robust, putget-dist, robust-scaffold, v3rpc.
+- `v3rpc.pbWatchRequestT_reg`, `v3rpc.pbWatchResponseT_reg`: cache-client, client, etcd-dist, etcd-robust, etcd-robust-stage1, grpc, k8s-all-single-process, k8s-dist, k8s-robust, putget-dist, robust-scaffold, v3rpc, watch.
 
 The statements of `etcd_robust`, `etcd_robust_nocrash` and `k8s_robust` reach the same definitions with the same hashes
 before and after (51036, 51037 and 58895 constants).

@@ -13,7 +13,7 @@ clause that an admin request's error left the state as it was, and by `authnOut`
 `wait.Wait.Register` promises on its channel and what `Wait.Trigger` asks of a non-nil value (`waitTrig`). In the
 precondition of `Trigger`'s triple a stronger predicate asks more of the function, so there the axiom claims more than
 before. It stays true because none of the four functions triggers a waiter with a value. Every call of `s.w.Trigger`
-at the pin (`a6650bcb13a0`, paths below `server/etcdserver/`): `configure` (`server.go:1827, 1851`), the apply thread
+at the pin (`a6650bcb13a0`, and unchanged at `7231ab3594cd`; paths below `server/etcdserver/`): `configure` (`server.go:1827, 1851`), the apply thread
 (`server.go:1996, 2044, 2063`), `processInternalRaftRequestOnce` (`v3_server.go:1120, 1132`, both with `nil`).
 
 | axiom | what the Go function reaches | `Trigger` |
@@ -76,6 +76,35 @@ no put path. **Recheck it if `leaseTimeToLive` or the uses of `s.uberApply` chan
 This rests on reading the Go. The new `leaseTimeToLive` axioms could not be derived from the old ones in Lean: `srvUberOn`
 old and new are equivalent only through proofs that need instances the axioms do not have (`HasExt` of `reflectExt`,
 `clockExt`, `Fs.fsExt` and `idIssueExt`), and those were not added.
+
+## `adminRespRo`: the reply of an admin request has no unknown fields (#102 item 5)
+
+`apply.adminRespRo` (`apply/Chain.lean`: the frozen reply of an admin request that did not fail) now also says that the
+reply has no unknown fields at its top level (`apply.topUfNil`). It is what lets etcd's handlers give `grpc.Server.Serve`
+the stronger `send` of `send-weak.md`. All four axioms reach it, and nothing else that changed on that branch. By the mechanical
+walk, at both signs:
+
+| axioms | reached through | sign |
+|---|---|---|
+| all four | the wait registry: `waitInvM` → `resultΨM` → `resultIsWOn` → `apply.applyResultIs` → `apply.dispatchAnswer` | both |
+| `leaseTimeToLive.implOk`, `implOk_peerProto` | also `srvUberOn`: the uber-applier's contracts (`apply.applierTriples`) and answers (`apply.dispatchAnswer`) | both |
+
+At the premise side the axioms claim less. At the claim side they claim more, and the two arguments above cover it:
+none of the four functions triggers a waiter with a value, and `leaseTimeToLive` never uses the uber-applier. The etcd
+pin moved on 2026-12-22 (`7231ab3594cd`); it changes only the downgrade requests (`v3_server.go:1267-1285`,
+`version/version.go`), so no body in the first table changed, and its line numbers are still right.
+
+Who gives the stronger fact, all proved:
+
+| reply | Go (below `server/`) | proof |
+|---|---|---|
+| `UserAdd`, `RoleAdd`, `UserGrantRole`, `RoleGrantPermission`, `UserDelete`, `UserChangePassword`, `UserRevokeRole`, `RoleDelete`, `RoleRevokePermission` | a fresh literal in the store (`auth/store.go:470-865`), the header set by the applier (`etcdserver/apply/backend.go:161-265`) | `applierV3backend.<M>.wp_stepX` (`apply/AuthStepsX.lean`) |
+| `AuthEnable`, `AuthDisable` | a fresh literal in the applier (`etcdserver/apply/backend.go:143, 148`) | the same, same file |
+| `AuthStatus` | the same (`:154`) | `apply.applierV3backend.AuthStatus.wp_proof` |
+
+Each gets it from the freeze lemma of its reply (`apply/AdminReplyRo.lean`): the unknown fields of a fresh struct are nil.
+
+The rows are in `grpc-dec-reuse.md`, not approved yet.
 
 ## Known gap: JWT with auth on is covered by no proof
 

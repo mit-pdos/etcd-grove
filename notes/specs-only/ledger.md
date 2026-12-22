@@ -66133,6 +66133,10 @@ assumption that the proxy metrics register successfully.
 - **Change.** The three fields leave the whitelist. The plan's `KeepaliveParams.spec` asks that `MaxConnectionAge` be 0
   or at least 10ns, which etcd's call (`embed/etcd.go`, only `Time` and `Timeout` set) meets.
 - **Decision.** Coordinator E, #101 7963569117: no bounds now.
+- **Follow-up, the same day.** `srvOptsIs` also says that the three fields are those of `grpc.defaultServerOptions`
+  (`srvConnOptsAs`), so that `Serve`'s own statement excludes other values; `NewServer`'s proof gives it. The variable is
+  named, not its values: stating those in grpc's package fact would change 31 more axioms. Agreed by the lead of the d4 work;
+  the rows wait for coordinator E.
 ### 2026-12-22, #102 item 8, `client/v3/mirror`
 
 - **`client.kvIsK`** (a decoded key-value whose `Key` field the caller owns) gains the key slice's spare
