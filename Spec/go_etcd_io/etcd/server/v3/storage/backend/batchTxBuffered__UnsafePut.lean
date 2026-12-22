@@ -34,7 +34,9 @@ bucket, `rbPut` (since decision 3, 2026-11-01, of its bucket only; a holder of `
 2026-10-29) with the client's half of their flag, `fkPut`, given back at some value: the code
 raises it to at least `1`, which the post does not say, no caller needing it), and a well-formed
 value (`P.FV`, question 4, 2026-10-29: so the backend's bit `fkV` stays true); in a safe-range
-bucket a well-formed key (`P.KV`), and at a hook's own key a well-formed value (`P.HV`; the
+bucket a well-formed key (`P.KV`), and at a value-checked key (`P.hvk`: a hook's own key or, since
+2026-12-22, #102 item 11, the storage version's
+(`svKey`) when `P.VK`, which any writer may put) a well-formed value (`P.HV`; the
 backend-model predicate stage, 2026-12-05: so `fkV` and `hvV` stay true), a non-ok hook key (`P.hk` but not
 `P.ok`: etcd's consistent index, term and raft term) only in the hook's window (`st.cnt.hw`; I-L `hkSC`, 2026-12-12: so
 the writer's such keys stay the committed ones outside the window), and not a deleted entry (`st.dl`; the user's decision, 2026-11-04, probe M2: the deleted entries
@@ -51,7 +53,7 @@ abbrev backend.batchTxBuffered.UnsafePut.spec : Prop :=
   sint.Z st.pend + 1 < 2 ^ 58 →
   (P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
     st.dl.lookup (bi.name, kb) = none ∧ P.KV kb) →
-  (fkKey bi.name kb → P.FV vb) → (P.hk bi.name kb = true → P.HV kb vb) →
+  (fkKey bi.name kb → P.FV vb) → (P.hvk bi.name kb = true → P.HV kb vb) →
   (P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true) →
   ∀ (c k : Bool) {_hkc : k ≤ c},
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPut γ P bi.name st.S k ∗ fkPut γ bi.name kb }}

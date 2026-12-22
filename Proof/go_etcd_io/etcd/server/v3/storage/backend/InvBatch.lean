@@ -801,6 +801,22 @@ theorem batchLocked_fkd (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (v : 
     ipureintro; exact ⟨Hok, Hwf⟩
   · ipureintro; exact Heq.2
 
+/-- **The writer's contents are well formed at the value-checked keys** (#102 item 11, 2026-12-22), with the bit
+`hvV` at `true`: what a commit publishes, and an image certificate is made of. -/
+theorem batchLocked_hvWf (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool := false) :
+    hvV (GF := GF) γ true ∗ batchLocked γ P b st c ⊢ batchLocked γ P b st c ∗ ⌜hvWfD P st.S⌝ := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt fkHalf fkHalfF hvV fkVR
+  iintro ⟨⟨%w0, %n1, %v1, #Hbit⟩, ⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, Hk,
+    ⟨⟨⟨%f, %g, Hf, #Hg, %Hfk⟩, Hd, Hx⟩, Hokh⟩, #Hbr, %Hok⟩, %Hwf⟩⟩
+  ihave %Hag := dghostVar_agree γ.fkv (((w0, true), n1, v1) : FkG) DFrac.discard g DFrac.discard $$ Hbit Hg
+  subst Hag
+  isplitl
+  · iexists t, db
+    iframe
+    iframe #
+    ipureintro; exact ⟨Hfk, Hok, Hwf⟩
+  · ipureintro; exact (Hfk.1.2.2 rfl).2.1
+
 /-- **The deleted safe-range entries are a client's view's** (the user's decision, 2026-11-04,
 probe M2), out of the hook's window: a session's put above every key of the view is not of one. -/
 theorem batchLocked_dl (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (q : Qp) (vd : VData) :
@@ -1129,7 +1145,7 @@ abbrev batchTxBuffered.UnsafePut.specCell (secured : Bool) : Prop :=
   sint.Z st.pend + 1 < 2 ^ 58 →
   (P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
     st.dl.lookup (bi.name, kb) = none ∧ P.KV kb) →
-  (fkKey bi.name kb → P.FV vb) → (P.hk bi.name kb = true → P.HV kb vb) →
+  (fkKey bi.name kb → P.FV vb) → (P.hvk bi.name kb = true → P.HV kb vb) →
   (P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true) →
   ∀ (c k : Bool) {_hkc : k ≤ c},
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPutCell secured γ P bi.name st.S k ∗ fkPut γ bi.name kb }}

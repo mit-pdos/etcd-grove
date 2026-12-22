@@ -313,7 +313,7 @@ theorem batchTxBuffered_wp_UnsafePutG [HasExt reflectExt] (Gb : Data → IProp G
     (Hsb : P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
       st.dl.lookup (bi.name, kb) = none ∧ P.KV kb)
     (Hfv : fkKey bi.name kb → P.FV vb)
-    (Hhv : P.hk bi.name kb = true → P.HV kb vb)
+    (Hhv : P.hvk bi.name kb = true → P.HV kb vb)
     (Hhw : P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true)
     (c k : Bool) (Hkc : k ≤ c) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗

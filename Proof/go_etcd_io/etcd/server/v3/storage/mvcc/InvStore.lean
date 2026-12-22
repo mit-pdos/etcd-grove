@@ -135,9 +135,9 @@ def KBReal.P (d : KBReal) : backend.BParams :=
 backend-model predicate stage, 2026-12-05). -/
 theorem KBReal.P_hv_of_ne (d : KBReal) {n k v : GoString}
     (hn : n ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName) :
-    (KBReal.P d).hk n k = true → (KBReal.P d).HV k v := by
+    (KBReal.P d).hvk n k = true → (KBReal.P d).HV k v := by
   intro h
-  unfold backend.BParams.hk KBReal.P at h
+  unfold backend.BParams.hvk KBReal.P at h
   simp [hn] at h
 
 /-- Off `Meta`, no key is a hook's own key (so a put needs no hook window: `UnsafePut`'s I-L premise). -/

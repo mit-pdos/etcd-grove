@@ -710,7 +710,7 @@ theorem sb_auth (d : mvcc.KBReal) (n : GoString) (h : n ∈ authBktL) : d.P.SB n
   rcases h with rfl | rfl | rfl <;> simp [mvcc.KBReal.P, go_etcd_io.etcd.server.v3.storage.schema.keyName]
 
 theorem hv_auth (d : mvcc.KBReal) (n k v : GoString) (h : n ∈ authBktL) :
-    d.P.hk n k = true → d.P.HV k v := by
+    d.P.hvk n k = true → d.P.HV k v := by
   apply mvcc.KBReal.P_hv_of_ne d
   simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl <;> decide

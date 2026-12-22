@@ -372,6 +372,11 @@ theorem key_not_hk {P : BParams} (hP : bridgeParams P) (k : GoString) : P.hk key
   unfold BParams.hk
   rw [show keyBI.name = go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl, key_not_HB hP]
 
+/-- The `Key` bucket has no value-checked key (`BParams.hvk`: it is not a hook's bucket). -/
+theorem key_not_hvk {P : BParams} (hP : bridgeParams P) (k : GoString) : P.hvk keyBI.name k = false := by
+  unfold BParams.hvk
+  rw [show keyBI.name = go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl, key_not_HB hP, Bool.false_and]
+
 /-- A put of the `Key` bucket. -/
 theorem sessPuts_put {P : BParams} (hPw : P.Wf) {st : BSess} {l : Puts}
     {k v : GoString} (hs : sessPuts P st l) (hl : l.length < 2 ^ 56) :
@@ -2125,7 +2130,7 @@ theorem bt_seqPut (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (h
       cases hm : m.lookup kc with
       | none => rw [hm] at hc'; simp [Option.filter] at hc'
       | some w => exact hbm kc w hm
-  wp_apply (hSP γ P W Pk Pr b t st bk keyBI key val k v hP.1 hk0 hk1 hW hpend (key_not_hk hP k)
+  wp_apply (hSP γ P W Pk Pr b t st bk keyBI key val k v hP.1 hk0 hk1 hW hpend (key_not_hvk hP k)
     hP.2.2.2.2.1 (key_not_fk k) hSB)
     $$ [$Hb $Ht $Hl $Hbk $Hk $Hv] as Hl
   iapply HΦ
@@ -2966,6 +2971,7 @@ theorem bt_metaPut (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG 
   wp_apply (hUP γ P W Pk Pr b t st bk metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
       (fun _ => hFV v hv) (fun h => by
         have h2 := hHK k hk
+        rw [BParams.hvk_eq_hk (by rcases hk with rfl | rfl <;> decide)] at h
         unfold BParams.hk at h
         rw [show metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName from rfl, h2,
           Bool.and_false] at h
@@ -3691,6 +3697,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     wp_apply (hUP γ P W Pk Pr b t st' bk2 metaBI key val k v hP.2.1 hlen.1 hlen.2 hpend hSB
         (fun _ => hFV v hv) (fun h => by
         have h2 := hHK k hk
+        rw [BParams.hvk_eq_hk (by rcases hk with rfl | rfl <;> decide)] at h
         unfold BParams.hk at h
         rw [show metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName from rfl, h2,
           Bool.and_false] at h

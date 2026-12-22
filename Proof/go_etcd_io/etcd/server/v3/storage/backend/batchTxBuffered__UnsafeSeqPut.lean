@@ -32,7 +32,8 @@ theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
     (hBT : backend.batchTx.UnsafeSeqPut.spec (GF := GF) (hG := hG))
     (hBuf : backend.txWriteBuffer.putSeq.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr b t st bk bi key value kb vb Hhas Hk0 Hk1 Hlt Hp Hhk Hrb Hfk Hsb c
+  intro γ P W Pk Pr b t st bk bi key value kb vb Hhas Hk0 Hk1 Hlt Hp Hvk Hrb Hfk Hsb c
+  have HhkF := BParams.hk_false_of_hvk Hvk
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, #Hkey, #Hval⟩
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
@@ -66,8 +67,8 @@ theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
   iframe Ht' Hown
   ihave Hg := batchGhost_step γ P (st := st) (st' := (st.put bi kb vb true)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => put_W_le st bi kb vb true i)
-    (hkData_put_other st bi kb vb true Hhk)
-    (rbData_put_other st bi kb vb true Hrb) (fkOkG_put true HP Hhas Hfk (fun h => (Hsb h).2.2) (fun h => by rw [Hhk] at h; cases h)) (fkVals_put true Hfk) rfl
+    (hkData_put_other st bi kb vb true HhkF)
+    (rbData_put_other st bi kb vb true Hrb) (fkOkG_put true HP Hhas Hfk (fun h => (Hsb h).2.2) (fun h => by rw [Hvk] at h; cases h)) (fkVals_put true Hfk) rfl
     (trkOk_putS HP Hwf Hhas kb vb true) (fun L _ hd => dlsW_step (dlsS_put true (fun h1 _ => (Hsb h1).2.1))
       (dlsOk_put true (fun h1 _ => (Hsb h1).2.1)) rfl rfl hd)
     (fun m hm => tkSet_ne _ _ (by rintro rfl; rw [Hrb] at hm; cases hm)) rfl c $$ Hbr' Hg
@@ -79,7 +80,7 @@ theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
     iframe #
   · ipureintro
     exact sessWf_put HP Hwf Hhas (by simpa using Hlt) Hp (fun h => (Hsb h).1)
-      (fun h => by rw [Hhk] at h; cases h)
+      (fun h => by rw [HhkF] at h; cases h)
 
 end proof
 
