@@ -8,13 +8,15 @@ usage, in the branch's worktree (on the branch, clean, `git fetch` done):
   python3 /tmp/rename-proofs.py [--dry-run] [UPSTREAM]          (default origin/lean)
 
 It starts the merge (`git merge --no-commit UPSTREAM`) and leaves it uncommitted:
-  1. a Lean file both sides changed is merged again with the renames made in it applied to the side
-     without them and to the merge base, so that only conflicts about something else are left;
-  2. in the Lean files changed by the side without the renames, a use of an old name with exactly one new name is
-     renamed (not a name bound in the file, a tactic, or a name still declared somewhere);
+  1. a Lean file, or a list or script of `etc/`, both sides changed is merged again with the renames
+     made in it applied to the side without them and to the merge base, so that only conflicts about
+     something else are left;
+  2. in the Lean files and the Link lists changed by the side without the renames, a use of an old
+     name with exactly one new name is renamed (not a name bound in the file, a tactic, or a name
+     still declared somewhere);
   3. a generated file in conflict takes the side with the renames: regenerate it.
-It prints the renames it made, the conflicts left, and the names it could not decide. Then resolve those, `git add`,
-regenerate what changed (`etc/gen-link.py ...`, `etc/copy-part.py`, `etc/gen-raft-tla.py`,
+It prints the renames it made, the conflicts left, and the names it could not decide. Then resolve
+those, `git add`, regenerate what changed (`etc/gen-link.py ...`, `etc/copy-part.py`, `etc/gen-raft-tla.py`,
 `etc/gen-init.py`), commit the merge, and build: the build finds any use left (inside a macro, say).
 Names of new theorems are not touched; `etc/proof-names-check.py` (etc/gates.sh) says which to change.
 
@@ -117,7 +119,7 @@ def main():
     new, old = (ours, up) if has[0] else (up, ours)  # the side with the renames, and the one without
     suf, skip = read_map(new)
     base = git("merge-base", ours, up).strip()
-    changed = [f for f in git("diff", "--name-only", "--diff-filter=AM", base, old).split("\n") if f.endswith(".lean")]
+    changed = [f for f in git("diff", "--name-only", "--diff-filter=AM", base, old).split("\n") if f.endswith(".lean") or re.match(r"etc/.*\.(txt|py)$", f)]
     also = set(git("diff", "--name-only", base, new).split("\n"))
     subprocess.run(["git", "merge", "--no-commit", "--no-ff", up], capture_output=True)
     conflicts, regen, made, undecided = [], [], collections.Counter(), []
@@ -125,7 +127,7 @@ def main():
     for f in changed:
         if not os.path.exists(f):
             continue
-        head = show(old, f)[:3000]
+        head = show(old, f)[:3000] if f.endswith(".lean") else ""
         if GENERATED.search(head) or f.startswith(("Code/", "GeneratedProof/")):
             if f in also and f in git("diff", "--name-only", "--diff-filter=U").split("\n"):
                 git("checkout", "--ours" if new == ours else "--theirs", "--", f)
@@ -140,7 +142,10 @@ def main():
                 h.write(text)
             if bad:
                 conflicts.append(f)
-        todo.append(f)
+        if f.endswith(".lean") or f.startswith("etc/link-lean-first-"):
+            todo.append(f)
+        elif f in also and f not in conflicts:
+            git("add", "--", f)
     # what is declared after the merge: such a name is not an old one
     declared = {m.split(":", 1)[-1] for m in git("grep", "-hoE", DECL + r"[^ :({\[]+", "--", "*.lean",
                                                  ok=False).split("\n")}
@@ -160,7 +165,7 @@ def main():
             if not c or re.search(rf"[({{⦃]\s*{re.escape(w)}\s*:|\b(have|intro|let|obtain)\s[^\n]*"
                                   rf"(?<![\w.]){re.escape(w)}(?![\w.'])", t):
                 return w
-            if len(c) == 1 and k.split(".")[-1] not in declared and re.search(r"wp|proof|holds", k):
+            if len(c) == 1 and k.split(".")[-1] not in declared and ("." in k or re.search(r"wp|proof|holds", k)):
                 n = root + next(iter(c))
                 made[(f, w, n)] += 1
                 return n
