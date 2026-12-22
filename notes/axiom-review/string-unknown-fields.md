@@ -58,9 +58,11 @@ contracts inside `raftKV`, which would gain the premise.
 |---|---|---|
 | the eight of the ledger entry | their own caller supplies the request | ask more |
 | `v3rpc.raftKV_serverM` | conclusion only | **claims less: the ninth**. It is false of Go today for the same reason, so no fix leaves it as it is |
+| `CorruptionCheck.wp_Server_maintenance`, `CorruptionCheck.wp_ServeAt_maintenance` (linked, `examples/etcd/dist`) | conclusion only | **claim less**; found on the prepared branch, over all linked modules |
+| `CorruptionCheck.new_hash_handler`, `constructMaintenance_of_hash` | hypothesis `hashSpec`, and `raftKV` as their own | ask more of `hashSpec`, less of `raftKV`; `wp_NewMaintenanceServer_hash_handler` proves `hashSpec` |
 | `etcd_rsMethodOk`, `etcd_rs_served`, `etcd_rs_served_chain` | hypothesis only (`kvServerIs`) | assume less, so claim no less |
 | `put_handler`, `deleteRange_handler`, `client.kvServerAt_of_is` | hypothesis only (`kvServerIs`) | assume less, so claim no less |
 | `wp_NewMaintenanceServer_hash_handler` | hypothesis (`raftKV` in its precondition; read, not walked) | assumes less, so claims no less |
 
-No `TopLevelRobustness` statement reaches these contracts. `raftKV_serverM` is used inside the four `*_end_to_endM{,L}` theorems, `client/v3`'s
+The first and last rows were walked before the edit, the `CorruptionCheck` ones after it. No `TopLevelRobustness` statement reaches these contracts. `raftKV_serverM` is used inside the four `*_end_to_endM{,L}` theorems, `client/v3`'s
 `Results.lean` and `KvNRCompactLinked.lean`, and, as the hypothesis `raftKV_serverM.law`, by `examples/lib/{etcdstart,cluster3}`.

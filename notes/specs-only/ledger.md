@@ -21,12 +21,15 @@ One entry per defect, newest first, in this format:
   No new axiom and no assumption: the premise is taken only by the specs named here and `raftKV`'s `kvRangeOk`/`kvTxnOk`.
 - **Exported statements that gain the premise.** In `v3rpc/Results.lean`: `clientPortTable_ok` and `client_port_mediated` (the Range and Txn rows),
   `range_handler`, `range_end_to_endM`, `txn_end_to_endM`, `txn_end_to_endML`. Linked: `range_end_to_endNR`, `txn_end_to_endNRL`. **A ninth loses a
-  claim:** `raftKV_serverM` (false of Go today for the same reason) concludes `raftKV`, whose `Range` and `Txn` contracts (`kvRangeOk`, `kvTxnOk`) gain the premise (polarity walk). No
-  `TopLevelRobustness` statement reaches these specs or the request predicates.
+  claim:** `raftKV_serverM` (false of Go today for the same reason) concludes `raftKV`, whose `Range` and `Txn` contracts (`kvRangeOk`, `kvTxnOk`) gain the premise (polarity walk). **Two linked theorems also lose a claim**, found
+  on 2026-12-22 by comparing every exported statement with `lean`'s: `CorruptionCheck.wp_Server_maintenance` and
+  `CorruptionCheck.wp_ServeAt_maintenance` (`examples/etcd/dist/MaintRegisteredLinked.lean`),
+  whose conclusions have `raftKV`. `CorruptionCheck.new_hash_handler` and `constructMaintenance_of_hash` take `hashSpec`, whose premise is `raftKV`,
+  as a hypothesis, which is so asked for more. No `TopLevel*` statement changes through a spec or predicate.
 - **Related, not in the change.** `proto.MarshalIRR.coreOk` is false for the same reason: a write with malformed unknown fields is proposed,
   and its entry does not decode, so `EtcdServer.Put.spec` is false of Go too. Its fix is `ufWire` in `apply.irrMarshalExtraIs`, which
   reaches every proposer's spec.
-- **Decision.** Pending: Upamanyu's answer on the nine theorems, and coordinator-E's on the axioms' rows. If the answer is no, the branch is dropped.
+- **Decision.** Pending: Upamanyu's answer on the nine theorems and the two linked ones, and coordinator-E's on the axioms' rows. If the answer is no, the branch is dropped.
 ## 2026-12-22: `logUnaryRequestStats` reads the request and the response (its axiom retired; zeldovich-proving-2, branch `p2-as-stats/2026-12-22`)
 
 - **Spec.** `v3rpc.logUnaryRequestStats.spec` (an axiom's until now, `v3rpc.logUnaryRequestStats.implOk`): two premises
