@@ -421,7 +421,7 @@ theorem RunCompact.wp_proof
         wp_auto
         -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
         wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
-            (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+            (by rw [hprZ]; omega) Hauth hAs) $$ [$Hlt] as %_bs Hlt
         · iframe #
           ipureintro; exact hpl.1
         (try wp_auto)
@@ -500,7 +500,7 @@ theorem RunCompact.wp_proof
       wp_auto
       -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
       wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
-          (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+          (by rw [hprZ]; omega) Hauth hAs) $$ [$Hlt] as %_bs Hlt
       · iframe #
         ipureintro; exact hpl.1
       (try wp_auto)
@@ -659,7 +659,7 @@ theorem RunCompact.wp_proof
       wp_auto
       -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
       wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
-          (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+          (by rw [hprZ]; omega) Hauth hAs) $$ [$Hlt] as %_bs Hlt
       · iframe #
         ipureintro; exact hpl.1
       (try wp_auto)
@@ -738,7 +738,7 @@ theorem RunCompact.wp_proof
     wp_auto
     -- `checkStream(cli, prevRev)` (#101 item 7): its result is not read
     wp_apply (wp_checkStream cl pr addrs tg (Classical.choice hV) Γ γr γ γF γh σ₀
-        (by rw [hprZ]; omega) Hauth) $$ [$Hlt] as %_bs Hlt
+        (by rw [hprZ]; omega) Hauth hAs) $$ [$Hlt] as %_bs Hlt
     · iframe #
       ipureintro; exact hpl.1
     (try wp_auto)

@@ -15,6 +15,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.kv__GetStream
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVClientDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.StreamChunks
 
 @[expose] public section
 
@@ -163,6 +164,31 @@ theorem wp_cliGetStream (wp_GetStream : kv.GetStream.spec (GF := GF) (hG := hG))
     ipureintro; exact ⟨hp.1, hp.2, hsz⟩
   iapply HΦ
   iframe Hlt HR Hout
+
+/-- The channel's chunk facts at the view entry's content are `StreamChunks`' `chunkF`. -/
+theorem getStreamF_chunkF (γk : KVNames) (γs : StreamNames) (cs : List EtcdPb.RangeRespC) :
+    ([∗list] j ↦ c ∈ cs, getStreamF (etcdRangeStreamDnUV (Gg := hG.goose_globalGS) γk) γs (j : Int) c) ⊢
+      [∗list] j ↦ c ∈ cs, chunkF (Gg := hG.goose_globalGS) γk γs j c :=
+  BigSepL.bigSepL_mono_of_forall fun {k x} => by
+    unfold getStreamF chunkF; simp only [Int.toNat_natCast]; exact .rfl
+
+/-- **`stream_merged` at the channel's chunk facts** (under the heap's update modality). -/
+theorem stream_merged_at (γk : KVNames) (γs : StreamNames) (o : OpFull) (rev : w64)
+    (hx : rstream.exactOrd o) (hco : o.base.countOnly = false) (hrev : o.base.rev = rev) (hr : 0 < sint.Z rev)
+    (cs : List EtcdPb.RangeRespC) (hh : (cs.foldl EtcdPb.rangeRespMergeC EtcdPb.rangeRespEmpty).header ≠ none) :
+    ⊢ monoListIdxOwn (GF := GF) γs.up 0 o -∗
+      ([∗list] j ↦ c ∈ cs, getStreamF (etcdRangeStreamDnUV (Gg := hG.goose_globalGS) γk) γs (j : Int) c) -∗
+      |={⊤}=> ∃ (A0 : List EntryModel) (sv : RangeRead), monoListLbOwn γk.rlog A0 ∗
+        ⌜sv.log = kvModel γk A0 ∧ mvcc.logCh sv.log < 2 ^ 62 ∧
+          sv.rv = sint.nat (mvcc.rangeRev sv.hdr o.base.rev) ∧ sint.nat rev < sv.log.length ∧
+          (cs.foldl EtcdPb.rangeRespMergeC EtcdPb.rangeRespEmpty).kvs.map kvOfC =
+            (rstream.streamKvs o sv.st).take (rstream.streamLen o sv.st) ∧
+          (cs.foldl EtcdPb.rangeRespMergeC EtcdPb.rangeRespEmpty).count = txn.srvCount o sv.st true ∧
+          (cs.foldl EtcdPb.rangeRespMergeC EtcdPb.rangeRespEmpty).more = txn.srvMore o (rangeIn sv.st o) ∧
+          EtcdPb.rangeRespUfValid (cs.foldl EtcdPb.rangeRespMergeC EtcdPb.rangeRespEmpty)⌝ := by
+  iintro #Hu Hcs
+  ihave Hcs := getStreamF_chunkF γk γs cs $$ Hcs
+  iapply (stream_merged (Gg := hG.goose_globalGS) γk γs o rev hx hco hrev hr cs hh) $$ Hu Hcs
 
 end calls
 

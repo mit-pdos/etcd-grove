@@ -40,7 +40,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 abbrev checkStream.spec : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (rev : w64) (eps : List GoString) (t : GName) (V0 : WEnv GF) (Γ : DistView)
     (γr : ServerRaftNames) (γ γF γh : GName) (σ₀ : KVState),
-  0 < sint.Z rev → Γ.auth = false →
+  0 < sint.Z rev → Γ.auth = false → errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ isNewClient cl eps (tableWEnv Γ eps t V0) ∗ auth.modeTag t auth.AuthMode.off ∗ ⌜eps ≠ []⌝ ∗
       clientNoProxy cl ∗
