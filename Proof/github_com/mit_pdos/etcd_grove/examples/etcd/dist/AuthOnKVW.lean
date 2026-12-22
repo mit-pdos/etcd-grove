@@ -184,20 +184,94 @@ theorem putReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
       rw [hlog, mvcc.commitLog, if_neg (List.cons_ne_nil _ _)]
       exact List.prefix_refl _
 
-/-- **Server side of `Put`**: a caller of the entry meets the member's `client.etcdPutSpecOnW` (after an update). -/
+/-! ### Why a request was refused -/
+
+/-- The reply update binds the member's principal at the view's committed log. -/
+theorem principalBindV_of_T (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
+    (u : GoString) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗
+        ((∃ token : GoString, ⌜tok = some token⌝ ∗ auth.tokOk (.on γa) token u) ∨ T) ⊢
+      |={⊤}=> principalBindV cl tok u := by
+  unfold principalBindV R1Upd
+  simp only [auth.tokOk]
+  iintro ⟨⟨#HT, #HR⟩, (⟨%tk, %ht, #Hk⟩ | HTt)⟩
+  · ihave %Hsh := auth.tokIssued_shape γa tk u $$ Hk
+    by_cases hpos : auth.tokIdxPos tk
+    · imod HR $$ %⊤ %tk %u %CoPset.subseteq_top Hk %hpos with #Hc
+      imodintro; iexists tk
+      isplitr
+      · ipureintro; exact ht
+      iright; iexact Hc
+    imodintro; iexists tk
+    isplitr
+    · ipureintro; exact ht
+    ileft; ipureintro; exact ⟨Hsh, hpos⟩
+  · iexfalso; iapply HT $$ HTt
+
+/-- **A put's refusal at the view** (`v3rpc.putRefusedD`'s, the principal bound at the committed log). -/
+theorem refusalWhyV_of_put (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
+    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hr : ρ.raft.raft.log = Γ.kv.rlog)
+    (tok : Option GoString) (o : OpFull) (L₀ : List EntryModel) (d : GoString) :
+    memberWV T Γ mid ∗ v3rpc.putRefusedD T E.authMode ρ tok o L₀ d ⊢
+      |={⊤}=> refusalWhyV Γ L₀ tok (apply.putPerms o) d := by
+  have hlb : ∀ L : List EntryModel, srvReqLogLb (GF := GF) ρ.raft L = monoListLbOwn Γ.kv.rlog L := fun L => by
+    unfold srvReqLogLb; rw [hr]
+  have hne : go_etcd_io.etcd.cache.v3.permissionDeniedDesc ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc := by decide
+  unfold v3rpc.putRefusedD refusalWhyV
+  simp only [hlb, kvAuth_kvCongr hk]
+  rw [hM]
+  iintro ⟨#HW, #Hd, #Hu⟩
+  by_cases h1 : d = go_etcd_io.etcd.cache.v3.permissionDeniedDesc
+  · ihave ⟨%info, %L, #Hb, #HL, %hp⟩ := Hd $$ %h1
+    iunfold v3rpc.principalBound at Hb
+    imod principalBindV_of_T T (Γ.au mid) Γ.cl tok info.Username' $$ [$HW $Hb] with #Hbind
+    imodintro
+    isplitl []
+    · iintro -
+      unfold permDeniedV authOnV
+      iexists info.Username', uint.nat info.Revision', L, L, L
+      iframe Hbind HL
+      isplitl []
+      · iexists L
+        iframe HL
+        ipureintro; exact ⟨hp.1, hp.2.1⟩
+      ipureintro; exact ⟨hp.1, hp.1, hp.1, hp.2.2⟩
+    · iintro %h2
+      exact absurd (h1.symm.trans h2) hne
+  · imodintro
+    isplitl []
+    · iintro %h; exact absurd h h1
+    iunfold authOnV
+    iexact Hu
+
+/-- **Server side of `Put`**: a caller of the entry meets the member's `client.etcdPutSpecOnWhyW` (after an update),
+the reply's and the error's continuations under `|={⊤}=>`. -/
 theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
     (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (Γ : DistView)
     (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
     (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, memberWV T Γ mid ∗ etcdPutSpecVOn Γ md o Φ Ψe ⊢
-      |={⊤}=> client.etcdPutSpecOnW T E ρ cid mid md o (fun m => iprop(|={⊤}=> Φ m)) Ψe := by
+      |={⊤}=> client.etcdPutSpecOnWhyW T E ρ cid mid md o (fun m => iprop(|={⊤}=> Φ m))
+        (fun d => iprop(|={⊤}=> Ψe d)) := by
   intro md o Φ Ψe
-  unfold etcdPutSpecVOn client.etcdPutSpecOnW
-  iintro ⟨#HM, #HΨe, %Q, %Hl, ⟨%L₀, #HL0, Hau⟩, Hk⟩
+  unfold etcdPutSpecVOn client.etcdPutSpecOnWhyW
+  iintro ⟨#HM, %Q, %L₀, #HL0, #HΨe, %Hl, Hau, Hk⟩
   imod (srvStart_free (GF := GF) E ρ.rd) with ⟨-, #HF⟩
   imodintro
+  iexists L₀
   isplitr
-  · iexact HΨe
+  · iright; unfold srvReqLogLb; rw [hr]; iexact HL0
+  isplitr
+  · iintro !> %d #Hw
+    by_cases h0 : o.leaseID = W64 0
+    · ihave #Hw' := Hw $$ %h0
+      imod refusalWhyV_of_put T E ρ Γ mid hM hk hr _ o L₀ d $$ [$HM $Hw'] with #Hv
+      imodintro
+      iapply HΨe
+      iintro -; iexact Hv
+    · imodintro
+      iapply HΨe
+      iintro %h; exact absurd h h0
   iexists []
   isplitr
   · iexact HF
@@ -323,17 +397,16 @@ theorem etcdPutSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
           ¬ σ.leaseMissing o.leaseID)) Ψe := by
   unfold etcdPutSpecVOn writeAuD
   iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
-  isplitr
-  · iexact HΨe
   iexists (fun σ => iprop(Q σ ∗
-    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ))
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ)), L₀
+  isplitr
+  · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitr
   · ipureintro; exact hl
   isplitl []
-  · iexists L₀
-    isplitr
-    · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
-    iapply (kvAu1G_of_D Γ P om ho _ _ _ L₀ Q)
+  · iapply (kvAu1G_of_D Γ P om ho _ _ _ L₀ Q)
     iframe Ha
     simp only [opGrantD]
     iexact Hau

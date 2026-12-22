@@ -188,10 +188,11 @@ theorem etcdRangeSpecVOn_local (Γ : DistView) (mid : w64) (γa : auth.AuthNames
     readBridge γa (Γ.au mid) Γ.kv ∗ etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
       etcdRangeSpecVOn (memberView Γ γa) mid md o (fun m => iprop(|NC={⊤}=> Φ m)) Ψe := by
   unfold etcdRangeSpecVOn memberView
-  iintro ⟨#Hb, #HΨe, %Q, %L₀, #HL0, Hau, Hk⟩
-  iframe HΨe
+  iintro ⟨#Hb, %Q, %L₀, #HL0, #HΨe, Hau, Hk⟩
   iexists Q, L₀
   iframe HL0 Hau
+  isplitr
+  · iexact HΨe
   iintro %m Hs Ha Hnc
   imod readBridge_range Γ mid γa L₀ _ o $$ [Ha Hnc] with ⟨Hnc, Ha⟩
   · iframe Hb Hnc; iExactEq Ha; rfl
@@ -229,7 +230,8 @@ theorem etcdRangeSpecVOn_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) 
     (γa : auth.AuthNames) (hM : E.authMode = .on γa) (hau : r.kv.au = true)
     (hk : kvCongr r.kv Γ.kv) (hh : r.kv.hist = Γ.kv.hist) (hr : r.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, readMember T s E r Γ mid γa ∗ etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
-      |={⊤}=> client.etcdRangeSpecOnW T E r cid mid' md o (fun m => iprop(|={⊤}=> |NC={⊤}=> Φ m)) Ψe := by
+      |={⊤}=> client.etcdRangeSpecOnWhyW T E r cid mid' md o (fun m => iprop(|={⊤}=> |NC={⊤}=> Φ m))
+        (fun d => iprop(|={⊤}=> Ψe d)) := by
   intro md o Φ Ψe
   unfold readMember
   iintro ⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, Hspec⟩
@@ -266,10 +268,12 @@ theorem etcdTxnSpecVOn_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [P
   iframe Hb Hspec
 
 /-- At the last step of a successful unary call the server can use its crash
-token to publish the bound. Failed calls need no publication. -/
+token to publish the bound. Failed calls need no publication; with `eu`, the error's continuation is under an update
+(a refusal's reason, converted to the view). -/
 theorem grpcRunOkMd_live {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
-    (ics : List GoFunc) (P : IProp GF) [Persistent P] (S S' : GrpcSpecMd Req Rep)
-    (h : ∀ md m Φ Ψe, P ∗ S' md m Φ Ψe ⊢ |={⊤}=> S md m (fun x => iprop(|={⊤}=> |NC={⊤}=> Φ x)) Ψe) :
+    (ics : List GoFunc) (P : IProp GF) [Persistent P] (S S' : GrpcSpecMd Req Rep) (eu : Bool)
+    (h : ∀ md m Φ Ψe, P ∗ S' md m Φ Ψe ⊢ |={⊤}=> S md m (fun x => iprop(|={⊤}=> |NC={⊤}=> Φ x))
+      (if eu then fun d => iprop(|={⊤}=> Ψe d) else Ψe)) :
     P ∗ grpcRunOkMd mh srv ics S ⊢ grpcRunOkMd mh srv ics S' := by
   iintro ⟨#HP, #Hm⟩
   unfold grpcRunOkMd
@@ -279,12 +283,24 @@ theorem grpcRunOkMd_live {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
   imod h md m Φ Ψe $$ [H] with H
   · iframe HP H
   iapply wp_ncfupd_post _ _ rfl
-  iapply Hm $$ %m %(fun x => iprop(|={⊤}=> |NC={⊤}=> Φ x)) %Ψe %ci %cd %dec %ui
+  iapply Hm $$ %m %(fun x => iprop(|={⊤}=> |NC={⊤}=> Φ x))
+    %(if eu then fun d => iprop(|={⊤}=> Ψe d) else Ψe) %ci %cd %dec %ui
     [HT Hlc Hctx Hrc Hd Hch H]
   · iframe HT Hlc Hctx Hrc Hd Hch
     iunfold grpcSpecAt; iexists md; iframe Hmd H
   inext
   iintro %resp %err ⟨HT, Hout, He, #Hse⟩ Hnc
+  ihave He : iprop(|={⊤}=> handlerErrOut Ψe err) $$ [He]
+  · cases eu <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    · imodintro; iexact He
+    iunfold handlerErrOut
+    iunfold handlerErrOut at He
+    icases He with ⟨%d, Hd, H⟩
+    by_cases he : err ≠ GoInterface.nil ∧ d ∈ handlerDescs
+    · imod H $$ %he with H
+      imodintro; iexists d; iframe Hd; iintro -; iexact H
+    imodintro; iexists d; iframe Hd; iintro %h; contradiction
+  imod He with He
   by_cases he : err = GoInterface.nil
   · icases Hout $$ %he with ⟨%l, %m', %hresp, Hsend, HΦ⟩
     imod HΦ with HΦ
@@ -305,9 +321,9 @@ theorem rangeRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persist
     (hk : kvCongr r.kv Γ.kv) (hh : r.kv.hist = Γ.kv.hist) (hr : r.raft.raft.log = Γ.kv.rlog)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
     readMember T s E r Γ mid γa ∗
-      grpcRunOkMd mh srv ics (client.etcdRangeSpecOn T E r cid mid') ⊢
+      grpcRunOkMd mh srv ics (client.etcdRangeSpecOnWhy T E r cid mid') ⊢
       grpcRunOkMd (Req := pbRangeRequest) (Rep := pbRangeResponse) mh srv ics (etcdRangeSpecVOn Γ mid) :=
-  grpcRunOkMd_live mh srv ics _ _ _
+  grpcRunOkMd_live mh srv ics _ _ _ true
     (etcdRangeSpecVOn_live hrb T s E r cid mid mid' Γ γa hM hau hk hh hr)
 
 theorem txnRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persistent T]
@@ -319,7 +335,7 @@ theorem txnRun_live (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Persisten
     readMember T s E r Γ mid γa ∗
       grpcRunOkMd mh srv ics (client.etcdTxnSpecOn T E ρ r cid mid') ⊢
       grpcRunOkMd (Req := pbTxnRequest) (Rep := pbTxnResponse) mh srv ics (etcdTxnSpecVOn Γ mid) :=
-  grpcRunOkMd_live mh srv ics _ _ _
+  grpcRunOkMd_live mh srv ics _ _ _ false
     (etcdTxnSpecVOn_live hrb T s E ρ r cid mid mid' Γ γa hM hau hk hh hr hkr hhr hrr)
 
 end Perennial.EtcdGrove.etcd_dist.authon

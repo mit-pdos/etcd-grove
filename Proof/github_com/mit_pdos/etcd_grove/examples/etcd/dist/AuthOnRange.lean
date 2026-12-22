@@ -2,7 +2,7 @@
 
 **The auth-on view's `KV/Range` entry** (#84 part 2, AO2 group 3, `notes/p2-AO.md` §1 and "AO2 group 3"): the entry
 `etcdSvcOn Γ mid` will hold at `/etcdserverpb.KV/Range` (not yet in `etcdSvc`: AO3), the member's
-`client.etcdRangeSpecOnW` text at the view's names. Its reply is the auth-off view's `rangeStOkV` and the read's
+`client.etcdRangeSpecOnWhyW` text at the view's names. Its reply is the auth-off view's `rangeStOkV` and the read's
 check at the member's auth slot `Γ.au mid` (`rangeAuthedV`): the class (`apply.rangeClassFrom`), the info's user
 bound by `infoBindV`, the published bound at the check's index, and for a linearizable read the view's floor above
 the caller's lower bound `L₀` (`authFloorV`, `Txn`'s) together with the check's permission at a committed requested
@@ -15,7 +15,7 @@ makes it `kvAuth` of a committed `L' ⊒ L₀` (`readPermV_of_floor`). So the cl
 
 Both directions, as `Txn`'s (`AuthOnTxn.lean`):
 
-- `etcdRangeSpecVOn_M` (server): a caller of the entry meets the member's `client.etcdRangeSpecOnW`, its continuation
+- `etcdRangeSpecVOn_M` (server): a caller of the entry meets the member's `client.etcdRangeSpecOnWhyW`, its continuation
   under `|={⊤}=>`, under `memberWV`, the member's read facts and read names tied to the view, and R3's law
   `authFloorV_M.law` (proved, `AuthOnFloor.lean`; `etcdRangeSpecVOn_M'` has it discharged). No other hypothesis: the
   member's spec is the real one (`client_range_on`).
@@ -146,26 +146,101 @@ theorem rangeAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : 
     iexists info, m
     iframe Hc Hb' Hp
 
-/-- **Server side of `Range`**: a caller of the entry meets the member's `client.etcdRangeSpecOnW` (after an
-update), its continuation under `|={⊤}=>`. -/
+/-- A state the member's store recorded at or after the floor's index is a committed prefix's, past `L₀`. -/
+theorem authFloorV_state (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (m j : Nat) (st : auth.AuthState)
+    (hj : m ≤ j) :
+    authFloorV Γ mid L₀ m ∗ auth.authStateAt (Γ.au mid) j st ⊢
+      |={⊤}=> ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = kvAuth Γ.kv L'⌝ ∗ monoListLbOwn (GF := GF) Γ.kv.rlog L' := by
+  unfold authFloorV
+  iintro ⟨⟨%L, %i0, %Hi0, -, -, #Hw⟩, #Hst⟩
+  have hE : authTieReadMask ⊆ (⊤ : CoPset) ∧ i0 ≤ j := ⟨fun _ _ => CoPset.mem_full, by omega⟩
+  iapply Hw $$ %⊤ %j %st %hE Hst
+
+/-- **A linearizable read's refusal at the view** (`v3rpc.rangeRefusedD`'s): the states its check read are committed
+prefixes', past `L₀`, by the floor's conversion. -/
+theorem refusalWhyV_of_range (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : ReadNames) (Γ : DistView)
+    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (c : w64) (n : Nat) (L₀ : List EntryModel)
+    (tok : Option GoString) (o : OpFull) (hser : o.base.serializable = false) (d : GoString) :
+    memberWV T Γ mid ∗
+        □ (∀ m : Nat, authFloorAt (.on (Γ.au mid)) γr c m ={⊤}=∗ authFloorV Γ mid L₀ m) ∗
+        v3rpc.rangeRefusedD T E.authMode γr c n tok o d ⊢
+      |={⊤}=> refusalWhyV Γ L₀ tok [(o.key, o.base.rangeEnd, .read)] d := by
+  have hne : go_etcd_io.etcd.cache.v3.permissionDeniedDesc ≠ go_etcd_io.etcd.cache.v3.userEmptyDesc := by decide
+  rw [hM]
+  unfold v3rpc.rangeRefusedD refusalWhyV
+  simp only [hser, Bool.false_eq_true, ↓reduceIte]
+  iintro ⟨#HW, #HF, #Hd, #Hu⟩
+  by_cases h1 : d = go_etcd_io.etcd.cache.v3.permissionDeniedDesc
+  · ihave ⟨%m, %info, %je, %j, %ju, %jc, %se, %sr, %su, %sc, -, #Hf, #Hb, #Hje, #Hj, #Hju, #Hjc, %hp⟩ := Hd $$ %h1
+    obtain ⟨-, ⟨he, hen⟩, h2, h3, h4, hden⟩ := hp
+    iunfold v3rpc.principalBound at Hb
+    imod principalBindV_of_T T (Γ.au mid) Γ.cl tok info.Username' $$ [$HW $Hb] with #Hbind
+    imod HF $$ Hf with #Hfl
+    imod authFloorV_state Γ mid L₀ m je se he $$ [$Hfl $Hje] with ⟨%Le, %hLe, #HLe⟩
+    imod authFloorV_state Γ mid L₀ m j sr h2 $$ [$Hfl $Hj] with ⟨%Lr, %hLr, #HLr⟩
+    imod authFloorV_state Γ mid L₀ m ju su h3 $$ [$Hfl $Hju] with ⟨%Lu, %hLu, #HLu⟩
+    imod authFloorV_state Γ mid L₀ m jc sc h4 $$ [$Hfl $Hjc] with ⟨%Lc, %hLc, #HLc⟩
+    imodintro
+    isplitl []
+    · iintro -
+      unfold permDeniedV authOnV
+      iexists info.Username', uint.nat info.Revision', Lr, Lu, Lc
+      iframe Hbind HLr HLu HLc
+      isplitl []
+      · iexists Le
+        iframe HLe
+        ipureintro; exact ⟨hLe.1, hLe.2 ▸ hen⟩
+      ipureintro
+      refine ⟨hLr.1, hLu.1, hLc.1, ?_⟩
+      rw [← hLr.2, ← hLu.2, ← hLc.2]; exact hden
+    · iintro %h2
+      exact absurd (h1.symm.trans h2) hne
+  by_cases h2 : d = go_etcd_io.etcd.cache.v3.userEmptyDesc
+  · ihave ⟨%m, %j, %st, -, #Hf, #Hj, %hp⟩ := Hu $$ %h2
+    imod HF $$ Hf with #Hfl
+    imod authFloorV_state Γ mid L₀ m j st hp.2.1 $$ [$Hfl $Hj] with ⟨%L, %hL, #HL⟩
+    imodintro
+    isplitl []
+    · iintro %h; exact absurd h h1
+    iintro -
+    unfold authOnV
+    iexists L
+    iframe HL
+    ipureintro; exact ⟨hL.1, hL.2 ▸ hp.2.2⟩
+  imodintro
+  isplitl []
+  · iintro %h; exact absurd h h1
+  · iintro %h; exact absurd h h2
+
+/-- **Server side of `Range`**: a caller of the entry meets the member's `client.etcdRangeSpecOnWhyW` (after an
+update), the reply's and the error's continuations under `|={⊤}=>`. -/
 theorem etcdRangeSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M.law (GF := GF))
     (T : IProp GF) [Persistent T] (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64)
     (Γ : DistView) (hM : E.authMode = .on (Γ.au mid)) (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist)
     (hrr : γr.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, memberWV T Γ mid ∗ isServerReadM true s E γr ∗ etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
-      |={⊤}=> client.etcdRangeSpecOnW T E γr cid mid md o (fun m => iprop(|={⊤}=> Φ m)) Ψe := by
+      |={⊤}=> client.etcdRangeSpecOnWhyW T E γr cid mid md o (fun m => iprop(|={⊤}=> Φ m))
+        (fun d => iprop(|={⊤}=> Ψe d)) := by
   intro md o Φ Ψe
-  unfold etcdRangeSpecVOn client.etcdRangeSpecOnW
-  iintro ⟨#HM, #Hrd, #HΨe, %Q, %L₀, #HL0, Hau, Hk⟩
+  unfold etcdRangeSpecVOn client.etcdRangeSpecOnWhyW
+  iintro ⟨#HM, #Hrd, %Q, %L₀, #HL0, #HΨe, Hau, Hk⟩
   imod (HF s E γr Γ mid L₀ hM hkr hhr hrr) $$ [Hrd HL0] with ⟨%c, #Hc, #HFl⟩
   · iframe Hrd HL0
   imod (srvStart_free (GF := GF) E γr) with ⟨-, #HF0⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   imodintro
-  isplitr
-  · iexact HΨe
   iexists c, [], Q, 0
   iframe Hc HF0 Hn
+  isplitr
+  · iintro !> %d #Hw
+    cases hs : o.base.serializable
+    · imod refusalWhyV_of_range T E γr Γ mid hM c 0 L₀ _ o hs d $$ [$HM $HFl $Hw] with #Hv
+      imodintro
+      iapply HΨe
+      iintro -; iexact Hv
+    · imodintro
+      iapply HΨe
+      iintro %h; rw [hs] at h; cases h
   isplitl [Hau]
   · icases Hau with (%H | ⟨%H, #Ha⟩)
     · ileft; ipureintro; exact H
@@ -186,7 +261,8 @@ theorem etcdRangeSpecVOn_M' (hrb : receiptBound GF ≤ 2 ^ 62)
     (Γ : DistView) (hM : E.authMode = .on (Γ.au mid)) (hkr : kvCongr γr.kv Γ.kv) (hhr : γr.kv.hist = Γ.kv.hist)
     (hrr : γr.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, memberWV T Γ mid ∗ isServerReadM true s E γr ∗ etcdRangeSpecVOn Γ mid md o Φ Ψe ⊢
-      |={⊤}=> client.etcdRangeSpecOnW T E γr cid mid md o (fun m => iprop(|={⊤}=> Φ m)) Ψe :=
+      |={⊤}=> client.etcdRangeSpecOnWhyW T E γr cid mid md o (fun m => iprop(|={⊤}=> Φ m))
+        (fun d => iprop(|={⊤}=> Ψe d)) :=
   etcdRangeSpecVOn_M hrb authFloorV_M_law_holds T s E γr cid mid Γ hM hkr hhr hrr
 
 /-! ## Client side -/
@@ -223,11 +299,11 @@ theorem etcdRangeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
       etcdRangeSpecVOn Γ mid md o (rangePostD eps Γ γR P L₀ o Q mid) Ψe := by
   unfold etcdRangeSpecVOn
   iintro ⟨#HΨe, #Ha, #HL0, Hu⟩
-  isplitr
-  · iexact HΨe
   iexists Q, L₀
   isplitr
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+  isplitr
+  · iintro !> %d -; iapply HΨe
   isplitl [Hu]
   · icases Hu with (%H | #Hau)
     · ileft; ipureintro; exact H

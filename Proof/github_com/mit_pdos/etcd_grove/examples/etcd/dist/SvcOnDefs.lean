@@ -143,16 +143,63 @@ def putStOkVOn (o : OpFull) (Q : KVState → IProp GF) (m : PutRespM) : IProp GF
     kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧ kvLogOk (kvOpStep (.put o) σ) ∧
     ¬ σ.leaseMissing o.leaseID⌝)
 
+/-! ### Why a request was refused (error reasons, 2026-12-22) -/
+
+/-- **A principal's user at the view** (persistent; `hdrBindV` without the empty user): the call's token is `token`,
+and either the log binds it to `u`, or it has the simple shape at index `0` (a member's own internal token). -/
+def principalBindV (cl : Option Cluster) (tok : Option GoString) (u : GoString) : IProp GF :=
+  iprop(∃ token : GoString, ⌜tok = some token⌝ ∗
+    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokCmtV cl token u))
+
+instance principalBindV_persistent (cl : Option Cluster) (tok : Option GoString) (u : GoString) :
+    Persistent (principalBindV (GF := GF) cl tok u) := by
+  unfold principalBindV; infer_instance
+
+/-- **Auth is on at a prefix of the requested log past `L₀`** (persistent). -/
+def authOnV (Γ : DistView) (L₀ : List EntryModel) : IProp GF :=
+  iprop(∃ L : List EntryModel, monoListLbOwn Γ.kv.rlog L ∗ ⌜L₀ <+: L ∧ (kvAuth Γ.kv L).enabled = true⌝)
+
+instance authOnV_persistent (Γ : DistView) (L₀ : List EntryModel) : Persistent (authOnV (GF := GF) Γ L₀) := by
+  unfold authOnV; infer_instance
+
+/-- **The auth store denies the token's principal one of the permissions `ps`** (persistent), with auth on, at states
+the requested log's prefixes past `L₀` leave (three: a read's check reads the store's revision, the user and the
+permission cache at separate times; a write's apply reads one): `v3rpc.deniedAt`, for the user the call's token is
+bound to. -/
+def permDeniedV (Γ : DistView) (L₀ : List EntryModel) (tok : Option GoString) (ps : List apply.Perm3) : IProp GF :=
+  iprop(∃ (user : GoString) (rv : Nat) (Lr Lu Lc : List EntryModel), principalBindV Γ.cl tok user ∗ authOnV Γ L₀ ∗
+    monoListLbOwn Γ.kv.rlog Lr ∗ monoListLbOwn Γ.kv.rlog Lu ∗ monoListLbOwn Γ.kv.rlog Lc ∗
+    ⌜L₀ <+: Lr ∧ L₀ <+: Lu ∧ L₀ <+: Lc ∧
+      v3rpc.deniedAt (kvAuth Γ.kv Lr) (kvAuth Γ.kv Lu) (kvAuth Γ.kv Lc) user rv ps⌝)
+
+instance permDeniedV_persistent (Γ : DistView) (L₀ : List EntryModel) (tok : Option GoString)
+    (ps : List apply.Perm3) : Persistent (permDeniedV (GF := GF) Γ L₀ tok ps) := by
+  unfold permDeniedV; infer_instance
+
+/-- **What a refused request's description `d` says** (persistent; the request needs the permissions `ps`): a denial's
+(`permissionDeniedDesc`), that the store denies the token's principal one of them; an empty user's (`userEmptyDesc`:
+no token was given), that auth is on. Any other description, nothing. -/
+def refusalWhyV (Γ : DistView) (L₀ : List EntryModel) (tok : Option GoString) (ps : List apply.Perm3)
+    (d : GoString) : IProp GF :=
+  iprop((⌜d = go_etcd_io.etcd.cache.v3.permissionDeniedDesc⌝ → permDeniedV Γ L₀ tok ps) ∗
+    (⌜d = go_etcd_io.etcd.cache.v3.userEmptyDesc⌝ → authOnV Γ L₀))
+
+instance refusalWhyV_persistent (Γ : DistView) (L₀ : List EntryModel) (tok : Option GoString)
+    (ps : List apply.Perm3) (d : GoString) : Persistent (refusalWhyV (GF := GF) Γ L₀ tok ps d) := by
+  unfold refusalWhyV; infer_instance
+
 /-! ## The entries -/
 
-/-- **The auth-on `KV/Put` entry of `Γ`** (`client.etcdPutSpecOnW` at the view; the update told C2's grant). -/
+/-- **The auth-on `KV/Put` entry of `Γ`** (`client.etcdPutSpecOnWhyW` at the view; the update told C2's grant). A
+failure's description says, for a put with no lease, why the request was refused (`refusalWhyV`, past `L₀`). -/
 def etcdPutSpecVOn (Γ : DistView) :
     GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable⌝ ∗
-      (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
-        kvAu1G Γ.kv (kvOpStep (.put o))
-          (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
+    iprop(∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
+      (□ ∀ d, (⌜o.leaseID = W64 0⌝ → refusalWhyV Γ L₀ (auth.mdTokenOf md) (apply.putPerms o) d) -∗ Ψe d) ∗
+      ⌜o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable⌝ ∗
+      kvAu1G Γ.kv (kvOpStep (.put o))
+        (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrPut o) L₀) Q ∗
       ∀ m : PutRespM, putStOkVOn o Q m -∗
         writeGrantVOn Γ.cl Γ.kv (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
 
@@ -277,26 +324,19 @@ def rangeAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Opt
 
 /-! ## The entry -/
 
-/-- **The auth-on `KV/Range` entry of `Γ` at member `mid`** (`client.etcdRangeSpecOnW` at the view; `L₀` a lower
-bound of the requested log for the read's floor). -/
+/-- **The auth-on `KV/Range` entry of `Γ` at member `mid`** (`client.etcdRangeSpecOnWhyW` at the view; `L₀` a
+lower bound of the requested log for the read's floor). A failure's description says, for a linearizable read, why the
+request was refused (`refusalWhyV`, past `L₀`; a serializable read's checks have no floor). -/
 def etcdRangeSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
+    iprop(∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
+      (□ ∀ d, (⌜o.base.serializable = false⌝ →
+        refusalWhyV Γ L₀ (auth.mdTokenOf md) [(o.key, o.base.rangeEnd, .read)] d) -∗ Ψe d) ∗
       (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜o.base.serializable = false⌝ ∗ kvReadAu Γ.kv Q)) ∗
       ∀ m : RangeRespM, rangeStOkV o Q m -∗ rangeAuthedV Γ mid L₀ (auth.mdTokenOf md) o -∗ Φ m)
 
 /-! ### From `AuthOnLease` -/
-
-/-- **A principal's user at the view** (persistent; `hdrBindV` without the empty user): the call's token is `token`,
-and either the log binds it to `u`, or it has the simple shape at index `0` (a member's own internal token). -/
-def principalBindV (cl : Option Cluster) (tok : Option GoString) (u : GoString) : IProp GF :=
-  iprop(∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokCmtV cl token u))
-
-instance principalBindV_persistent (cl : Option Cluster) (tok : Option GoString) (u : GoString) :
-    Persistent (principalBindV (GF := GF) cl tok u) := by
-  unfold principalBindV; infer_instance
 
 /-- **A passed lease check at the view** (`leaseCheckFrom` at `.on γa`, the principal bound by `principalBindV`). -/
 def leaseCheckV (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString) (n : Nat)
