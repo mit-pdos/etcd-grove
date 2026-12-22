@@ -346,6 +346,15 @@ theorem membership.rcVerTok_some (c : Loc) (γcv : GName) (b : Bool) :
 def membership.verRet (v : Loc) (h : Option (GName × Bool)) : Prop :=
   ∀ (γcv : GName) (b : Bool), h = some (γcv, b) → (v = null ↔ b = false)
 
+/-- **A cluster with a version keeps one** (persistent; #102 item 11, 2026-12-22): of an answer `v` of `Version()` that is
+not nil, what a later call is lent (`rcVerTok`) to answer one again (`verRet`). `getMembersVersions` and
+`updateClusterVersionV3` read `Version()` twice and dereference the second answer. -/
+def membership.verKept (c v : Loc) : IProp GF :=
+  iprop(⌜v = null⌝ ∨ ∃ γcv : GName, □ membership.rcVerTok c (some (γcv, true)))
+
+instance membership.verKept_persistent (c v : Loc) : Persistent (membership.verKept (GF := GF) c v) := by
+  unfold membership.verKept; infer_instance
+
 /-- **The cluster `c` with the members' peer URLs `U`** (persistent; T4, 2026-12-05): its mutex, guarding
 `rcLockInv c γcv U` at some version name `γcv`. -/
 def membership.isRaftClusterU (c : Loc) (U : w64 → Option (List GoString)) : IProp GF :=
