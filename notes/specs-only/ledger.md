@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: the endpoint watch's read update learns the past after the read (#102 item 7; zeldovich-proving-3, branch `p3-naming-ep/2026-12-22`)
+
+- **Spec.** `epWatchAU` (`client/v3/naming/EpDefs.lean`), the premise of `endpointManager.NewWatchChannel.spec`, `endpointManager.watch.spec`
+  and `builder.Build.spec`.
+- **Defect.** No caller could supply it: the update's result was `kvPast γ σ`, which only the KV's invariant (`kvInv`) can
+  give, and that invariant is in use while the update runs (the mask excludes `kvN`).
+- **Evidence.** The naming workload's proof: a prefix's owner has the KV's state (`etcdKV`) in its own invariant and learns there
+  a lower bound of the shared history, not that a committed log has that state.
+- **Change.** The caller chooses what it learns of each state read (`Q σ`, persistent) and shows, outside the update, `Q σ ={⊤}=∗
+  kvPast γ σ`. `epWatch_elem` becomes a fancy update. New law `kvPast_between` (`client/v3/KVPast.lean`): a state between a past
+  one and the KV's state now is one of the past, since a committed entry adds at most one revision. Discharged for a prefix's owner
+  on the workload's branch (`epWatchAU_of_pfx`).
+- **Decision.** Ours (untrusted; no statement of a landed spec changes).
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session
