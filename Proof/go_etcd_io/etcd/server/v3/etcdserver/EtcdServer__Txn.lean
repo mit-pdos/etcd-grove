@@ -462,6 +462,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
   · isplitr; · iexact Ptxn
     isplitr; · iexact Hlgn
     isplitr; · iexact Hrt
+    isplitr; · iexact HrC
     iframe HP Hw
   iintro !> HP
   -- `success := err == nil`
@@ -503,7 +504,7 @@ theorem EtcdServer.Txn.wp_proof
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
-  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #HrtU, %Hro2, %Hdpt, #HF, Hnp⟩
+  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #HrtU, #HrC, %Hro2, %Hdpt, #HF, Hnp⟩
   ihave #Hrt := txn.txnRequestIsU_base r t $$ HrtU
   ihave #HtU := HrtU
   iunfold txn.txnRequestIsU at HtU

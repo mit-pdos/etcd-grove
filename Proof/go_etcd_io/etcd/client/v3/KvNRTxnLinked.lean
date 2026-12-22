@@ -47,6 +47,7 @@ theorem txn_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIsU r cs ts es ∗ txnReqWire r ts es ∗
+        (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
         ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML ρ.kv.au ρ.kv.lm wl d (.txn cs ts es)⌝ ∗
         □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
@@ -77,7 +78,7 @@ theorem txn_end_to_endNRL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
                     ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) else
                 iprop(txnErrOk E ρ F t e ∗ txnErrDesc t (opDepQ d) err))) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, %Hin, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, #HrC, %Hin, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
     EtcdServer.wp_Txn EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -202,7 +203,7 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iunfold etcdTxnSpecMWl at Hspec
   icases Hspec with ⟨%Hwl, Hspec⟩
   iunfold etcdTxnSpecM, etcdTxnSpecMW at Hspec
-  icases Hr with ⟨#Hreq, #Hw, -⟩
+  icases Hr with ⟨#Hreq, #Hw, #HrC⟩
   ihave ⟨%ts, %es, #Htq, #Htw, %Hmod⟩ := txnReq_of_requestIs r t $$ [$Hreq $Hw]
   -- (kvscw P4, #84) the handler's check is the model's refusal but for a put's value or lease error
   cases hr : txnRefusalM ρ.kv.au t with

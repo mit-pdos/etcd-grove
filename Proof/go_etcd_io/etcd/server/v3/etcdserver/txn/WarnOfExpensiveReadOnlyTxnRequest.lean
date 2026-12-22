@@ -41,7 +41,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
     (hGen : txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG)) :
     txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) := by
   intro lg d now r t resp err P
-  wp_start as ⟨#Hlg, #Hr, HP, Hresp⟩
+  wp_start as ⟨#Hlg, #Hr, #HrC, HP, Hresp⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
   · iPkgInit
@@ -59,7 +59,8 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
     iexact HP
   (try wp_auto)
   wp_apply (hLog r t) $$ [] as %rs #Hrs
-  · iframe #; iapply txn.txnRequestIs_weak $$ Hr
+  · isplitl []; · iapply txn.txnRequestIs_weak $$ Hr
+    iexact HrC
   (try wp_auto)
   wp_apply hNil
   wp_join iprop(∃ rs : GoString, resp_ptr ↦ rs ∗ txnResponse_ptr ↦ resp ∗ P)
@@ -82,8 +83,10 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
       isplitl []; · ipureintro; decide
       ipureintro; simp
     wp_for IH
-    wp_if_destruct
-    · have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn, by simpa using Hif⟩
+    by_cases Hif : sint.Z n < sint.Z sl.len
+    · have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len := ⟨Hn, Hif⟩
+      simp only [decide_eq_true Hif, decide_true, ↓reduceIte]
+      (try wp_auto)
       simp only [Hbnd, _root_.and_self, ↓reduceIte]
       have Hlt : sint.nat n < ps.length := by have := Hsll.1; word
       obtain ⟨p, Hp⟩ : ∃ p, ps[sint.nat n]? = some p := ⟨_, List.getElem?_eq_getElem Hlt⟩
@@ -172,7 +175,9 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
         iexists n + W64 1, p, rsl, ss
         iframe
         ipureintro; exact ⟨by word, Hsb⟩
-    · (try wp_auto)
+    · rw [decide_eq_false Hif]
+      simp only [false_neq_true, decide_false, Bool.false_eq_true, decide_true, ↓reduceIte]
+      (try wp_auto)
       wp_apply _root_.Perennial.strings.wp_Join_owned_bounded _ _ go!" " 42 Hsb
         (by unfold maxAddr _root_.Perennial.strings.joinMax; simp) $$ [$Hss] as Hss
       (try wp_auto)

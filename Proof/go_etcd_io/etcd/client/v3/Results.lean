@@ -1304,7 +1304,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbRangeRequest (GF := GF)).recv r o = iprop(txn.rangeRequestIs r o ∗
     ∃ c : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r c) from rfl]
-  icases Hr with ⟨#Hr, -⟩
+  icases Hr with ⟨#Hr, #HrC⟩
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
@@ -1869,7 +1869,7 @@ theorem etcd_txnHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iunfold etcdTxnSpecMWl at Hspec
   icases Hspec with ⟨%Hwl, Hspec⟩
   iunfold etcdTxnSpecM, etcdTxnSpecMW at Hspec
-  icases Hr with ⟨#Hreq, #Hw, -⟩
+  icases Hr with ⟨#Hreq, #Hw, #HrC⟩
   ihave ⟨%ts, %es, #Htq, #Htw, %Hmod⟩ := txnReq_of_requestIs r t $$ [$Hreq $Hw]
   -- (kvscw P4, #84) the handler's check is the model's refusal but for a put's value or lease error
   cases hr : txnRefusalM ρ.kv.au t with

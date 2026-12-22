@@ -43,6 +43,7 @@ package's `applyErrIs`, a safe map key, an `Error()` that returns).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 -- `InvServer`'s high-priority `TypeRepr` of `EtcdServer`: without it `NewKVServer` finds
@@ -737,7 +738,8 @@ theorem checkErr_srvErrOk (e : CheckErr) (err : GoInterface) :
 /-- **The server's `Range`** on a checked request (one conjunct of `raftKV`). -/
 def kvRangeOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.rangeRequestIs r o ∗ ⌜rangeReqOk o ∧ A.pre (.range o)⌝ }}
+      {{ A.call ctx ∗ txn.rangeRequestIs r o ∗ (∃ rc : EtcdPb.RangeReqC, EtcdPb.rangeReqRoC r rc) ∗
+          ⌜rangeReqOk o ∧ A.pre (.range o)⌝ }}
         (App (App (Val (srvM s go!"Range")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.range o) (structFieldRef etcdserverpb.RangeResponse go!"Header" resp)
@@ -767,7 +769,7 @@ def kvDeleteOk (s : Loc) (A : KVAns GF) : IProp GF :=
 within `maxTxnOpsOk` gives it, `txnDepthOk_of_check`). -/
 def kvTxnOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (cs : List CmpModel) (ts es : List ReqOp) (n : Int),
-      {{ A.call ctx ∗ txnReqIsU r cs ts es ∗
+      {{ A.call ctx ∗ txnReqIsU r cs ts es ∗ (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) ∗
           ⌜txnReqOk n cs ts es ∧
             (∀ t, txnModelOf cs ts es = some t → apply.txnDepthOk t) ∧
             intervalsOk ts ∧ intervalsOk es ∧ A.pre (.txn cs ts es)⌝ }}

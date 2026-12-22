@@ -633,7 +633,7 @@ theorem kvRangeOk_of_serverNR [_root_.Perennial.context.Assumptions] (hRange : E
       kvRangeOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb, #Hcca⟩
   iunfold kvRangeOk
-  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, #HrC, %Hok⟩ HΦ
   simp only [srvKVAnsNR, srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, -⟩
   ihave #Hdep' := kvDep_of_depM ρ.kv.au s E ρ γr tok d $$ Hdep
@@ -728,7 +728,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
       kvTxnOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb, #Hcca⟩
   iunfold kvTxnOk
-  iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
+  iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, #HrC, %Hok⟩ HΦ
   obtain ⟨Hck, Hdp, HivT, HivE, Hin, Hro⟩ := Hok
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
   simp only [srvKVAnsNR, srvKVAnsM] at Hin ⊢

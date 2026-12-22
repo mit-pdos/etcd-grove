@@ -310,7 +310,9 @@ theorem v3rpc.logUnaryRequestStats.wp_proof
     · subst hq
       wp_auto
       wp_apply (size_at wp_Size pbRangeReqC hRangeReq etcdserverpb.RangeRequest.ty rfl l' cq (rangeReqRoC l' cq) .rfl) $$ [$Hpb $Hrc] as %n1 -
-      wp_apply (wp_RangeStr l' o) $$ [$Hro] as %s1 -
+      ihave #HrcE : iprop(∃ rc : RangeReqC, rangeReqRoC l' rc) $$ []
+      · iexists cq; iexact Hrc
+      wp_apply (wp_RangeStr l' o) $$ [$Hro $HrcE] as %s1 -
       by_cases hl : l = null
       · subst hl
         wp_auto
@@ -510,7 +512,9 @@ theorem v3rpc.logUnaryRequestStats.wp_proof
         rw [decide_eq_false Hif]
         simp only [false_neq_true, decide_false, Bool.false_eq_true, decide_true, ↓reduceIte]
         wp_auto
-        wp_apply (wp_NewTxn l' tm) $$ [$Hrt] as %ts #Hts
+        ihave #HrcE : iprop(∃ rc : TxnReqC, txnReqRoC l' rc) $$ []
+        · iexists cq; iexact Hrc
+        wp_apply (wp_NewTxn l' tm) $$ [$Hrt $HrcE] as %ts #Hts
         iunfold txn.stringerOk at Hts
         icases Hts with ⟨%si, %Hsi, #Hts⟩
         simp only [interface.mkOk, GoInterface.ok.injEq] at Hsi
@@ -553,7 +557,9 @@ theorem v3rpc.logUnaryRequestStats.wp_proof
         rw [decide_eq_false Hif]
         simp only [false_neq_true, decide_false, Bool.false_eq_true, decide_true, ↓reduceIte]
         wp_auto
-        wp_apply (wp_NewTxn l' tm) $$ [$Hrt] as %ts #Hts
+        ihave #HrcE : iprop(∃ rc : TxnReqC, txnReqRoC l' rc) $$ []
+        · iexists cq; iexact Hrc
+        wp_apply (wp_NewTxn l' tm) $$ [$Hrt $HrcE] as %ts #Hts
         iunfold txn.stringerOk at Hts
         icases Hts with ⟨%si, %Hsi, #Hts⟩
         simp only [interface.mkOk, GoInterface.ok.injEq] at Hsi

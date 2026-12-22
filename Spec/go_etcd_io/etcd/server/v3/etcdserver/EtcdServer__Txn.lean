@@ -4,6 +4,7 @@ Lean-first (no Rocq counterpart); the request path's unit 3b (2026-10-12).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
@@ -28,7 +29,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`Txn(ctx, r)`, in the server's auth mode** (the auth component's stage 4; it replaces
-`spec`, `specOn` and `specOnR`). `t` is the transaction `r` describes.
+`spec`, `specOn` and `specOnR`). `t` is the transaction `r` describes; `r` is frozen, its unknown fields well-formed
+(`txnReqRoC`: a slow read-only transaction logs its `String()`).
 
 *Read-only* (`txnReadonly t`): the read path. A linearizable read waits for the read index, then
 `doSerialize` runs the auth check (`CheckTxnAuth`) and the txn package's read. The caller also
@@ -93,6 +95,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
       srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
       traceutil.ownTraceOpt ot te ∗ txn.txnRequestIsU r t ∗
+      (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) ∗
       ⌜txn.txnReadonly t = true → txn.txnGetsOk t ∧ E.authMode ≠ .any⌝ ∗
       ⌜txn.txnReadonly t = false → apply.txnDepthOk t⌝ ∗ srvApi.kvLogLb E.γs F ∗
       (if txn.txnReadonly t then

@@ -13,6 +13,7 @@ header's id fields). The server's read-only `Txn` passes a response even on the 
 -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
 
 @[expose] public section
@@ -34,13 +35,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `WarnOfExpensiveReadOnlyTxnRequest(lg, d, now, r, resp, err)`, with a logger, the request `r`
-(`txnRequestIs`), and a nil response or one whose responses it can read (`txnRespShow`) and
+(`txnRequestIs`), frozen (`txnReqRoC`: its `String()` reads the unknown fields), and a nil response or one whose responses it can read (`txnRespShow`) and
 `proto.Size` of which returns lent `P`: it returns, `P` given back. -/
 abbrev txn.WarnOfExpensiveReadOnlyTxnRequest.spec : Prop :=
   ∀ (lg : Loc) (d : time.Duration) (now : time.Time) (r : Loc) (t : TxnModel) (resp : Loc)
     (err : GoInterface) (P : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗ zapLoggerOk lg ∗
-      txn.txnRequestIs r t ∗ P ∗
+      txn.txnRequestIs r t ∗ (∃ rc : EtcdPb.TxnReqC, EtcdPb.txnReqRoC r rc) ∗ P ∗
       (⌜resp = null⌝ ∨ txn.txnRespShow resp ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #resp) P) }}
     (App (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyTxnRequest)) (Val #lg)) (Val #d))
