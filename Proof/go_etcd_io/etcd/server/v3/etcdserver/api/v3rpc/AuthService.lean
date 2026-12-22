@@ -94,6 +94,14 @@ def authHistAuT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗ histAu1 ρ.raft ρ.kv G rq Q)
 
+/-- **`authHistAuT` for any of the requests `rq m` a handler may propose** (`C`; `UserAdd`'s and
+`UserChangePassword`'s, whose model has the hash the handler computes; #101 item 6, 2026-12-22): the header's binding
+`G` is chosen once for all of them, so that the unspent update can be given back (`adminHistAuF_restore`). -/
+def authHistAuTF {M : Type} (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
+    ∀ m : M, ⌜C m⌝ → histAu1 ρ.raft ρ.kv G (rq m) Q)
+
 end defsHF
 
 section defs
@@ -118,8 +126,8 @@ def etcdUserAddSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) :
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel), ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
       srvReqLogLb ρ.raft L₀ ∗
-      (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
-        authHistAuT T E ρ (auth.mdTokenOf md) (irrUserAdd um) Q) ∗
+      authHistAuTF T E ρ (auth.mdTokenOf md)
+        (fun um : apply.UserAddModel => um.name = m.name ∧ um.noPassword = false ∧ um.pwSure) irrUserAdd Q ∗
       (userAddReplied T E ρ (auth.mdTokenOf md) m.name Q L₀ -∗ Φ ()))
 
 end defsHF
@@ -464,8 +472,8 @@ def etcdUserChangePasswordSpecW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqName
       (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel),
       srvReqLogLb ρ.raft L₀ ∗
-      (∀ cm : apply.ChangePasswordModel, ⌜changePwProposed m.name m.password m.hashedPassword cm⌝ →
-        authHistAuT T E ρ (auth.mdTokenOf md) (irrUserChangePassword cm) Q) ∗
+      authHistAuTF T E ρ (auth.mdTokenOf md) (changePwProposed m.name m.password m.hashedPassword)
+        irrUserChangePassword Q ∗
       (∀ c : EtcdPb.AuthUserChangePasswordRespC, changePwReplied T E ρ (auth.mdTokenOf md) m Q L₀ -∗ Φ c))
 
 end defsHF
@@ -504,6 +512,20 @@ theorem adminHistAu_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : 
   iframe H
   iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
 
+/-- `adminHistAu_of_tok` for any of the requests `rq m`. -/
+theorem adminHistAuF_of_tok {M : Type} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) :
+    srvReqLogLb ρ.raft L₀ ∗ authHistAuTF (GF := GF) (srvTLSId s) E ρ tok C rq Q ⊢
+      adminHistAuF s E ρ tok C rq Q L₀ := by
+  unfold authHistAuTF adminHistAuF
+  iintro ⟨#HL₀, %G, #Hc, H⟩
+  isplitr
+  · iexact HL₀
+  iexists G
+  isplitr
+  · iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
+  iexact H
+
 /-- **Today's update is one** (`G := hdrBoundT …`; #92 7730059901). -/
 theorem authHistAuT_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
@@ -530,8 +552,8 @@ success: `appliedOkM true`'s `adminDoneM`, the log's bound, the publication, the
 determinacy and the history update's result, the header's bound). -/
 theorem adminOutOn_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (F : mvcc.Log) (T : go.GoType) (l : Loc) (err : GoInterface) :
-    adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) T l err ⊢
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (l : Loc) (err : GoInterface) :
+    adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T l err ⊢
       authSlot s E ∗
         (⌜err = GoInterface.nil⌝ -∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀) := by
   iintro H
@@ -556,16 +578,16 @@ theorem adminOutOn_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Op
 back and, on `nil`, the reply. -/
 theorem authWrapOut_admin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel)
-    (F : mvcc.Log) (T : go.GoType) (resp : Loc) (err : GoInterface) :
-    authWrapOut (adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) T) resp err ⊢
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (resp : Loc) (err : GoInterface) :
+    authWrapOut (adminOutOn s E ρ tok rq F (adminQhL ρ.raft.raft.log ρ.kv rq Q L₀) U T) resp err ⊢
       authSlot s E ∗
         (⌜err = GoInterface.nil⌝ -∗ adminReplied (srvTLSId s) E ρ tok rq Q L₀) := by
   iintro H
   iunfold authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -, %e0, %He0, H⟩)
   · subst He
-    iapply (adminOutOn_reply s E ρ tok rq Q L₀ F T resp GoInterface.nil) $$ H
-  · ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F T null e0 $$ H
+    iapply (adminOutOn_reply s E ρ tok rq Q L₀ F U T resp GoInterface.nil) $$ H
+  · ihave ⟨Hs, -⟩ := adminOutOn_reply s E ρ tok rq Q L₀ F U T null e0 $$ H
     iframe Hs
     iintro %He
     exact absurd He Hr.2
@@ -574,10 +596,10 @@ theorem authWrapOut_admin (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : O
 `appliedOkM`, `dispatchAnswer_admin_ro`). -/
 theorem adminOutOn_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (F : mvcc.Log)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (l : Loc)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I) :
-    adminOutOn s E ρ tok rq F Qh T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝ := by
+    adminOutOn s E ρ tok rq F Qh U T l GoInterface.nil ⊢ ∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝ := by
   iintro H
   iunfold adminOutOn at H
   icases H with ⟨-, -, H⟩
@@ -601,20 +623,20 @@ theorem ro_of_topUf (I : PbTypeC GF) (l : Loc) :
 (#101 item 6; the answer kept). -/
 theorem authWrapOut_admin_ro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF)
-    (F : mvcc.Log) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
+    (F : mvcc.Log) (U : IProp GF) (T : go.GoType) (I : PbTypeC GF) (C : Type) (roC : Loc → C → IProp GF)
     [∀ l c, Persistent (roC l c)] (resp : Loc) (err : GoInterface)
     (hT : adminRespTy (apply.dispatchKind rq) = some T)
     (hI : adminRespC (GF := GF) (apply.dispatchKind rq) = some I)
     (hro : ∀ l, iprop(∃ c : I.data.C, I.data.roC l c ∗ ⌜apply.topUfNil I c⌝) ⊢ iprop(∃ c : C, roC l c)) :
-    authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ⊢
-      authWrapOut (adminOutOn s E ρ tok rq F Qh T) resp err ∗
+    authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ⊢
+      authWrapOut (adminOutOn s E ρ tok rq F Qh U T) resp err ∗
         iprop(∀ _ : err = GoInterface.nil, ∃ c : C, roC resp c) := by
   apply BI.persistent_entails_left
   iintro H
   iunfold authWrapOut at H
   icases H with (⟨%He, H⟩ | ⟨%Hr, -⟩)
   · subst He
-    ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh T I resp hT hI $$ H
+    ihave #Hro := adminOutOn_ro s E ρ tok rq F Qh U T I resp hT hI $$ H
     ihave #Hro' := hro resp $$ Hro
     iintro %_
     iexact Hro'
@@ -669,6 +691,20 @@ theorem authHistAuT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) 
   iframe HT Hc
 
 open Iris.ProofMode in
+/-- `authHistAuT_mono` for any of the requests `rq m`. -/
+theorem authHistAuTF_mono {M : Type} (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (C : M → Prop) (rq : M → apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    iprop(□ (T1 -∗ T2)) ∗ authHistAuTF T2 E ρ tok C rq Q ⊢ authHistAuTF T1 E ρ tok C rq Q := by
+  unfold authHistAuTF
+  iintro ⟨#HT, %G, #Hc, H⟩
+  iexists G
+  isplitr
+  · iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
+      (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+    iframe HT Hc
+  iexact H
+
+open Iris.ProofMode in
 /-- (O2) **`Auth.UserAdd`'s spec is antitone in the TLS fact**: a registration at `T1` serves a
 caller at `T2` when `T1` gives `T2` (`isGrpcRpcMd_mono`). -/
 theorem etcdUserAddSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (md : GrpcMd)
@@ -682,10 +718,8 @@ theorem etcdUserAddSpecW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNa
   · ipureintro; exact hl
   iframe HL₀
   isplitl [Ha]
-  · iintro %um %h
-    iapply authHistAuT_mono T1 T2
-    iframe HT
-    iapply Ha $$ %um %h
+  · iapply authHistAuTF_mono T1 T2
+    iframe HT Ha
   iintro Hr
   iapply Hk
   iapply userAddReplied_mono T1 T2
