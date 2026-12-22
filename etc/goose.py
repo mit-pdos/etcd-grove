@@ -775,6 +775,8 @@ PROJECTS = [
         # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
         # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
         + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        # (#102 item 9, 2026-12-22) `NewHealthHandler`'s `json.Marshal(h)` of a `Health` (two strings), as `Versions`
+        + ["go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp.Health"]
         # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
         # `*version.DowngradeInfo` (the server's), the `Versions` precedent
         + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
