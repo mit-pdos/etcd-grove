@@ -778,6 +778,9 @@ PROJECTS = [
         # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
         # `*version.DowngradeInfo` (the server's), the `Versions` precedent
         + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
+        # (#102 item 7, 2026-12-22) the value of an endpoint's key (`endpointManager`'s `json.Marshal` of a
+        # `*Update` and `json.Unmarshal`s into one)
+        + ["go.etcd.io/etcd/client/v3/naming/endpoints/internal.Update"]
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.
@@ -837,6 +840,11 @@ PROJECTS = [
             # (#101 item 8, 2026-12-21) with bodies (client/v3/ordering.toml): the ordering KV etcd_safe's
             # kv workload wraps its clients' namespaced KV in
             "go.etcd.io/etcd/client/v3/ordering",
+            # (#102 item 7, 2026-12-22) with bodies: the endpoints of a service (naming/endpoints.toml),
+            # their JSON value (naming/endpoints/internal.toml), their gRPC resolver (naming/resolver.toml)
+            "go.etcd.io/etcd/client/v3/naming/endpoints",
+            "go.etcd.io/etcd/client/v3/naming/endpoints/internal",
+            "go.etcd.io/etcd/client/v3/naming/resolver",
             # with bodies (client/v3/experimental/recipes.toml): barrier, double barrier, queue,
             # priority queue, RWMutex
             "go.etcd.io/etcd/client/v3/experimental/recipes",
