@@ -1,7 +1,8 @@
 /-
 **The health handlers' vocabulary** (`server/etcdserver/api/etcdhttp/health.go`; #102 item 9, 2026-12-22): what a
 registered check, a health function and the address's protocol are for the handlers, over a fact of the caller's
-choice for each outcome. Definitions and proved lemmas only. Lean-first.
+choice for each outcome, which may be about the request (its ticket `γk`: "this member has caught up with what the
+client had read before it sent the request" is). Definitions and proved lemmas only. Lean-first.
 * `healthNameOk k`: a check's name (or a registry's type) made of lower-case letters and underscores.
 * `healthCheckOk Rs V f`: the check `f`, borrowing `Rs`, whose outcome `b` gives the fact `V b`.
 * `healthRegOk Rs V reg ct m`: a registry of checks, all registered.
@@ -141,29 +142,30 @@ variable [sem : go.Semantics]
 
 /-- **A registered check `f`** (persistent): called on a request's context (`http.srvReqCtxOk`), any number of times,
 borrowing `Rs` each time, it returns `nil` with the persistent fact `V true`, or an error whose `Error()` returns
-with `V false`. `Rs` is all a check has of the server: a check that reads the store relies on the backend never
+with `V false`. The facts are about the request being answered, of the ticket `γk` (`http.Proto.resp`'s), which the code
+does not see: the check is proved for any. `Rs` is all a check has of the server: a check that reads the store relies on the backend never
 being closed while requests are served, and the resource that says so must be in its `Rs` (or in `f`'s contract). -/
-def etcdhttp.healthCheckOk (Rs : IProp GF) (V : Bool → IProp GF) (f : GoFunc) : IProp GF :=
-  iprop(□ ∀ (ctx : GoInterfaceOk) (Φ : val → IProp GF), http.srvReqCtxOk ctx -∗ Rs -∗
-    (∀ err : GoInterface, Rs -∗ ((⌜err = GoInterface.nil⌝ ∗ □ V true) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗ □ V false)) -∗ Φ #err) -∗
+def etcdhttp.healthCheckOk (Rs : IProp GF) (V : GName → Bool → IProp GF) (f : GoFunc) : IProp GF :=
+  iprop(□ ∀ (γk : GName) (ctx : GoInterfaceOk) (Φ : val → IProp GF), http.srvReqCtxOk ctx -∗ Rs -∗
+    (∀ err : GoInterface, Rs -∗ ((⌜err = GoInterface.nil⌝ ∗ □ V γk true) ∨
+      (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗ □ V γk false)) -∗ Φ #err) -∗
     WP (App (Val #f) (Val #(GoInterface.ok ctx))) {{ Φ }})
 
-instance etcdhttp.healthCheckOk_persistent (Rs : IProp GF) (V : Bool → IProp GF) (f : GoFunc) :
+instance etcdhttp.healthCheckOk_persistent (Rs : IProp GF) (V : GName → Bool → IProp GF) (f : GoFunc) :
     Persistent (etcdhttp.healthCheckOk Rs V f) := by
   unfold etcdhttp.healthCheckOk; infer_instance
 
 /-- **The registry `reg` of type `ct`, its checks `m` all registered** (persistent: `HandleHealth` registers every
 check before a handler runs, and nothing after): its fields and its map read-only, its type and its checks' names
-plain (`healthNameOk`), and each check `k` with its contract, borrowing `Rs`, of the outcome facts `V k`. -/
-def etcdhttp.healthRegOk (Rs : IProp GF) (V : GoString → Bool → IProp GF) (reg : Loc) (ct : GoString)
+plain (`healthNameOk`), and each check `k` with its contract, borrowing `Rs`, of the outcome facts `V γk k`. -/
+def etcdhttp.healthRegOk (Rs : IProp GF) (V : GName → GoString → Bool → IProp GF) (reg : Loc) (ct : GoString)
     (m : GMap GoString GoFunc) : IProp GF :=
   iprop(∃ mp : Loc, structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.CheckRegistry go!"checkType" reg ↦□ ct ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.CheckRegistry go!"checks" reg ↦□ mp ∗ mp ↦${DFrac.discard} m ∗
     ⌜etcdhttp.healthNameOk ct ∧ ∀ k, (m !! k).isSome → etcdhttp.healthNameOk k⌝ ∗
-    □ ∀ (k : GoString) (f : GoFunc), ⌜(m !! k) = some f⌝ -∗ etcdhttp.healthCheckOk Rs (V k) f)
+    □ ∀ (k : GoString) (f : GoFunc), ⌜(m !! k) = some f⌝ -∗ etcdhttp.healthCheckOk Rs (fun γk => V γk k) f)
 
-instance etcdhttp.healthRegOk_persistent (Rs : IProp GF) (V : GoString → Bool → IProp GF) (reg : Loc)
+instance etcdhttp.healthRegOk_persistent (Rs : IProp GF) (V : GName → GoString → Bool → IProp GF) (reg : Loc)
     (ct : GoString) (m : GMap GoString GoFunc) : Persistent (etcdhttp.healthRegOk Rs V reg ct m) := by
   unfold etcdhttp.healthRegOk; infer_instance
 
@@ -181,40 +183,41 @@ instance etcdhttp.healthVerdict_persistent (G : Bool → IProp GF) (st : GoStrin
   unfold etcdhttp.healthVerdict; infer_instance
 
 /-- **A function `newHealthHandler` takes** (persistent; `runHealthChecks` of a registry's checks): of a request the
-server handed a handler, borrowing `Rs`, it returns a `HealthStatus` with its verdict on `G`. As `healthCheckOk`,
+server handed a handler, of any ticket `γk`, borrowing `Rs`, it returns a `HealthStatus` with its verdict on `G γk`. As `healthCheckOk`,
 what it needs of the server (that the backend is never closed) is in `Rs`. -/
-def etcdhttp.healthFnOk (Rs : IProp GF) (G : Bool → IProp GF) (hf : GoFunc) : IProp GF :=
-  iprop(□ ∀ (r : Loc) (R : http.HReq) (rd : GoInterface) (Φ : val → IProp GF), http.reqAt r R rd -∗ Rs -∗
+def etcdhttp.healthFnOk (Rs : IProp GF) (G : GName → Bool → IProp GF) (hf : GoFunc) : IProp GF :=
+  iprop(□ ∀ (γk : GName) (r : Loc) (R : http.HReq) (rd : GoInterface) (Φ : val → IProp GF), http.reqAt r R rd -∗ Rs -∗
     (∀ h : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthStatus, Rs -∗
-      etcdhttp.healthVerdict G h.Status' -∗ Φ #h) -∗
+      etcdhttp.healthVerdict (G γk) h.Status' -∗ Φ #h) -∗
     WP (App (Val #hf) (Val #r)) {{ Φ }})
 
-instance etcdhttp.healthFnOk_persistent (Rs : IProp GF) (G : Bool → IProp GF) (hf : GoFunc) :
+instance etcdhttp.healthFnOk_persistent (Rs : IProp GF) (G : GName → Bool → IProp GF) (hf : GoFunc) :
     Persistent (etcdhttp.healthFnOk Rs G hf) := by
   unfold etcdhttp.healthFnOk; infer_instance
 
 /-- **A function `NewHealthHandler` takes** (persistent; `HandleHealth`'s and the gRPC proxy's): on a request's
-context, an empty set of excluded alarms, its own, and not serializable (a request has no query, `http.reqAt`),
-borrowing `Rs`, it returns a `Health` that is `"true"` only with `G true`, and otherwise gives `G false`. As
+context, of any ticket `γk`, an empty set of excluded alarms, its own, and not serializable (a request has no query, `http.reqAt`),
+borrowing `Rs`, it returns a `Health` that is `"true"` only with `G γk true`, and otherwise gives `G γk false`. As
 `healthCheckOk`, what it needs of the server (that the backend is never closed) is in `Rs`. -/
-def etcdhttp.healthHfuncOk (Rs : IProp GF) (G : Bool → IProp GF) (hf : GoFunc) : IProp GF :=
-  iprop(□ ∀ (ctx : GoInterfaceOk) (ex : Loc) (Φ : val → IProp GF), http.srvReqCtxOk ctx -∗
+def etcdhttp.healthHfuncOk (Rs : IProp GF) (G : GName → Bool → IProp GF) (hf : GoFunc) : IProp GF :=
+  iprop(□ ∀ (γk : GName) (ctx : GoInterfaceOk) (ex : Loc) (Φ : val → IProp GF), http.srvReqCtxOk ctx -∗
     ex ↦$ (∅ : GMap GoString Unit) -∗ Rs -∗
     (∀ h : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Health, Rs -∗
-      ((⌜h.Health' = go!"true"⌝ ∗ □ G true) ∨ (⌜h.Health' ≠ go!"true"⌝ ∗ □ G false)) -∗ Φ #h) -∗
+      ((⌜h.Health' = go!"true"⌝ ∗ □ G γk true) ∨ (⌜h.Health' ≠ go!"true"⌝ ∗ □ G γk false)) -∗ Φ #h) -∗
     WP (App (App (App (Val #hf) (Val #(GoInterface.ok ctx))) (Val #ex)) (Val #false)) {{ Φ }})
 
-instance etcdhttp.healthHfuncOk_persistent (Rs : IProp GF) (G : Bool → IProp GF) (hf : GoFunc) :
+instance etcdhttp.healthHfuncOk_persistent (Rs : IProp GF) (G : GName → Bool → IProp GF) (hf : GoFunc) :
     Persistent (etcdhttp.healthHfuncOk Rs G hf) := by
   unfold etcdhttp.healthHfuncOk; infer_instance
 
 /-- **The protocol `P` admits a health handler's answers at the path `p`**: `405` (not a `GET`) and, only with
-the outcome's fact, `200` (`G true`: the reply carries the checks' success) and `503` (`G false`), each of any body;
+the outcome's fact of the request's ticket, `200` (`G γk true`: the reply carries the checks' success) and `503`
+(`G γk false`), each of any body;
 and any of the headers the handlers set. -/
-def etcdhttp.healthProtoOk (P : http.Proto GF) (p : GoString) (G : Bool → IProp GF) : Prop :=
+def etcdhttp.healthProtoOk (P : http.Proto GF) (p : GoString) (G : GName → Bool → IProp GF) : Prop :=
   ∀ (R : http.HReq), R.path = p →
-    (∀ γk w, (⊢ P.resp R γk (W64 405) w) ∧ (□ G true ⊢ P.resp R γk (W64 200) w) ∧
-      (□ G false ⊢ P.resp R γk (W64 503) w)) ∧
+    (∀ γk w, (⊢ P.resp R γk (W64 405) w) ∧ (□ G γk true ⊢ P.resp R γk (W64 200) w) ∧
+      (□ G γk false ⊢ P.resp R γk (W64 503) w)) ∧
     ∀ hs : List (GoString × GoString),
       (∀ kv ∈ hs, kv.1 ∈ [go!"Allow", go!"Content-Type", go!"X-Content-Type-Options"]) → P.rhdr R hs
 

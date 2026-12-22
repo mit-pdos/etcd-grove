@@ -68,11 +68,11 @@ theorem etcdhttp.CheckRegistry.installRootHTTPEndpoint.wp_proof
   wp_apply hRoot reg ct DFrac.discard $$ [] as -
   · iframe #
   (try wp_auto)
-  wp_apply hNew H a Rs (etcdhttp.healthAll V (· ∈ ks)) _ (etcdhttp.healthRoot ct) lg _
+  wp_apply hNew H a Rs (fun γk => etcdhttp.healthAll (V γk) (· ∈ ks)) _ (etcdhttp.healthRoot ct) lg _
     (Hctok.last _) hproto $$ [] as %f ⟨%Hf, #Hh⟩
   · iframe Hlg
     unfold etcdhttp.healthFnOk
-    iintro !> %r %R %rd %Φ' #HR HRs HΦ'
+    iintro !> %γk %r %R %rd %Φ' #HR HRs HΦ'
     wp_auto
     wp_apply hQS r R rd go!"exclude" $$ [] as %em Hem
     · iframe #
@@ -87,7 +87,7 @@ theorem etcdhttp.CheckRegistry.installRootHTTPEndpoint.wp_proof
     (try wp_auto)
     have hmem : ∀ k, k ∈ fs ↔ k ∈ ks := fun k => (Hfs.2 k).trans (Hcs k)
     have hS : (fun k => k ∈ fs) = (fun k => k ∈ ks) := funext fun k => propext (hmem k)
-    wp_apply hRun Rs V reg ct m ctx fl fs _ (fun k hk => hks k ((hmem k).1 hk)) $$ [$Hfl $HRs] as %h ⟨-, HRs, #Hv⟩
+    wp_apply hRun Rs V γk reg ct m ctx fl fs _ (fun k hk => hks k ((hmem k).1 hk)) $$ [$Hfl $HRs] as %h ⟨-, HRs, #Hv⟩
     · iframe #
     (try wp_auto)
     rw [hS]

@@ -94,7 +94,7 @@ theorem etcdhttp.CheckRegistry.runHealthChecks.wp_proof
     (hBufString : bytes.Buffer.String.spec (GF := GF) (hG := hG))
     (hFprintf : fmt.Fprintf.spec (GF := GF) (hG := hG)) :
     etcdhttp.CheckRegistry.runHealthChecks.spec (GF := GF) (hG := hG) := by
-  intro Rs V reg ct m ctx sl ks dq hks
+  intro Rs V γk reg ct m ctx sl ks dq hks
   wp_start as ⟨#Hreg, #Hctx, Hsl, HRs⟩
   iunfold etcdhttp.healthRegOk at Hreg
   icases Hreg with ⟨%mp, #Hct, #Hmpf, #Hm, %Hnames, #Hchk⟩
@@ -109,7 +109,7 @@ theorem etcdhttp.CheckRegistry.runHealthChecks.wp_proof
     (fun i => iprop(∃ (x : GoString) (bs : List w8) (st : GoString), checkName_ptr ↦ x ∗
       h_ptr ↦ ({ Reason' := go!"", Status' := st } : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthStatus) ∗
       bytes.ownBuffer individualCheckOutput_ptr bs ∗ Rs ∗
-      etcdhttp.healthVerdict (etcdhttp.healthAll V (· ∈ ks.take i)) st))) $$ Hsl [checkName h Hb HRs]
+      etcdhttp.healthVerdict (etcdhttp.healthAll (V γk) (· ∈ ks.take i)) st))) $$ Hsl [checkName h Hb HRs]
   · iexists _, _, _
     iframe checkName h Hb HRs
     iunfold etcdhttp.healthVerdict
@@ -135,7 +135,7 @@ theorem etcdhttp.CheckRegistry.runHealthChecks.wp_proof
     wp_bind (App (Val #f) (Val _))
     ihave #Hf := Hchk $$ %k %f %hf
     iunfold etcdhttp.healthCheckOk at Hf
-    iapply Hf $$ %ctx %_ Hctx HRs
+    iapply Hf $$ %γk %ctx %_ Hctx HRs
     iintro %err HRs Herr
     wp_auto
     icases Herr with (⟨%herr, #HV⟩ | ⟨%herr, #Hes, #HV⟩)
@@ -176,7 +176,7 @@ theorem etcdhttp.CheckRegistry.runHealthChecks.wp_proof
       · iright
         isplitr
         · ipureintro; exact hst
-        iapply healthAll_mono V (· ∈ ks.take i) _ (fun k' h => List.mem_append_left _ h)
+        iapply healthAll_mono (V γk) (· ∈ ks.take i) _ (fun k' h => List.mem_append_left _ h)
         iexact Hv
     · cases err with
       | nil => exact absurd rfl herr
@@ -212,7 +212,7 @@ theorem etcdhttp.CheckRegistry.runHealthChecks.wp_proof
       iright
       isplitr
       · ipureintro; rfl
-      iapply healthAll_fail V _ k (List.mem_append_right _ (List.mem_singleton.2 rfl))
+      iapply healthAll_fail (V γk) _ k (List.mem_append_right _ (List.mem_singleton.2 rfl))
       iexact HV
   iintro ⟨%x0, %bs, %st, Hcn, Hh, Hb, HRs, #Hv⟩ Hsl
   rw [List.take_length]

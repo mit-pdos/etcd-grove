@@ -35,11 +35,11 @@ The checks may read the store, which relies on the backend never being closed wh
 resource that says so is in `Rs` (`healthCheckOk`). -/
 abbrev etcdhttp.CheckRegistry.installRootHTTPEndpoint.spec : Prop :=
   ∀ [_S : ExtSemantics Fs.fsExt] [_ok : Fs.FsSemOk] [_hX : HasExt Fs.fsExt]
-    (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (V : GoString → Bool → IProp GF) (reg mux lg : Loc)
+    (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (V : GName → GoString → Bool → IProp GF) (reg mux lg : Loc)
     (ct : GoString) (m : GMap GoString GoFunc) (regs : List (GoString × GoInterface))
     (sl : GoSlice) (ks : List GoString),
   (∀ k ∈ ks, (m !! k).isSome) → etcdhttp.healthRoot ct ∉ regs.map Prod.fst →
-  etcdhttp.healthProtoOk (H.proto a) (etcdhttp.healthRoot ct) (etcdhttp.healthAll V (· ∈ ks)) →
+  etcdhttp.healthProtoOk (H.proto a) (etcdhttp.healthRoot ct) (fun γk => etcdhttp.healthAll (V γk) (· ∈ ks)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗ zapLoggerOk lg ∗
       etcdhttp.healthRegOk Rs V reg ct m ∗ sl ↦*{DFrac.discard} ks ∗ http.muxOwn mux regs }}
     (App (App (App (Val (reg @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.CheckRegistry.ty @!! go!"installRootHTTPEndpoint")) (Val #lg)) (Val #mux)) (Val #sl))

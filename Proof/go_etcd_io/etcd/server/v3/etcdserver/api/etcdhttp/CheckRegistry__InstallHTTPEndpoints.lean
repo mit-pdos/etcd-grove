@@ -171,11 +171,11 @@ theorem etcdhttp.CheckRegistry.InstallHTTPEndpoints.wp_proof
     subst Hsub
     (try wp_auto)
     ipersist check
-    wp_apply hNew H a Rs (V k) _ (etcdhttp.healthSub ct k) lg _
+    wp_apply hNew H a Rs (fun γk => V γk k) _ (etcdhttp.healthSub ct k) lg _
       (hkn.last _) (hprotos k hk) $$ [] as %f ⟨%Hf, #Hh⟩
     · iframe Hlg
       unfold etcdhttp.healthFnOk
-      iintro !> %r %R %rd %Φ' #HR HRs HΦ'
+      iintro !> %γk %r %R %rd %Φ' #HR HRs HΦ'
       wp_auto
       wp_apply hCtx r R rd $$ [] as %ctx #Hctx
       · iframe #
@@ -185,7 +185,7 @@ theorem etcdhttp.CheckRegistry.InstallHTTPEndpoints.wp_proof
       · ipureintro; rfl
       iintro %cl ⟨Hcl, -⟩
       (try wp_auto)
-      wp_apply hRun Rs V reg ct m ctx _ [k] _ (fun k' hk' => by rw [List.mem_singleton.1 hk']; exact hk)
+      wp_apply hRun Rs V γk reg ct m ctx _ [k] _ (fun k' hk' => by rw [List.mem_singleton.1 hk']; exact hk)
         $$ [$Hcl $HRs] as %h ⟨-, HRs, #Hv⟩
       · iframe #
       (try wp_auto)

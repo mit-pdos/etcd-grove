@@ -130,7 +130,7 @@ theorem etcdhttp.newHealthHandler.wp_proof
   try wp_auto
   wp_bind (App (Val #hf) (Val _))
   iunfold etcdhttp.healthFnOk at Hf
-  iapply Hf $$ %r %R %rd %_ HR HRs
+  iapply Hf $$ %γk %r %R %rd %_ HR HRs
   iintro %h HRs #Hv
   wp_auto
   iunfold etcdhttp.healthVerdict at Hv
@@ -179,7 +179,7 @@ theorem etcdhttp.newHealthHandler.wp_proof
       iexists wi
       isplitr
       · ipureintro; rfl
-      iapply (write200 H (hWrite H) a wi R γk G (fun w => (Hresp γk w).2.1)) $$ HG
+      iapply (write200 H (hWrite H) a wi R γk (G γk) (fun w => (Hresp γk w).2.1)) $$ HG
     repeat (first
       | wp_apply hStr _ _ as %_ -
       | wp_apply hInt _ _ as %_ -

@@ -127,7 +127,7 @@ theorem etcdhttp.NewHealthHandler.wp_proof
   -- `h := hfunc(ctx, excludedAlarms, serializableFlag)`
   wp_bind (App (App (App (Val #hf) _) _) _)
   iunfold etcdhttp.healthHfuncOk at Hf
-  iapply Hf $$ %ctx %em %_ Hctx Hem HRs
+  iapply Hf $$ %γk %ctx %em %_ Hctx Hem HRs
   iintro %h HRs #Hv
   wp_auto
   wp_apply hMarshal h as %d Hd
