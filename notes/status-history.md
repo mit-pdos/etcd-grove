@@ -21685,36 +21685,6 @@ Closed 2026-12-07 (branch `i88b-fdp/2026-12-07`): one spec per level, `syscall.F
 
 2026-12-14 (**#92 Stage 1 held writer** on `live931-codex1/2026-12-14`, WIP). Both member startup paths now supply the incoming snapshot job and reach public Start. X04.startB_builtRFFreshPinned and X04.startB_builtRFRestartPinned take constructed servers to serving members. The fresh backend derives its first commit law and WriterFreshPublicationLinked proves the handoff through first publication. The fresh bootstrap walk now checks through Finalize and WAL creation. The guarded restart NewServer core returns the writer registration and selected server resources given the bootstrap and ticket laws. X04.newServer_law_imageGuarded instantiates the restart core at the member given the fresh branch. X04.start_guarded serves both branches. X04.fresh_callWriter supplies the fresh bootstrap result at the current registry. MemberGuardedLinked assembles ImgR.Hyps and the distributed boot proof conditional on Stage1.FreshGuarded. After publication, freshRest_backend transfers the backend and stop channels to srvPrI. freshStorage_to_guardedRow assembles the snapshot resources from the published shares. fresh_selected_writer carries pending writes into the running commit invariant after activation. X04.freshPinnedHandover links the WAL and backend to the same writer. Their use in the fresh NewServer constructor, the unconditional proof and end-to-end validation remain open.
 
-## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
-
-(Moved 2026-12-22, #102 item 9: `etcdBootCOff_holds` and its file are deleted; theorem A is in `crash/robust/ThmA.lean`.)
-
-**Plan of record since 2026-12-09: `notes/etcd-robust-plan.md` (issue #92).** Theorem A will be restated over a sealed
-member-disk interface with four laws: first generation, boot, crash, and one `NewServer.spec` over
-`MemberDur = fresh | image`. That restatement is M0, which needs a ruling before its statement edit. Below the
-interface sit two storage components: the WAL directory and the data directory with the backend. The milestones are
-M0-M7 (§4); M1's first check is R1, whether the components' updates nest under two crash tokens.
-
-Until M0, theorem A still takes these named laws as hypotheses. None is an axiom, and no top-level statement takes them.
-- `hF0e` (`memberCrash.memberFirstCrashF0e.law`), `hNSF`/`hNSC` (`NewServer.arm.law`) and `hBK`
-  (`bootstrap.firstK.law`, hNS H3):
-  - they are retired with the keep slot as theorem A's surface (plan §3, "Retire");
-  - their content becomes M1-M3 (the first start, closed first as `etcd_bootonly_robust`);
-  - H6/H8 are paused.
-  - H7, which was to discharge `hBK`, is frozen at `nomode-n3-h7/2026-12-08` `8fb9ef9a07`. It holds B1 (the lent
-    `TouchDirAll.spec`) and step lemmas 5-10, all proved, with the trust base unchanged against `lean` apart from its
-    37 approved fingerprint moves. It is not landed as `hBK`; its lemmas are M1/M2 material.
-- `hR` (`memberCrash.memberFirstCrashR.law`): M4 (the restart). B4-R's remaining keep-form steps are paused.
-- `hServe` (`Serve_dist.specCanonOffNone`, `specCanon`'s instance at auth off, `.none`, no workload; 2026-12-10): proved
-  over `Serve_dist.kvNR.law` (`Serve_dist.specCanonOffNone_of_kvNR`); `kvNR.law` is the hServe lead's H4 (#92). Its
-  `il` half is carried (G1a-c: `srvInterceptorNR il` from `Server.spec`, 2026-12-10), and `Serve_dist.kvNRim_law_of`
-  (`ServeKvNRLinked.lean`) proves `kvNRim.law` (`kvNR.law` with `srvInterceptorNR im`) with `Range`, `Txn` (a
-  writing one's error since 2026-12-12, G3′), `Put` and `DeleteRange` proved (`client/v3/KvNR{Range,Txn,Put,Delete}Linked.lean`),
-  over the one named gap `Serve_dist.kvNR_compact.gap` (its chain needs `compactOutC`'s server arm to keep `togRPCError`'s
-  fallback message and marshal hint, and owning forms of `UnaryHandlerNR`'s contracts); `im`'s premise waits on G1d
-  (its axiom review).
-(`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
-
 ## #92 stage 1: theorem A closed over the real member, X04's holes named (2026-12-12, branch `z4-land-prep/2026-12-12`)
 
 Stage 1's final theorem is `Skel.etcdBootCOff_realOf` (`Proof/.../dist/crash/skel/ThmARealLinked.lean`, a linking
@@ -21927,9 +21897,39 @@ are unchanged. RealCheck stays the diagnostic until then.
 - 2026-12-21 (**#101 item 7 batch 2: the streamed range's function proofs** (`p3-stream-b2/2026-12-21`, no SCW change; E signed off #101 7926858348): the server's read path at any request context (`mvcc.reqCtx κ`, `reqErrIs κ`), so `EtcdServer.RangeStream`/`kvServer.RangeStream` run on the stream handler's weak context; `_KV_RangeStream_Handler` over `grpcSsMethodOk`; `kVClient.RangeStream` at the interceptor's `max = 0` path (item 6's `mxs`/`mxAfter`); v1 `proto.Merge`/`MessageV2` as a new Go reference implementation (`models/golang-protobuf`) and `GetStreamToGetResponse` proved; `srvRawStreamIs` holds nothing at etcd's `TraceKey`. Trust base: 2 NEW (`pbRangeRequestST_reg`, `pbRangeStreamResponseT_reg`), 26 CHANGED, all approved. Next: `kvServer.RangeStream`'s method contract (`grpcSsMethodOk`). p3)
 - 2026-12-21 (**#101 item 6: bcrypt's specs say what the hash is and what is accepted, and a hole in its axioms is closed** (`p2-bcrypt/2026-12-21`; E signed off #101 7932979271): `GenerateFromPassword` returns a stored hash of the password's 72-byte key (`bcrypt.isHashOf`), `CompareHashAndPassword` accepts a stored hash iff the hashes agree (`bcrypt.verdictBy`; `Spec/golang_org/x/crypto/bcrypt/Model.lean`), witnessed at one model. bcrypt's package fact pins its error variables (`bcryptInit`; until then `True`, and a program setting one to `nil` refuted the axiom on `lean`: `notes/bcrypt-errvars-hole.md`). Trust base: the 2 axioms CHANGED, `opaque bcrypt.rawHash` NEW, 16 axioms' premise stronger; 327 axioms. Not done: the old-password check (the stored hash from `UserChangePassword` to `Authenticate`; the axiom `bcrypt.noCollision_aaPw`, on branch `p2-bcrypt-nocollision/2026-12-21`, lands with it))
 - 2026-12-21 (**#101 item 7: `kvServer.RangeStream`'s method contract** (`p3-stream-mc/2026-12-21`, no SCW change): `rangeStreamSpec`, one invariant over the chunks sent so far (their concatenation a prefix of the range at the stream's read, each chunk at its cursor; `RangeStreamSpec.lean`); `v3rpc.rs_ssMethodOk` (`grpcSsMethodOk` from `kvServer.RangeStream.spec`, whose per-chunk step is now an update, `RangeStreamMethod.lean`), `quotaKVServer`'s promoted `RangeStream` (translated), `etcd_rs_served(_chain)` (the run contract at `rsMethod`, `v3rpc/Results.lean`); trusted: `srvRawStreamIs`'s `SendMsg` error arm narrowed to a `*status.Error` (`srvSendErrTy`, coordinator-E #101 7928462969, evidence `models/grpc/model_senderr_test.go`, `examples/premisefix/senderr`); the view table's `RangeStream` entry waits for the SCW)
-- 2026-12-21 (**#101 item 6: the server half of the old-password check** (`d4-oldpw-wp1/2026-12-22`): `auth.AuthState.pws` keeps the bytes a password change stored (a put says what it knows of the record's password, `pwKnown`); `CheckPassword.spec` and `EtcdServer.Authenticate.spec` say the login was good (`auth.loginOk`) at a state no older than the caller's bound (`auth/PwChecked.lean`, `etcdserver/LoginFloor.lean`); the auth-on `Auth/Authenticate` entry (`etcdAuthenticateSpecV`) gives `loginFreshV Γ L₀ u pw` above the caller's requested-log prefix `L₀`, on success and at `ErrAuthNotEnabled` (`LoginFresh.lean`; `loginFreshV_refused` refutes a changed password). Proved for members that never crash and for crashing ones. Trust base: no new axiom; the six axioms that reach `AuthState` CHANGED by fingerprint. The client end and the workload are zeldovich-proving-2's)
 - 2026-12-21 (**#101 item 6: a password change's log entry carries a hash of the new password** (`d4-oldpw-wp2/2026-12-22`, no trusted text changes): `changePwProposed` gains `bcrypt.isHashOf hs pw`, so `EtcdServer.UserChangePassword.spec` says whose hash was proposed; `auth.authStore.selectPassword.spec` says which bytes it returns when the request fixes them (`auth.selectPwBytes`), over the base64 round trip `stdDec_stdEnc` (`Proof/encoding/base64/RoundTrip.lean`). First half of the server side of the old-password check; the auth state's stored bytes are next (`d4-oldpw-wp1`))
+- 2026-12-21 (**#101 item 6: the server half of the old-password check** (`d4-oldpw-wp1/2026-12-22`): `auth.AuthState.pws` keeps the bytes a password change stored (a put says what it knows of the record's password, `pwKnown`); `CheckPassword.spec` and `EtcdServer.Authenticate.spec` say the login was good (`auth.loginOk`) at a state no older than the caller's bound (`auth/PwChecked.lean`, `etcdserver/LoginFloor.lean`); the auth-on `Auth/Authenticate` entry (`etcdAuthenticateSpecV`) gives `loginFreshV Γ L₀ u pw` above the caller's requested-log prefix `L₀`, on success and at `ErrAuthNotEnabled` (`LoginFresh.lean`; `loginFreshV_refused` refutes a changed password). Proved for members that never crash and for crashing ones. Trust base: no new axiom; the six axioms that reach `AuthState` CHANGED by fingerprint. The client end and the workload are zeldovich-proving-2's)
 - 2026-12-22 (**Build performance, perf/2026-12-22**: `set_option abstractBullets 20` in 27 more proof modules (and the three copies of `node__run_gated`) where three paired runs on the VM measured it faster (summed 613 -> 549s; `EtcdServer.applyEntryNormal` -19%, its wall 147 -> 103s in the cold build); cold builds: the 30 edited modules 782 -> 691s of CPU (-11.7%), the untouched ones equal (14.994h, 14.985h); fingerprint identical. The `NewServer*` family is slower at N = 20, 60 and 150; N = 10 and 40 do not beat 20. Section "Build performance (2026-12-22)")
+## Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
+(Moved 2026-12-22, #102 item 9: `etcdBootCOff_holds` and its file are deleted; theorem A is in `crash/robust/ThmA.lean`.)
+**Plan of record since 2026-12-09: `notes/etcd-robust-plan.md` (issue #92).** Theorem A will be restated over a sealed
+member-disk interface with four laws: first generation, boot, crash, and one `NewServer.spec` over
+`MemberDur = fresh | image`. That restatement is M0, which needs a ruling before its statement edit. Below the
+interface sit two storage components: the WAL directory and the data directory with the backend. The milestones are
+M0-M7 (§4); M1's first check is R1, whether the components' updates nest under two crash tokens.
+Until M0, theorem A still takes these named laws as hypotheses. None is an axiom, and no top-level statement takes them.
+- `hF0e` (`memberCrash.memberFirstCrashF0e.law`), `hNSF`/`hNSC` (`NewServer.arm.law`) and `hBK`
+  (`bootstrap.firstK.law`, hNS H3):
+  - they are retired with the keep slot as theorem A's surface (plan §3, "Retire");
+  - their content becomes M1-M3 (the first start, closed first as `etcd_bootonly_robust`);
+  - H6/H8 are paused.
+  - H7, which was to discharge `hBK`, is frozen at `nomode-n3-h7/2026-12-08` `8fb9ef9a07`. It holds B1 (the lent
+    `TouchDirAll.spec`) and step lemmas 5-10, all proved, with the trust base unchanged against `lean` apart from its
+    37 approved fingerprint moves. It is not landed as `hBK`; its lemmas are M1/M2 material.
+- `hR` (`memberCrash.memberFirstCrashR.law`): M4 (the restart). B4-R's remaining keep-form steps are paused.
+- `hServe` (`Serve_dist.specCanonOffNone`, `specCanon`'s instance at auth off, `.none`, no workload; 2026-12-10): proved
+  over `Serve_dist.kvNR.law` (`Serve_dist.specCanonOffNone_of_kvNR`); `kvNR.law` is the hServe lead's H4 (#92). Its
+  `il` half is carried (G1a-c: `srvInterceptorNR il` from `Server.spec`, 2026-12-10), and `Serve_dist.kvNRim_law_of`
+  (`ServeKvNRLinked.lean`) proves `kvNRim.law` (`kvNR.law` with `srvInterceptorNR im`) with `Range`, `Txn` (a
+  writing one's error since 2026-12-12, G3′), `Put` and `DeleteRange` proved (`client/v3/KvNR{Range,Txn,Put,Delete}Linked.lean`),
+  over the one named gap `Serve_dist.kvNR_compact.gap` (its chain needs `compactOutC`'s server arm to keep `togRPCError`'s
+  fallback message and marshal hint, and owning forms of `UnaryHandlerNR`'s contracts); `im`'s premise waits on G1d
+  (its axiom review).
+(`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
+
+
+
+
 - 2026-12-22 (**#101 item 11: the op variants in etcd_robust{,_nocrash}'s workload** (`p3-scw11-watchwl/2026-12-21`, SCW approved #101 7910832138, Go text `05ffe1b65ad`): the kv workload generates `WithPrevKV` puts and deletes and compares over ranges and on leases (`txnwork`: `cmpM` over `WithRange`, `prevOf`, the lease-zero invariant `leaseZ`; `kvremote`'s codec and namespace path follow), and the watch workload's watch takes `WithPrevKV`, `WithFilterDelete` and `WithFragment` and checks each event's previous key-value, beside a second watch with `WithFilterPut` that must report no event (`collectPrev`, `checkPrev`, `checkNoEvent`; `RunWatch` over them). No axiom added)
 - 2026-12-22 (p2-oldpw-client, #101 item 6: `clientv3.New.specF`: `New` with a user name and a password returning nil gives the fact its `Authenticate` gives, on a token and on `ErrAuthNotEnabled`, for the old-password check; `rpctypesInit` pins `ErrAuthNotEnabled`'s description and code; the server side is d4's, not proved yet)
 - 2026-12-22 (**#101 item 6: an old password is refused, in the `authAdmin` workload** (`p2-oldpw-wl/2026-12-22`, SCW approved by zeldovich 2026-12-21): after `UserChangePassword` returns, `aaPwRefused` panics if a client still connects with the old password; `RunAuthAdmin` is proved with it: the session follows `w`'s stored password (`aaPwFits`), `newUserClient.specF` gives the login's freshness (`loginFreshV`), `aaSess_oldpw_refused` refutes it. The new axiom `bcrypt.noCollision_aaPw` (the workload's two passwords never share a bcrypt hash) is used only in `RunAuthAdminLinked`; no top-level statement changes)
