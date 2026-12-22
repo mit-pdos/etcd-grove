@@ -66020,3 +66020,30 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   gains `mvcc.logCh sv.log < 2 ^ 62` in its pure conjunct. The stream's promise is conditional on `rangeExact o sv`, whose
   `(rangeIn sv.st o).length < 2 ^ 62` no client can derive (`kvLogOk`'s `txn.LogSmall` is `≤ 2 ^ 62`); the member has it
   from its receipt `⧖ (mvcc.logCh sv.log)` and `receiptBound GF ≤ 2 ^ 62`.
+### 2026-12-22, #101 item 5, writable slots in inner transaction replies
+
+- **Spec and evidence.** The receive side of `pbTxnResponseT_reg` uses `client.opRespMsgK`.
+  Its delete and nested transaction cases discarded permission to write the Header pointer.
+  Leasing writes the outer header into that slot in `kv.go:368` and `txn.go:216`.
+- **Change.** Retain full ownership of the fresh Header pointer slots for these two cases.
+  Header contents and the outer header remain read-only. The decoder proof
+  `pbTxnResponseT_repSat` obtains the slots from fresh response structs. Namespace
+  unprefixing preserves them and `opRespMsgK_persist` can still discard write permission.
+- **Decision.** Coordinator E [approved the receive change](https://github.com/mit-pdos/etcd-grove/issues/101#issuecomment-7956777626).
+  Keep the registry statement and the wire format unchanged.
+
+### 2026-12-22, #101 item 5, errors of a preliminary read
+
+A valid leasing guard read can fail before the user's transaction starts.
+The old generic error case of `etcdRangeSpecV` permitted the descriptions
+for a missing key, duplicate keys or too many operations. The client could
+therefore mistake a failed guard read for a refusal of the transaction.
+The distributed Range handler already proves the exclusion for valid reads
+through `etcdRangeSpecV_M` and `etcd_rangeRunNRV`. Require
+`d ∉ kvRefusalDescs` in the generic case. The failed request check still
+accepts every description. The future and compacted cases keep their
+revision evidence. The Kubernetes reader discards the extra premise.
+
+The generic Get proof also discarded the context error witness supplied
+by Do. Keep it in `kv.Get.wp_genericCtx` and derive the original
+`kv.Get.wp_generic` by forgetting it. Both changes are internal proofs.
