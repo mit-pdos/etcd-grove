@@ -58,7 +58,7 @@ theorem kv.GetStream.wp_proof
   iunfold retryKVAt at Hrkv
   icases Hrkv with ⟨%kc, #Hkc, #Hstub⟩
   iunfold isEtcdConn at Hconn
-  icases Hconn with ⟨%ic, #Hgc, -, -, #Hcs⟩
+  icases Hconn with ⟨%ic, #Hgc, -, -, -, #Hcs⟩
   ihave #Hwc : etcdWatchConn (GF := GF) conn addrs [ic] $$ []
   · unfold etcdWatchConn; iframe #
   ihave #Hctx' := Hctx
