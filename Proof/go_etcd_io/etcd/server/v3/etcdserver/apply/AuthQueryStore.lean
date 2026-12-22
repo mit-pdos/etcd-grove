@@ -229,7 +229,7 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     · iframe; iframe #
     iintro !> %resp %err ⟨Ho, HWR, %sta, %Hl, Hout⟩
     ihave ⟨HX, HW⟩ := hback $$ [HWR HA]
-    · iframe; iframe #
+    · iframe
     iapply HΦ
     iframe HRD Ho HX HW
     iexists sta
@@ -244,7 +244,7 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     · iframe; iframe #
     iintro !> %resp %err ⟨Ho, HWR, %sta, %Hl, Hout⟩
     ihave ⟨HX, HW⟩ := hback $$ [HWR HA]
-    · iframe; iframe #
+    · iframe
     iapply HΦ
     iframe HRD Ho HX HW
     iexists sta
@@ -265,7 +265,7 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     iintro !> %resp %err ⟨HPost, Ho, HWR, %sta, %Hl, Hout⟩
     ihave HWR := hbackB $$ HWR Hgu
     ihave ⟨HX, HW⟩ := hback $$ [HWR HA]
-    · iframe; iframe #
+    · iframe
     iapply HΦ
     iframe HPost HRD Ho HX HW
     iexists sta
@@ -285,7 +285,7 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     obtain ⟨sta, Hl, Hb⟩ := Hb
     ihave HWR := hbackB $$ HWR Hgu
     ihave ⟨HX, HW⟩ := hback $$ [HWR HA]
-    · iframe; iframe #
+    · iframe
     iapply HΦ
     iframe HPost HRD Ho HX HW
     iexists sta

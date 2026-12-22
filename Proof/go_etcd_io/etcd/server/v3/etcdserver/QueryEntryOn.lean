@@ -36,10 +36,30 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-/-- **An auth query's application with auth on, of the queries `S`** (see the file header). The gate `AG`
-is for the queries that may take the batch lock alone, and with `v3`,
-of the queries that may take the batch lock (`apply.authQueryLocks`), no read lent to the hook's run (`noRd`: the auth
-store's own contract of the lock); the others run no hook. -/
+/-- **What an auth query's application gives back** (`queryEntryOn.spec`): the authority at the history `hs` it had, the
+KV log and the chain as they were, and with `v3` the answer at the auth state `st` the entry met. -/
+@[reducible] def queryEntryPost (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
+    (Pre Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
+    (G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames) (stl : Loc) (T : auth.AuthBkNames)
+    (st : auth.AuthState) (rs : apply.RestM) (hs : List auth.AuthState) (ar : Loc) (id' : w64) : IProp GF :=
+  iprop(RD ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
+    apply.resultErrOk ar ∗ apply.resTrace ar ∗ ⌜id' = id⌝ ∗
+    ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
+      ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
+      apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
+      apply.adminRejErr ar out ∗
+      (if v3 then iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
+          structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
+          notNoSpaceErr err)
+       else iprop(True)) ∗
+      E.RO rs ∗ auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
+      auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
+      apply.cPost v3 Pre Post True ∗
+      (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)))
+
+/-- **An auth query's application with auth on, of the queries `S`** (see the file header). With `v3`, a query that
+may take the batch lock (`apply.authQueryLocks`) needs the gate `AG`, and no read lent to the hook's run (`noRd`: the
+auth store's own contract of the lock); the others run no hook. -/
 abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
   ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
@@ -55,7 +75,7 @@ abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
         apply.applyKV E Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.authQueryOk rq ∧
           apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
-          (∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → AG) ∧
+          (v3 = true → ∀ q, apply.authQueryOf rq = some q → apply.authQueryLocks q → AG) ∧
           (v3 = true → BLf = apply.noRd ∨ ∀ q, apply.authQueryOf rq = some q → ¬ apply.authQueryLocks q)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
@@ -63,20 +83,8 @@ abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
         roLendsAuthBe E.RO stl bel ∗ E.RO rs ∗ ⧗ 1 ∗ apply.adminWTs E }}
       (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
         (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
-    {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); RD ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
-        apply.resultErrOk ar ∗ apply.resTrace ar ∗ ⌜id' = id⌝ ∗
-        ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
-          ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
-          apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
-          apply.adminRejErr ar out ∗
-          (if v3 then iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
-              structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
-              notNoSpaceErr err)
-           else iprop(True)) ∗
-          E.RO rs ∗ auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
-          auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
-          apply.cPost v3 Pre Post True ∗
-          (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)) }}
+    {{ (ar : Loc) (id' : w64), RET (PairV #ar #id');
+        queryEntryPost ua v3 E Ch Pre Post x rq id RD G ot γa stl T st rs hs ar id' }}
 
 /-- **An auth query's application with auth on**: every query. -/
 abbrev queryEntryOn.spec : Prop := queryEntryOn.specOf (GF := GF) (hG := hG) (fun _ => True)

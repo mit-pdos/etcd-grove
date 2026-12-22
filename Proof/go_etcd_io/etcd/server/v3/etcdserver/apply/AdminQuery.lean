@@ -333,7 +333,7 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
     (q : auth.AuthQuery) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (log : mvcc.Log) (T : List w64)
     (Pre Q Post : IProp GF) (hq : authQueryOf rq = some q) (hsv : q.served)
-    (hAG : authQueryLocks q → G) (hbl : v3 = true → BLf = noRd ∨ ¬ authQueryLocks q)
+    (hAG : v3 = true → authQueryLocks q → G) (hbl : v3 = true → BLf = noRd ∨ ¬ authQueryLocks q)
     (hsplit : ∀ h, (auth.authOwnFu γa h ∗ X h) ∗ W ⊢ L h ∗ (L h -∗ (auth.authOwnFu γa h ∗ X h) ∗ W)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       uberIs E Ch p opts ∗ isAuthStoreL opts.AuthStore' E.RD E.authMode L ∗
@@ -348,6 +348,7 @@ theorem adminReady_queryPre {cl : w64} {BLf : mvcc.KBReal → Loc → backend.RV
     iframe
   | true =>
     have hbl := hbl rfl
+    have hAG := hAG rfl
     obtain ⟨hbs, h1, h2, h3, h4⟩ := authQueryOf_backend rq q hq log
     have hskip : kvOwnPre true E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre :=
       kvOwnPre_kvOwn true E Ch c rq log T Pre Q Post
