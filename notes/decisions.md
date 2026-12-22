@@ -45802,3 +45802,18 @@ request any more: unsound (#84 7554349777, the full sender table).
 `Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
 names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
 takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.
+
+## `dec` is good for one call, and a stream error ends the receiver's token (2026-12-22 · coordinator-E, #101 7962768916 · branch `d4-deccx-fix/2026-12-22`)
+
+**Context.** `grpcDecOk` was persistent and the stream contracts gave the receive token back after any error, so a
+handler could receive again after an error and rely on the next success being the peer's next message. grpc-go refuses
+an oversize message after reading only its header, and the next receive parses the body as a message
+(`notes/axiom-review/grpc-dec-reuse.md`).
+
+**Decision.** `grpcDecOk` is a weakest precondition for one call, owned by the handler; after a receive's error other
+than `io.EOF` there is no receive token. `io.EOF` keeps it: the end is sticky.
+
+**Not chosen.** A reusable `dec` with a token given back on success and on errors at a message boundary: the failed
+message is consumed, so the token would be at the wrong position; the contract cannot tell the over-limit error from
+the others; and no code receives again. A premise that no message is over the limit: it would be a guard over a false
+contract, and a peer chooses its messages.

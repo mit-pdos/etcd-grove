@@ -163,7 +163,7 @@ theorem lessor.keepAliveOnce.wp_proof
       · -- `Recv` failed (`io.EOF` or a stream error)
         ihave ⟨%Hne, #Hse⟩ : iprop(⌜rerr ≠ GoInterface.nil ∧ clientErr rerr⌝ ∗
             go_etcd_io.etcd.cache.v3.statusErrOk rerr) $$ [Hbad]
-        · icases Hbad with (⟨%Hresp, #Heofe, %Hne0, -, -⟩ | ⟨%Hresp, #Hse0, -⟩)
+        · icases Hbad with (⟨%Hresp, #Heofe, %Hne0, -, -⟩ | ⟨%Hresp, #Hse0⟩)
           · ihave #Heof' := Heof
             iunfold client.eofOk at Heof'
             ihave ⟨%Hce1, #Hse1⟩ := Heof' $$ %rerr Heofe

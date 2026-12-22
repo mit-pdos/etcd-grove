@@ -318,7 +318,7 @@ theorem etcd_authenticateMethodOk (p : Loc)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
   iintro ⟨#Hh, #Ppb, #Hics⟩
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthenticateRequest) -∗
       (pbAuthenticateRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthenticateRequest]; iexact Hl
@@ -329,7 +329,7 @@ theorem etcd_authenticateMethodOk (p : Loc)
   iapply (v3rpc.etcdserverpb.wp__Auth_Authenticate_Handler pbAuthenticateRequest pbAuthenticateResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    $$ [HS HRs HSpec Hdec]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩

@@ -391,17 +391,19 @@ def kaSendAt_context.spec : Prop := ∀ (sc : GoInterface) (g : Grpc.StreamName)
   {{ (ctx : GoInterface), RET #ctx; kaSendAt sc g ids ∗ Context.ctxOk ctx }}
 
 /-- **Receiving a keep-alive response** (slot, 2a): a fresh message about a lease id sent on the
-stream (`kaSent`), or an error. -/
+stream (`kaSent`), or an error; the half comes back with a message or `io.EOF` only (after another
+error the next receive may parse a refused message's body: `notes/axiom-review/grpc-dec-reuse.md`). -/
 def kaRecvAt_recv.spec : Prop := ∀ (sc : GoInterface) (g : Grpc.StreamName),
   {{ kaRecvAt (GF := GF) sc g }}
     (App (Val (sc @!! kaStreamTy @!! go!"Recv")) (Val #()))
-  {{ (p : Loc) (err : GoInterface), RET (PairV #p #err); kaRecvAt sc g ∗
+  {{ (p : Loc) (err : GoInterface), RET (PairV #p #err);
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (h : Loc) (id ttl : w64),
           protoRest go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse p (DFrac.own 1) ∗
           p.[go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse, go!"Header"] ↦ h ∗
           p.[go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse, go!"ID"] ↦ id ∗
           p.[go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse, go!"TTL"] ↦ ttl ∗
-          hdrOwn h (DFrac.own 1) ∗ kaSent g (sint.Z id)) ∨
+          hdrOwn h (DFrac.own 1) ∗ kaSent g (sint.Z id) ∗ kaRecvAt sc g) ∨
+       (⌜p = null⌝ ∗ globalAddr io.EOF ↦□ err ∗ (∃ k, callErr err k) ∗ kaRecvAt sc g) ∨
        (⌜p = null⌝ ∗ ∃ k, callErr err k)) }}
 
 /-- The keep-alive records' laws (2a's; the log's realization a ghost list keyed by `g`, allocated

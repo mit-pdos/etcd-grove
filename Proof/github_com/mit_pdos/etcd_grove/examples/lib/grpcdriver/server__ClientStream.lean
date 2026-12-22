@@ -65,7 +65,7 @@ theorem server.ClientStream.wp_proof
   · iexact HRt
   iintro !> %req %err Hres
   icases Hres with (⟨%Herr, %m, Hm, HUp, HRt⟩ | ⟨#Heof, %Hne, HRt, Hcl⟩ |
-    ⟨%Hne, #Hse, #Hso, HRt, #Hnot⟩)
+    ⟨%Hne, #Hse, #Hso, #Hnot⟩)
   · -- a request: appended
     subst Herr
     iunfold csUp at HUp

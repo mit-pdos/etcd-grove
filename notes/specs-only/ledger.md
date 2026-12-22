@@ -66057,3 +66057,26 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
+
+### 2026-12-22, #101, `grpcDecOk` is for one call, and a stream's receive token ends at a non-EOF error
+
+- **Spec and defect.** `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) was persistent: a unary handler could
+  call `dec` again after an error, and a call that then succeeds yielded the call's request. The stream contracts
+  (`srvRawStreamIs`, `srvRawStreamIs_old`, `srvRawStreamIsW`, `srvStreamIs`, `cliStreamIs`, `cliBidiStreamIs`,
+  `InvGrpcStream.lean`) gave the receive token back after any error. The plan's `srvRecv_recv.spec`
+  (`SpecPlan/Spec/google_golang_org/grpc/Api.lean`) gives `srvRecv` back in the same way. All false: grpc-go refuses a
+  message over the size limit after reading only its 5-byte header (`rpc_util.go:797`), so the next receive parses the
+  message's body, bytes the peer chose, as a new message.
+- **Evidence.** `examples/axiomcx/deccx`, for `dec`, the server's stream and the client's; Lean proved the `dec` handler
+  panic-free on `ff1e003631e` (`notes/axiom-review/grpc-dec-reuse.md`).
+- **Change.** `grpcDecOk` is an ownership of one call, no longer persistent. The error arms give no receive token.
+  `io.EOF` keeps it: later receives return no message (`TestServerRecvAfterEOF`, `TestClientRecvAfterEOF`). In the plan,
+  `srvRecv_recv.spec`'s last arm is `ownErr err`; `cliRecv_recv.spec` already gave nothing back. No Go code a proof covers
+  receives again after a non-EOF error, and no premise is added.
+- **Applied to two more of the plan's specs** with the defect: `srvWatchRecv_recv.spec` (`v3rpc/ApiWatch.lean`; its
+  realization is `srvRecv_recv`'s, which no longer gives the half back) and `kaRecvAt_recv.spec`
+  (`client/v3/ApiLease.lean`: `kaRecvAt` came back with any error). The receiving half now comes back only with a
+  message or `io.EOF`. The keep-alive loop opens a new stream after an error (`client/v3/lease.go`,
+  `recvKeepAliveLoop`, `resetRecv`), `keepAliveOnce` returns, `recvLoop` ends, and every receive in
+  `examples/specreq/v3rpcwatch` and `examples/specreq/v3rpc` is followed by a return on an error.
+- **Decision.** Coordinator E, #101 7962768916; the two further plan specs, the d4 lead, 2026-12-22.

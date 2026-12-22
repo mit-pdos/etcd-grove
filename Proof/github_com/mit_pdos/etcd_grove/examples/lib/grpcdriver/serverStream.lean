@@ -129,7 +129,7 @@ theorem serverStream.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG :=
       iexact HRt
     iintro !> %resp %err2 ⟨-, Hres2⟩
     icases Hres2 with (⟨%He2, %a, %md, %m, ⟨%Ha, #HMd⟩, -, Hm, HDn, HRt⟩ |
-      ⟨%Hnull, #Heof, %Hne, -, -⟩ | ⟨%Hnull, #Hce, -⟩)
+      ⟨%Hnull, #Heof, %Hne, -, -⟩ | ⟨%Hnull, #Hce⟩)
     · -- a response: the next byte of `v`
       subst He2
       ihave #Hsp := HSpec $$ %a %md %Ha HMd

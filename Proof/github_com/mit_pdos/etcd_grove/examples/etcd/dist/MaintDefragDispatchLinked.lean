@@ -60,7 +60,7 @@ theorem defragRun_of_handler
   iapply defragRunOk_of_pools s E γr _ _ _ _ HL $$ [$Hb $Hr $Hv]
   imodintro
   unfold grpcMethodOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, #Hdec, #Hch, Hspec⟩ HΨ
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨Hbundle, #Hctx, #Hrc, Hdec, #Hch, Hspec⟩ HΨ
   iunfold defragBundle at Hbundle
   icases Hbundle with ⟨Ht, Hl, ⟨Hlead, Hd⟩, ⟨Ha, Hread, Hbe⟩, Hlive⟩
   ihave #Hblank : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.DefragmentRequest) -∗

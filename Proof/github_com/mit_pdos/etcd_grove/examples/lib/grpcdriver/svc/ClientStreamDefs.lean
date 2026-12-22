@@ -104,7 +104,7 @@ theorem carOk_of_raw [grpc_sem : google_golang_org.grpc.Assumptions]
       iframe
     iintro !> %err2 ⟨-, Hres⟩
     icases Hres with (⟨%He2, %a, %md, %m, HMd, -, Hrv, HDn, -⟩ | ⟨#Heof, %Hne, -, -, -⟩ |
-      ⟨#Hce2, -, -⟩)
+      ⟨#Hce2, -⟩)
     · subst He2
       wp_auto
       iapply HΦ

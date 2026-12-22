@@ -200,7 +200,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
   rw [Hsi]
   wp_apply HRecv $$ Hrt as %req %err Hrr
   icases Hrr with (⟨%Herr, %q, Hrq, HUpq, Hrt⟩ | ⟨#Heofi, %Hne, Hrt, #Hcl⟩ |
-    ⟨%Hne, #Hse, #Hsok, Hrt, -⟩)
+    ⟨%Hne, #Hse, #Hsok, -⟩)
   · -- a request
     subst Herr
     imod (pbLeaseKeepAliveRequest_recv_view req q) $$ Hrq with ⟨%v, Hreq, %Hqv⟩
