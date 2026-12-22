@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"sync"
@@ -95,16 +96,9 @@ func RunHealth(eps []string, heps []string, loops int, rounds int) Result {
 		clis[i] = cli
 		defer cli.Close()
 	}
-	tr, err := transport.NewTimeoutTransport(transport.TLSInfo{}, time.Second, 0, 0)
+	tr, err := transport.NewTimeoutTransport(transport.TLSInfo{}, time.Second, etcdstart.RequestTimeout, etcdstart.RequestTimeout)
 	if err != nil {
 		return ended("health: no HTTP transport")
-	}
-	hc := &http.Client{
-		Transport: tr,
-		Timeout:   etcdstart.RequestTimeout,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
 	}
 	cnt := &healthCount{}
 	var wg sync.WaitGroup
@@ -112,7 +106,7 @@ func RunHealth(eps []string, heps []string, loops int, rounds int) Result {
 		wg.Add(1)
 		go func() {
 			for r := 0; r < rounds; r++ {
-				healthRound(clis, heps, hc, cnt)
+				healthRound(clis, heps, tr, cnt)
 			}
 			wg.Done()
 		}()
@@ -125,25 +119,25 @@ func RunHealth(eps []string, heps []string, loops int, rounds int) Result {
 }
 
 // healthRound is one round: a random endpoint of a random member.
-func healthRound(clis []*clientv3.Client, heps []string, hc *http.Client, cnt *healthCount) {
+func healthRound(clis []*clientv3.Client, heps []string, tr *http.Transport, cnt *healthCount) {
 	i := pickInt(len(clis))
 	k := pickInt(healthPaths)
 	if k < healthFreshPaths {
-		freshCheck(clis[pickInt(len(clis))], clis[i], heps[i], healthPath(k), hc, cnt)
+		freshCheck(clis[pickInt(len(clis))], clis[i], heps[i], healthPath(k), tr, cnt)
 	} else {
-		localCheck(heps[i], healthPath(k), hc, cnt)
+		localCheck(heps[i], healthPath(k), tr, cnt)
 	}
 }
 
 // freshCheck: a member whose quorum check (path at its health address hep) is healthy has caught up. The
 // store's revision is read through reader, any member's client (linearizable), then the member is asked; if it is
 // healthy, a serializable read through its own client is at least at that revision.
-func freshCheck(reader *clientv3.Client, member *clientv3.Client, hep string, path string, hc *http.Client, cnt *healthCount) {
+func freshCheck(reader *clientv3.Client, member *clientv3.Client, hep string, path string, tr *http.Transport, cnt *healthCount) {
 	before, ok := revision(reader)
 	if !ok {
 		return
 	}
-	st, ok := healthGet(hc, hep, path)
+	st, ok := healthGet(tr, hep, path)
 	if !ok || st != http.StatusOK {
 		return
 	}
@@ -160,8 +154,8 @@ func freshCheck(reader *clientv3.Client, member *clientv3.Client, hep string, pa
 }
 
 // localCheck: a check of the member's own state (path at its health address hep) is never unhealthy.
-func localCheck(hep string, path string, hc *http.Client, cnt *healthCount) {
-	st, ok := healthGet(hc, hep, path)
+func localCheck(hep string, path string, tr *http.Transport, cnt *healthCount) {
+	st, ok := healthGet(tr, hep, path)
 	if !ok {
 		return
 	}
@@ -185,10 +179,17 @@ func revision(cli *clientv3.Client, opts ...clientv3.OpOption) (rev int64, ok bo
 	return resp.Header.Revision, true
 }
 
-// healthGet asks the endpoint path at the address hep and returns the answer's status; ok is false if there
-// was no answer.
-func healthGet(hc *http.Client, hep string, path string) (status int, ok bool) {
-	resp, err := hc.Get("http://" + hep + path)
+// healthGet asks the endpoint path at the address hep, in one round trip (a redirect is not followed), and
+// returns the answer's status; ok is false if there was no answer.
+func healthGet(tr *http.Transport, hep string, path string) (status int, ok bool) {
+	u := url.URL{Scheme: "http", Host: hep, Path: path}
+	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
+	if err != nil {
+		return 0, false
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	resp, err := tr.RoundTrip(req.WithContext(ctx))
 	if err != nil {
 		return 0, false
 	}
