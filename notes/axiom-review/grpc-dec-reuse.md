@@ -1,0 +1,79 @@
+# Axiom review: `grpc.Server.Serve.wp_proof`, `grpc.ClientConn.NewStream.wp_proof` and receiving again after an error
+
+Found by the independent axiom pass of `d4-errwhy` (2026-12-22, finding 1); fixed 2026-12-22 on
+`d4-deccx-fix/2026-12-22` (coordinator-E, #101 7962768916). A bug of this repository's own specs, not of grpc-go or
+etcd. Go: grpc-go v1.84.0, go1.27.3.
+
+## Verdict: FALSE, refuted in Go, and in Lean for the unary case; fixed
+
+The contracts let a program receive again after an error, and promised that a later success is the peer's next message:
+
+- `grpcDecOk` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`), the `dec` that `Serve` gives a unary handler, was
+  persistent: any number of calls, each success yielding the call's request.
+- The streams (`InvGrpcStream.lean`: `srvRawStreamIs`, `srvRawStreamIs_old`, `srvRawStreamIsW`, `srvStreamIs` from
+  `Serve`; `cliStreamIs`, `cliBidiStreamIs` from `NewStream`) gave the receive token back after any error.
+
+grpc-go's `parser.recvMsg` (`rpc_util.go:797`) refuses a message over the receive limit after reading only its 5-byte
+header. The next receive parses the message's body, bytes the peer chose, as a new header and message. `dec` is the
+stream's `RecvMsg` (`server.go:1283`).
+
+**Go**, `examples/axiomcx/deccx`, over TCP: the peer sends one 15-byte message under a limit of 10 bytes, and the
+receiver gets `"bad"`, which was never sent.
+
+| test | receiver | result |
+|---|---|---|
+| `TestCount` | a unary handler calling `dec` up to three times | 471 to 514 of 1000 calls |
+| `TestCrash` | the same, its panic not recovered | the server's process dies |
+| `TestServerStreamRecvAgain` | a stream handler | 200 of 200 streams |
+| `TestClientStreamRecvAgain` | a client's stream (`MaxCallRecvMsgSize`) | 200 of 200 streams |
+
+**Lean**, on unmodified `lean` (`0a93fbe78e4`), with that handler translated: `Handler_runOk` proves that the handler,
+which panics in Go, does not, and meets the run contract `Serve`'s axiom asks for; `Handler_servesEnt` that it may be
+registered. No `sorry`; `#print axioms`: Lean's three, and for the second `pbStringValueT_reqReg` and
+`pbStringValueRT_repReg`. It stops short of a whole program calling `Serve`. The two stream cases are in Go only. The
+proof is `grpc-dec-reuse/Refutation.lean`, as text.
+
+**On the new text it no longer goes through.** It stops at the first step of `try_ok`
+(`grpcDecOk dec … m not persistent`). With `dec` taken as owned instead, one call is proved (`try_ok`), and the handler
+stops at its second call of `dec`: `unknown hypothesis Hdec`.
+
+## The fix
+
+- `grpcDecOk` is a weakest precondition for one call, owned by the handler, and is not persistent.
+- After a receive's error other than the end of the stream there is no receive token, on both sides.
+
+No premise is added. No proof needed the old form: no Go code that a proof covers receives again after such an error.
+The generated handlers call `dec` once; the watch, keep-alive and range stream loops end or open a new stream.
+
+Every such error loses the token, not only the over-limit one. After an error found once the message is read
+(`rpc_util.go:952,1064`) the failed message is consumed, so a token at the old list would misplace the next one, and
+the contract cannot tell the errors apart. grpc's interfaces say the stream is aborted (`stream.go:141-144,1706-1708`).
+Nothing was found that documents `dec`.
+
+## The end of the stream keeps the token
+
+After `io.EOF` the token stays, as later receives return no message. Measured: 100 streams for each case, at least 1000
+receives after the first `io.EOF` in each, all returning `io.EOF` (`TestServerRecvAfterEOF`, `TestClientRecvAfterEOF`;
+five runs with `-race` pass).
+
+| side | cases |
+|---|---|
+| server | the method client-streaming or not; in the handler, across the client's cancellation, after the handler returned |
+| client | the method client-streaming or not; stream open, across a cancellation, after the connection is closed |
+
+A method that is not client-streaming, called with no request, returns `Internal` on every receive and never `io.EOF`
+(`TestServerNoRequest`).
+
+**One case is not measured.** grpc-go's issue 9443 (the `grpc/grpc-go` repository): when a transparent retry's replay
+fails to write, the client's receive returns a bare `io.EOF` though no handler returned. By reading, a message of the
+new attempt could still be received after it. The contract puts that `io.EOF` in the error arm (`cliStreamErr`), which
+now gives no token, so nothing is claimed.
+
+## The model
+
+`models/grpc` does not have this behaviour, as of this branch. `readData` (`models/grpc/model_wire.go:238-260`) drops an
+over-limit message's body, so the model's next receive is at the next real message. Its comment says "as grpc-go's does
+before reading the message"; that holds for the first error only, since grpc-go leaves the body to be read. The change is
+a separate branch.
+
+Not an upstream bug: `nonissues/grpc-recv-after-oversize-error.md`.

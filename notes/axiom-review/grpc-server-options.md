@@ -38,7 +38,7 @@ Whether an extreme value can panic in `NewServer`, `Serve` or a connection's gor
 | field | values run | why none panics (by reading) |
 |---|---|---|
 | `maxConcurrentStreams` | 0, 1, max | a semaphore's count (`server.go:1987`) and a setting sent to the client |
-| `maxReceiveMessageSize`, `maxSendMessageSize` | min, max | compared with a length (`rpc_util.go:797`, `stream.go:1129`) |
+| `maxReceiveMessageSize`, `maxSendMessageSize` | min, max | compared with a length (`rpc_util.go:797`, `stream.go:1861`) |
 | `keepalivePolicy` | `MinTime` min and max | a time addition and comparison (`http2_server.go:912-932`); the test's client sends no early ping, so that line is only read |
 | `initialWindowSize`, `initialConnWindowSize`, `staticWindowSize` | min, max | below the default they are ignored (`http2_server.go:193-199`) |
 | `sharedWriteBuffer`, `waitForHandlers` | true | booleans |
