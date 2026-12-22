@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 14 {
-		t.Errorf("random deployments covered %d kinds of workload, expected 14", len(kinds))
+	if len(kinds) != 15 {
+		t.Errorf("random deployments covered %d kinds of workload, expected 15", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -318,7 +318,7 @@ func TestWellFormed(t *testing.T) {
 	}
 	for _, w := range []Workload{
 		{Kind: deployment.Maint, Clients: -1}, {Kind: deployment.Maint, Clients: 1 << 31},
-		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.MoveLeader + 1},
+		{Kind: deployment.Maint, Ops: -1}, {Kind: deployment.AuthAdmin + 1}, {Kind: deployment.Naming + 1},
 	} {
 		one.Workloads = []Workload{w}
 		if WellFormed(one) == nil {
@@ -327,7 +327,7 @@ func TestWellFormed(t *testing.T) {
 	}
 
 	// moveLeader writes no key: it runs beside every workload but the ones that run alone (and itself);
-	// the kind after it is refused, as are its negative bounds.
+	// the kind after naming is refused, as are its negative bounds.
 	move := Workload{Kind: deployment.MoveLeader, Clients: 1, Ops: 5}
 	for _, x := range []Workload{
 		{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
@@ -347,7 +347,7 @@ func TestWellFormed(t *testing.T) {
 		}
 	}
 	for _, w := range []Workload{
-		{Kind: deployment.MoveLeader + 1},
+		{Kind: deployment.Naming + 1},
 		{Kind: deployment.MoveLeader, Clients: -1}, {Kind: deployment.MoveLeader, Ops: -1},
 	} {
 		one.Workloads = []Workload{w}
@@ -355,8 +355,25 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("invalid workload %+v passed", w)
 		}
 	}
-	if deployment.MoveLeader.String() != "moveLeader" || (deployment.MoveLeader+1).String() != "unknown" {
-		t.Error("moveLeader's name")
+	if deployment.MoveLeader.String() != "moveLeader" || deployment.Naming.String() != "naming" || (deployment.Naming+1).String() != "unknown" {
+		t.Error("moveLeader's or naming's name")
+	}
+	// naming writes keys of its own: beside the other workloads that do, not beside one that needs a sole
+	// writer or grants leases
+	naming := Workload{Kind: deployment.Naming}
+	for _, x := range []Workload{{Kind: deployment.Compact}, {Kind: deployment.PutGet},
+		{Kind: deployment.Durable, Clients: 1}, {Kind: deployment.LeaseRead}, maint, move} {
+		ws := []Workload{x, naming}
+		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err != nil {
+			t.Errorf("naming beside %v failed: %v", x.Kind, err)
+		}
+	}
+	for _, x := range []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.Auth}, {Kind: deployment.LeaseExpiry}, naming} {
+		ws := []Workload{x, naming}
+		if _, err := RandomDeployment("wfn", 3, addr, ws, testNodes(ws)); err == nil {
+			t.Errorf("naming beside %v passed", x.Kind)
+		}
 	}
 }
 
