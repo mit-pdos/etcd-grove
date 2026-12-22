@@ -277,13 +277,18 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RegisterAuthServer_unfold : FuncUnfold RegisterAuthServer [] RegisterAuthServer.impl
   _Auth_AuthEnable_Handler_unfold : FuncUnfold _Auth_AuthEnable_Handler [] _Auth_AuthEnable_Handler.impl
   _Auth_AuthDisable_Handler_unfold : FuncUnfold _Auth_AuthDisable_Handler [] _Auth_AuthDisable_Handler.impl
+  _Auth_AuthStatus_Handler_unfold : FuncUnfold _Auth_AuthStatus_Handler [] _Auth_AuthStatus_Handler.impl
   _Auth_Authenticate_Handler_unfold : FuncUnfold _Auth_Authenticate_Handler [] _Auth_Authenticate_Handler.impl
   _Auth_UserAdd_Handler_unfold : FuncUnfold _Auth_UserAdd_Handler [] _Auth_UserAdd_Handler.impl
+  _Auth_UserGet_Handler_unfold : FuncUnfold _Auth_UserGet_Handler [] _Auth_UserGet_Handler.impl
+  _Auth_UserList_Handler_unfold : FuncUnfold _Auth_UserList_Handler [] _Auth_UserList_Handler.impl
   _Auth_UserDelete_Handler_unfold : FuncUnfold _Auth_UserDelete_Handler [] _Auth_UserDelete_Handler.impl
   _Auth_UserChangePassword_Handler_unfold : FuncUnfold _Auth_UserChangePassword_Handler [] _Auth_UserChangePassword_Handler.impl
   _Auth_UserGrantRole_Handler_unfold : FuncUnfold _Auth_UserGrantRole_Handler [] _Auth_UserGrantRole_Handler.impl
   _Auth_UserRevokeRole_Handler_unfold : FuncUnfold _Auth_UserRevokeRole_Handler [] _Auth_UserRevokeRole_Handler.impl
   _Auth_RoleAdd_Handler_unfold : FuncUnfold _Auth_RoleAdd_Handler [] _Auth_RoleAdd_Handler.impl
+  _Auth_RoleGet_Handler_unfold : FuncUnfold _Auth_RoleGet_Handler [] _Auth_RoleGet_Handler.impl
+  _Auth_RoleList_Handler_unfold : FuncUnfold _Auth_RoleList_Handler [] _Auth_RoleList_Handler.impl
   _Auth_RoleDelete_Handler_unfold : FuncUnfold _Auth_RoleDelete_Handler [] _Auth_RoleDelete_Handler.impl
   _Auth_RoleGrantPermission_Handler_unfold : FuncUnfold _Auth_RoleGrantPermission_Handler [] _Auth_RoleGrantPermission_Handler.impl
   _Auth_RoleRevokePermission_Handler_unfold : FuncUnfold _Auth_RoleRevokePermission_Handler [] _Auth_RoleRevokePermission_Handler.impl
@@ -534,13 +539,18 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.RegisterAuthServer_unfold
   Assumptions._Auth_AuthEnable_Handler_unfold
   Assumptions._Auth_AuthDisable_Handler_unfold
+  Assumptions._Auth_AuthStatus_Handler_unfold
   Assumptions._Auth_Authenticate_Handler_unfold
   Assumptions._Auth_UserAdd_Handler_unfold
+  Assumptions._Auth_UserGet_Handler_unfold
+  Assumptions._Auth_UserList_Handler_unfold
   Assumptions._Auth_UserDelete_Handler_unfold
   Assumptions._Auth_UserChangePassword_Handler_unfold
   Assumptions._Auth_UserGrantRole_Handler_unfold
   Assumptions._Auth_UserRevokeRole_Handler_unfold
   Assumptions._Auth_RoleAdd_Handler_unfold
+  Assumptions._Auth_RoleGet_Handler_unfold
+  Assumptions._Auth_RoleList_Handler_unfold
   Assumptions._Auth_RoleDelete_Handler_unfold
   Assumptions._Auth_RoleGrantPermission_Handler_unfold
   Assumptions._Auth_RoleRevokePermission_Handler_unfold
