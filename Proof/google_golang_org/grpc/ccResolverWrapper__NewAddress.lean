@@ -37,12 +37,25 @@ theorem grpc.ccResolverWrapper.NewAddress.wp_proof
   ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_New as %e ⟨%_, #_⟩
-  try wp_auto
-  wp_apply wp_update $$ [$Hccr $Hdok $Hsl] as Hsl
-  · ipureintro; exact Hin
-  try wp_auto
-  iapply HΦ; iframe
+  wp_if_destruct
+  · -- nil: `update` is given an empty slice, and the caller keeps its own
+    wp_apply wp_slice_literal (V := google_golang_org.grpc.resolver.Address) []
+    isplitr
+    · ipureintro; rfl
+    iintro %sle ⟨Hsle, -⟩
+    try wp_auto
+    wp_apply wp_New as %e ⟨%_, #_⟩
+    try wp_auto
+    wp_apply wp_update $$ [$Hccr $Hdok $Hsle] as -
+    · ipureintro; intro a ha; cases ha
+    try wp_auto
+    iapply HΦ; iframe
+  · wp_apply wp_New as %e ⟨%_, #_⟩
+    try wp_auto
+    wp_apply wp_update $$ [$Hccr $Hdok $Hsl] as Hsl
+    · ipureintro; exact Hin
+    try wp_auto
+    iapply HΦ; iframe
 
 end proof
 

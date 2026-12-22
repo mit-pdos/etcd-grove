@@ -50,9 +50,12 @@ theorem grpc.ccResolverWrapper.UpdateState.wp_proof
        iStructNamedPrefix Hp "p"
        wp_auto)
   all_goals
-    ihave Hnil0 := ownSlice_nil (V := google_golang_org.grpc.resolver.Address) (GF := GF) (DFrac.own 1)
-    ihave Hcap0 := ownSliceCap_nil (V := google_golang_org.grpc.resolver.Address) (GF := GF)
-    wp_apply wp_slice_append slice.nil [] st.Addresses' ads DFrac.discard $$ [$Hnil0 $Hcap0 $Hads] as %sl0 ⟨Hsl0, Hcap0, -⟩
+    wp_apply wp_slice_literal (V := google_golang_org.grpc.resolver.Address) []
+    isplitr
+    · ipureintro; rfl
+    iintro %sle ⟨Hnil0, Hcap0⟩
+    try wp_auto
+    wp_apply wp_slice_append _ [] st.Addresses' ads DFrac.discard $$ [$Hnil0 $Hcap0 $Hads] as %sl0 ⟨Hsl0, Hcap0, -⟩
     try wp_auto
     ihave %Hles := ownSlice_len _ _ _ $$ Hes
     ihave IH : iprop(∃ (n : w64) (ev : google_golang_org.grpc.resolver.Endpoint) (slc : GoSlice)

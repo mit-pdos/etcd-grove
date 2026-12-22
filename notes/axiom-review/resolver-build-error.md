@@ -48,5 +48,7 @@ excluded on both of `NewClient`'s passthrough arms.
 
 ## The model
 
-`models/grpc/model_clientconn.go` prefixed the failed `Build`'s error with `name resolver error: `, which grpc-go does
-only once a balancer exists (`pickfirst.go:206`). That hid this bug from the model; its fix is a separate branch.
+`models/grpc/model_clientconn.go` prefixed a failed `Build`'s error with `name resolver error: `, which grpc-go does
+only once a balancer exists (`pickfirst.go:206`). That hid this bug from the model. Fixed on
+`d4-resolverbuild-model/2026-12-22` (`models/README.md`, "A resolver's error before its first state"), with
+`grpcdifftest`'s `TestResolverErrors` against grpc-go v1.84.0.

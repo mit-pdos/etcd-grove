@@ -159,7 +159,17 @@ theorem grpc.ccResolverWrapper.update.wp_proof
         ipureintro
         rw [hn1]
         exact ⟨by word, by omega, Hn.2.2⟩
-  · wp_if_destruct
+  · -- `ccr.addrs` is no longer nil once a state is reported
+    wp_if_destruct
+    all_goals try wp_if_destruct
+    all_goals try
+      (wp_apply wp_slice_literal (V := google_golang_org.grpc.resolver.Address) []
+       isplitr
+       · ipureintro; rfl
+       iclear Hsl0 Hcap0
+       iintro %sl1 ⟨Hsl0, Hcap0⟩
+       wp_auto)
+    all_goals try wp_if_destruct
     all_goals
       wp_apply wp_broadcast_chan_close ch γc _ $$ [$Hbc] as -
       · imodintro; itrivial
@@ -168,7 +178,8 @@ theorem grpc.ccResolverWrapper.update.wp_proof
       imod alloc_broadcast_chan (E := ⊤) (iprop(True) : IProp GF) γch' ch' $$ Hch' Hoc with Hbc'
       try wp_auto
       wp_apply wp_Unlock $$ [$Hmu $Hlk Hclosed Haddrs Hsl0 Hcap0 Herr Hnotify Hbc']
-      · inext; iunfold ccrLockInv; iexists false, slc, adsc, _, ch', γch'; iframe; ipureintro; exact Hn.2.2
+      · inext; iunfold ccrLockInv; iexists false, _, _, _, ch', γch'; iframe; ipureintro
+        first | exact Hn.2.2 | (intro a ha; cases ha)
       try wp_auto
       iapply HΦ; iexact Hsl
 

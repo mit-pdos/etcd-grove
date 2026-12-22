@@ -219,6 +219,17 @@ marked `MODEL:`, and its difference from grpc-go is computed, never stored: `dif
   `plainEndpoint`). Evidence: `grpcdifftest`'s `TestCloseDuringDial` (a dial to a listener that never
   accepts, closed during the dial) and the rest of `grpcdifftest` (with `--etcd`).
 
+- **A resolver's error before its first state** (2026-12-22; `notes/axiom-review/resolver-build-error.md`):
+  `getTransportConn` follows grpc-go's `pickerWrapper.pick`. Until the resolver reports a state there is no
+  balancer, so a failed `Build` or a `ReportError` fails the RPC with the resolver's error itself: its text with
+  no prefix, or a status error as it is (gRFC A54's restricted codes rewritten to `Internal`), which ends a
+  wait-for-ready RPC too. After a state, even an empty one, the text is pick_first's, `name resolver error: ...`.
+  Until then the model prefixed every such error, which hid that a program's resolver chooses the description.
+  `ccResolverWrapper.addrs` is nil until a state is reported. A wait-for-ready RPC that ends with its context
+  says `latest balancer error: ...`, as grpc-go's. Known difference: with round_robin and no address grpc-go
+  says `no children to pick from`, where the model gives pick_first's text. Evidence: `grpcdifftest`'s
+  `TestResolverErrors`.
+
 - **No proxy resolution** (2026-12-15, coordinator-E #94 7753660214; known limitation, not a `MODEL:`
   change): grpc-go v1.84.0's `ccResolverWrapper.start` (`resolver_wrapper.go:84-95`) builds the target's
   resolver directly only when a custom dialer is set or proxies are disabled (`WithNoProxy`); otherwise it

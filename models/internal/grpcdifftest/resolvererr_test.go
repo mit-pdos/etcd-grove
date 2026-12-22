@@ -1,0 +1,135 @@
+package grpcdifftest_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/resolver"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/wrapperspb"
+)
+
+// errResolver is a resolver builder that runs report on the connection, then fails with err, if any.
+type errResolver struct {
+	report func(cc resolver.ClientConn)
+	err    error
+}
+
+func (errResolver) Scheme() string { return "errtest" }
+func (b errResolver) Build(_ resolver.Target, cc resolver.ClientConn, _ resolver.BuildOptions) (resolver.Resolver, error) {
+	if b.report != nil {
+		b.report(cc)
+	}
+	if b.err != nil {
+		return nil, b.err
+	}
+	return b, nil
+}
+func (errResolver) ResolveNow(resolver.ResolveNowOptions) {}
+func (errResolver) Close()                                {}
+
+// ownStatus is a program's error with a GRPCStatus method, not a *status.Error.
+type ownStatus struct {
+	c codes.Code
+	d string
+}
+
+func (o ownStatus) Error() string              { return "text of " + o.d }
+func (o ownStatus) GRPCStatus() *status.Status { return status.New(o.c, o.d) }
+
+// TestResolverErrors: the error of an RPC on a connection whose resolver gave no address. Before the
+// resolver's first state grpc-go has no balancer, and the RPC fails with the resolver's error itself: a
+// failed Build's or ReportError's text has no prefix, and a status error ends even a wait-for-ready
+// RPC (gRFC A54's restricted codes rewritten). Once a state was reported the error is a balancer's,
+// with one (pick_first's "name resolver error: ").
+//
+// Each case makes a wait-for-ready RPC, which ends with its context if grpc-go's picker does not end
+// it, then a fail-fast one (the first RPC has let the balancer settle).
+func TestResolverErrors(t *testing.T) {
+	zero := func(cc resolver.ClientConn) { cc.UpdateState(resolver.State{}) }
+	newAddress := func(cc resolver.ClientConn) { cc.NewAddress(nil) }
+	zeroRR := func(cc resolver.ClientConn) {
+		cc.UpdateState(resolver.State{ServiceConfig: cc.ParseServiceConfig(`{"loadBalancingPolicy": "round_robin"}`)})
+	}
+	report := func(err error) func(resolver.ClientConn) {
+		return func(cc resolver.ClientConn) { cc.ReportError(err) }
+	}
+	seq := func(fs ...func(resolver.ClientConn)) func(resolver.ClientConn) {
+		return func(cc resolver.ClientConn) {
+			for _, f := range fs {
+				f(cc)
+			}
+		}
+	}
+	plain := errors.New("evil")
+	st := status.Error(codes.PermissionDenied, "evil")
+	own := ownStatus{codes.PermissionDenied, "evil"}
+	const (
+		zeroDesc    = "name resolver error: produced zero addresses"
+		noChildren  = "no children to pick from"
+		illegal     = "received picker error with illegal status: "
+		unavailable = codes.Unavailable
+	)
+	for _, c := range []struct {
+		name string
+		r    errResolver
+		same error // the RPC's error is this one itself, whether it waits or not
+		code codes.Code
+		desc string
+		mdl  string // the model's desc, if not desc (models/README.md)
+	}{
+		{name: "Build", r: errResolver{err: plain}, code: unavailable, desc: "evil"},
+		{name: "Build, status", r: errResolver{err: st}, same: st},
+		{name: "Build, own status", r: errResolver{err: own}, same: own},
+		{name: "Build, restricted status", r: errResolver{err: status.Error(codes.NotFound, "evil")},
+			code: codes.Internal, desc: illegal + "rpc error: code = NotFound desc = evil"},
+		{name: "Build, own restricted status", r: errResolver{err: ownStatus{codes.NotFound, "evil"}},
+			code: codes.Internal, desc: illegal + "text of evil"},
+		{name: "ReportError", r: errResolver{report: report(plain)}, code: unavailable, desc: "evil"},
+		{name: "ReportError, status", r: errResolver{report: report(st)}, same: st},
+		{name: "zero addresses", r: errResolver{report: zero}, code: unavailable, desc: zeroDesc},
+		{name: "NewAddress of none", r: errResolver{report: newAddress}, code: unavailable, desc: zeroDesc},
+		{name: "zero, ReportError", r: errResolver{report: seq(zero, report(plain))},
+			code: unavailable, desc: "name resolver error: evil"},
+		{name: "zero, ReportError, status", r: errResolver{report: seq(zero, report(st))},
+			code: unavailable, desc: "name resolver error: rpc error: code = PermissionDenied desc = evil"},
+		{name: "ReportError, zero", r: errResolver{report: seq(report(plain), zero)}, code: unavailable, desc: zeroDesc},
+		{name: "zero, Build", r: errResolver{report: zero, err: plain}, code: unavailable, desc: "name resolver error: evil"},
+		{name: "round_robin: zero", r: errResolver{report: zeroRR}, code: unavailable, desc: noChildren, mdl: zeroDesc},
+		{name: "round_robin: zero, Build", r: errResolver{report: zeroRR, err: plain}, code: unavailable,
+			desc: noChildren, mdl: "name resolver error: evil"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if model && c.mdl != "" {
+				c.desc = c.mdl
+			}
+			cc, err := grpc.NewClient("errtest:///x", grpc.WithResolvers(c.r),
+				grpc.WithTransportCredentials(insecure.NewCredentials()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cc.Close()
+			for _, wait := range []bool{true, false} {
+				ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+				err := cc.Invoke(ctx, "/s.S/M", wrapperspb.String("x"), new(wrapperspb.StringValue), grpc.WaitForReady(wait))
+				cancel()
+				code, desc := c.code, c.desc
+				if wait && code == unavailable {
+					code, desc = codes.DeadlineExceeded, "latest balancer error: "+desc
+				}
+				if c.same != nil {
+					if err != c.same {
+						t.Errorf("wait %v: %T %v, want %v itself", wait, err, err, c.same)
+					}
+				} else if s := status.Convert(err); err == nil || s.Code() != code || s.Message() != desc {
+					t.Errorf("wait %v: %v, want code %v and description %q", wait, err, code, desc)
+				}
+			}
+		})
+	}
+}
