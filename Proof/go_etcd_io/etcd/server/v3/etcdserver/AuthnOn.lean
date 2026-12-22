@@ -177,7 +177,8 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   ihave #Hperm0 := reqPropOkM_true_authn (GF := GF) ρ.raft ρ.kv
     (hdrBoundM true s E tok) name pre hpre
   ihave Hperm := reqPropOkMC_intro _ _ _ _ _ _ $$ Hperm0
-  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr Hperm]
+  ihave Hperm := and_intro (PROP := IProp GF) true_intro .rfl $$ Hperm
+  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ iprop(True) F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr Hperm]
     as %resp %err ⟨Hlt, Hrd, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, Hx⟩)
@@ -211,7 +212,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     · ipureintro; exact Hre
     ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
-    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨-, #HpF, -, #HnA⟩)
+    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨-, #HpF, -, #HnA, -⟩)
     · have hk : apply.dispatchKind rq' = .authenticate := by
         rw [Hw]; exact dispatchKind_irrAuthenticate name pre hm
       have hn : apply.needAdminPermission rq' = false := by

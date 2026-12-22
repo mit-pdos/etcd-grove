@@ -27,6 +27,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthAdmin
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthQuery
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
@@ -101,6 +102,16 @@ a unary method's request (convention G-6; one registration per type, `etc/ModelP
   to `pbAuthRoleRevokePermissionRequestT` (`PerTypeAuthAdmin.lean`, `pbAuthRoleRevokePermissionRequestT_reg`);
 - `etcdserverpb.AuthRoleDeleteRequest` (`api/etcdserverpb/rpc.pb.go:5144`)
   to `pbAuthRoleDeleteRequestT` (`PerTypeAuthAdmin.lean`, `pbAuthRoleDeleteRequestT_reg`);
+- `etcdserverpb.AuthUserGetRequest` (`api/etcdserverpb/rpc.pb.go`, its `AuthUserGetRequest` type)
+  to `pbAuthUserGetRequestT` (`PerTypeAuthQuery.lean`, `pbAuthUserGetRequestT_reg`);
+- `etcdserverpb.AuthUserListRequest` (`api/etcdserverpb/rpc.pb.go`, its `AuthUserListRequest` type)
+  to `pbAuthUserListRequestT` (`PerTypeAuthQuery.lean`, `pbAuthUserListRequestT_reg`);
+- `etcdserverpb.AuthRoleGetRequest` (`api/etcdserverpb/rpc.pb.go`, its `AuthRoleGetRequest` type)
+  to `pbAuthRoleGetRequestT` (`PerTypeAuthQuery.lean`, `pbAuthRoleGetRequestT_reg`);
+- `etcdserverpb.AuthRoleListRequest` (`api/etcdserverpb/rpc.pb.go`, its `AuthRoleListRequest` type)
+  to `pbAuthRoleListRequestT` (`PerTypeAuthQuery.lean`, `pbAuthRoleListRequestT_reg`);
+- `etcdserverpb.AuthStatusRequest` (`api/etcdserverpb/rpc.pb.go`, its `AuthStatusRequest` type)
+  to `pbAuthStatusRequestT` (`PerTypeAuthQuery.lean`, `pbAuthStatusRequestT_reg`);
 Each record's `ReqSat` is proved beside its registration (Maintenance uses `MaintMsgSat.lean`). -/
 def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
@@ -160,6 +171,16 @@ def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (etcd_dist.pbMoveLeaderRequestT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty then
       some (etcd_dist.pbStatusRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty then
+      some (pbAuthUserGetRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty then
+      some (pbAuthUserListRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty then
+      some (pbAuthRoleGetRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty then
+      some (pbAuthRoleListRequestT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusRequest.ty then
+      some (pbAuthStatusRequestT (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -214,6 +235,16 @@ a unary method's reply (convention G-6; one registration per type, `etc/ModelPar
   to `pbAuthRoleRevokePermissionResponseT` (`PerTypeAuthAdmin.lean`, `pbAuthRoleRevokePermissionResponseT_reg`);
 - `etcdserverpb.AuthRoleDeleteResponse` (`api/etcdserverpb/rpc.pb.go:5976`)
   to `pbAuthRoleDeleteResponseT` (`PerTypeAuthAdmin.lean`, `pbAuthRoleDeleteResponseT_reg`);
+- `etcdserverpb.AuthUserGetResponse` (`api/etcdserverpb/rpc.pb.go`, its `AuthUserGetResponse` type)
+  to `pbAuthUserGetResponseT` (`PerTypeAuthQuery.lean`, `pbAuthUserGetResponseT_reg`);
+- `etcdserverpb.AuthUserListResponse` (`api/etcdserverpb/rpc.pb.go`, its `AuthUserListResponse` type)
+  to `pbAuthUserListResponseT` (`PerTypeAuthQuery.lean`, `pbAuthUserListResponseT_reg`);
+- `etcdserverpb.AuthRoleGetResponse` (`api/etcdserverpb/rpc.pb.go`, its `AuthRoleGetResponse` type)
+  to `pbAuthRoleGetResponseT` (`PerTypeAuthQuery.lean`, `pbAuthRoleGetResponseT_reg`);
+- `etcdserverpb.AuthRoleListResponse` (`api/etcdserverpb/rpc.pb.go`, its `AuthRoleListResponse` type)
+  to `pbAuthRoleListResponseT` (`PerTypeAuthQuery.lean`, `pbAuthRoleListResponseT_reg`);
+- `etcdserverpb.AuthStatusResponse` (`api/etcdserverpb/rpc.pb.go`, its `AuthStatusResponse` type)
+  to `pbAuthStatusResponseT` (`PerTypeAuthQuery.lean`, `pbAuthStatusResponseT_reg`);
 Each record's `RepSat` is proved beside its registration (Maintenance uses `MaintMsgSat.lean`). -/
 def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
@@ -273,6 +304,16 @@ def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [Goo
       some (etcd_dist.pbMoveLeaderResponseT (GF := GF) (hG := h) (sem := s))
     else if T = go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty then
       some (etcd_dist.pbStatusResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty then
+      some (pbAuthUserGetResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty then
+      some (pbAuthUserListResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty then
+      some (pbAuthRoleGetResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty then
+      some (pbAuthRoleListResponseT (GF := GF) (hG := h) (sem := s))
+    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty then
+      some (pbAuthStatusResponseT (GF := GF) (hG := h) (sem := s))
     else none
   | _, _, _ => fun _ => none
 
@@ -1537,6 +1578,376 @@ theorem pbTxnResponseT_reg_witness :
     go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthUserGetRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbAuthUserGetRequestT_reg_witness :
+    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty =
+      some (pbAuthUserGetRequestT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcReqModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthUserListRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbAuthUserListRequestT_reg_witness :
+    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty =
+      some (pbAuthUserListRequestT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcReqModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthRoleGetRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbAuthRoleGetRequestT_reg_witness :
+    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty =
+      some (pbAuthRoleGetRequestT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcReqModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthRoleListRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbAuthRoleListRequestT_reg_witness :
+    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty =
+      some (pbAuthRoleListRequestT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcReqModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthStatusRequestT_reg` with the registry read as `grpcReqModelOf.interp`. -/
+theorem pbAuthStatusRequestT_reg_witness :
+    grpcReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusRequest.ty =
+      some (pbAuthStatusRequestT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcReqModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListRequest.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusRequest.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthUserGetResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbAuthUserGetResponseT_reg_witness :
+    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty =
+      some (pbAuthUserGetResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcRepModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthUserListResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbAuthUserListResponseT_reg_witness :
+    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty =
+      some (pbAuthUserListResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcRepModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthRoleGetResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbAuthRoleGetResponseT_reg_witness :
+    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty =
+      some (pbAuthRoleGetResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcRepModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthRoleListResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbAuthRoleListResponseT_reg_witness :
+    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty =
+      some (pbAuthRoleListResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcRepModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty.eq_1,
+    go.GoType.Named.injEq, ↓reduceIte]
+
+/-- `pbAuthStatusResponseT_reg` with the registry read as `grpcRepModelOf.interp`. -/
+theorem pbAuthStatusResponseT_reg_witness :
+    grpcRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty =
+      some (pbAuthStatusResponseT (GF := GF)) := by
+  simp (config := { decide := true }) only [grpcRepModelOf.interp,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1,
+    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty.eq_1,
+    go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
 end witness_client

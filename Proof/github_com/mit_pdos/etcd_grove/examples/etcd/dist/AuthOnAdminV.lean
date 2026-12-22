@@ -84,11 +84,10 @@ theorem etcdUserAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
   isplitl []
   · iunfold srvReqLogLb; rw [hr]; iexact HL₀
   isplitl [Hau]
-  · iintro %um %hum
-    iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+  · iapply (authHistAuTF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
-    iapply Hau; ipureintro; exact hum
+    iexact Hau
   iintro Hr
   iunfold v3rpc.userAddReplied at Hr
   icases Hr with ⟨%um, %hum, #Hr⟩
@@ -144,6 +143,41 @@ theorem etcdUserGrantRoleSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
   iapply (adminSpecV_M T E ρ Γ mid hM hk hh hr hc _ _ Q L₀ Φ)
   iframe HM H
 
+/-- An admin entry of one request, from its lower bound on: the member's from the view's, with the client's resource
+the view's update (#101 item 6, 2026-12-22). The error outcome is the view's own, `adminErrBack` at the same
+update. -/
+theorem adminSpecVR_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
+    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
+    (hr : ρ.raft.raft.log = Γ.kv.rlog) (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) (L₀ : List EntryModel) (Φ : Unit → IProp GF)
+    (Ψe : GoString → IProp GF) :
+    memberAdmV T ρ Γ mid ∗ monoListLbOwn Γ.kv.rlog L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q ∗
+        ((adminRepliedV Γ.kv.rlog Γ.cl Γ.kv tok rq Q L₀ -∗ Φ ()) ∧
+          adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q) Ψe) ⊢
+      srvReqLogLb ρ.raft L₀ ∗ histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q ∗
+        v3rpc.authHistAuR T E ρ tok rq Q (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q) ∗
+        ((v3rpc.adminReplied T E ρ tok rq Q L₀ -∗ |={⊤}=> Φ ()) ∧
+          adminErrBack (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl tok) rq Q) Ψe) := by
+  iintro ⟨⟨#HT, #HR, #Hinv⟩, #HL₀, Hau, Hk⟩
+  isplitl []
+  · iunfold srvReqLogLb; rw [hr]; iexact HL₀
+  iframe Hau
+  isplitl []
+  · iapply (authHistAuR_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+    iframe HT HR
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iapply (adminCont_M T E ρ Γ mid hM hk hh hr hc tok rq Q L₀ Φ)
+    isplitl []
+    · isplitl []
+      · imodintro; iexact HT
+      isplitl []
+      · iexact HR
+      iexact Hinv
+    iexact Hk
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
+
 theorem etcdRoleAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
     (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
@@ -152,13 +186,11 @@ theorem etcdRoleAddSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ
       v3rpc.etcdRoleAddSpecW T E ρ md name (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md name Φ Ψe
   unfold etcdRoleAddSpecV v3rpc.etcdRoleAddSpecW
-  iintro ⟨#HM, #HΨe, %Q, %L₀, %Hl, H⟩
-  isplitr
-  · iexact HΨe
-  iexists Q, L₀
+  iintro ⟨#HM, %Q, %L₀, %Hl, H⟩
+  iexists Q, L₀, (histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleAdd name) Q)
   isplitr
   · ipureintro; exact Hl
-  iapply (adminSpecV_M T E ρ Γ mid hM hk hh hr hc _ _ Q L₀ Φ)
+  iapply (adminSpecVR_M T E ρ Γ mid hM hk hh hr hc _ _ Q L₀ Φ Ψe)
   iframe HM H
 
 theorem etcdRoleGrantPermissionSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
@@ -333,11 +365,10 @@ theorem etcdUserChangePasswordSpecV_M (T : IProp GF) [Persistent T] (E : apply.A
   isplitl []
   · iunfold srvReqLogLb; rw [hr]; iexact HL₀
   isplitl [Hau]
-  · iintro %cm %hcm
-    iapply (authHistAuT_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
+  · iapply (authHistAuTF_of_V T E ρ (Γ.au mid) Γ.kv hM hk hh hr Γ.cl)
     isplitl []
     · iframe HT HR
-    iapply Hau; ipureintro; exact hcm
+    iexact Hau
   iintro %c Hr
   iunfold v3rpc.changePwReplied at Hr
   icases Hr with ⟨%cm, %hcm, #Hr⟩
@@ -442,14 +473,14 @@ theorem etcdRoleAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
         histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleAdd name) Q ⊢
       etcdRoleAddSpecV Γ md name (fun _ => adminPostD eps Γ γR P (irrRoleAdd name) Q) Ψe := by
   unfold etcdRoleAddSpecV
-  iintro ⟨#HΨe, #Ha, #HL₀, #Hau⟩
-  isplitr
-  · iexact HΨe
+  iintro ⟨#HΨe, H⟩
   iexists Q, L₀
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_D eps Γ γR hr P om ho _ _ Q L₀)
-  iframe Ha HL₀ Hau
+  ihave ⟨HL, Hau, Hk⟩ := adminSpecV_D eps Γ γR hr P om ho _ _ Q L₀ $$ H
+  iframe HL Hau
+  iapply adminErrBack_of_all
+  iframe Hk HΨe
 
 theorem etcdRoleGrantPermissionSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView)
     (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString)

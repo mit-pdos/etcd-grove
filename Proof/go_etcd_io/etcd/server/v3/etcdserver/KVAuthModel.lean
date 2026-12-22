@@ -48,6 +48,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthQueryReq
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVChainOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchKVL
@@ -123,15 +124,47 @@ field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a 
 needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
 removal's Stage B, 2026-12-06, and with no mode since Stage B′); (lease timing S5 stage B, ledger 2026-12-07)
 or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s); (#98 Alarm GET, ledger 2026-12-19) or an alarm read
-(`alarmGetPropOk`, `plainEntryM`'s). -/
+(`alarmGetPropOk`, `plainEntryM`'s); (#102 item 5, 2026-12-22) or an auth query (`apply.authQueryOk`: `UserGet`,
+`UserList`, `RoleGet`, `RoleList`, `AuthStatus`), which changes no KV state, lease or auth state. -/
 def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
     ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq ∨ alarmGetPropOk rq) ∨
-      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
+      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq ∨ apply.authQueryOk rq
 
 /-- Every entry of the mode-`on` log at the lease mode `lm`. -/
 def plainLogOn (lm : lease.Mode) (A : List EntryModel) : Prop :=
   ∀ m ∈ A, plainEntryOn lm m
+
+/-- **What an admitted auth query is not** (#102 item 5): a write, a compaction, a grant, a revocation, a claim, or of a
+kind the auth layer's KV checks see. (`UserList` and `RoleList` are of `adminDispatchKind`, an admin step that keeps the
+state: `authQueryOk_next`.) -/
+theorem authQueryOk_other (rq : apply.IRRModel) (h : apply.authQueryOk rq) :
+    ¬ writeKind (apply.dispatchKind rq) ∧ apply.dispatchKind rq ≠ .compaction ∧
+      apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧
+      apply.dispatchKind rq ≠ .leasePrimary ∧ apply.authKVKind (apply.dispatchKind rq) = false := by
+  have h := h.1
+  unfold apply.authQueryOf at h
+  cases hk : apply.dispatchKind rq <;> rw [hk] at h <;>
+    first
+    | (simp [writeKind, apply.authKVKind, apply.isKVKind]; done)
+    | (simp at h; done)
+
+/-- **An auth query keeps the auth state**, and is determinate at every state. -/
+theorem authQueryOk_stateR (rq : apply.IRRModel) (h : apply.authQueryOk rq) (st st' : auth.AuthState) :
+    adminStateR rq st st' ↔ st' = st := by
+  have h := h.1
+  unfold apply.authQueryOf at h
+  unfold adminStateR
+  split
+  · cases hk : apply.dispatchKind rq <;> rw [hk] at h <;> first | (simp at h; done) | exact Iff.rfl
+  · exact Iff.rfl
+
+theorem authQueryOk_det (rq : apply.IRRModel) (h : apply.authQueryOk rq) (st : auth.AuthState) : authDet rq st :=
+  ⟨st, (authQueryOk_stateR rq h st st).2 rfl, fun _ h' => (authQueryOk_stateR rq h st _).1 h'⟩
+
+theorem authQueryOk_next (rq : apply.IRRModel) (h : apply.authQueryOk rq) (st : auth.AuthState) :
+    adminNext rq st = st :=
+  adminNext_of_det rq st st (authQueryOk_det rq h st) ((authQueryOk_stateR rq h st st).2 rfl)
 
 /-- **An admitted admin request is no compaction** (`adminKindOk` admits only admin kinds). -/
 theorem adminKindOk_nonCmp (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
@@ -536,7 +569,9 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
                 split at hk <;> simp_all [writeKind]
               exact chainTable_nonwrite rq lt hw ch
             · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
-          · exact chainTable_nonwrite rq lt (by rw [hc.1.1]; simp [writeKind]) ch
+          · rcases hc with hc | hc
+            · exact chainTable_nonwrite rq lt (by rw [hc.1.1]; simp [writeKind]) ch
+            · exact chainTable_nonwrite rq lt (authQueryOk_other rq hc).1 ch
       · rfl
   · rfl
 
@@ -616,10 +651,10 @@ theorem detLogOn_last (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
   rwa [List.take_left' rfl] at h'
 
 /-- **An entry of a good shape in the mode `on`** at the lease mode `lm` (`entryShape lm`, whose request
-clause `rqShape lm` excludes every admin kind, or an admitted admin request with an id). -/
+clause `rqShape lm` excludes every admin kind, or an admitted admin request or (#102 item 5) auth query with an id). -/
 def entryShapeOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   (m.typ = W32 0 → m.data = [] ∨ ∃ rq, apply.irrDecode m.data = some rq ∧
-      (∃ id, apply.irrId rq = some id) ∧ (rqShape lm rq ∨ apply.adminKindOk rq)) ∧
+      (∃ id, apply.irrId rq = some id) ∧ (rqShape lm rq ∨ apply.adminKindOk rq ∨ apply.authQueryOk rq)) ∧
     (m.typ ≠ W32 0 → ccIdOf m.data = W64 0)
 
 /-- Every entry of a log has a good shape in the mode `on`. -/
@@ -967,7 +1002,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 admin request, a refused outcome (`authApplierV3.Apply`'s `needAdminPermission` check) names why,
 the request's principal not admitted at `st` (`auth.adminOk`; auth-mediation M4, 2026-11-21); a
 dispatched one has its result `ar` read-only, whose error `nil` says the step from `st` to `st'`
-succeeded (`adminStepOk`); nothing for another request or a skipped entry. What the apply thread
+succeeded (`adminStepOk`), and another error that it left the state as it was; nothing for another request or a skipped entry. What the apply thread
 hands the waiter (`resultIsWOn`), at the model's step. -/
 def adminTieAr (ar : Loc) (rq : apply.IRRModel) (st st' : auth.AuthState) (out : apply.ApplyOut) :
     IProp GF :=
@@ -975,7 +1010,7 @@ def adminTieAr (ar : Loc) (rq : apply.IRRModel) (st st' : auth.AuthState) (out :
     ⌜out = .rejected ∧ ¬ auth.adminOk st (some (auth.authInfoM (apply.principalOf rq)))⌝ ∨
     (⌜∃ o b, out = .dispatched o b⌝ ∗
       ∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
-        ⌜v.Err' = GoInterface.nil → adminStepOk rq st st'⌝))
+        ⌜(v.Err' = GoInterface.nil → adminStepOk rq st st') ∧ (v.Err' ≠ GoInterface.nil → st' = st)⌝))
 
 instance adminTieAr_persistent (ar : Loc) (rq : apply.IRRModel) (st st' : auth.AuthState)
     (out : apply.ApplyOut) : Persistent (adminTieAr (GF := GF) ar rq st st' out) := by

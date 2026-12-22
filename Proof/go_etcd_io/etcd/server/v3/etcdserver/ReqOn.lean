@@ -176,9 +176,56 @@ theorem authnArM_of_on (E : apply.AEnv GF) (γa : auth.AuthNames) (ar : Loc) (rq
   simp only [authnArM, hM]
   iintro H; iexact H
 
+/-- **Why the auth store refuses a principal the permissions `ps` at the state `st`** (persistent; error reasons,
+2026-12-22): auth is on, and the error is `isOpPermitted`'s (`auth/store.go:868-906` at the pin), in its order: the
+revision `0`, no user given (`ErrUserEmpty`); a revision below the store's (`ErrAuthOldRevision`); or, at a current
+revision, one of `ps` not covered for the user, if it exists (`ErrPermissionDenied`). -/
+def permRejAt (st : auth.AuthState) (ai : auth.AuthInfoM) (ps : List apply.Perm3) (err : GoInterface) :
+    IProp GF :=
+  iprop(⌜st.enabled = true⌝ ∗
+    ((auth.authErrOf .userEmpty err ∗ ⌜ai.rev = 0⌝) ∨
+     (auth.authErrOf .authOldRevision err ∗ ⌜ai.rev ≠ 0 ∧ ai.rev < st.revision⌝) ∨
+     (auth.authErrOf .permissionDenied err ∗ ⌜ai.rev ≠ 0 ∧ st.revision ≤ ai.rev ∧
+        ∃ p ∈ ps, ∀ u, st.users !! ai.user = some u →
+          ¬ auth.isRoot u ∧ auth.coversX st u p.2.2 p.1 p.2.1 = false⌝)))
+
+instance permRejAt_persistent (st : auth.AuthState) (ai : auth.AuthInfoM) (ps : List apply.Perm3)
+    (err : GoInterface) : Persistent (permRejAt (GF := GF) st ai ps err) := by
+  unfold permRejAt; infer_instance
+
+/-- **Why the auth layer rejected a put without a lease** (persistent; error reasons, 2026-12-22), at the auth state
+`st` the entry met: the result's error is the store's refusal of the request's principal (`permRejAt`). A put with a
+lease, also refused for the lease's other keys, a delete and a transaction are not tied. -/
+def putRejTie (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState) (out : apply.ApplyOut) : IProp GF :=
+  iprop(□ ∀ (o : OpFull) (skip : Bool),
+    ⌜apply.dispatchKind rq = .put ∧ rq.put = some o ∧ o.leaseID = W64 0 ∧
+      out = .dispatched (.rejected .auth) skip⌝ →
+    ∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
+      permRejAt st (auth.authInfoM (apply.principalOf rq)) (reqPerms rq) v.Err')
+
+instance putRejTie_persistent (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState)
+    (out : apply.ApplyOut) : Persistent (putRejTie (GF := GF) ar rq st out) := by
+  unfold putRejTie; infer_instance
+
+/-- Of a request other than a put, the tie is free. -/
+theorem putRejTie_nonPut (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState) (out : apply.ApplyOut)
+    (h : apply.dispatchKind rq ≠ .put) : ⊢ putRejTie (GF := GF) ar rq st out := by
+  unfold putRejTie
+  iintro !> %o %skip %hc
+  exact absurd hc.1 h
+
+/-- Of an outcome other than the auth layer's rejection, the tie is free. -/
+theorem putRejTie_ne (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState) (out : apply.ApplyOut)
+    (h : ∀ skip, out ≠ .dispatched (.rejected .auth) skip) : ⊢ putRejTie (GF := GF) ar rq st out := by
+  unfold putRejTie
+  iintro !> %o %skip %hc
+  exact absurd hc.2.2.2 (h skip)
+
 /-- **The result `ar` of applying `rq`, with its witness, in the mode `on`** (`resultIsW`'s, with
 the auth layer's verdict the model's at the auth state `st` the entry met, `authTie`; and (E3x) an
-admin request's result without error the model's step from `st` succeeding, `adminTieAr`; and (C1's
+admin request's result without error the model's step from `st` succeeding, `adminTieAr`; (2026-12-22) a rejected
+put's error, why, `putRejTie`; (#102 item 5) an
+auth query's reply, `st`'s answer to it, `apply.authQueryAr`; and (C1's
 A3) an `Authenticate`'s response, owned, `authnArM`; the lease-grant plan's 2.6, a grant's answer,
 `grantArM`; the lease-expiry plan's X6, a revocation's, `revokeArM`). -/
 def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
@@ -190,8 +237,8 @@ def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F :
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
-      E.Nx y'.log ∗ adminTieAr ar rq st (adminNext rq st) out ∗
-      authnArM true E ar rq out ∗
+      E.Nx y'.log ∗ adminTieAr ar rq st (adminNext rq st) out ∗ putRejTie ar rq st out ∗
+      apply.authQueryAr ar rq st out ∗ authnArM true E ar rq out ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
       grantArM E ar rq out ∗ revokeArM E lt.ids ar rq out)
 
@@ -201,7 +248,7 @@ theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRMod
     resultIsWOn (GF := GF) E γr rq F ar lb st lt cl ⊢ resultIsW E γr rq F ar lb cl := by
   iunfold resultIsWOn
   iunfold resultIsW
-  iintro ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hr, Hc, Hm, Hw, Hk, -, -, #Hrc, %Hwf, Hg, Hv⟩
+  iintro ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hr, Hc, Hm, Hw, Hk, -, -, -, -, #Hrc, %Hwf, Hg, Hv⟩
   isplitr
   · ipureintro; exact Hnn
   iexists y, y', out
@@ -305,7 +352,9 @@ def resPostM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMode
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit ρ.rd y'.log ∗
-      E.Nx y'.log ∗ adminTieM on ρ.kv rq L ar out ∗ authnArM on E ar rq out ∗
+      E.Nx y'.log ∗ adminTieM on ρ.kv rq L ar out ∗
+      putRejTie ar rq (kvAuth ρ.kv L) out ∗ apply.authQueryAr ar rq (kvAuth ρ.kv L) out ∗
+      authnArM on E ar rq out ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
       grantArM E ar rq out ∗ revokeArM E (kvLeases ρ.kv L).ids ar rq out)
 
@@ -411,7 +460,7 @@ at the committed prefix `L` before the entry, with `modelOutM`; and (E3x) an adm
 succeeded, `adminDoneM`; (C1's A3) an `Authenticate`'s response and its token's issue,
 `authnAnsM`); (strict M1, 2026-11-06) the log after's receipt, well formed and short (`resPostM`'s);
 (the lease-grant plan's 2.6) a grant's answer, `grantAnsM`; (the lease-expiry plan's X6) a
-revocation's, `revokeAnsM`. -/
+revocation's, `revokeAnsM`; (#102 item 5) an auth query's, `apply.authQueryAnsIs`. -/
 def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
     (resp : GoInterface) (L : List EntryModel) : IProp GF :=
   iprop(∃ (x x' : apply.ApplyKV) (o : apply.Outcome) (skip : Bool),
@@ -421,7 +470,8 @@ def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRM
     revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗ E.Nx x'.log ∗
     authnAnsM on E rq' resp ∗
     ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp)
+    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp ∗
+    apply.authQueryAnsIs resp rq' (kvAuth ρ.kv L))
 
 /-- **The apply thread's result `ar` of `rq` at the committed prefix `L`, in the auth mode `on`**
 (auth-mediation M4, 2026-11-21): `resultIs`'s, with the outcome not waived, what the proposer learns
@@ -436,7 +486,8 @@ def resultIsM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMod
         out.waived = false ∧ modelOutM on ρ.kv rq L y.log out⌝ ∗
       ⌜y.chain.authOn = E.authOn⌝ ∗
       apply.applyResultIs rq true y.log ar out ∗
-      srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out)
+      srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out ∗
+      putRejTie ar rq (kvAuth ρ.kv L) out)
 
 /-- **An `Authenticate` refused at apply, in the auth mode `on`** (#84 part 2 (a5)'s tie, 2026-12-06;
 persistent): `True` off and at an auth mode other than `.on`; at `.on γa`, unless the request is no
@@ -573,9 +624,9 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
       out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) (hao : y.chain.authOn = E.authOn) :
     srvRLogLb ρ.raft L -∗ ar ↦□ v -∗ apply.applyResultIs rq' true y.log ar out -∗
       srvApi.kvLogLb E.γs y'.log -∗ revMinted E y.log y'.log -∗ adminTieM on ρ.kv rq' L ar out -∗
-      □ Q L -∗ authnErrM on E rq' err -∗
+      putRejTie ar rq' (kvAuth ρ.kv L) out -∗ □ Q L -∗ authnErrM on E rq' err -∗
       appliedErrM (GF := GF) on E ρ rq' F err Q := by
-  iintro #HL #Hv Hres Hc Hm Ht #HQ #HaT
+  iintro #HL #Hv Hres Hc Hm Ht #HrP #HQ #HaT
   iunfold appliedErrM
   iexists ar, v, L
   iframe Hv HL HQ HaT
@@ -585,7 +636,7 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
   isplitr
   · ipureintro; exact hnn
   iexists y, y', out
-  iframe Hres Hc Hm Ht
+  iframe Hres Hc Hm Ht HrP
   isplitr
   · ipureintro; exact hs
   ipureintro; exact hao
@@ -648,16 +699,17 @@ instance srvReqFieldsAtM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
   unfold srvReqFieldsAtM; infer_instance
 
 /-- **The header a request is stamped with names its context's principal, in the auth mode `on`**
-(persistent; the auth plan's E3zb): `True` off; on, the header's user is the empty one (the
-header of an `Authenticate`, or of a context without a user: the apply thread then grants it no
-key), or the user, at the header's auth revision, is bound to the token `tok` the request carries
+(persistent; the auth plan's E3zb): `True` off; on, the header's user is the empty one and its auth
+revision `0` (the header of an `Authenticate`, or of a context without a user: `processInternalRaftRequestOnce`
+sets neither field; the apply thread then grants it no key; the revision since the error reasons, 2026-12-22, so
+that a refusal at another revision names the caller's own principal), or the user, at the header's auth revision, is bound to the token `tok` the request carries
 (`principalBound`: it was issued to that user, or the server's TLS fallback is on; by the token since
 perheap C1a, 2026-11-18, until then by the context through the pure `auth.ctxTokenOf`). -/
 def hdrBoundM (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
     (hm : apply.HeaderModel) : IProp GF :=
   match on with
   | false => iprop(True)
-  | true => iprop(⌜hm.username = (zeroValDef : GoString)⌝ ∨
+  | true => iprop(⌜hm.username = (zeroValDef : GoString) ∧ hm.authRevision = W64 0⌝ ∨
       principalBound (srvTLSId s) E.authMode tok
         (some (go_etcd_io.etcd.server.v3.auth.AuthInfo.mk hm.username hm.authRevision)))
 
@@ -769,13 +821,13 @@ theorem txnErrOkM_res (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) 
       iright; iexact Hd
     iright; iexact HpE
 
-/-- A header with the empty user is bound (`hdrBoundM`). -/
+/-- A header with the empty user at the revision `0` is bound (`hdrBoundM`). -/
 theorem hdrBoundM_empty (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
-    (hm : apply.HeaderModel) (h : hm.username = (zeroValDef : GoString)) :
+    (hm : apply.HeaderModel) (h : hm.username = (zeroValDef : GoString)) (hr : hm.authRevision = W64 0) :
     ⊢ hdrBoundM (GF := GF) on s E tok hm := by
   cases on <;> unfold hdrBoundM
   · itrivial
-  · ileft; ipureintro; exact h
+  · ileft; ipureintro; exact ⟨h, hr⟩
 
 /-- A header stamped from an auth info the store bound to the context (`ctxBoundOrTLS`, with auth
 on) is bound (`hdrBoundM`). -/
@@ -953,7 +1005,7 @@ theorem reqPropOkM_true_write (γ : ServerRaftNames) (γk : KVNames)
     (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
         srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq L₀) Q ⊢
       reqPropOkM true γ γk Gb rq
-        (fun hm L => iprop(grantedRes γk (apply.withHeader rq hm) γc Q L ∗
+        (fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader rq hm) γc Q L₀ L ∗
           grantOutK γk (apply.withHeader rq hm) τ0 γg L)) := by
   iintro ⟨#Hrt, #HL₀, Hau⟩
   iunfold reqPropOkM
@@ -989,7 +1041,7 @@ theorem reqPropOkM_true_writeL (γ : ServerRaftNames) (γk : KVNames)
         srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq L₀) Q ∗
         grantIdOwn γk rq ⊢
       reqPropOkM true γ γk Gb rq
-        (fun hm L => iprop(grantedRes γk (apply.withHeader rq hm) γc Q L ∗
+        (fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader rq hm) γc Q L₀ L ∗
           grantOutK γk (apply.withHeader rq hm) τ0 γg L)) := by
   iintro ⟨#Hrt, #HL₀, Hau, Hgo⟩
   iunfold reqPropOkM
@@ -1127,7 +1179,7 @@ theorem adminDoneM_of_tie (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L :
     · icombine Hv Hv' gives %Heq
       subst Heq
       ipureintro
-      exact fun _ => h hv
+      exact fun _ => h.1 hv
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 /-- **`AuthInfoFromCtx` in the auth mode `on`, read with a lower bound `n`** (E3zb; G4, `doSerialize`):
@@ -1135,7 +1187,7 @@ its spec, and with auth on, over the store's bound request side (`srvAuthBound`,
 to the token `tok` the context carries (`ctxBoundOrTLS`), why it gave no principal or an error, and
 that a principal comes with the flag read `true` at a state no older than `n` or from the TLS
 fallback. The context's metadata is needed only with auth on (perheap C1a, 2026-11-18). (hServe G2,
-2026-12-12) In either mode, an error comes with the flag read `true` (`auth/store.go`: the store errs
+2026-12-12) In either mode, an error is `ErrInvalidAuthToken` (2026-12-22) and comes with the flag read `true` (`auth/store.go`: the store errs
 only with auth enabled), the spec taken at the environment's mode with the context's token, whatever it
 is (`libCtxOk`'s). -/
 theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
@@ -1158,7 +1210,8 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
         auth.authErrOf .invalidAuthToken err ∗ auth.enabledVerdictFrom E.authMode n true ∗
           auth.tokRefusedFrom E.authMode n tok) ∗
       □ (⌜on = true⌝ → ∀ _ : a ≠ null, auth.enabledVerdictFrom E.authMode n true ∨ srvTLSId s) ∗
-      □ (∀ _ : err ≠ GoInterface.nil, auth.enabledVerdictFrom E.authMode n true) }} := by
+      □ (∀ _ : err ≠ GoInterface.nil, auth.authErrOf .invalidAuthToken err ∗
+        auth.enabledVerdictFrom E.authMode n true) }} := by
   cases on
   · -- (hServe G2, 2026-12-12) at the mode `off` too, the spec at the environment's mode `E.authMode`, the
     -- context's token whatever it is (`libCtxOk`'s): an error comes with the flag read `true`
@@ -1184,8 +1237,8 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       isplitl
       · iintro !> %h; cases h
       iintro !> %hne
-      ihave ⟨-, #Hv, -⟩ := Hne $$ %hon' %hne
-      iexact Hv
+      ihave ⟨#Hi, #Hv, -⟩ := Hne $$ %hon' %hne
+      iframe Hi Hv
   · iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hlb, #Hcca, #Hctx, #Hlib, #Htok, Hrd⟩ HΦ
     icases Hbd with ⟨#Hbd, %hon⟩
     ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
@@ -1207,8 +1260,8 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       isplitl
       · iintro !> -; iapply Hnn; ipureintro; exact hon'
       iintro !> %hne
-      ihave ⟨-, #Hv, -⟩ := Hne $$ %hon' %hne
-      iexact Hv
+      ihave ⟨#Hi, #Hv, -⟩ := Hne $$ %hon' %hne
+      iframe Hi Hv
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 /-- **`AuthInfoFromCtx` in the auth mode `on`** (E3zb): `wpMLb` at the lower bound `0`
@@ -1227,7 +1280,8 @@ theorem EtcdServer.AuthInfoFromCtx.wpM (on : Bool)
       (Val #(GoInterface.ok ctx)))
   {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); E.RD ∗ authInfoOpt a ∗ authApplyErrIs err ∗
       □ (⌜on = true⌝ → ctxBoundOrTLS s E.authMode tok a) ∗
-      □ (∀ _ : err ≠ GoInterface.nil, auth.enabledVerdictFrom E.authMode 0 true) }} := by
+      □ (∀ _ : err ≠ GoInterface.nil, auth.authErrOf .invalidAuthToken err ∗
+        auth.enabledVerdictFrom E.authMode 0 true) }} := by
   iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hcca, #Hctx, #Hlib, #Htok, Hrd⟩ HΦ
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   iapply (EtcdServer.AuthInfoFromCtx.wpMLb on hAuth s E st cca ctx cd 0 tok) $$ [Hrd] [HΦ]
@@ -1262,9 +1316,9 @@ def putPermitOn (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel �
 
 /-- **A put's result in the mode `on`** at the header `hm` the server stamps and the committed log
 `L` before its entry: `grantedRes` of the stamped request. -/
-def putQhOn (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+def putQhOn (γl : GName) (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF) (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  iprop(grantedRes γk (apply.withHeader (irrPut op) hm) γc Q L ∗
+  iprop(grantedRes γl γk (apply.withHeader (irrPut op) hm) γc Q L₀ L ∗
     grantOutK γk (apply.withHeader (irrPut op) hm) 0 γc L)
 
 theorem irrPut_kind (op : OpFull) : apply.dispatchKind (irrPut op) = .put := by
@@ -1296,16 +1350,29 @@ theorem rqShape_revoke (lm : lease.Mode) (rq : apply.IRRModel) (hr : revokePropO
   rw [hk.1] at hs ⊢
   exact ⟨hk, hs⟩
 
-/-- **A put's permission in the mode `on` is its proposal's** (`putPermit_reqPropOk`'s). -/
+/-- **A put's permission in the mode `on` is its proposal's** (`putPermit_reqPropOk`'s), at a lower bound `L₀` of
+the requested log that extends the caller's `L₁` (error reasons, 2026-12-22): the permit's own bound and `L₁` are
+prefixes of one append-only log, so one extends the other, and a grant past the longer is one past the shorter. -/
 theorem putPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
-    (Gb Gb' : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
-    (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
-    putPermitOn (GF := GF) γ γk Gb op Q ⊢
-      reqPropOkM true γ γk Gb' (irrPut op) (putQhOn γk op γc Q) := by
+    (Gb : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
+    (L₁ : List EntryModel) :
+    srvReqLogLb γ L₁ ∗ putPermitOn (GF := GF) γ γk Gb op Q ⊢
+      iprop(∃ L₀ : List EntryModel, ⌜L₁ <+: L₀⌝ ∗
+        reqPropOkM true γ γk Gb (irrPut op) (putQhOn γ.raft.log γk op γc Q L₀)) := by
   unfold putPermitOn
-  iintro ⟨%Hlk, %L₀, #HL₀, Hau⟩
-  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrPut op) L₀) Q
-    (fun σ => writeGrantG_mono γk Gb Gb' _ L₀ σ hb) $$ Hau
+  iintro ⟨#HL₁, %Hlk, %Lp, #HLp, Hau⟩
+  ihave ⟨%L₀, #HL₀, %Hle, Hau⟩ : iprop(∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗ ⌜L₁ <+: L₀⌝ ∗
+      kvAu1G γk (kvOpStep (.put op)) (writeGrantG γk Gb (irrPut op) L₀) Q) $$ [Hau]
+  · ihave %Hcmp : ⌜L₁ <+: Lp ∨ Lp <+: L₁⌝ $$ []
+    · unfold srvReqLogLb
+      iapply mono_list_lb_valid $$ HL₁ HLp
+    rcases Hcmp with h | h
+    · iexists Lp; iframe HLp Hau; ipureintro; exact h
+    · iexists L₁; iframe HL₁
+      isplitr
+      · ipureintro; exact List.prefix_refl _
+      iapply (kvAu1G_mono γk _ _ (writeGrantG γk Gb (irrPut op) L₁) Q
+        (fun σ => writeGrantG_lb γk Gb _ Lp L₁ σ h)) $$ Hau
   have Hl := Hlk
   have hk := irrPut_kind op
   have hns : apply.noSideEffect (irrPut op) = false := by simp [apply.noSideEffect, irrPut, apply.irrEmpty]
@@ -1326,13 +1393,16 @@ theorem putPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     · exact Or.inl (Or.inr ⟨Hl, hns, hna, Or.inl hk⟩)
   have hop : reqKVOp (irrPut op) = some (.put op) := by unfold reqKVOp; rw [hk]; rfl
   have hs : rqShape γk.lm (irrPut op) := rqShape_put _ _ hk
-  have hq : putQhOn (GF := GF) γk op γc Q =
-      fun hm L => iprop(grantedRes γk (apply.withHeader (irrPut op) hm) γc Q L ∗
+  have hq : putQhOn (GF := GF) γ.raft.log γk op γc Q L₀ =
+      fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader (irrPut op) hm) γc Q L₀ L ∗
         grantOutK γk (apply.withHeader (irrPut op) hm) 0 γc L) := rfl
-  rw [hq]
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrPut op) (by rw [hk]; decide)
   ihave #Hrt := rtLbImpl_of_kind (GF := GF) γk (irrPut op) 0 (by rw [hk]; decide)
-  iapply reqPropOkM_true_writeL γ γk Gb' (irrPut op) (.put op) Q γc γc 0 L₀ hp hop hs rfl
+  iexists L₀
+  isplitr
+  · ipureintro; exact Hle
+  rw [hq]
+  iapply reqPropOkM_true_writeL γ γk Gb (irrPut op) (.put op) Q γc γc 0 L₀ hp hop hs rfl
     $$ [$Hrt $HL₀ $Hau $Hgo]
 
 /-- **A request of a kind the auth layer checks, dispatched to an outcome other than its
@@ -1486,11 +1556,11 @@ theorem txnLeaseLive_of_tie (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTab
 mode-`on` success): the apply thread's outcome `.applied` is not the auth layer's rejection, so the
 model's auth state the entry met grants it (`authTie`), and `grantedRes` gives the result at the
 state of the log the entry met, with the model's table (auth-lease S3b: the table returned). -/
-theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
-    (Q : KVState → IProp GF) (L : List EntryModel) (lb log' : mvcc.Log) (skip : Bool)
+theorem grantedRes_applied (γl : GName) (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
+    (Q : KVState → IProp GF) (L₀ L : List EntryModel) (lb log' : mvcc.Log) (skip : Bool)
     (hkv : apply.authKVKind (apply.dispatchKind rq) = true) (h0 : rq.leaseRevokeClaim = W64 0)
     (h : modelOutM true γk rq L lb (.dispatched (.applied log' false) skip)) :
-    grantedRes (GF := GF) γk rq γc Q L ⊢
+    grantedRes (GF := GF) γl γk rq γc Q L₀ L ⊢
       ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_applied γk rq L lb log' skip hkv h0 h
@@ -1498,7 +1568,7 @@ theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
   have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold grantedRes
   rw [hlb]
-  iintro (⟨%Hg, H⟩ | %Hn)
+  iintro (⟨%Hg, H⟩ | ⟨%Hn, -⟩)
   · iframe H
     ipureintro; exact Hg.2
   · exact absurd hga Hn
@@ -1537,24 +1607,26 @@ theorem putPermitOn_mono (γ : ServerRaftNames) (γk : KVNames) (Gb Gb' : apply.
   iexact Hau
 
 /-- `grantedRes_applied` for a put. -/
-theorem putQhOn_res (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+theorem putQhOn_res (γl : GName) (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+    (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) (lb log' : mvcc.Log) (skip : Bool)
     (h : modelOutM true γk (apply.withHeader (irrPut op) hm) L lb
       (.dispatched (.applied log' false) skip)) :
-    putQhOn (GF := GF) γk op γc Q hm L ⊢
+    putQhOn (GF := GF) γl γk op γc Q L₀ hm L ⊢
       ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
-  sep_elim_left.trans (grantedRes_applied γk _ γc Q L lb log' skip
+  sep_elim_left.trans (grantedRes_applied γl γk _ γc Q L₀ L lb log' skip
     (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) (by rfl) h)
 
 /-- **A put's result at a dispatched outcome other than the auth layer's rejection** (kvscw P3,
 #84; `putQhOn_res` at any such outcome): granted (`grantedAt_of_dispatched`), so the client's result
 is at the state of the log the entry met, with the model's table. -/
-theorem putQhOn_disp (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+theorem putQhOn_disp (γl : GName) (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+    (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
     (hne : o ≠ .rejected .auth)
     (h : modelOutM true γk (apply.withHeader (irrPut op) hm) L lb (.dispatched o skip)) :
-    putQhOn (GF := GF) γk op γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
+    putQhOn (GF := GF) γl γk op γc Q L₀ hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_dispatched γk _ L lb o skip
     (by rw [dispatchKind_withHeader, irrPut_kind]; rfl)
     (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) hne h
@@ -1562,7 +1634,7 @@ theorem putQhOn_disp (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState �
   have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold putQhOn grantedRes
   rw [hlb]
-  iintro ⟨(⟨-, H⟩ | %Hn), -⟩
+  iintro ⟨(⟨-, H⟩ | ⟨%Hn, -⟩), -⟩
   · iexact H
   · exact absurd hga Hn
 
@@ -1857,9 +1929,9 @@ def deletePermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
   | true => iprop(∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ deletePermitOn γ γk G op Q)
 
 /-- **A delete's result in the mode `on`** (`putQhOn`'s). -/
-def deleteQhOn (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
+def deleteQhOn (γl : GName) (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF) (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  iprop(grantedRes γk (apply.withHeader (irrDeleteRange op) hm) γc Q L ∗
+  iprop(grantedRes γl γk (apply.withHeader (irrDeleteRange op) hm) γc Q L₀ L ∗
     grantOutK γk (apply.withHeader (irrDeleteRange op) hm) 0 γc L)
 
 theorem irrDeleteRange_kind (op : OpFull) :
@@ -1884,7 +1956,7 @@ theorem deletePermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
     deletePermitOn (GF := GF) γ γk Gb op Q ⊢
-      reqPropOkM true γ γk Gb' (irrDeleteRange op) (deleteQhOn γk op γc Q) := by
+      iprop(∃ L₀ : List EntryModel, reqPropOkM true γ γk Gb' (irrDeleteRange op) (deleteQhOn γ.raft.log γk op γc Q L₀)) := by
   unfold deletePermitOn
   iintro ⟨%L₀, #HL₀, Hau⟩
   ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrDeleteRange op) L₀) Q
@@ -1899,11 +1971,12 @@ theorem deletePermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   have hop : reqKVOp (irrDeleteRange op) = some (.deleteRange op) := by
     unfold reqKVOp; rw [hk]; rfl
   have hs : rqShape .none (irrDeleteRange op) := rqShape_of_plain _ hpl (by rw [hk]; decide)
-  have hq : deleteQhOn (GF := GF) γk op γc Q =
-      fun hm L => iprop(grantedRes γk (apply.withHeader (irrDeleteRange op) hm) γc Q L ∗
+  have hq : deleteQhOn (GF := GF) γ.raft.log γk op γc Q L₀ =
+      fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader (irrDeleteRange op) hm) γc Q L₀ L ∗
         grantOutK γk (apply.withHeader (irrDeleteRange op) hm) 0 γc L) := rfl
-  rw [hq]
   ihave #Hrt := rtLbImpl_of_kind (GF := GF) γk (irrDeleteRange op) 0 (by rw [hk]; decide)
+  iexists L₀
+  rw [hq]
   iapply reqPropOkM_true_write γ γk Gb' (irrDeleteRange op) (.deleteRange op) Q γc γc 0 L₀ hp hop hs rfl
     $$ [$Hrt $HL₀ $Hau]
 
@@ -1920,9 +1993,9 @@ def txnPermitOn (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel �
 
 /-- **A writing transaction's result in the mode `on`** (`putQhOn`'s), of the wire transaction
 `tw` (E3e). -/
-def txnQhOn (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+def txnQhOn (γl : GName) (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF) (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  iprop(grantedRes γk (apply.withHeader (irrTxn tw) hm) γc Q L ∗
+  iprop(grantedRes γl γk (apply.withHeader (irrTxn tw) hm) γc Q L₀ L ∗
     grantOutK γk (apply.withHeader (irrTxn tw) hm) 0 γc L)
 
 theorem irrTxn_kind (tw : txn.TxnModelW) : apply.dispatchKind (irrTxn tw) = .txn := by
@@ -1934,7 +2007,7 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
     (γc : GName) (hb : ∀ hm, Gb' hm ⊢ Gb hm) (hz : tw.wireOk) :
     txnPermitOn (GF := GF) γ γk Gb tw.toModel Q ⊢
-      reqPropOkM true γ γk Gb' (irrTxn tw) (txnQhOn γk tw γc Q) := by
+      iprop(∃ L₀ : List EntryModel, reqPropOkM true γ γk Gb' (irrTxn tw) (txnQhOn γ.raft.log γk tw γc Q L₀)) := by
   unfold txnPermitOn
   iintro ⟨%Ht, %L₀, #HL₀, Hau⟩
   -- the grant of this wire transaction is one of `t`'s
@@ -1966,12 +2039,13 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1) (fun t' h => by
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2)
     (fun tw' h => by simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz)
-  have hq : txnQhOn (GF := GF) γk tw γc Q =
-      fun hm L => iprop(grantedRes γk (apply.withHeader (irrTxn tw) hm) γc Q L ∗
+  have hq : txnQhOn (GF := GF) γ.raft.log γk tw γc Q L₀ =
+      fun hm L => iprop(grantedRes γ.raft.log γk (apply.withHeader (irrTxn tw) hm) γc Q L₀ L ∗
         grantOutK γk (apply.withHeader (irrTxn tw) hm) 0 γc L) := rfl
-  rw [hq]
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrTxn tw) (by rw [hk]; decide)
   ihave #Hrt := rtLbImpl_of_kind (GF := GF) γk (irrTxn tw) 0 (by rw [hk]; decide)
+  iexists L₀
+  rw [hq]
   iapply reqPropOkM_true_writeL γ γk Gb' (irrTxn tw) (.txn tw.toModel) Q γc γc 0 L₀ hp hop hs rfl
     $$ [$Hrt $HL₀ $Hau $Hgo]
 
@@ -2200,27 +2274,35 @@ theorem txnPermitM_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb G
   iapply grantConv_trans Gb G G'
   iframe Hc Hc'
 
-/-- **An on-permit is its proposal's permission** (`putPermitOn_reqPropOk` at the permit's converted binding). -/
+/-- **An on-permit is its proposal's permission**, at a lower bound of the requested log extending the caller's `L₁`
+(`putPermitOn_reqPropOk` at the permit's converted binding). -/
 theorem putPermitM_reqPropOk_on (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
-    (Gb : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName) :
-    putPermitM (GF := GF) on γ γk Gb op Q ⊢ reqPropOkMC on γ γk Gb (irrPut op) (putQhOn γk op γc Q) := by
+    (Gb : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName)
+    (L₁ : List EntryModel) :
+    srvReqLogLb γ L₁ ∗ putPermitM (GF := GF) on γ γk Gb op Q ⊢
+      iprop(∃ L₀ : List EntryModel, ⌜L₁ <+: L₀⌝ ∗
+        reqPropOkMC on γ γk Gb (irrPut op) (putQhOn γ.raft.log γk op γc Q L₀)) := by
   subst hon
   unfold putPermitM
-  iintro ⟨%G, #Hc, H⟩
+  iintro ⟨#HL₁, %G, #Hc, H⟩
+  ihave ⟨%L₀, %Hle, H⟩ := putPermitOn_reqPropOk γ γk G op Q γc L₁ $$ [$HL₁ $H]
+  iexists L₀
+  isplitr
+  · ipureintro; exact Hle
   iapply reqPropOkMC_of_conv _ γ γk Gb G
-  iframe Hc
-  iapply putPermitOn_reqPropOk γ γk G G op Q γc (fun _ => BIBase.Entails.rfl) $$ H
+  iframe Hc H
 
 theorem deletePermitM_reqPropOk_on (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName) :
     deletePermitM (GF := GF) on γ γk Gb op Q ⊢
-      reqPropOkMC on γ γk Gb (irrDeleteRange op) (deleteQhOn γk op γc Q) := by
+      iprop(∃ L₀ : List EntryModel, reqPropOkMC on γ γk Gb (irrDeleteRange op) (deleteQhOn γ.raft.log γk op γc Q L₀)) := by
   subst hon
   unfold deletePermitM
   iintro ⟨%G, #Hc, H⟩
+  ihave ⟨%L₀, H⟩ := deletePermitOn_reqPropOk γ γk G G op Q γc (fun _ => BIBase.Entails.rfl) $$ H
+  iexists L₀
   iapply reqPropOkMC_of_conv _ γ γk Gb G
-  iframe Hc
-  iapply deletePermitOn_reqPropOk γ γk G G op Q γc (fun _ => BIBase.Entails.rfl) $$ H
+  iframe Hc H
 
 /-- Today's on-permits are permits (`G := Gb`). -/
 theorem putPermitM_intro_on (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
@@ -2254,22 +2336,24 @@ theorem txnPermitM_intro_on (on : Bool) (hon : on = true) (γ : ServerRaftNames)
   iapply grantConv_refl
 
 /-- `grantedRes_applied` for a writing transaction. -/
-theorem txnQhOn_res (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+theorem txnQhOn_res (γl : GName) (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+    (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) (lb log' : mvcc.Log) (skip : Bool)
     (h : modelOutM true γk (apply.withHeader (irrTxn tw) hm) L lb
       (.dispatched (.applied log' false) skip)) :
-    txnQhOn (GF := GF) γk tw γc Q hm L ⊢
+    txnQhOn (GF := GF) γl γk tw γc Q L₀ hm L ⊢
       ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
-  sep_elim_left.trans (grantedRes_applied γk _ γc Q L lb log' skip
+  sep_elim_left.trans (grantedRes_applied γl γk _ γc Q L₀ L lb log' skip
     (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) (by rfl) h)
 
 /-- `putQhOn_disp` for a transaction. -/
-theorem txnQhOn_disp (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+theorem txnQhOn_disp (γl : GName) (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+    (L₀ : List EntryModel)
     (hm : apply.HeaderModel) (L : List EntryModel) (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
     (hne : o ≠ .rejected .auth)
     (h : modelOutM true γk (apply.withHeader (irrTxn tw) hm) L lb (.dispatched o skip)) :
-    txnQhOn (GF := GF) γk tw γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
+    txnQhOn (GF := GF) γl γk tw γc Q L₀ hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_dispatched γk _ L lb o skip
     (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl)
     (by first | rfl | simp [apply.withHeader, irrPut, irrTxn, apply.irrEmpty]) hne h
@@ -2277,7 +2361,7 @@ theorem txnQhOn_disp (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVS
   have hlb : kvModel γk L = lb := by unfold kvModel; rw [hst]
   unfold txnQhOn grantedRes
   rw [hlb]
-  iintro ⟨(⟨-, H⟩ | %Hn), -⟩
+  iintro ⟨(⟨-, H⟩ | ⟨%Hn, -⟩), -⟩
   · iexact H
   · exact absurd hga Hn
 

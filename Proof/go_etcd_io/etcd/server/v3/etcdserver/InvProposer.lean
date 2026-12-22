@@ -628,7 +628,7 @@ instance marshalErrIs_persistent (err : GoInterface) : Persistent (marshalErrIs 
 
 /-- **The error `processInternalRaftRequestOnce` fails with, identified** (persistent; #84 (ii) S1,
 2026-12-05; `v3_server.go:1092-1167`): the request limit's `ErrTooManyRequests`, the auth store's error
-(`AuthInfoFromCtx`'s, `authErrVarIs`), the marshal's (`marshalErrIs`), the size limit's
+(`AuthInfoFromCtx`'s, only ever `ErrInvalidAuthToken`, error reasons 2026-12-22: a permission error is the apply's), the marshal's (`marshalErrIs`), the size limit's
 `ErrRequestTooLarge`, raft's `Propose`'s (`raftPropErrIs`), the context's (`parseProposeCtxErr`'s,
 `ctxPropErrIs`), or the server's stop (`ErrStopped`). (hServe G2, 2026-12-12, ledger of that date) The auth
 store's error with why, in the auth mode `M`: with auth on (`M.isOn`), the flag read `true` at some state
@@ -636,13 +636,37 @@ store's error with why, in the auth mode `M`: with auth on (`M.isOn`), the flag 
 auth-off member can exclude it. -/
 def propFailIs (M : auth.AuthMode) (err : GoInterface) : IProp GF :=
   iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests err ∨
-    (authErrVarIs err ∗ □ (⌜M.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom M n true)) ∨
+    (authErrVarIs err ∗ □ (⌜M.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom M n true) ∗
+      auth.authErrOf .invalidAuthToken err) ∨
     marshalErrIs err ∨
     txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge err ∨ raftPropErrIs err ∨ ctxPropErrIs err ∨
     txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped err)
 
 instance propFailIs_persistent (M : auth.AuthMode) (err : GoInterface) : Persistent (propFailIs (GF := GF) M err) := by
   unfold propFailIs; infer_instance
+
+/-- **`propFailIs` but for the auth store's error** (persistent; at most once on the default client, #101 item 6,
+2026-12-22): the errors after which the request may have been proposed, or that the client does not send again. After
+the auth store's (`ErrInvalidAuthToken`, before the proposal) `processInternalRaftRequestOnce` gives its permission back. -/
+def propFailRestIs (err : GoInterface) : IProp GF :=
+  iprop(txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests err ∨
+    marshalErrIs err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge err ∨ raftPropErrIs err ∨ ctxPropErrIs err ∨
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped err)
+
+instance propFailRestIs_persistent (err : GoInterface) : Persistent (propFailRestIs (GF := GF) err) := by
+  unfold propFailRestIs; infer_instance
+
+theorem propFailIs_of_rest (M : auth.AuthMode) (err : GoInterface) :
+    propFailRestIs (GF := GF) err ⊢ propFailIs M err := by
+  unfold propFailRestIs propFailIs
+  iintro (#H | #H | #H | #H | #H | #H)
+  · ileft; iexact H
+  · iright; iright; ileft; iexact H
+  · iright; iright; iright; ileft; iexact H
+  · iright; iright; iright; iright; ileft; iexact H
+  · iright; iright; iright; iright; iright; ileft; iexact H
+  · iright; iright; iright; iright; iright; iright; iexact H
 
 /-- **A failed compaction's error, identified** (persistent; I-N, the serving path's answers; hServe G4,
 2026-12-12, ledger of that date): the proposal's failure in the auth mode `M` (`propFailIs`), mvcc's
@@ -658,50 +682,51 @@ instance cmpErrIs_persistent (M : auth.AuthMode) (err : GoInterface) :
     Persistent (cmpErrIs (GF := GF) M err) := by
   unfold cmpErrIs; infer_instance
 
-/-! The cases of `propFailIs`. -/
+/-! The cases of `propFailRestIs`, and `propFailIs`'s auth case. -/
 
-theorem propFailIs_tmr (M : auth.AuthMode) (e : GoInterfaceOk) :
-    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) M (GoInterface.ok e) := by
-  unfold propFailIs txn.errVarIs
+theorem propFailRestIs_tmr (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests ↦□ GoInterface.ok e ⊢ propFailRestIs (GF := GF) (GoInterface.ok e) := by
+  unfold propFailRestIs txn.errVarIs
   iintro #H
   ileft; iexists e; iframe H; ipureintro; rfl
 
 theorem propFailIs_auth (M : auth.AuthMode) (err : GoInterface) :
-    authErrVarIs (GF := GF) err ∗ □ (⌜M.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom M n true) ⊢
+    authErrVarIs (GF := GF) err ∗ □ (⌜M.isOn = true⌝ → ∃ n : Nat, auth.enabledVerdictFrom M n true) ∗
+        auth.authErrOf .invalidAuthToken err ⊢
       propFailIs M err := by
   unfold propFailIs
-  iintro ⟨#H, #Hv⟩
+  iintro ⟨#H, #Hv, #Hi⟩
   iright; ileft; iframe #
 
-theorem propFailIs_marshal (M : auth.AuthMode) (err : GoInterface) (h : proto.marshalErrIs err) :
-    applyErrIs (GF := GF) err ∗ notCtxTree err ∗ v3rpc.errMsgP err proto.marshalErrMsg ⊢ propFailIs M err := by
-  unfold propFailIs marshalErrIs
+theorem propFailRestIs_marshal (err : GoInterface) (h : proto.marshalErrIs err) :
+    applyErrIs (GF := GF) err ∗ notCtxTree err ∗ v3rpc.errMsgP err proto.marshalErrMsg ⊢ propFailRestIs err := by
+  unfold propFailRestIs marshalErrIs
   iintro ⟨#Ha, #Hn, #Hm⟩
-  iright; iright; ileft; iframe #; ipureintro; exact h
+  iright; ileft; iframe #; ipureintro; exact h
 
-theorem propFailIs_rtl (M : auth.AuthMode) (e : GoInterfaceOk) :
-    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) M (GoInterface.ok e) := by
-  unfold propFailIs txn.errVarIs
+theorem propFailRestIs_rtl (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge ↦□ GoInterface.ok e ⊢ propFailRestIs (GF := GF) (GoInterface.ok e) := by
+  unfold propFailRestIs txn.errVarIs
   iintro #H
-  iright; iright; iright; ileft; iexists e; iframe H; ipureintro; rfl
+  iright; iright; ileft; iexists e; iframe H; ipureintro; rfl
 
-theorem propFailIs_raft (M : auth.AuthMode) (err : GoInterface) :
-    raftPropErrIs (GF := GF) err ⊢ propFailIs M err := by
-  unfold propFailIs
+theorem propFailRestIs_raft (err : GoInterface) :
+    raftPropErrIs (GF := GF) err ⊢ propFailRestIs err := by
+  unfold propFailRestIs
+  iintro #H
+  iright; iright; iright; ileft; iexact H
+
+theorem propFailRestIs_ctx (err : GoInterface) :
+    ctxPropErrIs (GF := GF) err ⊢ propFailRestIs err := by
+  unfold propFailRestIs
   iintro #H
   iright; iright; iright; iright; ileft; iexact H
 
-theorem propFailIs_ctx (M : auth.AuthMode) (err : GoInterface) :
-    ctxPropErrIs (GF := GF) err ⊢ propFailIs M err := by
-  unfold propFailIs
+theorem propFailRestIs_stop (e : GoInterfaceOk) :
+    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok e ⊢ propFailRestIs (GF := GF) (GoInterface.ok e) := by
+  unfold propFailRestIs txn.errVarIs
   iintro #H
-  iright; iright; iright; iright; iright; ileft; iexact H
-
-theorem propFailIs_stop (M : auth.AuthMode) (e : GoInterfaceOk) :
-    globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok e ⊢ propFailIs (GF := GF) M (GoInterface.ok e) := by
-  unfold propFailIs txn.errVarIs
-  iintro #H
-  iright; iright; iright; iright; iright; iright; iexists e; iframe H; ipureintro; rfl
+  iright; iright; iright; iright; iright; iexists e; iframe H; ipureintro; rfl
 
 /-! **Which proposal errors are not `ErrAuthNotEnabled`** (#84 part 2 (a6), coordinator-E #84 7447546812, conditioned
 7455392381): `processInternalRaftRequestOnce`'s failure arm says that, for an `Authenticate` request, the error is not

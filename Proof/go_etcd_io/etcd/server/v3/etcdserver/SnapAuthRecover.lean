@@ -296,7 +296,7 @@ theorem plainEntryOn_userAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     ∀ u, rq.authUserAdd = some u → apply.dispatchKind rq = .authUserAdd →
       u.name.length ≤ backend.maxKeySize := by
   intro u hu hk
-  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc)
+  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc | hq)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
@@ -307,6 +307,7 @@ theorem plainEntryOn_userAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     rw [hk] at ha
     exact (ha u hu).1
   · have hc := hc.1.1; rw [hk] at hc; cases hc
+  · have h' := hq.1; unfold apply.authQueryOf at h'; rw [hk] at h'; simp at h'
 
 /-- A mode-on entry's request names a role by a bbolt key (as `plainEntryOn_userAdd`). -/
 theorem plainEntryOn_roleAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntryOn lm m) (h0 : m.typ = W32 0)
@@ -314,7 +315,7 @@ theorem plainEntryOn_roleAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     ∀ n, rq.authRoleAdd = some n → apply.dispatchKind rq = .authRoleAdd →
       n.length ≤ backend.maxKeySize := by
   intro n hn hk
-  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc)
+  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩ | ⟨hl, -⟩ | ⟨hl, -⟩) | ⟨ha, -⟩) | hc | hq)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
@@ -325,6 +326,7 @@ theorem plainEntryOn_roleAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     rw [hk] at ha
     exact ha n hn
   · have hc := hc.1.1; rw [hk] at hc; cases hc
+  · have h' := hq.1; unfold apply.authQueryOf at h'; rw [hk] at h'; simp at h'
 
 /-- A mode-on entry keeps the auth state well formed, its revision bumped at most once. -/
 theorem kvEntryOn_wf  {lm : lease.Mode} (c₀ : w64) (ch : apply.Chain) (s : OnState)

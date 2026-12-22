@@ -67,7 +67,8 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
                 exact growsOk_refl _
               · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
                 exact growsOk_refl _
-            · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
+            · rw [chainLog_nonwrite rq lt log (hc.elim (fun hc => by rw [hc.1.1]; simp [writeKind])
+                (fun hq => (authQueryOk_other rq hq).1)) ch]
               exact growsOk_refl _
           · exact growsOk_refl _
       · exact growsOk_refl _
@@ -439,7 +440,16 @@ theorem clusterVerEntryOk_of_entryShapeOn {lm : lease.Mode} (m : EntryModel) (h 
   · exact absurd h0 hd
   rw [hdec] at hd'
   cases hd'
-  rcases hs with hs | ha
+  rcases hs with hs | ha | hq
+  rotate_right
+  · have h' := hq.1
+    unfold apply.authQueryOf at h'
+    constructor
+    · intro v hv
+      have hk : apply.dispatchKind rq = .clusterVersionSet := by simp [apply.dispatchKind, hv]
+      rw [hk] at h'; simp at h'
+    · intro hk
+      rw [hk] at h'; simp at h'
   · exact clusterVer_of_rqShape _ rq hs
   · constructor
     · intro v hv
