@@ -448,13 +448,13 @@ abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF 
           srvServeSlots γn τ }}
 
 abbrev MainLogger.serveAt [π : NetProtoGS] (au : Bool) (K : Bool) (γl : GName) (lg : Loc) (m : Member) (idm : w64)
-    (lm : lease.Mode) (Γ : DistView) (high : List EntryModel) (R : IProp GF)
+    (lm : lease.Mode) (Γ : DistView) (high : List EntryModel) (R : apply.AEnv GF → IProp GF)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (pub : Bool := decide (lm ≠ .none))
     (Addr : IProp GF := etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm)
     (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), ReqOK ρ →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
-        zapLoggerOk lg ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl true high (df := df) (pub := pub) ∗ R ∗
+        zapLoggerOk lg ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl true high (df := df) (pub := pub) ∗ R E₀ ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
         Addr }}
@@ -501,17 +501,24 @@ theorem MainLogger.wp_runB {au : Bool}
     (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
+    (wp_HandleHealth : etcdhttp.HandleHealth.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] [ThreadBoundLe GF (2 ^ 28)] (HLv : srvLevels (GF := GF))
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF)
     (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
-    (Γ : DistView) (high : List EntryModel) (R : IProp GF) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
+    (Γ : DistView) (high : List EntryModel) (R : IProp GF) (R' : apply.AEnv GF → IProp GF) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) (pub : Bool := decide (lm ≠ .none))
     (Addr : IProp GF := etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm)
     (ReqOK : ReqNames → Prop := fun ρ => kvServeCongr au ρ Γ)
     (hStart : MainLogger.startBAt (GF := GF) (hG := hG) au Bt K lg γn idm lm high df pub)
-    (hServe : ∀ γl, Pl γl → MainLogger.serveAt (GF := GF) (hG := hG) au K γl lg m idm lm Γ high R df pub Addr ReqOK)
+    (hServe : ∀ γl, Pl γl → MainLogger.serveAt (GF := GF) (hG := hG) au K γl lg m idm lm Γ high R' df pub Addr ReqOK)
+    -- (#102 item 9) before it is ready, the started member serves its health endpoints if it has an address for them,
+    -- and the start's `R` becomes what the `Serve` step takes
+    (hHealth : ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName), ReqOK ρ → Pl γl →
+      memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R ⊢ |NC={⊤}=>
+        memberUpAt au K s ρ E₀ lg γn idm lm γl false high (df := df) (pub := pub) ∗ R' E₀ ∗
+          □ (⌜m.health ≠ []⌝ → etcdhttp.healthServeAt s m.health))
     -- (#99, helper "http", 2026-12-19) the peer hashKV route's answer contract `Hk` (default: none), its content
     -- implying the network's `hkv` claim (default: `γn` is `memberNet …`, which claims nothing), and its source at
     -- every started member (default: `hkvAnsSrc_trivial`)
@@ -704,6 +711,61 @@ theorem MainLogger.wp_runB {au : Bool}
       iExactEq Hsr; rfl
     ipureintro; exact isPanic_intoVal perr
   (try wp_auto)
+  -- the health endpoints, at an address of their own if the member has one
+  ipersist c
+  ipersist lg
+  ipersist s
+  iapply wp_ncfupd _ _ rfl
+  iapply ncfupd_wand
+  isplitl [Hup HR]
+  · iapply (hHealth srv ρ E₀ γl Hcg HPl)
+    iframe Hup HR
+  iintro ⟨Hup, HR, #Hhv⟩
+  wp_join (Q := fun v => iprop(⌜v = executeVal ∨ v = returnVal #()⌝)) at (if: _ then _ else _)
+  · by_cases hh : m.health = []
+    · simp only [hh, decide_true, Bool.not_true]
+      wp_auto
+      ipureintro; exact Or.inl rfl
+    simp only [hh, decide_false, Bool.not_false]
+    wp_auto
+    ihave #Hsv := Hhv $$ []
+    · ipureintro; exact hh
+    ihave #Hsv' := Hsv
+    iunfold etcdhttp.healthServeAt at Hsv'
+    icases Hsv' with ⟨%Ph, %Eh', %ρh', %γrh, %ch, %Frh, -, #Hah, -⟩
+    wp_apply (wp_Listen_httpProtoAtG wp_ListenProto go!"tcp" m.health Ph) $$ [] as %hl %hlerr Hl
+    · (try iframe HnetPk)
+      isplitr
+      · ipureintro; rfl
+      iexact Hah
+    icases Hl with (⟨%Hle, Hlo⟩ | %Hle)
+    rotate_left
+    · cases hlerr with
+      | nil => exact absurd rfl Hle
+      | ok ei => ?_
+      wp_auto
+      ipureintro; exact Or.inr rfl
+    subst Hle
+    wp_auto
+    wp_apply http.NewServeMux_ok $$ [] as %mux Hmx
+    · itrivial
+    wp_auto
+    wp_apply (etcdhttp.wp_HandleHealth_at wp_HandleHealth HLv Hmux lg mux srv m.health) $$ [Hmx] as Hmx
+    · iframe Hmx; iframe #
+    wp_auto
+    wp_apply wp_fork $$ [Hlo Hmx]
+    · (try wp_auto)
+      wp_apply (etcdhttp.wp_ServeHealth_at hl mux m.health) $$ [Hlo Hmx] as %herr -
+      · iframe Hlo Hmx
+      ipureintro; exact isPanic_intoVal herr
+    wp_auto
+    ipureintro; exact Or.inl rfl
+  iintro %vh %hvh
+  rcases hvh with rfl | rfl
+  rotate_left
+  · wp_auto
+    iapply HΦ; itrivial
+  wp_auto
   -- `<-s.ReadyNotify()`
   wp_apply (readyForServe wp_ReadyNotify au K srv ρ E₀ lg γn idm lm γl high df pub) $$ [Hup] as %rdc ⟨%γrd, %P, #Hbc, Hready⟩
   · iframe Hup Hrr

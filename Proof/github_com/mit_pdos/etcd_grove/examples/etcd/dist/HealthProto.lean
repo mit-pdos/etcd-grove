@@ -16,7 +16,7 @@ the client says what it knew before the request in a table keyed by the ticket:
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HandleHealthDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthServe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KvFloorName
 public import Perennial.Ghost.GhostMap
 
@@ -139,6 +139,57 @@ theorem healthProto_sure (γt : GName) (g : Option GName) (R : http.HReq) (t : G
   ipureintro; exact h5 trivial h
 
 end proto
+
+section mux
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
+
+/-- **The protocol admits the mux's own answers.** -/
+theorem healthProto_muxAnsOk (au : Bool) (Fr : GName → IProp GF) [∀ t, Persistent (Fr t)] :
+    etcdhttp.healthMuxAnsOk (healthProtoOf au Fr) :=
+  ⟨fun R t => healthProto_resp_other au Fr R t _ _ (by decide) (by decide),
+    fun R t w _ => healthProto_resp_other au Fr R t _ w (by decide) (by decide), fun _ => trivial, fun _ _ => trivial⟩
+
+/-- **The health address of the member `m`, if it has one, set to the protocol that promises nothing of a member's
+state** (persistent): what a start that keeps no floor gives its members. -/
+def healthAddrPlain (au : Bool) (a : GoString) : IProp GF :=
+  iprop(⌜a ≠ []⌝ → http.httpProtoAtG (Gg := hG.goose_globalGS) a (healthProtoOf au (fun _ => iprop(True))))
+
+instance healthAddrPlain_persistent (au : Bool) (a : GoString) : Persistent (healthAddrPlain (GF := GF) au a) := by
+  unfold healthAddrPlain; infer_instance
+
+/-- **A started member serves its health endpoints at an address of the plain protocol**, from its views. -/
+theorem healthServeAt_plain (hAlarms : EtcdServer.Alarms.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (a : GoString) (hau : ρ.kv.au = false) (ha : a ≠ []) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗
+      isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+      srvRevokeBuilt s E ∗ srvRunPool s E γr ∗ healthAddrPlain ρ.kv.au a ⊢
+        |==> etcdhttp.healthServeAt s a := by
+  iintro ⟨#Hpkg, #Hq, #Hr, #Hlb, #Hcca, #Hrv, #Hrp, #Ha⟩
+  imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
+  imodintro
+  ihave #Hrd := etcdhttp.healthReadSrv_of_member s E ρ γr hau $$ []
+  · iframe #
+  ihave #Hsrv := etcdhttp.healthSrv_of_read hAlarms s E ρ γr $$ []
+  · iframe #
+  iunfold healthAddrPlain at Ha
+  rw [hau]
+  iunfold etcdhttp.healthServeAt
+  iexists (healthProtoOf false (fun _ => iprop(True))), E, ρ, γr, (W64 0), (fun _ => iprop(True))
+  isplitr
+  · ipureintro; exact ⟨healthProto_addrOk _, healthProto_muxAnsOk _ _⟩
+  isplitr
+  · iapply Ha; ipureintro; exact ha
+  iframe Hsrv Hrv Hrp
+  isplitr
+  · iapply etcdhttp.healthFreshAt_true
+  iapply committedAtLeast_of_lb
+  iexact H0
+
+end mux
 
 section table
 variable [GooseExts] [GooseSemantics] [GooseInterp]
