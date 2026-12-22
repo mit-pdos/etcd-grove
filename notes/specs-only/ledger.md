@@ -8,6 +8,19 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-21: bcrypt's two specs say what the hash is and what is accepted (#101 item 6's old-password check; zeldovich-proving-2, branch `p2-bcrypt/2026-12-21`)
+
+- **Spec.** `bcrypt.GenerateFromPassword.spec` and `bcrypt.CompareHashAndPassword.spec`
+  (`Spec/golang_org/x/crypto/bcrypt/`), vocabulary in `Model.lean` there.
+- **Defect.** Too weak: nothing was promised of the hash's bytes or of the comparison's answer (D-AU6), so that
+  no proof could tell that a changed password is refused.
+- **Evidence.** The code (bcrypt.go, blowfish/block.go) and `examples/premisefix/bcryptkey`;
+  `notes/axiom-review/bcrypt-nocollision.md`.
+- **Change.** The posts gain `bcrypt.isHashOf hs p` and `bcrypt.verdictBy bcrypt.rawHash h p (err = nil)`; a new
+  axiom `bcrypt.noCollision_aaPw` for the workload's two passwords. SpecPlan's `pwHash`/`pwMatch` stay opaque.
+- **Decision.** The shape and the axiom's form: coordinator-E, #101 7931752491; zeldovich asked for the
+  fixed-pair axiom, connected to bcrypt, first.
+
 ## 2026-12-21: `GetStreamToGetResponse` proved over the channel, a step below SpecPlan's spec (#101 item 7, the streamed `Get`; zeldovich-proving-3 helper, branch `p3-stream-merge/2026-12-21`)
 
 - **Spec.** `GetStreamToGetResponse.spec` (`Spec/go_etcd_io/etcd/client/v3/GetStreamToGetResponse.lean`, vocabulary

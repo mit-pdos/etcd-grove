@@ -64,7 +64,7 @@ theorem auth.authStore.selectPassword.wp_proof
       · iframe; iPkgInit
       inext
       iintro %h %err ⟨Hpsl, Hor⟩
-      icases Hor with (⟨%ei, %Hei, #Hm, %Hnil, %Hcond⟩ | ⟨%Hnil, %Hcond, %hs, Hh⟩)
+      icases Hor with (⟨%ei, %Hei, #Hm, %Hnil, %Hcond⟩ | ⟨%Hnil, %Hcond, %hs, Hh, -⟩)
       · subst Hnil
         try wp_auto
         iapply HΦ

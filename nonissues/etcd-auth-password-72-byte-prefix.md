@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-09
+checked: 2026-12-21
 links: []
 blocks-proof: no
 ---
@@ -14,16 +14,22 @@ bytes, so a stored password is at most 72 bytes; but `CheckPassword` compares wi
 password `pw` is exactly 72 bytes, any password that extends it passes, and for a 71-byte `pw`,
 any password `pw + "\x00" + s` passes (NUL is valid UTF-8 in a proto3 string).
 
+**The key also repeats** (found 2026-12-21, tested against x/crypto v0.57.0,
+`examples/premisefix/bcryptkey`): blowfish's key schedule wraps around the password and its NUL until it
+has read 72 bytes, so `"a"` also accepts `"a\x00a"`, `"a\x00a\x00a"`, and so on, at any length. Passwords of at
+most 72 bytes without a NUL are not affected (`bcrypt.keyOf_inj`).
+
 **Why not an issue:** no test; bcrypt's documented behavior ("the longest password bcrypt will
 operate on"), not stated by etcd's documentation; found by code reading (the bcrypt boundary,
 2026-11-09).
 
 ## Proof
 
-no: the bcrypt boundary assumes only that a hash accepts its own password
-(W0's `pwHash_match`), and checks a password with W0's opaque `pwMatch` (bcrypt's verdict,
-`SpecPlan/Spec/golang_org/x/crypto/bcrypt/CompareHashAndPassword.lean`), which claims nothing of a password
-that is not the user's (hash collisions need that anyway).
+no: `CompareHashAndPassword`'s spec gives the verdict by the hash of the 72-byte key
+(`bcrypt.verdictBy`, `Spec/golang_org/x/crypto/bcrypt/Model.lean`), which has both cases. The one
+assumption about other passwords is for one fixed pair with different keys, `bcrypt.noCollision_aaPw`
+(`notes/axiom-review/bcrypt-nocollision.md`). SpecPlan's boundary assumes only that a hash accepts its own
+password (W0's `pwHash_match`), with W0's opaque `pwMatch`.
 
 ## Notes
 

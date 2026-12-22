@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
+public import Spec.golang_org.x.crypto.bcrypt.Model
 
 @[expose] public section
 
@@ -23,10 +24,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **`bcrypt.GenerateFromPassword(password, cost)`**: returns a fresh byte slice (the hash) and no
-error, or one of its two leaf errors; it reads the password and keeps it. Nothing is promised of the
-hash's bytes: the auth store's safety does not rest on them (D-AU6), and what the proofs read of the
-handler's request is only that its `HashedPassword` is some base64 encoding
-(`encoding.base64.stdEnc`). Faithful to the Go code (v0.57.0, under go1.27.3): an error for a
+error, or one of its two leaf errors; it reads the password and keeps it. The hash is a stored bcrypt
+hash of the password (`bcrypt.isHashOf`: at some cost and salt; 2026-12-21, #101; until then nothing was
+promised of its bytes, D-AU6). Faithful to the Go code (v0.57.0, under go1.27.3): an error for a
 password longer than 72 bytes (`ErrPasswordTooLong`, an `errors.New` error: a pointer to an
 `errorString`) or for a cost above `MaxCost` (`InvalidCostError(cost)`, an `InvalidCostError`
 value: `type InvalidCostError int`, bcrypt.go:50, 301); either has no `Is`, `Unwrap` or `GRPCStatus` method (`GRPCStatus` since k8s etcd3 7c, HS-7, DRAFT:
@@ -81,7 +81,8 @@ abbrev bcrypt.GenerateFromPassword.spec : Prop :=
           (∃ m : GoString, □ ∀ Φ : val → IProp GF, ▷ Φ #m -∗
             WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ ⌜h = slice.nil⌝ ∗
           ⌜72 < p.length ∨ 31 < sint.Z cost⌝) ∨
-        ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs) }}
+        ⌜err = GoInterface.nil⌝ ∗ ⌜p.length ≤ 72 ∧ sint.Z cost ≤ 31⌝ ∗ ∃ hs : List w8, h ↦* hs ∗
+          ⌜bcrypt.isHashOf hs p⌝) }}
 
 end spec
 

@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.Base
+public import Spec.golang_org.x.crypto.bcrypt.Model
 
 @[expose] public section
 
@@ -23,9 +24,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **`bcrypt.CompareHashAndPassword(hashedPassword, password)`**: returns some error (`nil` when
-the password matches the hash), reading both slices and keeping them. Nothing is promised of the
-answer: the auth store's safety does not rest on it (a wrong answer lets a client hold a token of
-the user it names, which the auth plan treats as that user: D-AU6). Faithful to the Go code: it
+the password matches the hash), reading both slices and keeping them. **The answer**
+(`bcrypt.verdictBy`, 2026-12-21, #101): on a stored hash of bcrypt's form, `nil` iff the password's hash at
+the stored cost and salt is the stored one; on any other bytes nothing is promised. It does not say that
+another password is refused: that takes `bcrypt.NoCollision` of the two (until then nothing was promised of
+any answer, D-AU6). Faithful to the Go code: it
 parses the hash (`newFromHash`, an error for a hash shorter than `minHashSize` or with a bad
 version or cost; the slicing after that is within the checked length), runs `bcrypt` (an error
 from `expensiveBlowfishSetup` for a bad salt) and compares in constant time, with no panic and
@@ -35,7 +38,8 @@ abbrev bcrypt.CompareHashAndPassword.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗ hash ↦*{dh} h ∗
       pw ↦*{dp} p }}
     (App (App (Val (@! golang_org.x.crypto.bcrypt.CompareHashAndPassword)) (Val #hash)) (Val #pw))
-  {{ (err : GoInterface), RET #err; hash ↦*{dh} h ∗ pw ↦*{dp} p }}
+  {{ (err : GoInterface), RET #err; hash ↦*{dh} h ∗ pw ↦*{dp} p ∗
+      ⌜bcrypt.verdictBy bcrypt.rawHash h p (err = GoInterface.nil)⌝ }}
 
 end spec
 
