@@ -297,7 +297,7 @@ theorem grpc.clientTransportStream.Write.wp_proof
        wp_apply wp_transportFailure msg as %st ⟨%c, #Hst, %hc⟩
        have hc0 : c ≠ W32 0 := fun h => hc (by subst h; rfl)
        (try wp_auto)
-       wp_apply status.wp_Status_Err_ro st c msg hc0 $$ Hst as %e ⟨%ei, %he, #Hg⟩
+       wp_apply status.Status.Err.wp_proofRo st c msg hc0 $$ Hst as %e ⟨%ei, %he, #Hg⟩
        subst he
        (try wp_auto)
        ihave #Hmd := cliMdOk_nil (GF := GF)

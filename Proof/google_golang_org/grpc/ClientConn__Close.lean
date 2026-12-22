@@ -195,7 +195,7 @@ theorem grpc.ClientConn.Close.wp_proof
     wp_apply wp_transportFailure as %st ⟨%c, #Hst, %Hc⟩
     (try wp_auto)
     have hc0 : c ≠ W32 0 := fun h => Hc (by subst h; rfl)
-    wp_apply status.wp_Status_Err_ro st c _ hc0 $$ Hst as %e ⟨%ei, %He, #Hg⟩
+    wp_apply status.Status.Err.wp_proofRo st c _ hc0 $$ Hst as %e ⟨%ei, %He, #Hg⟩
     (try wp_auto)
     rw [show (map.nil : GoMap) = zero_val GoMap from rfl]
     wp_apply Hk $$ %e %st []
