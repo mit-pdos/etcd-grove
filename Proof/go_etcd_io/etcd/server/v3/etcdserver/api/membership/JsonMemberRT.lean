@@ -4,7 +4,7 @@ of `notes/recover-proof.md`, "Next session"): the decoder `memDecodeT` (`JsonDec
 transcription of the generated `jdec_Member`) of `memberEncB pn mm` (`json.Marshal` of the member,
 `JsonMemberEnc.lean`) from a `Member{ID: id}` succeeds, whatever the member's strings, with
 `membership.encSt pn mm`: the member's id, learner flag and strings as the string decoder gives them
-back (`quoteDec`, `JsonQuoteRT.lean`), its peer-URL list nil iff it was written `null`, its client-URL
+back (`quoteDec`, jsoncodec's `QuoteRT.lean`), its peer-URL list nil iff it was written `null`, its client-URL
 list nil iff empty (`omitempty`), no error (`membership.memDecodeT_encB`). With valid UTF-8 strings the
 decoded member is `mm` itself (`membership.encSt_m`). It never gets stuck (`memNoStuck`: each key is
 written once). Pure.

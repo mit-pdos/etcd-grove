@@ -95,6 +95,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLem
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceOn
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
+public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 -- the main tree's interpretation of grpc's message registries and the registrations' witnesses (#94, G-6),
@@ -1375,6 +1376,7 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       have : ∀ l, Persistent (E.Nx l) := Hew.1
       icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
       imod readM_keys ρ.kv.au s E γr log $$ Hsrd Hcok with %Hkeys
+      imod kvPastLog_of_readM ρ.kv.au s E γr log $$ Hsrd Hcok with #Hpast
       ihave #HQl' := readQ_of_ansM ρ.kv.au γr d Q o.base.serializable log Hdd $$ HQl
       icases Hres with ⟨%crev, Hres⟩
       iunfold txn.rangeResult at Hres
@@ -1414,6 +1416,11 @@ theorem etcd_rangeHandlerM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
         ihave #HQl2 := HQl'
+        ihave #Hrl2 : (if o.base.serializable then kvPastLog γr.kv log else readLogOk γr c log) $$ []
+        · cases hsr : o.base.serializable
+          · isimp only [hsr, Bool.false_eq_true, ↓reduceIte] at Hrl
+            simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hrl
+          · simp only [↓reduceIte]; iexact Hpast
         iexists log
         iframe #
         isplitr

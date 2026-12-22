@@ -380,6 +380,83 @@ theorem kv_revLbZ_leM (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : 
   simp only [kvStateOf_rev]
   omega
 
+/-- **A log a member's store witnesses is one of the cluster's past** (#102 item 7): the KV model of a committed raft
+prefix (`kvNxOn`), read on the cluster's requested log. -/
+theorem kvPastLog_of_nx (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ kvNxOn γ γk l ={⊤}=∗ kvPastLog γk l := by
+  iintro #Hinv #Hr #Hc
+  iunfold kvNxOn at Hc
+  icases Hc with ⟨%A, #HA, %hA⟩
+  imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  have hm := (kvModel_eqv γ γk A L₀ Heqv Hok.2.2.2.1).1
+  iunfold kvPastLog
+  iexists L₀
+  isplitr
+  · rw [Hok.2.2.2.2.2.2.1]; iunfold srvReqLogLb at HL0; iexact HL0
+  ipureintro; rw [← hm]; exact hA.1
+
+/-- `kvPastLog_of_nx` from a request handler's read view and the store's witness (as `readM_keys`). -/
+theorem kvPastLog_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (l : mvcc.Log) :
+    ⊢ isServerReadM on s E γr -∗ E.Nx l ={⊤}=∗ kvPastLog γr.kv l := by
+  iintro #Hsrd Hok
+  ihave #Hcore := srvKVCoreM_of_readM on s E γr $$ Hsrd
+  irevert Hcore
+  rw [srvKVCoreM_true]
+  iintro #Hcore
+  icases Hcore with ⟨#HkI, -, #HrI, -, -, %HNx⟩
+  rw [HNx]
+  iapply (kvPastLog_of_nx γr.raft γr.kv l) $$ HkI HrI Hok
+
+/-- **The read-side law of a past state** (#102 item 7, 2026-12-22; as `kv_revLbZ_leM`): with the KV invariant, the
+clients' KV state extends every state of the KV's past (`kvPast`): the same compaction revision and base, more changes. -/
+theorem kvPast_leM (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) (σ σ' : KVState) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvPast γk σ -∗ etcdKV γk σ' ={E}=∗
+      etcdKV γk σ' ∗ ⌜σ.compacted = σ'.compacted ∧ σ.base = σ'.base ∧ σ.changes <+: σ'.changes⌝ := by
+  iintro #Hinv #Hp Hc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  iunfold etcdKV at Hc
+  ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
+  iunfold kvPast at Hp
+  icases Hp with ⟨%l, %lt, #Hl, %Hs⟩
+  iunfold kvPastLog at Hl
+  icases Hl with ⟨%L₀, #H0, %Hm⟩
+  have hrl := Hok.2.2.2.2.2.2.1
+  iunfold srvRLog at HL
+  ihave #H0' : monoListLbOwn γ.raft.log L₀ $$ []
+  · iExactEq H0; rw [hrl]
+  ihave %Hpre := mono_list_auth_lb_valid γ.raft.log _ L L₀ $$ HL H0'
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  iunfold etcdKV
+  iframe Hc
+  ipureintro
+  have hp : l <+: kvModel γk L := Hm ▸ kvModel_prefix _ _ _ Hpre.2
+  have hne : l ≠ [] := by
+    intro he
+    have h0 : γk.log0 <+: l := Hm ▸ kvModel_prefix γk [] L₀ List.nil_prefix
+    rw [he] at h0
+    exact Hok.2.2.2.2.2.1.1 (List.prefix_nil.1 h0)
+  rw [Hs, ← Hag]
+  obtain ⟨t, ht⟩ := hp
+  rw [← ht]
+  obtain ⟨c, l', rfl⟩ := List.exists_cons_of_ne_nil hne
+  refine ⟨rfl, ?_, ?_⟩
+  · simp [kvStateOf, mvcc.stateAt]
+  · simp [kvStateOf]
+
 /-- **The floor of a witnessed log, in the client's counter**: the client's state (in its
 invariant) is the committed one, at least the witnessed log (`kv_cert_floor`, at the server's
 witness `E.Nx = kvNxOn`, `srvKVInvs`'s tie); its revision is a lower bound from now on. -/
