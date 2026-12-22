@@ -457,7 +457,7 @@ theorem EtcdServer.Compact.wp_proof
       isplitl
       · iintro %hm
         iunfold reqPropOkOn
-        iright; iright; iright; iright
+        iright; iright; iright; iright; ileft
         isplitr
         · ipureintro
           exact ⟨compactPropOk_withHeader _ hm hcp, rqShape_mono _ _ (irrCompaction_shapeH _ hm), rfl⟩

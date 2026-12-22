@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvAuthAdmin
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__UserChangePassword
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchDnB
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthQueryRpc
 
 @[expose] public section
 
@@ -511,6 +512,29 @@ def etcdUserChangePasswordSpecV (Γ : DistView) :
         histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserChangePassword cm) Q) ∗
       (∀ c : EtcdPb.AuthUserChangePasswordRespC,
         changePwRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m Q L₀ -∗ Φ c))
+
+/-! ### #102 item 5: the five auth queries -/
+
+/-- **What the answer `a` to the query `q` tells the caller, at the view** (persistent; `v3rpc.queryReplied` at the
+view's names): `a` is the answer of the auth state after a requested prefix `L` above the caller's `L₀`, to a user the
+call's token `tok` is bound to. -/
+def queryRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString) (q : auth.AuthQuery)
+    (a : q.Ans) (L₀ : List EntryModel) : IProp GF :=
+  iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
+    ⌜L₀ <+: L ∧ auth.authQueryAns (kvAuth γk L) hm.username q a⌝ ∗ monoListLbOwn γl L ∗ hdrBindV cl tok hm)
+
+instance queryRepliedV_persistent (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString)
+    (q : auth.AuthQuery) (a : q.Ans) (L₀ : List EntryModel) :
+    Persistent (queryRepliedV (GF := GF) γl cl γk tok q a L₀) := by
+  unfold queryRepliedV; infer_instance
+
+/-- **The auth-on entry of `Γ` for an auth query** (`v3rpc.etcdAuthQuerySpecW` at the view): the caller gives a lower
+bound of the requested log and is told the reply's content is an answer above it. -/
+def etcdAuthQuerySpecV {ReqC RespC : Type} (R : AuthQueryRpc ReqC RespC) (Γ : DistView) :
+    GrpcMd → ReqC → (RespC → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun md m Φ Ψe =>
+    iprop((□ ∀ d, Ψe d) ∗ ∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
+      (∀ c : RespC, queryRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (R.q m) (R.ans m c) L₀ -∗ Φ c))
 
 /-! ### From `AuthOnWatch` -/
 
