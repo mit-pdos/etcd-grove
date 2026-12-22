@@ -66044,3 +66044,14 @@ Reuse the option-slice predicates from txnwork in client/v3/OptsOwn. Link
 both proofs to the client library. These are internal specs with package
 initialization as a precondition. Neither needs a cache behavior or an
 assumption that the proxy metrics register successfully.
+
+### 2026-12-22, #102 item 9, a finished request's KV log published (branch `p3-health-lib/2026-12-22`, RECORD before the edit)
+
+The success post of `processInternalRaftRequestOnce` (`pubAfterM`, from `entryWitOn` at the apply thread) says what
+the auth store and the lessor of this generation have reached once the request's entry is applied, but nothing of
+the KV store. A restarted member's readiness (`readyPublished`: its `publishV3` finished) therefore bounds the auth
+and lease state a client can see there from below, and not the KV state. Item 9's check needs the KV one: a member
+that answered healthy never serves an older store afterwards, also after a crash. Both gain the conjunct
+`kvLogLb E.γs (kvModel ρ.kv (L ++ [e]))`: this generation's store has reached the model's log through the entry. The
+apply thread has it already (`applyKV_writer` at the log after, which the model's step says is `kvModel`). It
+strengthens posts only; `ReadyPublished.lean` gains `readyPublished_kv`, beside `readyPublished_auth`/`_lease`.
