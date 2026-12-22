@@ -24,6 +24,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --namespace > Proof/go_etcd_io/etcd/client/v3/namespace/Link.lean
        etc/gen-link.py --ordering > Proof/go_etcd_io/etcd/client/v3/ordering/Link.lean
        etc/gen-link.py --naming > Proof/go_etcd_io/etcd/client/v3/naming/Link.lean
+       etc/gen-link.py --mirror > Proof/go_etcd_io/etcd/client/v3/mirror/Link.lean
        etc/gen-link.py --recipes > Proof/go_etcd_io/etcd/client/v3/experimental/recipes/Link.lean
        etc/gen-link.py --v3lock > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3lock/Link.lean
        etc/gen-link.py --v3election > Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3election/Link.lean
@@ -113,6 +114,8 @@ package's assumptions; its results are in the namespace `«namespace»`, a clien
 etc/link-lean-first-naming.txt, as `--namespace`; its results are in the namespace `naming`.
 `--ordering` links the proofs of `client/v3/ordering` (the revision-ordering wrapper, #101 item 8) from
 etc/link-lean-first-ordering.txt, as `--namespace`; its results are in the namespace `ordering`.
+`--mirror` links the proofs of `client/v3/mirror` (the prefix syncer, #102 item 8) from
+etc/link-lean-first-mirror.txt, as `--ordering`; its results are in the namespace `mirror`.
 
 `--leasing` links the proofs of `client/v3/leasing` (the lease cache) and of the clientv3,
 etcdserverpb and standard-library functions they call, from etc/link-lean-first-leasing.txt,
@@ -308,6 +311,12 @@ LEAN_FIRST = {
                  "go_etcd_io.etcd.client.v3.naming go_etcd_io.etcd.api.v3",
                  "go_etcd_io.etcd.client.v3.naming.resolver.Assumptions",
                  "The `client/v3/naming` packages' proofs (the endpoint manager and its JSON) and the clientv3 "
+                 "functions they call", [""]),
+    # (#102 item 8, 2026-12-22) the prefix syncer `mirror.NewSyncer`
+    "--mirror": ("link-lean-first-mirror.txt",
+                 "go_etcd_io.etcd.client.v3.mirror go_etcd_io.etcd.api.v3",
+                 "go_etcd_io.etcd.client.v3.mirror.Assumptions",
+                 "The `client/v3/mirror` package's proofs (the prefix syncer) and the clientv3 "
                  "functions they call", [""]),
     # the mvcc KV core (etcd's server/v3/storage/mvcc)
     "--mvcc": ("link-lean-first-mvcc.txt", "go_etcd_io.etcd.server.v3.storage.mvcc",
@@ -702,7 +711,7 @@ for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", 
            "--k8s", "--k8s-etcd3"]:
     EXTS[_m] = " ".join(x for x in ["[ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]", EXTS.get(_m)] if x)
 # The mode whose results are put in a namespace of their own (see the docstring).
-NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--ordering": "ordering", "--naming": "naming", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
+NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--namespace": "«namespace»", "--ordering": "ordering", "--mirror": "mirror", "--naming": "naming", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
               "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
@@ -1205,6 +1214,13 @@ _group_of = recursive_groups.proof_module_of()
 
 
 def proof_module(fn):
+    # (#102 item 8, 2026-12-22) `<fn>+<S>` whose spec has a file of its own but whose `wp_proof<S>` is in
+    # `<fn>`'s proof file (`kv.Get`'s `specO`, `Spec/.../kv__GetO.lean`, proved in `Proof/.../kv__Get.lean`)
+    base = fn.partition("+")[0]
+    if base != fn and where[fn] == where.get(base, "") + sfx(fn):
+        own = f"{prefix[fn]}Proof.{where[fn]}"
+        if not os.path.exists(os.path.join(root, *own.split(".")) + ".lean"):
+            return f"{prefix[base]}Proof.{where[base]}"
     return _group_of.get(f"{prefix[fn]}Spec.{where[fn]}", f"{prefix[fn]}Proof.{where[fn]}")
 
 
