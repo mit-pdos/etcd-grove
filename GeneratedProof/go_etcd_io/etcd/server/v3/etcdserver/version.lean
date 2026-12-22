@@ -8,6 +8,7 @@ public import GeneratedProof.github_com.Masterminds.semver.v3
 public import GeneratedProof.go_etcd_io.etcd.api.v3.version
 public import GeneratedProof.go_uber_org.zap
 public import Net.GeneratedProof.models_lab.jsoncodec
+public import Perennial.GeneratedProof.strings
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.version
 

@@ -2,7 +2,6 @@
 module
 
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
-public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk4
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk5
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk6
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
@@ -738,6 +737,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_snapshotIfNeededAndCompactRaftLog_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"snapshotIfNeededAndCompactRaftLog" EtcdServer.snapshotIfNeededAndCompactRaftLog.impl
   ptr_start_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"start" EtcdServer.start.impl
   ptr_triggerCorruptAlarm_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"triggerCorruptAlarm" EtcdServer.triggerCorruptAlarm.impl
+  ptr_updateClusterVersionV3_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"updateClusterVersionV3" EtcdServer.updateClusterVersionV3.impl
   ptr_waitAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"waitAppliedIndex" EtcdServer.waitAppliedIndex.impl
   ptr_waitLeader_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"waitLeader" EtcdServer.waitLeader.impl
   ptr_waitLeaseAckWindow_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"waitLeaseAckWindow" EtcdServer.waitLeaseAckWindow.impl
@@ -1002,6 +1002,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_snapshotIfNeededAndCompactRaftLog_unfold
   EtcdServer.TypeAssumptions.ptr_start_unfold
   EtcdServer.TypeAssumptions.ptr_triggerCorruptAlarm_unfold
+  EtcdServer.TypeAssumptions.ptr_updateClusterVersionV3_unfold
   EtcdServer.TypeAssumptions.ptr_waitAppliedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_waitLeader_unfold
   EtcdServer.TypeAssumptions.ptr_waitLeaseAckWindow_unfold

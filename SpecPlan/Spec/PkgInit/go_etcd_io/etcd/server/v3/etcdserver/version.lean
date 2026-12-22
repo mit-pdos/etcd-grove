@@ -9,6 +9,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.version
 public import Perennial.Proof.errors.Base
 public import SpecPlan.Spec.PkgInit.models_lab.jsoncodec
 public import Perennial.Proof.context.Base
+public import Perennial.Proof.strings.Base
 
 @[expose] public section
 noncomputable section

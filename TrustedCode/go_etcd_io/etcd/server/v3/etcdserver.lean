@@ -127,11 +127,6 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 claim made about each is its trust-boundary axiom `X.implOk`
 (`Proof/go_etcd_io/etcd/server/v3/etcdserver/ImplOk.lean`). -/
 
-/-- `server.go:2273-2293` `func (s *EtcdServer) monitorClusterVersions()`: until `s.stopping`, on each
-first commit of a term or `monitorVersionInterval`, the leader runs `serverversion.NewMonitor(lg,
-NewServerVersionAdapter(s)).UpdateClusterVersionIfNeeded()`. Claim: `EtcdServer.monitorClusterVersions.implOk`. -/
-opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `server.go:2296-2309` `func (s *EtcdServer) monitorStorageVersion()`: until `s.stopping`, on each
 `monitorVersionInterval` or cluster version change, `monitor.UpdateStorageVersionIfNeeded()`. Claim:
 `EtcdServer.monitorStorageVersion.implOk`. -/

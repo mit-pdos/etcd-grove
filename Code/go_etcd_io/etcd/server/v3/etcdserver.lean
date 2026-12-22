@@ -88,6 +88,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   isMemberBootstrapped_unfold : FuncUnfold isMemberBootstrapped [] isMemberBootstrapped.impl
   getClusterFromRemotePeers_unfold : FuncUnfold getClusterFromRemotePeers [] getClusterFromRemotePeers.impl
   getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
+  getMembersVersions_unfold : FuncUnfold getMembersVersions [] getMembersVersions.impl
+  getVersion_unfold : FuncUnfold getVersion [] getVersion.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
   HashByRev_unfold : FuncUnfold HashByRev [] HashByRev.impl
   leaseTTLKeyFits_unfold : FuncUnfold leaseTTLKeyFits [] leaseTTLKeyFits.impl
@@ -254,6 +256,8 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.isMemberBootstrapped_unfold
   Assumptions.getClusterFromRemotePeers_unfold
   Assumptions.getRemotePeerURLs_unfold
+  Assumptions.getMembersVersions_unfold
+  Assumptions.getVersion_unfold
   Assumptions.newCorruptionChecker_unfold
   Assumptions.HashByRev_unfold
   Assumptions.leaseTTLKeyFits_unfold
