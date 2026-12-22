@@ -1,0 +1,142 @@
+/-
+Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__downgradeCancel.lean` (#102 item 10, 2026-12-22). Lean-first.
+-/
+module
+
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__downgradeCancel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DowngradeAdapter
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.convertToClusterVersion
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ClusterVersion
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Version
+public import Spec.github_com.Masterminds.semver.v3.Version__String
+public import Spec.go_etcd_io.etcd.api.v3.version.Cluster
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.version.Manager__DowngradeCancel
+public import Spec.go_uber_org.zap.Error
+public import Spec.go_uber_org.zap.Logger__Warn
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode EtcdPb go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+theorem EtcdServer.downgradeCancel.wp_proof
+    (hCV : EtcdServer.ClusterVersion.spec (GF := GF) (hG := hG))
+    (hSV : EtcdServer.Version.spec (GF := GF) (hG := hG))
+    (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
+    (hClu : version.Cluster.spec (GF := GF) (hG := hG))
+    (hLRN : serverVersionAdapter.LinearizableReadNotify.spec (GF := GF) (hG := hG))
+    (hGCV : serverVersionAdapter.GetClusterVersion.spec (GF := GF) (hG := hG))
+    (hGDI : serverVersionAdapter.GetDowngradeInfo.spec (GF := GF) (hG := hG))
+    (hMC : version.Manager.DowngradeCancel.spec (GF := GF) (hG := hG))
+    (hZE : zap.Error.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
+    EtcdServer.downgradeCancel.spec (GF := GF) (hG := hG) := by
+  intro s γr ctx cd
+  wp_start as ⟨#Hview, #Hctx, Htok⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, #HEv, -⟩
+  ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
+  · iPkgInit
+  ihave #Pav : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
+  · iPkgInit
+  ihave #Psv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version $$ []
+  · iPkgInit
+  ihave #Pmb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+  · iPkgInit
+  ihave #NCV := EtcdGrove.errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable)
+    (m := go!"etcdserver: cluster version not found during downgrade")
+    (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ HEv
+  ihave #LCV := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NCV
+  ihave ⟨%eCV, #HeCV, #HaCV⟩ := errVarLeaf_get _ $$ LCV
+  ihave #Hview' := Hview
+  iunfold srvDgView at Hview'
+  icases Hview' with ⟨⟨%l, #Hlgf, #Hlgok⟩, ⟨%cl, #Hcl, #Hrc, #Hmono⟩, -⟩
+  iunfold srvDgTok at Htok
+  icases Htok with ⟨Hlr, Hrr⟩
+  ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  wp_auto
+  (try wp_auto)
+  wp_apply hCV s cl none $$ [] as %cv ⟨#Hcv, -, -⟩
+  · iframe #
+    unfold membership.rcVerTok
+    itrivial
+  (try wp_auto)
+  icases Hcv with (%hcv | ⟨%hcn, %xc, #Hxc, %hmm⟩)
+  · subst hcv
+    (try wp_auto)
+    iapply HΦ
+    iunfold srvDgTok
+    iframe Hlr Hrr
+    iunfold srvDgOut
+    iright
+    iframe #
+    ipureintro
+    exact ⟨rfl, nofun⟩
+  rw [decide_eq_false hcn]
+  (try wp_auto)
+  wp_apply hSV s l $$ [Hlr] as %m ⟨Hlr, %sv, #Hm, #Hsv⟩
+  · iframe #; iframe Hlr
+  (try wp_auto)
+  ihave #Hmg := srvManagerOk hLRN hGCV hGDI s γr ctx cd sv $$ []
+  · iframe #
+  wp_apply (hMC (srvReadReader s γr) ctx apply.clusterMMOk (fun en => en = false) (fun _ => iprop(False)) iprop(False)
+    m sv) $$ [Hrr] as %err ⟨Hrr, -, %hok⟩
+  · iframe #; iframe Hrr
+    iintro %h
+    exact absurd h (by decide)
+  (try wp_auto)
+  cases err with
+  | nil => exact absurd (hok rfl) (by decide)
+  | ok e =>
+  (try wp_auto)
+  wp_apply hZE as %f0 -
+  (try wp_auto)
+  wp_apply (wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f0])
+  isplitr
+  · ipureintro; rfl
+  iintro %fsl ⟨-, -⟩
+  (try wp_auto)
+  wp_apply hWarn l _ _ $$ []
+  · iframe #
+  (try wp_auto)
+  wp_apply (hStr cv DFrac.discard xc) $$ [$Hsp $Hxc] as -
+  (try wp_auto)
+  wp_apply (hClu (semver.render xc)) $$ [$Pav] as %vs %hvs
+  (try wp_auto)
+  -- the response, its header nil and its unknown fields empty
+  iapply HΦ
+  iunfold srvDgTok
+  iframe Hlr Hrr
+  iunfold srvDgOut
+  ileft
+  isplitr
+  · ipureintro; exact ⟨rfl, trivial⟩
+  iexists vs
+  isplitr
+  · ipureintro; exact hvs (semver.semverStr_render xc)
+  RESP
+
+end proof
+
+end EtcdGrove
+end Perennial

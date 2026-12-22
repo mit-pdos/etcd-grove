@@ -75,6 +75,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Done_unfold : MethodUnfold serverVersionAdapter.ty go!"Done" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Downgrade_unfold : MethodUnfold serverVersionAdapter.ty go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Downgrade"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DowngradeEnabledHandler_unfold : MethodUnfold serverVersionAdapter.ty go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DowngradeInfo_unfold : MethodUnfold serverVersionAdapter.ty go!"DowngradeInfo" (LamV "$r"
@@ -197,6 +199,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserList"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   UserRevokeRole_unfold : MethodUnfold serverVersionAdapter.ty go!"UserRevokeRole" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserRevokeRole"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Version_unfold : MethodUnfold serverVersionAdapter.ty go!"Version" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Version"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Watchable_unfold : MethodUnfold serverVersionAdapter.ty go!"Watchable" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Watchable"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   adjustTicks_unfold : MethodUnfold serverVersionAdapter.ty go!"adjustTicks" (LamV "$r"
@@ -233,6 +237,12 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   doSerialize_unfold : MethodUnfold serverVersionAdapter.ty go!"doSerialize" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"doSerialize"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  downgradeCancel_unfold : MethodUnfold serverVersionAdapter.ty go!"downgradeCancel" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeCancel"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  downgradeEnable_unfold : MethodUnfold serverVersionAdapter.ty go!"downgradeEnable" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeEnable"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  downgradeValidate_unfold : MethodUnfold serverVersionAdapter.ty go!"downgradeValidate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeValidate"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ensureLeadership_unfold : MethodUnfold serverVersionAdapter.ty go!"ensureLeadership" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership"))) (App (Val (GoInstruction (StructFieldGet serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getAppliedIndex_unfold : MethodUnfold serverVersionAdapter.ty go!"getAppliedIndex" (LamV "$r"
@@ -387,6 +397,10 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Done" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Downgrade"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_DowngradeCancel_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DowngradeCancel" serverVersionAdapter.DowngradeCancel.impl
+  ptr_DowngradeEnable_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DowngradeEnable" serverVersionAdapter.DowngradeEnable.impl
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DowngradeInfo_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"DowngradeInfo" (LamV "$r"
@@ -514,6 +528,8 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserList"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"UserRevokeRole" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserRevokeRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Version_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Version" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Watchable_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"Watchable" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Watchable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_adjustTicks_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"adjustTicks" (LamV "$r"
@@ -550,6 +566,12 @@ class serverVersionAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"doSerialize" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"doSerialize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_downgradeCancel_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"downgradeCancel" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeCancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_downgradeEnable_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"downgradeEnable" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeEnable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_downgradeValidate_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"downgradeValidate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeValidate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ensureLeadership_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"ensureLeadership" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType serverVersionAdapter.ty) go!"getAppliedIndex" (LamV "$r"
@@ -686,6 +708,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.Defragment_unfold
   serverVersionAdapter.TypeAssumptions.DeleteRange_unfold
   serverVersionAdapter.TypeAssumptions.Done_unfold
+  serverVersionAdapter.TypeAssumptions.Downgrade_unfold
   serverVersionAdapter.TypeAssumptions.DowngradeEnabledHandler_unfold
   serverVersionAdapter.TypeAssumptions.DowngradeInfo_unfold
   serverVersionAdapter.TypeAssumptions.FeatureEnabled_unfold
@@ -747,6 +770,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.UserGrantRole_unfold
   serverVersionAdapter.TypeAssumptions.UserList_unfold
   serverVersionAdapter.TypeAssumptions.UserRevokeRole_unfold
+  serverVersionAdapter.TypeAssumptions.Version_unfold
   serverVersionAdapter.TypeAssumptions.Watchable_unfold
   serverVersionAdapter.TypeAssumptions.adjustTicks_unfold
   serverVersionAdapter.TypeAssumptions.apply_unfold
@@ -765,6 +789,9 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.confirmLeaseClaim_unfold
   serverVersionAdapter.TypeAssumptions.createMergedSnapshotMessage_unfold
   serverVersionAdapter.TypeAssumptions.doSerialize_unfold
+  serverVersionAdapter.TypeAssumptions.downgradeCancel_unfold
+  serverVersionAdapter.TypeAssumptions.downgradeEnable_unfold
+  serverVersionAdapter.TypeAssumptions.downgradeValidate_unfold
   serverVersionAdapter.TypeAssumptions.ensureLeadership_unfold
   serverVersionAdapter.TypeAssumptions.getAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.getCommittedIndex_unfold
@@ -842,6 +869,9 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_Defragment_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DeleteRange_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Done_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_Downgrade_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_DowngradeCancel_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_DowngradeEnable_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
   serverVersionAdapter.TypeAssumptions.ptr_DowngradeInfo_unfold
   serverVersionAdapter.TypeAssumptions.ptr_FeatureEnabled_unfold
@@ -908,6 +938,7 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_UserGrantRole_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UserList_unfold
   serverVersionAdapter.TypeAssumptions.ptr_UserRevokeRole_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_Version_unfold
   serverVersionAdapter.TypeAssumptions.ptr_Watchable_unfold
   serverVersionAdapter.TypeAssumptions.ptr_adjustTicks_unfold
   serverVersionAdapter.TypeAssumptions.ptr_apply_unfold
@@ -926,6 +957,9 @@ attribute [instance] serverVersionAdapter.TypeAssumptions.type_repr
   serverVersionAdapter.TypeAssumptions.ptr_confirmLeaseClaim_unfold
   serverVersionAdapter.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   serverVersionAdapter.TypeAssumptions.ptr_doSerialize_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_downgradeCancel_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_downgradeEnable_unfold
+  serverVersionAdapter.TypeAssumptions.ptr_downgradeValidate_unfold
   serverVersionAdapter.TypeAssumptions.ptr_ensureLeadership_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getAppliedIndex_unfold
   serverVersionAdapter.TypeAssumptions.ptr_getCommittedIndex_unfold
@@ -1310,6 +1344,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Done_unfold : MethodUnfold hasherAdapter.ty go!"Done" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Downgrade_unfold : MethodUnfold hasherAdapter.ty go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Downgrade"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DowngradeEnabledHandler_unfold : MethodUnfold hasherAdapter.ty go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   DowngradeInfo_unfold : MethodUnfold hasherAdapter.ty go!"DowngradeInfo" (LamV "$r"
@@ -1439,6 +1475,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserList"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   UserRevokeRole_unfold : MethodUnfold hasherAdapter.ty go!"UserRevokeRole" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserRevokeRole"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  Version_unfold : MethodUnfold hasherAdapter.ty go!"Version" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Version"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   Watchable_unfold : MethodUnfold hasherAdapter.ty go!"Watchable" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Watchable"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   adjustTicks_unfold : MethodUnfold hasherAdapter.ty go!"adjustTicks" (LamV "$r"
@@ -1475,6 +1513,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   doSerialize_unfold : MethodUnfold hasherAdapter.ty go!"doSerialize" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"doSerialize"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  downgradeCancel_unfold : MethodUnfold hasherAdapter.ty go!"downgradeCancel" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeCancel"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  downgradeEnable_unfold : MethodUnfold hasherAdapter.ty go!"downgradeEnable" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeEnable"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
+  downgradeValidate_unfold : MethodUnfold hasherAdapter.ty go!"downgradeValidate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeValidate"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   ensureLeadership_unfold : MethodUnfold hasherAdapter.ty go!"ensureLeadership" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership"))) (App (Val (GoInstruction (StructFieldGet hasherAdapter.ty go!"EtcdServer"))) (Var "$r"))))
   getAppliedIndex_unfold : MethodUnfold hasherAdapter.ty go!"getAppliedIndex" (LamV "$r"
@@ -1629,6 +1673,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Done" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Done"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Downgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Downgrade"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"DowngradeEnabledHandler" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_DowngradeInfo_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"DowngradeInfo" (LamV "$r"
@@ -1761,6 +1807,8 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserList"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"UserRevokeRole" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"UserRevokeRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_Version_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Version" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Version"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_Watchable_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"Watchable" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"Watchable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_adjustTicks_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"adjustTicks" (LamV "$r"
@@ -1797,6 +1845,12 @@ class hasherAdapter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"doSerialize" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"doSerialize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_downgradeCancel_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"downgradeCancel" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeCancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_downgradeEnable_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"downgradeEnable" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeEnable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
+  ptr_downgradeValidate_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"downgradeValidate" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"downgradeValidate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_ensureLeadership_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"ensureLeadership" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef hasherAdapter.ty go!"EtcdServer"))) (Var "$r")))))
   ptr_getAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType hasherAdapter.ty) go!"getAppliedIndex" (LamV "$r"
@@ -1935,6 +1989,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.Defragment_unfold
   hasherAdapter.TypeAssumptions.DeleteRange_unfold
   hasherAdapter.TypeAssumptions.Done_unfold
+  hasherAdapter.TypeAssumptions.Downgrade_unfold
   hasherAdapter.TypeAssumptions.DowngradeEnabledHandler_unfold
   hasherAdapter.TypeAssumptions.DowngradeInfo_unfold
   hasherAdapter.TypeAssumptions.FeatureEnabled_unfold
@@ -2001,6 +2056,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.UserGrantRole_unfold
   hasherAdapter.TypeAssumptions.UserList_unfold
   hasherAdapter.TypeAssumptions.UserRevokeRole_unfold
+  hasherAdapter.TypeAssumptions.Version_unfold
   hasherAdapter.TypeAssumptions.Watchable_unfold
   hasherAdapter.TypeAssumptions.adjustTicks_unfold
   hasherAdapter.TypeAssumptions.apply_unfold
@@ -2019,6 +2075,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.confirmLeaseClaim_unfold
   hasherAdapter.TypeAssumptions.createMergedSnapshotMessage_unfold
   hasherAdapter.TypeAssumptions.doSerialize_unfold
+  hasherAdapter.TypeAssumptions.downgradeCancel_unfold
+  hasherAdapter.TypeAssumptions.downgradeEnable_unfold
+  hasherAdapter.TypeAssumptions.downgradeValidate_unfold
   hasherAdapter.TypeAssumptions.ensureLeadership_unfold
   hasherAdapter.TypeAssumptions.getAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.getCommittedIndex_unfold
@@ -2096,6 +2155,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_Defragment_unfold
   hasherAdapter.TypeAssumptions.ptr_DeleteRange_unfold
   hasherAdapter.TypeAssumptions.ptr_Done_unfold
+  hasherAdapter.TypeAssumptions.ptr_Downgrade_unfold
   hasherAdapter.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
   hasherAdapter.TypeAssumptions.ptr_DowngradeInfo_unfold
   hasherAdapter.TypeAssumptions.ptr_FeatureEnabled_unfold
@@ -2162,6 +2222,7 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_UserGrantRole_unfold
   hasherAdapter.TypeAssumptions.ptr_UserList_unfold
   hasherAdapter.TypeAssumptions.ptr_UserRevokeRole_unfold
+  hasherAdapter.TypeAssumptions.ptr_Version_unfold
   hasherAdapter.TypeAssumptions.ptr_Watchable_unfold
   hasherAdapter.TypeAssumptions.ptr_adjustTicks_unfold
   hasherAdapter.TypeAssumptions.ptr_apply_unfold
@@ -2180,6 +2241,9 @@ attribute [instance] hasherAdapter.TypeAssumptions.type_repr
   hasherAdapter.TypeAssumptions.ptr_confirmLeaseClaim_unfold
   hasherAdapter.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   hasherAdapter.TypeAssumptions.ptr_doSerialize_unfold
+  hasherAdapter.TypeAssumptions.ptr_downgradeCancel_unfold
+  hasherAdapter.TypeAssumptions.ptr_downgradeEnable_unfold
+  hasherAdapter.TypeAssumptions.ptr_downgradeValidate_unfold
   hasherAdapter.TypeAssumptions.ptr_ensureLeadership_unfold
   hasherAdapter.TypeAssumptions.ptr_getAppliedIndex_unfold
   hasherAdapter.TypeAssumptions.ptr_getCommittedIndex_unfold

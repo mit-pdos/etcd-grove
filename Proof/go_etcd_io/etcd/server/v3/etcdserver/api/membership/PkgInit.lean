@@ -7,6 +7,8 @@ public import Proof.encoding.json.Base
 public import Net.Proof.models_lab.jsoncodec.Base
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
+-- (#102 item 10, 2026-12-22) `version` imports it (`Manager.DowngradeValidate`)
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Base
 public import Proof.go_etcd_io.raft.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Base
 public import Proof.go_etcd_io.etcd.api.v3.version.PkgInit

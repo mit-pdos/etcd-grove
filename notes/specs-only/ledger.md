@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-22: new specs of the server side of `Downgrade` (#102 item 10; branch `p2-dgsrv/2026-12-22`)
+
+- **Specs.** New, none replaced: `version.NewManager`, `version.Manager.DowngradeValidate`, `.DowngradeEnable`, `.DowngradeCancel`
+  (over an abstract server, `version.managerServerOk`); `convertToClusterVersion`, `EtcdServer.Version`,
+  `serverVersionAdapter.LinearizableReadNotify`, `EtcdServer.Downgrade`, `.downgradeValidate`, `.downgradeEnable`,
+  `.downgradeCancel` (`InvDowngrade.lean`); `v3rpc.maintenanceServer.Downgrade`.
+- **Premise on the clients.** `srvDgReqOk`: an `ENABLE` does not name a version that a cluster at `3.0` or at the server's version
+  may be downgraded to (`srvDgAllowed`; at this pin `3.7`, and `3.0`'s wrapped minor). Nothing on a `VALIDATE`, a `CANCEL`, an
+  unknown action, or a version that does not parse. The log invariant has no `DowngradeInfoSet`, so an accepted one is excluded.
+- **What the proofs do not cover.** The response of a successful `downgradeEnable`, and `downgradeCancel`'s arm of a nil error:
+  unreachable under the premise and `version.dgRecOk`. `serverVersionAdapter.DowngradeEnable` and `DowngradeCancel` have no
+  spec: the server's instance of `managerServerOk` asks `False` for them (`srvManagerOk`).
+- **Evidence.** `srvDgAllowed_36`, `_37`, `_38`: `3.6` and `3.8` are outside the premise's exclusion and `3.7` is in it, by
+  computation, so a bump of etcd's version that changes this breaks the build.
+- **Decision.** The task's lead, 2026-12-22 (the shape, and no specs for the two adapter methods).
+
 ## 2026-12-22: the cluster version's monitor holds what its body reads (#102 item 11; zeldovich-proving-2, branch `p2-vermon/2026-12-22`)
 
 - **Spec.** `EtcdServer.monitorClusterVersions.spec`, until now that of an axiom (`monitorClusterVersions.implOk`); `srvMonitorRes`,

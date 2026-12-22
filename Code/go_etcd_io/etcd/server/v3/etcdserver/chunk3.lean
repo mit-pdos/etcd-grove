@@ -2,7 +2,7 @@
 module
 
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk0
-public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk8
 
 @[expose] public section
 

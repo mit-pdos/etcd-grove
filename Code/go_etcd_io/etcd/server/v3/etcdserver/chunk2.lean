@@ -610,6 +610,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Defragment" EtcdServer.Defragment.impl
   ptr_DeleteRange_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DeleteRange" EtcdServer.DeleteRange.impl
   ptr_Done_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Done" EtcdServer.Done.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Downgrade" EtcdServer.Downgrade.impl
   ptr_DowngradeEnabledHandler_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DowngradeEnabledHandler" EtcdServer.DowngradeEnabledHandler.impl
   ptr_DowngradeInfo_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"DowngradeInfo" EtcdServer.DowngradeInfo.impl
   ptr_FeatureEnabled_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"FeatureEnabled" EtcdServer.FeatureEnabled.impl
@@ -671,6 +672,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_UserGrantRole_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserGrantRole" EtcdServer.UserGrantRole.impl
   ptr_UserList_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserList" EtcdServer.UserList.impl
   ptr_UserRevokeRole_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"UserRevokeRole" EtcdServer.UserRevokeRole.impl
+  ptr_Version_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Version" EtcdServer.Version.impl
   ptr_Watchable_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"Watchable" EtcdServer.Watchable.impl
   ptr_adjustTicks_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"adjustTicks" EtcdServer.adjustTicks.impl
   ptr_apply_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"apply" EtcdServer.apply.impl
@@ -689,6 +691,9 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_confirmLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"confirmLeaseClaim" EtcdServer.confirmLeaseClaim.impl
   ptr_createMergedSnapshotMessage_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"createMergedSnapshotMessage" EtcdServer.createMergedSnapshotMessage.impl
   ptr_doSerialize_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"doSerialize" EtcdServer.doSerialize.impl
+  ptr_downgradeCancel_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"downgradeCancel" EtcdServer.downgradeCancel.impl
+  ptr_downgradeEnable_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"downgradeEnable" EtcdServer.downgradeEnable.impl
+  ptr_downgradeValidate_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"downgradeValidate" EtcdServer.downgradeValidate.impl
   ptr_ensureLeadership_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ensureLeadership" EtcdServer.ensureLeadership.impl
   ptr_getAppliedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getAppliedIndex" EtcdServer.getAppliedIndex.impl
   ptr_getCommittedIndex_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"getCommittedIndex" EtcdServer.getCommittedIndex.impl
@@ -875,6 +880,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_Defragment_unfold
   EtcdServer.TypeAssumptions.ptr_DeleteRange_unfold
   EtcdServer.TypeAssumptions.ptr_Done_unfold
+  EtcdServer.TypeAssumptions.ptr_Downgrade_unfold
   EtcdServer.TypeAssumptions.ptr_DowngradeEnabledHandler_unfold
   EtcdServer.TypeAssumptions.ptr_DowngradeInfo_unfold
   EtcdServer.TypeAssumptions.ptr_FeatureEnabled_unfold
@@ -936,6 +942,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_UserGrantRole_unfold
   EtcdServer.TypeAssumptions.ptr_UserList_unfold
   EtcdServer.TypeAssumptions.ptr_UserRevokeRole_unfold
+  EtcdServer.TypeAssumptions.ptr_Version_unfold
   EtcdServer.TypeAssumptions.ptr_Watchable_unfold
   EtcdServer.TypeAssumptions.ptr_adjustTicks_unfold
   EtcdServer.TypeAssumptions.ptr_apply_unfold
@@ -954,6 +961,9 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_confirmLeaseClaim_unfold
   EtcdServer.TypeAssumptions.ptr_createMergedSnapshotMessage_unfold
   EtcdServer.TypeAssumptions.ptr_doSerialize_unfold
+  EtcdServer.TypeAssumptions.ptr_downgradeCancel_unfold
+  EtcdServer.TypeAssumptions.ptr_downgradeEnable_unfold
+  EtcdServer.TypeAssumptions.ptr_downgradeValidate_unfold
   EtcdServer.TypeAssumptions.ptr_ensureLeadership_unfold
   EtcdServer.TypeAssumptions.ptr_getAppliedIndex_unfold
   EtcdServer.TypeAssumptions.ptr_getCommittedIndex_unfold

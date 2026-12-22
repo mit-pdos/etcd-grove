@@ -9,6 +9,7 @@ public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk4
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk5
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk6
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk7
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.chunk8
 
 @[expose] public section
 
@@ -90,6 +91,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   getRemotePeerURLs_unfold : FuncUnfold getRemotePeerURLs [] getRemotePeerURLs.impl
   getMembersVersions_unfold : FuncUnfold getMembersVersions [] getMembersVersions.impl
   getVersion_unfold : FuncUnfold getVersion [] getVersion.impl
+  convertToClusterVersion_unfold : FuncUnfold convertToClusterVersion [] convertToClusterVersion.impl
   newCorruptionChecker_unfold : FuncUnfold newCorruptionChecker [] newCorruptionChecker.impl
   HashByRev_unfold : FuncUnfold HashByRev [] HashByRev.impl
   leaseTTLKeyFits_unfold : FuncUnfold leaseTTLKeyFits [] leaseTTLKeyFits.impl
@@ -126,6 +128,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_semver_Assumption : _root_.Perennial.github_com.Masterminds.semver.v3.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
+  import_membershippb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.membershippb.Assumptions
   import_v3_version_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.version.Assumptions
   import_etcdserver_version_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.version.Assumptions
   import_schema_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.schema.Assumptions
@@ -258,6 +261,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.getRemotePeerURLs_unfold
   Assumptions.getMembersVersions_unfold
   Assumptions.getVersion_unfold
+  Assumptions.convertToClusterVersion_unfold
   Assumptions.newCorruptionChecker_unfold
   Assumptions.HashByRev_unfold
   Assumptions.leaseTTLKeyFits_unfold
@@ -294,6 +298,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.import_context_Assumption
   Assumptions.import_semver_Assumption
   Assumptions.import_etcdserverpb_Assumption
+  Assumptions.import_membershippb_Assumption
   Assumptions.import_v3_version_Assumption
   Assumptions.import_etcdserver_version_Assumption
   Assumptions.import_schema_Assumption

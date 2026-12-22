@@ -8,6 +8,7 @@ public import Perennial.Code.errors
 public import Net.Code.models_lab.jsoncodec
 public import Perennial.Code.context
 public import Perennial.Code.strings
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -2770,7 +2771,7 @@ noncomputable def parseServerVersion.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewManager returns a new manager instance
 
-    go: version.go:31:6 -/
+    go: version.go:33:6 -/
 noncomputable def NewManager.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "s"
@@ -2790,7 +2791,7 @@ noncomputable def NewManager.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- DowngradeValidate validates if cluster is downloadable to provided target version and returns error if not.
 
-    go: version.go:39:19 -/
+    go: version.go:41:19 -/
 noncomputable def Manager.DowngradeValidate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "ctx"
@@ -2807,6 +2808,7 @@ noncomputable def Manager.DowngradeValidate.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve Server.ty go!"GetClusterVersion"))) (App (Val (GoInstruction (GoLoad Server.ty))) (App (Val (GoInstruction (StructFieldRef Manager.ty go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Manager.ty)))) (Var "m"))))) (Val #()))
   (Let "cv" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "cv"))
   (App (App (Val (GoInstruction (FuncResolve allowedDowngradeVersion []))) (Val #())) (Var "$a0")))
@@ -2846,6 +2848,15 @@ noncomputable def Manager.DowngradeValidate.impl [GooseExts] [GoGlobalContext] :
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "allowedTargetVersion") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "cv")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "cv") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -2863,7 +2874,7 @@ noncomputable def Manager.DowngradeValidate.impl [GooseExts] [GoGlobalContext] :
 
 /-- DowngradeEnable initiates etcd cluster version downgrade process.
 
-    go: version.go:61:19 -/
+    go: version.go:68:19 -/
 noncomputable def Manager.DowngradeEnable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "ctx"
@@ -2902,7 +2913,7 @@ noncomputable def Manager.DowngradeEnable.impl [GooseExts] [GoGlobalContext] : v
 
 /-- DowngradeCancel cancels ongoing downgrade process.
 
-    go: version.go:71:19 -/
+    go: version.go:78:19 -/
 noncomputable def Manager.DowngradeCancel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "ctx"
@@ -2951,7 +2962,7 @@ noncomputable def Manager.DowngradeCancel.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version where
-  pkgImportedPkgs := [pkg_id.github_com.Masterminds.semver.v3, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.errors, pkg_id.models_lab.jsoncodec, pkg_id.context, pkg_id.strings]
+  pkgImportedPkgs := [pkg_id.github_com.Masterminds.semver.v3, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.errors, pkg_id.models_lab.jsoncodec, pkg_id.context, pkg_id.strings, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -2959,6 +2970,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2997,6 +3009,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc ErrInvalidDowngradeTargetVersion go.error)) (Val #()))))))
   (App (Val doExecute)
@@ -3211,6 +3225,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_jsoncodec_Assumption : _root_.Perennial.models_lab.jsoncodec.Assumptions
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
+  import_etcdserver_errors_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.Assumptions
 
 attribute [instance] Assumptions.DowngradeInfo_instance
   Assumptions.Monitor_instance
@@ -3252,6 +3267,7 @@ attribute [instance] Assumptions.DowngradeInfo_instance
   Assumptions.import_jsoncodec_Assumption
   Assumptions.import_context_Assumption
   Assumptions.import_strings_Assumption
+  Assumptions.import_etcdserver_errors_Assumption
 
 end go_etcd_io.etcd.server.v3.etcdserver.version
 
