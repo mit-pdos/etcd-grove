@@ -259,7 +259,8 @@ axiom prometheus.NewGaugeVec.implOk [_root_.Perennial.github_com.prometheus.clie
 /-- **Trust boundary: `GaugeVec.With`** (witness `prometheus.GaugeVec.With.implOk_witness`). -/
 axiom prometheus.GaugeVec.With.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.GaugeVec.With.implSpec (GF := GF) (hG := hG) GaugeVec.With.impl prometheus.vecLabels
-/-- **Trust boundary: `CounterVec.With`** (witness `prometheus.CounterVec.With.implOk_witness`). -/
+/-- **Trust boundary: `CounterVec.With`** (witness `prometheus.CounterVec.With.implOk_witness`; Go test
+`examples/axiomcx/promwith`). -/
 axiom prometheus.CounterVec.With.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.CounterVec.With.implSpec (GF := GF) (hG := hG) CounterVec.With.impl prometheus.vecLabels
 /-- **Trust boundary: `NewGaugeFunc`** (witness `prometheus.NewGaugeFunc.implOk_witness`). -/
