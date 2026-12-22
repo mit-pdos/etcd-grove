@@ -187,8 +187,12 @@ review is `notes/axiom-review/string-unknown-fields.md` on that branch.
 A third axiom, `proto.MarshalIRR.coreOk`, is false for the same reason (a request with malformed unknown fields is proposed, and its entry does not
 decode at apply). Its fix is separate and not decided; the same note has it.
 
-## The reviewer's codec test
+## The reviewer's tests
 
-**Not here yet.** Coordinator-E's review tested that grpc v1.84's `CodecV2` decode of a nested `TxnRequest` copies: overwriting the wire buffer afterwards leaves the
-message unchanged, which is what the five registrations' frozen `recv` needs. E asked for that test (`c_test.go`) beside this
-note. Its place is `log-unary-stringers-gotest/codec_test.go.txt`; the file has not reached this branch, so nothing here reproduces that result.
+Coordinator-E's two test files are beside this note, in `log-unary-stringers-gotest/` (`go.mod`, `s_test.go`, `codec/c_test.go`; the only change is
+the `go.mod`: its module path, and the etcd API taken from the fork at the pin). E ran them against etcd `8c28a42`. Rerun 2026-12-22 against
+`7231ab3594cd`, the pin on `lean` that day (this branch's own is `a6650bcb13a0`), with `go test -race -count=1 -v ./...`: all pass.
+- `TestNoAlias` (`codec/`): grpc v1.84's `CodecV2` decode of a nested `TxnRequest` copies: overwriting the wire buffer afterwards leaves the message
+  unchanged, which is what the five registrations' frozen `recv` needs.
+- `TestDelRangeUfWire`: `DeleteRangeRequest.String` returns on well-formed unknown fields of every kind, 32 calls at once, and panics on five malformed ones.
+- `TestLoggablePut`: the loggable put's `String` returns, 32 calls at once.
