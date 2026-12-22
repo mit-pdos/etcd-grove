@@ -27,6 +27,17 @@ One entry per defect, newest first, in this format:
   which gets stronger: they claim less. Needs coordinator-E's approval of the definitions' text before it lands.
 - **Decision.** The item's lead, 2026-12-22, to prove on the branch; landing waits for the approval above.
 
+## 2026-12-22: a well-formed k8s deployment's client machines are apart from the members' health addresses (#102 item 9; zeldovich-proving-3, branch `p3-health-deploy/2026-12-22`)
+
+- **Spec.** `k8s_dist.WellFormed.spec`, through its vocabulary: `Deployment.memberAddrs` (`k8s/dist/DeploymentDefs.lean`).
+- **Defect.** Too weak, as the Go code was: a member with a health address (`deployment.Member.Health`) listens there, but
+  neither Go's `dist.WellFormed` nor `memberAddrs` had it, so a store or compactor client machine could be given the same
+  address; the cluster's start needs that address unset.
+- **Evidence.** `examples/k8s/dist/deploy.go`'s `seen` had each member's `Peer` and `Client` only; `TestWellFormed` now has
+  the case. `k8s_startG` and `k8sBootC_holds` cannot be proved without it.
+- **Change.** Go: `seen[m.Health] = true`. Lean: `memberAddrs` is `flatMap Member.addrs` (peer, client and, if not empty,
+  health), so `WellFormed` implies the old one. No top-level statement mentions either.
+- **Decision.** The Go change is **not approved yet** (it is not in the text posted on #102).
 ## 2026-12-21: `authAdmin`'s old password is refused after the change (#101 item 6, the workload; zeldovich-proving-2, branch `p2-oldpw-wl/2026-12-22`)
 
 - **Spec.** New: `New_user_dist.specF`, `newUserClient.specF`, `aaPwRefused.spec`. Changed: the workload's own session

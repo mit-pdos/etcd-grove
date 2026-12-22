@@ -52,7 +52,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 token at the bootstrap log `boot` (`nodeBootG`, from the start's slice): a first start's leftovers after a crash
 need it again (`memberCrash.memberSlotIds`). -/
 def memberDistFacts (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
-    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
+    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
   iprop(peerAddrFactsAt c.net (dirD d) c.γ c.γk (cmsD d) ∗
     Addr ∗
     nodeBootG c.γ.cl srvClusterN (distPs d) (distCtxs d) (d.ids.getD i (W64 0)) (LogEntry.toEntries boot 0))
@@ -80,7 +80,7 @@ abbrev memberClD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Me
 
 /-- Member `i`'s directories' configuration (`memberDirCfg` at its data directory). -/
 abbrev memberCfgD (d : Deployment) (i : Nat) : go_etcd_io.etcd.server.v3.config.ServerConfig :=
-  memberDirCfg (memberDataDir (d.members.getD i ⟨go!"", go!"", go!"", false⟩).name)
+  memberDirCfg (memberDataDir (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).name)
 
 /-- Member `i`'s id. -/
 abbrev memberIdD (d : Deployment) (i : Nat) : w64 := d.ids.getD i (W64 0)

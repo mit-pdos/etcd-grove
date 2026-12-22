@@ -46,6 +46,29 @@ attribute [instance] Result.TypeAssumptions.type_repr
   Result.TypeAssumptions.String_unfold
   Result.TypeAssumptions.ptr_String_unfold
 
+class healthCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying healthCount.underlying healthCount
+  underlying : go.UnderlyingDirectedEq healthCount.ty healthCount.underlying
+  get_mu : ∀ (x : healthCount), go.IsGoStepPureDetTagged under (StructFieldGet healthCount.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : healthCount) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet healthCount.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : healthCount)))
+  get_fresh : ∀ (x : healthCount), go.IsGoStepPureDetTagged under (StructFieldGet healthCount.underlying go!"fresh") #x (Val #(x.fresh'))
+  set_fresh : ∀ (x : healthCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet healthCount.underlying go!"fresh") (PairV #x #y) (Val #(({ x with fresh' := y } : healthCount)))
+  get_local : ∀ (x : healthCount), go.IsGoStepPureDetTagged under (StructFieldGet healthCount.underlying go!"local") #x (Val #(x.local'))
+  set_local : ∀ (x : healthCount) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet healthCount.underlying go!"local") (PairV #x #y) (Val #(({ x with local' := y } : healthCount)))
+  method_set : go.MethodSetIs healthCount.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType healthCount.ty) []
+
+attribute [instance] healthCount.TypeAssumptions.type_repr
+  healthCount.TypeAssumptions.underlying
+  healthCount.TypeAssumptions.get_mu
+  healthCount.TypeAssumptions.set_mu
+  healthCount.TypeAssumptions.get_fresh
+  healthCount.TypeAssumptions.set_fresh
+  healthCount.TypeAssumptions.get_local
+  healthCount.TypeAssumptions.set_local
+  healthCount.TypeAssumptions.method_set
+  healthCount.TypeAssumptions.ptr_method_set
+
 class maintCount.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying maintCount.underlying maintCount
   underlying : go.UnderlyingDirectedEq maintCount.ty maintCount.underlying
@@ -148,6 +171,7 @@ attribute [instance] statusAnswer.TypeAssumptions.type_repr
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Result_instance : Result.TypeAssumptions
+  healthCount_instance : healthCount.TypeAssumptions
   maintCount_instance : maintCount.TypeAssumptions
   hashAnswer_instance : hashAnswer.TypeAssumptions
   moveCount_instance : moveCount.TypeAssumptions
@@ -193,6 +217,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   durableKey_unfold : FuncUnfold durableKey [] durableKey.impl
   durableValue_unfold : FuncUnfold durableValue [] durableValue.impl
   RunDurable_unfold : FuncUnfold RunDurable [] RunDurable.impl
+  healthPath_unfold : FuncUnfold healthPath [] healthPath.impl
+  proxyEnvSet_unfold : FuncUnfold proxyEnvSet [] proxyEnvSet.impl
+  RunHealth_unfold : FuncUnfold RunHealth [] RunHealth.impl
+  healthRound_unfold : FuncUnfold healthRound [] healthRound.impl
+  freshCheck_unfold : FuncUnfold freshCheck [] freshCheck.impl
+  localCheck_unfold : FuncUnfold localCheck [] localCheck.impl
+  revision_unfold : FuncUnfold revision [] revision.impl
+  healthGet_unfold : FuncUnfold healthGet [] healthGet.impl
   RunKV_unfold : FuncUnfold RunKV [] RunKV.impl
   countRange_unfold : FuncUnfold countRange [] countRange.impl
   outsideNamespace_unfold : FuncUnfold outsideNamespace [] outsideNamespace.impl
@@ -258,6 +290,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_deployment_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Assumptions
+  import_http_Assumption : _root_.Perennial.net.http.Assumptions
+  import_os_Assumption : _root_.Perennial.os.Assumptions
+  import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
   import_kvremote_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions
   import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
@@ -272,6 +307,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_txnwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions
 
 attribute [instance] Assumptions.Result_instance
+  Assumptions.healthCount_instance
   Assumptions.maintCount_instance
   Assumptions.hashAnswer_instance
   Assumptions.moveCount_instance
@@ -317,6 +353,14 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.durableKey_unfold
   Assumptions.durableValue_unfold
   Assumptions.RunDurable_unfold
+  Assumptions.healthPath_unfold
+  Assumptions.proxyEnvSet_unfold
+  Assumptions.RunHealth_unfold
+  Assumptions.healthRound_unfold
+  Assumptions.freshCheck_unfold
+  Assumptions.localCheck_unfold
+  Assumptions.revision_unfold
+  Assumptions.healthGet_unfold
   Assumptions.RunKV_unfold
   Assumptions.countRange_unfold
   Assumptions.outsideNamespace_unfold
@@ -382,6 +426,9 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.import_net_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_deployment_Assumption
+  Assumptions.import_http_Assumption
+  Assumptions.import_os_Assumption
+  Assumptions.import_transport_Assumption
   Assumptions.import_porcupine_Assumption
   Assumptions.import_kvremote_Assumption
   Assumptions.import_primitive_Assumption

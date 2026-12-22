@@ -28,12 +28,15 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Init
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.google_golang_org.grpc.Init
 public import Proof.google_golang_org.grpc.metadata.Init
 public import Proof.net.Init
+public import Proof.net.http.Init
+public import Proof.os.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 

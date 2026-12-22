@@ -70,7 +70,7 @@ theorem ids_getD (d : Deployment) (i : Nat) (m : Member) (h : d.members[i]? = so
   simp [List.getD_eq_getElem?_getD, ids_getElem? d i m h]
 
 theorem members_getD (d : Deployment) (i : Nat) (m : Member) (h : d.members[i]? = some m) :
-    d.members.getD i ⟨go!"", go!"", go!"", false⟩ = m := by
+    d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩ = m := by
   simp [List.getD_eq_getElem?_getD, h]
 
 theorem ids_length (d : Deployment) : d.ids.length = d.members.length := by
@@ -126,12 +126,13 @@ theorem nameOk_ascii (n : GoString) (h : typed.nameOk n = true) : asciiStr n := 
 
 /-- The members' peer addresses are among the deployment's addresses. -/
 theorem peers_sublist (ms : List Member) :
-    (ms.map (·.peer)).Sublist (ms.flatMap (fun m => [m.peer, m.client])) := by
+    (ms.map (·.peer)).Sublist (ms.flatMap Member.addrs) := by
   induction ms with
   | nil => simp
   | cons m ms ih =>
     simp only [List.map_cons, List.flatMap_cons, List.cons_append, List.nil_append]
-    exact List.Sublist.cons_cons m.peer (List.Sublist.cons m.client ih)
+    exact List.Sublist.cons_cons m.peer (List.Sublist.cons m.client
+      (ih.trans (List.sublist_append_right m.healthAddrs _)))
 
 /-- **A well-formed deployment's members' ids have distinct, nonzero 16 low bits.** -/
 theorem Deployment.WellFormed.idsLow {d : Deployment} (h : d.WellFormed) :

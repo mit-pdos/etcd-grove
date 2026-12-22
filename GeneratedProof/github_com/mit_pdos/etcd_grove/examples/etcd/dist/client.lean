@@ -18,12 +18,15 @@ public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 public import GeneratedProof.go_etcd_io.etcd.api.v3.etcdserverpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.mvccpb
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
+public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
 public import GeneratedProof.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.server.v3.lease
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import Net.GeneratedProof.net
+public import GeneratedProof.net.http
+public import GeneratedProof.os
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.time
@@ -114,6 +117,80 @@ noncomputable instance Result_access_store_Note (l : Loc) (v : github_com.mit_pd
 
 end def_
 end Result
+
+namespace healthCount
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+
+noncomputable instance healthCount_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"mu" l) v.mu' dq ∗
+    "fresh" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"fresh" l) v.fresh' dq ∗
+    "local'" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"local" l) v.local' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance healthCount_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance healthCount_access_load_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthCount_access_store_mu (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthCount_access_load_fresh (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"fresh" l) v.fresh' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"fresh" l) v.fresh' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthCount_access_store_fresh (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (fresh' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"fresh" l) v.fresh' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"fresh" l) fresh' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with fresh' := fresh' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthCount_access_load_local (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"local" l) v.local' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"local" l) v.local' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthCount_access_store_local (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (local' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"local" l) v.local' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount go!"local" l) local' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with local' := local' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.healthCount) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end healthCount
 
 namespace maintCount
 section def_

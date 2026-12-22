@@ -65,7 +65,7 @@ theorem maintClientsAt_start (c : ClusterNames) (ns : List ClusterMember) :
 theorem maintClientsAt_member (c : ClusterNames) (d : Deployment) (i : Nat) (m : Member)
     (hi : d.members[i]? = some m) :
     ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ⊢
-      maintAddrAt c ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (d.ids.getD i (W64 0)) := by
+      maintAddrAt c ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (d.ids.getD i (W64 0)) := by
   obtain ⟨hid, hcl⟩ := members_getD_ids d i m hi
   rw [hid, hcl, cmsD_eq, BigSepL.bigSepL_map]
   iintro H
@@ -96,7 +96,7 @@ theorem clusterStartDC_maint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (ha : d.cfg.auth = false) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
@@ -108,7 +108,7 @@ theorem clusterStartDC_maint [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         ([∗list] n ∈ cmsD d, maintAddrAt (GF := GF) c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-          (maintAddrAt (GF := GF) c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) :=
+          (maintAddrAt (GF := GF) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) :=
   clusterStartDC_tie_at (maintAddrAt (GF := GF)) (maintClientsAt_start (GF := GF))
     d Hd boot Hbf Hrb lm hap cret Hcmp (fun h => False.elim (Bool.false_ne_true (ha.symm.trans h)))
 

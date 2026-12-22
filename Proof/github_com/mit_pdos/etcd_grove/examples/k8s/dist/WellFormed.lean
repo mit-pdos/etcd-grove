@@ -137,10 +137,26 @@ theorem idx_ge_of (s : GoSlice) (j len : Nat) (hl : len = sint.nat s.len) (h0l :
     (hj : j = len) : ¬ sint.Z (W64 (j : Int)) < sint.Z s.len := by
   word
 
+/-- What Go's `WellFormed` puts in `seen` for a member: its peer, client and health address, the last one empty
+when the member does not serve its health endpoints. -/
+def seenAddrs (m : etcd_dist.Member) : List GoString := [m.peer, m.client, m.health]
+
+/-- The non-empty strings among what `seen` holds for the members are among the members' addresses, and
+conversely. -/
+theorem mem_seenAddrs (ms : List etcd_dist.Member) {k : GoString} (hk : k ≠ []) :
+    k ∈ ms.flatMap seenAddrs ↔ k ∈ ms.flatMap etcd_dist.Member.addrs := by
+  simp only [List.mem_flatMap]
+  refine exists_congr fun m => and_congr_right fun _ => ?_
+  unfold seenAddrs etcd_dist.Member.addrs etcd_dist.Member.healthAddrs
+  split
+  · next h => simp [h, hk]
+  · simp
+
 /-- The `seen` map holds the members' addresses `base` and the client machine addresses `ck` checked so
-far: all distinct, and each of `ck` valid and short. -/
+far: all distinct, and each of `ck` valid and short. It says nothing of the empty string, which is in the map
+when a member does not serve its health endpoints, and which is no valid address. -/
 def seenOk (mp : GMap GoString Bool) (base ck : List GoString) : Prop :=
-  (∀ k, mp !! k = if k ∈ base ++ ck then some true else none) ∧ (base ++ ck).Nodup ∧
+  (∀ k, k ≠ [] → mp !! k = if k ∈ base ++ ck then some true else none) ∧ (base ++ ck).Nodup ∧
     ∀ a ∈ ck, Net.addrOk a = true ∧ a.length ≤ etcd_dist.typed.maxLen
 
 theorem seenOk_insert (mp : GMap GoString Bool) (base ck : List GoString) (a : GoString)
@@ -148,10 +164,10 @@ theorem seenOk_insert (mp : GMap GoString Bool) (base ck : List GoString) (a : G
     (hl : a.length ≤ etcd_dist.typed.maxLen) :
     seenOk (<[a := true]> mp) base (ck ++ [a]) := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun k => ?_, ?_, fun x hx => ?_⟩
+  refine ⟨fun k hk0 => ?_, ?_, fun x hx => ?_⟩
   · by_cases hk : k = a
     · subst hk; simp
-    · rw [lookup_insert_ne mp true (Ne.symm hk), h1 k]
+    · rw [lookup_insert_ne mp true (Ne.symm hk), h1 k hk0]
       simp only [List.mem_append, List.mem_singleton, hk, or_false, ← List.append_assoc]
   · rw [← List.append_assoc, List.nodup_append]
     refine ⟨h2, by simp, ?_⟩
@@ -278,7 +294,7 @@ theorem WellFormed.wp_proof
   ihave HI : (∃ (j : Nat) (mv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (mp : GMap GoString Bool),
       "i" ∷ i_ptr ↦ W64 j ∗ "m" ∷ m_ptr ↦ mv ∗ "Hsm" ∷ sm ↦$ mp ∗
       "%Hj" ∷ ⌜j ≤ d.cluster.members.length ∧
-        ∀ k, mp !! k = if k ∈ (d.cluster.members.take j).flatMap (fun m => [m.peer, m.client])
+        ∀ k, mp !! k = if k ∈ (d.cluster.members.take j).flatMap seenAddrs
           then some true else none⌝ : IProp GF) $$ [i m Hsm]
   · iexists 0, _, ∅
     iframe
@@ -304,6 +320,9 @@ theorem WellFormed.wp_proof
     wp_apply wp_mapInsert $$ [Hsm] as Hsm
     · iframe
     (try wp_auto)
+    wp_apply wp_mapInsert $$ [Hsm] as Hsm
+    · iframe
+    (try wp_auto)
     wp_for_post
     iframe
     iexists (j + 1), _, _
@@ -311,17 +330,20 @@ theorem WellFormed.wp_proof
     iframe
     ipureintro
     refine ⟨by omega, fun k => ?_⟩
-    have e : (d.cluster.members.take (j + 1)).flatMap (fun m => [m.peer, m.client]) =
-        (d.cluster.members.take j).flatMap (fun m => [m.peer, m.client]) ++ [mm.peer, mm.client] := by
-      rw [List.take_add_one, hmm]; simp
+    have e : (d.cluster.members.take (j + 1)).flatMap seenAddrs =
+        (d.cluster.members.take j).flatMap seenAddrs ++ [mm.peer, mm.client, mm.health] := by
+      rw [List.take_add_one, hmm]; simp [seenAddrs]
     rw [e]
+    by_cases hk0 : k = mm.health
+    · subst hk0; simp
+    rw [lookup_insert_ne _ true (Ne.symm hk0)]
     by_cases hk1 : k = mm.client
     · subst hk1; simp
     rw [lookup_insert_ne _ true (Ne.symm hk1)]
     by_cases hk2 : k = mm.peer
     · subst hk2; simp
     rw [lookup_insert_ne _ true (Ne.symm hk2), Hj2 k]
-    simp [hk1, hk2]
+    simp [hk0, hk1, hk2]
   · have hjl : j = d.cluster.members.length := by omega
     have hc := idx_ge_of _ _ _ Hlm.1 Hlm.2 hjl
     simp only [decide_eq_false hc, false_neq_true, decide_false, decide_true, Bool.false_eq_true,
@@ -351,7 +373,9 @@ theorem WellFormed.wp_proof
     · iexists 0, _, mp
       iframe
       ipureintro
-      refine ⟨by omega, fun k => by simpa [Deployment.memberAddrs] using Hj2 k, by simpa using hmn,
+      refine ⟨by omega, fun k hk0 => by
+          rw [Hj2 k]; simp only [mem_seenAddrs _ hk0, Deployment.memberAddrs, List.take_zero, List.flatten_nil,
+            List.append_nil], by simpa using hmn,
         fun a ha => by simp at ha⟩
     wp_for HO
     obtain ⟨Hj1, Hok⟩ := Hj
@@ -408,7 +432,7 @@ theorem WellFormed.wp_proof
         wp_auto
         wp_apply (wp_map_lookup1 _ _ sm _ _) $$ [Hsm] as Hsm
         · iframe
-        rw [Hok'.1]
+        rw [Hok'.1 x (fun h0 => by rw [h0] at hab; exact absurd hab (by decide))]
         split
         · simp only [Option.getD_some]
           err_exit

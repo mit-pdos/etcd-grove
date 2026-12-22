@@ -101,6 +101,7 @@ noncomputable instance Config_typed_pointsto :
     "Name" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Name" l) v.Name' dq ∗
     "Peer" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Peer" l) v.Peer' dq ∗
     "Client" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Client" l) v.Client' dq ∗
+    "Health" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Health" l) v.Health' dq ∗
     "Cluster" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Cluster" l) v.Cluster' dq ∗
     "Token" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Token" l) v.Token' dq ∗
     "CompactorMode" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"CompactorMode" l) v.CompactorMode' dq ∗
@@ -166,6 +167,22 @@ noncomputable instance Config_access_store_Client (l : Loc) (v : github_com.mit_
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Client" l) v.Client' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Client" l) Client' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Client' := Client' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_Health (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Health" l) v.Health' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Health" l) v.Health' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_Health (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (Health' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Health" l) v.Health' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config go!"Health" l) Health' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Health' := Health' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

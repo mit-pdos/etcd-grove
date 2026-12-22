@@ -695,15 +695,24 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     iintro ⟨#Hm, -⟩
     iapply Hm
     ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
-  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
-      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14) →
+  -- (#102 item 9) the health workload (kind 17): `wlShare` has no arm for it yet, its share is `True`
+  have hhealth : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 17 →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
-    rcases hk with hk | hk
+    obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
+    rw [he, show wlShare (Gg := Gg) w (d.members.map Member.client) ns = iprop(True) by simp [wlShare, hk]]
+    exact BI.true_intro
+  have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
+      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) →
+      reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
+    intro ρ j w hj hk
+    rcases hk with hk | hk | hk | hk
     · unfold reads
       iintro ⟨-, H⟩
       iapply hlease7 j w hj hk $$ H
-    · exact hmaint j w hj hk
+    · exact hmaint j w hj (Or.inl hk)
+    · exact hmaint j w hj (Or.inr hk)
+    · exact hhealth j w hj hk
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
   · -- E: the members only
@@ -728,8 +737,11 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       by_cases hm : x.kind = W64 11 ∨ x.kind = W64 14
       · iintro ⟨H, -⟩
         iapply hmaint (ρ := ρ0) k x hx hm $$ H
+      by_cases hh : x.kind = W64 17
+      · iintro ⟨H, -⟩
+        iapply hhealth (ρ := ρ0) k x hx hh $$ H
       have hk := hls x (List.mem_of_getElem? hx)
-      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm))
+      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm; exact absurd h hh))
       unfold reads
       iintro ⟨⟨-, #H⟩, #HR⟩
       isplitl []
@@ -763,7 +775,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [hj] at hx
         exact ⟨rfl, (Option.some.inj hx).symm⟩
       · have h7 := hoth k x hx hkj
-        rcases h7 with h7 | h7 | h7 <;> rw [h7] at hk <;>
+        rcases h7 with h7 | h7 | h7 | h7 <;> rw [h7] at hk <;>
           rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
     -- the orchestrators: the sole writer's share to `j`, the lease shares to the others
     have hS1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [s.kind] →
@@ -929,13 +941,14 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
       · exact absurd (by rw [h]; decide) hk
       · exact hmaint (ρ := ρ0) k x hx (Or.inl h)
       · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
+      · exact hhealth (ρ := ρ0) k x hx h
     imodintro
     iexists ρ0
     rw [nodeList_nil hn0]

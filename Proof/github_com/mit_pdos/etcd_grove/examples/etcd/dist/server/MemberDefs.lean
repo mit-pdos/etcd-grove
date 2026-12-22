@@ -78,7 +78,7 @@ def peerOf (m : Member) : server.Peer := { Name' := m.name, Addr' := m.peer }
 /-- **Member `m`'s configuration in the deployment `d`** (`server.ConfigOf(d, i)`'s value, its initial cluster
 the slice `cl`). -/
 def configOf (d : Deployment) (m : Member) (cl : GoSlice) : server.Config :=
-  { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
+  { Name' := m.name, Peer' := m.peer, Client' := m.client, Health' := m.health, Cluster' := cl, Token' := d.token,
     CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention, SnapCount' := d.cfg.snapCount,
     CatchUp' := d.cfg.catchUp, Auth' := d.cfg.auth,
     -- (#99 boot, 2026-12-19) the corruption checks (f8b106da6e0)
@@ -195,7 +195,7 @@ lead 52) its WAL's torn flag's authority at 0 (clear) at `c.tornF id`.
 putgetK's `memberShareK` at the deployment's members. -/
 def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) (i : Nat)
-    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
+    (Addr : IProp GF := etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0))) : IProp GF :=
   iprop(∃ cret : Nat,
     ⌜ClusterOk c ps boot lm cret d.ids d.cfg.auth ∧
       v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗

@@ -65,7 +65,7 @@ theorem cmsD_ids (d : Deployment) : (cmsD d).map (·.id) = d.ids := by
 /-- Member `k`'s id and client address, as `memberShareD` reads them. -/
 theorem members_getD_ids (d : Deployment) (k : Nat) (m : Member) (hk : d.members[k]? = some m) :
     d.ids.getD k (W64 0) = memberId (go!"http://" ++ m.peer) d.token ∧
-      (d.members.getD k ⟨go!"", go!"", go!"", false⟩).client = m.client := by
+      (d.members.getD k ⟨go!"", go!"", go!"", false, go!""⟩).client = m.client := by
   constructor
   · simp [Deployment.ids, List.getD_eq_getElem?_getD, hk]
   · simp [List.getD_eq_getElem?_getD, hk]
@@ -187,29 +187,38 @@ variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [Has
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
-/-- A list of members' two addresses each, as a per-member conjunction. -/
+/-- A list of members' addresses, as a per-member conjunction: its peer address, its client address and, if it
+serves its health endpoints, its health address (`healthUnset_get`). -/
 theorem addrs_members (l : List Member) :
-    ([∗list] a ∈ l.flatMap (fun m => [m.peer, m.client]), addrUnset (Gg := G) a) ⊢
-      [∗list] m ∈ l, addrUnset (Gg := G) m.peer ∗ addrUnset (Gg := G) m.client := by
+    ([∗list] a ∈ l.flatMap Member.addrs, addrUnset (Gg := G) a) ⊢
+      [∗list] m ∈ l, addrUnset (Gg := G) m.peer ∗ addrUnset (Gg := G) m.client ∗
+        [∗list] a ∈ m.healthAddrs, addrUnset (Gg := G) a := by
   induction l with
   | nil =>
     iintro -
     iapply BigSepL.bigSepL_nil.2
     iempintro
   | cons m l ih =>
-    rw [show (m :: l).flatMap (fun m => [m.peer, m.client]) =
-      [m.peer, m.client] ++ l.flatMap (fun m => [m.peer, m.client]) from rfl]
+    rw [show (m :: l).flatMap Member.addrs = (m.peer :: m.client :: m.healthAddrs) ++ l.flatMap Member.addrs from rfl]
     iintro H
     icases BigSepL.bigSepL_append.1 $$ H with ⟨H0, H⟩
     icases BigSepL.bigSepL_cons.1 $$ H0 with ⟨Hp, H0⟩
-    icases BigSepL.bigSepL_cons.1 $$ H0 with ⟨Hc, -⟩
+    icases BigSepL.bigSepL_cons.1 $$ H0 with ⟨Hc, Hh⟩
     iapply BigSepL.bigSepL_cons.2
-    isplitl [Hp Hc]
+    isplitl [Hp Hc Hh]
     · isplitl [Hp]
       · iexact Hp
+      isplitl [Hc]
       · iexact Hc
+      · iexact Hh
     · iapply ih
       iexact H
+
+/-- The health address of a member that serves its health endpoints, unset. -/
+theorem healthUnset_get {m : Member} (h : m.health ≠ []) :
+    ([∗list] a ∈ m.healthAddrs, addrUnset (Gg := G) a) ⊢ addrUnset (Gg := G) m.health := by
+  rw [show m.healthAddrs = [m.health] from if_neg h]
+  exact BigSepL.bigSepL_singleton.1
 
 theorem peers_cms (d : Deployment) :
     ([∗list] m ∈ d.members, addrUnset (Gg := G) m.peer) ⊢ [∗list] m ∈ cmsD d, addrUnset (Gg := G) m.peer := by
@@ -497,7 +506,7 @@ theorem memberShares_of_at (Addr : ClusterNames → GoString → w64 → IProp G
       ([∗list] id ∈ d.ids, ghostMapAuth (GF := GF) (c.fr id) 1 (∅ : GMap GName Unit)) -∗
       ([∗list] id ∈ d.ids, monoNatAuthOwn (GF := GF) (c.tornF id) 1 0) -∗
       [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-        (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) := by
+        (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) := by
   iintro #Hcf #Hpf Hsl #Hcs Hnm Hfr Htf
   ihave Hsl := slices_members c d (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) $$ Hsl
   ihave Hnm := names_members c d $$ Hnm
@@ -527,7 +536,7 @@ theorem memberShares_of_at (Addr : ClusterNames → GoString → w64 → IProp G
     · iexact Hb
     · iexact Htf
   iapply (BigSepL.bigSepL_impl (Ψ := fun k _ => memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot k
-    (Addr c (d.members.getD k ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD k (W64 0))))) $$ Hb
+    (Addr c (d.members.getD k ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD k (W64 0))))) $$ Hb
   imodintro
   iintro %k %m %hk Hx
   icases Hx with ⟨⟨⟨⟨Hs, #Ha⟩, Hn⟩, Hfr⟩, Htf⟩
@@ -574,7 +583,7 @@ theorem lessorSlots_of (ids : List w64) (ls : w64 → GName) (au : w64 → EtcdG
 /-- **The cluster's start at the members' shares, at the lease mode `lm` and the retention `cret`**
 (see the file header; F8, `notes/etcd-dist-plan.md` §27.2 step 2): for a well-formed deployment `d` at the bootstrap log
 `boot` (`BootFacts`), a compaction mode and retention the deployment's compactor slot admits (`v3compactor.bootCfg`)
-and, with auth on, no compaction, from the protocol registry and every member's peer and client addresses unset, the
+and, with auth on, no compaction, from the protocol registry and every member's addresses (`Member.addrs`) unset, the
 cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their retention `cret`,
 their lessor and auth names injective), the cluster's persistent facts (`clusterFactsOf`: with auth off its KV invariant
 `kvInv ⟨c.γ, [], 0⟩ c.γk`, `kvInv_of_clusterFacts`), with auth on (F7 S13) the KV names' raft log raft's
@@ -597,7 +606,7 @@ theorem clusterStartDCK_at (Addr : ClusterNames → GoString → w64 → IProp G
     (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩) :
     -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
-      regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
@@ -610,7 +619,7 @@ theorem clusterStartDCK_at (Addr : ClusterNames → GoString → w64 → IProp G
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) := by
+          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) := by
   have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
   obtain ⟨hne, -, -, hlen, -⟩ := Hd.members
   have hperm : (distPs d).Perm d.ids := (BootGoD.of_wf Hd).perm
@@ -628,7 +637,11 @@ theorem clusterStartDCK_at (Addr : ClusterNames → GoString → w64 → IProp G
   iintro #Htie #Hreg Hs
   ihave Hs := addrs_members d.members $$ Hs
   ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
-  icases Hs with ⟨Hp, Hc⟩
+  icases Hs with ⟨Hp, Hs⟩
+  ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
+  -- (#102 item 9) `Hh`: every member's health address unset, if it serves one (`healthUnset_get`): the health
+  -- endpoints' HTTP protocol is to be set here, beside the peers' and the clients'; no protocol yet, so unused
+  icases Hs with ⟨Hc, Hh⟩
   ihave Hp := peers_cms d $$ Hp
   ihave Hc := clients_cms d $$ Hc
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
@@ -682,7 +695,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩) :
     -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
-      regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+      regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
@@ -704,7 +717,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
@@ -734,7 +747,7 @@ theorem kvInv_of_clusterFacts (c : ClusterNames) :
 
 /-- **The cluster's start at the members' shares, at the lease mode `lm`** (`clusterStartDC` at the compaction
 setting `compactorCfg_of_wf_auth` chooses; see the file header): for a well-formed deployment `d` at the
-bootstrap log `boot` (`BootFacts`), from the protocol registry and every member's peer and client addresses unset,
+bootstrap log `boot` (`BootFacts`), from the protocol registry and every member's addresses (`Member.addrs`) unset,
 the cluster's names `c` (their KV start log the empty one, their lease mode `lm`, their lessor and auth names
 injective), with auth off the client's `etcdKV` at the boot state (#90: in every lease mode), every member's lessor slot,
 every member's client address fact at the view `c.view d.cfg.auth`, and every member's share. The cluster is allocated
@@ -743,7 +756,7 @@ theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     -- (#90 pg26, S7a) not revocable (`clusterStartDC`'s)
     (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.NamesInj⌝ ∗
         (if d.cfg.auth then iprop(True) else
           etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
@@ -767,7 +780,7 @@ theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
 client's `etcdKV` at the boot state. -/
 theorem clusterStartD (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (Hauth : d.cfg.auth = false) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []]⌝ ∗
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
         clientSvcFacts (cmsD d) c.view ∗

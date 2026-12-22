@@ -110,6 +110,7 @@ noncomputable instance Member_typed_pointsto :
     "Peer" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Peer" l) v.Peer' dq ∗
     "Client" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Client" l) v.Client' dq ∗
     "BlockingDefrag" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' dq ∗
+    "Health" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) v.Health' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -180,6 +181,22 @@ noncomputable instance Member_access_store_BlockingDefrag (l : Loc) (v : github_
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) v.BlockingDefrag' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"BlockingDefrag" l) BlockingDefrag' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BlockingDefrag' := BlockingDefrag' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_load_Health (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) v.Health' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) v.Health' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_store_Health (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (Health' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) v.Health' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member go!"Health" l) Health' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Health' := Health' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Member) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
