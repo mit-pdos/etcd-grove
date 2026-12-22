@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.client.v3.Init
+public import Proof.go_etcd_io.etcd.client.v3.mirror.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.endpoints.Init
 public import Proof.go_etcd_io.etcd.client.v3.naming.resolver.Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.Init

@@ -34,13 +34,14 @@ const (
 	AuthAdmin                // runtime auth administration: grants, revocations, password change, auth toggled; revoked access refused (#101 item 6: kind 14 once kinds 12 and 13 land before it)
 	MoveLeader   Kind = 14   // leader transfer: Status finds the leader, MoveLeader to another voter; no check of its own (#101 item 10; 12 is authAdmin's, item 6, and 13 Locks', item 9)
 	Naming       Kind = 15   // service endpoints registered, removed and resolved with client/v3/naming, checked against its writes (#102 item 7)
+	Mirror       Kind = 16   // client/v3/mirror's copy of a prefix, compared with Gets at its revisions (#102 item 8; 15 is naming's, item 7)
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader", Naming: "naming"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror"}
 }
 
 // String is the kind's name (the Lean constructor's).

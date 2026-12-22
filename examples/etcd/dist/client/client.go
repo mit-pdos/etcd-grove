@@ -78,6 +78,7 @@ const (
 	compactPrefix = "cw/"
 	putgetPrefix  = "pg/"
 	durablePrefix = "du/"
+	mirrorPrefix  = "mi/"
 	// naming's keys are under namingTarget + "/", "nm/svc/" (naming.go)
 )
 
@@ -183,6 +184,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunMoveLeader(eps, w.Clients, w.Ops)
 	case deployment.Naming:
 		return RunNaming(eps, ready)
+	case deployment.Mirror:
+		return RunMirror(eps)
 	}
 	return ended("unknown workload")
 }

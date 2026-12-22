@@ -109,13 +109,16 @@ inductive Workload where
   (`RunNaming`): what its watch channel, the gRPC resolver and `List` report are the endpoints of a state of the
   service, in the order the requests took effect. -/
   | naming
+  /-- (#102 item 8) Rounds that copy the prefix `mi/` with client/v3/mirror's syncer (`RunMirror`), beside a writer
+  of it: the copy is the prefix's key-values at its exact revision. -/
+  | mirror
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
-  | .maint .. => 11 | .authAdmin => 12 | .moveLeader .. => 14 | .naming => 15
+  | .maint .. => 11 | .authAdmin => 12 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -306,6 +309,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .authAdmin, w => w.kind = W64 12
   | .moveLeader c o, w => w.kind = W64 14 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .naming, w => w.kind = W64 15
+  | .mirror, w => w.kind = W64 16
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/

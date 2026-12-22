@@ -504,11 +504,13 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
   · unfold remoteAddr svcAddr; iexact Ha
 
 /-- **The shared KV's resources at a kind** (class P): putget's `kvPfxShare pg/` (kind 4), durable's
-`kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster's retention is `1` (kind 3). -/
+`kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster's retention is `1` (kind 3), mirror's `mirrorShare`
+(kind 16). -/
 def pRes [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) (k : w64) : IProp GF :=
   if k = W64 4 then kvPfxShare (Gg := Gg) putgetPfx eps
   else if k = W64 10 then kvPfxShare (Gg := Gg) durablePfx eps
   else if k = W64 3 then iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps)
+  else if k = W64 16 then mirrorShare (Gg := Gg) eps
   else iprop(True)
 
 theorem pRes_4 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
@@ -523,21 +525,26 @@ theorem pRes_3 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
     pRes (Gg := Gg) eps Γ (W64 3) = iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps) := by
   unfold pRes; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
+theorem pRes_16 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
+    pRes (Gg := Gg) eps Γ (W64 16) = mirrorShare (Gg := Gg) eps := by
+  unfold pRes; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
+
 /-- **The shared KV's start** (class P; §23.4, §26.4): from the KV half at a state with no key-value and no
 change, `kvPfx_alloc` over `pg/`, `du/`, `cw/` (compact's discipline `cwOk`), and the members' facts and the KV
-invariant for compact: the resources of the kinds 4, 10, 3 (`pRes`). -/
+invariant for compact: and `mi/`: the resources of the kinds 4, 10, 3, 16 (`pRes`). -/
 theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.kvs = []) (hc0 : σ₀.changes = [[]])
     (hrev : 1 ≤ σ₀.rev) (γr : ServerRaftNames) (hauth : Γ.auth = false) (eps : List GoString) :
     ⊢ membersAt (Gg := Gg) eps Γ -∗ kvInv (GF := GF) γr Γ.kv -∗ etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
-      [∗list] k ∈ [W64 4, W64 10, W64 3], pRes (Gg := Gg) eps Γ k := by
+      [∗list] k ∈ [W64 4, W64 10, W64 3, W64 16], pRes (Gg := Gg) eps Γ k := by
   iintro #Hm #Hi Hkv
   imod (kvPfx_alloc (GF := GF) Γ.kv σ₀ h0 (fun cs h => by rw [hc0] at h; simpa using h)
-      [go!"pg/", go!"du/", go!"cw/"] pfxs_apart pfxOk ⊤) $$ Hkv with ⟨%γh, %γs, %hl, -, H⟩
-  rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, _ | ⟨g4, γs⟩⟩⟩⟩ <;> try (simp at hl; done)
+      [go!"pg/", go!"du/", go!"cw/", go!"mi/"] pfxs_apart pfxOk ⊤) $$ Hkv with ⟨%γh, %γs, %hl, -, H⟩
+  rcases γs with _ | ⟨g1, _ | ⟨g2, _ | ⟨g3, _ | ⟨g4, _ | ⟨g5, γs⟩⟩⟩⟩⟩ <;> try (simp at hl; done)
   simp only [List.zip_cons_cons, List.zip_nil_right]
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H1, G1⟩, H⟩
   icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H2, G2⟩, H⟩
-  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H3, G3⟩, -⟩
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H3, G3⟩, H⟩
+  icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨#H4, G4⟩, -⟩
   have hok : ∀ p, p ≠ compactPfx → ∀ c, pfxOk p c := fun p hp c => by
     unfold pfxOk; rw [if_neg hp]; trivial
   imodintro
@@ -582,6 +589,19 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
       unfold pfxOk
       rw [if_pos rfl]
     · iexact G3
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [G4]
+  · rw [pRes_16]
+    iunfold mirrorShare
+    iexists Γ, g4, γh, σ₀
+    isplitr
+    · ipureintro; exact ⟨hauth, hrev⟩
+    isplitr
+    · iexact Hm
+    isplitr
+    · iExactEq H4
+      rw [show pfxOk go!"mi/" = fun _ => True from if_neg (by decide)]
+    · iexact G4
   iapply BigSepL.bigSepL_nil.2
   iempintro
 
@@ -909,14 +929,14 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     rw [show c.view.kv = c.γk from rfl] at hps
     imod hps $$ Hmem Hkvi Hetcd
       with HP
-    have hP1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 4, W64 10, W64 3] →
+    have hP1 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [W64 4, W64 10, W64 3, W64 16] →
         pRes (Gg := Gg) (ρ := ρ0) eps c.view x.kind ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
       obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hx
       rw [he]
       simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hk
-      rcases hk with h | h | h
+      rcases hk with h | h | h | h
       · rw [h, pRes_4, wlShare_putget h]
       · rw [h, pRes_10, wlShare_durable h]
       · rw [h, pRes_3, wlShare_compact h]
@@ -925,14 +945,16 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         ipureintro
         show c.γk.cret = 1
         rw [hcret, cretOf_compact ⟨x, List.mem_of_getElem? hx, h⟩]
-    have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3] →
+      · rw [h, pRes_16, wlShare_mirror h]
+    have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3, W64 16] →
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
+      · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hmaint (ρ := ρ0) k x hx (Or.inl h)
       · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
@@ -941,7 +963,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     rw [nodeList_nil hn0]
     isplitl [HP]
     · iapply (distribute (·.kind) (pRes (Gg := Gg) (ρ := ρ0) eps c.view)
-        (reads) d.workloads [W64 4, W64 10, W64 3] _
+        (reads) d.workloads [W64 4, W64 10, W64 3, W64 16] _
         (by decide) hknd hP1 hP2)
       isplitl []
       · iexact Hreads
