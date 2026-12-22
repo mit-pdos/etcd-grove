@@ -320,6 +320,8 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newC
 # (#102 item 8, 2026-12-22) the mirror workload, `RunMirror`: its `threadBound GF ≤ 2 ^ 30` is `newClient`'s, passed on, and
 # discharged by the client machine's boot, as the helpers above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMirror\.lean$
+# (#102 item 7, 2026-12-22) the naming workload, `RunNaming`: the same, `newClient`'s bound passed on.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunNaming\.lean$
 # (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
 # `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
 # Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,

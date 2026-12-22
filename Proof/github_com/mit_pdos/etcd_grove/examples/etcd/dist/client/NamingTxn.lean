@@ -212,18 +212,23 @@ theorem nmDel_op (x : NmAd) : (⟨W8 1, nmKey x, [], []⟩ : UpM).ok go!"nm/svc"
       OpModel.zero]
   · rfl
 
+/-- A message's fixed part fits (the only fact of it these sizes need). -/
+theorem nmSlack : wireSlack ≤ 256 := by decide
+
 theorem nmDel_len (x : NmAd) : (TxnOp.delete (deleteWireOf (opDeleteModel (nmKey x) []))).wireLen ≤ 1000 := by
   have := nmKey_len x
+  have := nmSlack
   have hk : (deleteWireOf (opDeleteModel (nmKey x) [])).key = nmKey x := rfl
   have he : (deleteWireOf (opDeleteModel (nmKey x) [])).base.rangeEnd = [] := rfl
   have hv : (deleteWireOf (opDeleteModel (nmKey x) [])).val = [] := rfl
-  simp only [TxnOp.wireLen, opWireLen, wireSlack, hk, he, hv, List.length_nil]
+  simp only [TxnOp.wireLen, opWireLen, hk, he, hv, List.length_nil]
   omega
 
 theorem nmPut_len (x : NmAd) : (TxnOp.put (nmKey x) (nmVal x) (W64 0)).wireLen ≤ 1000 := by
   have := nmKey_len x
   have := nmVal_len x
-  simp only [TxnOp.wireLen, wireSlack]
+  have := nmSlack
+  simp only [TxnOp.wireLen]
   omega
 
 /-- **The transaction is one the manager's specs take.** -/
