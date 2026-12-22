@@ -644,6 +644,8 @@ local macro "trig_on" : tactic => `(tactic| (
   isplitr [HAu]; rotate_left
   · isplitr
     · iexact HtA
+    isplitr
+    · iexact HpR
     iframe HAu
     ipureintro; exact Hwfl
   iunfold appliedWit
@@ -1385,8 +1387,48 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
         ⌜∀ o b, out = .dispatched o b → v3 = true →
           apply.kvOutLCl E.authMode cl hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log o⌝ ∗
         ⌜∀ o b, out = .dispatched o b → v3 = true → E.lg = true → apply.leaseExactL T rq x.log o⌝ ∗
+        apply.putWhyAr E.authMode hs (auth.authInfoM (apply.principalOf rq)) rq ar out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} :=
   fun lg e m ua w v3 E wn Pre Q Post x rq id RD K G ot F rs ci L hs T cl => h lg e m ua w v3 { E with win := wn } Ch Pre Q Post x rq id RD K G ot F rs ci L hs T cl
+
+/-- **The apply thread's rejected put, why, at the entry's state** (`putRejTie`; error reasons, 2026-12-22): `Apply`'s
+`putWhyAr` at the latest state `st` of the history half `hs` it held, the outcome decided there (`kvOutL`): the put's
+lease is `0`, which attaches no key (`mvcc.leaseItemsOf_ne_zero`), so a permission of the put was refused. -/
+theorem putRejTie_of_why (M : auth.AuthMode) (γa : auth.AuthNames) (hM : M = .on γa) (hs : List auth.AuthState)
+    (st : auth.AuthState) (hl : hs.getLast? = some st) (ar : Loc) (rq : apply.IRRModel) (log : mvcc.Log)
+    (out : apply.ApplyOut)
+    (h : ∀ o b, out = .dispatched o b →
+      apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq log o) :
+    apply.putWhyAr M hs (auth.authInfoM (apply.principalOf rq)) rq ar out ⊢ putRejTie (GF := GF) ar rq st out := by
+  subst hM
+  unfold apply.putWhyAr putRejTie
+  iintro #H !> %o %skip %hc
+  have hr : apply.refusedL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (apply.putPerms o) := by
+    have hx := h _ _ hc.2.2.2
+    unfold apply.kvOutL at hx
+    rw [hc.1] at hx
+    obtain ⟨o', ho', hx⟩ := hx
+    rw [hc.2.1] at ho'; cases ho'
+    rcases hx with ⟨-, hr | ⟨id, hid, hr⟩⟩ | ⟨hq, -⟩
+    · exact hr
+    · rw [List.mem_singleton.1 hid, hc.2.2.1] at hr
+      exact (apply.leaseRefusedL_none_false γa hs st hl _ _ _ (fun k => mvcc.leaseItemsOf_ne_zero _ _) hr).elim
+    · exact absurd rfl (chainStep_quota_not_auth rq log _ hq)
+  ihave ⟨%v, #Hv, #Hw⟩ := H $$ %o %skip %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hr⟩)
+  iexists v
+  iframe Hv
+  iunfold apply.permsRefusedL at Hw
+  ihave ⟨%p, %hp, #Hp⟩ := Hw $$ %st %hl
+  iunfold auth.permRefusedAt at Hp
+  iunfold permRejAt
+  icases Hp with ⟨%hen, Hp⟩
+  isplitr
+  · ipureintro; exact hen
+  icases Hp with (⟨#He, %h0⟩ | ⟨#He, %h0⟩ | ⟨#He, %h0⟩)
+  · ileft; iframe He; ipureintro; exact h0
+  · iright; ileft; iframe He; ipureintro; exact h0
+  · iright; iright; iframe He; ipureintro
+    exact ⟨h0.1, h0.2.1, p, by simpa [reqPerms, hc.1, hc.2.1] using hp, h0.2.2⟩
 
 /-- **No admin request in a committed log of an auth-off deployment** (D11 (b) (β′), lemma (i); ledger 2026-12-12,
 E #92 7652279701): with `γk.au = false`, no entry of a committed log `B` decodes to a request of an admin dispatch kind
@@ -2298,7 +2340,7 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
             _ (.quota .backend) (auth.latestResC stl (.on γa) T) hs _
             (kvClaim γr.kv A) $$ [Hclh Hlro HKV Htt HRD HFSE HSpT HRS HLt Hrv HL] as %ar %id
               ⟨Hclh, Hlro, Htt, Hrt, HRD, HFS, Hrv, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HRS, HVr, %Hstep0,
-                HRes, -, HL, -, -, #Hdel⟩
+                HRes, -, HL, -, -, -, #Hdel⟩
         · simp only [↓reduceIte]
           iframe HUK Hwok' HRD He HKV Htt HcpW HFSE HSpT HRS HLt Hrv HL Hclh Hlro
           isplitr
@@ -2315,6 +2357,8 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
         obtain ⟨⟨sk, hout⟩, hx'⟩ := apply.applyStepCl_skip hsk Hstep0.1
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out := authTie_skip sa x.log _ rq out hsk
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         iunfold auth.latestResC at HL
@@ -2578,6 +2622,8 @@ local macro "apply_alarm_get" chan:term:max prep:tactic finish:tactic : tactic =
     rw [hkeepM, hkeep.2]
   have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
     authTie_nonAuthKV sa x.log _ rq out (by rw [hl.1]; rfl)
+  ihave #HpR : putRejTie ar rq sa out $$ []
+  · iapply (putRejTie_nonPut ar rq sa out (by rw [hl.1]; decide))
   ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
   · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
   ihave HFS : srvFS s $$ [HFS]
@@ -3316,6 +3362,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           rw [hkeepM, hkeep.2]
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (by rw [hg.1]; rfl)
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hg.1]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -3479,7 +3527,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             _ (.quota .backend) (auth.latestResC stl (.on γa) T) hs _
             (kvClaim γr.kv A) $$ [Hclh Hlro HKV Htt HRD HFSE HSpT HRS HLt Hrv HL] as %ar %id
               ⟨Hclh, Hlro, Htt, Hrt, HRD, HFS, Hrv, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HRS, HVr, %Hstep0,
-                HRes, -, HL, %HXo, -, #Hdel⟩
+                HRes, -, HL, %HXo, -, -, #Hdel⟩
         · simp only [↓reduceIte]
           iframe HUK Hwok' HRD He HKV Htt HcpW HFSE HSpT HRS HLt Hrv HL Hclh Hlro
           isplitr
@@ -3516,6 +3564,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
             (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         iunfold auth.latestResC at HL
@@ -3701,6 +3751,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           rw [hkeepM, hkeep.2]
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (by rw [hl.1]; rfl)
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hl.1]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -3844,6 +3896,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           rw [hkeepM, hkeep.2]
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (by unfold apply.authKVKind; rw [hk]; rfl)
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hcp.1.1]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -3976,7 +4030,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             _ (.quota .backend) (auth.latestResC stl (.on γa) T) hs _
             (kvClaim γr.kv A) $$ [Hclh Hlro HKV Htt HRD HFSE HSpT HRS HLt Hrv HL] as %ar %id
               ⟨Hclh, Hlro, Htt, Hrt, HRD, HFS, -, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HRS, -, %Hstep0,
-                HRes, -, HL, %HXo, %HXe, #Hdel⟩
+                HRes, -, HL, %HXo, %HXe, #HpW, #Hdel⟩
           · simp only [↓reduceIte]
             iframe HUK Hwok' HRD He HKV Htt HcpW HFSE HSpT HRS HLt Hrv HL Hclh Hlro
             isplitr
@@ -4024,6 +4078,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             γa hs Hhl Hdet Hch Hstep0.1 HXL
           have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo' (fun o b h => (HXL o b h).2)
+          ihave #HpR : putRejTie ar rq sa out $$ []
+          · iapply (putRejTie_of_why E.authMode γa hM hs sa Hhl ar rq x.log out HXo') $$ HpW
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           iunfold auth.latestResC at HL
@@ -4121,6 +4177,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               unfold apply.authKVKind; rw [hkv']
               have hk := hpk; unfold putgetKind at hk
               rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> rfl)
+          ihave #HpR : putRejTie ar rq sa out $$ []
+          · iapply (putRejTie_nonPut ar rq sa out (fun h => by rw [h] at hkv'; simp [apply.isKVKind] at hkv'))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HFS : srvFS s $$ [HFS]
@@ -4231,6 +4289,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             rw [hl', kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna hw]
           have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
+          ihave #HpR : putRejTie ar rq sa out $$ []
+          · iapply (putRejTie_nonPut ar rq sa out (by rw [hka]; decide))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HAR := Hcl $$ %hs' %sa Hfu Htie %Hsa'.1 HT Htp
@@ -4335,6 +4395,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hsa : sa' = adminNext rq sa :=
           (Prod.mk.inj (hmod.trans (kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata
             hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna)))).1
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (fun h => by have hn := adminKindOk_nonAuthKV rq hadm; rw [h] at hn; exact absurd hn (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · rw [← hsa]; iexact HtA0
         ihave HAR := Hcl $$ %hs' %sa' Hfu Htie %Hsa'.1 HT Htp
@@ -5164,6 +5226,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           rw [hkeepM, hkeep.2]
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (by rw [hl.1]; rfl)
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hl.1]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -5321,6 +5385,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           rw [hkeepM, hkeep.2]
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (by unfold apply.authKVKind; rw [hk]; rfl)
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (by rw [hcp.1.1]; decide))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -5458,7 +5524,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             _ (.quota .backend) (auth.latestResC stl (.on γa) T) hs _
             (kvClaim γr.kv A) $$ [Hclh Hlro HKV Htt HRD HFSE HSpT HRS HLt Hrv HL] as %ar %id
               ⟨Hclh, Hlro, Htt, Hrt, HRD, HFS, -, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HRS, -, %Hstep0,
-                HRes, -, HL, %HXo, %HXe, #Hdel⟩
+                HRes, -, HL, %HXo, %HXe, #HpW, #Hdel⟩
           · simp only [↓reduceIte]
             iframe HUK Hwok' HRD He HKV Htt HcpW HFSE HSpT HRS HLt Hrv HL Hclh Hlro
             isplitr
@@ -5506,6 +5572,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             γa hs Hhl Hdet Hch Hstep0.1 HXL
           have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo' (fun o b h => (HXL o b h).2)
+          ihave #HpR : putRejTie ar rq sa out $$ []
+          · iapply (putRejTie_of_why E.authMode γa hM hs sa Hhl ar rq x.log out HXo') $$ HpW
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           iunfold auth.latestResC at HL
@@ -5605,6 +5673,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
               unfold apply.authKVKind; rw [hkv']
               have hk := hpk; unfold putgetKind at hk
               rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> rfl)
+          ihave #HpR : putRejTie ar rq sa out $$ []
+          · iapply (putRejTie_nonPut ar rq sa out (fun h => by rw [h] at hkv'; simp [apply.isKVKind] at hkv'))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HFS : srvFS s $$ [HFS]
@@ -5717,6 +5787,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             rw [hl', kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna hw]
           have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
+          ihave #HpR : putRejTie ar rq sa out $$ []
+          · iapply (putRejTie_nonPut ar rq sa out (by rw [hka]; decide))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HAR := Hcl $$ %hs' %sa Hfu Htie %Hsa'.1 HT Htp
@@ -5836,6 +5908,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         have hsa : sa' = adminNext rq sa :=
           (Prod.mk.inj (hmod.trans (kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata
             hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna)))).1
+        ihave #HpR : putRejTie ar rq sa out $$ []
+        · iapply (putRejTie_nonPut ar rq sa out (fun h => by have hn := adminKindOk_nonAuthKV rq hadm; rw [h] at hn; exact absurd hn (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · rw [← hsa]; iexact HtA0
         ihave HAR := Hcl $$ %hs' %sa' Hfu Htie %Hsa'.1 HT Htp

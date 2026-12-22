@@ -86,7 +86,7 @@ axiom appslisters.wp_Errorf_labelArgs 17547201888613142947
 axiom appsv1.DaemonSet.DeepCopyObject.implOk 16202875141330789141
 axiom appsv1.Resource.implOk 7885823859934622506
 axiom audit.GetAuditIDTruncated.implOk 16295623785682751045
-axiom auth.authStore.AuthInfoFromTLS.implOk 18308401345854032333
+axiom auth.authStore.AuthInfoFromTLS.implOk 17231260542726013029
 axiom auth.newTokenProviderJWT.implOk 9276683022422590119
 axiom auth.redactToken.implOk 9022978937365021701
 axiom auth.tokenSimple.genTokenPrefix.implOk 17703676024185528723
@@ -132,9 +132,9 @@ axiom fmt.SscanfWalName.implOk 1721552954577139686
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom goose_adequacy_start 15823962743124818454
 axiom grpc.ClientConn.Close.wp_proof 12264827333167999736
-axiom grpc.ClientConn.Invoke.wp_proof 2860736718521555440
+axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
 axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
-axiom grpc.Server.Serve.wp_proof 9493976061680487206
+axiom grpc.Server.Serve.wp_proof 9658265210958762895
 axiom grpc.WithKeepaliveParams.wp_proof 2768395359859575688
 axiom grpcCliPI_preface 8398850085999165189
 axiom grpc_prometheus.NewServerMetrics.implOk 15499200416194469411

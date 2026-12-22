@@ -29,7 +29,7 @@ axiom EtcdServer.leaseTimeToLive.implOk 427556669391889356
 axiom EtcdServer.leaseTimeToLive.implOk_peerProto 11131999115429789840
 axiom EtcdServer.monitorStorageVersion.implOk 17932241569358709787
 axiom RangeRequest.String.implOk 17144563519916173032
-axiom auth.authStore.AuthInfoFromTLS.implOk 18308401345854032333
+axiom auth.authStore.AuthInfoFromTLS.implOk 17231260542726013029
 axiom auth.newTokenProviderJWT.implOk 9276683022422590119
 axiom auth.redactToken.implOk 9022978937365021701
 axiom auth.tokenSimple.genTokenPrefix.implOk 17703676024185528723

@@ -490,7 +490,7 @@ theorem apply.checkTxnReqs_latest
       simp only [Hrn, decide_false]
       wp_auto
       wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hai Hrd HL]
-        as %err ⟨Hai, -, -, Hrd, HL, #HeI1, %Hv1, #Hpv1⟩
+        as %err ⟨Hai, -, -, Hrd, HL, #HeI1, %Hv1, #Hpv1, -⟩
       · iframe; iframe #; try (ipureintro; exact Hkb)
       have Hone := apply.verdictL_one _ _ _ _ _ _ _ Hv1
       have Hoff := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv1
@@ -555,7 +555,7 @@ theorem apply.checkTxnReqs_latest
       simp only [Hrn, decide_false]
       wp_auto
       wp_apply (hPut _ le RD on Lr hs γl Lw I ai info dq r o wn)
-        $$ [$Hst $Htl $Hu $Hai $Hrd $HL $Hr] as %err ⟨Hu, Hai, Hrd, HL, #HeI2, %Hof2, #Hcls2, %Hvd⟩
+        $$ [$Hst $Htl $Hu $Hai $Hrd $HL $Hr] as %err ⟨Hu, Hai, Hrd, HL, #HeI2, %Hof2, #Hcls2, %Hvd, -⟩
       cases err with
       | nil =>
         ihave ⟨#Hpc0, #Hlk0⟩ := Hcls2 $$ %rfl
@@ -623,7 +623,7 @@ theorem apply.checkTxnReqs_latest
       cases pk
       · wp_auto
         wp_apply HDel $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hai Hrd HL]
-          as %err ⟨Hai, -, -, Hrd, HL, #HeI3, %Hv3, #Hpv3⟩
+          as %err ⟨Hai, -, -, Hrd, HL, #HeI3, %Hv3, #Hpv3, -⟩
         · iframe; iframe #; try (ipureintro; exact Hkb)
         have Hone := apply.verdictL_one _ _ _ _ _ _ _ Hv3
         have Hoff := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv3
@@ -680,7 +680,7 @@ theorem apply.checkTxnReqs_latest
             Or.inl (apply.refusedMay_of_one _ _ _ _ _ hmayw (Hone.2 (fun h => by cases h)))⟩
       wp_auto
       wp_apply HRange $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hai Hrd HL]
-        as %err ⟨Hai, -, -, Hrd, HL, #HeI4, %Hv4, #Hpv4⟩
+        as %err ⟨Hai, -, -, Hrd, HL, #HeI4, %Hv4, #Hpv4, -⟩
       · iframe; iframe #; try (ipureintro; exact Hkb)
       have Honer := apply.verdictL_one _ _ _ _ _ _ _ Hv4
       have Hoffr := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv4
@@ -699,7 +699,7 @@ theorem apply.checkTxnReqs_latest
       | nil =>
       wp_auto
       wp_apply HDel $$ %ai %info %dq %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hai Hrd HL]
-        as %err ⟨Hai, -, -, Hrd, HL, #HeI5, %Hv5, #Hpv5⟩
+        as %err ⟨Hai, -, -, Hrd, HL, #HeI5, %Hv5, #Hpv5, -⟩
       · iframe; iframe #; try (ipureintro; exact Hkb)
       have Honew := apply.verdictL_one _ _ _ _ _ _ _ Hv5
       have Hoffw := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv5
@@ -902,7 +902,7 @@ theorem apply.checkTxnPermission.wp_latest
     obtain ⟨Lp, hLp, hLpass⟩ := Hpass
     wp_auto
     wp_apply HRange $$ %ai %info %dq %ksl %esl %cm.key %e %DFrac.discard %DFrac.discard %hs [Hai Hrd HL]
-      as %err ⟨Hai, -, -, Hrd, HL, #HeI7, %Hv7, #Hpv7⟩
+      as %err ⟨Hai, -, -, Hrd, HL, #HeI7, %Hv7, #Hpv7, -⟩
     · iframe; iframe #; try (ipureintro; exact Hkb)
     have Hone := apply.verdictL_one _ _ _ _ _ _ _ Hv7
     have Hoff := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hv7
