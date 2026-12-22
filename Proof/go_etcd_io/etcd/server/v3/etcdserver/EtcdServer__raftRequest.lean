@@ -62,7 +62,9 @@ local macro "rr_ok" : tactic => `(tactic| (
     · ipureintro; exact Hlwf
     isplitl [Hga']
     · iexact Hga'
-    iexact Hva'
+    isplitl [Hva']
+    · iexact Hva'
+    iexact Hqa'
   iexact HQL))
 
 set_option maxRecDepth 20000 in
@@ -91,7 +93,7 @@ theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
   · subst Herr
     (try wp_auto)
     iunfold resPostM at Hri
-    icases Hri with ⟨%Hnn, %y, %y', %out, %Hstep, %Hao, Hres, #Hcert, HMint, #Hwit, Hok, #HtM, #HrP, Hau, #Hrcp, %Hlwf, Hga, Hva⟩
+    icases Hri with ⟨%Hnn, %y, %y', %out, %Hstep, %Hao, Hres, #Hcert, HMint, #Hwit, Hok, #HtM, #HrP, #Hqa, Hau, #Hrcp, %Hlwf, Hga, Hva⟩
     rcases out with _ | _ | ⟨o, skip⟩
     · simp only [apply.applyResultIs]
       icases Hres with %Hn
@@ -168,6 +170,8 @@ theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
         ihave %Hadm := adminDoneM_of_tie ρ.kv.au ρ.kv rq' L res o skip v hve $$ HtM Hv
         -- (C1's A3) an `Authenticate`'s response
         ihave Hau' := authnAnsM_of_ar ρ.kv.au E res rq' o skip v hve $$ Hau Hv
+        -- (#102 item 5) an auth query's reply
+        ihave #Hqa' := apply.authQueryAnsIs_of_ar res rq' _ o skip v hve $$ Hqa Hv
         ihave Hga' := grantAnsM_of_ar E res rq' o skip v hve $$ Hga Hv
         ihave Hva' := revokeAnsM_of_ar E (kvLeases ρ.kv L).ids res rq' o skip v hve $$ Hva Hv
         (try wp_auto)

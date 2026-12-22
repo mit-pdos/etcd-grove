@@ -235,7 +235,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
-      icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, -, Hans⟩
+      icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, -, Hans, -⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseRevoke := by
         rw [← Hk]; rw [Hwire]; rfl
       iunfold revokeAnsM at Hans
@@ -319,7 +319,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
-      icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hda, -, -, -, -, -, -, -, -, Hans⟩
+      icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hda, -, -, -, -, -, -, -, -, Hans, -⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseRevoke := by
         rw [← Hk]; rw [Hwire]; rfl
       obtain ⟨-, -, -, Hmo, -⟩ := Hstep0

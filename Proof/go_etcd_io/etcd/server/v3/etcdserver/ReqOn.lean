@@ -460,7 +460,7 @@ at the committed prefix `L` before the entry, with `modelOutM`; and (E3x) an adm
 succeeded, `adminDoneM`; (C1's A3) an `Authenticate`'s response and its token's issue,
 `authnAnsM`); (strict M1, 2026-11-06) the log after's receipt, well formed and short (`resPostM`'s);
 (the lease-grant plan's 2.6) a grant's answer, `grantAnsM`; (the lease-expiry plan's X6) a
-revocation's, `revokeAnsM`. -/
+revocation's, `revokeAnsM`; (#102 item 5) an auth query's, `apply.authQueryAnsIs`. -/
 def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
     (resp : GoInterface) (L : List EntryModel) : IProp GF :=
   iprop(∃ (x x' : apply.ApplyKV) (o : apply.Outcome) (skip : Bool),
@@ -470,7 +470,8 @@ def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRM
     revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗ E.Nx x'.log ∗
     authnAnsM on E rq' resp ∗
     ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp)
+    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp ∗
+    apply.authQueryAnsIs resp rq' (kvAuth ρ.kv L))
 
 /-- **The apply thread's result `ar` of `rq` at the committed prefix `L`, in the auth mode `on`**
 (auth-mediation M4, 2026-11-21): `resultIs`'s, with the outcome not waived, what the proposer learns

@@ -97,6 +97,37 @@ theorem apply.authQueryAr_other (ar : Loc) (rq : apply.IRRModel) (st : auth.Auth
     (h : apply.authQueryOf rq = none) : ⊢ apply.authQueryAr (GF := GF) ar rq st out := by
   unfold apply.authQueryAr; rw [h]; exact BI.true_intro
 
+/-- **An auth query's answer `resp`, as the server returns it on success**, at the auth state `st` its entry met
+(persistent): its frozen response holds an answer of `st` to the request's principal. Nothing of another request. -/
+def apply.authQueryAnsIs (resp : GoInterface) (rq : apply.IRRModel) (st : auth.AuthState) : IProp GF :=
+  match apply.authQueryOf rq with
+  | none => iprop(True)
+  | some q => iprop(∃ (l : Loc) (a : q.Ans),
+      ⌜resp = interface.mkOk (go.GoType.PointerType (apply.authQueryRespTy q)) #l ∧
+        auth.authQueryAns st (apply.principalOf rq).Username' q a⌝ ∗ apply.authQueryRespRo l q a)
+
+instance apply.authQueryAnsIs_persistent (resp : GoInterface) (rq : apply.IRRModel) (st : auth.AuthState) :
+    Persistent (apply.authQueryAnsIs (GF := GF) resp rq st) := by
+  unfold apply.authQueryAnsIs; split <;> infer_instance
+
+open Iris.ProofMode in
+/-- **The answer from the result**: dispatched, without an error. -/
+theorem apply.authQueryAnsIs_of_ar (ar : Loc) (rq : apply.IRRModel) (st : auth.AuthState) (o : apply.Outcome)
+    (b : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (hv : v.Err' = GoInterface.nil) :
+    apply.authQueryAr (GF := GF) ar rq st (.dispatched o b) -∗ ar ↦□ v -∗ apply.authQueryAnsIs v.Resp' rq st := by
+  unfold apply.authQueryAr apply.authQueryAnsIs
+  split
+  · iintro - -; itrivial
+  · iintro (%h | ⟨%v', #Hv', H⟩) #Hv
+    · exact absurd rfl (h o b)
+    icombine Hv Hv' gives %Heq
+    subst Heq
+    icases H with (%h | ⟨%l, %a, %h, #Hr⟩)
+    · exact absurd hv h
+    iexists l, a
+    iframe Hr
+    ipureintro; exact h
+
 end defs
 
 end EtcdGrove

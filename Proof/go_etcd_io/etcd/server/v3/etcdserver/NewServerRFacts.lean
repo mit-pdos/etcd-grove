@@ -65,7 +65,8 @@ theorem kvEntry_growsOkOnNR [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Le
                 exact growsOk_refl _
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
-            · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
+            · rw [chainLog_nonwrite rq lt log (hc.elim (fun hc => by rw [hc.1.1]; simp [writeKind])
+                (fun hq => (authQueryOk_other rq hq).1)) ch]
               exact growsOk_refl _
           · exact growsOk_refl _
       · exact growsOk_refl _

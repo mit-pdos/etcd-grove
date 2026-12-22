@@ -428,7 +428,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
               rw [htk]; iexact HleasePub
             iunfold resultIsWOn at Hri
-            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, #HrP, Hr7, #Hr8, %Hr9, Hg, Hv⟩
+            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, #HrP, #HqA, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
             isplitr
             · ipureintro; exact Hnn
@@ -448,6 +448,8 @@ local macro "piro_tail" : tactic => `(tactic| (
             · itrivial
             isplitr
             · unfold kvAuth; rw [hlbw]; iexact HrP
+            isplitr
+            · unfold kvAuth; rw [hlbw]; iexact HqA
             iframe Hr8
             isplitr
             · itrivial
@@ -502,7 +504,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               rw [htk]; iframe HleasePub
               rw [← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
-            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, #HrP, Hr7, #Hr8, %Hr9, Hg, Hv⟩
+            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, #HrP, #HqA, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
             isplitr
             · ipureintro; exact Hnn
@@ -523,6 +525,8 @@ local macro "piro_tail" : tactic => `(tactic| (
               iexact Hr6
             isplitr
             · unfold kvAuth; rw [hlbw]; iexact HrP
+            isplitr
+            · unfold kvAuth; rw [hlbw]; iexact HqA
             -- (C1's A3) an `Authenticate`'s response
             iframe Hr7 Hr8
             ipureintro; first | exact Hr9 | exact Hr9.2
