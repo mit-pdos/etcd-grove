@@ -77,12 +77,20 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrPasswordTooLong ⟨#_, #MErrPasswordTooLong⟩
   try wp_auto
+  ipersist HErrMismatchedHashAndPassword
+  ipersist HErrPasswordTooLong
   iframe Hown
   imodintro
   isplitr
   · ipureintro
     exact isPanic_intoVal _
   is_pkg_init_finish
+  try (isplitl []; · (imodintro; itrivial))
+  imodintro
+  unfold golang_org.x.crypto.bcrypt.bcryptInit EtcdGrove.errorsNewVar
+  isplit
+  · iexists _; iframe HErrMismatchedHashAndPassword; iexact MErrMismatchedHashAndPassword
+  · iexists _; iframe HErrPasswordTooLong; iexact MErrPasswordTooLong
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

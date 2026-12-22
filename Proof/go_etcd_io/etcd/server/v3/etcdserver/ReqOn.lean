@@ -1168,7 +1168,8 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
     · iintro !> -; iexact Hbd
     ihave #Hreqb := srvAuthBound_gate s E st $$ [$Hst $Hbd2]
     ihave ⟨%tok', #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
-    iapply (hAuth s st E.RD E.authMode cca ctx cd n tok') $$ [Hrd] [HΦ]
+    ihave #HdaAI := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx
+    iapply (hAuth s st E.RD E.authMode cca ctx n tok') $$ [Hrd] [HΦ]
     · iframe Hrd; iframe #
       first | (iintro !> %i -; itrivial) | (iintro !> %i -; imodintro; iexact Htk)
     · iintro !> %a %err ⟨Hrd, Ha, #Herr, -, -, -, #Hne, -⟩
@@ -1190,7 +1191,8 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
     ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
     · iintro !> -; iexact Hbd
     ihave #Hreqb := srvAuthBound_gate s E st $$ [$Hst $Hbd2]
-    iapply (hAuth s st E.RD E.authMode cca ctx cd n tok) $$ [Hrd] [HΦ]
+    ihave #HdaAI := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx
+    iapply (hAuth s st E.RD E.authMode cca ctx n tok) $$ [Hrd] [HΦ]
     · iframe Hrd; iframe #
       iintro !> %i -; imodintro; iapply Htok; ipureintro; rfl
     · iintro !> %a %err ⟨Hrd, Ha, #Herr, #Hb, -, #Hz, #Hne, #Hnn⟩

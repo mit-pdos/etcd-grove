@@ -73,6 +73,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_UserRevokeRole_Han
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Put_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_RangeStream_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Range_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseGrant_Handler
@@ -928,18 +929,6 @@ theorem etcdserverpb.wp__KV_Put_Handler :
     EtcdGrove.etcdserverpb._KV_Put_Handler.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb._KV_Put_Handler.wp_proof
 
-theorem etcdserverpb.wp__KV_Range_Handler :
-    EtcdGrove.etcdserverpb._KV_Range_Handler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdserverpb._KV_Range_Handler.wp_proof
-
-theorem etcdserverpb.wp__KV_Txn_Handler :
-    EtcdGrove.etcdserverpb._KV_Txn_Handler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdserverpb._KV_Txn_Handler.wp_proof
-
-theorem etcdserverpb.wp__Lease_LeaseGrant_Handler :
-    EtcdGrove.etcdserverpb._Lease_LeaseGrant_Handler.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdserverpb._Lease_LeaseGrant_Handler.wp_proof
-
 theorem grpc.GenericServerStream.wp_Recv :
     EtcdGrove.grpc.GenericServerStream.Recv.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.GenericServerStream.Recv.wp_proof
@@ -951,6 +940,22 @@ theorem grpc.GenericServerStream.wp_Send :
 theorem grpc.GenericServerStream.wp_Context :
     EtcdGrove.grpc.GenericServerStream.Context.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.GenericServerStream.Context.wp_proof
+
+theorem etcdserverpb.wp__KV_RangeStream_Handler :
+    EtcdGrove.etcdserverpb._KV_RangeStream_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._KV_RangeStream_Handler.wp_proof grpc.GenericServerStream.wp_Recv grpc.GenericServerStream.wp_Send grpc.GenericServerStream.wp_Context
+
+theorem etcdserverpb.wp__KV_Range_Handler :
+    EtcdGrove.etcdserverpb._KV_Range_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._KV_Range_Handler.wp_proof
+
+theorem etcdserverpb.wp__KV_Txn_Handler :
+    EtcdGrove.etcdserverpb._KV_Txn_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._KV_Txn_Handler.wp_proof
+
+theorem etcdserverpb.wp__Lease_LeaseGrant_Handler :
+    EtcdGrove.etcdserverpb._Lease_LeaseGrant_Handler.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb._Lease_LeaseGrant_Handler.wp_proof
 
 theorem etcdserverpb.wp__Lease_LeaseKeepAlive_Handler :
     EtcdGrove.etcdserverpb._Lease_LeaseKeepAlive_Handler.spec (GF := GF) (hG := hG) :=

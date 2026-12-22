@@ -69,28 +69,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **An error `togRPCError` can take, from the apply package's facts**: a non-nil error with
-`applyErrIs` (its tree, a safe map key, an `Error()` that returns). -/
-theorem srvErrIs_of_applyErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
-    applyErrIs (GF := GF) err ⊢ srvErrIs err := by
-  iintro #H
-  iunfold srvErrIs
-  isplitr
-  · ipureintro; exact hne
-  isplitr
-  · iexact H
-  ihave #Hkm : iprop(errKeyMsg err) $$ []
-  · iunfold applyErrIs at H; icases H with ⟨-, #Hkm, -⟩; iexact Hkm
-  iunfold errKeyMsg at Hkm
-  icases Hkm with (%Hn | ⟨%Hsafe, %ei, %Hei, #Hm⟩)
-  · exact absurd Hn hne
-  isplitr
-  · ipureintro; exact Hsafe
-  iexists ei
-  isplitr
-  · ipureintro; exact Hei
-  iapply errMsgOk_triple $$ Hm
-
 /-- **What one call of the server's write path needs** (`EtcdServer.Put`/`DeleteRange`): the
 request's context (a `context.Context` value with Perennial's `isContext`), one id credit (for
 `reqIDGen.Next()`), a reader slot of `s.leadTimeMu` (`parseProposeCtxErr` read-locks it; given

@@ -249,6 +249,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewKVClient_unfold : FuncUnfold NewKVClient [] NewKVClient.impl
   RegisterKVServer_unfold : FuncUnfold RegisterKVServer [] RegisterKVServer.impl
   _KV_Range_Handler_unfold : FuncUnfold _KV_Range_Handler [] _KV_Range_Handler.impl
+  _KV_RangeStream_Handler_unfold : FuncUnfold _KV_RangeStream_Handler [] _KV_RangeStream_Handler.impl
   _KV_Put_Handler_unfold : FuncUnfold _KV_Put_Handler [] _KV_Put_Handler.impl
   _KV_DeleteRange_Handler_unfold : FuncUnfold _KV_DeleteRange_Handler [] _KV_DeleteRange_Handler.impl
   _KV_Txn_Handler_unfold : FuncUnfold _KV_Txn_Handler [] _KV_Txn_Handler.impl
@@ -505,6 +506,7 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.NewKVClient_unfold
   Assumptions.RegisterKVServer_unfold
   Assumptions._KV_Range_Handler_unfold
+  Assumptions._KV_RangeStream_Handler_unfold
   Assumptions._KV_Put_Handler_unfold
   Assumptions._KV_DeleteRange_Handler_unfold
   Assumptions._KV_Txn_Handler_unfold

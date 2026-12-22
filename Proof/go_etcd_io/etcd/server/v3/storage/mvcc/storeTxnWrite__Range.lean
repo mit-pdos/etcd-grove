@@ -27,8 +27,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.storeTxnWrite.Range.wp_proof
     (hKeys : mvcc.storeTxnCommon.rangeKeys.spec (GF := GF) (hG := hG)) :
     mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG) := by
-  intro trace tw s γ ilog pend ctx cd todo key endk k e ro te crev Z
-  wp_start as ⟨Htw, #Hctx, #Hkey, #Hend, Hown⟩
+  intro trace tw s γ ilog pend κ ctx cd todo key endk k e ro te crev Z
+  wp_start as ⟨Htw, #Hctx, Hκ, #Hkey, #Hend, Hown⟩
   iunfold mvcc.storeTxnWriteIs at Htw
   iNamed Htw
   -- the writer's log and the number of changes
@@ -112,9 +112,9 @@ theorem mvcc.storeTxnWrite.Range.wp_proof
         ((mvcc.pendPuts ilog pend).foldl (fun m p => GMap.insert p.1 p.2 m) (mvcc.bucketMap ilog))
         iprop(Locked (mvcc.pendPuts ilog pend) ∗ mvcc.bucketView γ mvcc.txQ m)
         γ (.writer ilog pend) (ilog ++ [pend]) (W64 ((mvcc.writeRev ilog pend : Nat) : Int))
-        ctx cd todo key endk k e ro _ _ crev ilog te _ (by assumption))
-      $$ [$Hs $Cs $Ctx $Ctrace $Hrdr $HR $Hcert $Hkn $Hidx $Hidxf $Hti $Hctx $Hkey $Hend $Hcmp $Hcu $Hown]
-      as %r %err ⟨%Htodo, Cs, Ctx, Ctrace, ⟨Hlocked, Hbv⟩, Hw, Hti, Hidxf, Hcmp, Hcu, Hown, Hout⟩
+        κ ctx cd todo key endk k e ro _ _ crev ilog te _ (by assumption))
+      $$ [$Hs $Cs $Ctx $Ctrace $Hrdr $HR $Hcert $Hkn $Hidx $Hidxf $Hti $Hctx $Hκ $Hkey $Hend $Hcmp $Hcu $Hown]
+      as %r %err ⟨%Htodo, Cs, Ctx, Ctrace, ⟨Hlocked, Hbv⟩, Hw, Hti, Hidxf, Hcmp, Hcu, Hown, Hκ, Hout⟩
     · ipureintro
       refine ⟨?_, ⟨List.prefix_append _ _, Hcrev.2⟩, rfl, by simp, ?_, Hcb⟩
       · rw [mvcc.bucketMap_append ilog pend Hne]; exact fun _ _ h => h
@@ -139,7 +139,7 @@ theorem mvcc.storeTxnWrite.Range.wp_proof
     iapply HΦ
     isplitl []
     · ipureintro; exact Htodo
-    iframe Hout Hown
+    iframe Hout Hown Hκ
     iunfold mvcc.storeTxnWriteIs
     iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
     simp only [named]

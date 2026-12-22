@@ -109,8 +109,8 @@ theorem EtcdServer.doSerialize.wp_proof
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG)) :
     EtcdServer.doSerialize.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr ctx cd tok chk get G Q C hC R t e n
-  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, #Hctx, #Hlib, #HtokC, #Hct, #Hchk, #Hget, HG, Htrc, Hard⟩
+  intro s E ρ γr ctx tok chk get G Q C hC R t e n
+  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, #HdaAI, #Hlib, #HtokC, #Hct, #Hchk, #Hget, HG, Htrc, Hard⟩
   ihave ⟨⟨%v, #Hv⟩, #HsrvB⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
   icases HsrvB with ⟨⟨#Hbd, %hon0⟩, -⟩
   -- (no-mode N3 m5a) the store runs (`.on γa`); its token gate from the deployment's setting:
@@ -134,7 +134,7 @@ theorem EtcdServer.doSerialize.wp_proof
   ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
   · iintro !> -; iexact Hbd
   ihave #Hreqb := srvAuthBound_gate s E v.auth $$ [$Has $Hbd2]
-  wp_apply (hAI s v.auth E.RD E.authMode v.cca ctx cd n tok) $$ [Hard]
+  wp_apply (hAI s v.auth E.RD E.authMode v.cca ctx n tok) $$ [Hard]
     as %a %err ⟨Hard, Ha, #HaE, #Hab, -, #Hz, #Hne, #Hnn⟩
   · iframe; iframe #
   cases err with

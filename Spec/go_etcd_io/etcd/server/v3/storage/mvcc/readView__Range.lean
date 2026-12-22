@@ -3,6 +3,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnRange
 
 @[expose] public section
@@ -31,19 +32,19 @@ of `KV.Range(context.TODO(), …)` ignoring the error; at `todo = false` today's
 The transaction's compaction revision is permitted (`crevPermAt`, C3's store law, 2026-11-02). -/
 abbrev mvcc.readView.Range.spec : Prop :=
   ∀ (rv s : Loc) (γ : mvcc.StoreNames)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice) (k e : GoString)
+    (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (todo : Bool) (key endk : GoSlice) (k e : GoString)
     (ro : RangeOptions) (c : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isReadView rv s γ ∗ mvcc.storeReaderC s γ ∗ mvcc.crevLb γ.idx c ∗
-      mvcc.rangeCtx todo ctx cd ∗ key ↦*□ k ∗ endk ↦*□ e }}
+      mvcc.reqCtx κ todo ctx cd ∗ κ.tok ∗ key ↦*□ k ∗ endk ↦*□ e }}
     (App (App (App (App (Val (rv @!! go.GoType.PointerType readView.ty @!! go!"Range"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #endk)) (Val #ro))
   {{ (r : Loc) (err : GoInterface), RET (PairV #r #err);
-      ⌜todo = true → r ≠ null⌝ ∗ mvcc.storeReaderC s γ ∗
+      ⌜todo = true → r ≠ null⌝ ∗ κ.tok ∗ mvcc.storeReaderC s γ ∗
       ∃ (log : mvcc.Log) (rev : w64) (crev : Int), mvcc.idxCert γ.idx log ∗ mvcc.crevLb γ.idx crev ∗
         mvcc.crevPermAt γ crev ∗
         ⌜log ≠ [] ∧ rev = W64 ((log.length : Int) - 1) ∧ c ≤ crev ∧ -1 ≤ crev⌝ ∗
-        mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro }}
+        mvcc.rangeOutcomeC r err log rev crev (decide (endk = slice.nil)) k e ro κ.errIs }}
 
 end spec
 

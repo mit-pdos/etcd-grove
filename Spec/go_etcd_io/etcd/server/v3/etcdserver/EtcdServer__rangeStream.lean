@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RangeStreamChunk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqErr
 
 @[expose] public section
 
@@ -26,8 +27,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.rangeStream(ctx, r, rs)`**, any goroutine, at a context (`mvcc.txnCtx`, with the trace `t` it
-carries, not empty: `ownTrace t false`), with the request side's and the read side's server facts (`isServerReqM`, `isServerReadM`:
+/-- **`s.rangeStream(ctx, r, rs)`**, any goroutine, at a request context (`mvcc.reqCtx κ false`, any `κ`, with
+what its `Err()` borrows, `κ.tok`, given back; #101 item 7, ledger 2026-12-21 "stream context (8)"; until then
+`mvcc.txnCtx`), with the trace `t` it carries, not empty: `ownTrace t false`, with the request side's and the read side's server facts (`isServerReqM`, `isServerReadM`:
 the store, the logger, the configuration's `MaxRequestBytes`), the store's reader token and the
 logger's reader slot (given back), for the range request `r` of the get `o` with a valid sort target,
 its three rewritten fields owned (`rangeRequestOwn`; given back, `rangeRequestBack`), a floor `F` of
@@ -42,7 +44,8 @@ c resp`: `resp` holds `c`, served from the store's read `sv` extending `F`, its 
 and, when `o` is served exactly, the slice at `k` of the result at the stream's one read), into `Send`'s
 precondition `Ψ resp` and, once `Send` returned `nil`, the next state `C (some sv) (k + |c.kvs|)
 c.fin.isSome`. It returns `nil` after the last chunk was sent (`C (some sv) k true`), an error of the
-store's reads (`applyErrIs`, `rangeReadErr`: `txn.Range`'s or `txn.Count`'s) with the cursor where it
+store's reads (`reqErrIs κ`: mvcc's errors, or `rangeKeys`' wrap of the context's; `rangeReadErr`: `txn.Range`'s
+or `txn.Count`'s) with the cursor where it
 stopped, or the error a `Send` returned (`Ξ resp err` of the chunk it was sending).
 
 Why the exact case is guarded (`rangeExact`: key order, no revision filter, a revision `≥ 0`, fewer than
@@ -50,13 +53,13 @@ Why the exact case is guarded (`rangeExact`: key order, no revision filter, a re
 (`issues/etcd-rangestream-sort-none.md`, `nonissues/etcd-rangestream-negative-revision-unpinned.md`;
 `RangeStreamModel.lean`'s header). -/
 abbrev EtcdServer.rangeStream.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (t : Loc) (r : Loc) (o : OpFull)
     (rs : GoInterface) (Ψ : Loc → IProp GF) (Ξ : Loc → GoInterface → IProp GF) (F : mvcc.Log)
     (C : Option RangeRead → Nat → Bool → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ mvcc.txnCtx ctx cd ∗
+      mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ mvcc.reqCtx κ false ctx cd ∗ κ.tok ∗
       traceutil.ctxTraceIs ctx (some t) ∗ traceutil.ownTrace t false ∗
       rangeRequestOwn r o ∗ ⌜txn.validSortTarget o⌝ ∗ srvApi.kvLogLb E.γs F ∗
       rangeSendOk rs Ψ Ξ ∗ C none 0 false ∗
@@ -65,10 +68,10 @@ abbrev EtcdServer.rangeStream.spec : Prop :=
         Ψ resp ∗ (Ξ resp GoInterface.nil -∗ C (some sv) (k + c.kvs.length) c.fin.isSome)) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"rangeStream"))
       (Val #(GoInterface.ok ctx))) (Val #r)) (Val #rs))
-  {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+  {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗ κ.tok ∗
       (∃ te' : Bool, traceutil.ownTrace t te') ∗ rangeRequestBack r ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (sv : RangeRead) (k : Nat), C (some sv) k true) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ rangeReadErr err ∗
+        (⌜err ≠ GoInterface.nil⌝ ∗ reqErrIs κ err ∗ rangeReadErr err κ.errIs ∗
           ∃ (osv : Option RangeRead) (k : Nat), C osv k false) ∨
         ∃ resp : Loc, Ξ resp err) }}
 

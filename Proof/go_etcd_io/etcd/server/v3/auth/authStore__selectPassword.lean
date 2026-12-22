@@ -61,10 +61,11 @@ theorem auth.authStore.selectPassword.wp_proof
       try wp_auto
       wp_bind (App (App (Val _) (Val _)) (Val _))
       iapply h_gen $$ [Hpsl]
-      · iframe; iPkgInit
+      · iframe Hpsl
+        isplit <;> iPkgInit
       inext
       iintro %h %err ⟨Hpsl, Hor⟩
-      icases Hor with (⟨%ei, %Hei, #Hm, %Hnil, %Hcond⟩ | ⟨%Hnil, %Hcond, %hs, Hh⟩)
+      icases Hor with (⟨%ei, %Hei, #Hm, %Hnil, %Hcond⟩ | ⟨%Hnil, %Hcond, %hs, Hh, -⟩)
       · subst Hnil
         try wp_auto
         iapply HΦ

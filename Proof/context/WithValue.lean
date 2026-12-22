@@ -115,17 +115,24 @@ theorem context.WithValue.wp_proof [_root_.Perennial.context.Assumptions] :
       #Htr1, #Htr2, #Hval⟩
   iapply HΦ
   iframe %hne
-  iframe #
+  isplitl []
+  · iexact Htxn
+  isplitl []
+  · iexact Hctx
+  iexists c', vs
   isplitl []
   · ipureintro; exact hc
   isplitl []
   · ipureintro; exact hty
-  imodintro
-  iintro %md #Hmd
-  subst hq
-  iapply metadata.ctxInMD_valueCtx q parent (GoInterface.ok key) v
-    (context.WithValue.key_ne_mdIncoming key hk) md
   iframe #
+  isplitl []
+  · imodintro
+    iintro %md #Hmd
+    subst hq
+    iapply metadata.ctxInMD_valueCtx q parent (GoInterface.ok key) v
+      (context.WithValue.key_ne_mdIncoming key hk) md
+    iframe #
+  ipureintro; exact hq
 
 end proof
 

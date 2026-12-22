@@ -2316,11 +2316,20 @@ instance clientAttemptMd_persistent (conn : Loc) (om md : GrpcMd) :
 theorem clientAttemptMd_eq (conn : Loc) (om md : GrpcMd) :
     clientAttemptMd (GF := GF) conn om md = streamAttemptMd conn etcdVersionMd om md := rfl
 
+/-- **Call options holding only scalars** (D29): no retry option among them (the client's own
+call options, `defaultCallOpts` and the message-size options; a write's). -/
+def scalarOpts (vs : List GoInterface) : Prop :=
+  ∀ v ∈ vs, ∃ (t : go.GoType) (x : val), v = interface.mkOk t x ∧ t ∈ grpcScalarOptTys
+
 /-- **etcd's stream interceptor's contract** (persistent; phase7-s3-interceptor, 2026-11-26): grpc's
 `streamIcOk` at the client's stream call options (`streamCallOptsOk`), the connection's resource
 (`clientRes`, a level-0 thread token) and `withVersion`'s relation (`etcdVersionMd`): what
-`Client.streamClientInterceptor` returns, once the client is ready (`etcdStreamIcOkG`). -/
-def etcdStreamIcOk (si : GoFunc) : IProp GF := streamIcOk streamCallOptsOk clientRes etcdVersionMd si
+`Client.streamClientInterceptor` returns, once the client is ready (`etcdStreamIcOkG`). (#101 item 7,
+2026-12-21) It also takes a server-streaming descriptor at call options that are all grpc's scalar
+options (`scalarOpts`: no `retryOption`, so the interceptor's own options, `max = 0`, apply and it
+returns grpc's stream as it is). -/
+def etcdStreamIcOk (si : GoFunc) : IProp GF :=
+  streamIcOk streamCallOptsOk clientRes etcdVersionMd si scalarOpts
 
 instance etcdStreamIcOk_persistent (si : GoFunc) : Persistent (etcdStreamIcOk (GF := GF) si) := by
   unfold etcdStreamIcOk; infer_instance
@@ -2498,11 +2507,6 @@ def etcdInterceptorOk (ic : GoFunc) : IProp GF :=
 
 instance etcdInterceptorOk_persistent (ic : GoFunc) : Persistent (etcdInterceptorOk (GF := GF) ic) := by
   unfold etcdInterceptorOk; infer_instance
-
-/-- **Call options holding only scalars** (D29): no retry option among them (the client's own
-call options, `defaultCallOpts` and the message-size options; a write's). -/
-def scalarOpts (vs : List GoInterface) : Prop :=
-  ∀ v ∈ vs, ∃ (t : go.GoType) (x : val), v = interface.mkOk t x ∧ t ∈ grpcScalarOptTys
 
 /-- **The attempt modes of the retry interceptor's contract**: any number of attempts (a
 persistent precondition), or a write that is never retried (D29: a refusal-free connection and

@@ -29,8 +29,8 @@ theorem mvcc.metricsTxnWrite.Range.wp_proof
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG) := by
-  intro trace mw s γ kind ctx cd todo key endk k e ro crev Z
-  wp_start as ⟨Htx, #Hctx, #Hkey, #Hend⟩
+  intro trace mw s γ kind κ ctx cd todo key endk k e ro crev Z
+  wp_start as ⟨Htx, #Hctx, Hκ, #Hkey, #Hend⟩
   cases kind with
   | read log rev =>
     simp only [mvcc.isTxn, mvcc.TxnKind.readLog, mvcc.TxnKind.readRev]
@@ -46,14 +46,14 @@ theorem mvcc.metricsTxnWrite.Range.wp_proof
     (try wp_auto)
     ihave #Hs' : mvcc.isStore s (γ.withPhys p) $$ []
     · rw [mvcc.isStore_withPhys]; iexact Hs
-    wp_apply (hRange tr s trace ti rt (γ.withPhys p) log rev ctx cd todo key endk k e ro te crev Z)
-      $$ [$Hs' $Htr $Hrd $Hti $Hctx $Hkey $Hend $Hmu $Htrc]
-      as %r %err ⟨%Htodo, Hti, Hmu, Hrd, Htrc, Hout⟩
+    wp_apply (hRange tr s trace ti rt (γ.withPhys p) log rev κ ctx cd todo key endk k e ro te crev Z)
+      $$ [$Hs' $Htr $Hrd $Hti $Hctx $Hκ $Hkey $Hend $Hmu $Htrc]
+      as %r %err ⟨%Htodo, Hκ, Hti, Hmu, Hrd, Htrc, Hout⟩
     (try wp_auto)
     iapply HΦ
     isplitl []
     · ipureintro; exact Htodo
-    iframe Hout
+    iframe Hout Hκ
     ihave Htrc : iprop(∃ te' : Bool, traceutil.ownTrace trace te') $$ [Htrc]
     · iexists te; iexact Htrc
     iunfold mvcc.isTxnRead
@@ -67,13 +67,13 @@ theorem mvcc.metricsTxnWrite.Range.wp_proof
     icases Htrc with ⟨%te, Htrc⟩
     (try wp_auto)
     -- `tw.TxnWrite.Range(...)`: `storeTxnWrite.Range`
-    wp_apply (hRangeW trace tw s γ ilog pend ctx cd todo key endk k e ro te crev Z)
-      $$ [$Htw $Hctx $Hkey $Hend $Htrc] as %r %err ⟨%Htodo, Htw, Htrc, Hout⟩
+    wp_apply (hRangeW trace tw s γ ilog pend κ ctx cd todo key endk k e ro te crev Z)
+      $$ [$Htw $Hctx $Hκ $Hkey $Hend $Htrc] as %r %err ⟨%Htodo, Hκ, Htw, Htrc, Hout⟩
     (try wp_auto)
     iapply HΦ
     isplitl []
     · ipureintro; exact Htodo
-    iframe Hout
+    iframe Hout Hκ
     ihave Htrc : iprop(∃ te' : Bool, traceutil.ownTrace trace te') $$ [Htrc]
     · iexists te; iexact Htrc
     iunfold mvcc.isTxnWrite

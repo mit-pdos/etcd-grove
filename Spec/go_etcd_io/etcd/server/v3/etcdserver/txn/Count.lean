@@ -5,6 +5,7 @@ Lean-first; see `InvRange.lean`, `RangeModel.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReqCtx
 
 @[expose] public section
 
@@ -35,20 +36,22 @@ empty (nomode N1b-4, 2026-11-28: `txn.rangeRequestIs`'s, of the request `Count` 
 empty end, which no decoded request has, is outside it).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
-drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) -/
+drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) (#101 item 7, "stream context (7)") At any request
+context (`mvcc.reqCtx κ false`: the stream handler's too), its token given back (a count-only read never checks
+`Done()`). The statement at a `txnCtx` is `txn.Count.specCtx` (`RangeCtx.lean`). -/
 abbrev txn.Count.spec : Prop :=
-  ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg : Loc) (kv : GoInterface)
+  ∀ (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg : Loc) (kv : GoInterface)
     (γ : MvccName) (key rangeEnd : GoSlice) (k e : GoString) (revision : w64) (ot : Option Loc)
     (te : Bool) (Q : MvccState → IProp GF),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
       key ↦*□ k ∗ rangeEnd ↦*□ e ∗
-      mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
+      mvcc.reqCtx κ false ctx cd ∗ κ.tok ∗ traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       zapLoggerOrNil lg ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ ⌜rangeEnd = slice.nil ∨ e ≠ []⌝ ∗
       txn.readAU γ Q }}
     (App (App (App (App (App (App (Val (@! txn.Count)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #kv)) (Val #key)) (Val #rangeEnd)) (Val #revision))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      mvcc.api.mvccReaders γ 1 ∗
+      mvcc.api.mvccReaders γ 1 ∗ κ.tok ∗
       (∃ tr : Loc, traceutil.ownTrace tr false ∗ ⌜∀ t0, ot = some t0 → te = false → tr = t0⌝) ∗
       ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
         ((⌜err = GoInterface.nil ∧ sint.Z revision ≤ (σ.rev : Int) ∧

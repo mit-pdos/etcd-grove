@@ -180,8 +180,8 @@ theorem watchableStoreTxnWrite.Range.wp_api
     (hRange : mvcc.storeTxnCommon.Range.spec (GF := GF) (hG := hG))
     (hRangeW : mvcc.storeTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     ∀ t : Loc, Txn.Range.contract (GF := GF) (go.GoType.PointerType watchableStoreTxnWrite.ty) #t := by
-  intro t0 (γ : mvcc.StoreNames) trace te k ctx cd todo key endk kk e ro
-  iintro %Φ ⟨#Hpkg, Htx, Htrc, #Hctx, #Hkey, #Hend⟩ HΦ
+  intro t0 (γ : mvcc.StoreNames) trace te k κ ctx cd todo key endk kk e ro
+  iintro %Φ ⟨#Hpkg, Htx, Htrc, #Hctx, Hκ, #Hkey, #Hend⟩ HΦ
   iunfold mvccTxn at Htx
   cases k with
   | read σ =>
@@ -200,14 +200,14 @@ theorem watchableStoreTxnWrite.Range.wp_api
     ihave Htx : isTxnT mw s (γ.withPhys p) trace (.write σ.log pend puts deletes putSize) σ.crev
         iprop(True) iprop(True) $$ [Htx]
     · simp only [isTxnT]; iexact Htx
-    iapply (metricsTxnWrite_RangeT hRange hRangeW trace mw s (γ.withPhys p) _ ctx cd todo key endk kk
-        e ro σ.crev te) $$ [Htx Htrc] [HΦ Hback Hclose]
-    · iframe Hpkg Htx Htrc Hctx Hkey Hend
+    iapply (metricsTxnWrite_RangeT hRange hRangeW trace mw s (γ.withPhys p) _ κ ctx cd todo key endk kk
+        e ro σ.crev te) $$ [Htx Htrc Hκ] [HΦ Hback Hclose]
+    · iframe Hpkg Htx Htrc Hctx Hκ Hkey Hend
     inext
-    iintro %r %err ⟨%Htodo, Htx, Htrc, Hout⟩
+    iintro %r %err ⟨%Htodo, Hκ, Htx, Htrc, Hout⟩
     simp only [TxnKind.readLog, TxnKind.readRev]
     iapply HΦ
-    iframe Htrc Hout
+    iframe Htrc Hout Hκ
     isplitr
     · ipureintro; exact Htodo
     isplitl

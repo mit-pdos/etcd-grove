@@ -2067,9 +2067,9 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     v3rpc.serverWatchStream.sendLoop.spec (GF := GF) (hG := hG) := by
   intro sws r Up Dn st ci tok cd
   have := v3rpc.swsIs_persistent (GF := GF) hP
-  have hRangeW : ∀ wsl : Loc, mvcc.api.KV.Range.contract (GF := GF)
+  have hRangeW : ∀ wsl : Loc, mvcc.api.KV.Range.contractCtx (GF := GF)
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #wsl :=
-    fun wsl => (hShapes.2.1 wsl).1.2.2.2.2.1
+    fun wsl => mvcc.api.KV.Range.contract_ctx _ _ (hShapes.2.1 wsl).1.2.2.2.2.1
   wp_start as ⟨#Hsws, Hst, Hcons, Hwc, HA, %Hiv', Hmu, Htt, Hrdr⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨Hiv, HT5⟩ := Hiv'

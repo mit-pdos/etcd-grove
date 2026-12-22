@@ -52,24 +52,30 @@ theorem Client.streamClientInterceptor.wp_proof
     (wp_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (wp_Errorf : status.Errorf.spec (GF := GF) (hG := hG)) :
     Client.streamClientInterceptor.spec (GF := GF) (hG := hG) := by
-  intro c sl ros
-  wp_start as ⟨#Hc, #Hsl, #Hros⟩
+  intro c sl ros mxs
+  wp_start as ⟨#Hc, #Hsl, #Hros', %Hms⟩
   ihave Hci : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hci with ⟨-, ⟨%dp, %dov, #Hdp, #Hdov, #Hdbf, %Hdpol⟩, -⟩
-  ihave #Hros' := optApplyKeeps_of_ok ros $$ Hros
   wp_auto
   ipersist c
-  ihave #Hros0 := optApplyKeeps_nil ros false $$ Hros'
-  wp_apply_raw wp_reuse dp sl ros false [] $$ []
-  · iframe Hros0 Hsl Hpkg
+  wp_apply_raw wp_reuse dp sl ros false mxs $$ []
+  · iframe Hros' Hsl Hpkg
     unfold retryOptsAt
     iexists dov
     iframe Hdov
     unfold optionsOk
     iapply backoffOkT_of $$ Hdbf
   inext
-  iintro %io ⟨#Hio, -, -, -⟩
+  iintro %io ⟨#Hio, -, -, #Hiomx⟩
+  -- (#101 item 7) the interceptor's own maximum is `0`
+  ihave #Hio0 : retryOptsMax io (mxAfter mxs dov.max') $$ []
+  · iapply Hiomx $$ %Hms.1 %dov.max'
+    unfold retryOptsMax
+    iexists dov
+    iframe Hdov
+    ipureintro; rfl
+  iclear Hiomx
   wp_pures
   wp_alloc intOpts_ptr as intOpts
   wp_pures
@@ -135,7 +141,7 @@ theorem Client.streamClientInterceptor.wp_proof
     (try wp_auto)
     ipersist Hr
     ihave #Hros3 := optApplyKeeps_nil ros' false $$ Hros2
-    wp_apply wp_reuse io r ros' false [] $$ [] as %co ⟨#Hco, -, -, -⟩
+    wp_apply wp_reuse io r ros' false [] $$ [] as %co ⟨#Hco, %Hco0, -, -⟩
     · iframe Hros3 Hr Hio
     (try wp_auto)
     ihave #Hco' := Hco
@@ -157,7 +163,7 @@ theorem Client.streamClientInterceptor.wp_proof
         · ipureintro; rfl
         iexists sd
         iframe Hsd
-        ipureintro; exact Or.inl Hsdc
+        ipureintro; exact Hsdc.imp id (fun h => h.1)
       (try wp_auto)
       iapply HΨ
       iframe HRr
@@ -183,7 +189,20 @@ theorem Client.streamClientInterceptor.wp_proof
         isplitr
         · ipureintro; exact Hcs
         iapply cliOpenErr_of_cliStreamErr $$ Herr'
-    · -- `max > 0` on a client stream: `Unimplemented`
+    · -- `max > 0`: not on a server stream (its options are all scalar: the interceptor's own, `max = 0`)
+      rcases Hsdc with Hsdc | ⟨-, Hsc⟩
+      rotate_left
+      · have Hr0 : ros' = [] := Hnone Hsc
+        have Hco_io : co = io := Hco0 Hr0
+        subst Hco_io
+        unfold retryOptsMax
+        icases Hio0 with ⟨%ov0, #Hov0, %Hov0m⟩
+        rw [Hms.2] at Hov0m
+        icombine Hcov Hov0 gives %Heq
+        subst Heq
+        exfalso
+        exact Hif Hov0m
+      -- `max > 0` on a client stream: `Unimplemented`
       ihave #Hsd' := Hsd
       iStructNamed Hsd'
       (try wp_auto)

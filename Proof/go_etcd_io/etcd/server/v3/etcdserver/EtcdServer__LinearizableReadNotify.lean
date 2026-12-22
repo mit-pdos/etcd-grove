@@ -31,8 +31,9 @@ theorem EtcdServer.LinearizableReadNotify.wp_proof :
   intro s r γr ctx cd c g Q
   wp_start as ⟨#Hr, #HR, #Hctx, #Hc, Hrr, #HsQ, #HdQ⟩
   wp_auto
-  iunfold isReadNotify at HR
-  wp_apply HR $$ [Hrr] as %err Herr
+  ihave #HR' := isReadNotify_ctx _ _ _ $$ Hpkg HR
+  iunfold isReadNotifyCtx at HR'
+  wp_apply HR' $$ [Hrr] as %err Herr
   · iframe #; iframe Hrr
   try wp_auto
   iapply HΦ

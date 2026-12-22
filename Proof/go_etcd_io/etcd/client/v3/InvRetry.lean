@@ -121,6 +121,20 @@ instance optApplyKeep_persistent (f : GoFunc) (kp : Bool) (mx : Option (Option w
     Persistent (optApplyKeep (GF := GF) f kp mx) := by
   unfold optApplyKeep; infer_instance
 
+/-- An option keeping the retry policy is one (`kp = false`: nothing said of the policy), with the same
+retry bound (#101 item 7: the stream interceptor's options). -/
+theorem optApplyKeep_unkeep (f : GoFunc) (kp : Bool) (mx : Option (Option w64)) :
+    optApplyKeep (GF := GF) f kp mx ⊢ optApplyKeep f false mx := by
+  iintro #Hf
+  unfold optApplyKeep
+  iintro !> %o %ov %Φ !> Hpre HΦ
+  wp_apply Hf $$ Hpre as Hres
+  icases Hres with ⟨%ov', Ho, #Hok, %Hm⟩
+  iapply HΦ
+  iexists ov'
+  iframe Ho Hok
+  ipureintro; exact ⟨fun h => (by cases h), Hm.2⟩
+
 /-- **The read-only options `o` with the retry policy `p`** (persistent; D29). -/
 def retryOptsPol (o : Loc) (p : go_etcd_io.etcd.client.v3.retryPolicy) : IProp GF :=
   iprop(∃ ov : go_etcd_io.etcd.client.v3.options, o ↦□ ov ∗ ⌜ov.retryPolicy' = p⌝)

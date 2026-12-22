@@ -72,9 +72,9 @@ theorem read.NewRead.wp_proof
   iapply HΦ
   isplitr
   · iunfold isReadNotify
-    iintro !> %ctx %cd %c %g %Q %Φ' !> ⟨#Hctx, #Hc, Hrr, #HsQ, #HdQ⟩ HΦ'
-    iapply hNotify r γr ctx cd c g Q F $$ [Hrr] HΦ'
-    iframe #; iframe Hrr
+    iintro !> %κ %ctx %cd %c %g %Q %Φ' !> ⟨#Hctx, Htok, #Hc, Hrr, #HsQ, #HdQ⟩ HΦ'
+    iapply hNotify r γr κ ctx cd c g Q F $$ [Hrr Htok] HΦ'
+    iframe #; iframe Hrr Htok
   isplitr
   · iintro !> %RQ %LR %NR #Hsrv #Hraft #Hcomp #Hmint
     iunfold isReadLoopPre

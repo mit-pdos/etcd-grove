@@ -563,6 +563,26 @@ axiom pbRangeStreamResponseT_reg :
 
 end reg
 
+section desc
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **The KV service's first stream descriptor is `RangeStream`'s, server-streaming** (persistent;
+#101 item 7; I-N): `KV_ServiceDesc.Streams[0]` (`rpc_grpc.pb.go`: `ServerStreams: true`), read-only,
+what `kVClient.RangeStream` passes to `NewStream`. -/
+def kvRangeStreamDescOk : IProp GF :=
+  iprop(∃ (sl : GoSlice) (sds : List google_golang_org.grpc.StreamDesc),
+    structFieldRef google_golang_org.grpc.ServiceDesc go!"Streams"
+      (globalAddr etcdserverpb.KV_ServiceDesc) ↦□ sl ∗ sl ↦*□ sds ∗
+    ⌜0 < sds.length ∧ ∀ sd, sds[0]? = some sd → sd.ServerStreams' = true⌝)
+
+instance kvRangeStreamDescOk_persistent : Persistent (kvRangeStreamDescOk (GF := GF)) := by
+  unfold kvRangeStreamDescOk; infer_instance
+
+end desc
+
 end v3rpc
 end EtcdGrove
 end Perennial

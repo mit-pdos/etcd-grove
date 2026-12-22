@@ -102,6 +102,7 @@ theorem readOne_at
   icases Hinc' with ⟨#Hinv, #Hkv, -⟩
   ihave %Hsh := (hsh.1 kv ι.kv) $$ Hkv
   obtain ⟨tyK, vK, rfl, hRead, -, hRev, hFirst, hRange, -⟩ := Hsh
+  have hRange := mvcc.api.KV.Range.contract_ctx _ _ hRange
   -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
   replace hRev := fun γ' Q => hRev γ' false Q
   simp only [mvcc.api.revRd_false] at hRev
@@ -247,6 +248,7 @@ theorem readOne_at
       word
     icases mvccTxn_shape hsh t0 ι.kv trc (.read σ) $$ Htx with ⟨%Hsh, Htx⟩
     obtain ⟨tyT, vT, rfl, hTRev, hTFirst, hTRange, -, -, -, hTEnd⟩ := Hsh
+    have hTRange := mvcc.api.Txn.Range.contract_ctx _ _ hTRange
     wp_apply (hTRev ι.kv trc (.read σ)) $$ [$Htx] as Htx
     wp_apply (hTFirst ι.kv trc (.read σ)) $$ [$Htx] as Htx
     simp only [MTxn.state]
@@ -346,6 +348,7 @@ theorem readOne_at
     wp_apply (wp_roTxn _ ι.kv trc σ) $$ [$Htx] as %t1 Htx
     icases mvccTxn_shape hsh t1 ι.kv trc (.read σ) $$ Htx with ⟨%Hsh, Htx⟩
     obtain ⟨tyT1, vT1, rfl, hTRev, -, hTRange, -, -, hTChanges, hTEnd⟩ := Hsh
+    have hTRange := mvcc.api.Txn.Range.contract_ctx _ _ hTRange
     wp_apply (hTRev ι.kv trc (.read σ)) $$ [$Htx] as Htx
     simp only [MTxn.state]
     -- the two bounds

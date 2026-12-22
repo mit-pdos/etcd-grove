@@ -99,6 +99,7 @@ public import Iris.BI.Lib.Atomic
 public import Iris.Instances.Lib.FUpd
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.auth.CtxDone
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqErr
 
 @[expose] public section
 
@@ -4227,8 +4228,31 @@ back; 2026-10-13, unit 4a: Perennial's `RWMutex` bounds the readers), returns `n
 applied index has reached the committed index the caller knew of (`readIndexOk`), or an error
 the gRPC layer can take (`applyErrIs`: the read loop's `ErrStopped`, `ErrLeaderChanged`, ...,
 `errors.New` errors, or the context's `Canceled`/`DeadlineExceeded`; 2026-10-12, unit 3b, as
-`raftPropose`), and which (`readErrIs`; k8s etcd3 7c-2 part 2, S3b, 2026-11-06). The deposit at the state function `F` (E3r; by default `kvModelSt`, #90). -/
+`raftPropose`), and which (`readErrIs`; k8s etcd3 7c-2 part 2, S3b, 2026-11-06). The deposit at the state function `F` (E3r; by default `kvModelSt`, #90).
+(#101 item 7, ledger 2026-12-21 "stream context (8)") At any request context (`mvcc.reqCtx κ false`, what its
+`Err()` borrows, `κ.tok`, given back; until then `mvcc.txnCtx`): the error is the read loop's (`applyErrIs`,
+`readErrIs`) or the context's own (`□ κ.errIs`: `return ctx.Err()`, `read.go:90`), either way one the request
+leaves the server with (`reqErrIs_of_read`). At a unary request's context, `isReadNotifyCtx`
+(`isReadNotify_ctx`, `InvRead.lean`). -/
 def isReadNotify (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvModelSt γr.kv) :
+    IProp GF :=
+  iprop(□ (∀ (κ : mvcc.CtxErrK GF) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (c : w64)
+      (g : GName) (Q : List EntryModel → IProp GF),
+    {{ mvcc.reqCtx κ false ctx cd ∗ κ.tok ∗ committedAtLeast γr c ∗ readReader r γr ∗
+        savedPredOwn g DFrac.discard Q ∗ kvDep γr.kv Q F }}
+      (App (Val (r @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.read.Read.ty @!!
+        go!"LinearizableReadNotify")) (Val #(GoInterface.ok ctx)))
+    {{ (err : GoInterface), RET #err; readReader r γr ∗ κ.tok ∗
+        ((applyErrIs err ∗ readErrIs err) ∨ □ κ.errIs err) ∗
+        (⌜err = GoInterface.nil⌝ -∗ readIndexOk γr c ∗ readServed γr c g) }}))
+
+instance isReadNotify_persistent (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState) :
+    Persistent (isReadNotify (GF := GF) r γr F) := by
+  unfold isReadNotify; infer_instance
+
+/-- **`isReadNotify` at a unary request's context** (`mvcc.txnCtx`; its statement until 2026-12-21): the error
+is one the gRPC layer can take (`applyErrIs`) and which (`readErrIs`). `isReadNotify_ctx`. -/
+def isReadNotifyCtx (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvModelSt γr.kv) :
     IProp GF :=
   iprop(□ (∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (c : w64) (g : GName)
       (Q : List EntryModel → IProp GF),
@@ -4239,9 +4263,17 @@ def isReadNotify (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState :=
     {{ (err : GoInterface), RET #err; readReader r γr ∗ applyErrIs err ∗ readErrIs err ∗
         (⌜err = GoInterface.nil⌝ -∗ readIndexOk γr c ∗ readServed γr c g) }}))
 
-instance isReadNotify_persistent (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState) :
-    Persistent (isReadNotify (GF := GF) r γr F) := by
-  unfold isReadNotify; infer_instance
+instance isReadNotifyCtx_persistent (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState) :
+    Persistent (isReadNotifyCtx (GF := GF) r γr F) := by
+  unfold isReadNotifyCtx; infer_instance
+
+open Iris.ProofMode in
+/-- `isReadNotify`'s error is one the request leaves the server with (`reqErrIs κ`). -/
+theorem reqErrIs_of_read (κ : mvcc.CtxErrK GF) (err : GoInterface) :
+    ((applyErrIs err ∗ readErrIs err) ∨ □ κ.errIs err) ⊢ reqErrIs κ err := by
+  iintro (⟨#Ha, -⟩ | #He)
+  · iapply reqErrIs_apply $$ Ha
+  · iapply reqErrIs_err $$ He
 
 /-- The `*auth.AuthInfo` `a` (not nil): its `Username` and `Revision`, read-only. -/
 def authInfoIs (a : Loc) (user : GoString) (rev : w64) : IProp GF :=

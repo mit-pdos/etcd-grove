@@ -1258,6 +1258,7 @@ theorem runner.apply.wp_proof
     subst Hσr
     ihave %Htxs := hsh.2.2.1 tx v.ι.kv trc (.read (σOf ks ops v.ops)) $$ Htx
     obtain ⟨tty, tv, htx, hTRev, hTFR, hTRange, -, -, -, hTEnd⟩ := Htxs
+    have hTRange := mvcc.api.Txn.Range.contract_ctx _ _ hTRange
     subst htx
     (try wp_auto)
     wp_apply (hTRev v.ι.kv trc (.read (σOf ks ops v.ops))) $$ [Htx] as Htx

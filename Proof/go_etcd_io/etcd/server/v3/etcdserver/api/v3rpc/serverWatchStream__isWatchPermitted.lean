@@ -69,8 +69,9 @@ theorem v3rpc.serverWatchStream.isWatchPermitted.wp_proof
   (try wp_auto)
   wp_apply Hctx
   (try wp_auto)
+  ihave #HdaAI := auth.ctxDoneAny_of_srvCtxWeak _ _ $$ Hcw
   wp_apply (hAI r.srv.s _ r.srv.E.RD r.srv.E.authMode cca
-      ci cd n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -, #Hz, #Hne, -⟩
+      ci n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -, #Hz, #Hne, -⟩
   · iframe #
   ihave #Herr := authApplyErrIs_apply _ $$ Herr0
   (try wp_auto)

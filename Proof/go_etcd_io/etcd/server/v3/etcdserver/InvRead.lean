@@ -416,6 +416,34 @@ theorem applyErrIs_ctxErrorf (err : GoInterface)
   iunfold mvcc.ctxErrorf
   iapply applyErrIs_ctxWrap err hleaf
 
+/-- **The read index at a unary request's context** (`isReadNotifyCtx`, `mvcc.txnCtx`): `isReadNotify` at
+`κ := mvcc.ctxK` (`mvcc.reqCtx_of_txnCtx`, nothing borrowed), the context's own error a context error
+(`applyErrIs_of_isCtxErr`, `readErrIs`'s second case). -/
+theorem isReadNotify_ctx (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+      isReadNotify r γr F -∗ isReadNotifyCtx r γr F := by
+  iintro #Hpkg #H
+  ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpkg
+  iunfold isReadNotify at H
+  iunfold isReadNotifyCtx
+  iintro !> %ctx %cd %c %g %Q %Φ !> ⟨#Hctx, #Hc, Hrr, #HsQ, #HdQ⟩ HΦ
+  ihave #Hrq := mvcc.reqCtx_of_txnCtx ctx cd $$ Hctx
+  ihave #H' := H $$ %mvcc.ctxK %ctx %cd %c %g %Q
+  iapply H' $$ [Hrr]
+  · simp only [mvcc.ctxK_tok]
+    iframe Hrr
+    iframe #
+  inext
+  simp only [mvcc.ctxK_tok, mvcc.ctxK_errIs]
+  iintro %err ⟨Hrr, -, #He, Hok⟩
+  iapply HΦ
+  iframe Hrr Hok
+  icases He with (⟨#Ha, #Hr⟩ | #Hce)
+  · iframe Ha Hr
+  · ihave #Ha := HCtxE $$ Hce
+    iframe Ha
+    iunfold readErrIs; iright; ileft; iexact Hce
+
 end lemmas
 
 end EtcdGrove

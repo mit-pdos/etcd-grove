@@ -153,20 +153,27 @@ theorem Client.dialSetupOpts.wp_proof
     all_goals (iframe; iexists _; iframe)
   wp_apply wp_rrBackoff c wb jf $$ [$Hc] as %bf #Hbf
   wp_apply wp_withBackoff bf $$ [$Hbf] as %rro #Hrro'
-  ihave #Hrro := optApplyKeep_ok _ _ _ $$ Hrro'
   wp_apply wp_withMax (W64 0) as %m0 #Hm0'
-  ihave #Hm0 := optApplyKeep_ok _ _ _ $$ Hm0'
   wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m0, rro]
   isplitr
   · ipureintro; rfl
   iintro %l1 ⟨Hl1, -⟩
   ipersist Hl1
   (try wp_auto)
-  ihave #Hros1 : iprop([∗list] ro ∈ [m0, rro], optApplyOk (GF := GF) ro.applyFunc') $$ []
-  · iapply BigSepL.bigSepL_cons.2; iframe Hm0
-    iapply BigSepL.bigSepL_cons.2; iframe Hrro
+  -- (#101 item 7) `withMax(0)` then `withBackoff`: the stream interceptor's retry bound is `0`
+  ihave #Hm0k := optApplyKeep_unkeep _ _ _ $$ Hm0'
+  ihave #Hrrok := optApplyKeep_unkeep _ _ _ $$ Hrro'
+  ihave #Hros1 : iprop([∗list] i ↦ ro ∈ [m0, rro], optApplyKeep (GF := GF) ro.applyFunc' false
+      (([some (W64 0), none] : List (Option w64))[i]?)) $$ []
+  · iapply BigSepL.bigSepL_cons.2
+    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, List.getElem?_nil]
+    iframe Hm0k
+    iapply BigSepL.bigSepL_cons.2
+    simp only [List.getElem?_cons_zero, List.getElem?_cons_succ, List.getElem?_nil]
+    iframe Hrrok
     iapply BigSepL.bigSepL_nil.2; itrivial
-  wp_apply wp_streamIc c _ [m0, rro] $$ [$Hc $Hl1 $Hros1] as %si #Hsi
+  wp_apply wp_streamIc c _ [m0, rro] [some (W64 0), none] $$ [$Hc $Hl1 $Hros1] as %si #Hsi
+  · ipureintro; exact ⟨rfl, fun n => by simp [mxAfter]⟩
   wp_apply wp_WithStreamInterceptor si $$ [$Hgrpc] as %o3 #Ho3
   wp_apply wp_withMax nr as %m1 #Hm1
   wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m1, rro]

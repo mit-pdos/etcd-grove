@@ -96,7 +96,8 @@ theorem v3rpc.streamKeysOk_delete (m : GMap GoInterface Unit) (k : GoInterface) 
 context** (`srvRawStreamIsW`): its promoted `RecvMsg`/`SendMsg` are `ss`'s, its `Context()` returns
 the `*cancellableContext` `l`, a weak context (`v3rpc.srvCtxWeak_cc`) whose library values and span
 are well formed (`v3rpc.wrapperLibCtx`, from `ci`'s chain forms) and which holds nothing at
-net/http's keys (`v3rpc.wrapperNetCtx`) and whose causes are context errors or etcd's no-leader error
+net/http's keys (`v3rpc.wrapperNetCtx`) nor at etcd's `TraceKey{}` (`v3rpc.wrapperTrace`, #101 item 7)
+and whose causes are context errors or etcd's no-leader error
 (`v3rpc.ctxCauseOk_cancellable`, from `ci`'s, grpc's run context's, and `c`'s parent field, Addendum
 T-k). -/
 theorem v3rpc.wrapper_rawW
@@ -120,6 +121,7 @@ theorem v3rpc.wrapper_rawW
   ihave #Hcc' := Hcc
   iunfold v3rpc.ccHandle at Hcc'
   icases Hcc' with ⟨%c0, %γ0, %cancel, %e, %γp, %Hc1, -, #Hfield, -⟩
+  ihave #HtrC := srvRawStreamIs_trace _ γ Req Rep Up Dn ci cd $$ Hss
   ihave #Hss := srvRawStreamIs_old _ γ Req Rep Up Dn ci cd $$ Hss
   icases Hss with ⟨%si', %Hsi, -, #HRecv, #HSend, -, -, #Hrc, #HlibC, #HspC, #HnetC⟩
   ihave #Hcause := v3rpc.ctxCauseOk_cancellable l c ci cd' $$ [Hcc Hcf]
@@ -129,6 +131,8 @@ theorem v3rpc.wrapper_rawW
   ihave ⟨#Hlib, #Hspan⟩ := v3rpc.wrapperLibCtx l _ ci $$ [Hfield Hvf HlibC HspC]
   · iframe #
   ihave #Hnet := v3rpc.wrapperNetCtx l _ ci $$ [Hfield Hvf HnetC]
+  · iframe #
+  ihave #Htr := v3rpc.wrapperTrace l _ ci $$ [Hfield Hvf HtrC]
   · iframe #
   iunfold srvRawStreamIsW
   iexists _

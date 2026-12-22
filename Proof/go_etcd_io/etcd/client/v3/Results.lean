@@ -1064,25 +1064,6 @@ theorem etcdGrpcSlot_bundle (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     icases (etcdIcRs_eq s).1 $$ Hl with ⟨Hl, H0⟩
     iframe
 
-/-- **A run's context carries no trace** (`traceutil.ctxTraceIs ci none`, what `v3rpc.srvCall`
-needs, unit P1b): `TraceKey` is a type of etcd's packages, under which the server's runtime sets no
-value (`grpcRunCtx`, part of the trusted runtime). -/
-theorem ctxTraceIs_none_of_runCtx (ci : GoInterfaceOk) :
-    grpcRunCtx (GF := GF) ci ⊢ traceutil.ctxTraceIs ci none := by
-  iintro #H
-  iunfold grpcRunCtx at H
-  icases H with ⟨#H, -⟩
-  unfold traceutil.ctxTraceIs
-  iintro !> %Φ HΦ
-  simp only [traceutil.traceKeyVal, go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]
-  iapply H
-  · ipureintro
-    exact ⟨go!"pkg/v3/traceutil.TraceKey", rfl⟩
-  inext
-  iapply HΦ
-  ipureintro
-  left; rfl
-
 /-- **etcd's `Put` handler meets etcd's `Put` spec in the server's auth mode** (`grpcHandlerOkMd`;
 from `put_end_to_endM`, at no lower bound of the published auth index): a run, with its slot, the
 runtime's context, an id credit the server mints (`□ |==> idCred ρ.ids 1`, `srvStarted`'s), the

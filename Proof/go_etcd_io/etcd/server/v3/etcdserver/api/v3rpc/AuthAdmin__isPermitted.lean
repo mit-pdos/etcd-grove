@@ -54,7 +54,8 @@ theorem v3rpc.AuthAdmin.isPermitted.wp_proof
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply (hAI s (GoInterface.ok ai) E.RD E.authMode cca ctx cd n tok)
+  ihave #HdaAI := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx
+  wp_apply (hAI s (GoInterface.ok ai) E.RD E.authMode cca ctx n tok)
     $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -, #Hz, #Hne, -⟩
   · iframe #
   ihave #Herr := authApplyErrIs_apply _ $$ Herr0

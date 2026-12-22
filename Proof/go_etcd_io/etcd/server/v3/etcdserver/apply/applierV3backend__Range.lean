@@ -4,6 +4,7 @@ txn's restated `Range.spec`, at the writer's read update, `envAus`.)
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__Range
 public import Spec.context.TODO
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
@@ -35,6 +36,7 @@ theorem apply.applierV3backend.Range.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hRange : txn.Range.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Range.spec (GF := GF) (hG := hG) := by
+  have hRange := txn.Range.spec_ctx hRange
   intro E Ch p r rq o log info
   wp_start as ⟨#Hb, Htt, Hpre⟩
   iunfold apply.applyTok at Htt

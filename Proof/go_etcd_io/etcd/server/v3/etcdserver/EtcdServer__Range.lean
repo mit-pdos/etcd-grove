@@ -4,6 +4,7 @@ counterpart); the request path's unit 3b (2026-10-12).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiLemmas
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Range
@@ -273,7 +274,7 @@ set_option hygiene false in
 /-- From `doSerialize` on (E3s): the check at the reader's lower bound (`HIRP` a `permCheck3Lb`), the
 read at the model (no-mode N3 m5a: at either auth setting; until then also `range_tail`, auth off). -/
 local macro "range_tailOn" : tactic => `(tactic| (
-  wp_apply (hDS ctx2 _ tok _ _
+  wp_apply (hDS ctx2 tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
     iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
@@ -537,6 +538,7 @@ theorem EtcdServer.Range.wp_proof
     (hRStr : RangeRequest.String.spec (GF := GF) (hG := hG))
     (hSize : proto.Size.spec (GF := GF) (hG := hG)) :
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
+  have hRange := txn.Range.spec_ctx hRange
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany
   wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, %Hvst, #Hdep, #HF⟩
   imod machineClockLb_min with #Hmclk
@@ -660,7 +662,7 @@ theorem EtcdServer.Range.wp_proof
   iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2⟩
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2W, -, -, -, #Hlibw2⟩
   · iframe #
     isplitr
     · iapply Hctr1 $$ Hct
@@ -671,6 +673,8 @@ theorem EtcdServer.Range.wp_proof
     ipureintro
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
+  ihave #Hctx2 := Hctx2W $$ Hctx1t
+  ihave #HdaDS := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx2
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   ihave #HtokC2 : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
@@ -703,8 +707,10 @@ theorem EtcdServer.Range.wp_proof
     rw [← hM]; iexact HLb
   ihave #Hpub' : auth.authPubLbM (GF := GF) (.on γa) n $$ []
   · rw [← hM]; iexact Hpub
-  ihave #HisRead' := HisRead
-  iunfold isReadNotify at HisRead'
+  ihave #HpkR : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  ihave #HisRead' := isReadNotify_ctx _ _ _ $$ HpkR HisRead
+  iunfold isReadNotifyCtx at HisRead'
   have Hser : o.base.serializable = ser := by subst Ho; rfl
   -- `if !r.Serializable { err = s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
   -- { return nil, err } }`, joined (`wp_join`): falling through, at a log `logR` the read opens at

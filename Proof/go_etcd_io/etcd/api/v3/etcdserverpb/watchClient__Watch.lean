@@ -86,7 +86,7 @@ theorem watchClient.Watch.wp_proof
     iexists _
     simp only [show sint.Z (W64 0) = 0 from rfl]
     iframe Hd0
-    ipureintro; exact hcs
+    ipureintro; exact Or.inl hcs
   inext
   iintro %cs %err ⟨Hlt, Hres⟩
   wp_auto

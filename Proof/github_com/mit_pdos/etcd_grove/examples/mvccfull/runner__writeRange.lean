@@ -96,6 +96,7 @@ theorem runner.writeRange.wp_proof
   wp_start as ⟨Hks, Hh, Hrd, Hlb, Hcmp, Htx, Htrc, Hp, Hq⟩
   icases (persistent_entails_right (hsh.2.2.1 tw γk trace (.write σ pend))) $$ Htx with ⟨%Hsht, Htx⟩
   obtain ⟨tty, tv, rfl, -, -, hRangeC, -, -, -, -⟩ := Hsht
+  have hRangeC := mvcc.api.Txn.Range.contract_ctx _ _ hRangeC
   obtain ⟨hl2, hc1, hcr⟩ := reach_bounds σ hreach
   have hPrev := pendOk_rev hok
   iunfold runnerKeys at Hks

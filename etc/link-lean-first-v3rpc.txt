@@ -106,6 +106,9 @@ grpc_GenericServerStream__Recv:
 grpc_GenericServerStream__Send:
 grpc_GenericServerStream__Context:
 _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
+# (#101 item 7) the generated handler of the KV service's server-streaming `RangeStream` (rpc_grpc.pb.go:
+# `RecvMsg` of the one request, then `srv.(KVServer).RangeStream(m, &grpc.GenericServerStream{...})`)
+_KV_RangeStream_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 _Lease_LeaseKeepAlive_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
 EtcdServer__Backend: @

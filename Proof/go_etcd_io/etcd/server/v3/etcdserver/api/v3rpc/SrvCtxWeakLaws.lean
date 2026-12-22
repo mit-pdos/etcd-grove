@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WrapperMd
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.context.LibKeysChain
 public import Proof.net.http.NetCtx
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 
 @[expose] public section
@@ -255,6 +256,43 @@ theorem v3rpc.wrapperNetCtx (l : Loc) (c ci : GoInterfaceOk) :
   isplitl []
   · iapply v3rpc.valueAt_cc; iframe #
   · iapply v3rpc.valueAt_cc; iframe #
+
+/-- `TraceKey{}` is no `*int` key (Perennial's side condition of `ctxValueFrom`). -/
+theorem traceutil.traceKeyVal_notIntPtr :
+    _root_.Perennial.context.notIntPtrKey traceutil.traceKeyVal := by
+  intro ki h
+  simp only [GoInterface.ok.injEq] at h
+  subst h
+  unfold go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty
+  simp
+
+/-- **etcd's stream wrapper carries no trace** (#101 item 7): from `ci`'s chain form at
+`TraceKey{}` (`srvRawStreamIs`'s, `srvRawStreamIs_trace`) through the `WithCancel` child `c`
+(`ctxValueFrom ci c`) and the wrapper's promoted `Value` (`v3rpc.valueAt_cc`), as
+`v3rpc.wrapperNetCtx`. -/
+theorem v3rpc.wrapperTrace (l : Loc) (c ci : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗
+      _root_.Perennial.context.ctxValueFrom ci c ∗
+      _root_.Perennial.context.ctxValue ci traceutil.traceKeyVal (· = GoInterface.nil) ⊢
+      traceutil.ctxTraceIs (v3rpc.ccCtx l) none := by
+  iintro ⟨#Hpkg, #Hf, #Hfrom, #Htr⟩
+  ihave #Hc : _root_.Perennial.context.ctxValue c traceutil.traceKeyVal (· = GoInterface.nil) $$ []
+  · iunfold _root_.Perennial.context.ctxValueFrom at Hfrom
+    iapply Hfrom
+    · ipureintro; exact traceutil.traceKeyVal_notIntPtr
+    iexact Htr
+  ihave #Hv := context.valueAt_of_ctxValue c traceutil.traceKeyVal (· = GoInterface.nil) $$ [$Hpkg $Hc]
+  ihave #Hw := v3rpc.valueAt_cc l c traceutil.traceKeyVal (· = GoInterface.nil) $$ [$Hf $Hv]
+  iunfold context.valueAt at Hw
+  unfold traceutil.ctxTraceIs
+  iintro !> %Φ HΦ
+  iapply Hw
+  inext
+  iintro %v %hv
+  iapply HΦ
+  ipureintro
+  left; exact hv
 
 end laws
 

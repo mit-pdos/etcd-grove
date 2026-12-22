@@ -41,11 +41,17 @@ local macro "notify_nc_clause" : tactic => `(tactic| (
   icases HQ with ⟨%err, #He, #HerrE, #HrE, #Hor⟩
   icases Hor with (%Hne | #Hfz)
   · wp_auto
-    iapply HΦ; iunfold readReader; iframe Hrr HerrE HrE; iintro %h; exact absurd h Hne
+    iapply HΦ; iunfold readReader; iframe Hrr Htok
+    isplitr
+    · ileft; iframe HerrE HrE
+    iintro %h; exact absurd h Hne
   · imod read_frozenOk_readIndexOk γn γr c $$ Hfz Hlb with #Hok
     imod read_frozenOk_served γn γr c k g $$ Hfz Hlb Hidx with #Hsv
     wp_auto
-    iapply HΦ; iunfold readReader; iframe Hrr HerrE HrE; iintro -; iframe Hok Hsv))
+    iapply HΦ; iunfold readReader; iframe Hrr Htok
+    isplitr
+    · ileft; iframe HerrE HrE
+    iintro -; iframe Hok Hsv))
 
 set_option hygiene false in
 /-- The server's `Done()` case of the final `select`: `ErrStopped`. -/
@@ -60,16 +66,15 @@ local macro "notify_done_clause" : tactic => `(tactic| (
   iintro ⟨-, -⟩
   ihave ⟨%eS, #HeS, #HaS⟩ := errVarLeaf_get _ $$ HStop
   wp_auto
-  iapply HΦ; iunfold readReader; iframe Hrr HaS
+  iapply HΦ; iunfold readReader; iframe Hrr Htok
   isplitr
-  · iunfold readErrIs; iright; iright; ileft; iexact HeS
+  · ileft; iframe HaS; iunfold readErrIs; iright; iright; ileft; iexact HeS
   iintro %h; cases h))
 
-theorem read.Read.LinearizableReadNotify.wp_proof
-    (hED : context.ErrDone.spec (GF := GF) (hG := hG)) :
+theorem read.Read.LinearizableReadNotify.wp_proof :
     read.Read.LinearizableReadNotify.spec (GF := GF) (hG := hG) := by
-  intro r γr ctx cd c g Q F
-  wp_start as ⟨#Hpre, #Hctx, #Hc, Hrr, #HsQ, #HdQ⟩
+  intro r γr κ ctx cd c g Q F
+  wp_start as ⟨#Hpre, #Hctx, Htok, #Hc, Hrr, #HsQ, #HdQ⟩
   iunfold isReadPre at Hpre
   icases Hpre with ⟨%srv, %wc, %γw, #Hsf, #Hdone, #Hwcf, #Hbag, #Hinv⟩
   iunfold readReader at Hrr
@@ -122,15 +127,16 @@ theorem read.Read.LinearizableReadNotify.wp_proof
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   wp_auto
-  iunfold mvcc.txnCtx at Hctx
-  icases Hctx with (#Hnil | #Hcctx)
-  · -- a context whose `Done()` is `nil`: never done
-    iunfold mvcc.doneNil at Hnil
-    wp_apply Hnil
-    wp_apply HD as %chS #HchS
-    icases HchS with ⟨%QS, #HchS⟩
-    iunfold bcastChan at HchS
-    icases HchS with ⟨%γS, #HchS⟩
+  ihave #HDn := mvcc.reqCtx_Done κ false ctx cd $$ Hctx
+  wp_apply HDn as %chD #HdD
+  wp_apply HD as %chS #HchS
+  icases HchS with ⟨%QS, #HchS⟩
+  iunfold bcastChan at HchS
+  icases HchS with ⟨%γS, #HchS⟩
+  iunfold mvcc.reqDone at HdD
+  icases HdD with (%Hnil | ⟨⟨%γD, #HcD⟩, -, #HE⟩)
+  · -- `Done()` is `nil`: never done
+    subst Hnil
     wp_apply_core chan.wp_select_blocking_nil
     iapply BigAndL.bigAndL_cons.2
     isplit
@@ -143,20 +149,14 @@ theorem read.Read.LinearizableReadNotify.wp_proof
     · ileft; notify_done_clause
     iapply BigAndL.bigAndL_nil.2
     itrivial
-  · ihave #Hcctx' := Hcctx
-    iNamed Hcctx'
-    wp_apply HDone as %chD %γD #HcD
-    wp_apply HD as %chS #HchS
-    icases HchS with ⟨%QS, #HchS⟩
-    iunfold bcastChan at HchS
-    icases HchS with ⟨%γS, #HchS⟩
+  · ihave #HEw := mvcc.ctxErrDone_wp κ ctx cd $$ HE
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2
     isplit
     · notify_nc_clause
     iapply BigAndL.bigAndL_cons.2
     isplit
-    · -- the context done: its error
+    · -- the context done: its error (`return ctx.Err()`), the context's own
       simp only [chan.blockingClausePre]
       iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, chD, γD
       isplitr
@@ -164,43 +164,13 @@ theorem read.Read.LinearizableReadNotify.wp_proof
       isplitr
       · iapply context.isContextDone_is_chan $$ HcD
       iapply context.isContextDone_receive _ _ _ _ $$ HcD
-      iintro ⟨#HPD, #HCC⟩
+      iintro ⟨-, #HCC⟩
       wp_auto
-      wp_apply hED ctx cd $$ [HCC] as %cerr ⟨%Htyped, #Hcv⟩
-      · iframe #
-      cases cerr with
-      | nil => exact absurd Htyped (by simp [context.isTypedErr])
-      | ok ce =>
-        icases Hcv with (#Hcv | #Hcv)
-        · ihave #Ha := errVar_applyErrIs _ (GoInterface.ok ce) $$ HCan
-          ihave #Ha' : applyErrIs (GF := GF) (GoInterface.ok ce) $$ []
-          · iapply Ha; iexists ce; iframe Hcv; ipureintro; rfl
-          ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
-          · iPkgInit
-          iapply HΦ; iunfold readReader; iframe Hrr Ha'
-          isplitr
-          · iunfold readErrIs; iright; ileft
-            iapply context.isCtxErr_of_Canceled $$ Pctx Hcv
-          iintro %h; cases h
-        · icases HDE with ⟨%eD, #HeD, %HDl, #HDm⟩
-          icombine Hcv HeD gives %Hce
-          cases Hce
-          obtain ⟨hl, hIs, hty, hkey, hG, hF⟩ := HDl
-          -- (errors-is-deadline) `DeadlineExceeded`'s value is `deadlineExceededError{}`
-          ihave #PctxD : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
-          · iPkgInit
-          ihave %HdeD := deadlineExceeded_deTypedErr _ $$ PctxD HeD
-          -- (reflect-ext) `DeadlineExceeded`'s value is `deadlineExceededError{}`: `errReflOk`
-          ihave %HvD := deadlineExceeded_value _ $$ PctxD HeD
-          ihave #Ha := applyErrIs_valLeaf _ hl hIs hty hkey hG hF HdeD
-            (by cases HvD; exact go_etcd_io.etcd.cache.v3.errReflOk_deadline _) $$ HDm
-          ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
-          · iPkgInit
-          iapply HΦ; iunfold readReader; iframe Hrr Ha
-          isplitr
-          · iunfold readErrIs; iright; ileft
-            iapply context.isCtxErr_of_DeadlineExceeded $$ Pctx HeD
-          iintro %h; cases h
+      wp_apply HEw $$ [$HCC $Htok] as %cerr ⟨%Hne, #Hce, -, Htok⟩
+      iapply HΦ; iunfold readReader; iframe Hrr Htok
+      isplitr
+      · iright; iexact Hce
+      iintro %h; exact absurd h Hne
     iapply BigAndL.bigAndL_cons.2
     isplit
     · notify_done_clause

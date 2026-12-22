@@ -84,7 +84,8 @@ theorem EtcdServer.checkLeaseTimeToLiveKeys.wp_proof
   (try wp_auto)
   -- `authInfo, err := s.AuthInfoFromCtx(ctx)`
   ihave %Hon := enabledVerdictFrom_true_isOn E.authMode n $$ Hen
-  wp_apply (hAI s _ E.RD E.authMode cca ctx cd n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, #Hae, -⟩
+  ihave #HdaAI := auth.ctxDoneAny_of_txnCtx _ _ $$ Hctx
+  wp_apply (hAI s _ E.RD E.authMode cca ctx n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, #Hae, -⟩
   · iframe #
   ihave #Herr := authApplyErrIs_apply _ $$ Herr0
   (try wp_auto)

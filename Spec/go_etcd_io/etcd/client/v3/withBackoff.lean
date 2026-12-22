@@ -25,7 +25,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `withBackoff(bf)` of a backoff function that returns (`backoffOkT`: lent a level-0 thread token;
 since 2026-11-24, prove-ps2-clientrdlock, it took `backoffOk`'s, which implies it) returns a
-`retryOption` whose closure writes `backoffFunc` (`optApplyOk`). -/
+`retryOption` whose closure writes `backoffFunc` (`optApplyOk`), keeping the retry policy and the
+maximum (`optApplyKeep · true (some none)`, #101 item 7). -/
 abbrev withBackoff.spec : Prop :=
   ∀ (bf : GoFunc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ backoffOkT bf }}

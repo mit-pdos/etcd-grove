@@ -10,6 +10,7 @@ within the total (`rstream.lpOk`). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__rangeStream
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
@@ -54,8 +55,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     (hAdj : adjustChunkLimit.spec (GF := GF) (hG := hG))
     (HpL : mvcc.api.persistent.law (GF := GF)) (HrL : mvcc.api.mvccState_reachable.law (GF := GF)) :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr ctx cd t r o rs Ψ Ξ F C
-  wp_start as ⟨#Hsrv, #Hrd, Hmr, Hlr, #Hctx, #Hct, Hto, Hr, %Hvst, #HF, #Hsend, HC, #HW⟩
+  intro s E ρ γr κ ctx cd t r o rs Ψ Ξ F C
+  wp_start as ⟨#Hsrv, #Hrd, Hmr, Hlr, #Hctx, Htok, #Hct, Hto, Hr, %Hvst, #HF, #Hsend, HC, #HW⟩
   ihave #Hrd' := Hrd
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%w, #Hw⟩
@@ -71,10 +72,6 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
   icases Hsrv' with ⟨⟨%v, #Hv⟩, -⟩
   iunfold srvReqFieldsAtM at Hv
   icases Hv with ⟨-, -, -, -, -, #Hmrb, -⟩
-  ihave Hinit : (srvInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩
-  ihave #HCtxE := applyErrIs_of_isCtxErr $$ Hpkg
   ihave #Papply : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
   · iPkgInit
   ihave #HaInit : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
@@ -108,15 +105,12 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       iframe HK Hlim Hrev
       iframe #
       ipureintro; exact ⟨Ho, Hkb, Hend⟩
-    wp_apply (hRange ctx cd false w.lg w.kv E.γ r (DFrac.own 1) o false (some t) false
-        (srvApi.kvReadAtG E.Nx E.Cp E.γs F)) $$ [Hmr Hto HAU Hreq]
-      as %respv %trv %errv ⟨Hmr, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, -, -⟩
-    · iframe # Hmr Hreq
+    wp_apply (hRange κ ctx cd false w.lg w.kv E.γ r (DFrac.own 1) o false (some t) false
+        (srvApi.kvReadAtG E.Nx E.Cp E.γs F)) $$ [Hmr Htok Hto HAU Hreq]
+      as %respv %trv %errv ⟨Hmr, Htok, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, -, -⟩
+    · iframe # Hmr Hreq Htok
       isplitl [Hto]
       · simp only [traceutil.ownTraceOpt]; iexact Hto
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      isplitr
-      · itrivial
       isplitr
       · ipureintro; exact Hvst
       iunfold srvApi.auRead at HAU
@@ -134,17 +128,18 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       show W64 ((σ.log.length - 1 : Nat) : Int) = W64 ((σ.log.length : Int) - 1)
       congr 1
       omega
-    ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev o false $$ []
+    ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev o false
+        κ.errIs $$ []
     · rw [← hrev]; iexact Hres
     rcases errv with ei | _
-    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs respv (GoInterface.ok ei) _ _ _ o false
-        (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres'
+    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_reqErrIs κ respv (GoInterface.ok ei) _ _ _ o false
+        (by intro h; cases h) $$ HFut HCmp Hres'
       ihave #HeR := rangeReadErr_of_result respv (GoInterface.ok ei) _ _ _ o false
         (by intro h; cases h) $$ Hres'
       dsimp only
       wp_auto
       iapply HΦ
-      iframe Hmr Hlr
+      iframe Hmr Hlr Htok
       isplitl [Hto]
       · iexists false; iexact Hto
       isplitl [Hreq]
@@ -168,16 +163,29 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       ihave %Hv0nn := typedPointsto_not_null _ _ _ $$ «$v0»
       ihave %Hr0nn := typedPointsto_not_null _ _ _ $$ «$r0»
       iStructNamed «$v0»
-      iclear state sizeCache unknownFields
+      ihave HuHpbH : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+          $$ [state sizeCache unknownFields HuHpbH] with #HpbH
+      · iframe
       ipersist Revision
       iStructNamed «$r0»
-      iclear state sizeCache unknownFields
+      ihave HuHpbR : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.RangeResponse _ _ _ _ [] _ (ufWire_nil _)
+          $$ [state sizeCache unknownFields HuHpbR] with #HpbR
+      · iframe
       ipersist Header
       ipersist Kvs
       ipersist More
       ipersist Count
+      ihave %Ha0nn := typedPointsto_not_null _ _ _ $$ «$a0»
       iStructNamed «$a0»
-      iclear state sizeCache unknownFields
+      ihave HuHpbS : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.RangeStreamResponse _ _ _ _ [] _ (ufWire_nil _)
+          $$ [state sizeCache unknownFields HuHpbS] with #HpbS
+      · iframe
       ipersist RangeResponse
       ihave #Hnil : (slice.nil ↦*□ ([] : List Loc)) $$ []
       · iapply ownSlice_nil
@@ -189,8 +197,10 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · iunfold rangeChunkOk
         isplitl [ClusterId MemberId RaftTerm LeaderId]
         · iunfold rangeChunkM
-          iexists «$r0_ptr», slice.nil, []
-          iframe RangeResponse Kvs Hnil
+          iexists «$r0_ptr», slice.nil, [], []
+          iframe RangeResponse Kvs Hnil HpbS HpbR
+          isplitr
+          · ipureintro; exact Ha0nn
           isplitr
           · ipureintro; exact Hr0nn
           isplitr
@@ -198,11 +208,15 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
             isplitr
             · ipureintro; rfl
             imodintro; iintro %i %q %w %hq; simp at hq
+          isplitr
+          · iapply BigSepL2.bigSepL2_nil.2; iempintro
+          isplitr
+          · ipureintro; intro k hk; cases hk
           isplitl [ClusterId MemberId RaftTerm LeaderId]
-          · iexists «$v0_ptr»; iframe Header Revision
+          · iexists «$v0_ptr»; iframe Header Revision HpbH
             isplitr
             · ipureintro; exact Hv0nn
-            iexists _, _, _, _; iframe ClusterId MemberId RaftTerm LeaderId
+            iunfold hdrIdsOwn; iexists _, _, _, _; iframe ClusterId MemberId RaftTerm LeaderId
           isplitr
           · iexact More
           iexact Count
@@ -221,7 +235,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       wp_apply HS $$ [HΨ] as %errs HΞ
       · iexact HΨ
       iapply HΦ
-      iframe Hmr Hlr
+      iframe Hmr Hlr Htok
       isplitl [Hto]
       · iexists false; iexact Hto
       isplitl [Hreq]
@@ -260,12 +274,13 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       "HK" ∷ r.[etcdserverpb.RangeRequest, go!"Key"] ↦ ksl ∗ "#Hkc" ∷ ksl ↦*□ kc ∗
       "Hlim" ∷ r.[etcdserverpb.RangeRequest, go!"Limit"] ↦ lp ∗
       "Hrev" ∷ r.[etcdserverpb.RangeRequest, go!"Revision"] ↦ R ∗
-      "Hmr" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hlr" ∷ srvLgReader s ∗ "Hto" ∷ traceutil.ownTrace t false ∗
+      "Hmr" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hlr" ∷ srvLgReader s ∗ "Htok" ∷ κ.tok ∗
+      "Hto" ∷ traceutil.ownTrace t false ∗
       "HC" ∷ C osv k false ∗ "#Hph" ∷ rangeLoopPh E F o ph k kc R lp hrv osv ∗
       "%Hcur" ∷ ⌜sint.Z ksl.len < 2 ^ 63 - 1 ∧ rstream.cursorOk o kc⌝) $$
-        [count headerRev HK Hlim Hrev Hmr Hlr Hto HC]
+        [count headerRev HK Hlim Hrev Hmr Hlr Htok Hto HC]
     · iexists 0, k0, ksl, rev0, rstream.lp0 o, (zero_val w64 : w64), none, none
-      iframe count headerRev HK Hlim Hrev Hmr Hlr Hto HC Hks
+      iframe count headerRev HK Hlim Hrev Hmr Hlr Htok Hto HC Hks
       isplitr
       · iunfold rangeLoopPh
         isplitr
@@ -289,15 +304,12 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       iframe HK Hlim Hrev
       iframe #
       ipureintro; exact ⟨by rw [Ho]; rfl, Hcur.1, Hend⟩
-    wp_apply (hRange ctx cd false w.lg w.kv E.γ r (DFrac.own 1) (rstream.pageOp o kc R lp) false
-        (some t) false (srvApi.kvReadAtG E.Nx E.Cp E.γs fl)) $$ [Hmr Hto HAU Hreq]
-      as %respv %trv %errv ⟨Hmr, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, -, -⟩
-    · iframe # Hmr Hreq
+    wp_apply (hRange κ ctx cd false w.lg w.kv E.γ r (DFrac.own 1) (rstream.pageOp o kc R lp) false
+        (some t) false (srvApi.kvReadAtG E.Nx E.Cp E.γs fl)) $$ [Hmr Htok Hto HAU Hreq]
+      as %respv %trv %errv ⟨Hmr, Htok, Hreq, %Htrv, Hto, %Hteq, %σ, Hq, %Hreach, #Hres, Hhdr, #Hrt, -⟩
+    · iframe # Hmr Hreq Htok
       isplitl [Hto]
       · simp only [traceutil.ownTraceOpt]; iexact Hto
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      isplitr
-      · itrivial
       isplitr
       · ipureintro; exact Hvst
       iunfold srvApi.auRead at HAU
@@ -316,18 +328,18 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       congr 1
       omega
     ihave #Hres' : txn.rangeResult respv errv σ.log (W64 ((σ.log.length : Int) - 1)) σ.crev
-        (rstream.pageOp o kc R lp) false $$ []
+        (rstream.pageOp o kc R lp) false κ.errIs $$ []
     · rw [← hrev]; iexact Hres
     rcases errv with ei | _
-    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs respv (GoInterface.ok ei) _ _ _ _ false
-        (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres'
+    · ihave ⟨%Hrn0, #HeE⟩ := rangeResult_reqErrIs κ respv (GoInterface.ok ei) _ _ _ _ false
+        (by intro h; cases h) $$ HFut HCmp Hres'
       ihave #HeR := rangeReadErr_of_result respv (GoInterface.ok ei) _ _ _ _ false
         (by intro h; cases h) $$ Hres'
       dsimp only
       wp_auto
       wp_for_post
       iapply HΦ
-      iframe Hmr Hlr
+      iframe Hmr Hlr Htok
       isplitl [Hto]
       · iexists false; iexact Hto
       isplitl [Hreq]
@@ -348,6 +360,12 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
     · cases Herr
     iunfold txn.rangeResponseIs at Hresp
     icases Hresp with ⟨%Hrnn, %h, %sl, %ps, #Hh, %Hhnn, #Hhr, #Hkvs, #Hsl, #Hkvsis, #Hmore, #Hcount⟩
+    ihave #Hrt' : txn.rangeRespRt respv $$ []
+    · iunfold txn.rangeRtIf at Hrt
+      icases Hrt with (%Hne | #Hrt)
+      · exact absurd rfl Hne
+      · iexact Hrt
+    ihave ⟨%cs, #Hcs, %Hcsu⟩ := rangeRespRt_kvs respv sl ps $$ Hrt' Hkvs Hsl
     iunfold txn.rangeRequestAt at Hreq
     icases Hreq with ⟨-, %ksl', %esl', %kc', %e', %R', %lp', %order', %target', %ser', %ko', %co', %minM',
       %maxM', %minC', %maxC', HK, -, -, -, Hlim, Hrev, -, -, -, -, -, -, -, -, -, %Hop, -, -⟩
@@ -468,16 +486,29 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       ihave %Hhvnn := typedPointsto_not_null _ _ _ $$ Hhv
       ihave %Houtnn := typedPointsto_not_null _ _ _ $$ «$r0»
       iStructNamed Hhv
-      iclear state sizeCache unknownFields
+      ihave HuHpbH : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+          $$ [state sizeCache unknownFields HuHpbH] with #HpbH
+      · iframe
       ipersist Revision
       iStructNamed «$r0»
-      iclear state sizeCache unknownFields
+      ihave HuHpbR : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.RangeResponse _ _ _ _ [] _ (ufWire_nil _)
+          $$ [state sizeCache unknownFields HuHpbR] with #HpbR
+      · iframe
       ipersist Header
       ipersist Kvs
       ipersist More
       ipersist Count
+      ihave %Ha0nn := typedPointsto_not_null _ _ _ $$ «$a0»
       iStructNamed «$a0»
-      iclear state sizeCache unknownFields
+      ihave HuHpbS : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.RangeStreamResponse _ _ _ _ [] _ (ufWire_nil _)
+          $$ [state sizeCache unknownFields HuHpbS] with #HpbS
+      · iframe
       ipersist RangeResponse
       ihave Hch : rangeChunkOk E F o osv k sv
           ⟨kvs, some (sv1'.hdr, W64 ((k + kvs.length : Nat) : Int), false)⟩ «$a0_ptr» $$
@@ -485,15 +516,19 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · iunfold rangeChunkOk
         isplitl [ClusterId MemberId RaftTerm LeaderId]
         · iunfold rangeChunkM
-          iexists outp, sl, ps
-          iframe RangeResponse Kvs Hsl Hkvsis
+          iexists outp, sl, ps, cs
+          iframe RangeResponse Kvs Hsl Hkvsis HpbS HpbR Hcs
+          isplitr
+          · ipureintro; exact Ha0nn
           isplitr
           · ipureintro; exact Houtnn
+          isplitr
+          · ipureintro; exact Hcsu
           isplitl [ClusterId MemberId RaftTerm LeaderId]
-          · iexists «$r0_ptr»; iframe Header Revision
+          · iexists «$r0_ptr»; iframe Header Revision HpbH
             isplitr
             · ipureintro; exact Hhvnn
-            iexists _, _, _, _; iframe ClusterId MemberId RaftTerm LeaderId
+            iunfold hdrIdsOwn; iexists _, _, _, _; iframe ClusterId MemberId RaftTerm LeaderId
           isplitr
           · iexact More
           iexact Count
@@ -513,7 +548,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · wp_auto
         wp_for_post
         iapply HΦ
-        iframe Hmr Hlr
+        iframe Hmr Hlr Htok
         isplitl [Hto]
         · iexists false; iexact Hto
         isplitl [HK Hlim Hrev]
@@ -522,7 +557,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · wp_auto
         wp_for_post
         iapply HΦ
-        iframe Hmr Hlr
+        iframe Hmr Hlr Htok
         isplitl [Hto]
         · iexists false; iexact Hto
         isplitl [HK Hlim Hrev]
@@ -593,10 +628,10 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         iunfold rangeStreamReadOk at Hsv1'
         icases Hsv1' with ⟨#Hfl1, -, -, %Hq1⟩
         ihave HAU2 := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs sv1'.log $$ HkS Hfl1
-        wp_apply (hCount ctx cd w.lg w.kv E.γ nk esl (v.key ++ [W8 0]) e (rstream.rpin o sv1') (some trv)
-            false (srvApi.kvReadAtG E.Nx E.Cp E.γs sv1'.log)) $$ [Hmr Hto HAU2]
-          as %rem %cerr ⟨Hmr, ⟨%tr2, Hto, %Htr2⟩, %σc, Hqc, %Hreachc, Hcres⟩
-        · iframe # Hmr
+        wp_apply (hCount κ ctx cd w.lg w.kv E.γ nk esl (v.key ++ [W8 0]) e (rstream.rpin o sv1') (some trv)
+            false (srvApi.kvReadAtG E.Nx E.Cp E.γs sv1'.log)) $$ [Hmr Htok Hto HAU2]
+          as %rem %cerr ⟨Hmr, Htok, ⟨%tr2, Hto, %Htr2⟩, %σc, Hqc, %Hreachc, Hcres⟩
+        · iframe # Hmr Htok
           isplitl [Hto]
           · simp only [traceutil.ownTraceOpt]; iexact Hto
           isplitr
@@ -616,7 +651,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -625,7 +660,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           isplitr
           · ipureintro; intro h; cases h
           isplitr
-          · iapply errVar_applyErrIs _ _ $$ HFut
+          · iapply reqErrIs_apply
+            iapply errVar_applyErrIs _ _ $$ HFut
             iexists ef; iframe Hef; ipureintro; rfl
           isplitr
           · iunfold rangeReadErr; ileft; iexists ef; iframe Hef; ipureintro; rfl
@@ -635,7 +671,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -644,7 +680,8 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           isplitr
           · ipureintro; intro h; cases h
           isplitr
-          · iapply errVar_applyErrIs _ _ $$ HCmp
+          · iapply reqErrIs_apply
+            iapply errVar_applyErrIs _ _ $$ HCmp
             iexists ec; iframe Hec; ipureintro; rfl
           isplitr
           · iunfold rangeReadErr; iright; ileft; iexists ec; iframe Hec; ipureintro; rfl
@@ -668,16 +705,29 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         ihave %Hhvnn := typedPointsto_not_null _ _ _ $$ Hhv
         ihave %Houtnn := typedPointsto_not_null _ _ _ $$ «$r0»
         iStructNamed Hhv
-        iclear state sizeCache unknownFields
+        ihave HuHpbH : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+            $$ [state sizeCache unknownFields HuHpbH] with #HpbH
+        · iframe
         ipersist Revision
         iStructNamed «$r0»
-        iclear state sizeCache unknownFields
+        ihave HuHpbR : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        imod pbMsg_alloc etcdserverpb.RangeResponse _ _ _ _ [] _ (ufWire_nil _)
+            $$ [state sizeCache unknownFields HuHpbR] with #HpbR
+        · iframe
         ipersist Header
         ipersist Kvs
         ipersist More
         ipersist Count
+        ihave %Ha0nn := typedPointsto_not_null _ _ _ $$ «$a0»
         iStructNamed «$a0»
-        iclear state sizeCache unknownFields
+        ihave HuHpbS : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        imod pbMsg_alloc etcdserverpb.RangeStreamResponse _ _ _ _ [] _ (ufWire_nil _)
+            $$ [state sizeCache unknownFields HuHpbS] with #HpbS
+        · iframe
         ipersist RangeResponse
         ihave Hch : rangeChunkOk E F o osv k sv
             ⟨kvs, some (sv1'.hdr, W64 ((k + kvs.length : Nat) : Int) + rem, true)⟩ «$a0_ptr» $$
@@ -685,15 +735,19 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · iunfold rangeChunkOk
           isplitl [ClusterId MemberId RaftTerm LeaderId]
           · iunfold rangeChunkM
-            iexists _, sl, ps
-            iframe RangeResponse Kvs Hsl Hkvsis
+            iexists _, sl, ps, cs
+            iframe RangeResponse Kvs Hsl Hkvsis HpbS HpbR Hcs
+            isplitr
+            · ipureintro; exact Ha0nn
             isplitr
             · ipureintro; exact Houtnn
+            isplitr
+            · ipureintro; exact Hcsu
             isplitl [ClusterId MemberId RaftTerm LeaderId]
-            · iexists «$r0_ptr»; iframe Header Revision
+            · iexists «$r0_ptr»; iframe Header Revision HpbH
               isplitr
               · ipureintro; exact Hhvnn
-              iexists _, _, _, _; iframe ClusterId MemberId RaftTerm LeaderId
+              iunfold hdrIdsOwn; iexists _, _, _, _; iframe ClusterId MemberId RaftTerm LeaderId
             isplitr
             · iexact More
             iexact Count
@@ -713,7 +767,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -722,7 +776,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]
@@ -737,13 +791,22 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       · -- a chunk before the last
         ihave %Houtnn := typedPointsto_not_null _ _ _ $$ «$r0»
         iStructNamed «$r0»
-        iclear state sizeCache unknownFields
+        ihave HuHpbR : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        imod pbMsg_alloc etcdserverpb.RangeResponse _ _ _ _ [] _ (ufWire_nil _)
+            $$ [state sizeCache unknownFields HuHpbR] with #HpbR
+        · iframe
         ipersist Header
         ipersist Kvs
         ipersist More
         ipersist Count
+        ihave %Ha0nn := typedPointsto_not_null _ _ _ $$ «$a0»
         iStructNamed «$a0»
-        iclear state sizeCache unknownFields
+        ihave HuHpbS : (slice.nil ↦* ([] : List w8)) $$ []
+        · iapply ownSlice_nil
+        imod pbMsg_alloc etcdserverpb.RangeStreamResponse _ _ _ _ [] _ (ufWire_nil _)
+            $$ [state sizeCache unknownFields HuHpbS] with #HpbS
+        · iframe
         ipersist RangeResponse
         have Hmid := fun hx : rangeExact o sv =>
           rstream.chunk_more_mid o sv hx hco kc R' lp k (Hsvp.2.2 hx).2.1 kvs ((Hsvp.2.2 hx).1 ▸ Hsrv') Hif
@@ -751,10 +814,14 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · iunfold rangeChunkOk
           isplitr
           · iunfold rangeChunkM
-            iexists «$r0_ptr», sl, ps
-            iframe RangeResponse Kvs Hsl Hkvsis
+            iexists «$r0_ptr», sl, ps, cs
+            iframe RangeResponse Kvs Hsl Hkvsis HpbS HpbR Hcs
+            isplitr
+            · ipureintro; exact Ha0nn
             isplitr
             · ipureintro; exact Houtnn
+            isplitr
+            · ipureintro; exact Hcsu
             isplitr
             · iexact Header
             isplitr
@@ -773,7 +840,7 @@ theorem EtcdServer.rangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         · wp_auto
           wp_for_post
           iapply HΦ
-          iframe Hmr Hlr
+          iframe Hmr Hlr Htok
           isplitl [Hto]
           · iexists false; iexact Hto
           isplitl [HK Hlim Hrev]

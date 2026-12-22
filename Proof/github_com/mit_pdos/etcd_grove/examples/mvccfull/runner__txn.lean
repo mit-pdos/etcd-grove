@@ -162,6 +162,7 @@ theorem runner.txn.wp_proof
         subst Hσr
         ihave %Htxs := hsh.2.2.1 tx v.ι.kv trc (.read (σOf ks ops v.ops)) $$ Htx
         obtain ⟨tty, tv, htx, hTRev, hTFR, hTRange, -, -, -, hTEnd⟩ := Htxs
+        have hTRange := mvcc.api.Txn.Range.contract_ctx _ _ hTRange
         subst htx
         (try wp_auto)
         wp_apply (hTRev v.ι.kv trc (.read (σOf ks ops v.ops))) $$ [Htx] as Htx
@@ -517,6 +518,7 @@ theorem runner.txn.wp_proof
     icases (persistent_entails_right (hsh.2.2.1 t1 v.ι.kv trc (.read (σOf ks ops v.ops)))) $$ Htx
       with ⟨%Hsh1, Htx⟩
     obtain ⟨ty1, v1, rfl, hRev1, -, hRange1, -, -, hCh1, hEnd1⟩ := Hsh1
+    have hRange1 := mvcc.api.Txn.Range.contract_ctx _ _ hRange1
     (try wp_auto)
     have hcurlt : sint.nat (W64 (revAfter ks ops v.ops : Int)) < ms.length := by
       have : sint.nat (W64 (revAfter ks ops v.ops : Int)) =

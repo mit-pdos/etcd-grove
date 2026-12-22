@@ -103,6 +103,8 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "kVClient.Compact", "_KV_Compact_Handler", "KV_Compact_FullMethodName",
   # (#101 item 7) the stub's server-streaming `RangeStream`, its method name and its client stream's alias
   "kVClient.RangeStream", "KV_RangeStream_FullMethodName", "KV_RangeStreamClient",
+  # (#101 item 7) the generated server-side handler of `RangeStream`
+  "_KV_RangeStream_Handler",
   # unit P3b (the server end of the gRPC boundary): the generated server-side handlers of the KV
   # service's unary methods (`rpc_grpc.pb.go`: decode, then the interceptor or the service's
   # method) and their method names; the registration `RegisterKVServer` and its `ServiceDesc`

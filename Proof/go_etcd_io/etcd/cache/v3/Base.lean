@@ -45,6 +45,7 @@ public import Proof.crypto.tls.PkgInit
 public import Proof.google_golang_org.protobuf.PkgInit
 -- (#81 K-a1) grpc's `encoding/proto` codec imports `protoadapt` (`messageV2Of`): its package facts
 public import Proof.google_golang_org.protobuf.protoadapt.Base
+public import Proof.github_com.golang.protobuf.proto.Base
 -- (#85, 2026-12-04) etcdserverpb's `HashKV*.JSONModel*` (jsongen's same-package methods) call jsoncodec
 public import Net.Proof.models_lab.jsoncodec.Base
 -- (phase 7 S2 core) grpc imports `encoding/base64` (`encodeMetadataHeader`): its package fact
@@ -1785,7 +1786,11 @@ abbrev rpctypesInit : IProp GF :=
     (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCInvalidClientAPIVersion ↦□ GoInterface.ok e ∗
       statusErrOk (GoInterface.ok e)) ∗
     (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNoLeader ↦□ GoInterface.ok e ∗
-      statusErrOk (GoInterface.ok e)) ∗
+      statusErrOk (GoInterface.ok e) ∗
+      -- (#101 item 7, ledger 2026-12-21 "stream context (4)") a `*status.Error`, a pointer
+      -- (`status.Error.spec`'s post): what a stream context's no-leader error needs to reach `togRPCError`
+      ⌜e.ty = go.GoType.PointerType google_golang_org.grpc.internal.status.Error.ty ∧
+        errors.IsPointerError e⌝) ∗
     globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataClientAPIVersionKey ↦□ go!"client-api-version" ∗
     globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataRequireLeaderKey ↦□ go!"hasleader" ∗
     globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.MetadataHasLeader ↦□ go!"true" ∗

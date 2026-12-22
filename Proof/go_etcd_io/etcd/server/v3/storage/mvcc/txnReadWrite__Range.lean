@@ -27,19 +27,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.txnReadWrite.Range.wp_proof
     (hRange : mvcc.metricsTxnWrite.Range.spec (GF := GF) (hG := hG)) :
     mvcc.txnReadWrite.Range.spec (GF := GF) (hG := hG) := by
-  intro trace trw s γ log rev ctx cd todo key endk k e ro crev Z
-  wp_start as ⟨Hro, #Hctx, #Hk, #He⟩
+  intro trace trw s γ log rev κ ctx cd todo key endk k e ro crev Z
+  wp_start as ⟨Hro, #Hctx, Hκ, #Hk, #He⟩
   iunfold mvcc.isRoTxnWrite at Hro
   icases Hro with ⟨%mw, Hf, Htx⟩
   (try wp_auto)
   ihave Htx : mvcc.isTxn mw s γ trace (.read log rev) crev Z $$ [Htx]
   · simp only [mvcc.isTxn]; iexact Htx
-  wp_apply (hRange trace mw s γ (.read log rev) ctx cd todo key endk k e ro crev Z)
-    $$ [$Hpkg $Htx $Hctx $Hk $He] as %r %err ⟨%Hr, Htx, Hout⟩
+  wp_apply (hRange trace mw s γ (.read log rev) κ ctx cd todo key endk k e ro crev Z)
+    $$ [$Hpkg $Htx $Hctx $Hκ $Hk $He] as %r %err ⟨%Hr, Hκ, Htx, Hout⟩
   (try wp_auto)
   simp only [mvcc.isTxn, mvcc.TxnKind.readLog, mvcc.TxnKind.readRev]
   iapply HΦ
-  iframe Hout
+  iframe Hout Hκ
   isplitl []
   · ipureintro; exact Hr
   iunfold mvcc.isRoTxnWrite

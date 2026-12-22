@@ -21,6 +21,7 @@ backend at the hook `f` (`txn.kvBackend γ q B P f`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.SoleWriter
@@ -129,7 +130,7 @@ theorem range_rangeSel [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] 
   wp_start_folded as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, Hnd, #Hlg, %Hvs, Hau⟩
   ihave %Hset := rangeRequestIs_sortSet r o $$ Hr
   ihave #HrAt := (rangeRequestIs_at r o).mp $$ Hr
-  iapply (wp_Range ctx cd nd lg kv γ r DFrac.discard o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
+  iapply (txn.Range.spec_ctx wp_Range ctx cd nd lg kv γ r DFrac.discard o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
   · iframe # ∗
     ipureintro; exact Hvs
   inext

@@ -76,7 +76,11 @@ theorem EtcdServer.checkLeaseRenew.wp_proof
   | true =>
   (try wp_auto)
   -- `authInfo, err := s.AuthInfoFromCtx(ctx)`
-  wp_apply (hAI s _ E.RD E.authMode cca ctx cd n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -⟩
+  ihave #HdaAI : auth.ctxDoneAny ctx $$ []
+  · icases Hctx with (#Hc | #Hc)
+    · iapply auth.ctxDoneAny_of_txnCtx _ _ $$ Hc
+    · iapply auth.ctxDoneAny_of_srvCtxWeak _ _ $$ Hc
+  wp_apply (hAI s _ E.RD E.authMode cca ctx n tok) $$ [$HRD] as %a %err ⟨HRD, Ha, #Herr0, #Hb, -⟩
   · iframe #
   ihave #Herr := authApplyErrIs_apply _ $$ Herr0
   (try wp_auto)

@@ -336,7 +336,7 @@ theorem nrErr_rangeKeysErr (e : GoInterface) :
       mvcc.rangeKeysErr e -∗ nrErr e := by
   iintro #Pa #Hk
   iunfold mvcc.rangeKeysErr at Hk
-  icases Hk with ⟨-, ⟨%ii, %inner, %He, #Hw⟩, -⟩
+  icases Hk with ⟨-, ⟨%ii, %inner, %He, #Hw, -⟩, -⟩
   subst He
   iapply nrErr_of_errorfWrap ii inner _
     (by unfold authRefusalMsgs; decide) (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide)
