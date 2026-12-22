@@ -35,7 +35,7 @@ private theorem batchMeta_nodata_cr (γk : KVNames) (A : List EntryModel) (m : E
 private theorem ilModel_keepsRestE_cr (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
     (hk : keepsRestE m) : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
   obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
-  exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
+  exact noRestChangeE γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
 
 /-- The writer agreement's step at a skip (`skip_done_writerQ`'s, alone). -/
 theorem restLinkAt_skip (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState) (i : w64)

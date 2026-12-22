@@ -803,26 +803,36 @@ def noAuthEnable (c₀ : w64) (A : List EntryModel) : Prop :=
   ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
     uint.Z c₀ < uint.Z m.index → apply.dispatchKind rq ≠ .authEnable
 
-/-- **No admin entry above `c₀`** (no-mode N3 m5a amendment, 2026-12-06: the KV invariant's clause at
-the auth setting `false`): no normal entry of `A` above `c₀` decodes to a request `dispatch` applies as
-an admin step (`adminDispatchKind`). It gives the fold's auth state unchanged (`kvRaftOfOn_noAdmin`),
+/-- **The kinds no client of a deployment without auth sends**: the admin steps (`adminDispatchKind`) and (#102 item 5)
+the auth queries. -/
+def authOffKind (k : apply.ReqKind) : Bool :=
+  adminDispatchKind k || match k with
+    | .authUserGet | .authUserList | .authRoleGet | .authRoleList | .authStatus => true
+    | _ => false
+
+theorem authOffKind_admin {k : apply.ReqKind} (h : authOffKind k = false) : adminDispatchKind k = false := by
+  unfold authOffKind at h; rw [Bool.or_eq_false_iff] at h; exact h.1
+
+/-- **No admin entry and no auth query above `c₀`** (no-mode N3 m5a amendment, 2026-12-06: the KV invariant's clause at
+the auth setting `false`; #102 item 5, the queries): no normal entry of `A` above `c₀` decodes to a request `dispatch`
+applies as an admin step or an auth query (`authOffKind`). It gives the fold's auth state unchanged (`kvRaftOfOn_noAdmin`),
 and `noAuthEnable` (`noAuthEnable_of_noAdminAbove`). -/
 def noAdminAbove (c₀ : w64) (A : List EntryModel) : Prop :=
   ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
-    uint.Z c₀ < uint.Z m.index → adminDispatchKind (apply.dispatchKind rq) = false
+    uint.Z c₀ < uint.Z m.index → authOffKind (apply.dispatchKind rq) = false
 
 /-- No admin entry, so no `AuthEnable`. -/
 theorem noAuthEnable_of_noAdminAbove (c₀ : w64) (A : List EntryModel) (h : noAdminAbove c₀ A) :
     noAuthEnable c₀ A := by
   intro m hm rq ht hd hdec hi hk
   have h2 := h m hm rq ht hd hdec hi
-  rw [hk] at h2; cases h2
+  rw [hk] at h2; exact absurd h2 (by decide)
 
 /-- `noAdminAbove`, one entry on. -/
 theorem noAdminAbove_snoc (c₀ : w64) (A : List EntryModel) (e : EntryModel)
     (h : noAdminAbove c₀ A)
     (he : ∀ rq, e.typ = W32 0 → e.data ≠ [] → apply.irrDecode e.data = some rq →
-      adminDispatchKind (apply.dispatchKind rq) = false) :
+      authOffKind (apply.dispatchKind rq) = false) :
     noAdminAbove c₀ (A ++ [e]) := by
   intro m hm rq ht hd hdec hi
   rw [List.mem_append, List.mem_singleton] at hm
@@ -847,7 +857,7 @@ theorem kvRaftOfOn_noAdmin (c₀ : w64) (ch : apply.Chain) :
           · rfl
           · split
             · rename_i ha
-              have h2 := hA m List.mem_cons_self rq hc.1 hc.2 hdec ha.1
+              have h2 := authOffKind_admin (hA m List.mem_cons_self rq hc.1 hc.2 hdec ha.1)
               rw [ha.2] at h2; cases h2
             · split <;> rfl
         · rfl
@@ -869,7 +879,7 @@ theorem noAuthEnable_claimMask {c₀ c : w64} {A : List EntryModel} (h : noAuthE
 theorem noAdminAbove_claimMask {c₀ c : w64} {A : List EntryModel} (h : noAdminAbove c₀ A) :
     noAdminAbove c₀ (claimMaskFrom c₀ c A) :=
   claimMaskFrom_forall (P := fun m => ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
-      uint.Z c₀ < uint.Z m.index → adminDispatchKind (apply.dispatchKind rq) = false) h
+      uint.Z c₀ < uint.Z m.index → authOffKind (apply.dispatchKind rq) = false) h
     (fun _ _ _ _ hd => absurd rfl hd)
 
 /-- **An admin step other than `AuthEnable` keeps the flag** (`AuthDisable` clears it, which a

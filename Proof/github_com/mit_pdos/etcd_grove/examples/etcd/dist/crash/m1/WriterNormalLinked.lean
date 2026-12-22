@@ -91,7 +91,7 @@ theorem writerLink_lbRead (γil : GName) (γ : ApplyNames) (γr : ReadNames) (γ
 theorem ilModel_keepsRestE (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel) (hk : keepsRestE m) :
     ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
   obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
-  exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
+  exact noRestChangeE γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
 
 /-- (2026-12-14, #92 7705547907) **The lease-primary claim put at the installed writer's link**: `srvLink_lpPut`
 inside the writer link (the rest link untouched; the state does not move). -/

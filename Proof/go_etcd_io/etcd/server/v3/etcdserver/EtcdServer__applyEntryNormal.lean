@@ -104,6 +104,51 @@ theorem plainOrCmpG_of_entryOn (lm : lease.Mode) (rq : apply.IRRModel)
   · exact ⟨Or.inl (Or.inr (Or.inl hg)), fun h => adminKindOk_nonGrant rq h hg.2.1⟩
   · exact ⟨Or.inl (Or.inr (Or.inr (Or.inl hr))), fun h => adminKindOk_nonRevoke rq h hr.2.1⟩
 
+/-- **A request of no query kind is no auth query** (#102 item 5). -/
+theorem authQueryOf_none_of_kind (rq : apply.IRRModel)
+    (h : ∀ k, (k = .authUserGet ∨ k = .authUserList ∨ k = .authRoleGet ∨ k = .authRoleList ∨ k = .authStatus) →
+      apply.dispatchKind rq ≠ k) : apply.authQueryOf rq = none := by
+  unfold apply.authQueryOf
+  cases hk : apply.dispatchKind rq <;> first | rfl | exact absurd hk (h _ (by simp))
+
+theorem authQueryOf_none_of_eq (rq : apply.IRRModel) {k : apply.ReqKind} (hk : apply.dispatchKind rq = k)
+    (h : k ≠ .authUserGet ∧ k ≠ .authUserList ∧ k ≠ .authRoleGet ∧ k ≠ .authRoleList ∧ k ≠ .authStatus) :
+    apply.authQueryOf rq = none := by
+  subst hk
+  apply authQueryOf_none_of_kind
+  rintro k (rfl | rfl | rfl | rfl | rfl)
+  exacts [h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2]
+
+theorem authQueryOf_none_of_putget (rq : apply.IRRModel) (h : putgetKind (apply.dispatchKind rq)) :
+    apply.authQueryOf rq = none := by
+  rcases h with h | h | h | h | h <;> exact authQueryOf_none_of_eq rq h (by decide)
+
+theorem authQueryOf_none_of_admin (rq : apply.IRRModel) (h : apply.adminKindOk rq) : apply.authQueryOf rq = none := by
+  apply authQueryOf_none_of_kind
+  rintro k (rfl | rfl | rfl | rfl | rfl) hk <;> unfold apply.adminKindOk at h <;> rw [hk] at h <;> exact h
+
+theorem not_authQueryOk_of_none {rq : apply.IRRModel} (h : apply.authQueryOf rq = none) : ¬ apply.authQueryOk rq := by
+  intro h'
+  have h1 := h'.1
+  rw [h] at h1
+  exact absurd h1 (by decide)
+
+/-- An entry the generic apply arms cover is no auth query. -/
+theorem authQueryOf_none_of_plainG (lm : lease.Mode) (rq : apply.IRRModel) (h : plainOrCmpG lm rq ∨ kvCover rq) :
+    apply.authQueryOf rq = none := by
+  have hc : kvCover rq → apply.authQueryOf rq = none := by
+    intro h
+    apply authQueryOf_none_of_kind
+    rintro k (rfl | rfl | rfl | rfl | rfl) hk <;> unfold kvCover at h <;> rw [hk] at h <;> exact h
+  rcases h with ((h | h) | h | h | h | h) | h
+  · exact hc (kvCover_of_plainCover rq h)
+  · exact authQueryOf_none_of_eq rq h.1.1 (by decide)
+  · exact authQueryOf_none_of_eq rq h.2.1 (by decide)
+  · exact authQueryOf_none_of_eq rq h.2.1 (by decide)
+  · exact authQueryOf_none_of_eq rq h.1 (by decide)
+  · exact authQueryOf_none_of_eq rq h.1 (by decide)
+  · exact hc h
+
 /-- **`Apply`'s rest image at `v3 = false`** (R2d'a A3, DRAFT): the request's attribute write
 (`restAfter … false`), whatever the outcome, for a request of a committed entry's shape. -/
 theorem restOutA_false (lm : lease.Mode) (rq : apply.IRRModel) (x x' : apply.ApplyKV)
@@ -646,6 +691,8 @@ local macro "trig_on" : tactic => `(tactic| (
     · iexact HtA
     isplitr
     · iexact HpR
+    isplitr
+    · iexact HqA
     iframe HAu
     ipureintro; exact Hwfl
   iunfold appliedWit
@@ -1438,7 +1485,7 @@ every entry the apply thread applies, the restart's replay included (both are en
 theorem kv_log_noAdmin_off (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
       ⌜γk.au = false → ∀ m ∈ B, m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-        adminDispatchKind (apply.dispatchKind rq) = false⌝ := by
+        authOffKind (apply.dispatchKind rq) = false⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
   icases Hinv with ⟨#Hinv, -⟩
@@ -1457,7 +1504,7 @@ theorem kv_log_noAdmin_off (γ : ServerRaftNames) (γk : KVNames) (B : List Entr
   have habove := srvIdxOkW_above γ.ai0 γk.c0 L Hp.1 Hok.2.2.2.1
   refine srv_entry_transfer γ.ai0 B L
     (fun m => m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      adminDispatchKind (apply.dispatchKind rq) = false) ?_ ?_ ?_ HBi Hp.2.2 ?_
+      authOffKind (apply.dispatchKind rq) = false) ?_ ?_ ?_ HBi Hp.2.2 ?_
   · intro m m' he h ht hd rq hdec
     have h1 := congrArg LogEntry.type he
     have h2 := congrArg LogEntry.data he
@@ -2251,7 +2298,7 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
           (claimSkips_iff_revokeSkipped Htyp hdata hdec (decide_eq_true hv).symm).mpr hrs
         have hk : apply.dispatchKind rq = .leaseRevoke := hsk.2.1
         have hgr : revokePropOk E.lm rq := by
-          rcases Hpe Htyp hdata rq hdec with ((hpL | hg | hr | hl | haGet) | ⟨hadm, -⟩) | hcp
+          rcases Hpe Htyp hdata rq hdec with ((hpL | hg | hr | hl | haGet) | ⟨hadm, -⟩) | hcp | hqr
           · rcases hpL with hp | ⟨-, -, -, hk' | ⟨hk', -⟩⟩
             · exact absurd hk (plainOrCmp_nonLease rq (Or.inl hp.1)).2
             · rw [hk'] at hk; cases hk
@@ -2262,12 +2309,14 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
           · rw [haGet.1] at hk; cases hk
           · exact (adminKindOk_nonRevoke rq hadm hk).elim
           · rw [hcp.1.1] at hk; cases hk
+          · exact absurd hk (authQueryOk_other rq hqr).2.2.2.1
         have hr := hgr.2
         have hna : apply.needAdminPermission rq = false := hr.2.1
         have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inl hgr))
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_nonRevoke rq h hk)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonRevoke rq h hk,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hk (by decide))⟩)
         ihave HFSE : E.FS $$ [HFS]
         · rw [HEo.1]; iexact HFS
         ihave #HSp : apply.ciSplit E iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -2359,6 +2408,8 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out := authTie_skip sa x.log _ rq out hsk
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hk (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         iunfold auth.latestResC at HL
@@ -2528,7 +2579,8 @@ local macro "apply_alarm_get" chan:term:max prep:tactic finish:tactic : tactic =
   have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inr (Or.inr hl)))
   icases HtokA with ⟨Htok, -⟩
   have hrq' : apply.rqOk E.lm x.log rq :=
-    hrq.resolve_right (fun h => by unfold apply.adminKindOk at h; rw [hl.1] at h; exact h)
+    hrq.resolve_right (not_or.2 ⟨fun h => by unfold apply.adminKindOk at h; rw [hl.1] at h; exact h,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hl.1 (by decide))⟩)
   -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
   ihave HFSE : E.FS $$ [HFS]
   · rw [HEo.1]; iexact HFS
@@ -2624,6 +2676,8 @@ local macro "apply_alarm_get" chan:term:max prep:tactic finish:tactic : tactic =
     authTie_nonAuthKV sa x.log _ rq out (by rw [hl.1]; rfl)
   ihave #HpR : putRejTie ar rq sa out $$ []
   · iapply (putRejTie_nonPut ar rq sa out (by rw [hl.1]; decide))
+  ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+  · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hl.1 (by decide)))
   ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
   · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
   ihave HFS : srvFS s $$ [HFS]
@@ -2725,7 +2779,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
-    imod kv_log_noAdmin_off γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hna0
+    imod kv_log_noAdmin_off γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hoff0
+    have Hna0 := fun hau m hm ht hd rq hdec => authOffKind_admin (Hoff0 hau m hm ht hd rq hdec)
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvs`'s `lm = E.lm`)
     have Hpe : plainEntryOn E.lm m := by
       obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
@@ -2801,14 +2856,15 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
       · iunfold apply.applyTok; iexact Hmr
       -- (N3 3a-ii) a compaction (in the compaction mode) joins the generic arm (`plainOrCmpG_of_cmpOn`)
       have hgen : ((plainOrCmpG E.lm rq ∨ kvCover rq) ∧ ¬ apply.adminKindOk rq) ∨
-          (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-        rcases Hpe Htyp hdata rq hdec with (hpl0 | hadm) | hcp
+          (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ apply.authQueryOk rq := by
+        rcases Hpe Htyp hdata rq hdec with (hpl0 | hadm) | hcp | hqr
         · exact Or.inl (plainOrCmpG_of_entryOn E.lm rq hpl0)
-        · exact Or.inr hadm
+        · exact Or.inr (Or.inl hadm)
         · exact Or.inl (plainOrCmpG_of_cmpOn E.lm rq hcp)
-      rcases hgen with ⟨hpl, hnadm⟩ | ⟨hadm, hns⟩
+        · exact Or.inr (Or.inr hqr)
+      rcases hgen with ⟨hpl, hnadm⟩ | ⟨hadm, hns⟩ | hqr
       · -- a plain request, a grant, a revocation or a compaction: `apply.Apply`, nothing written
-        have hrq' : apply.rqOk E.lm x.log rq := hrq.resolve_right hnadm
+        have hrq' : apply.rqOk E.lm x.log rq := hrq.resolve_right (not_or.2 ⟨hnadm, not_authQueryOk_of_none (authQueryOf_none_of_plainG E.lm rq hpl)⟩)
         ihave #Hcp : apply.certPreV false E x.chain rq x.log $$ []
         · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
         ihave HFSE : E.FS $$ [HFS]
@@ -2967,7 +3023,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨#HkIg, -, #HrIg, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie, %Hgate⟩
   -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
-  imod kv_log_noAdmin_off γr.raft γr.kv (A ++ [m]) $$ HkIg HrIg HAm with %Hna0
+  imod kv_log_noAdmin_off γr.raft γr.kv (A ++ [m]) $$ HkIg HrIg HAm with %Hoff0
+  have Hna0 := fun hau m hm ht hd rq hdec => authOffKind_admin (Hoff0 hau m hm ht hd rq hdec)
   -- (2026-12-12, ledger ae1048086e) a normal entry comes after the boot log (`srvMemCover`'s guard)
   ihave %HGb := srvBootPast_normal_inv γr.raft k0 A m Htyp $$ [HrIg HAm]
   · iframe HrIg HAm
@@ -3185,7 +3242,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
       · iapply isPkgInit_access $$ Papp
       icases Hai with ⟨-, -, #Hev⟩
       ihave ⟨%f, %Hfb, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr A $$ HRS
-      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr | hpr | hget) | ⟨hadm, hns⟩) | hcp
+      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr | hpr | hget) | ⟨hadm, hns⟩) | hcp | hqr
       rotate_left
       · -- (auth-lease S3a §6) a grant: `apply.Apply` (the auth layer passes a grant through), the
         -- log kept, the table the model's step (`kvEntryOn_grant`)
@@ -3195,7 +3252,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inl hgr)
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_nonGrant rq h hg.1)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonGrant rq h hg.1,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hg.1 (by decide))⟩)
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
         ihave HFSE : E.FS $$ [HFS]
         · rw [HEo.1]; iexact HFS
@@ -3360,6 +3418,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           authTie_nonAuthKV sa x.log _ rq out (by rw [hg.1]; rfl)
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hg.1]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hg.1 (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -3405,7 +3465,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inl hgr))
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_nonRevoke rq h hk)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonRevoke rq h hk,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hk (by decide))⟩)
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
         ihave HFSE : E.FS $$ [HFS]
         · rw [HEo.1]; iexact HFS
@@ -3562,6 +3623,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hk]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hk (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         iunfold auth.latestResC at HL
@@ -3612,7 +3675,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inr (Or.inl hpr)))
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => by unfold apply.adminKindOk at h; rw [hl.1] at h; exact h)
+          hrq.resolve_right (not_or.2 ⟨fun h => by unfold apply.adminKindOk at h; rw [hl.1] at h; exact h,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hl.1 (by decide))⟩)
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
         ihave HFSE : E.FS $$ [HFS]
         · rw [HEo.1]; iexact HFS
@@ -3749,6 +3813,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           authTie_nonAuthKV sa x.log _ rq out (by rw [hl.1]; rfl)
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hl.1]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hl.1 (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -3797,7 +3863,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hnl := plainOrCmp_nonLease rq hpC
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_nonCmp rq h hk)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonCmp rq h hk,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hk (by decide))⟩)
         imod kv_entry_claim_on γr.raft γr.kv A m $$ HkI' HrI' HAm with %Hcl
         have Hxl' : x.log = kvModel γr.kv A := by unfold kvModel; rw [← Hxl]
         ihave #HA0 := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ HAm
@@ -3894,6 +3961,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           authTie_nonAuthKV sa x.log _ rq out (by unfold apply.authKVKind; rw [hk]; rfl)
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hcp.1.1]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hcp.1.1 (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -3912,6 +3981,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
         ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         tail_on sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
+      · -- QUERYARM
+        sorry
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or
         -- transaction (`plainReqL`); the arms read only `kvCover`'s facts
         obtain ⟨-, hna, hpk⟩ := plainReqL_facts _ rq hpL
@@ -3921,7 +3992,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           constructor <;> intro hk <;> rw [hk] at h <;> exact h.elim
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_notPutget rq h hpk)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_notPutget rq h hpk,
+            not_authQueryOk_of_none (authQueryOf_none_of_putget rq hpk)⟩)
         ihave #Hgpq := srvGrantIf_perm E rq (fun h => absurd h hnl.1) $$ HGI
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
         ihave HFSE : E.FS $$ [HFS]
@@ -4076,6 +4148,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo' (fun o b h => (HXL o b h).2)
           ihave #HpR : putRejTie ar rq sa out $$ []
           · iapply (putRejTie_of_why E.authMode γa hM hs sa Hhl ar rq x.log out HXo') $$ HpW
+          ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+          · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_putget rq hpk))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           iunfold auth.latestResC at HL
@@ -4175,6 +4249,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> rfl)
           ihave #HpR : putRejTie ar rq sa out $$ []
           · iapply (putRejTie_nonPut ar rq sa out (fun h => by rw [h] at hkv'; simp [apply.isKVKind] at hkv'))
+          ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+          · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_putget rq hpk))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HFS : srvFS s $$ [HFS]
@@ -4287,6 +4363,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
           ihave #HpR : putRejTie ar rq sa out $$ []
           · iapply (putRejTie_nonPut ar rq sa out (by rw [hka]; decide))
+          ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+          · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hka (by decide)))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HAR := Hcl $$ %hs' %sa Hfu Htie %Hsa'.1 HT Htp
@@ -4393,6 +4471,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna)))).1
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (fun h => by have hn := adminKindOk_nonAuthKV rq hadm; rw [h] at hn; exact absurd hn (by decide)))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_admin rq hadm))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · rw [← hsa]; iexact HtA0
         ihave HAR := Hcl $$ %hs' %sa' Hfu Htie %Hsa'.1 HT Htp
@@ -4416,7 +4496,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
 theorem revokeSkipped_nonRevocable {c₀ c : w64} {m : EntryModel} {lm : lease.Mode}
     (hlm : lm ≠ .revocable) (hpe : plainEntryOn lm m) (hrs : revokeSkipped c₀ c m) : False := by
   obtain ⟨ht, hd, -, rq, hdec, hk, -⟩ := hrs
-  rcases hpe ht hd rq hdec with ((hpL | hg | hr | hp | haGet) | ⟨hadm, -⟩) | hcp
+  rcases hpe ht hd rq hdec with ((hpL | hg | hr | hp | haGet) | ⟨hadm, -⟩) | hcp | hqr
   · have h := kvCover_of_plainReqL _ rq hpL
     unfold kvCover at h; rw [hk] at h; exact h.elim
   · have h := hg.2.1
@@ -4428,6 +4508,7 @@ theorem revokeSkipped_nonRevocable {c₀ c : w64} {m : EntryModel} {lm : lease.M
   · unfold apply.adminKindOk at hadm; rw [hk] at hadm; exact hadm
   · have h := hcp.1.1
     rw [hk] at h; cases h
+  · exact absurd hk (authQueryOk_other rq hqr).2.2.2.1
 
 set_option maxHeartbeats 5200000 in
 /-- Normal entries at the installed writer. The guarded admin path can
@@ -4551,7 +4632,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
-    imod kv_log_noAdmin_off γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hna0
+    imod kv_log_noAdmin_off γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hoff0
+    have Hna0 := fun hau m hm ht hd rq hdec => authOffKind_admin (Hoff0 hau m hm ht hd rq hdec)
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvs`'s `lm = E.lm`)
     have Hpe : plainEntryOn E.lm m := by
       obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
@@ -4619,14 +4701,15 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
       · iunfold apply.applyTok; iexact Hmr
       -- (N3 3a-ii) a compaction (in the compaction mode) joins the generic arm (`plainOrCmpG_of_cmpOn`)
       have hgen : ((plainOrCmpG E.lm rq ∨ kvCover rq) ∧ ¬ apply.adminKindOk rq) ∨
-          (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-        rcases Hpe Htyp hdata rq hdec with (hpl0 | hadm) | hcp
+          (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ apply.authQueryOk rq := by
+        rcases Hpe Htyp hdata rq hdec with (hpl0 | hadm) | hcp | hqr
         · exact Or.inl (plainOrCmpG_of_entryOn E.lm rq hpl0)
-        · exact Or.inr hadm
+        · exact Or.inr (Or.inl hadm)
         · exact Or.inl (plainOrCmpG_of_cmpOn E.lm rq hcp)
-      rcases hgen with ⟨hpl, hnadm⟩ | ⟨hadm, hns⟩
+        · exact Or.inr (Or.inr hqr)
+      rcases hgen with ⟨hpl, hnadm⟩ | ⟨hadm, hns⟩ | hqr
       · -- a plain request, a grant, a revocation or a compaction: `apply.Apply`, nothing written
-        have hrq' : apply.rqOk E.lm x.log rq := hrq.resolve_right hnadm
+        have hrq' : apply.rqOk E.lm x.log rq := hrq.resolve_right (not_or.2 ⟨hnadm, not_authQueryOk_of_none (authQueryOf_none_of_plainG E.lm rq hpl)⟩)
         ihave #Hcp : apply.certPreV false E x.chain rq x.log $$ []
         · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
         ihave HFSE : E.FS $$ [HFS]
@@ -4827,7 +4910,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
   iunfold srvKVInvs at Hkvi'
   icases Hkvi' with ⟨#HkIg, -, #HrIg, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie, %Hgate⟩
   -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
-  imod kv_log_noAdmin_off γr.raft γr.kv (A ++ [m]) $$ HkIg HrIg HAm with %Hna0
+  imod kv_log_noAdmin_off γr.raft γr.kv (A ++ [m]) $$ HkIg HrIg HAm with %Hoff0
+  have Hna0 := fun hau m hm ht hd rq hdec => authOffKind_admin (Hoff0 hau m hm ht hd rq hdec)
   -- (k0) `c0 ≤ ai0` from `kvInv`, for `NormalClusterOps` `k0` transport
   ihave Hkc0U : |={⊤}=> ⌜uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0⌝ $$ []
   · ihave #HkI0 := HkIg
@@ -5050,7 +5134,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
       · iapply isPkgInit_access $$ Papp
       icases Hai with ⟨-, -, #Hev⟩
       ihave ⟨%f, %Hfb, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr A $$ HRS
-      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr | hpr | hget) | ⟨hadm, hns⟩) | hcp
+      rcases Hpe Htyp hdata rq hdec with ((hpL | hgr | hgr | hpr | hget) | ⟨hadm, hns⟩) | hcp | hqr
       rotate_left
       · exact absurd ⟨hlm.2 (by rw [hlmE]; exact hgr.1), hdata, rq, hdec, hgr⟩ hg
       · exact absurd ⟨hlm.1 (hlmE.trans hgr.1), hdata, rq, hdec, hgr, hrs⟩ hractive
@@ -5063,7 +5147,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         have hpG : plainOrCmpG E.lm rq := Or.inr (Or.inr (Or.inr (Or.inl hpr)))
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => by unfold apply.adminKindOk at h; rw [hl.1] at h; exact h)
+          hrq.resolve_right (not_or.2 ⟨fun h => by unfold apply.adminKindOk at h; rw [hl.1] at h; exact h,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hl.1 (by decide))⟩)
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
         ihave HFSE : E.FS $$ [HFS]
         · rw [HEo.1]; iexact HFS
@@ -5220,6 +5305,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           authTie_nonAuthKV sa x.log _ rq out (by rw [hl.1]; rfl)
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hl.1]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hl.1 (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -5282,7 +5369,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         have hnl := plainOrCmp_nonLease rq hpC
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_nonCmp rq h hk)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_nonCmp rq h hk,
+            not_authQueryOk_of_none (authQueryOf_none_of_eq rq hk (by decide))⟩)
         imod kv_entry_claim_on γr.raft γr.kv A m $$ HkI' HrI' HAm with %Hcl
         have Hxl' : x.log = kvModel γr.kv A := by unfold kvModel; rw [← Hxl]
         ihave #HA0 := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ HAm
@@ -5379,6 +5467,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           authTie_nonAuthKV sa x.log _ rq out (by unfold apply.authKVKind; rw [hk]; rfl)
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (by rw [hcp.1.1]; decide))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hcp.1.1 (by decide)))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
         ihave HFS : srvFS s $$ [HFS]
@@ -5400,6 +5490,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           Htyp hdata hdec (decide_eq_true hv) Hstep0.1 Hxch Hxcr
         tail_onG sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
           (skip_metadata γr.kv A m rq hdec (hcrStep.symm.trans (Hne.2.2.1.trans Hxcr)) Hne.1)
+      · -- QUERYARM
+        sorry
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or
         -- transaction (`plainReqL`); the arms read only `kvCover`'s facts
         obtain ⟨-, hna, hpk⟩ := plainReqL_facts _ rq hpL
@@ -5409,7 +5501,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           constructor <;> intro hk <;> rw [hk] at h <;> exact h.elim
         icases HtokA with ⟨Htok, -⟩
         have hrq' : apply.rqOk E.lm x.log rq :=
-          hrq.resolve_right (fun h => adminKindOk_notPutget rq h hpk)
+          hrq.resolve_right (not_or.2 ⟨fun h => adminKindOk_notPutget rq h hpk,
+            not_authQueryOk_of_none (authQueryOf_none_of_putget rq hpk)⟩)
         ihave #Hgpq := srvGrantIf_perm E rq (fun h => absurd h hnl.1) $$ HGI
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
         ihave HFSE : E.FS $$ [HFS]
@@ -5566,6 +5659,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo' (fun o b h => (HXL o b h).2)
           ihave #HpR : putRejTie ar rq sa out $$ []
           · iapply (putRejTie_of_why E.authMode γa hM hs sa Hhl ar rq x.log out HXo') $$ HpW
+          ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+          · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_putget rq hpk))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           iunfold auth.latestResC at HL
@@ -5667,6 +5762,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
               rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> rfl)
           ihave #HpR : putRejTie ar rq sa out $$ []
           · iapply (putRejTie_nonPut ar rq sa out (fun h => by rw [h] at hkv'; simp [apply.isKVKind] at hkv'))
+          ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+          · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_putget rq hpk))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HFS : srvFS s $$ [HFS]
@@ -5781,6 +5878,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
           ihave #HpR : putRejTie ar rq sa out $$ []
           · iapply (putRejTie_nonPut ar rq sa out (by rw [hka]; decide))
+          ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+          · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_eq rq hka (by decide)))
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HAR := Hcl $$ %hs' %sa Hfu Htie %Hsa'.1 HT Htp
@@ -5902,6 +6001,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna)))).1
         ihave #HpR : putRejTie ar rq sa out $$ []
         · iapply (putRejTie_nonPut ar rq sa out (fun h => by have hn := adminKindOk_nonAuthKV rq hadm; rw [h] at hn; exact absurd hn (by decide)))
+        ihave #HqA : apply.authQueryAr ar rq sa out $$ []
+        · iapply (apply.authQueryAr_other ar rq sa out (authQueryOf_none_of_admin rq hadm))
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · rw [← hsa]; iexact HtA0
         ihave HAR := Hcl $$ %hs' %sa' Hfu Htie %Hsa'.1 HT Htp

@@ -2552,7 +2552,7 @@ package's, so `applyEntryNormal`'s NOSPACE branch is dead for admin entries too.
 theorem server_apply_admin_not_nospace_on
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (γa : auth.AuthNames)
     (M : auth.AuthMode) (hs : List auth.AuthState) (rq : EtcdGrove.apply.IRRModel)
-    (log : mvcc.Log) (ar : Loc) (k : Prop) (out : EtcdGrove.apply.ApplyOut) :
+    (log : mvcc.Log) (ar : Loc) (k : Prop) (out : EtcdGrove.apply.ApplyOut) (hka : EtcdGrove.apply.adminKindOk rq) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars ⊢
       EtcdGrove.apply.applyResultIs rq true log ar out -∗
@@ -2562,7 +2562,7 @@ theorem server_apply_admin_not_nospace_on
       (⌜ar = null⌝ ∨ ∃ err : GoInterface,
         structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
         notNoSpaceErr err) :=
-  applyResultIs_notNoSpaceAdmin Own γa M hs rq log ar k out
+  applyResultIs_notNoSpaceAdmin Own γa M hs rq log ar k out hka
 
 end applyStateOn
 
