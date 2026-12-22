@@ -157,7 +157,10 @@ theorem etcdhttp.healthMux_handlerOk (H : http.HttpNet GF) (hMux : http.mux_hand
         _root_.Perennial.net.http.ServeMux.ty) #m) := by
   iintro ⟨Hm, #Hr, #HL⟩
   iapply (hMux hgo m hs a Rs) $$ Hm
-  · iapply (BigSepL.bigSepL_forall_elim (PROP := IProp GF)
+  · haveI : ∀ (_ : Nat) (reg : GoString × GoInterface),
+        Persistent (http.handlerFor H a Rs (hs.map Prod.fst) reg.1 reg.2) := by
+      intro _ reg; unfold http.handlerFor; infer_instance
+    iapply (BigSepL.bigSepL_forall_elim (PROP := IProp GF)
       (Φ := fun _ (reg : GoString × GoInterface) => http.handlerFor H a Rs (hs.map Prod.fst) reg.1 reg.2))
     iintro %i %reg %hreg
     iunfold etcdhttp.healthRegsOk at Hr
