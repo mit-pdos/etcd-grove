@@ -82,10 +82,11 @@ abbrev Serve_dist.kvNR.law : Prop :=
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdPutSpecVW (GF := GF) γk wl) ∗
-        grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
+        (∀ fl : Nat → IProp GF, client.rangeFloorOk E fl -∗
+          grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdRangeSpecV (GF := GF) γk) ∗
+          (client.etcdRangeSpecVF (GF := GF) γk fl)) ∗
         grpcRunNRMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType

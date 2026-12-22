@@ -50,7 +50,7 @@ theorem Serve_dist.specAtOn_live [HasExt reflectExt] (lm : lease.Mode) :
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
   simp only [Bool.cond_true, serveLink, serveAuthLink]
-  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, ⟨%γa, %HEa, #Hhist, #Hlive⟩, -⟩
+  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, ⟨%γa, %HEa, #Hhist, #Hlive⟩, -, -⟩
   obtain ⟨-, Hau, -, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   iunfold server.memberRegistry at Hreg
   ihave #Hregistry := Hreg $$ %γa %HEa

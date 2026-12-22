@@ -27,8 +27,8 @@ variable [sem : go.Semantics] [clientSem : go_etcd_io.etcd.client.v3.Assumptions
 
 /-- **A member's address answers `Status`** (auth off), at the trivial fact of the answer. -/
 theorem statusRpcs_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (wl : Option KVWl) (mid : w64)
-    (H : w64 → w64 → w32 → IProp GF) (ha : Γ.auth = false) :
-    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H ⊢
+    (H : w64 → w64 → w32 → IProp GF) (fl : Nat → IProp GF) (ha : Γ.auth = false) :
+    etcdAddrAtMaintW (π := π) (Gg := hG.goose_globalGS) a Γ wl mid H fl ⊢
       isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
         [a] go!"/etcdserverpb.Maintenance/Status"
         (maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True)))) := by
@@ -37,9 +37,9 @@ theorem statusRpcs_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (wl 
   icases Haddr with ⟨%σ, #Ha⟩
   simp only [isGrpcRpcsMd]
   iapply (isGrpcRpcMd_of_addr (Req := pbStatusRequest) (Rep := pbStatusResponse)
-    a _ (etcdSvcMaintW Γ wl mid H)
+    a _ (etcdSvcMaintW Γ wl mid H fl)
     (maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True)))) false
-    (etcdSvcMaintW_entry Γ wl mid H ha go!"/etcdserverpb.Maintenance/Status" _ rfl)) $$ Ha
+    (etcdSvcMaintW_entry Γ wl mid H fl ha go!"/etcdserverpb.Maintenance/Status" _ rfl)) $$ Ha
 
 end Perennial.EtcdGrove.etcd_dist
 

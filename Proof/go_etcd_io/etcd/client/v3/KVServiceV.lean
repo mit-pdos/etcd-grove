@@ -452,6 +452,21 @@ theorem etcdRangeSpecV_MF (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
   · ipureintro; exact List.mem_singleton_self _
   iexact Hm
 
+/-- **The member of the store `E` keeps the floor `fl`** (persistent; #102 item 9): who shows `fl n`, while this
+generation of the member runs, learns that its store has a log of at least `n` entries. Of `fun _ => False` it holds
+of every member (`rangeFloorOk_none`). -/
+def rangeFloorOk (E : apply.AEnv GF) (fl : Nat → IProp GF) : IProp GF :=
+  iprop(□ ∀ n : Nat, fl n -∗ notCrashed ={⊤}=∗ notCrashed ∗
+    ∃ F : mvcc.Log, ⌜n ≤ F.length⌝ ∗ srvApi.kvLogLb E.γs F)
+
+instance rangeFloorOk_persistent (E : apply.AEnv GF) (fl : Nat → IProp GF) :
+    Persistent (rangeFloorOk E fl) := by unfold rangeFloorOk; infer_instance
+
+theorem rangeFloorOk_none (E : apply.AEnv GF) : ⊢ rangeFloorOk (GF := GF) E (fun _ => iprop(False)) := by
+  unfold rangeFloorOk
+  iintro !> %n Hf
+  iexfalso; iexact Hf
+
 /-- `etcdRangeSpecV_MF` with no floor. -/
 theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hk : kvSame γr.kv γk)

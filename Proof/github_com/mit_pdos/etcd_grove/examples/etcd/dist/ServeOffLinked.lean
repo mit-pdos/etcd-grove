@@ -985,7 +985,10 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
       etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd wl gs lis a cid mid' R extra ={⊤}=∗
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
       grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
-      registrationAt extra s E ρ wl c ∗ grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs) := by
+      registrationAt extra s E ρ wl c ∗ grpcServes (etcdSvcW (GF := GF) Γ wl mid) c.ics c.sics c.regs c.sregs ∗
+      -- (#102 item 9) `Range`, at any floor the member keeps
+      □ ∀ fl : Nat → IProp GF, client.rangeFloorOk E fl -∗
+        grpcServesEnt c.ics c.sics c.regs c.sregs go!"/etcdserverpb.KV/Range" (rangeEntF Γ.kv fl)) := by
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
     Nat.le_trans Hrb48 (Nat.pow_le_pow_right (by decide) (by decide))
@@ -1073,6 +1076,21 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     isplitr; · iexact Hil
     isplitr; · iexact Him
     iexact Hiu
+  isplitr
+  rotate_left
+  · iintro !> %fl #Hfl
+    have hm : (go!"/etcdserverpb.KV/Range", functions go_etcd_io.etcd.api.v3.etcdserverpb._KV_Range_Handler [],
+        interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
+      Hkv _ (by simp [v3rpc.kvRegs])
+    dsimp only
+    have hsv : _ ⊢ grpcServesEnt [il, im, iu] [ims, is] regs sregs go!"/etcdserverpb.KV/Range"
+        (rangeEntF (GF := GF) Γ.kv fl) := unaryNREnt_served [il, im, iu] [ims, is] regs sregs _ _ _ pbRangeRequestT pbRangeResponseT
+      pbRangeRequest pbRangeResponse (client.etcdRangeSpecVF (GF := GF) Γ.kv fl) rfl rfl pbRangeRequestT_reg
+      pbRangeResponseT_reg hm hnd
+    iapply hsv
+    icases Hkvr with ⟨-, H2, -⟩
+    iapply H2 $$ Hfl
   iunfold grpcServes
   iintro !> %name %ent %he
   unfold etcdSvcW at he
@@ -1083,7 +1101,14 @@ theorem Serve_dist.servesOff_registered [ExtSemantics clockExt] [ClockSemOk] [Ha
     have he' := Option.some.inj he
     subst he'
     iapply (kvEnts_served Γ.kv wl q il im iu [ims, is] regs sregs Hkv hnd name e hkv)
-    iexact Hkvr
+    icases Hkvr with ⟨#H1, #H2, #H3, #H4, #H5⟩
+    imodintro
+    iframe H1 H3 H4 H5
+    iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _
+      (client.etcdRangeSpecVF Γ.kv (fun _ => iprop(False))) (client.etcdRangeSpecV Γ.kv)
+      (fun md m Φ Ψe => (client.etcdRangeSpecV_VF Γ.kv (fun _ => iprop(False)) md m Φ Ψe).trans BIUpdate.intro))
+    iapply H2
+    iapply client.rangeFloorOk_none
   | none =>
     rw [hkv] at he
     cases hl : etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv Γ.kv.lm name with
@@ -1162,7 +1187,7 @@ theorem Serve_dist.servesOff_with [ExtSemantics clockExt] [ClockSemOk] [HasExt c
   iintro ⟨#Pv3, #Psrv, -, H⟩
   imod Serve_dist.servesOff_registered h_kvNR Hms (fun _ _ _ => iprop(True))
       s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hau hk HL L leaseEntries kaReady $$ [H]
-    with ⟨%c, %svcs, Hnew, Hlis, %Hnd, -, Hsv⟩
+    with ⟨%c, %svcs, Hnew, Hlis, %Hnd, -, Hsv, -⟩
   · iframe #; iexact H
   imodintro
   iexists c, svcs

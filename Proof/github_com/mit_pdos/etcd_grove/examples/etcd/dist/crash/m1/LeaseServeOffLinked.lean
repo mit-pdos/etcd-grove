@@ -44,8 +44,9 @@ theorem Serve_dist.specAtOffActive_holds [HasExt reflectExt] (lm : lease.Mode) (
   -- (#98 srvd-off, 2026-12-19) `servesOff_with` takes the process fact
   ihave Hpc := etcdstart.srvPeerCtl_procOk γn s mid $$ Hpc
   have hn : Γ.kv.lm ≠ .none := by rw [hlmN]; exact hm
-  simp only [Bool.cond_false, Bool.cond_true, hn, ↓reduceIte, serveLink]
-  icases Hauth with ⟨#Hlb, -, #Hlink⟩
+  have hpub : decide (Γ.kv.lm ≠ .none) = true := decide_eq_true hn
+  simp only [hpub, Bool.cond_false, Bool.cond_true, serveLink]
+  icases Hauth with ⟨#Hlb, -, #Hlink, -⟩
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
   ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []

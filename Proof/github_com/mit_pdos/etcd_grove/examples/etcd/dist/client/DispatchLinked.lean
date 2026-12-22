@@ -102,20 +102,20 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
           iapply (wp_RunMaint H eps addrs loops rounds hV htb hne hok) $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ _} _ => ?_)) $$ Hmembers
-          iintro ⟨#Hag, %mid, #Ha⟩
+          iintro ⟨#Hag, %mid, %fl, #Ha⟩
           iframe #
-          iapply (maintService_of_addr _ Γ none mid H ha) $$ Ha)
+          iapply (maintService_of_addr _ Γ none mid H fl ha) $$ Ha)
         (by
           intro π Γ H ha eps addrs loops rounds hV htb hne hok
           iintro %Φ ⟨#Hpkg, Hlt, #Heps, #Hmembers⟩ HΦ
           iapply (wp_RunMoveLeader (fun _ _ => iprop(True)) pbStatusRequestT_reg pbStatusResponseT_reg eps addrs loops rounds hV htb hne hok)
             $$ [$Hpkg $Hlt $Heps] HΦ
           iapply (BigSepL.bigSepL_mono (fun {_ ep} _ => ?_)) $$ Hmembers
-          iintro ⟨-, %mid, #Ha⟩
+          iintro ⟨-, %mid, %fl, #Ha⟩
           iunfold moveLeaderMember
           isplitl []
-          · iapply (statusRpcs_of_addr ep Γ none mid H ha) $$ Ha
-          · iapply (moveLeaderService_of_addr _ Γ none mid H ha) $$ Ha)))
+          · iapply (statusRpcs_of_addr ep Γ none mid H fl ha) $$ Ha
+          · iapply (moveLeaderService_of_addr _ Γ none mid H fl ha) $$ Ha)))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
 theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : NodeDeployment.spec (GF := GF) (hG := hG) :=

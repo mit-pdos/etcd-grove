@@ -64,11 +64,12 @@ theorem etcd_robust_clientList [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   have hcs := clusterStartDCC_maint (lm := .none) d d.directPlan
-    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb (fun L => Skel.distCorruptLinks_law_holds L)
+    (Deployment.directPlan_wf Hd) rfl (Or.inl rfl) boot Hbf Henv.directPlan Hfips Hmux hb noFloor (fun L => Skel.distCorruptLinks_law_holds L)
   rw [Deployment.directPlan_input] at hcs
   simp only [show d.directPlan.members = d.members from rfl, show cmsD d.directPlan = cmsD d from rfl,
     show d.directPlan.cfg.auth = false from rfl, Bool.false_eq_true, ↓reduceIte] at hcs
-  imod hcs $$ Hreg Hm with ⟨%c, %Pc, %Hc, -, Hetcd, #Hcs, -, %Hwp, Hfirst⟩
+  imod hcs $$ Hreg [] Hm with ⟨%c, %Pc, %Hc, -, Hetcd, #Hcs, -, %Hwp, Hfirst⟩
+  · iapply kvFloorsFresh_none d.members (memberIdD d.directPlan)
   ihave Hcap : authExpiryCap false c.γk $$ []
   · iunfold authExpiryCap
     iintro !> %h

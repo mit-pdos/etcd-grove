@@ -109,11 +109,11 @@ theorem MainReady.wp_proof
     (hAA : RunAuthAdmin.spec (GF := GF) (hG := hG))
     (hMa : ∀ [_π : NetProtoGS] (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
       Γ.auth = false → RunMaint.spec (GF := GF) (hG := hG) (fun ep =>
-        iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H)))
+        iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl)))
     -- (#101 item 10) the moveLeader workload, at Maintenance's share
     (hML : ∀ [_π : NetProtoGS] (Γ : DistView) (H : w64 → w64 → w32 → IProp GF),
       Γ.auth = false → RunMoveLeader.spec (GF := GF) (hG := hG) (fun ep =>
-        iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H))) :
+        iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) :
     MainReady.spec (GF := GF) (hG := hG) := by
   intro π ρ errA fmtA rpcA w eps nodes epsL ns ready
   by_cases hk0 : w.kind = W64 0
@@ -445,7 +445,7 @@ theorem MainReady.wp_proof
       wp_apply (hMa Γ H hp.1 eps epsL w.clients w.ops hV htb hp.2.1 hp.2.2) $$ [Hlt] as %r -
       · iframe #; iframe
         iapply (BigSepL.bigSepL_impl (Ψ := fun _ ep =>
-          iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H))) $$ Hms
+          iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) $$ Hms
         imodintro
         iintro %k %ep %he Hm
         iframe # Hm
@@ -504,7 +504,7 @@ theorem MainReady.wp_proof
       wp_apply (hML Γ H hp.1 eps epsL w.clients w.ops hV htb hp.2.1 hp.2.2) $$ [Hlt] as %r -
       · iframe #; iframe
         iapply (BigSepL.bigSepL_impl (Ψ := fun _ ep =>
-          iprop(maintHashAgree H ∗ ∃ mid : w64, etcdAddrAtMaintW ep Γ none mid H))) $$ Hms
+          iprop(maintHashAgree H ∗ ∃ (mid : w64) (fl : Nat → IProp GF), etcdAddrAtMaintW ep Γ none mid H fl))) $$ Hms
         imodintro
         iintro %k %ep %he Hm
         iframe # Hm

@@ -74,9 +74,10 @@ variable [π : NetProtoGS]
 theorem start_guarded (a : Inputs) (lm : lease.Mode)
     -- (#99 walx, 2026-12-19) the #99 premises, bundled (`Start` with the pool takes `CompactHashCheck`'s spec)
     (hCK : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (enabled : Bool := false) :
+      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) (enabled : Bool := false)
+    (pub : Bool := decide (lm ≠ .none)) :
     Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm
-      (df := if enabled then some etcd_dist.server.liveDfAt else none) := by
+      (df := if enabled then some etcd_dist.server.liveDfAt else none) (pub := pub) := by
   intro L γm ds lg _ _ _ hrb high
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -89,12 +90,12 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode)
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
   · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-      (memberIdD d i) lm ((hCK L).2) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
+      (memberIdD d i) lm ((hCK L).2) hrb high enabled pub srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
     iframe Hhigh Hcap
   iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ c.γk)
-    (memberIdD d i) lm ((hCK L).2) hrb high enabled srv ρ E₀ γl) $$ [Hb Htok] HΦ
+    (memberIdD d i) lm ((hCK L).2) hrb high enabled pub srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
   iframe Hhigh Hcap

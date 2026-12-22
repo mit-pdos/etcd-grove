@@ -5,6 +5,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mai
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthFloorLink
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseMemberFloor
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.KvMemberFloor
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KvFloorName
+public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVCongrOn
 
 @[expose] public section
@@ -51,6 +54,37 @@ def memberAuthRest (au : Bool) (Γ : DistView) (mid : w64) : IProp GF :=
 def memberLeaseRest (Γ : DistView) (mid : w64) : IProp GF :=
   if Γ.kv.lm = .none then iprop(True) else
     iprop(leaseview.stable (Γ.ls mid) Γ.kv ∗ ∃ H, leaseview.member (Γ.ls mid) Γ.kv H)
+
+/-- The member's KV floor at rest, between two generations, at its stable name `g` (`none`: it keeps none). -/
+def memberKvRest (g : Option GName) (Γ : DistView) : IProp GF :=
+  match g with
+  | none => iprop(True)
+  | some γ => iprop(∃ H, kvfloor.member γ Γ.kv H)
+
+/-- A fresh authority for the KV floor `g`: what a caller of the cluster's start allocates for each member, before
+the cluster's names exist (`memberKvRest_first`). -/
+def kvFloorFresh (g : Option GName) : IProp GF :=
+  match g with
+  | none => iprop(True)
+  | some γ => monoNatAuthOwn γ 1 0
+
+omit hG in
+theorem kvFloorsFresh_none {α : Type} (xs : List α) (id : Nat → w64) :
+    ⊢ [∗list] i ↦ _x ∈ xs, kvFloorFresh (GF := GF) (noFloor (id i)) := by
+  refine BigSepL.bigSepL_emp.2.trans (BigSepL.bigSepL_mono fun _ => ?_)
+  simp only [noFloor, kvFloorFresh]
+  iintro -; itrivial
+
+omit hG in
+theorem memberKvRest_first (g : Option GName) (Γ : DistView) :
+    kvFloorFresh (GF := GF) g ⊢ |==> memberKvRest g Γ := by
+  cases g <;> simp only [kvFloorFresh, memberKvRest]
+  · iintro -; imodintro; itrivial
+  iintro H
+  imod mono_nat_own_update (kvModel Γ.kv []).length (Nat.zero_le _) $$ H with ⟨H, -⟩
+  imod monoListLbOwn_nil (GF := GF) (A := EntryModel) Γ.kv.rlog with #HL
+  imodintro; iexists []
+  iunfold kvfloor.member; iframe H HL
 
 end global
 
@@ -124,24 +158,86 @@ theorem memberLeaseRest_crash (Γ : DistView) (mid : w64) :
   · iframe Hstop Hcr
   imodintro; iframe Hhist H
 
-def startBoth (au : Bool) (Γ : DistView) (mid : w64) (high : List EntryModel) : IProp GF :=
-  iprop(∃ Ha Hl : List EntryModel, ⌜Ha <+: high ∧ Hl <+: high⌝ ∗
-    startAuthLink au Γ mid Ha ∗ startLeaseLink Γ mid Hl)
+/-- The right to begin serving at the KV floor `g`, from the log `H`. -/
+def startKvLink (g : Option GName) (Γ : DistView) (H : List EntryModel) : IProp GF :=
+  match g with
+  | none => iprop(True)
+  | some γ => kvfloor.floorStart γ Γ.kv H
 
-theorem memberBoth_alloc (au : Bool) (Γ : DistView) (mid : w64) :
-    memberAuthRest (GF := GF) au Γ mid ∗ memberLeaseRest Γ mid ⊢ |={⊤}=> ∃ high : List EntryModel,
-      monoListLbOwn Γ.kv.rlog high ∗ startBoth au Γ mid high ∗ stopAuthLink au Γ mid ∗ stopLeaseLink Γ mid := by
-  iintro ⟨Ha, Hl⟩
+/-- The right to take the KV floor `g` back after the crash. -/
+def stopKvLink (g : Option GName) (Γ : DistView) : IProp GF :=
+  match g with
+  | none => iprop(True)
+  | some γ => kvfloor.floorCrash γ Γ.kv
+
+/-- The generation of the store `E` serves at the KV floor `g`: its reads are at least it (`rangeFloorOk_of_live`). -/
+def serveKvLink (g : Option GName) (Γ : DistView) (E : apply.AEnv GF) : IProp GF :=
+  match g with
+  | none => iprop(True)
+  | some γ => kvfloor.floorLive γ Γ.kv E.γs.slog
+
+instance serveKvLink_persistent (g : Option GName) (Γ : DistView) (E : apply.AEnv GF) :
+    Persistent (serveKvLink g Γ E) := by unfold serveKvLink; split <;> infer_instance
+
+theorem memberKvRest_alloc (g : Option GName) (Γ : DistView) :
+    memberKvRest (GF := GF) g Γ ⊢ |={⊤}=> ∃ H : List EntryModel,
+      monoListLbOwn Γ.kv.rlog H ∗ startKvLink g Γ H ∗ stopKvLink g Γ := by
+  cases g <;> simp only [memberKvRest, startKvLink, stopKvLink]
+  · iintro -
+    imod monoListLbOwn_nil (GF := GF) (A := EntryModel) Γ.kv.rlog with #H
+    imodintro; iexists []; iframe H; isplitr <;> itrivial
+  iintro ⟨%H, Hf⟩
+  imod kvfloor.memberFloor_alloc _ Γ.kv H $$ Hf with ⟨#Hhigh, Hrun, Hstop⟩
+  imodintro; iexists H; iframe Hhigh Hrun Hstop
+
+theorem memberKvRest_crash (g : Option GName) (Γ : DistView) :
+    stopKvLink (GF := GF) g Γ ∗ crashed ⊢ |={⊤}=> memberKvRest g Γ := by
+  cases g <;> simp only [memberKvRest, stopKvLink]
+  · iintro -; imodintro; itrivial
+  exact floor.recover _ _ _
+
+/-- A member that serves at the floor keeps it for `Range` (`client.rangeFloorOk`). -/
+theorem rangeFloorOk_of_live (g : Option GName) (Γ : DistView) (E : apply.AEnv GF) :
+    serveKvLink g Γ E ⊢ client.rangeFloorOk E (kvFloorSeen g) := by
+  unfold client.rangeFloorOk
+  cases g <;> simp only [serveKvLink, kvFloorSeen]
+  · iintro -
+    iintro !> %n Hf
+    iexfalso; iexact Hf
+  iintro #Hlive !> %n #Hs Hnc
+  iunfold srvApi.kvLogLb
+  iapply kvfloor.local_floor _ Γ.kv E.γs.slog n ⊤ (fun _ _ => CoPset.mem_full)
+  iunfold kvfloor.seen
+  iframe Hlive Hnc Hs
+
+/-- What the boot hands to `Serve`: each floor's right to begin serving, from a log the publication is past. -/
+def startBoth (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) (high : List EntryModel) : IProp GF :=
+  iprop(∃ Ha Hl Hk : List EntryModel, ⌜Ha <+: high ∧ Hl <+: high ∧ Hk <+: high⌝ ∗
+    startAuthLink au Γ mid Ha ∗ startLeaseLink Γ mid Hl ∗ startKvLink g Γ Hk)
+
+/-- Two committed logs have a longest. -/
+theorem rlog_longest (γ : GName) (A B : List EntryModel) :
+    monoListLbOwn (GF := GF) γ A ∗ monoListLbOwn γ B ⊢ ∃ H, monoListLbOwn γ H ∗ ⌜A <+: H ∧ B <+: H⌝ := by
+  iintro ⟨#HA, #HB⟩
+  ihave %hc := mono_list_lb_valid γ A B $$ HA HB
+  rcases hc with h | h
+  · iexists B; iframe HB; ipureintro; exact ⟨h, List.prefix_rfl⟩
+  · iexists A; iframe HA; ipureintro; exact ⟨List.prefix_rfl, h⟩
+
+theorem memberBoth_alloc (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) :
+    memberAuthRest (GF := GF) au Γ mid ∗ memberLeaseRest Γ mid ∗ memberKvRest g Γ ⊢ |={⊤}=> ∃ high : List EntryModel,
+      monoListLbOwn Γ.kv.rlog high ∗ startBoth au g Γ mid high ∗ stopAuthLink au Γ mid ∗ stopLeaseLink Γ mid ∗
+        stopKvLink g Γ := by
+  iintro ⟨Ha, Hl, Hk⟩
   imod memberAuthRest_alloc au Γ mid $$ Ha with ⟨%A, #HA, Ha, Hsa⟩
   imod memberLeaseRest_alloc Γ mid $$ Hl with ⟨%L, #HL, Hl, Hsl⟩
-  ihave %hc := mono_list_lb_valid Γ.kv.rlog A L $$ HA HL
+  imod memberKvRest_alloc g Γ $$ Hk with ⟨%K, #HK, Hk, Hsk⟩
+  ihave ⟨%M, #HM, %h1⟩ := rlog_longest Γ.kv.rlog A L $$ [$HA $HL]
+  ihave ⟨%H, #HH, %h2⟩ := rlog_longest Γ.kv.rlog M K $$ [$HM $HK]
   imodintro
   iunfold startBoth
-  rcases hc with h | h
-  · iexists L; iframe HL Hsa Hsl; iexists A, L; iframe Ha Hl
-    ipureintro; exact ⟨h, List.prefix_rfl⟩
-  iexists A; iframe HA Hsa Hsl; iexists A, L; iframe Ha Hl
-  ipureintro; exact ⟨List.prefix_rfl, h⟩
+  iexists H; iframe HH Hsa Hsl Hsk; iexists A, L, K; iframe Ha Hl Hk
+  ipureintro; exact ⟨h1.1.trans h2.1, h1.2.trans h2.1, h2.2⟩
 
 theorem readyPublished_weaken (E : apply.AEnv GF) (ρ : ReqNames) {A H : List EntryModel} (h : A <+: H) :
     readyPublished E ρ H ⊢ readyPublished E ρ A := by
@@ -158,14 +254,14 @@ def serveLeaseLink (Γ : DistView) (mid : w64) (E : apply.AEnv GF) : IProp GF :=
       leaseview.floorLive (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ) ∗
       ⌜Γ.kv.lm = .revocable → E.lpRow ≠ none⌝)
 
-def serveLink (au : Bool) (Γ : DistView) (mid : w64) (E : apply.AEnv GF) : IProp GF :=
-  iprop((bif au then serveAuthLink Γ mid E else iprop(True)) ∗ serveLeaseLink Γ mid E)
+def serveLink (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) (E : apply.AEnv GF) : IProp GF :=
+  iprop((bif au then serveAuthLink Γ mid E else iprop(True)) ∗ serveLeaseLink Γ mid E ∗ serveKvLink g Γ E)
 
 instance serveLeaseLink_persistent (Γ : DistView) (mid : w64) (E : apply.AEnv GF) :
     Persistent (serveLeaseLink Γ mid E) := by unfold serveLeaseLink; split <;> infer_instance
 
-instance serveLink_persistent (au : Bool) (Γ : DistView) (mid : w64) (E : apply.AEnv GF) :
-    Persistent (serveLink au Γ mid E) := by cases au <;> simp only [serveLink, Bool.cond_true, Bool.cond_false] <;> infer_instance
+instance serveLink_persistent (au : Bool) (g : Option GName) (Γ : DistView) (mid : w64) (E : apply.AEnv GF) :
+    Persistent (serveLink au g Γ mid E) := by cases au <;> simp only [serveLink, Bool.cond_true, Bool.cond_false] <;> infer_instance
 
 theorem leaseReadFacts [HasExt idIssueExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReadM ρ.kv.au s E ρ.rd ⊢
@@ -258,66 +354,97 @@ theorem lease_live_of_publish [HasExt idIssueExt] (s : Loc) (ρ : ReqNames) (E :
     ipureintro; exact ⟨hp.1, hv⟩
   imodintro; iframe Hnc Hs Hlive; ipureintro; exact hrow
 
+/-- The publication puts the serving store past the KV floor's log. -/
+theorem kv_live_of_publish [HasExt idIssueExt] (s : Loc) (ρ : ReqNames) (E : apply.AEnv GF)
+    (g : Option GName) (Γ : DistView) (H : List EntryModel) (hcg : kvCongr ρ.rd.kv Γ.kv) :
+    isServerReadM ρ.kv.au s E ρ.rd ∗ readyPublished E ρ H ∗ startKvLink g Γ H ∗ notCrashed ⊢
+      |={⊤}=> notCrashed ∗ serveKvLink g Γ E := by
+  cases g <;> simp only [startKvLink, serveKvLink]
+  · iintro ⟨-, -, -, Hnc⟩; imodintro; iframe Hnc
+  iintro ⟨#Hrd, #Hpub, Hstart, Hnc⟩
+  ihave ⟨#Hrl, #Hkv, -⟩ := leaseReadFacts s E ρ $$ Hrd
+  imod kvInvOn_c0 ρ.raft ρ.kv ⊤ (fun _ _ => CoPset.mem_full) $$ Hkv with %hc
+  imod readyPublished_kv E ρ H hc $$ [$Hrl $Hpub] with ⟨%L, %hp, -, #HL⟩
+  have hle : kvModel ρ.kv L = kvModel Γ.kv L := kvModel_kvCongr hcg L
+  rw [hle]
+  iapply floor.serve
+  iframe Hstart Hnc
+  iunfold kvfloor.covers
+  iunfold srvApi.kvLogLb at HL
+  iapply monoListLbOwn_le _ (kvModel_prefix Γ.kv H L hp) $$ HL
+
+theorem needPub_false {lm : lease.Mode} {g : Option GName} (h : server.needPub lm g = false) : g = none ∧ lm = .none := by
+  unfold server.needPub at h
+  rw [Bool.or_eq_false_iff] at h
+  refine ⟨?_, by simpa using h.2⟩
+  cases g
+  · rfl
+  · exact absurd h.1 (by simp)
+
 set_option maxHeartbeats 850000 in
 /-- ReadyNotify carries a publication past every generation's high-water
 mark. Link the current store to the stable publication authority before Serve. -/
 theorem memberUpAt_ready [HasExt idIssueExt]
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (lm : lease.Mode) (γl : GName) (Γ : DistView) (high : List EntryModel)
+    (mid : w64) (lm : lease.Mode) (γl : GName) (g : Option GName) (Γ : DistView) (high : List EntryModel)
     (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm)
     (df : Option (Loc → apply.AEnv GF → IProp GF) := none) :
-    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) ∗ startBoth au Γ mid high ∗ notCrashed ⊢
-      |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au Γ mid) df := by
-  cases au
-  · by_cases hm : lm = .none
-    · iintro ⟨Hup, -, Hnc⟩; imodintro; iframe Hnc
-      simp only [server.memberUpAt, Bool.cond_false, hm, ↓reduceIte]; iexact Hup
-    iintro ⟨Hup, Hstart, Hnc⟩
-    iunfold startBoth at Hstart
-    icases Hstart with ⟨%A, %L, %hp, -, Hl⟩
-    iunfold server.memberUpAt at Hup
-    icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
-      Hright, Hcca⟩
-    simp only [Bool.cond_false, Bool.cond_true, hm, ↓reduceIte]
-    icases Hauth with ⟨#Hlb, #Hpub⟩
-    ihave #Hp := readyPublished_weaken E ρ hp.2 $$ Hpub
-    ihave #Hlr : server.memberLeaseReady s E ρ.rd Γ.kv.lm $$ []
-    · rw [hlm]; iexact Hlrd
-    imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hp $Hl $Hlr $Hnc] with ⟨Hnc, #Hlease⟩
-    ihave #Hlink : serveLink false Γ mid E $$ []
-    · simp only [serveLink, Bool.cond_false]; iframe Hlease
-    imodintro; iframe Hnc
-    iunfold server.memberUpAt
-    iexists E, cfg, γw
-    isplitr
-    · ipureintro; exact HE
-    simp only [Bool.cond_false, Bool.cond_true, hm, ↓reduceIte]
-    iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+    server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high (df := df) (pub := server.needPub lm g) ∗ startBoth au g Γ mid high ∗ notCrashed ⊢
+      |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au g Γ mid) df
+        (server.needPub lm g) := by
   iintro ⟨Hup, Hstart, Hnc⟩
+  by_cases hq : au = false ∧ server.needPub lm g = false
+  · -- the boot keeps nothing past a crash
+    obtain ⟨rfl, hq⟩ := hq
+    imodintro; iframe Hnc
+    simp only [server.memberUpAt, hq, Bool.cond_false]; iexact Hup
   iunfold startBoth at Hstart
-  icases Hstart with ⟨%A, %L, %hp, Hstart, Hl⟩
-  iunfold startAuthLink at Hstart
+  icases Hstart with ⟨%A, %L, %B, %hp, Ha, Hl, Hk⟩
   iunfold server.memberUpAt at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hvp, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, Hcca⟩
-  simp only [Bool.cond_true]
-  icases Hstart with ⟨#Hstable, Hstart⟩
-  icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hpub⟩
   have hau := HE.2.1
   obtain ⟨γa, hM⟩ := HE.2.2.1
-  ihave #Hpa := readyPublished_weaken E ρ hp.1 $$ Hpub
-  ihave #Hpl := readyPublished_weaken E ρ hp.2 $$ Hpub
+  simp only [Bool.cond_true]
+  ihave ⟨Hauth, #Hpub⟩ : iprop((bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ server.memberRegistry E ρ.rd.raft)
+      else srvAuthLb s E) ∗ readyPublished E ρ high) $$ [Hauth]
+  · cases au <;> simp only [Bool.cond_true, Bool.cond_false]
+    · have hp : server.needPub lm g = true := by
+        cases h : server.needPub lm g
+        · exact (hq ⟨rfl, h⟩).elim
+        · rfl
+      rw [hp, Bool.cond_true]
+      icases Hauth with ⟨H1, H2⟩; iframe H1 H2
+    · icases Hauth with ⟨H1, H2, H3, H4⟩; iframe H1 H2 H3 H4
+  ihave #Hpl := readyPublished_weaken E ρ hp.2.1 $$ Hpub
+  ihave #Hpk := readyPublished_weaken E ρ hp.2.2 $$ Hpub
   ihave #Hlr : server.memberLeaseReady s E ρ.rd Γ.kv.lm $$ []
   · rw [hlm]; iexact Hlrd
   imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hpl $Hl $Hlr $Hnc] with ⟨Hnc, #Hlease⟩
-  imod live_of_publish s ρ E Γ mid A γa hcg hau hM $$ [$Hrd $Hpa $Hstart $Hnc] with ⟨Hnc, #Hlive⟩
-  ihave #Hlink : serveLink true Γ mid E $$ []
-  · simp only [serveLink, Bool.cond_true]; iframe Hlease
+  imod kv_live_of_publish s ρ E g Γ B hcg $$ [$Hrd $Hpk $Hk $Hnc] with ⟨Hnc, #Hkvl⟩
+  ihave Hal : iprop(|={⊤}=> notCrashed ∗ (bif au then serveAuthLink Γ mid E else iprop(True))) $$ [Ha Hnc]
+  · cases au <;> simp only [startAuthLink, Bool.cond_true, Bool.cond_false]
+    · imodintro; iframe Hnc
+    icases Ha with ⟨#Hstable, Ha⟩
+    ihave #Hpa := readyPublished_weaken E ρ hp.1 $$ Hpub
+    imod live_of_publish s ρ E Γ mid A γa hcg hau hM $$ [$Hrd $Hpa $Ha $Hnc] with ⟨Hnc, #Hlive⟩
+    imodintro; iframe Hnc
     iunfold serveAuthLink; iexists γa; iframe Hstable Hlive; ipureintro; exact hM
+  imod Hal with ⟨Hnc, Hal⟩
   imodintro; iframe Hnc
   iunfold server.memberUpAt
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
   simp only [Bool.cond_true]
-  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hlb Hstore Hreg Hlink Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iframe Hpool Hvp Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iunfold serveLink
+  cases au <;> simp only [Bool.cond_true, Bool.cond_false]
+  · have hp : server.needPub lm g = true := by
+      cases h : server.needPub lm g
+      · exact (hq ⟨rfl, h⟩).elim
+      · rfl
+    rw [hp, Bool.cond_true]
+    iframe Hauth Hlease Hkvl
+  · icases Hauth with ⟨H1, H2, H3⟩
+    iframe H1 H2 H3 Hal Hlease Hkvl
