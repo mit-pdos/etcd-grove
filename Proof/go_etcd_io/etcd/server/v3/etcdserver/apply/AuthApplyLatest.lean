@@ -16,6 +16,7 @@ until then ruled out by a premise "the lessor finds no lease", `lookupNil`, dele
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthLatest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvUber
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WriteLemmas
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.authApplierV3__Range
@@ -197,6 +198,74 @@ def kvPostFL (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     chainRes c a info ∗ (Post ∨ (Pre ∗ ⌜oc.logAfter log = log ∧ N oc⌝)) ∗ chainClass E.authMode info c rq oc ∗
     chainLeaseClass E.authMode info (mvcc.leaseItemsOf (mvcc.stateAfter log)) c rq oc)
 
+/-- **Why the auth layer rejected the put `o` without a lease** (persistent; error reasons, 2026-12-22): where the
+outcome is the auth layer's rejection, one of the put's permissions refused at the latest state of `hs`, the error
+`err` is the store's refusal there of one of them (`permsRefusedL`). -/
+def putRejWhy (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (o : OpFull)
+    (err : GoInterface) (oc : Outcome) : IProp GF :=
+  iprop(□ (⌜oc = .rejected .auth ∧ o.leaseID = W64 0 ∧ refusedL M hs ai (putPerms o)⌝ →
+    permsRefusedL M hs ai (putPerms o) err))
+
+instance putRejWhy_persistent (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (o : OpFull)
+    (err : GoInterface) (oc : Outcome) : Persistent (putRejWhy (GF := GF) M hs ai o err oc) := by
+  unfold putRejWhy; infer_instance
+
+/-- Where every permission passed, no refusal is left to explain. -/
+theorem putRejWhy_passed (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (o : OpFull)
+    (err : GoInterface) (oc : Outcome) (hp : passedL M hs ai (putPerms o)) :
+    ⊢ putRejWhy (GF := GF) M hs ai o err oc := by
+  unfold putRejWhy
+  iintro !> %h
+  cases M with
+  | on γa =>
+    unfold permsRefusedL
+    iintro !> %stl %hl
+    obtain ⟨x, hx, hn⟩ := h.2.2 stl hl
+    exact absurd (hp stl hl x hx) hn
+  | _ => unfold permsRefusedL; itrivial
+
+/-- **`putRejWhy` of the request `rq`'s result `ar`** (persistent): what `dispatch` and the layers above it give of
+the outcome `out`, the error the result's. -/
+def putWhyAr (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (rq : IRRModel) (ar : Loc)
+    (out : ApplyOut) : IProp GF :=
+  iprop(□ ∀ (o : OpFull) (skip : Bool),
+    ⌜dispatchKind rq = .put ∧ rq.put = some o ∧ o.leaseID = W64 0 ∧ out = .dispatched (.rejected .auth) skip ∧
+      refusedL M hs ai (putPerms o)⌝ →
+    ∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
+      permsRefusedL M hs ai (putPerms o) v.Err')
+
+instance putWhyAr_persistent (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (rq : IRRModel)
+    (ar : Loc) (out : ApplyOut) : Persistent (putWhyAr (GF := GF) M hs ai rq ar out) := by
+  unfold putWhyAr; infer_instance
+
+theorem putWhyAr_nonPut (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (rq : IRRModel)
+    (ar : Loc) (out : ApplyOut) (h : dispatchKind rq ≠ .put) : ⊢ putWhyAr (GF := GF) M hs ai rq ar out := by
+  unfold putWhyAr
+  iintro !> %o %skip %hc
+  exact absurd hc.1 h
+
+theorem putWhyAr_ne (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (rq : IRRModel)
+    (ar : Loc) (out : ApplyOut) (h : ∀ skip, out ≠ .dispatched (.rejected .auth) skip) :
+    ⊢ putWhyAr (GF := GF) M hs ai rq ar out := by
+  unfold putWhyAr
+  iintro !> %o %skip %hc
+  exact absurd hc.2.2.2.1 (h skip)
+
+/-- The put's `putRejWhy`, at its result. -/
+theorem putWhyAr_of (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (rq : IRRModel)
+    (ar : Loc) (o : OpFull) (oc : Outcome) (sk : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
+    (ho : rq.put = some o) :
+    ar ↦□ v ⊢ putRejWhy M hs ai o v.Err' oc -∗ putWhyAr (GF := GF) M hs ai rq ar (.dispatched oc sk) := by
+  unfold putRejWhy putWhyAr
+  iintro #Hv #H !> %o' %skip %hc
+  obtain ⟨-, ho', hl, hout, hr⟩ := hc
+  rw [ho] at ho'; cases ho'
+  injection hout with hoc hsk
+  iexists v
+  iframe Hv
+  iapply H
+  ipureintro; exact ⟨hoc, hl, hr⟩
+
 /-- `rangePost` with the outcome's property `X`. -/
 def rangePostL (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (rq : IRRModel) (o : OpFull) (log : mvcc.Log) (resp : Loc) (err : GoInterface)
@@ -336,6 +405,23 @@ theorem rangePostL_rangePost (E : AEnv GF) (c : Chain) (a : GoInterface)
   unfold rangePostL rangePost
   iintro ⟨%oc, %H, HR⟩
   iexists oc; iframe HR; ipureintro; exact H.1
+
+/-- `kvPostFL` with a fact of every outcome added to the answer. -/
+theorem kvPostFL_sep (E : AEnv GF) (c : Chain) (a : GoInterface)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log F : mvcc.Log) (R S : Outcome → IProp GF)
+    (Pre Post : IProp GF) (X : Outcome → Prop) (N : Outcome → Prop) (hS : ∀ oc, ⊢ S oc) :
+    kvPostFL E c a info rq log F R Pre Post X N ⊢
+      kvPostFL E c a info rq log F (fun oc => iprop(R oc ∗ S oc)) Pre Post X N := by
+  unfold kvPostFL
+  iintro ⟨%oc, %H, HR, Hrest⟩
+  iexists oc
+  isplitr
+  · ipureintro; exact H
+  isplitl [HR]
+  · isplitl [HR]
+    · iexact HR
+    · iapply (hS oc)
+  · iexact Hrest
 
 /-- `auth_reject_kvPostF` with the outcome's property. -/
 theorem auth_reject_kvPostFL_pre (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
@@ -510,7 +596,7 @@ theorem apply.authApplierV3.Range.wp_latest :
   icases Ht with ⟨-, -, #HRangeI, -⟩
   wp_auto
   wp_apply HRange $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hinfo Hard HL]
-    as %err ⟨Hinfo, -, -, Hard, HL, #HeI, %Hvl, #Hpv⟩
+    as %err ⟨Hinfo, -, -, Hard, HL, #HeI, %Hvl, #Hpv, -⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
   have Hoff := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hvl
   have Hone := apply.verdictL_one _ _ _ _ _ _ _ Hvl
@@ -615,7 +701,7 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
   have hk : apply.authChecks (dispatchKind rq) = true := by rw [Hk.2.1]; rfl
   wp_auto
   wp_apply HDel $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hinfo Hard HL]
-    as %err ⟨Hinfo, -, -, Hard, HL, #HeI, %Hvw, #Hpw⟩
+    as %err ⟨Hinfo, -, -, Hard, HL, #HeI, %Hvw, #Hpw, -⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
   have Hoff := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hvw
   have Honew := apply.verdictL_one _ _ _ _ _ _ _ Hvw
@@ -694,7 +780,7 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
   wp_auto
   ihave ⟨Hard, Hkv⟩ := apply.mPreRestK_rd E Ch _ _ log Pre Q Post $$ Hkv
   wp_apply HRange $$ %_ %info %(DFrac.own 1) %ksl %esl %k %e %DFrac.discard %DFrac.discard %hs [Hinfo Hard HL]
-    as %err ⟨Hinfo, -, -, Hard, HL, #HeI, %Hvr, #Hpr⟩
+    as %err ⟨Hinfo, -, -, Hard, HL, #HeI, %Hvr, #Hpr, -⟩
   · iframe; iframe #; try (ipureintro; exact Hkb)
   have Hoff' := apply.permVerdictL_isOn _ _ _ _ _ _ _ Hvr
   have Honer := apply.verdictL_one _ _ _ _ _ _ _ Hvr
