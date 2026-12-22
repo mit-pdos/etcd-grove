@@ -203,6 +203,53 @@ theorem csOp_facts (key : GoString) (hk : key ≠ []) (rev n : w64) :
   simp [rangeWireOf, opGetModel, opFold, withPrefixM, withRevM, withLimitM, OpFull.getInit, txn.rangeOpOf,
     hk, sortOrderWire, sortTargetWire, OpFull.newOp, OpModel.zero]
 
+/-- The merge's unknown fields are all empty (the chunks' are, `rangeChunkMsgOk`). -/
+def ufNil (acc : RangeRespC) : Prop :=
+  acc.uf = [] ∧ (∀ h, acc.header = some h → h.uf = []) ∧ ∀ k ∈ acc.kvs, k.uf = []
+
+theorem ufNil_empty : ufNil rangeRespEmpty := ⟨rfl, by simp [rangeRespEmpty], by simp [rangeRespEmpty]⟩
+
+theorem ufNil_step (acc : RangeRespC) (m : RangeStreamRespC) (c : RangeChunkM) (cid mid : w64)
+    (hm : rangeChunkMsgOk c cid mid m) (h : ufNil acc) : ufNil (chunkMerge acc m) := by
+  obtain ⟨r, rfl, hru, -, hku, hfin⟩ := hm
+  obtain ⟨h1, h2, h3⟩ := h
+  simp only [chunkMerge, Option.getD_some, rangeRespMergeC, ufNil]
+  refine ⟨by rw [h1, hru]; rfl, ?_, ?_⟩
+  · intro hh he
+    rcases hr : r.header with _ | sh
+    · rw [hr] at he; exact h2 hh he
+    · rw [hr] at he
+      simp only [Option.some.injEq] at he
+      subst he
+      have hsh : sh.uf = [] := by
+        rcases hf : c.fin with _ | ⟨x, y, z⟩
+        · rw [hf] at hfin; rw [hfin.1] at hr; cases hr
+        · rw [hf] at hfin
+          obtain ⟨⟨t, l, ht⟩, -⟩ := hfin
+          rw [ht] at hr; cases hr; rfl
+      unfold hdrMergeC
+      simp only [hsh, List.append_nil]
+      rcases hah : acc.header with _ | ah
+      · rfl
+      · exact h2 ah hah
+  · intro k hk
+    rcases List.mem_append.mp hk with hk | hk
+    · exact h3 k hk
+    · exact hku k hk
+
+theorem ufNil_fold : ∀ (Q : List RangeStreamRespC) (acc : RangeRespC), ufNil acc →
+    (∀ m ∈ Q, ∃ (c : RangeChunkM) (cid mid : w64), rangeChunkMsgOk c cid mid m) →
+    ufNil (Q.foldl chunkMerge acc)
+  | [], _, h, _ => h
+  | m :: Q, acc, h, hall => by
+    obtain ⟨c, cid, mid, hm⟩ := hall m (by simp)
+    exact ufNil_fold Q _ (ufNil_step acc m c cid mid hm h) (fun m' hm' => hall m' (by simp [hm']))
+
+theorem ufNil_valid (c : RangeRespC) (h : ufNil c) : rangeRespUfValid c := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨by rw [h1]; exact ufWire_nil _, fun hh he => by rw [h2 hh he]; exact ufWire_nil _,
+    fun k hk => by rw [h3 k hk]; exact ufWire_nil _⟩
+
 end pure
 
 end etcd_dist_client
