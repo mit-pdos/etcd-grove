@@ -54,7 +54,7 @@ theorem clusterStartDC_tie_at (Addr : ClusterNames → GoString → w64 → IPro
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
@@ -66,7 +66,7 @@ theorem clusterStartDC_tie_at (Addr : ClusterNames → GoString → w64 → IPro
         ([∗list] n ∈ cmsD d, Addr c n.client n.id) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i
-          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false⟩).client (d.ids.getD i (W64 0))) := by
+          (Addr c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (d.ids.getD i (W64 0))) := by
   iintro #Hreg Hs
   imod (clockMirror_alloc (Gg := G) ⊤) with ⟨%k, #Hm⟩
   -- (#90 pg26, S7a) the mirror, instance-free, to the KV invariant (`leaseTimeInvK`)
@@ -86,7 +86,7 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap Member.addrs, addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗

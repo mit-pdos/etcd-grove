@@ -342,7 +342,7 @@ theorem WellFormed.wp_proof
       unfold Deployment.memberAddrs
       have h := (etcd_dist.Deployment.WellFormed.addrs hcwf).1
       unfold etcd_dist.Deployment.addrs at h
-      exact (List.nodup_append.1 h).1
+      exact (etcd_dist.memberAddrs_sublist d.cluster.members).nodup (List.nodup_append.1 h).1
     (try wp_auto)
     ihave HO : (∃ (j : Nat) (avs : GoSlice) (mp : GMap GoString Bool),
         "i" ∷ i_ptr ↦ W64 j ∗ "Has" ∷ as_ptr ↦ avs ∗ "Hsm" ∷ sm ↦$ mp ∗

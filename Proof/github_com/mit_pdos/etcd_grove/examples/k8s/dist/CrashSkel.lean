@@ -59,7 +59,7 @@ def ClusterStartNoneLaw : Prop :=
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS]
     (_Hrb : receiptBound etcd_dist.etcdDistGF ≤ etcd_dist.etcdSteps),
     letI := etcdNetExtsCrashInterpD4b
-    (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap etcd_dist.Member.addrs, addrUnset a) ={⊤}=∗
       ∃ (c : etcd_dist.ClusterNames) (Pc : Nat → GooseLocalGS etcd_dist.etcdDistGF → IProp etcd_dist.etcdDistGF),
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = etcd_dist.cretOf d ∧ c.NamesInj⌝ ∗
         etcd_dist.clusterFactsOf (GF := etcd_dist.etcdDistGF) c d.cfg.auth ∗
