@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart); #102 item 7.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.namingWrites
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.NamingFinal
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.namingAdd
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.namingDel
 public import Spec.go_etcd_io.etcd.client.v3.naming.endpoints.endpointManager__Update
@@ -53,6 +54,8 @@ theorem namingWrites.wp_proof
     namingWrites.spec (GF := GF) (hG := hG) := by
   intro cl api m N γr γk hAs
   wp_start as ⟨Hlt, #Hem, #Hcli, #Henv, #Hlaw, Hsent⟩
+  iunfold nmEnv at Henv
+  icases Henv with ⟨%γ, %γh, %σ₀, %h0, #Hkv, #Hpfx, #Hnm, #Hl0⟩
   wp_auto
   wp_func_lits
   ipersist em
@@ -76,8 +79,6 @@ theorem namingWrites.wp_proof
     (try wp_auto)
     iunfold nmOps at Hst
     icases Hst with ⟨%vs, Hosl, Hocap, #Hovs, Hsent1⟩
-    iunfold nmEnv at Henv
-    icases Henv with ⟨%γ, %γh, %σ₀, %h0, #Hkv, #Hpfx, #Hnm, #Hl0⟩
     imod (nm_send N γk γ γh σ₀ h0 ops d Hd.1 Hd.2) $$ Hpfx Hnm Hsent1 Hl0 with ⟨Hau, Hsent1⟩
     have htx := nmTxnOk d
     ihave #Hups' := Hups
@@ -178,13 +179,13 @@ theorem namingWrites.wp_proof
       isplitl
       · iexact Hups
       · ipureintro; rfl
-  ihave ⟨%flist, Hlp, #Hlist⟩ : ∃ f : GoFunc, list_ptr ↦ f ∗ □ ∀ (lsl : GoSlice) (Φ : val → IProp GF),
-      (levelTok 0 ∗ lists_ptr ↦ lsl ∗ nmLists lsl γk) -∗
-      ▷ (∀ lsl' : GoSlice, (levelTok 0 ∗ lists_ptr ↦ lsl' ∗ nmLists lsl' γk) -∗ Φ #()) -∗
+  ihave ⟨%flist, Hlp, #Hlist⟩ : ∃ f : GoFunc, list_ptr ↦ f ∗ □ ∀ (lsl osl : GoSlice) (ops : List (NmId × Bool)) (Φ : val → IProp GF),
+      (⌜NmId.last ∉ ops.map Prod.fst⌝ ∗ levelTok 0 ∗ nmOps osl N ops ∗ lists_ptr ↦ lsl ∗ nmLists lsl γk) -∗
+      ▷ (∀ lsl' : GoSlice, (levelTok 0 ∗ nmOps osl N ops ∗ lists_ptr ↦ lsl' ∗ nmLists lsl' γk) -∗ Φ #()) -∗
       WP (App (Val #f) (Val #())) {{ Φ }} $$ [Hlp]
   · iexists _
     iframe Hlp
-    iintro !> %lsl %Φ' ⟨Hlt, Hlists, Hls⟩ HΦ
+    iintro !> %lsl %osl %ops %Φ' ⟨%hnl, Hlt, Hops, Hlists, Hls⟩ HΦ
     wp_auto
     wp_apply wp_with_defer as %defer defer
     (try wp_auto)
@@ -199,6 +200,13 @@ theorem namingWrites.wp_proof
     (try wp_auto)
     icases Hout with (⟨%he, %σ, #Hp, %hσ, Hm⟩ | ⟨%he, -⟩)
     · subst he
+      iunfold nmOps at Hops
+      icases Hops with ⟨%vs, Hosl, Hocap, #Hovs, Hsent⟩
+      imod (nm_now N γk γ γh σ₀ h0 γr [σ] ops) $$ Hpfx Hnm Hkv [Hp] Hsent with ⟨Hsent, %σn, %is, %hnow⟩
+      · iintro !>
+        iapply BigSepL.bigSepL_singleton.2
+        iexact Hp
+      have hout := hnow.1.noLast (hnow.2 σ (by simp)) hnl
       (try wp_auto)
       iunfold nmLists at Hls
       icases Hls with ⟨%ms, %σs, Hsl, Hcap, Hmσ⟩
@@ -213,12 +221,16 @@ theorem namingWrites.wp_proof
       (try wp_auto)
       iapply HΦ
       iframe Hlt Hlists
+      isplitl [Hosl Hocap Hsent]
+      · iunfold nmOps
+        iexists _
+        iframe Hosl Hocap Hovs Hsent
       iunfold nmLists
       iexists _, (σs ++ [σ])
       iframe Hsl Hcap
       iapply BigSepL2.bigSepL2_snoc.2
       iframe Hmσ Hm Hp
-      ipureintro; exact hσ
+      ipureintro; exact hout
     · rcases e with ie | _
       rotate_left
       · exact absurd rfl he
@@ -294,8 +306,10 @@ theorem namingWrites.wp_proof
       ipureintro
       exact ⟨by word, by word, hi1 ▸ hb1 false⟩
     (try wp_auto)
-    wp_apply Hlist $$ %_ [Hlt lists Hls] as %lsl' ⟨Hlt, lists, Hls⟩
+    wp_apply Hlist $$ %_ %_ %(ops ++ [(NmId.add ix, true)]) [Hlt Hops lists Hls] as %lsl' ⟨Hlt, Hops, lists, Hls⟩
     · iframe
+      ipureintro
+      exact (hb1 true).fresh (d := .last) (by simp only [NmId.round]; omega)
     (try wp_auto)
     wp_apply (wp_namingDel (NmAd.a ix).str) as %p1 #Hp1
     wp_apply (wp_namingAdd (NmAd.b ix).str) as %p2 #Hp2
@@ -324,8 +338,10 @@ theorem namingWrites.wp_proof
       ipureintro
       exact ⟨by word, by word, hi1 ▸ hb2 false⟩
     (try wp_auto)
-    wp_apply Hlist $$ %_ [Hlt lists Hls] as %lsl' ⟨Hlt, lists, Hls⟩
+    wp_apply Hlist $$ %_ %_ %(ops ++ [(NmId.add ix, true)] ++ [(NmId.repl ix, true)]) [Hlt Hops lists Hls] as %lsl' ⟨Hlt, Hops, lists, Hls⟩
     · iframe
+      ipureintro
+      exact (hb2 true).fresh (d := .last) (by simp only [NmId.round]; omega)
     (try wp_auto)
     by_cases hev : BitVec.srem i (W64 2) = W64 0
     · simp only [hev, _root_.decide_true]
@@ -352,8 +368,10 @@ theorem namingWrites.wp_proof
         ipureintro
         exact ⟨by word, by word, hi1 ▸ hb3 false⟩
       (try wp_auto)
-      wp_apply Hlist $$ %_ [Hlt lists Hls] as %lsl'' ⟨Hlt, lists, Hls⟩
+      wp_apply Hlist $$ %_ %_ %((ops ++ [(NmId.add ix, true)] ++ [(NmId.repl ix, true)]) ++ [(NmId.del ix, true)]) [Hlt Hops lists Hls] as %lsl'' ⟨Hlt, Hops, lists, Hls⟩
       · iframe
+        ipureintro
+        exact (hb3 true).fresh (d := .last) (by simp only [NmId.round]; omega)
       (try wp_auto)
       wp_for_post
       iframe HΦ «$res0» «$res1»

@@ -85,10 +85,12 @@ instance nmEnv_persistent (N : NmNames) (γr : ServerRaftNames) (γk : KVNames) 
     Persistent (nmEnv (GF := GF) N γr γk) := by
   unfold nmEnv; infer_instance
 
-/-- **What the `List`s returned** (a `[]Key2EndpointMap`, owned): each the endpoints of a state of the past. -/
+/-- **What the `List`s returned** (a `[]Key2EndpointMap`, owned): each the endpoints of a state of the past,
+before the last update. -/
 def nmLists (sl : GoSlice) (γk : KVNames) : IProp GF :=
   iprop(∃ (ms : List Loc) (σs : List KVState), sl ↦* ms ∗ ownSliceCap Loc sl (DFrac.own 1) ∗
-    [∗list] m;σ ∈ ms;σs, kvPast γk σ ∗ ⌜kvLogOk σ ∧ epPast go!"nm/svc" σ⌝ ∗ m ↦$ epMap (epKvs go!"nm/svc" σ.kvs))
+    [∗list] m;σ ∈ ms;σs, kvPast γk σ ∗
+      ⌜nmAddUp .last ∉ (nmUps nmDir σ).flatten⌝ ∗ m ↦$ epMap (epKvs go!"nm/svc" σ.kvs))
 
 /-- **The updates sent** (a `[]namingOp`, owned), and the workload's record of them. -/
 def nmOps (sl : GoSlice) (N : NmNames) (ops : List (NmId × Bool)) : IProp GF :=

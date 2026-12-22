@@ -305,66 +305,83 @@ theorem nm_send (N : NmNames) (γk : KVNames) (γ γh : GName) (σ₀ : KVState)
         · exact Hok e h
         · exact hc.subset hd'
 
-/-- **A past state's history** is the first updates that took effect. -/
-theorem nm_look (N : NmNames) (γk : KVNames) (γ γh : GName) (σ₀ : KVState) (h0 : nmStart σ₀) (γr : ServerRaftNames)
-    (σ : KVState) :
-    ⊢ kvPfxHV (GF := GF) γk nmDir γ nmChOk γh σ₀ -∗ nmInv N γ -∗ kvInv γr γk -∗ client.kvPast γk σ ={⊤}=∗
-      ∃ is, monoListLbOwn N.log is ∗ ⌜NmSeq is ∧ nmUps nmDir σ = is.map NmId.ups⌝ := by
-  iintro #Hpfx #Hinv #Hkv #Hp
-  imod (kvPfxV_past γk nmDir γ nmChOk γh σ₀ γr σ) $$ Hpfx Hkv Hp with ⟨#Hl, -, %hext⟩
-  rcases hext with hext | hext
-  rotate_left
-  · imod (monoListLbOwn_nil (GF := GF) (A := NmId) N.log) with #H0
+/-- **The clients' KV state has room**: its revision is far below the largest. -/
+theorem etcdKV_room (γr : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) (σ : KVState) :
+    ⊢ kvInv (GF := GF) γr γk -∗ etcdKV γk σ ={E}=∗ etcdKV γk σ ∗ ⌜kvRoom σ⌝ := by
+  iintro #Hinv Hc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  iunfold etcdKV at Hc
+  ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  iunfold etcdKV
+  iframe Hc
+  ipureintro
+  rw [← Hag]
+  exact kvRoom_model γk L Hok.2.2.2.2.2.2.2.1
+
+/-- **The clients' KV state extends each of the past states `L`.** -/
+theorem kvPast_leL (γr : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) (σ : KVState) (L : List KVState) :
+    ⊢ kvInv (GF := GF) γr γk -∗ □ ([∗list] σ' ∈ L, client.kvPast γk σ') -∗ etcdKV γk σ ={E}=∗
+      etcdKV γk σ ∗ ⌜∀ σ' ∈ L, KVExt σ' σ⌝ := by
+  induction L with
+  | nil =>
+    iintro #Hkv #HL Hσ !>
+    iframe Hσ
+    ipureintro; intro σ' h; simp at h
+  | cons σ1 L ih =>
+    iintro #Hkv #HL Hσ
+    icases BigSepL.bigSepL_cons.1 $$ HL with ⟨#H1, #HL'⟩
+    imod (client.kvPast_leM γr γk E hE σ1 σ) $$ Hkv H1 Hσ with ⟨Hσ, %h1⟩
+    imod ih $$ Hkv HL' Hσ with ⟨Hσ, %h2⟩
     imodintro
-    iexists []
-    iframe H0
+    iframe Hσ
     ipureintro
-    exact ⟨fun n d h => by simp at h, nmUps_start h0 hext⟩
+    intro σ' h
+    rcases List.mem_cons.1 h with rfl | h
+    · exact ⟨h1.1.symm, h1.2.1.symm, h1.2.2⟩
+    · exact h2 σ' h
+
+/-- **The service's KV state `σ`**, its history the updates `is` that took effect. -/
+structure NmNow (ops : List (NmId × Bool)) (σ : KVState) (is : List NmId) : Prop where
+  comp : σ.compacted = 0
+  base : σ.base.kvs = []
+  room : σ.rev < 2 ^ 63
+  ups : nmUps nmDir σ = is.map NmId.ups
+  run : NmRun ops is
+  oks : ∀ d ∈ nmOks ops, d ∈ is
+
+/-- **The service now**: its history is a run of the updates sent, and extends that of every past state of `L`. -/
+theorem nm_now (N : NmNames) (γk : KVNames) (γ γh : GName) (σ₀ : KVState) (h0 : nmStart σ₀) (γr : ServerRaftNames)
+    (L : List KVState) (ops : List (NmId × Bool)) :
+    ⊢ kvPfxHV (GF := GF) γk nmDir γ nmChOk γh σ₀ -∗ nmInv N γ -∗ kvInv γr γk -∗
+      □ ([∗list] σ' ∈ L, client.kvPast γk σ') -∗ nmSent N ops ={⊤}=∗
+      nmSent N ops ∗ ∃ σ is, ⌜NmNow ops σ is ∧ ∀ σ' ∈ L, KVExt σ' σ⌝ := by
+  iintro #Hpfx #Hinv #Hkv #HL Hs
+  iunfold nmSent at Hs
+  icases Hs with ⟨%M, %l, Ha, #Hl, %HM⟩
+  obtain ⟨HM, Hok⟩ := HM
   iunfold kvPfxHV at Hpfx
   icases Hpfx with ⟨%ps, %qs, %i, %ok, %Hps, #Hsh⟩
   iunfold kvPfxInv at Hsh
   iunfold nmInv at Hinv
-  iinv Hinv with >Hw Hclosew
-  icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ', Hσ, Hpvs, Hviews, Hh, %Hσok⟩
-  ihave %Hpre := mono_list_auth_lb_valid (GF := GF) γh 1 σ'.changes σ.changes $$ Hh Hl
-  ihave ⟨Hv, Hvs⟩ := (viewsP_acc qs i nmDir γ Hps.2.1 σ').1 $$ Hviews
-  ihave %Hag := ghostVar_agree γ _ _ _ _ $$ Hhalf Hv
-  ihave Hviews := (viewsP_acc qs i nmDir γ Hps.2.1 σ').2 $$ [Hv Hvs]
-  · iframe Hv Hvs
-  imod Hcloses $$ [Hσ Hpvs Hviews Hh] with -
-  · inext; iexists σ'; iframe Hσ Hpvs Hviews Hh; ipureintro; exact Hσok
-  iunfold nmW at HW
-  icases HW with ⟨%is, Hlog, %his, His⟩
-  ihave #Hlb := monoListLbOwn_get N.log 1 is $$ Hlog
-  imod Hclosew $$ [Hhalf Hlog His] with -
-  · inext; iexists v; iframe Hhalf; iunfold nmW; iexists is; iframe Hlog His; ipureintro; exact his
-  imodintro
-  have hup : nmUps nmDir σ <+: is.map NmId.ups := by
-    have := nmUps_prefix hext Hσok.1 Hpre.2
-    rw [← his.2, Hag]; exact this
-  have he := List.prefix_iff_eq_take.1 hup
-  rw [← List.map_take] at he
-  iexists is.take (nmUps nmDir σ).length
-  isplitl
-  · iapply (monoListLbOwn_le _ (List.take_prefix _ _)) $$ Hlb
-  · ipureintro; exact ⟨his.1.take _, he⟩
-
-/-- **At the end**: the updates that took effect, in order, are a run of those sent. -/
-theorem nm_run (N : NmNames) (γ : GName) (ops : List (NmId × Bool)) :
-    ⊢ nmInv (GF := GF) N γ -∗ nmSent N ops ={⊤}=∗ nmSent N ops ∗ ∃ is, monoListLbOwn N.log is ∗
-      ⌜NmRun ops is ∧ ∀ d ∈ nmOks ops, d ∈ is⌝ := by
-  iintro #Hinv Hs
-  iunfold nmSent at Hs
-  icases Hs with ⟨%M, %l, Ha, #Hl, %HM⟩
-  obtain ⟨HM, Hok⟩ := HM
-  iunfold nmInv at Hinv
+  icases Hs with ⟨%σ, Hσ, Hpvs, Hviews, Hh, %Hσok⟩
+  imod (kvPast_leL γr γk (⊤ \ ↑kvShareN) kvN_share_mask σ L) $$ Hkv HL Hσ with ⟨Hσ, %HL⟩
+  imod (etcdKV_room γr γk (⊤ \ ↑kvShareN) kvN_share_mask σ) $$ Hkv Hσ with ⟨Hσ, %Hroom⟩
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
+  ihave ⟨Hv, Hvs⟩ := (viewsP_acc qs i nmDir γ Hps.2.1 σ).1 $$ Hviews
+  ihave %Hag := ghostVar_agree γ _ _ _ _ $$ Hhalf Hv
+  ihave Hviews := (viewsP_acc qs i nmDir γ Hps.2.1 σ).2 $$ [Hv Hvs]
+  · iframe Hv Hvs
   iunfold nmW at HW
   icases HW with ⟨%is, Hlog, %his, His⟩
-  ihave #Hlb := monoListLbOwn_get N.log 1 is $$ Hlog
   ihave %hpre := mono_list_auth_lb_valid (GF := GF) N.log 1 is l $$ Hlog Hl
   ihave %hall : ⌜∀ n d, is[n]? = some d → ∃ l, M !! d = some l ∧ ∀ e ∈ l, e ∈ is.take n⌝ $$ [Ha His]
   · iintro %n %d %hn
@@ -375,16 +392,20 @@ theorem nm_run (N : NmNames) (γ : GName) (ops : List (NmId × Bool)) :
     exact ⟨l', hlk, hl'⟩
   imod Hclosew $$ [Hhalf Hlog His] with -
   · inext; iexists v; iframe Hhalf; iunfold nmW; iexists is; iframe Hlog His; ipureintro; exact his
+  imod Hcloses $$ [Hσ Hpvs Hviews Hh] with -
+  · inext; iexists σ; iframe Hσ Hpvs Hviews Hh; ipureintro; exact Hσok
   imodintro
   isplitl [Ha]
   · iunfold nmSent
     iexists M, l
     iframe Ha Hl
     ipureintro; exact ⟨HM, Hok⟩
-  iexists is
-  iframe Hlb
+  iexists σ, is
   ipureintro
-  exact ⟨HM.run his.1 hall, fun d hd => hpre.2.subset (Hok d hd)⟩
+  have hext := Hσok.1
+  refine ⟨⟨hext.1.trans h0.1, by rw [hext.2.1]; exact h0.2.1, by unfold kvRoom at Hroom; omega, ?_,
+    HM.run his.1 hall, fun d hd => hpre.2.subset (Hok d hd)⟩, HL⟩
+  rw [← his.2, Hag]; rfl
 
 end ghost
 end etcd_dist_client
