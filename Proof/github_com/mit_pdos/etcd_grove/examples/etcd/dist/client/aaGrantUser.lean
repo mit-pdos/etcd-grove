@@ -44,7 +44,7 @@ theorem aaGrantUser.wp_proof
     (wp_UGR : Auth_UserGrantRole_dist.specO (GF := GF) (hG := hG)) :
     aaGrantUser.spec (GF := GF) (hG := hG) := by
   intro π _ _ _ root a0 V Γ cfg γR γp γf k Lc hAs hauth hlog hk
-  wp_start as ⟨Hlt, #Hu, #Hms, #Honce, Hs⟩
+  wp_start as ⟨Hlt, #Hu, #Hms, Hs⟩
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave ⟨%ap, #Hac⟩ := authClientAt_of_userCli root a0 V cfg Γ $$ [Hu Hms]

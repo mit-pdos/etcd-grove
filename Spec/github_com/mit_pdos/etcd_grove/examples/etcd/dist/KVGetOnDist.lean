@@ -81,7 +81,7 @@ abbrev KV_GetOn_dist.spec : Prop :=
               (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧
             m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝ ∗
           readCheckedD eps Γ γR (principalOf cfg) L₀ (rangeWireOf (opGetModel key opts))) ∨
-        (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗
+        (⌜err ≠ GoInterface.nil ∧ resp = null ∧ clientErr err⌝ ∗
           (⌜sortValid (opGetModel key opts) = true⌝ →
             refusedD Γ γR (principalOf cfg) L₀ [((rangeWireOf (opGetModel key opts)).key,
               (rangeWireOf (opGetModel key opts)).base.rangeEnd, .read)] err)))) }}

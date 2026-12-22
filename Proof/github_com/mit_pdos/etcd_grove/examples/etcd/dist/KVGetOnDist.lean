@@ -121,7 +121,7 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
       iframe Hlt HR
       iright
       isplit
-      · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+      · ipureintro; exact ⟨Herr.1, Herr.2.2, Herr.2.1⟩
       iintro -
       rw [show (rangeWireOf (opGetModel key gs)).key = (opGetModel key gs).key from rfl,
         show (rangeWireOf (opGetModel key gs)).base.rangeEnd = (opGetModel key gs).base.rangeEnd from rfl]
@@ -131,7 +131,7 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
       iframe Hlt HR
       iright
       isplit
-      · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+      · ipureintro; exact ⟨Herr.1, Herr.2.2, Herr.2.1⟩
       iintro %h
       exact absurd h hs
 

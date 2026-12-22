@@ -1,11 +1,13 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/aaUse.lean`: each request through
-`aaReq`, its closure over `KV_PutOn_dist`/`KV_GetOn_dist` (the put's update from `aaKV`), the count. Lean-first (no Rocq counterpart).
+`aaErr`, its closure over `KV_PutOn_dist`/`KV_GetOn_dist` at the session's lower bound; the reason of a failure
+refuted at the session's state (`aaSess_not_refused`), so `aaPermitted` returns; the count. Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaUse
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaReq
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaErr
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.aaPermitted
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPutOnDist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDist
 public import Spec.go_etcd_io.etcd.client.v3.WithRange
@@ -42,13 +44,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 set_option maxHeartbeats 3200000 in
 theorem aaUse.wp_proof
-    (wp_aaReq : aaReq.spec (GF := GF) (hG := hG))
+    (wp_aaErr : aaErr.spec (GF := GF) (hG := hG))
+    (wp_aaPermitted : aaPermitted.spec (GF := GF) (hG := hG))
     (wp_WithRange : WithRange.spec (GF := GF) (hG := hG))
     (wp_Put : KV_PutOn_dist.spec (GF := GF) (hG := hG))
     (wp_Get : KV_GetOn_dist.spec (GF := GF) (hG := hG)) :
     aaUse.spec (GF := GF) (hG := hG) := by
-  intro π _ _ _ cl addr key V Γ cfg γR L₀ hAs hauth hlog hkey
-  wp_start as ⟨Hlt, #Hu, #Hms, #Hkv, #HL0⟩
+  intro π _ _ _ cl addr who key anon V Γ cfg γR γp γf k Lc hAs hauth hlog hkey hopen
+  wp_start as ⟨Hlt, #Hu, #Hms, #Hkv, Hs⟩
   ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave ⟨%api, #Huc⟩ := userClientAt_of_userCli cl addr V cfg Γ $$ [Hu Hms]
@@ -58,22 +61,25 @@ theorem aaUse.wp_proof
   icases Huc' with ⟨#Hkc, -⟩
   iunfold etcd_dist.kvClientAt at Hkc
   icases Hkc with ⟨-, -, #Hkvf, -⟩
+  icases (aaSess_lb2 Γ γR γp γf k Lc) $$ Hs with ⟨Hs, #HLc⟩
   wp_auto
   ipersist cli
   ipersist key
+  ipersist who
+  ipersist anon
   -- the Put
-  wp_apply (wp_aaReq _ iprop(True) (fun _ => iprop(True)) hAs) $$ [$Hlt]
-    as %ok ⟨Hlt, %err, -, %Hok⟩
+  wp_apply (wp_aaErr _ (aaSess Γ γR γp γf k Lc)
+      (fun err => iprop(aaSess Γ γR γp γf k Lc ∗ ⌜etcd_txnlin.etcdErrTyped err ∧ aaNotRefused anon err⌝)) hAs) $$ [$Hlt $Hs]
+    as %err ⟨Hlt, Hs, %He⟩
   · iframe #
-    isplitl []
-    · itrivial
-    iintro !> %ctx %cd %Φ !> ⟨Hlt, -, #Hctx, #Hce, #Hout⟩ HΦ
+    iintro !> %ctx %cd %Φ !> ⟨Hlt, Hs, #Hctx, #Hce, #Hout⟩ HΦ
     wp_auto
     rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
     wp_pures
     wp_auto
-    wp_apply (wp_Put cl api [addr] V Γ cfg γR L₀ ctx cd none _ go!"v" slice.nil []
-        (fun _ => iprop(True)) hauth hlog (outTokOk_none _)) $$ [$Hlt] as %resp %e ⟨Hlt, -⟩
+    iapply wp_fupd
+    wp_apply (wp_Put cl api [addr] V Γ cfg γR Lc ctx cd none _ go!"v" slice.nil []
+        (fun _ => iprop(True)) hauth hlog (outTokOk_none _)) $$ [$Hlt] as %resp %e ⟨Hlt, Hr⟩
     · iframe #
       isplitl []
       · iapply optsAt_nil
@@ -87,18 +93,33 @@ theorem aaUse.wp_proof
       ipureintro
       exact opSizeOk_opPutModel (K := 2 ^ 28) (E := 0) (V := 2 ^ 28) (optsKeep_nil _ _ _)
         (by simp; omega) (by decide) (by decide)
-    (try wp_auto)
-    iapply HΦ
-    iframe Hlt
-  cases ok <;>
-  · wp_auto
+    icases Hr with (⟨%He, -⟩ | ⟨%He, #Hwhy⟩)
+    · imodintro
+      iapply HΦ
+      iframe Hlt Hs
+      ipureintro
+      subst He
+      exact ⟨fun ii h => (by cases h), aaNotRefused_nil anon⟩
+    · ispecialize Hwhy $$ %trivial
+      imod (aaSess_not_refused Γ γR γp γf k Lc anon (principalOf cfg) _ e (aa_put_probe key) hopen) $$ Hs Hwhy
+        with ⟨Hs, %Hn⟩
+      imodintro
+      iapply HΦ
+      iframe Hlt Hs
+      ipureintro; exact ⟨etcd_txnlin.etcdErrTyped_of_clientErr _ He.2.2, Hn⟩
+  (try wp_auto)
+  wp_apply (wp_aaPermitted err who anon go!"Put" He.1 He.2)
+  (try wp_auto)
+  -- `err == nil`: the count
+  cases err <;>
+  · (try simp only [interface.mkOk])
+    wp_auto
     -- the Get
-    wp_apply (wp_aaReq _ iprop(True) (fun _ => iprop(True)) hAs) $$ [$Hlt]
-      as %ok2 ⟨Hlt, %err2, -, %Hok2⟩
+    wp_apply (wp_aaErr _ (aaSess Γ γR γp γf k Lc)
+        (fun err => iprop(aaSess Γ γR γp γf k Lc ∗ ⌜etcd_txnlin.etcdErrTyped err ∧ aaNotRefused anon err⌝)) hAs) $$ [$Hlt $Hs]
+      as %err2 ⟨Hlt, Hs, %He2⟩
     · iframe #
-      isplitl []
-      · itrivial
-      iintro !> %ctx %cd %Φ !> ⟨Hlt, -, #Hctx, #Hce, #Hout⟩ HΦ
+      iintro !> %ctx %cd %Φ !> ⟨Hlt, Hs, #Hctx, #Hce, #Hout⟩ HΦ
       wp_auto
       wp_apply wp_WithRange as %f1 #Hf1
       wp_apply wp_slice_literal
@@ -113,8 +134,9 @@ theorem aaUse.wp_proof
       wp_pures
       wp_auto
       ihave Hres := optsAt_res _ [withRangeM go!"au0"] iprop(True) $$ Hopts
-      wp_apply (wp_Get cl api [addr] V Γ cfg γR L₀ ctx cd none go!"au/" _ [withRangeM go!"au0"] iprop(True)
-          (fun _ => iprop(True)) hauth hlog (outTokOk_none _)) $$ [$Hlt $Hres] as %resp %e ⟨Hlt, -, -⟩
+      iapply wp_fupd
+      wp_apply (wp_Get cl api [addr] V Γ cfg γR Lc ctx cd none go!"au/" _ [withRangeM go!"au0"] iprop(True)
+          (fun _ => iprop(True)) hauth hlog (outTokOk_none _)) $$ [$Hlt $Hres] as %resp %e ⟨Hlt, -, Hr⟩
       · iframe #
         isplitl []
         · itrivial
@@ -128,13 +150,29 @@ theorem aaUse.wp_proof
           ileft
           ipureintro; rfl
         ipureintro; exact aa_get_ok.2.2
-      (try wp_auto)
+      icases Hr with (⟨%He, -⟩ | ⟨%He, #Hwhy⟩)
+      · imodintro
+        iapply HΦ
+        iframe Hlt Hs
+        ipureintro
+        subst He
+        exact ⟨fun ii h => (by cases h), aaNotRefused_nil anon⟩
+      · ispecialize Hwhy $$ %rfl
+        imod (aaSess_not_refused Γ γR γp γf k Lc anon (principalOf cfg) [(go!"au/", go!"au0", auth.PermType.read)]
+          e aa_get_probe hopen) $$ Hs Hwhy
+          with ⟨Hs, %Hn⟩
+        imodintro
+        iapply HΦ
+        iframe Hlt Hs
+        ipureintro; exact ⟨etcd_txnlin.etcdErrTyped_of_clientErr _ He.2.2, Hn⟩
+    (try wp_auto)
+    wp_apply (wp_aaPermitted err2 who anon go!"Get" He2.1 He2.2)
+    (try wp_auto)
+    cases err2 <;>
+    · (try simp only [interface.mkOk])
+      wp_auto
       iapply HΦ
-      iframe Hlt
-    cases ok2 <;>
-    · wp_auto
-      iapply HΦ
-      iframe Hlt
+      iframe Hlt Hs
 
 end proof
 

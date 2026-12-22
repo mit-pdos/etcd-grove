@@ -115,7 +115,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
     iframe Hlt
     iright
     isplit
-    · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
+    · ipureintro; exact ⟨Herr.1, Herr.2.2, Herr.2.1⟩
     rw [show (putWireOf (opPutModel key val gs)).leaseID = (opPutModel key val gs).leaseID from rfl]
     iexact Hwhy
 

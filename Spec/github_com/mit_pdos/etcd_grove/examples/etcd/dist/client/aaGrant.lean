@@ -1,7 +1,7 @@
 /-
 `aaGrant(root, newRole)` (`examples/etcd/dist/client/authadmin.go`): with `newRole`, `RoleAdd(rw)` (the workload's
 `k`-th administration request), then `RoleGrantPermission(rw, [au/, au0), READWRITE)` (the next one), through root's
-one-attempt client (`onceClient`). Its update is the session's
+client. Its update is the session's
 (`aaSess_call`); a success gives the session after it (`aaPend_done`); a failure ends the session (the workload
 returns). Lean-first (no Rocq counterpart).
 -/
@@ -44,7 +44,7 @@ abbrev aaGrant.spec : Prop :=
   (newRole = true → aaRq k = (fun rq => rq = irrRoleAdd go!"rw")) →
   aaRq (if newRole then k + 1 else k) = (fun rq => rq = irrRoleGrantPermission go!"rw" (some aaPerm)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ userCli root a0 V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a0] Γ ∗ onceClient root ∗
+      levelTok 0 ∗ userCli root a0 V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a0] Γ ∗
       aaSess Γ γR γp γf k Lc }}
     (App (App (Val (@! client.aaGrant)) (Val #root)) (Val #newRole))
   {{ (ok : Bool), RET #ok; levelTok 0 ∗

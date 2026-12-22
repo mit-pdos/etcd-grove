@@ -1,6 +1,6 @@
 /-
-`aaGrantUser(root)` (`examples/etcd/dist/client/authadmin.go`): `UserGrantRole(w, rw)` through root's one-attempt
-client (`onceClient`), the workload's `k`-th administration request (`aaRq k`). Its update is the session's
+`aaGrantUser(root)` (`examples/etcd/dist/client/authadmin.go`): `UserGrantRole(w, rw)` through root's
+client, the workload's `k`-th administration request (`aaRq k`). Its update is the session's
 (`aaSess_call`); a success gives the session after it (`aaPend_done`); a failure ends the session (the workload
 returns). Lean-first (no Rocq counterpart).
 -/
@@ -42,7 +42,7 @@ abbrev aaGrantUser.spec : Prop :=
   Γ.auth = true → γR.raft.log = Γ.kv.rlog →
   aaRq k = (fun rq => rq = irrUserGrantRole go!"w" go!"rw") →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ userCli root a0 V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a0] Γ ∗ onceClient root ∗
+      levelTok 0 ∗ userCli root a0 V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a0] Γ ∗
       aaSess Γ γR γp γf k Lc }}
     (App (Val (@! client.aaGrantUser)) (Val #root))
   {{ (ok : Bool), RET #ok; levelTok 0 ∗

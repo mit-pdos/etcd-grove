@@ -66,7 +66,7 @@ abbrev KV_PutOn_dist.spec : Prop :=
         ⌜m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
         ¬ σ.leaseMissing (putWireOf (opPutModel key val opts)).leaseID⌝ ∗
         writeCheckedD eps Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val opts))) L₀) ∨
-      (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗
+      (⌜err ≠ GoInterface.nil ∧ resp = null ∧ clientErr err⌝ ∗
         (⌜(putWireOf (opPutModel key val opts)).leaseID = W64 0⌝ →
           refusedD Γ γR (principalOf cfg) L₀ (apply.putPerms (putWireOf (opPutModel key val opts))) err))) }}
 

@@ -122,6 +122,34 @@ theorem errAuthNotEnabledIs_of_init :
   icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hx, -⟩
   iexact Hx
 
+/-- **`rpctypes.ErrPermissionDenied` is an `EtcdError` of its description**, from the package's fact. -/
+theorem errPermissionDenied_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrPermissionDenied ↦□
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗ ⌜x.desc' = permissionDeniedDesc⌝ := by
+  iintro #Hp
+  ihave Hi : (rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%x, #Hx, %Hd⟩⟩
+  iexists x
+  iframe Hx
+  ipureintro; exact Hd
+
+/-- **`rpctypes.ErrUserEmpty` is an `EtcdError` of its description**, from the package's fact. -/
+theorem errUserEmpty_of_init :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrUserEmpty ↦□
+          interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗ ⌜x.desc' = userEmptyDesc⌝ := by
+  iintro #Hp
+  ihave Hi : (rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases Hi with ⟨-, -, -, -, -, ⟨%x, #Hx, %Hd⟩, -⟩
+  iexists x
+  iframe Hx
+  ipureintro; exact Hd
+
 end defs
 
 end EtcdGrove
