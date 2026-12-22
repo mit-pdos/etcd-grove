@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.AuthQuery
 public import Proof.go_etcd_io.etcd.api.v3.authpb.PbPermission
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserGet
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserList
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleGet
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleList
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__HasRole
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Revision
@@ -51,11 +52,6 @@ inductive StoreRd where
   | .hasRole _ _ => true
   | _ => false
 
-/-- The reads there is a contract for (`auth.AuthQuery.served`). -/
-@[reducible] def StoreRd.runs : StoreRd → Prop
-  | .roleGet _ role => (auth.AuthQuery.roleGet role).served
-  | _ => True
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -88,18 +84,6 @@ variable [sem : go.Semantics]
   | .roleGet r role => auth.roleGetReqIs r role
   | _ => iprop(True)
 
-/-- **`RoleGet`'s reply with its permissions frozen protobuf messages** (`EtcdPb.permRoC`): `auth.roleGetOut`'s, which
-can be put in a frozen reply (`EtcdPb.authRoleGetRespRoC`). Of `root`, the package's `rootPerm`, whatever the record
-holds. -/
-def roleGetOutFz (sta : auth.AuthState) (role : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
-  match sta.roles.lookup role with
-  | none => iprop(⌜resp = null⌝ ∗ auth.authErrOf .roleNotFound err)
-  | some ps => iprop(⌜err = GoInterface.nil⌝ ∗
-      ∃ (v : etcdserverpb.AuthRoleGetResponse) (pl : List Loc) (ks : List EtcdPb.PermC), resp ↦ v ∗
-        ⌜v.unknownFields' = slice.nil⌝ ∗ v.Perm' ↦* pl ∗
-        ⌜role = auth.rootRole ∨ ps = ks.map (fun k => auth.permOfWire ⟨k.permType, k.key, k.rangeEnd⟩)⌝ ∗
-        [∗list] p;k ∈ pl;ks, EtcdPb.permRoC p k)
-
 /-- **What it returns** (`v`) of the latest state `sta`. -/
 @[reducible] def StoreRd.out (sta : auth.AuthState) (v : val) : StoreRd → IProp GF
   | .userGet _ name => iprop(∃ (resp : Loc) (err : GoInterface), ⌜v = PairV #resp #err⌝ ∗
@@ -107,7 +91,7 @@ def roleGetOutFz (sta : auth.AuthState) (role : GoString) (resp : Loc) (err : Go
   | .userList _ => iprop(∃ (resp : Loc) (err : GoInterface), ⌜v = PairV #resp #err⌝ ∗
       auth.userListOut sta resp err)
   | .roleGet _ role => iprop(∃ (resp : Loc) (err : GoInterface), ⌜v = PairV #resp #err⌝ ∗
-      roleGetOutFz sta role resp err)
+      auth.roleGetOut sta role resp err)
   | .roleList _ => iprop(∃ (resp : Loc) (err : GoInterface), ⌜v = PairV #resp #err⌝ ∗
       auth.roleListOut sta resp err)
   | .hasRole user role => iprop(∃ b : Bool, ⌜v = #b ∧
@@ -122,7 +106,7 @@ def isAuthQueriesX (ai : GoInterfaceOk) (P : IProp GF) (f : GoFunc) (M : auth.Au
     (X : List auth.AuthState → IProp GF) (W Wb RD : IProp GF) (G : Prop)
     (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(□ ∀ (rd : StoreRd) (hs : List auth.AuthState) (Pre Q Post : IProp GF),
-    ⌜(rd.locks = true → G) ∧ (∃ γa, M = .on γa) ∧ rd.runs⌝ -∗
+    ⌜(rd.locks = true → G) ∧ ∃ γa, M = .on γa⌝ -∗
     {{ rd.req ∗ RD ∗ auth.authOwn M hs ∗ X hs ∗ W ∗
         (if rd.locks then iprop(Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL) else iprop(True)) }}
       (rd.call #(methods ai.ty rd.method ai.v))
@@ -184,6 +168,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 /-- **The auth store's contracts the queries' reads rest on.** -/
 def authQueryLaws : Prop :=
   auth.authStore.UserGet.spec (GF := GF) (hG := hG) ∧ auth.authStore.UserList.spec (GF := GF) (hG := hG) ∧
+  auth.authStore.RoleGet.spec (GF := GF) (hG := hG) ∧
   auth.authStore.RoleList.spec (GF := GF) (hG := hG) ∧ auth.authStore.HasRole.spec (GF := GF) (hG := hG) ∧
   auth.authStore.IsAuthEnabled.specL (GF := GF) (hG := hG) ∧ auth.authStore.Revision.spec (GF := GF) (hG := hG)
 
@@ -202,11 +187,11 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
         (auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be -∗ T -∗ W)) ⊢
       isAuthQueriesX (interface.mk (go.GoType.PointerType auth.authStore.ty) #st) P f M (auth.tieRes st M) W Wb
         (auth.authRd st R M) G BL := by
-  obtain ⟨hUG, hUL, hRL, hHR, hIA, hRev⟩ := hQ
+  obtain ⟨hUG, hUL, hRG, hRL, hHR, hIA, hRev⟩ := hQ
   iintro ⟨#Hpkg, #Hinv, #Hlend⟩
   iunfold isAuthQueriesX
   iintro !> %rd %hs %Pre %Q %Post %h %Φ !> ⟨Hr, HRD, Ho, HX, HW, Hc⟩ HΦ
-  obtain ⟨hgate, ⟨γa, rfl⟩, hrun⟩ := h
+  obtain ⟨hgate, γa, rfl⟩ := h
   ihave ⟨%be, Hbe, HT, #Hgu, #Hwr, HA⟩ := Hlend $$ HW
   iunfold auth.tieRes at HX
   icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
@@ -259,8 +244,20 @@ theorem isAuthQueriesX_of_authInv (hQ : authQueryLaws (GF := GF) (hG := hG))
     · ipureintro; exact Hl
     iexists resp, err; iframe Hout; ipureintro; rfl
   | roleGet r role =>
-    -- no contract yet (`auth.AuthQuery.served`)
-    exact absurd hrun id
+    simp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, Bool.false_eq_true, ↓reduceIte]
+    ihave HWR : auth.authWRxU st (.on γa) T b0 sc0 be $$ [Hbe HT Hfl Hca]
+    · iunfold auth.authWRxU; iframe; iframe #
+    iapply (hRG st R (.on γa) T hs r role b0 sc0 be) $$ [Hr Ho HWR]
+    · iframe; iframe #
+    iintro !> %resp %err ⟨Ho, HWR, %sta, %Hl, Hout⟩
+    ihave ⟨HX, HW⟩ := hback $$ [HWR HA]
+    · iframe
+    iapply HΦ
+    iframe HRD Ho HX HW
+    iexists sta
+    isplitr
+    · ipureintro; exact Hl
+    iexists resp, err; iframe Hout; ipureintro; rfl
   | roleList r =>
     simp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, ↓reduceIte]
     icases Hc with ⟨Hw1, Hw2, Hcs⟩

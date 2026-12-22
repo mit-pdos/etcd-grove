@@ -34,7 +34,7 @@ theorem auth.authStore.UserList.wp_proof :
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen⟩
   ihave #Hbeok' := Hbeok
   iunfold authGetUserOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, -, #HGA⟩
+  icases Hbeok' with ⟨%bi, %Hbi, -, -, #HGA⟩
   subst Hbi
   (try wp_auto)
   wp_bind (App (Val #(methods bi.ty go!"GetAllUsers" bi.v)) (Val #()))

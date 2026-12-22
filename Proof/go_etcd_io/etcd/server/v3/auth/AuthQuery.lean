@@ -38,16 +38,6 @@ inductive AuthQuery where
   | .roleList => List GoString
   | .authStatus => Bool × w64
 
-/-- **The queries the apply layer runs so far**: all but `RoleGet`. Its reply holds the store's own
-`*authpb.Permission` messages (`resp.Perm = append(resp.Perm, r.KeyPermission...)`, `auth/store.go`), or the package's
-`rootPerm`, and nothing says yet that those are frozen protobuf messages: the backend's contract keeps a permission's size
-cache in an invariant of its own and leaves its `state` out (`ownPermS`), and the package's initializer says nothing of
-`rootPerm`. The layers above the store are proved for `RoleGet` too, at a reply saying so (`apply.roleGetOutFz`); once
-`authStore.RoleGet` gives that one, this is `True`. -/
-def AuthQuery.served : AuthQuery → Prop
-  | .roleGet _ => False
-  | _ => True
-
 /-- The list queries: they need the admin permission, checked before the dispatch (`needAdminPermission`). -/
 def AuthQuery.isList : AuthQuery → Prop
   | .userList | .roleList => True

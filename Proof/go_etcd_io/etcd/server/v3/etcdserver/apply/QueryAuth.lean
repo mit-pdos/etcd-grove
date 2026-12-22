@@ -177,7 +177,7 @@ theorem authApplierV3.UserGet.wp_proofQuery (hB : applierV3backend.UserGet.query
 
 theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.querySpec (GF := GF) (hG := hG)) :
     authApplierV3.RoleGet.querySpec (GF := GF) (hG := hG) := by
-  intro G BLq E Ch γa X W L p r role log hs Pre Q Post info hM hG hsv hsplit
+  intro G BLq E Ch γa X W L p r role log hs Pre Q Post info hM hG hsplit
   wp_start as ⟨#Hq, #Hr, Htt, Hkv, Hw1, Hw2, Hi, Ho, HW⟩
   iunfold queryBase at Hq
   icases Hq with ⟨%opts, %pq, %pb, #Hap, #Has, #Hqb, #Hbo, #Hb, #HsL, #Hst⟩
@@ -207,7 +207,7 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
     rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
     wp_call
     wp_auto
-    wp_apply (hB G BLq E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+    wp_apply (hB G BLq E Ch γa X W pb r role log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
     · iframe Hb Hbs Hr Htt Hkv Ho HW
     iapply HΦ
     iframe Htt Hkv HPP Ho HW
@@ -222,7 +222,7 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
     ihave #HQ := HQ $$ %B
     obtain rfl : sti = ai := by first | (rw [Hsti] at Hai; cases Hai; rfl) | (cases Hai; rfl)
     iunfold isAuthQueriesX at HQ
-    ihave #HRd := HQ $$ %(.hasRole info.Username' role) %hs %Pre %Q %Post %(And.intro (fun _ => hg) (And.intro ⟨γa, hM⟩ trivial))
+    ihave #HRd := HQ $$ %(.hasRole info.Username' role) %hs %Pre %Q %Post %(And.intro (fun _ => hg) ⟨γa, hM⟩)
     isimp only [StoreRd.req, StoreRd.locks, StoreRd.call, StoreRd.method, StoreRd.out, ↓reduceIte] at HRd
     icases Ho with ⟨Hfu, HX⟩
     icases (authOwnFu_mode _ hs hM).1 $$ Hfu with ⟨Ho, Hfuel⟩
@@ -267,7 +267,7 @@ theorem authApplierV3.RoleGet.wp_proofQuery (hB : applierV3backend.RoleGet.query
       rw [method_unfold (t := go.GoType.PointerType quotaApplierV3.ty)]
       wp_call
       wp_auto
-      wp_apply (hB G BLq E Ch γa X W pb r role log hs hM hsv) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
+      wp_apply (hB G BLq E Ch γa X W pb r role log hs hM) $$ [Htt Hkv Ho HW] as %resp %err' ⟨Htt, Hkv, Ho, HW, #Hret⟩
       · iframe Hb Hbs Hr Htt Hkv Ho HW
       iapply HΦ
       iframe Htt Hkv HPP Ho HW

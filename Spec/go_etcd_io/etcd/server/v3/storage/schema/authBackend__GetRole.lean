@@ -35,7 +35,7 @@ abbrev schema.authBackend.GetRole.spec : Prop :=
       □ (∀ (x : schema.Sess) (D : schema.AuthData), Held x D -∗ Held x D ∗ ⌜Φ D⌝) }}
     (App (Val (abe @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBackend.ty @!! go!"GetRole")) (Val #name))
   {{ (u : Loc), RET #u; R ∗ L i ∗ ∃ D : schema.AuthData, ⌜schema.authWf D ∧ Φ D⌝ ∗
-      schema.roleOutD u D.roles name (dR D) }}
+      schema.roleOutDX u D.roles name (dR D) }}
 
 end spec
 

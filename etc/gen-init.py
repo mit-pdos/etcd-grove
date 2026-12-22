@@ -3237,7 +3237,12 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
             '· inext',
             '  unfold go_etcd_io.etcd.server.v3.auth.reportP',
             '  iexists _; iframe HreportCurrentAuthRev',
-            'ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP'] + FIN_PRE[:6] + [
+            'ihave ⟨-, #GRP⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP',
+            # `rootPerm`, frozen (#102 item 5)
+            'have hrp0 : ∀ x : w8, List.replicate (go.arrayLiteralSize []).toNat x = [] := fun _ => rfl',
+            'simp only [hrp0]',
+            'imod rootPermOk_alloc ⊤ _ _ _ _ $$ [HrootPerm Srp0 Srp1] with #HrootOk',
+            '· iframe HrootPerm Srp0 Srp1'] + FIN_PRE[:6] + [
             'imodintro', 'unfold authInit authErrVar', 'iframe #', 'dsimp only', 'iframe #',
             'repeat (first | (isplitl []; · (ipureintro; first | exact EtcdGrove.errorString_errLeaf _ | exact EtcdGrove.errorString_leaf _)) | (ipureintro; first | exact EtcdGrove.errorString_errLeaf _ | exact EtcdGrove.errorString_leaf _))',
             # the keeper's tick (S5e): `1 * time.Second`, read-only; then E2g's error variable

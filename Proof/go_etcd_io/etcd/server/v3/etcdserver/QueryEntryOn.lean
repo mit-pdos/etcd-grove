@@ -58,16 +58,16 @@ KV log and the chain as they were, and with `v3` the answer at the auth state `s
       apply.cPost v3 Pre Post True ∗
       (if v3 then iprop(apply.authQueryAr ar rq st out ∗ adminTieAr ar rq st st out) else iprop(True)))
 
-/-- **An auth query's application with auth on, of the queries `S`** (see the file header). With `v3`, a query that
+/-- **An auth query's application with auth on** (see the file header). With `v3`, a query that
 may take the batch lock (`apply.authQueryLocks`) needs the gate `AG` at the applier's backend, and the read lent to the
 hook's run is the one the store's reads are given at (`BLq`); the others run no hook. -/
-abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
+abbrev queryEntryOn.spec : Prop :=
   ∀ (AG : mvcc.KBReal → Prop) (BLq : mvcc.KBReal → Loc → backend.RView → IProp GF) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
     (hs : List auth.AuthState) (TL : List w64) (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF) (cl : w64),
-    E.authMode = .on γa → (∀ q, apply.authQueryOf rq = some q → S q) →
+    E.authMode = .on γa →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.uberQueryC ua E Ch (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb)
           (auth.latestResC stl (.on γa) T) AG BLq ∗
@@ -86,9 +86,6 @@ abbrev queryEntryOn.specOf (S : auth.AuthQuery → Prop) : Prop :=
         (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
     {{ (ar : Loc) (id' : w64), RET (PairV #ar #id');
         queryEntryPost ua v3 E Ch Pre Post x rq id RD G ot γa stl T st rs hs ar id' }}
-
-/-- **An auth query's application with auth on**: every query. -/
-abbrev queryEntryOn.spec : Prop := queryEntryOn.specOf (GF := GF) (hG := hG) (fun _ => True)
 
 end defs
 
