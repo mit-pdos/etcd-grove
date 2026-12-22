@@ -49,8 +49,7 @@ premise side of the two `leaseTimeToLive` axioms and of `authStore.AuthInfoFromT
 `tokenProviderOkA` is at both signs in the two `leaseTimeToLive` axioms, through `srvUberOn` (below). The contract is
 proved for the simple provider (`tokenSimple_okA_run`, `auth/TokenKeeperRun.lean`, linked for the server at
 `etcdserver/AuthSrvLinked.lean:154`) and for the nop provider (`auth.tokenNop_ok`, `auth/TokenNop.lean`, which no proof
-uses). **jwt with auth on is covered by no proof, before or after**: only `tokenProviderOff_jwt` (`auth/TokenOff.lean`) is
-proved, and `newTokenProviderJWT.implOk` has postcondition `True`.
+uses).
 
 `grpcErrMapAuthOk` (`v3rpc/Base.lean`) ties the texts of the two errors to their two variables in `togRPCError`'s map
 (`etcdserver/api/v3rpc/util.go:78, 85`; `api/v3rpc/rpctypes/error.go:62, 69`). `logUnaryRequestStats.implOk` reaches it
@@ -77,3 +76,11 @@ no put path. **Recheck it if `leaseTimeToLive` or the uses of `s.uberApply` chan
 This rests on reading the Go. The new `leaseTimeToLive` axioms could not be derived from the old ones in Lean: `srvUberOn`
 old and new are equivalent only through proofs that need instances the axioms do not have (`HasExt` of `reflectExt`,
 `clockExt`, `Fs.fsExt` and `idIssueExt`), and those were not added.
+
+## Known gap: JWT with auth on is covered by no proof
+
+This was so before this change and is so after it. Only `tokenProviderOff_jwt` (`auth/TokenOff.lean`: the provider with
+auth off) is proved, and `newTokenProviderJWT.implOk` has postcondition `True`. No closed theorem runs a server with
+auth on and the JWT provider, so none relies on its `assign` meeting the contract above.
+
+**Approved:** coordinator-E, 2026-12-22: the eight rows (#101 7963370450), the mode baseline (#101 7963499715).
