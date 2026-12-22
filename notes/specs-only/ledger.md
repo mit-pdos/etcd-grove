@@ -65881,4 +65881,4 @@ No change to GoAttach, pools, trusted definitions, or the trust records.
   takes an update under the member's invariants), `etcdRangeStreamSpecV γk γs Dn := □ ∀ j m, Dn j m -∗ DnUV`, and
   the entry `.stream ⟨client.rangeReqWire, rangeStreamRespWire, True, DnUV, SpecV⟩` after `Compact`. The auth-on
   table is unchanged.
-- **Decision.** Pending E.
+- **Decision.** Approved by coordinator-E (#101 7956014120) as posted; Frans to see the text before landing (via etcd-grove-03).
