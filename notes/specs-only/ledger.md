@@ -16,9 +16,10 @@ One entry per defect, newest first, in this format:
   no proof could tell that a changed password is refused.
 - **Evidence.** The code (bcrypt.go, blowfish/block.go) and `examples/premisefix/bcryptkey`;
   `notes/axiom-review/bcrypt-nocollision.md`.
-- **Change.** The posts gain `bcrypt.isHashOf hs p` and `bcrypt.verdictBy bcrypt.rawHash h p (err = nil)`; a new
-  axiom `bcrypt.noCollision_aaPw` for the workload's two passwords. SpecPlan's `pwHash`/`pwMatch` stay opaque.
-- **Decision.** The shape and the axiom's form: coordinator-E, #101 7931752491; zeldovich asked for the
+- **Change.** The posts gain `bcrypt.isHashOf hs p` and `bcrypt.verdictBy bcrypt.rawHash h p (err = nil)`; bcrypt's
+  package fact pins its error variables, and `GenerateFromPassword` takes `crypto/rand`'s (`notes/bcrypt-errvars-hole.md`).
+  The axiom `bcrypt.noCollision_aaPw` for the workload's two passwords lands with its first use. SpecPlan's `pwHash`/`pwMatch` stay opaque.
+- **Decision.** The shape and the axiom's form: coordinator-E, #101 7931752491, approved 7932979271; zeldovich asked for the
   fixed-pair axiom, connected to bcrypt, first.
 
 ## 2026-12-21: `GetStreamToGetResponse` proved over the channel, a step below SpecPlan's spec (#101 item 7, the streamed `Get`; zeldovich-proving-3 helper, branch `p3-stream-merge/2026-12-21`)

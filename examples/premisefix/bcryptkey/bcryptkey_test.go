@@ -89,7 +89,7 @@ func TestSameKey(t *testing.T) {
 	}
 }
 
-// TestWorkloadPair: etcd/dist's authAdmin passwords refuse each other (bcrypt.noCollision_aaPw, sampled).
+// TestWorkloadPair: etcd/dist's authAdmin passwords refuse each other (bcrypt.NoCollision of the two, sampled).
 func TestWorkloadPair(t *testing.T) {
 	p, q := []byte("w-pw1"), []byte("w-pw2")
 	for cost := bcrypt.MinCost; cost <= 8; cost++ {
@@ -112,5 +112,23 @@ func TestRecord(t *testing.T) {
 		if !re.Match(h) {
 			t.Errorf("cost %d: %s", c.in, h)
 		}
+	}
+}
+
+// TestReassignedVariables: the functions return exported variables, so a program that sets them to nil gets
+// success instead of an error; bcrypt's package fact (bcryptInit) excludes it (notes/bcrypt-errvars-hole.md).
+func TestReassignedVariables(t *testing.T) {
+	long, mismatch := bcrypt.ErrPasswordTooLong, bcrypt.ErrMismatchedHashAndPassword
+	defer func() { bcrypt.ErrPasswordTooLong, bcrypt.ErrMismatchedHashAndPassword = long, mismatch }()
+	h, err := bcrypt.GenerateFromPassword([]byte("w-pw2"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bcrypt.ErrPasswordTooLong, bcrypt.ErrMismatchedHashAndPassword = nil, nil
+	if _, err := bcrypt.GenerateFromPassword(make([]byte, 73), bcrypt.MinCost); err != nil {
+		t.Errorf("a 73-byte password: %v", err)
+	}
+	if err := bcrypt.CompareHashAndPassword(h, []byte("w-pw1")); err != nil {
+		t.Errorf("the wrong password: %v", err)
 	}
 }

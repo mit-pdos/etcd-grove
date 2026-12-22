@@ -20,7 +20,7 @@ Passwords of at most 72 bytes without a NUL have one key only if they are equal 
 | `bcrypt.keyOf`, `record`, `paramsOk`, `isHashByOf`, `verdictBy`, `noCollisionBy` | the vocabulary |
 | `bcrypt.GenerateFromPassword.implOk` (CHANGED) | on success the bytes are `record cost salt (rawHash cost salt (keyOf p))` for some cost in 4..31 and 16-byte salt |
 | `bcrypt.CompareHashAndPassword.implOk` (CHANGED) | on `record cost salt (rawHash cost salt k)`: `nil` iff `rawHash cost salt (keyOf p)` is the same bytes; on other bytes, nothing |
-| `bcrypt.noCollision_aaPw` (NEW) | no cost and salt give `"w-pw1"` and `"w-pw2"` one hash |
+| `bcrypt.noCollision_aaPw` (NOT ON `lean`: lands with its first use, #101 7932979271; branch `p2-bcrypt-nocollision/2026-12-21`) | no cost and salt give `"w-pw1"` and `"w-pw2"` one hash |
 
 The two specs assume no absence of collisions. Only the new axiom does, of one fixed pair.
 
@@ -38,7 +38,7 @@ key's fifth byte is `'1'`, else `"0"`) and bodies of the two functions over it.
 
 ## Review (`axiom` skill, 2026-12-21): one hole, fixed
 
-- **P1, reassigned variables.** `ErrPasswordTooLong` and `ErrMismatchedHashAndPassword` are exported and assignable,
+- **P1, reassigned variables** (`notes/bcrypt-errvars-hole.md`). `ErrPasswordTooLong` and `ErrMismatchedHashAndPassword` are exported and assignable,
   and the package fact was `True`: a program that sets one to `nil` panics where the axioms prove it does not
   (goose-translated and proved without `sorry` by the reviewer, for `GenerateFromPassword` on a 73-byte password,
   which predates this change, and for `CompareHashAndPassword`, which is new with it). Fixed: bcrypt's package

@@ -26,8 +26,8 @@ operate on"), not stated by etcd's documentation; found by code reading (the bcr
 ## Proof
 
 no: `CompareHashAndPassword`'s spec gives the verdict by the hash of the 72-byte key
-(`bcrypt.verdictBy`, `Spec/golang_org/x/crypto/bcrypt/Model.lean`), which has both cases. The one
-assumption about other passwords is for one fixed pair with different keys, `bcrypt.noCollision_aaPw`
+(`bcrypt.verdictBy`, `Spec/golang_org/x/crypto/bcrypt/Model.lean`), which has both cases. That two passwords do not collide is assumed nowhere;
+it can only be assumed of a fixed pair with different keys (`bcrypt.NoCollision`)
 (`notes/axiom-review/bcrypt-nocollision.md`). SpecPlan's boundary assumes only that a hash accepts its own
 password (W0's `pwHash_match`), with W0's opaque `pwMatch`.
 

@@ -1,7 +1,7 @@
 /-
 bcrypt as a function of the cost, the salt and the 72-byte key it makes of a password: the vocabulary of
 `GenerateFromPassword.spec` and `CompareHashAndPassword.spec`, and `bcrypt.NoCollision`, the statement of
-the no-collision axiom of `Proof/golang_org/x/crypto/bcrypt/NoCollision.lean`. (#101, 7931738328,
+what a client assumes of two fixed passwords (`Proof/golang_org/x/crypto/bcrypt/NoCollision.lean`). (#101, 7931738328,
 7931752491; `notes/axiom-review/bcrypt-nocollision.md`, 2026-12-21.) Lean-first (no Rocq counterpart).
 -/
 module
