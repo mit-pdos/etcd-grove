@@ -36,7 +36,7 @@ abbrev apply.uberApplier.Apply.callSpecL : Prop :=
       apply.adminReady E p rq v3 x.log Pre Post W γa hs Own AG ∗ apply.applyTok E ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         apply.applierAdmL E (apply.baseChain E.authOn) base L) ∗
-      ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
+      ⌜E.authMode = .on γa ∧ (apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk E.authOn rq ∧
         receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG)⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
       ⌜x.chain = apply.baseChain E.authOn⌝ ∗
       Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
@@ -135,7 +135,7 @@ theorem apply.uberApplier.Apply.wp_callL
       $$ [Hres Ha Hrt Hdispatch Htt Ho Hrc Hwb HW Hx]
     · iframe #
       iframe Hres Ha Hrt Hdispatch Htt Ho Hrc Hwb HW Hx
-      ipureintro; exact ⟨Hok, HcE⟩
+      ipureintro; exact ⟨⟨Hok.1, Hok.2.1, Hok.2.2.1, Hok.2.2.2.1, Hok.2.2.2.2, fun _ => rfl⟩, HcE⟩
     inext
     iintro %ar ⟨Htt, Hrt, Hres, Ha, Hrest⟩
     iapply HΦ'
@@ -154,7 +154,7 @@ theorem apply.uberApplier.Apply.wp_callL
     isplitr
     · ipureintro
       exact ⟨⟨Hskip, Hst', rfl, Or.inl rfl, (apply.dispatchCrev_nonCmp _ _ _ _
-        (fun h => by have := Hok.2.1; simp [apply.adminKindOk, h] at this)).symm⟩, Or.inr ⟨o, rfl⟩⟩
+        (fun h => by have := Hok.2.1; simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, h] at this)).symm⟩, Or.inr ⟨o, rfl⟩⟩
     ipureintro
     refine ⟨fun h => (by cases h), fun _ _ => Hpass⟩
   · ihave ⟨Ho, HW⟩ := Hback $$ HL

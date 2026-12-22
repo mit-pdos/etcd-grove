@@ -6,6 +6,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.auth.Reads
+public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
 
 @[expose] public section
 
@@ -28,15 +29,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 /-- **`as.RoleList(r)`**, with the admin side's authority at `hs`: the backend's `GetAllRoles` (its
 batch transaction: the lock runs the hook, `Post`; two write-back tokens `Wb`, spent by its
 `Unlock`, auth-schema-fix F1) and the latest state's roles' names
-(`roleListOut`: every listed role only when fewer than `2 ^ 63 - 1` are listed, A6 (R-c)); the authority and the write resource kept. -/
+(`roleListOut`: every listed role only when fewer than `2 ^ 63 - 1` are listed, A6 (R-c)); the authority and the write resource
+(`authWRxB`: the caller's own flag, cached state and backend, so what it lent or tied comes back) kept. -/
 abbrev auth.authStore.RoleList.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (hs : List AuthState) (Pre Q Post : IProp GF) (r : Loc) (BL : Loc → backend.RView → IProp GF),
+    (hs : List AuthState) (Pre Q Post : IProp GF) (r : Loc) (BL : Loc → backend.RView → IProp GF)
+    (bf : Bool) (sc : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      authOwn M hs ∗ authWR st M P f T Wb (BL := BL) ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL }}
+      authOwn M hs ∗ authWRxB st M P f T Wb bf sc be BL ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"RoleList")) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Post ∗ authOwn M hs ∗
-      authWR st M P f T Wb (BL := BL) ∗ ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ roleListOut sta resp err }}
+      authWRxB st M P f T Wb bf sc be BL ∗ ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ roleListOut sta resp err }}
 
 end spec
 

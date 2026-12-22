@@ -1323,6 +1323,12 @@ theorem auth_role_revoke_permission_tie [ExtSemantics clockExt] [ClockSemOk] [Ha
   auth.authStore.RoleRevokePermission.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info
 
 
+/-- The auth store's contracts the auth queries rest on (#102 item 5). -/
+theorem apply_auth_query_laws [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.apply.authQueryLaws (GF := GF) (hG := hG) :=
+  ⟨auth.authStore.wp_UserGet, auth.authStore.wp_UserList, auth.authStore.wp_RoleList, auth.authStore.wp_HasRole,
+    auth.authStore.IsAuthEnabled.wp_latest, auth.authStore.wp_Revision⟩
+
 /-- **The real store's five `SetUp` admin steps with the tie** (the auth plan's E2v,
 `apply/AuthStepsX.lean`): `isAuthStepsX` with the halves tied to the history (`auth.tieRes`),
 from E2s's tie-keeping specs. -/
@@ -1361,6 +1367,7 @@ theorem apply_auth_steps_tie [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Error zap.Logger.wp_Info)
     (auth.authStore.RoleRevokePermission.wp_tieB auth.authStore.wp_commitRevision
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info)
+    apply_auth_query_laws
     st R M P f T Wb
 
 theorem apply_UserAdd_fuelX [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
@@ -1910,6 +1917,7 @@ theorem srv_auth_tp_on [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] 
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Error zap.Logger.wp_Info)
     (auth.authStore.RoleRevokePermission.wp_tieB auth.authStore.wp_commitRevision
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info)
+    apply_auth_query_laws
     auth.authStore.wp_CheckPassword auth.authStore.wp_GenTokenPrefix
     schema.authBatchTx.wp_Lock schema.authBatchTx.wp_Unlock schema.authBatchTx.wp_UnsafePutUser
     schema.authBatchTx.wp_UnsafeDeleteUser schema.authBatchTx.wp_UnsafePutRole
@@ -1973,6 +1981,7 @@ theorem srv_auth_tp_onH [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk]
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Error zap.Logger.wp_Info)
     (auth.authStore.RoleRevokePermission.wp_tieB auth.authStore.wp_commitRevision
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info)
+    apply_auth_query_laws
     auth.authStore.wp_CheckPassword auth.authStore.wp_GenTokenPrefix
     schema.authBatchTx.wp_Lock schema.authBatchTx.wp_Unlock schema.authBatchTx.wp_UnsafePutUser
     schema.authBatchTx.wp_UnsafeDeleteUser schema.authBatchTx.wp_UnsafePutRole

@@ -129,8 +129,9 @@ theorem adminCall_corrupt (E : AEnv GF) (c : Chain) (p : Loc) (inner : GoInterfa
     iframe Hkv HPP HR
     iapply chainResAny_corrupt_in c p (.ok bi) $$ Hf Hres
 
-/-- The auth wrapper keeps its own principal and forwards the inner chain's principal. -/
-theorem adminCall_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner : GoInterface)
+/-- The auth wrapper keeps its own principal and forwards the inner chain's principal. An auth query is not forwarded:
+the wrapper checks `UserGet` and `RoleGet` itself (`AdminQuery.lean`). -/
+theorem adminCall_auth (hq : ∀ ar, sel = some ar → ar.isStep) (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner : GoInterface)
     (W : IProp GF) (Own : auth.AuthNames → List auth.AuthState → IProp GF) :
     structFieldRef authApplierV3 go!"applierV3" p ↦□ inner ⊢
       adminCall E c inner W Own G sel need γa hs log Pre Post -∗
@@ -145,7 +146,12 @@ theorem adminCall_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner : 
   isplitr
   · ipureintro; rfl
   iintro %ar %r %info %hh
-  cases ar <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
+  have hst := hq ar hh.2.2.2.2.2.1
+  have hh' : ∀ i : go_etcd_io.etcd.server.v3.auth.AuthInfo, E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧
+      ar.nameOk ∧ ar.gate G ∧ ar.gate (need = true) ∧ sel = some ar ∧ ar.infoOk i := fun i =>
+    ⟨hh.1, hh.2.1, hh.2.2.1, hh.2.2.2.1, hh.2.2.2.2.1, hh.2.2.2.2.2.1, by
+      cases ar <;> first | exact absurd hst id | exact trivial⟩
+  cases ar <;> (try exact absurd hst id) <;> simp only [AdminReq.method, AdminReq.arg, AdminReq.reqIs, AdminReq.result] <;>
   · iintro %Φ ⟨Hr, Ho, Hrc, Hwb, HW, Htt, Hres, Hx⟩ HΦ
     rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty)]
     wp_call
@@ -153,7 +159,7 @@ theorem adminCall_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner : 
     ihave ⟨Hi, Hres⟩ := chainRes_auth_out c p (.ok bi) info $$ Hf Hres
     iunfold chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
-    iapply Ht $$ %_ %r %info' %hh [Hr Ho Hrc Hwb HW Htt Hres Hx]
+    iapply Ht $$ %_ %r %info' %(hh' info') [Hr Ho Hrc Hwb HW Htt Hres Hx]
     · iframe Hr Ho Hrc Hwb HW Htt Hres Hx
     inext
     iintro %resp %err ⟨Htt, #HeI, HW, #Hro, %k, Hpost, HR⟩
@@ -167,7 +173,7 @@ theorem adminCall_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner : 
     iapply chainResAny_auth_in c p (.ok bi) info $$ Hf Hi Hres
 
 /-- Build a call for the base chain using a backend proof that consumes `S`. -/
-theorem adminCall_baseG (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
+theorem adminCall_baseG (hq : ∀ ar, sel = some ar → ar.isStep) (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (S : IProp GF)
     (opts : ApplierOptions) (a : GoInterface)
     (hB : ∀ pb : Loc, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
@@ -187,7 +193,7 @@ theorem adminCall_baseG (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
   · iframe Hpkg Hbk Hpb Hst
   ihave Hq := adminCall_quota E .backend pq _ W Own $$ Hpq Hb
   unfold baseChain
-  iapply adminCall_auth E E.authOn (.quota .backend) pa _ W Own $$ Hpa Hq
+  iapply adminCall_auth hq E E.authOn (.quota .backend) pa _ W Own $$ Hpa Hq
 
 /-- Obtain the base field and its call from the uber applier. -/
 theorem adminCall_uberG (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)

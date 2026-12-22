@@ -36,7 +36,7 @@ def apply.uberCallC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     {{ ⌜∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)⌝ ∗
         apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
         apply.adminReady E p rq v3 x.log Pre Post W γa hs Own AG ∗ apply.applyTok E ∗
-        ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
+        ⌜E.authMode = .on γa ∧ (apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧ apply.dispatchOk E.authOn rq ∧
           receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG)⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
@@ -69,7 +69,7 @@ abbrev apply.Apply.callSpecL : Prop :=
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
         apply.uberOwn E Ch p x.chain ∗ apply.adminReady E p rq v3 x.log Pre Post W γa hs Own AG ∗ apply.cmpOwn E x.crev Ch.loan) ∗
       apply.applyTok E ∗
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
+      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ (apply.adminKindOk rq ∨ apply.authQueryOk rq) ∧
         apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧
         (apply.needAdminPermission rq = true → AG)⌝ ∗
       ⌜x.chain = apply.baseChain E.authOn⌝ ∗
@@ -213,7 +213,7 @@ theorem apply.Apply.wp_callL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     iframe Hres HW Hdone HRE HPP
     isplitl [Hown Hkv Hco]
     · iunfold apply.applyKV; iexists p
-      rw [apply.applyStep_crev_nonCmp rq v3 x x' out (fun h => by simp [apply.adminKindOk, h] at Hadm) Hst.1]
+      rw [apply.applyStep_crev_nonCmp rq v3 x x' out (fun h => by simp [apply.adminKindOk, apply.authQueryOk, apply.authQueryOf, h] at Hadm) Hst.1]
       iframe Hown Hkv Hco; ipureintro; rfl
     isplitr
     · ipureintro; exact Hst.1
