@@ -7944,6 +7944,7 @@ Every heading of this file that moved to `notes/status-history.md` (2026-10-22, 
 in the file's order (mostly newest first): a reference `notes/STATUS.md, "..."` to one of them
 resolves there.
 
+- Theorem A's open laws (`etcdBootCOff_holds`, `Proof/.../dist/crash/EtcdBootCOff.lean`)
 - #92 stage 1: theorem A closed over the real member, X04's holes named (2026-12-12, branch `z4-land-prep/2026-12-12`)
 - Durability stage II (p): the restart path (2026-11-02, branch `worktree-agent-raftrestart`)
 - Durability stage II (s): kvdurable merged, its stand-ins replaced (2026-11-02, branch `worktree-kvdurable`)
