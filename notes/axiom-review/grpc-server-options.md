@@ -80,8 +80,13 @@ Whether an extreme value can panic in `NewServer`, `Serve` or a connection's gor
 | `maxHeaderListSize`, `headerTableSize` | 0, max | limits and settings sent to the client (`http2_server.go:174-216`) |
 | `numServerWorkers` | 1, 100000 | `NewServer` starts that many goroutines (`server.go:705`) |
 
-`NumStreamWorkers(math.MaxUint32)` was not run: four billion goroutines run out of memory, which the semantics does not
-model, for this or any other program.
+**`NumStreamWorkers(math.MaxUint32)`** never finishes `NewServer`. Run on 2026-12-22 (go1.27.3) under a memory limit of
+32 GiB without swap: one and four million workers serve the calls, at 2.7 kB each; at the maximum the kernel kills the
+process for its memory, with no Go panic. All of them would need about 11 TB. So whether the workers could panic after that
+is untested. By reading they cannot: a worker only receives from `serverWorkerChannel` and runs the stream's function, and
+`stop` closes the channel after every connection's stream loop has returned, so no send meets a closed channel
+(`server.go:687-708, 1071-1112, 1687-1719`). `srvOptsSameBut` admits the value; running out of memory is outside the
+semantics, for this or any other program.
 
 ## Open: for `NewStream`'s own axiom pass
 

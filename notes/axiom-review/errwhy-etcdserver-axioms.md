@@ -104,7 +104,7 @@ Who gives the stronger fact, all proved:
 
 Each gets it from the freeze lemma of its reply (`apply/AdminReplyRo.lean`): the unknown fields of a fresh struct are nil.
 
-The rows are in `grpc-dec-reuse.md`, not approved yet.
+The rows, with their approval, are in `grpc-dec-reuse.md`.
 
 ## Known gap: JWT with auth on is covered by no proof
 

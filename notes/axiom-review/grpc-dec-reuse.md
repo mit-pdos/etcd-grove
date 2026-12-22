@@ -64,7 +64,7 @@ five runs with `-race` pass).
 A method that is not client-streaming, called with no request, returns `Internal` on every receive and never `io.EOF`
 (`TestServerNoRequest`).
 
-**One case is not measured.** grpc-go's issue 9443 (the `grpc/grpc-go` repository): when a transparent retry's replay
+**One case is untested.** grpc-go's issue 9443 (the `grpc/grpc-go` repository): when a transparent retry's replay
 fails to write, the client's receive returns a bare `io.EOF` though no handler returned. By reading, a message of the
 new attempt could still be received after it. The contract puts that `io.EOF` in the error arm (`cliStreamErr`), which
 now gives no token, so nothing is claimed.
@@ -73,7 +73,7 @@ now gives no token, so nothing is claimed.
 
 All three repairs together: this one, the server options (`grpc-server-options.md`) and the replies' `send`
 (`send-weak.md`). Counted once, on `68759be50f5` against `lean` `d5d40abba7b`: fifteen rows change, none is new or gone.
-Not approved yet.
+**Approved:** coordinator-E, 2026-12-22, by definition name (#102 7969357726).
 
 | axiom | fingerprint | changed definition | sign | claims |
 |---|---|---|---|---|

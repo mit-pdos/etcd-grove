@@ -161,9 +161,12 @@ there changes those contracts too. `Buckets.lean` says that the parent's `Marsha
 
 **The gate.** `etc/send-check.py` (in `etc/gates.sh`) unfolds every registered model's `send l m` in Lean
 (`etc/SendCheck.lean`) and fails unless it holds a cell of `l` itself, in every arm. A shape it cannot read fails; there
-is no list of exceptions; ten selftests. On `14234ac57ad` it fails on exactly these five of the 68 registrations; after
+is no list of exceptions to this. On `14234ac57ad` it fails on exactly these five of the 68 registrations; after
 the repair it passes. It says that one cell is held, not that all are: the four hidden-cell cases above were not
-failures of it.
+failures of it. So it has a second check, asked for by coordinator-E: a message that `send` holds field by field must also
+name its `state`, `sizeCache` and `unknownFields`. The two requests left as they are, `pbAuthUserAddRequestT_reg` and
+`pbAuthRoleGrantPermissionRequestT_reg`, are its known list (`etc/send-hidden-known.txt`), which only shrinks. The
+script's header says what this check does not see.
 
 **The counterexample no longer proves.** Checked by compiling `Serves.lean` of `d4-send-weak` against the repaired
 models, with its translation, in a scratch copy that is not committed (its `dec` hypothesis made one-shot, for

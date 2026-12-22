@@ -16,7 +16,7 @@ axiom RangeRequest.String.implOk 17144563519916173032
 axiom context.WithValue.wp_core 8582682164233571869
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 7610253276956001521
-axiom grpc.ClientConn.NewStream.wp_proof 13721529060228190949
+axiom grpc.ClientConn.NewStream.wp_proof 4791993692045096322
 axiom pbCompactionRequestT_reg 12510154846888686234
 axiom pbCompactionResponseT_reg 13889822365845910111
 axiom pbDeleteRangeRequestT_reg 10836479560183946450

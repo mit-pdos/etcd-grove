@@ -7,15 +7,20 @@ memory lets the sender keep writing it, which panics in Go and makes `Server.Ser
 header says what counts as holding a cell; a shape it cannot read is a failure, not a pass) on the modules
 declaring a registration, with its negative tests.
 
+**The hidden cells.** A message a `send` holds field by field must also name its `state`, `sizeCache` and
+`unknownFields`. The registrations that do not are in `etc/send-hidden-known.txt`, which only shrinks: a gap
+not listed fails, and so does a line with no gap (remove it).
+
 **Not a full check.** It shows that each `send` holds at least one cell of the message, not that it holds all
-of them. A `send` that leaves out a field grpc reads, or a cell of a nested message, passes. The cases known
-on 2026-12-22 are in the note.
+of them: a declared field left out passes, and so does a nested message that `send` names no field of. The cases
+known on 2026-12-22 are in the note.
 
     etc/send-check.py [-v]
 
-Fails when a model's `send` holds no cell, when a negative test passes, or when the number of registrations
+Fails when a model's `send` holds no cell, when the hidden-cell gaps are not the known ones, when a negative
+test passes, or when the number of registrations
 is not `etc/model-param-check.py`'s `MIN_REGS` (a registration the check did not see). There is no list of
-exceptions. Never builds: the `.olean`s must be up to date. `$LAKE_OPTS` is passed to `lake`.
+exceptions to the first. Never builds: the `.olean`s must be up to date. `$LAKE_OPTS` is passed to `lake`.
 """
 import json
 import os
@@ -24,6 +29,7 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+KNOWN = os.path.join(ROOT, "etc", "send-hidden-known.txt")
 REG = re.compile(r"^axiom (?:(?!^\S)[\s\S])*?(?:grpcReqModelOf|grpcRepModelOf|streamReqModelOf|streamRepModelOf)\s+GF\s+\S+\s*=\s*some", re.M)
 
 
@@ -61,6 +67,11 @@ def main():
     fails = [f"{o['name']}: the `send` of {o['model']} holds no cell of the message"
              + (f" ({o['why'][:200]})" if "why" in o else "") for o in regs if not o["ok"]]
     fails += [f"selftest {o['name']} {o.get('why', '')[:300]}" for o in tests if not o["ok"]]
+    gaps = {f"{o['name'].removeprefix('Perennial.EtcdGrove.')} {g}" for o in regs for g in o.get("gaps", [])}
+    with open(KNOWN, encoding="utf-8") as h:
+        known = {x.strip() for x in h if x.strip() and not x.startswith("#")}
+    fails += [f"{x}: hidden cells its `send` does not name (hold them; the known list only shrinks)" for x in gaps - known]
+    fails += [f"{x}: no such gap now: remove the line from etc/send-hidden-known.txt" for x in known - gaps]
     if len(regs) != want:
         fails.append(f"{len(regs)} registrations seen, {want} expected (MIN_REGS of etc/model-param-check.py)")
     if not tests:
@@ -73,7 +84,8 @@ def main():
         for f in sorted(fails):
             print("  " + f)
         return 1
-    print(f"send: ok ({len(regs)} registered models' `send` each hold at least one cell of the message, not checked to hold all; {len(tests)} selftests)")
+    print(f"send: ok ({len(regs)} registered models' `send` each hold at least one cell of the message, not checked to hold all; "
+          f"{len(known)} known hidden-cell gaps; {len(tests)} selftests)")
     return 0
 
 
