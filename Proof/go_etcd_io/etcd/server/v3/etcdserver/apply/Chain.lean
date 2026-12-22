@@ -805,12 +805,19 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+omit sem in
+/-- **A message content without unknown fields at its top level** (`levels`' first entry is the message's
+own; its sub-messages' are not said). -/
+def topUfNil (I : PbTypeC GF) (c : I.data.C) : Prop :=
+  (I.data.levels c).head?.map Prod.snd = some []
+
 /-- **An admin reply `resp` of the type `I`, frozen, unless the request failed** (`err ≠ nil`, and
 then the reply is a typed nil, as `auth/store.go` and `apply/backend.go` return `nil, err`): its
-`roC` at some content (#81 R-W D8/D9, ledger 2026-12-05; here since D9's extension to `AuthStatus`,
+`roC` at some content without unknown fields (`topUfNil`, 2026-12-22, #102: what a registered reply's
+`send` needs, the server builds the reply itself; #81 R-W D8/D9, ledger 2026-12-05; here since D9's extension to `AuthStatus`,
 whose triple in `applierTriples` names it; the error arm's `resp = null`: ledger 2026-12-05, (d)). -/
 def adminRespRo (I : PbTypeC GF) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨ ∃ c : I.data.C, I.data.roC resp c)
+  iprop(⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨ ∃ c : I.data.C, I.data.roC resp c ∗ ⌜topUfNil I c⌝)
 
 instance adminRespRo_persistent (I : PbTypeC GF) (resp : Loc) (err : GoInterface) :
     Persistent (adminRespRo I resp err) := by

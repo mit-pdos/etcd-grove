@@ -87,6 +87,20 @@ theorem evIs_watchEvRd_old (e : Loc) (ev : mvcc.EvM) :
   | none => iexact Hq
   | some pk => iapply kvPtrFixed_watchKvRd_old q pk $$ Hq
 
+/-- **A fresh watch message's hidden cells into protobuf's invariant** (`pbMsg_alloc`, unknown fields
+nil): what `send` holds of each level. -/
+theorem watchMsg_pbMsg (T : Type) [PbGoType T] [PbLevelCells GF T] (r : Loc)
+    (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32) (us : GoSlice)
+    (hu : us = slice.nil) :
+    (r.[T, go!"state"] ↦ st ∗ r.[T, go!"sizeCache"] ↦ sc ∗ r.[T, go!"unknownFields"] ↦ us :
+      IProp GF) ⊢ |={⊤}=> pbMsg T r [] := by
+  subst hu
+  iintro ⟨H1, H2, H3⟩
+  ihave Hu : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  iapply pbMsg_alloc T r st sc slice.nil [] ⊤ (ufWire_nil _)
+  iframe H1 H2 H3 Hu
+
 /-! ### The responses -/
 
 /-- **(W1) Producer**: a reply literal, owned, its header frozen, its events mvcc's, is the model's
@@ -105,13 +119,15 @@ theorem pbWatchResponse_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (h
   ipersist Hs
   iStructNamed Hl
   ipersist Header; ipersist WatchId; ipersist Created; ipersist Canceled; ipersist CompactRevision
-  ipersist CancelReason; ipersist Fragment; ipersist Events; ipersist unknownFields
+  ipersist CancelReason; ipersist Fragment; ipersist Events
+  imod watchMsg_pbMsg etcdserverpb.WatchResponse l _ _ _ hu $$ [state sizeCache unknownFields] with #Hpb
+  · iframe
   imodintro
   unfold watchRespMsg
   isplitr
   · ipureintro; exact Hln
   iexists v.Header', v.Events', ps, hc
-  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← hu]
+  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6]
   iframe #
   ipureintro; exact ⟨⟨hhu, hh⟩, hlen⟩
 
@@ -189,9 +205,8 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamed Hl
   ipersist RequestUnion
-  ipersist unknownFields
-  irename unknownFields => Huf0
-  iclear state sizeCache
+  imod watchMsg_pbMsg etcdserverpb.WatchRequest l _ _ _ Huf $$ [state sizeCache unknownFields] with #Huf0
+  · iframe
   cases m with
   | create c =>
     icases Hm with ⟨%w, %q, %cv, %dk, %de, %df, %Hc, Hw, Hq, Hk, He, Hf⟩
@@ -201,13 +216,14 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     iStructNamed Hq
     ipersist CreateRequest; ipersist Key; ipersist RangeEnd; ipersist StartRevision
     ipersist ProgressNotify; ipersist Filters; ipersist PrevKv; ipersist WatchId; ipersist Fragment
-    ipersist unknownFields
+    imod watchMsg_pbMsg etcdserverpb.WatchCreateRequest q _ _ _ hcu $$ [state sizeCache unknownFields] with #Hpb
+    · iframe
     ipersist Hk; ipersist He; ipersist Hf
     imodintro
     isplitr
     · ipureintro; exact Hln
     isplitr
-    · rw [← Huf]; iexact Huf0
+    · iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -220,7 +236,7 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     isplitr
     · ipureintro; exact Hqn
     isplitr
-    · rw [← hcu]; iexact unknownFields
+    · iexact Hpb
     iexists cv.Key', cv.RangeEnd', cv.Filters'
     rw [← h1, ← h2, ← h3, ← h4, ← h5]
     iframe #
@@ -230,12 +246,14 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
     iStructNamed Hq
-    ipersist CancelRequest; ipersist WatchId; ipersist unknownFields
+    ipersist CancelRequest; ipersist WatchId
+    imod watchMsg_pbMsg etcdserverpb.WatchCancelRequest q _ _ _ hcu $$ [state sizeCache unknownFields] with #Hpb
+    · iframe
     imodintro
     isplitr
     · ipureintro; exact Hln
     isplitr
-    · rw [← Huf]; iexact Huf0
+    · iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -247,7 +265,7 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
       iframe CancelRequest
       ipureintro; exact hu
     isplitr
-    · rw [← hcu]; iexact unknownFields
+    · iexact Hpb
     rw [← h1]
     iexact WatchId
   | progress =>
@@ -256,12 +274,14 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
     iStructNamed Hq
-    ipersist ProgressRequest; ipersist unknownFields
+    ipersist ProgressRequest
+    imod watchMsg_pbMsg etcdserverpb.WatchProgressRequest q _ _ _ hcu $$ [state sizeCache unknownFields] with #Hpb
+    · iframe
     imodintro
     isplitr
     · ipureintro; exact Hln
     isplitr
-    · rw [← Huf]; iexact Huf0
+    · iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -272,14 +292,14 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
       iexists w
       iframe ProgressRequest
       ipureintro; exact hu
-    rw [← hcu]; iexact unknownFields
+    iexact Hpb
   | other =>
     icases Hm with %Hu
     imodintro
     isplitr
     · ipureintro; exact Hln
     isplitr
-    · rw [← Huf]; iexact Huf0
+    · iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     ipureintro; exact Hu

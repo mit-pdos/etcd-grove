@@ -66147,3 +66147,17 @@ assumption that the proxy metrics register successfully.
   pages may be answered by different members, so the caller's read must give states of one history
   (`mirrorReadLaw`). **`syncer.SyncUpdates.spec`** takes the `Watch` contract of the client's `Watcher` at the
   request it makes, so it serves the single-process and the distributed watch.
+
+### 2026-12-22, #102 item 5, a gRPC message model's `send` must hold the message
+
+- **Spec and defect.** `send` of `pbAuth{Enable,UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission}Response`
+  (`client/v3/InvAuthConn.lean`) was `l ≠ null`: a handler could return a reply that a goroutine keeps writing, and
+  `grpc.Server.Serve.wp_proof` still promised no panic. False: grpc encodes the reply after the handler returns.
+  `send` of `WatchRequest` and `WatchResponse` (`v3rpc/InvWatchStream.lean`) left out the messages' `state` and `sizeCache`
+  (not refuted).
+- **Evidence.** `examples/axiomcx/sendweak` (the server panics) and a Lean proof that it does not, on
+  `d4-send-weak/2026-12-22` (`notes/axiom-review/send-weak.md`).
+- **Change.** The five hold the frozen reply without unknown fields, the watch messages also their hidden cells
+  (`pbMsg`). `apply.adminRespRo` also says that the reply has no unknown fields (`apply.topUfNil`). New gate:
+  `etc/send-check.py`.
+- **Decision.** The repair was assigned by #102's lead; whoever lands it gets the rows approved.
